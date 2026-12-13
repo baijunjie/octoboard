@@ -16,11 +16,11 @@ private func context(
     availability: availability, quotas: quotas, autoSelect: auto, now: 1_000)
 }
 
-private func input(_ context: LaunchContext, withProject: Bool = true, refuseUsedUp: Bool = false) throws
+private func input(_ context: LaunchContext, withProject: Bool = true, exclude: String? = nil) throws
   -> LaunchChoiceInput
 {
   LaunchChoiceInput(
-    console: try console(), project: withProject ? try project() : nil, refuseUsedUp: refuseUsedUp, context: context,
+    console: try console(), project: withProject ? try project() : nil, exclude: exclude, context: context,
     defaultName: "Default")
 }
 
@@ -142,16 +142,13 @@ private func input(_ context: LaunchContext, withProject: Bool = true, refuseUse
     #expect(LaunchChoices.resolve(picks, try input(try context(accounts: accounts))).choice.account == "a")
   }
 
-  @Test func aUsedUpAccountOnlyKeepsAHandoffFromSubmitting() throws {
+  @Test func aUsedUpAccountKeepsNeitherASessionNorAHandoffFromSubmitting() throws {
     let readings = [try quota(account: nil, windows: [window("session", used: 100, resetsAt: 1_000 + hour)])]
     let ctx = try context(quotas: readings)
-    #expect(LaunchChoices.resolve(LaunchPicks(), try input(ctx)).problem == nil)
-    let handoff = LaunchChoices.resolve(LaunchPicks(), try input(ctx, refuseUsedUp: true))
-    guard case .usedUp(let name, _, _)? = handoff.problem else {
-      Issue.record("Expected a used-up problem")
-      return
-    }
-    #expect(name == "Default")
+    let opened = LaunchChoices.resolve(LaunchPicks(), try input(ctx))
+    #expect(opened.problem == nil)
+    #expect(opened.accountEntries.first { $0.account == nil }?.exhaustedBy != nil)
+    #expect(LaunchChoices.resolve(LaunchPicks(), try input(ctx, exclude: "codex")).problem == nil)
   }
 
   @Test func aTurnedOffAccountIsHeldOnlyWhenTheChoiceEndsOnIt() throws {

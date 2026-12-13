@@ -54,7 +54,7 @@ struct SettingsScreen: View {
           ForEach(listed) { section in
             NavigationLink(value: SettingsTarget(section: section)) {
               Label {
-                Text(verbatim: l.text(section.listLabel))
+                Text(verbatim: l.text(section.label))
               } icon: {
                 Image(systemName: section.symbol)
               }
@@ -126,7 +126,7 @@ private struct SettingsSectionScreen: View {
   var body: some View {
     ScrollViewReader { proxy in
       sectionForm
-        .navigationTitle(l.text(target.section.listLabel))
+        .navigationTitle(l.text(target.section.label))
         .navigationBarTitleDisplayModeInline()
         .task {
           guard let row = target.row else { return }

@@ -275,7 +275,7 @@ struct ConnectorEditorSheet: View {
 }
 
 /// The environment variables or request headers, each a group of its own (its name, how its value is kept, the value,
-/// and Remove), with Add under them and what the kinds of value mean.
+/// and Remove), with Add under them.
 private struct ConnectorEntrySections: View {
   /// Request headers (true) or environment variables.
   var header: Bool
@@ -294,8 +294,6 @@ private struct ConnectorEntrySections: View {
       }
     } header: {
       Text(verbatim: l.shared(header ? "settings.extensions.connector.headers" : "settings.extensions.connector.env"))
-    } footer: {
-      Text(verbatim: l.shared("settings.extensions.connector.kindsNote", l.isolated("${VAR}")))
     }
     ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
       let number = l.number(index + 1)

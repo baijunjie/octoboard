@@ -58,7 +58,7 @@ struct TaskFormSections: View {
       AgentAccountSection(
         store: store, context: context, choice: settled, agentLabel: l.shared("dialog.session.agent"),
         // An account not logged in or used up is accepted: whether it can run is decided when the task runs.
-        refuseUsedUp: false, allowSignedOut: true,
+        allowSignedOut: true,
         onPickAgent: {
           draft.pickedIdentity = true
           draft.picks.pickAgent($0)

@@ -715,6 +715,43 @@ extension ControlOutput {
   }
 
 
+  /// What moved the address a plugin server's sign-in was made for.
+  public enum AddressChangedThrough: RawRepresentable, Codable, Hashable, Sendable {
+    case variable
+    case update
+    case environment
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "variable": self = .variable
+      case "update": self = .update
+      case "environment": self = .environment
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .variable: "variable"
+      case .update: "update"
+      case .environment: "environment"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
+    }
+  }
+
+
   /// A provider's id: the id of one of the registered providers, so it is only ever made from the
   /// registry ([`AgentId::from_wire_name`], deserializing, or a provider's own constant). Ids that
   /// name no registered provider are not `AgentId`s: the wire refuses them and the store keeps them
@@ -3595,6 +3632,76 @@ extension ControlOutput {
   }
 
 
+  /// The outcome of the latest connection test of a connector's or a plugin's MCP server: the
+  /// server settled as a launch would give it, connected to as an agent would, then let go.
+  public struct ConnectionCheck: Codable, Equatable, Sendable {
+    public var result: ControlOutput.ConnectionResult
+    /// How many tools the server listed, with `connected`; absent where the transport lists none
+    /// (a server over `sse` is only checked to open its stream).
+    public var tools: Int?
+    /// Why the server was not tried, with `left_out`; absent with any other result.
+    public var reason: ControlOutput.ConnectionLeftOut?
+    /// What a test that did not connect found, with any result but `connected` and `left_out`.
+    public var failure: ControlOutput.ConnectionFailure?
+    /// The HTTP status the server answered, with `failure` `http_status`.
+    public var status: Int?
+    /// The code a local server's process ended with, with `failure` `process_exited`, where it
+    /// ended with one.
+    public var exitCode: Int?
+    /// The server's own words or the system's text about why, where the failure carries them,
+    /// never holding a secret's value; absent otherwise.
+    public var message: String?
+    /// When the test ended, in milliseconds since the epoch.
+    public var at: Int
+
+    public init(result: ControlOutput.ConnectionResult, tools: Int? = nil, reason: ControlOutput.ConnectionLeftOut? = nil, failure: ControlOutput.ConnectionFailure? = nil, status: Int? = nil, exitCode: Int? = nil, message: String? = nil, at: Int) {
+      self.result = result
+      self.tools = tools
+      self.reason = reason
+      self.failure = failure
+      self.status = status
+      self.exitCode = exitCode
+      self.message = message
+      self.at = at
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case result
+      case tools
+      case reason
+      case failure
+      case status
+      case exitCode = "exit_code"
+      case message
+      case at
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.result = try container.decode(ControlOutput.ConnectionResult.self, forKey: .result)
+      self.tools = try container.decodeIfPresent(Int.self, forKey: .tools)
+      self.reason = try container.decodeIfPresent(ControlOutput.ConnectionLeftOut.self, forKey: .reason)
+      self.failure = try container.decodeIfPresent(ControlOutput.ConnectionFailure.self, forKey: .failure)
+      self.status = try container.decodeIfPresent(Int.self, forKey: .status)
+      self.exitCode = try container.decodeIfPresent(Int.self, forKey: .exitCode)
+      self.message = try container.decodeIfPresent(String.self, forKey: .message)
+      self.at = try container.decode(Int.self, forKey: .at)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(result, forKey: .result)
+      try container.encodeIfPresent(tools, forKey: .tools)
+      try container.encodeIfPresent(reason, forKey: .reason)
+      try container.encodeIfPresent(failure, forKey: .failure)
+      try container.encodeIfPresent(status, forKey: .status)
+      try container.encodeIfPresent(exitCode, forKey: .exitCode)
+      try container.encodeIfPresent(message, forKey: .message)
+      try container.encode(at, forKey: .at)
+    }
+  }
+
+
   /// The connection details of a daemon: what another device needs to reach it over SSH, with no
   /// secret (see "Printing the connection details" in `docs/product/daemon-command-line.md`).
   public struct ConnectionDetails: Codable, Equatable, Sendable {
@@ -3627,6 +3734,171 @@ extension ControlOutput {
       var container = encoder.container(keyedBy: CodingKeys.self)
       try container.encode(text, forKey: .text)
       try container.encode(qr, forKey: .qr)
+    }
+  }
+
+
+  /// What a connection test that did not connect found, beside its `result`.
+  public enum ConnectionFailure: RawRepresentable, Codable, Hashable, Sendable {
+    case httpStatus
+    case signInNeeded
+    case timedOut
+    case connectFailed
+    case transportFailed
+    case requestRefused
+    case sessionEnded
+    case noAnswer
+    case answerNotJson
+    case toolsNotAList
+    case outputTooLarge
+    case noSseEndpoint
+    case commandNotFound
+    case startFailed
+    case processExited
+    case serverError
+    case internalError
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "http_status": self = .httpStatus
+      case "sign_in_needed": self = .signInNeeded
+      case "timed_out": self = .timedOut
+      case "connect_failed": self = .connectFailed
+      case "transport_failed": self = .transportFailed
+      case "request_refused": self = .requestRefused
+      case "session_ended": self = .sessionEnded
+      case "no_answer": self = .noAnswer
+      case "answer_not_json": self = .answerNotJson
+      case "tools_not_a_list": self = .toolsNotAList
+      case "output_too_large": self = .outputTooLarge
+      case "no_sse_endpoint": self = .noSseEndpoint
+      case "command_not_found": self = .commandNotFound
+      case "start_failed": self = .startFailed
+      case "process_exited": self = .processExited
+      case "server_error": self = .serverError
+      case "internal_error": self = .internalError
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .httpStatus: "http_status"
+      case .signInNeeded: "sign_in_needed"
+      case .timedOut: "timed_out"
+      case .connectFailed: "connect_failed"
+      case .transportFailed: "transport_failed"
+      case .requestRefused: "request_refused"
+      case .sessionEnded: "session_ended"
+      case .noAnswer: "no_answer"
+      case .answerNotJson: "answer_not_json"
+      case .toolsNotAList: "tools_not_a_list"
+      case .outputTooLarge: "output_too_large"
+      case .noSseEndpoint: "no_sse_endpoint"
+      case .commandNotFound: "command_not_found"
+      case .startFailed: "start_failed"
+      case .processExited: "process_exited"
+      case .serverError: "server_error"
+      case .internalError: "internal_error"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
+    }
+  }
+
+
+  /// Why a connection test did not try a server: what a launch would leave it out for too.
+  public enum ConnectionLeftOut: RawRepresentable, Codable, Hashable, Sendable {
+    case noServer
+    case variableNotSet
+    case secretNotSet
+    case definitionUnreadable
+    case givenUnreadable
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "no_server": self = .noServer
+      case "variable_not_set": self = .variableNotSet
+      case "secret_not_set": self = .secretNotSet
+      case "definition_unreadable": self = .definitionUnreadable
+      case "given_unreadable": self = .givenUnreadable
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .noServer: "no_server"
+      case .variableNotSet: "variable_not_set"
+      case .secretNotSet: "secret_not_set"
+      case .definitionUnreadable: "definition_unreadable"
+      case .givenUnreadable: "given_unreadable"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
+    }
+  }
+
+
+  /// How a connection test of an MCP server ended.
+  public enum ConnectionResult: RawRepresentable, Codable, Hashable, Sendable {
+    case connected
+    case authRequired
+    case unreachable
+    case failed
+    case leftOut
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "connected": self = .connected
+      case "auth_required": self = .authRequired
+      case "unreachable": self = .unreachable
+      case "failed": self = .failed
+      case "left_out": self = .leftOut
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .connected: "connected"
+      case .authRequired: "auth_required"
+      case .unreachable: "unreachable"
+      case .failed: "failed"
+      case .leftOut: "left_out"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
     }
   }
 
@@ -3876,15 +4148,23 @@ extension ControlOutput {
     public var signedInAt: Int?
     /// Why the sign-in is `expired`, in the words of the server or the daemon; absent otherwise.
     public var error: String?
+    /// Why the sign-in is `expired` where the daemon expired it for a reason it can say in a code
+    /// (`error` is then absent); absent otherwise.
+    public var expiry: ControlOutput.SignInExpiry?
+    /// With `expiry` `address_changed`, what moved the address of a plugin's server that the
+    /// sign-in was for.
+    public var addressChangedThrough: ControlOutput.AddressChangedThrough?
     /// The run (as `connector_sign_in_started` gives it) of the browser sign-in that waits for its
     /// answer now, whatever the state: a client that reads the library afresh knows to go on
     /// waiting for that run. Absent when none waits.
     public var waitingRun: Int?
 
-    public init(state: ControlOutput.ConnectorSignInState, signedInAt: Int? = nil, error: String? = nil, waitingRun: Int? = nil) {
+    public init(state: ControlOutput.ConnectorSignInState, signedInAt: Int? = nil, error: String? = nil, expiry: ControlOutput.SignInExpiry? = nil, addressChangedThrough: ControlOutput.AddressChangedThrough? = nil, waitingRun: Int? = nil) {
       self.state = state
       self.signedInAt = signedInAt
       self.error = error
+      self.expiry = expiry
+      self.addressChangedThrough = addressChangedThrough
       self.waitingRun = waitingRun
     }
 
@@ -3892,6 +4172,8 @@ extension ControlOutput {
       case state
       case signedInAt = "signed_in_at"
       case error
+      case expiry
+      case addressChangedThrough = "address_changed_through"
       case waitingRun = "waiting_run"
     }
 
@@ -3900,6 +4182,8 @@ extension ControlOutput {
       self.state = try container.decode(ControlOutput.ConnectorSignInState.self, forKey: .state)
       self.signedInAt = try container.decodeIfPresent(Int.self, forKey: .signedInAt)
       self.error = try container.decodeIfPresent(String.self, forKey: .error)
+      self.expiry = try container.decodeIfPresent(ControlOutput.SignInExpiry.self, forKey: .expiry)
+      self.addressChangedThrough = try container.decodeIfPresent(ControlOutput.AddressChangedThrough.self, forKey: .addressChangedThrough)
       self.waitingRun = try container.decodeIfPresent(Int.self, forKey: .waitingRun)
     }
 
@@ -3908,6 +4192,8 @@ extension ControlOutput {
       try container.encode(state, forKey: .state)
       try container.encodeIfPresent(signedInAt, forKey: .signedInAt)
       try container.encodeIfPresent(error, forKey: .error)
+      try container.encodeIfPresent(expiry, forKey: .expiry)
+      try container.encodeIfPresent(addressChangedThrough, forKey: .addressChangedThrough)
       try container.encodeIfPresent(waitingRun, forKey: .waitingRun)
     }
   }
@@ -5989,8 +6275,8 @@ extension ControlOutput {
     /// Whether it is turned on.
     public var enabled: Bool
     public var server: ControlOutput.ConnectorServer
-    /// Its assignment rules, in order. A rule naming a console the document does not carry is left
-    /// out by the export.
+    /// Its assignment rules, in order. The export leaves out of a rule a console the document does
+    /// not carry, and a rule left with no console.
     public var rules: [ControlOutput.DocumentConnectorRule]
 
     public init(name: String, description: String? = nil, enabled: Bool, server: ControlOutput.ConnectorServer, rules: [ControlOutput.DocumentConnectorRule]) {
@@ -6029,38 +6315,38 @@ extension ControlOutput {
   }
 
 
-  /// One assignment rule of a document's connector: `ExtensionRule` with its console named by its
-  /// place in the document's `consoles` rather than by an id.
+  /// One assignment rule of a document's connector: `ExtensionRule` with its consoles named by their
+  /// places in the document's `consoles` rather than by ids.
   public struct DocumentConnectorRule: Codable, Equatable, Sendable {
-    /// The index in `consoles` of the one console whose sessions the rule matches; absent for
-    /// every console.
-    public var console: Int?
+    /// The indices in `consoles` of the consoles whose sessions the rule matches; absent for every
+    /// console.
+    public var consoles: [Int]?
     public var sessionKinds: ControlOutput.ExtensionSessionKinds
     /// The agents whose sessions the rule matches; absent for every agent.
     public var agents: [ControlOutput.Agent]?
 
-    public init(console: Int? = nil, sessionKinds: ControlOutput.ExtensionSessionKinds, agents: [ControlOutput.Agent]? = nil) {
-      self.console = console
+    public init(consoles: [Int]? = nil, sessionKinds: ControlOutput.ExtensionSessionKinds, agents: [ControlOutput.Agent]? = nil) {
+      self.consoles = consoles
       self.sessionKinds = sessionKinds
       self.agents = agents
     }
 
     enum CodingKeys: String, CodingKey {
-      case console
+      case consoles
       case sessionKinds = "session_kinds"
       case agents
     }
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
-      self.console = try container.decodeIfPresent(Int.self, forKey: .console)
+      self.consoles = try container.decodeIfPresent([Int].self, forKey: .consoles)
       self.sessionKinds = try container.decode(ControlOutput.ExtensionSessionKinds.self, forKey: .sessionKinds)
       self.agents = try container.decodeIfPresent([ControlOutput.Agent].self, forKey: .agents)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encodeIfPresent(console, forKey: .console)
+      try container.encodeIfPresent(consoles, forKey: .consoles)
       try container.encode(sessionKinds, forKey: .sessionKinds)
       try container.encodeIfPresent(agents, forKey: .agents)
     }
@@ -6842,6 +7128,16 @@ extension ControlOutput {
     case extensionList(ExtensionList)
     /// The reply to `import_extension`: the package as it was recorded.
     case extensionImported(ExtensionImported)
+    /// The reply to `inspect_extension_source`: what the source holds. `package` is set where the
+    /// source is itself a package (`skills` is then empty); otherwise `skills` lists the skills
+    /// below it, sorted by `path`; both are empty where the source is only a marketplace.
+    /// `marketplace` is true where the source's top holds a plugin marketplace's catalogue, in the
+    /// format of any registered provider, and the source as given is one `add_extension_marketplace`
+    /// takes: a folder, or a git repository at its top (no folder inside it, no reference), never
+    /// an unpacked archive.
+    case extensionSourceInspected(ExtensionSourceInspected)
+    /// The reply to `import_extension_skills`: the packages as recorded, in the order requested.
+    case extensionSkillsImported(ExtensionSkillsImported)
     /// The reply to `create_connector`: the connector as it was recorded.
     case connectorCreated(ConnectorCreated)
     /// The reply to `parse_mcp_json`: every server of the JSON, in its order.
@@ -6877,13 +7173,17 @@ extension ControlOutput {
     /// The reply to `install_marketplace_plugin` and `install_extension_update`: the package as
     /// now recorded.
     case extensionInstalled(ExtensionInstalled)
+    /// The reply to `test_connector`: the outcome of the connection test of the connector
+    /// `extension`, or with `server` of that MCP server of the plugin. The listing carries the same
+    /// result, broadcast as `extension_list` too.
+    case connectorTested(ConnectorTested)
     /// The reply to `check_extension_updates`: each marketplace package whose marketplace offers
     /// another version.
     case extensionUpdatesChecked(ExtensionUpdatesChecked)
     /// The assignment rules of the package `extension`, in order: the reply to
     /// `get_extension_rules` and `set_extension_rules`, and broadcast (with no `id`) whenever a
-    /// package's rules change: a replacement, or a console deletion taking a rule naming that
-    /// console (a package's own deletion is not announced here). `revision` moves on at every such
+    /// package's rules change: a replacement, or a console deletion taking that console out of the
+    /// rules naming it (a rule left with no console is deleted; a package's own deletion is not announced here). `revision` moves on at every such
     /// change: a `set_extension_rules` naming it as its `base_revision` replaces these rules and
     /// no later ones, and of two announcements a client keeps the one with the higher revision.
     /// `max_rules` is the most rules a package has; `set_extension_rules` refuses more.
@@ -7079,6 +7379,8 @@ extension ControlOutput {
       case .orphanedMemoryList: "orphaned_memory_list"
       case .extensionList: "extension_list"
       case .extensionImported: "extension_imported"
+      case .extensionSourceInspected: "extension_source_inspected"
+      case .extensionSkillsImported: "extension_skills_imported"
       case .connectorCreated: "connector_created"
       case .mcpJsonParsed: "mcp_json_parsed"
       case .connectorSignInStarted: "connector_sign_in_started"
@@ -7090,6 +7392,7 @@ extension ControlOutput {
       case .extensionMarketplaceRefreshed: "extension_marketplace_refreshed"
       case .marketplacePluginsListed: "marketplace_plugins_listed"
       case .extensionInstalled: "extension_installed"
+      case .connectorTested: "connector_tested"
       case .extensionUpdatesChecked: "extension_updates_checked"
       case .extensionRules: "extension_rules"
       case .pastedImageSaved: "pasted_image_saved"
@@ -7207,6 +7510,8 @@ extension ControlOutput {
       case "orphaned_memory_list": self = .orphanedMemoryList(try OrphanedMemoryList(from: decoder))
       case "extension_list": self = .extensionList(try ExtensionList(from: decoder))
       case "extension_imported": self = .extensionImported(try ExtensionImported(from: decoder))
+      case "extension_source_inspected": self = .extensionSourceInspected(try ExtensionSourceInspected(from: decoder))
+      case "extension_skills_imported": self = .extensionSkillsImported(try ExtensionSkillsImported(from: decoder))
       case "connector_created": self = .connectorCreated(try ConnectorCreated(from: decoder))
       case "mcp_json_parsed": self = .mcpJsonParsed(try McpJsonParsed(from: decoder))
       case "connector_sign_in_started": self = .connectorSignInStarted(try ConnectorSignInStarted(from: decoder))
@@ -7218,6 +7523,7 @@ extension ControlOutput {
       case "extension_marketplace_refreshed": self = .extensionMarketplaceRefreshed(try ExtensionMarketplaceRefreshed(from: decoder))
       case "marketplace_plugins_listed": self = .marketplacePluginsListed(try MarketplacePluginsListed(from: decoder))
       case "extension_installed": self = .extensionInstalled(try ExtensionInstalled(from: decoder))
+      case "connector_tested": self = .connectorTested(try ConnectorTested(from: decoder))
       case "extension_updates_checked": self = .extensionUpdatesChecked(try ExtensionUpdatesChecked(from: decoder))
       case "extension_rules": self = .extensionRules(try ExtensionRules(from: decoder))
       case "pasted_image_saved": self = .pastedImageSaved(try PastedImageSaved(from: decoder))
@@ -7334,6 +7640,8 @@ extension ControlOutput {
       case .orphanedMemoryList(let value): try value.encode(to: encoder)
       case .extensionList(let value): try value.encode(to: encoder)
       case .extensionImported(let value): try value.encode(to: encoder)
+      case .extensionSourceInspected(let value): try value.encode(to: encoder)
+      case .extensionSkillsImported(let value): try value.encode(to: encoder)
       case .connectorCreated(let value): try value.encode(to: encoder)
       case .mcpJsonParsed(let value): try value.encode(to: encoder)
       case .connectorSignInStarted(let value): try value.encode(to: encoder)
@@ -7345,6 +7653,7 @@ extension ControlOutput {
       case .extensionMarketplaceRefreshed(let value): try value.encode(to: encoder)
       case .marketplacePluginsListed(let value): try value.encode(to: encoder)
       case .extensionInstalled(let value): try value.encode(to: encoder)
+      case .connectorTested(let value): try value.encode(to: encoder)
       case .extensionUpdatesChecked(let value): try value.encode(to: encoder)
       case .extensionRules(let value): try value.encode(to: encoder)
       case .pastedImageSaved(let value): try value.encode(to: encoder)
@@ -10090,6 +10399,87 @@ extension ControlOutput {
       }
     }
 
+    /// The reply to `inspect_extension_source`: what the source holds. `package` is set where the
+    /// source is itself a package (`skills` is then empty); otherwise `skills` lists the skills
+    /// below it, sorted by `path`; both are empty where the source is only a marketplace.
+    /// `marketplace` is true where the source's top holds a plugin marketplace's catalogue, in the
+    /// format of any registered provider, and the source as given is one `add_extension_marketplace`
+    /// takes: a folder, or a git repository at its top (no folder inside it, no reference), never
+    /// an unpacked archive.
+    public struct ExtensionSourceInspected: Codable, Equatable, Sendable {
+      public var id: String?
+      public var package: ControlOutput.InspectedPackage?
+      public var skills: [ControlOutput.InspectedSkill]
+      /// True only where the list is not complete: the search for skills stopped on its budget
+      /// (at most 20,000 entries looked at, or 10 seconds), or the list was cut at 500; `skills`
+      /// is then what was kept, possibly none; absent otherwise. A search that stops on its
+      /// budget is never refused.
+      public var truncated: Bool?
+      public var marketplace: Bool
+
+      public init(id: String? = nil, package: ControlOutput.InspectedPackage? = nil, skills: [ControlOutput.InspectedSkill], truncated: Bool? = nil, marketplace: Bool) {
+        self.id = id
+        self.package = package
+        self.skills = skills
+        self.truncated = truncated
+        self.marketplace = marketplace
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case id
+        case package
+        case skills
+        case truncated
+        case marketplace
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decodeIfPresent(String.self, forKey: .id)
+        self.package = try container.decodeIfPresent(ControlOutput.InspectedPackage.self, forKey: .package)
+        self.skills = try container.decode([ControlOutput.InspectedSkill].self, forKey: .skills)
+        self.truncated = try container.decodeIfPresent(Bool.self, forKey: .truncated)
+        self.marketplace = try container.decode(Bool.self, forKey: .marketplace)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeNullable(id, forKey: .id)
+        try container.encodeIfPresent(package, forKey: .package)
+        try container.encode(skills, forKey: .skills)
+        try container.encodeIfPresent(truncated, forKey: .truncated)
+        try container.encode(marketplace, forKey: .marketplace)
+      }
+    }
+
+    /// The reply to `import_extension_skills`: the packages as recorded, in the order requested.
+    public struct ExtensionSkillsImported: Codable, Equatable, Sendable {
+      public var id: String?
+      public var extensions: [ControlOutput.ExtensionPackage]
+
+      public init(id: String? = nil, extensions: [ControlOutput.ExtensionPackage]) {
+        self.id = id
+        self.extensions = extensions
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case id
+        case extensions
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decodeIfPresent(String.self, forKey: .id)
+        self.extensions = try container.decode([ControlOutput.ExtensionPackage].self, forKey: .extensions)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeNullable(id, forKey: .id)
+        try container.encode(extensions, forKey: .extensions)
+      }
+    }
+
     /// The reply to `create_connector`: the connector as it was recorded.
     public struct ConnectorCreated: Codable, Equatable, Sendable {
       public var id: String?
@@ -10153,14 +10543,17 @@ extension ControlOutput {
     public struct ConnectorSignInStarted: Codable, Equatable, Sendable {
       public var id: String?
       public var `extension`: String
+      /// The plugin's MCP server signed in to, where `sign_in_connector` named one.
+      public var server: String?
       public var authorizationUrl: String
       /// The run of this sign-in, which `connector_sign_in_ended` and the listing's
       /// `waiting_run` name again: what tells it from an earlier or a later run of the connector.
       public var run: Int
 
-      public init(id: String? = nil, `extension`: String, authorizationUrl: String, run: Int) {
+      public init(id: String? = nil, `extension`: String, server: String? = nil, authorizationUrl: String, run: Int) {
         self.id = id
         self.`extension` = `extension`
+        self.server = server
         self.authorizationUrl = authorizationUrl
         self.run = run
       }
@@ -10168,6 +10561,7 @@ extension ControlOutput {
       enum CodingKeys: String, CodingKey {
         case id
         case `extension`
+        case server
         case authorizationUrl = "authorization_url"
         case run
       }
@@ -10176,6 +10570,7 @@ extension ControlOutput {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decodeIfPresent(String.self, forKey: .id)
         self.`extension` = try container.decode(String.self, forKey: .`extension`)
+        self.server = try container.decodeIfPresent(String.self, forKey: .server)
         self.authorizationUrl = try container.decode(String.self, forKey: .authorizationUrl)
         self.run = try container.decode(Int.self, forKey: .run)
       }
@@ -10184,6 +10579,7 @@ extension ControlOutput {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeNullable(id, forKey: .id)
         try container.encode(`extension`, forKey: .`extension`)
+        try container.encodeIfPresent(server, forKey: .server)
         try container.encode(authorizationUrl, forKey: .authorizationUrl)
         try container.encode(run, forKey: .run)
       }
@@ -10197,13 +10593,16 @@ extension ControlOutput {
     /// minutes. Not sent for a sign-in whose connector was deleted.
     public struct ConnectorSignInEnded: Codable, Equatable, Sendable {
       public var `extension`: String
+      /// As `connector_sign_in_started` has it.
+      public var server: String?
       /// The run that ended, as `connector_sign_in_started` gave it.
       public var run: Int
       public var outcome: ControlOutput.ConnectorSignInOutcome
       public var error: String?
 
-      public init(`extension`: String, run: Int, outcome: ControlOutput.ConnectorSignInOutcome, error: String? = nil) {
+      public init(`extension`: String, server: String? = nil, run: Int, outcome: ControlOutput.ConnectorSignInOutcome, error: String? = nil) {
         self.`extension` = `extension`
+        self.server = server
         self.run = run
         self.outcome = outcome
         self.error = error
@@ -10211,6 +10610,7 @@ extension ControlOutput {
 
       enum CodingKeys: String, CodingKey {
         case `extension`
+        case server
         case run
         case outcome
         case error
@@ -10219,6 +10619,7 @@ extension ControlOutput {
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.`extension` = try container.decode(String.self, forKey: .`extension`)
+        self.server = try container.decodeIfPresent(String.self, forKey: .server)
         self.run = try container.decode(Int.self, forKey: .run)
         self.outcome = try container.decode(ControlOutput.ConnectorSignInOutcome.self, forKey: .outcome)
         self.error = try container.decodeIfPresent(String.self, forKey: .error)
@@ -10227,6 +10628,7 @@ extension ControlOutput {
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(`extension`, forKey: .`extension`)
+        try container.encodeIfPresent(server, forKey: .server)
         try container.encode(run, forKey: .run)
         try container.encode(outcome, forKey: .outcome)
         try container.encodeIfPresent(error, forKey: .error)
@@ -10449,6 +10851,46 @@ extension ControlOutput {
       }
     }
 
+    /// The reply to `test_connector`: the outcome of the connection test of the connector
+    /// `extension`, or with `server` of that MCP server of the plugin. The listing carries the same
+    /// result, broadcast as `extension_list` too.
+    public struct ConnectorTested: Codable, Equatable, Sendable {
+      public var id: String?
+      public var `extension`: String
+      public var server: String?
+      public var connection: ControlOutput.ConnectionCheck
+
+      public init(id: String? = nil, `extension`: String, server: String? = nil, connection: ControlOutput.ConnectionCheck) {
+        self.id = id
+        self.`extension` = `extension`
+        self.server = server
+        self.connection = connection
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case id
+        case `extension`
+        case server
+        case connection
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decodeIfPresent(String.self, forKey: .id)
+        self.`extension` = try container.decode(String.self, forKey: .`extension`)
+        self.server = try container.decodeIfPresent(String.self, forKey: .server)
+        self.connection = try container.decode(ControlOutput.ConnectionCheck.self, forKey: .connection)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeNullable(id, forKey: .id)
+        try container.encode(`extension`, forKey: .`extension`)
+        try container.encodeIfPresent(server, forKey: .server)
+        try container.encode(connection, forKey: .connection)
+      }
+    }
+
     /// The reply to `check_extension_updates`: each marketplace package whose marketplace offers
     /// another version.
     public struct ExtensionUpdatesChecked: Codable, Equatable, Sendable {
@@ -10480,8 +10922,8 @@ extension ControlOutput {
 
     /// The assignment rules of the package `extension`, in order: the reply to
     /// `get_extension_rules` and `set_extension_rules`, and broadcast (with no `id`) whenever a
-    /// package's rules change: a replacement, or a console deletion taking a rule naming that
-    /// console (a package's own deletion is not announced here). `revision` moves on at every such
+    /// package's rules change: a replacement, or a console deletion taking that console out of the
+    /// rules naming it (a rule left with no console is deleted; a package's own deletion is not announced here). `revision` moves on at every such
     /// change: a `set_extension_rules` naming it as its `base_revision` replaces these rules and
     /// no later ones, and of two announcements a client keeps the one with the higher revision.
     /// `max_rules` is the most rules a package has; `set_extension_rules` refuses more.
@@ -11916,7 +12358,8 @@ extension ControlOutput {
     /// absent for the package as a whole.
     public var skill: String?
     /// For `set_extension_enabled`, the name of the one MCP server of the plugin it turns on or
-    /// off; absent for the package as a whole and for a skill.
+    /// off; absent for the package as a whole and for a skill. For `update_plugin_server`, the
+    /// server it configures.
     public var server: String?
     /// For `set_extension_enabled`, whether the package, or its skill `skill` or server `server`,
     /// is turned on.
@@ -11939,8 +12382,11 @@ extension ControlOutput {
     /// that would replace the connector's, left out where the call leaves it as it is. A secret
     /// is only ever shown as set or not set: a tool cannot give one a value.
     public var connector: ControlOutput.ConnectorServer?
+    /// For `update_plugin_server`, what the call gives the MCP server `server` of the plugin
+    /// `extension`. A secret is only ever shown as set or not set.
+    public var pluginServer: ControlOutput.PluginServerAsked?
 
-    public init(`extension`: String? = nil, name: String? = nil, kind: ControlOutput.ExtensionKind? = nil, marketplace: String? = nil, marketplaceName: String? = nil, plugin: String? = nil, source: String? = nil, format: ControlOutput.Agent? = nil, autoUpdate: Bool? = nil, skill: String? = nil, server: String? = nil, enabled: Bool? = nil, rules: [ControlOutput.ExtensionRule]? = nil, newName: String? = nil, description: String? = nil, descriptionCleared: Bool? = nil, connector: ControlOutput.ConnectorServer? = nil) {
+    public init(`extension`: String? = nil, name: String? = nil, kind: ControlOutput.ExtensionKind? = nil, marketplace: String? = nil, marketplaceName: String? = nil, plugin: String? = nil, source: String? = nil, format: ControlOutput.Agent? = nil, autoUpdate: Bool? = nil, skill: String? = nil, server: String? = nil, enabled: Bool? = nil, rules: [ControlOutput.ExtensionRule]? = nil, newName: String? = nil, description: String? = nil, descriptionCleared: Bool? = nil, connector: ControlOutput.ConnectorServer? = nil, pluginServer: ControlOutput.PluginServerAsked? = nil) {
       self.`extension` = `extension`
       self.name = name
       self.kind = kind
@@ -11958,6 +12404,7 @@ extension ControlOutput {
       self.description = description
       self.descriptionCleared = descriptionCleared
       self.connector = connector
+      self.pluginServer = pluginServer
     }
 
     enum CodingKeys: String, CodingKey {
@@ -11978,6 +12425,7 @@ extension ControlOutput {
       case description
       case descriptionCleared = "description_cleared"
       case connector
+      case pluginServer = "plugin_server"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -11999,6 +12447,7 @@ extension ControlOutput {
       self.description = try container.decodeIfPresent(String.self, forKey: .description)
       self.descriptionCleared = try container.decodeIfPresent(Bool.self, forKey: .descriptionCleared)
       self.connector = try container.decodeIfPresent(ControlOutput.ConnectorServer.self, forKey: .connector)
+      self.pluginServer = try container.decodeIfPresent(ControlOutput.PluginServerAsked.self, forKey: .pluginServer)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -12020,6 +12469,7 @@ extension ControlOutput {
       try container.encodeIfPresent(description, forKey: .description)
       try container.encodeIfPresent(descriptionCleared, forKey: .descriptionCleared)
       try container.encodeIfPresent(connector, forKey: .connector)
+      try container.encodeIfPresent(pluginServer, forKey: .pluginServer)
     }
   }
 
@@ -12353,7 +12803,8 @@ extension ControlOutput {
     /// The description its manifest states; absent where it states none.
     public var description: String?
     /// The skills the current version holds, recorded when it was stored: a skill package's one
-    /// skill, or those of a plugin's `skills/` directory; empty for a plugin with none.
+    /// skill, or those of a plugin's `skills/` directory and the directories its manifest's `skills`
+    /// names; empty for a plugin with none.
     public var skills: [ControlOutput.ExtensionSkill]
     /// The names of the MCP servers a plugin's current version declares, recorded when it was
     /// stored, sorted; absent for a plugin that declares none, and always for a skill package or
@@ -12397,6 +12848,20 @@ extension ControlOutput {
     /// The sign-in of a connector whose server signs in with OAuth; absent for any other package.
     /// A daemon that predates it never sends it.
     public var connectorSignIn: ControlOutput.ConnectorSignIn?
+    /// The variables a connector's `env` values name that a launch would find missing, which
+    /// leaves it out: the names with no default that the login shell's environment, as last
+    /// captured, does not hold, sorted. Absent where there are none, while nothing was captured
+    /// yet, for any other package and from a daemon that predates it.
+    public var connectorMissingVariables: [String]?
+    /// For a connector: the agents whose own configuration currently takes precedence for this
+    /// server name (see [`ServerOverriddenBy`]); absent where no conflict was confirmed, for any
+    /// other package and from a daemon that predates it.
+    public var overriddenBy: [ControlOutput.ServerOverriddenBy]?
+    /// For a connector: the latest connection test (see [`PluginServer::connection`]).
+    public var connection: ControlOutput.ConnectionCheck?
+    /// For a plugin whose current version declares MCP servers, one entry for each name of
+    /// `servers`, in that order; absent for any other package and from a daemon that predates it.
+    public var pluginServers: [ControlOutput.PluginServer]?
     /// The id of the marketplace a marketplace's package was installed from, while that
     /// marketplace is recorded; absent for any other package, and once the marketplace is
     /// removed, which leaves the package in place but no longer updatable.
@@ -12406,7 +12871,7 @@ extension ControlOutput {
     /// uniquely within its marketplace, so two marketplaces may each hold a package of one name.
     public var marketplaceName: String?
 
-    public init(id: String, kind: ControlOutput.ExtensionKind, origin: ControlOutput.ExtensionOrigin, name: String, description: String? = nil, skills: [ControlOutput.ExtensionSkill], servers: [String]? = nil, version: String? = nil, autoUpdate: Bool, enabled: Bool, disabledSkills: [String]? = nil, disabledServers: [String]? = nil, createdAt: Int, currentVersion: String, versions: [ControlOutput.ExtensionVersion], connector: ControlOutput.ConnectorServer? = nil, connectorRevision: Int? = nil, connectorSignIn: ControlOutput.ConnectorSignIn? = nil, marketplace: String? = nil, marketplaceName: String? = nil) {
+    public init(id: String, kind: ControlOutput.ExtensionKind, origin: ControlOutput.ExtensionOrigin, name: String, description: String? = nil, skills: [ControlOutput.ExtensionSkill], servers: [String]? = nil, version: String? = nil, autoUpdate: Bool, enabled: Bool, disabledSkills: [String]? = nil, disabledServers: [String]? = nil, createdAt: Int, currentVersion: String, versions: [ControlOutput.ExtensionVersion], connector: ControlOutput.ConnectorServer? = nil, connectorRevision: Int? = nil, connectorSignIn: ControlOutput.ConnectorSignIn? = nil, connectorMissingVariables: [String]? = nil, overriddenBy: [ControlOutput.ServerOverriddenBy]? = nil, connection: ControlOutput.ConnectionCheck? = nil, pluginServers: [ControlOutput.PluginServer]? = nil, marketplace: String? = nil, marketplaceName: String? = nil) {
       self.id = id
       self.kind = kind
       self.origin = origin
@@ -12425,6 +12890,10 @@ extension ControlOutput {
       self.connector = connector
       self.connectorRevision = connectorRevision
       self.connectorSignIn = connectorSignIn
+      self.connectorMissingVariables = connectorMissingVariables
+      self.overriddenBy = overriddenBy
+      self.connection = connection
+      self.pluginServers = pluginServers
       self.marketplace = marketplace
       self.marketplaceName = marketplaceName
     }
@@ -12448,6 +12917,10 @@ extension ControlOutput {
       case connector
       case connectorRevision = "connector_revision"
       case connectorSignIn = "connector_sign_in"
+      case connectorMissingVariables = "connector_missing_variables"
+      case overriddenBy = "overridden_by"
+      case connection
+      case pluginServers = "plugin_servers"
       case marketplace
       case marketplaceName = "marketplace_name"
     }
@@ -12472,6 +12945,10 @@ extension ControlOutput {
       self.connector = try container.decodeIfPresent(ControlOutput.ConnectorServer.self, forKey: .connector)
       self.connectorRevision = try container.decodeIfPresent(Int.self, forKey: .connectorRevision)
       self.connectorSignIn = try container.decodeIfPresent(ControlOutput.ConnectorSignIn.self, forKey: .connectorSignIn)
+      self.connectorMissingVariables = try container.decodeIfPresent([String].self, forKey: .connectorMissingVariables)
+      self.overriddenBy = try container.decodeIfPresent([ControlOutput.ServerOverriddenBy].self, forKey: .overriddenBy)
+      self.connection = try container.decodeIfPresent(ControlOutput.ConnectionCheck.self, forKey: .connection)
+      self.pluginServers = try container.decodeIfPresent([ControlOutput.PluginServer].self, forKey: .pluginServers)
       self.marketplace = try container.decodeIfPresent(String.self, forKey: .marketplace)
       self.marketplaceName = try container.decodeIfPresent(String.self, forKey: .marketplaceName)
     }
@@ -12496,6 +12973,10 @@ extension ControlOutput {
       try container.encodeIfPresent(connector, forKey: .connector)
       try container.encodeIfPresent(connectorRevision, forKey: .connectorRevision)
       try container.encodeIfPresent(connectorSignIn, forKey: .connectorSignIn)
+      try container.encodeIfPresent(connectorMissingVariables, forKey: .connectorMissingVariables)
+      try container.encodeIfPresent(overriddenBy, forKey: .overriddenBy)
+      try container.encodeIfPresent(connection, forKey: .connection)
+      try container.encodeIfPresent(pluginServers, forKey: .pluginServers)
       try container.encodeIfPresent(marketplace, forKey: .marketplace)
       try container.encodeIfPresent(marketplaceName, forKey: .marketplaceName)
     }
@@ -12504,38 +12985,39 @@ extension ControlOutput {
 
   /// One assignment rule of a package: the sessions it reaches, in three dimensions.
   public struct ExtensionRule: Codable, Equatable, Sendable {
-    /// The one console whose sessions the rule matches, so that the package stays invisible to
-    /// every other console; absent for every console. The rule goes with the console when it is
-    /// deleted.
-    public var consoleId: String?
+    /// The consoles whose sessions the rule matches, so that the package stays invisible to every
+    /// other console; absent for every console. A list names each console once and is never
+    /// empty. A console is taken out of the rule when it is deleted, and the rule goes with its
+    /// last one.
+    public var consoleIds: [String]?
     /// The kind of session the rule matches.
     public var sessionKinds: ControlOutput.ExtensionSessionKinds
     /// The agents whose sessions the rule matches; absent for every agent. An empty list matches
     /// none.
     public var agents: [ControlOutput.Agent]?
 
-    public init(consoleId: String? = nil, sessionKinds: ControlOutput.ExtensionSessionKinds, agents: [ControlOutput.Agent]? = nil) {
-      self.consoleId = consoleId
+    public init(consoleIds: [String]? = nil, sessionKinds: ControlOutput.ExtensionSessionKinds, agents: [ControlOutput.Agent]? = nil) {
+      self.consoleIds = consoleIds
       self.sessionKinds = sessionKinds
       self.agents = agents
     }
 
     enum CodingKeys: String, CodingKey {
-      case consoleId = "console_id"
+      case consoleIds = "console_ids"
       case sessionKinds = "session_kinds"
       case agents
     }
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
-      self.consoleId = try container.decodeIfPresent(String.self, forKey: .consoleId)
+      self.consoleIds = try container.decodeIfPresent([String].self, forKey: .consoleIds)
       self.sessionKinds = try container.decode(ControlOutput.ExtensionSessionKinds.self, forKey: .sessionKinds)
       self.agents = try container.decodeIfPresent([ControlOutput.Agent].self, forKey: .agents)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encodeIfPresent(consoleId, forKey: .consoleId)
+      try container.encodeIfPresent(consoleIds, forKey: .consoleIds)
       try container.encode(sessionKinds, forKey: .sessionKinds)
       try container.encodeIfPresent(agents, forKey: .agents)
     }
@@ -12580,7 +13062,7 @@ extension ControlOutput {
 
 
   /// One skill a package holds: the skill of a skill package, or one of the skills a plugin keeps in
-  /// its `skills/` directory.
+  /// its `skills/` directory or in a directory its manifest's `skills` names.
   public struct ExtensionSkill: Codable, Equatable, Sendable {
     /// The name its `SKILL.md` states, else its directory's name for a plugin's skill and the
     /// package's for a skill package's.
@@ -14500,6 +14982,42 @@ extension ControlOutput {
   }
 
 
+  /// What a source holds that is a package of its own (`inspect_extension_source`): the package
+  /// `import_extension` would import from it.
+  public struct InspectedPackage: Codable, Equatable, Sendable {
+    public var kind: ControlOutput.ExtensionKind
+    /// The name the package would be imported under.
+    public var name: String
+    public var description: String?
+
+    public init(kind: ControlOutput.ExtensionKind, name: String, description: String? = nil) {
+      self.kind = kind
+      self.name = name
+      self.description = description
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case kind
+      case name
+      case description
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.kind = try container.decode(ControlOutput.ExtensionKind.self, forKey: .kind)
+      self.name = try container.decode(String.self, forKey: .name)
+      self.description = try container.decodeIfPresent(String.self, forKey: .description)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(kind, forKey: .kind)
+      try container.encode(name, forKey: .name)
+      try container.encodeIfPresent(description, forKey: .description)
+    }
+  }
+
+
   public struct InspectedProject: Codable, Equatable, Sendable {
     public var name: String
     /// The path as the document records it.
@@ -14805,6 +15323,43 @@ extension ControlOutput {
       try container.encodeNullable(defaultCloneDir, forKey: .defaultCloneDir)
       try container.encode(foreignDefaultCloneDir, forKey: .foreignDefaultCloneDir)
       try container.encode(currentDefaultCloneDir, forKey: .currentDefaultCloneDir)
+    }
+  }
+
+
+  /// A skill a source holds below its top (`inspect_extension_source`).
+  public struct InspectedSkill: Codable, Equatable, Sendable {
+    /// The skill's folder below the source's top, in the wire form of paths; what
+    /// `import_extension_skills` takes.
+    public var path: String
+    /// The name the skill would be imported under: its `SKILL.md`'s, else its folder's name.
+    public var name: String
+    public var description: String?
+
+    public init(path: String, name: String, description: String? = nil) {
+      self.path = path
+      self.name = name
+      self.description = description
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case path
+      case name
+      case description
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.path = try container.decode(String.self, forKey: .path)
+      self.name = try container.decode(String.self, forKey: .name)
+      self.description = try container.decodeIfPresent(String.self, forKey: .description)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(path, forKey: .path)
+      try container.encode(name, forKey: .name)
+      try container.encodeIfPresent(description, forKey: .description)
     }
   }
 
@@ -15396,8 +15951,9 @@ extension ControlOutput {
     /// The name the catalogue gives it, which the installed package takes.
     public var name: String
     public var description: String?
-    /// The version the catalogue states, else the one the plugin's own manifest states where the
-    /// plugin lies in the marketplace's folder; absent where neither is known without fetching it.
+    /// The version the plugin's own manifest states where the plugin lies in the marketplace's
+    /// folder, else the one the catalogue states; for an entry that is the plugin's manifest
+    /// (`"strict": false`) only the catalogue's. Absent where neither is known without fetching it.
     public var version: String?
     /// Whether Octoboard can install it: its source is a path inside the marketplace, a GitHub
     /// repository or a git URL (an npm package, say, is not).
@@ -16998,6 +17554,231 @@ extension ControlOutput {
   }
 
 
+  /// One MCP server of a plugin as the library lists it: its definition, which is the plugin's, and
+  /// what the user gave it.
+  public struct PluginServer: Codable, Equatable, Sendable {
+    public var name: String
+    /// The server as the current version's files declare it: no `cwd` and no `oauth`, the plugin's
+    /// root put in for a `${..._PLUGIN_ROOT}` reference, and each value of `env` or `headers` an
+    /// `env` value, since a launch expands its references. Absent where it could not be read.
+    public var definition: ControlOutput.ConnectorServer?
+    /// The variables the definition names whose name an environment variable can have, sorted by
+    /// name: the only ones that can be given a value. Absent where it names none.
+    public var namedVariables: [ControlOutput.PluginServerVariable]?
+    /// The values given to variables, `plain` or `secret`; absent for none.
+    public var variables: [String: ControlOutput.ConnectorValue]?
+    /// The values given to a local server's environment variables; absent for none.
+    public var env: [String: ControlOutput.ConnectorValue]?
+    /// The values given to a remote server's request headers; absent for none.
+    public var headers: [String: ControlOutput.ConnectorValue]?
+    /// Present where Octoboard signs in to the server.
+    public var oauth: ControlOutput.ConnectorOAuth?
+    /// The sign-in, present with `oauth`.
+    public var signIn: ControlOutput.ConnectorSignIn?
+    /// How many times `update_plugin_server` changed it, from 0; a client names the one it read as
+    /// the `base_revision` of its next `update_plugin_server`.
+    public var revision: Int
+    /// The variables a launch would find missing, which leaves the server out: the names no value
+    /// given, the login shell's environment as last captured, nor a default fills, sorted. Absent
+    /// where there are none, and while nothing was captured yet.
+    public var missingVariables: [String]?
+    /// The agents whose own configuration currently takes precedence for this server name:
+    /// see [`ServerOverriddenBy`]. Absent where no conflict was confirmed.
+    public var overriddenBy: [ControlOutput.ServerOverriddenBy]?
+    /// The latest connection test of the server (`test_connector`), kept in the daemon's memory
+    /// only; absent until one ran since the daemon started.
+    public var connection: ControlOutput.ConnectionCheck?
+
+    public init(name: String, definition: ControlOutput.ConnectorServer? = nil, namedVariables: [ControlOutput.PluginServerVariable]? = nil, variables: [String: ControlOutput.ConnectorValue]? = nil, env: [String: ControlOutput.ConnectorValue]? = nil, headers: [String: ControlOutput.ConnectorValue]? = nil, oauth: ControlOutput.ConnectorOAuth? = nil, signIn: ControlOutput.ConnectorSignIn? = nil, revision: Int, missingVariables: [String]? = nil, overriddenBy: [ControlOutput.ServerOverriddenBy]? = nil, connection: ControlOutput.ConnectionCheck? = nil) {
+      self.name = name
+      self.definition = definition
+      self.namedVariables = namedVariables
+      self.variables = variables
+      self.env = env
+      self.headers = headers
+      self.oauth = oauth
+      self.signIn = signIn
+      self.revision = revision
+      self.missingVariables = missingVariables
+      self.overriddenBy = overriddenBy
+      self.connection = connection
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case name
+      case definition
+      case namedVariables = "named_variables"
+      case variables
+      case env
+      case headers
+      case oauth
+      case signIn = "sign_in"
+      case revision
+      case missingVariables = "missing_variables"
+      case overriddenBy = "overridden_by"
+      case connection
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.name = try container.decode(String.self, forKey: .name)
+      self.definition = try container.decodeIfPresent(ControlOutput.ConnectorServer.self, forKey: .definition)
+      self.namedVariables = try container.decodeIfPresent([ControlOutput.PluginServerVariable].self, forKey: .namedVariables)
+      self.variables = try container.decodeIfPresent([String: ControlOutput.ConnectorValue].self, forKey: .variables)
+      self.env = try container.decodeIfPresent([String: ControlOutput.ConnectorValue].self, forKey: .env)
+      self.headers = try container.decodeIfPresent([String: ControlOutput.ConnectorValue].self, forKey: .headers)
+      self.oauth = try container.decodeIfPresent(ControlOutput.ConnectorOAuth.self, forKey: .oauth)
+      self.signIn = try container.decodeIfPresent(ControlOutput.ConnectorSignIn.self, forKey: .signIn)
+      self.revision = try container.decode(Int.self, forKey: .revision)
+      self.missingVariables = try container.decodeIfPresent([String].self, forKey: .missingVariables)
+      self.overriddenBy = try container.decodeIfPresent([ControlOutput.ServerOverriddenBy].self, forKey: .overriddenBy)
+      self.connection = try container.decodeIfPresent(ControlOutput.ConnectionCheck.self, forKey: .connection)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(name, forKey: .name)
+      try container.encodeIfPresent(definition, forKey: .definition)
+      try container.encodeIfPresent(namedVariables, forKey: .namedVariables)
+      try container.encodeIfPresent(variables, forKey: .variables)
+      try container.encodeIfPresent(env, forKey: .env)
+      try container.encodeIfPresent(headers, forKey: .headers)
+      try container.encodeIfPresent(oauth, forKey: .oauth)
+      try container.encodeIfPresent(signIn, forKey: .signIn)
+      try container.encode(revision, forKey: .revision)
+      try container.encodeIfPresent(missingVariables, forKey: .missingVariables)
+      try container.encodeIfPresent(overriddenBy, forKey: .overriddenBy)
+      try container.encodeIfPresent(connection, forKey: .connection)
+    }
+  }
+
+
+  /// What `update_plugin_server` would give a plugin's MCP server, each part left out where the call
+  /// does not change it.
+  public struct PluginServerAsked: Codable, Equatable, Sendable {
+    /// The values that would replace those given to variables; empty where every one is taken
+    /// back.
+    public var variables: [String: ControlOutput.ConnectorValue]?
+    /// As `variables`, for environment variables.
+    public var env: [String: ControlOutput.ConnectorValue]?
+    /// As `variables`, for request headers.
+    public var headers: [String: ControlOutput.ConnectorValue]?
+    /// The sign-in Octoboard would be given.
+    public var oauth: ControlOutput.ConnectorOAuth?
+    /// `true` where the call leaves signing in to the agent.
+    public var oauthOff: Bool?
+
+    public init(variables: [String: ControlOutput.ConnectorValue]? = nil, env: [String: ControlOutput.ConnectorValue]? = nil, headers: [String: ControlOutput.ConnectorValue]? = nil, oauth: ControlOutput.ConnectorOAuth? = nil, oauthOff: Bool? = nil) {
+      self.variables = variables
+      self.env = env
+      self.headers = headers
+      self.oauth = oauth
+      self.oauthOff = oauthOff
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case variables
+      case env
+      case headers
+      case oauth
+      case oauthOff = "oauth_off"
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.variables = try container.decodeIfPresent([String: ControlOutput.ConnectorValue].self, forKey: .variables)
+      self.env = try container.decodeIfPresent([String: ControlOutput.ConnectorValue].self, forKey: .env)
+      self.headers = try container.decodeIfPresent([String: ControlOutput.ConnectorValue].self, forKey: .headers)
+      self.oauth = try container.decodeIfPresent(ControlOutput.ConnectorOAuth.self, forKey: .oauth)
+      self.oauthOff = try container.decodeIfPresent(Bool.self, forKey: .oauthOff)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encodeIfPresent(variables, forKey: .variables)
+      try container.encodeIfPresent(env, forKey: .env)
+      try container.encodeIfPresent(headers, forKey: .headers)
+      try container.encodeIfPresent(oauth, forKey: .oauth)
+      try container.encodeIfPresent(oauthOff, forKey: .oauthOff)
+    }
+  }
+
+
+  /// Where a plugin's MCP server's definition names a variable. A later place may be added; a client
+  /// passes over one it does not know.
+  public enum PluginServerPlace: RawRepresentable, Codable, Hashable, Sendable {
+    case command
+    case args
+    case url
+    case env
+    case headers
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "command": self = .command
+      case "args": self = .args
+      case "url": self = .url
+      case "env": self = .env
+      case "headers": self = .headers
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .command: "command"
+      case .args: "args"
+      case .url: "url"
+      case .env: "env"
+      case .headers: "headers"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
+    }
+  }
+
+
+  /// A variable (`${NAME}` or `${NAME:-default}`) a plugin's MCP server's definition names, which
+  /// can be given a value.
+  public struct PluginServerVariable: Codable, Equatable, Sendable {
+    public var name: String
+    /// The places the definition names it in, in the order of [`PluginServerPlace`].
+    public var places: [ControlOutput.PluginServerPlace]
+
+    public init(name: String, places: [ControlOutput.PluginServerPlace]) {
+      self.name = name
+      self.places = places
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case name
+      case places
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.name = try container.decode(String.self, forKey: .name)
+      self.places = try container.decode([ControlOutput.PluginServerPlace].self, forKey: .places)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(name, forKey: .name)
+      try container.encode(places, forKey: .places)
+    }
+  }
+
+
   /// How many trees there are under one project, or for one console session, and the memory their
   /// processes use, in the count of every project's and console session's trees. It names a project
   /// or a console session, never both.
@@ -17008,7 +17789,8 @@ extension ControlOutput {
     public var sessionId: String?
     /// How many trees, at least one.
     public var trees: Int
-    /// The resident memory of every process in those trees, summed.
+    /// The memory every process in those trees takes from the system (its footprint, see "Process
+    /// trees" in PROTOCOL.md), summed.
     public var memoryBytes: Int
 
     public init(projectId: String? = nil, sessionId: String? = nil, trees: Int, memoryBytes: Int) {
@@ -17061,7 +17843,8 @@ extension ControlOutput {
     /// When the top process started, in milliseconds since the Unix epoch.
     public var startedAt: Int
     public var processCount: Int
-    /// The resident memory of every process in the tree, summed.
+    /// The memory every process in the tree takes from the system (its footprint, see "Process
+    /// trees" in PROTOCOL.md), summed.
     public var memoryBytes: Int
     /// The TCP ports the tree's processes listen on, sorted.
     public var ports: [Int]
@@ -19720,6 +20503,85 @@ extension ControlOutput {
   }
 
 
+  /// An agent whose current MCP configuration would take precedence over an offered library server
+  /// of the same name. The listing rechecks the configuration used for the last launch of each
+  /// agent, account and project.
+  public struct ServerOverriddenBy: Codable, Equatable, Sendable {
+    public var agent: ControlOutput.Agent
+    /// The id of the account the launch ran under; absent for the agent's default account.
+    public var account: String?
+    public var source: ControlOutput.ServerOverrideSource
+    /// The id of the project the launch was for, where the source is the project's own
+    /// configuration; absent otherwise.
+    public var project: String?
+
+    public init(agent: ControlOutput.Agent, account: String? = nil, source: ControlOutput.ServerOverrideSource, project: String? = nil) {
+      self.agent = agent
+      self.account = account
+      self.source = source
+      self.project = project
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case agent
+      case account
+      case source
+      case project
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.agent = try container.decode(ControlOutput.Agent.self, forKey: .agent)
+      self.account = try container.decodeIfPresent(String.self, forKey: .account)
+      self.source = try container.decode(ControlOutput.ServerOverrideSource.self, forKey: .source)
+      self.project = try container.decodeIfPresent(String.self, forKey: .project)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(agent, forKey: .agent)
+      try container.encodeIfPresent(account, forKey: .account)
+      try container.encode(source, forKey: .source)
+      try container.encodeIfPresent(project, forKey: .project)
+    }
+  }
+
+
+  /// Where an agent's own definition of an MCP server comes from, which the agent keeps in place of
+  /// a library server of the same name.
+  public enum ServerOverrideSource: RawRepresentable, Codable, Hashable, Sendable {
+    case accountConfig
+    case projectConfig
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "account_config": self = .accountConfig
+      case "project_config": self = .projectConfig
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .accountConfig: "account_config"
+      case .projectConfig: "project_config"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
+    }
+  }
+
+
   public struct Session: Codable, Equatable, Sendable {
     public var id: String
     public var agent: ControlOutput.Agent
@@ -19868,9 +20730,15 @@ extension ControlOutput {
     /// `set_session_send_mode` changes it.
     public var sendMode: ControlOutput.SendMode
     public var startedAt: Int
+    /// When the session's stored `status` last changed to a different value (milliseconds since the
+    /// Unix epoch); `started_at` for a session just created. A write that keeps the status leaves it alone.
+    /// What a client orders sessions of one status by: the one that reached it first comes first.
+    ///
+    /// Not sent by a daemon released in this generation (0.2.0-beta.2, 0.2.0-beta.3, 0.2.0-beta.4, 0.2.0, 0.2.1): nil from it.
+    public var statusChangedAt: Int?
     public var endedAt: Int?
 
-    public init(id: String, agent: ControlOutput.Agent, agentSessionId: String? = nil, consoleId: String, projectId: String? = nil, hostId: String, kind: ControlOutput.SessionKind, role: ControlOutput.Role, origin: ControlOutput.Origin, title: String, terminalTitle: String? = nil, context: ControlOutput.SessionContext? = nil, observedModel: String? = nil, observedEffort: String? = nil, defaultEffort: String? = nil, status: ControlOutput.SessionStatus, backgroundTasks: [ControlOutput.BackgroundTask]? = nil, switchingAccount: Bool? = nil, atUsageLimit: Bool? = nil, paused: Bool? = nil, promptOnLaunch: Bool? = nil, screenInexact: Bool? = nil, holderLink: ControlOutput.HolderLink? = nil, interaction: ControlOutput.PendingInteraction? = nil, standingNotices: [ControlOutput.StandingNotice]? = nil, hasConversation: Bool, boundTo: String? = nil, colour: ControlOutput.ConsoleSessionColour? = nil, ordinal: Int? = nil, accountId: String? = nil, configDir: String? = nil, model: Tristate<String> = .absent, effort: Tristate<String> = .absent, compatibility: [String: Bool], pinned: Bool, locked: Bool, sendMode: ControlOutput.SendMode, startedAt: Int, endedAt: Int? = nil) {
+    public init(id: String, agent: ControlOutput.Agent, agentSessionId: String? = nil, consoleId: String, projectId: String? = nil, hostId: String, kind: ControlOutput.SessionKind, role: ControlOutput.Role, origin: ControlOutput.Origin, title: String, terminalTitle: String? = nil, context: ControlOutput.SessionContext? = nil, observedModel: String? = nil, observedEffort: String? = nil, defaultEffort: String? = nil, status: ControlOutput.SessionStatus, backgroundTasks: [ControlOutput.BackgroundTask]? = nil, switchingAccount: Bool? = nil, atUsageLimit: Bool? = nil, paused: Bool? = nil, promptOnLaunch: Bool? = nil, screenInexact: Bool? = nil, holderLink: ControlOutput.HolderLink? = nil, interaction: ControlOutput.PendingInteraction? = nil, standingNotices: [ControlOutput.StandingNotice]? = nil, hasConversation: Bool, boundTo: String? = nil, colour: ControlOutput.ConsoleSessionColour? = nil, ordinal: Int? = nil, accountId: String? = nil, configDir: String? = nil, model: Tristate<String> = .absent, effort: Tristate<String> = .absent, compatibility: [String: Bool], pinned: Bool, locked: Bool, sendMode: ControlOutput.SendMode, startedAt: Int, statusChangedAt: Int? = nil, endedAt: Int? = nil) {
       self.id = id
       self.agent = agent
       self.agentSessionId = agentSessionId
@@ -19909,6 +20777,7 @@ extension ControlOutput {
       self.locked = locked
       self.sendMode = sendMode
       self.startedAt = startedAt
+      self.statusChangedAt = statusChangedAt
       self.endedAt = endedAt
     }
 
@@ -19951,6 +20820,7 @@ extension ControlOutput {
       case locked
       case sendMode = "send_mode"
       case startedAt = "started_at"
+      case statusChangedAt = "status_changed_at"
       case endedAt = "ended_at"
     }
 
@@ -19994,6 +20864,7 @@ extension ControlOutput {
       self.locked = try container.decode(Bool.self, forKey: .locked)
       self.sendMode = try container.decode(ControlOutput.SendMode.self, forKey: .sendMode)
       self.startedAt = try container.decode(Int.self, forKey: .startedAt)
+      self.statusChangedAt = try container.decodeIfPresent(Int.self, forKey: .statusChangedAt)
       self.endedAt = try container.decodeIfPresent(Int.self, forKey: .endedAt)
     }
 
@@ -20037,6 +20908,7 @@ extension ControlOutput {
       try container.encode(locked, forKey: .locked)
       try container.encode(sendMode, forKey: .sendMode)
       try container.encode(startedAt, forKey: .startedAt)
+      try container.encodeIfPresent(statusChangedAt, forKey: .statusChangedAt)
       try container.encodeNullable(endedAt, forKey: .endedAt)
     }
   }
@@ -20414,6 +21286,7 @@ extension ControlOutput {
     case setExtensionRules
     case createConnector
     case updateConnector
+    case updatePluginServer
     /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
     case unrecognized(String)
 
@@ -20442,6 +21315,7 @@ extension ControlOutput {
       case "set_extension_rules": self = .setExtensionRules
       case "create_connector": self = .createConnector
       case "update_connector": self = .updateConnector
+      case "update_plugin_server": self = .updatePluginServer
       default: self = .unrecognized(rawValue)
       }
     }
@@ -20471,6 +21345,7 @@ extension ControlOutput {
       case .setExtensionRules: "set_extension_rules"
       case .createConnector: "create_connector"
       case .updateConnector: "update_connector"
+      case .updatePluginServer: "update_plugin_server"
       case .unrecognized(let value): value
       }
     }
@@ -21741,6 +22616,37 @@ extension ControlOutput {
         try container.encodeNullable(file, forKey: .file)
         try container.encodeNullable(lines, forKey: .lines)
       }
+    }
+  }
+
+
+  /// Why the daemon expired a sign-in by itself.
+  public enum SignInExpiry: RawRepresentable, Codable, Hashable, Sendable {
+    case addressChanged
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "address_changed": self = .addressChanged
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .addressChanged: "address_changed"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
     }
   }
 

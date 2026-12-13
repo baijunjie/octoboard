@@ -85,7 +85,7 @@ private struct PackageRow: View {
         .accessibilityHint(Text(verbatim: l.shared("settings.extensions.files.openLabel", l.isolated(row.name))))
         toggle
         if row.pluginSkill == nil {
-          PackageMenu(client: client, library: library, pkg: pkg, open: open)
+          PackageMenu(pkg: pkg, open: open)
         }
       }
       if row.pluginSkill == nil, pkg.kind == .plugin, let servers = pkg.servers, !servers.isEmpty {
@@ -150,15 +150,11 @@ private struct PackageRow: View {
   }
 }
 
-/// The menu of a standalone skill or a plugin: Rules, Update (unavailable while it runs), Versions and Delete, as the
-/// package allows them.
+/// The menu of a standalone skill or a plugin: Rules, Versions and Delete, as the package allows them.
 private struct PackageMenu: View {
-  let client: DeviceClient
-  let library: ExtensionLibrary
   var pkg: ControlOutput.ExtensionPackage
   var open: (ExtensionSheet) -> Void
   @Environment(\.localizer) private var l
-  @Environment(\.toasts) private var toasts
 
   var body: some View {
     Menu {
@@ -170,13 +166,6 @@ private struct PackageMenu: View {
           } label: {
             Label(l.shared("settings.extensions.rules.button"), systemImage: "pencil")
           }
-        case .update:
-          Button {
-            Task { await ExtensionUpdate.run(pkg, library: library, client: client, l, toasts: toasts) }
-          } label: {
-            Label(l.shared("settings.extensions.update.button"), systemImage: "arrow.triangle.2.circlepath")
-          }
-          .disabled(library.updating.contains(pkg.id))
         case .versions:
           Button {
             open(.versions(pkg.id))
@@ -201,8 +190,8 @@ private struct PackageMenu: View {
   }
 }
 
-/// The MCP servers a plugin declares, under the label, each by its name with a switch of its own that shows off and
-/// cannot be changed while the plugin is off.
+/// The MCP servers a plugin declares, under their count, each by its name with a switch of its own that shows off
+/// and cannot be changed while the plugin is off.
 private struct PluginServers: View {
   let client: DeviceClient
   var pkg: ControlOutput.ExtensionPackage
@@ -211,7 +200,8 @@ private struct PluginServers: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text(verbatim: l.shared("settings.extensions.plugin.servers")).font(.footnote).foregroundStyle(.secondary)
+      Text(verbatim: l.shared("settings.extensions.plugin.servers", servers.count))
+        .font(.footnote).foregroundStyle(.secondary)
       ForEach(servers, id: \.self) { server in
         Toggle(
           isOn: Binding(

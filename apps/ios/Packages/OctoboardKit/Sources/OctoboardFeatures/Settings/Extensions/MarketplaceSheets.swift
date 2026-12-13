@@ -36,8 +36,8 @@ struct ImportExtensionSheet: View {
             if attempted, missing { FormError(text: l.shared("settings.extensions.import.pathRequired")) }
             Text(
               verbatim: l.shared(
-                "settings.extensions.import.pathDescription", l.isolated("SKILL.md"), l.isolated("plugin.json"),
-                l.isolated(l.shared("common.browse"))))
+                "settings.extensions.import.pathDescription", l.isolated("owner/repo"), l.isolated("SKILL.md"),
+                l.isolated("plugin.json")))
           }
         }
       }

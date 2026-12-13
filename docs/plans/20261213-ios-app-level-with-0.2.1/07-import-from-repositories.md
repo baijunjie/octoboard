@@ -16,6 +16,13 @@
 - [ ] Below daemon version 0.2.1 (from `hello`), Import keeps the one-step path import.
 - [ ] Add marketplace's source field and its Choose a folder follow the desktop's.
 
+## Handoff
+
+- The Import sheet's Source description (`settings.extensions.import.pathDescription`) already names a GitHub
+  repository and a git URL, as the desktop's does, while the sheet still sends the source with `import_extension`; a
+  daemon below 0.2.1 refuses a repository there. Below that version the one-step path import should not offer
+  repositories in its description.
+
 ## Notes for the developer
 
 - **Reusable capabilities**: the marketplace and import sheets, the daemon directory browser, and the feature checks

@@ -30,8 +30,6 @@ public struct LaunchChoiceInput: Sendable {
   public var exclude: String?
   /// An agent and account the dialog settles itself, standing in for the pickers' while it may be picked.
   public var forced: AccountChoice?
-  /// Whether a used-up account may not be picked (a handoff moves a conversation onto the account).
-  public var refuseUsedUp: Bool
   /// Whether an account last read as not logged in may be picked (a session the user opens, which the daemon opens on
   /// such an account and tells of the reading, `account_sign_in_unconfirmed`): the choice then warns
   /// (`LaunchChoice.signInWarning`) in place of refusing.
@@ -43,7 +41,7 @@ public struct LaunchChoiceInput: Sendable {
   public init(
     console: ControlOutput.Console, project: ControlOutput.Project?, projectSession: Bool? = nil,
     exclude: String? = nil,
-    forced: AccountChoice? = nil, refuseUsedUp: Bool = false, allowSignedOut: Bool = false, context: LaunchContext,
+    forced: AccountChoice? = nil, allowSignedOut: Bool = false, context: LaunchContext,
     defaultName: String
   ) {
     self.console = console
@@ -51,7 +49,6 @@ public struct LaunchChoiceInput: Sendable {
     self.projectSession = projectSession ?? (project != nil)
     self.exclude = exclude
     self.forced = forced
-    self.refuseUsedUp = refuseUsedUp
     self.allowSignedOut = allowSignedOut
     self.context = context
     self.defaultName = defaultName
@@ -64,7 +61,6 @@ public enum AccountProblem: Equatable, Sendable {
   /// Not logged in: the agent and account (nil for the default one) say how to log it in where its provider has no
   /// login flow.
   case signedOut(name: String, agent: String, account: String?)
-  case usedUp(name: String, window: ControlOutput.QuotaWindow, agent: String)
   case changingSharing(name: String)
 }
 
@@ -151,8 +147,6 @@ public enum LaunchChoices {
         problem = .disabled(name: chosen.name)
       } else if chosen.signedOut && !input.allowSignedOut {
         problem = .signedOut(name: chosen.name, agent: choice.agent, account: chosen.account)
-      } else if input.refuseUsedUp, let window = chosen.exhaustedBy {
-        problem = .usedUp(name: chosen.name, window: window, agent: choice.agent)
       } else if chosen.changingSharing {
         problem = .changingSharing(name: chosen.name)
       }

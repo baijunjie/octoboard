@@ -95,8 +95,6 @@ public enum RequestForms {
         field = .account(.disabled(name: chosen.name))
       } else if block == .signedOut {
         field = .account(.signedOut(name: chosen.name, agent: session.agent, account: chosen.account))
-      } else if let window = chosen.exhaustedBy {
-        field = .account(.usedUp(name: chosen.name, window: window, agent: session.agent))
       } else if sharing {
         field = .account(.changingSharing(name: chosen.name))
       }
@@ -105,7 +103,7 @@ public enum RequestForms {
     }
     let held = !turnedOff && (block == .switching || block == .ownSharingChange) ? block : nil
     let unavailable =
-      starting || chosen == nil || chosen?.current == true || chosen?.exhaustedBy != nil || block != nil || turnedOff
+      starting || chosen == nil || chosen?.current == true || block != nil || turnedOff
     return SwitchCheck(field: field, hold: held, sessionStarting: starting, unavailable: unavailable)
   }
 

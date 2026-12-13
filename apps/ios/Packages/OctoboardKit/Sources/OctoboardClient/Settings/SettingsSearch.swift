@@ -30,12 +30,6 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
     }
   }
 
-  /// The section's name in Settings' list of sections and as its screen's title, where the Skills, plugins and
-  /// connectors section is named by a shorter one.
-  public var listLabel: SettingsText {
-    self == .extensions ? .shared("settings.section.extensions.menu") : label
-  }
-
   /// Whether the section is listed for a daemon in `context`: Updates only where the daemon updates itself.
   public func isListed(_ context: SettingsSearchContext) -> Bool {
     switch self {

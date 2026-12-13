@@ -95,20 +95,6 @@ extension Localizer {
   }
 
   @MainActor
-  /// The sentence saying an account cannot be used for now because a window is used up.
-  func usedUpSentence(
-    account: String, window: ControlOutput.QuotaWindow, agent: String, store: DeviceStore, now: Int
-  ) -> String {
-    let provider = store.provider(agent)
-    let windows = store.accountQuotas.first { $0.agent == agent && $0.windows.contains(window) }?.windows ?? [window]
-    let phrase = windowPhrase(window, provider: provider, windows: windows)
-    if let resets = resets(window, now: now) {
-      return shared("quota.accountUsedUp.resets", isolated(account), phrase, resets)
-    }
-    return shared("quota.accountUsedUp", isolated(account), phrase)
-  }
-
-  @MainActor
   /// Why the chosen account cannot run a session, as the error text under the account field.
   func problem(_ problem: AccountProblem, store: DeviceStore, now: Int) -> String {
     switch problem {
@@ -117,8 +103,6 @@ extension Localizer {
       signedOut(
         name: name, store: store, agent: agent, account: account, otherwise: "accountChoice.signedOut.description")
     case .changingSharing(let name): shared("accountChoice.sharingChange.description", isolated(name))
-    case .usedUp(let name, let window, let agent):
-      usedUpSentence(account: name, window: window, agent: agent, store: store, now: now)
     }
   }
 }

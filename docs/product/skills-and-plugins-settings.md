@@ -479,7 +479,8 @@ and does everything above, following the library as broadcast, with these differ
 - **Every dialog is a sheet over Settings**, with Close, or Cancel and its action, in its toolbar. The Files dialog is
   the list of files, each opening its content on a screen of its own, and the picked file is opened as the list loads;
   a text file is shown as code, a recognised image as an image that zooms, anything else as a file that cannot be
-  shown with its size. The Rules dialog's choices are menus, a rule's chosen agents a list of rows checked when chosen.
+  shown with its size. The Rules dialog's choices are menus, a rule's chosen consoles and chosen agents each a list of
+  rows checked when chosen.
   The Support by agent dialog is a group per agent, its badges one per row, then the legend. The connector editor's
   fields are rows of its groups, each variable or header a group of its own with Remove; a problem is said under its
   field from a pressed Create or Save on. The Import MCP JSON dialog's servers are rows checked when chosen, and

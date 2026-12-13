@@ -142,13 +142,11 @@ import Testing
         == ["keep_awake"])
   }
 
-  @Test func theExtensionsSectionSitsBetweenMemoryAndGitListedByTheShorterNameAndFoundByItsTabs() throws {
+  @Test func theExtensionsSectionSitsBetweenMemoryAndGitAndIsFoundByItsTabs() throws {
     let all = SettingsSection.allCases
     let memory = try #require(all.firstIndex(of: .memory))
     #expect(all[memory + 1] == .extensions && all[memory + 2] == .git)
     #expect(SettingsSection.extensions.label == .shared("settings.section.extensions"))
-    #expect(SettingsSection.extensions.listLabel == .shared("settings.section.extensions.menu"))
-    #expect(SettingsSection.memory.listLabel == SettingsSection.memory.label)
     #expect(SettingsSection.extensions.isListed(context))
     let found = SettingsSearch.matches(
       ["settings.extensions.tab.connectors"], context: context, locale: Locale(identifier: "en"), text: text)

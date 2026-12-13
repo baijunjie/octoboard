@@ -4,7 +4,7 @@
 > Completion criteria: every item below has been checked against a daemon built from `main` (in the Simulator or on a
 > device), and any defect found has been fixed.
 
-- [ ] The app connects to a daemon built from `main` (protocol generation 6).
+- [ ] The app connects to a daemon built from `main` (protocol generation 7).
 - [ ] Sending a message, a slash command, images and files, and every queue action (edit, reorder, send now, withdraw,
       each message's mode) work against that daemon, the messages going out as segments.
 - [ ] A message written with mentions, images and files among its text goes out as segments in that order, shows its

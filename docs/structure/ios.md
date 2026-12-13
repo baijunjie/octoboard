@@ -151,17 +151,21 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   `apps/desktop/scripts/release-desktop.mjs`) copies its output schemas and `release.json` into `protocol-baseline/` and
   empties `later/`; each later release of the generation copies its own under `later/<version>/`,
   `scripts/protocol-bindings.test.mjs` holding each to its directory's version, to the baseline's generation and to no
-  later than the latest release. The baseline is now the first release of generation 6, 0.2.0-beta.1, which sends every
-  field the schema requires, so no field is optional for that reason and `later/` is empty; the first field a later
-  release adds and requires comes back as an optional, which the app reads with the meaning a released daemon had, only
-  through `OctoboardClient/ReleasedDaemonDefaults.swift` (one extension per type). What stays there is the notification
-  switches of settings not yet received (`Optional<ControlOutput.Settings>` reads `notify_session_waiting` and
+  later than the latest release. The baseline is now the first release of generation 7, 0.2.0-beta.2, with 0.2.0-beta.3,
+  0.2.0-beta.4, 0.2.0 and 0.2.1 under `later/`. A field one of them does not send comes back as an optional, which the
+  app reads with the meaning a released daemon had, only through `OctoboardClient/ReleasedDaemonDefaults.swift` (one
+  extension per type): a session's `status_changed_at`, which none of them sends, is read as 0 (`statusEnteredAt`), as
+  the desktop's `status_changed_at ?? 0` reads it.
+  Also there are the notification switches of settings not yet received (`Optional<ControlOutput.Settings>` reads `notify_session_waiting` and
   `notify_scheduled_task_failed` as on and the other two as off, as a daemon that sends none notified). An absent
   `message_queues` in a snapshot is a daemon without the composer queue (`DeviceStore.queueOffered`), whose composer
   keeps `send_message`. A feature a daemon of the generation lacks is offered through an `offers…` accessor beside that
   extension, which `DeviceStore` names, where the daemon would take its requests and drop the fields it does not know;
   none is needed now; `host.export_projects`, a capability flag the daemon sets, is read where the export screen offers
-  its choice of projects. `ReleasedDaemonTests` decodes a first-release snapshot and holds the rest.
+  its choice of projects. `ReleasedDaemonTests` decodes a first-release snapshot and holds the rest. For now, a
+  session's request to change a plugin's MCP server (`update_plugin_server`) is not offered, as an unknown request is
+  not, and the daemon's own timeout ends the call (transitional, TODO:
+  `docs/plans/20261213-ios-app-level-with-0.2.1/06-connectors-status-and-plugin-servers.md`).
 - The support they are built on (`Tristate`, `JSONValue`, the container helpers, `WirePath`) is hand-written in
   `ProtocolSupport.swift`. The generator handles the schema constructs in use and stops, naming the schema node, on one
   it does not know, rather than generating a type that reads less than the protocol says.
@@ -707,7 +711,7 @@ listed after every `snapshot` and kept current by the `extension_list`, `extensi
 - **Views** (`OctoboardFeatures/Settings/Extensions/`): `ExtensionsSettings.swift` (the section's form, tabs and
   toolbar, the sheets it opens, and `ReadStatus`, the one view of a listing's or a read's loading and failure with Try
   again), `InstalledList.swift` (the Skills and Plugins tabs and their rows), `MarketplaceList.swift` (the Marketplace
-  tab), `ExtensionRowParts.swift` (what the rows share: the badges, the switch, the details and Update),
+  tab), `ExtensionRowParts.swift` (what the rows share: the badges, the switch, the details, and the update Versions runs),
   `ExtensionSheetContent.swift` (the sheet open over the section, which closes once its package or marketplace is
   gone, and the confirmations), `ExtensionFilesSheet.swift`, `ExtensionInfoSheets.swift` (Versions, Support by agent),
   `MarketplaceSheets.swift` (Import, Add marketplace, a marketplace's plugins), `ExtensionRulesSheet.swift`,

@@ -6,8 +6,8 @@ import OctoboardProtocol
 // daemon released in this generation may leave out (`docs/conventions/protocol-and-contracts.md`): the bindings make
 // each such field optional (`apps/ios/protocol-baseline/`, the first release, and its `later/` snapshots), and the app
 // reads it only through the extensions here, one place per type, as the desktop reads the absent field in
-// `packages/ui/`. The first release of generation 6 (0.2.0-beta.1) sends every field the schema requires, so no field
-// is optional for that reason yet; the first field a later release adds and requires comes here with its default.
+// `packages/ui/`. The first release of generation 7 (0.2.0-beta.2) and the releases after it leave out a session's
+// `status_changed_at`, so its default is here; the next field a later release adds and requires comes here likewise.
 // Where an absent field also says that the daemon lacks a feature, whose requests it would take while dropping the
 // fields it does not know, the feature is offered only through an `offers…` accessor here, which `DeviceStore` names.
 
@@ -18,4 +18,11 @@ extension Optional where Wrapped == ControlOutput.Settings {
   public var notifiesScheduledTaskFailed: Bool { self?.notifyScheduledTaskFailed ?? true }
   public var notifiesScheduledTaskConditionNotMet: Bool { self?.notifyScheduledTaskConditionNotMet ?? false }
   public var notifiesScheduledTaskStarted: Bool { self?.notifyScheduledTaskStarted ?? false }
+}
+
+/// When the session entered its status, by the daemon's clock, read as 0 from a daemon that does not send it (every
+/// release up to 0.2.1): such sessions tie on it, and the order falls to what the client itself saw, as the desktop's
+/// `status_changed_at ?? 0` does.
+extension ControlOutput.Session {
+  public var statusEnteredAt: Int { statusChangedAt ?? 0 }
 }

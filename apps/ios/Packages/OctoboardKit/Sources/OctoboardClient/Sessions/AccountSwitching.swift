@@ -99,13 +99,11 @@ public enum AccountSwitching {
   /// What refuses a switch onto an entry before anything is sent, which Confirm words in an alert.
   public enum Refusal: Equatable, Sendable {
     case disabled, signedOut
-    case usedUp(ControlOutput.QuotaWindow)
   }
 
   public static func refusal(_ entry: Entry) -> Refusal? {
     if entry.disabled { return .disabled }
     if entry.signedOut { return .signedOut }
-    if let window = entry.exhaustedBy { return .usedUp(window) }
     return nil
   }
 

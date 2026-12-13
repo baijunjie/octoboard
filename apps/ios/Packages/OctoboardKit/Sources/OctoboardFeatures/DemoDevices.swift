@@ -62,7 +62,7 @@
         }
         connection.setOnBrowse { request, connection in DemoPanels.answer(request, on: connection) }
       }
-      let laptop = ScriptedLink(deviceID: "laptop", retryDelay: .seconds(600)) { connection in
+      let laptop = ScriptedLink(deviceID: "laptop", version: "0.2.1", retryDelay: .seconds(600)) { connection in
         guard scenario != "connecting" else { return }
         DemoTasksAndMemory.reset()
         DemoExtensions.reset()

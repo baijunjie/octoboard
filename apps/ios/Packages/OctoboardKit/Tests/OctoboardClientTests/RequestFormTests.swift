@@ -180,7 +180,7 @@ private func sent(_ body: ControlInput.RequestBody) throws -> [String: Any] {
     let resolved = LaunchChoices.resolve(
       RequestForms.handoffPicks(try request(action: "handoff", agent: "codex")),
       LaunchChoiceInput(
-        console: try console(), project: try project(), exclude: "claude", refuseUsedUp: true, context: context,
+        console: try console(), project: try project(), exclude: "claude", context: context,
         defaultName: "Default"))
     let edits = RequestForms.handoffEdits(resolved)
     #expect(edits.agent == "codex" && edits.account == .null)

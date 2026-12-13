@@ -164,7 +164,7 @@ struct SwitchRequestSections: View {
   private func disabled(
     _ entry: AccountSwitching.Entry, session: ControlOutput.Session, entries: [AccountSwitching.Entry]
   ) -> Bool {
-    entry.current || entry.exhaustedBy != nil || entry.disabled
+    entry.current || entry.disabled
       || block(entry, session: session, entries: entries) != nil
   }
 
@@ -271,7 +271,7 @@ struct HandoffRequestSections: View {
       picks,
       LaunchChoiceInput(
         console: console, project: project, projectSession: request.kind == .project, exclude: original?.agent,
-        refuseUsedUp: true, context: context, defaultName: defaultName))
+        context: context, defaultName: defaultName))
     let hold = original.flatMap { session in
       RequestForms.handoffHold(
         session, switching: session.switchingAccount == true,
@@ -299,7 +299,6 @@ struct HandoffRequestSections: View {
       } else {
         AgentAccountSection(
           store: store, context: context, choice: resolved, agentLabel: l.shared("dialog.handoff.agent"),
-          refuseUsedUp: true,
           onPickAgent: {
             touched = true
             picks.pickAgent($0)

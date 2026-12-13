@@ -195,7 +195,7 @@ struct SessionDialogView: View {
   ) -> some View {
     AgentAccountSection(
       store: store, context: context, choice: settled, agentLabel: l.shared("dialog.session.agent"),
-      refuseUsedUp: false, allowSignedOut: true, fixed: fixed,
+      allowSignedOut: true, fixed: fixed,
       onPickAgent: { picks.pickAgent($0) }, onPickAccount: { picks.pick($0) })
     if let fixedOwner {
       Section {

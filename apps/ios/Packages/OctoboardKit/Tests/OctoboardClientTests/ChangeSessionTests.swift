@@ -19,7 +19,7 @@ private typealias Fields = ProtocolFixtures.Fields
   @Test func theReceivingAgentIsNeverTheSessionsOwn() throws {
     let ctx = LaunchContext(providers: [try provider("claude"), try provider("codex")], now: 0)
     let input = LaunchChoiceInput(
-      console: try console(), project: try project(), exclude: "claude", refuseUsedUp: true, context: ctx,
+      console: try console(), project: try project(), exclude: "claude", context: ctx,
       defaultName: "Default")
     let result = LaunchChoices.resolve(LaunchPicks(), input)
     #expect(result.choice.agent == "codex")
@@ -103,15 +103,13 @@ private typealias Fields = ProtocolFixtures.Fields
     #expect(AccountSwitching.block(plain, switching: true, ownChanging: false) == .switching)
   }
 
-  @Test func theRefusalOrderIsTurnedOffThenNotLoggedInThenUsedUp() throws {
+  @Test func aUsedUpAccountIsNotRefusedButATurnedOffOneIs() throws {
     let used = [try quota(account: "a", windows: [window("session", used: 100)])]
     let entries = AccountSwitching.entries(
       session: try session("s1"), context: try context([try account("a")], quotas: used), defaultName: "Default")
     let entry = try #require(entries.first { $0.account == "a" })
-    guard case .usedUp? = AccountSwitching.refusal(entry) else {
-      Issue.record("Expected used up")
-      return
-    }
+    #expect(entry.exhaustedBy != nil)
+    #expect(AccountSwitching.refusal(entry) == nil)
     var off = entry
     off.disabled = true
     #expect(AccountSwitching.refusal(off) == .disabled)

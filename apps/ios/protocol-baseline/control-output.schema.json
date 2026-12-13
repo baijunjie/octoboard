@@ -4,7 +4,7 @@
   "title": "Octoboard control socket: daemon to client",
   "description": "One text frame the daemon sends on `/ws/control`. See `apps/daemon/PROTOCOL.md`.",
   "x-octoboard-protocol": {
-    "generation": 6,
+    "generation": 7,
     "channel": "control",
     "direction": "output"
   },
@@ -478,6 +478,26 @@
         "project"
       ],
       "description": "What `AccountTrashOutcome::Shared` shares the directory with."
+    },
+    "AddressChangedThrough": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "variable",
+          "description": "A value given to a variable the URL names (`update_plugin_server`)."
+        },
+        {
+          "type": "string",
+          "const": "update",
+          "description": "The plugin's update: another version became current."
+        },
+        {
+          "type": "string",
+          "const": "environment",
+          "description": "The login shell's environment, as a capture or a launch had it."
+        }
+      ],
+      "description": "What moved the address a plugin server's sign-in was made for."
     },
     "Agent": {
       "type": "string",
@@ -2233,6 +2253,54 @@
       ],
       "description": "How a path is in conflict, as `git status` tells the stages apart."
     },
+    "ConnectionCheck": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "$ref": "#/$defs/ConnectionResult"
+        },
+        "tools": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "How many tools the server listed, with `connected`; absent where the transport lists none\n(a server over `sse` is only checked to open its stream)."
+        },
+        "reason": {
+          "description": "Why the server was not tried, with `left_out`; absent with any other result.",
+          "$ref": "#/$defs/ConnectionLeftOut"
+        },
+        "failure": {
+          "description": "What a test that did not connect found, with any result but `connected` and `left_out`.",
+          "$ref": "#/$defs/ConnectionFailure"
+        },
+        "status": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "The HTTP status the server answered, with `failure` `http_status`."
+        },
+        "exit_code": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The code a local server's process ended with, with `failure` `process_exited`, where it\nended with one."
+        },
+        "message": {
+          "type": "string",
+          "description": "The server's own words or the system's text about why, where the failure carries them,\nnever holding a secret's value; absent otherwise."
+        },
+        "at": {
+          "type": "integer",
+          "format": "int64",
+          "description": "When the test ended, in milliseconds since the epoch."
+        }
+      },
+      "required": [
+        "result",
+        "at"
+      ],
+      "description": "The outcome of the latest connection test of a connector's or a plugin's MCP server: the\nserver settled as a launch would give it, connected to as an agent would, then let go."
+    },
     "ConnectionDetails": {
       "type": "object",
       "properties": {
@@ -2253,6 +2321,156 @@
         "qr"
       ],
       "description": "The connection details of a daemon: what another device needs to reach it over SSH, with no\nsecret (see \"Printing the connection details\" in `docs/product/daemon-command-line.md`)."
+    },
+    "ConnectionFailure": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "http_status",
+          "description": "The server answered an HTTP status of 400 or more (`status`)."
+        },
+        {
+          "type": "string",
+          "const": "sign_in_needed",
+          "description": "Octoboard is not signed in to the server, or the sign-in expired, could not be refreshed or\nis no longer taken."
+        },
+        {
+          "type": "string",
+          "const": "timed_out",
+          "description": "The test ran out of its time."
+        },
+        {
+          "type": "string",
+          "const": "connect_failed",
+          "description": "The server could not be reached or the connection broke (`message`: the transport's text)."
+        },
+        {
+          "type": "string",
+          "const": "transport_failed",
+          "description": "The server was reached but the exchange failed in another way, such as an answer that broke\noff (`message`: the transport's text)."
+        },
+        {
+          "type": "string",
+          "const": "request_refused",
+          "description": "The request could not be sent: the address is not one a sign-in may go to, or the proxy\nthe environment names cannot be used."
+        },
+        {
+          "type": "string",
+          "const": "session_ended",
+          "description": "The server ended the session it had given."
+        },
+        {
+          "type": "string",
+          "const": "no_answer",
+          "description": "The server answered no result to a request, or none at all."
+        },
+        {
+          "type": "string",
+          "const": "answer_not_json",
+          "description": "The server's answer is not JSON."
+        },
+        {
+          "type": "string",
+          "const": "tools_not_a_list",
+          "description": "The server's tool list is not a list of tools."
+        },
+        {
+          "type": "string",
+          "const": "output_too_large",
+          "description": "A local server wrote more than the test reads before it answered."
+        },
+        {
+          "type": "string",
+          "const": "no_sse_endpoint",
+          "description": "A server over SSE opened its stream and named no endpoint."
+        },
+        {
+          "type": "string",
+          "const": "command_not_found",
+          "description": "A local server's command is not on the `PATH`."
+        },
+        {
+          "type": "string",
+          "const": "start_failed",
+          "description": "A local server's process could not be started (`message`: the system's text)."
+        },
+        {
+          "type": "string",
+          "const": "process_exited",
+          "description": "A local server's process ended without answering (`exit_code`, where it ended with one)."
+        },
+        {
+          "type": "string",
+          "const": "server_error",
+          "description": "The server answered a JSON-RPC error (`message`: its words)."
+        },
+        {
+          "type": "string",
+          "const": "internal_error",
+          "description": "The daemon could not carry the test out; its log says why."
+        }
+      ],
+      "description": "What a connection test that did not connect found, beside its `result`."
+    },
+    "ConnectionLeftOut": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "no_server",
+          "description": "The connector has no server to test."
+        },
+        {
+          "type": "string",
+          "const": "variable_not_set",
+          "description": "A variable or an `env` reference of the server has no value and no default."
+        },
+        {
+          "type": "string",
+          "const": "secret_not_set",
+          "description": "A secret the server takes is not set or cannot be read."
+        },
+        {
+          "type": "string",
+          "const": "definition_unreadable",
+          "description": "The plugin's definition of the server could not be read."
+        },
+        {
+          "type": "string",
+          "const": "given_unreadable",
+          "description": "What was given to the plugin server could not be read."
+        }
+      ],
+      "description": "Why a connection test did not try a server: what a launch would leave it out for too."
+    },
+    "ConnectionResult": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "connected",
+          "description": "The server answered `initialize` and `tools/list`."
+        },
+        {
+          "type": "string",
+          "const": "auth_required",
+          "description": "The server refused for want of a sign-in or a credential it takes (`401`, `403` or an MCP\nauthorisation error)."
+        },
+        {
+          "type": "string",
+          "const": "unreachable",
+          "description": "The server could not be reached: the name did not resolve, the connection was refused or\ntimed out."
+        },
+        {
+          "type": "string",
+          "const": "failed",
+          "description": "The server was reached or started but did not complete the handshake (`message` says why)."
+        },
+        {
+          "type": "string",
+          "const": "left_out",
+          "description": "Not tried: a variable nothing fills, or a secret that is not set or cannot be read, which\nleaves the server out of a launch too."
+        }
+      ],
+      "description": "How a connection test of an MCP server ended."
     },
     "ConnectorImportStatus": {
       "oneOf": [
@@ -2399,6 +2617,14 @@
         "error": {
           "type": "string",
           "description": "Why the sign-in is `expired`, in the words of the server or the daemon; absent otherwise."
+        },
+        "expiry": {
+          "description": "Why the sign-in is `expired` where the daemon expired it for a reason it can say in a code\n(`error` is then absent); absent otherwise.",
+          "$ref": "#/$defs/SignInExpiry"
+        },
+        "address_changed_through": {
+          "description": "With `expiry` `address_changed`, what moved the address of a plugin's server that the\nsign-in was for.",
+          "$ref": "#/$defs/AddressChangedThrough"
         },
         "waiting_run": {
           "type": "integer",
@@ -3636,7 +3862,7 @@
           "items": {
             "$ref": "#/$defs/DocumentConnectorRule"
           },
-          "description": "Its assignment rules, in order. A rule naming a console the document does not carry is left\nout by the export."
+          "description": "Its assignment rules, in order. The export leaves out of a rule a console the document does\nnot carry, and a rule left with no console."
         }
       },
       "required": [
@@ -3650,11 +3876,14 @@
     "DocumentConnectorRule": {
       "type": "object",
       "properties": {
-        "console": {
-          "type": "integer",
-          "format": "uint",
-          "minimum": 0,
-          "description": "The index in `consoles` of the one console whose sessions the rule matches; absent for\nevery console."
+        "consoles": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          },
+          "description": "The indices in `consoles` of the consoles whose sessions the rule matches; absent for every\nconsole."
         },
         "session_kinds": {
           "$ref": "#/$defs/ExtensionSessionKinds"
@@ -3670,7 +3899,7 @@
       "required": [
         "session_kinds"
       ],
-      "description": "One assignment rule of a document's connector: `ExtensionRule` with its console named by its\nplace in the document's `consoles` rather than by an id."
+      "description": "One assignment rule of a document's connector: `ExtensionRule` with its consoles named by their\nplaces in the document's `consoles` rather than by ids."
     },
     "DocumentConsole": {
       "type": "object",
@@ -6387,6 +6616,10 @@
             "extension": {
               "type": "string"
             },
+            "server": {
+              "type": "string",
+              "description": "The plugin's MCP server signed in to, where `sign_in_connector` named one."
+            },
             "authorization_url": {
               "type": "string"
             },
@@ -6415,6 +6648,10 @@
           "properties": {
             "extension": {
               "type": "string"
+            },
+            "server": {
+              "type": "string",
+              "description": "As `connector_sign_in_started` has it."
             },
             "run": {
               "type": "integer",
@@ -6639,6 +6876,37 @@
                 "null"
               ]
             },
+            "extension": {
+              "type": "string"
+            },
+            "server": {
+              "type": "string"
+            },
+            "connection": {
+              "$ref": "#/$defs/ConnectionCheck"
+            },
+            "type": {
+              "type": "string",
+              "const": "connector_tested"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "extension",
+            "connection"
+          ],
+          "description": "The reply to `test_connector`: the outcome of the connection test of the connector\n`extension`, or with `server` of that MCP server of the plugin. The listing carries the same\nresult, broadcast as `extension_list` too."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "updates": {
               "type": "array",
               "items": {
@@ -6697,7 +6965,7 @@
             "revision",
             "max_rules"
           ],
-          "description": "The assignment rules of the package `extension`, in order: the reply to\n`get_extension_rules` and `set_extension_rules`, and broadcast (with no `id`) whenever a\npackage's rules change: a replacement, or a console deletion taking a rule naming that\nconsole (a package's own deletion is not announced here). `revision` moves on at every such\nchange: a `set_extension_rules` naming it as its `base_revision` replaces these rules and\nno later ones, and of two announcements a client keeps the one with the higher revision.\n`max_rules` is the most rules a package has; `set_extension_rules` refuses more."
+          "description": "The assignment rules of the package `extension`, in order: the reply to\n`get_extension_rules` and `set_extension_rules`, and broadcast (with no `id`) whenever a\npackage's rules change: a replacement, or a console deletion taking that console out of the\nrules naming it (a rule left with no console is deleted; a package's own deletion is not announced here). `revision` moves on at every such\nchange: a `set_extension_rules` naming it as its `base_revision` replaces these rules and\nno later ones, and of two announcements a client keeps the one with the higher revision.\n`max_rules` is the most rules a package has; `set_extension_rules` refuses more."
         },
         {
           "type": "object",
@@ -7948,7 +8216,7 @@
         },
         "server": {
           "type": "string",
-          "description": "For `set_extension_enabled`, the name of the one MCP server of the plugin it turns on or\noff; absent for the package as a whole and for a skill."
+          "description": "For `set_extension_enabled`, the name of the one MCP server of the plugin it turns on or\noff; absent for the package as a whole and for a skill. For `update_plugin_server`, the\nserver it configures."
         },
         "enabled": {
           "type": "boolean",
@@ -7976,6 +8244,10 @@
         "connector": {
           "description": "For `create_connector`, the new connector's server; for `update_connector`, the server\nthat would replace the connector's, left out where the call leaves it as it is. A secret\nis only ever shown as set or not set: a tool cannot give one a value.",
           "$ref": "#/$defs/ConnectorServer"
+        },
+        "plugin_server": {
+          "description": "For `update_plugin_server`, what the call gives the MCP server `server` of the plugin\n`extension`. A secret is only ever shown as set or not set.",
+          "$ref": "#/$defs/PluginServerAsked"
         }
       },
       "description": "What a `session_request` for a change to the extension library asks for, in the event's\n`extension` field. Every field is left out where the request does not carry it, so a client\nreads only what is there."
@@ -8234,6 +8506,31 @@
           "description": "The sign-in of a connector whose server signs in with OAuth; absent for any other package.\nA daemon that predates it never sends it.",
           "$ref": "#/$defs/ConnectorSignIn"
         },
+        "connector_missing_variables": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The variables a connector's `env` values name that a launch would find missing, which\nleaves it out: the names with no default that the login shell's environment, as last\ncaptured, does not hold, sorted. Absent where there are none, while nothing was captured\nyet, for any other package and from a daemon that predates it."
+        },
+        "overridden_by": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ServerOverriddenBy"
+          },
+          "description": "For a connector: the agents that kept their own MCP server of its name in place of it, which\nleaves it unused there (see [`ServerOverriddenBy`]); absent where none did, for any other\npackage and from a daemon that predates it."
+        },
+        "connection": {
+          "description": "For a connector: the latest connection test (see [`PluginServer::connection`]).",
+          "$ref": "#/$defs/ConnectionCheck"
+        },
+        "plugin_servers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginServer"
+          },
+          "description": "For a plugin whose current version declares MCP servers, one entry for each name of\n`servers`, in that order; absent for any other package and from a daemon that predates it."
+        },
         "marketplace": {
           "type": "string",
           "description": "The id of the marketplace a marketplace's package was installed from, while that\nmarketplace is recorded; absent for any other package, and once the marketplace is\nremoved, which leaves the package in place but no longer updatable."
@@ -8260,9 +8557,12 @@
     "ExtensionRule": {
       "type": "object",
       "properties": {
-        "console_id": {
-          "type": "string",
-          "description": "The one console whose sessions the rule matches, so that the package stays invisible to\nevery other console; absent for every console. The rule goes with the console when it is\ndeleted."
+        "console_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The consoles whose sessions the rule matches, so that the package stays invisible to every\nother console; absent for every console. A list names each console once and is never\nempty. A console is taken out of the rule when it is deleted, and the rule goes with its\nlast one."
         },
         "session_kinds": {
           "$ref": "#/$defs/ExtensionSessionKinds",
@@ -11108,6 +11408,167 @@
       ],
       "description": "A connector the agent's platform hosts for the account."
     },
+    "PluginServer": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "definition": {
+          "description": "The server as the current version's files declare it: no `cwd` and no `oauth`, the plugin's\nroot put in for a `${..._PLUGIN_ROOT}` reference, and each value of `env` or `headers` an\n`env` value, since a launch expands its references. Absent where it could not be read.",
+          "$ref": "#/$defs/ConnectorServer"
+        },
+        "named_variables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginServerVariable"
+          },
+          "description": "The variables the definition names whose name an environment variable can have, sorted by\nname: the only ones that can be given a value. Absent where it names none."
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ConnectorValue"
+          },
+          "description": "The values given to variables, `plain` or `secret`; absent for none."
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ConnectorValue"
+          },
+          "description": "The values given to a local server's environment variables; absent for none."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ConnectorValue"
+          },
+          "description": "The values given to a remote server's request headers; absent for none."
+        },
+        "oauth": {
+          "description": "Present where Octoboard signs in to the server.",
+          "$ref": "#/$defs/ConnectorOAuth"
+        },
+        "sign_in": {
+          "description": "The sign-in, present with `oauth`.",
+          "$ref": "#/$defs/ConnectorSignIn"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "int64",
+          "description": "How many times `update_plugin_server` changed it, from 0; a client names the one it read as\nthe `base_revision` of its next `update_plugin_server`."
+        },
+        "missing_variables": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The variables a launch would find missing, which leaves the server out: the names no value\ngiven, the login shell's environment as last captured, nor a default fills, sorted. Absent\nwhere there are none, and while nothing was captured yet."
+        },
+        "overridden_by": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ServerOverriddenBy"
+          },
+          "description": "The agents' launches this server was left out of because the agent's own configuration\ndefines a server of its name, which the agent keeps: see [`ServerOverriddenBy`]. Absent\nwhere none was."
+        },
+        "connection": {
+          "description": "The latest connection test of the server (`test_connector`), kept in the daemon's memory\nonly; absent until one ran since the daemon started.",
+          "$ref": "#/$defs/ConnectionCheck"
+        }
+      },
+      "required": [
+        "name",
+        "revision"
+      ],
+      "description": "One MCP server of a plugin as the library lists it: its definition, which is the plugin's, and\nwhat the user gave it."
+    },
+    "PluginServerAsked": {
+      "type": "object",
+      "properties": {
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ConnectorValue"
+          },
+          "description": "The values that would replace those given to variables; empty where every one is taken\nback."
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ConnectorValue"
+          },
+          "description": "As `variables`, for environment variables."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ConnectorValue"
+          },
+          "description": "As `variables`, for request headers."
+        },
+        "oauth": {
+          "description": "The sign-in Octoboard would be given.",
+          "$ref": "#/$defs/ConnectorOAuth"
+        },
+        "oauth_off": {
+          "type": "boolean",
+          "description": "`true` where the call leaves signing in to the agent."
+        }
+      },
+      "description": "What `update_plugin_server` would give a plugin's MCP server, each part left out where the call\ndoes not change it."
+    },
+    "PluginServerPlace": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "command",
+          "description": "The command of a local server."
+        },
+        {
+          "type": "string",
+          "const": "args",
+          "description": "An argument of a local server."
+        },
+        {
+          "type": "string",
+          "const": "url",
+          "description": "The URL of a remote server."
+        },
+        {
+          "type": "string",
+          "const": "env",
+          "description": "The value of an environment variable of a local server."
+        },
+        {
+          "type": "string",
+          "const": "headers",
+          "description": "The value of a request header of a remote server."
+        }
+      ],
+      "description": "Where a plugin's MCP server's definition names a variable. A later place may be added; a client\npasses over one it does not know."
+    },
+    "PluginServerVariable": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "places": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginServerPlace"
+          },
+          "description": "The places the definition names it in, in the order of [`PluginServerPlace`]."
+        }
+      },
+      "required": [
+        "name",
+        "places"
+      ],
+      "description": "A variable (`${NAME}` or `${NAME:-default}`) a plugin's MCP server's definition names, which\ncan be given a value."
+    },
     "ProcessCount": {
       "type": "object",
       "properties": {
@@ -12954,6 +13415,45 @@
       ],
       "description": "How a new message of the session's composer is sent: the session's default (`Session.send_mode`)\nand the mode `create_queued_message` takes."
     },
+    "ServerOverriddenBy": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/Agent"
+        },
+        "account": {
+          "type": "string",
+          "description": "The id of the account the launch ran under; absent for the agent's default account."
+        },
+        "source": {
+          "$ref": "#/$defs/ServerOverrideSource"
+        },
+        "project": {
+          "type": "string",
+          "description": "The id of the project the launch was for, where the source is the project's own\nconfiguration; absent otherwise."
+        }
+      },
+      "required": [
+        "agent",
+        "source"
+      ],
+      "description": "An agent that kept its own MCP server in place of a connector's or a plugin server's of the same\nname, as of the last launch of that agent under that account in that project: the library's\nserver is not in use there. Read again at every launch, so what the user changes in the agent's\nconfiguration shows from the next launch on."
+    },
+    "ServerOverrideSource": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "account_config",
+          "description": "The account's own configuration file."
+        },
+        {
+          "type": "string",
+          "const": "project_config",
+          "description": "The project's own configuration file."
+        }
+      ],
+      "description": "Where an agent's own definition of an MCP server comes from, which the agent keeps in place of\na library server of the same name."
+    },
     "Session": {
       "type": "object",
       "properties": {
@@ -13489,6 +13989,11 @@
           "type": "string",
           "const": "update_connector",
           "description": "Changes the connector `extension.extension`: its name to `extension.new_name`, its\ndescription to `extension.description`, its server to `extension.connector`, each where\ngiven."
+        },
+        {
+          "type": "string",
+          "const": "update_plugin_server",
+          "description": "Configures the MCP server `extension.server` of the plugin `extension.extension`, as\n`extension.plugin_server` says."
         }
       ],
       "description": "What approving a `session_request` does."
@@ -14268,6 +14773,16 @@
         }
       ],
       "description": "One side of a change as `read_project_change` or `read_project_comparison_change` read it."
+    },
+    "SignInExpiry": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "address_changed",
+          "description": "The address the server's URL now settles to is not the one the sign-in was made for\n(`ConnectorSignIn::address_changed_through` says what moved it)."
+        }
+      ],
+      "description": "Why the daemon expired a sign-in by itself."
     },
     "SkillMention": {
       "type": "object",

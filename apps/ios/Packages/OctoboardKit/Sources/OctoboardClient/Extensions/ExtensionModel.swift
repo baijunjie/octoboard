@@ -128,14 +128,12 @@ public enum ExtensionModel {
   }
 
   /// What a package's menu offers.
-  public enum PackageAction: Equatable, Sendable { case rules, update, versions, delete }
+  public enum PackageAction: Equatable, Sendable { case rules, versions, delete }
 
-  /// The menu of a standalone skill or a plugin: its rules, Update where a marketplace still added keeps it up to date,
-  /// its versions unless it was imported (an import has the one version it was imported with), and Delete unless it is
-  /// built in.
+  /// The menu of a standalone skill or a plugin: its rules, its versions unless it was imported (an import has the one
+  /// version it was imported with; Versions is where a package is updated), and Delete unless it is built in.
   public static func actions(_ pkg: ControlOutput.ExtensionPackage) -> [PackageAction] {
     var actions: [PackageAction] = [.rules]
-    if updatable(pkg) { actions.append(.update) }
     if pkg.origin != .`import` { actions.append(.versions) }
     if pkg.origin != .builtIn { actions.append(.delete) }
     return actions
@@ -169,22 +167,26 @@ public enum ExtensionModel {
     }
   }
 
-  /// One rule in a line: the sessions, the console and the agents it matches, joined by `·`. A console the daemon does
-  /// not hold any more is named as gone; an agent by `agentName`.
+  /// One rule in a line: the sessions, the consoles and the agents it matches, joined by `·`. Consoles the daemon does
+  /// not hold any more are named once as gone, after those it holds; each console name is isolated, so names in
+  /// another direction keep the separators where they belong. An agent is named by `agentName`.
   public static func ruleLine(
     _ rule: ControlOutput.ExtensionRule, consoles: [String: ControlOutput.Console], words: RequestSentence.Words,
     agentName: (String) -> String
   ) -> String {
+    let separator = words.shared("settings.extensions.rule.separator", [])
     let console =
-      rule.consoleId.map { id in
-        consoles[id]?.name ?? words.shared("settings.extensions.rule.console.gone", [])
+      rule.consoleIds.map { ids in
+        (ids.compactMap { consoles[$0].map { words.isolate($0.name) } }
+          + (ids.contains { consoles[$0] == nil } ? [words.shared("settings.extensions.rule.console.gone", [])] : []))
+          .joined(separator: separator)
       } ?? words.shared("settings.extensions.rule.console.every", [])
     let agents: String
     if let chosen = rule.agents {
       agents =
         chosen.isEmpty
         ? words.shared("settings.extensions.rule.agents.none", [])
-        : chosen.map(agentName).joined(separator: words.shared("settings.extensions.rule.agents.separator", []))
+        : chosen.map(agentName).joined(separator: separator)
     } else {
       agents = words.shared("settings.extensions.rule.agents.every", [])
     }

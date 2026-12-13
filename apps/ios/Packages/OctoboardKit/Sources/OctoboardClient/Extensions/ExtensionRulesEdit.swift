@@ -66,24 +66,27 @@ public final class PackageRulesModel {
   }
 }
 
-/// A rule as the Rules dialog edits it. `chosen` is kept while `agents` says every agent, so switching back and forth
-/// does not lose the choice.
+/// A rule as the Rules dialog edits it. `chosenConsoles` is kept while `consoles` says every console, and `chosen`
+/// while `agents` says every agent, so switching back and forth does not lose the choice.
 public struct RuleDraft: Identifiable, Equatable, Sendable {
-  public enum Agents: Hashable, Sendable { case every, chosen }
+  /// Every console or agent, or those chosen.
+  public enum Scope: Hashable, Sendable { case every, chosen }
 
   public var id: Int
-  /// The console the rule matches; nil for every console.
-  public var console: String?
+  public var consoles: Scope
+  /// The consoles the rule matches while `consoles` is chosen, any that are gone among them.
+  public var chosenConsoles: [String]
   public var kinds: ControlOutput.ExtensionSessionKinds
-  public var agents: Agents
+  public var agents: Scope
   public var chosen: [String]
 
   public init(
-    id: Int, console: String? = nil, kinds: ControlOutput.ExtensionSessionKinds = .both, agents: Agents = .every,
-    chosen: [String] = []
+    id: Int, consoles: Scope = .every, chosenConsoles: [String] = [],
+    kinds: ControlOutput.ExtensionSessionKinds = .both, agents: Scope = .every, chosen: [String] = []
   ) {
     self.id = id
-    self.console = console
+    self.consoles = consoles
+    self.chosenConsoles = chosenConsoles
     self.kinds = kinds
     self.agents = agents
     self.chosen = chosen
@@ -97,19 +100,33 @@ public struct RuleDraft: Identifiable, Equatable, Sendable {
       default: .both
       }
     self.init(
-      id: id, console: rule.consoleId, kinds: kinds, agents: rule.agents == nil ? .every : .chosen,
-      chosen: rule.agents ?? [])
+      id: id, consoles: rule.consoleIds == nil ? .every : .chosen, chosenConsoles: rule.consoleIds ?? [], kinds: kinds,
+      agents: rule.agents == nil ? .every : .chosen, chosen: rule.agents ?? [])
   }
 
   /// The rule as `set_extension_rules` takes it.
   public var rule: ControlInput.ExtensionRule {
     ControlInput.ExtensionRule(
-      consoleId: console, sessionKinds: ControlInput.ExtensionSessionKinds(rawValue: kinds.rawValue),
+      consoleIds: consoles == .chosen ? chosenConsoles : nil,
+      sessionKinds: ControlInput.ExtensionSessionKinds(rawValue: kinds.rawValue),
       agents: agents == .chosen ? chosen : nil)
   }
 
+  /// Whether the rule names chosen consoles but none: held at Save with a message under its consoles.
+  public var lacksConsoles: Bool { consoles == .chosen && chosenConsoles.isEmpty }
+
   /// Whether the rule names chosen agents but none: held at Save with a message under its agents.
   public var lacksAgents: Bool { agents == .chosen && chosen.isEmpty }
+
+  /// Ticks the consoles `ids` when none of them is ticked, else unticks them all (the consoles that are gone are one
+  /// choice, as they cannot be told apart).
+  public mutating func toggleConsoles(_ ids: [String]) {
+    if ids.contains(where: chosenConsoles.contains) {
+      chosenConsoles.removeAll { ids.contains($0) }
+    } else {
+      chosenConsoles += ids
+    }
+  }
 }
 
 /// The Rules dialog's edits of a package's rules, ported from the desktop window's `ExtensionRulesDialog.tsx`: the
@@ -186,11 +203,11 @@ public struct RulesEdit: Equatable, Sendable {
   }
 
   /// The save of the drafts, with the revision the edits started from; nil until the rules are known, while they
-  /// changed elsewhere, or while a rule lacks agents.
+  /// changed elsewhere, or while a rule lacks consoles or agents.
   public func save(extension id: String, held: PackageRulesModel.State) -> ControlInput.RequestBody? {
     guard case .ready(_, let revision, _) = held, !changedElsewhere(held, saving: false) else { return nil }
     let drafts = drafts(held)
-    guard !drafts.contains(where: \.lacksAgents) else { return nil }
+    guard !drafts.contains(where: { $0.lacksConsoles || $0.lacksAgents }) else { return nil }
     return .setExtensionRules(
       .init(extension: id, rules: drafts.map(\.rule), baseRevision: edited?.revision ?? revision))
   }
@@ -199,6 +216,20 @@ public struct RulesEdit: Equatable, Sendable {
   public static func isChangedElsewhere(_ error: RequestError) -> Bool {
     if case .daemon(let error) = error { return error.code == "extension_rules_changed" }
     return false
+  }
+
+  /// A console a rule's chosen list offers: the ids it ticks and its label, nil for the consoles that are gone.
+  public struct ConsoleChoice: Equatable, Sendable {
+    public var ids: [String]
+    public var name: String?
+  }
+
+  /// The consoles a rule's chosen list offers: those the daemon holds, in `held`'s order, then, as one choice, every
+  /// console the draft names that is gone.
+  public static func consoleChoices(held: [ControlOutput.Console], draft: RuleDraft) -> [ConsoleChoice] {
+    let known = Set(held.map(\.id))
+    let gone = draft.chosenConsoles.filter { !known.contains($0) }
+    return held.map { ConsoleChoice(ids: [$0.id], name: $0.name) } + (gone.isEmpty ? [] : [ConsoleChoice(ids: gone)])
   }
 
   /// The agents a rule's chosen list offers: those Settings lists, then any a draft names that it does not.

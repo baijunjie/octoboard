@@ -226,11 +226,11 @@ private struct ExportProjectChoice: View {
   private func header() -> some View {
     let count = choices.chosenCount(in: projects)
     return Text(
-      verbatim: l.shared("configuration.export.projects.fraction", l.number(count), l.number(projects.count))
+      verbatim: l.shared("common.selectedFraction", l.number(count), l.number(projects.count))
     )
     .environment(\.layoutDirection, .leftToRight)
     .monospacedDigit()
-    .accessibilityLabel(Text(verbatim: l.shared("configuration.export.projects", count, l.number(projects.count))))
+    .accessibilityLabel(Text(verbatim: l.shared("common.selectedOf", count, l.number(projects.count))))
     .textCase(nil)
   }
 
@@ -259,7 +259,7 @@ private struct ExportProjectChoice: View {
       } label: {
         Text(
           verbatim: l.shared(
-            all ? "configuration.export.projects.deselectAll" : "configuration.export.projects.selectAll")
+            all ? "common.deselectAll" : "common.selectAll")
         )
         .touchTarget()
       }

@@ -10,7 +10,6 @@ struct AgentAccountSection: View {
   let context: LaunchContext
   let choice: LaunchChoice
   let agentLabel: String
-  let refuseUsedUp: Bool
   /// Whether an account last read as not logged in may be chosen (`LaunchChoiceInput.allowSignedOut`).
   var allowSignedOut = false
   /// Whether the pickers are fixed by what holds a conversation.
@@ -46,7 +45,7 @@ struct AgentAccountSection: View {
           get: { choice.choice.key }, set: { key in pick(key) })
       ) {
         ForEach(choice.accountEntries) { entry in
-          AccountRow(entry: entry, refuseUsedUp: refuseUsedUp, now: now)
+          AccountRow(entry: entry, now: now)
             .tag(entry.key)
             .disabled(isDisabled(entry))
         }
@@ -67,8 +66,7 @@ struct AgentAccountSection: View {
 
   private func isDisabled(_ entry: ChoiceEntry) -> Bool {
     (entry.choice != choice.choice)
-      && (entry.changingSharing || (entry.signedOut && !allowSignedOut) || entry.disabled
-        || (refuseUsedUp && entry.exhaustedBy != nil))
+      && (entry.changingSharing || (entry.signedOut && !allowSignedOut) || entry.disabled)
   }
 
   private func pick(_ key: String) {
@@ -101,7 +99,6 @@ private struct SignInWarning: View {
 /// bar of what remains of its quota.
 private struct AccountRow: View {
   let entry: ChoiceEntry
-  let refuseUsedUp: Bool
   let now: Int
   @Environment(\.localizer) private var l
   @Environment(\.showsPickerValue) private var isValue

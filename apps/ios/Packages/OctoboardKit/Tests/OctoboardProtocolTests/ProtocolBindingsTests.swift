@@ -25,7 +25,7 @@ private func encodedObject<T: Encodable>(_ value: T) throws -> [String: Any] {
       return
     }
     #expect(hello.generation == ProtocolGeneration.current)
-    #expect(hello.daemonVersion == "0.2.0-beta.1")
+    #expect(hello.daemonVersion == "0.2.0-beta.2")
   }
 
   @Test func aSessionRecordDecodesIgnoringAFieldItDoesNotKnow() throws {
@@ -41,6 +41,7 @@ private func encodedObject<T: Encodable>(_ value: T) throws -> [String: Any] {
     #expect(session.boundTo == nil)
     #expect(session.endedAt == nil)
     #expect(Date(epochMilliseconds: session.startedAt).epochMilliseconds == 1_763_596_800_000)
+    #expect(session.statusChangedAt == 1_763_596_900_000)
     #expect(session.compatibility == ["codex": true])
     #expect(session.holderLink == .pending)
     #expect(session.sendMode == .whenIdle)
@@ -55,6 +56,7 @@ private func encodedObject<T: Encodable>(_ value: T) throws -> [String: Any] {
       return
     }
     #expect(snapshot.sessions.first?.sendMode == .now)
+    #expect(snapshot.sessions.first?.statusChangedAt == nil)
     let provider = try #require(snapshot.providers.first)
     #expect(provider.capabilities.ownedAccounts && provider.capabilities.loginFlow)
     #expect(provider.nativeMemory == .absent)

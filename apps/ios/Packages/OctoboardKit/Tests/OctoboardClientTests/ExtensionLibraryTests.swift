@@ -53,12 +53,12 @@ struct ExtensionModelTests {
     #expect(!ExtensionModel.updatable(try package("c", origin: "built_in")))
   }
 
-  @Test func theMenuLeavesOutVersionsOfAnImportAndDeleteOfABuiltIn() throws {
+  @Test func theMenuLeavesOutVersionsOfAnImportAndDeleteOfABuiltInAndUpdatesOnlyInVersions() throws {
     #expect(ExtensionModel.actions(try package("a", origin: "import")) == [.rules, .delete])
     #expect(ExtensionModel.actions(try package("b", origin: "built_in")) == [.rules, .versions])
     #expect(
       ExtensionModel.actions(try package("c", origin: "marketplace", extra: ["marketplace": "m"]))
-        == [.rules, .update, .versions, .delete])
+        == [.rules, .versions, .delete])
     #expect(ExtensionModel.actions(try package("d", origin: "marketplace")) == [.rules, .versions, .delete])
   }
 
@@ -118,7 +118,9 @@ struct ExtensionModelTests {
   @Test func aRuleReadsAsSessionsConsoleAndAgents() throws {
     let consoles = try JSONDecoder().decode(
       [ControlOutput.Console].self,
-      from: try JSONSerialization.data(withJSONObject: [F.console(id: "c1", name: "Work")]))
+      from: try JSONSerialization.data(withJSONObject: [
+        F.console(id: "c1", name: "Work"), F.console(id: "c2", name: "Home"),
+      ]))
     let byID = Dictionary(uniqueKeysWithValues: consoles.map { ($0.id, $0) })
     let agent: (String) -> String = { $0.uppercased() }
     let every = ControlOutput.ExtensionRule(sessionKinds: .both)
@@ -126,16 +128,18 @@ struct ExtensionModelTests {
       ExtensionModel.ruleLine(every, consoles: byID, words: words, agentName: agent)
         == "settings.extensions.rule.sessions.both[] · settings.extensions.rule.console.every[] · "
         + "settings.extensions.rule.agents.every[]")
-    let chosen = ControlOutput.ExtensionRule(consoleId: "c1", sessionKinds: .project, agents: ["claude", "codex"])
+    let chosen = ControlOutput.ExtensionRule(
+      consoleIds: ["c2", "c1"], sessionKinds: .project, agents: ["claude", "codex"])
     #expect(
       ExtensionModel.ruleLine(chosen, consoles: byID, words: words, agentName: agent)
-        == "settings.extensions.rule.sessions.project[] · Work · CLAUDEsettings.extensions.rule.agents.separator[]CODEX"
-    )
-    let gone = ControlOutput.ExtensionRule(consoleId: "c9", sessionKinds: .console, agents: [])
+        == "settings.extensions.rule.sessions.project[] · Homesettings.extensions.rule.separator[]Work · "
+        + "CLAUDEsettings.extensions.rule.separator[]CODEX")
+    // The consoles that are gone are named once, after those still held.
+    let gone = ControlOutput.ExtensionRule(consoleIds: ["c9", "c1", "c8"], sessionKinds: .console, agents: [])
     #expect(
       ExtensionModel.ruleLine(gone, consoles: byID, words: words, agentName: agent)
-        == "settings.extensions.rule.sessions.console[] · settings.extensions.rule.console.gone[] · "
-        + "settings.extensions.rule.agents.none[]")
+        == "settings.extensions.rule.sessions.console[] · Worksettings.extensions.rule.separator[]"
+        + "settings.extensions.rule.console.gone[] · settings.extensions.rule.agents.none[]")
   }
 
   @Test func aPluginsFilesAreInSectionsAndASkillsOwnDialogListsItsFolderAlone() throws {
@@ -306,12 +310,14 @@ struct RulesEditTests {
   private let held = PackageRulesModel.State.ready(
     rules: [
       ControlOutput.ExtensionRule(sessionKinds: .both),
-      ControlOutput.ExtensionRule(consoleId: "c1", sessionKinds: .console, agents: ["claude"]),
+      ControlOutput.ExtensionRule(consoleIds: ["c1", "c2"], sessionKinds: .console, agents: ["claude"]),
     ], revision: 4, maxRules: 3)
 
   @Test func theDraftsFollowTheRulesUntilTheFirstEdit() {
     var edit = RulesEdit()
     #expect(edit.drafts(held).map(\.agents) == [.every, .chosen])
+    #expect(edit.drafts(held).map(\.consoles) == [.every, .chosen])
+    #expect(edit.drafts(held)[1].chosenConsoles == ["c1", "c2"])
     #expect(edit.drafts(.loading).isEmpty)
     edit.add(held: .loading)
     #expect(edit.edited == nil)
@@ -339,7 +345,7 @@ struct RulesEditTests {
     edit.add(held: held)
     #expect(!edit.canAdd(held))
     let drafts = edit.drafts(held)
-    #expect(drafts.map(\.id) == [0, 1, 2] && drafts[2].kinds == .both && drafts[2].console == nil)
+    #expect(drafts.map(\.id) == [0, 1, 2] && drafts[2].kinds == .both && drafts[2].consoles == .every)
     edit.change(2, held: held) { $0.agents = .chosen }
     #expect(edit.save(extension: "x", held: held) == nil)
     edit.change(2, held: held) { $0.chosen = ["codex"] }
@@ -349,7 +355,8 @@ struct RulesEditTests {
     }
     #expect(body.baseRevision == 4 && body.extension == "x")
     #expect(body.rules.map(\.agents) == [nil, ["claude"], ["codex"]])
-    #expect(body.rules[1].consoleId == "c1" && body.rules[1].sessionKinds == .console)
+    #expect(body.rules[0].consoleIds == nil)
+    #expect(body.rules[1].consoleIds == ["c1", "c2"] && body.rules[1].sessionKinds == .console)
   }
 
   @Test func everyRuleRemovedSavesNoRulesAndRulesNotKnownAreNeverReplaced() {
@@ -367,7 +374,7 @@ struct RulesEditTests {
 
   @Test func aRuleNamingAGoneConsoleKeepsItUntilChangedAndNoAgentsHoldsSaveUntilOneIsChosen() throws {
     let rules = [
-      ControlOutput.ExtensionRule(consoleId: "gone", sessionKinds: .both),
+      ControlOutput.ExtensionRule(consoleIds: ["gone"], sessionKinds: .both),
       ControlOutput.ExtensionRule(sessionKinds: .both, agents: []),
     ]
     let state = PackageRulesModel.State.ready(rules: rules, revision: 1, maxRules: 3)
@@ -380,7 +387,7 @@ struct RulesEditTests {
       Issue.record("no save")
       return
     }
-    #expect(body.rules[0].consoleId == "gone" && body.rules[0].sessionKinds == .project)
+    #expect(body.rules[0].consoleIds == ["gone"] && body.rules[0].sessionKinds == .project)
     #expect(body.rules[0].agents == nil && body.rules[1].agents == ["claude"])
   }
 
@@ -390,7 +397,46 @@ struct RulesEditTests {
     #expect(!edit.canAdd(.loading) && !edit.canAdd(.failed(nil)))
     edit.add(held: held)
     let added = edit.drafts(held)[2]
-    #expect(added.console == nil && added.kinds == .both && added.agents == .every && added.chosen.isEmpty)
+    #expect(added.consoles == .every && added.chosenConsoles.isEmpty)
+    #expect(added.kinds == .both && added.agents == .every && added.chosen.isEmpty)
+  }
+
+  @Test func chosenConsolesWithNoneTickedHoldSaveAndEveryConsoleKeepsTheChoice() throws {
+    var edit = RulesEdit()
+    edit.change(1, held: held) { $0.chosenConsoles = [] }
+    #expect(edit.drafts(held)[1].lacksConsoles)
+    #expect(edit.save(extension: "x", held: held) == nil)
+    edit.change(1, held: held) { $0.consoles = .every }
+    #expect(!edit.drafts(held)[1].lacksConsoles)
+    guard case .setExtensionRules(let body)? = edit.save(extension: "x", held: held) else {
+      Issue.record("no save")
+      return
+    }
+    #expect(body.rules[1].consoleIds == nil)
+    edit.change(1, held: held) {
+      $0.chosenConsoles = ["c1"]
+      $0.consoles = .every
+      $0.consoles = .chosen
+    }
+    #expect(edit.drafts(held)[1].chosenConsoles == ["c1"])
+  }
+
+  @Test func theConsolesThatAreGoneAreOneChoiceShownTickedUntilUnticked() throws {
+    let consoles = try JSONDecoder().decode(
+      [ControlOutput.Console].self,
+      from: try JSONSerialization.data(withJSONObject: [
+        F.console(id: "c1", name: "Work"), F.console(id: "c2", name: "Home"),
+      ]))
+    var draft = RuleDraft(id: 0, consoles: .chosen, chosenConsoles: ["g1", "c2", "g2"])
+    let choices = RulesEdit.consoleChoices(held: consoles, draft: draft)
+    #expect(choices.map(\.ids) == [["c1"], ["c2"], ["g1", "g2"]])
+    #expect(choices.map(\.name) == ["Work", "Home", nil])
+    draft.toggleConsoles(["g1", "g2"])
+    #expect(draft.chosenConsoles == ["c2"])
+    #expect(RulesEdit.consoleChoices(held: consoles, draft: draft).map(\.ids) == [["c1"], ["c2"]])
+    draft.toggleConsoles(["c1"])
+    draft.toggleConsoles(["c2"])
+    #expect(draft.chosenConsoles == ["c1"])
   }
 
   @Test func switchingToEveryAgentKeepsTheChoice() {
@@ -550,7 +596,7 @@ private func sentCount(_ link: ScriptedLink, _ tag: String) -> Int {
       connection.deliver(
         F.frame([
           "type": "extension_rules", "id": id, "extension": ask.extension,
-          "rules": asked == 1 ? [["session_kinds": "console", "console_id": "c1"] as F.Fields] : [F.Fields](),
+          "rules": asked == 1 ? [["session_kinds": "console", "console_ids": ["c1"]] as F.Fields] : [F.Fields](),
           "revision": asked, "max_rules": 8,
         ]))
     }

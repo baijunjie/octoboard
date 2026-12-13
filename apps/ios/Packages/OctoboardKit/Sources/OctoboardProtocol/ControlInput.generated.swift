@@ -1848,38 +1848,39 @@ extension ControlInput {
 
   /// One assignment rule of a package: the sessions it reaches, in three dimensions.
   public struct ExtensionRule: Codable, Equatable, Sendable {
-    /// The one console whose sessions the rule matches, so that the package stays invisible to
-    /// every other console; absent for every console. The rule goes with the console when it is
-    /// deleted.
-    public var consoleId: String?
+    /// The consoles whose sessions the rule matches, so that the package stays invisible to every
+    /// other console; absent for every console. A list names each console once and is never
+    /// empty. A console is taken out of the rule when it is deleted, and the rule goes with its
+    /// last one.
+    public var consoleIds: [String]?
     /// The kind of session the rule matches.
     public var sessionKinds: ControlInput.ExtensionSessionKinds
     /// The agents whose sessions the rule matches; absent for every agent. An empty list matches
     /// none.
     public var agents: [ControlInput.Agent]?
 
-    public init(consoleId: String? = nil, sessionKinds: ControlInput.ExtensionSessionKinds, agents: [ControlInput.Agent]? = nil) {
-      self.consoleId = consoleId
+    public init(consoleIds: [String]? = nil, sessionKinds: ControlInput.ExtensionSessionKinds, agents: [ControlInput.Agent]? = nil) {
+      self.consoleIds = consoleIds
       self.sessionKinds = sessionKinds
       self.agents = agents
     }
 
     enum CodingKeys: String, CodingKey {
-      case consoleId = "console_id"
+      case consoleIds = "console_ids"
       case sessionKinds = "session_kinds"
       case agents
     }
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
-      self.consoleId = try container.decodeIfPresent(String.self, forKey: .consoleId)
+      self.consoleIds = try container.decodeIfPresent([String].self, forKey: .consoleIds)
       self.sessionKinds = try container.decode(ControlInput.ExtensionSessionKinds.self, forKey: .sessionKinds)
       self.agents = try container.decodeIfPresent([ControlInput.Agent].self, forKey: .agents)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encodeIfPresent(consoleId, forKey: .consoleId)
+      try container.encodeIfPresent(consoleIds, forKey: .consoleIds)
       try container.encode(sessionKinds, forKey: .sessionKinds)
       try container.encodeIfPresent(agents, forKey: .agents)
     }
@@ -3416,17 +3417,52 @@ extension ControlInput {
     case deleteOrphanedMemories
     /// The extension library, every package with its versions. Answered with `extension_list`.
     case listExtensions
-    /// Imports a skill or plugin package into the extension library from `path`, a folder or a
-    /// zip archive on the daemon's host (absolute, or starting with `~`). A folder or archive
-    /// holding a `plugin.json` manifest (at its top, or in `.claude-plugin/` or `.codex-plugin/`)
-    /// is a plugin, one holding a `SKILL.md` is a skill; an archive whose top is a single folder is
-    /// read from that folder. The package is copied into the library and never changed there.
-    /// Refused with `path_not_absolute`, `path_not_found`, `extension_not_recognised`,
-    /// `extension_manifest_invalid`, `extension_archive_unreadable`, `extension_package_unsafe`,
-    /// `extension_too_large`, or `extension_name_taken` when an imported package of the same name
-    /// is in the library; nothing is left behind by a refused import. Answered with
-    /// `extension_imported`; every client hears of the library from `extension_list`.
+    /// Imports a skill or plugin package into the extension library from `path`: a folder or a
+    /// zip archive on the daemon's host (absolute, or starting with `~`), or a git source, which
+    /// is shallow-cloned with the user's `git` and imported as the folder it holds. A git source
+    /// is a git URL (`https://`, `ssh://`, `file://` or scp-like, never `http://` or `git://`), a
+    /// GitHub repository as `owner/repo`, a folder inside one as `owner/repo/<path>`, the
+    /// repository's `https://github.com/owner/repo` URL, or `https://github.com/owner/repo/tree/<ref>/<path>`
+    /// (the first segment after `tree/` is the branch or tag, the rest the folder). A folder or
+    /// archive holding a `plugin.json` manifest (at its top, or in `.claude-plugin/` or
+    /// `.codex-plugin/`) is a plugin, one holding a `SKILL.md` is a skill; an archive whose top is
+    /// a single folder is read from that folder. The package is copied into the library and
+    /// never changed there. Refused with `path_not_absolute` for a source that is neither, `path_not_found`,
+    /// `extension_not_recognised`, `extension_manifest_invalid`, `extension_archive_unreadable`,
+    /// `extension_package_unsafe`, `extension_too_large`,
+    /// `extension_marketplace_fetch_failed` for a repository that cannot be cloned, or
+    /// `extension_name_taken` when an imported package of the same name is in the library; nothing
+    /// is left behind by a refused import. Answered with `extension_imported`; every client hears
+    /// of the library from `extension_list`.
     case importExtension(ImportExtension)
+    /// Looks at what `source` holds before it is imported: a folder, a zip archive or a git
+    /// source, in any form `import_extension`'s `path` takes. When the source (the folder inside
+    /// the repository, for a git source naming one) is itself a package, as `import_extension`
+    /// would accept, the reply names it; otherwise it lists every skill below it, one per folder
+    /// holding a `SKILL.md`, found at most 6 folders deep and at most 500 of them, never inside
+    /// a hidden folder, `node_modules` or another skill, and never through a link. A git source
+    /// is cloned once and kept for 10 minutes, for the requests that follow on it. The search looks
+    /// at no more than 20,000 entries and runs no longer than 10 seconds: where that stops it,
+    /// the reply says `truncated` and lists what was found, possibly nothing, and is not refused;
+    /// `truncated` is also set where the list was cut at 500. Refused as `import_extension` is for
+    /// a source that cannot be read, and with `extension_not_recognised` for one that is neither a
+    /// package, nor holds a skill, nor holds a marketplace's catalogue at its top (which is
+    /// answered with no `package`, no `skills` and `marketplace` true). `marketplace` is true only for a source `add_extension_marketplace`
+    /// takes as given: a folder, or a git repository at its top (no folder inside it, no
+    /// reference); a zip archive, a folder of a repository and a reference are never reported as
+    /// marketplaces. Answered with `extension_source_inspected`.
+    case inspectExtensionSource(InspectExtensionSource)
+    /// Imports each of `skills`, folders of `source` as `inspect_extension_source` lists them
+    /// (`path`, below the source's top), as a skill package of its own, imported as
+    /// `import_extension` imports one. All or nothing: every skill is staged and checked before
+    /// any is installed, and the first refusal refuses the whole request, as does a failure to
+    /// install one, which removes those installed by then. Refused with `field_required` for no
+    /// `skills`, `extension_not_recognised` for a path that holds no `SKILL.md`,
+    /// `extension_package_unsafe` for one that leaves the source or is not a folder inside it,
+    /// `extension_name_taken` for a name already in the library or given twice in the request,
+    /// and as `import_extension` is. Answered with `extension_skills_imported`; every client
+    /// hears of the library from one `extension_list`.
+    case importExtensionSkills(ImportExtensionSkills)
     /// The file tree of the current version of the package `extension`. Answered with
     /// `extension_files`; refused with `unknown_extension`.
     case listExtensionFiles(ListExtensionFiles)
@@ -3472,6 +3508,14 @@ extension ControlInput {
     /// `extension_name_taken` when the library holds that marketplace's package of the name, and
     /// the refusals of `import_extension` for what was fetched.
     case installMarketplacePlugin(InstallMarketplacePlugin)
+    /// Tests the connection to the connector `extension`'s MCP server, or with `server` to that
+    /// MCP server of the plugin `extension`: connects to it as a launch would give it to an agent
+    /// (its values and secrets settled, signed in to where Octoboard signs in to it), lists its
+    /// tools and lets go, within twenty seconds. A test of the server already running is joined, not
+    /// started again. Answered with `connector_tested` after the `extension_list` that carries the
+    /// result. Refused with `unknown_extension` for a package that is no connector, or no plugin
+    /// declaring `server`.
+    case testConnector(TestConnector)
     /// Reads every marketplace's catalogue again and tells which marketplace packages it offers
     /// another version of. Installs nothing. Answered with `extension_updates_checked`.
     case checkExtensionUpdates
@@ -3523,6 +3567,20 @@ extension ControlInput {
     /// it, and as `create_connector` is. Every client hears of the library from `extension_list`
     /// first.
     case updateConnector(UpdateConnector)
+    /// Configures the MCP server `server` of the plugin `extension`: the values given to its
+    /// variables, environment variables or request headers, and whether Octoboard signs in to it;
+    /// nothing of its definition, which is the plugin's, is changed. Each of `variables`, `env`
+    /// (a local server) and `headers` (a remote one) replaces the values given whole: absent leaves
+    /// them alone, and `null` or an empty map takes every one back. `oauth`: absent leaves it
+    /// alone, `null` leaves signing in to the agent, an object has Octoboard sign in to the
+    /// server. With `base_revision` (the `revision` of the server's `plugin_servers` entry as the
+    /// client read it), refused with `plugin_server_changed` unless the server is still at that
+    /// revision. Reaches new and restarted sessions only. Answered with `ack`; refused with
+    /// `unknown_extension` for a package that is no plugin or a server its current version does not
+    /// declare, `connector_invalid` for values or a sign-in the server cannot be given, and
+    /// `connector_secret_failed` where the credential store does not keep a secret. Every client
+    /// hears of the library from `extension_list` first.
+    case updatePluginServer(UpdatePluginServer)
     /// Reads the MCP servers an MCP JSON holds as connector definitions, without storing them, so
     /// a client can show what `create_connector` would create: `text`, pasted, or the file at `path`
     /// on the daemon's host (absolute, or starting with `~`), exactly one of the two, at most
@@ -3543,14 +3601,25 @@ extension ControlInput {
     /// connector, `connector_invalid` (field `oauth`) for one that does not sign in with OAuth,
     /// and `connector_sign_in_failed` where the server's authorization server cannot be found or
     /// gives no client.
+    ///
+    /// With `server`, the sign-in is to that MCP server of the plugin `extension`, which Octoboard
+    /// signs in to, for the address its URL settles to as the request is made; refused with
+    /// `unknown_extension` for a package that is no plugin declaring `server`, and with
+    /// `connector_invalid` (field `oauth`) for a server Octoboard does not sign in to, one whose
+    /// URL names a variable nothing fills, and one whose URL settles to an `http` address other
+    /// than a loopback one.
     case signInConnector(SignInConnector)
     /// Ends the sign-in waiting for the connector `extension`'s browser sign-in. Answered with
     /// `ack`; refused with `connector_sign_in_not_running` where none waits.
+    ///
+    /// With `server`, the sign-in of that MCP server of the plugin `extension`.
     case cancelConnectorSignIn(CancelConnectorSignIn)
     /// Signs Octoboard out of the server of the connector `extension`: its tokens are removed from
     /// the system's credential store, and the sessions' requests to it fail, saying to sign in, from
     /// then on. Signing out of a connector not signed in succeeds. Answered with `ack`; refused as
     /// `sign_in_connector` is for a package that is no OAuth connector.
+    ///
+    /// With `server`, signs out of that MCP server of the plugin `extension`.
     case signOutConnector(SignOutConnector)
     /// What a report panel form was submitted with. The page it came from is named rather than the
     /// console session, because that is what the panel knows and it is also what decides whether the
@@ -4075,6 +4144,8 @@ extension ControlInput {
       case .deleteOrphanedMemories: "delete_orphaned_memories"
       case .listExtensions: "list_extensions"
       case .importExtension: "import_extension"
+      case .inspectExtensionSource: "inspect_extension_source"
+      case .importExtensionSkills: "import_extension_skills"
       case .listExtensionFiles: "list_extension_files"
       case .readExtensionFile: "read_extension_file"
       case .deleteExtension: "delete_extension"
@@ -4084,6 +4155,7 @@ extension ControlInput {
       case .removeExtensionMarketplace: "remove_extension_marketplace"
       case .listMarketplacePlugins: "list_marketplace_plugins"
       case .installMarketplacePlugin: "install_marketplace_plugin"
+      case .testConnector: "test_connector"
       case .checkExtensionUpdates: "check_extension_updates"
       case .installExtensionUpdate: "install_extension_update"
       case .setExtensionAutoUpdate: "set_extension_auto_update"
@@ -4092,6 +4164,7 @@ extension ControlInput {
       case .setExtensionRules: "set_extension_rules"
       case .createConnector: "create_connector"
       case .updateConnector: "update_connector"
+      case .updatePluginServer: "update_plugin_server"
       case .parseMcpJson: "parse_mcp_json"
       case .signInConnector: "sign_in_connector"
       case .cancelConnectorSignIn: "cancel_connector_sign_in"
@@ -4239,6 +4312,8 @@ extension ControlInput {
       case "delete_orphaned_memories": self = .deleteOrphanedMemories
       case "list_extensions": self = .listExtensions
       case "import_extension": self = .importExtension(try ImportExtension(from: decoder))
+      case "inspect_extension_source": self = .inspectExtensionSource(try InspectExtensionSource(from: decoder))
+      case "import_extension_skills": self = .importExtensionSkills(try ImportExtensionSkills(from: decoder))
       case "list_extension_files": self = .listExtensionFiles(try ListExtensionFiles(from: decoder))
       case "read_extension_file": self = .readExtensionFile(try ReadExtensionFile(from: decoder))
       case "delete_extension": self = .deleteExtension(try DeleteExtension(from: decoder))
@@ -4248,6 +4323,7 @@ extension ControlInput {
       case "remove_extension_marketplace": self = .removeExtensionMarketplace(try RemoveExtensionMarketplace(from: decoder))
       case "list_marketplace_plugins": self = .listMarketplacePlugins(try ListMarketplacePlugins(from: decoder))
       case "install_marketplace_plugin": self = .installMarketplacePlugin(try InstallMarketplacePlugin(from: decoder))
+      case "test_connector": self = .testConnector(try TestConnector(from: decoder))
       case "check_extension_updates": self = .checkExtensionUpdates
       case "install_extension_update": self = .installExtensionUpdate(try InstallExtensionUpdate(from: decoder))
       case "set_extension_auto_update": self = .setExtensionAutoUpdate(try SetExtensionAutoUpdate(from: decoder))
@@ -4256,6 +4332,7 @@ extension ControlInput {
       case "set_extension_rules": self = .setExtensionRules(try SetExtensionRules(from: decoder))
       case "create_connector": self = .createConnector(try CreateConnector(from: decoder))
       case "update_connector": self = .updateConnector(try UpdateConnector(from: decoder))
+      case "update_plugin_server": self = .updatePluginServer(try UpdatePluginServer(from: decoder))
       case "parse_mcp_json": self = .parseMcpJson(try ParseMcpJson(from: decoder))
       case "sign_in_connector": self = .signInConnector(try SignInConnector(from: decoder))
       case "cancel_connector_sign_in": self = .cancelConnectorSignIn(try CancelConnectorSignIn(from: decoder))
@@ -4398,6 +4475,8 @@ extension ControlInput {
       case .deleteMemories(let value): try value.encode(to: encoder)
       case .deleteOrphanedMemory(let value): try value.encode(to: encoder)
       case .importExtension(let value): try value.encode(to: encoder)
+      case .inspectExtensionSource(let value): try value.encode(to: encoder)
+      case .importExtensionSkills(let value): try value.encode(to: encoder)
       case .listExtensionFiles(let value): try value.encode(to: encoder)
       case .readExtensionFile(let value): try value.encode(to: encoder)
       case .deleteExtension(let value): try value.encode(to: encoder)
@@ -4406,6 +4485,7 @@ extension ControlInput {
       case .removeExtensionMarketplace(let value): try value.encode(to: encoder)
       case .listMarketplacePlugins(let value): try value.encode(to: encoder)
       case .installMarketplacePlugin(let value): try value.encode(to: encoder)
+      case .testConnector(let value): try value.encode(to: encoder)
       case .installExtensionUpdate(let value): try value.encode(to: encoder)
       case .setExtensionAutoUpdate(let value): try value.encode(to: encoder)
       case .setExtensionEnabled(let value): try value.encode(to: encoder)
@@ -4413,6 +4493,7 @@ extension ControlInput {
       case .setExtensionRules(let value): try value.encode(to: encoder)
       case .createConnector(let value): try value.encode(to: encoder)
       case .updateConnector(let value): try value.encode(to: encoder)
+      case .updatePluginServer(let value): try value.encode(to: encoder)
       case .parseMcpJson(let value): try value.encode(to: encoder)
       case .signInConnector(let value): try value.encode(to: encoder)
       case .cancelConnectorSignIn(let value): try value.encode(to: encoder)
@@ -7162,16 +7243,23 @@ extension ControlInput {
       }
     }
 
-    /// Imports a skill or plugin package into the extension library from `path`, a folder or a
-    /// zip archive on the daemon's host (absolute, or starting with `~`). A folder or archive
-    /// holding a `plugin.json` manifest (at its top, or in `.claude-plugin/` or `.codex-plugin/`)
-    /// is a plugin, one holding a `SKILL.md` is a skill; an archive whose top is a single folder is
-    /// read from that folder. The package is copied into the library and never changed there.
-    /// Refused with `path_not_absolute`, `path_not_found`, `extension_not_recognised`,
-    /// `extension_manifest_invalid`, `extension_archive_unreadable`, `extension_package_unsafe`,
-    /// `extension_too_large`, or `extension_name_taken` when an imported package of the same name
-    /// is in the library; nothing is left behind by a refused import. Answered with
-    /// `extension_imported`; every client hears of the library from `extension_list`.
+    /// Imports a skill or plugin package into the extension library from `path`: a folder or a
+    /// zip archive on the daemon's host (absolute, or starting with `~`), or a git source, which
+    /// is shallow-cloned with the user's `git` and imported as the folder it holds. A git source
+    /// is a git URL (`https://`, `ssh://`, `file://` or scp-like, never `http://` or `git://`), a
+    /// GitHub repository as `owner/repo`, a folder inside one as `owner/repo/<path>`, the
+    /// repository's `https://github.com/owner/repo` URL, or `https://github.com/owner/repo/tree/<ref>/<path>`
+    /// (the first segment after `tree/` is the branch or tag, the rest the folder). A folder or
+    /// archive holding a `plugin.json` manifest (at its top, or in `.claude-plugin/` or
+    /// `.codex-plugin/`) is a plugin, one holding a `SKILL.md` is a skill; an archive whose top is
+    /// a single folder is read from that folder. The package is copied into the library and
+    /// never changed there. Refused with `path_not_absolute` for a source that is neither, `path_not_found`,
+    /// `extension_not_recognised`, `extension_manifest_invalid`, `extension_archive_unreadable`,
+    /// `extension_package_unsafe`, `extension_too_large`,
+    /// `extension_marketplace_fetch_failed` for a repository that cannot be cloned, or
+    /// `extension_name_taken` when an imported package of the same name is in the library; nothing
+    /// is left behind by a refused import. Answered with `extension_imported`; every client hears
+    /// of the library from `extension_list`.
     public struct ImportExtension: Codable, Equatable, Sendable {
       public var path: String
 
@@ -7191,6 +7279,81 @@ extension ControlInput {
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(path, forKey: .path)
+      }
+    }
+
+    /// Looks at what `source` holds before it is imported: a folder, a zip archive or a git
+    /// source, in any form `import_extension`'s `path` takes. When the source (the folder inside
+    /// the repository, for a git source naming one) is itself a package, as `import_extension`
+    /// would accept, the reply names it; otherwise it lists every skill below it, one per folder
+    /// holding a `SKILL.md`, found at most 6 folders deep and at most 500 of them, never inside
+    /// a hidden folder, `node_modules` or another skill, and never through a link. A git source
+    /// is cloned once and kept for 10 minutes, for the requests that follow on it. The search looks
+    /// at no more than 20,000 entries and runs no longer than 10 seconds: where that stops it,
+    /// the reply says `truncated` and lists what was found, possibly nothing, and is not refused;
+    /// `truncated` is also set where the list was cut at 500. Refused as `import_extension` is for
+    /// a source that cannot be read, and with `extension_not_recognised` for one that is neither a
+    /// package, nor holds a skill, nor holds a marketplace's catalogue at its top (which is
+    /// answered with no `package`, no `skills` and `marketplace` true). `marketplace` is true only for a source `add_extension_marketplace`
+    /// takes as given: a folder, or a git repository at its top (no folder inside it, no
+    /// reference); a zip archive, a folder of a repository and a reference are never reported as
+    /// marketplaces. Answered with `extension_source_inspected`.
+    public struct InspectExtensionSource: Codable, Equatable, Sendable {
+      public var source: String
+
+      public init(source: String) {
+        self.source = source
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case source
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.source = try container.decode(String.self, forKey: .source)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(source, forKey: .source)
+      }
+    }
+
+    /// Imports each of `skills`, folders of `source` as `inspect_extension_source` lists them
+    /// (`path`, below the source's top), as a skill package of its own, imported as
+    /// `import_extension` imports one. All or nothing: every skill is staged and checked before
+    /// any is installed, and the first refusal refuses the whole request, as does a failure to
+    /// install one, which removes those installed by then. Refused with `field_required` for no
+    /// `skills`, `extension_not_recognised` for a path that holds no `SKILL.md`,
+    /// `extension_package_unsafe` for one that leaves the source or is not a folder inside it,
+    /// `extension_name_taken` for a name already in the library or given twice in the request,
+    /// and as `import_extension` is. Answered with `extension_skills_imported`; every client
+    /// hears of the library from one `extension_list`.
+    public struct ImportExtensionSkills: Codable, Equatable, Sendable {
+      public var source: String
+      public var skills: [String]
+
+      public init(source: String, skills: [String]) {
+        self.source = source
+        self.skills = skills
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case source
+        case skills
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.source = try container.decode(String.self, forKey: .source)
+        self.skills = try container.decode([String].self, forKey: .skills)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(source, forKey: .source)
+        try container.encode(skills, forKey: .skills)
       }
     }
 
@@ -7417,6 +7580,40 @@ extension ControlInput {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(marketplace, forKey: .marketplace)
         try container.encode(plugin, forKey: .plugin)
+      }
+    }
+
+    /// Tests the connection to the connector `extension`'s MCP server, or with `server` to that
+    /// MCP server of the plugin `extension`: connects to it as a launch would give it to an agent
+    /// (its values and secrets settled, signed in to where Octoboard signs in to it), lists its
+    /// tools and lets go, within twenty seconds. A test of the server already running is joined, not
+    /// started again. Answered with `connector_tested` after the `extension_list` that carries the
+    /// result. Refused with `unknown_extension` for a package that is no connector, or no plugin
+    /// declaring `server`.
+    public struct TestConnector: Codable, Equatable, Sendable {
+      public var `extension`: String
+      public var server: String?
+
+      public init(`extension`: String, server: String? = nil) {
+        self.`extension` = `extension`
+        self.server = server
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case `extension`
+        case server
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.`extension` = try container.decode(String.self, forKey: .`extension`)
+        self.server = try container.decodeIfPresent(String.self, forKey: .server)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(`extension`, forKey: .`extension`)
+        try container.encodeIfPresent(server, forKey: .server)
       }
     }
 
@@ -7684,6 +7881,73 @@ extension ControlInput {
       }
     }
 
+    /// Configures the MCP server `server` of the plugin `extension`: the values given to its
+    /// variables, environment variables or request headers, and whether Octoboard signs in to it;
+    /// nothing of its definition, which is the plugin's, is changed. Each of `variables`, `env`
+    /// (a local server) and `headers` (a remote one) replaces the values given whole: absent leaves
+    /// them alone, and `null` or an empty map takes every one back. `oauth`: absent leaves it
+    /// alone, `null` leaves signing in to the agent, an object has Octoboard sign in to the
+    /// server. With `base_revision` (the `revision` of the server's `plugin_servers` entry as the
+    /// client read it), refused with `plugin_server_changed` unless the server is still at that
+    /// revision. Reaches new and restarted sessions only. Answered with `ack`; refused with
+    /// `unknown_extension` for a package that is no plugin or a server its current version does not
+    /// declare, `connector_invalid` for values or a sign-in the server cannot be given, and
+    /// `connector_secret_failed` where the credential store does not keep a secret. Every client
+    /// hears of the library from `extension_list` first.
+    public struct UpdatePluginServer: Codable, Equatable, Sendable {
+      public var `extension`: String
+      public var server: String
+      public var variables: Tristate<[String: ControlInput.ConnectorValueInput]>
+      public var env: Tristate<[String: ControlInput.ConnectorValueInput]>
+      public var headers: Tristate<[String: ControlInput.ConnectorValueInput]>
+      public var oauth: Tristate<ControlInput.ConnectorOAuthInput>
+      /// The `revision` of the server's `plugin_servers` entry this changes; absent changes it
+      /// whatever revision it is at.
+      public var baseRevision: Int?
+
+      public init(`extension`: String, server: String, variables: Tristate<[String: ControlInput.ConnectorValueInput]> = .absent, env: Tristate<[String: ControlInput.ConnectorValueInput]> = .absent, headers: Tristate<[String: ControlInput.ConnectorValueInput]> = .absent, oauth: Tristate<ControlInput.ConnectorOAuthInput> = .absent, baseRevision: Int? = nil) {
+        self.`extension` = `extension`
+        self.server = server
+        self.variables = variables
+        self.env = env
+        self.headers = headers
+        self.oauth = oauth
+        self.baseRevision = baseRevision
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case `extension`
+        case server
+        case variables
+        case env
+        case headers
+        case oauth
+        case baseRevision = "base_revision"
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.`extension` = try container.decode(String.self, forKey: .`extension`)
+        self.server = try container.decode(String.self, forKey: .server)
+        self.variables = try container.decodeTristate([String: ControlInput.ConnectorValueInput].self, forKey: .variables)
+        self.env = try container.decodeTristate([String: ControlInput.ConnectorValueInput].self, forKey: .env)
+        self.headers = try container.decodeTristate([String: ControlInput.ConnectorValueInput].self, forKey: .headers)
+        self.oauth = try container.decodeTristate(ControlInput.ConnectorOAuthInput.self, forKey: .oauth)
+        self.baseRevision = try container.decodeIfPresent(Int.self, forKey: .baseRevision)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(`extension`, forKey: .`extension`)
+        try container.encode(server, forKey: .server)
+        try container.encodeTristate(variables, forKey: .variables)
+        try container.encodeTristate(env, forKey: .env)
+        try container.encodeTristate(headers, forKey: .headers)
+        try container.encodeTristate(oauth, forKey: .oauth)
+        try container.encodeIfPresent(baseRevision, forKey: .baseRevision)
+      }
+    }
+
     /// Reads the MCP servers an MCP JSON holds as connector definitions, without storing them, so
     /// a client can show what `create_connector` would create: `text`, pasted, or the file at `path`
     /// on the daemon's host (absolute, or starting with `~`), exactly one of the two, at most
@@ -7730,49 +7994,68 @@ extension ControlInput {
     /// connector, `connector_invalid` (field `oauth`) for one that does not sign in with OAuth,
     /// and `connector_sign_in_failed` where the server's authorization server cannot be found or
     /// gives no client.
+    ///
+    /// With `server`, the sign-in is to that MCP server of the plugin `extension`, which Octoboard
+    /// signs in to, for the address its URL settles to as the request is made; refused with
+    /// `unknown_extension` for a package that is no plugin declaring `server`, and with
+    /// `connector_invalid` (field `oauth`) for a server Octoboard does not sign in to, one whose
+    /// URL names a variable nothing fills, and one whose URL settles to an `http` address other
+    /// than a loopback one.
     public struct SignInConnector: Codable, Equatable, Sendable {
       public var `extension`: String
+      public var server: String?
 
-      public init(`extension`: String) {
+      public init(`extension`: String, server: String? = nil) {
         self.`extension` = `extension`
+        self.server = server
       }
 
       enum CodingKeys: String, CodingKey {
         case `extension`
+        case server
       }
 
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.`extension` = try container.decode(String.self, forKey: .`extension`)
+        self.server = try container.decodeIfPresent(String.self, forKey: .server)
       }
 
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(`extension`, forKey: .`extension`)
+        try container.encodeIfPresent(server, forKey: .server)
       }
     }
 
     /// Ends the sign-in waiting for the connector `extension`'s browser sign-in. Answered with
     /// `ack`; refused with `connector_sign_in_not_running` where none waits.
+    ///
+    /// With `server`, the sign-in of that MCP server of the plugin `extension`.
     public struct CancelConnectorSignIn: Codable, Equatable, Sendable {
       public var `extension`: String
+      public var server: String?
 
-      public init(`extension`: String) {
+      public init(`extension`: String, server: String? = nil) {
         self.`extension` = `extension`
+        self.server = server
       }
 
       enum CodingKeys: String, CodingKey {
         case `extension`
+        case server
       }
 
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.`extension` = try container.decode(String.self, forKey: .`extension`)
+        self.server = try container.decodeIfPresent(String.self, forKey: .server)
       }
 
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(`extension`, forKey: .`extension`)
+        try container.encodeIfPresent(server, forKey: .server)
       }
     }
 
@@ -7780,25 +8063,32 @@ extension ControlInput {
     /// the system's credential store, and the sessions' requests to it fail, saying to sign in, from
     /// then on. Signing out of a connector not signed in succeeds. Answered with `ack`; refused as
     /// `sign_in_connector` is for a package that is no OAuth connector.
+    ///
+    /// With `server`, signs out of that MCP server of the plugin `extension`.
     public struct SignOutConnector: Codable, Equatable, Sendable {
       public var `extension`: String
+      public var server: String?
 
-      public init(`extension`: String) {
+      public init(`extension`: String, server: String? = nil) {
         self.`extension` = `extension`
+        self.server = server
       }
 
       enum CodingKeys: String, CodingKey {
         case `extension`
+        case server
       }
 
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.`extension` = try container.decode(String.self, forKey: .`extension`)
+        self.server = try container.decodeIfPresent(String.self, forKey: .server)
       }
 
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(`extension`, forKey: .`extension`)
+        try container.encodeIfPresent(server, forKey: .server)
       }
     }
 

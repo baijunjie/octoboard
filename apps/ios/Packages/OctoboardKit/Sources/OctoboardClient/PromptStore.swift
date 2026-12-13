@@ -109,7 +109,9 @@ public final class PromptStore {
       .installExtensionUpdate, .setExtensionAutoUpdate, .setExtensionEnabled, .deleteExtension, .setExtensionRules,
       .createConnector, .updateConnector:
       return ExtensionRequests.isComplete(request)
-    case .unrecognized:
+    // TODO(docs/plans/20261213-ios-app-level-with-0.2.1/06-connectors-status-and-plugin-servers.md): offer the
+    // request to change a plugin's MCP server.
+    case .updatePluginServer, .unrecognized:
       return false
     }
   }

@@ -3,9 +3,10 @@ import OctoboardProtocol
 import SwiftUI
 
 /// Edits a package's assignment rules, ported from the desktop window's `ExtensionRulesDialog.tsx`: each rule matches
-/// sessions by console (every console, or one; a console that is gone shown as deleted until changed), by kind and by
-/// agent (every agent, or those chosen). Save replaces the rules at once and closes the sheet; it waits until the rules
-/// are known, and a rule of chosen agents with none chosen is held at Save with a message under its agents. Until the
+/// sessions by console (every console, or those chosen; the consoles that are gone shown ticked as one deleted console
+/// until unticked), by kind and by agent (every agent, or those chosen). Save replaces the rules at once and closes the
+/// sheet; it waits until the rules are known, and a rule of chosen consoles or chosen agents with none chosen is held at
+/// Save with a message under its consoles or agents. Until the
 /// first edit the sheet follows the rules as broadcast; a change made elsewhere while editing keeps the edits, says so,
 /// holds Save and offers Reload (`RulesEdit`). A page of many sections, so `GroupedSections`.
 struct ExtensionRulesSheet: View {
@@ -123,17 +124,24 @@ struct ExtensionRulesSheet: View {
     Section {
       LabeledPicker(
         selection: Binding(
-          get: { draft.console }, set: { value in edit.change(draft.id, held: held) { $0.console = value } })
+          get: { draft.consoles }, set: { value in edit.change(draft.id, held: held) { $0.consoles = value } })
       ) {
-        Text(verbatim: l.shared("settings.extensions.rule.console.every")).tag(String?.none)
-        ForEach(consoles, id: \.id) { console in
-          Text(verbatim: console.name).tag(String?.some(console.id))
-        }
-        if let gone = draft.console, client.store.consoles[gone] == nil {
-          Text(verbatim: l.shared("settings.extensions.rule.console.gone")).tag(String?.some(gone))
-        }
+        Text(verbatim: l.shared("settings.extensions.rule.console.every")).tag(RuleDraft.Scope.every)
+        Text(verbatim: l.shared("settings.extensions.rules.consoles.chosen")).tag(RuleDraft.Scope.chosen)
       } label: {
         Text(verbatim: l.shared("settings.extensions.rules.console"))
+      }
+      if draft.consoles == .chosen {
+        Text(verbatim: l.shared("settings.extensions.rules.consoles.chosenLabel"))
+          .font(.footnote).foregroundStyle(.secondary)
+        ForEach(RulesEdit.consoleChoices(held: consoles, draft: draft), id: \.ids) { choice in
+          checkRow(
+            choice.name ?? l.shared("settings.extensions.rule.console.gone"),
+            chosen: choice.ids.contains(where: draft.chosenConsoles.contains)
+          ) {
+            edit.change(draft.id, held: held) { $0.toggleConsoles(choice.ids) }
+          }
+        }
       }
       LabeledPicker(
         selection: Binding(
@@ -149,8 +157,8 @@ struct ExtensionRulesSheet: View {
         selection: Binding(
           get: { draft.agents }, set: { value in edit.change(draft.id, held: held) { $0.agents = value } })
       ) {
-        Text(verbatim: l.shared("settings.extensions.rule.agents.every")).tag(RuleDraft.Agents.every)
-        Text(verbatim: l.shared("settings.extensions.rules.agents.chosen")).tag(RuleDraft.Agents.chosen)
+        Text(verbatim: l.shared("settings.extensions.rule.agents.every")).tag(RuleDraft.Scope.every)
+        Text(verbatim: l.shared("settings.extensions.rules.agents.chosen")).tag(RuleDraft.Scope.chosen)
       } label: {
         Text(verbatim: l.shared("settings.extensions.rules.agents"))
       }
@@ -159,18 +167,11 @@ struct ExtensionRulesSheet: View {
           .font(.footnote).foregroundStyle(.secondary)
         ForEach(RulesEdit.agentChoices(listed: listed, draft: draft), id: \.self) { agent in
           let chosen = draft.chosen.contains(agent)
-          Button {
+          checkRow(l.providerLabel(agent, client.store.providers), chosen: chosen) {
             edit.change(draft.id, held: held) { rule in
               if chosen { rule.chosen.removeAll { $0 == agent } } else { rule.chosen.append(agent) }
             }
-          } label: {
-            HStack {
-              Text(verbatim: l.providerLabel(agent, client.store.providers)).foregroundStyle(.primary)
-              Spacer()
-              if chosen { Image(systemName: "checkmark").foregroundStyle(.tint) }
-            }
           }
-          .accessibilityAddTraits(chosen ? .isSelected : [])
         }
       }
       Button(role: .destructive) {
@@ -183,10 +184,25 @@ struct ExtensionRulesSheet: View {
     } header: {
       Text(verbatim: l.shared("settings.extensions.rules.ruleTitle", l.number(number)))
     } footer: {
-      if draft.agents == .chosen, attempted, draft.lacksAgents {
-        FormError(text: l.shared("settings.extensions.rules.agentsRequired"))
+      if attempted, draft.lacksConsoles || draft.lacksAgents {
+        VStack(alignment: .leading, spacing: 4) {
+          if draft.lacksConsoles { FormError(text: l.shared("settings.extensions.rules.consolesRequired")) }
+          if draft.lacksAgents { FormError(text: l.shared("settings.extensions.rules.agentsRequired")) }
+        }
       }
     }
+  }
+
+  /// A row of a rule's chosen consoles or agents, checked while chosen.
+  private func checkRow(_ label: String, chosen: Bool, toggle: @escaping () -> Void) -> some View {
+    Button(action: toggle) {
+      HStack {
+        Text(verbatim: label).foregroundStyle(.primary)
+        Spacer()
+        if chosen { Image(systemName: "checkmark").foregroundStyle(.tint) }
+      }
+    }
+    .accessibilityAddTraits(chosen ? .isSelected : [])
   }
 
   private func save() {

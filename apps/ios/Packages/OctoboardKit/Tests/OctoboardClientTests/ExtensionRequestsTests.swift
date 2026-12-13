@@ -358,7 +358,7 @@ private let requester = "dialog.sessionRequest.requester.console[Plan]"
     let store = try store()
     let rules = [
       ["session_kinds": "both"] as F.Fields,
-      ["session_kinds": "project", "console_id": "c1", "agents": ["claude"]] as F.Fields,
+      ["session_kinds": "project", "console_ids": ["c1"], "agents": ["claude"]] as F.Fields,
     ]
     let install = try request("install_marketplace_plugin", ["marketplace": "m1", "plugin": "lint", "rules": rules])
     #expect(

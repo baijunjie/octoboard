@@ -48,13 +48,14 @@ in one shared file.
 
 ## Milestones
 
-1. [01 Protocol generation 7](01-protocol-generation-7.md)
+1. 01 Protocol generation 7 (closed)
 2. [02 Session order and console badges](02-session-order-and-console-badges.md)
 3. [03 The @ picker's order and the folder itself](03-mention-picker-order-and-folder.md)
 4. [04 The composer's leading marks, Backspace and Quote caret](04-composer-marks-backspace-and-quote-caret.md)
 5. [05 Standing notice summaries and the scheduled task form](05-standing-notices-and-scheduled-task-form.md)
 6. [06 Connection status and plugins' MCP servers on Connectors](06-connectors-status-and-plugin-servers.md)
 7. [07 Importing from repositories](07-import-from-repositories.md)
+8. [Final confirmation](08-final-confirmation.md)
 
 Milestones 02–07 depend on 01. Milestones 02, 03, 04, 05 and 06 can be developed in parallel. Milestone 07 shares the
 Extensions section's tab actions with 06, so it starts once 06 is merged. Milestones 03 and 04 both edit "In the iOS

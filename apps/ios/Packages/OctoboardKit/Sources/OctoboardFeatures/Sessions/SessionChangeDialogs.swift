@@ -104,7 +104,7 @@ struct HandoffDialogView: View {
     let context = store.launchContext(now: clock)
     let input = LaunchChoiceInput(
       console: console, project: project, projectSession: session.kind == .project, exclude: session.agent,
-      refuseUsedUp: true, context: context, defaultName: l.shared("settings.accounts.defaultName"))
+      context: context, defaultName: l.shared("settings.accounts.defaultName"))
     let resolved = LaunchChoices.resolve(picks, input)
     if resolved.blocked {
       BlockedView(title: l.shared("dialog.handoff.blockedTitle"), message: l.shared("dialog.handoff.noOtherAgent"))
@@ -119,7 +119,7 @@ struct HandoffDialogView: View {
         movesSection
         AgentAccountSection(
           store: store, context: context, choice: resolved, agentLabel: l.shared("dialog.handoff.agent"),
-          refuseUsedUp: true, onPickAgent: { picks.pickAgent($0) }, onPickAccount: { picks.pick($0) })
+          onPickAgent: { picks.pickAgent($0) }, onPickAccount: { picks.pick($0) })
         AdvancedLaunchSection(
           client: client, store: store, agent: resolved.choice.agent, account: resolved.choice.account,
           display: resolved.display, inherited: resolved.inherited, model: resolved.effective.model,
@@ -429,10 +429,6 @@ struct SwitchAccountDialogView: View {
         name: target.name, store: store, agent: live.agent, account: target.account,
         otherwise: "accountChoice.signedOut.refusal")
       failure = DialogFailure(title: title, message: message)
-    case .usedUp(let window)?:
-      failure = DialogFailure(
-        title: title,
-        message: l.usedUpSentence(account: target.name, window: window, agent: live.agent, store: store, now: clock))
     case nil:
       if let held = AccountRules.incomplete(
         target.account, accounts: store.settings?.accounts ?? [], sharing: store.accountSharing)
