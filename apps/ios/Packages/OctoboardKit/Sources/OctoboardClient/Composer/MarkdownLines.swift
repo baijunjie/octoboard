@@ -1,290 +1,610 @@
 import Foundation
 
-/// The composer's text read line by line as the desktop's Markdown syntax tree reads it, for what its live rendering
-/// (`LiveMarkdown`) and its list and quote editing (`MarkdownLists`) both need: each line's quote marks (whether each
-/// reads as typed, and whether its quote started on an earlier line), the list item, quotes and heading that start the
-/// rest of the line, and the fenced code block it is in (`leadingMarks.ts`'s rules). Columns count UTF-16 units of
-/// the line, as the editor's text storage does.
+/// The composer's text read into the block structure of the desktop's Markdown syntax tree, for what its live
+/// rendering (`LiveMarkdown`) and its list and quote editing (`MarkdownLists`) both need. It ports the block rules of
+/// `@lezer/markdown`, which the desktop's editor parses with: quotes, bullet and ordered lists and their items, and the
+/// leaf blocks (paragraphs, lazily continued too, indented and fenced code, ATX and setext headings, thematic breaks,
+/// GFM task items), with their marks, each node at the offsets the desktop's tree gives it. Not ported: HTML blocks and
+/// link reference definitions, read as paragraphs, and the inline elements, which `LiveMarkdown` reads itself. Offsets
+/// count UTF-16 units, as the editor's text storage does; columns count a tab to the next multiple of four, as the
+/// parser does.
 enum MarkdownLines {
-  /// A quote's mark on a line (`leadingMarks.ts`'s `quoteMarkEnd`).
-  struct QuoteMark: Equatable {
-    /// The column of its `>`.
-    var column: Int
-    /// The column it stops showing at: after the space typed after it, or at its end before the line's text or another
-    /// mark. Nil while it reads as typed: with nothing after it on its quote's first line, just typed; on a later line
-    /// it is a blank line of the quote.
-    var end: Int?
-    /// Whether its quote started on an earlier line.
-    var continued: Bool
-    /// Whether it is inside a list item: indented to an item's text on a later line of it (`- a` then `  > b`), after
-    /// such a mark, or starting an item's text.
-    var inItem = false
+  /// What a node of the tree is (`@lezer/markdown`'s node names).
+  enum Kind: Equatable, Sendable {
+    case document, blockquote, bulletList, orderedList, listItem
+    case paragraph, task, fencedCode, codeBlock, heading(Int), setextHeading(Int), rule
+    case quoteMark, listMark, headerMark, codeMark, taskMarker
 
-    /// Whether the space after it is typed.
-    var spaced: Bool { end == column + 2 }
+    var isList: Bool { self == .bulletList || self == .orderedList }
   }
 
-  /// A heading's opening `#`s once the space after them is typed: the column of the first, the column after the space,
-  /// and the heading's level.
-  struct Heading: Equatable {
-    var column: Int
-    var end: Int
-    var level: Int
+  struct Node: Sendable {
+    var kind: Kind
+    var from: Int
+    var to: Int
+    var parent: Int?
+    var children: [Int] = []
   }
 
-  /// A mark starting a list item's text after the item's own: a quote's, or a nested item's (`- > - a`), its offsets
-  /// from `column`.
-  enum Inner: Equatable {
-    case quote(QuoteMark)
-    case item(column: Int, ListItem)
-  }
+  /// The text's syntax tree: its nodes, the document first, each child after its parent. A quote mark the desktop's
+  /// parser leaves out of its tree (a blank line's after an indented code block at the end) is in no node's children and
+  /// has no parent.
+  struct Tree {
+    let string: NSString
+    var nodes: [Node]
+    /// The text's lines, without their line breaks.
+    let lines: [NSRange]
 
-  /// What a line is as the quotes, list items and fenced code blocks around it read it.
-  struct LineFacts {
-    /// The line in the text, without its line break.
-    var range: NSRange
-    /// Its quote marks, outermost first, a quote inside a list item's later lines among them; inside a fenced code
-    /// block, only those of the quotes the block is in.
-    var quotes: [QuoteMark]
-    /// The column after its quote marks and the one space each takes after it, where the rest of the line starts.
-    var base: Int
-    /// The line opening the fenced code block this line is in, its fences included; nil outside code.
-    var fence: Int?
-    /// Whether it is the closing fence of its block.
-    var closesFence = false
-    /// The list item whose mark starts the rest of the line, its offsets from `base`, as its line alone reads it: an
-    /// empty one may yet be a paragraph's text (`LiveMarkdown`, `MarkdownLists` judge that from the lines around it).
-    var item: ListItem?
-    /// The marks that start the item's text, in order, up to one that reads as typed (`- > a`, `- > - a`); none
-    /// for an empty item, or after a task's box, whose text is the item's paragraph whatever it starts with.
-    var inner: [Inner] = []
-    /// The heading that starts the line's text after its marks (`# a`, `> # a`, `- # a`, `- > # a`, and on an item's
-    /// later line indented to its text, `- a` then `    # b`).
-    var heading: Heading?
-    /// Whether it continues the paragraph of a quote it has fewer marks of (a lazy continuation line), and the line
-    /// that paragraph starts on.
-    var lazy = false
-    var paragraph: Int?
-    /// The lines of the list items it is inside, outermost first, its own item not among them: by its indentation
-    /// after the quote marks before each item's (`- a` then `  b`, `  > c`).
-    var items: [Int] = []
+    static let root = 0
 
-    /// How deep its own item is nested: the items it is inside, each a list around its own (the desktop's list
-    /// ancestors, which its `md-indent-*` counts).
-    var depth: Int { items.count }
+    subscript(_ node: Int) -> Node { nodes[node] }
 
-    /// The quotes the line is drawn in: those before the first mark that reads as typed.
-    var drawnQuotes: Int { quotes.firstIndex { $0.end == nil } ?? quotes.count }
+    func kind(_ node: Int) -> Kind { nodes[node].kind }
+    func parent(_ node: Int) -> Int? { nodes[node].parent }
 
-    /// The quotes starting the item's text.
-    var innerQuotes: [QuoteMark] {
-      inner.compactMap { if case .quote(let mark) = $0 { mark } else { nil } }
+    /// The line `offset` is on.
+    func lineIndex(at offset: Int) -> Int {
+      var low = 0
+      var high = lines.count - 1
+      while low < high {
+        let middle = (low + high + 1) / 2
+        if lines[middle].location <= offset { low = middle } else { high = middle - 1 }
+      }
+      return low
     }
 
-    /// What follows its quote marks.
-    var body: NSRange { NSRange(location: range.location + base, length: range.length - base) }
+    func line(at offset: Int) -> NSRange { lines[lineIndex(at: offset)] }
 
-    func location(of column: Int) -> Int { range.location + column }
-  }
-
-  /// The lines of `string`, each with its marks and the fenced code block it is in. A quote stays open from line to
-  /// line while each has its mark, and past a line of text without it that continues a paragraph of the quote (a lazy
-  /// continuation line); a blank line, a line starting another block, or the end of a fenced block's quote ends it. A
-  /// quote inside a list item stays open only on the item's lines, a lazy one included. A later line of a list item
-  /// indented to its text may start with a quote or a heading of its own (`- a` then `  > b`), its mark further in
-  /// than three spaces.
-  static func facts(_ string: NSString) -> [LineFacts] {
-    var result: [LineFacts] = []
-    // The quotes open after the line before, each whether it is inside a list item; whether that line's text is a
-    // paragraph a line can continue lazily, and the line the paragraph starts on.
-    var open: [Bool] = []
-    var lazy = false
-    var paragraph: Int?
-    var fence: (line: Int, marker: String, quotes: Int)?
-    // The list items the lines are in, outermost first.
-    var lists: [List] = []
-    for range in lineRanges(string) {
-      let index = result.count
-      let text = string.substring(with: range) as NSString
-      var read = quoteMarks(text, from: 0, limit: fence?.quotes, lists: lists)
-      if let current = fence, read.columns.count < current.quotes {
-        // The quote the block is in has ended, and the block with it.
-        fence = nil
-        read = quoteMarks(text, from: 0, limit: nil, lists: lists)
-      }
-      let base = read.base
-      let rest = text.substring(from: base)
-      let quotes = read.columns.enumerated().map { level, column in
-        let continued = level < open.count && (!open[level] || read.inItem[level])
-        return QuoteMark(
-          column: column, end: quoteMarkEnd(text, column: column, continued: continued), continued: continued,
-          inItem: read.inItem[level])
-      }
-      var line = LineFacts(range: range, quotes: quotes, base: base, fence: nil)
-      let blank = rest.trimmingCharacters(in: .whitespaces).isEmpty
-      let before = lists
-      if !blank {
-        while let last = lists.last, !inside(last, text, lists.dropLast()) { lists.removeLast() }
-      } else if let end = lists.firstIndex(where: { list in
-        // A blank line stays in an item only where its quote marks are those before the item's mark and the item's own
-        // (`- a`, `  >`): a quote mark further out ends the list (`- a`, `>`).
-        quotes.count < list.quotes || !quotes[list.quotes...].allSatisfy(\.inItem)
-      }) {
-        lists.removeSubrange(end...)
-      }
-      line.items = lists.map(\.line)
-      if let current = fence {
-        line.fence = current.line
-        if isFence(rest, closing: current.marker) {
-          line.closesFence = true
-          fence = nil
-        }
-        open = quotes.map(\.inItem)
-        lazy = false
-      } else if line.drawnQuotes == quotes.count, let marker = fenceMarker(rest) {
-        line.fence = index
-        fence = (index, marker, quotes.count)
-        open = quotes.map(\.inItem)
-        lazy = false
-      } else {
-        let indent = lists.last.flatMap { $0.quotes == quotes.count ? $0.offset : nil } ?? 0
-        readText(of: &line, text, indent: indent)
-        let marks = quotes.map(\.inItem) + line.innerQuotes.map { _ in true }
-        if blank {
-          open = marks
-          lazy = false
-        } else if marks.count < open.count || lists.count < before.count, lazy, startsParagraph(rest) == true,
-          quotes.allSatisfy(\.continued)
-        {
-          // A lazy continuation line, short of a quote's mark or an item's indentation and opening no quote of its
-          // own: the quotes and items stay open.
-          line.lazy = true
-          line.paragraph = paragraph
-          lists = before
-          line.items = lists.map(\.line)
-        } else {
-          open = marks
-          lazy = startsParagraph(rest) != nil
-          paragraph = index
-        }
-        if !blank, let item = line.item {
-          lists.append(List(quotes: quotes.count, offset: item.contentOffset, line: index))
-          // A nested item's later lines are indented to its text after the quote marks before it.
-          var quotes = quotes.count
-          var after = base
-          for mark in line.inner {
-            switch mark {
-            case .quote(let quote):
-              quotes += 1
-              after = quote.end ?? quote.column + 1
-            case .item(let column, let inner):
-              lists.append(List(quotes: quotes, offset: column - after + inner.contentOffset, line: index))
-            }
+    /// The innermost node at `offset` (CodeMirror's `resolveInner`): one that ends there counts for `side` -1, one that
+    /// starts there for `side` 1, neither for 0.
+    func resolveInner(_ offset: Int, side: Int = 0) -> Int {
+      var node = Tree.root
+      descending: while true {
+        let children = nodes[node].children
+        for child in children {
+          let item = nodes[child]
+          let enters: Bool
+          if side < 0 {
+            enters = item.from < offset && item.to >= offset
+          } else if side > 0 {
+            enters = item.from <= offset && item.to > offset
+          } else {
+            enters = item.from < offset && item.to > offset
+          }
+          if enters {
+            node = child
+            continue descending
           }
         }
+        return node
       }
-      result.append(line)
     }
-    return result
-  }
 
-  /// A list item lines can be inside: how many quote marks come before its mark, its text's offset after them, and
-  /// its line.
-  private struct List {
-    var quotes: Int
-    var offset: Int
-    var line: Int
-  }
+    /// `node` and its ancestors, innermost first.
+    func path(from node: Int) -> [Int] {
+      var result: [Int] = []
+      var current: Int? = node
+      while let at = current {
+        result.append(at)
+        current = nodes[at].parent
+      }
+      return result
+    }
 
-  /// Reads what starts the line's text after its quote marks: a list item's mark, the quotes and items starting the
-  /// item's text, and a heading's opening `#`s, which on a line inside an item (`indent` its text's offset) may come
-  /// that far further in.
-  private static func readText(of line: inout LineFacts, _ text: NSString, indent: Int) {
-    guard line.drawnQuotes == line.quotes.count else { return }
-    var start = line.base
-    if let item = listItem(text.substring(from: start)) {
-      line.item = item
-      start += item.markLength
-      // After a task's box the text is the item's paragraph, whatever it starts with.
-      guard item.task == nil else { return }
-      while start < text.length {
-        let (columns, after, _) = quoteMarks(text, from: start, limit: nil, lists: [])
-        let quotes = columns.map { column in
-          QuoteMark(
-            column: column, end: quoteMarkEnd(text, column: column, continued: false), continued: false, inItem: true)
+    /// The first child of `node` of `kind`, after `after` where given.
+    func child(_ node: Int, _ kind: Kind, after: Int? = nil) -> Int? {
+      var passed = after == nil
+      for child in nodes[node].children {
+        if !passed {
+          passed = child == after
+          continue
         }
-        line.inner += quotes.map { .quote($0) }
-        if quotes.contains(where: { $0.end == nil }) { return }
-        if !columns.isEmpty { start = after }
-        guard let nested = listItem(text.substring(from: start)) else { break }
-        line.inner.append(.item(column: start, nested))
-        start += nested.markLength
-        if nested.task != nil { return }
+        if nodes[child].kind == kind { return child }
       }
-    } else if indent > 0, (text.substring(from: start) as String).prefix(while: { $0 == " " }).count >= indent {
-      start += indent
+      return nil
     }
-    let rest = text.substring(from: start)
-    if let found = match(Patterns.heading, rest) {
-      line.heading = Heading(
-        column: start + found.range(at: 1).location, end: start + found.range.length, level: found.range(at: 1).length)
+
+    /// The sibling after or before `node` among its parent's children.
+    func nextSibling(_ node: Int) -> Int? {
+      guard let parent = nodes[node].parent, let index = nodes[parent].children.firstIndex(of: node),
+        index + 1 < nodes[parent].children.count
+      else { return nil }
+      return nodes[parent].children[index + 1]
+    }
+
+    func previousSibling(_ node: Int) -> Int? {
+      guard let parent = nodes[node].parent, let index = nodes[parent].children.firstIndex(of: node), index > 0 else {
+        return nil
+      }
+      return nodes[parent].children[index - 1]
+    }
+
+    /// Every node of `kind`, in the text's order.
+    func all(_ kind: Kind) -> [Int] {
+      nodes.indices.filter { nodes[$0].kind == kind && ($0 == Tree.root || nodes[$0].parent != nil) }
+        .sorted { nodes[$0].from < nodes[$1].from }
+    }
+
+    /// The quote and list item marks starting on the line `range`, in order (the desktop's `lineMarks`): none of the
+    /// text of code that looks like them.
+    func marks(on range: NSRange) -> [Int] {
+      nodes.indices.filter { index in
+        let node = nodes[index]
+        return (node.kind == .quoteMark || node.kind == .listMark) && node.parent != nil
+          && node.from >= range.location
+          && node.from <= NSMaxRange(range)
+      }.sorted { nodes[$0].from < nodes[$1].from }
+    }
+
+    /// The nearest ancestor of `node` (itself included) of `kind`.
+    func ancestor(_ node: Int, _ kind: Kind) -> Int? { path(from: node).first { nodes[$0].kind == kind } }
+
+    /// The text of `range`.
+    func text(_ range: NSRange) -> String { string.substring(with: range) }
+
+    /// Where a quote's mark stops showing (`leadingMarks.ts`'s `quoteMarkEnd`): after the space typed after it, at its
+    /// end before the line's text or another mark with a space, else at its end only on a later line of its quote.
+    /// Nil while it reads as typed: with nothing after it on its quote's first line, just typed.
+    func quoteMarkEnd(_ mark: Int) -> Int? {
+      let to = nodes[mark].to
+      let line = self.line(at: to)
+      let rest = string.substring(with: NSRange(location: to, length: NSMaxRange(line) - to))
+      if rest.hasPrefix(" ") { return to + 1 }
+      if rest.contains(where: { $0 != ">" && !$0.isWhitespace }) || rest.contains("> ") { return to }
+      guard let parent = nodes[mark].parent, let quote = ancestor(parent, .blockquote) else { return nil }
+      return lineIndex(at: nodes[quote].from) < lineIndex(at: nodes[mark].from) ? to : nil
+    }
+
+    /// A list item's mark as it is drawn (`leadingMarks.ts`'s `listMark`), once the space after it is typed: to the end
+    /// of that space, a task's box with it once the space after the box is typed too, and whether that task is done.
+    func listMarkEnd(_ mark: Int) -> (end: Int, done: Bool?)? {
+      let to = nodes[mark].to
+      guard spaced(to) else { return nil }
+      if let item = nodes[mark].parent, let task = child(item, .task), let box = child(task, .taskMarker),
+        spaced(nodes[box].to)
+      {
+        let text = string.substring(with: NSRange(location: nodes[box].from, length: 3))
+        return (nodes[box].to + 1, text.lowercased().contains("x"))
+      }
+      return (to + 1, nil)
+    }
+
+    /// Where an ATX heading's opening `#`s stop showing (`openingHeaderMarkEnd`): after the space typed after them; nil
+    /// for any other heading mark, or while no space follows.
+    func openingHeaderMarkEnd(_ mark: Int) -> Int? {
+      guard let heading = nodes[mark].parent, case .heading = nodes[heading].kind,
+        child(heading, .headerMark) == mark, spaced(nodes[mark].to)
+      else { return nil }
+      return nodes[mark].to + 1
+    }
+
+    private func spaced(_ offset: Int) -> Bool {
+      offset < string.length && string.character(at: offset) == 0x20
     }
   }
 
-  /// Whether `text` is still a line of the list item `list`: indented to the item's text after its quote marks
-  /// (`outer` the items it is inside).
-  private static func inside(_ list: List, _ text: NSString, _ outer: ArraySlice<List>) -> Bool {
-    let read = quoteMarks(text, from: 0, limit: list.quotes, lists: Array(outer))
-    guard read.columns.count == list.quotes else { return false }
-    var spaces = 0
-    while read.base + spaces < text.length, text.character(at: read.base + spaces) == 0x20 { spaces += 1 }
-    return spaces >= list.offset
+  /// The tree of `string`.
+  static func parse(_ string: NSString) -> Tree {
+    let parser = Parser(string)
+    parser.run()
+    return Tree(string: string, nodes: parser.nodes, lines: parser.lines)
   }
 
-  /// A line's quote marks from `start`, at most `limit` of them: the columns of their `>`s, each after at most three
-  /// spaces (or, inside an item of `lists` with as many quote marks before it as are read, after the item's
-  /// indentation and at most three more), the column after the last and the one space it takes after it, and whether
-  /// each is inside an item.
-  private static func quoteMarks(
-    _ text: NSString, from start: Int, limit: Int?, lists: [List]
-  ) -> (columns: [Int], base: Int, inItem: [Bool]) {
-    var columns: [Int] = []
-    var inItem: [Bool] = []
-    var position = start
-    while limit.map({ columns.count < $0 }) ?? true {
-      var spaces = 0
-      while position + spaces < text.length, text.character(at: position + spaces) == 0x20 { spaces += 1 }
-      let level = columns.count
-      let indented = lists.contains { $0.quotes == level && spaces >= $0.offset && spaces <= $0.offset + 3 }
-      let at = position + spaces
-      guard spaces <= 3 || indented, at < text.length, text.character(at: at) == 0x3E else { break }
-      columns.append(at)
-      inItem.append(indented || (inItem.last ?? false))
-      position = at + 1
-      if position < text.length, text.character(at: position) == 0x20 { position += 1 }
+  /// `@lezer/markdown`'s block parser (`BlockContext`), one line at a time: the composite blocks the line goes on in
+  /// (`skipContextMarkup`), the leaf block it goes on, or the blocks it starts.
+  private final class Parser {
+    struct Block {
+      var kind: Kind
+      /// A list's mark character; a list item's text column, from the column of the block around it.
+      var value: Int
+      var node: Int
+      var end: Int
+      /// Whether a list item has had nothing but its mark so far.
+      var blank = false
     }
-    return (columns, position, inItem)
-  }
 
-  /// Where the quote mark at `column` stops showing (`QuoteMark.end`): after the space typed after it, at its end
-  /// before text or another mark with a space, else at its end only on a later line of its quote (`continued`).
-  static func quoteMarkEnd(_ text: NSString, column: Int, continued: Bool) -> Int? {
-    let rest = text.substring(from: column + 1)
-    if rest.hasPrefix(" ") { return column + 2 }
-    if rest.contains(where: { $0 != ">" && !$0.isWhitespace }) || rest.contains("> ") { return column + 1 }
-    return continued ? column + 1 : nil
-  }
-
-  /// Whether `rest` (a line after its quote marks, not blank) is text a later line can continue lazily: true for a
-  /// paragraph's line, false for a list item with text (whose paragraph a later line continues, though it starts a
-  /// block of its own), nil for a line no line continues (a heading, a rule, a fence, an empty item).
-  private static func startsParagraph(_ rest: String) -> Bool? {
-    if match(Patterns.heading, rest) != nil || isRule(rest) || fenceMarker(rest) != nil { return nil }
-    if let item = listItem(rest) {
-      return (rest as NSString).length > item.markLength ? false : nil
+    enum Leaf {
+      case none
+      case paragraph(Int)
+      case fenced(node: Int, character: UInt16, length: Int)
+      /// An indented code block, with the quote marks of the blank lines since its last line, its only if a line of
+      /// code follows.
+      case indented(node: Int, base: Int, pending: [Int])
     }
-    return true
+
+    let string: NSString
+    let lines: [NSRange]
+    var nodes: [Node]
+    var stack: [Block]
+    var leaf = Leaf.none
+
+    // The line being read (`@lezer/markdown`'s `Line`).
+    var text: [UInt16] = []
+    var lineStart = 0
+    var basePos = 0
+    var baseIndent = 0
+    var pos = 0
+    var indent = 0
+    var next = -1
+    var depth = 1
+    var markers: [Int] = []
+
+    init(_ string: NSString) {
+      self.string = string
+      lines = MarkdownLines.lineRanges(string)
+      nodes = [Node(kind: .document, from: 0, to: string.length, parent: nil)]
+      stack = [Block(kind: .document, value: 0, node: 0, end: string.length)]
+    }
+
+    func run() {
+      for index in lines.indices { process(index) }
+      while stack.count > 1 { finishContext() }
+      let starts = nodes.map(\.from)
+      for index in nodes.indices { nodes[index].children.sort { starts[$0] < starts[$1] } }
+    }
+
+    // MARK: The line
+
+    static func isSpace(_ character: UInt16) -> Bool {
+      character == 32 || character == 9 || character == 10 || character == 13
+    }
+
+    func character(_ at: Int) -> Int { at >= 0 && at < text.count ? Int(text[at]) : -1 }
+
+    func skipSpace(_ from: Int) -> Int {
+      var at = from
+      while at < text.count, Self.isSpace(text[at]) { at += 1 }
+      return at
+    }
+
+    func countIndent(_ to: Int, from: Int = 0, indent: Int = 0) -> Int {
+      var column = indent
+      var at = from
+      while at < to {
+        column += text[at] == 9 ? 4 - column % 4 : 1
+        at += 1
+      }
+      return column
+    }
+
+    func findColumn(_ goal: Int) -> Int {
+      var at = 0
+      var column = 0
+      while at < text.count, column < goal {
+        column += text[at] == 9 ? 4 - column % 4 : 1
+        at += 1
+      }
+      return at
+    }
+
+    func forward() {
+      if basePos > pos { forwardInner() }
+    }
+
+    func forwardInner() {
+      let newPos = skipSpace(basePos)
+      indent = countIndent(newPos, from: pos, indent: indent)
+      pos = newPos
+      next = character(newPos)
+    }
+
+    func moveBase(_ to: Int) {
+      basePos = to
+      baseIndent = countIndent(to, from: pos, indent: indent)
+    }
+
+    func moveBaseColumn(_ column: Int) {
+      baseIndent = column
+      basePos = findColumn(column)
+    }
+
+    func readLine(_ index: Int) {
+      let range = lines[index]
+      lineStart = range.location
+      text = Array((string.substring(with: range) as String).utf16)
+      basePos = 0
+      baseIndent = 0
+      pos = 0
+      indent = 0
+      forwardInner()
+      depth = 1
+      markers = []
+      while depth < stack.count {
+        if !skipMarkup(depth) {
+          forward()
+          break
+        }
+        forward()
+        depth += 1
+      }
+    }
+
+    /// Whether the line goes on in the block at `depth` (`DefaultSkipMarkup`), past its marks.
+    func skipMarkup(_ depth: Int) -> Bool {
+      let block = stack[depth]
+      switch block.kind {
+      case .blockquote:
+        guard next == 62 else { return false }
+        markers.append(addNode(.quoteMark, lineStart + pos, lineStart + pos + 1, parent: nil))
+        moveBase(pos + (pos + 1 < text.count && Self.isSpace(text[pos + 1]) ? 2 : 1))
+        stack[depth].end = lineStart + text.count
+        return true
+      case .listItem:
+        if next < 0 {
+          if block.blank { return false }
+        } else {
+          if indent < baseIndent + block.value { return false }
+          stack[depth].blank = false
+        }
+        moveBaseColumn(baseIndent + block.value)
+        return true
+      case .bulletList, .orderedList:
+        if pos == text.count || (depth != stack.count - 1 && indent >= stack[depth + 1].value + baseIndent) {
+          return true
+        }
+        if indent >= baseIndent + 4 { return false }
+        let size = block.kind == .orderedList ? orderedList(breaking: false) : bulletList(breaking: false)
+        return size > 0 && (block.kind != .bulletList || !horizontalRule(breaking: false))
+          && character(pos + size - 1) == block.value
+      default:
+        return true
+      }
+    }
+
+    // MARK: Block starts
+
+    func inList(_ kind: Kind) -> Bool { stack.contains { $0.kind == kind } }
+
+    func bulletList(breaking: Bool) -> Int {
+      guard next == 45 || next == 43 || next == 42 else { return -1 }
+      guard pos == text.count - 1 || Self.isSpace(text[pos + 1]) else { return -1 }
+      if breaking && !inList(.bulletList) && skipSpace(pos + 2) >= text.count { return -1 }
+      return 1
+    }
+
+    func orderedList(breaking: Bool) -> Int {
+      var at = pos
+      var current = next
+      while true {
+        guard current >= 48 && current <= 57 else { break }
+        at += 1
+        if at == text.count { return -1 }
+        current = Int(text[at])
+      }
+      if at == pos || at > pos + 9 || (current != 46 && current != 41)
+        || (at < text.count - 1 && !Self.isSpace(text[at + 1]))
+      {
+        return -1
+      }
+      if breaking && !inList(.orderedList) && (skipSpace(at + 1) == text.count || at > pos + 1 || next != 49) {
+        return -1
+      }
+      return at + 1 - pos
+    }
+
+    func horizontalRule(breaking: Bool) -> Bool {
+      guard next == 42 || next == 45 || next == 95 else { return false }
+      var count = 1
+      for at in (pos + 1)..<max(pos + 1, text.count) {
+        if Int(text[at]) == next {
+          count += 1
+        } else if !Self.isSpace(text[at]) {
+          return false
+        }
+      }
+      // A setext heading's underline wins.
+      if breaking && next == 45 && setextUnderline() != nil && depth == stack.count { return false }
+      return count >= 3
+    }
+
+    func setextUnderline() -> Int? {
+      guard next == 45 || next == 61, indent < baseIndent + 4 else { return nil }
+      var at = pos + 1
+      while at < text.count, Int(text[at]) == next { at += 1 }
+      let end = at
+      while at < text.count, Self.isSpace(text[at]) { at += 1 }
+      return at == text.count ? end : nil
+    }
+
+    func fencedCode() -> Int? {
+      guard next == 96 || next == 126 else { return nil }
+      var at = pos + 1
+      while at < text.count, Int(text[at]) == next { at += 1 }
+      if at < pos + 3 { return nil }
+      if next == 96, text[at...].contains(96) { return nil }
+      return at
+    }
+
+    func atxHeading() -> Int? {
+      guard next == 35 else { return nil }
+      var at = pos + 1
+      while at < text.count, text[at] == 35 { at += 1 }
+      if at < text.count, !Self.isSpace(text[at]) { return nil }
+      let size = at - pos
+      return size > 6 ? nil : size
+    }
+
+    /// Whether the line ends the paragraph before it (`DefaultEndLeaf`).
+    func endsLeaf() -> Bool {
+      atxHeading() != nil || fencedCode() != nil || next == 62 || bulletList(breaking: true) >= 0
+        || orderedList(breaking: true) >= 0 || horizontalRule(breaking: true)
+    }
+
+    func listIndent(_ at: Int) -> Int {
+      let after = countIndent(at, from: pos, indent: indent)
+      let skipped = skipSpace(at)
+      let indented = countIndent(skipped, from: at, indent: after)
+      return indented >= after + 5 || skipped == text.count ? after + 1 : indented
+    }
+
+    // MARK: The tree
+
+    @discardableResult
+    func addNode(_ kind: Kind, _ from: Int, _ to: Int, parent: Int?) -> Int {
+      nodes.append(Node(kind: kind, from: from, to: to, parent: parent))
+      let index = nodes.count - 1
+      if let parent { nodes[parent].children.append(index) }
+      return index
+    }
+
+    /// Puts the line's quote marks, read before their block was known, into `node`.
+    func adopt(_ marks: some Sequence<Int>, into node: Int) {
+      for mark in marks {
+        nodes[mark].parent = node
+        nodes[node].children.append(mark)
+      }
+    }
+
+    func startContext(_ kind: Kind, _ start: Int, value: Int = 0) {
+      let node = addNode(kind, lineStart + start, lineStart + text.count, parent: stack.last!.node)
+      stack.append(Block(kind: kind, value: value, node: node, end: lineStart + text.count))
+    }
+
+    func finishContext() {
+      let block = stack.removeLast()
+      let last = nodes[block.node].children.map { nodes[$0].to }.max() ?? block.end
+      nodes[block.node].to = max(block.end, last)
+    }
+
+    // MARK: Reading a line
+
+    func process(_ index: Int) {
+      readLine(index)
+      let lineEnd = lineStart + text.count
+      switch leaf {
+      case .fenced(let node, let fence, let length):
+        if depth >= stack.count {
+          adopt(markers, into: node)
+          var at = pos
+          if indent - baseIndent < 4 { while at < text.count, text[at] == fence { at += 1 } }
+          nodes[node].to = lineEnd
+          if at - pos >= length && skipSpace(at) == text.count {
+            addNode(.codeMark, lineStart + pos, lineStart + at, parent: node)
+            leaf = .none
+          }
+          return
+        }
+        leaf = .none
+      case .indented(let node, let base, let pending):
+        if depth >= stack.count {
+          if pos == text.count {
+            leaf = .indented(node: node, base: base, pending: pending + markers)
+            return
+          }
+          if indent >= base {
+            adopt(pending + markers, into: node)
+            nodes[node].to = lineEnd
+            leaf = .indented(node: node, base: base, pending: [])
+            return
+          }
+        }
+        markers = pending + markers
+        leaf = .none
+      case .paragraph(let node):
+        if pos == text.count {
+          leaf = .none
+        } else if indent < baseIndent + 4 && endsLeaf() {
+          leaf = .none
+        } else if depth >= stack.count, let end = setextUnderline() {
+          adopt(markers, into: node)
+          nodes[node].kind = .setextHeading(next == 61 ? 1 : 2)
+          // A heading is no task: its text keeps its box as typed.
+          let kept = nodes[node].children.filter { nodes[$0].kind != .taskMarker }
+          nodes[node].children = kept
+          addNode(.headerMark, lineStart + pos, lineStart + end, parent: node)
+          nodes[node].to = lineEnd
+          leaf = .none
+          return
+        } else {
+          adopt(markers, into: node)
+          nodes[node].to = lineEnd
+          return
+        }
+      case .none:
+        break
+      }
+      advance(lineEnd)
+    }
+
+    /// A line no leaf block goes on in: the blocks it does not go on in end, and it starts blocks of its own.
+    func advance(_ lineEnd: Int) {
+      var remaining = markers[...]
+      while stack.count > depth {
+        let top = stack.last!
+        while let mark = remaining.first, nodes[mark].from < top.end {
+          adopt([mark], into: top.node)
+          remaining = remaining.dropFirst()
+        }
+        finishContext()
+      }
+      adopt(remaining, into: stack.last!.node)
+      if pos == text.count { return }
+      while true {
+        if indent >= baseIndent + 4 {
+          let base = baseIndent + 4
+          let node = addNode(.codeBlock, lineStart + findColumn(base), lineEnd, parent: stack.last!.node)
+          leaf = .indented(node: node, base: base, pending: [])
+          return
+        }
+        if let end = fencedCode() {
+          let node = addNode(.fencedCode, lineStart + pos, lineEnd, parent: stack.last!.node)
+          addNode(.codeMark, lineStart + pos, lineStart + end, parent: node)
+          leaf = .fenced(node: node, character: UInt16(next), length: end - pos)
+          return
+        }
+        if next == 62 {
+          startContext(.blockquote, pos)
+          addNode(.quoteMark, lineStart + pos, lineStart + pos + 1, parent: stack.last!.node)
+          // A quote starts past one space after its mark, where a line going on in it skips any whitespace.
+          moveBase(pos + (character(pos + 1) == 32 ? 2 : 1))
+          forward()
+          continue
+        }
+        if horizontalRule(breaking: false) {
+          addNode(.rule, lineStart + pos, lineEnd, parent: stack.last!.node)
+          return
+        }
+        let bullet = bulletList(breaking: false)
+        let ordered = bullet < 0 ? orderedList(breaking: false) : -1
+        if bullet > 0 || ordered > 0 {
+          let kind: Kind = bullet > 0 ? .bulletList : .orderedList
+          let size = bullet > 0 ? bullet : ordered
+          if stack.last!.kind != kind { startContext(kind, basePos, value: Int(text[pos + size - 1])) }
+          let newBase = listIndent(pos + size)
+          startContext(.listItem, basePos, value: newBase - baseIndent)
+          addNode(.listMark, lineStart + pos, lineStart + pos + size, parent: stack.last!.node)
+          moveBaseColumn(newBase)
+          stack[stack.count - 1].blank = basePos == text.count
+          forward()
+          continue
+        }
+        if let size = atxHeading() {
+          let node = addNode(.heading(size), lineStart + pos, lineEnd, parent: stack.last!.node)
+          addNode(.headerMark, lineStart + pos, lineStart + pos + size, parent: node)
+          // Its closing `#`s, after a space, and the spaces after them.
+          var endOfSpace = text.count
+          while endOfSpace > pos, Self.isSpace(text[endOfSpace - 1]) { endOfSpace -= 1 }
+          var after = endOfSpace
+          while after > pos, Int(text[after - 1]) == next { after -= 1 }
+          if after != endOfSpace && after != pos && Self.isSpace(text[after - 1]) {
+            addNode(.headerMark, lineStart + after, lineStart + endOfSpace, parent: node)
+          }
+          return
+        }
+        break
+      }
+      if pos == text.count { return }
+      let isTask =
+        stack.last!.kind == .listItem && text.count >= pos + 4 && text[pos] == 91 && text[pos + 2] == 93
+        && (text[pos + 1] == 32 || text[pos + 1] == 120 || text[pos + 1] == 88)
+        && (text[pos + 3] == 32 || text[pos + 3] == 9)
+      let node = addNode(isTask ? .task : .paragraph, lineStart + pos, lineEnd, parent: stack.last!.node)
+      if isTask { addNode(.taskMarker, lineStart + pos, lineStart + pos + 3, parent: node) }
+      leaf = .paragraph(node)
+    }
   }
+
+  // MARK: Lines and patterns
 
   /// The ranges of `string`'s lines, without their line breaks; one empty line for empty text.
   static func lineRanges(_ string: NSString) -> [NSRange] {
@@ -305,14 +625,6 @@ enum MarkdownLines {
 
   /// The expressions lines are read with, compiled once.
   enum Patterns {
-    /// An ATX heading's opening `#`s with the space after them, which makes the heading.
-    static let heading = expression(#"^ {0,3}(#{1,6}) "#)
-    static let fence = expression(#"^ {0,3}(`{3,}|~{3,})"#)
-    static let setext1 = expression(#"^ {0,3}=+[ \t]*$"#)
-    static let setext2 = expression(#"^ {0,3}-+[ \t]*$"#)
-    static let rule = expression(#"^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$"#)
-    static let listItem = expression(#"^([ \t]*)([-*+]|(\d{1,9})([.)]))( +|$)(\[[ xX]\](?: |$))?"#)
-
     /// A fixed pattern, which always compiles.
     static func expression(_ pattern: String) -> NSRegularExpression {
       // swift-format-ignore: NeverUseForceTry
@@ -322,83 +634,5 @@ enum MarkdownLines {
 
   static func match(_ expression: NSRegularExpression, _ text: String) -> NSTextCheckingResult? {
     expression.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length))
-  }
-
-  /// The fence a line opens a code block with (three or more backticks or tildes, indented at most three spaces).
-  static func fenceMarker(_ line: String) -> String? {
-    guard let found = match(Patterns.fence, line) else { return nil }
-    let marker = (line as NSString).substring(with: found.range(at: 1))
-    // A backtick fence's info string holds no backtick.
-    if marker.hasPrefix("`"), (line as NSString).substring(from: NSMaxRange(found.range)).contains("`") { return nil }
-    return marker
-  }
-
-  /// Whether a line closes the block `marker` opened: the same character, at least as many, and nothing after.
-  static func isFence(_ line: String, closing marker: String) -> Bool {
-    guard let character = marker.first else { return false }
-    let trimmed = line.trimmingCharacters(in: .whitespaces)
-    return trimmed.count >= marker.count && trimmed.allSatisfy { $0 == character }
-      && line.prefix { $0 == " " }.count <= 3
-  }
-
-  /// The level of the setext heading a line of `=`s (1) or `-`s (2) underlines; nil for any other line.
-  static func setextLevel(_ line: String) -> Int? {
-    if match(Patterns.setext1, line) != nil { return 1 }
-    if match(Patterns.setext2, line) != nil { return 2 }
-    return nil
-  }
-
-  static func isRule(_ line: String) -> Bool {
-    match(Patterns.rule, line) != nil
-  }
-
-  /// A list item's marks: its indentation, its bullet or number (`bulletLength`), the whole mark with the space after
-  /// it and a task box (`markLength`), and whether its task is done; nil for a line that is no list item, a rule made
-  /// of bullets among them.
-  struct ListItem: Equatable {
-    var indent: Int
-    var bulletLength: Int
-    var markLength: Int
-    /// The spaces after the bullet or number.
-    var spaces: Int
-    var task: Bool?
-    /// Where a task item's box starts in its line.
-    var taskOffset: Int?
-    /// The number of an ordered item, and the character after it (`.` or `)`).
-    var number: Int?
-    var delimiter: Character?
-
-    /// The length of the mark as it is drawn (`leadingMarks.ts`'s `listMark`), from the line's start: to the end of
-    /// the space after the bullet or number, a task's box with it once the space after the box is typed too.
-    var drawnLength: Int {
-      if let box = taskOffset, markLength == box + 4 { return box + 4 }
-      return indent + bulletLength + 1
-    }
-
-    /// Where the item's text starts, which its later lines are indented to: after the spaces after its bullet or
-    /// number, one of them where there are more than four (CommonMark's rule).
-    var contentOffset: Int { indent + bulletLength + (spaces >= 1 && spaces <= 4 ? spaces : 1) }
-  }
-
-  static func listItem(_ line: String) -> ListItem? {
-    // A thematic break made of bullets (`- ---`, `* * *`) is a rule, not an item.
-    guard !isRule(line), let found = match(Patterns.listItem, line) else { return nil }
-    let string = line as NSString
-    let indent = found.range(at: 1).length
-    let bullet = found.range(at: 2).length
-    var task: Bool?
-    let box = found.range(at: 6)
-    if box.location != NSNotFound {
-      task = string.substring(with: NSRange(location: box.location + 1, length: 1)).lowercased() == "x"
-    }
-    let numberRange = found.range(at: 3)
-    let number = numberRange.location == NSNotFound ? nil : Int(string.substring(with: numberRange))
-    let delimiterRange = found.range(at: 4)
-    let delimiter = delimiterRange.location == NSNotFound ? nil : string.substring(with: delimiterRange).first
-    // An item's mark needs the space after it: a bare `-` at the end of the line is not one yet.
-    guard found.range(at: 5).length > 0 else { return nil }
-    return ListItem(
-      indent: indent, bulletLength: bullet, markLength: found.range.length, spaces: found.range(at: 5).length,
-      task: task, taskOffset: task == nil ? nil : box.location, number: number, delimiter: delimiter)
   }
 }

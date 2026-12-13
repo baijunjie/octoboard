@@ -2,9 +2,8 @@ import Foundation
 
 /// How lists and quotes are edited in the composer's editor ("Lists and quotes continue on a new line" in
 /// `docs/product/message-composer.md`): Return, Backspace, Tab and Shift+Tab, as the desktop's editor does them
-/// (`listEditing.ts`, on CodeMirror's `insertNewlineContinueMarkup` and `deleteMarkupBackward`). The desktop reads the
-/// text's Markdown syntax tree; this reads its lines, with CommonMark's rules for which line is a list item and which
-/// item another's child. Offsets count UTF-16 units, as the editor's do.
+/// (`listEditing.ts`, on CodeMirror's `insertNewlineContinueMarkup` and `deleteMarkupBackward`), ported over the same
+/// syntax tree (`MarkdownLines.parse`, `MarkdownListDocument.swift`). Offsets count UTF-16 units, as the editor's do.
 public enum MarkdownLists {
   /// A part of the text replaced: `range`, in the text before the edit, by `text`.
   public struct Change: Equatable, Sendable {
@@ -42,86 +41,89 @@ public enum MarkdownLists {
 
   /// What Return at `caret` does in a list item or a quote (`insertNewlineContinueMarkup`, its lists kept tight):
   /// - in an item or quote with text, a new line with the same marks (the next number, an unticked box after a task,
-  ///   the marks of the lists and quotes it is in), the whitespace before the caret dropped and the numbered items
-  ///   after it renumbered;
-  /// - on an empty item, one level of marks taken away: a nested item becomes an item of the list it is in, at that
-  ///   item's column with its mark (renumbered), and an item at the top loses its mark and indentation;
-  /// - on an empty quote line after another, both lines' marks taken away, ending the quote; after a line with text, a
-  ///   new quote line.
+  ///   the marks of the lists and quotes it is in, a blank line first in a loose list), the whitespace before the caret
+  ///   dropped and the numbered items after it renumbered;
+  /// - on an empty item, one level of marks taken away: a nested item becomes an item of the list it is in, with that
+  ///   list's mark (renumbered), and an item at the top loses its mark and indentation;
+  /// - on an empty quote line after another at the same column, both lines' marks taken away, ending the quote.
   ///
   /// Nil outside a list item or quote, or with the caret in the marks, where the new line is the key's own.
   public static func newLine(in text: String, caret: Int) -> Edit? {
     let document = Document(text)
+    let tree = document.tree
     guard caret >= 0, caret <= document.string.length else { return nil }
-    let index = document.lineIndex(at: caret)
-    let line = document.lines[index]
-    // A line of code continues nothing, whatever its text looks like.
-    guard !line.isCode else { return nil }
-    let column = caret - line.range.location
-    var contexts = document.editContexts(of: index)
+    let index = tree.lineIndex(at: caret)
+    let line = tree.lines[index]
+    let lineText = document.lineText(line)
+    let column = caret - line.location
+    var contexts = document.contexts(of: tree.resolveInner(caret, side: -1))
     while let last = contexts.last, last.from > column { contexts.removeLast() }
     guard let inner = contexts.last else { return nil }
     if inner.to - inner.spaceAfter.utf16.count > column { return nil }
-    let emptyLine = column >= inner.to - inner.spaceAfter.utf16.count && line.isBlank(from: inner.to)
+    let emptyLine = column >= inner.to - inner.spaceAfter.utf16.count && isBlank(lineText, from: inner.to)
 
-    if inner.isItem && emptyLine {
-      // A blank line inside an item's text, past its marks, is left to the key.
-      if inner.line < index && !line.isQuoteOrBlank(to: inner.to) { return nil }
+    if let item = inner.item, emptyLine {
+      if tree[item].from < line.location && !isQuoteOrBlank(lineText, to: inner.to) { return nil }
       let next = contexts.count > 1 ? contexts[contexts.count - 2] : nil
       var start: Int
       var insert = ""
-      if let next, next.isItem {
-        start = line.range.location + next.from
-        insert = next.marker(adding: 1)
+      if let next, next.item != nil {
+        start = line.location + next.from
+        insert = document.marker(next, adding: 1)
       } else {
-        start = line.range.location + (next?.to ?? 0)
+        start = line.location + (next?.to ?? 0)
       }
       var changes = [Change(NSRange(location: start, length: caret - start), insert)]
-      if inner.kind == .ordered { changes += document.renumbering(after: inner.ref, offset: -2) }
-      if let next, next.kind == .ordered { changes += document.renumbering(after: next.ref, offset: 0) }
+      if tree.kind(inner.node) == .orderedList { changes += document.renumbering(after: item, offset: -2) }
+      if let next, let nextItem = next.item, tree.kind(next.node) == .orderedList {
+        changes += document.renumbering(after: nextItem)
+      }
       return Edit(sorted(changes), selection: NSRange(location: start + insert.utf16.count, length: 0))
     }
 
-    if inner.kind == .quote && emptyLine && index > 0 {
-      let previous = document.lines[index - 1]
+    if inner.item == nil && emptyLine && index > 0 {
+      let previous = tree.lines[index - 1]
+      let previousText = document.lineText(previous)
       if let quoted = Patterns.trailingQuote.firstMatch(
-        in: previous.text as String, range: NSRange(location: 0, length: previous.text.length)),
-        quoted.range.location == inner.markColumn
+        in: previousText as String, range: NSRange(location: 0, length: previousText.length)),
+        quoted.range.location == inner.from
       {
         let first = NSRange(
-          location: previous.range.location + quoted.range.location,
-          length: previous.text.length - quoted.range.location)
-        let second = NSRange(
-          location: line.range.location + inner.markColumn, length: line.text.length - inner.markColumn)
-        let removed = first.length
+          location: previous.location + quoted.range.location, length: previousText.length - quoted.range.location)
+        let second = NSRange(location: line.location + inner.from, length: lineText.length - inner.from)
         return Edit(
-          [Change(first, ""), Change(second, "")], selection: NSRange(location: second.location - removed, length: 0))
+          [Change(first, ""), Change(second, "")],
+          selection: NSRange(location: second.location - first.length, length: 0))
       }
     }
 
     var changes: [Change] = []
-    if inner.kind == .ordered { changes += document.renumbering(after: inner.ref, offset: 0) }
-    let continued = inner.isItem && inner.line < index
+    if let item = inner.item, tree.kind(inner.node) == .orderedList { changes += document.renumbering(after: item) }
+    let continued = inner.item.map { tree[$0].from < line.location } ?? false
     var insert = ""
-    if !continued || line.leadingMarkupLength >= inner.to {
+    if !continued || leadingMarkupLength(lineText) >= inner.to {
       for (position, context) in contexts.enumerated() {
         let last = position == contexts.count - 1
         if last && !continued {
-          insert += context.marker(adding: 1)
+          insert += document.marker(context, adding: 1)
         } else {
-          insert += context.blank(width: last ? nil : contexts[position + 1].from - insert.utf16.count)
+          insert += context.blank(
+            width: last ? nil : Self.column(of: lineText, at: contexts[position + 1].from) - insert.utf16.count)
         }
       }
     }
     var from = caret
-    while from > line.range.location,
-      let scalar = Unicode.Scalar(document.string.character(at: from - 1)),
-      CharacterSet.whitespaces.contains(scalar)
+    while from > line.location, let scalar = Unicode.Scalar(document.string.character(at: from - 1)),
+      CharacterSet.whitespacesAndNewlines.contains(scalar)
     {
       from -= 1
     }
+    if document.isLoose(inner.node) { insert = document.blankLine(contexts, line: line) + "\n" + insert }
     changes.append(Change(NSRange(location: from, length: caret - from), "\n" + insert))
-    return Edit(sorted(changes), selection: NSRange(location: from + 1 + insert.utf16.count, length: 0))
+    let removed = caret - from
+    let before = changes.filter { $0.range.location < from }.reduce(0) { $0 + $1.text.utf16.count - $1.range.length }
+    return Edit(
+      sorted(changes), selection: NSRange(location: caret + before - removed + 1 + insert.utf16.count, length: 0))
   }
 
   // MARK: - Backspace
@@ -155,73 +157,138 @@ public enum MarkdownLists {
   /// What Backspace does with the caret at `caret` (`backspace(in:deleting:)`).
   static func backspace(in text: String, caret: Int) -> Edit? {
     let document = Document(text)
+    let tree = document.tree
     guard caret > 0, caret <= document.string.length else { return nil }
-    let index = document.lineIndex(at: caret)
-    let line = document.lines[index]
-    let column = caret - line.range.location
+    let line = tree.line(at: caret)
+    let lineText = document.lineText(line)
     func remove(from start: Int) -> Edit {
       Edit(
         [Change(NSRange(location: start, length: caret - start), "")], selection: NSRange(location: start, length: 0))
     }
-    let marks = document.marks(of: index)
-    if column == line.text.length,
-      let empty = Patterns.emptyMarkup.firstMatch(in: line.text as String, range: NSRange(location: 0, length: column)),
-      !line.isCode, let last = marks.last
+    let marks = tree.marks(on: line)
+    if caret == NSMaxRange(line),
+      let empty = Patterns.emptyMarkup.firstMatch(
+        in: lineText as String, range: NSRange(location: 0, length: lineText.length))
     {
-      if last.isQuote, marks.count > 1 {
-        let spaced = last.from > 0 && line.isBlank(from: last.from - 1, to: last.from)
-        let start = line.range.location + last.from
-        let insert = spaced ? "" : " "
+      let code = tree.path(from: tree.resolveInner(NSMaxRange(line), side: -1)).contains {
+        tree.kind($0) == .fencedCode || tree.kind($0) == .codeBlock
+      }
+      if !code, let last = marks.last {
+        if tree.kind(last) == .quoteMark, marks.count > 1 {
+          let before = tree[last].from - 1
+          let spaced =
+            before >= 0
+            && CharacterSet.whitespaces.contains(Unicode.Scalar(document.string.character(at: before)) ?? " ")
+          let insert = spaced ? "" : " "
+          return Edit(
+            [Change(NSRange(location: tree[last].from, length: caret - tree[last].from), insert)],
+            selection: NSRange(location: tree[last].from + insert.utf16.count, length: 0))
+        }
+        return remove(from: line.location + empty.range(at: 1).length)
+      }
+    }
+    let lastMark = marks.last
+    if let lastMark, tree.kind(lastMark) == .quoteMark, caret == NSMaxRange(line) {
+      let markEnd = tree[lastMark].to
+      if markEnd < NSMaxRange(line),
+        NSMaxRange(document.string.rangeOfComposedCharacterSequence(at: markEnd)) == NSMaxRange(line),
+        document.string.substring(with: NSRange(location: markEnd, length: NSMaxRange(line) - markEnd))
+          .contains(where: { !$0.isWhitespace })
+      {
         return Edit(
-          [Change(NSRange(location: start, length: caret - start), insert)],
-          selection: NSRange(location: start + insert.utf16.count, length: 0))
-      }
-      return remove(from: line.range.location + empty.range(at: 1).length)
-    }
-    let last = marks.last
-    if let last, last.isQuote, column == line.text.length, last.to < column {
-      let after = line.text.substring(from: last.to)
-      if after.count == 1, after.contains(where: { !$0.isWhitespace }) {
-        let start = line.range.location + last.to
-        return Edit(
-          [Change(NSRange(location: start, length: caret - start), " ")],
-          selection: NSRange(location: start + 1, length: 0))
+          [Change(NSRange(location: markEnd, length: caret - markEnd), " ")],
+          selection: NSRange(location: markEnd + 1, length: 0))
       }
     }
-    if let heading = line.headingMarks, column == NSMaxRange(heading) {
-      return remove(from: line.range.location + heading.location)
-    }
-    if let last, last.isQuote, column == (last.shownEnd ?? last.to), index > 0, last.continued {
-      let above = document.lines[index - 1]
-      if line.isCode, line.facts.fence == index - 1 {
-        return Edit([], selection: NSRange(location: NSMaxRange(above.range), length: 0))
+    if caret > line.location {
+      let mark = tree.resolveInner(caret - 1, side: -1)
+      if tree.kind(mark) == .headerMark, tree.openingHeaderMarkEnd(mark) == caret {
+        return remove(from: tree[mark].from)
       }
-      if !line.isCode, above.isQuoteOrBlank(to: above.text.length) {
-        let removed = line.range.location - above.range.location
-        return Edit(
-          [Change(NSRange(location: above.range.location, length: removed), "")],
-          selection: NSRange(location: caret - removed, length: 0))
-      }
-      return remove(from: line.range.location - 1)
     }
-    guard let inner = document.editContexts(of: index).last else { return nil }
+    if let lastMark, tree.kind(lastMark) == .quoteMark, caret == (tree.quoteMarkEnd(lastMark) ?? tree[lastMark].to),
+      line.location > 0
+    {
+      var code: Int?
+      var quote: Int?
+      for node in tree.path(from: tree.resolveInner(caret, side: 1)) {
+        if tree.kind(node) == .blockquote {
+          quote = node
+          break
+        }
+        if tree.kind(node) == .fencedCode { code = node }
+      }
+      if let quote, tree[quote].from < line.location {
+        let above = tree.line(at: line.location - 1)
+        if let code, tree.line(at: tree[code].from) == above {
+          return Edit([], selection: NSRange(location: NSMaxRange(above), length: 0))
+        }
+        if code == nil, isQuoteOrBlank(document.lineText(above), to: above.length) {
+          let removed = line.location - above.location
+          return Edit(
+            [Change(NSRange(location: above.location, length: removed), "")],
+            selection: NSRange(location: caret - removed, length: 0))
+        }
+        return remove(from: line.location - 1)
+      }
+    }
+    return deleteMarkupBackward(document, caret: caret)
+  }
+
+  /// CodeMirror's `deleteMarkupBackward`: right after the marks of the quote or item the caret's line is in, extra
+  /// spaces after them, or one level of them.
+  private static func deleteMarkupBackward(_ document: Document, caret: Int) -> Edit? {
+    let tree = document.tree
+    let line = tree.line(at: caret)
+    let lineText = document.lineText(line)
+    guard let inner = document.contexts(of: contextNodeForDelete(tree, caret)).last else { return nil }
+    let column = caret - line.location
     let spaceEnd = inner.to - inner.spaceAfter.utf16.count + (inner.spaceAfter.isEmpty ? 0 : 1)
-    if column > spaceEnd, line.isBlank(from: spaceEnd, to: column) {
-      return remove(from: line.range.location + spaceEnd)
-    }
-    guard column == spaceEnd, (inner.isItem && inner.line == index) || line.isQuoteOrBlank(to: inner.to) else {
-      return nil
-    }
-    // A quote's mark goes, not the indentation before it, which is its item's.
-    let start = line.range.location + (inner.isItem ? inner.from : inner.markColumn)
-    if inner.isItem, document.previousSibling(of: inner.ref) != nil, !line.isBlank(from: inner.from, to: inner.to) {
-      let insert = inner.blank(width: inner.to - inner.from)
+    if column > spaceEnd, isBlank(lineText, from: spaceEnd, to: column) {
       return Edit(
-        [Change(NSRange(location: start, length: line.range.location + inner.to - start), insert)],
+        [Change(NSRange(location: line.location + spaceEnd, length: column - spaceEnd), "")],
+        selection: NSRange(location: line.location + spaceEnd, length: 0))
+    }
+    // Only on the line the item starts on, or with nothing but indentation and quote marks before the marks.
+    guard column == spaceEnd,
+      inner.item.map({ line.location <= tree[$0].from }) ?? false || isQuoteOrBlank(lineText, to: inner.to)
+    else { return nil }
+    let start = line.location + inner.from
+    if let item = inner.item, tree[inner.node].from < tree[item].from,
+      !isBlank(lineText, from: inner.from, to: inner.to)
+    {
+      let insert = inner.blank(
+        width: Self.column(of: lineText, at: inner.to) - Self.column(of: lineText, at: inner.from))
+      return Edit(
+        [Change(NSRange(location: start, length: line.location + inner.to - start), insert)],
         selection: NSRange(location: start + insert.utf16.count, length: 0))
     }
     guard start < caret else { return nil }
-    return remove(from: start)
+    return Edit(
+      [Change(NSRange(location: start, length: caret - start), "")], selection: NSRange(location: start, length: 0))
+  }
+
+  /// The node whose quotes and items Backspace at `offset` takes a level of (`contextNodeForDelete`): past the marks
+  /// before it, into the last item of a list that ends there.
+  private static func contextNodeForDelete(_ tree: Tree, _ offset: Int) -> Int {
+    var node = tree.resolveInner(offset, side: -1)
+    var scan = offset
+    func isMark(_ node: Int) -> Bool { tree.kind(node) == .quoteMark || tree.kind(node) == .listMark }
+    if isMark(node), let parent = tree.parent(node) {
+      scan = tree[node].from
+      node = parent
+    }
+    while let before = tree[node].children.last(where: { tree[$0].from < scan }) {
+      if isMark(before) {
+        scan = tree[before].from
+      } else if tree.kind(before).isList, let last = tree[before].children.last {
+        node = last
+        scan = tree[last].to
+      } else {
+        break
+      }
+    }
+    return node
   }
 
   // MARK: - Tab and Shift+Tab
@@ -232,17 +299,25 @@ public enum MarkdownLists {
   /// text; nil outside a list item.
   public static func indent(in text: String, selection: NSRange) -> Edit? {
     let document = Document(text)
-    let items = document.touchedItems(selection)
+    let tree = document.tree
+    let items = touchedItems(tree, selection)
     guard !items.isEmpty else { return nil }
     var shifts: [Change] = []
     for item in items {
-      var before = document.previousSibling(of: item)
-      while let candidate = before, items.contains(candidate) { before = document.previousSibling(of: candidate) }
-      guard let before, let mark = document.item(item), let parent = document.item(before) else { continue }
-      let delta = parent.contentColumn - mark.markColumn
-      if delta > 0 { shifts += document.shift(item, by: delta) }
+      // The item before it that stays, so that several touched in a row become children of the same one; in a quote
+      // the list holds the quote's marks of its lines between its items.
+      var before = tree.previousSibling(item)
+      while let candidate = before,
+        tree.kind(candidate) == .quoteMark
+          || (tree.kind(candidate) == .listItem && items.contains { tree[$0].from == tree[candidate].from })
+      {
+        before = tree.previousSibling(candidate)
+      }
+      guard let before, tree.kind(before) == .listItem else { continue }
+      let delta = contentColumn(document, before) - markColumn(tree, item)
+      if delta > 0 { shifts += shift(document, item, by: delta) }
     }
-    return document.moved(shifts, selection: selection)
+    return moved(document, shifts, selection: selection)
   }
 
   /// What Shift+Tab does with `selection` in a list: every item it touches one level out, its mark at the column of
@@ -250,17 +325,160 @@ public enum MarkdownLists {
   /// renumbered. An item at the top stays. An edit with no changes where nothing could move; nil outside a list item.
   public static func outdent(in text: String, selection: NSRange) -> Edit? {
     let document = Document(text)
-    let items = document.touchedItems(selection)
+    let tree = document.tree
+    let items = touchedItems(tree, selection)
     guard !items.isEmpty else { return nil }
     var shifts: [Change] = []
     for item in items {
-      guard let mark = document.item(item),
-        let parent = document.contexts(of: item).dropLast().last(where: \.isItem)
-      else { continue }
-      let delta = parent.markColumn - mark.markColumn
-      if delta < 0 { shifts += document.shift(item, by: delta) }
+      guard let list = tree.parent(item), let parent = tree.parent(list), tree.kind(parent) == .listItem else {
+        continue
+      }
+      let delta = markColumn(tree, parent) - markColumn(tree, item)
+      if delta < 0 { shifts += shift(document, item, by: delta) }
     }
-    return document.moved(shifts, selection: selection)
+    return moved(document, shifts, selection: selection)
+  }
+
+  /// The list items `selection` touches, outermost only, an item inside another that is touched moving with it: on
+  /// each line, the item its first mark after its quote marks is in (the desktop's `touchedItems`).
+  private static func touchedItems(_ tree: Tree, _ selection: NSRange) -> [Int] {
+    var items: [Int] = []
+    for index in tree.lineIndex(at: selection.location)...tree.lineIndex(at: NSMaxRange(selection)) {
+      let line = tree.lines[index]
+      let text = tree.string.substring(with: line)
+      let start = line.location + (text.utf16.prefix { $0 == 0x20 || $0 == 0x09 || $0 == 0x3E }).count
+      guard let item = tree.path(from: tree.resolveInner(start, side: 1)).first(where: { tree.kind($0) == .listItem })
+      else { continue }
+      if !items.contains(item) { items.append(item) }
+    }
+    return items.filter { item in
+      !items.contains { other in other != item && tree[other].from <= tree[item].from && tree[other].to >= tree[item].to
+      }
+    }.sorted { tree[$0].from < tree[$1].from }
+  }
+
+  /// The column an item starts at on its line (`markColumn`): where the spaces before its mark start, past the
+  /// marks of the blocks it is in.
+  private static func markColumn(_ tree: Tree, _ item: Int) -> Int {
+    tree[item].from - tree.line(at: tree[item].from).location
+  }
+
+  /// The column an item's text starts at: after its mark and the spaces after it, one where there are more than four.
+  private static func contentColumn(_ document: Document, _ item: Int) -> Int {
+    let tree = document.tree
+    guard let mark = tree.child(item, .listMark) else { return markColumn(tree, item) }
+    let line = tree.line(at: tree[item].from)
+    let after = document.string.substring(
+      with: NSRange(location: tree[mark].to, length: NSMaxRange(line) - tree[mark].to))
+    let spaces = after.prefix { $0 == " " }.count
+    return tree[mark].to - line.location + (spaces >= 1 && spaces <= 4 ? spaces : 1)
+  }
+
+  /// Changes moving each line of `item` by `delta` columns at its indentation: spaces put in, or taken out as far as
+  /// the line has them; blank lines left alone. Its indentation is after the quote marks its own mark is behind, as
+  /// many of a line's leading quote marks as there are: where the desktop puts it after all of a line's quote marks,
+  /// moving the text of a quote inside the item and leaving its mark, the item's lines here move with that mark.
+  private static func shift(_ document: Document, _ item: Int, by delta: Int) -> [Change] {
+    let tree = document.tree
+    guard let mark = tree.child(item, .listMark) else { return [] }
+    let first = tree.lineIndex(at: tree[item].from)
+    let markColumn = tree[mark].from - tree.lines[first].location
+    let quotes = quotePrefix(document.lineText(tree.lines[first]), upTo: markColumn).count
+    return (first...tree.lineIndex(at: tree[item].to)).compactMap { index in
+      let line = tree.lines[index]
+      let text = document.lineText(line)
+      guard !isBlank(text, from: 0) else { return nil }
+      let at = line.location + (quotePrefix(text, upTo: nil).prefix(quotes).last ?? 0)
+      if delta > 0 { return Change(NSRange(location: at, length: 0), String(repeating: " ", count: delta)) }
+      var spaces = 0
+      while at + spaces < NSMaxRange(line), document.string.character(at: at + spaces) == 0x20 { spaces += 1 }
+      let taken = min(spaces, -delta)
+      return taken > 0 ? Change(NSRange(location: at, length: taken), "") : nil
+    }
+  }
+
+  /// The ends of a line's leading quote marks, each with the space or tab after it (the desktop's `quotePrefix`),
+  /// those ending by `limit` where given.
+  private static func quotePrefix(_ text: NSString, upTo limit: Int?) -> [Int] {
+    var ends: [Int] = []
+    var at = 0
+    while true {
+      var position = at
+      while position < text.length, text.character(at: position) == 0x20 || text.character(at: position) == 0x09 {
+        position += 1
+      }
+      guard position < text.length, text.character(at: position) == 0x3E else { break }
+      position += 1
+      if position < text.length, text.character(at: position) == 0x20 || text.character(at: position) == 0x09 {
+        position += 1
+      }
+      if let limit, position > limit { break }
+      ends.append(position)
+      at = position
+    }
+    return ends
+  }
+
+  /// `shifts` made and the numbered lists then renumbered, as one edit, with `selection` moved with the text.
+  private static func moved(_ document: Document, _ shifts: [Change], selection: NSRange) -> Edit {
+    guard !shifts.isEmpty else { return Edit([], selection: selection) }
+    let shifted = Document(applying(Edit(shifts, selection: selection), to: document.string as String))
+    // The numbers renumbered in the shifted text, put back at their places before the shifts, which change only the
+    // indentation before them.
+    let numbering = renumberingAll(shifted).map { change -> Change in
+      var location = change.range.location
+      var moved = 0
+      for shift in shifts {
+        let shiftedAt = shift.range.location + moved
+        guard shiftedAt + shift.text.utf16.count <= location else { break }
+        moved += shift.text.utf16.count - shift.range.length
+      }
+      location -= moved
+      return Change(NSRange(location: location, length: change.range.length), change.text)
+    }
+    let changes = sorted(shifts + numbering)
+    func map(_ position: Int) -> Int {
+      var result = position
+      for change in changes {
+        if NSMaxRange(change.range) <= position {
+          result += change.text.utf16.count - change.range.length
+        } else if change.range.location < position {
+          result += change.range.location - position
+        }
+      }
+      return result
+    }
+    let start = map(selection.location)
+    let end = map(NSMaxRange(selection))
+    return Edit(changes, selection: NSRange(location: start, length: max(0, end - start)))
+  }
+
+  /// Changes numbering each ordered list in order (the desktop's `renumber`): a list at the top from its first item's
+  /// number, a nested one from 1.
+  private static func renumberingAll(_ document: Document) -> [Change] {
+    let tree = document.tree
+    var changes: [Change] = []
+    for list in tree.all(.orderedList) {
+      let nested = tree.path(from: list).dropFirst().contains { tree.kind($0) == .listItem }
+      var next: Int?
+      for item in tree[list].children where tree.kind(item) == .listItem {
+        guard let mark = tree.child(item, .listMark) else { continue }
+        let text = document.string.substring(
+          with: NSRange(location: tree[mark].from, length: tree[mark].to - tree[mark].from))
+        guard let typed = MarkdownLines.match(Patterns.typedNumber, text),
+          let number = Int((text as NSString).substring(with: typed.range(at: 1)))
+        else { continue }
+        let expected = next ?? (nested ? 1 : number)
+        if number != expected {
+          changes.append(
+            Change(
+              NSRange(location: tree[mark].from, length: tree[mark].to - tree[mark].from),
+              String(expected) + (text as NSString).substring(with: typed.range(at: 2))))
+        }
+        next = expected + 1
+      }
+    }
+    return changes
   }
 
   // MARK: - Reading the text
@@ -272,9 +490,28 @@ public enum MarkdownLists {
     }
   }
 
+  static func isBlank(_ text: NSString, from start: Int, to end: Int? = nil) -> Bool {
+    let end = min(end ?? text.length, text.length)
+    guard start < end else { return true }
+    return text.substring(with: NSRange(location: start, length: end - start)).allSatisfy(\.isWhitespace)
+  }
+
+  /// Whether `text` holds nothing but quote marks and whitespace up to `column`.
+  static func isQuoteOrBlank(_ text: NSString, to column: Int) -> Bool {
+    text.substring(to: min(column, text.length)).allSatisfy { $0.isWhitespace || $0 == ">" }
+  }
+
+  static func leadingMarkupLength(_ text: NSString) -> Int {
+    Patterns.leadingMarkup.firstMatch(in: text as String, range: NSRange(location: 0, length: text.length))?.range
+      .length ?? 0
+  }
+
   enum Patterns {
-    static let ordered = MarkdownLines.Patterns.expression(#"^( *)(\d{1,9})([.)])( *)"#)
+    static let quote = MarkdownLines.Patterns.expression(#"^ *>( ?)"#)
+    static let ordered = MarkdownLines.Patterns.expression(#"^( *)\d+([.)])( *)"#)
     static let bullet = MarkdownLines.Patterns.expression(#"^( *)([-+*])( {1,4}\[[ xX]\])?( +)"#)
+    static let number = MarkdownLines.Patterns.expression(#"(\s*)(\d+)(?=[.)])"#)
+    static let typedNumber = MarkdownLines.Patterns.expression(#"^(\d+)([.)])$"#)
     static let trailingQuote = MarkdownLines.Patterns.expression(#">\s*$"#)
     static let emptyMarkup = MarkdownLines.Patterns.expression(
       #"^(\s*)(?:(?:[-+*]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?|>\s?)+$"#)

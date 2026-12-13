@@ -384,7 +384,9 @@ these differences:
 - **The editor** renders Markdown as it is typed and holds chips as above, with these differences: a task box shows
   as its text in the secondary colour rather than drawn; a quote is indented in the secondary colour, a step for each
   level, with no rule; a thematic break shows its `---` in the secondary colour rather than drawn as a rule; a setext
-  heading's underline line keeps its line break; Tab and Shift+Tab move list items only from a hardware keyboard, and
+  heading's underline line and a fenced code block's fence lines keep their line breaks while hidden; HTML blocks and
+  link reference definitions are read as paragraphs, so text in them is styled as Markdown, a line after an HTML block
+  starts its own block (a list item, a quote), and a link by reference is not drawn as a link; Tab and Shift+Tab move list items only from a hardware keyboard, and
   outside a list item are the system's own; on a quote line inside a list item (`- b` then `  > c`), Tab and Shift+Tab
   move the item's lines with the quote's mark staying at the item's text, where the desktop moves the quote's text and
   leaves the mark where it was; a chip

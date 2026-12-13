@@ -64,195 +64,286 @@ public enum LiveMarkdown {
   /// Renders `text`: with `selection` nil (the editor has no focus) every mark is hidden; otherwise a line's leading
   /// marks are hidden or drawn all the same, and another mark shows while the selection is in or at the edge of its
   /// inline element, or touches the lines of its block (a fenced block's fences while the selection is in the block).
+  /// It reads the text's syntax tree (`MarkdownLines.parse`) node by node, as the desktop's `render` does.
   public static func render(_ text: String, selection: NSRange?) -> Rendering {
-    typealias Lines = MarkdownLines
     let string = text as NSString
-    var rendering = Rendering()
-    var marks: [Mark] = []
-    var always: [NSRange] = []
-    let lines = Lines.facts(string)
-    // The caret's line while the editor has focus and nothing is selected: where a list item's mark, or a lone `-`,
-    // just typed under a line of text reads as the start of an item rather than a heading's underline.
-    let caret = selection.flatMap { $0.length == 0 ? $0.location : nil }
-    let caretLine = caret.map { offset in lines.lastIndex { $0.range.location <= offset } ?? 0 }
-    // The paragraph line just above, and how many quote marks it has: a setext underline makes it a heading.
-    var previousParagraph: (range: NSRange, quotes: Int)?
-    // How many quote marks come before the list met since the last block that ends it (a blank line, a heading, a
-    // rule, a fence, a line of another quote): the lines of text after it are the list's, which a setext underline
-    // does not make a heading.
-    var list: Int?
-    var block: (open: Int, last: Int, closed: Bool)?
-
-    func endBlock() {
-      guard let open = block else { return }
-      let start = lines[open.open].location(of: lines[open.open].base)
-      let end = NSMaxRange(lines[open.last].range)
-      let scope = NSRange(location: start, length: end - start)
-      rendering.spans.append(Span(scope, .codeBlock))
-      marks.append(Mark(range: lines[open.open].body, scope: scope))
-      if open.closed { marks.append(Mark(range: lines[open.last].body, scope: scope)) }
-      block = nil
+    let tree = MarkdownLines.parse(string)
+    var context = Context(string: string, tree: tree, selection: selection)
+    context.visit(MarkdownLines.Tree.root)
+    var rendering = context.rendering
+    // A list item's mark just typed with its space where the item, empty, is not yet a list (after a paragraph's
+    // line): drawn as an item's at once.
+    if let line = context.caretLine, let pending = context.pendingListMark(line) {
+      rendering.spans.append(Span(pending, .listMark))
     }
-
-    func hide(_ quotes: some Sequence<Lines.QuoteMark>, on line: Lines.LineFacts) {
-      for mark in quotes {
-        if let end = mark.end {
-          always.append(NSRange(location: line.location(of: mark.column), length: end - mark.column))
-        }
-      }
+    for (line, depth) in context.quoteDepths.sorted(by: { $0.key < $1.key }) {
+      rendering.spans.append(Span(tree.lines[line], .quote(depth: depth)))
     }
-
-    /// Draws a heading starting at `heading`, its opening marks hidden and its closing ones shown on the lines the
-    /// selection touches, with the inline elements of its text.
-    func draw(_ heading: Lines.Heading, on line: Lines.LineFacts) {
-      let start = line.location(of: heading.column)
-      rendering.spans.append(
-        Span(NSRange(location: start, length: NSMaxRange(line.range) - start), .heading(heading.level)))
-      var content = NSRange(location: line.location(of: heading.end), length: line.range.length - heading.end)
-      always.append(NSRange(location: line.location(of: heading.column), length: heading.end - heading.column))
-      if let closing = LinePatterns.closingHashes.firstMatch(in: text, range: content) {
-        marks.append(Mark(range: closing.range(at: 1), scope: line.range))
-        content.length = closing.range.location - content.location
-      }
-      inline(string, content, &rendering, &marks)
-    }
-
-    for (index, line) in lines.enumerated() {
-      let drawn = line.drawnQuotes
-      hide(line.quotes.prefix(drawn), on: line)
-      var depth = drawn
-      var leadingEnd = drawn > 0 ? line.quotes[drawn - 1].end : nil
-      defer {
-        if depth > 0 { rendering.spans.append(Span(line.range, .quote(depth: depth))) }
-        if let leadingEnd {
-          rendering.leadingMarks.append(NSRange(location: line.range.location, length: leadingEnd))
-        }
-      }
-      if let open = block, line.fence != open.open { endBlock() }
-      if let fence = line.fence {
-        if fence == index {
-          block = (index, index, false)
-        } else {
-          block?.last = index
-          block?.closed = line.closesFence
-        }
-        previousParagraph = nil
-        list = nil
-        continue
-      }
-      // A quote mark just typed with nothing after it reads as typed text, and so does the rest of its line.
-      guard drawn == line.quotes.count else {
-        previousParagraph = nil
-        continue
-      }
-      let body = line.body
-      let rest = string.substring(with: body)
-      let blank = rest.trimmingCharacters(in: .whitespaces).isEmpty
-      if line.lazy {
-        // It continues the paragraph above in its quote, which keeps its list, and a setext underline under it at
-        // its own fewer quotes is no underline of that paragraph.
-        if let above = previousParagraph { previousParagraph = (body, above.quotes) }
-        inline(string, body, &rendering, &marks)
-        continue
-      }
-      let paragraph = previousParagraph.flatMap { $0.quotes == line.quotes.count ? $0.range : nil }
-      previousParagraph = nil
-      if list != nil && list != line.quotes.count { list = nil }
-      if blank {
-        list = nil
-        continue
-      }
-      let onCaretLine = caretLine == index
-      if let paragraph {
-        // An empty list item, or a lone `-` with the caret at its end, just typed under a line of text: the start of
-        // an item rather than the text's continuation or its heading's underline, while the editor has focus.
-        if onCaretLine, let item = pendingItem(rest) {
-          rendering.spans.append(
-            Span(NSRange(location: body.location + item.location, length: item.length), .listMark))
-          leadingEnd = line.range.length
-          previousParagraph = (paragraph, line.quotes.count)
-          continue
-        }
-        if onCaretLine, caret == NSMaxRange(line.range), Lines.match(LinePatterns.typingDash, rest) != nil {
-          continue
-        }
-        if let level = Lines.setextLevel(rest) {
-          // Its underline shows while the selection touches the underline's own line.
-          rendering.spans.append(Span(paragraph, .heading(level)))
-          marks.append(Mark(range: body, scope: line.range))
-          continue
-        }
-        // An empty item cannot interrupt a paragraph: the line continues it.
-        if Lines.match(LinePatterns.emptyItem, rest) != nil {
-          inline(string, body, &rendering, &marks)
-          previousParagraph = (body, line.quotes.count)
-          continue
-        }
-      }
-      if let item = line.item {
-        list = line.quotes.count
-        // A nested item's typed indentation, behind nothing but spaces, is drawn as a step a level of nesting (the
-        // desktop's `md-indent-*`): hidden however many spaces were typed, as the line's other leading marks are.
-        let nesting = line.quotes.isEmpty && item.indent > 0 ? min(line.depth, 4) : 0
-        if nesting > 0 { always.append(NSRange(location: line.range.location, length: item.indent)) }
-        rendering.spans.append(Span(line.range, .listItem(depth: nesting)))
-        let mark = NSRange(location: body.location + item.indent, length: item.bulletLength)
-        rendering.spans.append(Span(mark, .listMark))
-        if let done = item.task, let box = item.taskOffset {
-          rendering.spans.append(Span(NSRange(location: body.location + box, length: 3), .task(done: done)))
-        }
-        leadingEnd = line.base + item.drawnLength
-        var start = line.base + item.markLength
-        // A quote, a nested item or a heading starting the item's text is drawn as one, its marks hidden or drawn as
-        // at a line's start; a quote mark that reads as typed leaves the rest as typed.
-        marks: for mark in line.inner {
-          switch mark {
-          case .quote(let quote):
-            guard let end = quote.end else { break marks }
-            hide([quote], on: line)
-            depth += 1
-            leadingEnd = end
-            start = end
-          case .item(let column, let nested):
-            let at = line.location(of: column)
-            rendering.spans.append(
-              Span(NSRange(location: at + nested.indent, length: nested.bulletLength), .listMark))
-            if let done = nested.task, let box = nested.taskOffset {
-              rendering.spans.append(Span(NSRange(location: at + box, length: 3), .task(done: done)))
-            }
-            leadingEnd = column + nested.drawnLength
-            start = column + nested.markLength
-          }
-        }
-        if line.innerQuotes.contains(where: { $0.end == nil }) { continue }
-        if let heading = line.heading {
-          leadingEnd = heading.end
-          draw(heading, on: line)
-          continue
-        }
-        inline(
-          string, NSRange(location: line.location(of: start), length: line.range.length - start), &rendering, &marks)
-      } else if let heading = line.heading {
-        list = nil
-        leadingEnd = heading.end
-        draw(heading, on: line)
-      } else if Lines.isRule(rest) {
-        list = nil
-        rendering.spans.append(Span(body, .rule))
-      } else {
-        if list == nil { previousParagraph = (body, line.quotes.count) }
-        inline(string, body, &rendering, &marks)
-      }
-    }
-    endBlock()
+    rendering.leadingMarks = tree.lines.indices.compactMap { context.leadingMarkSpan($0) }
     rendering.hidden =
-      always
-      + marks.filter { mark in
+      (context.hidden
+      + context.marks.filter { mark in
         guard let selection else { return true }
         return !reveals(selection, mark.scope)
-      }.map(\.range)
-    rendering.hidden = rendering.hidden.filter { $0.length > 0 }
+      }.map(\.range)).filter { $0.length > 0 }
     return rendering
+  }
+
+  /// What rendering a text gathers as it goes through its tree.
+  private struct Context {
+    typealias Tree = MarkdownLines.Tree
+
+    let string: NSString
+    let tree: Tree
+    let selection: NSRange?
+    var rendering = Rendering()
+    /// The marks hidden whatever the selection.
+    var hidden: [NSRange] = []
+    /// The inline elements' marks, hidden unless the selection reveals them.
+    var marks: [Mark] = []
+    /// The lines of a quote whose `>` was just typed, nothing after it yet, read as typed text: nothing in them is drawn
+    /// as a block (a heading, a list item's mark). A quote is met before what it holds.
+    var plainLines = Set<Int>()
+    /// How many quotes each quoted line is drawn in.
+    var quoteDepths: [Int: Int] = [:]
+    /// How many quote marks each line holds, whichever quote each belongs to.
+    let quoteMarksOn: [Int: Int]
+    /// The lines the selection touches, while the editor has focus: where the marks show.
+    let active: ClosedRange<Int>?
+    /// The caret's line while the editor has focus and nothing is selected.
+    let caretLine: Int?
+
+    init(string: NSString, tree: Tree, selection: NSRange?) {
+      self.string = string
+      self.tree = tree
+      self.selection = selection
+      var counts: [Int: Int] = [:]
+      for mark in tree.all(.quoteMark) { counts[tree.lineIndex(at: tree[mark].from), default: 0] += 1 }
+      quoteMarksOn = counts
+      active = selection.map { tree.lineIndex(at: $0.location)...tree.lineIndex(at: NSMaxRange($0)) }
+      caretLine = selection.flatMap { $0.length == 0 ? tree.lineIndex(at: $0.location) : nil }
+    }
+
+    func isActive(_ offset: Int) -> Bool { active?.contains(tree.lineIndex(at: offset)) ?? false }
+
+    /// Whether the selection touches `from`–`to` while the editor has focus.
+    func touched(_ from: Int, _ to: Int) -> Bool {
+      guard let selection else { return false }
+      return selection.location <= to && NSMaxRange(selection) >= from
+    }
+
+    mutating func hide(_ from: Int, _ to: Int) {
+      if from < to { hidden.append(NSRange(location: from, length: to - from)) }
+    }
+
+    /// The marks of a quote a block left undrawn is in: hidden as on the quote's other lines.
+    mutating func hideQuoteMarks(_ block: Int) {
+      for child in tree[block].children where tree.kind(child) == .quoteMark {
+        if let end = tree.quoteMarkEnd(child) { hide(tree[child].from, end) }
+      }
+    }
+
+    /// Where line `index`'s text starts after the marks of the quotes it is in, with the space after each.
+    func afterQuoteMarks(_ index: Int) -> Int {
+      let line = tree.lines[index]
+      var at = line.location
+      while true {
+        let start = skipBlanks(at, to: NSMaxRange(line))
+        let mark = tree.resolveInner(start, side: 1)
+        guard tree.kind(mark) == .quoteMark, tree[mark].from == start else { return at }
+        at = tree.quoteMarkEnd(mark) ?? tree[mark].to
+      }
+    }
+
+    func skipBlanks(_ from: Int, to end: Int) -> Int {
+      var at = from
+      while at < end, string.character(at: at) == 0x20 || string.character(at: at) == 0x09 { at += 1 }
+      return at
+    }
+
+    /// A list item's mark and space with nothing after them on the caret's line, inside a quote too, where Markdown
+    /// does not take it for a list yet: an empty item cannot interrupt a paragraph, so it reads as the paragraph's
+    /// text or, a `-`, as a heading's underline, until the item has text. The range of its bullet or number.
+    func pendingListMark(_ index: Int) -> NSRange? {
+      guard index == caretLine else { return nil }
+      let line = tree.lines[index]
+      let start = afterQuoteMarks(index)
+      let rest = string.substring(with: NSRange(location: start, length: NSMaxRange(line) - start))
+      guard let typed = MarkdownLines.match(LinePatterns.emptyItem, rest) else { return nil }
+      let from = start + typed.range(at: 1).length
+      if tree.kind(tree.resolveInner(from, side: 1)) == .listMark { return nil }
+      return NSRange(location: from, length: typed.range(at: 2).length)
+    }
+
+    /// A lone `-` just typed on the line `index`, the caret at its end, inside a quote too: the start of a bullet more
+    /// often than a heading's underline, which a longer run of `-`s or `=`s still makes.
+    func typingDash(_ index: Int) -> Bool {
+      let line = tree.lines[index]
+      guard let selection, selection.length == 0, selection.location == NSMaxRange(line) else { return false }
+      let start = afterQuoteMarks(index)
+      let rest = string.substring(with: NSRange(location: start, length: NSMaxRange(line) - start))
+      return MarkdownLines.match(LinePatterns.typingDash, rest) != nil
+    }
+
+    /// The part of line `index` its leading marks take where they are drawn or hidden, from its start to where its own
+    /// text starts: a quote's marks, a list item's mark, a heading's opening `#`s, one inside another, each once it
+    /// counts as typed; the whole line for a list item's mark drawn before Markdown takes it for one.
+    func leadingMarkSpan(_ index: Int) -> NSRange? {
+      let line = tree.lines[index]
+      var at = line.location
+      var end: Int?
+      while true {
+        at = skipBlanks(at, to: NSMaxRange(line))
+        let node = tree.resolveInner(at, side: 1)
+        guard tree[node].from == at else { break }
+        let next: Int?
+        switch tree.kind(node) {
+        case .quoteMark: next = tree.quoteMarkEnd(node)
+        case .listMark: next = tree.listMarkEnd(node)?.end
+        case .headerMark: next = tree.openingHeaderMarkEnd(node)
+        default: next = nil
+        }
+        guard let next else { break }
+        at = next
+        end = next
+      }
+      if pendingListMark(index) != nil { return line }
+      return end.map { NSRange(location: line.location, length: $0 - line.location) }
+    }
+
+    /// The inline elements of a leaf's text on each of its lines, from `from` to `to`: past the marks of the quotes on
+    /// each line and the whitespace after them.
+    mutating func inlineText(of leaf: Int, from: Int, to: Int) {
+      let first = tree.lineIndex(at: from)
+      let last = tree.lineIndex(at: to)
+      for index in first...last {
+        let line = tree.lines[index]
+        var start = max(from, line.location)
+        for child in tree[leaf].children
+        where tree.kind(child) == .quoteMark && tree[child].from >= start && tree[child].from < NSMaxRange(line) {
+          start = max(start, tree[child].to)
+        }
+        start = skipBlanks(start, to: NSMaxRange(line))
+        let end = min(to, NSMaxRange(line))
+        if start < end { inline(string, NSRange(location: start, length: end - start), &rendering, &marks) }
+      }
+    }
+
+    mutating func visit(_ node: Int) {
+      let item = tree[node]
+      var descend = true
+      switch item.kind {
+      case .heading(let level):
+        descend = false
+        let opening = tree.child(node, .headerMark)
+        if plainLines.contains(tree.lineIndex(at: item.from)) { break }
+        // `#`s with no space typed after them yet read as typed, plain text, until that space makes the heading.
+        guard let opening, let start = tree.openingHeaderMarkEnd(opening) else { break }
+        rendering.spans.append(Span(NSRange(location: item.from, length: item.to - item.from), .heading(level)))
+        hide(item.from, start)
+        var end = item.to
+        if let closing = tree.child(node, .headerMark, after: opening) {
+          end = tree[closing].from
+          if !isActive(tree[closing].from) {
+            let to = tree[closing].to
+            hide(tree[closing].from, to < string.length && string.character(at: to) == 0x20 ? to + 1 : to)
+          }
+        }
+        inlineText(of: node, from: start, to: end)
+      case .setextHeading(let level):
+        descend = false
+        let underline = tree.lineIndex(at: item.to)
+        let text = NSRange(location: item.from, length: max(0, tree.lines[underline].location - 1 - item.from))
+        // A bullet just typed under a paragraph's line reads as a heading's underline until its item has text: the
+        // line above stays plain text meanwhile, and so does a lone `-` while the caret is at its end.
+        if pendingListMark(underline) != nil || typingDash(underline) {
+          hideQuoteMarks(node)
+          inlineText(of: node, from: text.location, to: NSMaxRange(text))
+          break
+        }
+        if plainLines.contains(tree.lineIndex(at: item.from)) { break }
+        rendering.spans.append(Span(text, .heading(level)))
+        hideQuoteMarks(node)
+        inlineText(of: node, from: text.location, to: NSMaxRange(text))
+        // Its underline shows while the selection touches the underline's own line; hidden, its line break stays.
+        if !isActive(item.to) { hide(tree.lines[underline].location, NSMaxRange(tree.lines[underline])) }
+      case .fencedCode:
+        descend = false
+        let open = touched(item.from, item.to)
+        let first = tree.lineIndex(at: item.from)
+        let last = tree.lineIndex(at: item.to)
+        let fence = item.children.last
+        let closed =
+          last > first
+          && fence.map { tree.kind($0) == .codeMark && tree.lineIndex(at: tree[$0].from) == last }
+            ?? false
+        rendering.spans.append(Span(NSRange(location: item.from, length: item.to - item.from), .codeBlock))
+        hideQuoteMarks(node)
+        if !open {
+          // Its fences, their line breaks kept; the marks of a quote it is in are hidden on their own.
+          hide(item.from, NSMaxRange(tree.lines[first]))
+          if closed, let fence { hide(tree[fence].from, NSMaxRange(tree.lines[last])) }
+        }
+      case .blockquote:
+        // A line whose `>` was just typed, nothing after it yet, reads as typed text until a space or text makes it
+        // the quote's, and so do the lines after it. A line without as many `>` as the quote is deep, which Markdown
+        // takes into the quote lazily, is not drawn in it either. Each line goes by this quote's own mark on it.
+        var lineMarks: [Int: Int] = [:]
+        func collect(_ parent: Int) {
+          for child in tree[parent].children {
+            if tree.kind(child) == .quoteMark {
+              lineMarks[tree.lineIndex(at: tree[child].from)] = child
+            } else if tree.kind(child) != .blockquote {
+              collect(child)
+            }
+          }
+        }
+        collect(node)
+        let depth = tree.path(from: node).filter { tree.kind($0) == .blockquote }.count
+        var pending = false
+        for index in tree.lineIndex(at: item.from)...tree.lineIndex(at: item.to) {
+          if let mark = lineMarks[index] { pending = tree.quoteMarkEnd(mark) == nil }
+          if quoteMarksOn[index, default: 0] < depth { continue }
+          if pending || plainLines.contains(index) {
+            plainLines.insert(index)
+          } else {
+            quoteDepths[index, default: 0] += 1
+          }
+        }
+      case .quoteMark:
+        if let end = tree.quoteMarkEnd(node) { hide(item.from, end) }
+      case .listMark:
+        let index = tree.lineIndex(at: item.from)
+        guard let mark = tree.listMarkEnd(node), !plainLines.contains(index) else { break }
+        rendering.spans.append(Span(NSRange(location: item.from, length: item.to - item.from), .listMark))
+        if let done = mark.done, let box = item.parent.flatMap({ tree.child($0, .task) }) {
+          rendering.spans.append(Span(NSRange(location: tree[box].from, length: 3), .task(done: done)))
+        }
+        // A nested item's indentation, as typed, drawn as a step of its own per level.
+        let line = tree.lines[index]
+        guard !rendering.spans.contains(where: { $0.range == line && isListItem($0.style) }) else { break }
+        let lists = tree.path(from: node).filter { tree.kind($0).isList }.count - 1
+        let indentation = skipBlanks(line.location, to: item.from) == item.from && item.from > line.location
+        let nesting = lists > 0 && indentation ? min(lists, 4) : 0
+        if nesting > 0 { hide(line.location, item.from) }
+        rendering.spans.append(Span(line, .listItem(depth: nesting)))
+      case .rule:
+        // Greyed rather than hidden: the editor draws no line in its place.
+        rendering.spans.append(Span(NSRange(location: item.from, length: item.to - item.from), .rule))
+      case .paragraph:
+        inlineText(of: node, from: item.from, to: item.to)
+      case .task:
+        if let marker = tree.child(node, .taskMarker) { inlineText(of: node, from: tree[marker].to, to: item.to) }
+      default:
+        break
+      }
+      if descend { for child in item.children { visit(child) } }
+    }
+
+    func isListItem(_ style: Style) -> Bool {
+      if case .listItem = style { return true }
+      return false
+    }
   }
 
   /// Where the caret goes from `caret`, put inside a line's leading marks, which show no text to be in: back to the
@@ -274,11 +365,6 @@ public enum LiveMarkdown {
     // Both edges count: a caret right after an inline element's closing mark is at its edge, and one at the end of a
     // block's last line (before its line break) is on that line.
     selection.location <= NSMaxRange(scope) && NSMaxRange(selection) >= scope.location
-  }
-
-  /// An empty list item's mark and its one space with nothing after them (`- `, `1. `): the bullet's range in `rest`.
-  private static func pendingItem(_ rest: String) -> NSRange? {
-    MarkdownLines.match(LinePatterns.emptyItem, rest)?.range(at: 2)
   }
 
   /// The inline elements of `range`: code spans first, whose content nothing else styles, then escapes, images (left as
@@ -330,8 +416,6 @@ public enum LiveMarkdown {
 
   /// The expressions only the rendering reads lines with, compiled once.
   enum LinePatterns {
-    /// A heading's closing `#`s, after a space or as its whole text, and the spaces after them.
-    static let closingHashes = MarkdownLines.Patterns.expression(#"(?:^|[ \t]+)(#+)[ \t]*$"#)
     /// A list item's mark and its one space with nothing after them.
     static let emptyItem = MarkdownLines.Patterns.expression(#"^([ \t]*)([-+*]|\d{1,9}[.)]) $"#)
     /// A lone `-`, the start of a bullet more often than a heading's underline.
