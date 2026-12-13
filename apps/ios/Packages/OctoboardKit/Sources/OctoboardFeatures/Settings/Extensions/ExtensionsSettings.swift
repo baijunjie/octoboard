@@ -3,11 +3,13 @@ import OctoboardProtocol
 import SwiftUI
 
 /// Settings' Skills, plugins and connectors section (`docs/product/skills-and-plugins-settings.md`), ported from the
-/// desktop window's `settings/extensions/ExtensionsSection.tsx` as a remote window has it: the lead, the tabs (Skills,
-/// Plugins, Connectors, Marketplace) with a search over the tab shown, and in the toolbar Update all on the Skills and
-/// Plugins tabs or Refresh all marketplaces on the Marketplace tab, and a More menu (import a folder or zip archive, add
-/// a marketplace, a new connector, import MCP JSON; Support by agent). Every dialog is a sheet over Settings, about one
-/// package or marketplace by id, so it follows the library and closes when its subject goes.
+/// desktop window's `settings/extensions/ExtensionsSection.tsx` as a remote window has it: the lead, the tabs
+/// (Connectors, the first and the one it opens on, Skills, Plugins, Marketplace) with a search over the tab shown, and in
+/// the toolbar Support by agent, Update all on the Skills and Plugins tabs or Refresh all marketplaces on the Marketplace
+/// tab, and Add, offering only what adds to the tab shown (on Connectors a menu of New connector and Import MCP JSON, on
+/// Skills and Plugins Import, on Marketplace Add marketplace). Every dialog is a sheet over Settings, about one package
+/// or marketplace by id, so it follows the library and closes when its subject goes. The packages are listed again as
+/// the app returns to the foreground, which rechecks the agents' own servers that take the place of the library's.
 ///
 /// The section is a form of its own rather than rows of the section screen's: the library is followed, and the toolbar
 /// and the sheets are held, by the form, which stays laid out while the screen is shown. On a row of the lazy form they
@@ -18,10 +20,16 @@ struct ExtensionsSettings: View {
   @Environment(\.localizer) private var l
   @Environment(\.toasts) private var toasts
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+  @Environment(\.scenePhase) private var scenePhase
+  @State private var wasInBackground = false
   @State private var library = ExtensionLibrary()
-  @State private var tab = ExtensionsTab.skills
+  @State private var tab = ExtensionsTab.connectors
   @State private var query = ""
   @State private var sheet: ExtensionSheet?
+  /// The section's presence, for failures of sheets already gone: said over the sheet open now, else over the section.
+  @State private var presence = SheetPresence()
+  @State private var heldFailures: [DialogFailure] = []
   /// The marketplaces whose catalogue is being read again from their row.
   @State private var refreshing: Set<String> = []
   @State private var refreshingAll = false
@@ -31,7 +39,8 @@ struct ExtensionsSettings: View {
       Section {
         tabPicker
           .listRowBackground(Color.clear)
-          .listRowInsets(EdgeInsets())
+          // At an accessibility text size the row holds only the menu, which takes the list's own inset.
+          .listRowInsets(dynamicTypeSize.isAccessibilitySize ? nil : EdgeInsets())
       } header: {
         Text(verbatim: l.shared("settings.extensions.lead")).textCase(nil)
       }
@@ -63,6 +72,14 @@ struct ExtensionsSettings: View {
       }
     }
     .task { await library.follow(client) }
+    // Only a return from the background lists again, not a moment inactive (a system alert, the app switcher).
+    .onChange(of: scenePhase) { _, now in
+      if now == .background { wasInBackground = true }
+      if now == .active, wasInBackground {
+        wasInBackground = false
+        Task { await library.listPackages(client) }
+      }
+    }
     .toolbar { toolbar }
     .sheet(item: $sheet) { sheet in
       ExtensionSheetContent(
@@ -75,20 +92,60 @@ struct ExtensionsSettings: View {
           tab = .connectors
           self.sheet = nil
           toasts?.show(kind: "extensions", l.shared("settings.extensions.mcpJson.created", count))
-        }, onClose: { self.sheet = nil })
+        }, open: { self.sheet = $0 }, onClose: { self.sheet = nil }
+      )
+      .dialogFailures($heldFailures, inSheet: true)
     }
+    // Said over the section only while no sheet is open over it, which says them instead.
+    .heldFailures($heldFailures, presence: presence, showsHere: sheet == nil)
   }
 
   /// The tabs as the system's segmented control, as the iOS app switches the views of a page
-  /// (`docs/conventions/ui-standard.md`, "Settings pages"), or as a menu of them at an accessibility text size, where
-  /// the segments would cut their names short.
+  /// (`docs/conventions/ui-standard.md`, "Settings pages"), or as a menu of them where the segments would cut their
+  /// names short: at an accessibility text size, and wherever the names do not fit the width (a long translation on a
+  /// compact phone).
   @ViewBuilder
   private var tabPicker: some View {
     if dynamicTypeSize.isAccessibilitySize {
-      tabs.pickerStyle(.menu).padding(.horizontal)
+      tabMenu(inset: nil)
     } else {
-      tabs.pickerStyle(.segmented)
+      // The segmented control reports more width than it needs, so its names say whether it fits, at the type of its
+      // selected segment (13 pt semibold, which the control keeps at every text size) with the room a segment leaves
+      // around its name (`SegmentsFit`); the control itself is what is laid out and drawn, edge to edge of the group.
+      ViewThatFits(in: .horizontal) {
+        SegmentsFit {
+          ForEach(ExtensionsTab.allCases) { tab in
+            Text(verbatim: l.shared(tab.labelKey)).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+              .padding(.horizontal, SegmentsFit.nameInset + SegmentsFit.pillMargin).hidden()
+          }
+          tabs.pickerStyle(.segmented)
+        }
+        // The row has no insets of its own here, for the segmented control, so the menu keeps the margin a grouped
+        // row's text has on a compact phone, where a long translation leaves the names no room.
+        tabMenu(inset: 16)
+      }
     }
+  }
+
+  /// The tabs as a menu: the shown tab's name with the system's up-and-down chevron, `inset` in from the row's edges
+  /// (none where the row keeps the list's own inset). Named for VoiceOver with the page's title and valued with the
+  /// shown tab; Voice Control knows it by either.
+  private func tabMenu(inset: CGFloat?) -> some View {
+    let current = l.shared(tab.labelKey)
+    return Menu {
+      tabs.pickerStyle(.inline)
+    } label: {
+      HStack(spacing: 4) {
+        Text(verbatim: current)
+        Image(systemName: "chevron.up.chevron.down").imageScale(.small).accessibilityHidden(true)
+      }
+      .touchTarget()
+    }
+    .accessibilityLabel(Text(verbatim: l.shared("settings.section.extensions")))
+    .accessibilityValue(Text(verbatim: current))
+    .accessibilityInputLabels([Text(verbatim: current), Text(verbatim: l.shared("settings.section.extensions"))])
+    .padding(.horizontal, inset ?? 0)
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   private var tabs: some View {
@@ -101,61 +158,100 @@ struct ExtensionsSettings: View {
     }
   }
 
+  /// Support by agent and the tab's own actions, the tab's way to add at the end. On a compact width, where a tab has
+  /// two actions beside Support, those three are one More menu, so the inline title is not cut short.
   @ToolbarContentBuilder
   private var toolbar: some ToolbarContent {
     ToolbarItemGroup(placement: .primaryAction) {
-      switch tab {
-      case .skills, .plugins:
-        Button {
-          updateAll()
+      if horizontalSizeClass == .compact && tab != .connectors {
+        Menu {
+          secondaryActions
         } label: {
-          Label(l.shared("settings.extensions.updates.all"), systemImage: "arrow.triangle.2.circlepath")
-            .pendingLabel(library.updatingAll)
+          // Update all or Refresh all, in the menu, shows its run on the menu's button, which keeps its name. A toolbar
+          // menu draws its label's symbol alone, neither `pendingLabel`'s overlay nor a spinner as a label's icon, so
+          // the spinner is the whole label meanwhile.
+          if secondaryRunning {
+            ProgressView()
+              .accessibilityLabel(Text(verbatim: l.app("common.more")))
+              .accessibilityAddTraits(.updatesFrequently)
+          } else {
+            Label(l.app("common.more"), systemImage: "ellipsis.circle")
+          }
         }
-        .disabled(library.updatingAll)
-      case .marketplace:
-        Button {
-          refreshAll()
-        } label: {
-          Label(l.shared("settings.extensions.marketplace.refreshAll"), systemImage: "arrow.clockwise")
-            .pendingLabel(refreshingAll)
-        }
-        .disabled(refreshingAll)
-      case .connectors:
-        EmptyView()
+      } else {
+        secondaryActions
       }
+      addAction
+    }
+  }
+
+  /// Whether the tab's action beside Support (Update all, Refresh all) runs.
+  private var secondaryRunning: Bool {
+    switch tab {
+    case .skills, .plugins: library.updatingAll
+    case .marketplace: refreshingAll
+    case .connectors: false
+    }
+  }
+
+  @ViewBuilder
+  private var secondaryActions: some View {
+    Button {
+      sheet = .support
+    } label: {
+      Label(l.shared("settings.extensions.group.support"), systemImage: "tablecells")
+    }
+    switch tab {
+    case .skills, .plugins:
+      Button {
+        updateAll()
+      } label: {
+        Label(l.shared("settings.extensions.updates.all"), systemImage: "arrow.triangle.2.circlepath")
+          .pendingLabel(library.updatingAll)
+      }
+      .disabled(library.updatingAll)
+    case .marketplace:
+      Button {
+        refreshAll()
+      } label: {
+        Label(l.shared("settings.extensions.marketplace.refreshAll"), systemImage: "arrow.clockwise")
+          .pendingLabel(refreshingAll)
+      }
+      .disabled(refreshingAll)
+    case .connectors:
+      EmptyView()
+    }
+  }
+
+  @ViewBuilder
+  private var addAction: some View {
+    switch tab {
+    case .skills, .plugins:
+      Button {
+        sheet = .importPackage
+      } label: {
+        Label(l.shared("settings.extensions.add.import"), systemImage: "plus")
+      }
+    case .marketplace:
+      Button {
+        sheet = .addMarketplace
+      } label: {
+        Label(l.shared("settings.extensions.marketplace.add.title"), systemImage: "plus")
+      }
+    case .connectors:
       Menu {
-        Section(l.shared("settings.extensions.add.label")) {
-          Button {
-            sheet = .importPackage
-          } label: {
-            Label(l.shared("settings.extensions.add.import"), systemImage: "square.and.arrow.down")
-          }
-          Button {
-            sheet = .addMarketplace
-          } label: {
-            Label(l.shared("settings.extensions.marketplace.add.title"), systemImage: "storefront")
-          }
-          Button {
-            sheet = .newConnector(.blank)
-          } label: {
-            Label(l.shared("settings.extensions.connector.newTitle"), systemImage: "plus.square")
-          }
-          Button {
-            sheet = .importMcpJson
-          } label: {
-            Label(l.shared("settings.extensions.mcpJson.title"), systemImage: "curlybraces")
-          }
+        Button {
+          sheet = .newConnector(.blank)
+        } label: {
+          Label(l.shared("settings.extensions.connector.newTitle"), systemImage: "plus.square")
         }
-        Section {
-          Button {
-            sheet = .support
-          } label: {
-            Label(l.shared("settings.extensions.group.support"), systemImage: "tablecells")
-          }
+        Button {
+          sheet = .importMcpJson
+        } label: {
+          Label(l.shared("settings.extensions.mcpJson.title"), systemImage: "curlybraces")
         }
       } label: {
-        Label(l.app("common.more"), systemImage: "ellipsis.circle")
+        Label(l.shared("settings.extensions.add.label"), systemImage: "plus")
       }
     }
   }
@@ -218,7 +314,7 @@ struct ExtensionsSettings: View {
 
 /// The tabs of the section.
 enum ExtensionsTab: String, CaseIterable, Identifiable {
-  case skills, plugins, connectors, marketplace
+  case connectors, skills, plugins, marketplace
 
   var id: String { rawValue }
 
@@ -247,6 +343,9 @@ enum ExtensionSheet: Identifiable {
   case newConnector(ConnectorStart)
   case editConnector(String)
   case importMcpJson
+  /// The status details of a connector's server, or of the plugin's MCP server named.
+  case serverDetails(String, server: String?)
+  case configurePluginServer(String, server: String)
 
   var id: String {
     switch self {
@@ -262,6 +361,8 @@ enum ExtensionSheet: Identifiable {
     case .newConnector: "new-connector"
     case .editConnector(let id): "edit-connector:\(id)"
     case .importMcpJson: "import-json"
+    case .serverDetails(let id, let server): "details:\(LibraryServer.key(id, server))"
+    case .configurePluginServer(let id, let server): "configure:\(LibraryServer.key(id, server))"
     }
   }
 }
@@ -364,5 +465,32 @@ struct NoMatch: View {
         .foregroundStyle(.secondary)
         .announcedOnAppear(l.shared("settings.extensions.search.none"))
     }
+  }
+}
+
+/// A segmented control, its last subview, as wide as segments of equal width need to show each of its other subviews
+/// (its names, hidden, each with the room around it in a segment) whole: the widest times their count, with the
+/// control's own inset, or the width offered where that is more. The control alone is drawn, over the whole frame, and
+/// its height is the frame's.
+private struct SegmentsFit: Layout {
+  /// The room the segmented control leaves, measured on iOS 26: between a segment's name and its selected pill, and
+  /// between the pill and the segment's edge, on each side of a name; and between the control's edge and its first and
+  /// last segment.
+  static let nameInset: CGFloat = 2
+  static let pillMargin: CGFloat = 1
+  static let controlInset: CGFloat = 2
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let control = subviews.last else { return .zero }
+    let names = subviews.dropLast().map { $0.sizeThatFits(.unspecified).width }
+    let needed = (names.max() ?? 0) * CGFloat(names.count) + 2 * Self.controlInset
+    let width = max(needed, proposal.width ?? 0)
+    return CGSize(width: width, height: control.sizeThatFits(ProposedViewSize(width: width, height: nil)).height)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    guard let control = subviews.last else { return }
+    for name in subviews.dropLast() { name.place(at: bounds.origin, proposal: .unspecified) }
+    control.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
   }
 }

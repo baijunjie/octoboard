@@ -26,7 +26,7 @@ public enum ConnectorWords {
   /// know.
   public static func target(_ server: ControlOutput.ConnectorServer) -> String {
     switch server {
-    case .local(let local): ExtensionRequests.commandLine(local.command, local.args)
+    case .local(let local): commandLine(local.command, local.args)
     case .remote(let remote): remote.url
     case .unrecognized: ""
     }
@@ -53,24 +53,25 @@ public enum ConnectorWords {
     return false
   }
 
-  /// Where `connector`'s sign-in stands, an unknown state read as signed out.
-  public static func signInState(_ connector: ControlOutput.ExtensionPackage) -> ControlOutput.ConnectorSignInState {
-    switch connector.connectorSignIn?.state {
+  /// Where a sign-in stands, an unknown state (or none) read as signed out.
+  public static func signInState(_ signIn: ControlOutput.ConnectorSignIn?) -> ControlOutput.ConnectorSignInState {
+    switch signIn?.state {
     case .signedIn: .signedIn
     case .expired: .expired
     default: .signedOut
     }
   }
 
-  /// Whether a browser sign-in to `connector`'s server waits now, as the daemon's listing says: started in a desktop
-  /// window, since the app never starts one.
-  public static func signInWaits(_ connector: ControlOutput.ExtensionPackage) -> Bool {
-    connector.connectorSignIn?.waitingRun != nil
+  /// Whether a browser sign-in waits now, as the daemon's listing says: started on the daemon's computer, since the app
+  /// never starts one.
+  public static func signInWaits(_ signIn: ControlOutput.ConnectorSignIn?) -> Bool {
+    signIn?.waitingRun != nil
   }
 
-  /// The sign-in actions a connector's row offers in the app: Cancel while a sign-in waits, Sign out while signed in,
-  /// held (shown pending and not pressable) while a sign-in waits, as the desktop window's `ConnectorSignIn.tsx` holds
-  /// it. Signing in is never offered: the sign-in page returns to the daemon's computer, where it is done.
+  /// The sign-in actions a connector's or plugin server's row offers in the app: Cancel while a sign-in waits, Sign out
+  /// while signed in, held (shown pending and not pressable) while a sign-in waits, as the desktop window's
+  /// `ConnectorSignIn.tsx` holds it. Signing in is never offered: the sign-in page returns to the daemon's computer,
+  /// where it is done.
   public struct SignInActions: Equatable, Sendable {
     public var cancel: Bool
     public var signOut: Bool
@@ -83,10 +84,11 @@ public enum ConnectorWords {
     }
   }
 
-  public static func signInActions(_ connector: ControlOutput.ExtensionPackage) -> SignInActions {
-    guard signsInWithOAuth(connector) else { return SignInActions(cancel: false, signOut: false) }
-    let waits = signInWaits(connector)
-    let signedIn = signInState(connector) == .signedIn
+  /// The sign-in actions of a server that signs in with OAuth (`oauth`) whose sign-in is `signIn`.
+  public static func signInActions(oauth: Bool, signIn: ControlOutput.ConnectorSignIn?) -> SignInActions {
+    guard oauth else { return SignInActions(cancel: false, signOut: false) }
+    let waits = signInWaits(signIn)
+    let signedIn = signInState(signIn) == .signedIn
     return SignInActions(cancel: waits, signOut: signedIn, signOutHeld: signedIn && waits)
   }
 
@@ -110,5 +112,49 @@ public enum ConnectorWords {
       pkg.kind == .connector
         && ExtensionModel.textMatches(query, pkg.name, pkg.description, pkg.connector.map(target))
     }
+  }
+
+  /// The command line a local server starts: the command with its arguments, each quoted as a JSON string where it is
+  /// empty or holds whitespace, a quote or a backslash, so the line reads as the command it starts (the UI's
+  /// `commandLine` in `settings/extensions/connectorWords.ts`).
+  public static func commandLine(_ command: String, _ args: [String]) -> String {
+    ([command] + args).map { part in
+      let plain =
+        !part.isEmpty
+        && !part.unicodeScalars.contains { isRegexSpace($0) || "\"'\\".unicodeScalars.contains($0) }
+      return plain ? part : quoted(part)
+    }.joined(separator: " ")
+  }
+
+  /// Whether `scalar` is a space of JavaScript's `\s`: a space separator and tab, vertical tab, form feed, line feed,
+  /// carriage return, U+2028, U+2029 and U+FEFF.
+  private static func isRegexSpace(_ scalar: Unicode.Scalar) -> Bool {
+    switch scalar.value {
+    case 0x09...0x0D, 0x2028, 0x2029, 0xFEFF: true
+    default: scalar.properties.generalCategory == .spaceSeparator
+    }
+  }
+
+  /// `text` as a JSON string, written as `JSON.stringify` writes it.
+  private static func quoted(_ text: String) -> String {
+    var result = "\""
+    for scalar in text.unicodeScalars {
+      switch scalar {
+      case "\"": result += "\\\""
+      case "\\": result += "\\\\"
+      case "\n": result += "\\n"
+      case "\r": result += "\\r"
+      case "\t": result += "\\t"
+      case "\u{08}": result += "\\b"
+      case "\u{0C}": result += "\\f"
+      default:
+        if scalar.value < 0x20 {
+          result += String(format: "\\u%04x", scalar.value)
+        } else {
+          result.unicodeScalars.append(scalar)
+        }
+      }
+    }
+    return result + "\""
   }
 }

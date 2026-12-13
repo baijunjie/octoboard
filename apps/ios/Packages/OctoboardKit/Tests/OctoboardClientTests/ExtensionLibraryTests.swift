@@ -297,6 +297,25 @@ struct ExtensionLibraryTests {
     #expect(library.packages[0].connectorSignIn?.waitingRun == nil)
   }
 
+  @Test func theEndOfAPluginServersSignInDropsOnlyThatServersWaitingRun() throws {
+    let library = ExtensionLibrary()
+    let waiting = ["state": "signed_out", "waiting_run": 5] as F.Fields
+    let plugin = extensionPackageFields(
+      "p", kind: "plugin", skills: [],
+      extra: [
+        "servers": ["a", "b"],
+        "plugin_servers": [
+          ["name": "a", "revision": 0, "oauth": F.Fields(), "sign_in": waiting] as F.Fields,
+          ["name": "b", "revision": 0, "oauth": F.Fields(), "sign_in": waiting] as F.Fields,
+        ],
+      ])
+    library.take(try event(["type": "extension_list", "extensions": [plugin]]), client: nil)
+    library.take(
+      try event(["type": "connector_sign_in_ended", "extension": "p", "server": "b", "run": 5, "outcome": "cancelled"]),
+      client: nil)
+    #expect(library.packages[0].pluginServers?.map(\.signIn?.waitingRun) == [5, nil])
+  }
+
   @Test func anUpdateNotConnectedThrowsAndReleasesThePackage() async throws {
     let library = ExtensionLibrary()
     let pkg = try package("a", origin: "marketplace", extra: ["marketplace": "m"])
@@ -654,6 +673,114 @@ private func sentCount(_ link: ScriptedLink, _ tag: String) -> Int {
     library.retryCatalogue(marketplace, client: client)
     await eventually { library.catalogue(marketplace).status == .ready }
     #expect(library.catalogue(marketplace).plugins?.map(\.name) == ["one"])
+    client.stop()
+  }
+
+  @Test func aTestAsksTheDaemonForTheServerNamedAndHoldsItAsTestingUntilAnswered() async throws {
+    // The daemon answers only when the test tells it to.
+    let (client, link) = await connectedDaemon { _, _ in }
+    let library = ExtensionLibrary()
+    let key = LibraryServer.key("p", "docs")
+    let first = Task { try await library.test("p", server: "docs", client: client) }
+    await eventually { sentCount(link, "test_connector") == 1 }
+    #expect(library.testing.contains(key))
+    // A second test of the same server while one is out is not sent.
+    #expect(try await library.test("p", server: "docs", client: client) == false)
+    #expect(sentCount(link, "test_connector") == 1)
+    let sent = try #require(link.current?.sent.last { $0.body.tag == "test_connector" })
+    guard case .testConnector(let test) = sent.body else {
+      Issue.record("no test sent")
+      return
+    }
+    #expect(test.extension == "p" && test.server == "docs")
+    link.current?.deliver(
+      F.frame([
+        "type": "connector_tested", "id": sent.id ?? "", "extension": "p", "server": "docs",
+        "connection": ["result": "connected", "tools": 2, "at": 1] as F.Fields,
+      ]))
+    #expect(try await first.value)
+    #expect(library.testing.isEmpty)
+    client.stop()
+  }
+
+  /// A daemon whose answer to each listing after the first comes after a broadcast of the library, which overtakes it,
+  /// for the listings numbered in `overtaken`.
+  private func overtakingDaemon(_ overtaken: Set<Int>) async -> (DeviceClient, ScriptedLink) {
+    await connectedDaemon { request, connection in
+      guard let id = request.id, case .listExtensions = request.body else { return }
+      let asked = connection.sent.filter { $0.body.tag == "list_extensions" }.count
+      if overtaken.contains(asked) {
+        connection.deliver(F.frame(["type": "extension_list", "extensions": [extensionPackageFields("b\(asked)")]]))
+      }
+      connection.deliver(
+        F.frame(["type": "extension_list", "id": id, "extensions": [extensionPackageFields("r\(asked)")]]))
+    }
+  }
+
+  @Test func aListingAskedForWhileOneIsOutWaitsForItAndOneABroadcastOvertookIsAskedAgainOnce() async throws {
+    let (client, link) = await overtakingDaemon([2])
+    let library = ExtensionLibrary()
+    let following = Task { await library.follow(client) }
+    await eventually { library.packages.map(\.id) == ["r1"] }
+    async let first: Void = library.listPackages(client)
+    async let second: Void = library.listPackages(client)
+    _ = await (first, second)
+    // The second listing waits for the first rather than going out beside it; the first answer, overtaken, is dropped
+    // and asked again (r3), which, sent after the second was asked for, answers it too.
+    #expect(library.packages.map(\.id) == ["r3"])
+    #expect(sentCount(link, "list_extensions") == 3)
+    following.cancel()
+    client.stop()
+  }
+
+  @Test func aListingOvertakenTwiceIsNotAskedAgainAndTheBroadcastStands() async throws {
+    let (client, link) = await overtakingDaemon([2, 3])
+    let library = ExtensionLibrary()
+    let following = Task { await library.follow(client) }
+    await eventually { library.packages.map(\.id) == ["r1"] }
+    await library.listPackages(client)
+    #expect(sentCount(link, "list_extensions") == 3)
+    #expect(library.packages.map(\.id) == ["b3"])
+    following.cancel()
+    client.stop()
+  }
+
+  @Test func aListingAskedForWhileOneIsOutGetsItsOwnAskAgainWhenTheAskAgainIsOvertakenToo() async throws {
+    let (client, link) = await overtakingDaemon([2, 3])
+    let library = ExtensionLibrary()
+    let following = Task { await library.follow(client) }
+    await eventually { library.packages.map(\.id) == ["r1"] }
+    async let first: Void = library.listPackages(client)
+    async let second: Void = library.listPackages(client)
+    _ = await (first, second)
+    // The first listing (2) is overtaken and asked again (3), which is the second's listing too and overtaken as well:
+    // the second has an ask again of its own (4), rather than ending on the first's spent one.
+    #expect(sentCount(link, "list_extensions") == 4)
+    #expect(library.packages.map(\.id) == ["r4"])
+    following.cancel()
+    client.stop()
+  }
+
+  @Test func aListingAskedForWhileOneIsOutIsSentEvenWhenTheOneOutGetsAnUnexpectedReply() async throws {
+    let (client, link) = await connectedDaemon { request, connection in
+      guard let id = request.id, case .listExtensions = request.body else { return }
+      let asked = connection.sent.filter { $0.body.tag == "list_extensions" }.count
+      if asked == 2 {
+        connection.deliver(F.ack(id: id))
+      } else {
+        connection.deliver(
+          F.frame(["type": "extension_list", "id": id, "extensions": [extensionPackageFields("r\(asked)")]]))
+      }
+    }
+    let library = ExtensionLibrary()
+    let following = Task { await library.follow(client) }
+    await eventually { library.packages.map(\.id) == ["r1"] }
+    async let first: Void = library.listPackages(client)
+    async let second: Void = library.listPackages(client)
+    _ = await (first, second)
+    #expect(sentCount(link, "list_extensions") == 3)
+    #expect(library.packages.map(\.id) == ["r3"])
+    following.cancel()
     client.stop()
   }
 

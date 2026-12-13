@@ -2,8 +2,9 @@ import OctoboardClient
 import OctoboardProtocol
 import SwiftUI
 
-/// The sheet the Skills, plugins and connectors section has open, about the package or marketplace it names by id,
-/// which it follows as the library changes: it closes once its subject is gone from a listing that is held.
+/// The sheet the Skills, plugins and connectors section has open, about the package, plugin server or marketplace it
+/// names by id, which it follows as the library changes: it closes once its subject is gone from a listing that is held.
+/// The details of a server open its editor in their place (`open`).
 struct ExtensionSheetContent: View {
   let client: DeviceClient
   let library: ExtensionLibrary
@@ -11,6 +12,7 @@ struct ExtensionSheetContent: View {
   var onAdded: (String, ControlOutput.ExtensionPackage) -> Void
   var onMarketplaceAdded: () -> Void
   var onConnectorsCreated: (Int) -> Void
+  var open: (ExtensionSheet) -> Void
   var onClose: () -> Void
   @Environment(\.localizer) private var l
 
@@ -36,6 +38,10 @@ struct ExtensionSheetContent: View {
       library.packagesStatus == .ready && package(id) == nil
     case .marketplacePlugins(let id), .removeMarketplace(let id):
       library.marketplacesStatus == .ready && marketplace(id) == nil
+    case .serverDetails(let id, let server?), .configurePluginServer(let id, let server):
+      library.packagesStatus == .ready && PluginServerWords.server(library.packages, plugin: id, name: server) == nil
+    case .serverDetails(let id, nil):
+      library.packagesStatus == .ready && package(id) == nil
     case .importPackage, .addMarketplace, .support, .newConnector, .importMcpJson:
       false
     }
@@ -80,6 +86,22 @@ struct ExtensionSheetContent: View {
       }
     case .importMcpJson:
       ImportMcpJsonSheet(client: client, onCreated: onConnectorsCreated, onClose: onClose)
+    case .serverDetails(let id, let name?):
+      if let found = PluginServerWords.server(library.packages, plugin: id, name: name) {
+        ServerDetailsSheet(
+          client: client, library: library, server: LibraryServer(plugin: found.plugin, server: found.server),
+          onConfigure: { open(.configurePluginServer(id, server: name)) }, onClose: onClose)
+      }
+    case .serverDetails(let id, nil):
+      if let pkg = package(id) {
+        ServerDetailsSheet(
+          client: client, library: library, server: LibraryServer(connector: pkg),
+          onConfigure: { open(.editConnector(id)) }, onClose: onClose)
+      }
+    case .configurePluginServer(let id, let name):
+      if let found = PluginServerWords.server(library.packages, plugin: id, name: name) {
+        PluginServerEditorSheet(client: client, plugin: found.plugin, server: found.server, onClose: onClose)
+      }
     }
   }
 

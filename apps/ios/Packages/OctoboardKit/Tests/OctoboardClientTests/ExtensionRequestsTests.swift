@@ -66,6 +66,7 @@ private let requester = "dialog.sessionRequest.requester.console[Plan]"
       "set_extension_rules": ["extension": "e1", "rules": rules],
       "create_connector": ["name": "docs", "connector": local, "rules": rules],
       "update_connector": ["extension": "c1", "new_name": "files"],
+      "update_plugin_server": ["extension": "p1", "server": "docs", "plugin_server": ["variables": F.Fields()]],
     ]
     for (action, asked) in complete {
       let whole = try request(action, asked)
@@ -233,6 +234,35 @@ private let requester = "dialog.sessionRequest.requester.console[Plan]"
       ])
   }
 
+  @Test func aPluginServersChangeIsOfferedWithWhatItGivesAndShowsEachMapWholeAndTheSignIn() throws {
+    let store = try store()
+    #expect(!PromptStore.isOffered(try request("update_plugin_server", ["extension": "p1", "server": "docs"])))
+    #expect(
+      !PromptStore.isOffered(
+        try request(
+          "update_plugin_server",
+          ["extension": "p1", "server": "docs", "plugin_server": ["env": ["A": ["kind": "vault"] as F.Fields]]])))
+    let change = try request(
+      "update_plugin_server",
+      [
+        "extension": "p1", "name": "tools", "server": "docs",
+        "plugin_server": [
+          "variables": ["ROOT": ["kind": "plain", "text": "/srv"] as F.Fields] as F.Fields, "headers": F.Fields(),
+          "oauth_off": true,
+        ] as F.Fields,
+      ])
+    #expect(ExtensionRequests.titleKey(change) == "dialog.sessionRequest.updatePluginServer.title")
+    let rows = requestRows(change, store: store, words)
+    #expect(
+      rows.map(\.label) == [
+        "settings.extensions.pluginServer.variables[]", "dialog.sessionRequest.extension.headers[]",
+        "settings.extensions.connector.oauth.title[]",
+      ])
+    #expect(rows[0].value.contains("ROOT"))
+    #expect(rows[1].value == "dialog.sessionRequest.extension.valuesTakenBack[]")
+    #expect(rows[2].value == "dialog.sessionRequest.extension.oauth.off[]")
+  }
+
   @Test func aConnectorIsWordedAsOneInTheTitleAndInEveryQuestionAboutIt() throws {
     let store = try store()
     #expect(
@@ -252,19 +282,6 @@ private let requester = "dialog.sessionRequest.requester.console[Plan]"
     #expect(
       ExtensionRequests.question(off, store: store, words)
         == "dialog.sessionRequest.question.disableExtension.connector[\(requester)|docs]")
-  }
-
-  @Test func aLocalServersCommandLineQuotesEachPartThatIsEmptyOrHoldsWhitespaceAQuoteOrABackslash() {
-    #expect(ExtensionRequests.commandLine("npx", ["serve", "--all"]) == "npx serve --all")
-    #expect(
-      ExtensionRequests.commandLine("/opt/my tools/run", ["", "a\"b", "it's", "c:\\d", "tab\there", "q\u{1} z"])
-        == "\"/opt/my tools/run\" \"\" \"a\\\"b\" \"it's\" \"c:\\\\d\" \"tab\\there\" \"q\\u0001 z\"")
-    #expect(ExtensionRequests.commandLine("run", ["é/ü", "a=b"]) == "run é/ü a=b")
-    // The spaces of JavaScript's `\s` quote a part, and a character it does not count as one does not.
-    #expect(
-      ExtensionRequests.commandLine("run", ["a\u{FEFF}b", "a\u{A0}b", "a\u{2028}b"])
-        == "run \"a\u{FEFF}b\" \"a\u{A0}b\" \"a\u{2028}b\"")
-    #expect(ExtensionRequests.commandLine("run", ["a\u{85}b", "a\u{200B}b"]) == "run a\u{85}b a\u{200B}b")
   }
 
   @Test func aChangeThatReplacesARemoteServerWithOneWithNoSignInSaysTheSignInIsOff() throws {

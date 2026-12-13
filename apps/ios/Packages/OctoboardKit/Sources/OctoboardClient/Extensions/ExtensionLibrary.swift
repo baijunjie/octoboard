@@ -28,12 +28,14 @@ public struct MarketplaceCatalogue: Equatable, Sendable {
 }
 
 /// The extension library as Settings' Skills, plugins and connectors section shows it, kept current while `follow`
-/// runs: ported from the desktop window's `useExtensionLibrary`, `useMarketplaceCatalogues` and `useExtensionUpdates`.
-/// The packages and the marketplaces are listed at the start and after every `snapshot`, and replaced by each
-/// broadcast of them (a reply that a broadcast overtook is dropped); each package's rules are asked for once and kept by
-/// the broadcasts of them, and asked for again after a snapshot or once a console is gone (deleting a console deletes
-/// the rules naming it without a broadcast); each marketplace's catalogue is read as it appears and again when it is
-/// refreshed (its `refreshed_at` changes).
+/// runs: ported from the desktop window's `useExtensionLibrary`, `useMarketplaceCatalogues`, `useExtensionUpdates` and
+/// `useConnectionTests`. The packages and the marketplaces are listed at the start and after every `snapshot`, and
+/// replaced by each broadcast of them (a reply that a broadcast overtook is dropped); the packages are also listed again
+/// when the app returns to the foreground (`listPackages`), since each listing rechecks which agents' own servers take
+/// the place of the library's; each package's rules are asked for once and kept by the broadcasts of them, and asked
+/// for again after a snapshot or once a console is gone (deleting a console deletes the rules naming it without a
+/// broadcast); each marketplace's catalogue is read as it appears and again when it is refreshed (its `refreshed_at`
+/// changes).
 @MainActor
 @Observable
 public final class ExtensionLibrary {
@@ -60,11 +62,17 @@ public final class ExtensionLibrary {
   public private(set) var updating: Set<String> = []
   /// Whether Update all is under way.
   public private(set) var updatingAll = false
+  /// The connection tests this section runs now, by `LibraryServer.key`: one per server at a time. What a test found
+  /// comes with the library's listing, which the daemon broadcasts when it ends.
+  public private(set) var testing: Set<String> = []
   @ObservationIgnored private var heldCatalogues: [String: MarketplaceCatalogue] = [:]
   /// Observed: what the catalogues' readers redraw on.
   private var catalogueTurn = 0
 
   @ObservationIgnored private var packageBroadcasts = 0
+  /// A listing of the packages is out, and another was asked for meanwhile, which follows it.
+  @ObservationIgnored private var listingPackages = false
+  @ObservationIgnored private var packagesQueued = false
   @ObservationIgnored private var marketplaceBroadcasts = 0
   /// The packages whose rules have been asked for since the last snapshot.
   @ObservationIgnored private var askedRules: Set<String> = []
@@ -97,24 +105,49 @@ public final class ExtensionLibrary {
     "\(marketplace.id):\(marketplace.refreshedAt)"
   }
 
-  /// Lists the packages again, as after a failure.
+  /// Lists the packages again: after a failure, after a snapshot, or as the app returns to the foreground. One listing
+  /// is out at a time; one asked for meanwhile follows it, and one a broadcast overtook is asked for once more, since a
+  /// listing is what rechecks the agents' own servers.
   public func listPackages(_ client: DeviceClient, retry: Bool = false) async {
-    let seen = packageBroadcasts
     if retry { retryingPackages = true }
-    defer { retryingPackages = false }
-    do {
-      guard case .extensionList(let listed) = try await client.request(.listExtensions) else { return }
-      guard packageBroadcasts == seen else { return }
-      takePackages(listed.extensions, client: client)
-    } catch RequestError.daemon(let error) {
-      packagesFailure = error
-      packagesLost = nil
-      if packagesStatus != .ready { packagesStatus = .failed }
-    } catch {
-      // Lost with the connection: an earlier refusal is no longer why.
-      packagesFailure = nil
-      packagesLost = error as? RequestError ?? .connectionLost
-      if packagesStatus != .ready { packagesStatus = .failed }
+    guard !listingPackages else {
+      packagesQueued = true
+      return
+    }
+    listingPackages = true
+    defer {
+      listingPackages = false
+      retryingPackages = false
+    }
+    var askAgainIfOvertaken = true
+    var again = true
+    while again {
+      again = false
+      let seen = packageBroadcasts
+      do {
+        let reply = try await client.request(.listExtensions)
+        if case .extensionList(let listed) = reply, packageBroadcasts == seen {
+          takePackages(listed.extensions, client: client)
+        } else if case .extensionList = reply, askAgainIfOvertaken {
+          askAgainIfOvertaken = false
+          again = true
+        }
+      } catch RequestError.daemon(let error) {
+        packagesFailure = error
+        packagesLost = nil
+        if packagesStatus != .ready { packagesStatus = .failed }
+      } catch {
+        // Lost with the connection: an earlier refusal is no longer why.
+        packagesFailure = nil
+        packagesLost = error as? RequestError ?? .connectionLost
+        if packagesStatus != .ready { packagesStatus = .failed }
+      }
+      if packagesQueued {
+        // The listing asked for meanwhile is a listing of its own, with its own ask again.
+        packagesQueued = false
+        askAgainIfOvertaken = true
+        again = true
+      }
     }
   }
 
@@ -162,13 +195,7 @@ public final class ExtensionLibrary {
       // The daemon ends the waiting before it announces the end, but a listing held from before says the run still
       // waits.
       packages = packages.map { pkg in
-        guard pkg.id == ended.extension, var signIn = pkg.connectorSignIn, signIn.waitingRun == ended.run else {
-          return pkg
-        }
-        signIn.waitingRun = nil
-        var changed = pkg
-        changed.connectorSignIn = signIn
-        return changed
+        pkg.id == ended.extension ? Self.withoutWaitingRun(pkg, server: ended.server, run: ended.run) : pkg
       }
     case .consoleDeleted:
       askedRules = []
@@ -176,6 +203,40 @@ public final class ExtensionLibrary {
     default:
       break
     }
+  }
+
+  /// `pkg` as its listing says the sign-in `run` of its connector, or of its plugin server `server`, no longer waits;
+  /// `pkg` itself where that run is not the one it lists.
+  static func withoutWaitingRun(
+    _ pkg: ControlOutput.ExtensionPackage, server: String?, run: Int
+  ) -> ControlOutput.ExtensionPackage {
+    var changed = pkg
+    guard let server else {
+      if var signIn = pkg.connectorSignIn, signIn.waitingRun == run {
+        signIn.waitingRun = nil
+        changed.connectorSignIn = signIn
+      }
+      return changed
+    }
+    changed.pluginServers = pkg.pluginServers?.map { held in
+      guard held.name == server, var signIn = held.signIn, signIn.waitingRun == run else { return held }
+      signIn.waitingRun = nil
+      var one = held
+      one.signIn = signIn
+      return one
+    }
+    return changed
+  }
+
+  /// Tests the connection of a connector's server, or of the plugin's MCP server `server`: false where that server's
+  /// test is already running. The result comes with the library's listing, broadcast before the reply.
+  public func test(_ extension: String, server: String?, client: DeviceClient) async throws(RequestError) -> Bool {
+    let key = LibraryServer.key(`extension`, server)
+    guard !testing.contains(key) else { return false }
+    testing.insert(key)
+    defer { testing.remove(key) }
+    _ = try await client.request(.testConnector(.init(extension: `extension`, server: server)))
+    return true
   }
 
   private func takePackages(_ listed: [ControlOutput.ExtensionPackage], client: DeviceClient?) {

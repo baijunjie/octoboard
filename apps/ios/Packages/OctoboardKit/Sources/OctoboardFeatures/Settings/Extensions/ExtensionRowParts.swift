@@ -2,7 +2,8 @@ import OctoboardClient
 import OctoboardProtocol
 import SwiftUI
 
-/// A row's name with its badges after it, the badges going under the name where the line is too narrow.
+/// A row's name with its badges after it, the badges going under the name where the line is too narrow, wrapping there
+/// where even they do not fit a line.
 struct WrappingBadges<Badges: View>: View {
   var name: String
   @ViewBuilder var badges: Badges
@@ -15,7 +16,7 @@ struct WrappingBadges<Badges: View>: View {
       }
       VStack(alignment: .leading, spacing: 3) {
         Text(verbatim: name)
-        HStack(spacing: 6) { badges }
+        FlowLayout(spacing: 6) { badges }
       }
     }
   }
@@ -82,6 +83,20 @@ enum ExtensionRuleWording {
   static func line(_ rule: ControlOutput.ExtensionRule, client: DeviceClient, _ l: Localizer) -> String {
     ExtensionModel.ruleLine(rule, consoles: client.store.consoles, words: l.words) {
       l.providerLabel($0, client.store.providers)
+    }
+  }
+}
+
+/// A group's heading with its count.
+struct GroupHeader: View {
+  var title: String
+  var count: Int
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    HStack {
+      Text(verbatim: title)
+      Text(verbatim: l.number(count)).foregroundStyle(.secondary)
     }
   }
 }

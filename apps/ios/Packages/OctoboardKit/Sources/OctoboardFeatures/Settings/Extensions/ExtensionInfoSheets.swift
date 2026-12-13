@@ -12,9 +12,17 @@ struct ExtensionVersionsSheet: View {
   var onClose: () -> Void
   @Environment(\.localizer) private var l
   @Environment(\.toasts) private var toasts
+  @State private var failure: DialogFailure?
+  @State private var presence = SheetPresence()
 
   var body: some View {
-    SheetFrame(title: l.shared("settings.extensions.versions.title"), onClose: onClose) {
+    SheetFrame(
+      title: l.shared("settings.extensions.versions.title"),
+      onClose: {
+        presence.gone()
+        onClose()
+      }
+    ) {
       Form {
         Section {
           Text(verbatim: l.shared("settings.extensions.versions.intro", l.isolated(pkg.name)))
@@ -51,7 +59,11 @@ struct ExtensionVersionsSheet: View {
           }
           Section {
             Button {
-              Task { await ExtensionUpdate.run(pkg, library: library, client: client, l, toasts: toasts) }
+              Task {
+                await ExtensionUpdate.run(pkg, library: library, client: client, l, toasts: toasts) { error, title in
+                  presence.raise(error, title: title, client: client, l) { failure = $0 }
+                }
+              }
             } label: {
               Text(verbatim: l.shared("settings.extensions.update.now"))
                 .pendingLabel(library.updating.contains(pkg.id))
@@ -74,16 +86,17 @@ struct ExtensionVersionsSheet: View {
         }
       }
     }
+    .sheetFailures($failure, presence: presence)
   }
 }
 
-/// Updating one package and saying what came of it: a notice that it was updated or is up to date, a failure an error
-/// alert.
+/// Updating one package and saying what came of it: a notice that it was updated or is up to date, a failure handed to
+/// `onFailure` with its title, for the sheet the update was run from to say (`SheetPresence`).
 enum ExtensionUpdate {
   @MainActor
   static func run(
     _ pkg: ControlOutput.ExtensionPackage, library: ExtensionLibrary, client: DeviceClient, _ l: Localizer,
-    toasts: ToastCenter?
+    toasts: ToastCenter?, onFailure: (any Error, String) -> Void
   ) async {
     do {
       guard let outcome = try await library.update(pkg, client: client) else { return }
@@ -96,7 +109,7 @@ enum ExtensionUpdate {
         }
       toasts?.show(kind: "extensions", message)
     } catch {
-      client.report(error as? RequestError ?? .connectionLost, title: l.shared(ExtensionWords.updateFailedTitle(pkg)))
+      onFailure(error, l.shared(ExtensionWords.updateFailedTitle(pkg)))
     }
   }
 }

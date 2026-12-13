@@ -20,3 +20,10 @@
       load and in the viewer as the generic sentence, with the daemon's English text last on a line of its own in an
       alert and behind Error details on a pane or a form; a standing notice nesting such a failure says it generically
       on the banner's line, and a lone one offers Details, whose entry shows the English text once as a details line.
+- [ ] The Connectors tab on screen, against the Demo and against a 0.2.1 daemon: each connector's and each plugin MCP
+      server's status badge and tool count, and the details sheet the badge opens (Test connection and its result, the
+      agents whose own server takes the place, missing variables, an expired sign-in's reason, an address changed
+      included); the From plugins group's switch, Configure and Plugin rules, and Cancel and Sign out of a server's
+      sign-in; the plugin server editor saving, holding Save with Reload when the server changed elsewhere; an agent's
+      `update_plugin_server` request with its sentence and rows; the library listed again on returning to the
+      foreground; each tab's own Add. All of it at an accessibility text size and with VoiceOver too.

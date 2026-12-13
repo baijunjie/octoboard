@@ -30,6 +30,7 @@
     "settings.extensions.*.*.*.*"
   ],
   "keys": [
+    "session.context.entry",
     "session.status.starting",
     "session.status.working",
     "session.status.waitingUser",
@@ -1935,6 +1936,8 @@
     "dialog.sessionRequest.createConnector.confirm",
     "dialog.sessionRequest.updateConnector.title",
     "dialog.sessionRequest.updateConnector.confirm",
+    "dialog.sessionRequest.updatePluginServer.title",
+    "dialog.sessionRequest.updatePluginServer.confirm",
     "dialog.sessionRequest.enableExtension.title.connector",
     "dialog.sessionRequest.enableExtension.title.pluginServer",
     "dialog.sessionRequest.disableExtension.title.connector",
@@ -1959,6 +1962,7 @@
     "dialog.sessionRequest.question.extensionRules.connector",
     "dialog.sessionRequest.question.createConnector",
     "dialog.sessionRequest.question.updateConnector",
+    "dialog.sessionRequest.question.updatePluginServer",
     "dialog.sessionRequest.question.enableExtension",
     "dialog.sessionRequest.question.enableExtension.skill",
     "dialog.sessionRequest.question.enableExtension.plugin",
@@ -1987,6 +1991,7 @@
     "dialog.sessionRequest.extension.headers",
     "dialog.sessionRequest.extension.oauth.on",
     "dialog.sessionRequest.extension.oauth.off",
+    "dialog.sessionRequest.extension.valuesTakenBack",
     "dialog.sessionRequest.extension.entry",
     "dialog.sessionRequest.extension.value.env",
     "dialog.sessionRequest.extension.value.secretSet",

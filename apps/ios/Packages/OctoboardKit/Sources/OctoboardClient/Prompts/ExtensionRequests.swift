@@ -5,14 +5,15 @@ import OctoboardProtocol
 /// `dialogs/ExtensionRequestMessage.tsx` and the title and confirm texts of `dialogs/SessionRequestDialog.tsx`: the
 /// sentence naming the requesting session and what it asks (to add or remove a marketplace, install a plugin, import,
 /// update, turn automatic updates or a package on or off, delete or give a package new rules, create or change a
-/// connector), and under it what the call carries that the user can check, answered with Approve or Refuse.
+/// connector, or configure a plugin's MCP server), and under it what the call carries that the user can check, answered
+/// with Approve or Refuse.
 public enum ExtensionRequests {
   /// Whether `action` asks for a change to the extension library or its connectors.
   public static func isExtensionAction(_ action: ControlOutput.SessionRequestAction) -> Bool {
     switch action {
     case .addExtensionMarketplace, .removeExtensionMarketplace, .installMarketplacePlugin, .importExtension,
       .installExtensionUpdate, .setExtensionAutoUpdate, .setExtensionEnabled, .deleteExtension, .setExtensionRules,
-      .createConnector, .updateConnector:
+      .createConnector, .updateConnector, .updatePluginServer:
       true
     default:
       false
@@ -21,8 +22,8 @@ public enum ExtensionRequests {
 
   /// Whether the request carries what its action needs, as the UI's `store/sessionRequests.ts` offers it: the fields
   /// the sentence names, a switch where the action sets one, rules and a connector's server of kinds this build knows,
-  /// and for a change of a connector something it changes. A request the sheet cannot describe is not offered, as a
-  /// task request without its task is not.
+  /// for a change of a connector something it changes, and for a plugin's MCP server the server and values of kinds
+  /// this build knows. A request the sheet cannot describe is not offered, as a task request without its task is not.
   public static func isComplete(_ request: ControlOutput.Event.SessionRequest) -> Bool {
     guard let asked = request.extension else { return false }
     func has(_ field: String?) -> Bool { !(field ?? "").isEmpty }
@@ -42,6 +43,9 @@ public enum ExtensionRequests {
       guard has(asked.extension), asked.connector.map(serverKnown) ?? true else { return false }
       return has(asked.newName) || asked.description != nil || asked.descriptionCleared == true
         || asked.connector != nil
+    case .updatePluginServer:
+      guard has(asked.extension), has(asked.server), let given = asked.pluginServer else { return false }
+      return [given.variables, given.env, given.headers].allSatisfy { valuesKnown($0 ?? [:]) }
     default: return false
     }
   }
@@ -58,19 +62,21 @@ public enum ExtensionRequests {
     }
   }
 
+  /// Whether every value is of a kind this build can show: a newer daemon's are not.
+  private static func valuesKnown(_ values: [String: ControlOutput.ConnectorValue]) -> Bool {
+    values.values.allSatisfy {
+      if case .unrecognized = $0 { return false }
+      return true
+    }
+  }
+
   /// Whether `server` is of a type, a transport and value kinds this build can show: a newer daemon's are not.
   private static func serverKnown(_ server: ControlOutput.ConnectorServer) -> Bool {
-    func known(_ values: [String: ControlOutput.ConnectorValue]) -> Bool {
-      values.values.allSatisfy {
-        if case .unrecognized = $0 { return false }
-        return true
-      }
-    }
     switch server {
-    case .local(let local): return known(local.env)
+    case .local(let local): return valuesKnown(local.env)
     case .remote(let remote):
       if case .unrecognized = remote.transport { return false }
-      return known(remote.headers)
+      return valuesKnown(remote.headers)
     case .unrecognized: return false
     }
   }
@@ -112,6 +118,7 @@ public enum ExtensionRequests {
     case .setExtensionRules: return "dialog.sessionRequest.extensionRules.title"
     case .createConnector: return "dialog.sessionRequest.createConnector.title"
     case .updateConnector: return "dialog.sessionRequest.updateConnector.title"
+    case .updatePluginServer: return "dialog.sessionRequest.updatePluginServer.title"
     default: return "dialog.sessionRequest.title"
     }
   }
@@ -133,6 +140,7 @@ public enum ExtensionRequests {
     case .setExtensionRules: "dialog.sessionRequest.extensionRules.confirm"
     case .createConnector: "dialog.sessionRequest.createConnector.confirm"
     case .updateConnector: "dialog.sessionRequest.updateConnector.confirm"
+    case .updatePluginServer: "dialog.sessionRequest.updatePluginServer.confirm"
     default: "dialog.sessionRequest.confirm"
     }
   }
@@ -174,6 +182,8 @@ public enum ExtensionRequests {
     case .setExtensionRules: return ask("extensionRules\(kind)", [name])
     case .createConnector: return ask("createConnector", [named(asked.name, asked.name)])
     case .updateConnector: return ask("updateConnector", [named(asked.name, asked.extension)])
+    case .updatePluginServer:
+      return ask("updatePluginServer", [named(asked.server, asked.server), name])
     default: return ""
     }
   }
@@ -209,9 +219,10 @@ public enum ExtensionRequests {
 
   /// The rows under the sentence: a marketplace's or an import's source (as the call gave it) and a marketplace's
   /// format, the kind and marketplace of a package, a connector's description and, for a create or a change, its server
-  /// as the call gives it (a secret only as set or not set); the rules an install, an import or a new connector gives
-  /// the package (those the call gave, else the daemon's default, which it always tells), and for new rules the
-  /// package's current rules beside them. A package the daemon names is shown by its name; an agent by `agentName`.
+  /// as the call gives it (a secret only as set or not set); for a plugin's MCP server, the values and the sign-in the
+  /// call gives it; the rules an install, an import or a new connector gives the package (those the call gave, else the
+  /// daemon's default, which it always tells), and for new rules the package's current rules beside them. A package the
+  /// daemon names is shown by its name; an agent by `agentName`.
   @MainActor
   public static func rows(
     _ request: ControlOutput.Event.SessionRequest, store: DeviceStore, _ words: RequestSentence.Words,
@@ -262,6 +273,8 @@ public enum ExtensionRequests {
       if request.action == .createConnector, let rules = rulesRow("dialog.sessionRequest.extension.rules") {
         rows.append(rules)
       }
+    case .updatePluginServer:
+      if let given = asked.pluginServer { rows += pluginServerRows(given, words) }
     default:
       if let kind = asked.kind, let key = kindKey(kind) {
         rows.append(Row(words.shared("dialog.sessionRequest.extension.kind", []), words.shared(key, [])))
@@ -293,55 +306,11 @@ public enum ExtensionRequests {
   public static func reachesSessions(_ request: ControlOutput.Event.SessionRequest) -> Bool {
     switch request.action {
     case .installMarketplacePlugin, .importExtension, .installExtensionUpdate, .setExtensionEnabled, .deleteExtension,
-      .setExtensionRules, .createConnector, .updateConnector:
+      .setExtensionRules, .createConnector, .updateConnector, .updatePluginServer:
       true
     default:
       false
     }
-  }
-
-  /// The command line a local server starts: the command with its arguments, each quoted as a JSON string where it is
-  /// empty or holds whitespace, a quote or a backslash, so the line reads as the command it starts (the UI's
-  /// `commandLine` in `settings/extensions/connectorWords.ts`).
-  static func commandLine(_ command: String, _ args: [String]) -> String {
-    ([command] + args).map { part in
-      let plain =
-        !part.isEmpty
-        && !part.unicodeScalars.contains { isRegexSpace($0) || "\"'\\".unicodeScalars.contains($0) }
-      return plain ? part : quoted(part)
-    }.joined(separator: " ")
-  }
-
-  /// Whether `scalar` is a space of JavaScript's `\s`: a space separator and tab, vertical tab, form feed, line feed,
-  /// carriage return, U+2028, U+2029 and U+FEFF.
-  private static func isRegexSpace(_ scalar: Unicode.Scalar) -> Bool {
-    switch scalar.value {
-    case 0x09...0x0D, 0x2028, 0x2029, 0xFEFF: true
-    default: scalar.properties.generalCategory == .spaceSeparator
-    }
-  }
-
-  /// `text` as a JSON string, written as `JSON.stringify` writes it.
-  private static func quoted(_ text: String) -> String {
-    var result = "\""
-    for scalar in text.unicodeScalars {
-      switch scalar {
-      case "\"": result += "\\\""
-      case "\\": result += "\\\\"
-      case "\n": result += "\\n"
-      case "\r": result += "\\r"
-      case "\t": result += "\\t"
-      case "\u{08}": result += "\\b"
-      case "\u{0C}": result += "\\f"
-      default:
-        if scalar.value < 0x20 {
-          result += String(format: "\\u%04x", scalar.value)
-        } else {
-          result.unicodeScalars.append(scalar)
-        }
-      }
-    }
-    return result + "\""
   }
 
   private static func kindKey(_ kind: ControlOutput.ExtensionKind) -> String? {
@@ -358,23 +327,18 @@ public enum ExtensionRequests {
   private static func serverRows(
     _ server: ControlOutput.ConnectorServer, _ words: RequestSentence.Words, replaces: Bool
   ) -> [Row] {
-    func entries(_ values: [String: ControlOutput.ConnectorValue]) -> String {
-      values.sorted { $0.key < $1.key }.map { name, value in
-        words.shared("dialog.sessionRequest.extension.entry", [words.isolate(name), valueText(value, words)])
-      }.joined(separator: "\n")
-    }
     switch server {
     case .local(let local):
       var rows = [
         Row(
           words.shared("dialog.sessionRequest.extension.command", []),
-          commandLine(local.command, local.args), isCode: true)
+          ConnectorWords.commandLine(local.command, local.args), isCode: true)
       ]
       if let cwd = local.cwd, !cwd.isEmpty {
         rows.append(Row(words.shared("dialog.sessionRequest.extension.workingDirectory", []), cwd, isCode: true))
       }
       if !local.env.isEmpty {
-        rows.append(Row(words.shared("dialog.sessionRequest.extension.environment", []), entries(local.env)))
+        rows.append(Row(words.shared("dialog.sessionRequest.extension.environment", []), entries(local.env, words)))
       }
       return rows
     case .remote(let remote):
@@ -388,25 +352,10 @@ public enum ExtensionRequests {
               : "dialog.sessionRequest.extension.transport.streamableHttp", [])),
       ]
       if !remote.headers.isEmpty {
-        rows.append(Row(words.shared("dialog.sessionRequest.extension.headers", []), entries(remote.headers)))
+        rows.append(Row(words.shared("dialog.sessionRequest.extension.headers", []), entries(remote.headers, words)))
       }
       if let oauth = remote.oauth {
-        rows.append(
-          Row(
-            words.shared("settings.extensions.connector.oauth.title", []),
-            words.shared("dialog.sessionRequest.extension.oauth.on", [])))
-        // The client its operator issued, else that one is registered at each sign-in; its secret only as set or not.
-        rows.append(
-          oauth.clientId.map {
-            Row(words.shared("settings.extensions.connector.oauth.clientId", []), $0, isCode: true)
-          }
-            ?? Row(
-              words.shared("settings.extensions.connector.oauth.clientId", []),
-              words.shared("settings.extensions.connector.oauth.clientIdPlaceholder", [])))
-        if let secret = oauth.clientSecret {
-          rows.append(
-            Row(words.shared("settings.extensions.connector.oauth.clientSecret", []), valueText(secret, words)))
-        }
+        rows += oauthRows(oauth, words)
       } else if replaces {
         // A change replaces the whole server, so a server with no sign-in turns one off.
         rows.append(
@@ -418,6 +367,66 @@ public enum ExtensionRequests {
     case .unrecognized:
       return []
     }
+  }
+
+  /// The rows that show what a request gives a plugin's MCP server: the values of its variables, and of its
+  /// environment variables or headers, each map whole as the call gives it, so an empty one takes every value back;
+  /// and its sign-in with OAuth, on with the client, or off. A part the call leaves out is not a row.
+  private static func pluginServerRows(_ asked: ControlOutput.PluginServerAsked, _ words: RequestSentence.Words)
+    -> [Row]
+  {
+    var rows: [Row] = []
+    let maps: [(String, [String: ControlOutput.ConnectorValue]?)] = [
+      ("settings.extensions.pluginServer.variables", asked.variables),
+      ("dialog.sessionRequest.extension.environment", asked.env),
+      ("dialog.sessionRequest.extension.headers", asked.headers),
+    ]
+    for (label, values) in maps {
+      guard let values else { continue }
+      rows.append(
+        Row(
+          words.shared(label, []),
+          values.isEmpty
+            ? words.shared("dialog.sessionRequest.extension.valuesTakenBack", []) : entries(values, words)))
+    }
+    if let oauth = asked.oauth {
+      rows += oauthRows(oauth, words)
+    } else if asked.oauthOff == true {
+      rows.append(
+        Row(
+          words.shared("settings.extensions.connector.oauth.title", []),
+          words.shared("dialog.sessionRequest.extension.oauth.off", [])))
+    }
+    return rows
+  }
+
+  /// A server's values, one `name: value` a line, by name.
+  private static func entries(_ values: [String: ControlOutput.ConnectorValue], _ words: RequestSentence.Words)
+    -> String
+  {
+    values.sorted { $0.key < $1.key }.map { name, value in
+      words.shared("dialog.sessionRequest.extension.entry", [words.isolate(name), valueText(value, words)])
+    }.joined(separator: "\n")
+  }
+
+  /// The rows of a sign-in with OAuth: that it is on, the client its operator issued (else that one is registered at
+  /// each sign-in), and that client's secret only as set or not.
+  private static func oauthRows(_ oauth: ControlOutput.ConnectorOAuth, _ words: RequestSentence.Words) -> [Row] {
+    var rows = [
+      Row(
+        words.shared("settings.extensions.connector.oauth.title", []),
+        words.shared("dialog.sessionRequest.extension.oauth.on", [])),
+      oauth.clientId.map {
+        Row(words.shared("settings.extensions.connector.oauth.clientId", []), $0, isCode: true)
+      }
+        ?? Row(
+          words.shared("settings.extensions.connector.oauth.clientId", []),
+          words.shared("settings.extensions.connector.oauth.clientIdPlaceholder", [])),
+    ]
+    if let secret = oauth.clientSecret {
+      rows.append(Row(words.shared("settings.extensions.connector.oauth.clientSecret", []), valueText(secret, words)))
+    }
+    return rows
   }
 
   private static func valueText(_ value: ControlOutput.ConnectorValue, _ words: RequestSentence.Words) -> String {

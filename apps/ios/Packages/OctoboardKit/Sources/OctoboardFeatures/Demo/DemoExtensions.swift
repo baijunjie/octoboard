@@ -5,9 +5,12 @@
   import Synchronization
 
   /// The demo laptop's extension library: a few skills and plugins, a marketplace with its catalogue, and connectors
-  /// (one signed in, one whose sign-in waits in a desktop window, one whose sign-in expired), listed, switched on and
-  /// off, signed out and deleted as the daemon answers and broadcasts them, so Settings' Skills, plugins and connectors
-  /// section can be seen working.
+  /// (one signed in and tested, one whose sign-in waits in a desktop window, one whose sign-in expired, a local one
+  /// missing a variable), and the plugin's two MCP servers (a local one whose variable the environment does not set,
+  /// and a remote one whose sign-in expired as its address changed, overridden by an agent's own server); listed,
+  /// switched on and off, tested, configured, signed out and deleted as the daemon answers and broadcasts them, so
+  /// Settings' Skills, plugins and connectors section can be seen working. Saving a plugin server from a revision it
+  /// has moved on from is refused with `plugin_server_changed`, as the daemon refuses it.
   enum DemoExtensions {
     private typealias F = ProtocolFixtures
     typealias Fields = ProtocolFixtures.Fields
@@ -67,7 +70,39 @@
           ],
           extra: [
             "marketplace": "m-acme", "marketplace_name": "Acme tools", "version": "1.4.0", "auto_update": true,
-            "servers": ["swift-docs"],
+            "servers": ["swift-docs", "swift-forums"],
+            "plugin_servers": [
+              [
+                "name": "swift-docs", "revision": 0,
+                "definition": [
+                  "type": "local", "command": "npx", "args": ["-y", "swift-docs-mcp", "--root", "${DOCS_ROOT}"],
+                  "env": ["DOCS_TOKEN": ["kind": "env", "text": "${DOCS_TOKEN}"] as Fields] as Fields,
+                ] as Fields,
+                "named_variables": [
+                  ["name": "DOCS_ROOT", "places": ["args"]] as Fields,
+                  ["name": "DOCS_TOKEN", "places": ["env"]] as Fields,
+                ],
+                "variables": ["DOCS_ROOT": ["kind": "plain", "text": "~/Developer/docs"] as Fields] as Fields,
+                "missing_variables": ["DOCS_TOKEN"],
+                "connection": [
+                  "result": "left_out", "reason": "variable_not_set", "at": now - 60_000 * 12,
+                ] as Fields,
+              ] as Fields,
+              [
+                "name": "swift-forums", "revision": 2,
+                "definition": [
+                  "type": "remote", "url": "https://forums.example.com/${FORUM_REGION}/mcp",
+                  "transport": "streamable_http", "headers": Fields(),
+                ] as Fields,
+                "named_variables": [["name": "FORUM_REGION", "places": ["url"]] as Fields],
+                "variables": ["FORUM_REGION": ["kind": "plain", "text": "eu"] as Fields] as Fields,
+                "oauth": Fields(),
+                "sign_in": [
+                  "state": "expired", "expiry": "address_changed", "address_changed_through": "variable",
+                ] as Fields,
+                "overridden_by": [["agent": "claude", "source": "account_config"] as Fields],
+              ] as Fields,
+            ],
           ]),
         package(
           "x-github", kind: "connector", origin: "created", name: "github",
@@ -75,6 +110,10 @@
           extra: [
             "connector": remote("https://mcp.github.example.com/mcp", oauth: true), "connector_revision": 3,
             "connector_sign_in": ["state": "signed_in", "signed_in_at": now - 3_600_000 * 20] as Fields,
+            "connection": ["result": "connected", "tools": 24, "at": now - 60_000 * 40] as Fields,
+            "overridden_by": [
+              ["agent": "codex", "source": "project_config", "project": "p-website"] as Fields
+            ],
           ]),
         package(
           "x-docs", kind: "connector", origin: "created", name: "docs",
@@ -98,9 +137,12 @@
           extra: [
             "connector": [
               "type": "local", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/notes"],
-              "env": ["LOG_LEVEL": ["kind": "plain", "text": "info"] as Fields] as Fields,
+              "env": [
+                "LOG_LEVEL": ["kind": "plain", "text": "info"] as Fields,
+                "NOTES_TOKEN": ["kind": "env", "text": "${NOTES_TOKEN}"] as Fields,
+              ] as Fields,
             ] as Fields,
-            "connector_revision": 1,
+            "connector_revision": 1, "connector_missing_variables": ["NOTES_TOKEN"],
           ]),
       ]
     }
@@ -167,16 +209,69 @@
             ] as Fields,
           ]))
       case .setExtensionEnabled(let set):
-        guard set.skill == nil, set.server == nil else { return false }
-        change(set.extension, on: connection) { $0["enabled"] = set.enabled }
+        guard set.skill == nil else { return false }
+        change(set.extension, on: connection) { pkg in
+          guard let server = set.server else {
+            pkg["enabled"] = set.enabled
+            return
+          }
+          var disabled = Set(pkg["disabled_servers"] as? [String] ?? [])
+          if set.enabled { disabled.remove(server) } else { disabled.insert(server) }
+          pkg["disabled_servers"] = disabled.sorted()
+        }
         connection.deliver(F.ack(id: request.id))
       case .signOutConnector(let signOut):
-        change(signOut.extension, on: connection) { $0["connector_sign_in"] = ["state": "signed_out"] as Fields }
+        change(signOut.extension, on: connection) { pkg in
+          setSignIn(&pkg, server: signOut.server, ["state": "signed_out"])
+        }
         connection.deliver(F.ack(id: request.id))
       case .cancelConnectorSignIn(let cancel):
-        change(cancel.extension, on: connection) { $0["connector_sign_in"] = ["state": "signed_out"] as Fields }
-        connection.deliver(
-          F.frame(["type": "connector_sign_in_ended", "extension": cancel.extension, "run": 2, "outcome": "cancelled"]))
+        change(cancel.extension, on: connection) { pkg in
+          setSignIn(&pkg, server: cancel.server, ["state": "signed_out"])
+        }
+        var ended: Fields = [
+          "type": "connector_sign_in_ended", "extension": cancel.extension, "run": 2, "outcome": "cancelled",
+        ]
+        if let server = cancel.server { ended["server"] = server }
+        connection.deliver(F.frame(ended))
+        connection.deliver(F.ack(id: request.id))
+      case .testConnector(let test):
+        var check: Fields = [:]
+        change(test.extension, on: connection) { pkg in
+          if let name = test.server {
+            changeServer(&pkg, name) { server in
+              check = connectionCheck(
+                missing: server["missing_variables"] as? [String] ?? [],
+                signIn: server["sign_in"] as? Fields, tools: 9)
+              server["connection"] = check
+            }
+          } else {
+            check = connectionCheck(
+              missing: pkg["connector_missing_variables"] as? [String] ?? [],
+              signIn: pkg["connector_sign_in"] as? Fields, tools: 24)
+            pkg["connection"] = check
+          }
+        }
+        var tested: Fields = ["type": "connector_tested", "id": id, "extension": test.extension, "connection": check]
+        if let server = test.server { tested["server"] = server }
+        connection.deliver(F.frame(tested))
+      case .updatePluginServer(let update):
+        let current = state.withLock { held -> Int? in
+          let pkg = held.packages.first { $0["id"] as? String == update.extension }
+          let servers = pkg?["plugin_servers"] as? [Fields] ?? []
+          return servers.first { $0["name"] as? String == update.server }?["revision"] as? Int
+        }
+        // A save without a base revision applies whatever the revision, as the daemon applies it.
+        guard update.baseRevision.map({ $0 == current }) ?? true else {
+          connection.deliver(
+            F.error(
+              id: request.id, code: "plugin_server_changed",
+              message: "The MCP server was changed elsewhere since it was read."))
+          return true
+        }
+        change(update.extension, on: connection) { pkg in
+          changeServer(&pkg, update.server) { server in apply(update, to: &server) }
+        }
         connection.deliver(F.ack(id: request.id))
       case .deleteExtension(let delete):
         state.withLock { $0.packages.removeAll { $0["id"] as? String == delete.extension } }
@@ -186,6 +281,76 @@
         return false
       }
       return true
+    }
+
+    /// Sets the sign-in of a connector, or of the plugin's server named.
+    private static func setSignIn(_ pkg: inout Fields, server: String?, _ signIn: Fields) {
+      guard let server else {
+        pkg["connector_sign_in"] = signIn
+        return
+      }
+      changeServer(&pkg, server) { $0["sign_in"] = signIn }
+    }
+
+    private static func changeServer(_ pkg: inout Fields, _ name: String, _ apply: (inout Fields) -> Void) {
+      guard var servers = pkg["plugin_servers"] as? [Fields],
+        let index = servers.firstIndex(where: { $0["name"] as? String == name })
+      else { return }
+      apply(&servers[index])
+      pkg["plugin_servers"] = servers
+    }
+
+    /// What a test finds, as the daemon would: left out for a variable not set, refused for a sign-in that is not
+    /// signed in, else connected with `tools` tools.
+    private static func connectionCheck(missing: [String], signIn: Fields?, tools: Int) -> Fields {
+      let at = nowMilliseconds()
+      if !missing.isEmpty { return ["result": "left_out", "reason": "variable_not_set", "at": at] }
+      if let signIn, signIn["state"] as? String != "signed_in" {
+        return ["result": "auth_required", "failure": "sign_in_needed", "at": at]
+      }
+      return ["result": "connected", "tools": tools, "at": at]
+    }
+
+    /// Applies what `update_plugin_server` gives to the server, as the daemon would: each map present replaces the one
+    /// held (a secret given a value reads as one that is set), the variables given are no longer missing, and the
+    /// revision moves on.
+    private static func apply(_ update: ControlInput.RequestBody.UpdatePluginServer, to server: inout Fields) {
+      func values(_ given: [String: ControlInput.ConnectorValueInput]) -> Fields {
+        given.reduce(into: Fields()) { out, item in
+          switch item.value {
+          case .plain(let plain): out[item.key] = ["kind": "plain", "text": plain.text] as Fields
+          case .env(let env): out[item.key] = ["kind": "env", "text": env.text] as Fields
+          case .secret(let secret):
+            out[item.key] = ["kind": "secret", "set": secret.value != nil || secret.set == true] as Fields
+          case .unrecognized: break
+          }
+        }
+      }
+      for (key, given) in [("variables", update.variables), ("env", update.env), ("headers", update.headers)] {
+        switch given {
+        case .value(let map): server[key] = map.isEmpty ? nil : values(map)
+        case .null: server[key] = nil
+        case .absent: break
+        }
+      }
+      switch update.oauth {
+      case .value(let oauth):
+        var held: Fields = [:]
+        if let clientId = oauth.clientId, !clientId.isEmpty { held["client_id"] = clientId }
+        if let secret = oauth.clientSecret, held["client_id"] != nil {
+          held["client_secret"] = values(["secret": secret])["secret"]
+        }
+        server["oauth"] = held
+        if server["sign_in"] == nil { server["sign_in"] = ["state": "signed_out"] as Fields }
+      case .null:
+        server["oauth"] = nil
+        server["sign_in"] = nil
+      case .absent: break
+      }
+      let given = Set((server["variables"] as? Fields ?? [:]).keys)
+      let missing = (server["missing_variables"] as? [String] ?? []).filter { !given.contains($0) }
+      server["missing_variables"] = missing.isEmpty ? nil : missing
+      server["revision"] = (server["revision"] as? Int ?? 0) + 1
     }
 
     /// Changes a package as the daemon would, and broadcasts the library.

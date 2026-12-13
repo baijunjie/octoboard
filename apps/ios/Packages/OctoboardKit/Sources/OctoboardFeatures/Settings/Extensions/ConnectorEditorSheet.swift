@@ -14,12 +14,14 @@ struct ConnectorStart: Equatable {
 /// Creates a connector, or edits one, ported from the desktop window's `ConnectorEditorDialog.tsx`: its name, an
 /// optional description, and its MCP server, a local command (the command, its arguments one to a line, an optional
 /// working directory, which Browse picks through the daemon's directory listing, and its environment variables) or a
-/// remote server (its URL, its transport, its request headers and whether it signs in with OAuth, with an optional client
-/// id and its secret). Each variable or header is a group of its name, how its value is kept and the value; a secret the
-/// connector keeps reads as set, with Clear and Replace. A problem is said under its field from a pressed Save on; a
-/// refusal of the daemon is an alert over the sheet, which keeps what was typed. Until the first edit the sheet follows
-/// the connector as the library holds it; a change made elsewhere while editing keeps the edits, says so, holds Save and
-/// offers Reload (`ConnectorEdit`). A page of many sections, so `GroupedSections`.
+/// remote server (its URL, its transport, its request headers and whether it signs in with OAuth, with an optional
+/// client id and its secret). Each variable or header is a group of its name, how its value is kept and the value; a
+/// secret the connector keeps reads as set, with Clear and Replace. A problem is said under its field from a pressed
+/// Save on, the first brought into view and said with its field's name; a refusal of the daemon is an alert over the
+/// sheet, which keeps what was typed. Until the first edit the sheet follows the connector as the library holds it; a
+/// change made elsewhere while editing keeps the edits, says so, holds Save and offers Reload (`ConnectorEdit`).
+/// Editing a saved connector, the agents that use their own server of its name instead and the variables its references
+/// name that the environment does not set are said at the top. A page of many sections, so `GroupedSections`.
 struct ConnectorEditorSheet: View {
   let client: DeviceClient
   /// The connector being edited, as the library holds it now; nil for a new one.
@@ -60,61 +62,87 @@ struct ConnectorEditorSheet: View {
     let problems = draft.problems
     let changed = edit.changedElsewhere(editing: editing, saving: busy)
     NavigationStack {
-      GroupedSections {
-        if let intro {
-          Section { Text(verbatim: intro) }
-        }
-        if changed {
+      ScrollViewReader { proxy in
+        GroupedSections {
+          if let intro {
+            Section { Text(verbatim: intro) }
+          }
+          if let overriddenBy = editing?.overriddenBy, !overriddenBy.isEmpty {
+            Section {
+              Label {
+                OverriddenLines(client: client, overriddenBy: overriddenBy)
+              } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+              }
+            }
+          }
+          if changed {
+            Section {
+              Text(verbatim: l.shared("settings.extensions.connector.changed"))
+              Button(l.shared("settings.extensions.connector.reload")) { edit.reload() }
+            }
+          }
+          // Goes by the connector as saved and the environment as the daemon last read it, not by what is typed.
+          if let missing = editing?.connectorMissingVariables, !missing.isEmpty {
+            Section {
+              Label {
+                Text(verbatim: MissingVariablesWords.text(missing, pluginServer: false, l))
+              } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+              }
+            }
+          }
           Section {
-            Text(verbatim: l.shared("settings.extensions.connector.changed"))
-            Button(l.shared("settings.extensions.connector.reload")) { edit.reload() }
-          }
-        }
-        Section {
-          field(
-            "settings.extensions.connector.name", text: binding(\.name),
-            prompt: l.shared("common.example", "github"),
-            error: shown(problems.name.map { l.shared("settings.extensions.connector.\($0.rawValue)") }), code: true)
-          LabeledPicker(selection: binding(\.type)) {
-            Text(verbatim: l.shared("settings.extensions.connector.type.local")).tag(ConnectorDraft.ServerType.local)
-            Text(verbatim: l.shared("settings.extensions.connector.type.remote")).tag(ConnectorDraft.ServerType.remote)
-          } label: {
-            Text(verbatim: l.shared("settings.extensions.connector.type"))
-          }
-          field(
-            "settings.extensions.connector.description", text: binding(\.description),
-            prompt: l.shared("settings.extensions.connector.descriptionPlaceholder"), error: nil, code: false)
-        } footer: {
-          Text(verbatim: l.shared("settings.extensions.connector.nameDescription"))
-        }
-        if draft.type == .local {
-          localSections(problems)
-        } else {
-          remoteSections(problems)
-        }
-        ConnectorEntrySections(
-          header: draft.type == .remote, entries: binding(\.entries),
-          problems: attempted ? problems.entries : [])
-      }
-      .disabled(busy)
-      .navigationTitle(
-        Text(
-          verbatim: l.shared(
-            editing == nil ? "settings.extensions.connector.newTitle" : "settings.extensions.connector.editTitle"))
-      )
-      .navigationBarTitleDisplayModeInline()
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(l.shared("common.cancel"), action: onClose).disabled(busy)
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          Button(action: save) {
-            Text(
-              verbatim: l.shared(editing == nil ? "settings.extensions.connector.create" : "common.save")
+            field(
+              "settings.extensions.connector.name", text: binding(\.name),
+              prompt: l.shared("common.example", "github"),
+              error: shown(problems.name.map { l.shared("settings.extensions.connector.\($0.rawValue)") }), code: true
             )
-            .pendingLabel(busy)
+            .id(Anchor.name)
+            LabeledPicker(selection: binding(\.type)) {
+              Text(verbatim: l.shared("settings.extensions.connector.type.local")).tag(ConnectorDraft.ServerType.local)
+              Text(verbatim: l.shared("settings.extensions.connector.type.remote")).tag(
+                ConnectorDraft.ServerType.remote)
+            } label: {
+              Text(verbatim: l.shared("settings.extensions.connector.type"))
+            }
+            field(
+              "settings.extensions.connector.description", text: binding(\.description),
+              prompt: l.shared("settings.extensions.connector.descriptionPlaceholder"), error: nil, code: false)
+          } footer: {
+            Text(verbatim: l.shared("settings.extensions.connector.nameDescription"))
           }
-          .disabled(changed || busy)
+          if draft.type == .local {
+            localSections(problems)
+          } else {
+            remoteSections(problems)
+          }
+          ConnectorEntrySections(
+            header: draft.type == .remote, entries: binding(\.entries),
+            problems: attempted ? problems.entries : [])
+        }
+        .disabled(busy)
+        .navigationTitle(
+          Text(
+            verbatim: l.shared(
+              editing == nil ? "settings.extensions.connector.newTitle" : "settings.extensions.connector.editTitle"))
+        )
+        .navigationBarTitleDisplayModeInline()
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button(l.shared("common.cancel"), action: onClose).disabled(busy)
+          }
+          ToolbarItem(placement: .confirmationAction) {
+            Button {
+              save(proxy)
+            } label: {
+              Text(
+                verbatim: l.shared(editing == nil ? "settings.extensions.connector.create" : "common.save")
+              )
+              .pendingLabel(busy)
+            }
+            .disabled(changed || busy)
+          }
         }
       }
     }
@@ -131,7 +159,9 @@ struct ConnectorEditorSheet: View {
       field(
         "settings.extensions.connector.command", text: binding(\.command), prompt: l.shared("common.example", "npx"),
         error: shown(problems.commandMissing ? l.shared("settings.extensions.connector.commandRequired") : nil),
-        code: true)
+        code: true
+      )
+      .id(Anchor.command)
       LabelledField(title: l.shared("settings.extensions.connector.args")) {
         TextField(
           l.shared("settings.extensions.connector.args"), text: binding(\.args),
@@ -180,7 +210,9 @@ struct ConnectorEditorSheet: View {
       field(
         "settings.extensions.connector.url", text: binding(\.url),
         prompt: l.shared("settings.extensions.connector.urlPlaceholder"),
-        error: shown(problems.urlInvalid ? l.shared("settings.extensions.connector.urlInvalid") : nil), code: true)
+        error: shown(problems.urlInvalid ? l.shared("settings.extensions.connector.urlInvalid") : nil), code: true
+      )
+      .id(Anchor.url)
       LabeledPicker(selection: binding(\.transport)) {
         ForEach(ConnectorDraft.Transport.allCases, id: \.self) { transport in
           Text(verbatim: l.shared(transport.labelKey)).tag(transport)
@@ -189,40 +221,12 @@ struct ConnectorEditorSheet: View {
         Text(verbatim: l.shared("settings.extensions.connector.transport"))
       }
     }
-    let sse = draft.transport != .streamableHttp
-    Section {
-      Toggle(
-        isOn: Binding(
-          get: { draft.signsInWithOAuth }, set: { on in edit.change(editing: editing) { $0.oauth = on } })
-      ) {
-        Text(verbatim: l.shared("settings.extensions.connector.oauth.title"))
-      }
-      .disabled(sse)
-      if draft.signsInWithOAuth {
-        field(
-          "settings.extensions.connector.oauth.clientId", text: binding(\.clientId),
-          prompt: l.shared("settings.extensions.connector.oauth.clientIdPlaceholder"), error: nil, code: true)
-        if !draft.clientId.isEmpty {
-          SecretValue(
-            label: l.shared("settings.extensions.connector.oauth.clientSecret"),
-            valueLabel: l.shared("settings.extensions.connector.oauth.clientSecret"),
-            newValueLabel: l.shared("settings.extensions.connector.oauth.newClientSecret"),
-            entry: binding(\.clientSecret))
-        }
-      }
-    } footer: {
-      VStack(alignment: .leading, spacing: 4) {
-        Text(
-          verbatim: sse
-            ? l.shared("settings.extensions.connector.oauth.sseUnavailable")
-            : draft.signsInWithOAuth
-              ? l.app("settings.extensions.connector.oauth.descriptionOnApp")
-              : l.shared("settings.extensions.connector.oauth.description.off"))
-        if draft.signsInWithOAuth {
-          Text(verbatim: l.shared("settings.extensions.connector.oauth.clientIdDescription"))
-        }
-      }
-    }
+    OAuthSection(
+      on: Binding(get: { draft.signsInWithOAuth }, set: { on in edit.change(editing: editing) { $0.oauth = on } }),
+      clientId: binding(\.clientId), clientSecret: binding(\.clientSecret),
+      unavailable: draft.transport != .streamableHttp
+        ? l.shared("settings.extensions.connector.oauth.sseUnavailable") : nil,
+      onDescription: l.app("settings.extensions.connector.oauth.descriptionOnApp"))
   }
 
   private func field(_ key: String, text: Binding<String>, prompt: String, error: String?, code: Bool) -> some View {
@@ -248,9 +252,57 @@ struct ConnectorEditorSheet: View {
     }
   }
 
-  private func save() {
+  /// The ids of the rows a problem is shown in, for a refused Save to bring the first into view.
+  enum Anchor {
+    static let name = "connector.name"
+    static let command = "connector.command"
+    static let url = "connector.url"
+    static func entry(_ id: String) -> String { "connector.entry:\(id)" }
+  }
+
+  /// The first problem a pressed Save shows, in the order of the fields: the row it is in, the field's or group's name
+  /// and the problem.
+  private func firstProblem(_ problems: ConnectorDraft.Problems) -> (anchor: String, label: String, message: String)? {
+    if let name = problems.name {
+      return (
+        Anchor.name, l.shared("settings.extensions.connector.name"),
+        l.shared("settings.extensions.connector.\(name.rawValue)")
+      )
+    }
+    if problems.commandMissing {
+      return (
+        Anchor.command, l.shared("settings.extensions.connector.command"),
+        l.shared("settings.extensions.connector.commandRequired")
+      )
+    }
+    if problems.urlInvalid {
+      return (
+        Anchor.url, l.shared("settings.extensions.connector.url"), l.shared("settings.extensions.connector.urlInvalid")
+      )
+    }
+    let header = draft.type == .remote
+    guard let index = problems.entries.firstIndex(where: { $0 != nil }), let problem = problems.entries[index],
+      draft.entries.indices.contains(index)
+    else { return nil }
+    return (
+      Anchor.entry(draft.entries[index].id),
+      l.shared(
+        header
+          ? "settings.extensions.connector.entry.headerTitle" : "settings.extensions.connector.entry.variableTitle",
+        l.number(index + 1)),
+      EntryProblemWords.text(problem, header: header, l)
+    )
+  }
+
+  private func save(_ proxy: ScrollViewProxy) {
     attempted = true
-    guard !busy, let body = edit.save(editing: editing) else { return }
+    guard !busy else { return }
+    guard let body = edit.save(editing: editing) else {
+      if let first = firstProblem(draft.problems) {
+        showProblem(anchor: first.anchor, label: first.label, message: first.message, proxy: proxy, l)
+      }
+      return
+    }
     busy = true
     Task {
       do {
@@ -284,32 +336,6 @@ private struct ConnectorEntrySections: View {
   var problems: [ConnectorDraft.EntryProblem?]
   @Environment(\.localizer) private var l
 
-  /// When to pick each kind of value, led for headers by how a header's value is sent.
-  private var valuesHelp: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      if header {
-        Text(
-          verbatim: l.shared(
-            "settings.extensions.connector.headersNote", l.isolated("Bearer <token>"), l.isolated("Authorization")))
-      }
-      ForEach(ConnectorValueKind.allCases, id: \.self) { kind in
-        VStack(alignment: .leading, spacing: 2) {
-          Text(verbatim: l.shared(kind.labelKey)).fontWeight(.semibold)
-          Text(verbatim: kindNote(kind))
-        }
-        .accessibilityElement(children: .combine)
-      }
-    }
-  }
-
-  /// The line that says when to pick the kind of value `kind`.
-  private func kindNote(_ kind: ConnectorValueKind) -> String {
-    guard kind == .env else { return l.shared("\(kind.labelKey).description") }
-    return l.shared(
-      "settings.extensions.connector.kind.env.description", l.isolated("${NAME}"),
-      l.isolated(header ? "Bearer ${API_TOKEN}" : "${LOG_LEVEL}"))
-  }
-
   var body: some View {
     Section {
       if entries.isEmpty {
@@ -322,7 +348,7 @@ private struct ConnectorEntrySections: View {
     } header: {
       Text(verbatim: l.shared(header ? "settings.extensions.connector.headers" : "settings.extensions.connector.env"))
     } footer: {
-      valuesHelp
+      ValuesHelp(header: header)
     }
     ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
       let number = l.number(index + 1)
@@ -342,9 +368,10 @@ private struct ConnectorEntrySections: View {
             Text(verbatim: l.shared("settings.extensions.connector.entry.name")).accessibilityHidden(true)
           }
           if let problem = problems.indices.contains(index) ? problems[index] : nil {
-            FormError(text: problemText(problem))
+            FormError(text: EntryProblemWords.text(problem, header: header, l))
           }
         }
+        .id(ConnectorEditorSheet.Anchor.entry(entry.id))
         LabeledPicker(
           selection: Binding(
             get: { entry.kind },
@@ -422,91 +449,5 @@ private struct ConnectorEntrySections: View {
     Binding(
       get: { entries.first { $0.id == id }?[keyPath: path] ?? "" },
       set: { value in update(id) { $0[keyPath: path] = value } })
-  }
-
-  private func problemText(_ problem: ConnectorDraft.EntryProblem) -> String {
-    switch problem {
-    case .nameRequired: l.shared("settings.extensions.connector.entry.nameRequired")
-    case .nameRepeated: l.shared("settings.extensions.connector.entry.nameRepeated")
-    case .nameInvalid:
-      l.shared(
-        header
-          ? "settings.extensions.connector.entry.headerInvalid"
-          : "settings.extensions.connector.entry.variableInvalid")
-    }
-  }
-}
-
-/// A secret's value: one the connector keeps reads as set, with Clear and Replace; Replace gives a field for the new
-/// value, with Keep current to leave the stored one. Without one kept (never stored, cleared, or its entry renamed), a
-/// field for its value, which left blank makes a secret that is not set. Each of the three buttons goes as it is pressed,
-/// so VoiceOver is moved on to the field that takes its place, or back to Replace from Keep current.
-private struct SecretValue: View {
-  var label: String
-  var valueLabel: String
-  var newValueLabel: String
-  @Binding var entry: ConnectorEntry
-  @Environment(\.localizer) private var l
-  @AccessibilityFocusState private var focus: Focus?
-
-  private enum Focus: Hashable {
-    case field, replace
-  }
-
-  var body: some View {
-    if entry.holdsStored, !entry.replacing {
-      LabeledContent {
-        SoftBadge(l.shared("settings.extensions.connector.secret.set"), tint: .green)
-      } label: {
-        Text(verbatim: label)
-      }
-      .accessibilityElement(children: .combine)
-      HStack {
-        Button {
-          entry.clear()
-          move(to: .field)
-        } label: {
-          Text(verbatim: l.shared("settings.extensions.connector.secret.clear")).touchTarget()
-        }
-        Button {
-          entry.replace(true)
-          move(to: .field)
-        } label: {
-          Text(verbatim: l.shared("settings.extensions.connector.secret.replace")).touchTarget()
-        }
-        .accessibilityFocused($focus, equals: .replace)
-      }
-      .buttonStyle(.bordered)
-    } else {
-      let held = entry.holdsStored
-      LabeledContent {
-        SecureField(
-          held ? newValueLabel : valueLabel, text: $entry.text,
-          prompt: Text(
-            verbatim: l.shared(
-              held
-                ? "settings.extensions.connector.secret.keepsCurrent" : "settings.extensions.connector.secret.notSet"))
-        )
-        .multilineTextAlignment(.trailing)
-        .environment(\.layoutDirection, .leftToRight)
-        .fieldName(held ? newValueLabel : valueLabel)
-        .accessibilityFocused($focus, equals: .field)
-      } label: {
-        Text(verbatim: held ? newValueLabel : valueLabel).accessibilityHidden(true)
-      }
-      if held {
-        Button {
-          entry.replace(false)
-          move(to: .replace)
-        } label: {
-          Text(verbatim: l.shared("settings.extensions.connector.secret.keep")).touchTarget()
-        }
-      }
-    }
-  }
-
-  /// Moves VoiceOver to `target` once it is laid out in place of the pressed button.
-  private func move(to target: Focus) {
-    DispatchQueue.main.async { focus = target }
   }
 }

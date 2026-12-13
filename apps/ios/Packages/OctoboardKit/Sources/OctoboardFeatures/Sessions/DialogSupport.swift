@@ -90,6 +90,135 @@ private struct DialogFailureAlert: ViewModifier {
   }
 }
 
+/// Whether a sheet is still up, for work it started that may end after it is gone, so a failure is never lost, as the
+/// desktop raises it globally: an alert over the sheet while it is up (`dialogFailure`); once it is gone, handed up the
+/// views it was open over (`parent`, each holding failures with `heldFailures`) to the first still up, which says it
+/// over whatever sheet it has open meanwhile (the editor Configure opened in the details' place); else the app's error
+/// alert, which can only say a refusal of the daemon (a lost connection already shows on the device's screen). Held by
+/// the sheet (`@State`, wired with `sheetFailures`), marked gone as the sheet closes itself or opens another in its
+/// place (`gone`), as its presentation ends and as it disappears; the work holds the object, which outlives the view.
+@MainActor
+final class SheetPresence {
+  private(set) var shown = true
+  /// The presence of the view this one's view is open over, from `parentPresence`.
+  var parent: SheetPresence?
+  private var show: ((DialogFailure) -> Void)?
+
+  func gone() { shown = false }
+
+  /// Marks a view that holds failures handed up to it up again, saying them with `show`.
+  func appeared(show: @escaping (DialogFailure) -> Void) {
+    shown = true
+    self.show = show
+  }
+
+  /// Says `error` under `title`: in the sheet (`inSheet`) while it is up, else as the type's comment says.
+  func raise(
+    _ error: any Error, title: String, client: DeviceClient, _ l: Localizer, inSheet: (DialogFailure) -> Void
+  ) {
+    let failure = l.failure(error, title: title)
+    if shown {
+      inSheet(failure)
+      return
+    }
+    var holder = parent
+    while let up = holder {
+      if up.shown, let show = up.show {
+        show(failure)
+        return
+      }
+      holder = up.parent
+    }
+    client.report(error as? RequestError ?? .connectionLost, title: title)
+  }
+}
+
+extension EnvironmentValues {
+  /// The presence of the view a sheet is open over, for a failure that ends after the sheet is gone
+  /// (`SheetPresence`).
+  @Entry var parentPresence: SheetPresence? = nil
+}
+
+extension View {
+  /// Holds the failures sheets gone hand up to this view (`SheetPresence`), in `queue`: the first is an alert over the
+  /// view while `showsHere`, the next once it is acknowledged; a copy of one waiting is not added again
+  /// (`DialogFailure.queued`). A view with a sheet open says them over the sheet instead (`dialogFailures` there), so
+  /// it passes `showsHere` false meanwhile. The views under it see `presence` as their parent.
+  func heldFailures(_ queue: Binding<[DialogFailure]>, presence: SheetPresence, showsHere: Bool) -> some View {
+    modifier(HeldFailures(queue: queue, presence: presence, showsHere: showsHere))
+  }
+
+  /// Says the first of `queue` in an alert, the next once it is acknowledged. On a sheet's content (`inSheet`), only
+  /// while the sheet is presented, so a sheet sliding away never takes one off the queue that nobody acknowledged.
+  func dialogFailures(_ queue: Binding<[DialogFailure]>, inSheet: Bool = false) -> some View {
+    modifier(QueuedFailures(queue: queue, inSheet: inSheet))
+  }
+
+  /// The wiring of a sheet that holds a `SheetPresence`: its failures an alert over it (`failure`), its presence's
+  /// parent the view it is open over, and marked gone as its presentation ends (a swipe down, its subject gone) and as
+  /// it disappears.
+  func sheetFailures(_ failure: Binding<DialogFailure?>, presence: SheetPresence) -> some View {
+    modifier(SheetFailures(failure: failure, presence: presence))
+  }
+}
+
+extension DialogFailure {
+  /// `queue` with `failure` added at its end, unless a copy of it (the same title and message) already waits there.
+  static func queued(_ failure: DialogFailure, in queue: [DialogFailure]) -> [DialogFailure] {
+    queue.contains { $0.title == failure.title && $0.message == failure.message } ? queue : queue + [failure]
+  }
+}
+
+private struct QueuedFailures: ViewModifier {
+  @Binding var queue: [DialogFailure]
+  var inSheet: Bool
+  @Environment(\.isPresented) private var isPresented
+
+  func body(content: Content) -> some View {
+    let shows = !inSheet || isPresented
+    content.dialogFailure(
+      Binding(
+        get: { shows ? queue.first : nil },
+        set: { if $0 == nil, shows, !queue.isEmpty { queue.removeFirst() } }))
+  }
+}
+
+private struct SheetFailures: ViewModifier {
+  @Binding var failure: DialogFailure?
+  let presence: SheetPresence
+  @Environment(\.parentPresence) private var parent
+  @Environment(\.isPresented) private var isPresented
+
+  func body(content: Content) -> some View {
+    content
+      .dialogFailure($failure)
+      .onAppear { presence.parent = parent }
+      .onChange(of: isPresented) { _, presented in
+        if !presented { presence.gone() }
+      }
+      .onDisappear { presence.gone() }
+  }
+}
+
+private struct HeldFailures: ViewModifier {
+  @Binding var queue: [DialogFailure]
+  let presence: SheetPresence
+  var showsHere: Bool
+  @Environment(\.parentPresence) private var parent
+
+  func body(content: Content) -> some View {
+    content
+      .environment(\.parentPresence, presence)
+      .dialogFailures(showsHere ? $queue : .constant([]))
+      .onAppear {
+        presence.parent = parent
+        let queue = $queue
+        presence.appeared { failure in queue.wrappedValue = DialogFailure.queued(failure, in: queue.wrappedValue) }
+      }
+      .onDisappear { presence.gone() }
+  }
+}
+
 extension Localizer {
   /// A request's failure in words, titled `title` as the desktop UI titles it.
   func failure(_ error: RequestError, title: String) -> DialogFailure {

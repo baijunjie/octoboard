@@ -19292,7 +19292,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 서버에 한 번 인증하면 모든 세션이 사용합니다. 앱이 해당 토큰으로 세션의 요청을 전달합니다. 커넥터를 저장한 뒤 데몬을 실행하는 컴퓨터의 설정에서 해당 행을 통해 인증하세요."
+            "value": "이 서버에 한 번 인증하면 모든 세션이 사용합니다. 앱이 해당 토큰으로 세션의 요청을 전달합니다. 커넥터를 저장한 뒤 데몬을 실행하는 컴퓨터의 설정에서 해당 행을 통해 인증해 주세요."
           }
         },
         "pt": {
@@ -19334,7 +19334,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "對該伺服器授權一次，所有工作階段都能使用：應用程式會帶上其權杖轉送工作階段的請求。儲存連接器後，在執行背景服務的電腦的設定中，從它所在列完成授權。"
+            "value": "對此伺服器授權一次，所有工作階段都能使用：應用程式會帶上其權杖轉送工作階段的請求。儲存連接器後，在執行背景服務的電腦的設定中，從它所在列完成授權。"
           }
         }
       }
@@ -19443,6 +19443,330 @@
           "stringUnit": {
             "state": "translated",
             "value": "授權需在執行背景服務的電腦上，從那裡設定中此連接器所在列完成。"
+          }
+        }
+      }
+    },
+    "settings.extensions.pluginServer.oauth.descriptionOnApp": {
+      "comment": "The plugin server editor's OAuth switch description while it is on, in the app, which never starts a sign-in.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يكفي تفويض واحد لهذا الخادم لكل الجلسات والوكلاء والحسابات: يمرّر التطبيق طلباتها برمزه. بعد الحفظ، أجرِ التفويض من صف الخادم في الإعدادات على الجهاز الذي تعمل عليه الخدمة الخلفية."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Autorisierung bei diesem Server genügt für alle Sitzungen, Agenten und Konten: Die App leitet deren Anfragen mit ihrem Token weiter. Nach dem Speichern autorisierst du ihn in der Zeile des Servers in den Einstellungen auf dem Computer, auf dem der Hintergrunddienst läuft."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One sign-in to this server serves every session, agent and account: the app passes their requests on with its token. Once this is saved, sign in from the server’s row in Settings on the computer running the daemon."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una sola autorización en este servidor sirve a todas las sesiones, agentes y cuentas: la aplicación reenvía sus solicitudes con su token. Cuando se guarde, autorízalo desde la fila del servidor en los Ajustes del equipo en el que se ejecuta el servicio en segundo plano."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une seule autorisation auprès de ce serveur sert toutes les sessions, tous les agents et tous les comptes : l’application transmet leurs requêtes avec son jeton. Une fois l’enregistrement fait, autorisez-le depuis la ligne du serveur dans les Réglages de l’ordinateur qui exécute le service d’arrière-plan."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस सर्वर पर एक बार दी गई अनुमति सभी सत्रों, एजेंटों और खातों के काम आती है: ऐप उनके अनुरोध अपने टोकन के साथ आगे भेजता है। सहेजने के बाद उस कंप्यूटर की सेटिंग्स में सर्वर की पंक्ति से अनुमति दें जिस पर डेमन चल रहा है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Satu otorisasi ke server ini melayani semua sesi, agen, dan akun: aplikasi meneruskan permintaan mereka dengan tokennya. Setelah disimpan, lakukan otorisasi dari baris server di Pengaturan pada komputer yang menjalankan daemon."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una sola autorizzazione presso questo server vale per tutte le sessioni, gli agenti e gli account: l’app ne inoltra le richieste con il proprio token. Dopo aver salvato, autorizzalo dalla riga del server nelle Impostazioni del computer che esegue il servizio in background."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーへの認証は 1 回で、すべてのセッション、エージェント、アカウントに使われます。アプリがそのトークンを付けてリクエストを転送します。保存したら、デーモンを実行しているコンピューターの設定にあるサーバーの行から認証してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 서버에 한 번 인증하면 모든 세션, 에이전트, 계정이 사용합니다. 앱이 해당 토큰으로 요청을 전달합니다. 저장한 뒤 데몬을 실행하는 컴퓨터의 설정에서 서버의 행을 통해 인증해 주세요."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma única autorização neste servidor atende todas as sessões, agentes e contas: o aplicativo encaminha as solicitações deles com o token dele. Depois de salvar, autorize pela linha do servidor nos Ajustes do computador que executa o daemon."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одной авторизации на этом сервере хватает для всех сеансов, агентов и учётных записей: приложение пересылает их запросы со своим токеном. После сохранения авторизуйте его в строке сервера в настройках на компьютере, на котором работает фоновая служба."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อนุญาตกับเซิร์ฟเวอร์นี้ครั้งเดียวก็ใช้ได้กับทุกเซสชัน เอเจนต์ และบัญชี แอปจะส่งต่อคำขอพร้อมโทเค็นของตัวเอง หลังบันทึกแล้ว ให้อนุญาตจากแถวของเซิร์ฟเวอร์ในการตั้งค่าบนคอมพิวเตอร์ที่รันดีมอน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu sunucuda bir kez yetkilendirme yapmak tüm oturumlara, ajanlara ve hesaplara yeter: uygulama isteklerini kendi belirteciyle iletir. Kaydettikten sonra arka plan hizmetini çalıştıran bilgisayardaki Ayarlar’da sunucunun satırından yetkilendirin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỉ cần ủy quyền một lần với máy chủ này cho mọi phiên, tác nhân và tài khoản: ứng dụng chuyển tiếp yêu cầu của chúng kèm mã thông báo của nó. Sau khi lưu, hãy ủy quyền từ hàng của máy chủ trong Cài đặt trên máy tính chạy daemon."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对该服务器授权一次，所有会话、智能体和账户都能使用：应用会带上其令牌转发它们的请求。保存后，在运行守护进程的电脑的设置中，从该服务器所在行完成授权。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "對此伺服器授權一次，所有工作階段、代理程式和帳號都能使用：應用程式會帶上其權杖轉送它們的請求。儲存後，在執行背景服務的電腦的設定中，在此伺服器所在列完成授權。"
+          }
+        }
+      }
+    },
+    "settings.extensions.pluginServer.signIn.onDaemonComputer": {
+      "comment": "A plugin MCP server's sign-in note in the app, which never starts a sign-in: the sign-in page returns to the daemon's computer.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتم التفويض على الجهاز الذي تعمل عليه الخدمة الخلفية، من صف خادم MCP هذا في الإعدادات هناك."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Autorisierung erfolgt auf dem Computer, auf dem der Hintergrunddienst läuft, in der Zeile dieses MCP-Servers in den Einstellungen dort."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing in is done on the computer running the daemon, from this MCP server’s row in Settings there."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La autorización se hace en el equipo en el que se ejecuta el servicio en segundo plano, desde la fila de este servidor MCP en los Ajustes de allí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’autorisation se fait sur l’ordinateur qui exécute le service d’arrière-plan, depuis la ligne de ce serveur MCP dans ses Réglages."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अनुमति उस कंप्यूटर पर दी जाती है जिस पर डेमन चल रहा है, वहाँ की सेटिंग्स में इस MCP सर्वर की पंक्ति से।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otorisasi dilakukan di komputer yang menjalankan daemon, dari baris server MCP ini di Pengaturan di sana."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’autorizzazione si effettua sul computer che esegue il servizio in background, dalla riga di questo server MCP nelle sue Impostazioni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "認証はデーモンを実行しているコンピューターで、その設定にあるこの MCP サーバーの行から行います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인증은 데몬을 실행하는 컴퓨터의 설정에서 이 MCP 서버의 행을 통해 합니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A autorização é feita no computador que executa o daemon, pela linha deste servidor MCP nos Ajustes de lá."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Авторизация выполняется на компьютере, на котором работает фоновая служба, в строке этого MCP-сервера в его настройках."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การอนุญาตทำบนคอมพิวเตอร์ที่รันดีมอน จากแถวของเซิร์ฟเวอร์ MCP นี้ในการตั้งค่าบนเครื่องนั้น"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yetkilendirme, arka plan hizmetini çalıştıran bilgisayarda, oradaki Ayarlar’da bu MCP sunucusunun satırından yapılır."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Việc ủy quyền được thực hiện trên máy tính đang chạy daemon, từ hàng của máy chủ MCP này trong Cài đặt ở đó."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授权需在运行守护进程的电脑上，从那里设置中此 MCP 服务器所在行完成。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授權需在執行背景服務的電腦上，從那裡設定中此 MCP 伺服器所在列完成。"
+          }
+        }
+      }
+    },
+    "settings.extensions.serverStatus.sheetTitle": {
+      "comment": "The title of the sheet a connector's or plugin MCP server's status badge opens, with every fact of its status; the server's name heads its first group.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحالة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "État"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "स्थिति"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stato"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状態"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상태"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статус"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "สถานะ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durum"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trạng thái"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状态"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "狀態"
           }
         }
       }

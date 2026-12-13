@@ -2,44 +2,6 @@ import OctoboardClient
 import OctoboardProtocol
 import SwiftUI
 
-/// Lays its subviews in one row and wraps to the next when a row is full.
-struct ReportFlow: Layout {
-  var spacing: CGFloat = 8
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    arrange(proposal.width ?? .infinity, subviews).size
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    let placed = arrange(bounds.width, subviews)
-    for (index, frame) in placed.frames.enumerated() {
-      subviews[index].place(
-        at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
-    }
-  }
-
-  private func arrange(_ width: CGFloat, _ subviews: Subviews) -> (size: CGSize, frames: [CGRect]) {
-    var frames: [CGRect] = []
-    var x: CGFloat = 0
-    var y: CGFloat = 0
-    var rowHeight: CGFloat = 0
-    var widest: CGFloat = 0
-    for subview in subviews {
-      let size = subview.sizeThatFits(.unspecified)
-      if x > 0, x + size.width > width {
-        x = 0
-        y += rowHeight + spacing
-        rowHeight = 0
-      }
-      frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
-      x += size.width + spacing
-      rowHeight = max(rowHeight, size.height)
-      widest = max(widest, x - spacing)
-    }
-    return (CGSize(width: widest, height: y + rowHeight), frames)
-  }
-}
-
 /// Columns side by side once the page is wide enough (2 from 448 pt, 3 from 576, 4 from 768), one under another below
 /// that, since the panel can be narrow or floating whatever the window's width.
 private struct ReportColumnsLayout: Layout {

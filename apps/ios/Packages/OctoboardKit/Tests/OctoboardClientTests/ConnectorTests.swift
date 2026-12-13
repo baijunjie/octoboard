@@ -47,6 +47,19 @@ private let remote: F.Fields = [
 ]
 
 struct ConnectorWordsTests {
+  @Test func aLocalServersCommandLineQuotesEachPartThatIsEmptyOrHoldsWhitespaceAQuoteOrABackslash() {
+    #expect(ConnectorWords.commandLine("npx", ["serve", "--all"]) == "npx serve --all")
+    #expect(
+      ConnectorWords.commandLine("/opt/my tools/run", ["", "a\"b", "it's", "c:\\d", "tab\there", "q\u{1} z"])
+        == "\"/opt/my tools/run\" \"\" \"a\\\"b\" \"it's\" \"c:\\\\d\" \"tab\\there\" \"q\\u0001 z\"")
+    #expect(ConnectorWords.commandLine("run", ["é/ü", "a=b"]) == "run é/ü a=b")
+    // The spaces of JavaScript's `\s` quote a part, and a character it does not count as one does not.
+    #expect(
+      ConnectorWords.commandLine("run", ["a\u{FEFF}b", "a\u{A0}b", "a\u{2028}b"])
+        == "run \"a\u{FEFF}b\" \"a\u{A0}b\" \"a\u{2028}b\"")
+    #expect(ConnectorWords.commandLine("run", ["a\u{85}b", "a\u{200B}b"]) == "run a\u{85}b a\u{200B}b")
+  }
+
   @Test func aServerReadsAsItsCommandLineOrURLAndANewerKindAsNothing() throws {
     #expect(ConnectorWords.target(try server(local)) == "npx -y \"\" \"two words\"")
     #expect(ConnectorWords.target(try server(remote)) == "https://docs.example.com/mcp")
@@ -74,32 +87,33 @@ struct ConnectorWordsTests {
 
   @Test func theAppOffersCancelWhileASignInWaitsAndSignOutWhileSignedInButNeverSignIn() throws {
     let signedOut = try connector(server: remote, extra: ["connector_sign_in": ["state": "signed_out"] as F.Fields])
-    #expect(ConnectorWords.signInActions(signedOut) == .init(cancel: false, signOut: false))
+    #expect(LibraryServer(connector: signedOut).signInActions == .init(cancel: false, signOut: false))
     let waiting = try connector(
       server: remote, extra: ["connector_sign_in": ["state": "signed_out", "waiting_run": 4] as F.Fields])
-    #expect(ConnectorWords.signInActions(waiting) == .init(cancel: true, signOut: false))
+    #expect(LibraryServer(connector: waiting).signInActions == .init(cancel: true, signOut: false))
     let signedIn = try connector(
       server: remote, extra: ["connector_sign_in": ["state": "signed_in", "signed_in_at": 5] as F.Fields])
-    #expect(ConnectorWords.signInActions(signedIn) == .init(cancel: false, signOut: true))
+    #expect(LibraryServer(connector: signedIn).signInActions == .init(cancel: false, signOut: true))
     // Signed in while a new sign-in waits: Cancel, and Sign out held until the sign-in ends.
     let renewing = try connector(
       server: remote,
       extra: ["connector_sign_in": ["state": "signed_in", "signed_in_at": 5, "waiting_run": 6] as F.Fields])
-    #expect(ConnectorWords.signInActions(renewing) == .init(cancel: true, signOut: true, signOutHeld: true))
+    #expect(LibraryServer(connector: renewing).signInActions == .init(cancel: true, signOut: true, signOutHeld: true))
     // An expired sign-in is told to be redone on the daemon's computer: the app offers nothing for it.
     let expired = try connector(
       server: remote, extra: ["connector_sign_in": ["state": "expired", "error": "revoked"] as F.Fields])
-    #expect(ConnectorWords.signInState(expired) == .expired)
-    #expect(ConnectorWords.signInActions(expired) == .init(cancel: false, signOut: false))
+    #expect(ConnectorWords.signInState(expired.connectorSignIn) == .expired)
+    #expect(LibraryServer(connector: expired).signInActions == .init(cancel: false, signOut: false))
     let later = try connector(server: remote, extra: ["connector_sign_in": ["state": "later"] as F.Fields])
-    #expect(ConnectorWords.signInState(later) == .signedOut)
+    #expect(ConnectorWords.signInState(later.connectorSignIn) == .signedOut)
     // A remote server without OAuth has no sign-in, whatever the listing says.
     var plainRemote = remote
     plainRemote["oauth"] = nil
     #expect(!ConnectorWords.signsInWithOAuth(try connector(server: plainRemote)))
     // A local command, or a remote server without OAuth, has no sign-in at all.
     #expect(!ConnectorWords.signsInWithOAuth(try connector(server: local)))
-    #expect(ConnectorWords.signInActions(try connector(server: local)) == .init(cancel: false, signOut: false))
+    #expect(
+      LibraryServer(connector: try connector(server: local)).signInActions == .init(cancel: false, signOut: false))
   }
 
   @Test func theWorkingDirectoryNoteNamesTheAgentsThatStartAServerThereInTheDaemonsOrder() throws {

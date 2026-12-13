@@ -462,20 +462,31 @@ The iOS app has the section in its Settings sheet, listed as **Extensions** betw
 that name at every width, the tabs under it spelling out the parts. Against a daemon that sends the library it shows
 and does everything above, following the library as broadcast, with these differences:
 
-- **The tabs** are a segmented control under the section's paragraph, a menu of them at an accessibility text size.
-  The toolbar holds Update all on the Skills and Plugins tabs or Refresh all marketplaces on the Marketplace tab, held
-  while it runs, and a **More** menu with the Add actions (Import, Add marketplace, New connector, Import MCP JSON) and
-  Support by agent; the search field is a row under the tabs.
-- **A row** holds its switch, its badges wrapping under its name, and a menu of its actions; a plugin's MCP servers are
-  rows of their own under it, each with its switch. A connector with a secret that is not set has a warning mark after
-  its badges and says so under its target; where a connector's sign-in stands is at the foot of its row, with the
-  reason an expired sign-in gives behind **Details**.
+- **The tabs** are a segmented control under the section's paragraph; at an accessibility text size, or wherever
+  their names do not fit the width (a long translation on a compact phone), they are a menu whose button is the shown
+  tab's name with an up-and-down chevron. The toolbar holds Support by
+  agent, Update all on the Skills and Plugins tabs or Refresh all marketplaces on the Marketplace tab, held while it
+  runs, and the tab's own Add (Import on Skills and Plugins, Add marketplace on Marketplace, a menu of New connector
+  and Import MCP JSON on Connectors); on a compact width, Support with Update all or Refresh all is one More menu
+  beside Add, so the title is not cut short, its button a spinner while Update all or Refresh all runs. The search
+  field is a row under the tabs.
+- **A row** holds its switch, its badges wrapping under its name, and a menu of its actions. On the Connectors tab the
+  status badge and the tool count stand on a line of their own under the row's text, with Cancel or Sign out at its
+  end; where the line cannot hold them (a long status word, a long translation, a large text size) the tool count
+  goes under the status and Cancel and Sign out, as a group, under both, wrapping within it where even the pair does
+  not fit. The badge opens the server's details as a sheet titled **Status**, the server's name at its top, where Test
+  connection is a button of the connection's group. A test that fails is an alert over the sheet, as is an update run
+  from Versions; if the sheet was closed, or replaced by the editor Configure opens, meanwhile, the alert is over
+  whatever sheet the section has open then, else over the section, else, once the section was left, over Settings;
+  several wait their turn, a copy of one waiting not added. Once Settings is closed too, a refusal of the daemon is the
+  app's error alert, while a lost connection says nothing more than the device's screen does.
 - **A connector's sign-in is shown, never started.** The sign-in page returns to the daemon's computer, so the app
   offers no Sign in or Sign in again: a connector that is signed out or whose sign-in expired says, under what that
   means, that signing in is done on the daemon's computer, from the connector's row in Settings there. A sign-in
   started there shows here as waiting, with **Cancel**; a signed-in connector has **Sign out**, held while a new
-  sign-in waits. The editor's OAuth switch, while on, says the same of where to sign in once the connector is saved,
-  and an import's result that created connectors to sign in to says it too.
+  sign-in waits. A plugin's MCP server is shown and acted on in the same way. The connector editor's and the plugin
+  server editor's OAuth switch, while on, says the same of where to sign in once saved, and an import's result that
+  created connectors to sign in to says it too.
 - **Every dialog is a sheet over Settings**, with Close, or Cancel and its action, in its toolbar. The Files dialog is
   the list of files, each opening its content on a screen of its own, and the picked file is opened as the list loads; a
   text file is shown as code, a recognised image as an image that zooms, anything else as a file that cannot be shown
@@ -483,7 +494,11 @@ and does everything above, following the library as broadcast, with these differ
   checked when chosen. The Support by agent dialog is a group per agent, its badges one per row, then the legend. The
   connector editor's fields are rows of its groups, each variable or header a group of its own with Remove; what the "?"
   beside the Environment variables or Request headers title says stands at the foot of that group instead; a problem is
-  said under its field from a pressed Create or Save on. The Import MCP JSON dialog's servers are rows checked when
+  said under its field from a pressed Create or Save on, and the first is scrolled into view and said to VoiceOver with
+  its field's name. The plugin server editor has no tabs: Variables, Environment
+  variables or Request headers, and Sign-in are groups of one form, each with a warning mark in its heading while it
+  needs attention; the help of Variables and of Environment variables or Request headers stands right under the
+  heading, Sign-in's at the group's foot. The Import MCP JSON dialog's servers are rows checked when
   chosen, and **Choose a file** picks a file on the device.
 - **Browse** in the Import, Add marketplace and connector editor dialogs picks a folder through the daemon's directory
   listing, on a screen pushed over the dialog; an archive's path is typed. A missing path is said under the field from

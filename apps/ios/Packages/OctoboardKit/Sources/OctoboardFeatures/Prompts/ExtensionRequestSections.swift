@@ -2,11 +2,12 @@ import OctoboardClient
 import OctoboardProtocol
 import SwiftUI
 
-/// What a request to change the extension library or a connector shows under its sentence, ported from the desktop
-/// window's `ExtensionRequestMessage.tsx` (`ExtensionRequests`): a line on what follows where there is one, the rows of
-/// what the call carries (a source and format, a package's kind and marketplace, a connector's server, a path or
-/// address or command line written left to right in a monospaced face, the rules a change gives and a package's current
-/// ones beside its new ones) and, for a change that reaches sessions, that it reaches only new and restarted ones.
+/// What a request to change the extension library, a connector or a plugin's MCP server shows under its sentence, ported
+/// from the desktop window's `ExtensionRequestMessage.tsx` (`ExtensionRequests`): a line on what follows where there is
+/// one, the rows of what the call carries (a source and format, a package's kind and marketplace, a connector's server,
+/// a plugin MCP server's values and sign-in, a path or address or command line written left to right in a monospaced
+/// face, the rules a change gives and a package's current ones beside its new ones) and, for a change that reaches
+/// sessions, that it reaches only new and restarted ones.
 struct ExtensionRequestSections: View {
   let client: DeviceClient
   let request: ControlOutput.Event.SessionRequest

@@ -359,7 +359,7 @@ struct ReportChoices: View {
     if let form {
       VStack(alignment: .leading, spacing: 6) {
         if let label = choices.label { Text(verbatim: label).font(.subheadline.weight(.medium)) }
-        ReportFlow {
+        FlowLayout(alignment: .top) {
           ForEach(choices.options, id: \.value) { option in
             let key = ReportForm.choiceKey(name: choices.name, value: option.value)
             let pending = form.pendingKey == key

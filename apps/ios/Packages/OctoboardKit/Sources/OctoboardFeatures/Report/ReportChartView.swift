@@ -561,7 +561,7 @@ private struct ReportRadar: View {
         if let tooltip { ReportTooltipBubble(tooltip: tooltip, scheme: scheme) }
       }
       if radar.shapes.count > 1 {
-        ReportFlow(spacing: 12) {
+        FlowLayout(spacing: 12, alignment: .top) {
           ForEach(Array(radar.shapes.enumerated()), id: \.offset) { index, shape in
             HStack(spacing: 4) {
               Circle().fill(ReportPalette.colour(index, scheme)).frame(width: 8, height: 8)

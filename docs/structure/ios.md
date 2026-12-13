@@ -203,9 +203,7 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   generation lacks is offered through an `offers…` accessor beside that extension, which `DeviceStore` names, where the
   daemon would take its requests and drop the fields it does not know; none is needed now; `host.export_projects`, a
   capability flag the daemon sets, is read where the export screen offers its choice of projects. `ReleasedDaemonTests`
-  decodes a first-release snapshot and holds the rest. For now, a session's request to change a plugin's MCP server
-  (`update_plugin_server`) is not offered, as an unknown request is not, and the daemon's own timeout ends the call
-  (transitional, TODO: `docs/plans/20261213-ios-app-level-with-0.2.1/06-connectors-status-and-plugin-servers.md`).
+  decodes a first-release snapshot and holds the rest.
 - The support they are built on (`Tristate`, `JSONValue`, the container helpers, `WirePath`) is hand-written in
   `ProtocolSupport.swift`. The generator handles the schema constructs in use and stops, naming the schema node, on one
   it does not know, rather than generating a type that reads less than the protocol says.
@@ -327,7 +325,7 @@ description (nothing where the bundle has none), with the window's motion, still
 | `Packages/OctoboardKit/Sources/OctoboardFeatures/Devices/` | The device list, adding by QR, paste or form, the connection prompts, the per-failure messages, `LaunchDevices` (debug builds) |
 | `Packages/OctoboardKit/Sources/OctoboardClient/` | Each device's client state: `DeviceStore` (the daemon's records, filled from `snapshot` and the deltas), `DeviceClient` (takes each control connection of the device's `DaemonLink`, pairs requests with replies, keeps the heartbeat, maps the link's state to `ConnectionState`, and delivers a console's or project's deletion also as a `session_deleted` for each session it takes, so what is kept per session listens to that event alone), `ConnectedDevices` (every device kept connected, the one shown, the shared `ErrorCenter`), the status and order derivations (`SessionStatus.swift`, `SessionOrder.swift`, ported from the UI's `sessions/sessionStatus.ts` and `sessions/order.ts`, with the console avatar's badge as `ConsoleBadge`; `DeviceStore.rankEntries` is the app's record of when it saw each session enter its rank, kept per device across snapshots as a desktop window's store keeps it), `DaemonWording.swift` and `ListWording.swift` (how a daemon failure is looked up and how a list is joined, see "Strings"), `MessageSplit.swift` (a message split around its one argument, for a line drawn in pieces that give way in turn, such as a quota headline), `Navigation.swift` (the interface's navigation state, panel availability, swipe precedence, docking capacity, the swipe tracker; pure, so tested on the host), `PerDevice.swift` (the registry of what is made once per device's client, such as its terminals, followed conversations and session holds, dropped with the device), and the test double `ScriptedLink` with `ProtocolFixtures` |
 | `Packages/OctoboardKit/Tests/OctoboardClientTests/` | The client state's tests: snapshot, deltas and replacing snapshot, requests, heartbeat, reconnecting, the derivations and the navigation rules, and a file per feature area beside them. `SessionTestSupport.swift` holds the fixture builders they share and `afterQueuedWork`; waiting and time come from `OctoboardTestSupport` (`eventually`, `ManualTime`). `SessionOrderCaseTests` runs the case table `scripts/session-order-cases.json` (sessions with the daemon's status stamps and the rank entries a client observed) through the app's order and statuses |
-| `Packages/OctoboardKit/Sources/OctoboardClient/Sessions/`, `Projects/`, `PromptStore.swift`, `NavigationFocus.swift` | Session management's pure logic, ported from the desktop UI and tested on the host: the session dialog's account, agent, model and launch rules and request builders, resuming a conversation by its ID (`ResumeConversation`, with the lookup of where it is held, `ResumeLookup`), what the app has under way for a device's sessions (`SessionHolds`: resumes asked for, account switches not finished), handoff, account switching, the session menu's rules and requests, archive scope and rows, history states, focus-mode content; the project and console forms (validation, edits sent with `base_versions`, following changes made elsewhere), host paths, git badge and pull outcomes, project removal; the prompts the daemon addresses to the user (folder trust, session requests, among them the requests to change the extension library or a connector, whose sentence and carried values, the rules a change gives among them, `Prompts/ExtensionRequests.swift` words and `OctoboardFeatures/Prompts/ExtensionRequestSections.swift` shows, a package's current rules read through `PackageRulesModel`, answered with plain Approve or Refuse), cleared by each `snapshot` and refilled by its replay; focus mode and archive view navigation |
+| `Packages/OctoboardKit/Sources/OctoboardClient/Sessions/`, `Projects/`, `PromptStore.swift`, `NavigationFocus.swift` | Session management's pure logic, ported from the desktop UI and tested on the host: the session dialog's account, agent, model and launch rules and request builders, resuming a conversation by its ID (`ResumeConversation`, with the lookup of where it is held, `ResumeLookup`), what the app has under way for a device's sessions (`SessionHolds`: resumes asked for, account switches not finished), handoff, account switching, the session menu's rules and requests, archive scope and rows, history states, focus-mode content; the project and console forms (validation, edits sent with `base_versions`, following changes made elsewhere), host paths, git badge and pull outcomes, project removal; the prompts the daemon addresses to the user (folder trust, session requests, among them the requests to change the extension library, a connector or a plugin's MCP server, whose sentence and carried values, the rules a change gives among them, `Prompts/ExtensionRequests.swift` words and `OctoboardFeatures/Prompts/ExtensionRequestSections.swift` shows, a package's current rules read through `PackageRulesModel`, answered with plain Approve or Refuse), cleared by each `snapshot` and refilled by its replay; focus mode and archive view navigation |
 | `Packages/OctoboardKit/Sources/OctoboardFeatures/Sessions/`, `Projects/`, `Prompts/`, `Archive/` | Session management's screens: the session dialog and the dialogs that change a session, the session menu and its confirmation sheets, stopped-session cards and history; project and console dialogs, menus and the git badge; the prompt sheets; the archive view and focus mode. They plug into the sidebar and the session area through fixed types (`SessionMenu`, `ProjectMenu`, `ConsoleMenu`, `ProjectBadge`, `SessionContent`, `ArchiveView`, `FocusSidebar`, `.devicePrompts`) and present dialogs as `SheetRoute`s through the device's `SheetPresenter` (`@Environment(\.sheets)`) |
 | `Packages/OctoboardKit/Sources/OctoboardClient/Settings/` | Settings' pure logic, tested on the host: the sections a remote client offers and the search index of their rows (`SettingsSearch.swift`, with the daemon's switches and their copy as `DaemonSwitch`), the checked settings write (`SettingsWrites.swift`: each write names the versions it was based on, and a press is dropped while the store has not caught up with the last one), the settings the app holds itself (`ClientSettings.swift`: theme, Markdown style, terminal font size, sorting and the app lock, one JSON object in `UserDefaults`, read field by field, global across the saved devices on purpose, where a desktop window keeps its own per daemon), the raised hand's notification and badge rule and the watcher that follows every connected device, honouring each daemon's `notify_session_waiting` (`WaitingNotifications.swift`), the app lock's state (`AppLock.swift`), the daemon's own update state and its restart with the handover check (`DaemonUpdateState.swift`, `DaemonUpdateController.swift`, `RestartConfirmation.swift`), configuration export and import (`Configuration*.swift`, with `ClientSettingsDocument.swift` mapping the client-held settings into and out of a document), the clean-up before uninstalling (`DeviceKeyCleanup.swift`: the keys in effect, taking them all back), and under `Accounts/` the agents and accounts: their order, request builders, account forms, login presentation and questions, the sign-in hint, account capabilities, sharing, CLI versions, removal, provider settings, the no-agent state and the MCP inventory; the skills, plugins and connectors library is under `OctoboardClient/Extensions/` (see "Skills, plugins and connectors") |
 | `Packages/OctoboardKit/Sources/OctoboardClient/ErrorRemedies.swift` | The remedy a daemon error offers (Manage accounts, Add agent), by code; `ErrorCenter` runs it for the device the error came from, which opens that device's Settings at Agent accounts (`DeviceClient.settingsRequest`) |
@@ -388,10 +386,15 @@ description (nothing where the bundle has none), with the window's motion, still
   not prose takes `plainTextInput` and one that must keep focus while a save is in flight `LockableText`
   (`PlainTextInput.swift`); one option of a radio list is a `RadioRow` (`RadioRow.swift`), a line of small print under a
   row a `Footnote`, a line saying what is wrong with what was typed a `FormError`, a field with its name shown above it
-  a `LabelledField` and the system's own words behind Details a `DetailsDisclosure` (`SmallPrint.swift`); a
-  confirmation over a device's screen is a `ConfirmSheet`; a page of many grouped sections is `GroupedSections` (`GroupedSections.swift`), with `LabeledPicker` for its pickers, in place of a `Form`: a `Form`
-  with that many sections crashes UIKit's focus system on an iPad with a hardware keyboard while it scrolls, so a new
-  form of more than about seven sections takes it.
+  a `LabelledField` and the system's own words behind Details a `DetailsDisclosure` (`SmallPrint.swift`); subviews in
+  a row that wraps by the space there is are a `FlowLayout` (`FlowLayout.swift`); a failure over a dialog is a
+  `DialogFailure` (`dialogFailure`), and one of work a sheet started that may end after the sheet is gone goes through
+  its `SheetPresence` (the sheet wired with `sheetFailures`), which hands it up to the first view under the sheet
+  still up that holds failures (`heldFailures`: the Extensions section, then Settings) (`Sessions/DialogSupport.swift`);
+  a confirmation over a device's screen is a `ConfirmSheet`; a page of many grouped sections is `GroupedSections`
+  (`GroupedSections.swift`), with `LabeledPicker` for its pickers, in place of a `Form`: a `Form` with that many
+  sections crashes UIKit's focus system on an iPad with a hardware keyboard while it scrolls, so a new form of more
+  than about seven sections takes it.
 
 ## Browse requests and paged reads
 
@@ -739,12 +742,16 @@ sidebar's foot (`Settings/SidebarFooter.swift`); memory from the console and pro
 ## Skills, plugins and connectors
 
 The daemon's library is asked for rather than carried in the `snapshot`, so, as with scheduled tasks and memory, it is
-listed after every `snapshot` and kept current by the `extension_list`, `extension_marketplace_list` and
-`extension_rules` broadcasts in between, a reply that a broadcast overtook being dropped.
+listed after every `snapshot`, when the section opens and when the app returns to the foreground (which rechecks the
+agents' own servers that take a library server's place), and kept current by the `extension_list`,
+`extension_marketplace_list` and `extension_rules` broadcasts in between. One listing of the packages is out at a time:
+one asked for meanwhile waits for it and follows unless a later answer serves it, and a reply that a broadcast
+overtook is dropped and asked again once.
 
 - **State** (`OctoboardClient/Extensions/`): `ExtensionLibrary` holds the packages and marketplaces, each marketplace's
-  catalogue (read once per refresh), the rules shown on the rows, and the updates under way, with Update and Update all;
-  `ExtensionModel` holds the pure derivations: the tabs' grouped and searched rows, a row's actions and switches, a
+  catalogue (read once per refresh), the rules shown on the rows, and the updates under way, with Update and Update all,
+  and runs a server's connection test (`test_connector`), held per server while out; `ExtensionModel` holds the pure
+  derivations: the tabs' grouped and searched rows, a row's actions and switches, a
   rule's line, a package's files in sections and the file opened first, a catalogue's summary, the marketplace formats
   and the Support by agent rows; `PackageRulesModel` follows one package's rules, and `RulesEdit` the Rules dialog's
   edits over them, saved with the revision they started from. The connectors' rules: `ConnectorWords.swift` (a server's
@@ -755,15 +762,30 @@ listed after every `snapshot` and kept current by the `extension_list`, `extensi
   `ConnectorEdit` (the edits over the connector as held, saved with the revision they started from), and
   `McpJsonImport.swift` (which parsed servers can be created and why the others are skipped, created one after
   another). The connector field checks are the daemon's case table (`ConnectorFieldCasesTests`, see "Checks").
+  A connector's server and a plugin's MCP server read as one `LibraryServer` (`ServerStatus.swift`), keyed by package
+  and server name, whose `ServerStatus` is the one status badge of its row, in the desktop's order (`mainStatus.ts`);
+  the same file words a connection test (`ConnectionWords`), an expired sign-in (`SignInWords`, an address changed
+  included) and an agent's own server in its place (`OverrideWords`); `PluginServerWords.swift` holds a plugin
+  server's rows and parts. `PluginServerDraft.swift` is the plugin server editor's state: `PluginServerDraft` (the
+  variables, the environment variables or headers declared or the user's own, the sign-in, and the
+  `update_plugin_server` they send) and `PluginServerEdit` (the edits over the server as held, saved with the
+  `base_revision` they began from; a change elsewhere, or the daemon's `plugin_server_changed`, holds Save until
+  Reload).
 - **Views** (`OctoboardFeatures/Settings/Extensions/`): `ExtensionsSettings.swift` (the section's form, tabs and
   toolbar, the sheets it opens, and `ReadStatus`, the one view of a listing's or a read's loading and failure with Try
   again), `InstalledList.swift` (the Skills and Plugins tabs and their rows), `MarketplaceList.swift` (the Marketplace
-  tab), `ExtensionRowParts.swift` (what the rows share: the badges, the switch and the details),
+  tab), `ExtensionRowParts.swift` (what the rows share: the badges, the switch, the details, a group's heading with its
+  count),
   `ExtensionSheetContent.swift` (the sheet open over the section, which closes once its package or marketplace is gone,
   and the confirmations), `ExtensionFilesSheet.swift`, `ExtensionInfoSheets.swift` (Versions with the update it runs,
   Support by agent), `MarketplaceSheets.swift` (Import, Add marketplace, a marketplace's plugins),
-  `ExtensionRulesSheet.swift`, `ConnectorList.swift` (the Connectors tab), `ConnectorEditorSheet.swift` (also opened by
-  Copy to Connectors in `Settings/Accounts/McpInventoryScreen.swift`) and `ImportMcpJsonSheet.swift`. A configuration's
+  `ExtensionRulesSheet.swift`, `ConnectorList.swift` (the Connectors tab: the connectors, then the group From plugins of
+  the plugins' MCP servers, each row with its status line), `ServerStatusViews.swift` (the status badge, Cancel and Sign
+  out, and the details sheet the badge opens, with Test connection), `ConnectorFields.swift` (what the two editors
+  share, as the desktop's `connectorFields.tsx`: when to pick each kind of value, the sign-in with OAuth, an entry
+  name's problem, a part's heading, a secret's value, and bringing a refused Save's first problem into view), `ConnectorEditorSheet.swift` (also opened by Copy
+  to Connectors in `Settings/Accounts/McpInventoryScreen.swift`), `PluginServerEditorSheet.swift` (Configure of a
+  plugin's MCP server) and `ImportMcpJsonSheet.swift`. A configuration's
   connectors are reviewed in `Settings/Configuration/ImportConnectorsReview.swift`.
 - **The section is a form of its own**, not rows of the section screen's form: `SettingsSectionScreen` shows
   `ExtensionsSettings` in place of its `Form`, and the library is followed (`.task`), and the toolbar and the sheets
@@ -773,8 +795,10 @@ listed after every `snapshot` and kept current by the `extension_list`, `extensi
   reason a row says a change of its state with `onChange` rather than `announcedOnAppear`, which a lazy row repeats each
   time it is scrolled back into view.
 - **Demo** (`OctoboardFeatures/Demo/DemoExtensions.swift`): the demo laptop's library, with skills, a plugin from a
-  marketplace and its catalogue, and connectors signed in, waiting for a sign-in, expired and local, answered and
-  broadcast as the daemon does.
+  marketplace and its catalogue with two MCP servers (one missing a variable, one whose sign-in expired as its address
+  changed, overridden by an agent's own server), and connectors signed in and tested, waiting for a sign-in, expired
+  and local, answered and broadcast as the daemon does, a connection test, a plugin server's save (refused from a
+  revision it moved on from) and a server's switch, sign-out and cancel included.
 
 ## Settings search
 

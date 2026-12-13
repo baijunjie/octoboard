@@ -142,23 +142,27 @@ public struct ConnectorDraft: Equatable, Sendable {
   /// A value of a kind this build does not know is held as an unset secret, so that saving cannot write a guess in its
   /// place.
   private static func entries(_ values: [String: ControlOutput.ConnectorValue], scope: String) -> [ConnectorEntry] {
-    values.sorted { $0.key < $1.key }.map { name, value in
-      var entry = ConnectorEntry(id: "\(scope):\(name)", name: name)
-      switch value {
-      case .plain(let plain):
-        entry.text = plain.text
-      case .env(let env):
-        entry.kind = .env
-        entry.text = env.text
-      case .secret(let secret):
-        entry.kind = .secret
-        entry.stored = secret.set
-        entry.storedName = secret.set ? name : ""
-      case .unrecognized:
-        entry.kind = .secret
-      }
-      return entry
+    values.sorted { $0.key < $1.key }.map { entry(name: $0.key, value: $0.value, scope: scope) }
+  }
+
+  /// The entry of a value stored under `name`, keyed by its scope and name so a draft rebuilt from the same record keeps
+  /// its rows.
+  static func entry(name: String, value: ControlOutput.ConnectorValue, scope: String) -> ConnectorEntry {
+    var entry = ConnectorEntry(id: "\(scope):\(name)", name: name)
+    switch value {
+    case .plain(let plain):
+      entry.text = plain.text
+    case .env(let env):
+      entry.kind = .env
+      entry.text = env.text
+    case .secret(let secret):
+      entry.kind = .secret
+      entry.stored = secret.set
+      entry.storedName = secret.set ? name : ""
+    case .unrecognized:
+      entry.kind = .secret
     }
+    return entry
   }
 
   /// The variables of a local command or the headers of a remote server, as the type chosen shows them.
@@ -197,6 +201,10 @@ public struct ConnectorDraft: Equatable, Sendable {
   /// How the remote server signs in with OAuth: its client id where one is given, and that client's secret where it is
   /// kept or typed (left out, a secret the connector held is removed).
   private var oauthInput: ControlInput.ConnectorOAuthInput {
+    Self.oauthInput(clientId: clientId, clientSecret: clientSecret)
+  }
+
+  static func oauthInput(clientId: String, clientSecret: ConnectorEntry) -> ControlInput.ConnectorOAuthInput {
     guard !clientId.isEmpty else { return .init() }
     let kept = clientSecret.holdsStored || !clientSecret.text.isEmpty
     return .init(clientId: clientId, clientSecret: kept ? clientSecret.input : nil)

@@ -51,10 +51,7 @@ struct InstalledList: View {
             PackageRow(client: client, library: library, row: row, open: open)
           }
         } header: {
-          HStack {
-            Text(verbatim: l.shared(group.group.titleKey))
-            Text(verbatim: l.number(group.rows.count)).foregroundStyle(.secondary)
-          }
+          GroupHeader(title: l.shared(group.group.titleKey), count: group.rows.count)
         }
       }
     }
@@ -63,8 +60,8 @@ struct InstalledList: View {
 
 /// A standalone skill, a plugin, or a skill of a plugin. Pressing the row opens its files (a plugin's skill: that
 /// skill's alone); at its end are its switch and, but for a plugin's skill, its menu. Under the name, where it came
-/// from and its description; under those, for a package, what its automatic updates and rules say. A plugin lists the
-/// MCP servers it declares with a switch each.
+/// from and its description; under those, for a package, what its automatic updates and rules say. A plugin only counts
+/// the MCP servers it declares: each is a row of the Connectors tab.
 private struct PackageRow: View {
   let client: DeviceClient
   let library: ExtensionLibrary
@@ -74,22 +71,17 @@ private struct PackageRow: View {
 
   var body: some View {
     let pkg = row.package
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(alignment: .top, spacing: 8) {
-        Button {
-          open(.files(pkg.id, skill: row.pluginSkill))
-        } label: {
-          summary.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(Text(verbatim: l.shared("settings.extensions.files.openLabel", l.isolated(row.name))))
-        toggle
-        if row.pluginSkill == nil {
-          PackageMenu(pkg: pkg, open: open)
-        }
+    HStack(alignment: .top, spacing: 8) {
+      Button {
+        open(.files(pkg.id, skill: row.pluginSkill))
+      } label: {
+        summary.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
       }
-      if row.pluginSkill == nil, pkg.kind == .plugin, let servers = pkg.servers, !servers.isEmpty {
-        PluginServers(client: client, pkg: pkg, servers: servers)
+      .buttonStyle(.plain)
+      .accessibilityHint(Text(verbatim: l.shared("settings.extensions.files.openLabel", l.isolated(row.name))))
+      toggle
+      if row.pluginSkill == nil {
+        PackageMenu(pkg: pkg, open: open)
       }
     }
   }
@@ -101,8 +93,11 @@ private struct PackageRow: View {
         if row.pluginSkill == nil, let version = pkg.version {
           SoftBadge(version, style: .bordered).environment(\.layoutDirection, .leftToRight)
         }
-        if row.pluginSkill == nil, pkg.kind == .plugin {
+        if row.pluginSkill == nil, pkg.kind == .plugin, !pkg.skills.isEmpty {
           SoftBadge(l.shared("settings.extensions.plugin.skills", pkg.skills.count), style: .bordered)
+        }
+        if row.pluginSkill == nil, pkg.kind == .plugin, let servers = pkg.servers, !servers.isEmpty {
+          SoftBadge(l.shared("settings.extensions.plugin.servers", servers.count), style: .bordered)
         }
         if row.pluginSkill != nil {
           SoftBadge(l.shared("settings.extensions.skill.pluginBadge", l.isolated(pkg.name)), style: .bordered)
@@ -187,40 +182,5 @@ private struct PackageMenu: View {
         .touchTarget()
     }
     .accessibilityLabel(Text(verbatim: l.shared("settings.extensions.actions", l.isolated(pkg.name))))
-  }
-}
-
-/// The MCP servers a plugin declares, under their count, each by its name with a switch of its own that shows off
-/// and cannot be changed while the plugin is off.
-private struct PluginServers: View {
-  let client: DeviceClient
-  var pkg: ControlOutput.ExtensionPackage
-  var servers: [String]
-  @Environment(\.localizer) private var l
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(verbatim: l.shared("settings.extensions.plugin.servers", servers.count))
-        .font(.footnote).foregroundStyle(.secondary)
-      ForEach(servers, id: \.self) { server in
-        Toggle(
-          isOn: Binding(
-            get: { ExtensionModel.serverEnabled(pkg, server) },
-            set: { enabled in
-              client.perform(
-                .setExtensionEnabled(.init(extension: pkg.id, server: server, enabled: enabled)),
-                failureTitle: l.shared("settings.extensions.enabled.failedTitle.pluginServer"))
-            })
-        ) {
-          Text(verbatim: server).font(.callout).environment(\.layoutDirection, .leftToRight)
-        }
-        .disabled(!pkg.enabled)
-        .accessibilityLabel(Text(verbatim: l.shared("settings.extensions.server.enabledLabel", l.isolated(server))))
-        .accessibilityHint(
-          pkg.enabled
-            ? Text("") : Text(verbatim: l.shared("settings.extensions.server.pluginOff", l.isolated(pkg.name))))
-      }
-    }
-    .accessibilityElement(children: .contain)
   }
 }

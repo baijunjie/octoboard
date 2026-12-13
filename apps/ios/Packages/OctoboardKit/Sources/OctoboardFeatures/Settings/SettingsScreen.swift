@@ -36,6 +36,10 @@ struct SettingsScreen: View {
   let client: DeviceClient
   @State private var path: [SettingsTarget]
   @State private var query = ""
+  /// For failures of sheets gone once the section they were open over is gone too (`SheetPresence`), said over
+  /// Settings.
+  @State private var presence = SheetPresence()
+  @State private var heldFailures: [DialogFailure] = []
   @Environment(\.localizer) private var l
   @Environment(\.sheets) private var sheets
   @Environment(\.appInfo) private var info
@@ -82,6 +86,7 @@ struct SettingsScreen: View {
         SettingsSectionScreen(client: client, target: target)
       }
     }
+    .heldFailures($heldFailures, presence: presence, showsHere: true)
   }
 
   @ViewBuilder
