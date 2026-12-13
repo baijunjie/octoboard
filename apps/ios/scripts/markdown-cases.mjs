@@ -10,7 +10,9 @@
 // - `hidden`: the ranges its rendering hides (a list item's mark, drawn as a widget, is not hidden);
 // - `styles`: the ranges of each style the app draws too: `emphasis`, `strong`, `strike` and `link` as the highlighter
 //   gives them, `code` as inline code's tint.
-// Ranges count UTF-16 units and are merged where they touch. A case where the app does otherwise on purpose gives the
+// A case's text holds no carriage return: the editor turns each line break into a line feed, so the offsets would not
+// be the text's; the app's Swift tests pin how a carriage return ends a line. Ranges count UTF-16 units and are merged
+// where they touch. A case where the app does otherwise on purpose gives the
 // app's result in `ios`, field by field, with the reason in `difference`; regenerating keeps both.
 //
 // Regenerate with `pnpm --filter @octoboard/ios generate:markdown-cases` after adding a case (a `rule` and an `input`).
@@ -83,6 +85,7 @@ function tree(node) {
 
 /** What the desktop's editor, unfocused, makes of `input`. */
 export async function desktop(input) {
+  if (input.includes("\r")) throw new Error(`A case's text cannot hold a carriage return: ${JSON.stringify(input)}`);
   const { liveMarkdown, EditorState, EditorView, ensureSyntaxTree, highlightingFor, highlightTree } = await load();
   let state = EditorState.create({ doc: input, extensions: [liveMarkdown()] });
   const syntax = ensureSyntaxTree(state, input.length, 10_000);

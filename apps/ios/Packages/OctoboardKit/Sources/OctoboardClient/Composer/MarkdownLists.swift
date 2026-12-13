@@ -113,11 +113,7 @@ public enum MarkdownLists {
       }
     }
     var from = caret
-    while from > line.location, let scalar = Unicode.Scalar(document.string.character(at: from - 1)),
-      CharacterSet.whitespacesAndNewlines.contains(scalar)
-    {
-      from -= 1
-    }
+    while from > line.location, JavaScriptSpace.contains(document.string.character(at: from - 1)) { from -= 1 }
     if document.isLoose(inner.node) { insert = document.blankLine(contexts, line: line) + "\n" + insert }
     changes.append(Change(NSRange(location: from, length: caret - from), "\n" + insert))
     let removed = caret - from
@@ -178,7 +174,7 @@ public enum MarkdownLists {
           let before = tree[last].from - 1
           let spaced =
             before >= 0
-            && CharacterSet.whitespaces.contains(Unicode.Scalar(document.string.character(at: before)) ?? " ")
+            && JavaScriptSpace.contains(document.string.character(at: before))
           let insert = spaced ? "" : " "
           return Edit(
             [Change(NSRange(location: tree[last].from, length: caret - tree[last].from), insert)],
@@ -193,7 +189,7 @@ public enum MarkdownLists {
       if markEnd < NSMaxRange(line),
         NSMaxRange(document.string.rangeOfComposedCharacterSequence(at: markEnd)) == NSMaxRange(line),
         document.string.substring(with: NSRange(location: markEnd, length: NSMaxRange(line) - markEnd))
-          .contains(where: { !$0.isWhitespace })
+          .contains(where: { !$0.isJavaScriptSpace })
       {
         return Edit(
           [Change(NSRange(location: markEnd, length: caret - markEnd), " ")],
@@ -512,12 +508,12 @@ public enum MarkdownLists {
   static func isBlank(_ text: NSString, from start: Int, to end: Int? = nil) -> Bool {
     let end = min(end ?? text.length, text.length)
     guard start < end else { return true }
-    return text.substring(with: NSRange(location: start, length: end - start)).allSatisfy(\.isWhitespace)
+    return text.substring(with: NSRange(location: start, length: end - start)).allSatisfy(\.isJavaScriptSpace)
   }
 
   /// Whether `text` holds nothing but quote marks and whitespace up to `column`.
   static func isQuoteOrBlank(_ text: NSString, to column: Int) -> Bool {
-    text.substring(to: min(column, text.length)).allSatisfy { $0.isWhitespace || $0 == ">" }
+    text.substring(to: min(column, text.length)).allSatisfy { $0.isJavaScriptSpace || $0 == ">" }
   }
 
   static func leadingMarkupLength(_ text: NSString) -> Int {
@@ -527,13 +523,14 @@ public enum MarkdownLists {
 
   enum Patterns {
     static let quote = NSRegularExpression.fixed(#"^ *>( ?)"#)
-    static let ordered = NSRegularExpression.fixed(#"^( *)\d+([.)])( *)"#)
+    static let ordered = NSRegularExpression.fixed(#"^( *)[0-9]+([.)])( *)"#)
     static let bullet = NSRegularExpression.fixed(#"^( *)([-+*])( {1,4}\[[ xX]\])?( +)"#)
-    static let number = NSRegularExpression.fixed(#"(\s*)(\d+)(?=[.)])"#)
-    static let typedNumber = NSRegularExpression.fixed(#"^(\d+)([.)])$"#)
-    static let trailingQuote = NSRegularExpression.fixed(#">\s*$"#)
+    static let number = NSRegularExpression.fixed(#"([\#(spaces)]*)([0-9]+)(?=[.)])"#)
+    static let typedNumber = NSRegularExpression.fixed(#"^([0-9]+)([.)])\z"#)
+    static let trailingQuote = NSRegularExpression.fixed(#">[\#(spaces)]*\z"#)
     static let emptyMarkup = NSRegularExpression.fixed(
-      #"^(\s*)(?:(?:[-+*]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?|>\s?)+$"#)
-    static let leadingMarkup = NSRegularExpression.fixed(#"^[\s\d.)\-+*>]*"#)
+      #"^([\#(spaces)]*)(?:(?:[-+*]|[0-9]{1,9}[.)])[\#(spaces)]+(?:\[[ xX]\][\#(spaces)]+)?|>[\#(spaces)]?)+\z"#)
+    static let leadingMarkup = NSRegularExpression.fixed(#"^[\#(spaces)0-9.)\-+*>]*"#)
+    private static let spaces = JavaScriptSpace.members
   }
 }

@@ -8,17 +8,29 @@ import { test } from "node:test";
 
 import { TABLE, format, regenerate } from "./markdown-cases.mjs";
 
+const REGENERATE = "regenerate it with `pnpm --filter @octoboard/ios generate:markdown-cases`";
+
 test("the committed table is the desktop's editor's results", async () => {
   const committed = readFileSync(TABLE, "utf8");
   const table = JSON.parse(committed);
   assert.ok(table.cases.length > 50);
   const fresh = await regenerate(table);
-  for (const [index, entry] of fresh.cases.entries()) assert.deepEqual(table.cases[index], entry, `${entry.rule}: ${JSON.stringify(entry.input)}`);
-  assert.equal(committed, format(fresh), "the table as the generator writes it");
+  for (const [index, entry] of fresh.cases.entries()) {
+    assert.deepEqual(table.cases[index], entry, `${entry.rule}: ${JSON.stringify(entry.input)} reads otherwise on the desktop now; ${REGENERATE}, and follow it in the app or record its difference`);
+  }
+  assert.equal(committed, format(fresh), `the table is not as the generator writes it; ${REGENERATE}`);
 });
 
-test("every case the app reads otherwise says why", () => {
+// An app result the desktop now gives too is stale: the difference it records is gone.
+test("every case the app reads otherwise says why, and differs from the desktop", () => {
   for (const entry of JSON.parse(readFileSync(TABLE, "utf8")).cases) {
-    if (entry.ios) assert.ok(entry.difference, `${entry.rule}: ${JSON.stringify(entry.input)}`);
+    if (!entry.ios) continue;
+    const name = `${entry.rule}: ${JSON.stringify(entry.input)}`;
+    assert.ok(entry.difference, `${name} gives the app's result without its reason (\`difference\`)`);
+    assert.ok(Object.keys(entry.ios).length > 0, `${name} gives no app result`);
+    for (const [field, value] of Object.entries(entry.ios)) {
+      assert.ok(field in entry, `${name}: the app's \`${field}\` is no field of the desktop's`);
+      assert.notDeepEqual(value, entry[field], `${name}: the app's \`${field}\` is the desktop's; remove it from \`ios\` (and the \`difference\` with the last of them)`);
+    }
   }
 });

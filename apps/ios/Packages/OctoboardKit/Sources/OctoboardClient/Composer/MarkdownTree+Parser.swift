@@ -317,7 +317,9 @@ extension MarkdownTree {
       return (count, cells)
     }
 
-    static let delimiterRow = NSRegularExpression.fixed(#"^(?:\s*>)*(?:\s*\|)?(\s*:?-+:?\s*\|)+(\s*:?-+:?\s*)?$"#)
+    static let delimiterRow = NSRegularExpression.fixed(
+      "^(?:[\(spaces)]*>)*(?:[\(spaces)]*\\|)?([\(spaces)]*:?-+:?[\(spaces)]*\\|)+([\(spaces)]*:?-+:?[\(spaces)]*)?\\z")
+    private static let spaces = JavaScriptSpace.members
 
     /// Whether `text` is a table's delimiter row (`delimiterLine`).
     static func isDelimiterRow(_ text: some Collection<UInt16>) -> Bool {

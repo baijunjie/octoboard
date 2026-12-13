@@ -431,6 +431,11 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
     #expect(isHeading(LiveMarkdown.render("Title\n- ", selection: range(2, 0))))
   }
 
+  @Test func anItemsNumberIsOfAsciiDigits() {
+    #expect(LiveMarkdown.render("Title\n2. ", selection: range(9, 0)).spans.contains(.init(range(6, 2), .listMark)))
+    #expect(!LiveMarkdown.render("Title\n\u{FF12}. ", selection: range(9, 0)).spans.contains { $0.style == .listMark })
+  }
+
   @Test func aLoneDashWithTheCaretAtItsEndKeepsTheLineAbovePlain() {
     let typing = LiveMarkdown.render("Title\n-", selection: range(7, 0))
     #expect(typing.spans.isEmpty)
@@ -849,7 +854,25 @@ private func shiftTabbed(_ input: String) -> String? {
     Case(
       rule: "a table's first row ends a paragraph", input: "- a\n  b | c¦\n  --|--",
       check: .newLine("- a\n  b | c\n  ¦\n  --|--")),
+    Case(rule: "a list mark's number is ASCII digits", input: "> \u{FF11}. ¦", check: .backspace(nil)),
+    Case(rule: "a list mark's number is ASCII digits", input: "1. a\n\u{FF12}. ¦", check: .newLine(nil)),
+    Case(rule: "the marks' whitespace is JavaScript's", input: "- \u{85}¦", check: .backspace(nil)),
+    Case(rule: "the marks' whitespace is JavaScript's", input: "- \u{85}¦", check: .newLine("- \u{85}\n- ¦")),
+    Case(rule: "the marks' whitespace is JavaScript's", input: "- \u{FEFF}¦", check: .newLine("¦")),
+    Case(rule: "the marks' whitespace is JavaScript's", input: "> \u{2028}¦", check: .newLine(">\n> ¦")),
+    Case(rule: "the marks' whitespace is JavaScript's", input: "> a \u{FEFF}¦", check: .newLine("> a\n> ¦")),
   ]
+
+  /// The desktop's editor ends a line at a line feed, a carriage return or the two together, and nowhere else. Its
+  /// case table cannot show it with a carriage return, which the editor turns into a line feed, so it is pinned here.
+  @Test func aLineEndsWhereTheDesktopsEditorEndsIt() {
+    let lines = { (text: String) in MarkdownTree.lineRanges(text as NSString).map { [$0.location, $0.length] } }
+    #expect(lines("a\rb") == [[0, 1], [2, 1]])
+    #expect(lines("a\r\nb") == [[0, 1], [3, 1]])
+    #expect(lines("a\r") == [[0, 1], [2, 0]])
+    #expect(lines("a\r\n") == [[0, 1], [3, 0]])
+    #expect(lines("a\u{85}b\u{2028}c\u{2029}") == [[0, 6]])
+  }
 
   @Test(arguments: cases)
   func aTextIsReadAsOnTheDesktop(_ example: Case) {

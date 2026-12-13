@@ -147,7 +147,7 @@ extension MarkdownLists {
       let line1 = tree.lineIndex(at: tree[first].to)
       let line2 = tree.lineIndex(at: tree[second].from)
       let text = lineText(tree.lines[line1]) as String
-      let empty = text.allSatisfy { character in character == ">" || character.isWhitespace }
+      let empty = text.allSatisfy { character in character == ">" || character.isJavaScriptSpace }
       return line1 + (empty ? 0 : 1) < line2
     }
 

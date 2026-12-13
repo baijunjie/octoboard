@@ -192,10 +192,10 @@ final class MarkdownInline {
     return nil
   }
 
-  /// JavaScript's `\s` as a class's members, which the expressions below spell out where the desktop's use `\s`: ICU's
-  /// differs (it takes U+0085 and leaves out U+FEFF). Its `\w` and `/i` are spelled out too, as ASCII: ICU's would take
-  /// letters such as `ſ` and the Kelvin sign. (`[\s\S]`, any character, is the same in both.)
-  private static let space = #"\t\n\u000B\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF"#
+  /// JavaScript's `\s` (`JavaScriptSpace`), which the expressions below spell out where the desktop's use `\s`. Its `\w`
+  /// and `/i` are spelled out too, as ASCII: ICU's would take letters such as `ſ` and the Kelvin sign. (`[\s\S]`, any
+  /// character, is the same in both.)
+  private static let space = JavaScriptSpace.members
   private static let autolinkInBrackets = NSRegularExpression.fixed(
     #"(?:[a-zA-Z][-A-Za-z0-9_+.]+:[^\#(space)>]+|[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*)>"#
   )

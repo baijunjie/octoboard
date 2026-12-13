@@ -89,6 +89,11 @@
     {"rule":"HTML's whitespace is JavaScript's","input":"*<a\u0085b=\"*\">","tree":"Document 0-10 (Paragraph 0-10)","hidden":[[0,1],[7,8]],"styles":{"emphasis":[[0,8]]}},
     {"rule":"an autolink's scheme is ASCII","input":"x <\u017fa:b> <\u212aa:b> <Ab:c>","tree":"Document 0-22 (Paragraph 0-22)","hidden":[[16,17],[21,22]],"styles":{"link":[[17,21]]}},
     {"rule":"an unclosed HTML comment or instruction is text","input":"x <!-- *a* <? *b*","tree":"Document 0-17 (Paragraph 0-17)","hidden":[[7,8],[9,10],[14,15],[16,17]],"styles":{"emphasis":[[7,10],[14,17]]}},
-    {"rule":"an HTML comment or instruction holds no marks","input":"x <!-- *a* --> <? *b* ?> <![CDATA[ *c* ]]> *d*","tree":"Document 0-46 (Paragraph 0-46)","hidden":[[43,44],[45,46]],"styles":{"emphasis":[[43,46]]}}
+    {"rule":"an HTML comment or instruction holds no marks","input":"x <!-- *a* --> <? *b* ?> <![CDATA[ *c* ]]> *d*","tree":"Document 0-46 (Paragraph 0-46)","hidden":[[43,44],[45,46]],"styles":{"emphasis":[[43,46]]}},
+    {"rule":"a delimiter row ends only at the line's end","input":"a | b\n--|--\u0085","tree":"Document 0-12 (Paragraph 0-12)","hidden":[],"styles":{}},
+    {"rule":"a delimiter row ends only at the line's end","input":"a | b\n--|--","tree":"Document 0-11 (Table 0-11)","hidden":[],"styles":{}},
+    {"rule":"a list mark's number is ASCII digits","input":"\uff11. a","tree":"Document 0-4 (Paragraph 0-4)","hidden":[],"styles":{}},
+    {"rule":"a line after an HTML block starts its own block","input":"<div>\n- a","tree":"Document 0-9","hidden":[],"styles":{},"ios":{"tree":"Document 0-9 (Paragraph 0-5 BulletList 6-9 (ListItem 6-9 (ListMark 6-7 Paragraph 8-9)))"},"difference":"An HTML block is read as a paragraph, so a line after it that starts a block (a list item, a quote) starts its own."},
+    {"rule":"a leading byte order mark is text","input":"\ufeff*a* \ufeff","tree":"Document 0-6 (Paragraph 0-6)","hidden":[[1,2],[3,4]],"styles":{"emphasis":[[1,4]]}}
   ]
 }

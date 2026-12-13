@@ -447,8 +447,8 @@ public enum LiveMarkdown {
   /// The expressions only the rendering reads lines with, compiled once.
   enum LinePatterns {
     /// A list item's mark and its one space with nothing after them.
-    static let emptyItem = NSRegularExpression.fixed(#"^([ \t]*)([-+*]|\d{1,9}[.)]) $"#)
+    static let emptyItem = NSRegularExpression.fixed(#"^([ \t]*)([-+*]|[0-9]{1,9}[.)]) \z"#)
     /// A lone `-`, the start of a bullet more often than a heading's underline.
-    static let typingDash = NSRegularExpression.fixed(#"^[ \t]*-$"#)
+    static let typingDash = NSRegularExpression.fixed(#"^[ \t]*-\z"#)
   }
 }
