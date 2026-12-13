@@ -383,22 +383,23 @@ these differences:
   holding the send back.
 - **The editor** renders Markdown as it is typed and holds chips as above, with these differences: a task box shows as
   its text in the secondary colour rather than drawn; a quote is indented in the secondary colour, a step for each
-  level, with no rule; a thematic break shows its `---` in the secondary colour rather than drawn as a rule; a setext
-  heading's underline line and a fenced code block's fence lines keep their line breaks while hidden; HTML blocks and
-  link reference definitions are read as paragraphs, so text in them is styled as Markdown, a line after an HTML block
-  starts its own block (a list item, a quote), and a link by reference is not drawn as a link; Tab and Shift+Tab move
-  list items only from a hardware keyboard, and outside a list item are the system's own; on a quote line inside a list
-  item (`- b` then `  > c`), Tab and Shift+Tab move the item's lines with the quote's mark staying at the item's text,
-  where the desktop moves the quote's text and leaves the mark where it was; a chip shows a generic document glyph for a
-  file rather than its type icon, and a ring rather than a spinner while its file is on its way. A tap on an image or
-  file chip opens it in the file viewer in a sheet, without raising the keyboard, keyboard focus going back to the field
-  as it closes; there is no shortcut for it. Undo is the system's and works as on the desktop, except that a file
-  removed for good (with VoiceOver's Remove or Cancel, or refused on its way while its chip is in the text) starts the
-  history afresh. Copying and pasting chips works as on the desktop between the app's composers of sessions on the same
-  host of the same device; anywhere else the paste takes the plain text. VoiceOver reads the field's text with each chip
-  by its name, and is told the chip beside the caret as on the desktop; in place of the shortcut, its actions on the
-  field offer **Open** for an image or file chip beside the caret whose file has arrived, and **Remove**, or **Cancel**
-  while its file is on its way.
+  level, with no rule; a thematic break shows its `---` in the secondary colour rather than drawn as a rule; a table's
+  pipes and delimiter row show as typed rather than in the secondary colour; a setext heading's underline line and a
+  fenced code block's fence lines keep their line breaks while hidden; HTML blocks and link reference definitions are
+  read as paragraphs, so text in them is styled as Markdown, a line after an HTML block starts its own block (a list
+  item, a quote), and a link by reference is not drawn as a link; Tab and Shift+Tab move list items only from a hardware
+  keyboard, and outside a list item are the system's own; on a quote line inside a list item (`- b` then `  > c`), Tab
+  and Shift+Tab move the item's lines with the quote's mark staying at the item's text, where the desktop moves the
+  quote's text and leaves the mark where it was; a chip shows a generic document glyph for a file rather than its type
+  icon, and a ring rather than a spinner while its file is on its way. A tap on an image or file chip opens it in the
+  file viewer in a sheet, without raising the keyboard, keyboard focus going back to the field as it closes; there is no
+  shortcut for it. Undo is the system's and works as on the desktop, except that a file removed for good (with
+  VoiceOver's Remove or Cancel, or refused on its way while its chip is in the text) starts the history afresh. Copying
+  and pasting chips works as on the desktop between the app's composers of sessions on the same host of the same device;
+  anywhere else the paste takes the plain text. VoiceOver reads the field's text with each chip by its name, and is told
+  the chip beside the caret as on the desktop; in place of the shortcut, its actions on the field offer **Open** for an
+  image or file chip beside the caret whose file has arrived, and **Remove**, or **Cancel** while its file is on its
+  way.
 - **The @ picker and the skill picker** float above the composer, each list that has rows under its heading, the first
   row marked; a tap picks a row, Return picks the first, and a close button dismisses the picker until the mention is
   typed again.

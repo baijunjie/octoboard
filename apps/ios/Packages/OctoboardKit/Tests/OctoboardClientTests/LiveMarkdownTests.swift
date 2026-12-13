@@ -869,6 +869,17 @@ private func shiftTabbed(_ input: String) -> String? {
     Case(
       rule: "the quote marks of blank lines after indented code at the end are the quote's", input: ">     code\n> ¦",
       check: .newLine(">     code\n>\n> ¦")),
+    // A table's first line with its delimiter row under it is a table, not a task item's text: no box.
+    Case(
+      rule: "a table is a leaf of its own", input: "- [ ] a | b\n  --|--",
+      check: .render(hidden: [], drawn: [.init(range(0, 1), .listMark)], notDrawn: [.task(done: false)])),
+    Case(
+      rule: "a table is a leaf of its own", input: "- [ ] a | b\n  -|",
+      check: .render(hidden: [], drawn: [.init(range(2, 3), .task(done: false))])),
+    // Each cell is read on its own, so no element spans a pipe, even inside backticks; the delimiter row is not read.
+    Case(
+      rule: "a table's cells are styled one by one", input: "a | *b*\n--|--\n*c | d* | `e|f`",
+      check: .render(hidden: ["*", "*"], drawn: [.init(range(4, 3), .emphasis)], notDrawn: [.code])),
     Case(rule: "a table's first row ends a paragraph", input: "- a\nb | c¦\n--|--", check: .newLine(nil)),
     Case(rule: "a table's first row ends a paragraph", input: "> a\nb | c¦\n--|--", check: .newLine(nil)),
     Case(

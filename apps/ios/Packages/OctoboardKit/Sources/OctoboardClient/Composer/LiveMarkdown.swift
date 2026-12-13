@@ -214,8 +214,10 @@ public enum LiveMarkdown {
     }
 
     /// The inline elements of a leaf's text on each of its lines, from `from` to `to`: past the marks of the quotes on
-    /// each line and the whitespace after them.
-    mutating func inlineText(of leaf: Int, from: Int, to: Int) {
+    /// each line and the whitespace after them. In a table (`cells`), each row's cells are read on their own, as the
+    /// desktop's parser reads them (`parseRow`): split at the pipes not escaped, trimmed, and the delimiter row (its
+    /// second line) not read at all.
+    mutating func inlineText(of leaf: Int, from: Int, to: Int, cells: Bool = false) {
       let first = tree.lineIndex(at: from)
       let last = tree.lineIndex(at: to)
       // The leaf's children are in the text's order: its quote marks are met once, line by line.
@@ -233,8 +235,31 @@ public enum LiveMarkdown {
         }
         start = skipBlanks(start, to: NSMaxRange(line))
         let end = min(to, NSMaxRange(line))
-        if start < end { inline(string, NSRange(location: start, length: end - start), &rendering, &marks) }
+        if cells {
+          if index != first + 1 { inlineCells(start, end) }
+        } else if start < end {
+          inline(string, NSRange(location: start, length: end - start), &rendering, &marks)
+        }
       }
+    }
+
+    /// Styles a table row's cells from `from` to `end`, each on its own.
+    mutating func inlineCells(_ from: Int, _ end: Int) {
+      var cell = -1
+      var cellEnd = -1
+      var escaped = false
+      for at in from..<end {
+        let character = string.character(at: at)
+        if character == 0x7C && !escaped {
+          if cell >= 0 { inline(string, NSRange(location: cell, length: cellEnd - cell), &rendering, &marks) }
+          cell = -1
+        } else if escaped || (character != 0x20 && character != 0x09) {
+          if cell < 0 { cell = at }
+          cellEnd = at + 1
+        }
+        escaped = !escaped && character == 0x5C
+      }
+      if cell >= 0 { inline(string, NSRange(location: cell, length: cellEnd - cell), &rendering, &marks) }
     }
 
     mutating func visit(_ node: Int) {
@@ -338,9 +363,12 @@ public enum LiveMarkdown {
       case .rule:
         // Greyed rather than hidden: the editor draws no line in its place.
         rendering.spans.append(Span(NSRange(location: item.from, length: item.to - item.from), .rule))
-      case .paragraph, .table:
-        // A table is drawn as its text, the inline elements of its cells styled.
+      case .paragraph:
         inlineText(of: node, from: item.from, to: item.to)
+      case .table:
+        // Drawn as its text, as on the desktop, with each cell's inline elements styled; its pipes and delimiter row
+        // are left as typed.
+        inlineText(of: node, from: item.from, to: item.to, cells: true)
       case .task:
         if let marker = tree.child(node, .taskMarker) { inlineText(of: node, from: tree[marker].to, to: item.to) }
       default:
