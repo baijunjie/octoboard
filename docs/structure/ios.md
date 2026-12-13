@@ -121,9 +121,12 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   as its last line. That is the error alert and every dialog's failure alert (`Localizer.alertText`, through
   `DialogFailure`'s `.daemon` content), where it comes after the sentence, the guidance the desktop's alert body adds
   (the remedy for a full disk or a denied access, else, under the title "Unexpected error", the guidance to report an
-  Issue with the alert's Report issue button, which opens the Issue page, `Localizer.issueReportURL`, not prefilled as
-  the desktop's is), a hint, a further remedy and the device; and the account switch's failure alert, after its list,
-  each text once (`Localizer.accountSwitchFailureText`). Behind Error details are the panes and forms whose desktop
+  Issue with the alert's Report issue button, which opens the Issue page, `Localizer.issueReportURL`), a hint, a
+  further remedy and the device; and the account switch's failure alert, after its list, each text once
+  (`Localizer.accountSwitchFailureText`). For now the alert counts a failure as unexpected, and adds guidance or a
+  full-disk or denied-access remedy, only for a failure the app has no words for, and Report issue opens the bare
+  Issue page with no description of the failure filled in (transitional, TODO:
+  `docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md`). Behind Error details are the panes and forms whose desktop
   counterpart is a `PaneFailure`, `FailureAlert`, `FailureBody`, `FailureReason` or a retry status mark: a list that
   failed to load (the Files and Git panes through `Localizer.failureDetail(BrowseFailure)`, the processes panel), a
   failed lookup or detection, the models a launch could not list, the handoff dialog's branch check, a configuration

@@ -87,6 +87,8 @@ extension Localizer {
 
   /// Whether the desktop's alert would treat `error` as unexpected: a failure the app has no words for whose system
   /// text names no cause (`SystemFailureCause.other`), which the alert titles "Unexpected error" and asks to report.
+  // TODO(docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md): unexpected only for a failure the app has no words for; the desktop also counts a coded failure
+  // whose remedy records give none.
   func isUnexpected(_ error: DaemonError) -> Bool {
     isUncatalogued(error) && SystemFailureCause(daemon: error) == .other
   }
@@ -97,6 +99,8 @@ extension Localizer {
   /// `issueURL` cannot be opened as a link, naming the address; nil for any other failure, and for an unexpected one
   /// while no address is known.
   func uncataloguedGuidance(_ error: DaemonError, issueURL: String) -> String? {
+    // TODO(docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md): guidance, the full-disk and denied-access remedies included, only for a failure the app has
+    // no words for.
     guard isUncatalogued(error) else { return nil }
     if let key = SystemFailureCause(daemon: error).remedyKey { return shared(key) }
     if Self.reportLink(issueURL) != nil {
@@ -106,9 +110,8 @@ extension Localizer {
   }
 
   /// Where the alert's Report issue button opens the Issue page for `error`: the address `issueURL`, for an unexpected
-  /// failure only (`isUnexpected`); nil for any other, and where the address is no web link. Unlike the desktop's, the
-  /// page is not prefilled with a description of the failure, which takes the desktop's removal of personal
-  /// information first.
+  /// failure only (`isUnexpected`); nil for any other, and where the address is no web link.
+  // TODO(docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md): the bare address, the page not prefilled with a description of the failure.
   func issueReportURL(_ error: DaemonError, issueURL: String) -> URL? {
     isUnexpected(error) ? Self.reportLink(issueURL) : nil
   }
