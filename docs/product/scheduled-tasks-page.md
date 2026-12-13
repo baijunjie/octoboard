@@ -294,8 +294,8 @@ know leaves out the line saying how it ended (see `docs/product/values-a-newer-d
 ## In the iOS app
 
 The iOS app has the page as a sheet over a device, opened from the sidebar's foot, with the tasks as a list, a task's
-header, Settings and Run history on a pushed screen, and a new task's form on a screen of its own. Against a daemon
-that sends them it shows and saves everything above, with these differences:
+header, Settings and Run history on a pushed screen, and a new task's form on a screen of its own. It shows and saves
+everything above, with these differences:
 
 - **The Running mark** is a small spinner after the task's name in the list, read as part of the row's description,
   and a **Running** badge beside the name in the header.

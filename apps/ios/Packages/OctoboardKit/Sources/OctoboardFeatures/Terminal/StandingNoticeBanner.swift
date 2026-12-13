@@ -112,7 +112,7 @@ struct StandingNoticeBanner: View {
           }
         }
       } else if listed {
-        HStack(spacing: 4) {
+        HStack(spacing: 6) {
           mark
           text(summary, lines: 1, notice: newest, words: words)
           details
@@ -120,13 +120,13 @@ struct StandingNoticeBanner: View {
         }
       } else {
         // With no Details the summary wraps over as many lines as it takes: the mark and × keep to its first line,
-        // and the lines keep clear of the border.
+        // whose 44 pt × sets the row's top and, for one line, its height; wrapped lines keep clear of the border below.
         HStack(alignment: .firstTextBaseline, spacing: 6) {
           mark
           text(summary, lines: nil, notice: newest, words: words)
+            .padding(.bottom, 6)
           dismiss
         }
-        .padding(.vertical, 6)
       }
     }
     .padding(.leading, 10)
