@@ -215,8 +215,7 @@ public enum LiveMarkdown {
 
     /// The inline elements of a leaf's text on each of its lines, from `from` to `to`: past the marks of the quotes on
     /// each line and the whitespace after them. In a table (`cells`), each row's cells are read on their own, as the
-    /// desktop's parser reads them (`parseRow`): split at the pipes not escaped, trimmed, and the delimiter row (its
-    /// second line) not read at all.
+    /// desktop's parser splits them (`MarkdownTree.Parser.row`), and the delimiter row (its second line) is not read.
     mutating func inlineText(of leaf: Int, from: Int, to: Int, cells: Bool = false) {
       let first = tree.lineIndex(at: from)
       let last = tree.lineIndex(at: to)
@@ -245,21 +244,11 @@ public enum LiveMarkdown {
 
     /// Styles a table row's cells from `from` to `end`, each on its own.
     mutating func inlineCells(_ from: Int, _ end: Int) {
-      var cell = -1
-      var cellEnd = -1
-      var escaped = false
-      for at in from..<end {
-        let character = string.character(at: at)
-        if character == 0x7C && !escaped {
-          if cell >= 0 { inline(string, NSRange(location: cell, length: cellEnd - cell), &rendering, &marks) }
-          cell = -1
-        } else if escaped || (character != 0x20 && character != 0x09) {
-          if cell < 0 { cell = at }
-          cellEnd = at + 1
-        }
-        escaped = !escaped && character == 0x5C
+      guard from < end else { return }
+      let row = Array(string.substring(with: NSRange(location: from, length: end - from)).utf16)
+      for cell in MarkdownTree.Parser.row(row).cells {
+        inline(string, NSRange(location: from + cell.lowerBound, length: cell.count), &rendering, &marks)
       }
-      if cell >= 0 { inline(string, NSRange(location: cell, length: cellEnd - cell), &rendering, &marks) }
     }
 
     mutating func visit(_ node: Int) {
@@ -367,7 +356,7 @@ public enum LiveMarkdown {
         inlineText(of: node, from: item.from, to: item.to)
       case .table:
         // Drawn as its text, as on the desktop, with each cell's inline elements styled; its pipes and delimiter row
-        // are left as typed.
+        // are left as typed, where the desktop shows them in the secondary colour ("In the iOS app").
         inlineText(of: node, from: item.from, to: item.to, cells: true)
       case .task:
         if let marker = tree.child(node, .taskMarker) { inlineText(of: node, from: tree[marker].to, to: item.to) }
@@ -432,15 +421,28 @@ public enum LiveMarkdown {
       marks.append(Mark(range: tail, scope: found.range))
       taken.append(tail)
     }
+    // Strong, struck and emphasised text are read with each escaped character and each code span masked as
+    // punctuation that delimits nothing: an escaped delimiter is not one, and an element around an escape or a code span
+    // is drawn with it inside, as the desktop's parser reads them. Only an element's own marks must not be taken.
+    let masked = NSMutableString(string: string)
+    for mask in taken {
+      let masking =
+        string.character(at: mask.location) == 0x5C
+        ? NSRange(location: mask.location + 1, length: mask.length - 1) : mask
+      masked.replaceCharacters(in: masking, with: String(repeating: "!", count: masking.length))
+    }
     func delimited(_ expression: NSRegularExpression, _ width: Int, _ style: Style) {
-      each(expression) { found in
+      for found in expression.matches(in: masked as String, range: range) {
+        let open = NSRange(location: found.range.location, length: width)
+        let close = NSRange(location: NSMaxRange(found.range) - width, length: width)
+        guard free(open), free(close) else { continue }
         rendering.spans.append(Span(found.range, style))
-        marks.append(Mark(range: NSRange(location: found.range.location, length: width), scope: found.range))
-        marks.append(
-          Mark(range: NSRange(location: NSMaxRange(found.range) - width, length: width), scope: found.range))
+        marks.append(Mark(range: open, scope: found.range))
+        marks.append(Mark(range: close, scope: found.range))
       }
     }
     delimited(InlinePatterns.strong, 2, .strong)
+    delimited(InlinePatterns.underscoreStrong, 2, .strong)
     delimited(InlinePatterns.strike, 2, .strike)
     delimited(InlinePatterns.starEmphasis, 1, .emphasis)
     delimited(InlinePatterns.underscoreEmphasis, 1, .emphasis)
@@ -461,10 +463,20 @@ public enum LiveMarkdown {
     /// An image, whose source shows as typed: it is matched before a link so its `[alt](url)` is not one.
     static let image = NSRegularExpression.fixed(#"!\[[^\]\n]*\]\([^)\s]*\)"#)
     static let link = NSRegularExpression.fixed(#"\[([^\]\n]+)\]\(([^)\s]*)\)"#)
-    static let strong = NSRegularExpression.fixed(#"(\*\*|__)(?=\S)(.+?)(?<=\S)\1"#)
-    static let strike = NSRegularExpression.fixed(#"~~(?=\S)(.+?)(?<=\S)~~"#)
+    // Strong, struck and emphasised text are read where escaped characters and code spans are masked (`inline`). A
+    // delimiter opens only where it is left-flanking and closes only where it is right-flanking, as in CommonMark: next
+    // to punctuation, it needs whitespace or punctuation on its other side; `_` neither opens nor closes in a word, and
+    // strikethrough takes exactly two tildes.
+    static let strong = NSRegularExpression.fixed(
+      #"(?:(?<![^\s\p{P}\p{S}])\*\*(?=\S)|\*\*(?=[^\s\p{P}\p{S}]))(.+?)(?:(?<=[^\s\p{P}\p{S}])\*\*|(?<=\S)\*\*(?![^\s\p{P}\p{S}]))"#
+    )
+    static let underscoreStrong = NSRegularExpression.fixed(#"(?<![\w_])__(?=\S)(.+?)(?<=\S)__(?![\w_])"#)
+    static let strike = NSRegularExpression.fixed(
+      #"(?<!~)(?:(?<![^\s\p{P}\p{S}])~~(?=\S)|~~(?=[^\s\p{P}\p{S}]))(?!~)(.+?)(?<!~)(?:(?<=[^\s\p{P}\p{S}])~~|(?<=\S)~~(?![^\s\p{P}\p{S}]))(?!~)"#
+    )
     static let starEmphasis = NSRegularExpression.fixed(
-      #"(?<![*\\])\*(?=[^\s*])([^*]+?)(?<=[^\s*\\])\*(?!\*)"#)
+      #"(?<![*\\])(?:(?<![^\s\p{P}\p{S}])\*(?=[^\s*])|\*(?=[^\s\p{P}\p{S}]))([^*]+?)(?:(?<=[^\s\p{P}\p{S}])\*|(?<=[^\s*\\])\*(?![^\s\p{P}\p{S}]))(?!\*)"#
+    )
     static let underscoreEmphasis = NSRegularExpression.fixed(
       #"(?<![\w_\\])_(?=[^\s_])([^_]+?)(?<=[^\s_\\])_(?![\w_])"#)
   }

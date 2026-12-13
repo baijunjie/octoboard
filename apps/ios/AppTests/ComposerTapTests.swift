@@ -5,9 +5,10 @@ import UIKit
 
 @testable import OctoboardFeatures
 
-/// A tap on a line's leading marks (an item's bullet or number, its indentation, a quote's mark) puts the caret at the
-/// start of the line's text ("Lists and quotes continue on a new line" in `docs/product/message-composer.md`): the
-/// composer's text view resolves every point over the marks there, as a tap's position comes from it.
+/// A tap on a line's leading marks (an item's bullet or number, its indentation, a quote's mark, a task's box) puts the
+/// caret at the start of the line's text, as the caret never rests in a line's leading marks ("Markdown as it is typed"
+/// in `docs/product/message-composer.md`): the composer's text view resolves every point over the marks there, as a
+/// tap's position comes from it.
 @MainActor
 @Suite struct ComposerTapTests {
   struct Case: Sendable, CustomTestStringConvertible {
@@ -21,7 +22,6 @@ import UIKit
   }
 
   nonisolated static let cases: [Case] = [
-    Case(text: "- a\n- b c", line: 1, start: 6),
     Case(text: "- a\n- b", line: 1, start: 6),
     Case(text: "1. a\n2. b", line: 1, start: 8),
     Case(text: "- a\n  - b", line: 1, start: 8),
@@ -30,7 +30,8 @@ import UIKit
     Case(text: "- [ ] a\n- [ ] b", line: 1, start: 14),
   ]
 
-  /// The text view as the composer sets it up, laid out with `text`, its leading marks as the editor reads them.
+  /// A text view laid out as the composer's, unstyled (its marks show as typed), with `text` and its leading marks as
+  /// the editor reads them.
   private func view(_ text: String) -> ComposerUITextView {
     let view = ComposerUITextView(frame: CGRect(x: 0, y: 0, width: 320, height: 200))
     view.textContainerInset = .zero
@@ -65,6 +66,20 @@ import UIKit
     // A point over the text itself stays where it is: past the first character, the caret goes past it.
     let past = try #require(view.position(from: textStart, offset: 1))
     #expect(offset(view, at: CGPoint(x: view.caretRect(for: past).minX + 1, y: middle)) == example.start + 1)
+  }
+
+  /// Within a range, a point over the marks goes to the start of the text only when the range reaches it.
+  @Test func withinARangeAPointOverTheMarksStaysInTheRange() throws {
+    let view = view("- a\n- b")
+    let line = try #require(view.position(from: view.beginningOfDocument, offset: 4))
+    let point = CGPoint(x: 1, y: view.caretRect(for: line).midY)
+    func within(_ end: UITextPosition) throws -> Int? {
+      let range = try #require(view.textRange(from: line, to: end))
+      return view.closestPosition(to: point, within: range).map { view.offset(from: view.beginningOfDocument, to: $0) }
+    }
+    #expect(try within(view.endOfDocument) == 6)
+    let mark = try #require(view.position(from: line, offset: 1))
+    #expect(try within(mark) == 4)
   }
 
   @Test func aPointOverAnotherLinesTextIsLeftAlone() throws {

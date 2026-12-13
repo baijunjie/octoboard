@@ -805,9 +805,10 @@ private func shiftTabbed(_ input: String) -> String? {
   }
 }
 
-/// The desktop's block rules (`@lezer/markdown`, which `MarkdownTree` ports) that decide what a line is, each through
-/// the rendering and the keys, with the desktop's results on the same texts as expectations. `¦` marks the caret.
-@Suite struct MarkdownTreeBlockRuleTests {
+/// The desktop's parsing rules (`@lezer/markdown`): the block rules `MarkdownTree` ports, which decide what a line is,
+/// and the inline rules `LiveMarkdown` follows, each through the rendering and the keys, with the desktop's results on
+/// the same texts as expectations. `¦` marks the caret.
+@Suite struct MarkdownDesktopRuleTests {
   struct Case: Sendable, CustomTestStringConvertible {
     enum Check: Sendable {
       /// The rendering without focus: the marks hidden (in the text's order), spans drawn and styles not drawn.
@@ -876,10 +877,41 @@ private func shiftTabbed(_ input: String) -> String? {
     Case(
       rule: "a table is a leaf of its own", input: "- [ ] a | b\n  -|",
       check: .render(hidden: [], drawn: [.init(range(2, 3), .task(done: false))])),
-    // Each cell is read on its own, so no element spans a pipe, even inside backticks; the delimiter row is not read.
+    // Each cell is read on its own, so no element spans a pipe, even inside backticks.
     Case(
       rule: "a table's cells are styled one by one", input: "a | *b*\n--|--\n*c | d* | `e|f`",
       check: .render(hidden: ["*", "*"], drawn: [.init(range(4, 3), .emphasis)], notDrawn: [.code])),
+    // A pipe escaped is the cell's text, so the code span around it holds.
+    Case(
+      rule: "a table's cells are styled one by one", input: "`a \\| b` | c\n--|--",
+      check: .render(hidden: ["`", "`"], drawn: [.init(range(0, 8), .code)])),
+    // An escaped pipe does not split the row: two cells, as many as the delimiter row's, make it a table, which ends
+    // the quote; split there, its three would leave it the quote's lazy line.
+    Case(
+      rule: "a table's cells are styled one by one", input: "> a\n`a \\| b` | c¦\n--|--", check: .newLine(nil)),
+    // An escaped delimiter is text, inside an element as well as outside one, and an element holds the escapes and
+    // code spans inside it.
+    Case(
+      rule: "an escaped delimiter is text", input: "*a \\* b*",
+      check: .render(hidden: ["*", "\\", "*"], drawn: [.init(range(0, 8), .emphasis)])),
+    Case(
+      rule: "an escaped delimiter is text", input: "~~a \\~~ b~~",
+      check: .render(hidden: ["~~", "\\", "~~"], drawn: [.init(range(0, 11), .strike)])),
+    Case(
+      rule: "an escaped delimiter is text", input: "*a \\\\* b*",
+      check: .render(hidden: ["*", "\\", "*"], drawn: [.init(range(0, 6), .emphasis)])),
+    Case(rule: "an escaped delimiter is text", input: "\\*a*", check: .render(hidden: ["\\"], notDrawn: [.emphasis])),
+    Case(
+      rule: "an escaped delimiter is text", input: "*a `b` c*",
+      check: .render(
+        hidden: ["*", "`", "`", "*"], drawn: [.init(range(0, 9), .emphasis), .init(range(3, 3), .code)])),
+    // Next to punctuation, a delimiter opens or closes only with whitespace or punctuation on its other side.
+    Case(rule: "a delimiter must be flanking", input: "a*\"b\"*c", check: .render(hidden: [], notDrawn: [.emphasis])),
+    Case(
+      rule: "a delimiter must be flanking", input: "*\"a\"*",
+      check: .render(hidden: ["*", "*"], drawn: [.init(range(0, 5), .emphasis)])),
+    Case(rule: "a delimiter must be flanking", input: "a**\"b\"**", check: .render(hidden: [], notDrawn: [.strong])),
+    Case(rule: "a delimiter must be flanking", input: "x__a__", check: .render(hidden: [], notDrawn: [.strong])),
     Case(rule: "a table's first row ends a paragraph", input: "- a\nb | c¦\n--|--", check: .newLine(nil)),
     Case(rule: "a table's first row ends a paragraph", input: "> a\nb | c¦\n--|--", check: .newLine(nil)),
     Case(
@@ -890,7 +922,7 @@ private func shiftTabbed(_ input: String) -> String? {
   ]
 
   @Test(arguments: cases)
-  func aLineIsReadAsOnTheDesktop(_ example: Case) {
+  func aTextIsReadAsOnTheDesktop(_ example: Case) {
     switch example.check {
     case .render(let hidden, let drawn, let notDrawn):
       let rendering = LiveMarkdown.render(example.input, selection: nil)

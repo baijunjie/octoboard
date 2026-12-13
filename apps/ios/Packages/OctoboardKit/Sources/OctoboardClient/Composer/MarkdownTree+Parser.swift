@@ -270,7 +270,7 @@ extension MarkdownTree {
       guard table == .none, Self.hasPipe(text[basePos...]), index + 1 < lines.count else { return false }
       let following = Array((string.substring(with: lines[index + 1]) as String).utf16)
       return Self.isDelimiterRow(following)
-        && Self.cells(text[basePos...]) == Self.cells(following[min(basePos, following.count)...])
+        && Self.row(text[basePos...]).count == Self.row(following[min(basePos, following.count)...]).count
     }
 
     // MARK: Tables
@@ -286,23 +286,35 @@ extension MarkdownTree {
       return false
     }
 
-    /// How many cells a table's row has (`parseRow`).
-    static func cells(_ text: ArraySlice<UInt16>) -> Int {
+    /// A table row's cells, as the desktop's parser splits them (`parseRow`): at the pipes not escaped. `count` is how
+    /// many the row has, empty ones included, which a table's rows match on; `cells` the range of each one that is not
+    /// empty, without the whitespace around it, which the editor styles on its own.
+    static func row<Row: Collection<UInt16>>(_ text: Row) -> (count: Int, cells: [Range<Row.Index>]) {
       var count = 0
       var first = true
-      var inCell = false
       var escaped = false
-      for character in text {
+      var cells: [Range<Row.Index>] = []
+      var cell: Range<Row.Index>?
+      var at = text.startIndex
+      while at != text.endIndex {
+        let character = text[at]
+        let next = text.index(after: at)
         if character == 124 && !escaped {
-          if !first || inCell { count += 1 }
+          if !first || cell != nil { count += 1 }
           first = false
-          inCell = false
+          if let cell { cells.append(cell) }
+          cell = nil
         } else if escaped || (character != 32 && character != 9) {
-          inCell = true
+          cell = (cell?.lowerBound ?? at)..<next
         }
         escaped = !escaped && character == 92
+        at = next
       }
-      return inCell ? count + 1 : count
+      if let cell {
+        count += 1
+        cells.append(cell)
+      }
+      return (count, cells)
     }
 
     static let delimiterRow = NSRegularExpression.fixed(#"^(?:\s*>)*(?:\s*\|)?(\s*:?-+:?\s*\|)+(\s*:?-+:?\s*)?$"#)
@@ -393,7 +405,7 @@ extension MarkdownTree {
         if table == .undecided {
           table =
             (next == 45 || next == 58 || next == 124) && Self.isDelimiterRow(text[pos...])
-              && Self.cells(text[pos...]) == cells ? .rows : .no
+              && Self.row(text[pos...]).count == cells ? .rows : .no
         }
         if depth >= stack.count, let end = setextUnderline() {
           adopt(markers, into: node)
@@ -505,7 +517,7 @@ extension MarkdownTree {
       let node = addNode(isTask ? .task : .paragraph, lineStart + pos, lineEnd, parent: stack.last!.node)
       if isTask { addNode(.taskMarker, lineStart + pos, lineStart + pos + 3, parent: node) }
       let content = text[pos...]
-      leaf = .paragraph(node: node, table: Self.hasPipe(content) ? .undecided : .none, cells: Self.cells(content))
+      leaf = .paragraph(node: node, table: Self.hasPipe(content) ? .undecided : .none, cells: Self.row(content).count)
     }
   }
 }
