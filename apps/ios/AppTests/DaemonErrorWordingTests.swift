@@ -421,7 +421,7 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
     #expect(english.failureDetail(BrowseFailure.unreadable) == nil)
   }
 
-  @Test func theAccountSwitchAlertSaysEachReasonAndEachSessionsEnglishTextUnderItsName() {
+  @Test func theAccountSwitchAlertSaysEachReasonAndEachSessionsRawTextUnderItsName() {
     let failures = [
       AccountSwitching.Failure(
         session: "s1", title: "One", error: .daemon(DaemonError(code: "a_future_code", message: "First words."))),
@@ -433,31 +433,39 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
       AccountSwitching.Failure(
         session: "s4", title: "Four", error: .daemon(DaemonError(code: "another_code", message: "First words."))),
       AccountSwitching.Failure(session: "s5", title: "Five", error: .connectionLost),
+      AccountSwitching.Failure(
+        session: "s6", title: "Six",
+        error: .daemon(
+          DaemonError(
+            code: "permission_denied", params: ["path": "/srv/a", "detail": "EACCES: denied"], message: "x"))),
     ]
     let issueURL = "https://example.com/issues/new"
     let paragraphs = english.accountSwitchFailureText(failures, account: "Work", issueURL: issueURL)
       .components(separatedBy: "\n\n")
-    let lines = paragraphs[0].components(separatedBy: "\n")
-    #expect(lines.count == 6)
-    #expect(plain(lines[0]).contains("Work"))
-    // An unexpected failure says so alone; a cause the system's text names is its summary.
-    #expect(plain(lines[1]).contains("One") && lines[1].contains("Failed unexpectedly."))
-    #expect(lines[2].contains(english.shared("dialog.switchAccount.stopReason")))
-    #expect(lines[3].contains("The disk is full."))
-    #expect(lines[4].contains("Failed unexpectedly."))
-    #expect(lines[5].contains(english.shared("connection.error.connectionClosed")))
-    #expect(!paragraphs[0].contains("First words."))
-    // That they stay on their account, the guidance to report, as one of them is unexpected, then each session's raw
-    // text under its name.
+    // The count and the account, that they stay on their account, then the sessions, as the desktop's alert orders them.
+    #expect(plain(paragraphs[0]).contains("Work"))
     #expect(paragraphs[1] == "They stay on their current account.")
-    #expect(paragraphs[2] == english.reportGuidance(issueURL: issueURL))
+    let lines = paragraphs[2].components(separatedBy: "\n")
+    #expect(lines.count == 6)
+    // An unexpected failure says so alone; any other says its summary, without the text its details hold.
+    #expect(plain(lines[0]).contains("One") && lines[0].contains("Failed unexpectedly."))
+    #expect(lines[1].contains(english.shared("dialog.switchAccount.stopReason")))
+    #expect(lines[2].contains("The disk is full."))
+    #expect(lines[3].contains("Failed unexpectedly."))
+    #expect(lines[4].contains(english.shared("connection.error.connectionClosed")))
+    #expect(plain(lines[5]).contains("The app is not allowed to read /srv/a."))
+    #expect(!lines[5].contains("EACCES"))
+    #expect(!paragraphs[2].contains("First words."))
+    // The guidance to report, as one of them is unexpected, then each session's raw text under its name.
+    #expect(paragraphs[3] == english.reportGuidance(issueURL: issueURL))
     #expect(
-      Array(paragraphs[3...]) == [
+      Array(paragraphs[4...]) == [
         "One\nFirst words.", "Three\nNo space left on device (os error 28)", "Four\nFirst words.",
+        "Six\nEACCES: denied",
       ])
     // The alert offers Report issue from the failures it says.
     let alert = DialogFailure(title: "t", content: .accountSwitch(failures, account: "Work"))
-    #expect(alert.errors.count == 4)
+    #expect(alert.errors.count == 5)
     #expect(english.issueReportURL(alert.errors, issueURL: issueURL) != nil)
     // With none unexpected, no guidance and no Report issue.
     let expected = DialogFailure(title: "t", content: .accountSwitch([failures[1], failures[2]], account: "Work"))

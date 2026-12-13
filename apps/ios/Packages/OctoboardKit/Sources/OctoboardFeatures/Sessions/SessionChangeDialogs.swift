@@ -515,14 +515,14 @@ extension Localizer {
     let lines = failures.map { failure in
       app("accountSwitch.failedLine", isolated(failure.title), accountSwitchReason(failure.error))
     }
-    let list = ([shared("dialog.switchAccount.failed", lines.count, isolated(account))] + lines)
-      .joined(separator: "\n")
+    let header = shared("dialog.switchAccount.failed", lines.count, isolated(account))
     let intro = shared("dialog.switchAccount.failedIntro", lines.count)
     let guidance = errors.contains(where: isUnexpected) ? reportGuidance(issueURL: issueURL) : nil
     let details = failures.compactMap { failure in
       failure.error.daemonError.flatMap { rawFailureText($0) }.map { failure.title + "\n" + $0 }
     }
-    return ([list, intro, guidance].compactMap { $0 } + details).joined(separator: "\n\n")
+    return ([header, intro, lines.joined(separator: "\n"), guidance].compactMap { $0 } + details)
+      .joined(separator: "\n\n")
   }
 
   /// A failed session's short reason in the account switch's alert.
