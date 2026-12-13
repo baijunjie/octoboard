@@ -120,13 +120,7 @@ struct ProcessesOverviewScreen: View {
       }
       Text(verbatim: text).font(.subheadline)
       // The daemon's own text, which the app has no words for, stays behind a disclosure as a failure's details do.
-      if let detail {
-        DisclosureGroup {
-          FailureDetailLine(detail)
-        } label: {
-          Text(verbatim: l.shared("error.diagnostics")).font(.caption)
-        }
-      }
+      FailureDetails(detail)
     }
   }
 

@@ -70,3 +70,8 @@ public struct ImportProgress: Equatable, Sendable {
     (states.values.filter(Self.isSettled).count, states.count)
   }
 }
+
+extension ControlOutput.ImportFailure {
+  /// The failure as a daemon failure, worded as one.
+  public var daemonError: DaemonError { DaemonError(code: code, params: params, message: message) }
+}

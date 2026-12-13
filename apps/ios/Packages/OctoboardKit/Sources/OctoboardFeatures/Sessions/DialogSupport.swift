@@ -13,6 +13,9 @@ struct DialogFailure: Identifiable, Equatable {
     /// app has no words for takes, then `extra` (a further remedy), then, last, the daemon's English text its words
     /// leave out.
     case daemon(DaemonError, extra: [String])
+    /// The sessions a batch could not switch to `account`, said together (`Localizer.accountSwitchFailureText`), with
+    /// the guidance to report and Report issue where one of the failures is unexpected.
+    case accountSwitch([AccountSwitching.Failure], account: String)
   }
 
   let id = UUID()
@@ -29,15 +32,28 @@ struct DialogFailure: Identifiable, Equatable {
     self.content = .daemon(error, extra: extra)
   }
 
-  /// The daemon failure the alert says, if it says one.
-  var error: DaemonError? {
-    guard case .daemon(let error, _) = content else { return nil }
-    return error
+  init(title: String, content: Content) {
+    self.title = title
+    self.content = content
+  }
+
+  /// The daemon failures the alert says, for whether it offers Report issue.
+  var errors: [DaemonError] {
+    switch content {
+    case .text: []
+    case .daemon(let error, _): [error]
+    case .accountSwitch(let failures, _):
+      failures.compactMap { failure in
+        guard case .daemon(let error) = failure.error else { return nil }
+        return error
+      }
+    }
   }
 }
 
 extension View {
-  /// Shows `failure` in an alert with its title, acknowledged by one button.
+  /// Shows `failure` in an alert with its title, acknowledged by its own button, with Report issue before it for an
+  /// unexpected failure.
   func dialogFailure(_ failure: Binding<DialogFailure?>) -> some View {
     modifier(DialogFailureAlert(failure: failure))
   }
@@ -56,7 +72,7 @@ private struct DialogFailureAlert: ViewModifier {
       presenting: failure
     ) { shown in
       // An unexpected failure is reported from here, as the desktop's alert offers it.
-      if let error = shown.error, let url = l.issueReportURL(error, issueURL: info.issueURL) {
+      if let url = l.issueReportURL(shown.errors, issueURL: info.issueURL) {
         Button {
           openURL(url)
         } label: {
@@ -71,6 +87,8 @@ private struct DialogFailureAlert: ViewModifier {
       switch shown.content {
       case .text(let message): Text(verbatim: message)
       case .daemon(let error, let extra): Text(verbatim: l.alertText(error, issueURL: info.issueURL, adding: extra))
+      case .accountSwitch(let failures, let account):
+        Text(verbatim: l.accountSwitchFailureText(failures, account: account, issueURL: info.issueURL))
       }
     }
   }

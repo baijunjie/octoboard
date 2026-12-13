@@ -29,7 +29,8 @@ extension Localizer {
   }
 }
 
-/// A failure shown in place of what could not be loaded: its heading, the reason and Try again.
+/// A failure shown in place of what could not be loaded: its heading, the reason with the daemon's text it leaves out
+/// behind Error details (`Localizer.failureDetail`), and Try again.
 struct FailureView: View {
   var title: String
   var failure: BrowseFailure?
@@ -46,7 +47,7 @@ struct FailureView: View {
     } description: {
       if let failure {
         Text(verbatim: l.failureText(failure))
-        FailureDetails(l.failureDetail(failure))
+        FailureDetails(l.failureDetail(failure))?.inUnavailableView()
       }
     } actions: {
       if let retry {

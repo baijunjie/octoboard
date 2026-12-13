@@ -137,11 +137,7 @@ private struct ItemRow: View {
         Spacer()
         ItemState(state: state)
       }
-      if case .failed(let failure) = state {
-        let error = DaemonError(code: failure.code, params: failure.params, message: failure.message)
-        Text(verbatim: l.message(error)).font(.footnote).foregroundStyle(.red)
-        FailureDetails(l.unwordedText(error))?.font(.footnote)
-      }
+      if case .failed(let failure) = state { ImportFailureReason(failure: failure) }
       if case .notAttempted = state {
         Text(verbatim: l.shared("configuration.import.result.detail.consoleFailed")).font(.footnote)
           .foregroundStyle(.secondary)
@@ -249,6 +245,8 @@ struct ImportResultView: View {
 
   private func consoleSection(_ console: ControlOutput.ImportedConsole) -> some View {
     Section {
+      // The console's own failure is the section's first row, a control of its own, not part of its header.
+      if let error = console.error { ImportFailureReason(failure: error) }
       ForEach(console.projects.indices, id: \.self) { index in
         let project = console.projects[index]
         VStack(alignment: .leading, spacing: 2) {
@@ -260,7 +258,7 @@ struct ImportResultView: View {
           if project.status == .created, let via = project.via, let key = Self.viaKey(via) {
             Text(verbatim: l.shared(key)).font(.footnote).foregroundStyle(.secondary)
           }
-          if let error = project.error { failureText(error) }
+          if let error = project.error { ImportFailureReason(failure: error) }
           if project.status == .notAttempted {
             Text(verbatim: l.shared("configuration.import.result.detail.consoleFailed")).font(.footnote)
               .foregroundStyle(.secondary)
@@ -279,7 +277,6 @@ struct ImportResultView: View {
           )
           .font(.footnote)
         }
-        if let error = console.error { failureText(error) }
         FallbackNotes(fallbacks: console.accountFallbacks, providers: client.store.providers)
       }
     }
@@ -330,7 +327,7 @@ struct ImportResultView: View {
             Spacer()
             Text(verbatim: outcome(account.status)).font(.footnote).foregroundStyle(.secondary)
           }
-          if let error = account.error { failureText(error) }
+          if let error = account.error { ImportFailureReason(failure: error) }
         }
       }
     } header: {
@@ -389,7 +386,7 @@ struct ImportResultView: View {
               Spacer()
               Text(verbatim: connectorOutcome(connector.status)).font(.footnote).foregroundStyle(.secondary)
             }
-            if connector.status == .failed, let error = connector.error { failureText(error) }
+            if connector.status == .failed, let error = connector.error { ImportFailureReason(failure: error) }
           }
         }
       } header: {
@@ -466,10 +463,9 @@ struct ImportResultView: View {
         Text(verbatim: l.shared("\(key).conflict.remedy", l.shared("settings.title"))).font(.footnote)
           .foregroundStyle(.secondary)
       } else {
-        Text(
-          verbatim: l.shared(
-            "\(key).failed", l.message(DaemonError(code: error.code, params: error.params, message: error.message)))
-        ).font(.footnote)
+        // The desktop's alert for a failed write keeps the daemon's text behind its details.
+        Text(verbatim: l.shared("\(key).failed", l.message(error.daemonError))).font(.footnote)
+        FailureDetails(l.unwordedText(error.daemonError))
       }
     } header: {
       Label {
@@ -481,14 +477,18 @@ struct ImportResultView: View {
     }
   }
 
-  /// Why an item was not imported, and the daemon's text its words leave out behind Error details, as the desktop's
-  /// `FailureReason` shows it.
-  private func failureText(_ error: ControlOutput.ImportFailure) -> some View {
-    let failure = DaemonError(code: error.code, params: error.params, message: error.message)
-    return VStack(alignment: .leading, spacing: 2) {
-      Text(verbatim: l.message(failure)).foregroundStyle(.red)
-      FailureDetails(l.unwordedText(failure))
+}
+
+/// Why an item was not imported, and the daemon's text its words leave out behind Error details, as the desktop's
+/// `FailureReason` shows it.
+private struct ImportFailureReason: View {
+  let failure: ControlOutput.ImportFailure
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(verbatim: l.message(failure.daemonError)).font(.footnote).foregroundStyle(.red)
+      FailureDetails(l.unwordedText(failure.daemonError))
     }
-    .font(.footnote)
   }
 }

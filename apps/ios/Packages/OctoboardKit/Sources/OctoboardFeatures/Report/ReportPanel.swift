@@ -74,7 +74,7 @@ private struct ReportPanelContent: View {
       }
     } description: {
       Text(verbatim: l.failureSentence(error))
-      FailureDetails(l.failureDetail(error))
+      FailureDetails(l.failureDetail(error))?.inUnavailableView()
     } actions: {
       Button(l.shared("error.tryAgain")) { Task { await model.retry() } }
         .disabled(model.retrying)

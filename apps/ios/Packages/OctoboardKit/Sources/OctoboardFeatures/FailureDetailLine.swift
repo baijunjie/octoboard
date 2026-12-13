@@ -16,6 +16,7 @@ struct FailureDetailLine: View {
     Text(verbatim: text)
       .font(.footnote.monospaced())
       .foregroundStyle(.secondary)
+      .multilineTextAlignment(.leading)
       .textSelection(.enabled)
       .frame(maxWidth: .infinity, alignment: .leading)
       .environment(\.layoutDirection, .leftToRight)
@@ -24,8 +25,13 @@ struct FailureDetailLine: View {
 
 /// A failure's text not written for the reader behind Error details, as the desktop keeps it behind Details on a pane
 /// or a form (`docs/conventions/ui-standard.md`, "Alerts and marks"): a disclosure labelled Error details holding the
-/// `FailureDetailLine`. None where there is no such text.
+/// `FailureDetailLine`, at one text size wherever it is shown, its toggle a full touch target. None where there is no
+/// such text.
 struct FailureDetails: View {
+  /// The widest it is laid out in a `ContentUnavailableView`, whose centred lines would otherwise run the screen's
+  /// width.
+  static let unavailableWidth: CGFloat = 360
+
   let text: String
   @Environment(\.localizer) private var l
 
@@ -39,6 +45,14 @@ struct FailureDetails: View {
       FailureDetailLine(text)
     } label: {
       Text(verbatim: l.shared("error.diagnostics"))
+        .frame(minHeight: touchTargetSide, alignment: .leading)
+        .contentShape(Rectangle())
     }
+    .font(.footnote)
+  }
+
+  /// Laid out in a `ContentUnavailableView`, no wider than `unavailableWidth`.
+  func inUnavailableView() -> some View {
+    frame(maxWidth: Self.unavailableWidth)
   }
 }

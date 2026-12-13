@@ -175,9 +175,7 @@ private struct McpInventoryContent: View {
         Footnote(text: l.shared("settings.accounts.mcp.unavailable.\(reason).summary", l.isolated(agentName)))
       }
       Footnote(text: l.shared("settings.accounts.mcp.unavailable.\(reason).remedy", l.isolated(agentName)))
-      if let detail = unavailable.detail, !detail.isEmpty {
-        Text(verbatim: detail).font(.caption.monospaced()).foregroundStyle(.secondary)
-      }
+      FailureDetails(unavailable.detail.flatMap { $0.isEmpty ? nil : $0 })
       Button(l.shared("error.tryAgain")) { model.refresh() }.disabled(model.reading)
     }
   }
@@ -270,9 +268,7 @@ private struct ServerRow: View {
         Footnote(text: l.shared("settings.accounts.mcp.fromPlugins", l.isolated(plugin), 1))
       }
       if let tools = server.toolCount { Footnote(text: l.shared("settings.accounts.mcp.toolCount", tools)) }
-      if server.runtime == .failed, let message = server.runtimeMessage, !message.isEmpty {
-        Text(verbatim: message).font(.caption.monospaced()).foregroundStyle(.secondary)
-      }
+      if server.runtime == .failed { FailureDetails(server.runtimeMessage.flatMap { $0.isEmpty ? nil : $0 }) }
       if waiting {
         HStack(spacing: 8) {
           ProgressView().controlSize(.small)

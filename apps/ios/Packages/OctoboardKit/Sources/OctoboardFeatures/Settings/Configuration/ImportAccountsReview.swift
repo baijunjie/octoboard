@@ -208,7 +208,7 @@ private struct AccountReviewRow: View {
           ? l.shared("configuration.import.accounts.status.leftOut")
           : l.shared("configuration.import.accounts.status.remedy"))
       FailureDetails(
-        account.error.flatMap { l.unwordedText(DaemonError(code: $0.code, params: $0.params, message: $0.message)) })
+        account.error.flatMap { l.unwordedText($0.daemonError) })
     }
     .font(.footnote)
   }
@@ -223,7 +223,7 @@ private struct AccountReviewRow: View {
     guard let error = account.error else { return l.shared("configuration.import.accounts.status.invalid") }
     return l.shared(
       "configuration.import.accounts.status.invalidReason",
-      l.message(DaemonError(code: error.code, params: error.params, message: error.message)))
+      l.message(error.daemonError))
   }
 
   private var choice: Binding<AccountRow.Choice> {

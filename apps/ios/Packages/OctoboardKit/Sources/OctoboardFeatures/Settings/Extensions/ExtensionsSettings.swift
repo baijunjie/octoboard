@@ -304,9 +304,10 @@ struct ReadStatus: View {
             Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red).accessibilityHidden(true)
           }
           Footnote(text: l.failureSentence(failure))
-          FailureDetails(l.failureDetail(failure))
         }
         .accessibilityElement(children: .combine)
+        // A control of its own, outside the combined title and sentence.
+        FailureDetails(l.failureDetail(failure))
         Button(action: retry) {
           Text(verbatim: l.shared("error.tryAgain")).pendingLabel(retrying)
         }

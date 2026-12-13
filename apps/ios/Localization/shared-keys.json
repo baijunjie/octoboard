@@ -384,6 +384,7 @@
     "dialog.switchAccount.scopeLabel",
     "dialog.switchAccount.scopeSession",
     "dialog.switchAccount.stopReason",
+    "dialog.switchAccount.unexpectedReason",
     "dialog.switchAccount.subject",
     "dialog.switchAccount.title",
     "quota.duration.days",

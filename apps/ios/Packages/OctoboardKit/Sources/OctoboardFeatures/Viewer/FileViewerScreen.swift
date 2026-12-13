@@ -195,7 +195,7 @@ struct FileViewerScreen: View {
         VStack(spacing: 8) {
           Text(verbatim: failureText(failure))
           // The system's own text stays behind a disclosure, as the failure sheet keeps it.
-          FailureDetails(failureDetail(failure))?.frame(maxWidth: 360)
+          FailureDetails(failureDetail(failure))?.inUnavailableView()
         }
       }
     case .file(let body, _):

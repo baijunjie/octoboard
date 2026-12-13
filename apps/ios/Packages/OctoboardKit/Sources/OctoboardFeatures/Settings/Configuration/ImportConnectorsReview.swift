@@ -58,9 +58,8 @@ struct ImportConnectorsReview: View {
       row(connector)
       if connector.status == .invalid {
         FailureDetails(
-          connector.error.flatMap { l.unwordedText(DaemonError(code: $0.code, params: $0.params, message: $0.message)) }
-        )?
-        .font(.footnote)
+          connector.error.flatMap { l.unwordedText($0.daemonError) }
+        )
       }
     }
   }
@@ -69,6 +68,6 @@ struct ImportConnectorsReview: View {
     guard let error = connector.error else { return l.shared("configuration.import.connectors.status.invalid") }
     return l.shared(
       "configuration.import.connectors.status.invalidReason",
-      l.message(DaemonError(code: error.code, params: error.params, message: error.message)))
+      l.message(error.daemonError))
   }
 }

@@ -150,8 +150,6 @@ struct ErrorAlert: ViewModifier {
           Text(verbatim: l.shared(remedy == .addAgent ? "agents.addAction" : "sidebar.session.manageAccounts"))
         }
       }
-      // Content the failure hands back (a dropped queued message) is copied from here, since an alert's text cannot be
-      // selected.
       // An unexpected failure is reported from here, as the desktop's alert offers it.
       if let error = current?.error, let url = l.issueReportURL(error, issueURL: info.issueURL) {
         Button {
@@ -160,6 +158,8 @@ struct ErrorAlert: ViewModifier {
           Text(verbatim: l.shared("error.issue.report"))
         }
       }
+      // Content the failure hands back (a dropped queued message) is copied from here, since an alert's text cannot be
+      // selected.
       if let content = current?.content {
         Button {
           copyToPasteboard(content)

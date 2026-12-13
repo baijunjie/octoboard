@@ -390,7 +390,7 @@ struct ProjectDialog: View {
         Text(verbatim: l.message(error)).font(.footnote)
       }
       .foregroundStyle(.red)
-      FailureDetails(l.unwordedText(error))?.font(.footnote)
+      FailureDetails(l.unwordedText(error))
     }
   }
 

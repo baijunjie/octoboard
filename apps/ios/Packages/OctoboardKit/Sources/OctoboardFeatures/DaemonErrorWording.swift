@@ -87,37 +87,49 @@ extension Localizer {
 
   /// Whether the desktop's alert would treat `error` as unexpected: a failure the app has no words for whose system
   /// text names no cause (`SystemFailureCause.other`), which the alert titles "Unexpected error" and asks to report.
-  // TODO(docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md): unexpected only for a failure the app has no words for; the desktop also counts a coded failure
-  // whose remedy records give none.
+  // TODO(docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md):
+  // unexpected only for a failure the app has no words for; the desktop also counts a coded failure whose remedy
+  // records give none.
   func isUnexpected(_ error: DaemonError) -> Bool {
     isUncatalogued(error) && SystemFailureCause(daemon: error) == .other
   }
 
   /// The line an alert adds after the sentence of a failure the app has no words for, as the desktop's alert body
   /// does (`ErrorAlertBody`): the remedy for the cause its system text names (`SystemFailureCause.remedyKey`), else the
-  /// guidance to report it as an Issue, pointing at the alert's Report issue button (`issueReportURL`), or, where
-  /// `issueURL` cannot be opened as a link, naming the address; nil for any other failure, and for an unexpected one
-  /// while no address is known.
+  /// guidance to report it (`reportGuidance`); nil for any other failure.
+  // TODO(docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md):
+  // guidance, the full-disk and denied-access remedies included, only for a failure the app has no words for.
   func uncataloguedGuidance(_ error: DaemonError, issueURL: String) -> String? {
-    // TODO(docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md): guidance, the full-disk and denied-access remedies included, only for a failure the app has
-    // no words for.
     guard isUncatalogued(error) else { return nil }
     if let key = SystemFailureCause(daemon: error).remedyKey { return shared(key) }
+    return reportGuidance(issueURL: issueURL)
+  }
+
+  /// The guidance to report an unexpected failure as an Issue: pointing at the alert's Report issue button
+  /// (`issueReportURL`), or, where `issueURL` cannot be opened as a link, naming the address; nil while no address is
+  /// known.
+  func reportGuidance(issueURL: String) -> String? {
     if Self.reportLink(issueURL) != nil {
       return shared("error.unexpected.prefilledReportGuidance", named: ["report": shared("error.issue.report")])
     }
     return issueURL.isEmpty ? nil : shared("error.unexpected.manualReportGuidance", isolated(issueURL))
   }
 
-  /// Where the alert's Report issue button opens the Issue page for `error`: the address `issueURL`, for an unexpected
-  /// failure only (`isUnexpected`); nil for any other, and where the address is no web link.
-  // TODO(docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md): the bare address, the page not prefilled with a description of the failure.
+  /// Where the alert's Report issue button opens the Issue page for `errors`, the failures an alert says: the address
+  /// `issueURL`, where one of them is unexpected (`isUnexpected`); nil otherwise, and where the address is no web link.
+  // TODO(docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md):
+  // the bare address, the page not prefilled with a description of the failures.
+  func issueReportURL(_ errors: [DaemonError], issueURL: String) -> URL? {
+    errors.contains(where: isUnexpected) ? Self.reportLink(issueURL) : nil
+  }
+
+  /// `issueReportURL` for an alert saying one failure.
   func issueReportURL(_ error: DaemonError, issueURL: String) -> URL? {
-    isUnexpected(error) ? Self.reportLink(issueURL) : nil
+    issueReportURL([error], issueURL: issueURL)
   }
 
   /// `address` as a link that can be opened: an http or https URL with a host.
-  private static func reportLink(_ address: String) -> URL? {
+  static func reportLink(_ address: String) -> URL? {
     guard let url = URL(string: address), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
       url.host?.isEmpty == false
     else { return nil }

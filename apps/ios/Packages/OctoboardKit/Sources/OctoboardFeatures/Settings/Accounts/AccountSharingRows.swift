@@ -71,12 +71,10 @@ struct AccountSharingRows: View {
       }
       if failure != nil { Footnote(text: l.shared("settings.accounts.sharing.failedSummary")) }
       Footnote(text: l.shared(guidance))
-      if let detail = failure?.detail, !detail.isEmpty {
-        Text(verbatim: detail).font(.caption.monospaced()).foregroundStyle(.secondary)
-          .environment(\.layoutDirection, .leftToRight)
-      }
     }
     .accessibilityElement(children: .combine)
+    // What the daemon said, behind Error details as the desktop keeps it, a control of its own outside the combined text.
+    FailureDetails((failure?.detail).flatMap { $0.isEmpty ? nil : $0 })
   }
 
   /// What turning sharing on and off does, behind the label's help on the desktop.

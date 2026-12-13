@@ -133,7 +133,7 @@ struct MemoryScreen: View {
         Label(l.shared("memory.loadFailed.title"), systemImage: "exclamationmark.triangle")
       } description: {
         Text(verbatim: model.failure.map { l.message($0) } ?? l.shared("connection.disconnected"))
-        FailureDetails(model.failure.flatMap { l.unwordedText($0) })
+        FailureDetails(model.failure.flatMap { l.unwordedText($0) })?.inUnavailableView()
       } actions: {
         Button(l.shared("error.tryAgain")) { Task { await model.list(client) } }
       }

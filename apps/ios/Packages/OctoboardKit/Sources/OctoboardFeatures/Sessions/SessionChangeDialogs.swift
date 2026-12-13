@@ -61,8 +61,8 @@ struct HandoffDialogView: View {
   private enum Inspection {
     case pending
     case found(Int)
-    /// The check failed; the daemon's refusal where it gave one.
-    case failed(DaemonError?)
+    /// The check failed, and why where a request's failure says it.
+    case failed(RequestError?)
   }
 
   @State private var picks = LaunchPicks()
@@ -194,8 +194,8 @@ struct HandoffDialogView: View {
         // Why, as the desktop's retry mark's popover says it: the failure's sentence, its text behind Error details.
         if let error {
           VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: l.message(error)).font(.footnote).foregroundStyle(.secondary)
-            FailureDetails(l.unwordedText(error))?.font(.footnote)
+            Text(verbatim: l.failureSentence(error)).font(.footnote).foregroundStyle(.secondary)
+            FailureDetails(l.failureDetail(error))
           }
         }
       } else if nothingMoves(moves) {
@@ -226,12 +226,9 @@ struct HandoffDialogView: View {
       } else {
         inspection = .failed(nil)
       }
-    } catch .daemon(let error) {
-      guard !Task.isCancelled else { return }
-      inspection = .failed(error)
     } catch {
       guard !Task.isCancelled else { return }
-      inspection = .failed(nil)
+      inspection = .failed(error)
     }
   }
 
@@ -499,7 +496,7 @@ struct SwitchAccountDialogView: View {
       } else {
         failure = DialogFailure(
           title: l.shared("dialog.switchAccount.failedTitle"),
-          message: l.accountSwitchFailureText(outcome.failures, account: target.name))
+          content: .accountSwitch(outcome.failures, account: target.name))
         closeOnAcknowledge = true
       }
     }
@@ -508,21 +505,32 @@ struct SwitchAccountDialogView: View {
 
 extension Localizer {
   /// What the alert says of sessions that could not be switched to `account`, as the desktop's alert has it: the count
-  /// and the account, then each session with its reason (the remedy the app gives a known cause, else the failure's
-  /// sentence), then, last, the daemon's English text of the reasons the app has no words for, each once and in order
-  /// (as `ErrorAlertBody` dedupes the details), on lines of their own.
-  func accountSwitchFailureText(_ failures: [AccountSwitching.Failure], account: String) -> String {
+  /// and the account, then each session with its reason (the switch's own reason for a session that did not stop or
+  /// come back up, "Failed unexpectedly." for an unexpected failure, else the failure's sentence), then the guidance to
+  /// report where one of them is unexpected (`reportGuidance`), then, last, each session's English text its reason
+  /// leaves out, under the session's name, as the desktop's alert keeps it in its details.
+  func accountSwitchFailureText(_ failures: [AccountSwitching.Failure], account: String, issueURL: String) -> String {
+    let errors = failures.compactMap { failure -> DaemonError? in
+      guard case .daemon(let error) = failure.error else { return nil }
+      return error
+    }
     let lines = failures.map { failure in
-      let reason = AccountSwitching.failureReasonKey(failure.error).map { shared($0) } ?? failureSentence(failure.error)
-      return app("accountSwitch.failedLine", isolated(failure.title), reason)
+      app("accountSwitch.failedLine", isolated(failure.title), accountSwitchReason(failure.error))
     }
     let list = ([shared("dialog.switchAccount.failed", lines.count, isolated(account))] + lines)
       .joined(separator: "\n")
-    var details: [String] = []
-    for detail in failures.compactMap({ failureDetail($0.error) }) where !details.contains(detail) {
-      details.append(detail)
+    let guidance = errors.contains(where: isUnexpected) ? reportGuidance(issueURL: issueURL) : nil
+    let details = failures.compactMap { failure in failureDetail(failure.error).map { failure.title + "\n" + $0 } }
+    return ([list, guidance].compactMap { $0 } + details).joined(separator: "\n\n")
+  }
+
+  /// A failed session's short reason in the account switch's alert.
+  private func accountSwitchReason(_ error: RequestError) -> String {
+    if let key = AccountSwitching.failureReasonKey(error) { return shared(key) }
+    if case .daemon(let refusal) = error, isUnexpected(refusal) {
+      return shared("dialog.switchAccount.unexpectedReason")
     }
-    return ([list] + details).joined(separator: "\n\n")
+    return failureSentence(error)
   }
 }
 

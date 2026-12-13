@@ -192,9 +192,11 @@ private struct ChangeBody: View {
     case .disconnected:
       stand(l.shared("viewer.disconnected.change.sentence"), symbol: "bolt.horizontal.circle")
     case .failed(let failure):
+      // As the desktop's change view: a change that moved meanwhile says so alone; any other failure is titled as the
+      // viewer's, with its reason and Error details.
       FailureView(
-        title: failure.isChanging ? l.shared("git.error.changeChanging") : l.failureText(failure),
-        failure: nil
+        title: failure.isChanging ? l.shared("git.error.changeChanging") : l.shared("viewer.error"),
+        failure: failure.isChanging ? nil : failure
       ) {
         Task { await viewer.load(askedByPerson: true) }
       }

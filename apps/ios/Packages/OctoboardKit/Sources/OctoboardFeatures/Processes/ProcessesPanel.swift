@@ -128,7 +128,7 @@ struct ProcessesPanel: View {
       } description: {
         Text(verbatim: l.shared("processes.listFailed"))
         // The desktop's pane keeps the failure's own text behind Details, under its fixed summary.
-        FailureDetails(model.failure.flatMap { l.failureDetail($0) })
+        FailureDetails(model.failure.flatMap { l.failureDetail($0) })?.inUnavailableView()
       } actions: {
         Button(l.shared("error.tryAgain")) {
           model.phase = .loading

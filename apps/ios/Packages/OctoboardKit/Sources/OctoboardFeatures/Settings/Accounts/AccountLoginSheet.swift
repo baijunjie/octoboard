@@ -25,6 +25,7 @@ struct AccountLoginSheet: View {
 
   @Environment(\.localizer) private var l
   @Environment(\.openURL) private var openURL
+  @Environment(\.appInfo) private var info
   /// The record of an earlier login that had ended when this one began, which is not this login's.
   @State private var earlier: ControlOutput.AccountLogin?
   @State private var lastSeen: ControlOutput.AccountLogin?
@@ -361,14 +362,28 @@ struct AccountLoginSheet: View {
         } else {
           Text(verbatim: l.shared("settings.accounts.login.failedLead", l.isolated(agentName), l.isolated(name)))
         }
-        if let detail = cause?.message, !timedOut, !detail.isEmpty {
-          Text(verbatim: detail).font(.footnote.monospaced()).foregroundStyle(.secondary)
+        // An unexpected failure asks to be reported, as the desktop's failed login does with the alert's guidance.
+        if let guidance = reportURL.flatMap({ _ in l.reportGuidance(issueURL: info.issueURL) }) {
+          Text(verbatim: guidance)
+        }
+        // What the agent's CLI or the daemon said, behind Error details as the desktop's failed login keeps it.
+        if !timedOut, let detail = cause?.message.trimmingCharacters(in: .whitespacesAndNewlines), !detail.isEmpty {
+          FailureDetails(detail)
         }
       }
       Section {
         Button(l.shared("settings.accounts.login.again"), action: begin)
+        if let reportURL {
+          Button(l.shared("error.issue.report")) { openURL(reportURL) }
+        }
       }
     }
+  }
+
+  /// Where Report issue opens the Issue page for a login that failed unexpectedly; nil for any other end.
+  private var reportURL: URL? {
+    guard step != .timedOut || refusal != nil, let cause = refusal ?? failedCause else { return nil }
+    return l.issueReportURL(cause, issueURL: info.issueURL)
   }
 
   /// What the agent's CLI said when the login failed, where it said anything.
