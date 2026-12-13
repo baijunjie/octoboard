@@ -1,9 +1,10 @@
 import Foundation
 
 /// How the composer's editor shows Markdown as it is typed ("Markdown as it is typed" in
-/// `docs/product/message-composer.md`, the desktop's `liveMarkdown.ts`): the styles of the text's elements and the marks
-/// hidden where the caret is not. It changes only how the text looks; the text stays the Markdown source. Ranges count
-/// UTF-16 units, as the editor's text storage does. Images, tables and HTML are not rendered.
+/// `docs/product/message-composer.md`, the desktop's `liveMarkdown.ts` and `leadingMarks.ts`): the styles of the text's
+/// elements, a line's leading marks drawn or hidden always, and the other marks hidden where the caret is not. It
+/// changes only how the text looks; the text stays the Markdown source. Ranges count UTF-16 units, as the editor's text
+/// storage does. Images, tables and HTML are not rendered.
 public enum LiveMarkdown {
   public enum Style: Hashable, Sendable {
     /// A heading's text, by level (1 to 6).
@@ -15,8 +16,8 @@ public enum LiveMarkdown {
     case code
     /// A fenced code block's lines, fences included.
     case codeBlock
-    /// A quote's text, behind its mark.
-    case quote
+    /// A quoted line's text, behind its hidden marks: `depth` counts the quotes it is drawn in.
+    case quote(depth: Int)
     /// A link's text.
     case link
     /// A list item's bullet, number or task box, drawn always; `level` counts its nesting from 0.
@@ -39,10 +40,16 @@ public enum LiveMarkdown {
     }
   }
 
-  /// The styled text: its spans, and the marks hidden.
+  /// The styled text: its spans, the marks hidden, and each line's leading marks.
   public struct Rendering: Equatable, Sendable {
     public var spans: [Span] = []
     public var hidden: [NSRange] = []
+    /// The part of each line its leading marks take where they are drawn or hidden — a quote's marks, a list item's
+    /// mark, a heading's opening `#`s — from the line's start to where its own text starts, which the caret never rests
+    /// in (`caretOutsideLeadingMarks`).
+    public var leadingMarks: [NSRange] = []
+
+    public init() {}
   }
 
   /// A mark the rendering hides unless the selection reveals it: its range, and the range the selection must touch to
@@ -52,92 +59,161 @@ public enum LiveMarkdown {
     var scope: NSRange
   }
 
-  /// Renders `text`: with `selection` nil (the editor has no focus) every mark is hidden; otherwise a mark shows while
-  /// the selection is in or at the edge of its inline element, or touches the lines of its block (a fenced block's
-  /// fences while the selection is in the block).
+  /// Renders `text`: with `selection` nil (the editor has no focus) every mark is hidden; otherwise a line's leading
+  /// marks are hidden or drawn all the same, and another mark shows while the selection is in or at the edge of its
+  /// inline element, or touches the lines of its block (a fenced block's fences while the selection is in the block).
   public static func render(_ text: String, selection: NSRange?) -> Rendering {
     let string = text as NSString
     var rendering = Rendering()
     var marks: [Mark] = []
-    let lines = lineRanges(string)
-    var fence: (open: Int, marker: String)?
-    var previousParagraph: NSRange?
-    var index = 0
-    while index < lines.count {
-      let line = lines[index]
-      let content = string.substring(with: line)
-      // A fenced code block: its lines code, its fences marks shown while the selection is in the block.
-      if let open = fence {
-        if isFence(content, closing: open.marker) {
-          let block = NSRange(location: lines[open.open].location, length: NSMaxRange(line) - lines[open.open].location)
-          rendering.spans.append(Span(block, .codeBlock))
-          marks.append(Mark(range: lines[open.open], scope: block))
-          marks.append(Mark(range: line, scope: block))
-          fence = nil
+    var always: [NSRange] = []
+    let lines = facts(string)
+    // The caret's line while the editor has focus and nothing is selected: where a list item's mark, or a lone `-`,
+    // just typed under a line of text reads as the start of an item rather than a heading's underline.
+    let caret = selection.flatMap { $0.length == 0 ? $0.location : nil }
+    let caretLine = caret.map { offset in lines.lastIndex { $0.range.location <= offset } ?? 0 }
+    // The paragraph line just above, and how many quote marks it has: a setext underline makes it a heading.
+    var previousParagraph: (range: NSRange, quotes: Int)?
+    // Whether a list item has been met since the last blank line: the lines of text after it are the list's, which a
+    // setext underline does not make a heading.
+    var inList = false
+    var block: (open: Int, last: Int, closed: Bool)?
+
+    func endBlock() {
+      guard let open = block else { return }
+      let start = lines[open.open].location(of: lines[open.open].base)
+      let end = NSMaxRange(lines[open.last].range)
+      let scope = NSRange(location: start, length: end - start)
+      rendering.spans.append(Span(scope, .codeBlock))
+      marks.append(Mark(range: lines[open.open].body, scope: scope))
+      if open.closed { marks.append(Mark(range: lines[open.last].body, scope: scope)) }
+      block = nil
+    }
+
+    for (index, line) in lines.enumerated() {
+      let drawn = line.drawnQuotes
+      for mark in line.quotes.prefix(drawn) {
+        if let end = mark.end {
+          always.append(NSRange(location: line.location(of: mark.column), length: end - mark.column))
         }
-        index += 1
-        continue
       }
-      if let marker = fenceMarker(content) {
-        fence = (index, marker)
+      if drawn > 0 { rendering.spans.append(Span(line.range, .quote(depth: drawn))) }
+      var leadingEnd = drawn > 0 ? line.quotes[drawn - 1].end : nil
+      defer {
+        if let leadingEnd {
+          rendering.leadingMarks.append(NSRange(location: line.range.location, length: leadingEnd))
+        }
+      }
+      if let open = block, line.fence != open.open { endBlock() }
+      if let fence = line.fence {
+        if fence == index {
+          block = (index, index, false)
+        } else {
+          block?.last = index
+          block?.closed = line.closesFence
+        }
         previousParagraph = nil
-        index += 1
         continue
       }
-      // A setext heading's underline under a paragraph line.
-      if let paragraph = previousParagraph, let level = setextLevel(content) {
-        rendering.spans.append(Span(paragraph, .heading(level)))
-        let block = NSRange(location: paragraph.location, length: NSMaxRange(line) - paragraph.location)
-        marks.append(Mark(range: line, scope: block))
+      // A quote mark just typed with nothing after it reads as typed text, and so does the rest of its line.
+      guard drawn == line.quotes.count else {
         previousParagraph = nil
-        index += 1
         continue
       }
+      let body = line.body
+      let rest = string.substring(with: body)
+      let blank = rest.trimmingCharacters(in: .whitespaces).isEmpty
+      let paragraph = previousParagraph.flatMap { $0.quotes == line.quotes.count ? $0.range : nil }
       previousParagraph = nil
-      if let heading = match(Patterns.heading, content) {
+      if blank {
+        inList = false
+        continue
+      }
+      let onCaretLine = caretLine == index
+      if let paragraph {
+        // An empty list item, or a lone `-` with the caret at its end, just typed under a line of text: the start of
+        // an item rather than the text's continuation or its heading's underline, while the editor has focus.
+        if onCaretLine, let item = pendingItem(rest) {
+          rendering.spans.append(
+            Span(NSRange(location: body.location + item.location, length: item.length), .listMark(level: 0)))
+          leadingEnd = line.range.length
+          previousParagraph = (paragraph, line.quotes.count)
+          continue
+        }
+        if onCaretLine, caret == NSMaxRange(line.range), match(Patterns.typingDash, rest) != nil { continue }
+        if let level = setextLevel(rest) {
+          rendering.spans.append(Span(paragraph, .heading(level)))
+          let scope = NSRange(location: paragraph.location, length: NSMaxRange(line.range) - paragraph.location)
+          marks.append(Mark(range: body, scope: scope))
+          continue
+        }
+        // An empty item cannot interrupt a paragraph: the line continues it.
+        if match(Patterns.emptyItem, rest) != nil {
+          inline(string, body, &rendering, &marks)
+          previousParagraph = (body, line.quotes.count)
+          continue
+        }
+      }
+      if let heading = match(Patterns.heading, rest) {
         let markLength = heading.range.length
         let level = heading.range(at: 1).length
-        rendering.spans.append(Span(line, .heading(level)))
-        marks.append(Mark(range: NSRange(location: line.location, length: markLength), scope: line))
-        inline(
-          string, NSRange(location: line.location + markLength, length: line.length - markLength), &rendering, &marks)
-      } else if isRule(content) {
-        rendering.spans.append(Span(line, .rule))
-      } else if let quote = match(Patterns.quote, content) {
-        let markLength = quote.range.length
-        rendering.spans.append(Span(line, .quote))
-        marks.append(Mark(range: NSRange(location: line.location, length: markLength), scope: line))
-        inline(
-          string, NSRange(location: line.location + markLength, length: line.length - markLength), &rendering, &marks)
-      } else if let item = listItem(content) {
+        rendering.spans.append(Span(body, .heading(level)))
+        always.append(NSRange(location: body.location, length: markLength))
+        leadingEnd = line.base + markLength
+        var content = NSRange(location: body.location + markLength, length: body.length - markLength)
+        // Its closing `#`s show on the lines the selection touches.
+        if let closing = Patterns.closingHashes.firstMatch(in: text, range: content) {
+          marks.append(Mark(range: closing.range(at: 1), scope: line.range))
+          content.length = closing.range.location - content.location
+        }
+        inline(string, content, &rendering, &marks)
+      } else if isRule(rest) {
+        rendering.spans.append(Span(body, .rule))
+      } else if let item = listItem(rest) {
+        inList = true
         let level = item.indent / 2
-        rendering.spans.append(Span(line, .listItem(level: level, markWidth: item.markLength - item.indent)))
-        let mark = NSRange(location: line.location + item.indent, length: item.bulletLength)
+        rendering.spans.append(Span(line.range, .listItem(level: level, markWidth: item.markLength - item.indent)))
+        let mark = NSRange(location: body.location + item.indent, length: item.bulletLength)
         rendering.spans.append(Span(mark, .listMark(level: level)))
         if let done = item.task, let box = item.taskOffset {
-          rendering.spans.append(Span(NSRange(location: line.location + box, length: 3), .task(done: done)))
+          rendering.spans.append(Span(NSRange(location: body.location + box, length: 3), .task(done: done)))
         }
+        leadingEnd = line.base + item.drawnLength
         inline(
-          string, NSRange(location: line.location + item.markLength, length: line.length - item.markLength),
+          string, NSRange(location: body.location + item.markLength, length: body.length - item.markLength),
           &rendering, &marks)
       } else {
-        if !content.trimmingCharacters(in: .whitespaces).isEmpty { previousParagraph = line }
-        inline(string, line, &rendering, &marks)
+        if !inList { previousParagraph = (body, line.quotes.count) }
+        inline(string, body, &rendering, &marks)
       }
-      index += 1
     }
-    // An unclosed fence: its block runs to the end of the text.
-    if let open = fence {
-      let start = lines[open.open].location
-      let block = NSRange(location: start, length: string.length - start)
-      rendering.spans.append(Span(block, .codeBlock))
-      marks.append(Mark(range: lines[open.open], scope: block))
-    }
-    rendering.hidden = marks.filter { mark in
-      guard let selection else { return true }
-      return !reveals(selection, mark.scope)
-    }.map(\.range).filter { $0.length > 0 }
+    endBlock()
+    rendering.hidden =
+      always
+      + marks.filter { mark in
+        guard let selection else { return true }
+        return !reveals(selection, mark.scope)
+      }.map(\.range)
+    rendering.hidden = rendering.hidden.filter { $0.length > 0 }
     return rendering
+  }
+
+  /// Where the caret goes from `caret`, put inside a line's leading marks (a tap, a line up or down): to the start of
+  /// the line's own text. Nil where it stays.
+  public static func caretOutsideLeadingMarks(_ rendering: Rendering, caret: Int) -> Int? {
+    guard let span = rendering.leadingMarks.first(where: { $0.location <= caret && caret < NSMaxRange($0) }) else {
+      return nil
+    }
+    return NSMaxRange(span)
+  }
+
+  /// Where the arrow toward a line's start takes the caret from the start of the line's own text, past its leading
+  /// marks: to the end of the line before. Nil where the arrow moves the caret as it does.
+  public static func backPastLeadingMarks(_ rendering: Rendering, caret: Int) -> Int? {
+    guard let span = rendering.leadingMarks.first(where: { NSMaxRange($0) == caret && $0.length > 0 }),
+      span.location > 0
+    else { return nil }
+    return span.location - 1
   }
 
   /// Whether `selection` reveals the marks of an element over `scope`: an inline element's while it is in it or at its
@@ -146,6 +222,134 @@ public enum LiveMarkdown {
     // Both edges count: a caret right after an inline element's closing mark is at its edge, and one at the end of a
     // block's last line (before its line break) is on that line.
     selection.location <= NSMaxRange(scope) && NSMaxRange(selection) >= scope.location
+  }
+
+  /// An empty list item's mark and its one space with nothing after them (`- `, `1. `): the bullet's range in `rest`.
+  private static func pendingItem(_ rest: String) -> NSRange? {
+    match(Patterns.emptyItem, rest)?.range(at: 2)
+  }
+
+  // MARK: - The lines' quotes and code
+
+  /// A quote's mark on a line (`leadingMarks.ts`'s `quoteMarkEnd`).
+  struct QuoteMark: Equatable {
+    /// The column of its `>`.
+    var column: Int
+    /// The column it stops showing at: after the space typed after it, or at its end before the line's text or another
+    /// mark. Nil while it reads as typed: with nothing after it on its quote's first line, just typed; on a later line
+    /// it is a blank line of the quote.
+    var end: Int?
+    /// Whether its quote started on an earlier line.
+    var continued: Bool
+  }
+
+  /// What a line is as the quotes and fenced code blocks around it read it.
+  struct LineFacts {
+    /// The line in the text, without its line break.
+    var range: NSRange
+    /// Its quote marks, outermost first; inside a fenced code block, only those of the quotes the block is in.
+    var quotes: [QuoteMark]
+    /// The column after its quote marks and the one space each takes after it, where the rest of the line starts.
+    var base: Int
+    /// The line opening the fenced code block this line is in, its fences included; nil outside code.
+    var fence: Int?
+    /// Whether it is the closing fence of its block.
+    var closesFence = false
+
+    /// The quotes the line is drawn in: those before the first mark that reads as typed.
+    var drawnQuotes: Int { quotes.firstIndex { $0.end == nil } ?? quotes.count }
+
+    /// What follows its quote marks.
+    var body: NSRange { NSRange(location: range.location + base, length: range.length - base) }
+
+    func location(of column: Int) -> Int { range.location + column }
+  }
+
+  /// The lines of `string`, each with its quote marks and the fenced code block it is in. A quote stays open from line
+  /// to line while each has its mark, and past a line of text without it that continues a paragraph of the quote (a
+  /// lazy continuation line); a blank line, a line starting another block, or the end of a fenced block's quote ends it.
+  static func facts(_ string: NSString) -> [LineFacts] {
+    var result: [LineFacts] = []
+    // The quotes open after the line before, and whether that line's text is a paragraph a line can continue lazily.
+    var open = 0
+    var lazy = false
+    var fence: (line: Int, marker: String, quotes: Int)?
+    for range in lineRanges(string) {
+      let index = result.count
+      let text = string.substring(with: range) as NSString
+      var (columns, base) = quoteMarks(text, limit: fence?.quotes)
+      if let current = fence, columns.count < current.quotes {
+        // The quote the block is in has ended, and the block with it.
+        fence = nil
+        (columns, base) = quoteMarks(text, limit: nil)
+      }
+      let rest = text.substring(from: base)
+      let quotes = columns.enumerated().map { level, column in
+        QuoteMark(
+          column: column, end: quoteMarkEnd(text, column: column, continued: level < open), continued: level < open)
+      }
+      var line = LineFacts(range: range, quotes: quotes, base: base, fence: nil)
+      let blank = rest.trimmingCharacters(in: .whitespaces).isEmpty
+      if let current = fence {
+        line.fence = current.line
+        if isFence(rest, closing: current.marker) {
+          line.closesFence = true
+          fence = nil
+        }
+        open = columns.count
+        lazy = false
+      } else if line.drawnQuotes == columns.count, let marker = fenceMarker(rest) {
+        line.fence = index
+        fence = (index, marker, columns.count)
+        open = columns.count
+        lazy = false
+      } else if blank {
+        open = columns.count
+        lazy = false
+      } else if columns.count < open, lazy, startsParagraph(rest) == true {
+        // A lazy continuation line: the quotes stay open.
+      } else {
+        open = columns.count
+        lazy = startsParagraph(rest) != nil
+      }
+      result.append(line)
+    }
+    return result
+  }
+
+  /// A line's quote marks, at most `limit` of them: the columns of their `>`s, each after at most three spaces, and the
+  /// column after the last and the one space it takes after it.
+  private static func quoteMarks(_ text: NSString, limit: Int?) -> (columns: [Int], base: Int) {
+    var columns: [Int] = []
+    var position = 0
+    while limit.map({ columns.count < $0 }) ?? true {
+      var at = position
+      while at < text.length, at - position < 3, text.character(at: at) == 0x20 { at += 1 }
+      guard at < text.length, text.character(at: at) == 0x3E else { break }
+      columns.append(at)
+      position = at + 1
+      if position < text.length, text.character(at: position) == 0x20 { position += 1 }
+    }
+    return (columns, position)
+  }
+
+  /// Where the quote mark at `column` stops showing (`QuoteMark.end`).
+  private static func quoteMarkEnd(_ text: NSString, column: Int, continued: Bool) -> Int? {
+    let rest = text.substring(from: column + 1)
+    if rest.hasPrefix(" ") { return column + 2 }
+    if rest.contains(where: { $0 != ">" && !$0.isWhitespace }) || rest.contains("> ") { return column + 1 }
+    return continued ? column + 1 : nil
+  }
+
+  /// Whether `rest` (a line after its quote marks, not blank) is text a later line can continue lazily: true for a
+  /// paragraph's line, false for a list item with text (whose paragraph a later line continues, though it starts a
+  /// block of its own), nil for a line no line continues (a heading, a rule, a fence, an empty item).
+  private static func startsParagraph(_ rest: String) -> Bool? {
+    if match(Patterns.heading, rest) != nil || isRule(rest) || fenceMarker(rest) != nil { return nil }
+    if let item = listItem(rest) {
+      return (rest as NSString).length > item.markLength ? false : nil
+    }
+    return true
   }
 
   /// The ranges of `string`'s lines, without their line breaks; one empty line for empty text.
@@ -167,8 +371,14 @@ public enum LiveMarkdown {
 
   /// The expressions the rendering reads the text with, compiled once.
   enum Patterns {
-    static let heading = expression(#"^ {0,3}(#{1,6})(?:[ \t]+|$)"#)
-    static let quote = expression(#"^ {0,3}> ?"#)
+    /// An ATX heading's opening `#`s with the space after them, which makes the heading.
+    static let heading = expression(#"^ {0,3}(#{1,6}) "#)
+    /// A heading's closing `#`s, after a space or as its whole text, and the spaces after them.
+    static let closingHashes = expression(#"(?:^|[ \t]+)(#+)[ \t]*$"#)
+    /// A list item's mark and its one space with nothing after them.
+    static let emptyItem = expression(#"^([ \t]*)([-+*]|\d{1,9}[.)]) $"#)
+    /// A lone `-`, the start of a bullet more often than a heading's underline.
+    static let typingDash = expression(#"^[ \t]*-$"#)
     static let fence = expression(#"^ {0,3}(`{3,}|~{3,})"#)
     static let setext1 = expression(#"^ {0,3}=+[ \t]*$"#)
     static let setext2 = expression(#"^ {0,3}-+[ \t]*$"#)
@@ -234,6 +444,13 @@ public enum LiveMarkdown {
     /// The number of an ordered item, and the character after it (`.` or `)`).
     var number: Int?
     var delimiter: Character?
+
+    /// The length of the mark as it is drawn (`leadingMarks.ts`'s `listMark`), from the line's start: to the end of
+    /// the space after the bullet or number, a task's box with it once the space after the box is typed too.
+    var drawnLength: Int {
+      if let box = taskOffset, markLength == box + 4 { return box + 4 }
+      return indent + bulletLength + 1
+    }
   }
 
   static func listItem(_ line: String) -> ListItem? {

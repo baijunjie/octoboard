@@ -51,7 +51,7 @@ in one shared file.
 1. 01 Protocol generation 7 (closed)
 2. 02 Session order and console badges (closed)
 3. 03 The @ picker's order and the folder itself (closed)
-4. [04 The composer's leading marks, Backspace and Quote caret](04-composer-marks-backspace-and-quote-caret.md)
+4. 04 The composer's leading marks, Backspace and Quote caret (closed)
 5. 05 Standing notice summaries and the scheduled task form (closed)
 6. 06 Connection status and plugins' MCP servers on Connectors (closed)
 7. 07 Importing from repositories (closed)

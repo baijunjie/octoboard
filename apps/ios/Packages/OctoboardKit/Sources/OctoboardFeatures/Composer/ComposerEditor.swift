@@ -70,7 +70,8 @@ struct ComposerEditor: View {
 #if os(iOS)
   /// The editor's text view. A copy writes the selection's text as it sends, and beside it its chips
   /// (`ComposerClip`), which a paste into a composer of the same device brings back; a paste from elsewhere takes plain
-  /// text alone. Tab and Shift+Tab on a hardware keyboard indent and outdent list items. While the caret is beside an
+  /// text alone. Tab and Shift+Tab on a hardware keyboard indent and outdent list items, and the arrow toward a line's
+  /// start takes the caret from the start of its text past its leading marks. While the caret is beside an
   /// image or file chip, VoiceOver offers to open it and to remove it (to cancel its upload while it is on its way).
   final class ComposerUITextView: UITextView {
     /// The draft of a range of the text, each chip its marker.
@@ -89,6 +90,9 @@ struct ComposerEditor: View {
     /// Indents (or, given true, outdents) the list items of the selection where `apply`; whether the selection is in a
     /// list, where Tab is taken.
     var listEdit: (_ outdent: Bool, _ apply: Bool) -> Bool = { _, _ in false }
+    /// Takes the caret back past the leading marks of its line (`LiveMarkdown.backPastLeadingMarks`) for Left (or,
+    /// given false, Right) where `apply`; whether that key does so here, where it is taken.
+    var backPastMarks: (_ left: Bool, _ apply: Bool) -> Bool = { _, _ in false }
     var chipActions: () -> [UIAccessibilityCustomAction] = { [] }
     /// The text as VoiceOver reads it, each chip by its name; nil without chips.
     var spokenText: () -> String? = { nil }
@@ -133,15 +137,24 @@ struct ComposerEditor: View {
       if action == #selector(pasteAndMatchStyle(_:)) { return false }
       if action == #selector(indentListItems) { return listEdit(false, false) }
       if action == #selector(outdentListItems) { return listEdit(true, false) }
+      if action == #selector(leftPastMarks) { return backPastMarks(true, false) }
+      if action == #selector(rightPastMarks) { return backPastMarks(false, false) }
       return super.canPerformAction(action, withSender: sender)
     }
 
     override var keyCommands: [UIKeyCommand]? {
       let indent = UIKeyCommand(input: "\t", modifierFlags: [], action: #selector(indentListItems))
       let outdent = UIKeyCommand(input: "\t", modifierFlags: .shift, action: #selector(outdentListItems))
-      for command in [indent, outdent] { command.wantsPriorityOverSystemBehavior = true }
-      return (super.keyCommands ?? []) + [indent, outdent]
+      let left = UIKeyCommand(input: UIKeyCommand.inputLeftArrow, modifierFlags: [], action: #selector(leftPastMarks))
+      let right = UIKeyCommand(
+        input: UIKeyCommand.inputRightArrow, modifierFlags: [], action: #selector(rightPastMarks))
+      for command in [indent, outdent, left, right] { command.wantsPriorityOverSystemBehavior = true }
+      return (super.keyCommands ?? []) + [indent, outdent, left, right]
     }
+
+    @objc func leftPastMarks() { _ = backPastMarks(true, true) }
+
+    @objc func rightPastMarks() { _ = backPastMarks(false, true) }
 
     @objc func indentListItems() { _ = listEdit(false, true) }
 
@@ -265,6 +278,8 @@ struct ComposerEditor: View {
       /// selection that styling was for.
       private var styled: [StyledParagraph] = []
       private var styledFor: (text: String, selection: NSRange?)?
+      /// The rendering last styled, whose leading marks the caret is kept out of.
+      private var rendering = LiveMarkdown.Rendering()
       /// The chip whose name VoiceOver was told last, and when focus came to the editor.
       private var toldChip: (offset: Int, token: ComposerToken)?
       private var focusedAt: Date?
@@ -311,6 +326,7 @@ struct ComposerEditor: View {
             selection: NSRange(location: view.selectedRange.location, length: 0))
         }
         view.listEdit = { [weak self] outdent, apply in self?.listEdit(outdent: outdent, apply: apply) ?? false }
+        view.backPastMarks = { [weak self] left, apply in self?.backPastMarks(left: left, apply: apply) ?? false }
         view.chipActions = { [weak self] in self?.chipActions() ?? [] }
         view.spokenText = { [weak self] in self?.spokenText() }
         view.tintChanged = { [weak self] in self?.restyle(redrawChips: true) }
@@ -358,27 +374,25 @@ struct ComposerEditor: View {
 
       /// Takes `draft`, which the composer changed, replacing only what changed: a pick as one undoable edit, as the
       /// desktop's is; text appended (a quote, Add as context) as no edit of the user's, which no undo takes out, but
-      /// which leaves the user's own edits before it to undo. The caret keeps its place in the text around it.
+      /// which leaves the user's own edits before it to undo. The caret keeps its place in the text around it, and one at
+      /// the end of the text stays at its end, scrolled into view, so what the user types next follows what was
+      /// appended.
       private func merge(_ draft: String) {
         guard let view else { return }
         view.unmarkText()
         let (range, replacement) = Self.difference(from: view.textStorage, to: attributed(draft))
+        let selection = view.selectedRange
+        let after = EditorUnit.selection(selection, replacing: range, by: replacement.length)
         if range.length == 0, range.location == view.textStorage.length {
           // Past every range the undo history holds, so its steps still apply as they are.
           view.textStorage.append(replacement)
+          view.selectedRange = after
           changed()
-          shown = draft
-          return
+        } else {
+          replace(range, with: replacement, selection: after)
         }
-        let selection = view.selectedRange
-        var after = selection
-        if selection.location >= NSMaxRange(range) {
-          after.location += replacement.length - range.length
-        } else if NSMaxRange(selection) > range.location {
-          after = NSRange(location: range.location + replacement.length, length: 0)
-        }
-        replace(range, with: replacement, selection: after)
         shown = draft
+        if after != selection { view.scrollRangeToVisible(after) }
       }
 
       /// The draft as the editor's text: each marker a chip.
@@ -479,6 +493,7 @@ struct ComposerEditor: View {
         shown = draft
         if draft != editor.draft { editor.draft = draft }
         restyle(redrawChips: false)
+        keepCaretOutOfLeadingMarks()
         placeholder?.isHidden = !view.text.isEmpty
         reportCaret()
       }
@@ -548,6 +563,7 @@ struct ComposerEditor: View {
         let font = Self.bodyFont
         let kept = view.selectedRange
         let rendering = LiveMarkdown.render(text, selection: selection)
+        self.rendering = rendering
         let paragraphs = Self.paragraphs(of: text as NSString, rendering: rendering)
         storage.beginEditing()
         let changes = Self.changes(of: paragraphs.map(\.styled), from: styled)
@@ -699,11 +715,11 @@ struct ComposerEditor: View {
               .font: UIFont.monospacedSystemFont(ofSize: font.pointSize * 0.92, weight: .regular),
               .backgroundColor: UIColor.secondarySystemFill,
             ], range: range)
-        case .quote:
+        case .quote(let depth):
           storage.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range)
-          let style = NSMutableParagraphStyle()
-          style.firstLineHeadIndent = 10
-          style.headIndent = 10
+          let style = paragraphStyle(at: range, in: storage)
+          style.firstLineHeadIndent += CGFloat(10 * depth)
+          style.headIndent += CGFloat(10 * depth)
           storage.addAttribute(.paragraphStyle, value: style, range: range)
         case .link:
           storage.addAttributes(
@@ -713,14 +729,49 @@ struct ComposerEditor: View {
         case .rule:
           storage.addAttribute(.foregroundColor, value: UIColor.tertiaryLabel, range: range)
         case .listItem(let level, let markWidth):
-          let style = NSMutableParagraphStyle()
+          let style = paragraphStyle(at: range, in: storage)
           let space = (" " as NSString).size(withAttributes: [.font: font]).width
-          style.headIndent = CGFloat(level * 2 + markWidth) * space
+          style.headIndent += CGFloat(level * 2 + markWidth) * space
           storage.addAttribute(.paragraphStyle, value: style, range: range)
         }
       }
 
+      /// The paragraph style `range` starts with, to add to: a list item's indentation adds to its quote's.
+      private func paragraphStyle(at range: NSRange, in storage: NSTextStorage) -> NSMutableParagraphStyle {
+        let current =
+          range.length > 0 ? storage.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) : nil
+        return ((current as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle) ?? NSMutableParagraphStyle()
+      }
+
       // MARK: The caret
+
+      /// Moves a caret put inside a line's leading marks, which show no text to be in, to the start of the line's text
+      /// (`LiveMarkdown.caretOutsideLeadingMarks`), while the editor has focus and no input method composes.
+      private func keepCaretOutOfLeadingMarks() {
+        guard let view, view.isFirstResponder, view.markedTextRange == nil, view.selectedRange.length == 0,
+          styledFor?.text == view.text,
+          let caret = LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: view.selectedRange.location)
+        else { return }
+        view.selectedRange = NSRange(location: caret, length: 0)
+      }
+
+      /// Takes the caret from the start of a line's text past its leading marks to the end of the line before, for the
+      /// arrow toward the line's start: Left (`left`) in a left-to-right line, Right in a right-to-left one. Whether it
+      /// does here; it moves the caret only where `apply`.
+      private func backPastMarks(left: Bool, apply: Bool) -> Bool {
+        guard let view, view.markedTextRange == nil, view.selectedRange.length == 0, styledFor?.text == view.text,
+          let position = view.position(from: view.beginningOfDocument, offset: view.selectedRange.location)
+        else { return false }
+        let rightToLeft = view.baseWritingDirection(for: position, in: .forward) == .rightToLeft
+        guard left != rightToLeft,
+          let caret = LiveMarkdown.backPastLeadingMarks(rendering, caret: view.selectedRange.location)
+        else { return false }
+        if apply {
+          view.selectedRange = NSRange(location: caret, length: 0)
+          view.scrollRangeToVisible(view.selectedRange)
+        }
+        return true
+      }
 
       private func setCaret(characters: Int) {
         guard let view else { return }
@@ -846,6 +897,7 @@ struct ComposerEditor: View {
       func textViewDidChangeSelection(_ textView: UITextView) {
         guard !restyling else { return }
         restyle(redrawChips: false)
+        keepCaretOutOfLeadingMarks()
         reportCaret()
       }
 

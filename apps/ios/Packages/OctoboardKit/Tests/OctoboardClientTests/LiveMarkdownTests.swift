@@ -31,9 +31,9 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
   }
 
   @Test func aBlocksMarksShowOnTheLinesTheSelectionTouches() {
-    let text = "## One\n> quoted\nplain"
-    #expect(texts(LiveMarkdown.render(text, selection: range(3, 0)).hidden, in: text) == ["> "])
-    #expect(texts(LiveMarkdown.render(text, selection: range(10, 0)).hidden, in: text) == ["## "])
+    let text = "Title\n---\nplain"
+    #expect(texts(LiveMarkdown.render(text, selection: range(12, 0)).hidden, in: text) == ["---"])
+    #expect(LiveMarkdown.render(text, selection: range(7, 0)).hidden.isEmpty)
     #expect(LiveMarkdown.render(text, selection: range(0, 12)).hidden.isEmpty)
   }
 
@@ -99,7 +99,7 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
   @Test func aQuoteIsStyledBehindItsMarkAndHeadingsKeepTheirLevel() {
     let text = "> quoted *it*\n### three"
     let rendering = LiveMarkdown.render(text, selection: nil)
-    #expect(rendering.spans.contains(.init(range(0, 13), .quote)))
+    #expect(rendering.spans.contains(.init(range(0, 13), .quote(depth: 1))))
     #expect(rendering.spans.contains(.init(range(14, 9), .heading(3))))
     #expect(rendering.spans.contains { $0.style == .emphasis })
     #expect(texts(rendering.hidden, in: text).sorted() == ["### ", "*", "*", "> "].sorted())
@@ -116,6 +116,168 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
   @Test func anUntickedTaskBoxIsMarkedNotDone() {
     let rendering = LiveMarkdown.render("- [ ] todo", selection: nil)
     #expect(rendering.spans.contains(.init(range(2, 3), .task(done: false))))
+  }
+}
+
+/// The desktop's rules for a line's leading marks (`leadingMarks.ts`, `liveMarkdown.ts`), on the same texts.
+@Suite struct LiveMarkdownLeadingMarksTests {
+  @Test func aLinesLeadingMarksAreHiddenOrDrawnWhereverTheCaretIs() {
+    let text = "# Title\n> quoted\n- item"
+    for caret in [nil, range(3, 0), range(11, 0), range(20, 0), range(0, 23)] {
+      let rendering = LiveMarkdown.render(text, selection: caret)
+      #expect(texts(rendering.hidden, in: text) == ["# ", "> "])
+      #expect(rendering.spans.contains(.init(range(17, 1), .listMark(level: 0))))
+      #expect(rendering.leadingMarks == [range(0, 2), range(8, 2), range(17, 2)])
+    }
+  }
+
+  @Test func aHeadingsHashesAreHiddenOnceTheSpaceAfterThemIsTyped() {
+    for text in ["#", "#Title", "##"] {
+      let rendering = LiveMarkdown.render(text, selection: range((text as NSString).length, 0))
+      #expect(rendering.spans.isEmpty)
+      #expect(rendering.hidden.isEmpty)
+      #expect(rendering.leadingMarks.isEmpty)
+    }
+    let rendering = LiveMarkdown.render("## ", selection: range(3, 0))
+    #expect(rendering.hidden == [range(0, 3)])
+    #expect(rendering.spans == [.init(range(0, 3), .heading(2))])
+  }
+
+  @Test func aHeadingsClosingHashesShowOnTheLinesTheSelectionTouches() {
+    let text = "## Title ##\nnext"
+    #expect(texts(LiveMarkdown.render(text, selection: range(14, 0)).hidden, in: text) == ["## ", "##"])
+    #expect(texts(LiveMarkdown.render(text, selection: range(4, 0)).hidden, in: text) == ["## "])
+    #expect(texts(LiveMarkdown.render("# a#", selection: nil).hidden, in: "# a#") == ["# "])
+  }
+
+  @Test func aQuotesMarkIsHiddenOnceASpaceOrTextFollowsIt() {
+    let tight = LiveMarkdown.render(">text", selection: range(5, 0))
+    #expect(tight.hidden == [range(0, 1)])
+    #expect(tight.spans.contains(.init(range(0, 5), .quote(depth: 1))))
+    #expect(LiveMarkdown.render("> text", selection: nil).hidden == [range(0, 2)])
+    #expect(LiveMarkdown.render("> ", selection: range(2, 0)).hidden == [range(0, 2)])
+  }
+
+  @Test func aLoneMarkOnAQuotesFirstLineReadsAsTypedFocusedOrNot() {
+    for text in [">", ">>", "a\n\n>"] {
+      for selection in [nil, range((text as NSString).length, 0)] {
+        let rendering = LiveMarkdown.render(text, selection: selection)
+        #expect(rendering.hidden.isEmpty)
+        #expect(!rendering.spans.contains { if case .quote = $0.style { true } else { false } })
+        #expect(rendering.leadingMarks.isEmpty)
+      }
+    }
+    // Inside a quote drawn, a quote just begun shows its mark.
+    let nested = LiveMarkdown.render("> >", selection: nil)
+    #expect(nested.hidden == [range(0, 2)])
+    #expect(nested.spans == [.init(range(0, 3), .quote(depth: 1))])
+  }
+
+  @Test func aLoneMarkOnALaterLineIsABlankLineOfTheQuote() {
+    let text = "> a\n>\n>> b"
+    let rendering = LiveMarkdown.render(text, selection: range(5, 0))
+    #expect(rendering.hidden == [range(0, 2), range(4, 1), range(6, 1), range(7, 2)])
+    #expect(rendering.spans.contains(.init(range(4, 1), .quote(depth: 1))))
+    #expect(rendering.spans.contains(.init(range(6, 4), .quote(depth: 2))))
+  }
+
+  @Test func aLineWithoutItsOwnMarkIsDrawnOutsideTheQuote() {
+    let text = "> a\nb\n>> c\n> d"
+    let quotes = LiveMarkdown.render(text, selection: nil).spans.filter {
+      if case .quote = $0.style { true } else { false }
+    }
+    #expect(
+      quotes == [
+        .init(range(0, 3), .quote(depth: 1)), .init(range(6, 4), .quote(depth: 2)),
+        .init(range(11, 3), .quote(depth: 1)),
+      ])
+  }
+
+  @Test func aQuotesMarksAreHiddenOnItsHeadingItemAndCodeLines() {
+    let heading = LiveMarkdown.render("> # a", selection: range(5, 0))
+    #expect(heading.hidden == [range(0, 2), range(2, 2)])
+    #expect(heading.spans.contains(.init(range(2, 3), .heading(1))))
+    #expect(heading.leadingMarks == [range(0, 4)])
+
+    let item = LiveMarkdown.render("> - a", selection: nil)
+    #expect(item.spans.contains(.init(range(2, 1), .listMark(level: 0))))
+    #expect(item.leadingMarks == [range(0, 4)])
+
+    let text = "> ```\n> **a**\n> ```"
+    let code = LiveMarkdown.render(text, selection: nil)
+    #expect(texts(code.hidden, in: text) == ["> ", "> ", "> ", "```", "```"])
+    #expect(code.spans.contains(.init(range(2, 17), .codeBlock)))
+    #expect(!code.spans.contains { $0.style == .strong })
+    // Marks inside the code are its text.
+    #expect(LiveMarkdown.render("> ```\n> > x", selection: nil).hidden.count == 3)
+  }
+
+  @Test func theCaretPutInLeadingMarksGoesToTheLinesText() {
+    let rendering = LiveMarkdown.render("a\n> b\n  - c", selection: range(0, 0))
+    #expect(LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: 2) == 4)
+    #expect(LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: 3) == 4)
+    #expect(LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: 4) == nil)
+    #expect(LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: 6) == 10)
+    #expect(LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: 0) == nil)
+  }
+
+  @Test func theArrowTowardTheLinesStartGoesPastItsMarksToTheLineBefore() {
+    let rendering = LiveMarkdown.render("a\n> b", selection: range(4, 0))
+    #expect(LiveMarkdown.backPastLeadingMarks(rendering, caret: 4) == 1)
+    #expect(LiveMarkdown.backPastLeadingMarks(rendering, caret: 5) == nil)
+    // On the first line there is no line before.
+    #expect(LiveMarkdown.backPastLeadingMarks(LiveMarkdown.render("> b", selection: nil), caret: 2) == nil)
+  }
+}
+
+/// The desktop's setext rules (`liveMarkdown.ts`'s `pendingListMark` and `typingDash`), on the same texts.
+@Suite struct LiveMarkdownSetextTests {
+  private func isHeading(_ rendering: LiveMarkdown.Rendering) -> Bool {
+    rendering.spans.contains { if case .heading = $0.style { true } else { false } }
+  }
+
+  @Test func anEmptyItemTypedUnderALineKeepsItPlainWhileTheCaretIsOnIt() {
+    let typing = LiveMarkdown.render("Title\n- ", selection: range(8, 0))
+    #expect(!isHeading(typing))
+    #expect(typing.spans.contains(.init(range(6, 1), .listMark(level: 0))))
+    #expect(typing.leadingMarks == [range(6, 2)])
+    #expect(isHeading(LiveMarkdown.render("Title\n- ", selection: nil)))
+    #expect(isHeading(LiveMarkdown.render("Title\n- ", selection: range(2, 0))))
+  }
+
+  @Test func aLoneDashWithTheCaretAtItsEndKeepsTheLineAbovePlain() {
+    let typing = LiveMarkdown.render("Title\n-", selection: range(7, 0))
+    #expect(typing.spans.isEmpty)
+    #expect(typing.hidden.isEmpty)
+    // Only with the caret right at its end.
+    #expect(isHeading(LiveMarkdown.render("Title\n-", selection: range(6, 0))))
+    let away = LiveMarkdown.render("Title\n-", selection: range(2, 0))
+    #expect(away.spans == [.init(range(0, 5), .heading(2))])
+    #expect(LiveMarkdown.render("Title\n-", selection: nil).hidden == [range(6, 1)])
+  }
+
+  @Test func aLongerRunOrEqualsMakesTheHeadingAtOnce() {
+    #expect(LiveMarkdown.render("Title\n--", selection: range(8, 0)).spans.contains(.init(range(0, 5), .heading(2))))
+    #expect(LiveMarkdown.render("Title\n=", selection: range(7, 0)).spans.contains(.init(range(0, 5), .heading(1))))
+  }
+
+  @Test func bothHoldInsideAQuote() {
+    let dash = LiveMarkdown.render("> Title\n> -", selection: range(11, 0))
+    #expect(!isHeading(dash))
+    let item = LiveMarkdown.render("> Title\n> - ", selection: range(12, 0))
+    #expect(!isHeading(item))
+    #expect(item.hidden == [range(0, 2), range(8, 2)])
+    #expect(item.spans.contains(.init(range(10, 1), .listMark(level: 0))))
+    #expect(isHeading(LiveMarkdown.render("> Title\n> - ", selection: nil)))
+    #expect(isHeading(LiveMarkdown.render(">> Title\n>> -", selection: nil)))
+    #expect(!isHeading(LiveMarkdown.render(">> Title\n>> -", selection: range(13, 0))))
+  }
+
+  @Test func anEmptyItemCannotInterruptAParagraphUntilItHasText() {
+    #expect(!LiveMarkdown.render("Title\n1. ", selection: nil).spans.contains { $0.style == .listMark(level: 0) })
+    #expect(
+      LiveMarkdown.render("Title\n1. ", selection: range(9, 0)).spans.contains(.init(range(6, 2), .listMark(level: 0))))
+    #expect(LiveMarkdown.render("- a\n- ", selection: nil).spans.contains(.init(range(4, 1), .listMark(level: 0))))
   }
 }
 
@@ -240,10 +402,64 @@ private func shiftTabbed(_ input: String) -> String? {
     #expect(backspaced(input) == result)
   }
 
+  @Test(arguments: [
+    (">> |", "> |"),
+    (">>|", "> |"),
+    ("> a\n>> |", "> a\n> |"),
+    ("- > > |", "- > |"),
+    ("- > |", "- |"),
+    ("> - |", "|"),
+    ("> a\n> |", "> a\n|"),
+    ("> a\n>|", "> a\n|"),
+  ])
+  func anEmptyQuoteInsideAnotherOrAnItemLosesOneLevelAPress(input: String, result: String) {
+    #expect(backspaced(input) == result)
+  }
+
+  @Test(arguments: [(">d|", "> |"), (">>d|", ">> |")])
+  func theOnlyCharacterOfATightQuoteBecomesASpace(input: String, result: String) {
+    #expect(backspaced(input) == result)
+  }
+
+  @Test(arguments: [("# |a", "|a"), ("## |x", "|x"), ("># |a", ">|a"), ("- # |a", "- |a")])
+  func aHeadingsMarksGoAtOnce(input: String, result: String) {
+    #expect(backspaced(input) == result)
+  }
+
+  @Test(arguments: [
+    ("> a\n> |b", "> a|b"),
+    (">> a\n> |b", ">> a|b"),
+    (">> a\n>> |b", ">> a|b"),
+    ("> a\nb\n> |c", "> a\nb|c"),
+    ("> a\n>\n> |b", "> a\n> |b"),
+    ("> ```\n> code\n> |more", "> ```\n> code|more"),
+    ("> ```\n> |code", "> ```|\n> code"),
+    ("> a\n> > |b", "> a\n> |b"),
+    ("> - a\n>   |b", "> - a\n> |b"),
+  ])
+  func onALaterLineOfAQuoteTheLineJoinsTheOneAbove(input: String, result: String) {
+    #expect(backspaced(input) == result)
+  }
+
+  @Test func aLineOfCodeThatLooksLikeMarksIsCode() {
+    #expect(backspaced("> ```\n> > |") == nil)
+    #expect(backspaced("```\n- |\n```") == nil)
+    #expect(returned("> ```\n> - a|") == nil)
+  }
+
+  @Test func aNewLineInAQuoteInsideAnItemContinuesBoth() {
+    #expect(returned("- > a|") == "- > a\n  > |")
+    #expect(returned("- > |") == "- >\n  > |")
+  }
+
   @Test func aBackspaceElsewhereDeletesAsItDoes() {
     #expect(backspaced("-| ") == nil)
     #expect(backspaced("plain|") == nil)
     #expect(backspaced("- a   |") == nil)
+    #expect(backspaced("> d|") == nil)
+    #expect(backspaced("#|x") == nil)
+    #expect(backspaced("a\n- |") == nil)
+    #expect(backspaced("- > |a") == nil)
   }
 
   @Test(arguments: [

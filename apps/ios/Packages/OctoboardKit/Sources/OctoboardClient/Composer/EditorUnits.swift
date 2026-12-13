@@ -24,4 +24,20 @@ public enum EditorUnit: Equatable, Sendable {
     }
     return (prefix, suffix)
   }
+
+  /// Where `selection` goes as the composer replaces `range` of the editor's text by `replacement` units: it keeps its
+  /// place in the text around the change, moved past what went in where it was at or past the change, or in what was
+  /// replaced. So a caret at the end of the text stays at its end as text is appended (a Quote, Add as context), for
+  /// what the user types next to follow it, as on the desktop, and a caret elsewhere stays where it was.
+  public static func selection(
+    _ selection: NSRange, replacing range: NSRange, by replacement: Int
+  ) -> NSRange {
+    if selection.location >= NSMaxRange(range) {
+      return NSRange(location: selection.location + replacement - range.length, length: selection.length)
+    }
+    if NSMaxRange(selection) > range.location {
+      return NSRange(location: range.location + replacement, length: 0)
+    }
+    return selection
+  }
 }

@@ -593,14 +593,21 @@ Code keeps "conversation" for the feed and what follows it, "message view" for t
   draft stays a `String` that survives edits, set-aside drafts and a queue edit without a side table. The editor
   (`OctoboardFeatures/Composer/ComposerEditor.swift`, a `UITextView` in a representable) shows each marker as one
   `U+FFFC` attachment character drawn as a chip (`ChipAttachment` and `ChipLook`, `ComposerChips.swift`); Markdown is
-  styled on its text storage from `LiveMarkdown.render` (marks hidden away from the selection, list marks always drawn),
-  only the paragraphs whose styling changed rewritten, and Return, Backspace, Tab and Shift+Tab in lists come from
-  `MarkdownLists`, a port of the desktop's CodeMirror commands and `listEditing.ts` whose edits touch only marks and
-  whitespace, both counting UTF-16 units, while `Mentions` counts `Character`s. The editor makes every change of its own
+  styled on its text storage from `LiveMarkdown.render`, only the paragraphs whose styling changed rewritten, and
+  Return, Backspace, Tab and Shift+Tab in lists and quotes come from `MarkdownLists`, a port of the desktop's CodeMirror
+  commands and `listEditing.ts` whose edits touch only marks and whitespace, both counting UTF-16 units, while
+  `Mentions` counts `Character`s. Neither has the desktop's syntax tree: both read the text line by line, sharing
+  `LiveMarkdown.facts` (each line's quote marks, whether its quote started on an earlier line, lazy continuation lines
+  included, and the fenced code block it is in, whose lines hold no marks of their own), and the desktop's results on
+  the same texts are what their tests expect. The rendering hides a line's leading marks (quote marks, a heading's
+  opening `#`s) and draws its list mark whatever the selection, the other marks only away from it; it also gives each
+  line's leading marks (`Rendering.leadingMarks`), out of which the editor keeps the caret after every selection change
+  and which a hardware keyboard's arrow toward the line's start skips (`caretOutsideLeadingMarks`,
+  `backPastLeadingMarks`, as key commands gated by `canPerformAction` like Tab's). The editor makes every change of its own
   (a list edit, a chip placed, a pick merged in by its common prefix and suffix (`EditorUnit.common`, in
   `OctoboardClient`), a cut, a paste, plain or of chips) one undoable
   step it registers itself, so the system's typing undo stays in order; text the composer appends goes in unregistered,
-  past every step, and `SessionComposer.histories` changing (a send, a save, an edit begun or ended, an attachment
+  past every step, a caret at the end of the text moving to the new end (`EditorUnit.selection`), and `SessionComposer.histories` changing (a send, a save, an edit begun or ended, an attachment
   dropped for good) writes the text afresh and clears the history. The composer places an attachment's chip through the
   editor's `placer` (at the caret), or at the end of the draft where no editor shows or a message is on its way. A
   message goes as segments in the draft's order (`ComposerDraft.segments`), an attachment whose chip was deleted, or
