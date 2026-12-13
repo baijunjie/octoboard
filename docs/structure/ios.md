@@ -787,7 +787,7 @@ overtook is dropped and asked again once.
   `ExtensionSheetContent.swift` (the sheet open over the section, which closes once its package or marketplace is gone,
   and the confirmations), `ExtensionFilesSheet.swift`, `ExtensionInfoSheets.swift` (Versions with the update it runs,
   Support by agent), `ImportExtensionSheet.swift` (Import, whose field, against a daemon older than 0.2.1, takes the app's
-  own folder-or-archive copy, `extensions.import.folderOrArchive.*`, the desktop window's words at 0.2.0, since the
+  own folder-or-archive copy, `settings.extensions.import.folderOrArchive.*`, the desktop window's words at 0.2.0, since the
   shared catalog has only the words for a repository), `MarketplaceSheets.swift` (Add marketplace, which Import opens
   with its source, and a marketplace's plugins),
   `ExtensionRulesSheet.swift`, `ConnectorList.swift` (the Connectors tab: the connectors, then the group From plugins of
@@ -836,7 +836,7 @@ change now and then. More launch arguments set the state shown, for screenshots:
 `scheduledTaskScript` (the task with a script and its runs' script outcomes), `consoleMemory` and `projectMemory`), `-demoFocus project` and `-demoArchive project|console`. For Settings and the panels beside it:
 `-demoAccounts agent|account|mcp|login`, `-demoError <code>` (a refusal with its remedy), `-demoUpdate
 available|installed|manual|failed|current`, `-demoExport YES`, `-demoImport YES`, `-demoImportSource <source>` (Extensions' Skills tab with the Import sheet
-over it, the source typed and Import pressed) and `-demoWaitAfter <seconds>` (a
+over it, the source typed and Import pressed; an empty one opens the sheet as it starts) and `-demoWaitAfter <seconds>` (a
 session starts waiting for the user, which raises its notification). For the right-pane panels: `-demoFilesMode git`
 (the Files panel in Git mode), `-demoOpenFile <path>` (a file of the demo project open in the viewer) and
 `-demoOpenChange <index>` (a change of the Git mode open), `-demoExpand <run>` (that change's run of unchanged lines

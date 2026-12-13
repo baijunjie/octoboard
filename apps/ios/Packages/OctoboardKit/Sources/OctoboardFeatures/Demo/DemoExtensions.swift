@@ -26,7 +26,7 @@
     static func reset() { state.withLock { $0 = State() } }
 
     /// The source `-demoImportSource <source>` names: the Skills tab opens with the Import sheet over it, the source
-    /// typed and Import pressed, for screenshots of what it found.
+    /// typed and Import pressed, for screenshots of what it found; an empty source opens the sheet as it starts.
     static var importSource: String? { UserDefaults.standard.string(forKey: "demoImportSource") }
 
     private static func package(
@@ -282,7 +282,8 @@
       case .inspectExtensionSource(let inspect):
         connection.deliver(inspected(inspect.source, id: id))
       case .importExtension(let importing):
-        guard !sources.keys.contains(importing.path) || packageSource(importing.path) != nil else {
+        // A source the demo knows that is no one package is refused, as the daemon refuses it.
+        if let known = sources[importing.path], known.package == nil {
           connection.deliver(notRecognised(importing.path, id: request.id))
           return true
         }

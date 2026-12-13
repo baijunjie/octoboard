@@ -41,14 +41,17 @@ public enum ExtensionImport {
   /// Imports from the source typed. On a daemon that inspects a source, asks what it holds first: one package is
   /// imported with `import_extension`, skills move the sheet to their list (none chosen), and a source that is a
   /// marketplace or whose search was cut short, listing no skill, moves it to the note under the field. A reply that
-  /// says none of these is refused as the daemon refuses a source holding nothing, `extension_not_recognised`.
+  /// says none of these is refused as the daemon refuses a source holding nothing, `extension_not_recognised`. A reply
+  /// of another kind than the request's, which no daemon sends, is nil: the sheet stays as it is.
   @MainActor
-  public static func importSource(_ source: String, client: DeviceClient) async throws(RequestError) -> Outcome {
-    guard client.offersSourceInspection else { return .imported(try await importOne(source, client: client)) }
+  public static func importSource(_ source: String, client: DeviceClient) async throws(RequestError) -> Outcome? {
+    guard client.offersSourceInspection else {
+      return try await importOne(source, client: client).map(Outcome.imported)
+    }
     guard
       case .extensionSourceInspected(let found) = try await client.request(
         .inspectExtensionSource(.init(source: source)))
-    else { return .step(.source) }
+    else { return nil }
     return try await outcome(of: found, source: source, client: client)
   }
 
@@ -56,9 +59,9 @@ public enum ExtensionImport {
   @MainActor
   static func outcome(
     of found: ControlOutput.Event.ExtensionSourceInspected, source: String, client: DeviceClient
-  ) async throws(RequestError) -> Outcome {
+  ) async throws(RequestError) -> Outcome? {
     let truncated = found.truncated == true
-    if found.package != nil { return .imported(try await importOne(source, client: client)) }
+    if found.package != nil { return try await importOne(source, client: client).map(Outcome.imported) }
     if !found.skills.isEmpty {
       let listing = Listing(source: source, skills: found.skills, marketplace: found.marketplace, truncated: truncated)
       return .step(.skills(listing, chosen: []))
@@ -75,20 +78,20 @@ public enum ExtensionImport {
   @MainActor
   private static func importOne(
     _ source: String, client: DeviceClient
-  ) async throws(RequestError) -> [ControlOutput.ExtensionPackage] {
+  ) async throws(RequestError) -> [ControlOutput.ExtensionPackage]? {
     guard case .extensionImported(let reply) = try await client.request(.importExtension(.init(path: source)))
-    else { return [] }
+    else { return nil }
     return [reply.extension]
   }
 
-  /// Imports the skills chosen from a listing, all or none, in the listing's order.
+  /// Imports the skills chosen from a listing, all or none, in the listing's order; nil for a reply of another kind.
   @MainActor
   public static func importChosen(
     _ listing: Listing, chosen: Set<String>, client: DeviceClient
-  ) async throws(RequestError) -> [ControlOutput.ExtensionPackage] {
+  ) async throws(RequestError) -> [ControlOutput.ExtensionPackage]? {
     let request = ControlInput.RequestBody.importExtensionSkills(
       .init(source: listing.source, skills: chosenPaths(listing, chosen: chosen)))
-    guard case .extensionSkillsImported(let reply) = try await client.request(request) else { return [] }
+    guard case .extensionSkillsImported(let reply) = try await client.request(request) else { return nil }
     return reply.extensions
   }
 
@@ -107,9 +110,9 @@ public enum ExtensionImport {
     allChosen(listing, chosen: chosen) ? [] : Set(listing.skills.map(\.path))
   }
 
-  /// The note for a source that lists no skill, as it stands for the source in the field: nil once the field was
-  /// edited away from the source it was found for.
-  public static func noneStep(_ step: Step, field: String) -> (marketplace: Bool, truncated: Bool)? {
+  /// What was found of a source that lists no skill (whether it is a marketplace, whether its search was cut short),
+  /// which the notes under the field say: nil at another step, or once the field was edited away from that source.
+  public static func noteFinding(_ step: Step, field: String) -> (marketplace: Bool, truncated: Bool)? {
     guard case .none(let source, let marketplace, let truncated) = step, source == field else { return nil }
     return (marketplace, truncated)
   }

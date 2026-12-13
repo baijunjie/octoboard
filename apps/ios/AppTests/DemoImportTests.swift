@@ -9,10 +9,9 @@ import Testing
   /// Import against the demo laptop's library, through the app's client as the Import sheet drives it
   /// (`docs/product/skills-and-plugins-settings.md`, "The Import dialog"): a 0.2.1 daemon is asked what a source holds
   /// and imports the skills chosen from it, or a source that is one package at once; a daemon of the generation older
-  /// than 0.2.1 is sent the folder in one step. The demo's library is process-wide, so the suite runs one test at a
-  /// time and each starts it again.
-  @MainActor
-  @Suite(.serialized, .timeLimit(.minutes(1))) struct DemoImportTests {
+  /// than 0.2.1 is sent the folder in one step. The tests belong to `DemoExtensionsTests`, whose suite runs one test at
+  /// a time, since the demo's library is process-wide and each test starts it again.
+  extension DemoExtensionsTests {
     /// A client connected to the demo laptop's library, played by a daemon of `version`.
     private func connected(version: String) async -> DeviceClient {
       DemoExtensions.reset()
@@ -49,16 +48,22 @@ import Testing
       }
       #expect(chosen.isEmpty && listing.marketplace && !listing.truncated)
       #expect(listing.skills.count == 4)
-      let packages = try await ExtensionImport.importChosen(
-        listing, chosen: ["skills/tidy-commits", "skills/changelog"], client: client)
+      let packages = try #require(
+        await ExtensionImport.importChosen(
+          listing, chosen: ["skills/tidy-commits", "skills/changelog"], client: client))
       #expect(packages.map(\.name) == ["changelog", "tidy-commits"])
       #expect(packages.allSatisfy { $0.kind == .skill && $0.origin == .import })
       #expect(sent(client) == ["inspect_extension_source", "import_extension_skills"])
       // All or nothing: a name the library now holds refuses the whole import.
-      await #expect(throws: RequestError.self) {
+      do {
         _ = try await ExtensionImport.importChosen(
           listing, chosen: ["skills/pr-review", "skills/changelog"], client: client)
+        Issue.record("not refused")
+      } catch {
+        #expect(error.daemonError?.code == "extension_name_taken")
+        #expect(error.daemonError?.params["name"] == "changelog")
       }
+      #expect(sent(client).last == "import_extension_skills")
     }
 
     @Test func a021DaemonImportsASourceThatIsOnePackageAtOnce() async throws {

@@ -32,7 +32,7 @@ struct ImportExtensionSheet: View {
   private var missing: Bool { source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
   private var inspects: Bool { client.offersSourceInspection }
   /// What was found of a source that lists no skill, while the field still holds that source.
-  private var none: (marketplace: Bool, truncated: Bool)? { ExtensionImport.noneStep(step, field: source) }
+  private var none: (marketplace: Bool, truncated: Bool)? { ExtensionImport.noteFinding(step, field: source) }
 
   var body: some View {
     NavigationStack {
@@ -58,6 +58,7 @@ struct ImportExtensionSheet: View {
             Text(verbatim: primaryLabel).pendingLabel(busy)
           }
           .disabled(busy || primaryUnavailable)
+          .accessibilityLabel(Text(verbatim: primaryAction))
         }
       }
     }
@@ -66,7 +67,7 @@ struct ImportExtensionSheet: View {
     .onChange(of: step) { old, now in announce(now, after: old) }
     #if DEBUG
       .task {
-        if let demo = DemoExtensions.importSource, source.isEmpty {
+        if let demo = DemoExtensions.importSource, !demo.isEmpty, source.isEmpty {
           source = demo
           submit()
         }
@@ -83,7 +84,7 @@ struct ImportExtensionSheet: View {
           label: fieldLabel, text: $source,
           prompt: inspects
             ? l.shared("settings.extensions.import.pathPlaceholder")
-            : l.app("extensions.import.folderOrArchive.placeholder"),
+            : l.app("settings.extensions.import.folderOrArchive.placeholder"),
           isReadOnly: busy)
         if ExtensionImport.showsFieldActions(none) {
           NavigationLink {
@@ -101,7 +102,7 @@ struct ImportExtensionSheet: View {
             FormError(
               text: inspects
                 ? l.shared("settings.extensions.import.pathRequired")
-                : l.app("extensions.import.folderOrArchive.required"))
+                : l.app("settings.extensions.import.folderOrArchive.required"))
           }
           Text(verbatim: fieldDescription)
         }
@@ -109,10 +110,10 @@ struct ImportExtensionSheet: View {
       if let none {
         Section {
           if none.marketplace {
-            Text(verbatim: l.shared(ExtensionImport.marketplaceNoteKey(truncated: none.truncated)))
+            NoteLine(text: l.shared(ExtensionImport.marketplaceNoteKey(truncated: none.truncated)))
           }
           if none.truncated {
-            Text(verbatim: l.shared("settings.extensions.import.truncatedNone", form))
+            NoteLine(text: l.shared("settings.extensions.import.truncatedNone", form))
           }
         }
       }
@@ -121,7 +122,7 @@ struct ImportExtensionSheet: View {
 
   private var fieldLabel: String {
     inspects
-      ? l.shared("settings.extensions.import.pathLabel") : l.app("extensions.import.folderOrArchive.label")
+      ? l.shared("settings.extensions.import.pathLabel") : l.app("settings.extensions.import.folderOrArchive.label")
   }
 
   /// The button that picks a folder: Choose a folder, as the desktop names it now, or Browse, which the description of
@@ -133,7 +134,7 @@ struct ImportExtensionSheet: View {
   private var fieldDescription: String {
     guard inspects else {
       return l.app(
-        "extensions.import.folderOrArchive.description", l.isolated("SKILL.md"), l.isolated("plugin.json"),
+        "settings.extensions.import.folderOrArchive.description", l.isolated("SKILL.md"), l.isolated("plugin.json"),
         l.isolated(l.shared("common.browse")))
     }
     return l.shared(
@@ -152,15 +153,19 @@ struct ImportExtensionSheet: View {
       Section {
         Text(verbatim: l.shared("settings.extensions.import.skillsIntro", listing.skills.count))
         if listing.truncated {
-          Text(verbatim: l.shared("settings.extensions.import.truncated", form))
+          NoteLine(text: l.shared("settings.extensions.import.truncated", form))
         }
         if listing.marketplace {
           VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: l.shared("settings.extensions.import.marketplaceAlso"))
-            Button(l.shared("settings.extensions.marketplace.add.title")) { onAddMarketplace(listing.source) }
-              .buttonStyle(.bordered)
-              .controlSize(.small)
-              .disabled(busy)
+            NoteLine(text: l.shared("settings.extensions.import.marketplaceAlso"))
+            Button {
+              onAddMarketplace(listing.source)
+            } label: {
+              Text(verbatim: l.shared("settings.extensions.marketplace.add.title")).touchTarget()
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .disabled(busy)
           }
         }
       }
@@ -203,12 +208,7 @@ struct ImportExtensionSheet: View {
       .disabled(busy)
       .accessibilityFocused($toggleFocused)
       if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
-      Text(verbatim: l.shared("common.selectedFraction", l.number(chosen.count), l.number(listing.skills.count)))
-        .environment(\.layoutDirection, .leftToRight)
-        .monospacedDigit()
-        .foregroundStyle(.secondary)
-        .accessibilityLabel(
-          Text(verbatim: l.shared("common.selectedOf", chosen.count, l.number(listing.skills.count))))
+      SelectedFraction(selected: chosen.count, total: listing.skills.count).foregroundStyle(.secondary)
     }
   }
 
@@ -230,7 +230,14 @@ struct ImportExtensionSheet: View {
 
   // MARK: - Submitting
 
+  /// The primary button's word, short as every sheet's is so the title keeps its room: Import, or Add where the source
+  /// is only a marketplace. The count ticked stays in the Select all row.
   private var primaryLabel: String {
+    none?.marketplace == true ? l.shared("common.add") : l.shared("settings.extensions.import.submit")
+  }
+
+  /// What the primary button does, in the desktop's words, for VoiceOver: "Import N skills", Add marketplace or Import.
+  private var primaryAction: String {
     if case .skills(_, let chosen) = step {
       return l.shared("settings.extensions.import.submitSkills", chosen.count)
     }
@@ -247,7 +254,9 @@ struct ImportExtensionSheet: View {
     guard !busy else { return }
     if case .skills(let listing, let chosen) = step {
       run { () throws(RequestError) in
-        onImported(try await ExtensionImport.importChosen(listing, chosen: chosen, client: client))
+        if let packages = try await ExtensionImport.importChosen(listing, chosen: chosen, client: client) {
+          onImported(packages)
+        }
       }
       return
     }
@@ -262,6 +271,7 @@ struct ImportExtensionSheet: View {
       switch try await ExtensionImport.importSource(source, client: client) {
       case .imported(let packages): onImported(packages)
       case .step(let next): step = next
+      case nil: break
       }
     }
   }
@@ -289,7 +299,14 @@ struct ImportExtensionSheet: View {
       if case .skills(let shown, _) = old, shown == listing { return }
       lines.append(l.shared("settings.extensions.import.skillsIntro", listing.skills.count))
       if listing.truncated { lines.append(l.shared("settings.extensions.import.truncated", form)) }
-      toggleFocused = true
+      // Once the list is in the hierarchy VoiceOver reads, not in the update that inserts it; the announcement then
+      // follows the focus move, which would otherwise cut it off.
+      let text = lines.joined(separator: separator)
+      DispatchQueue.main.async {
+        toggleFocused = true
+        DispatchQueue.main.async { AccessibilityNotification.Announcement(text).post() }
+      }
+      return
     case .none(_, let marketplace, let truncated):
       if marketplace { lines.append(l.shared(ExtensionImport.marketplaceNoteKey(truncated: truncated))) }
       if truncated { lines.append(l.shared("settings.extensions.import.truncatedNone", form)) }
@@ -297,5 +314,17 @@ struct ImportExtensionSheet: View {
       return
     }
     AccessibilityNotification.Announcement(lines.joined(separator: separator)).post()
+  }
+}
+
+/// A note of the sheet: the information mark, hidden from VoiceOver, then the text, as the desktop's `ToneLine` draws one.
+private struct NoteLine: View {
+  var text: String
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
+      Text(verbatim: text)
+    }
   }
 }

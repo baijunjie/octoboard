@@ -10,17 +10,6 @@ private typealias F = ProtocolFixtures
 /// The Import sheet's steps (`docs/product/skills-and-plugins-settings.md`, "The Import dialog"): a daemon from 0.2.1
 /// is asked what a source holds first and imports the skills chosen; an older daemon of the generation imports the
 /// source in one step with `import_extension`.
-@Suite struct ExtensionImportVersionTests {
-  @Test(arguments: [
-    ("0.2.1", true), ("0.2.2", true), ("0.3.0", true), ("1.0.0", true), ("0.2.10", true), ("0.2.1+local", true),
-    ("0.2.2-beta.1", true), ("0.2.0", false), ("0.2.0-beta.4", false), ("0.2.1-beta.1", false), ("0.1.9", false),
-    ("dev", false), ("", false), ("v0.2.1", false),
-  ])
-  func aDaemonInspectsSourcesFrom021(version: String, inspects: Bool) {
-    #expect(DaemonVersion(daemonVersion: version, generation: 7).offersSourceInspection == inspects)
-  }
-}
-
 @Suite struct ExtensionImportStepTests {
   private let listing = ExtensionImport.Listing(
     source: "o/r",
@@ -40,9 +29,9 @@ private typealias F = ProtocolFixtures
 
   @Test func aNoteStandsForTheSourceItWasFoundForOnly() {
     let step = ExtensionImport.Step.none(source: "o/r", marketplace: true, truncated: false)
-    #expect(ExtensionImport.noneStep(step, field: "o/r")?.marketplace == true)
-    #expect(ExtensionImport.noneStep(step, field: "o/r2") == nil)
-    #expect(ExtensionImport.noneStep(.source, field: "o/r") == nil)
+    #expect(ExtensionImport.noteFinding(step, field: "o/r")?.marketplace == true)
+    #expect(ExtensionImport.noteFinding(step, field: "o/r2") == nil)
+    #expect(ExtensionImport.noteFinding(.source, field: "o/r") == nil)
   }
 
   @Test func theFieldsButtonsHideOnlyForAMarketplaceSearchedFully() {
@@ -50,6 +39,9 @@ private typealias F = ProtocolFixtures
     #expect(!ExtensionImport.showsFieldActions((marketplace: true, truncated: false)))
     #expect(ExtensionImport.showsFieldActions((marketplace: true, truncated: true)))
     #expect(ExtensionImport.showsFieldActions((marketplace: false, truncated: true)))
+  }
+
+  @Test func aMarketplaceNoteSaysOnlyThatItIsOneWhereTheSearchWasCutShort() {
     #expect(ExtensionImport.marketplaceNoteKey(truncated: false) == "settings.extensions.import.marketplaceOnly")
     #expect(
       ExtensionImport.marketplaceNoteKey(truncated: true) == "settings.extensions.import.marketplaceOnlyTruncated")
@@ -128,7 +120,8 @@ private func sent(_ link: ScriptedLink) -> [ControlInput.RequestBody] {
     }
     #expect(chosen.isEmpty && listing.marketplace && listing.truncated && listing.source == "o/r")
     #expect(listing.skills.map(\.path) == ["s/a", "s/b"])
-    let packages = try await ExtensionImport.importChosen(listing, chosen: ["s/b", "s/a"], client: client)
+    let packages = try #require(
+      await ExtensionImport.importChosen(listing, chosen: ["s/b", "s/a"], client: client))
     #expect(packages.map(\.name) == ["s/a", "s/b"])
     #expect(sent(link).last == .importExtensionSkills(.init(source: "o/r", skills: ["s/a", "s/b"])))
   }

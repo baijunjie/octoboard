@@ -8,15 +8,22 @@ import SwiftUI
 /// refusal is an alert over the sheet, which keeps what was typed.
 struct AddMarketplaceSheet: View {
   let client: DeviceClient
-  @State var source: String
   var onAdded: () -> Void
   var onClose: () -> Void
   @Environment(\.localizer) private var l
+  @State private var source: String
   /// The chosen format: an agent's id, or nil to detect it.
   @State private var format: String?
   @State private var attempted = false
   @State private var busy = false
   @State private var failure: DialogFailure?
+
+  init(client: DeviceClient, source: String, onAdded: @escaping () -> Void, onClose: @escaping () -> Void) {
+    self.client = client
+    self.onAdded = onAdded
+    self.onClose = onClose
+    _source = State(initialValue: source)
+  }
 
   private var missing: Bool { source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 

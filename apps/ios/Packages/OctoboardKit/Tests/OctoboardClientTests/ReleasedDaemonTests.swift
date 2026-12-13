@@ -1,5 +1,6 @@
 import Foundation
 import OctoboardProtocol
+import OctoboardTransport
 import Testing
 
 @testable import OctoboardClient
@@ -53,5 +54,18 @@ private typealias F = ProtocolFixtures
     let none: ControlOutput.Settings? = nil
     #expect(none.notifiesSessionWaiting && none.notifiesScheduledTaskFailed)
     #expect(!none.notifiesScheduledTaskConditionNotMet && !none.notifiesScheduledTaskStarted)
+  }
+}
+
+/// What a released daemon of the generation offers by its version alone: the Import sheet inspects a source from
+/// 0.2.1, and sends it in one step to an older daemon.
+@Suite struct ReleasedDaemonVersionTests {
+  @Test(arguments: [
+    ("0.2.1", true), ("0.2.2", true), ("0.3.0", true), ("1.0.0", true), ("0.2.10", true), ("0.2.1+local", true),
+    ("0.2.2-beta.1", true), ("0.2.0", false), ("0.2.0-beta.4", false), ("0.2.1-beta.1", false), ("0.1.9", false),
+    ("dev", false), ("", false), ("v0.2.1", false),
+  ])
+  func aDaemonInspectsSourcesFrom021(version: String, inspects: Bool) {
+    #expect(DaemonVersion(daemonVersion: version, generation: 7).offersSourceInspection == inspects)
   }
 }

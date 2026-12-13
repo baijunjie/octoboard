@@ -224,14 +224,7 @@ private struct ExportProjectChoice: View {
 
   /// The count as a bare fraction, drawn left to right in every language and read as the full sentence.
   private func header() -> some View {
-    let count = choices.chosenCount(in: projects)
-    return Text(
-      verbatim: l.shared("common.selectedFraction", l.number(count), l.number(projects.count))
-    )
-    .environment(\.layoutDirection, .leftToRight)
-    .monospacedDigit()
-    .accessibilityLabel(Text(verbatim: l.shared("common.selectedOf", count, l.number(projects.count))))
-    .textCase(nil)
+    SelectedFraction(selected: choices.chosenCount(in: projects), total: projects.count).textCase(nil)
   }
 
   /// The filter field and the selection button beside it, or under it, trailing, at accessibility text sizes.

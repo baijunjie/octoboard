@@ -276,7 +276,6 @@ struct ExtensionsSettings: View {
   private func imported(_ packages: [ControlOutput.ExtensionPackage]) {
     if packages.count == 1 { return added("imported", packages[0]) }
     sheet = nil
-    guard !packages.isEmpty else { return }
     tab = .skills
     toasts?.show(kind: "extensions", l.shared("settings.extensions.importedMany", packages.count))
   }
