@@ -67,10 +67,10 @@ import Testing
     var queue = DialogFailure.queued(first, in: [])
     queue = DialogFailure.queued(other, in: queue)
     #expect(queue.map(\.title) == ["Could not test the connection", "Could not update"])
-    // A copy of one waiting (the same title and message, another id) is not added again.
-    queue = DialogFailure.queued(DialogFailure(title: first.title, message: first.message), in: queue)
+    // A copy of one waiting (the same title and content, another id) is not added again.
+    queue = DialogFailure.queued(DialogFailure(title: first.title, content: first.content), in: queue)
     #expect(queue.count == 2)
-    // The same title with another message is a failure of its own.
+    // The same title with other content is a failure of its own.
     queue = DialogFailure.queued(DialogFailure(title: first.title, message: "Gone."), in: queue)
     #expect(queue.count == 3)
   }

@@ -228,7 +228,8 @@ struct ServerDetailsSheet: View {
           }
         case .expired?:
           Text(verbatim: l.shared(SignInWords.expiryKey(server.signIn, pluginServer: server.pluginServer)))
-          if let error = server.signIn?.error, !error.isEmpty { DetailsDisclosure(text: error) }
+          // The system's text of why, not written for the reader, behind Error details.
+          FailureDetails(server.signIn?.error)
           onDaemonComputer
         default:
           Text(verbatim: l.shared(SignInWords.signedOutKey(pluginServer: server.pluginServer)))
@@ -360,12 +361,8 @@ private struct ConnectionLine: View {
       if let note = ConnectionWords.note(connection) {
         Text(verbatim: l.shared(note.key, arguments: note.arguments))
       }
-      if let detail = ConnectionWords.detail(connection) {
-        Text(verbatim: detail)
-          .font(.caption.monospaced())
-          .foregroundStyle(.secondary)
-          .textSelection(.enabled)
-      }
+      // The server's or the system's own text, not written for the reader, behind Error details.
+      FailureDetails(ConnectionWords.detail(connection))
     }
   }
 }

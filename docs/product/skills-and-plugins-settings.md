@@ -475,7 +475,8 @@ and does everything above, following the library as broadcast, with these differ
   end; where the line cannot hold them (a long status word, a long translation, a large text size) the tool count
   goes under the status and Cancel and Sign out, as a group, under both, wrapping within it where even the pair does
   not fit. The badge opens the server's details as a sheet titled **Status**, the server's name at its top, where Test
-  connection is a button of the connection's group. A test that fails is an alert over the sheet, as is an update run
+  connection is a button of the connection's group; the server's or the system's own words, a diagnostic block on the
+  desktop, are behind Error details there, as an expired sign-in's are. A test that fails is an alert over the sheet, as is an update run
   from Versions; if the sheet was closed, or replaced by the editor Configure opens, meanwhile, the alert is over
   whatever sheet the section has open then, else over the section, else, once the section was left, over Settings;
   several wait their turn, a copy of one waiting not added. Once Settings is closed too, a refusal of the daemon is the

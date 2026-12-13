@@ -163,9 +163,9 @@ extension View {
 }
 
 extension DialogFailure {
-  /// `queue` with `failure` added at its end, unless a copy of it (the same title and message) already waits there.
+  /// `queue` with `failure` added at its end, unless a copy of it (the same title and content) already waits there.
   static func queued(_ failure: DialogFailure, in queue: [DialogFailure]) -> [DialogFailure] {
-    queue.contains { $0.title == failure.title && $0.message == failure.message } ? queue : queue + [failure]
+    queue.contains { $0.title == failure.title && $0.content == failure.content } ? queue : queue + [failure]
   }
 }
 
