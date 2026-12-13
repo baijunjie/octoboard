@@ -315,13 +315,6 @@ that sends them it shows and saves everything above, with these differences:
 - **Run history** shows a run's script outcome as above, the **Script output** (or **Why it could not start**)
   disclosure holding each stream in a block of its own that scrolls within itself past a fixed height, with a **Copy**
   button under it.
-- **Against a daemon released before the script step** (0.1.0-beta.9 and earlier), which would take a task's script and
-  archiving switch and drop them without a word, the form has neither the Archive sessions automatically switch nor
-  the Script group, so a task cannot be saved there as gated on a script; a task reads as having no script and not
-  archiving its sessions, and is never Running from a script.
-- **Against a daemon released before the catch-up window** (0.1.0-beta.9 and earlier, the same daemons that lack the
-  script step), which makes up a missed run up to 24 hours old whatever the task says and would drop a window sent to
-  it without a word, the form has no Catch up missed runs, and no window is ever sent.
 - **A session's request to create or change a task** shows a file script's path as the form does and each argument on
   a line of its own, outlined, so an argument holding spaces or a line break, or an empty one, shows where it begins
   and ends.

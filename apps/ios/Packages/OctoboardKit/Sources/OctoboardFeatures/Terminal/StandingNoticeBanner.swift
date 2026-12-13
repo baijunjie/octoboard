@@ -5,10 +5,11 @@ import SwiftUI
 /// The banner a session's standing notices are shown as (`docs/product/standing-session-notices.md`), at the top of its
 /// view, the content below it moved down so that nothing of it is covered: a warning mark, the newest notice's summary
 /// (on one line, or at the accessibility text sizes on up to three lines of a row that holds the warning mark, the
-/// summary and × alone, Details on the row under it; on as many lines as it takes where there is no Details), Details (All notices where there are several), which opens the
-/// list of them, newest first, each with its summary, its remedy line, the failure it nests and that failure's
-/// details, and its own details, and the button that dismisses the notice the banner shows, in this app only. A lone
-/// notice whose entry would only repeat the banner's line has no Details. The banner goes with the last notice.
+/// summary and × alone, Details on the row under it; on as many lines as it takes where there is no Details), Details
+/// (All notices where there are several), which opens the list of them, newest first, each with its summary, its
+/// remedy line, the failure it nests and that failure's details, and its own details, and the button that dismisses
+/// the notice the banner shows, in this app only. A lone notice whose entry would only repeat the banner's line has no
+/// Details. The banner goes with the last notice.
 ///
 /// Assistive technology reads the summary where it stands, and hears each notice's whole message once as it arrives for
 /// the session on screen (`StandingNoticeArrivals`): the notices the session already has when its view appears are read
@@ -110,13 +111,22 @@ struct StandingNoticeBanner: View {
             .padding(.bottom, 6)
           }
         }
-      } else {
+      } else if listed {
         HStack(spacing: 4) {
           mark
-          text(summary, lines: listed ? 1 : nil, notice: newest, words: words)
-          if listed { details }
+          text(summary, lines: 1, notice: newest, words: words)
+          details
           dismiss
         }
+      } else {
+        // With no Details the summary wraps over as many lines as it takes: the mark and × keep to its first line,
+        // and the lines keep clear of the border.
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+          mark
+          text(summary, lines: nil, notice: newest, words: words)
+          dismiss
+        }
+        .padding(.vertical, 6)
       }
     }
     .padding(.leading, 10)

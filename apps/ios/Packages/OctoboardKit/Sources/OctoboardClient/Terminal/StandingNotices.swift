@@ -54,20 +54,19 @@ public final class StandingNotices {
 /// by its localized name; a code the app has no words for is the daemon's own English text.
 public enum StandingNoticeText {
   /// How the text looks things up: `failure` words a daemon failure (its code, params and English text) whole,
-  /// `summary` words it for a screen that shows its remedy and details apart (the screens' `Localizer.summary`;
-  /// `failure` where none is given), and `words` says whether the app words a failure itself rather than showing the
-  /// daemon's English.
+  /// `summary` words it for a screen that shows its remedy and details apart (the screens' `Localizer.summary`), and
+  /// `words` says whether the app words a failure itself rather than showing the daemon's English.
   public struct Words: Sendable {
     public var failure: @Sendable (DaemonError) -> String
     public var summary: @Sendable (DaemonError) -> String
     public var words: @Sendable (DaemonError) -> Bool
 
     public init(
-      failure: @escaping @Sendable (DaemonError) -> String, summary: (@Sendable (DaemonError) -> String)? = nil,
+      failure: @escaping @Sendable (DaemonError) -> String, summary: @escaping @Sendable (DaemonError) -> String,
       words: @escaping @Sendable (DaemonError) -> Bool
     ) {
       self.failure = failure
-      self.summary = summary ?? failure
+      self.summary = summary
       self.words = words
     }
   }
@@ -118,7 +117,7 @@ public enum StandingNoticeText {
   }
 }
 
-/// What a standing notice's entry in the banner's list shows beside its sentence and details, as the desktop's
+/// What a standing notice's entry in the banner's list shows beside its summary and details, as the desktop's
 /// `StandingNoticeEntry` lays a failure out (`FailureBody`): the remedy line its code words (`DaemonWording.remedy`:
 /// the code's own, else the remedy of the failure it nests where that stands for it), the failure it nests (where its
 /// sentence does not already carry it as its `reason`), and that failure's details. Only text: no remedy acts on the
@@ -144,7 +143,7 @@ public struct StandingNoticeParts: Equatable, Sendable {
   /// timeout did not finish, or the further explanation the shared table has for its message (`<key>.details`).
   public var nestedDetails: Line?
 
-  /// Whether the entry shows nothing beside its sentence but, perhaps, the notice's own details.
+  /// Whether the entry shows nothing beside its summary but, perhaps, the notice's own details.
   public var isEmpty: Bool { remedy == nil && nested == nil && nestedDetails == nil }
 
   /// The parts of `notice`, given each code's record (`record`), the host's operating system a variant is chosen for,

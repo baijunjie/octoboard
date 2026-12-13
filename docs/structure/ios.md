@@ -684,14 +684,15 @@ sidebar's foot (`Settings/SidebarFooter.swift`); memory from the console and pro
 - **Scheduled tasks** (`OctoboardClient/ScheduledTasks/`, `OctoboardFeatures/ScheduledTasks/`): `ScheduledTaskStore`
   (tasks and the kept runs of each, `DeviceClient.scheduledTasks`), `TaskDraft` (the form's draft over the saved task,
   each unchanged part following a change made elsewhere), `TaskForm` (the fields and what a save sends: only the parts
-  changed, the script step whole or as removed, the catch-up window of missed runs), `TaskScript` (the script step's rules: its source kinds, timeout units,
-  arguments and file path, and whether a task is at work), `ScheduleText` (the kinds of schedule, their words with the month and day names, and the time zone the
-  page shows), `TaskRequests` (a session's request to create, change, run or delete a task, which
-  `Prompts/TaskRequestSections.swift` shows under its sentence, a script in full) and `RunNotifications` (which run
-  outcomes notify, by the daemon's switches, and `RunWatcher` following every connected device's runs for
-  `SystemNotifications`). The page is `ScheduledTasksScreen` with the task's header, form (`TaskFormView`, its Script
-  section in `TaskScriptViews`; the task's page and the new task's screen, `ScheduledTaskDetail.swift`, each refresh
-  the clock its account picker words a used-up account's countdown with every 30 seconds) and run history (`TaskRunsSections`, a run's script outcome in `TaskScriptViews`).
+  changed, the script step whole or as removed, the catch-up window of missed runs), `TaskScript` (the script step's
+  rules: its source kinds, timeout units, arguments and file path, and whether a task is at work), `ScheduleText` (the
+  kinds of schedule, their words with the month and day names, and the time zone the page shows), `TaskRequests` (a
+  session's request to create, change, run or delete a task, which `Prompts/TaskRequestSections.swift` shows under its
+  sentence, a script in full) and `RunNotifications` (which run outcomes notify, by the daemon's switches, and
+  `RunWatcher` following every connected device's runs for `SystemNotifications`). The page is `ScheduledTasksScreen`
+  with the task's header, form (`TaskFormView`, its Script section in `TaskScriptViews`; the task's page and the new
+  task's screen, `ScheduledTaskDetail.swift`, each refresh the clock its account picker words a used-up account's
+  countdown with every 30 seconds) and run history (`TaskRunsSections`, a run's script outcome in `TaskScriptViews`).
 - **Memory** (`OctoboardClient/Memory/`, `OctoboardFeatures/Memory/`): `MemoryModel` follows one console's or project
   place's memory (`MemoryState` names whose and holds the rules of an entry), `MemoryScreen` lets the user read,
   correct, delete and add entries; Settings' Memory section is `Settings/MemorySettings.swift`, with the agents whose own

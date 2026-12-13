@@ -42,7 +42,9 @@ that predates standing notices" below for one that does not).
   view, and moves the view down under it rather than covering its top rows; at the accessibility text sizes the summary
   takes up to three lines, with Details or All notices on a row under it. With no tooltip to show a clipped summary
   whole, a lone notice that has no Details shows its summary on as many lines as it takes. A dismissal there lasts
-  while the app runs.
+  while the app runs. For now, a nested failure the app has no words for is said there by the daemon's own English
+  text, in the summary as in the whole message, rather than by the sentence Octoboard opens such a failure with; this
+  is transitional (TODO: `docs/plans/20261213-ios-app-level-with-0.2.1/07a-uncatalogued-failures.md`).
 
 Its controls are compact and take no keyboard focus when pressed, so typing goes on reaching the conversation view. From
 the keyboard the banner is a stop of the `F6` cycle while it shows (see "Moving focus between regions with F6" in

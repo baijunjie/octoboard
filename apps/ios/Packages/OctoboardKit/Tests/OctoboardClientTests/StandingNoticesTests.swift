@@ -130,9 +130,6 @@ private func words(known: Set<String>) -> StandingNoticeText.Words {
     // A code with no words here is the daemon's English text either way, as it is worded whole.
     let unknown = try standing("agent_own_notice")
     #expect(StandingNoticeText.summary(unknown, words) == StandingNoticeText.sentence(unknown, words))
-    // Without a summary of its own, the summary is the whole sentence.
-    let plain = StandingNoticeText.Words(failure: { _ in "whole" }, words: { _ in true })
-    #expect(StandingNoticeText.summary(hooks, plain) == "whole")
   }
 
   @Test func aLoneNoticeOffersItsListOnlyWhereItsEntryHoldsMoreThanTheSummary() throws {
@@ -143,6 +140,16 @@ private func words(known: Set<String>) -> StandingNoticeText.Words {
       hooks, record: { records[$0] }, has: { $0 == "daemon.hooks_not_received.recovery" }, sentenceArguments: [])
     #expect(none.isEmpty)
     #expect(!remedy.isEmpty)
+    // A nested failure shown apart, or only its details, is more than the summary too.
+    let handoff = try standing("handoff_move_failed", ["reason_code": "config_dir_unreachable", "path": "/a"])
+    let nested = StandingNoticeParts(handoff, record: { records[$0] }, has: { _ in false }, sentenceArguments: [])
+    #expect(nested.remedy == nil && nested.nested != nil && nested.nestedDetails == nil)
+    #expect(!nested.isEmpty)
+    let nestedDetails = StandingNoticeParts(
+      handoff, record: { records[$0] }, has: { $0 == "daemon.config_dir_unreachable.details" },
+      sentenceArguments: ["reason"])
+    #expect(nestedDetails.remedy == nil && nestedDetails.nested == nil && nestedDetails.nestedDetails != nil)
+    #expect(!nestedDetails.isEmpty)
     #expect(!StandingNoticeText.offersList([hooks], words, parts: { _ in none }))
     #expect(StandingNoticeText.offersList([hooks], words, parts: { _ in remedy }))
     // The notice's own details are more than its summary.
