@@ -307,7 +307,9 @@ Where an error or a warning is shown follows from how it arises, not from the sc
 - **Its body is the application's own prose**; what is not written for the reader (system, Git, daemon or agent text,
   a stack, a diagnostic block) sits behind **Error details**, each block on a surface of its own. Only text handed
   back to keep or send again (a cleared draft, a message cleared before it was carried out) stands in the body, as a
-  `DiagnosticBlock` under a label.
+  `DiagnosticBlock` under a label. In the iOS app, whose system alert holds no disclosure, that text is the alert's
+  last line of its own, after the application's prose; a failure whose text needs reading at length or copying is a
+  failure sheet with Error details.
 - **A recovery action is a button in its footer, never in its body**, secondary beside the acknowledgement; with Report
   issue and a recovery both offered, the acknowledgement goes, the × standing for it, and the recovery is the primary
   in the accent colour. A failure the user can resolve names its remedy; an unexpected one keeps its diagnostics and
