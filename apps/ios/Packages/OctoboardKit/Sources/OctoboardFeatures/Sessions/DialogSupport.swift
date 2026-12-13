@@ -7,7 +7,25 @@ import SwiftUI
 struct DialogFailure: Identifiable, Equatable {
   let id = UUID()
   var title: String
+  /// The alert's text, for a failure the app words itself; empty for a daemon failure (`error`), worded as it shows.
   var message: String
+  /// The daemon failure the alert says, worded with what the desktop's alert adds (`Localizer.alertText`): the
+  /// guidance a failure the app has no words for takes, then, last, the daemon's English text it leaves out.
+  var error: DaemonError?
+  /// Lines said after a daemon failure's own words and before its English text (a further remedy).
+  var extra: [String] = []
+
+  init(title: String, message: String) {
+    self.title = title
+    self.message = message
+  }
+
+  init(title: String, error: DaemonError, extra: [String] = []) {
+    self.title = title
+    self.message = ""
+    self.error = error
+    self.extra = extra
+  }
 }
 
 extension View {
@@ -20,6 +38,7 @@ extension View {
 private struct DialogFailureAlert: ViewModifier {
   @Binding var failure: DialogFailure?
   @Environment(\.localizer) private var l
+  @Environment(\.appInfo) private var info
 
   func body(content: Content) -> some View {
     content.alert(
@@ -32,7 +51,7 @@ private struct DialogFailureAlert: ViewModifier {
         Text(verbatim: l.shared("error.acknowledge"))
       }
     } message: { shown in
-      Text(verbatim: shown.message)
+      Text(verbatim: shown.error.map { l.alertText($0, issueURL: info.issueURL, adding: shown.extra) } ?? shown.message)
     }
   }
 }
@@ -41,7 +60,7 @@ extension Localizer {
   /// A request's failure in words, titled `title` as the desktop UI titles it.
   func failure(_ error: RequestError, title: String) -> DialogFailure {
     switch error {
-    case .daemon(let error): DialogFailure(title: title, message: alertText(error))
+    case .daemon(let error): DialogFailure(title: title, error: error)
     case .connectionLost: DialogFailure(title: title, message: shared("connection.error.connectionClosed"))
     case .notConnected: DialogFailure(title: title, message: shared("connection.disconnected"))
     }

@@ -387,6 +387,7 @@ struct ProjectDialog: View {
     VStack(alignment: .leading, spacing: 2) {
       Text(verbatim: l.shared("dialog.project.detectFailedTitle")).font(.footnote.weight(.semibold))
       Text(verbatim: l.message(error)).font(.footnote)
+      FailureDetailLine(l.unwordedText(error))
     }
     .foregroundStyle(.red)
   }
@@ -464,7 +465,7 @@ struct DirectoryBrowser: View {
   @Environment(\.localizer) private var l
   @Environment(\.dismiss) private var dismiss
   @State private var listing: ControlOutput.Event.DirListing?
-  @State private var loadFailure: String?
+  @State private var loadFailure: DaemonError?
   @State private var failure: DialogFailure?
   @State private var loading = true
 
@@ -505,7 +506,10 @@ struct DirectoryBrowser: View {
       } else if loading {
         ProgressView().frame(maxWidth: .infinity)
       } else if let loadFailure {
-        Text(verbatim: "\(l.shared("directoryPicker.failed"))\n\(loadFailure)").foregroundStyle(.red)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(verbatim: "\(l.shared("directoryPicker.failed"))\n\(l.message(loadFailure))").foregroundStyle(.red)
+          FailureDetailLine(l.unwordedText(loadFailure))
+        }
       }
     }
     .navigationTitle(l.shared("common.browse"))
@@ -538,10 +542,10 @@ struct DirectoryBrowser: View {
       }
     } catch RequestError.daemon(let error) {
       if initial {
-        loadFailure = l.message(error)
+        loadFailure = error
       } else {
         failure = DialogFailure(
-          title: l.shared("directoryPicker.navigationFailedTitle"), message: l.alertText(error))
+          title: l.shared("directoryPicker.navigationFailedTitle"), error: error)
       }
     } catch {
     }

@@ -166,7 +166,8 @@ public enum DaemonWording {
   }
 
   /// The codes the app raises itself with a message already in the language shown, which are its own wording (as the
-  /// desktop's codes of `client` origin are), never a failure it has no words for.
+  /// desktop's codes of `client` origin are), never a failure it has no words for. Each raise site names this list; a
+  /// code raised so must be added here.
   public static let appWordedCodes: Set<String> = ["image_unconvertible", "image_too_large", "mcp_server_auth_failed"]
 
   /// The codes whose message is whatever the system said: a failure the daemon did not foresee, and one the app's own
@@ -188,36 +189,9 @@ public enum DaemonWording {
 
   /// The shared key of the sentence a failure the app has no words for opens with (the desktop's
   /// `uncataloguedSummaryKey`): the cause the system's text names, a full disk or a denied access, where it names one
-  /// (`systemCause`), else "Something unexpected went wrong."
+  /// (`SystemFailureCause(daemon:)`), else "Something unexpected went wrong."
   public static func uncataloguedSummaryKey(_ error: DaemonError) -> String {
-    switch systemCause(of: error) {
-    case .diskSpace: "error.systemFailure.diskSpace"
-    case .access: "error.systemFailure.access"
-    case .other: "error.unexpected.summary"
-    }
-  }
-
-  /// The operating-system error numbers the desktop reads a cause from, and the cause each names
-  /// (`ERRNO_RECOVERY` in `errorRecovery.ts`).
-  private static let errnoCauses: [String: StorageCause] = [
-    "28": .diskSpace, "13": .access, "1": .access, "30": .access,
-  ]
-
-  /// The cause the system's text in a daemon failure names (the desktop's `environmentRecovery`, as it reads a
-  /// daemon's failure): its `errno` param, else the first `(os error N)` signature in each of its `detail`, its
-  /// `reason` and its message, in that order, whose number names one; `other` where none does.
-  public static func systemCause(of error: DaemonError) -> StorageCause {
-    if let errno = error.params["errno"], let cause = errnoCauses[errno] { return cause }
-    for text in [error.params["detail"], error.params["reason"], error.message].compactMap({ $0 }) {
-      if let number = osErrorNumber(in: text), let cause = errnoCauses[number] { return cause }
-    }
-    return .other
-  }
-
-  /// The number of the first `(os error N)` signature in `text`, as Rust's I/O errors end; nil with none.
-  private static func osErrorNumber(in text: String) -> String? {
-    guard let range = text.range(of: #"\(os error [0-9]+\)"#, options: .regularExpression) else { return nil }
-    return String(text[range].filter(\.isASCIIDigitCharacter))
+    SystemFailureCause(daemon: error).summaryKey
   }
 
   /// The trust failures whose `reason_code` names a trust reason of their own (`daemon.trust_reason.<code>`), not a
@@ -226,6 +200,14 @@ public enum DaemonWording {
 
   /// The shared key of a trust reason the app has no words for (`daemon.trust_reason.<code>` missing).
   public static let unexpectedTrustReasonKey = "daemon.trust_reason.unexpected"
+
+  /// Whether `error` is a trust failure whose reason the app has no words for: it carries the daemon's English
+  /// account of it (`reason`) and the shared table has no `daemon.trust_reason.<code>` for its `reason_code`. Its
+  /// sentence then says the reason by `unexpectedTrustReasonKey`, the English text on a detail line.
+  public static func hasUnwordedTrustReason(_ error: DaemonError, has: (String) -> Bool) -> Bool {
+    guard trustReasonCodes.contains(error.code), error.params["reason"]?.isEmpty == false else { return false }
+    return !has("daemon.trust_reason.\(error.params["reason_code"] ?? "")")
+  }
 
   /// The daemon's English text of a cause the app has no words for, which `error`'s sentence says only by a generic
   /// reason (the desktop's `unwordedReason`): the failure a nesting code names, where the app has no words for it
@@ -237,10 +219,7 @@ public enum DaemonWording {
     if let nested = nestedFailure(of: error, record: record(error.code)) {
       return isUncatalogued(nested, record: record(nested.code), os: os, has: has) ? nested.message : nil
     }
-    guard trustReasonCodes.contains(error.code), let reason = error.params["reason"], !reason.isEmpty,
-      !has("daemon.trust_reason.\(error.params["reason_code"] ?? "")")
-    else { return nil }
-    return reason
+    return hasUnwordedTrustReason(error, has: has) ? error.params["reason"] : nil
   }
 
   /// The failure a nesting code's `reason_code` names, with its own params (`nestedFailureParams`): the params that

@@ -18,7 +18,7 @@ struct RemoveAccountSheet: View {
   @State private var trash = false
   @State private var inspecting = false
   @State private var outcome: ControlOutput.AccountTrashOutcome?
-  @State private var inspectionFailure: String?
+  @State private var inspectionFailure: DaemonError?
   @State private var busy = false
   @State private var failure: DialogFailure?
 
@@ -56,7 +56,8 @@ struct RemoveAccountSheet: View {
         }
         if let inspectionFailure {
           Text(verbatim: l.app("settings.accounts.removeTrashInspectFailed.\(host)")).foregroundStyle(.red)
-          Footnote(text: inspectionFailure)
+          Footnote(text: l.message(inspectionFailure))
+          FailureDetailLine(l.unwordedText(inspectionFailure))
           Button(l.shared("error.tryAgain")) { Task { await inspect() } }
         }
         if inspecting { ProgressView() }
@@ -101,7 +102,7 @@ struct RemoveAccountSheet: View {
       if case .accountTrashInspected(let found) = reply { outcome = found.outcome }
     } catch RequestError.daemon(let error) {
       guard trash, !Task.isCancelled else { return }
-      inspectionFailure = l.message(error)
+      inspectionFailure = error
     } catch {
     }
     inspecting = false
@@ -117,7 +118,7 @@ struct RemoveAccountSheet: View {
       } catch RequestError.daemon(let error) {
         busy = false
         failure = DialogFailure(
-          title: l.shared("settings.accounts.removeFailedTitle"), message: l.alertText(error))
+          title: l.shared("settings.accounts.removeFailedTitle"), error: error)
         if trash && AccountRemoval.asksAgain(error) { await inspect() }
       } catch {
         busy = false

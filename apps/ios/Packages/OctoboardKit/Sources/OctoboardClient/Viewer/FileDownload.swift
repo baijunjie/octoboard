@@ -16,42 +16,7 @@ public enum FileDownloadFailure: Error, Equatable, Sendable {
   /// A part could not be read.
   case unreadable
   /// The copy could not be written on this device; `message` is what the system said, `cause` what it asks for.
-  case storage(message: String, cause: StorageCause)
-}
-
-/// Why writing a copy on this device failed, as the desktop reads it off the system's error to choose the remedy
-/// (`environmentRecovery` in `packages/ui/src/errors/errorRecovery.ts`): the disk is full, access was denied, or
-/// something unexpected.
-public enum StorageCause: Equatable, Sendable {
-  case diskSpace
-  case access
-  case other
-
-  /// The cause `error` names, its underlying errors included.
-  public init(_ error: any Error) {
-    var current: NSError? = error as NSError
-    var seen = 0
-    while let error = current, seen < 8 {
-      if let cause = Self.cause(of: error) {
-        self = cause
-        return
-      }
-      current = error.userInfo[NSUnderlyingErrorKey] as? NSError
-      seen += 1
-    }
-    self = .other
-  }
-
-  private static func cause(of error: NSError) -> StorageCause? {
-    switch (error.domain, error.code) {
-    case (NSPOSIXErrorDomain, 28), (NSPOSIXErrorDomain, 69): .diskSpace
-    case (NSPOSIXErrorDomain, 13), (NSPOSIXErrorDomain, 1), (NSPOSIXErrorDomain, 30): .access
-    case (NSCocoaErrorDomain, NSFileWriteOutOfSpaceError): .diskSpace
-    case (NSCocoaErrorDomain, NSFileWriteNoPermissionError), (NSCocoaErrorDomain, NSFileWriteVolumeReadOnlyError):
-      .access
-    default: nil
-    }
-  }
+  case storage(message: String, cause: SystemFailureCause)
 }
 
 /// What the alert of a download that failed says, as the desktop's `raiseDownloadFailure` words it
@@ -80,12 +45,8 @@ public struct DownloadFailureMessage: Equatable, Sendable {
       self.init(sentence: .key("error.unexpectedReply"))
     case .daemon(let error):
       self.init(sentence: .daemon(error), remedy: Self.remedy(of: error))
-    case .storage(let message, .diskSpace):
-      self.init(sentence: .key("error.systemFailure.diskSpace"), remedy: "error.recovery.diskSpace", details: message)
-    case .storage(let message, .access):
-      self.init(sentence: .key("error.systemFailure.access"), remedy: "error.recovery.access", details: message)
-    case .storage(let message, .other):
-      self.init(sentence: .key("error.unexpected.summary"), details: message)
+    case .storage(let message, let cause):
+      self.init(sentence: .key(cause.summaryKey), remedy: cause.remedyKey, details: message)
     }
   }
 
@@ -196,7 +157,8 @@ public final class FileDownload {
       return url
     } catch {
       Self.discard(url)
-      throw error as? FileDownloadFailure ?? .storage(message: error.localizedDescription, cause: StorageCause(error))
+      throw error as? FileDownloadFailure
+        ?? .storage(message: error.localizedDescription, cause: SystemFailureCause(error))
     }
   }
 

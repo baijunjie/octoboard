@@ -85,10 +85,46 @@ extension Localizer {
     return text
   }
 
-  /// `error` worded whole for an alert, which has no Details of its own: its `message`, then the daemon's English text
-  /// the message leaves out (`unwordedText`) on a line of its own.
-  func alertText(_ error: DaemonError) -> String {
-    [message(error), unwordedText(error)].compactMap { $0 }.joined(separator: "\n\n")
+  /// Whether the desktop's alert would treat `error` as unexpected: a failure the app has no words for whose system
+  /// text names no cause (`SystemFailureCause.other`), which the alert titles "Unexpected error" and asks to report.
+  func isUnexpected(_ error: DaemonError) -> Bool {
+    isUncatalogued(error) && SystemFailureCause(daemon: error) == .other
+  }
+
+  /// The line an alert adds after the sentence of a failure the app has no words for, as the desktop's alert body
+  /// does (`ErrorAlertBody`): the remedy for the cause its system text names (`SystemFailureCause.remedyKey`), else the
+  /// guidance to report it as an Issue at `issueURL`; nil for any other failure, and for an unexpected one while no
+  /// address is known.
+  func uncataloguedGuidance(_ error: DaemonError, issueURL: String) -> String? {
+    guard isUncatalogued(error) else { return nil }
+    if let key = SystemFailureCause(daemon: error).remedyKey { return shared(key) }
+    return issueURL.isEmpty ? nil : shared("error.unexpected.manualReportGuidance", isolated(issueURL))
+  }
+
+  /// `error` worded whole for an alert, which has no Details of its own, in the desktop's order: its `message`, the
+  /// guidance a failure the app has no words for takes (`uncataloguedGuidance`), the caller's own lines (`adding`: a
+  /// hint, a further remedy, the device), then, last, the daemon's English text the message leaves out
+  /// (`unwordedText`), each on a line of its own.
+  func alertText(_ error: DaemonError, issueURL: String, adding lines: [String] = []) -> String {
+    ([message(error), uncataloguedGuidance(error, issueURL: issueURL)] + lines + [unwordedText(error)])
+      .compactMap { $0 }.joined(separator: "\n\n")
+  }
+
+  /// A request's failure as a sentence alone, for a surface that shows the daemon's text apart (`failureDetail`) or
+  /// not at all.
+  func failureSentence(_ error: RequestError) -> String {
+    switch error {
+    case .daemon(let error): message(error)
+    case .connectionLost: shared("connection.error.connectionClosed")
+    case .notConnected: shared("connection.disconnected")
+    }
+  }
+
+  /// The daemon's English text a request's failure leaves out of its sentence (`unwordedText`), for the detail line of
+  /// a surface the desktop shows with Details; nil with none.
+  func failureDetail(_ error: RequestError) -> String? {
+    guard case .daemon(let error) = error else { return nil }
+    return unwordedText(error)
   }
 
   /// The values a message naming `names` takes from `error`, shaped for display; nil when one of them is missing.
@@ -113,8 +149,7 @@ extension Localizer {
         continue
       }
       // A trust reason the app has no words for is said generically; its English account is the detail line.
-      if name == "reason", DaemonWording.trustReasonCodes.contains(error.code), error.params["reason"]?.isEmpty == false
-      {
+      if name == "reason", DaemonWording.hasUnwordedTrustReason(error, has: hasShared) {
         values[name] = shared(DaemonWording.unexpectedTrustReasonKey)
         continue
       }
@@ -191,10 +226,11 @@ extension Localizer {
   /// The title of a failure's alert, in the desktop's order (`errorAlertParts`): the code's own where it has one, the
   /// variant the failure is worded under first (`daemon.<code>.<variant>.alertTitle`, a draft cleared only in part),
   /// then the code's (`alertTitle` in `codes.ts`), unless the caller keeps its own (`keepTitle`, a dialog's submit or
-  /// confirmation); else the one the action that failed gave it; else the generic one.
+  /// confirmation); else the one the action that failed gave it; else "Unexpected error" for an unexpected failure
+  /// (`isUnexpected`), as the desktop titles one, and the generic one for any other.
   func alertTitle(of failure: PresentedError) -> String {
     if !failure.keepTitle, let key = codeTitleKey(failure.error) { return shared(key) }
-    return failure.title ?? shared("error.title")
+    return failure.title ?? shared(isUnexpected(failure.error) ? "error.unexpected.title" : "error.title")
   }
 
   /// The key of the alert title `error`'s code gives it, nil for a code with none.

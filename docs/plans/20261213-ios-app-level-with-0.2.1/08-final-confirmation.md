@@ -15,6 +15,7 @@
       refusal (`account_quota_exhausted`) name the limit reached and when it resets in the language shown, as the
       desktop's does.
 - [ ] A failure the app has no words for (a daemon's `internal_error`, or a code newer than the app) shows in its error
-      alert, in a dialog's failure alert and in the viewer as the generic sentence, with the daemon's English text on a
-      line of its own (the viewer's under Error details); a standing notice nesting such a failure says it generically
+      alert (titled "Unexpected error", with the guidance to report it, or the remedy for a full disk or a denied
+      access), in a dialog's failure alert, in a pane that failed to load and in the viewer as the generic sentence,
+      with the daemon's English text on a line of its own, last in an alert (the viewer's under Error details); a standing notice nesting such a failure says it generically
       on the banner's line, and a lone one offers Details, whose entry shows the English text once as a details line.

@@ -33,7 +33,8 @@ struct TaskRunsSections: View {
         VStack(alignment: .leading, spacing: 6) {
           Label(l.shared("scheduledTasks.runs.listFailedTitle"), systemImage: "exclamationmark.triangle")
             .foregroundStyle(.red)
-          Text(verbatim: l.failure(failure, title: "").message).font(.footnote)
+          Text(verbatim: l.failureSentence(failure)).font(.footnote)
+          FailureDetailLine(l.failureDetail(failure))
           Button {
             loading.attempt += 1
           } label: {
@@ -147,10 +148,14 @@ private struct RunRow: View {
       Text(verbatim: l.shared("scheduledTasks.runs.conditionNotMet")).fontWeight(.medium)
     case .failed(let failed):
       // The reason is behind Details, as the desktop window's run history has it.
+      let error = DaemonError(code: failed.code, params: failed.params, message: failed.message)
       DisclosureGroup {
-        Text(verbatim: l.message(DaemonError(code: failed.code, params: failed.params, message: failed.message)))
-          .foregroundStyle(.secondary)
-          .textSelection(.enabled)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(verbatim: l.message(error))
+            .foregroundStyle(.secondary)
+            .textSelection(.enabled)
+          FailureDetailLine(l.unwordedText(error))
+        }
       } label: {
         HStack(alignment: .firstTextBaseline) {
           Text(verbatim: l.shared("scheduledTasks.runs.failed"))

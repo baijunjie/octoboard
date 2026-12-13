@@ -402,6 +402,7 @@ struct SessionDialogView: View {
         Text(verbatim: problemText(problem))
       }
       .foregroundStyle(.red)
+      if case .lookupFailed(let error) = problem { FailureDetailLine(l.failureDetail(error)) }
     } else if let target = resolution?.target {
       Text(verbatim: foundText(target))
     }
@@ -415,7 +416,7 @@ struct SessionDialogView: View {
       l.shared("dialog.session.resumeHeldInConsole", l.isolated(session), l.isolated(console))
     case .outsideProject: l.shared("daemon.conversation_outside_project")
     case .unavailable: l.shared("dialog.session.resumeUnavailable")
-    case .lookupFailed(let error): l.failure(error, title: "").message
+    case .lookupFailed(let error): l.failureSentence(error)
     }
   }
 

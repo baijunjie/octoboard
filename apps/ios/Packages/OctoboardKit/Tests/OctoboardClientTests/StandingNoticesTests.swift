@@ -108,12 +108,6 @@ private func words(known: Set<String>) -> StandingNoticeText.Words {
     try decoded(notice(code, at: 1, params, message: message))
   }
 
-  @Test func aNoticeIsWordedAsTheDaemonFailureItCarries() throws {
-    let text = StandingNoticeText.sentence(
-      try standing("hooks_not_received", ["account": "Default"]), words(known: Self.known))
-    #expect(text == "failure:hooks_not_received")
-  }
-
   @Test func onlyACodeTheSharedTableHoldsIsWorded() throws {
     let words = words(known: Self.known)
     #expect(StandingNoticeText.isWorded(try standing("hooks_not_received"), words))

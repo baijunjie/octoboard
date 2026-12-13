@@ -190,6 +190,7 @@ public final class McpInventoryModel {
       let timedOut = outcome.status == .timedOut && action == .signIn
       let summary = words.summary(action, timedOut, server)
       let message = outcome.detail.map { "\(summary)\n\($0)" } ?? summary
+      // Raised worded already: the code is listed in `DaemonWording.appWordedCodes`.
       client.report(DaemonError(code: "mcp_server_auth_failed", message: message), title: title(action))
     }
   }

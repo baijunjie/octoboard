@@ -213,11 +213,9 @@ private struct QueuedMessageRow: View {
       HStack(spacing: 2) {
         SoftBadge(l.shared(failure.kind == .refused ? "queue.refused" : "queue.notDelivered"), tint: .red)
           .accessibilityFocused(focus, equals: .details(message.id))
-        FailureMark(
-          title: l.shared("queue.failureReason"),
-          message: l.message(DaemonError(code: failure.code, params: failure.params, message: failure.message))
-        )
-        .accessibilityFocused(focus, equals: .details(message.id))
+        let error = DaemonError(code: failure.code, params: failure.params, message: failure.message)
+        FailureMark(title: l.shared("queue.failureReason"), message: l.message(error), detail: l.unwordedText(error))
+          .accessibilityFocused(focus, equals: .details(message.id))
       }
     }
     if editing {

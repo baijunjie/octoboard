@@ -244,6 +244,7 @@ struct LaunchPickers: View {
         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
       }
       .font(.callout)
+      FailureDetailLine(failureDetail)
     }
     modelPicker
     effortPicker
@@ -252,10 +253,23 @@ struct LaunchPickers: View {
     }
   }
 
+  /// The daemon's English text the reason leaves out, shown under it as the desktop's failure body keeps it behind
+  /// Details.
+  private var failureDetail: String? {
+    switch models.state {
+    case .failed(let error): l.failureDetail(error)
+    case .ready(let answer):
+      answer.unavailable.flatMap {
+        l.unwordedText(DaemonError(code: $0.code, params: $0.params, message: $0.message))
+      }
+    default: nil
+    }
+  }
+
   /// Why the daemon has no list of models, in words.
   private var failure: String? {
     switch models.state {
-    case .failed(let error): l.failure(error, title: "").message
+    case .failed(let error): l.failureSentence(error)
     case .ready(let answer):
       answer.unavailable.map {
         l.message(DaemonError(code: $0.code, params: $0.params, message: $0.message))

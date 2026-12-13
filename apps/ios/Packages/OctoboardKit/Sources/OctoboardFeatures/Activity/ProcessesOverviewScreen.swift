@@ -105,7 +105,9 @@ struct ProcessesOverviewScreen: View {
 
   /// A reading that failed keeps the last counts; the warning says so, with why where the app has words for it.
   private func refreshFailure(_ error: DaemonError) -> some View {
-    let known = l.hasShared("daemon.\(error.code)")
+    let known = l.words(error)
+    // The daemon's text the words leave out, or all of it where the app has no words for the failure.
+    let detail = l.unwordedText(error) ?? (known ? nil : error.message)
     let text =
       known
       ? l.sentences([l.message(error), l.shared("processes.global.refreshFailed")])
@@ -118,9 +120,10 @@ struct ProcessesOverviewScreen: View {
       }
       Text(verbatim: text).font(.subheadline)
       // The daemon's own text, which the app has no words for, stays behind a disclosure as a failure's details do.
-      if !known {
+      if let detail {
         DisclosureGroup {
-          Text(verbatim: error.message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+          Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            .environment(\.layoutDirection, .leftToRight)
         } label: {
           Text(verbatim: l.shared("error.diagnostics")).font(.caption)
         }

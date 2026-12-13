@@ -526,7 +526,8 @@ struct FileViewerScreen: View {
     }
   }
 
-  /// The daemon's English text a refusal's sentence leaves out for want of words of the app's own, behind Error details.
+  /// The daemon's English text a refusal's sentence leaves out for want of words of the app's own, behind Error
+  /// details.
   private func unwordedText(_ message: DownloadFailureMessage) -> String? {
     guard case .daemon(let error) = message.sentence else { return nil }
     return l.unwordedText(error)

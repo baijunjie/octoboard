@@ -87,10 +87,13 @@ struct WarningMark: View {
 }
 
 /// A red failure mark that opens a popover with the reason and Try again: a browse failure's, or a message already
-/// worded (why a queued message was not sent).
+/// worded (why a queued message was not sent), with the daemon's English text its words leave out on a line under it,
+/// as the desktop's mark passes its `detail`.
 struct FailureMark: View {
   var title: String
   var message: String?
+  /// The daemon's English text a message already worded leaves out; a browse failure's is read from it.
+  var detail: String?
   var failure: BrowseFailure?
   var retry: (() -> Void)?
   @State private var shown = false
@@ -108,9 +111,17 @@ struct FailureMark: View {
     self.retry = retry
   }
 
-  init(title: String, message: String) {
+  init(title: String, message: String, detail: String? = nil) {
     self.title = title
     self.message = message
+    self.detail = detail
+  }
+
+  /// The daemon's English text under the reason.
+  private var shownDetail: String? {
+    if let detail { return detail }
+    guard case .daemon(let error)? = failure else { return nil }
+    return l.unwordedText(error)
   }
 
   var body: some View {
@@ -130,6 +141,7 @@ struct FailureMark: View {
     .popover(isPresented: $shown) {
       VStack(alignment: .leading, spacing: 10) {
         Text(verbatim: message ?? failure.map { l.failureText($0) } ?? "").font(.subheadline)
+        FailureDetailLine(shownDetail)
         if let retry {
           Button {
             shown = false

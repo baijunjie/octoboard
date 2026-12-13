@@ -232,20 +232,20 @@ struct UpdatesSettings: View {
     }
     switch alert.kind {
     case .refused(let action, let error):
-      return DialogFailure(title: title(action), message: l.alertText(error))
+      return DialogFailure(title: title(action), error: error)
     case .restartRefused(let error):
-      var message = l.alertText(error)
-      if error.code == "daemon_update_unavailable" {
-        message += "\n\n" + l.shared("exit.daemonRestartFailed.remedy", l.isolated("octoboardd restart"))
-      }
-      return DialogFailure(title: l.shared("exit.daemonRestartFailed.title"), message: message)
+      // The remedy goes before the daemon's English text, which an alert says last.
+      let remedy =
+        error.code == "daemon_update_unavailable"
+        ? [l.shared("exit.daemonRestartFailed.remedy", l.isolated("octoboardd restart"))] : []
+      return DialogFailure(title: l.shared("exit.daemonRestartFailed.title"), error: error, extra: remedy)
     case .failed(let failure):
       let key =
         failure.reason == .gone
         ? "updates.error.install.gone" : failure.action == .check ? "updates.error.check" : "updates.error.install"
       let own = failure.code.flatMap { code in
-        failure.action == .install && l.hasShared("daemon.\(code)")
-          ? l.message(DaemonError(code: code, message: failure.detail)) : nil
+        let error = DaemonError(code: code, message: failure.detail)
+        return failure.action == .install && l.words(error) ? l.message(error) : nil
       }
       let message = own ?? (failure.action == .install && failure.reason != .gone ? nil : l.shared(key))
       let remedy =

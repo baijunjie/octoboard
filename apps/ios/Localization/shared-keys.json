@@ -1584,6 +1584,8 @@
     "error.systemFailure.diskSpace",
     "error.systemFailure.access",
     "error.unexpected.summary",
+    "error.unexpected.title",
+    "error.unexpected.manualReportGuidance",
     "dialog.session.reportDirectlyToUser",
     "dialog.session.resumeNotFoundReason",
     "dialog.session.resumeNotFoundRemedy",

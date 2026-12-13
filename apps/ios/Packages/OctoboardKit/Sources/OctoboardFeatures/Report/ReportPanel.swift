@@ -73,7 +73,8 @@ private struct ReportPanelContent: View {
         Image(systemName: "exclamationmark.triangle")
       }
     } description: {
-      Text(verbatim: l.failure(error, title: l.shared("report.listFailed")).message)
+      Text(verbatim: l.failureSentence(error))
+      FailureDetailLine(l.failureDetail(error))
     } actions: {
       Button(l.shared("error.tryAgain")) { Task { await model.retry() } }
         .disabled(model.retrying)

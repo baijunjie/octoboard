@@ -16,6 +16,8 @@ enum TerminalImagePaste {
   ) {
     let title = l.shared("terminal.pasteImageFailedTitle")
     Task {
+      // `image_unconvertible` and `image_too_large` are raised here worded already: they are listed in
+      // `DaemonWording.appWordedCodes`, so the app does not take them for failures it has no words for.
       guard let image = ImageConversion.prepared(data, converting: .png) else {
         client.report(
           DaemonError(code: "image_unconvertible", message: l.shared("terminal.pasteImageUnconvertible")), title: title)

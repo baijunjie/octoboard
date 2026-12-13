@@ -129,6 +129,7 @@ extension ConnectedDevices {
 
 struct ErrorAlert: ViewModifier {
   let devices: ConnectedDevices
+  @Environment(\.appInfo) private var info
 
   func body(content: Content) -> some View {
     let errors = devices.errors
@@ -165,7 +166,8 @@ struct ErrorAlert: ViewModifier {
     } message: { presented in
       // A provider with no login flow says how to log in with the agent's own command.
       let hint = errors.currentSignInHint.map { l.signInHint(agent: $0.agent, displayedDir: $0.dir) }
-      Text(verbatim: Self.message(presented, hint: hint, store: store(of: presented), l: l))
+      Text(
+        verbatim: Self.message(presented, hint: hint, store: store(of: presented), l: l, issueURL: info.issueURL))
     }
   }
 
@@ -175,18 +177,23 @@ struct ErrorAlert: ViewModifier {
   }
 
   /// The alert's text: the session the failure is about and where it is (as the desktop's alert names it first), the
-  /// failure's words, the sign-in hint, the device, then the content it hands back under its label.
-  static func message(_ failure: PresentedError, hint: String?, store: DeviceStore?, l: Localizer) -> String {
+  /// failure's words and the guidance a failure the app has no words for takes, the sign-in hint, the device, the
+  /// content it hands back under its label, then, last, the daemon's English text its words leave out
+  /// (`Localizer.alertText`); `issueURL` is where an unexpected failure is reported.
+  static func message(
+    _ failure: PresentedError, hint: String?, store: DeviceStore?, l: Localizer, issueURL: String
+  ) -> String {
     var lines: [String] = []
     if let id = failure.session, let named = sessionLines(id, store: store, l: l) {
       lines.append(named)
     }
-    lines += [l.alertText(failure.error)] + [hint].compactMap { $0 } + [failure.device]
+    var after = [hint].compactMap { $0 } + [failure.device]
     if let content = failure.content {
       let key = "daemon.\(failure.error.code).detailLabel"
       let labelled = Localizer.daemonCodes[failure.error.code]?.detailLabel == true
-      lines.append(labelled ? l.shared(key) + "\n" + content : content)
+      after.append(labelled ? l.shared(key) + "\n" + content : content)
     }
+    lines.append(l.alertText(failure.error, issueURL: issueURL, adding: after))
     return lines.joined(separator: "\n\n")
   }
 

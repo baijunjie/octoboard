@@ -114,11 +114,19 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   (`DaemonWording.uncataloguedSummaryKey`): the cause the system's text names, a full disk or a denied access, read as
   the desktop's `environmentRecovery` reads a daemon failure, else "Something unexpected went wrong." A nested failure
   of that kind, and a trust reason with no `daemon.trust_reason.<code>`, fill the sentence's reason the same way, whole
-  and in a summary. The daemon's English text then goes only on a detail line (`Localizer.unwordedText`): an alert's
-  own line (`Localizer.alertText`, which every failure alert and dialog failure uses), the viewer's Error details, and
-  a details line of a standing notice's entry; a surface that puts a failure inside a sentence of its own, a toast or a
-  status line shows the sentence alone. A standing notice of a code the app has no words for stays its English text,
-  as the desktop's banner shows it. A failure nesting a timed-out shell environment capture says, as its reason, the command
+  and in a summary. The daemon's English text then goes only on a detail line (`Localizer.unwordedText`), on each
+  surface as its desktop counterpart shows it: wherever the desktop shows the failure with Details, the app shows the
+  text as a line of its own, left to right and selectable (`FailureDetailLine`). That is the error alert and every
+  dialog's failure alert (`Localizer.alertText`, through `DialogFailure`'s `error`), where it comes last, after the
+  sentence, the guidance the desktop's alert body adds (the remedy for a full disk or a denied access, else the
+  guidance to report an Issue, under the title "Unexpected error"), a hint, a further remedy and the device; the account
+  switch's failure alert, after its list; the panes and forms whose desktop counterpart is a `PaneFailure`,
+  `FailureAlert`, `FailureBody` or a retry status mark (a list that failed to load, a failed lookup or detection, the
+  models a launch could not list); a failure mark's popover; a failed run's Details; the viewer's Error details; and a
+  standing notice's entry in the banner's list. Where the desktop says the failure inside a sentence of its own or on
+  a status line (a toast, the composer's notice, a system notification, an import result's line), the app shows the
+  generic sentence alone (`Localizer.message`, `failureSentence`). A standing notice of a code the app has no words for
+  stays its English text, as the desktop's banner shows it. A failure nesting a timed-out shell environment capture says, as its reason, the command
   that did not finish and the likely cause, and in a summary the cause alone (the desktop's `timedOutSnapshotReason`).
   A failure is worded in the language and with the host of the device it came from, and names a
   quota window by that device's agents (`Localizer.providers`), a run's notification included (`RunNotice`).

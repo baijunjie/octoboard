@@ -185,11 +185,14 @@ struct StandingNoticeBanner: View {
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
+        // The daemon's English text and the notice's own details (the agent's output, a path), left to right in
+        // their own direction, as a notice the app has no words for is.
         ForEach(Array(detailLines(notice).enumerated()), id: \.offset) { _, details in
           Text(verbatim: details)
             .font(.caption.monospaced())
             .foregroundStyle(.secondary)
             .textSelection(.enabled)
+            .environment(\.layoutDirection, .leftToRight)
         }
       }
     }

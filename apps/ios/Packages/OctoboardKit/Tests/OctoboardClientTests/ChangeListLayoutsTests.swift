@@ -37,11 +37,11 @@ import Testing
 @Suite struct DownloadFailureMessageTests {
   @Test func aFullDiskHasTheDiskSpaceRemedy() {
     let error = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError)
-    #expect(StorageCause(error) == .diskSpace)
+    #expect(SystemFailureCause(error) == .diskSpace)
     let posix = NSError(
       domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError,
       userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: 28)])
-    #expect(StorageCause(posix) == .diskSpace)
+    #expect(SystemFailureCause(posix) == .diskSpace)
     let message = DownloadFailureMessage(.storage(message: "No space left on device", cause: .diskSpace))
     #expect(message?.sentence == .key("error.systemFailure.diskSpace"))
     #expect(message?.remedy == "error.recovery.diskSpace")
@@ -49,9 +49,9 @@ import Testing
   }
 
   @Test func aDeniedWriteHasTheAccessRemedyAndAnyOtherIsUnexpected() {
-    #expect(StorageCause(NSError(domain: NSPOSIXErrorDomain, code: 13)) == .access)
-    #expect(StorageCause(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)) == .access)
-    #expect(StorageCause(NSError(domain: "x", code: 1)) == .other)
+    #expect(SystemFailureCause(NSError(domain: NSPOSIXErrorDomain, code: 13)) == .access)
+    #expect(SystemFailureCause(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)) == .access)
+    #expect(SystemFailureCause(NSError(domain: "x", code: 1)) == .other)
     #expect(DownloadFailureMessage(.storage(message: "m", cause: .access))?.remedy == "error.recovery.access")
     let other = DownloadFailureMessage(.storage(message: "m", cause: .other))
     #expect(other?.sentence == .key("error.unexpected.summary"))

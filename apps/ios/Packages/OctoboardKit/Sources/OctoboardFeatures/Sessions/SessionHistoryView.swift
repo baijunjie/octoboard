@@ -98,7 +98,10 @@ struct SessionHistoryView: View {
       ContentUnavailableView {
         Label(l.shared("history.failed"), systemImage: "exclamationmark.triangle")
       } description: {
-        if case .daemon(let daemon) = error { Text(verbatim: l.message(daemon)) }
+        if case .daemon(let daemon) = error {
+          Text(verbatim: l.message(daemon))
+          FailureDetailLine(l.unwordedText(daemon))
+        }
       } actions: {
         Button {
           attempt += 1

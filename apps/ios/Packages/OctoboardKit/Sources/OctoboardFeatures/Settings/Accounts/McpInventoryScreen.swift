@@ -126,7 +126,9 @@ private struct McpInventoryContent: View {
           }
         }
       case .failure(let error)?:
-        failure(title: l.shared("settings.accounts.mcp.failedTitle"), detail: error.map { l.message($0) }, retry: true)
+        failure(
+          title: l.shared("settings.accounts.mcp.failedTitle"), detail: error.map { l.message($0) },
+          unworded: error.flatMap { l.unwordedText($0) }, retry: true)
       case .inventory(let inventory)?:
         if let unavailable = inventory.unavailable {
           unavailableSection(unavailable, agentName: agentName)
@@ -145,7 +147,7 @@ private struct McpInventoryContent: View {
     }
   }
 
-  private func failure(title: String, detail: String?, retry: Bool) -> some View {
+  private func failure(title: String, detail: String?, unworded: String? = nil, retry: Bool) -> some View {
     Section {
       Label {
         Text(verbatim: title)
@@ -153,6 +155,7 @@ private struct McpInventoryContent: View {
         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
       }
       if let detail { Footnote(text: detail) }
+      FailureDetailLine(unworded)
       if retry {
         Button(l.shared("error.tryAgain")) { model.refresh() }.disabled(model.reading)
       }

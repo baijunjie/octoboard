@@ -181,7 +181,8 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
     #expect(english.message(error) == "Something unexpected went wrong.")
     #expect(english.summary(error) == "Something unexpected went wrong.")
     #expect(english.unwordedText(error) == "Something new.")
-    #expect(english.alertText(error) == "Something unexpected went wrong.\n\nSomething new.")
+    // With no address to report it at, the alert has no guidance to add.
+    #expect(english.alertText(error, issueURL: "") == "Something unexpected went wrong.\n\nSomething new.")
     #expect(!english.words(error))
     #expect(english.words(DaemonError(code: "agent_order_invalid", message: "x")))
   }
@@ -378,7 +379,8 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
       }
       // The daemon's text is said once, on the detail line.
       #expect(english.unwordedText(error) == raw)
-      #expect(english.alertText(error) == english.message(error) + "\n\n" + raw)
+      // The failure itself is worded, so the alert adds no guidance of its own.
+      #expect(english.alertText(error, issueURL: "https://example.com") == english.message(error) + "\n\n" + raw)
       #expect(english.words(error))
     }
   }
@@ -388,7 +390,7 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
       code: "launch_enhancements_unavailable",
       params: ["agent": "a", "reason": "English reason", "reason_code": "agent_order_invalid"], message: "x")
     #expect(english.unwordedText(error) == nil)
-    #expect(english.alertText(error) == english.message(error))
+    #expect(english.alertText(error, issueURL: "https://example.com") == english.message(error))
   }
 
   @Test func aTrustReasonTheAppHasNoWordsForIsSaidGenerically() {
@@ -399,5 +401,14 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
     #expect(text.contains("(something unexpected went wrong)"))
     #expect(!text.contains("the daemon's English reason"))
     #expect(english.unwordedText(error) == "the daemon's English reason")
+  }
+
+  @Test func aRequestsFailureIsItsSentenceWithItsEnglishTextApart() {
+    let refused = RequestError.daemon(DaemonError(code: "a_future_code", message: "Newer words."))
+    #expect(english.failureSentence(refused) == "Something unexpected went wrong.")
+    #expect(english.failureDetail(refused) == "Newer words.")
+    #expect(english.failureSentence(.connectionLost) == english.shared("connection.error.connectionClosed"))
+    #expect(english.failureDetail(.connectionLost) == nil)
+    #expect(english.failureDetail(.daemon(DaemonError(code: "agent_order_invalid", message: "x"))) == nil)
   }
 }

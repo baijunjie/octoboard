@@ -9,6 +9,9 @@ import Testing
 /// the device the failure came from.
 @MainActor
 @Suite struct ErrorAlertTests {
+  /// Where an unexpected failure is reported.
+  private let issueURL = "https://example.com/issues/new"
+
   @Test func aFailureIsWordedWithTheLanguageAndHostOfItsDevice() throws {
     let devices = ConnectedDevices()
     let client = devices.add(id: "d", name: "Mac", link: ScriptedLink(deviceID: "d"))
@@ -59,9 +62,8 @@ import Testing
     let other = DaemonError(code: "file_not_found", message: "x")
     #expect(l.alertTitle(of: PresentedError(device: "Mac", title: "Could not open", error: other)) == "Could not open")
     // A code with no alert title of its own is the generic one.
-    let plain = DaemonError(code: "no_such_code_in_the_catalog", message: "x")
-    #expect(!l.hasShared("daemon.no_such_code_in_the_catalog.alertTitle"))
-    #expect(l.alertTitle(of: PresentedError(device: "Mac", title: nil, error: plain)) == l.shared("error.title"))
+    #expect(!l.hasShared("daemon.file_not_found.alertTitle"))
+    #expect(l.alertTitle(of: PresentedError(device: "Mac", title: nil, error: other)) == l.shared("error.title"))
   }
 
   @Test func aFailureHandsBackItsContentToCopy() {
@@ -81,7 +83,8 @@ import Testing
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
     let error = DaemonError(code: "queued_message_discarded", message: "Dropped.")
     let failure = PresentedError(device: "Mac", title: nil, error: error, content: "Check the logs", session: "s1")
-    let lines = ErrorAlert.message(failure, hint: nil, store: store, l: l).components(separatedBy: "\n\n")
+    let lines = ErrorAlert.message(failure, hint: nil, store: store, l: l, issueURL: issueURL).components(
+      separatedBy: "\n\n")
     #expect(
       lines == [
         l.shared("error.alertSession", l.isolated("Fix login")) + "\n"
@@ -91,17 +94,38 @@ import Testing
       ])
     // A session the device no longer holds, or one with no title to show, is not named: no raw id.
     let gone = PresentedError(device: "Mac", title: nil, error: error, session: "s9")
-    #expect(ErrorAlert.message(gone, hint: nil, store: store, l: l).hasPrefix(l.message(error)))
+    #expect(ErrorAlert.message(gone, hint: nil, store: store, l: l, issueURL: issueURL).hasPrefix(l.message(error)))
     let untitled = ProtocolFixtures.sessionUpserted(ProtocolFixtures.session(id: "s2", console: "c1", title: ""))
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(untitled.utf8)))
     let nameless = PresentedError(device: "Mac", title: nil, error: error, session: "s2")
-    #expect(ErrorAlert.message(nameless, hint: nil, store: store, l: l).hasPrefix(l.message(error)))
+    #expect(ErrorAlert.message(nameless, hint: nil, store: store, l: l, issueURL: issueURL).hasPrefix(l.message(error)))
   }
 
-  @Test func theAlertSaysAFailureItHasNoWordsForGenericallyWithTheDaemonsTextOnALineOfItsOwn() {
+  @Test func theAlertSaysAFailureItHasNoWordsForAsTheDesktopDoesWithTheDaemonsTextLast() {
     let l = Localizer(daemonLanguage: "en")
     let error = DaemonError(code: "a_future_code", message: "A newer daemon's words.")
-    let text = ErrorAlert.message(PresentedError(device: "Mac", title: nil, error: error), hint: nil, store: nil, l: l)
-    #expect(text == "Something unexpected went wrong.\n\nA newer daemon's words.\n\nMac")
+    let failure = PresentedError(device: "Mac", title: nil, error: error)
+    let guidance = l.shared("error.unexpected.manualReportGuidance", l.isolated(issueURL))
+    // An unexpected failure: its generic sentence, the guidance to report it, the device, then the daemon's text.
+    #expect(
+      ErrorAlert.message(failure, hint: "Hint.", store: nil, l: l, issueURL: issueURL)
+        == "Something unexpected went wrong.\n\n\(guidance)\n\nHint.\n\nMac\n\nA newer daemon's words.")
+    #expect(l.alertTitle(of: failure) == "Unexpected error")
+    // A caller's title still names what failed.
+    #expect(l.alertTitle(of: PresentedError(device: "Mac", title: "Could not send", error: error)) == "Could not send")
+    // A cause the system's text names gets its remedy instead, under the generic title.
+    let full = DaemonError(code: "internal_error", message: "No space left on device (os error 28)")
+    let fullFailure = PresentedError(device: "Mac", title: nil, error: full)
+    #expect(
+      ErrorAlert.message(fullFailure, hint: nil, store: nil, l: l, issueURL: issueURL)
+        == "The disk is full.\n\n\(l.shared("error.recovery.diskSpace"))\n\nMac\n\n\(full.message)")
+    #expect(l.alertTitle(of: fullFailure) == l.shared("error.title"))
+    let denied = DaemonError(code: "a_future_code", params: ["errno": "13"], message: "denied")
+    #expect(
+      l.alertText(denied, issueURL: issueURL) == "Access was denied.\n\n\(l.shared("error.recovery.access"))\n\ndenied")
+    // A failure the app words adds no guidance and no English text.
+    let worded = DaemonError(code: "agent_order_invalid", message: "x")
+    #expect(l.alertText(worded, issueURL: issueURL) == l.message(worded))
+    #expect(l.alertTitle(of: PresentedError(device: "Mac", title: nil, error: worded)) == l.shared("error.title"))
   }
 }

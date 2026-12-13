@@ -61,7 +61,7 @@ in one shared file.
 
 Milestones 02–07 depend on 01. Milestones 02, 03, 04, 05 and 06 can be developed in parallel. Milestone 07 shares the
 Extensions section's tab actions with 06, so it starts once 06 is merged. Milestones 03 and 04 both edit "In the iOS
-app" in `docs/product/message-composer.md`; the second to merge reconciles that section. Milestone 07a depends only
-on 01 and can be developed in parallel with the others. (user)
+app" in `docs/product/message-composer.md`; the second to merge reconciles that section. (user)
 
-Milestone 07b builds on the failure wording of 07a and starts once it is merged. (user)
+Milestone 07b builds on how the app words a failure it has no words for (`docs/structure/ios.md`, "Wording order").
+(user)

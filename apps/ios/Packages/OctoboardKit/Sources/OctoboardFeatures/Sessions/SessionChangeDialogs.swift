@@ -502,11 +502,16 @@ struct SwitchAccountDialogView: View {
       } else if case .daemon(let error) = failure.error {
         reason = l.message(error)
       } else {
-        reason = l.failure(failure.error, title: "").message
+        reason = l.failureSentence(failure.error)
       }
       return l.app("accountSwitch.failedLine", l.isolated(failure.title), reason)
     }
-    return ([l.shared("dialog.switchAccount.failed", lines.count, l.isolated(account))] + lines).joined(separator: "\n")
+    let list = ([l.shared("dialog.switchAccount.failed", lines.count, l.isolated(account))] + lines)
+      .joined(separator: "\n")
+    // The daemon's English text of each reason the app has no words for, which the desktop keeps behind Error details,
+    // follows the list, each on a line of its own.
+    let details = failures.compactMap { l.failureDetail($0.error) }
+    return ([list] + details).joined(separator: "\n\n")
   }
 }
 
