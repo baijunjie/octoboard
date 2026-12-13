@@ -318,7 +318,8 @@ extension MarkdownTree {
     }
 
     static let delimiterRow = NSRegularExpression.fixed(
-      "^(?:[\(spaces)]*>)*(?:[\(spaces)]*\\|)?([\(spaces)]*:?-+:?[\(spaces)]*\\|)+([\(spaces)]*:?-+:?[\(spaces)]*)?\\z")
+      #"^(?:[\#(spaces)]*>)*(?:[\#(spaces)]*\|)?(\#(cell)\|)+(\#(cell))?\z"#)
+    private static let cell = #"[\#(spaces)]*:?-+:?[\#(spaces)]*"#
     private static let spaces = JavaScriptSpace.members
 
     /// Whether `text` is a table's delimiter row (`delimiterLine`).

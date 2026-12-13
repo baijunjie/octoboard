@@ -202,7 +202,7 @@ import SwiftUI
       case .link:
         storage.addAttributes(
           [.foregroundColor: UIColor.link, .underlineStyle: NSUnderlineStyle.single.rawValue], range: range)
-      case .listMark, .task:
+      case .quoteText, .listMark, .task:
         storage.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range)
       case .rule:
         storage.addAttribute(.foregroundColor, value: UIColor.tertiaryLabel, range: range)

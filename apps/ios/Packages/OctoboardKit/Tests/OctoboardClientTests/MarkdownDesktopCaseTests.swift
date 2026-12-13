@@ -6,12 +6,14 @@ import Testing
 /// The case table of the composer's live Markdown (`apps/ios/scripts/markdown-cases.json`), which the app's scripts
 /// generate from the desktop's editor and a test of them (`markdown-cases.test.mjs`) holds to a fresh run: the app's
 /// tree (`MarkdownTree`), inline parser (`MarkdownInline`) and rendering (`LiveMarkdown`), unfocused, give every case
-/// the desktop's block nodes, hidden marks and styles, or the app's own where a case records a difference.
+/// the desktop's block nodes, hidden marks, styles and lines in the quote's colour, or the app's own where a case
+/// records a difference.
 @Suite struct MarkdownDesktopCaseTests {
   struct Result: Decodable, Sendable {
     var tree: String?
     var hidden: [[Int]]?
     var styles: [String: [[Int]]]?
+    var quoted: [Int]?
   }
 
   struct Case: Decodable, Sendable, CustomTestStringConvertible {
@@ -20,6 +22,8 @@ import Testing
     var tree: String
     var hidden: [[Int]]
     var styles: [String: [[Int]]]
+    /// The lines in the quote's colour, left out where none is.
+    var quoted: [Int]?
     /// The app's result, field by field, where it does otherwise on purpose (`difference` says why).
     var ios: Result?
     var difference: String?
@@ -60,6 +64,13 @@ import Testing
       if !ranges.isEmpty { styles[name] = ranges }
     }
     #expect(styles == example.ios?.styles ?? example.styles, "styles")
+    let quoted = Set(
+      rendering.spans.filter { span in
+        guard span.range.length > 0 else { return false }
+        if case .quote = span.style { return true }
+        return span.style == .quoteText
+      }.map { tree.lineIndex(at: $0.range.location) })
+    #expect(quoted.sorted() == example.ios?.quoted ?? example.quoted ?? [], "quoted")
   }
 
   /// A node as the table writes the desktop's: `Name from-to`, its children in parentheses.

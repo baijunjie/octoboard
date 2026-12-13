@@ -29,8 +29,10 @@ test("every case the app reads otherwise says why, and differs from the desktop"
     assert.ok(entry.difference, `${name} gives the app's result without its reason (\`difference\`)`);
     assert.ok(Object.keys(entry.ios).length > 0, `${name} gives no app result`);
     for (const [field, value] of Object.entries(entry.ios)) {
-      assert.ok(field in entry, `${name}: the app's \`${field}\` is no field of the desktop's`);
-      assert.notDeepEqual(value, entry[field], `${name}: the app's \`${field}\` is the desktop's; remove it from \`ios\` (and the \`difference\` with the last of them)`);
+      // `quoted` is left out where no line is.
+      const desktop = field === "quoted" ? (entry.quoted ?? []) : entry[field];
+      assert.ok(desktop !== undefined, `${name}: the app's \`${field}\` is no field of the desktop's`);
+      assert.notDeepEqual(value, desktop, `${name}: the app's \`${field}\` is the desktop's; remove it from \`ios\` (and the \`difference\` with the last of them)`);
     }
   }
 });

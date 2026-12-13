@@ -861,6 +861,12 @@ private func shiftTabbed(_ input: String) -> String? {
     Case(rule: "the marks' whitespace is JavaScript's", input: "- \u{FEFF}¦", check: .newLine("¦")),
     Case(rule: "the marks' whitespace is JavaScript's", input: "> \u{2028}¦", check: .newLine(">\n> ¦")),
     Case(rule: "the marks' whitespace is JavaScript's", input: "> a \u{FEFF}¦", check: .newLine("> a\n> ¦")),
+    Case(
+      rule: "a quote's blank line holds only spaces, tabs and marks", input: "> a\n> \u{3000}\n> ¦b",
+      check: .backspace("> a\n> \u{3000}¦b")),
+    Case(
+      rule: "a quote's blank line holds only spaces, tabs and marks", input: "> a\n> \t\n> ¦b",
+      check: .backspace("> a\n> ¦b")),
   ]
 
   /// The desktop's editor ends a line at a line feed, a carriage return or the two together, and nowhere else. Its

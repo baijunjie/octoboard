@@ -219,7 +219,9 @@ public enum MarkdownLists {
         if let code, tree.line(at: tree[code].from) == above {
           return Edit([], selection: NSRange(location: NSMaxRange(above), length: 0))
         }
-        if code == nil, isQuoteOrBlank(document.lineText(above), to: above.length) {
+        // Only spaces, tabs and `>` make it blank here, where the desktop reads `[ \t>]`.
+        let blank = (document.lineText(above) as String).utf16.allSatisfy { [0x20, 0x09, 0x3E].contains($0) }
+        if code == nil, blank {
           let removed = line.location - above.location
           return Edit(
             [Change(NSRange(location: above.location, length: removed), "")],

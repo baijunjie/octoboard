@@ -9,11 +9,13 @@
 //   parentheses;
 // - `hidden`: the ranges its rendering hides (a list item's mark, drawn as a widget, is not hidden);
 // - `styles`: the ranges of each style the app draws too: `emphasis`, `strong`, `strike` and `link` as the highlighter
-//   gives them, `code` as inline code's tint.
-// A case's text holds no carriage return: the editor turns each line break into a line feed, so the offsets would not
-// be the text's; the app's Swift tests pin how a carriage return ends a line. Ranges count UTF-16 units and are merged
-// where they touch. A case where the app does otherwise on purpose gives the
-// app's result in `ios`, field by field, with the reason in `difference`; regenerating keeps both.
+//   gives them, `code` as inline code's tint;
+// - `quoted`, where any: the lines (from 0) with text in the quote's colour, the quote's tag outside a line read as
+//   typed text (`md-plain`).
+// Ranges count UTF-16 units and are merged where they touch. A case where the app does otherwise on purpose gives the
+// app's result in `ios`, field by field, with the reason in `difference`; regenerating keeps both. A case's text holds
+// no carriage return: the editor turns each line break into a line feed, so the offsets would not be the text's; the
+// app's Swift tests pin how a carriage return ends a line.
 //
 // Regenerate with `pnpm --filter @octoboard/ios generate:markdown-cases` after adding a case (a `rule` and an `input`).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -92,22 +94,33 @@ export async function desktop(input) {
   // Rendered again over the whole tree.
   state = state.update({}).state;
   const hidden = [];
+  const plain = [];
+  const quote = [];
   const styles = { emphasis: [], strong: [], strike: [], code: [], link: [] };
   for (const source of state.facet(EditorView.decorations)) {
     if (typeof source === "function") continue;
     source.between(0, input.length, (from, to, decoration) => {
       const { widget, class: className, attributes } = decoration.spec;
       if (className === "md-inline-code") styles.code.push([from, to]);
+      else if (className === "md-plain") plain.push([from, to]);
       else if (!widget && !className && !attributes && to > from) hidden.push([from, to]);
     });
   }
   highlightTree(syntax, { style: (tags) => highlightingFor(state, tags) }, (from, to, classes) => {
     for (const name of classes.split(" ")) if (STYLES[name]) styles[STYLES[name]].push([from, to]);
+    if (classes.split(" ").includes("md-quote")) quote.push([from, to]);
   });
+  const quoted = new Set();
+  for (const [from, to] of quote) {
+    for (let at = from; at < to; at++) {
+      if (input[at] !== "\n" && !plain.some(([start, end]) => at >= start && at < end)) quoted.add(input.slice(0, at).split("\n").length - 1);
+    }
+  }
   return {
     tree: tree(syntax.topNode),
     hidden: merge(hidden),
     styles: Object.fromEntries(Object.entries(styles).map(([name, ranges]) => [name, merge(ranges)]).filter(([, ranges]) => ranges.length)),
+    ...(quoted.size ? { quoted: [...quoted].sort((a, b) => a - b) } : {}),
   };
 }
 

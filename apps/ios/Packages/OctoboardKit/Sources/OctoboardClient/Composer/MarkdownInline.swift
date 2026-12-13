@@ -275,8 +275,8 @@ final class MarkdownInline {
   private func flanking(before: UInt16?, after: UInt16?, underscore: Bool) -> (Bool, Bool) {
     let pBefore = before.map(Self.isPunctuation) ?? false
     let pAfter = after.map(Self.isPunctuation) ?? false
-    let sBefore = before.map(Self.isSpace) ?? true
-    let sAfter = after.map(Self.isSpace) ?? true
+    let sBefore = before.map(JavaScriptSpace.contains) ?? true
+    let sAfter = after.map(JavaScriptSpace.contains) ?? true
     let left = !sAfter && (!pAfter || sBefore || pBefore)
     let right = !sBefore && (!pBefore || sAfter || pAfter)
     if !underscore { return (left, right) }
@@ -287,8 +287,8 @@ final class MarkdownInline {
     guard next == 126, char(start + 1) == 126, char(start + 2) != 126 else { return nil }
     let before = unit(start - 1)
     let after = unit(start + 2)
-    let sBefore = before.map(Self.isSpace) ?? true
-    let sAfter = after.map(Self.isSpace) ?? true
+    let sBefore = before.map(JavaScriptSpace.contains) ?? true
+    let sAfter = after.map(JavaScriptSpace.contains) ?? true
     let pBefore = before.map(Self.isPunctuation) ?? false
     let pAfter = after.map(Self.isPunctuation) ?? false
     let canOpen = !sAfter && (!pAfter || sBefore || pBefore)
@@ -634,14 +634,6 @@ final class MarkdownInline {
   /// The parser's `space`: a space, a tab or a line break.
   private static func isLineSpace(_ character: Int) -> Bool {
     character == 32 || character == 9 || character == 10 || character == 13
-  }
-
-  /// JavaScript's `\s`.
-  private static func isSpace(_ unit: UInt16) -> Bool {
-    switch unit {
-    case 9...13, 32, 0xA0, 0x1680, 0x2000...0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
-    default: false
-    }
   }
 
   /// The desktop's `Punctuation`, `[\p{S}|\p{P}]`, of one UTF-16 unit (a lone surrogate is neither).

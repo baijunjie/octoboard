@@ -18,6 +18,9 @@ public enum LiveMarkdown {
     case codeBlock
     /// A quoted line's text, behind its hidden marks: `depth` counts the quotes it is drawn in.
     case quote(depth: Int)
+    /// A quote's lazy continuation line, which Markdown takes into the quote: its text in the quote's colour, the line
+    /// not drawn in the quote.
+    case quoteText
     /// A link or an image, marks and target included, or an address: in the link colour.
     case link
     /// A list item's bullet or number, drawn always.
@@ -79,6 +82,9 @@ public enum LiveMarkdown {
     for (line, depth) in context.quoteDepths.sorted(by: { $0.key < $1.key }) {
       rendering.spans.append(Span(tree.lines[line], .quote(depth: depth)))
     }
+    for line in context.lazyLines.subtracting(context.quoteDepths.keys).sorted() {
+      rendering.spans.append(Span(tree.lines[line], .quoteText))
+    }
     rendering.leadingMarks = tree.lines.indices.compactMap { context.leadingMarkSpan($0) }
     rendering.hidden =
       (context.hidden
@@ -106,6 +112,8 @@ public enum LiveMarkdown {
     var plainLines = Set<Int>()
     /// How many quotes each quoted line is drawn in.
     var quoteDepths: [Int: Int] = [:]
+    /// The lines a quote takes in lazily, without its `>`: in the quote's colour, not drawn in it.
+    var lazyLines = Set<Int>()
     /// The lines drawn as a list item's, by the first list mark on each.
     var itemLines = Set<Int>()
     /// How many quote marks each line holds, whichever quote each belongs to.
@@ -365,7 +373,8 @@ public enum LiveMarkdown {
       case .blockquote:
         // A line whose `>` was just typed, nothing after it yet, reads as typed text until a space or text makes it
         // the quote's, and so do the lines after it. A line without as many `>` as the quote is deep, which Markdown
-        // takes into the quote lazily, is not drawn in it either. Each line goes by this quote's own mark on it.
+        // takes into the quote lazily, is not drawn in it either, only its text in the quote's colour, as the desktop's
+        // highlighter gives the whole quote its tag. Each line goes by this quote's own mark on it.
         var lineMarks: [Int: Int] = [:]
         func collect(_ parent: Int) {
           for child in tree[parent].children {
@@ -381,7 +390,10 @@ public enum LiveMarkdown {
         var pending = false
         for index in tree.lineIndex(at: item.from)...tree.lineIndex(at: item.to) {
           if let mark = lineMarks[index] { pending = tree.quoteMarkEnd(mark) == nil }
-          if quoteMarksOn[index, default: 0] < depth { continue }
+          if quoteMarksOn[index, default: 0] < depth {
+            lazyLines.insert(index)
+            continue
+          }
           if pending || plainLines.contains(index) {
             plainLines.insert(index)
           } else {

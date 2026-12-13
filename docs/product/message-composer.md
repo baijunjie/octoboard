@@ -134,8 +134,9 @@ always, on the caret's line too, so the line's text stays where it is as the car
   once a space or text follows it. A lone `>` (or `>>`) on what would be a quote's first line, nothing after it, reads
   as typed plain text, focused or not, until a space or text follows; on a later line of a quote it is a blank line of
   the quote. A line with no `>` of its own under a quote, which Markdown would take into the quote (a lazy continuation
-  line), is drawn as a line of its own, outside the quote, as the agent is sent it (see "Lines as they are sent" in
-  "Sending a message"). A quote's marks on the lines of a fenced code block inside it are hidden as well.
+  line), is drawn as a line of its own, outside the quote, with no rule and not indented, as the agent is sent it (see
+  "Lines as they are sent" in "Sending a message"); its text is in the quote's secondary colour, as Markdown keeps it in
+  the quote. A quote's marks on the lines of a fenced code block inside it are hidden as well.
 
 **A line of `-`s or `=`s right under a line of text** is that text's setext heading underline, as CommonMark reads it,
 and the text above is drawn as a heading (level 1 for `=`, level 2 for `-`); the underline is hidden as "Other marks are
@@ -183,9 +184,10 @@ A mark that shows, revealed or not hidden at all, is in the secondary colour whe
 a list item's mark, an emphasis, strikethrough, code, subscript (`~`) or superscript (`^`) mark, a hard break's
 backslash, an autolink's angle brackets, or a table's pipes and delimiter row. A mark inside a link or an image is in
 the link colour instead, on the desktop and in the iOS app alike: a link's brackets and its target, title or label, and
-an image's marks and source. Inside a quote, a link's text and marks take the quote's secondary colour, still
-underlined, on both. An escape's backslash and a revealed rule's `---` are in the text's colour, as is a lone `>`, `#`
-or `-` before its space is typed, which is not a mark yet. A revealed mark keeps its element's weight and italic.
+an image's marks and source. Inside a quote, a link's or an image's text and marks, and an address, take the quote's
+secondary colour, still underlined, on both. An escape's backslash and a revealed rule's `---` are in the text's colour,
+as is a lone `>`, `#` or `-` before its space is typed, which is not a mark yet. A revealed mark keeps its element's
+weight and italic.
 
 While the editor has no focus, every line reads rendered. Images (their marks and source show, in the link colour) and
 HTML are not rendered; a table shows as its text, each cell's inline elements styled and its pipes and delimiter row in
@@ -399,24 +401,25 @@ these differences:
   mark the desktop shows in the secondary colour (a table's pipes and delimiter row, a subscript's and a superscript's
   marks and a hard break's backslash always, other marks where the selection reveals them) is in the text's colour
   rather than the secondary colour; a setext heading's underline line and a fenced code block's fence lines keep their
-  line breaks while hidden; a pasted U+2028 or U+0085 is drawn as a line break, though the text reads it as part of its
-  line, where the desktop shows a placeholder; HTML blocks and link reference definitions are read as paragraphs, so
-  text in them is styled as Markdown, a line after an HTML block starts its own block (a list item, a quote), and a
+  line breaks while hidden; a pasted U+2028, U+2029 or U+0085 is drawn as a line break, though Markdown reads it as part
+  of its line, where on the desktop it depends on the web view: on macOS U+2028 and U+2029 break the line and U+0085
+  does not, and on Windows none of them does; HTML blocks and link reference definitions are read as paragraphs, so text
+  in them is styled as Markdown, a line after an HTML block starts its own block (a list item, a quote), and a
   definition's label is drawn as a link with its brackets hidden and its target is in the link colour only where it is a
-  bare address or an autolink (an autolink's address alone), where the desktop shows the definition as typed, its `[`,
-  `]` and title in the text's colour, its `:` in the secondary colour and its target, `<…>` included, in the link
-  colour; Tab and Shift+Tab move list items only from a hardware keyboard, and outside a list item are the system's own;
-  on a quote line inside a list item (`- b` then `  > c`), Tab and Shift+Tab move the item's lines with the quote's mark
-  staying at the item's text, where the desktop moves the quote's text and leaves the mark where it was; a chip shows a
-  generic document glyph for a file rather than its type icon, and a ring rather than a spinner while its file is on its
-  way. A tap on an image or file chip opens it in the file viewer in a sheet, without raising the keyboard, keyboard
-  focus going back to the field as it closes; there is no shortcut for it. Undo is the system's and works as on the
-  desktop, except that a file removed for good (with VoiceOver's Remove or Cancel, or refused on its way while its chip
-  is in the text) starts the history afresh. Copying and pasting chips works as on the desktop between the app's
-  composers of sessions on the same host of the same device; anywhere else the paste takes the plain text. VoiceOver
-  reads the field's text with each chip by its name, and is told the chip beside the caret as on the desktop; in place
-  of the shortcut, its actions on the field offer **Open** for an image or file chip beside the caret whose file has
-  arrived, and **Remove**, or **Cancel** while its file is on its way.
+  bare address or an autolink (an autolink's address alone), where the desktop shows the definition as typed, its label,
+  brackets included, and its title in the text's colour, its `:` in the secondary colour and its target, `<…>` included,
+  in the link colour; Tab and Shift+Tab move list items only from a hardware keyboard, and outside a list item are the
+  system's own; on a quote line inside a list item (`- b` then `  > c`), Tab and Shift+Tab move the item's lines with
+  the quote's mark staying at the item's text, where the desktop moves the quote's text and leaves the mark where it
+  was; a chip shows a generic document glyph for a file rather than its type icon, and a ring rather than a spinner
+  while its file is on its way. A tap on an image or file chip opens it in the file viewer in a sheet, without raising
+  the keyboard, keyboard focus going back to the field as it closes; there is no shortcut for it. Undo is the system's
+  and works as on the desktop, except that a file removed for good (with VoiceOver's Remove or Cancel, or refused on its
+  way while its chip is in the text) starts the history afresh. Copying and pasting chips works as on the desktop
+  between the app's composers of sessions on the same host of the same device; anywhere else the paste takes the plain
+  text. VoiceOver reads the field's text with each chip by its name, and is told the chip beside the caret as on the
+  desktop; in place of the shortcut, its actions on the field offer **Open** for an image or file chip beside the caret
+  whose file has arrived, and **Remove**, or **Cancel** while its file is on its way.
 - **The @ picker and the skill picker** float above the composer, each list that has rows under its heading, the first
   row marked; a tap picks a row, Return picks the first, and a close button dismisses the picker until the mention is
   typed again.

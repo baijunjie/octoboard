@@ -81,14 +81,6 @@ public enum PathLinks {
 
   // MARK: Characters
 
-  /// JavaScript's `\s`, which the desktop's patterns use.
-  static func isBlank(_ scalar: Unicode.Scalar) -> Bool {
-    switch scalar.value {
-    case 0x09...0x0D, 0x20, 0xA0, 0x1680, 0x2000...0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
-    default: false
-    }
-  }
-
   static func isCJKPunctuation(_ scalar: Unicode.Scalar) -> Bool {
     (0x3000...0x303F).contains(scalar.value) || (0xFF00...0xFFEF).contains(scalar.value)
   }
@@ -96,7 +88,7 @@ public enum PathLinks {
   /// The characters a path is made of in running text: not blanks, quotes, brackets, pipes or full-width punctuation. A
   /// backslash ends one too, except in a Windows host's paths, where it separates names.
   static func isPathScalar(_ scalar: Unicode.Scalar, windows: Bool) -> Bool {
-    if isBlank(scalar) || isCJKPunctuation(scalar) { return false }
+    if JavaScriptSpace.contains(scalar) || isCJKPunctuation(scalar) { return false }
     switch scalar {
     case "\"", "'", "`", "<", ">", "(", ")", "[", "]", "{", "}", "|", "^", "*", "?": return false
     case "\\": return windows
@@ -107,7 +99,7 @@ public enum PathLinks {
   /// What may stand right before a path: a blank, or an opening quote or bracket, a comma, a semicolon or an equals
   /// sign.
   static func isPathStart(_ scalar: Unicode.Scalar) -> Bool {
-    if isBlank(scalar) || isCJKPunctuation(scalar) { return true }
+    if JavaScriptSpace.contains(scalar) || isCJKPunctuation(scalar) { return true }
     switch scalar {
     case "\"", "'", "`", "(", "[", "<", "{", "=", ",", ";": return true
     default: return false
