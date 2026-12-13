@@ -4,8 +4,8 @@ import Testing
 
 @testable import OctoboardFeatures
 
-/// The case table of the failure classification (`apps/ios/scripts/error-classification-cases.json`), which a test of
-/// the app's scripts (`error-classification.test.mjs`) runs through the desktop window's own functions: the app's port,
+/// The case table of the failure classification (`apps/ios/scripts/error-classification-cases.json`), generated from the
+/// desktop window's own functions (`error-cases.mjs`, held to a fresh run by `error-cases.test.mjs`): the app's port,
 /// read with the generated code records and the shared table, classifies every failure, names the remedy said after it
 /// and the system's cause, and gives every call-site remedy, as the desktop does.
 @Suite struct ErrorClassificationCaseTests {

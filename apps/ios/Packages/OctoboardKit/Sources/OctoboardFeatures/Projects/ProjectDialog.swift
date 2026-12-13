@@ -387,7 +387,7 @@ struct ProjectDialog: View {
     VStack(alignment: .leading, spacing: 2) {
       Group {
         Text(verbatim: l.shared("dialog.project.detectFailedTitle")).font(.footnote.weight(.semibold))
-        Text(verbatim: l.message(error)).font(.footnote)
+        Text(verbatim: l.sentence(error)).font(.footnote)
       }
       .foregroundStyle(.red)
       FailureDetails(l.unwordedText(error))
@@ -509,7 +509,7 @@ struct DirectoryBrowser: View {
         ProgressView().frame(maxWidth: .infinity)
       } else if let loadFailure {
         VStack(alignment: .leading, spacing: 4) {
-          Text(verbatim: "\(l.shared("directoryPicker.failed"))\n\(l.message(loadFailure))").foregroundStyle(.red)
+          Text(verbatim: "\(l.shared("directoryPicker.failed"))\n\(l.sentence(loadFailure))").foregroundStyle(.red)
           FailureDetails(l.unwordedText(loadFailure))
         }
       }

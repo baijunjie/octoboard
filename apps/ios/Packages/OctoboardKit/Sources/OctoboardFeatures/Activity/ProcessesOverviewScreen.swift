@@ -110,7 +110,7 @@ struct ProcessesOverviewScreen: View {
     let detail = l.unwordedText(error) ?? (known ? nil : error.message)
     let text =
       known
-      ? l.sentences([l.message(error), l.shared("processes.global.refreshFailed")])
+      ? l.sentences([l.sentence(error), l.shared("processes.global.refreshFailed")])
       : l.shared("processes.global.refreshFailed")
     return VStack(alignment: .leading, spacing: 4) {
       Label {

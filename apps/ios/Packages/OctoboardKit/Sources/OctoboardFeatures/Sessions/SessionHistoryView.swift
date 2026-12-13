@@ -99,7 +99,7 @@ struct SessionHistoryView: View {
         Label(l.shared("history.failed"), systemImage: "exclamationmark.triangle")
       } description: {
         if case .daemon(let daemon) = error {
-          Text(verbatim: l.message(daemon))
+          Text(verbatim: l.sentence(daemon))
           FailureDetails(l.unwordedText(daemon))?.inUnavailableView()
         }
       } actions: {

@@ -127,7 +127,7 @@ private struct McpInventoryContent: View {
         }
       case .failure(let error)?:
         failure(
-          title: l.shared("settings.accounts.mcp.failedTitle"), detail: error.map { l.message($0) },
+          title: l.shared("settings.accounts.mcp.failedTitle"), detail: error.map { l.sentence($0) },
           unworded: error.flatMap { l.unwordedText($0) }, retry: true)
       case .inventory(let inventory)?:
         if let unavailable = inventory.unavailable {

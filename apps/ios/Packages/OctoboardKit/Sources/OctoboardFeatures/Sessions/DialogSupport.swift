@@ -2,8 +2,9 @@ import OctoboardClient
 import OctoboardProtocol
 import SwiftUI
 
-/// A refusal or failure shown over a dialog, which stays open for another try. The sheet itself presents it
-/// (`dialogFailure`), since an alert of the device's root view would sit behind the sheet.
+/// A refusal or failure shown over a dialog, which stays open for another try unless the failure says it has nothing
+/// left to try (`closesDialog`). The sheet itself presents it (`dialogFailure`), since an alert of the device's root
+/// view would sit behind the sheet.
 struct DialogFailure: Identifiable, Equatable {
   /// What the alert says.
   enum Content: Equatable {
@@ -25,6 +26,9 @@ struct DialogFailure: Identifiable, Equatable {
   /// The remedy the dialog names for its failure (the desktop's call-site `recovery`, such as
   /// `ErrorClassifier.appDataRecovery`), which the classification weighs; nil where it names none.
   var recovery: String?
+  /// Whether the dialog closes once the alert is acknowledged, having nothing left to try again (a batch done with
+  /// some of it failed, a handoff whose work moved); its remedy's Settings then takes the dialog's place.
+  var closesDialog = false
 
   init(title: String, message: String) {
     self.title = title
@@ -66,9 +70,19 @@ private struct DialogFailureAlert: ViewModifier {
   @Environment(\.appInfo) private var info
   @Environment(\.openURL) private var openURL
   @Environment(\.deviceClient) private var client
+  @Environment(\.sheets) private var sheets
+  @Environment(\.toasts) private var toasts
+  @Environment(\.settingsSteering) private var steering
+  @Environment(\.dismiss) private var dismiss
   /// Settings drawn over the dialog by the failure's remedy, as the desktop draws it over an open dialog, which keeps
   /// what was typed in it for when Settings closes.
   @State private var settings: SettingsOver?
+  /// Whether the remedy put Settings in the dialog's place, so the dialog's closing on acknowledgement leaves it.
+  @State private var handedOff = HandOff()
+
+  private final class HandOff {
+    var toSettings = false
+  }
 
   /// Settings at Agent accounts over a dialog, as its failure's remedy asked.
   private struct SettingsOver: Identifiable {
@@ -80,19 +94,28 @@ private struct DialogFailureAlert: ViewModifier {
   func body(content: Content) -> some View {
     content.sheet(item: $settings) { over in
       SettingsScreen(client: over.client, initial: SettingsTarget(section: .accounts, addAgent: over.request.addAgent))
+        .toastStack(toasts)
     }
     .alert(
       failure?.title ?? l.shared("error.title"),
-      isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
+      isPresented: Binding(
+        get: { failure != nil },
+        set: { presented in
+          guard !presented, let shown = failure else { return }
+          failure = nil
+          // A dialog with nothing left to try closes with its alert, unless its remedy already put Settings in its
+          // place, whichever of the two the alert does first.
+          if shown.closesDialog, !handedOff.toSettings { sheets?.dismiss() }
+        }),
       presenting: failure
     ) { shown in
       // The control of the failure's remedy, as the error alert offers it (`ErrorAlert`): Settings at Agent accounts,
-      // drawn over the dialog, or a page to open.
+      // or a page to open.
       if let remedy = l.dialogRemedy(of: shown, device: client) {
         Button {
           switch remedy {
           case .link(let link): openURL(link.url)
-          case .settings(let request): settings = client.map { SettingsOver(client: $0, request: request) }
+          case .settings(let request): openSettings(request, for: shown)
           }
         } label: {
           Text(verbatim: l.shared(ErrorAlert.remedyLabelKey(remedy)))
@@ -255,6 +278,38 @@ private struct HeldFailures: ViewModifier {
       }
       .onDisappear { presence.gone() }
   }
+}
+
+extension DialogFailureAlert {
+  /// Opens Settings at Agent accounts for a failure's remedy, as the desktop acknowledges the alert and opens Settings,
+  /// one only: within Settings, the open Settings is steered there (`settingsSteering`), the dialog closed so the page
+  /// shows; for a dialog with nothing left to try, Settings takes its place as the device's sheet; over any other
+  /// dialog, Settings is drawn over it, which keeps what was typed in it.
+  fileprivate func openSettings(_ request: SettingsRequest, for shown: DialogFailure) {
+    if let steering {
+      if steering.closesSheet { dismiss() }
+      steering.steer(request)
+    } else if shown.closesDialog, let sheets, let client {
+      handedOff.toSettings = true
+      sheets.present(
+        SettingsDialogs.settings(client: client, section: .accounts, addAgent: request.addAgent, replacing: true))
+    } else {
+      settings = client.map { SettingsOver(client: $0, request: request) }
+    }
+  }
+}
+
+/// How a failure inside Settings opens Settings at Agent accounts: by steering the Settings it is in rather than
+/// opening another (the desktop's `openSettingsAt`). `closesSheet` says whether the failure's alert stands over a
+/// sheet or page of Settings to close first, so the page shows; Settings' own alert has none.
+struct SettingsSteering {
+  var closesSheet: Bool
+  var steer: @MainActor (SettingsRequest) -> Void
+}
+
+extension EnvironmentValues {
+  /// Set by Settings for what is shown within it.
+  @Entry var settingsSteering: SettingsSteering? = nil
 }
 
 extension Localizer {

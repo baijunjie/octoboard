@@ -287,7 +287,7 @@ struct FileViewerScreen: View {
       // A refusal that names no path is about the file shown.
       if error.params["path"]?.isEmpty != false { error.params["path"] = target.path }
       // The system's text is shown apart, so a code that sets it apart is worded by its summary (`richMessageCode`).
-      let sentence = l.message(error, summaryFirst: failure.detail != nil)
+      let sentence = l.sentence(error, summaryFirst: failure.detail != nil)
       guard let remedy = failure.pathLinkRefusalRemedy else { return sentence }
       return [sentence, l.shared(remedy)].joined(separator: l.shared("common.sentenceSeparator"))
     }
@@ -529,7 +529,7 @@ struct FileViewerScreen: View {
     var parts: [String] = []
     switch message.sentence {
     case .key(let key): parts.append(l.shared(key))
-    case .daemon(let error): parts.append(l.message(error))
+    case .daemon(let error): parts.append(l.sentence(error))
     }
     if let remedy = message.remedy {
       // The connection remedy names the connection banner's Retry.

@@ -151,7 +151,7 @@ private struct RunRow: View {
       let error = DaemonError(code: failed.code, params: failed.params, message: failed.message)
       DisclosureGroup {
         VStack(alignment: .leading, spacing: 4) {
-          Text(verbatim: l.message(error))
+          Text(verbatim: l.sentence(error))
             .foregroundStyle(.secondary)
             .textSelection(.enabled)
           FailureDetailLine(l.unwordedText(error))

@@ -128,4 +128,17 @@ final class DialogRemedyUITests: UITestCase {
     app.navigationBars["New console"].waitOrFail()
     XCTAssertEqual(field("Name").waitOrFail().value as? String, "Kept draft")
   }
+
+  @MainActor
+  func testSettingsTakesThePlaceOfADialogWithNothingLeftToTry() {
+    launch(["-demoDevice", "0", "-demoSheet", "switchAccount", "-demoRefuse", "account_disabled"])
+    app.navigationBars["Switch account"].waitOrFail()
+    tap("Switch")
+    // The batch is done with a failure: the alert's remedy closes the dialog and opens Settings in its place.
+    tap("Manage accounts")
+    let accounts = app.navigationBars["Agent accounts"].waitOrFail()
+    accounts.buttons["Settings"].tap()
+    tap("Close")
+    XCTAssertFalse(app.navigationBars["Switch account"].waitForExistence(timeout: 2))
+  }
 }

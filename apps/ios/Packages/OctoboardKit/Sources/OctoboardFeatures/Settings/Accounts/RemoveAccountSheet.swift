@@ -56,7 +56,7 @@ struct RemoveAccountSheet: View {
         }
         if let inspectionFailure {
           Text(verbatim: l.app("settings.accounts.removeTrashInspectFailed.\(host)")).foregroundStyle(.red)
-          Footnote(text: l.message(inspectionFailure))
+          Footnote(text: l.sentence(inspectionFailure))
           FailureDetails(l.unwordedText(inspectionFailure))
           Button(l.shared("error.tryAgain")) { Task { await inspect() } }
         }

@@ -348,7 +348,7 @@ struct AccountLoginSheet: View {
     let reason: String? = {
       guard let cause, cause.code != "login_failed" else { return nil }
       return cause.code == "account_being_removed"
-        ? l.shared("settings.accounts.login.failedBeingRemoved") : l.message(cause)
+        ? l.shared("settings.accounts.login.failedBeingRemoved") : l.sentence(cause)
     }()
     return Group {
       Section {

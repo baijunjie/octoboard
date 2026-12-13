@@ -44,10 +44,10 @@ struct DeviceScreen: View {
       }
     }
     .presentingSheets(sheets, localizer: localizer, toasts: toasts)
-    // The error alert's remedy asked for Settings at Agent accounts on this device. Its failure came from work whose
-    // sheet is gone, so Settings is the device's sheet, taking the place of Settings open on another page (a route id of
-    // its own, so it opens at Agent accounts). A dialog's own failure alert draws Settings over the dialog instead
-    // (`dialogFailure`), keeping what the dialog holds.
+    // The error alert's remedy asked for Settings at Agent accounts on this device. Settings becomes the device's sheet,
+    // taking the place of whatever sheet is open (a route id of its own, so an open Settings, too, opens at Agent
+    // accounts). A dialog's own failure alert instead draws Settings over its dialog, steers the Settings it is in, or,
+    // for a dialog with nothing left to try, puts Settings in its place (`dialogFailure`).
     .onChange(of: client.settingsRequest, initial: true) { _, request in
       guard let request else { return }
       client.settingsRequest = nil

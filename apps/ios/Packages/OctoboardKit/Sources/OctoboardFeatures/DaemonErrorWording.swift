@@ -128,6 +128,12 @@ extension Localizer {
     classification(error, recovery: recovery) == .unexpected
   }
 
+  /// `error`'s sentence (`message`) with the cause the system's text names after it where `error` states only its
+  /// cause (`withSystemCause`): a failure's sentence wherever the desktop draws it through `DaemonErrorMessage`.
+  func sentence(_ error: DaemonError, summaryFirst: Bool = false) -> String {
+    withSystemCause(message(error, summaryFirst: summaryFirst), of: error)
+  }
+
   /// `sentence`, the sentence of `error`, followed by the cause the system's text names where `error` states only its
   /// cause (`ErrorClassifier.namedSystemCause`), as the desktop's `DaemonErrorMessage` draws a sentence, whole or in a
   /// summary.

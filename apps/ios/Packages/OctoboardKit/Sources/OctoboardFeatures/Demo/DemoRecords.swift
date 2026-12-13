@@ -117,6 +117,12 @@
         return true
       case .updateSettings(let update):
         frames = [changeSettings(update)]
+      case .switchSessionAccount:
+        // `-demoRefuse <code>` refuses an account switch with that code, for the batch's failure alert and its remedy;
+        // otherwise the demo's own scripted handling answers it.
+        guard let code = UserDefaults.standard.string(forKey: "demoRefuse") else { return false }
+        connection.deliver(F.error(id: id, code: code, message: "Refused.", params: ["account": "Work"]))
+        return true
       default:
         return false
       }

@@ -275,7 +275,7 @@ struct LaunchPickers: View {
     case .failed(let error): l.failureSentence(error)
     case .ready(let answer):
       answer.unavailable.map {
-        l.message(DaemonError(code: $0.code, params: $0.params, message: $0.message))
+        l.sentence(DaemonError(code: $0.code, params: $0.params, message: $0.message))
       }
     default: nil
     }

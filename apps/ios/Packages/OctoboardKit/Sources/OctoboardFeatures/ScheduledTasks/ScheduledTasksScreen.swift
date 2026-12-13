@@ -135,7 +135,7 @@ struct ScheduledTasksScreen: View {
       ContentUnavailableView {
         Label(l.shared("scheduledTasks.listFailedTitle"), systemImage: "exclamationmark.triangle")
       } description: {
-        Text(verbatim: l.message(failure))
+        Text(verbatim: l.sentence(failure))
         FailureDetails(l.unwordedText(failure))?.inUnavailableView()
       } actions: {
         Button(l.shared("error.tryAgain")) { Task { await tasks.refresh(client) } }

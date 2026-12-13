@@ -89,7 +89,19 @@ struct SettingsScreen: View {
         SettingsSectionScreen(client: client, target: target)
       }
     }
+    // A failure within Settings whose remedy is Settings at Agent accounts steers this Settings there, closing the
+    // sheet or page its alert stands over; Settings' own alert has none to close.
+    .environment(\.settingsSteering, SettingsSteering(closesSheet: true, steer: steer))
     .heldFailures($heldFailures, presence: presence, showsHere: true)
+    .environment(\.settingsSteering, SettingsSteering(closesSheet: false, steer: steer))
+  }
+
+  /// Shows Agent accounts, with the Add agent dialog in front where `request` asks for it, as the desktop's
+  /// `openSettingsAt` steers its one Settings; from the list, so what was open over the section closes with it.
+  private func steer(_ request: SettingsRequest) {
+    let target = SettingsTarget(section: .accounts, addAgent: request.addAgent)
+    path = []
+    Task { @MainActor in path = [target] }
   }
 
   @ViewBuilder

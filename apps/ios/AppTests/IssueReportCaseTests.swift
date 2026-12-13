@@ -4,10 +4,10 @@ import Testing
 
 @testable import OctoboardFeatures
 
-/// The case table of the issue report (`apps/ios/scripts/issue-report-cases.json`), which a test of the app's scripts
-/// (`issue-report.test.mjs`) checks against the desktop window's own functions, and whose pinned patterns it holds to
-/// both sides' sources: the app's port cleans every text, classifies and takes the raw text of every failure, and
-/// prefills every report as the desktop does.
+/// The case table of the issue report (`apps/ios/scripts/issue-report-cases.json`), generated from the desktop
+/// window's own functions (`error-cases.mjs`, held to a fresh run with its pinned patterns by `error-cases.test.mjs`):
+/// the app's port cleans every text, classifies and takes the raw text of every failure, and prefills every report as
+/// the desktop does.
 @Suite struct IssueReportCaseTests {
   private struct Table: Decodable {
     struct Context: Decodable {

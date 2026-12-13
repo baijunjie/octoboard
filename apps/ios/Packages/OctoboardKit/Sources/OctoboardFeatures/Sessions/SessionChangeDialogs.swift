@@ -71,7 +71,6 @@ struct HandoffDialogView: View {
   @State private var retries = 0
   @State private var busy = false
   @State private var failure: DialogFailure?
-  @State private var closeOnAcknowledge = false
   @State private var incomplete: String?
   @State private var frozen: HandoffRules.Moves?
   /// The original's background tasks as they were when the handoff began, kept while it runs, since the daemon's
@@ -96,9 +95,6 @@ struct HandoffDialogView: View {
     // The quota a used-up account waits on is read again as its reset passes.
     .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in clock = nowMilliseconds() }
     .dialogFailure($failure)
-    .onChange(of: failure == nil) { _, cleared in
-      if cleared && closeOnAcknowledge { sheets?.dismiss() }
-    }
     .interactiveDismissDisabled(busy)
   }
 
@@ -265,10 +261,10 @@ struct HandoffDialogView: View {
         let error = error as? RequestError ?? .connectionLost
         // The receiving session is running and the work has moved, so the handoff is done whatever the rest of it could
         // not do: the dialog has nothing left to try again, and the alert says what remains.
-        let failed = l.failure(error, title: l.shared("dialog.handoff.failedTitle"))
+        var failed = l.failure(error, title: l.shared("dialog.handoff.failedTitle"))
         if let receiving = HandoffRules.afterMoveReceiving(error) {
           select(receiving)
-          closeOnAcknowledge = true
+          failed.closesDialog = true
         }
         failure = failed
       }
@@ -297,7 +293,6 @@ struct SwitchAccountDialogView: View {
   @State private var scope = AccountSwitching.Scope.session
   @State private var busy = false
   @State private var failure: DialogFailure?
-  @State private var closeOnAcknowledge = false
   @State private var incomplete: String?
   @State private var clock = nowMilliseconds()
 
@@ -330,9 +325,6 @@ struct SwitchAccountDialogView: View {
     // The quota a used-up account waits on is read again as its reset passes.
     .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in clock = nowMilliseconds() }
     .dialogFailure($failure)
-    .onChange(of: failure == nil) { _, cleared in
-      if cleared && closeOnAcknowledge { sheets?.dismiss() }
-    }
     .interactiveDismissDisabled(busy)
   }
 
@@ -494,10 +486,12 @@ struct SwitchAccountDialogView: View {
       if outcome.failures.isEmpty {
         sheets?.dismiss()
       } else {
-        failure = DialogFailure(
+        // The batch is done, the failed sessions staying on their account: nothing is left to try again here.
+        var failed = DialogFailure(
           title: l.shared("dialog.switchAccount.failedTitle"),
           content: .accountSwitch(outcome.failures, account: target.name))
-        closeOnAcknowledge = true
+        failed.closesDialog = true
+        failure = failed
       }
     }
   }
