@@ -786,10 +786,12 @@ overtook is dropped and asked again once.
   count),
   `ExtensionSheetContent.swift` (the sheet open over the section, which closes once its package or marketplace is gone,
   and the confirmations), `ExtensionFilesSheet.swift`, `ExtensionInfoSheets.swift` (Versions with the update it runs,
-  Support by agent), `ImportExtensionSheet.swift` (Import, whose field, against a daemon older than 0.2.1, takes the app's
-  own folder-or-archive copy, `settings.extensions.import.folderOrArchive.*`, the desktop window's words at 0.2.0, since the
-  shared catalog has only the words for a repository), `MarketplaceSheets.swift` (Add marketplace, which Import opens
-  with its source, and a marketplace's plugins),
+  Support by agent), `ImportExtensionSheet.swift` (Import, titled by the app's short
+  `settings.extensions.import.sheetTitle` with the desktop's title as its navigation subtitle on iOS 26, and whose
+  field, against a daemon older than 0.2.1, takes the app's own folder-or-archive copy,
+  `settings.extensions.import.folderOrArchive.*`, the desktop window's words at 0.2.0, since the shared catalog has only
+  the words for a repository), `MarketplaceSheets.swift` (Add marketplace, which Import opens with its source, and a
+  marketplace's plugins),
   `ExtensionRulesSheet.swift`, `ConnectorList.swift` (the Connectors tab: the connectors, then the group From plugins of
   the plugins' MCP servers, each row with its status line), `ServerStatusViews.swift` (the status badge, Cancel and Sign
   out, and the details sheet the badge opens, with Test connection), `ConnectorFields.swift` (what the two editors

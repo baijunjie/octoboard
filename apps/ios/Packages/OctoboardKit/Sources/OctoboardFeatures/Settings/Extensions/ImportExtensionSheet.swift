@@ -43,7 +43,11 @@ struct ImportExtensionSheet: View {
           sourceForm
         }
       }
-      .navigationTitle(Text(verbatim: l.shared("settings.extensions.import.title")))
+      // A short title keeps its room between the toolbar's buttons on a narrow phone; the desktop's describing title
+      // is the subtitle where the system shows one (iOS 26), and the field's description or the list's intro says what
+      // the page does.
+      .navigationTitle(Text(verbatim: l.app("settings.extensions.import.sheetTitle")))
+      .modifier(Subtitle(text: l.shared("settings.extensions.import.title")))
       .navigationBarTitleDisplayModeInline()
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
@@ -314,6 +318,19 @@ struct ImportExtensionSheet: View {
       return
     }
     AccessibilityNotification.Announcement(lines.joined(separator: separator)).post()
+  }
+}
+
+/// The navigation subtitle, on the systems that show one; earlier ones show the title alone.
+private struct Subtitle: ViewModifier {
+  var text: String
+
+  func body(content: Content) -> some View {
+    if #available(iOS 26.0, macOS 26.0, *) {
+      content.navigationSubtitle(Text(verbatim: text))
+    } else {
+      content
+    }
   }
 }
 
