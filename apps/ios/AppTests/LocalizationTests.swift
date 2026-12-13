@@ -3,6 +3,7 @@ import Testing
 import UIKit
 
 @testable import Octoboard
+@testable import OctoboardFeatures
 
 /// The languages the desktop window offers, by Apple's localization identifier.
 private let languages = [
@@ -123,6 +124,24 @@ private let sharedDeviceKeys = [
     for id in GeneratedBrand.agentMarkIDs {
       #expect(text("provider.\(id).label", table: "Shared", language: language) != nil, "\(id) in \(language)")
     }
+  }
+
+  /// The Import sheet's short visible words lie inside its buttons' VoiceOver names, ignoring case as the language
+  /// does ("Names, roles and states" in `docs/conventions/ui-accessibility.md`).
+  @MainActor
+  @Test(arguments: languages)
+  func theImportSheetsShortWordsAreInTheirNames(language: String) {
+    let l = Localizer(daemonLanguage: language)
+    func contains(_ name: String, _ word: String) -> Bool {
+      name.range(of: word, options: .caseInsensitive, locale: l.locale) != nil
+    }
+    let short = l.app("settings.extensions.import.submitShort")
+    #expect(contains(l.shared("settings.extensions.import.submit"), short), "\(language)")
+    for count in [1, 2, 5, 21] {
+      #expect(contains(l.shared("settings.extensions.import.submitSkills", count), short), "\(count) in \(language)")
+    }
+    let add = l.shared("settings.extensions.marketplace.add.submit")
+    #expect(contains(l.shared("settings.extensions.marketplace.add.title"), add), "\(language)")
   }
 
   @Test func theMessageTakesTheApplicationName() {

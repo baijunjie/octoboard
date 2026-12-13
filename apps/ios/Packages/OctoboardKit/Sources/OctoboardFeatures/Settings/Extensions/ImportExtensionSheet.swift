@@ -65,6 +65,7 @@ struct ImportExtensionSheet: View {
           }
           .disabled(busy || primaryUnavailable)
           .accessibilityLabel(Text(verbatim: primaryAction))
+          .accessibilityInputLabels([Text(verbatim: primaryLabel), Text(verbatim: primaryAction)])
         }
       }
     }

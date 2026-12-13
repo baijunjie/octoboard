@@ -19880,7 +19880,7 @@
       }
     },
     "settings.extensions.import.sheetTitle": {
-      "comment": "The Import sheet's short title, which keeps its room in the toolbar of a narrow phone; the desktop's describing title (Import a skill or plugin) is its subtitle where the system shows one. The word of the desktop's Import button or title.",
+      "comment": "The Import sheet's short title, which keeps its room in the toolbar of a narrow phone; the desktop's describing title (Import a skill or plugin) is its subtitle where the system shows one. The word of the desktop's Import button or title, or its noun where a language's verb is too long for a title (de, ru).",
       "extractionState": "manual",
       "localizations": {
         "ar": {
