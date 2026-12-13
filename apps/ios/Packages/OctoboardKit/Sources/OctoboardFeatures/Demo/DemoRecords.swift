@@ -40,6 +40,11 @@
       var frames: [String] = []
       switch request.body {
       case .createConsole(let create):
+        // `-demoRefuse <code>` refuses a new console with that code, for a dialog's failure alert and its remedy.
+        if let code = UserDefaults.standard.string(forKey: "demoRefuse") {
+          connection.deliver(F.error(id: id, code: code, message: "Refused.", params: ["account": "Work"]))
+          return true
+        }
         let console = records.withLock { records in
           records.created += 1
           let console = F.console(

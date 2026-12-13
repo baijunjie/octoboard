@@ -85,26 +85,27 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   `Localizer.hostWord` picks the text from what the connected daemon announced, macOS's where it announced none or a
   value this build does not know.
 - Host-side actions (the system terminal, the agent's own app, a file manager, a default application) are not offered.
-  Per-provider wording the UI keeps in a provider's module is not generated beyond the keys
-  `shared-keys.json` names (each provider's label, and the per-provider keys its `patterns` match, `*` standing for one key segment, such as
+  Per-provider wording the UI keeps in a provider's module is not generated beyond the keys `shared-keys.json` names
+  (each provider's label, and the per-provider keys its `patterns` match, `*` standing for one key segment, such as
   `provider.*.setting.*.heading`, so a new provider needs no edit there). In a provider's own message
   (`provider.<id>.<name>`) the generator fills `{agent}` with the provider's name and the literal references the
   provider's module gives that message (a file name), as the desktop window's `ProviderMessage` does.
 - **The whole `daemon.*` catalog is shared** (the `daemon.*`, `daemon.*.*` and `daemon.*.*.*` patterns of
   `shared-keys.json`), so a daemon failure is worded in the language shown; so is the whole `settings.extensions.*`
   catalog (its four patterns, a key of up to six segments), the Skills, plugins and connectors section's, every remedy
-  (`error.recovery.*`) and every provider's own remedy (`provider.*.*.remedy`, its module's `recoveryReferences` filled at generation). What the desktop's `errors/codes.ts` decides
-  per code that is not in the messages reaches the app as data in `Generated/Resources/DaemonCodes.json`, one record per
-  code that needs any (`DaemonCodeRecord`, `OctoboardClient/DaemonWording.swift`): the choice of the message variant
-  (`daemon.<code>.<variant>`) as a decision tree over the params' classes and the host's operating system, derived by
-  running the code's `variantOf` over every combination that tells its branches apart (`scripts/variant-rules.mjs`, so
-  the app holds no copy of a rule); the params that name an account (the default one shown by its localized name) and
-  those that hold a record's id; whether the code nests another failure (and shows that failure's remedy as its own),
-  has a remedy line (`.recovery`), is worded by its summary beside the system's text, is a failure notice, or has an
-  alert title (`.alertTitle`) or a label for the text the user wrote (`.detailLabel`); and what the desktop's
-  `classifyError` reads of it: the remedy its alert gives (`recovery`), whether it states only its cause
-  (`causeOnly`), is a notice to acknowledge (`acknowledgedNotice`) or names a path its host no longer has (`hostPathGone`). The fixed words a code's message
-  takes (`uiParams`: `PATH`, `Enter`, an example) are filled at generation from the same record.
+  (`error.recovery.*`) and every provider's own remedy (`provider.*.*.remedy`, its module's `recoveryReferences` filled
+  at generation). What the desktop's `errors/codes.ts` decides per code that is not in the messages reaches the app as
+  data in `Generated/Resources/DaemonCodes.json`, one record per code that needs any (`DaemonCodeRecord`,
+  `OctoboardClient/DaemonWording.swift`): the choice of the message variant (`daemon.<code>.<variant>`) as a decision
+  tree over the params' classes and the host's operating system, derived by running the code's `variantOf` over every
+  combination that tells its branches apart (`scripts/variant-rules.mjs`, so the app holds no copy of a rule); the
+  params that name an account (the default one shown by its localized name) and those that hold a record's id; whether
+  the code nests another failure (and shows that failure's remedy as its own), has a remedy line (`.recovery`), is
+  worded by its summary beside the system's text, is a failure notice, or has an alert title (`.alertTitle`) or a label
+  for the text the user wrote (`.detailLabel`); and what the desktop's `classifyError` reads of it: the remedy its alert
+  gives (`recovery`), whether it states only its cause (`causeOnly`), is a notice to acknowledge (`acknowledgedNotice`)
+  or names a path its host no longer has (`hostPathGone`). The fixed words a code's message takes (`uiParams`: `PATH`,
+  `Enter`, an example) are filled at generation from the same record.
 - **Wording order** (`DaemonWording.keys` in `OctoboardClient/`, run by `Localizer.message` in
   `OctoboardFeatures/DaemonErrorWording.swift`): the variant the rule chooses, else the code's message, else its
   `.summary`, else the daemon's English `message`; a key whose message names a value the failure lacks is passed over
@@ -163,7 +164,8 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   code's remedy line (`DaemonWording.remedy`) or the remedy is `none`; a provider's own way to log in stands in for
   the advice to log in (`SignInHint`). It adds the remedy that goes with the failure's own as well (what a handoff that
   failed after the work moved left behind), and, for a failure that states only its cause, the cause the system's text
-  names after its sentence, there and on the account switch's row for the session. An unexpected failure is titled
+  names after its sentence, there and wherever a failure's sentence is drawn (`Localizer.failureSentence`, the account
+  switch's row for the session, a standing notice's nested failure). An unexpected failure is titled
   "Unexpected error" and asks to be reported instead. A surface names a remedy for its failure where the desktop's
   counterpart does (`ErrorClassifier.appDataRecovery` for a write to the application's own data, such as a setting
   or the order of the agents or accounts, and `modelChangeRecovery` for Change model), carried with the failure
@@ -172,16 +174,21 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   message is worded under takes the desktop's own cases (`DaemonWording.messageCode`: a project folder offered for
   the trash again, a shell-environment timeout refusing a request). The remedies with a control (`ErrorRemedy`, the
   desktop's `recoveryAction`, which `ErrorCenter.recoveryOf` reads from the classification) add a button: Manage
-  accounts or Add agent (`DeviceRemedy.settings`) and Change model for the session the alert is about
-  (`DeviceRemedy.sessionModel`, offered where the device holds that session and knows its status), done on the
-  failure's device, or Download Git (`LinkRemedy`), a page the interface opens. A dialog's failure alert offers the
-  same control, for its one failure or the one remedy every failure of a batch shares (`Localizer.dialogRemedy`, the
-  desktop's `sharedRecovery`), and takes the provider's own way to log in through the device the dialog is on
-  (`\.deviceClient`); Settings then takes the open sheet's place. It offers no Change model, the one dialog giving
-  it being Change model itself, which stays open for another try. The ports are held to the desktop's modules by case
-  tables (`scripts/error-classification-cases.json`, `scripts/issue-report-cases.json`) that a Node test runs through
-  the desktop's functions and a Swift test through the app's (`ErrorClassificationCaseTests`,
-  `IssueReportCaseTests`); the issue report's table also pins each cleaning pattern of both sides.
+  accounts or Add agent (`ErrorRemedy.settings`), Settings at Agent accounts on the failure's device, or Download Git
+  (`LinkRemedy`), a page the interface opens. The error alert's Settings is the device's sheet, taking the place of
+  Settings open on another page. The desktop's Change model button has no surface: the one failure giving it is the
+  Change model dialog's own, which stays open under its alert. A dialog's failure alert offers the same control, for
+  its one failure or the one remedy every failure of a batch shares (`Localizer.dialogRemedy`, the desktop's
+  `sharedRecovery`), and takes the provider's own way to log in through the device the dialog is on
+  (`\.deviceClient`), for a batch from the failure its remedy line is said for. Its Settings is drawn over the dialog,
+  as the desktop draws Settings over an open dialog, so closing Settings returns to the dialog with what was typed in
+  it. The ports are held to the desktop's modules by case tables (`scripts/error-classification-cases.json`,
+  `scripts/issue-report-cases.json`), generated by running curated failures and texts, every code of the desktop's
+  `CODES` among them, through the desktop's functions (`scripts/error-cases.mjs`; write them again with
+  `pnpm --filter @octoboard/ios generate:error-cases`). A Node test holds the committed tables to a fresh run, and
+  Swift tests hold the app's ports to them (`ErrorClassificationCaseTests`, `IssueReportCaseTests`). The issue
+  report's table also pins each cleaning pattern of both sides, which a run keeps as committed: a pattern changed on
+  one side is ported and pinned again by hand.
 - **Report issue** (`IssueReport` in `OctoboardClient/IssueReport.swift` and `IssueReportCleaning.swift`, the
   desktop's `issueReportUrl` and `sanitizeReportText` ported; `Localizer.issueReportURL`) opens the Issue page
   prefilled as the desktop's does: a title naming the first unexpected failure's code (the first line of its raw text
@@ -378,7 +385,7 @@ description (nothing where the bundle has none), with the window's motion, still
 | `Packages/OctoboardKit/Sources/OctoboardClient/Sessions/`, `Projects/`, `PromptStore.swift`, `NavigationFocus.swift` | Session management's pure logic, ported from the desktop UI and tested on the host: the session dialog's account, agent, model and launch rules and request builders, resuming a conversation by its ID (`ResumeConversation`, with the lookup of where it is held, `ResumeLookup`), what the app has under way for a device's sessions (`SessionHolds`: resumes asked for, account switches not finished), handoff, account switching, the session menu's rules and requests, archive scope and rows, history states, focus-mode content; the project and console forms (validation, edits sent with `base_versions`, following changes made elsewhere), host paths, git badge and pull outcomes, project removal; the prompts the daemon addresses to the user (folder trust, session requests, among them the requests to change the extension library, a connector or a plugin's MCP server, whose sentence and carried values, the rules a change gives among them, `Prompts/ExtensionRequests.swift` words and `OctoboardFeatures/Prompts/ExtensionRequestSections.swift` shows, a package's current rules read through `PackageRulesModel`, answered with plain Approve or Refuse), cleared by each `snapshot` and refilled by its replay; focus mode and archive view navigation |
 | `Packages/OctoboardKit/Sources/OctoboardFeatures/Sessions/`, `Projects/`, `Prompts/`, `Archive/` | Session management's screens: the session dialog and the dialogs that change a session, the session menu and its confirmation sheets, stopped-session cards and history; project and console dialogs, menus and the git badge; the prompt sheets; the archive view and focus mode. They plug into the sidebar and the session area through fixed types (`SessionMenu`, `ProjectMenu`, `ConsoleMenu`, `ProjectBadge`, `SessionContent`, `ArchiveView`, `FocusSidebar`, `.devicePrompts`) and present dialogs as `SheetRoute`s through the device's `SheetPresenter` (`@Environment(\.sheets)`) |
 | `Packages/OctoboardKit/Sources/OctoboardClient/Settings/` | Settings' pure logic, tested on the host: the sections a remote client offers and the search index of their rows (`SettingsSearch.swift`, with the daemon's switches and their copy as `DaemonSwitch`), the checked settings write (`SettingsWrites.swift`: each write names the versions it was based on, and a press is dropped while the store has not caught up with the last one), the settings the app holds itself (`ClientSettings.swift`: theme, Markdown style, terminal font size, sorting and the app lock, one JSON object in `UserDefaults`, read field by field, global across the saved devices on purpose, where a desktop window keeps its own per daemon), the raised hand's notification and badge rule and the watcher that follows every connected device, honouring each daemon's `notify_session_waiting` (`WaitingNotifications.swift`), the app lock's state (`AppLock.swift`), the daemon's own update state and its restart with the handover check (`DaemonUpdateState.swift`, `DaemonUpdateController.swift`, `RestartConfirmation.swift`), configuration export and import (`Configuration*.swift`, with `ClientSettingsDocument.swift` mapping the client-held settings into and out of a document), the clean-up before uninstalling (`DeviceKeyCleanup.swift`: the keys in effect, taking them all back), and under `Accounts/` the agents and accounts: their order, request builders, account forms, login presentation and questions, the sign-in hint, account capabilities, sharing, CLI versions, removal, provider settings, the no-agent state and the MCP inventory; the skills, plugins and connectors library is under `OctoboardClient/Extensions/` (see "Skills, plugins and connectors") |
-| `Packages/OctoboardKit/Sources/OctoboardClient/ErrorRemedies.swift` | The control a failure's remedy offers, by the classification's remedy (`ErrorRemedy.of(recovery:)`): Manage accounts, Add agent and Change model, done on the failure's device (`ErrorCenter` opens that device's Settings at Agent accounts through `DeviceClient.settingsRequest`, or Change model through `DeviceClient.modelChangeRequest`), and Download Git, a link the interface opens |
+| `Packages/OctoboardKit/Sources/OctoboardClient/ErrorRemedies.swift` | The control a failure's remedy offers, by the classification's remedy (`ErrorRemedy.of(recovery:)`): Manage accounts and Add agent, Settings at Agent accounts on the failure's device (`ErrorCenter` opens it through `DeviceClient.settingsRequest`; a dialog's failure alert draws it over the dialog), and Download Git, a link the interface opens |
 | `Packages/OctoboardKit/Sources/OctoboardClient/Activity/`, `OctoboardFeatures/Activity/` | The account usage panel (agent tabs, quota windows and states, usage-limit resets) and the processes overview (process trees and their memory counted per project and console session, polled; the jump to an owner's Processes panel), opened from the sidebar's foot |
 | `Packages/OctoboardKit/Sources/OctoboardFeatures/Settings/` | Settings: one sheet (`SettingsDialogs.settings`, opened from the sidebar's foot, `SidebarFooter`) listing the sections, with a search over every section's rows; each section a grouped form in a file of its own (`DaemonSettingsSections.swift` for General, Agent behavior, Git, Trusted folders and About, `ClientSettingsSections.swift` for Appearance, Notifications and App lock, `AccountsSettings.swift` with `Accounts/`, `UpdatesSettings.swift`, `ConfigurationSettings.swift` with `Configuration/`, `Extensions/` for Skills, plugins and connectors; there is no Access section, which the daemon refuses to change from a remote client). Dialogs inside Settings are pushed onto its own navigation stack or presented as a sheet over a section (the Accounts and the Skills, plugins and connectors sections' dialogs), never through the `SheetPresenter`, which holds Settings itself. Also the app-wide environment (`AppEnvironment.swift`: `AppInfo`, the client-held settings, the lock, the system notifications), the system's notifications (`SystemNotifications.swift`), the lock's cover, in a window of its own above the app's alerts and sheets, and LocalAuthentication (`AppLockGate.swift`), `UninstallCleanup.swift` (the clean-up screen the device list opens, and the row in Settings' Cleanup section that says where it is), and the demo device's data for these screens (`Demo/`) |
 | `Packages/OctoboardKit/Sources/OctoboardClient/Terminal/`, `OctoboardFeatures/Terminal/` | Terminals: the stream and its engine interface, `DeviceTerminals`, pasted images, path links (`Links/`), standing notices, `QuotedText`, the Terminal panel's tab rules (`ShellTabs`); the SwiftTerm surface, `TerminalScreen`, the session terminal, the standing notice banner, the Terminal panel (see "Terminals") |
@@ -389,7 +396,7 @@ description (nothing where the bundle has none), with the window's motion, still
 | `Packages/OctoboardKit/` | The local Swift package with the app's code outside the app target, one library per responsibility: `OctoboardProtocol` (the wire types), `OctoboardTransport` (the SSH transport and the connections over it), `OctoboardClient` (the client state of each device) and `OctoboardFeatures` (the screens) |
 | `protocol-baseline/` | The protocol baseline the generator holds the wire types to: the output schemas and `release.json` of the first release of the current protocol generation, and under `later/<version>/` those of each later release of it (see "Wire types") |
 | `Localization/shared-keys.json` | The UI catalog keys the app takes, besides the providers' labels |
-| `scripts/` | `generate.mjs`, `protocol-bindings.mjs`, `shared-strings.mjs`, `variant-rules.mjs` (a daemon code's variant rule as data), `brand-assets.mjs`, `code-theme.mjs`, `xcode.mjs` (build, test and UI test), `swift-format.mjs` (the Swift lint), `toolchain.mjs`, with their Node tests beside them, and `settings-search-index.json` with its parity test, `status-glyphs.mjs` (the session status glyphs, see "Brand") and the tests that hold the app's copies to the desktop's sources (`session-order.test.mjs` with the case table `session-order-cases.json`, `markdown-cases.test.mjs` with the case table `markdown-cases.json` its generator `markdown-cases.mjs` writes, `error-classification.test.mjs` and `issue-report.test.mjs` with theirs, which load the desktop's modules as one graph through `error-ports.ts`, `apple-localization.test.mjs`, `language-names.test.mjs`) |
+| `scripts/` | `generate.mjs`, `protocol-bindings.mjs`, `shared-strings.mjs`, `variant-rules.mjs` (a daemon code's variant rule as data), `brand-assets.mjs`, `code-theme.mjs`, `xcode.mjs` (build, test and UI test), `swift-format.mjs` (the Swift lint), `toolchain.mjs`, with their Node tests beside them, and `settings-search-index.json` with its parity test, `status-glyphs.mjs` (the session status glyphs, see "Brand") and the tests that hold the app's copies to the desktop's sources (`session-order.test.mjs` with the case table `session-order-cases.json`, `markdown-cases.test.mjs` with the case table `markdown-cases.json` its generator `markdown-cases.mjs` writes, `error-cases.mjs` writing the failure classification's and issue report's tables, `error-cases.test.mjs` holding them to a fresh run, the desktop's modules loaded as one graph through `error-ports.ts`, `apple-localization.test.mjs`, `language-names.test.mjs`) |
 | `.swift-format` | The swift-format configuration, used by the pre-commit formatter and the Swift lint |
 | `Generated/`, `Octoboard.xcodeproj`, `project.local.yml`, `build/` | Generated or local, gitignored |
 

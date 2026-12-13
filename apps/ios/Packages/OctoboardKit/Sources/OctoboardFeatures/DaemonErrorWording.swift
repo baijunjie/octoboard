@@ -298,10 +298,11 @@ extension Localizer {
   }
 
   /// A request's failure as a sentence alone, for a surface that shows the daemon's text apart (`failureDetail`) or
-  /// not at all.
+  /// not at all, with the cause the system's text names after a sentence that states only its cause
+  /// (`withSystemCause`), as the desktop's `DaemonErrorMessage` draws every failure's sentence.
   func failureSentence(_ error: RequestError) -> String {
     switch error {
-    case .daemon(let error): message(error)
+    case .daemon(let error): withSystemCause(message(error), of: error)
     case .connectionLost: shared("connection.error.connectionClosed")
     case .notConnected: shared("connection.disconnected")
     }

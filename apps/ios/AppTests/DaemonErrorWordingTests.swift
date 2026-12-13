@@ -531,7 +531,7 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
     let git = DialogFailure(
       title: "t", error: DaemonError(code: "binary_not_found", params: ["binary": "git"], message: "x"))
     #expect(english.dialogRemedy(of: git, device: nil) == .downloadGit)
-    // The remedy the dialog names is weighed; Change model is not offered over Change model itself.
+    // The remedy the dialog names is weighed; Change model has no control here, its dialog staying open under it.
     let unoffered = DialogFailure(
       title: "t",
       error: DaemonError(

@@ -163,13 +163,14 @@ export const IOS_SESSION_ORDER = ["packages/ui/src/sessions/order.ts", "packages
 // into the case table of the app's Markdown ports (`markdown-cases.mjs`), and a test of its scripts holds that table to
 // (`markdown-cases.test.mjs`). A new version of the parser changes the lock file, which selects the app's scripts too.
 export const IOS_LIVE_MARKDOWN = "packages/ui/src/composer/editor/liveMarkdown.ts";
-// The desktop's failure classification and issue report, which tests of the iOS app's scripts run the app's case tables
-// through (`error-classification.test.mjs`, `issue-report.test.mjs`).
+// The desktop's failure classification and issue report, which generate the iOS app's case tables
+// (`apps/ios/scripts/error-cases.mjs`), held to a fresh run by a test of the app's scripts (`error-cases.test.mjs`).
 export const IOS_ERROR_PORTS = [
   "packages/ui/src/errors/errorRecovery.ts",
   "packages/ui/src/errors/issueReport.ts",
   "packages/ui/src/errors/errorText.ts",
   "packages/ui/src/errors/codedError.ts",
+  "packages/ui/src/errors/codes.ts",
 ];
 // The iOS app's generator (`apps/ios/scripts/generate.mjs`) loads the UI's catalogs, with what they import (the providers'
 // modules, the application configuration's reader and the platform words), and the providers' marks, and resolves

@@ -180,7 +180,9 @@ struct StandingNoticeBanner: View {
         let shown = parts(notice)
         Group {
           if let remedy = shown.remedy { Text(verbatim: line(remedy)) }
-          if let nested = shown.nested { Text(verbatim: l.summary(nested)) }
+          // With the cause the system's text names after a sentence that states only its cause, as everywhere the
+          // desktop draws a failure's sentence (`DaemonErrorMessage`).
+          if let nested = shown.nested { Text(verbatim: l.withSystemCause(l.summary(nested), of: nested)) }
           if let details = shown.nestedDetails { Text(verbatim: line(details)) }
         }
         .font(.footnote)

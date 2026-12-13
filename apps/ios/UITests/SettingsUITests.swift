@@ -108,3 +108,24 @@ final class SettingsUITests: UITestCase {
     alert.waitGone()
   }
 }
+
+/// A dialog's failure whose remedy is Settings draws Settings over the dialog, as the desktop does: closing Settings
+/// returns to the dialog with what was typed in it.
+final class DialogRemedyUITests: UITestCase {
+  @MainActor
+  func testSettingsOpensOverTheDialogAndKeepsItsInput() {
+    launch(["-demoDevice", "0", "-demoSheet", "newConsole", "-demoRefuse", "account_disabled"])
+    let name = field("Name").waitOrFail()
+    name.tap()
+    name.typeText("Kept draft")
+    tap("Create")
+    // The refusal's alert offers Settings at Agent accounts.
+    tap("Manage accounts")
+    let accounts = app.navigationBars["Agent accounts"].waitOrFail()
+    accounts.buttons["Settings"].tap()
+    tap("Close")
+    // Back on the dialog, its input intact.
+    app.navigationBars["New console"].waitOrFail()
+    XCTAssertEqual(field("Name").waitOrFail().value as? String, "Kept draft")
+  }
+}

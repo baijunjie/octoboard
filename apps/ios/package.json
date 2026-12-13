@@ -8,6 +8,7 @@
     "generate:protocol": "node scripts/protocol-bindings.mjs",
     "generate:code-theme": "node scripts/code-theme.mjs",
     "generate:markdown-cases": "node scripts/markdown-cases.mjs",
+    "generate:error-cases": "node scripts/error-cases.mjs",
     "build": "node ../../scripts/verify/heavy.mjs node scripts/xcode.mjs build",
     "test": "node ../../scripts/verify/heavy.mjs node scripts/xcode.mjs test",
     "test:ui": "node ../../scripts/verify/heavy.mjs node scripts/xcode.mjs test:ui",

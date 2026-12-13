@@ -22,20 +22,10 @@ public final class ConnectedDevices {
   public var queueChangeFailedTitle: (@MainActor (DeviceClient) -> String)?
 
   public init() {
-    errors.onRemedy = { [weak self] failure, remedy in
+    errors.onRemedy = { [weak self] failure, request in
       guard let self, let id = failure.deviceID, let client = devices.first(where: { $0.id == id }) else { return }
       selectedID = id
-      switch remedy {
-      case .settings(let request): client.settingsRequest = request
-      case .sessionModel: client.modelChangeRequest = failure.session
-      }
-    }
-    errors.canChangeModel = { [weak self] failure in
-      guard let self, let id = failure.deviceID, let client = devices.first(where: { $0.id == id }),
-        let session = failure.session.flatMap({ client.store.sessions[$0] })
-      else { return false }
-      if case .unrecognized = session.status { return false }
-      return true
+      client.settingsRequest = request
     }
     errors.signInHintOf = { [weak self] failure in
       guard let self, let id = failure.deviceID, let client = devices.first(where: { $0.id == id }) else { return nil }

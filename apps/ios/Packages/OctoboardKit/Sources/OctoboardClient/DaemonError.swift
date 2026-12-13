@@ -80,12 +80,9 @@ public struct PresentedError: Identifiable, Equatable, Sendable {
 @Observable
 public final class ErrorCenter {
   public private(set) var queue: [PresentedError] = []
-  /// Told when the user presses the remedy button of an alert whose remedy is done on a device, with the failure it was
-  /// for; the owner of the devices opens what the remedy names on the device that failed.
-  @ObservationIgnored public var onRemedy: (@MainActor (PresentedError, DeviceRemedy) -> Void)?
-  /// Whether Change model can be opened for the session a failure is about: the device still holds it and knows its
-  /// status (the desktop offers nothing that depends on a status it does not know); set by the owner of the devices.
-  @ObservationIgnored public var canChangeModel: (@MainActor (PresentedError) -> Bool)?
+  /// Told when the user presses the remedy button of an alert whose remedy opens Settings, with the failure it was for;
+  /// the owner of the devices opens Settings as the request says on the device that failed.
+  @ObservationIgnored public var onRemedy: (@MainActor (PresentedError, SettingsRequest) -> Void)?
   /// Finds, for a failure, the account whose provider's own way to log in it asks for (`SignInHint.target`), with the
   /// configuration directory as the device's host displays it; set by the owner of the devices.
   @ObservationIgnored public var signInHintOf: (@MainActor (PresentedError) -> SignInHint.Target?)?
@@ -103,27 +100,23 @@ public final class ErrorCenter {
 
   /// The remedy button the failure on screen offers, as the desktop's alert does: the control of its remedy
   /// (`recoveryOf`), unless its provider's own way to log in stands in for the advice to log in. A link out needs
-  /// nothing more; a remedy done on a device needs the failure's device, and Change model the session the failure is
-  /// about, one it can be opened for (`canChangeModel`).
+  /// nothing more; Settings needs the failure's device.
   public var currentRemedy: ErrorRemedy? {
     guard let current, let recovery = recoveryOf?(current) else { return nil }
     if recovery == "accountNotSignedIn", currentSignInHint != nil { return nil }
     guard let remedy = ErrorRemedy.of(recovery: recovery) else { return nil }
     switch remedy {
     case .link: return remedy
-    case .device(.settings): return current.deviceID == nil ? nil : remedy
-    case .device(.sessionModel):
-      guard current.deviceID != nil, current.session != nil, canChangeModel?(current) == true else { return nil }
-      return remedy
+    case .settings: return current.deviceID == nil ? nil : remedy
     }
   }
 
-  /// Carries out the remedy of the failure on screen where it is done on its device (`onRemedy`); a link out is opened
-  /// by the interface, which holds the way to open a page, so this leaves it. The alert is dismissed by the press
-  /// itself, which takes the failure away, so this does not.
+  /// Opens Settings for the failure on screen where its remedy asks for it (`onRemedy`); a link out is opened by the
+  /// interface, which holds the way to open a page, so this leaves it. The alert is dismissed by the press itself,
+  /// which takes the failure away, so this does not.
   public func performCurrentRemedy() {
-    guard let current, case .device(let remedy) = currentRemedy else { return }
-    onRemedy?(current, remedy)
+    guard let current, case .settings(let request) = currentRemedy else { return }
+    onRemedy?(current, request)
   }
 
   /// The failure on screen.

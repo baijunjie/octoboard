@@ -42,7 +42,7 @@ struct SettingsScreen: View {
   @State private var presence = SheetPresence()
   @State private var heldFailures: [DialogFailure] = []
   @Environment(\.localizer) private var l
-  @Environment(\.sheets) private var sheets
+  @Environment(\.dismiss) private var dismiss
   @Environment(\.appInfo) private var info
 
   init(client: DeviceClient, initial: SettingsTarget?) {
@@ -76,8 +76,10 @@ struct SettingsScreen: View {
       .navigationBarTitleDisplayModeInline()
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
+          // Closes the sheet Settings is in: the device's (whose presenter takes it as swiped away), or the one a
+          // dialog's failure drew over that dialog.
           Button {
-            sheets?.dismiss()
+            dismiss()
           } label: {
             Text(verbatim: l.shared("common.close"))
           }

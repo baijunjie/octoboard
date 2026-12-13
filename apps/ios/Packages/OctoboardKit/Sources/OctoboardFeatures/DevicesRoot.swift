@@ -145,13 +145,12 @@ struct ErrorAlert: ViewModifier {
       presenting: current
     ) { _ in
       // The control the desktop's alert offers for the failure's remedy: Settings at Agent accounts, with the Add agent
-      // dialog in front for an agent that is not added, Change model for the session it is about, or the page Git is
-      // downloaded from.
+      // dialog in front for an agent that is not added, or the page Git is downloaded from.
       if let remedy = errors.currentRemedy {
         Button {
           switch remedy {
           case .link(let link): openURL(link.url)
-          case .device: errors.performCurrentRemedy()
+          case .settings: errors.performCurrentRemedy()
           }
         } label: {
           Text(verbatim: l.shared(Self.remedyLabelKey(remedy)))
@@ -193,8 +192,7 @@ struct ErrorAlert: ViewModifier {
   /// The shared key of the label of a remedy's button, as the desktop's `recoveryAction` labels it.
   static func remedyLabelKey(_ remedy: ErrorRemedy) -> String {
     switch remedy {
-    case .device(.settings(let request)): request.addAgent ? "agents.addAction" : "sidebar.session.manageAccounts"
-    case .device(.sessionModel): "sidebar.session.changeModel"
+    case .settings(let request): request.addAgent ? "agents.addAction" : "sidebar.session.manageAccounts"
     case .link(.downloadGit): "error.recovery.installGit.action"
     }
   }

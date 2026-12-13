@@ -22,9 +22,6 @@ public final class DeviceClient: Identifiable {
   public let reports = ReportPresence()
   /// A request that this device's Settings open at Agent accounts, which its screen takes up and clears.
   public var settingsRequest: SettingsRequest?
-  /// A request that Change model open for a session (an alert's remedy button), which this device's screen takes up and
-  /// clears.
-  public var modelChangeRequest: String?
   /// A request that this device's Scheduled tasks page open on a task (a run's notification tapped), which its screen
   /// takes up and clears.
   public var taskPageRequest: String?

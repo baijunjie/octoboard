@@ -66,21 +66,33 @@ private struct DialogFailureAlert: ViewModifier {
   @Environment(\.appInfo) private var info
   @Environment(\.openURL) private var openURL
   @Environment(\.deviceClient) private var client
+  /// Settings drawn over the dialog by the failure's remedy, as the desktop draws it over an open dialog, which keeps
+  /// what was typed in it for when Settings closes.
+  @State private var settings: SettingsOver?
+
+  /// Settings at Agent accounts over a dialog, as its failure's remedy asked.
+  private struct SettingsOver: Identifiable {
+    let id = UUID()
+    let client: DeviceClient
+    let request: SettingsRequest
+  }
 
   func body(content: Content) -> some View {
-    content.alert(
+    content.sheet(item: $settings) { over in
+      SettingsScreen(client: over.client, initial: SettingsTarget(section: .accounts, addAgent: over.request.addAgent))
+    }
+    .alert(
       failure?.title ?? l.shared("error.title"),
       isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
       presenting: failure
     ) { shown in
       // The control of the failure's remedy, as the error alert offers it (`ErrorAlert`): Settings at Agent accounts,
-      // which takes the dialog's place (`DeviceClient.settingsRequest`), or a page to open.
+      // drawn over the dialog, or a page to open.
       if let remedy = l.dialogRemedy(of: shown, device: client) {
         Button {
           switch remedy {
           case .link(let link): openURL(link.url)
-          case .device(.settings(let request)): client?.settingsRequest = request
-          case .device(.sessionModel): break
+          case .settings(let request): settings = client.map { SettingsOver(client: $0, request: request) }
           }
         } label: {
           Text(verbatim: l.shared(ErrorAlert.remedyLabelKey(remedy)))
@@ -248,9 +260,9 @@ private struct HeldFailures: ViewModifier {
 extension Localizer {
   /// The control of the remedy a dialog's failure alert offers, as the desktop's alert does: the control of the remedy
   /// of its one failure, or of the one remedy every failure of a batch shares (the desktop's `sharedRecovery`), unless
-  /// a provider's own way to log in stands in for the advice to log in. Settings needs the device the dialog is on.
-  /// Change model is not offered: the one dialog whose failure gives it is Change model itself, which stays open under
-  /// the alert for another try.
+  /// a provider's own way to log in stands in for the advice to log in: for a batch, the hint of the failure its
+  /// remedy line is said for (`accountSwitchRemedies`), so the button and the words agree. Settings needs the device
+  /// the dialog is on.
   @MainActor func dialogRemedy(of failure: DialogFailure, device: DeviceClient?) -> ErrorRemedy? {
     let recovery: String?
     switch failure.content {
@@ -263,16 +275,13 @@ extension Localizer {
       guard errors.count == failures.count, let first = errors.first else { return nil }
       let shared = classification(first).recovery
       guard errors.allSatisfy({ classification($0).recovery == shared }) else { return nil }
-      if shared == "accountNotSignedIn", errors.contains(where: { signInHint(of: $0, device: device) != nil }) {
-        return nil
-      }
+      if shared == "accountNotSignedIn", signInHint(of: first, device: device) != nil { return nil }
       recovery = shared
     }
     guard let remedy = recovery.flatMap(ErrorRemedy.of(recovery:)) else { return nil }
     switch remedy {
     case .link: return remedy
-    case .device(.settings): return device == nil ? nil : remedy
-    case .device(.sessionModel): return nil
+    case .settings: return device == nil ? nil : remedy
     }
   }
 

@@ -490,15 +490,13 @@ private func cliStatus(
     #expect(ErrorRemedy.of(recovery: "agentNotAdded") == .addAgent)
     #expect(ErrorRemedy.of(recovery: "installGit") == .downloadGit)
     #expect(ErrorRemedy.of(recovery: "installGitNoRetry") == .downloadGit)
-    #expect(ErrorRemedy.of(recovery: "changeModelSetting") == .changeModel)
-    #expect(ErrorRemedy.of(recovery: "modelChange") == .changeModel)
-    for recovery in ["refresh", "none", ""] {
+    // Change model has no alert surface here: its one failure is the Change model dialog's own.
+    for recovery in ["refresh", "none", "changeModelSetting", "modelChange", ""] {
       #expect(ErrorRemedy.of(recovery: recovery) == nil, "\(recovery)")
     }
-    // As the desktop's kinds: Settings and Change model are done on a device, Download Git is a link out.
-    #expect(ErrorRemedy.addAgent == .device(.settings(SettingsRequest(addAgent: true))))
-    #expect(ErrorRemedy.manageAccounts == .device(.settings(SettingsRequest(addAgent: false))))
-    #expect(ErrorRemedy.changeModel == .device(.sessionModel))
+    // As the desktop's kinds: Settings is opened on a device, Download Git is a link out.
+    #expect(ErrorRemedy.addAgent == .settings(SettingsRequest(addAgent: true)))
+    #expect(ErrorRemedy.manageAccounts == .settings(SettingsRequest(addAgent: false)))
     #expect(ErrorRemedy.downloadGit == .link(.downloadGit))
     #expect(LinkRemedy.downloadGit.url == GitRetry.downloadURL)
   }
@@ -532,7 +530,7 @@ private func cliStatus(
   @Test func downloadGitIsALinkThatNeedsNoDevice() {
     let errors = ErrorCenter()
     errors.recoveryOf = { _ in "installGit" }
-    var done: [DeviceRemedy] = []
+    var done: [SettingsRequest] = []
     errors.onRemedy = { _, remedy in done.append(remedy) }
     let error = DaemonError(code: "binary_not_found", params: ["binary": "git"], message: "x")
     errors.present(PresentedError(device: "d", title: nil, error: error))
@@ -549,40 +547,6 @@ private func cliStatus(
     client.report(DaemonError(code: "binary_not_found", params: ["binary": "git"], message: "x"), title: nil)
     #expect(devices.errors.currentRemedy == .downloadGit)
     devices.errors.performCurrentRemedy()
-    #expect(client.settingsRequest == nil)
-    #expect(client.modelChangeRequest == nil)
-  }
-
-  @Test func changeModelIsOfferedForASessionTheDeviceHoldsWithAKnownStatus() async {
-    let snapshot = F.snapshot(
-      consoles: [F.console(id: "c1", name: "Main")],
-      sessions: [
-        F.session(id: "s1", console: "c1", title: "Known"),
-        F.session(id: "s2", console: "c1", title: "Newer", status: "a_status_from_a_newer_daemon"),
-      ])
-    let devices = ConnectedDevices()
-    let client = devices.add(
-      id: "d", name: "Mac", link: ScriptedLink(deviceID: "d") { $0.deliver(snapshot) }, heartbeat: .idle)
-    await eventually { client.store.hasSnapshot }
-    devices.errors.recoveryOf = { _ in "modelChange" }
-    let failure = DaemonError(code: "model_change_did_not_come_up", message: "x")
-
-    // With no session there is nothing to change the model of.
-    client.report(failure, title: nil)
-    #expect(devices.errors.currentRemedy == nil)
-    devices.errors.dismissCurrent()
-    // A session whose status this build does not know, and one the device no longer holds, offer none either.
-    client.report(failure, title: nil, session: "s2")
-    #expect(devices.errors.currentRemedy == nil)
-    devices.errors.dismissCurrent()
-    client.report(failure, title: nil, session: "gone")
-    #expect(devices.errors.currentRemedy == nil)
-    devices.errors.dismissCurrent()
-
-    client.report(failure, title: nil, session: "s1")
-    #expect(devices.errors.currentRemedy == .changeModel)
-    devices.errors.performCurrentRemedy()
-    #expect(client.modelChangeRequest == "s1")
     #expect(client.settingsRequest == nil)
   }
 }
