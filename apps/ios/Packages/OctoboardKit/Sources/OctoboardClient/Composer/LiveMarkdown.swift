@@ -64,12 +64,12 @@ public enum LiveMarkdown {
   /// Renders `text`: with `selection` nil (the editor has no focus) every mark is hidden; otherwise a line's leading
   /// marks are hidden or drawn all the same, and another mark shows while the selection is in or at the edge of its
   /// inline element, or touches the lines of its block (a fenced block's fences while the selection is in the block).
-  /// It reads the text's syntax tree (`MarkdownLines.parse`) node by node, as the desktop's `render` does.
+  /// It reads the text's syntax tree (`MarkdownTree`) node by node, as the desktop's `render` does.
   public static func render(_ text: String, selection: NSRange?) -> Rendering {
     let string = text as NSString
-    let tree = MarkdownLines.parse(string)
+    let tree = MarkdownTree(string)
     var context = Context(string: string, tree: tree, selection: selection)
-    context.visit(MarkdownLines.Tree.root)
+    context.visit(MarkdownTree.root)
     var rendering = context.rendering
     // A list item's mark just typed with its space where the item, empty, is not yet a list (after a paragraph's
     // line): drawn as an item's at once.
@@ -91,7 +91,7 @@ public enum LiveMarkdown {
 
   /// What rendering a text gathers as it goes through its tree.
   private struct Context {
-    typealias Tree = MarkdownLines.Tree
+    typealias Tree = MarkdownTree
 
     let string: NSString
     let tree: Tree
@@ -106,6 +106,8 @@ public enum LiveMarkdown {
     var plainLines = Set<Int>()
     /// How many quotes each quoted line is drawn in.
     var quoteDepths: [Int: Int] = [:]
+    /// The lines drawn as a list item's, by the first list mark on each.
+    var itemLines = Set<Int>()
     /// How many quote marks each line holds, whichever quote each belongs to.
     let quoteMarksOn: [Int: Int]
     /// The lines the selection touches, while the editor has focus: where the marks show.
@@ -169,7 +171,7 @@ public enum LiveMarkdown {
       let line = tree.lines[index]
       let start = afterQuoteMarks(index)
       let rest = string.substring(with: NSRange(location: start, length: NSMaxRange(line) - start))
-      guard let typed = MarkdownLines.match(LinePatterns.emptyItem, rest) else { return nil }
+      guard let typed = LinePatterns.emptyItem.firstMatch(in: rest) else { return nil }
       let from = start + typed.range(at: 1).length
       if tree.kind(tree.resolveInner(from, side: 1)) == .listMark { return nil }
       return NSRange(location: from, length: typed.range(at: 2).length)
@@ -182,7 +184,7 @@ public enum LiveMarkdown {
       guard let selection, selection.length == 0, selection.location == NSMaxRange(line) else { return false }
       let start = afterQuoteMarks(index)
       let rest = string.substring(with: NSRange(location: start, length: NSMaxRange(line) - start))
-      return MarkdownLines.match(LinePatterns.typingDash, rest) != nil
+      return LinePatterns.typingDash.firstMatch(in: rest) != nil
     }
 
     /// The part of line `index` its leading marks take where they are drawn or hidden, from its start to where its own
@@ -216,12 +218,18 @@ public enum LiveMarkdown {
     mutating func inlineText(of leaf: Int, from: Int, to: Int) {
       let first = tree.lineIndex(at: from)
       let last = tree.lineIndex(at: to)
+      // The leaf's children are in the text's order: its quote marks are met once, line by line.
+      let children = tree.nodes[leaf].children
+      var next = 0
       for index in first...last {
         let line = tree.lines[index]
         var start = max(from, line.location)
-        for child in tree[leaf].children
-        where tree.kind(child) == .quoteMark && tree[child].from >= start && tree[child].from < NSMaxRange(line) {
-          start = max(start, tree[child].to)
+        while next < children.count, tree.nodes[children[next]].from < NSMaxRange(line) {
+          let child = children[next]
+          if tree.nodes[child].kind == .quoteMark && tree.nodes[child].from >= start {
+            start = max(start, tree.nodes[child].to)
+          }
+          next += 1
         }
         start = skipBlanks(start, to: NSMaxRange(line))
         let end = min(to, NSMaxRange(line))
@@ -321,7 +329,7 @@ public enum LiveMarkdown {
         }
         // A nested item's indentation, as typed, drawn as a step of its own per level.
         let line = tree.lines[index]
-        guard !rendering.spans.contains(where: { $0.range == line && isListItem($0.style) }) else { break }
+        guard itemLines.insert(index).inserted else { break }
         let lists = tree.path(from: node).filter { tree.kind($0).isList }.count - 1
         let indentation = skipBlanks(line.location, to: item.from) == item.from && item.from > line.location
         let nesting = lists > 0 && indentation ? min(lists, 4) : 0
@@ -330,7 +338,8 @@ public enum LiveMarkdown {
       case .rule:
         // Greyed rather than hidden: the editor draws no line in its place.
         rendering.spans.append(Span(NSRange(location: item.from, length: item.to - item.from), .rule))
-      case .paragraph:
+      case .paragraph, .table:
+        // A table is drawn as its text, the inline elements of its cells styled.
         inlineText(of: node, from: item.from, to: item.to)
       case .task:
         if let marker = tree.child(node, .taskMarker) { inlineText(of: node, from: tree[marker].to, to: item.to) }
@@ -338,11 +347,6 @@ public enum LiveMarkdown {
         break
       }
       if descend { for child in item.children { visit(child) } }
-    }
-
-    func isListItem(_ style: Style) -> Bool {
-      if case .listItem = style { return true }
-      return false
     }
   }
 
@@ -417,23 +421,23 @@ public enum LiveMarkdown {
   /// The expressions only the rendering reads lines with, compiled once.
   enum LinePatterns {
     /// A list item's mark and its one space with nothing after them.
-    static let emptyItem = MarkdownLines.Patterns.expression(#"^([ \t]*)([-+*]|\d{1,9}[.)]) $"#)
+    static let emptyItem = NSRegularExpression.fixed(#"^([ \t]*)([-+*]|\d{1,9}[.)]) $"#)
     /// A lone `-`, the start of a bullet more often than a heading's underline.
-    static let typingDash = MarkdownLines.Patterns.expression(#"^[ \t]*-$"#)
+    static let typingDash = NSRegularExpression.fixed(#"^[ \t]*-$"#)
   }
 
   /// The expressions inline elements are read with, compiled once.
   enum InlinePatterns {
-    static let code = MarkdownLines.Patterns.expression(#"(`+)(?!`)(.+?)(?<!`)\1(?!`)"#)
-    static let escape = MarkdownLines.Patterns.expression(#"\\[!-/:-@\[-`{-~]"#)
+    static let code = NSRegularExpression.fixed(#"(`+)(?!`)(.+?)(?<!`)\1(?!`)"#)
+    static let escape = NSRegularExpression.fixed(#"\\[!-/:-@\[-`{-~]"#)
     /// An image, whose source shows as typed: it is matched before a link so its `[alt](url)` is not one.
-    static let image = MarkdownLines.Patterns.expression(#"!\[[^\]\n]*\]\([^)\s]*\)"#)
-    static let link = MarkdownLines.Patterns.expression(#"\[([^\]\n]+)\]\(([^)\s]*)\)"#)
-    static let strong = MarkdownLines.Patterns.expression(#"(\*\*|__)(?=\S)(.+?)(?<=\S)\1"#)
-    static let strike = MarkdownLines.Patterns.expression(#"~~(?=\S)(.+?)(?<=\S)~~"#)
-    static let starEmphasis = MarkdownLines.Patterns.expression(
+    static let image = NSRegularExpression.fixed(#"!\[[^\]\n]*\]\([^)\s]*\)"#)
+    static let link = NSRegularExpression.fixed(#"\[([^\]\n]+)\]\(([^)\s]*)\)"#)
+    static let strong = NSRegularExpression.fixed(#"(\*\*|__)(?=\S)(.+?)(?<=\S)\1"#)
+    static let strike = NSRegularExpression.fixed(#"~~(?=\S)(.+?)(?<=\S)~~"#)
+    static let starEmphasis = NSRegularExpression.fixed(
       #"(?<![*\\])\*(?=[^\s*])([^*]+?)(?<=[^\s*\\])\*(?!\*)"#)
-    static let underscoreEmphasis = MarkdownLines.Patterns.expression(
+    static let underscoreEmphasis = NSRegularExpression.fixed(
       #"(?<![\w_\\])_(?=[^\s_])([^_]+?)(?<=[^\s_\\])_(?![\w_])"#)
   }
 }

@@ -474,11 +474,14 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
   }
 }
 
-/// Runs `key` on `input`, whose `|` is the caret (and `^` the end of a selection), giving the text after it with the
-/// caret, or the selection, marked the same way; nil where the key is left to do what it does.
-private func typed(_ key: (String, NSRange) -> MarkdownLists.Edit?, _ input: String) -> String? {
-  let caret = (input as NSString).range(of: "|").location
-  var text = input.replacingOccurrences(of: "|", with: "")
+/// Runs `key` on `input`, whose `caret` (`|` unless the text has pipes of its own) is the caret (and `^` the end of a
+/// selection), giving the text after it with the caret, or the selection, marked the same way; nil where the key is
+/// left to do what it does.
+private func typed(_ key: (String, NSRange) -> MarkdownLists.Edit?, _ input: String, caret marker: String = "|")
+  -> String?
+{
+  let caret = (input as NSString).range(of: marker).location
+  var text = input.replacingOccurrences(of: marker, with: "")
   var selection = NSRange(location: caret, length: 0)
   let end = (text as NSString).range(of: "^").location
   if end != NSNotFound {
@@ -489,7 +492,8 @@ private func typed(_ key: (String, NSRange) -> MarkdownLists.Edit?, _ input: Str
   let result = MarkdownLists.applying(edit, to: text) as NSString
   let marked = result.replacingCharacters(
     in: NSRange(location: NSMaxRange(edit.selection), length: 0), with: edit.selection.length > 0 ? "^" : "")
-  return (marked as NSString).replacingCharacters(in: NSRange(location: edit.selection.location, length: 0), with: "|")
+  return (marked as NSString).replacingCharacters(
+    in: NSRange(location: edit.selection.location, length: 0), with: marker)
 }
 
 private func returned(_ input: String) -> String? {
@@ -719,6 +723,8 @@ private func shiftTabbed(_ input: String) -> String? {
       ("- > - a\n  >   - b|", "- > - a\n  > - b|"),
       ("- - a\n    - b|", "- - a\n  - b|"),
       ("1. 1. a\n      1. b|\n   2. c", "1. 1. a\n   2. b|\n   3. c"),
+      // An item whose mark's line has no spaces to lose (a tab) stays whole: its quote's line does not move alone.
+      ("  -\t`y`\n\t- - `y`|\n      > a", "  -\t`y`\n\t- - `y`|\n      > a"),
     ] as [(String, String?)])
   func shiftTabInANestedListMovesTheItemOut(input: String, result: String?) {
     #expect(shiftTabbed(input) == result)
@@ -796,5 +802,96 @@ private func shiftTabbed(_ input: String) -> String? {
     #expect(MarkdownLists.indent(in: "- a", selection: NSRange(location: 2, length: 0))?.changes == [])
     #expect(MarkdownLists.outdent(in: "- a", selection: NSRange(location: 2, length: 0))?.changes == [])
     #expect(tabbed("plain|") == nil)
+  }
+}
+
+/// The desktop's block rules (`@lezer/markdown`, which `MarkdownTree` ports) that decide what a line is, each through
+/// the rendering and the keys, with the desktop's results on the same texts as expectations. `¦` marks the caret.
+@Suite struct MarkdownTreeBlockRuleTests {
+  struct Case: Sendable, CustomTestStringConvertible {
+    enum Check: Sendable {
+      /// The rendering without focus: the marks hidden (in the text's order), spans drawn and styles not drawn.
+      case render(hidden: [String], drawn: [LiveMarkdown.Span] = [], notDrawn: [LiveMarkdown.Style] = [])
+      /// Return at the caret: the text after it, nil where the key does what it does.
+      case newLine(String?)
+      /// Backspace at the caret, likewise.
+      case backspace(String?)
+    }
+
+    var rule: String
+    var input: String
+    var check: Check
+
+    var testDescription: String { "\(rule): \(input.debugDescription)" }
+  }
+
+  static let cases: [Case] = [
+    // " \t" reaches column 4, so the line is code: nothing in it is styled. A tab counted as one column would leave
+    // it a paragraph, its strong text drawn.
+    Case(
+      rule: "a tab goes to the next multiple of four", input: " \t**a**",
+      check: .render(hidden: [], notDrawn: [.strong])),
+    Case(rule: "a tab goes to the next multiple of four", input: "\t- **a**¦", check: .newLine(nil)),
+    Case(rule: "indented code holds no marks", input: "    - a", check: .render(hidden: [], notDrawn: [.listMark])),
+    Case(rule: "indented code holds no marks", input: "    - a¦", check: .newLine(nil)),
+    Case(rule: "indented code holds no marks", input: "    > ¦b", check: .backspace(nil)),
+    // The fence's line keeps its line break where the desktop hides it with the fence ("In the iOS app").
+    Case(
+      rule: "a fence ends a lazy paragraph", input: "> a\n```\n**x**",
+      check: .render(hidden: ["> ", "```"], drawn: [.init(range(4, 9), .codeBlock)], notDrawn: [.strong])),
+    Case(
+      rule: "an ATX heading ends a lazy paragraph", input: "> a\n# **h**",
+      check: .render(hidden: ["> ", "# ", "**", "**"], drawn: [.init(range(4, 7), .heading(1))])),
+    Case(
+      rule: "a number other than 1 cannot interrupt a paragraph", input: "a\n2. **b**",
+      check: .render(hidden: ["**", "**"], notDrawn: [.listMark])),
+    Case(rule: "a number other than 1 cannot interrupt a paragraph", input: "a\n2. **b**¦", check: .newLine(nil)),
+    Case(
+      rule: "a number other than 1 cannot interrupt a paragraph", input: "a\n1. **b**¦",
+      check: .newLine("a\n1. **b**\n2. ¦")),
+    // The rule is greyed where the desktop hides its dashes ("In the iOS app").
+    Case(
+      rule: "a setext underline beats a rule only at full depth", input: "> a\n---",
+      check: .render(hidden: ["> "], drawn: [.init(range(4, 3), .rule)], notDrawn: [.heading(2)])),
+    // The underline's line keeps its line break where the desktop hides it with the underline ("In the iOS app").
+    Case(
+      rule: "a setext underline beats a rule only at full depth", input: "> a\n> ---",
+      check: .render(hidden: ["> ", "> ", "> ---"], drawn: [.init(range(2, 1), .heading(2))], notDrawn: [.rule])),
+    Case(
+      rule: "a setext underline beats a rule only at full depth", input: "> a\n===",
+      check: .render(hidden: ["> "], notDrawn: [.heading(1)])),
+    Case(
+      rule: "the quote marks of blank lines after indented code at the end are the quote's", input: ">     code\n> ",
+      check: .render(hidden: ["> ", "> "], drawn: [.init(range(11, 2), .quote(depth: 1))])),
+    Case(
+      rule: "the quote marks of blank lines after indented code at the end are the quote's", input: ">     code\n> ¦",
+      check: .backspace(">     code\n¦")),
+    Case(
+      rule: "the quote marks of blank lines after indented code at the end are the quote's", input: ">     code\n> ¦",
+      check: .newLine(">     code\n>\n> ¦")),
+    Case(rule: "a table's first row ends a paragraph", input: "- a\nb | c¦\n--|--", check: .newLine(nil)),
+    Case(rule: "a table's first row ends a paragraph", input: "> a\nb | c¦\n--|--", check: .newLine(nil)),
+    Case(
+      rule: "a table's first row ends a paragraph", input: "> a\nb | c¦\nd", check: .newLine("> a\nb | c\n> ¦\nd")),
+    Case(
+      rule: "a table's first row ends a paragraph", input: "- a\n  b | c¦\n  --|--",
+      check: .newLine("- a\n  b | c\n  ¦\n  --|--")),
+  ]
+
+  @Test(arguments: cases)
+  func aLineIsReadAsOnTheDesktop(_ example: Case) {
+    switch example.check {
+    case .render(let hidden, let drawn, let notDrawn):
+      let rendering = LiveMarkdown.render(example.input, selection: nil)
+      #expect(
+        texts(rendering.hidden.sorted { ($0.location, $0.length) < ($1.location, $1.length) }, in: example.input)
+          == hidden)
+      for span in drawn { #expect(rendering.spans.contains(span)) }
+      for style in notDrawn { #expect(!rendering.spans.contains { $0.style == style }) }
+    case .newLine(let result):
+      #expect(typed({ MarkdownLists.newLine(in: $0, caret: $1.location) }, example.input, caret: "¦") == result)
+    case .backspace(let result):
+      #expect(typed({ MarkdownLists.backspace(in: $0, caret: $1.location) }, example.input, caret: "¦") == result)
+    }
   }
 }

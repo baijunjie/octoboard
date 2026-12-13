@@ -1,198 +1,9 @@
 import Foundation
 
-/// The composer's text read into the block structure of the desktop's Markdown syntax tree, for what its live
-/// rendering (`LiveMarkdown`) and its list and quote editing (`MarkdownLists`) both need. It ports the block rules of
-/// `@lezer/markdown`, which the desktop's editor parses with: quotes, bullet and ordered lists and their items, and the
-/// leaf blocks (paragraphs, lazily continued too, indented and fenced code, ATX and setext headings, thematic breaks,
-/// GFM task items), with their marks, each node at the offsets the desktop's tree gives it. Not ported: HTML blocks and
-/// link reference definitions, read as paragraphs, and the inline elements, which `LiveMarkdown` reads itself. Offsets
-/// count UTF-16 units, as the editor's text storage does; columns count a tab to the next multiple of four, as the
-/// parser does.
-enum MarkdownLines {
-  /// What a node of the tree is (`@lezer/markdown`'s node names).
-  enum Kind: Equatable, Sendable {
-    case document, blockquote, bulletList, orderedList, listItem
-    case paragraph, task, fencedCode, codeBlock, heading(Int), setextHeading(Int), rule
-    case quoteMark, listMark, headerMark, codeMark, taskMarker
-
-    var isList: Bool { self == .bulletList || self == .orderedList }
-  }
-
-  struct Node: Sendable {
-    var kind: Kind
-    var from: Int
-    var to: Int
-    var parent: Int?
-    var children: [Int] = []
-  }
-
-  /// The text's syntax tree: its nodes, the document first, each child after its parent. A quote mark the desktop's
-  /// parser leaves out of its tree (a blank line's after an indented code block at the end) is in no node's children and
-  /// has no parent.
-  struct Tree {
-    let string: NSString
-    var nodes: [Node]
-    /// The text's lines, without their line breaks.
-    let lines: [NSRange]
-
-    static let root = 0
-
-    subscript(_ node: Int) -> Node { nodes[node] }
-
-    func kind(_ node: Int) -> Kind { nodes[node].kind }
-    func parent(_ node: Int) -> Int? { nodes[node].parent }
-
-    /// The line `offset` is on.
-    func lineIndex(at offset: Int) -> Int {
-      var low = 0
-      var high = lines.count - 1
-      while low < high {
-        let middle = (low + high + 1) / 2
-        if lines[middle].location <= offset { low = middle } else { high = middle - 1 }
-      }
-      return low
-    }
-
-    func line(at offset: Int) -> NSRange { lines[lineIndex(at: offset)] }
-
-    /// The innermost node at `offset` (CodeMirror's `resolveInner`): one that ends there counts for `side` -1, one that
-    /// starts there for `side` 1, neither for 0.
-    func resolveInner(_ offset: Int, side: Int = 0) -> Int {
-      var node = Tree.root
-      descending: while true {
-        let children = nodes[node].children
-        for child in children {
-          let item = nodes[child]
-          let enters: Bool
-          if side < 0 {
-            enters = item.from < offset && item.to >= offset
-          } else if side > 0 {
-            enters = item.from <= offset && item.to > offset
-          } else {
-            enters = item.from < offset && item.to > offset
-          }
-          if enters {
-            node = child
-            continue descending
-          }
-        }
-        return node
-      }
-    }
-
-    /// `node` and its ancestors, innermost first.
-    func path(from node: Int) -> [Int] {
-      var result: [Int] = []
-      var current: Int? = node
-      while let at = current {
-        result.append(at)
-        current = nodes[at].parent
-      }
-      return result
-    }
-
-    /// The first child of `node` of `kind`, after `after` where given.
-    func child(_ node: Int, _ kind: Kind, after: Int? = nil) -> Int? {
-      var passed = after == nil
-      for child in nodes[node].children {
-        if !passed {
-          passed = child == after
-          continue
-        }
-        if nodes[child].kind == kind { return child }
-      }
-      return nil
-    }
-
-    /// The sibling after or before `node` among its parent's children.
-    func nextSibling(_ node: Int) -> Int? {
-      guard let parent = nodes[node].parent, let index = nodes[parent].children.firstIndex(of: node),
-        index + 1 < nodes[parent].children.count
-      else { return nil }
-      return nodes[parent].children[index + 1]
-    }
-
-    func previousSibling(_ node: Int) -> Int? {
-      guard let parent = nodes[node].parent, let index = nodes[parent].children.firstIndex(of: node), index > 0 else {
-        return nil
-      }
-      return nodes[parent].children[index - 1]
-    }
-
-    /// Every node of `kind`, in the text's order.
-    func all(_ kind: Kind) -> [Int] {
-      nodes.indices.filter { nodes[$0].kind == kind && ($0 == Tree.root || nodes[$0].parent != nil) }
-        .sorted { nodes[$0].from < nodes[$1].from }
-    }
-
-    /// The quote and list item marks starting on the line `range`, in order (the desktop's `lineMarks`): none of the
-    /// text of code that looks like them.
-    func marks(on range: NSRange) -> [Int] {
-      nodes.indices.filter { index in
-        let node = nodes[index]
-        return (node.kind == .quoteMark || node.kind == .listMark) && node.parent != nil
-          && node.from >= range.location
-          && node.from <= NSMaxRange(range)
-      }.sorted { nodes[$0].from < nodes[$1].from }
-    }
-
-    /// The nearest ancestor of `node` (itself included) of `kind`.
-    func ancestor(_ node: Int, _ kind: Kind) -> Int? { path(from: node).first { nodes[$0].kind == kind } }
-
-    /// The text of `range`.
-    func text(_ range: NSRange) -> String { string.substring(with: range) }
-
-    /// Where a quote's mark stops showing (`leadingMarks.ts`'s `quoteMarkEnd`): after the space typed after it, at its
-    /// end before the line's text or another mark with a space, else at its end only on a later line of its quote.
-    /// Nil while it reads as typed: with nothing after it on its quote's first line, just typed.
-    func quoteMarkEnd(_ mark: Int) -> Int? {
-      let to = nodes[mark].to
-      let line = self.line(at: to)
-      let rest = string.substring(with: NSRange(location: to, length: NSMaxRange(line) - to))
-      if rest.hasPrefix(" ") { return to + 1 }
-      if rest.contains(where: { $0 != ">" && !$0.isWhitespace }) || rest.contains("> ") { return to }
-      guard let parent = nodes[mark].parent, let quote = ancestor(parent, .blockquote) else { return nil }
-      return lineIndex(at: nodes[quote].from) < lineIndex(at: nodes[mark].from) ? to : nil
-    }
-
-    /// A list item's mark as it is drawn (`leadingMarks.ts`'s `listMark`), once the space after it is typed: to the end
-    /// of that space, a task's box with it once the space after the box is typed too, and whether that task is done.
-    func listMarkEnd(_ mark: Int) -> (end: Int, done: Bool?)? {
-      let to = nodes[mark].to
-      guard spaced(to) else { return nil }
-      if let item = nodes[mark].parent, let task = child(item, .task), let box = child(task, .taskMarker),
-        spaced(nodes[box].to)
-      {
-        let text = string.substring(with: NSRange(location: nodes[box].from, length: 3))
-        return (nodes[box].to + 1, text.lowercased().contains("x"))
-      }
-      return (to + 1, nil)
-    }
-
-    /// Where an ATX heading's opening `#`s stop showing (`openingHeaderMarkEnd`): after the space typed after them; nil
-    /// for any other heading mark, or while no space follows.
-    func openingHeaderMarkEnd(_ mark: Int) -> Int? {
-      guard let heading = nodes[mark].parent, case .heading = nodes[heading].kind,
-        child(heading, .headerMark) == mark, spaced(nodes[mark].to)
-      else { return nil }
-      return nodes[mark].to + 1
-    }
-
-    private func spaced(_ offset: Int) -> Bool {
-      offset < string.length && string.character(at: offset) == 0x20
-    }
-  }
-
-  /// The tree of `string`.
-  static func parse(_ string: NSString) -> Tree {
-    let parser = Parser(string)
-    parser.run()
-    return Tree(string: string, nodes: parser.nodes, lines: parser.lines)
-  }
-
+extension MarkdownTree {
   /// `@lezer/markdown`'s block parser (`BlockContext`), one line at a time: the composite blocks the line goes on in
   /// (`skipContextMarkup`), the leaf block it goes on, or the blocks it starts.
-  private final class Parser {
+  final class Parser {
     struct Block {
       var kind: Kind
       /// A list's mark character; a list item's text column, from the column of the block around it.
@@ -203,9 +14,17 @@ enum MarkdownLines {
       var blank = false
     }
 
+    /// Whether a paragraph is a table (GFM's `TableParser`): its first line has no pipe (`none`), or has one and the
+    /// line after it is yet to come (`undecided`), or that line was a delimiter row with as many cells (`rows`) or not
+    /// (`no`).
+    enum Table: Equatable {
+      case none, undecided, rows, no
+    }
+
     enum Leaf {
       case none
-      case paragraph(Int)
+      /// A paragraph, with its first line's cells as a table's row.
+      case paragraph(node: Int, table: Table, cells: Int)
       case fenced(node: Int, character: UInt16, length: Int)
       /// An indented code block, with the quote marks of the blank lines since its last line, its only if a line of
       /// code follows.
@@ -231,16 +50,31 @@ enum MarkdownLines {
 
     init(_ string: NSString) {
       self.string = string
-      lines = MarkdownLines.lineRanges(string)
+      lines = MarkdownTree.lineRanges(string)
       nodes = [Node(kind: .document, from: 0, to: string.length, parent: nil)]
       stack = [Block(kind: .document, value: 0, node: 0, end: string.length)]
     }
 
     func run() {
       for index in lines.indices { process(index) }
+      switch leaf {
+      case .paragraph(let node, let table, _):
+        finishParagraph(node, table)
+      case .indented(_, _, let pending):
+        // The quote marks of the blank lines after an indented code block at the end go where a line's marks go as
+        // every block ends (`advance`).
+        markers = pending
+        depth = 1
+        closeContexts()
+      default:
+        break
+      }
       while stack.count > 1 { finishContext() }
       let starts = nodes.map(\.from)
-      for index in nodes.indices { nodes[index].children.sort { starts[$0] < starts[$1] } }
+      for index in nodes.indices {
+        nodes[index].children.sort { starts[$0] < starts[$1] }
+        for (position, child) in nodes[index].children.enumerated() { nodes[child].index = position }
+      }
     }
 
     // MARK: The line
@@ -424,10 +258,58 @@ enum MarkdownLines {
       return size > 6 ? nil : size
     }
 
-    /// Whether the line ends the paragraph before it (`DefaultEndLeaf`).
-    func endsLeaf() -> Bool {
-      atxHeading() != nil || fencedCode() != nil || next == 62 || bulletList(breaking: true) >= 0
+    /// Whether line `index` ends the paragraph before it (`DefaultEndLeaf`, and GFM's table's `endLeaf`: the first
+    /// row of a table, a line with a pipe over a delimiter row with as many cells, ends a paragraph with no pipe in
+    /// its first line).
+    func endsLeaf(_ index: Int, table: Table) -> Bool {
+      if atxHeading() != nil || fencedCode() != nil || next == 62 || bulletList(breaking: true) >= 0
         || orderedList(breaking: true) >= 0 || horizontalRule(breaking: true)
+      {
+        return true
+      }
+      guard table == .none, Self.hasPipe(text[basePos...]), index + 1 < lines.count else { return false }
+      let following = Array((string.substring(with: lines[index + 1]) as String).utf16)
+      return Self.isDelimiterRow(following)
+        && Self.cells(text[basePos...]) == Self.cells(following[min(basePos, following.count)...])
+    }
+
+    // MARK: Tables
+
+    /// Whether `text` has a pipe that is not escaped (`hasPipe`).
+    static func hasPipe(_ text: ArraySlice<UInt16>) -> Bool {
+      var at = text.startIndex
+      while at < text.endIndex {
+        if text[at] == 124 { return true }
+        if text[at] == 92 { at += 1 }
+        at += 1
+      }
+      return false
+    }
+
+    /// How many cells a table's row has (`parseRow`).
+    static func cells(_ text: ArraySlice<UInt16>) -> Int {
+      var count = 0
+      var first = true
+      var inCell = false
+      var escaped = false
+      for character in text {
+        if character == 124 && !escaped {
+          if !first || inCell { count += 1 }
+          first = false
+          inCell = false
+        } else if escaped || (character != 32 && character != 9) {
+          inCell = true
+        }
+        escaped = !escaped && character == 92
+      }
+      return inCell ? count + 1 : count
+    }
+
+    static let delimiterRow = NSRegularExpression.fixed(#"^(?:\s*>)*(?:\s*\|)?(\s*:?-+:?\s*\|)+(\s*:?-+:?\s*)?$"#)
+
+    /// Whether `text` is a table's delimiter row (`delimiterLine`).
+    static func isDelimiterRow(_ text: some Collection<UInt16>) -> Bool {
+      delimiterRow.firstMatch(in: String(decoding: Array(text), as: UTF16.self)) != nil
     }
 
     func listIndent(_ at: Int) -> Int {
@@ -500,12 +382,20 @@ enum MarkdownLines {
         }
         markers = pending + markers
         leaf = .none
-      case .paragraph(let node):
-        if pos == text.count {
+      case .paragraph(let node, var table, let cells):
+        if pos == text.count || (indent < baseIndent + 4 && endsLeaf(index, table: table)) {
+          finishParagraph(node, table)
           leaf = .none
-        } else if indent < baseIndent + 4 && endsLeaf() {
-          leaf = .none
-        } else if depth >= stack.count, let end = setextUnderline() {
+          break
+        }
+        // The line after a first line with a pipe makes the paragraph a table where it is a delimiter row with as many
+        // cells; a setext underline still makes it a heading.
+        if table == .undecided {
+          table =
+            (next == 45 || next == 58 || next == 124) && Self.isDelimiterRow(text[pos...])
+              && Self.cells(text[pos...]) == cells ? .rows : .no
+        }
+        if depth >= stack.count, let end = setextUnderline() {
           adopt(markers, into: node)
           nodes[node].kind = .setextHeading(next == 61 ? 1 : 2)
           // A heading is no task: its text keeps its box as typed.
@@ -515,19 +405,28 @@ enum MarkdownLines {
           nodes[node].to = lineEnd
           leaf = .none
           return
-        } else {
-          adopt(markers, into: node)
-          nodes[node].to = lineEnd
-          return
         }
+        adopt(markers, into: node)
+        nodes[node].to = lineEnd
+        leaf = .paragraph(node: node, table: table, cells: cells)
+        return
       case .none:
         break
       }
       advance(lineEnd)
     }
 
-    /// A line no leaf block goes on in: the blocks it does not go on in end, and it starts blocks of its own.
-    func advance(_ lineEnd: Int) {
+    /// A paragraph ended: a table where its second line made it one, no longer a task then.
+    func finishParagraph(_ node: Int, _ table: Table) {
+      guard table == .rows else { return }
+      nodes[node].kind = .table
+      let kept = nodes[node].children.filter { nodes[$0].kind != .taskMarker }
+      nodes[node].children = kept
+    }
+
+    /// Ends the blocks the line does not go on in, each with the line's marks before its end, the rest going to the
+    /// block the line is in.
+    func closeContexts() {
       var remaining = markers[...]
       while stack.count > depth {
         let top = stack.last!
@@ -538,6 +437,11 @@ enum MarkdownLines {
         finishContext()
       }
       adopt(remaining, into: stack.last!.node)
+    }
+
+    /// A line no leaf block goes on in: the blocks it does not go on in end, and it starts blocks of its own.
+    func advance(_ lineEnd: Int) {
+      closeContexts()
       if pos == text.count { return }
       while true {
         if indent >= baseIndent + 4 {
@@ -600,39 +504,8 @@ enum MarkdownLines {
         && (text[pos + 3] == 32 || text[pos + 3] == 9)
       let node = addNode(isTask ? .task : .paragraph, lineStart + pos, lineEnd, parent: stack.last!.node)
       if isTask { addNode(.taskMarker, lineStart + pos, lineStart + pos + 3, parent: node) }
-      leaf = .paragraph(node)
+      let content = text[pos...]
+      leaf = .paragraph(node: node, table: Self.hasPipe(content) ? .undecided : .none, cells: Self.cells(content))
     }
-  }
-
-  // MARK: Lines and patterns
-
-  /// The ranges of `string`'s lines, without their line breaks; one empty line for empty text.
-  static func lineRanges(_ string: NSString) -> [NSRange] {
-    var ranges: [NSRange] = []
-    var start = 0
-    while start < string.length {
-      var end = 0
-      var contentsEnd = 0
-      string.getLineStart(nil, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: start, length: 0))
-      ranges.append(NSRange(location: start, length: contentsEnd - start))
-      start = end
-    }
-    if string.length == 0 || string.hasSuffix("\n") {
-      ranges.append(NSRange(location: string.length, length: 0))
-    }
-    return ranges
-  }
-
-  /// The expressions lines are read with, compiled once.
-  enum Patterns {
-    /// A fixed pattern, which always compiles.
-    static func expression(_ pattern: String) -> NSRegularExpression {
-      // swift-format-ignore: NeverUseForceTry
-      try! NSRegularExpression(pattern: pattern)
-    }
-  }
-
-  static func match(_ expression: NSRegularExpression, _ text: String) -> NSTextCheckingResult? {
-    expression.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length))
   }
 }

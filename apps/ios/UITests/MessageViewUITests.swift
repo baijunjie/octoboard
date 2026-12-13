@@ -121,7 +121,10 @@ final class MessageViewUITests: UITestCase {
     eventually("The list was not continued (\(String(describing: field.value)))") {
       field.value as? String == "- a\n- b"
     }
-    // Over the second line's bullet, then over the space after it, a unit before its text.
+    // Over the second line's bullet, then over the space after it, a unit before its text. A test cannot read where
+    // the field lays out a character, so the points assume the simulator's default text size, at which the tests run:
+    // the field, fitting its two lines, has the second's middle at three quarters of its height, and its inset and
+    // the bullet's width put x 2 over the bullet and x 7.5 over the space after it.
     let line = field.frame.height * 0.75
     field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 2, dy: line)).tap()
     field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 7.5, dy: line)).tap()

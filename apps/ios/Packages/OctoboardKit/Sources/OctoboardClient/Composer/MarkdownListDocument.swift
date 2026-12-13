@@ -1,10 +1,10 @@
 import Foundation
 
-/// The composer's text as `MarkdownLists` edits it: its syntax tree (`MarkdownLines.parse`), and what CodeMirror's
+/// The composer's text as `MarkdownLists` edits it: its syntax tree (`MarkdownTree`), and what CodeMirror's
 /// Markdown commands read from a tree — the quotes and list items a position is in (`getContext`), items' numbers, a
 /// line's marks — over it.
 extension MarkdownLists {
-  typealias Tree = MarkdownLines.Tree
+  typealias Tree = MarkdownTree
 
   /// A list item or quote a position is in, as CodeMirror's `Context`: its marks on the line it starts on (`from` to
   /// `to`, columns of that line), the spaces before and after the mark, and what a new item writes (`type`: `>`, the
@@ -39,7 +39,7 @@ extension MarkdownLists {
 
     init(_ text: String) {
       string = text as NSString
-      tree = MarkdownLines.parse(string)
+      tree = MarkdownTree(string)
     }
 
     func lineText(_ range: NSRange) -> NSString { string.substring(with: range) as NSString }
@@ -158,7 +158,8 @@ extension MarkdownLists {
       guard last >= 0 else { return "" }
       for index in 0...last {
         insert += contexts[index].blank(
-          width: index < last ? column(of: lineText(line), at: contexts[index + 1].from) - insert.utf16.count : nil,
+          width: index < last
+            ? MarkdownLists.column(of: lineText(line), at: contexts[index + 1].from) - insert.utf16.count : nil,
           trailing: index < last)
       }
       return insert
@@ -173,8 +174,4 @@ extension MarkdownLists {
     }
     return column + max(0, at - text.length)
   }
-}
-
-extension MarkdownLists.Document {
-  func column(of text: NSString, at: Int) -> Int { MarkdownLists.column(of: text, at: at) }
 }

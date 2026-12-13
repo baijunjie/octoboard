@@ -3,7 +3,7 @@ import Foundation
 /// How lists and quotes are edited in the composer's editor ("Lists and quotes continue on a new line" in
 /// `docs/product/message-composer.md`): Return, Backspace, Tab and Shift+Tab, as the desktop's editor does them
 /// (`listEditing.ts`, on CodeMirror's `insertNewlineContinueMarkup` and `deleteMarkupBackward`), ported over the same
-/// syntax tree (`MarkdownLines.parse`, `MarkdownListDocument.swift`). Offsets count UTF-16 units, as the editor's do.
+/// syntax tree (`MarkdownTree`, `MarkdownListDocument.swift`). Offsets count UTF-16 units, as the editor's do.
 public enum MarkdownLists {
   /// A part of the text replaced: `range`, in the text before the edit, by `text`.
   public struct Change: Equatable, Sendable {
@@ -278,12 +278,17 @@ public enum MarkdownLists {
       scan = tree[node].from
       node = parent
     }
-    while let before = tree[node].children.last(where: { tree[$0].from < scan }) {
+    // The children are in the text's order: the one before a mark is the child before it.
+    var position = tree.lastChild(of: node, startingBefore: scan)
+    while let index = position {
+      let before = tree.nodes[node].children[index]
       if isMark(before) {
         scan = tree[before].from
+        position = index > 0 ? index - 1 : nil
       } else if tree.kind(before).isList, let last = tree[before].children.last {
         node = last
         scan = tree[last].to
+        position = tree.lastChild(of: node, startingBefore: scan)
       } else {
         break
       }
@@ -302,17 +307,23 @@ public enum MarkdownLists {
     let tree = document.tree
     let items = touchedItems(tree, selection)
     guard !items.isEmpty else { return nil }
+    let touched = Set(items)
+    // The item before each touched one that stays, carried on to the touched ones after it.
+    var staying: [Int: Int?] = [:]
     var shifts: [Change] = []
     for item in items {
       // The item before it that stays, so that several touched in a row become children of the same one; in a quote
       // the list holds the quote's marks of its lines between its items.
       var before = tree.previousSibling(item)
-      while let candidate = before,
-        tree.kind(candidate) == .quoteMark
-          || (tree.kind(candidate) == .listItem && items.contains { tree[$0].from == tree[candidate].from })
-      {
+      while let candidate = before {
+        if let known = staying[candidate] {
+          before = known
+          break
+        }
+        guard tree.kind(candidate) == .quoteMark || touched.contains(candidate) else { break }
         before = tree.previousSibling(candidate)
       }
+      staying[item] = before
       guard let before, tree.kind(before) == .listItem else { continue }
       let delta = contentColumn(document, before) - markColumn(tree, item)
       if delta > 0 { shifts += shift(document, item, by: delta) }
@@ -342,19 +353,18 @@ public enum MarkdownLists {
   /// The list items `selection` touches, outermost only, an item inside another that is touched moving with it: on
   /// each line, the item its first mark after its quote marks is in (the desktop's `touchedItems`).
   private static func touchedItems(_ tree: Tree, _ selection: NSRange) -> [Int] {
-    var items: [Int] = []
+    var items = Set<Int>()
     for index in tree.lineIndex(at: selection.location)...tree.lineIndex(at: NSMaxRange(selection)) {
       let line = tree.lines[index]
-      let text = tree.string.substring(with: line)
-      let start = line.location + (text.utf16.prefix { $0 == 0x20 || $0 == 0x09 || $0 == 0x3E }).count
+      var start = line.location
+      while start < NSMaxRange(line), [0x20, 0x09, 0x3E].contains(tree.string.character(at: start)) { start += 1 }
       guard let item = tree.path(from: tree.resolveInner(start, side: 1)).first(where: { tree.kind($0) == .listItem })
       else { continue }
-      if !items.contains(item) { items.append(item) }
+      items.insert(item)
     }
-    return items.filter { item in
-      !items.contains { other in other != item && tree[other].from <= tree[item].from && tree[other].to >= tree[item].to
-      }
-    }.sorted { tree[$0].from < tree[$1].from }
+    // An item inside another touched one is in that one's range: one of its ancestors.
+    return items.filter { item in !tree.path(from: item).dropFirst().contains(where: items.contains) }
+      .sorted { tree[$0].from < tree[$1].from }
   }
 
   /// The column an item starts at on its line (`markColumn`): where the spaces before its mark start, past the
@@ -384,17 +394,24 @@ public enum MarkdownLists {
     let first = tree.lineIndex(at: tree[item].from)
     let markColumn = tree[mark].from - tree.lines[first].location
     let quotes = quotePrefix(document.lineText(tree.lines[first]), upTo: markColumn).count
-    return (first...tree.lineIndex(at: tree[item].to)).compactMap { index in
-      let line = tree.lines[index]
-      let text = document.lineText(line)
-      guard !isBlank(text, from: 0) else { return nil }
-      let at = line.location + (quotePrefix(text, upTo: nil).prefix(quotes).last ?? 0)
-      if delta > 0 { return Change(NSRange(location: at, length: 0), String(repeating: " ", count: delta)) }
-      var spaces = 0
-      while at + spaces < NSMaxRange(line), document.string.character(at: at + spaces) == 0x20 { spaces += 1 }
-      let taken = min(spaces, -delta)
-      return taken > 0 ? Change(NSRange(location: at, length: taken), "") : nil
+    func changes(after quotes: Int) -> [Change?] {
+      (first...tree.lineIndex(at: tree[item].to)).map { index in
+        let line = tree.lines[index]
+        let text = document.lineText(line)
+        guard !isBlank(text, from: 0) else { return nil }
+        let at = line.location + (quotePrefix(text, upTo: nil).prefix(quotes).last ?? 0)
+        if delta > 0 { return Change(NSRange(location: at, length: 0), String(repeating: " ", count: delta)) }
+        var spaces = 0
+        while at + spaces < NSMaxRange(line), document.string.character(at: at + spaces) == 0x20 { spaces += 1 }
+        let taken = min(spaces, -delta)
+        return taken > 0 ? Change(NSRange(location: at, length: taken), "") : nil
+      }
     }
+    var moving = changes(after: quotes)
+    // Where its mark's line cannot move out (no spaces before the mark: a tab, or another item's mark), its lines
+    // move as the desktop moves them, a quote's after all its marks, so no quote inside it moves out alone.
+    if delta < 0, moving.first == .some(nil) { moving = changes(after: .max) }
+    return moving.compactMap { $0 }
   }
 
   /// The ends of a line's leading quote marks, each with the space or tab after it (the desktop's `quotePrefix`),
@@ -425,16 +442,18 @@ public enum MarkdownLists {
     let shifted = Document(applying(Edit(shifts, selection: selection), to: document.string as String))
     // The numbers renumbered in the shifted text, put back at their places before the shifts, which change only the
     // indentation before them.
-    let numbering = renumberingAll(shifted).map { change -> Change in
-      var location = change.range.location
-      var moved = 0
-      for shift in shifts {
-        let shiftedAt = shift.range.location + moved
-        guard shiftedAt + shift.text.utf16.count <= location else { break }
-        moved += shift.text.utf16.count - shift.range.length
+    // Both in the text's order, the shifts before each number are counted once.
+    var next = 0
+    var moved = 0
+    let numbering = renumberingAll(shifted).sorted { $0.range.location < $1.range.location }.map { change -> Change in
+      while next < shifts.count,
+        shifts[next].range.location + moved + shifts[next].text.utf16.count
+          <= change.range.location
+      {
+        moved += shifts[next].text.utf16.count - shifts[next].range.length
+        next += 1
       }
-      location -= moved
-      return Change(NSRange(location: location, length: change.range.length), change.text)
+      return Change(NSRange(location: change.range.location - moved, length: change.range.length), change.text)
     }
     let changes = sorted(shifts + numbering)
     func map(_ position: Int) -> Int {
@@ -465,7 +484,7 @@ public enum MarkdownLists {
         guard let mark = tree.child(item, .listMark) else { continue }
         let text = document.string.substring(
           with: NSRange(location: tree[mark].from, length: tree[mark].to - tree[mark].from))
-        guard let typed = MarkdownLines.match(Patterns.typedNumber, text),
+        guard let typed = Patterns.typedNumber.firstMatch(in: text),
           let number = Int((text as NSString).substring(with: typed.range(at: 1)))
         else { continue }
         let expected = next ?? (nested ? 1 : number)
@@ -507,14 +526,14 @@ public enum MarkdownLists {
   }
 
   enum Patterns {
-    static let quote = MarkdownLines.Patterns.expression(#"^ *>( ?)"#)
-    static let ordered = MarkdownLines.Patterns.expression(#"^( *)\d+([.)])( *)"#)
-    static let bullet = MarkdownLines.Patterns.expression(#"^( *)([-+*])( {1,4}\[[ xX]\])?( +)"#)
-    static let number = MarkdownLines.Patterns.expression(#"(\s*)(\d+)(?=[.)])"#)
-    static let typedNumber = MarkdownLines.Patterns.expression(#"^(\d+)([.)])$"#)
-    static let trailingQuote = MarkdownLines.Patterns.expression(#">\s*$"#)
-    static let emptyMarkup = MarkdownLines.Patterns.expression(
+    static let quote = NSRegularExpression.fixed(#"^ *>( ?)"#)
+    static let ordered = NSRegularExpression.fixed(#"^( *)\d+([.)])( *)"#)
+    static let bullet = NSRegularExpression.fixed(#"^( *)([-+*])( {1,4}\[[ xX]\])?( +)"#)
+    static let number = NSRegularExpression.fixed(#"(\s*)(\d+)(?=[.)])"#)
+    static let typedNumber = NSRegularExpression.fixed(#"^(\d+)([.)])$"#)
+    static let trailingQuote = NSRegularExpression.fixed(#">\s*$"#)
+    static let emptyMarkup = NSRegularExpression.fixed(
       #"^(\s*)(?:(?:[-+*]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?|>\s?)+$"#)
-    static let leadingMarkup = MarkdownLines.Patterns.expression(#"^[\s\d.)\-+*>]*"#)
+    static let leadingMarkup = NSRegularExpression.fixed(#"^[\s\d.)\-+*>]*"#)
   }
 }
