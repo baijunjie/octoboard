@@ -20,6 +20,8 @@
       load and in the viewer as the generic sentence, with the daemon's English text last on a line of its own in an
       alert and behind Error details on a pane or a form; a standing notice nesting such a failure says it generically
       on the banner's line, and a lone one offers Details, whose entry shows the English text once as a details line.
+- [ ] On a device, a tap on a list item's bullet or number, on the space after it, or on a quote's mark inside an item
+      puts the caret at the start of the item's text, in the composer of the message view and of the conversation view.
 - [ ] The Connectors tab on screen, against the Demo and against a 0.2.1 daemon: each connector's and each plugin MCP
       server's status badge and tool count, and the details sheet the badge opens (Test connection and its result, the
       agents whose own server takes the place, missing variables, an expired sign-in's reason, an address changed

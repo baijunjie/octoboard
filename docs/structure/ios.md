@@ -319,7 +319,7 @@ description (nothing where the bundle has none), with the window's motion, still
 |---|---|
 | `project.yml`, `project.local.example.yml` | The XcodeGen manifest (the app target `Octoboard`, the test targets `OctoboardTests` and `OctoboardUITests`, the schemes `Octoboard`, which also runs the local package's four test targets, and `OctoboardUITests`) and the template of the local signing settings |
 | `App/` | The app target: the entry point, the screen shown with no device (`NoDevicesView.swift`), `AppIdentity.swift` and the app-only String Catalogs |
-| `AppTests/` | The app's unit tests (Swift Testing), hosted in the app on a simulator, for what needs the app bundle: its localizations and plural messages, the daemon failure wording, the error alert, value isolation, the demo queue, the notice toast and the status glyphs' assets |
+| `AppTests/` | The app's unit tests (Swift Testing), hosted in the app on a simulator, for what needs the app bundle: its localizations and plural messages, the daemon failure wording, the error alert, value isolation, the demo queue, the notice toast, the status glyphs' assets, and where a tap on the composer's leading marks puts the caret (UIKit, absent from the package tests) |
 | `UITests/` | The UI tests (XCUITest, target and scheme `OctoboardUITests`): one file per area, on the base class in `Support.swift` |
 | `Packages/OctoboardKit/Sources/OctoboardProtocol/` | The wire types: the generated `*.generated.swift` and the hand-written `ProtocolSupport.swift` |
 | `Packages/OctoboardKit/Tests/OctoboardProtocolTests/` | The wire types' tests and their JSON fixtures |
