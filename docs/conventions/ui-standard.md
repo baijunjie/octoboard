@@ -271,7 +271,8 @@ Where an error or a warning is shown follows from how it arises, not from the sc
 1. **An error the user's own action directly causes** (a submit, a Save or a confirm, a switch, a menu or row action,
    copying, opening) opens the error alert dialog, over a dialog that keeps its input; its recovery action keeps that
    input too (what it opens is drawn over the dialog), except where the failure ends the dialog, whose recovery then
-   opens on its own.
+   opens on its own, and where the dialog is inside Settings, whose recovery takes that Settings to its section and
+   closes the dialog, as an open Settings does with any request to show a section.
 2. **An error located at one input field** (validation at submit, or a lookup the form makes that finds the field's
    value wrong or unusable) stands under its field as its `FieldError`, and no dialog opens.
 3. **An important error from automatic behaviour** (one that blocks what follows, or that a component cannot do its job
