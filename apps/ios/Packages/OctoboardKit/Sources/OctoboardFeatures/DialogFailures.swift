@@ -77,11 +77,14 @@ private struct DialogFailureAlert: ViewModifier {
   /// Settings drawn over the dialog by the failure's remedy, as the desktop draws it over an open dialog, which keeps
   /// what was typed in it for when Settings closes.
   @State private var settings: SettingsOver?
-  /// Whether the remedy put Settings in the dialog's place, so the dialog's closing on acknowledgement leaves it.
+  @Environment(\.isPresented) private var isPresented
+  /// Whether the remedy put Settings in the dialog's place, so the dialog's closing on acknowledgement leaves it, and
+  /// the steer that waits for the sheet or page it closed to be gone.
   @State private var handedOff = HandOff()
 
   private final class HandOff {
     var toSettings = false
+    var steerOnceGone: (@MainActor () -> Void)?
   }
 
   /// Settings at Agent accounts over a dialog, as its failure's remedy asked.
@@ -92,62 +95,72 @@ private struct DialogFailureAlert: ViewModifier {
   }
 
   func body(content: Content) -> some View {
-    content.sheet(item: $settings) { over in
-      SettingsScreen(client: over.client, initial: SettingsTarget(section: .accounts, addAgent: over.request.addAgent))
+    content
+      // The sheet or page a steer closed has gone, so a sheet the steered page opens (Add agent) is not dropped as it
+      // would be while another is still closing.
+      .onDisappear {
+        guard let steer = handedOff.steerOnceGone else { return }
+        handedOff.steerOnceGone = nil
+        steer()
+      }
+      .sheet(item: $settings) { over in
+        SettingsScreen(
+          client: over.client, initial: SettingsTarget(section: .accounts, addAgent: over.request.addAgent)
+        )
         .toastStack(toasts)
-    }
-    .alert(
-      failure?.title ?? l.shared("error.title"),
-      isPresented: Binding(
-        get: { failure != nil },
-        set: { presented in
-          guard !presented, let shown = failure else { return }
-          failure = nil
-          // A dialog with nothing left to try closes with its alert, unless its remedy already put Settings in its
-          // place, whichever of the two the alert does first.
-          if shown.closesDialog, !handedOff.toSettings { sheets?.dismiss() }
-        }),
-      presenting: failure
-    ) { shown in
-      // The control of the failure's remedy, as the error alert offers it (`ErrorAlert`): Settings at Agent accounts,
-      // or a page to open.
-      if let remedy = l.dialogRemedy(of: shown, device: client) {
-        Button {
-          switch remedy {
-          case .link(let link): openURL(link.url)
-          case .settings(let request): openSettings(request, for: shown)
+      }
+      .alert(
+        failure?.title ?? l.shared("error.title"),
+        isPresented: Binding(
+          get: { failure != nil },
+          set: { presented in
+            guard !presented, let shown = failure else { return }
+            failure = nil
+            // A dialog with nothing left to try closes with its alert, unless its remedy already put Settings in its
+            // place, whichever of the two the alert does first.
+            if shown.closesDialog, !handedOff.toSettings { sheets?.dismiss() }
+          }),
+        presenting: failure
+      ) { shown in
+        // The control of the failure's remedy, as the error alert offers it (`ErrorAlert`): Settings at Agent accounts,
+        // or a page to open.
+        if let remedy = l.dialogRemedy(of: shown, device: client) {
+          Button {
+            switch remedy {
+            case .link(let link): openURL(link.url)
+            case .settings(let request): openSettings(request, for: shown)
+            }
+          } label: {
+            Text(verbatim: l.shared(ErrorAlert.remedyLabelKey(remedy)))
           }
+        }
+        // An unexpected failure is reported from here, as the desktop's alert offers it.
+        if let url = l.issueReportURL(shown.errors, info: info, device: client, recovery: shown.recovery) {
+          Button {
+            openURL(url)
+          } label: {
+            Text(verbatim: l.shared("error.issue.report"))
+          }
+        }
+        Button(role: .cancel) {
         } label: {
-          Text(verbatim: l.shared(ErrorAlert.remedyLabelKey(remedy)))
+          Text(verbatim: l.shared("error.acknowledge"))
+        }
+      } message: { shown in
+        switch shown.content {
+        case .text(let message): Text(verbatim: message)
+        case .daemon(let error, let extra):
+          Text(
+            verbatim: l.alertText(
+              error, issueURL: info.issueURL, signInHint: l.signInHint(of: error, device: client),
+              recovery: shown.recovery, adding: extra))
+        case .accountSwitch(let failures, let account):
+          Text(
+            verbatim: l.accountSwitchFailureText(
+              failures, account: account, issueURL: info.issueURL,
+              signInHint: { l.signInHint(of: $0, device: client) }))
         }
       }
-      // An unexpected failure is reported from here, as the desktop's alert offers it.
-      if let url = l.issueReportURL(shown.errors, info: info, device: client, recovery: shown.recovery) {
-        Button {
-          openURL(url)
-        } label: {
-          Text(verbatim: l.shared("error.issue.report"))
-        }
-      }
-      Button(role: .cancel) {
-      } label: {
-        Text(verbatim: l.shared("error.acknowledge"))
-      }
-    } message: { shown in
-      switch shown.content {
-      case .text(let message): Text(verbatim: message)
-      case .daemon(let error, let extra):
-        Text(
-          verbatim: l.alertText(
-            error, issueURL: info.issueURL, signInHint: l.signInHint(of: error, device: client),
-            recovery: shown.recovery, adding: extra))
-      case .accountSwitch(let failures, let account):
-        Text(
-          verbatim: l.accountSwitchFailureText(
-            failures, account: account, issueURL: info.issueURL,
-            signInHint: { l.signInHint(of: $0, device: client) }))
-      }
-    }
   }
 }
 
@@ -307,13 +320,14 @@ extension DialogFailureAlert {
   /// dialog, Settings is drawn over it, which keeps what was typed in it.
   fileprivate func openSettings(_ request: SettingsRequest, for shown: DialogFailure) {
     if let steering {
-      if steering.closesSheet { dismiss() }
-      // Once the alert is done with its failure, so what the page held is handed up without it, and once a sheet it
-      // closed has gone, since a sheet the steered page opens (Add agent) is dropped while another is still closing.
-      let closing = steering.closesSheet
-      Task { @MainActor in
-        if closing { try? await Task.sleep(for: .milliseconds(450)) }
-        steering.steer(request)
+      if steering.closesSheet, isPresented {
+        // Once the sheet or page it closes has gone (`onDisappear`), which is also after the alert is done with its
+        // failure, so what the page held is handed up without it.
+        handedOff.steerOnceGone = { steering.steer(request) }
+        dismiss()
+      } else {
+        // Once the alert is done with its failure, so what the page held is handed up without it.
+        Task { @MainActor in steering.steer(request) }
       }
     } else if shown.closesDialog, let sheets, let client {
       handedOff.toSettings = true
