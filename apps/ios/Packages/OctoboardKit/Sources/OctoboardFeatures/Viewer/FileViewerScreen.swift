@@ -195,7 +195,7 @@ struct FileViewerScreen: View {
         VStack(spacing: 8) {
           Text(verbatim: failureText(failure))
           // The system's own text stays behind a disclosure, as the failure sheet keeps it.
-          if let detail = failure.detail {
+          if let detail = failureDetail(failure) {
             DisclosureGroup {
               Text(verbatim: detail)
                 .font(.footnote.monospaced())
@@ -282,6 +282,14 @@ struct FileViewerScreen: View {
         }
       }
     }
+  }
+
+  /// The system's own text a failure carries, or the daemon's English text its sentence leaves out for want of words of
+  /// the app's own (`Localizer.unwordedText`).
+  private func failureDetail(_ failure: ViewerFailure) -> String? {
+    if let detail = failure.detail { return detail }
+    guard failure.summaryKey(path: target.path) == nil, case .daemon(let error) = failure else { return nil }
+    return l.unwordedText(error)
   }
 
   private func failureText(_ failure: ViewerFailure) -> String {
@@ -514,8 +522,14 @@ struct FileViewerScreen: View {
       let message = DownloadFailureMessage(error)
       alert = ViewerAlert(
         title: l.shared("viewer.download.failedTitle"), message: downloadFailureText(message),
-        details: message?.details)
+        details: message?.details ?? message.flatMap(unwordedText))
     }
+  }
+
+  /// The daemon's English text a refusal's sentence leaves out for want of words of the app's own, behind Error details.
+  private func unwordedText(_ message: DownloadFailureMessage) -> String? {
+    guard case .daemon(let error) = message.sentence else { return nil }
+    return l.unwordedText(error)
   }
 
   /// The desktop's words for a failed download: the sentence and its remedy; what the system said is the failure

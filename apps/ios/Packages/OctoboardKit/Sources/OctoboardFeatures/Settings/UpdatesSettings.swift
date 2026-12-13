@@ -232,9 +232,9 @@ struct UpdatesSettings: View {
     }
     switch alert.kind {
     case .refused(let action, let error):
-      return DialogFailure(title: title(action), message: l.message(error))
+      return DialogFailure(title: title(action), message: l.alertText(error))
     case .restartRefused(let error):
-      var message = l.message(error)
+      var message = l.alertText(error)
       if error.code == "daemon_update_unavailable" {
         message += "\n\n" + l.shared("exit.daemonRestartFailed.remedy", l.isolated("octoboardd restart"))
       }

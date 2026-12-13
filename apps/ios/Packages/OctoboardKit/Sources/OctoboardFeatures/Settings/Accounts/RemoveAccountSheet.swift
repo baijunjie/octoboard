@@ -117,7 +117,7 @@ struct RemoveAccountSheet: View {
       } catch RequestError.daemon(let error) {
         busy = false
         failure = DialogFailure(
-          title: l.shared("settings.accounts.removeFailedTitle"), message: l.message(error))
+          title: l.shared("settings.accounts.removeFailedTitle"), message: l.alertText(error))
         if trash && AccountRemoval.asksAgain(error) { await inspect() }
       } catch {
         busy = false

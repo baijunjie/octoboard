@@ -137,11 +137,11 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
     let text = english.message(worded)
     #expect(text.hasSuffix("The added agents changed meanwhile, so this order could not be saved."))
     #expect(!text.contains("English reason"))
-    // A reason whose code the app does not word stays the daemon's English account of it.
+    // A reason whose code the app does not word is said by the generic sentence, never the daemon's English.
     let unworded = DaemonError(
       code: "launch_enhancements_unavailable",
       params: ["agent": "a", "reason": "English reason", "reason_code": "a_newer_code"], message: "x")
-    #expect(english.message(unworded).hasSuffix("English reason"))
+    #expect(english.message(unworded).hasSuffix("Reason: Something unexpected went wrong."))
   }
 
   @Test func aCauseSelectsItsVariantAndAnUnknownOneTheOtherVariant() {
@@ -173,12 +173,15 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
     for name in code.names where name != "agent" { #expect(text.contains(english.isolated("v-\(name)"))) }
     // The daemon's wording of another provider's code is not borrowed.
     let none = DaemonError(code: "provider.nobody.\(code.key.split(separator: ".")[2])", message: "own")
-    #expect(english.message(none) == "own")
+    #expect(english.message(none) == "Something unexpected went wrong.")
   }
 
-  @Test func aCodeTheAppDoesNotWordIsTheDaemonsMessage() {
+  @Test func aCodeTheAppDoesNotWordIsTheGenericSentenceWithTheDaemonsMessageOnADetailLine() {
     let error = DaemonError(code: "a_code_from_a_newer_daemon", params: ["x": "y"], message: "Something new.")
-    #expect(english.message(error) == "Something new.")
+    #expect(english.message(error) == "Something unexpected went wrong.")
+    #expect(english.summary(error) == "Something unexpected went wrong.")
+    #expect(english.unwordedText(error) == "Something new.")
+    #expect(english.alertText(error) == "Something unexpected went wrong.\n\nSomething new.")
     #expect(!english.words(error))
     #expect(english.words(DaemonError(code: "agent_order_invalid", message: "x")))
   }
@@ -331,5 +334,70 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
       failure: DaemonError(
         code: "shell_environment_timeout", params: ["command": "zsh -l -i -c 'env'", "timeout": "10s"], message: "x"))
     #expect(command.contains(english.isolated("zsh -l -i -c 'env'")))
+  }
+
+  @Test func aFailureWhoseOnlyWordsAreTheSystemsIsTheGenericSentenceThoughItsCodeIsWorded() {
+    let internalError = DaemonError(code: "internal_error", params: ["detail": "boom"], message: "boom")
+    #expect(english.message(internalError) == "Something unexpected went wrong.")
+    #expect(english.unwordedText(internalError) == "boom")
+    #expect(!english.words(internalError))
+    let unexpected = DaemonError(code: "unexpected_error", params: ["detail": "bad reply"], message: "bad reply")
+    #expect(english.message(unexpected) == "Something unexpected went wrong.")
+  }
+
+  @Test func anUncataloguedFailureWhoseSystemsTextNamesACauseSaysIt() {
+    let full = DaemonError(code: "store_io_failed_new", message: "No space left on device (os error 28)")
+    #expect(english.message(full) == "The disk is full.")
+    let denied = DaemonError(
+      code: "internal_error", params: ["detail": "Permission denied (os error 13)"], message: "denied")
+    #expect(english.message(denied) == "Access was denied.")
+    #expect(english.unwordedText(denied) == "denied")
+  }
+
+  @Test func aCodeTheAppRaisesItselfKeepsTheMessageItWasRaisedWith() {
+    let own = DaemonError(code: "image_too_large", message: english.shared("terminal.pasteImageTooLarge", "10"))
+    #expect(english.message(own) == own.message)
+    #expect(english.unwordedText(own) == nil)
+  }
+
+  @Test func aNestedFailureTheAppHasNoWordsForIsTheGenericReasonWholeAndInASummary() {
+    func nesting(_ reasonCode: String, _ reason: String) -> DaemonError {
+      DaemonError(
+        code: "launch_enhancements_unavailable",
+        params: ["agent": "a", "reason_code": reasonCode, "reason": reason, "detail": reason], message: "x")
+    }
+    for (error, generic) in [
+      (nesting("provider.codex.from_the_future", "Some English text."), "Something unexpected went wrong."),
+      (nesting("internal_error", "the English text of it"), "Something unexpected went wrong."),
+      (nesting("future_code", "No space left on device (os error 28)"), "The disk is full."),
+    ] {
+      let raw = error.params["reason"]!
+      for text in [english.message(error), english.summary(error)] {
+        #expect(plain(text).hasSuffix("Reason: \(generic)"))
+        #expect(!text.contains(raw))
+      }
+      // The daemon's text is said once, on the detail line.
+      #expect(english.unwordedText(error) == raw)
+      #expect(english.alertText(error) == english.message(error) + "\n\n" + raw)
+      #expect(english.words(error))
+    }
+  }
+
+  @Test func aNestedFailureTheAppWordsLeavesNoDetailLine() {
+    let error = DaemonError(
+      code: "launch_enhancements_unavailable",
+      params: ["agent": "a", "reason": "English reason", "reason_code": "agent_order_invalid"], message: "x")
+    #expect(english.unwordedText(error) == nil)
+    #expect(english.alertText(error) == english.message(error))
+  }
+
+  @Test func aTrustReasonTheAppHasNoWordsForIsSaidGenerically() {
+    let error = DaemonError(
+      code: "trust_answer_failed",
+      params: ["agent": "codex", "reason_code": "future_reason", "reason": "the daemon's English reason"], message: "x")
+    let text = english.message(error)
+    #expect(text.contains("(something unexpected went wrong)"))
+    #expect(!text.contains("the daemon's English reason"))
+    #expect(english.unwordedText(error) == "the daemon's English reason")
   }
 }

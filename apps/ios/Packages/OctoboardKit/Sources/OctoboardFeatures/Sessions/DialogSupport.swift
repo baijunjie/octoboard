@@ -41,7 +41,7 @@ extension Localizer {
   /// A request's failure in words, titled `title` as the desktop UI titles it.
   func failure(_ error: RequestError, title: String) -> DialogFailure {
     switch error {
-    case .daemon(let error): DialogFailure(title: title, message: message(error))
+    case .daemon(let error): DialogFailure(title: title, message: alertText(error))
     case .connectionLost: DialogFailure(title: title, message: shared("connection.error.connectionClosed"))
     case .notConnected: DialogFailure(title: title, message: shared("connection.disconnected"))
     }

@@ -50,8 +50,9 @@ public final class StandingNotices {
 
 /// A standing notice in the app's words (the UI's `daemonMessage` for the standing codes): the notice worded as any
 /// daemon failure is (`Words.failure`, the screens' `Localizer.message`), from its code, the variant its `cause`
-/// selects and its params, its nested `reason` in that failure's own words and an account the daemon calls `Default`
-/// by its localized name; a code the app has no words for is the daemon's own English text.
+/// selects and its params, its nested `reason` in that failure's own words (by the generic sentence for a failure the
+/// app has no words for) and an account the daemon calls `Default` by its localized name; a notice of a code the app
+/// has no words for is the daemon's own English text, as the desktop's banner shows it.
 public enum StandingNoticeText {
   /// How the text looks things up: `failure` words a daemon failure (its code, params and English text) whole,
   /// `summary` words it for a screen that shows its remedy and details apart (the screens' `Localizer.summary`), and
@@ -82,9 +83,10 @@ public enum StandingNoticeText {
     words.words(failure(notice))
   }
 
-  /// `notice`'s whole sentence, its remedy and details included, as it is announced on arrival.
+  /// `notice`'s whole sentence, its remedy and details included, as it is announced on arrival; the daemon's English
+  /// text for a notice the app does not word.
   public static func sentence(_ notice: ControlOutput.StandingNotice, _ words: Words) -> String {
-    words.failure(failure(notice))
+    isWorded(notice, words) ? words.failure(failure(notice)) : notice.message
   }
 
   /// `notice`'s summary, as the banner's line and the head of its entry in the list show it: the sentence without its
@@ -96,16 +98,17 @@ public enum StandingNoticeText {
 
   /// Whether the banner offers the list of `notices` (oldest first): always while there are several (All notices),
   /// and for a lone notice (Details) only where its entry holds more than the summary the banner's line already shows,
-  /// a remedy line, a failure it nests or details (`parts` gives its parts). A code with no words here is its text
-  /// alone.
+  /// a remedy line, a failure it nests or details (`parts` gives its parts, and `unworded` the daemon's English text of
+  /// a cause its sentence says only by a generic reason). A code with no words here is its text alone.
   public static func offersList(
     _ notices: [ControlOutput.StandingNotice], _ words: Words,
-    parts: (ControlOutput.StandingNotice) -> StandingNoticeParts
+    parts: (ControlOutput.StandingNotice) -> StandingNoticeParts,
+    unworded: (ControlOutput.StandingNotice) -> String? = { _ in nil }
   ) -> Bool {
     guard let newest = notices.last else { return false }
     if notices.count > 1 { return true }
     guard isWorded(newest, words) else { return false }
-    return !parts(newest).isEmpty || details(newest) != nil
+    return !parts(newest).isEmpty || details(newest) != nil || unworded(newest) != nil
   }
 
   /// The diagnostic details `notice` carries beside its sentence (what the agent wrote, a path), shown as a failure's

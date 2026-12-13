@@ -110,8 +110,8 @@ private func words(known: Set<String>) -> StandingNoticeText.Words {
 
   @Test func aNoticeIsWordedAsTheDaemonFailureItCarries() throws {
     let text = StandingNoticeText.sentence(
-      try standing("account_sign_in_unconfirmed", ["account": "Default"]), words(known: Self.known))
-    #expect(text == "failure:account_sign_in_unconfirmed")
+      try standing("hooks_not_received", ["account": "Default"]), words(known: Self.known))
+    #expect(text == "failure:hooks_not_received")
   }
 
   @Test func onlyACodeTheSharedTableHoldsIsWorded() throws {
@@ -127,9 +127,10 @@ private func words(known: Set<String>) -> StandingNoticeText.Words {
     let hooks = try standing("hooks_not_received")
     #expect(StandingNoticeText.summary(hooks, words) == "summary:hooks_not_received")
     #expect(StandingNoticeText.sentence(hooks, words) == "failure:hooks_not_received")
-    // A code with no words here is the daemon's English text either way, as it is worded whole.
-    let unknown = try standing("agent_own_notice")
-    #expect(StandingNoticeText.summary(unknown, words) == StandingNoticeText.sentence(unknown, words))
+    // A code with no words here is the daemon's English text either way, never a sentence of the app's.
+    let unknown = try standing("agent_own_notice", message: "The agent's own words.")
+    #expect(StandingNoticeText.sentence(unknown, words) == "The agent's own words.")
+    #expect(StandingNoticeText.summary(unknown, words) == "The agent's own words.")
   }
 
   @Test func aLoneNoticeOffersItsListOnlyWhereItsEntryHoldsMoreThanTheSummary() throws {
@@ -158,6 +159,9 @@ private func words(known: Set<String>) -> StandingNoticeText.Words {
     // A code with no words here is its text alone, whatever it carries.
     let unknown = try standing("agent_own_notice", ["detail": "exit 1"])
     #expect(!StandingNoticeText.offersList([unknown], words, parts: { _ in remedy }))
+    // The daemon's text of a nested cause the app has no words for is more than the summary, which says it generically.
+    #expect(StandingNoticeText.offersList([hooks], words, parts: { _ in none }, unworded: { _ in "English" }))
+    #expect(!StandingNoticeText.offersList([unknown], words, parts: { _ in none }, unworded: { _ in "English" }))
     // Several notices always offer All notices; none, nothing.
     #expect(StandingNoticeText.offersList([unknown, hooks], words, parts: { _ in none }))
     #expect(!StandingNoticeText.offersList([], words, parts: { _ in remedy }))

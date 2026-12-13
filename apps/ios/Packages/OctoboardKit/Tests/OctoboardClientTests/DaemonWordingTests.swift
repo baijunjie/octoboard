@@ -140,4 +140,70 @@ private func rule(_ json: String) throws -> DaemonVariantRule {
     let handoff = DaemonError(code: "handoff_move_failed", params: params, message: "x")
     #expect(DaemonWording.remedy(of: handoff, record: { records[$0] }, has: has) == nil)
   }
+
+  @Test func aFailureIsUncataloguedWhereTheTableLacksTheMessageItsRuleChoosesOrItsTextIsTheSystems() throws {
+    let has: (String) -> Bool = { ["daemon.agent_order_invalid", "daemon.path_link_refused.other"].contains($0) }
+    func uncatalogued(_ code: String, _ params: [String: String] = [:], record: DaemonCodeRecord? = nil) -> Bool {
+      DaemonWording.isUncatalogued(DaemonError(code: code, params: params, message: "x"), record: record, has: has)
+    }
+    #expect(!uncatalogued("agent_order_invalid"))
+    #expect(uncatalogued("a_future_code"))
+    #expect(uncatalogued("provider.p.from_the_future"))
+    // A failure whose only words are the system's, though the table words its code.
+    #expect(DaemonWording.isUncatalogued(DaemonError(code: "internal_error", message: "x"), record: nil) { _ in true })
+    #expect(
+      DaemonWording.isUncatalogued(DaemonError(code: "unexpected_error", message: "x"), record: nil) { _ in true })
+    // A variant the rule chooses is the message looked for, not the code's own.
+    let refused = try rule(
+      """
+      {"literals": ["ambiguous"], "tree": {"param": "cause",
+        "branches": {"=ambiguous": {"variant": "ambiguous"}}, "else": {"variant": "other"}}}
+      """)
+    let record = DaemonCodeRecord(variant: refused)
+    #expect(!uncatalogued("path_link_refused", ["cause": "unknown"], record: record))
+    #expect(uncatalogued("path_link_refused", ["cause": "ambiguous"], record: record))
+    // The app's own codes and a failure with no code are its own wording.
+    #expect(!uncatalogued("image_too_large"))
+    #expect(!uncatalogued(""))
+  }
+
+  @Test func anUncataloguedFailureOpensWithTheCauseTheSystemsTextNamesElseAsUnexpected() {
+    func key(_ message: String, _ params: [String: String] = [:]) -> String {
+      DaemonWording.uncataloguedSummaryKey(DaemonError(code: "a_future_code", params: params, message: message))
+    }
+    #expect(key("daemon words") == "error.unexpected.summary")
+    #expect(key("No space left on device (os error 28)") == "error.systemFailure.diskSpace")
+    #expect(key("x", ["detail": "Permission denied (os error 13)"]) == "error.systemFailure.access")
+    #expect(key("x", ["reason": "Read-only file system (os error 30)"]) == "error.systemFailure.access")
+    #expect(key("x", ["errno": "1"]) == "error.systemFailure.access")
+    #expect(key("x", ["errno": "28"]) == "error.systemFailure.diskSpace")
+    // A signature the desktop reads no cause from names none.
+    #expect(key("Missing asset (os error 2)") == "error.unexpected.summary")
+    #expect(key("Please retry disk space permissions bug") == "error.unexpected.summary")
+    // The params are read before the message, and each text by its first signature.
+    #expect(
+      key("No space left on device (os error 28)", ["detail": "denied (os error 13)"]) == "error.systemFailure.access")
+    #expect(key("(os error 2) then (os error 28)") == "error.unexpected.summary")
+    #expect(key("x", ["detail": "(os error 2)"]) == "error.unexpected.summary")
+  }
+
+  @Test func theUnwordedReasonIsANestedFailuresTextOrATrustReasonsWhereTheAppHasNoWordsForIt() {
+    let records: [String: DaemonCodeRecord] = ["launch_failed": DaemonCodeRecord(nested: true)]
+    let has: (String) -> Bool = {
+      ["daemon.launch_failed", "daemon.agent_order_invalid", "daemon.trust_reason.terminal_write_failed"].contains($0)
+    }
+    func reason(_ code: String, _ params: [String: String]) -> String? {
+      DaemonWording.unwordedReason(
+        of: DaemonError(code: code, params: params, message: "x"), record: { records[$0] }, has: has)
+    }
+    #expect(reason("launch_failed", ["reason_code": "future_code", "reason": "a newer reason"]) == "a newer reason")
+    #expect(reason("launch_failed", ["reason_code": "internal_error", "reason": "spawn failed"]) == "spawn failed")
+    #expect(reason("launch_failed", ["reason_code": "agent_order_invalid", "reason": "worded"]) == nil)
+    #expect(reason("trust_answer_failed", ["reason_code": "future_reason", "reason": "English"]) == "English")
+    #expect(reason("trust_not_carried_over", ["reason_code": "future_reason", "reason": "English"]) == "English")
+    #expect(reason("trust_answer_failed", ["reason_code": "terminal_write_failed", "reason": "English"]) == nil)
+    #expect(reason("trust_answer_failed", ["reason_code": "future_reason"]) == nil)
+    // A code that names no trust reason and nests nothing leaves its reason as it is.
+    #expect(reason("agent_order_invalid", ["reason_code": "future_reason", "reason": "English"]) == nil)
+  }
 }

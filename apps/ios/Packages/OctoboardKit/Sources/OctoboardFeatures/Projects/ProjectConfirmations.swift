@@ -119,7 +119,7 @@ struct RemoveProjectDialog: View {
     do {
       _ = try await client.request(plan.request())
     } catch RequestError.daemon(let error) {
-      failure = DialogFailure(title: l.shared("dialog.removeProject.failedTitle"), message: l.message(error))
+      failure = DialogFailure(title: l.shared("dialog.removeProject.failedTitle"), message: l.alertText(error))
       // What goes along is asked again, so a retry carries out what is shown then.
       if trash && ProjectRemovalPlan.folderRefusals.contains(error.code) { await inspect() }
       return false
@@ -330,7 +330,7 @@ struct BranchPickerDialog: View {
       }
     } catch RequestError.daemon(let error) {
       failure = DialogFailure(
-        title: l.shared("sidebar.project.switchBranchFailedTitle"), message: l.message(error))
+        title: l.shared("sidebar.project.switchBranchFailedTitle"), message: l.alertText(error))
     } catch {
     }
     loading = false

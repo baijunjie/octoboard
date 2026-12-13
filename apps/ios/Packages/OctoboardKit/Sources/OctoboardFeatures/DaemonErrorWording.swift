@@ -41,6 +41,7 @@ extension Localizer {
 
   /// `message` or `summary`: `remediesApart` words a nested failure by its summary.
   private func worded(_ error: DaemonError, summaryFirst: Bool, remediesApart: Bool) -> String {
+    if isUncatalogued(error) { return shared(DaemonWording.uncataloguedSummaryKey(error)) }
     let record = Self.daemonCodes[error.code]
     for key in DaemonWording.keys(error, record: record, os: hostOS, summaryFirst: summaryFirst) where hasShared(key) {
       let names = sharedArgumentNames(key)
@@ -53,9 +54,41 @@ extension Localizer {
     return error.message
   }
 
-  /// Whether the app words `error` itself rather than showing the daemon's English.
+  /// Whether the app words `error` from its own message rather than showing the daemon's English: never a failure it
+  /// has no words for (`isUncatalogued`), which `message` words by a generic sentence.
   func words(_ error: DaemonError) -> Bool {
-    DaemonWording.keys(error, record: Self.daemonCodes[error.code], os: hostOS).contains(where: hasShared)
+    !isUncatalogued(error)
+      && DaemonWording.keys(error, record: Self.daemonCodes[error.code], os: hostOS).contains(where: hasShared)
+  }
+
+  /// Whether the app has no message of its own for `error` (`DaemonWording.isUncatalogued`), so `message` words it by
+  /// the generic sentence the desktop opens such a failure with, its English text left to `unwordedText`.
+  func isUncatalogued(_ error: DaemonError) -> Bool {
+    DaemonWording.isUncatalogued(error, record: Self.daemonCodes[error.code], os: hostOS, has: hasShared)
+  }
+
+  /// The daemon's English text that `error`'s words leave out because the app has none for it, for a detail line of
+  /// its own (`docs/conventions/error-codes.md`): the failure's own text where the app has no words for it, else the
+  /// text of a cause its sentence says only by a generic reason (`DaemonWording.unwordedReason`), at whatever depth of
+  /// nesting; nil where the words leave nothing out, or the text is empty.
+  func unwordedText(_ error: DaemonError) -> String? {
+    let record = { (code: String) in Self.daemonCodes[code] }
+    let text: String?
+    if isUncatalogued(error) {
+      text = error.message
+    } else if let reason = DaemonWording.unwordedReason(of: error, record: record, os: hostOS, has: hasShared) {
+      text = reason
+    } else {
+      text = DaemonWording.nestedFailure(of: error, record: record(error.code)).flatMap(unwordedText)
+    }
+    guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+    return text
+  }
+
+  /// `error` worded whole for an alert, which has no Details of its own: its `message`, then the daemon's English text
+  /// the message leaves out (`unwordedText`) on a line of its own.
+  func alertText(_ error: DaemonError) -> String {
+    [message(error), unwordedText(error)].compactMap { $0 }.joined(separator: "\n\n")
   }
 
   /// The values a message naming `names` takes from `error`, shaped for display; nil when one of them is missing.
@@ -65,7 +98,10 @@ extension Localizer {
     var values: [String: any CVarArg] = [:]
     for name in names {
       if name == "reason", let nested = DaemonWording.nestedFailure(of: error, record: record) {
-        if DaemonWording.hasShellTimeoutDetails(nested) {
+        if isUncatalogued(nested) {
+          // The generic sentence in the reason's place; the daemon's text is the failure's detail line.
+          values[name] = shared(DaemonWording.uncataloguedSummaryKey(nested))
+        } else if DaemonWording.hasShellTimeoutDetails(nested) {
           values[name] = remediesApart ? timedOutCause : timedOutReason(nested)
         } else {
           values[name] = remediesApart ? summary(nested) : message(nested)
@@ -74,6 +110,12 @@ extension Localizer {
       }
       if name == "reason", let code = error.params["reason_code"], hasShared("daemon.trust_reason.\(code)") {
         values[name] = shared("daemon.trust_reason.\(code)", named: error.params)
+        continue
+      }
+      // A trust reason the app has no words for is said generically; its English account is the detail line.
+      if name == "reason", DaemonWording.trustReasonCodes.contains(error.code), error.params["reason"]?.isEmpty == false
+      {
+        values[name] = shared(DaemonWording.unexpectedTrustReasonKey)
         continue
       }
       // The timeout a script was stopped at, in the unit that holds it in whole numbers ("10 minutes").

@@ -181,7 +181,7 @@ struct ErrorAlert: ViewModifier {
     if let id = failure.session, let named = sessionLines(id, store: store, l: l) {
       lines.append(named)
     }
-    lines += [l.message(failure.error)] + [hint].compactMap { $0 } + [failure.device]
+    lines += [l.alertText(failure.error)] + [hint].compactMap { $0 } + [failure.device]
     if let content = failure.content {
       let key = "daemon.\(failure.error.code).detailLabel"
       let labelled = Localizer.daemonCodes[failure.error.code]?.detailLabel == true

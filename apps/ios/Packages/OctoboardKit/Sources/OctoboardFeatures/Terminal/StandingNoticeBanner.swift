@@ -50,7 +50,8 @@ struct StandingNoticeBanner: View {
   ) -> some View {
     let words = StandingNoticeWords.of(l)
     let summary = StandingNoticeText.summary(newest, words)
-    let listed = StandingNoticeText.offersList(notices, words, parts: parts)
+    let listed = StandingNoticeText.offersList(
+      notices, words, parts: parts, unworded: { l.unwordedText(StandingNoticeText.failure($0)) })
     let mark = Image(systemName: "exclamationmark.triangle.fill")
       // A font of its own, so that the mark grows with the text but no further.
       .font(.footnote)
@@ -184,7 +185,7 @@ struct StandingNoticeBanner: View {
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
-        if let details = StandingNoticeText.details(notice) {
+        ForEach(Array(detailLines(notice).enumerated()), id: \.offset) { _, details in
           Text(verbatim: details)
             .font(.caption.monospaced())
             .foregroundStyle(.secondary)
@@ -194,6 +195,16 @@ struct StandingNoticeBanner: View {
     }
     .fixedSize(horizontal: false, vertical: true)
     .accessibilityElement(children: .combine)
+  }
+
+  /// The diagnostic lines of `notice`'s entry: the daemon's English text of a failure it nests that the app has no
+  /// words for, which its sentence says by a generic reason (`Localizer.unwordedText`), then its own details, each
+  /// said once.
+  private func detailLines(_ notice: ControlOutput.StandingNotice) -> [String] {
+    let lines = [l.unwordedText(StandingNoticeText.failure(notice)), StandingNoticeText.details(notice)].compactMap {
+      $0
+    }
+    return lines.reduce(into: []) { kept, line in if !kept.contains(line) { kept.append(line) } }
   }
 
   /// What `notice`'s entry in the list shows beside its summary and details.

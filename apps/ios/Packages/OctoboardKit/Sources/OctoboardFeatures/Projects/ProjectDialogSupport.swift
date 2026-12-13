@@ -15,7 +15,7 @@ extension DeviceClient {
       return try await request(body)
     } catch RequestError.daemon(let error) {
       onRefusal(error)
-      failure.wrappedValue = DialogFailure(title: title, message: l.message(error))
+      failure.wrappedValue = DialogFailure(title: title, message: l.alertText(error))
       return nil
     } catch {
       return nil

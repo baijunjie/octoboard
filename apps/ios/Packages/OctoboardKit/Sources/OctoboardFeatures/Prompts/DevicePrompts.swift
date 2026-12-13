@@ -161,7 +161,7 @@ private struct TrustPromptView: View {
         let title = l.shared("dialog.trust.failedTitle")
         switch PromptFailures.trust(error) {
         case .keepOpen:
-          failure = DialogFailure(title: title, message: l.message(error))
+          failure = DialogFailure(title: title, message: l.alertText(error))
         case .alreadyAnswered:
           // Nothing to tell for the plain go-ahead; but a folder the user asked to trust was not.
           if folder {
@@ -172,7 +172,7 @@ private struct TrustPromptView: View {
           }
         case .answeredButNotCarried, .failed:
           dismissAfterAlert = true
-          failure = DialogFailure(title: title, message: l.message(error))
+          failure = DialogFailure(title: title, message: l.alertText(error))
         }
       } catch {
         client.prompts.dismissTrustPrompt(session: prompt.session)

@@ -541,7 +541,7 @@ struct DirectoryBrowser: View {
         loadFailure = l.message(error)
       } else {
         failure = DialogFailure(
-          title: l.shared("directoryPicker.navigationFailedTitle"), message: l.message(error))
+          title: l.shared("directoryPicker.navigationFailedTitle"), message: l.alertText(error))
       }
     } catch {
     }

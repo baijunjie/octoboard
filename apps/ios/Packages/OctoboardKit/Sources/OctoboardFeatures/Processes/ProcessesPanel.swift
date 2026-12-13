@@ -420,7 +420,7 @@ private struct ProcessConfirmation: View {
       if done { toasts?.show(kind: "process", l.shared(action == .stop ? "processes.stopped" : "processes.kept")) }
       return true
     } catch .daemon(let error) {
-      failure = DialogFailure(title: title, message: l.message(error))
+      failure = DialogFailure(title: title, message: l.alertText(error))
       return false
     } catch {
       failure = DialogFailure(title: title, message: l.shared("connection.error.connectionClosed"))

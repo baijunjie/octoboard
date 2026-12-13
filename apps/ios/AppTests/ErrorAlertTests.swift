@@ -97,4 +97,11 @@ import Testing
     let nameless = PresentedError(device: "Mac", title: nil, error: error, session: "s2")
     #expect(ErrorAlert.message(nameless, hint: nil, store: store, l: l).hasPrefix(l.message(error)))
   }
+
+  @Test func theAlertSaysAFailureItHasNoWordsForGenericallyWithTheDaemonsTextOnALineOfItsOwn() {
+    let l = Localizer(daemonLanguage: "en")
+    let error = DaemonError(code: "a_future_code", message: "A newer daemon's words.")
+    let text = ErrorAlert.message(PresentedError(device: "Mac", title: nil, error: error), hint: nil, store: nil, l: l)
+    #expect(text == "Something unexpected went wrong.\n\nA newer daemon's words.\n\nMac")
+  }
 }
