@@ -128,7 +128,6 @@ private let sharedDeviceKeys = [
 
   /// The Import sheet's short visible words lie inside its buttons' VoiceOver names, ignoring case as the language
   /// does ("Names, roles and states" in `docs/conventions/ui-accessibility.md`).
-  @MainActor
   @Test(arguments: languages)
   func theImportSheetsShortWordsAreInTheirNames(language: String) {
     let l = Localizer(daemonLanguage: language)
@@ -137,7 +136,7 @@ private let sharedDeviceKeys = [
     }
     let short = l.app("settings.extensions.import.submitShort")
     #expect(contains(l.shared("settings.extensions.import.submit"), short), "\(language)")
-    for count in [1, 2, 5, 21] {
+    for count in [0, 1, 2, 5, 21, 100] {
       #expect(contains(l.shared("settings.extensions.import.submitSkills", count), short), "\(count) in \(language)")
     }
     let add = l.shared("settings.extensions.marketplace.add.submit")
