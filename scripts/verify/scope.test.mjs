@@ -135,7 +135,7 @@ const CASES = [
   ["packages/ui/src/components/status/statusGlyphs.tsx", ["verify", "ui", "ios"]],
   ["packages/ui/src/components/status/statusGlyphs.css", ["verify", "ui", "ios"]],
   ["packages/ui/src/primitives/Spinner.tsx", ["verify", "ui", "ios"]],
-  ["packages/ui/src/styles/surfaces.css", ["verify", "ui", "ios"]],
+  ["packages/ui/src/styles/surfaces.css", ["verify", "ui", "daemon", "ios"]],
   ["apps/desktop/scripts/native-localizations.mjs", ["verify", "desktop", "ios"]],
   ["apps/desktop/src-tauri/icons/AppIcon.icon/icon.json", ["verify", "native", "ios"]],
   ["apps/daemon/testdata/connector_field_cases.json", ["verify", "ui", "daemon", "ios"]],
