@@ -101,6 +101,36 @@ final class MessageViewUITests: UITestCase {
     }
   }
 
+  /// A tap over a list item's mark puts the caret at the start of the item's text, also with the caret already there,
+  /// where a caret one unit back in the mark reads as a step back and goes on to the line before.
+  @MainActor
+  func testATapOnAListItemsMarkPutsTheCaretAtItsText() {
+    launch(["-demoDevice", "0", "-demoView", "messages", "-demoSession", "s-coord"])
+    let withdraw = button("Withdraw")
+    withdraw.waitOrFail()
+    var withdrawn = 0
+    while withdrawn < 10, withdraw.waitForExistence(timeout: 2) {
+      withdraw.tap()
+      withdrawn += 1
+    }
+    withdraw.waitGone()
+    let field = app.textViews["Message to the session"]
+    field.waitOrFail().tap()
+    // Return continues the list: "- a", then "- b".
+    field.typeText("- a\nb")
+    eventually("The list was not continued (\(String(describing: field.value)))") {
+      field.value as? String == "- a\n- b"
+    }
+    // Over the second line's bullet, then over the space after it, a unit before its text.
+    let line = field.frame.height * 0.75
+    field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 2, dy: line)).tap()
+    field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 7.5, dy: line)).tap()
+    field.typeText("x")
+    eventually("The caret left the item's text (\(String(describing: field.value)))") {
+      field.value as? String == "- a\n- xb"
+    }
+  }
+
   /// The line counting the queued messages where there is no room to list them.
   @MainActor
   private var queuedCount: XCUIElement {

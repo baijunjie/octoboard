@@ -193,7 +193,7 @@ import SwiftUI
           ], range: range)
       case .quote(let depth):
         storage.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range)
-        // Two spaces' width a level, as a nested list item's step, so it grows with the text size.
+        // Two spaces' width a level, so it grows with the text size.
         let indent = CGFloat(2 * depth) * (" " as NSString).size(withAttributes: [.font: font]).width
         let style = paragraphStyle(at: range, in: storage)
         style.firstLineHeadIndent += indent

@@ -125,6 +125,12 @@ enum MarkdownLines {
       let before = lists
       if !blank {
         while let last = lists.last, !inside(last, text, lists.dropLast()) { lists.removeLast() }
+      } else if let end = lists.firstIndex(where: { list in
+        // A blank line stays in an item only where its quote marks are those before the item's mark and the item's own
+        // (`- a`, `  >`): a quote mark further out ends the list (`- a`, `>`).
+        quotes.count < list.quotes || !quotes[list.quotes...].allSatisfy(\.inItem)
+      }) {
+        lists.removeSubrange(end...)
       }
       line.items = lists.map(\.line)
       if let current = fence {
@@ -347,7 +353,8 @@ enum MarkdownLines {
   }
 
   /// A list item's marks: its indentation, its bullet or number (`bulletLength`), the whole mark with the space after
-  /// it and a task box (`markLength`), and whether its task is done; nil for a line that is no list item.
+  /// it and a task box (`markLength`), and whether its task is done; nil for a line that is no list item, a rule made
+  /// of bullets among them.
   struct ListItem: Equatable {
     var indent: Int
     var bulletLength: Int
@@ -374,7 +381,8 @@ enum MarkdownLines {
   }
 
   static func listItem(_ line: String) -> ListItem? {
-    guard let found = match(Patterns.listItem, line) else { return nil }
+    // A thematic break made of bullets (`- ---`, `* * *`) is a rule, not an item.
+    guard !isRule(line), let found = match(Patterns.listItem, line) else { return nil }
     let string = line as NSString
     let indent = found.range(at: 1).length
     let bullet = found.range(at: 2).length

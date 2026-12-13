@@ -53,8 +53,8 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
     let rendering = LiveMarkdown.render(text, selection: nil)
     // Only the nested item's typed indentation is hidden, drawn as its level's step.
     #expect(rendering.hidden == [range(6, 2)])
-    #expect(rendering.spans.contains(.init(range(0, 1), .listMark(level: 0))))
-    #expect(rendering.spans.contains(.init(range(8, 2), .listMark(level: 1))))
+    #expect(rendering.spans.contains(.init(range(0, 1), .listMark)))
+    #expect(rendering.spans.contains(.init(range(8, 2), .listMark)))
     #expect(rendering.spans.contains(.init(range(17, 3), .task(done: true))))
   }
 
@@ -129,7 +129,7 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
     for caret in [nil, range(3, 0), range(11, 0), range(20, 0), range(0, 23)] {
       let rendering = LiveMarkdown.render(text, selection: caret)
       #expect(texts(rendering.hidden, in: text) == ["# ", "> "])
-      #expect(rendering.spans.contains(.init(range(17, 1), .listMark(level: 0))))
+      #expect(rendering.spans.contains(.init(range(17, 1), .listMark)))
       #expect(rendering.leadingMarks == [range(0, 2), range(8, 2), range(17, 2)])
     }
   }
@@ -203,7 +203,7 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
     #expect(heading.leadingMarks == [range(0, 4)])
 
     let item = LiveMarkdown.render("> - a", selection: nil)
-    #expect(item.spans.contains(.init(range(2, 1), .listMark(level: 0))))
+    #expect(item.spans.contains(.init(range(2, 1), .listMark)))
     #expect(item.leadingMarks == [range(0, 4)])
 
     let text = "> ```\n> **a**\n> ```"
@@ -244,7 +244,7 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
   @Test func aQuoteStartingAnItemsTextIsDrawnItsMarkHidden() {
     let rendering = LiveMarkdown.render("- > a", selection: range(5, 0))
     #expect(rendering.hidden == [range(2, 2)])
-    #expect(rendering.spans.contains(.init(range(0, 1), .listMark(level: 0))))
+    #expect(rendering.spans.contains(.init(range(0, 1), .listMark)))
     #expect(rendering.spans.contains(.init(range(0, 5), .quote(depth: 1))))
     #expect(rendering.leadingMarks == [range(0, 4)])
   }
@@ -297,7 +297,7 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
   @Test func anItemStartingAQuoteInAnItemsTextIsDrawn() {
     let rendering = LiveMarkdown.render("- > - a", selection: nil)
     #expect(rendering.hidden == [range(2, 2)])
-    #expect(rendering.spans.contains(.init(range(4, 1), .listMark(level: 1))))
+    #expect(rendering.spans.contains(.init(range(4, 1), .listMark)))
     #expect(rendering.leadingMarks == [range(0, 6)])
   }
 
@@ -368,6 +368,54 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
   }
 }
 
+/// Which item Tab and Shift+Tab move on a line of items, and where a quote mark ends a list, as the desktop's editor
+/// does them on the same texts.
+@Suite struct MarkdownListsLineItemTests {
+  @Test(arguments: [
+    ("- a\n- - |b", "- a\n  - - |b"),
+    ("- a\n- > - |b", "- a\n  - > - |b"),
+    ("- a\n- 1. |b", "- a\n  - 1. |b"),
+    ("- a\n  - b\n  - 1. |c", "- a\n  - b\n    - 1. |c"),
+    ("- 1. a\n  2. 1. |b", "- 1. a\n     1. 1. |b"),
+  ])
+  func tabOnALineOfItemsMovesItsFirst(input: String, expected: String) {
+    #expect(tabbed(input) == expected)
+  }
+
+  @Test(arguments: [
+    ("- a\n  - - |b", "- a\n- - |b"),
+    ("- a\n  - > - |b", "- a\n- > - |b"),
+    ("- a\n  - 1. |b", "- a\n- 1. |b"),
+    // Its first item is at the top: nothing moves.
+    ("   - > b\n- - b|\n  > # c d", "   - > b\n- - b|\n  > # c d"),
+  ])
+  func shiftTabOnALineOfItemsMovesItsFirst(input: String, expected: String) {
+    #expect(shiftTabbed(input) == expected)
+  }
+
+  @Test func aQuoteMarkOutsideAnItemEndsItsListOnABlankLine() {
+    // The item after it starts a list of its own: Tab has no item before it to go under.
+    #expect(tabbed("- a\n> \n- |b") == "- a\n> \n- |b")
+    #expect(tabbed("- a\n>\n- |b") == "- a\n>\n- |b")
+    #expect(tabbed("- a\n  - x\n> \n  - |b") == "- a\n  - x\n> \n  - |b")
+    // Indented under the item that ended, it is no nested item: its spaces show as typed.
+    let rendering = LiveMarkdown.render("- a\n> \n  - b", selection: nil)
+    #expect(rendering.spans.contains(.init(range(7, 5), .listItem(depth: 0))))
+    #expect(!rendering.hidden.contains(range(7, 2)))
+    // Behind the item's indentation, the quote mark is the item's own: the list goes on.
+    let inside = LiveMarkdown.render("- a\n  >\n  - b", selection: nil)
+    #expect(inside.spans.contains(.init(range(8, 5), .listItem(depth: 1))))
+  }
+
+  @Test func aRuleMadeOfBulletsIsNoItem() {
+    #expect(LiveMarkdown.render("- ---", selection: nil).spans.contains(.init(range(0, 5), .rule)))
+    #expect(LiveMarkdown.render("* * *", selection: nil).spans.contains(.init(range(0, 5), .rule)))
+    #expect(tabbed("- a\n- ---|") == nil)
+    // A rule starting an item's text is the item's.
+    #expect(tabbed("- a\n- * * *|") == "- a\n  - * * *|")
+  }
+}
+
 /// The desktop's setext rules (`liveMarkdown.ts`'s `pendingListMark` and `typingDash`), on the same texts.
 @Suite struct LiveMarkdownSetextTests {
   private func isHeading(_ rendering: LiveMarkdown.Rendering) -> Bool {
@@ -377,7 +425,7 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
   @Test func anEmptyItemTypedUnderALineKeepsItPlainWhileTheCaretIsOnIt() {
     let typing = LiveMarkdown.render("Title\n- ", selection: range(8, 0))
     #expect(!isHeading(typing))
-    #expect(typing.spans.contains(.init(range(6, 1), .listMark(level: 0))))
+    #expect(typing.spans.contains(.init(range(6, 1), .listMark)))
     #expect(typing.leadingMarks == [range(6, 2)])
     #expect(isHeading(LiveMarkdown.render("Title\n- ", selection: nil)))
     #expect(isHeading(LiveMarkdown.render("Title\n- ", selection: range(2, 0))))
@@ -405,7 +453,7 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
     let item = LiveMarkdown.render("> Title\n> - ", selection: range(12, 0))
     #expect(!isHeading(item))
     #expect(item.hidden == [range(0, 2), range(8, 2)])
-    #expect(item.spans.contains(.init(range(10, 1), .listMark(level: 0))))
+    #expect(item.spans.contains(.init(range(10, 1), .listMark)))
     #expect(isHeading(LiveMarkdown.render("> Title\n> - ", selection: nil)))
     #expect(isHeading(LiveMarkdown.render(">> Title\n>> -", selection: nil)))
     #expect(!isHeading(LiveMarkdown.render(">> Title\n>> -", selection: range(13, 0))))
@@ -419,10 +467,10 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
   }
 
   @Test func anEmptyItemCannotInterruptAParagraphUntilItHasText() {
-    #expect(!LiveMarkdown.render("Title\n1. ", selection: nil).spans.contains { $0.style == .listMark(level: 0) })
+    #expect(!LiveMarkdown.render("Title\n1. ", selection: nil).spans.contains { $0.style == .listMark })
     #expect(
-      LiveMarkdown.render("Title\n1. ", selection: range(9, 0)).spans.contains(.init(range(6, 2), .listMark(level: 0))))
-    #expect(LiveMarkdown.render("- a\n- ", selection: nil).spans.contains(.init(range(4, 1), .listMark(level: 0))))
+      LiveMarkdown.render("Title\n1. ", selection: range(9, 0)).spans.contains(.init(range(6, 2), .listMark)))
+    #expect(LiveMarkdown.render("- a\n- ", selection: nil).spans.contains(.init(range(4, 1), .listMark)))
   }
 }
 
@@ -687,6 +735,9 @@ private func shiftTabbed(_ input: String) -> String? {
   }
 
   @Test func tabOnAQuoteLineInsideAnItemMovesTheItem() {
+    // Differs from the desktop on purpose: the desktop puts its spaces after the line's quote marks, its indentation
+    // being whatever follows them, so the quote's text moves and its mark stays (`- a\n  - b\n  >   c`), which leaves
+    // the quote outside the moved item. Here the item's lines move with the mark, which stays at the item's text.
     #expect(tabbed("- a\n- b\n  > c|") == "- a\n  - b\n    > c|")
     #expect(shiftTabbed("- a\n  - b\n    > c|") == "- a\n- b\n  > c|")
   }

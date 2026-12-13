@@ -383,8 +383,11 @@ these differences:
   holding the send back.
 - **The editor** renders Markdown as it is typed and holds chips as above, with these differences: a task box shows
   as its text in the secondary colour rather than drawn; a quote is indented in the secondary colour, a step for each
-  level, with no rule; Tab and Shift+Tab move list items only from a hardware keyboard, and outside a list item are
-  the system's own; a chip
+  level, with no rule; a thematic break shows its `---` in the secondary colour rather than drawn as a rule; a setext
+  heading's underline line keeps its line break; Tab and Shift+Tab move list items only from a hardware keyboard, and
+  outside a list item are the system's own; on a quote line inside a list item (`- b` then `  > c`), Tab and Shift+Tab
+  move the item's lines with the quote's mark staying at the item's text, where the desktop moves the quote's text and
+  leaves the mark where it was; a chip
   shows a generic document glyph for a file rather than its type icon, and a ring rather than a spinner while its file
   is on its way. A tap on an image or file chip opens it in the file viewer in a sheet, without raising the keyboard,
   keyboard focus going back to the field as it closes; there is no shortcut for it. Undo is the system's and works as

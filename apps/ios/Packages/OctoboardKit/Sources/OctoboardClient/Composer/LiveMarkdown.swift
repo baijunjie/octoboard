@@ -20,8 +20,8 @@ public enum LiveMarkdown {
     case quote(depth: Int)
     /// A link's text.
     case link
-    /// A list item's bullet, number or task box, drawn always; `level` counts its nesting from 0.
-    case listMark(level: Int)
+    /// A list item's bullet or number, drawn always.
+    case listMark
     /// A task item's box, ticked or not.
     case task(done: Bool)
     /// A thematic break.
@@ -168,7 +168,7 @@ public enum LiveMarkdown {
         // an item rather than the text's continuation or its heading's underline, while the editor has focus.
         if onCaretLine, let item = pendingItem(rest) {
           rendering.spans.append(
-            Span(NSRange(location: body.location + item.location, length: item.length), .listMark(level: 0)))
+            Span(NSRange(location: body.location + item.location, length: item.length), .listMark))
           leadingEnd = line.range.length
           previousParagraph = (paragraph, line.quotes.count)
           continue
@@ -191,14 +191,13 @@ public enum LiveMarkdown {
       }
       if let item = line.item {
         list = line.quotes.count
-        let level = item.indent / 2
         // A nested item's typed indentation, behind nothing but spaces, is drawn as a step a level of nesting (the
         // desktop's `md-indent-*`): hidden however many spaces were typed, as the line's other leading marks are.
         let nesting = line.quotes.isEmpty && item.indent > 0 ? min(line.depth, 4) : 0
         if nesting > 0 { always.append(NSRange(location: line.range.location, length: item.indent)) }
         rendering.spans.append(Span(line.range, .listItem(depth: nesting)))
         let mark = NSRange(location: body.location + item.indent, length: item.bulletLength)
-        rendering.spans.append(Span(mark, .listMark(level: level)))
+        rendering.spans.append(Span(mark, .listMark))
         if let done = item.task, let box = item.taskOffset {
           rendering.spans.append(Span(NSRange(location: body.location + box, length: 3), .task(done: done)))
         }
@@ -217,7 +216,7 @@ public enum LiveMarkdown {
           case .item(let column, let nested):
             let at = line.location(of: column)
             rendering.spans.append(
-              Span(NSRange(location: at + nested.indent, length: nested.bulletLength), .listMark(level: level + 1)))
+              Span(NSRange(location: at + nested.indent, length: nested.bulletLength), .listMark))
             if let done = nested.task, let box = nested.taskOffset {
               rendering.spans.append(Span(NSRange(location: at + box, length: 3), .task(done: done)))
             }
@@ -259,8 +258,8 @@ public enum LiveMarkdown {
   /// Where the caret goes from `caret`, put inside a line's leading marks, which show no text to be in: back to the
   /// end of the line before where it stepped back one unit from the start of the line's text in the same text (an
   /// arrow, VoiceOver's character navigation), so it can be moved back past them as past any line's start; to the
-  /// start of the line's text otherwise (a tap on the marks, Home, a braille display's cursor routing, a line up or
-  /// down), and on the first line. Nil where it stays.
+  /// start of the line's text otherwise (a point over the marks, which `previous` nil asks for, Home, a braille display's
+  /// cursor routing, a line up or down), and on the first line. Nil where it stays.
   public static func caretOutsideLeadingMarks(_ rendering: Rendering, caret: Int, from previous: Int?) -> Int? {
     guard let span = rendering.leadingMarks.first(where: { $0.location <= caret && caret < NSMaxRange($0) }) else {
       return nil

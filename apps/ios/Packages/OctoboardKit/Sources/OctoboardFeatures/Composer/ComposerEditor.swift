@@ -93,6 +93,25 @@ struct ComposerEditor: View {
     /// The text as VoiceOver reads it, each chip by its name; nil without chips.
     var spokenText: () -> String? = { nil }
     var tintChanged: () -> Void = {}
+    /// The start of a line's text for an offset inside its leading marks, which show no text to be in; nil elsewhere.
+    var textStart: (Int) -> Int? = { _ in nil }
+
+    /// A point over a line's leading marks (a tap on a quote's or an item's mark, its indentation) resolves to the
+    /// start of the line's text, so that no tap puts the caret in them, where it could be taken for a step back.
+    override func closestPosition(to point: CGPoint) -> UITextPosition? {
+      super.closestPosition(to: point).map(outOfLeadingMarks)
+    }
+
+    override func closestPosition(to point: CGPoint, within range: UITextRange) -> UITextPosition? {
+      guard let position = super.closestPosition(to: point, within: range) else { return nil }
+      let moved = outOfLeadingMarks(position)
+      return compare(moved, to: range.end) == .orderedDescending ? position : moved
+    }
+
+    private func outOfLeadingMarks(_ position: UITextPosition) -> UITextPosition {
+      guard let start = textStart(offset(from: beginningOfDocument, to: position)) else { return position }
+      return self.position(from: beginningOfDocument, offset: start) ?? position
+    }
 
     override func copy(_ sender: Any?) {
       guard selectedRange.length > 0 else { return }
@@ -223,11 +242,16 @@ struct ComposerEditor: View {
         fitting = max(fitting, context.coordinator.placeholderHeight(width: width))
       }
       let line = Coordinator.bodyFont.lineHeight
-      let most = ceil(line * CGFloat(max(1, editor.maxLines)))
+      // As tall as its first lines as laid out, which may be taller than the font's line (a chip's, a quote's).
+      let most = ceil(context.coordinator.linesHeight(max(1, editor.maxLines), line: line))
       let height = min(max(fitting, ceil(line)), most)
       let scrolls = fitting > most + 0.5
       if view.isScrollEnabled != scrolls {
-        DispatchQueue.main.async { view.isScrollEnabled = scrolls }
+        DispatchQueue.main.async {
+          view.isScrollEnabled = scrolls
+          // Scrolling on, the caret's line in view (a paste that filled the field leaves it at the end).
+          if view.isFirstResponder { view.scrollRangeToVisible(view.selectedRange) }
+        }
       }
       return CGSize(width: width, height: height)
     }
@@ -281,6 +305,24 @@ struct ComposerEditor: View {
 
       static var bodyFont: UIFont { UIFont.preferredFont(forTextStyle: .body) }
 
+      /// How far down the text's `count`th line ends as laid out, each line past the text's end `line` high.
+      func linesHeight(_ count: Int, line: CGFloat) -> CGFloat {
+        guard let view, view.textStorage.length > 0, let layout = view.textLayoutManager else {
+          return line * CGFloat(count)
+        }
+        var lines = 0
+        var bottom: CGFloat = 0
+        layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) {
+          fragment in
+          for lineFragment in fragment.textLineFragments where lines < count {
+            lines += 1
+            bottom = fragment.layoutFragmentFrame.minY + lineFragment.typographicBounds.maxY
+          }
+          return lines < count
+        }
+        return bottom + line * CGFloat(count - lines)
+      }
+
       /// The placeholder's height at `width`.
       func placeholderHeight(width: CGFloat) -> CGFloat {
         guard let placeholder, placeholder.text?.isEmpty == false else { return 0 }
@@ -309,6 +351,10 @@ struct ComposerEditor: View {
           view.scrollRangeToVisible(view.selectedRange)
         }
         view.readOnly = { [weak self] in self?.editor?.readOnly ?? false }
+        view.textStart = { [weak self, weak view] offset in
+          guard let self, let view, self.styledFor?.text == view.text else { return nil }
+          return LiveMarkdown.caretOutsideLeadingMarks(self.rendering, caret: offset, from: nil)
+        }
         view.deleteSelection = { [weak self, weak view] in
           guard let view else { return }
           self?.replace(
@@ -526,8 +572,9 @@ struct ComposerEditor: View {
       /// focus and no input method composes (`LiveMarkdown.caretOutsideLeadingMarks`): one stepped back a unit from
       /// the start of the line's text goes on to the end of the line before, so whatever stepped it — a hardware arrow,
       /// VoiceOver's character navigation, the keyboard's trackpad — can take it back past the marks as past any line's
-      /// start; one put there otherwise (a tap on the marks, Home, a braille display's cursor routing, a line up or
-      /// down) goes to the start of the line's text.
+      /// start; one put there otherwise (Home, a braille display's cursor routing, a line up or down) goes to the start
+      /// of the line's text. A tap never puts it there: the text view resolves a point over the marks to the start of
+      /// the line's text (`ComposerUITextView.closestPosition(to:)`).
       func keepCaretOutOfLeadingMarks() {
         guard let view, view.isFirstResponder, view.markedTextRange == nil, view.selectedRange.length == 0,
           styledFor?.text == view.text
