@@ -523,11 +523,11 @@ struct ComposerEditor: View {
       // MARK: The caret
 
       /// Moves a caret put inside a line's leading marks, which show no text to be in, out of them while the editor has
-      /// focus and no input method composes (`LiveMarkdown.caretOutsideLeadingMarks`): one moved back a unit from the
-      /// start of the line's text goes on to the end of the line before, so whatever moved it — a hardware arrow,
-      /// VoiceOver's character navigation, a braille display's cursor routing, the keyboard's trackpad — can take it
-      /// back past the marks as past any line's start; one put there otherwise (a tap, a line up or down) goes to the
-      /// start of the line's text.
+      /// focus and no input method composes (`LiveMarkdown.caretOutsideLeadingMarks`): one stepped back a unit from
+      /// the start of the line's text goes on to the end of the line before, so whatever stepped it — a hardware arrow,
+      /// VoiceOver's character navigation, the keyboard's trackpad — can take it back past the marks as past any line's
+      /// start; one put there otherwise (a tap on the marks, Home, a braille display's cursor routing, a line up or
+      /// down) goes to the start of the line's text.
       func keepCaretOutOfLeadingMarks() {
         guard let view, view.isFirstResponder, view.markedTextRange == nil, view.selectedRange.length == 0,
           styledFor?.text == view.text

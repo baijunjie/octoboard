@@ -214,7 +214,7 @@ import SwiftUI
       }
     }
 
-    /// The paragraph style `range` starts with, to add to: a list item's indentation adds to its quote's.
+    /// The paragraph style `range` starts with, to add to: a quote's indentation adds to its list item's.
     private func paragraphStyle(at range: NSRange, in storage: NSTextStorage) -> NSMutableParagraphStyle {
       let current =
         range.length > 0 ? storage.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) : nil

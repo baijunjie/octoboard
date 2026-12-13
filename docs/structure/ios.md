@@ -598,15 +598,17 @@ Code keeps "conversation" for the feed and what follows it, "message view" for t
   commands and `listEditing.ts` whose edits touch only marks and whitespace, both counting UTF-16 units, while
   `Mentions` counts `Character`s. Neither has the desktop's syntax tree: both read the text line by line through
   `MarkdownLines` (`OctoboardClient/Composer/MarkdownLines.swift`): each line's quote marks, whether each reads as typed
-  and whether its quote started on an earlier line (lazy continuation lines included), the list item, quotes and
-  heading starting the rest of the line (`- > # a`), a later line of an item indented to its text taking a quote of its
-  own, and the fenced code block it is in, whose lines hold no marks of their own. The desktop's results on the same
+  and whether its quote started on an earlier line (lazy continuation lines included, the paragraph's line recorded
+  for the list editing to read its marks from), the list item and the quotes, nested items and heading starting the
+  rest of the line (`- > # a`, `- > - a`; nothing after a task's box), the stack of items a line is inside, whose later
+  lines may take a quote or a heading of their own indented to the item's text, and the fenced code block it is in,
+  whose lines hold no marks of their own. The desktop's results on the same
   texts are what their tests expect. The rendering hides a line's leading marks (quote marks, a heading's opening
   `#`s) and draws its list mark whatever the selection, the other marks only away from it; it also gives each line's
   leading marks (`Rendering.leadingMarks`), out of which the editor keeps the caret after every selection change
-  (`LiveMarkdown.caretOutsideLeadingMarks`): a caret moved back a unit from the start of a line's text goes on to the
-  end of the line before, so any way of moving it (an arrow, VoiceOver, a braille display, the keyboard's trackpad)
-  passes the marks, and one put there otherwise goes to the text. The styling of the text storage lives in
+  (`LiveMarkdown.caretOutsideLeadingMarks`): a caret stepped back one unit from the start of a line's text goes on to
+  the end of the line before, so an arrow, VoiceOver or the keyboard's trackpad passes the marks, and one put there
+  otherwise (a tap, Home, a braille display's routing) goes to the text. The styling of the text storage lives in
   `ComposerEditor+Styling.swift`. The editor makes every change of its own
   (a list edit, a chip placed, a pick merged in by its common prefix and suffix (`EditorUnit.common`, in
   `OctoboardClient`), a cut, a paste, plain or of chips) one undoable

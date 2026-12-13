@@ -58,7 +58,7 @@ public enum MarkdownLists {
     // A line of code continues nothing, whatever its text looks like.
     guard !line.isCode else { return nil }
     let column = caret - line.range.location
-    var contexts = document.innerContexts(of: index)
+    var contexts = document.editContexts(of: index)
     while let last = contexts.last, last.from > column { contexts.removeLast() }
     guard let inner = contexts.last else { return nil }
     if inner.to - inner.spaceAfter.utf16.count > column { return nil }
@@ -86,12 +86,13 @@ public enum MarkdownLists {
       let previous = document.lines[index - 1]
       if let quoted = Patterns.trailingQuote.firstMatch(
         in: previous.text as String, range: NSRange(location: 0, length: previous.text.length)),
-        quoted.range.location == inner.from
+        quoted.range.location == inner.markColumn
       {
         let first = NSRange(
           location: previous.range.location + quoted.range.location,
           length: previous.text.length - quoted.range.location)
-        let second = NSRange(location: line.range.location + inner.from, length: line.text.length - inner.from)
+        let second = NSRange(
+          location: line.range.location + inner.markColumn, length: line.text.length - inner.markColumn)
         let removed = first.length
         return Edit(
           [Change(first, ""), Change(second, "")], selection: NSRange(location: second.location - removed, length: 0))
@@ -203,15 +204,16 @@ public enum MarkdownLists {
       }
       return remove(from: line.range.location - 1)
     }
-    guard let inner = document.contexts(of: index).last else { return nil }
+    guard let inner = document.editContexts(of: index).last else { return nil }
     let spaceEnd = inner.to - inner.spaceAfter.utf16.count + (inner.spaceAfter.isEmpty ? 0 : 1)
     if column > spaceEnd, line.isBlank(from: spaceEnd, to: column) {
       return remove(from: line.range.location + spaceEnd)
     }
-    guard column == spaceEnd, !inner.isItem || inner.line == index || line.isQuoteOrBlank(to: inner.to) else {
+    guard column == spaceEnd, (inner.isItem && inner.line == index) || line.isQuoteOrBlank(to: inner.to) else {
       return nil
     }
-    let start = line.range.location + inner.from
+    // A quote's mark goes, not the indentation before it, which is its item's.
+    let start = line.range.location + (inner.isItem ? inner.from : inner.markColumn)
     if inner.isItem, document.previousSibling(of: inner.line) != nil, !line.isBlank(from: inner.from, to: inner.to) {
       let insert = inner.blank(width: inner.to - inner.from)
       return Edit(
@@ -275,6 +277,7 @@ public enum MarkdownLists {
     static let innerMark = MarkdownLines.Patterns.expression(#"([-+*]|\d{1,9}[.)])(?: +|$)"#)
     static let ordered = MarkdownLines.Patterns.expression(#"^( *)(\d{1,9})([.)])( *)"#)
     static let bullet = MarkdownLines.Patterns.expression(#"^( *)([-+*])( {1,4}\[[ xX]\])?( +)"#)
+    static let box = MarkdownLines.Patterns.expression(#"\[[ xX]\]"#)
     static let trailingQuote = MarkdownLines.Patterns.expression(#">\s*$"#)
     static let emptyMarkup = MarkdownLines.Patterns.expression(
       #"^(\s*)(?:(?:[-+*]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?|>\s?)+$"#)
@@ -404,13 +407,15 @@ public enum MarkdownLists {
       for facts in MarkdownLines.facts(string) {
         let lineText = string.substring(with: facts.range) as NSString
         var previous = 0
-        let quotes = facts.quotes.map { mark in
-          // The spaces before its mark, which a new line inside it writes too (`- a` then `  > b`).
-          let spaceBefore = String(repeating: " ", count: mark.column - previous)
+        let quotes = facts.quotes.enumerated().map { level, mark in
+          // Like an item's, it starts where the spaces before its mark do, which a new line inside it writes too
+          // (`- a` then `  > b`, `>  > b`); only a first quote outside an item writes none.
+          let from = level == 0 && !mark.inItem ? mark.column : previous
           previous = mark.column + (mark.spaced ? 2 : 1)
           return Context(
-            kind: .quote, line: lines.count, from: mark.column, to: previous, spaceBefore: spaceBefore,
-            spaceAfter: mark.spaced ? " " : "", type: ">", number: nil, bulletLength: 1)
+            kind: .quote, line: lines.count, from: from, to: previous,
+            spaceBefore: String(repeating: " ", count: mark.column - from), spaceAfter: mark.spaced ? " " : "",
+            type: ">", number: nil, bulletLength: 1)
         }
         var line = Line(range: facts.range, text: lineText, quotes: quotes, item: nil, base: facts.base, facts: facts)
         // A line of code holds no item, whatever its text looks like.
@@ -432,6 +437,8 @@ public enum MarkdownLists {
         LineMark(
           isQuote: false, from: item.markColumn, to: item.markColumn + item.bulletLength, shownEnd: nil,
           continued: false))
+      // After a task's box the text is the item's paragraph, whatever it starts with.
+      if line.facts.item?.task != nil || item.type.contains("[") { return result }
       var position = item.to
       while true {
         position += line.leadingSpaces(from: position)
@@ -446,6 +453,12 @@ public enum MarkdownLists {
               isQuote: false, from: position, to: position + found.range(at: 1).length, shownEnd: nil,
               continued: false))
           position = NSMaxRange(found.range)
+          if Patterns.box.firstMatch(
+            in: line.text as String, options: .anchored,
+            range: NSRange(location: position, length: line.text.length - position)) != nil
+          {
+            break
+          }
         } else {
           break
         }
@@ -567,20 +580,67 @@ public enum MarkdownLists {
       return result
     }
 
-    /// `contexts(of:)` with the quotes that start the text of the line's own item after it (`- > `), as the desktop's
-    /// `getContext` gives them for a new line there.
+    /// `contexts(of:)` with the quotes and items that start the text of the line's own item after it (`- > `,
+    /// `- > - `), as the desktop's `getContext` gives them for the caret there.
     func innerContexts(of index: Int) -> [Context] {
       var result = contexts(of: index)
-      guard let item = lines[index].item else { return result }
+      let line = lines[index]
+      guard let item = line.item else { return result }
       for mark in marks(of: index).drop(while: { $0.from <= item.markColumn }) {
-        guard mark.isQuote else { break }
-        let spaced = mark.shownEnd == mark.to + 1
-        result.append(
-          Context(
-            kind: .quote, line: index, from: mark.from, to: mark.to + (spaced ? 1 : 0), spaceBefore: "",
-            spaceAfter: spaced ? " " : "", type: ">", number: nil, bulletLength: 1))
+        if mark.isQuote {
+          let spaced = mark.shownEnd == mark.to + 1
+          result.append(
+            Context(
+              kind: .quote, line: index, from: mark.from, to: mark.to + (spaced ? 1 : 0), spaceBefore: "",
+              spaceAfter: spaced ? " " : "", type: ">", number: nil, bulletLength: 1))
+        } else if let nested = nestedItem(at: mark.from, of: index) {
+          result.append(nested)
+        }
       }
       return result
+    }
+
+    /// The contexts the caret on the line at `index` is in for Return and Backspace: on a lazy continuation line,
+    /// those of the paragraph it continues, whose quote it lacks the marks of (`- > a` then `  b`).
+    func editContexts(of index: Int) -> [Context] {
+      let line = lines[index]
+      if line.facts.lazy, let start = line.facts.paragraph { return innerContexts(of: start) }
+      return innerContexts(of: index)
+    }
+
+    /// The item whose bullet or number is at `column` of the line at `index`, starting its item's text.
+    private func nestedItem(at column: Int, of index: Int) -> Context? {
+      let text = lines[index].text
+      let range = NSRange(location: column, length: text.length - column)
+      if let found = Patterns.ordered.firstMatch(in: text as String, options: .anchored, range: range) {
+        var after = text.substring(with: found.range(at: 4))
+        var length = found.range.length
+        if after.count >= 4 {
+          after.removeLast(4)
+          length -= 4
+        }
+        return Context(
+          kind: .ordered, line: index, from: column, to: column + length, spaceBefore: "", spaceAfter: after,
+          type: text.substring(with: found.range(at: 3)), number: Int(text.substring(with: found.range(at: 2))),
+          bulletLength: found.range(at: 2).length + 1)
+      }
+      guard let found = Patterns.bullet.firstMatch(in: text as String, options: .anchored, range: range) else {
+        return nil
+      }
+      var after = text.substring(with: found.range(at: 4))
+      var length = found.range.length
+      if after.count > 4 {
+        after.removeLast(4)
+        length -= 4
+      }
+      var type = text.substring(with: found.range(at: 2))
+      if found.range(at: 3).location != NSNotFound {
+        type += text.substring(with: found.range(at: 3)).replacingOccurrences(of: "x", with: " ")
+          .replacingOccurrences(of: "X", with: " ")
+      }
+      return Context(
+        kind: .bullet, line: index, from: column, to: column + length, spaceBefore: "", spaceAfter: after, type: type,
+        number: nil, bulletLength: 1)
     }
 
     /// The next item of the same list after the item at `index`, its own children and lines passed over.
@@ -658,7 +718,10 @@ public enum MarkdownLists {
       let last = lineIndex(at: NSMaxRange(selection))
       var items: [Int] = []
       for index in first...last {
-        let item = lines[index].item != nil ? index : contexts(of: index).last(where: \.isItem)?.line
+        // A line inside an item behind quote marks of its own (`- a` then `  > b`) is the item's too.
+        let item =
+          lines[index].item != nil
+          ? index : contexts(of: index).last(where: \.isItem)?.line ?? lines[index].facts.items.last
         if let item, !items.contains(item) { items.append(item) }
       }
       return items.filter { item in
@@ -674,6 +737,12 @@ public enum MarkdownLists {
       var position = index + 1
       while position < lines.count {
         let line = lines[position]
+        if line.facts.items.contains(index) {
+          // A line of the item behind quote marks of its own.
+          if !line.isEmpty { end = position }
+          position += 1
+          continue
+        }
         guard line.quotes.count == lines[index].quotes.count else { break }
         if !line.isEmpty {
           guard line.column > mark.markColumn else { break }
@@ -684,15 +753,17 @@ public enum MarkdownLists {
       return index...end
     }
 
-    /// Changes moving each line of the item at `index` by `delta` columns at its indentation (after its quote marks):
-    /// spaces put in, or taken out as far as the line has them. Empty lines are left alone.
+    /// Changes moving each line of the item at `index` by `delta` columns at its indentation (after the quote marks
+    /// its item's line has): spaces put in, or taken out as far as the line has them. Empty lines are left alone.
     func shift(_ index: Int, by delta: Int) -> [Change] {
-      extent(of: index).compactMap { position in
+      let quotes = lines[index].quotes.count
+      return extent(of: index).compactMap { position in
         let line = lines[position]
-        guard !line.isEmpty else { return nil }
-        let at = line.range.location + line.base
+        guard !line.isEmpty, line.quotes.count >= quotes else { return nil }
+        let column = quotes == 0 ? 0 : line.quotes[quotes - 1].to
+        let at = line.range.location + column
         if delta > 0 { return Change(NSRange(location: at, length: 0), String(repeating: " ", count: delta)) }
-        let spaces = min(line.leadingSpaces(from: line.base), -delta)
+        let spaces = min(line.leadingSpaces(from: column), -delta)
         return spaces > 0 ? Change(NSRange(location: at, length: spaces), "") : nil
       }
     }

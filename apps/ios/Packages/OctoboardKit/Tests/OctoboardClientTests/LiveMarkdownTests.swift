@@ -226,7 +226,10 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
   @Test func theCaretMovedBackFromTheLinesTextGoesPastItsMarksToTheLineBefore() {
     let rendering = LiveMarkdown.render("a\n> b", selection: range(4, 0))
     #expect(LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: 3, from: 4) == 1)
-    #expect(LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: 2, from: 4) == 1)
+    // Put further in from the text (a tap on the marks, Home, braille routing), it goes back to the text.
+    #expect(LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: 2, from: 4) == 4)
+    #expect(LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: 2, from: 5) == 4)
+    #expect(LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: 3, from: 5) == 4)
     // Coming in from the line before, it goes on to the text.
     #expect(LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: 2, from: 1) == 4)
     // On the first line there is no line before.
@@ -274,6 +277,54 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
     let later = LiveMarkdown.render("- > a\n  >", selection: range(9, 0))
     #expect(later.hidden == [range(2, 2), range(8, 1)])
     #expect(later.spans.contains(.init(range(6, 3), .quote(depth: 1))))
+    // A lone mark on a line outside the item is no line of the item's quote: it reads as typed.
+    let outside = LiveMarkdown.render("- > a\n>", selection: range(7, 0))
+    #expect(outside.hidden == [range(2, 2)])
+    #expect(outside.leadingMarks == [range(0, 4)])
+  }
+
+  @Test func afterATasksBoxTheTextIsTheItemsParagraph() {
+    for text in ["- [ ] > a", "- [ ] # a", "- [x] ## b"] {
+      let rendering = LiveMarkdown.render(text, selection: nil)
+      #expect(rendering.hidden.isEmpty)
+      #expect(!rendering.spans.contains { if case .quote = $0.style { true } else { false } })
+      #expect(!rendering.spans.contains { if case .heading = $0.style { true } else { false } })
+      #expect(rendering.leadingMarks == [range(0, 6)])
+    }
+  }
+
+  @Test func anItemStartingAQuoteInAnItemsTextIsDrawn() {
+    let rendering = LiveMarkdown.render("- > - a", selection: nil)
+    #expect(rendering.hidden == [range(2, 2)])
+    #expect(rendering.spans.contains(.init(range(4, 1), .listMark(level: 1))))
+    #expect(rendering.leadingMarks == [range(0, 6)])
+  }
+
+  @Test func aQuoteInsideAnItemOfAnItemsQuoteStaysOnTheOuterItemsLaterLines() {
+    let text = "- a\n  > b\n  > - c\n    > d"
+    let rendering = LiveMarkdown.render(text, selection: nil)
+    #expect(rendering.hidden == [range(6, 2), range(12, 2), range(22, 2)])
+    #expect(rendering.spans.contains(.init(range(18, 7), .quote(depth: 1))))
+  }
+
+  @Test func aHeadingOnAnItemsLaterLineMayBeIndentedToItsText() {
+    let rendering = LiveMarkdown.render("- a\n    # b", selection: nil)
+    #expect(rendering.hidden == [range(8, 2)])
+    #expect(rendering.spans.contains(.init(range(8, 3), .heading(1))))
+  }
+
+  @Test(arguments: ["> - a\nTitle\n---", "> b\nc\n---", "- a\n> q\nTitle\n---", "- a\n  > q\nTitle\n---"])
+  func aLazyLineTakesNoUnderlineSoTheDashesAreARule(text: String) {
+    let rendering = LiveMarkdown.render(text, selection: nil)
+    let dashes = (text as NSString).range(of: "---")
+    #expect(rendering.spans.contains(.init(dashes, .rule)))
+    #expect(!rendering.spans.contains { if case .heading = $0.style { true } else { false } })
+  }
+
+  @Test func aLazyLineInsideAQuoteKeepsItsLineCountsSoItsOwnUnderlineIsARule() {
+    let text = "> - a\n>> b\n> Title\n> ---"
+    let rendering = LiveMarkdown.render(text, selection: nil)
+    #expect(rendering.spans.contains(.init(range(21, 3), .rule)))
   }
 }
 
@@ -503,6 +554,11 @@ private func shiftTabbed(_ input: String) -> String? {
     ("- > a\n  >|", "- > a\n  |"),
     ("1. a\n    > |b", "1. a\n    |b"),
     ("- a\n  > b\n  > |c", "- a\n  > b|c"),
+    ("- > a\n> |b", "- > a\n|b"),
+    ("> - a\n>   > |b", "> - a\n>   |b"),
+    ("- > - |a", "- > |a"),
+    ("- > - |", "|"),
+    ("- a\n  > b\n  > - c\n    > |d", "- a\n  > b\n  > - c|d"),
   ])
   func aBackspaceInAQuoteInsideAnItemGoesAsOnTheDesktop(input: String, result: String) {
     #expect(backspaced(input) == result)
@@ -513,9 +569,30 @@ private func shiftTabbed(_ input: String) -> String? {
     ("- > a\n  > b|", "- > a\n  > b\n  > |"),
     ("1. a\n    > b|", "1. a\n    > b\n    > |"),
     ("- > # a|", "- > # a\n  > |"),
+    ("> - a\n>   > b|", "> - a\n>   > b\n>   > |"),
+    ("> - a\n>   > |", "> - a\n>   >\n>   > |"),
+    ("- > - a|", "- > - a\n  > - |"),
+    ("- > - |", "- > |"),
+    ("- a\n  > b\n  > - c\n    > d|", "- a\n  > b\n  > - c\n    > d\n  >   |"),
+    ("- > a\n  b|", "- > a\n  b\n  > |"),
   ])
   func aNewLineInAQuoteInsideAnItemKeepsItsIndentation(input: String, result: String) {
     #expect(returned(input) == result)
+  }
+
+  @Test func afterATasksBoxNothingIsReadAsAQuoteOrAHeading() {
+    #expect(backspaced("- [ ] # |a") == nil)
+    #expect(backspaced("- [ ] >|") == "|")
+    #expect(returned("- [ ] > a|") == "- [ ] > a\n- [ ] |")
+  }
+
+  @Test func aLazyLineIsInTheQuoteItContinues() {
+    #expect(backspaced("- > a\n  |b") == nil)
+  }
+
+  @Test func tabOnAQuoteLineInsideAnItemMovesTheItem() {
+    #expect(tabbed("- a\n- b\n  > c|") == "- a\n  - b\n    > c|")
+    #expect(shiftTabbed("- a\n  - b\n    > c|") == "- a\n- b\n  > c|")
   }
 
   @Test func aBackspaceDeletingOneCharacterOfSeveralUnitsTakesTheRulesAsOne() {

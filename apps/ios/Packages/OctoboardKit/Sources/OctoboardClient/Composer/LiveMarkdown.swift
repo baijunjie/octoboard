@@ -92,7 +92,7 @@ public enum LiveMarkdown {
       block = nil
     }
 
-    func hide(_ quotes: ArraySlice<Lines.QuoteMark>, on line: Lines.LineFacts) {
+    func hide(_ quotes: some Sequence<Lines.QuoteMark>, on line: Lines.LineFacts) {
       for mark in quotes {
         if let end = mark.end {
           always.append(NSRange(location: line.location(of: mark.column), length: end - mark.column))
@@ -108,7 +108,7 @@ public enum LiveMarkdown {
         Span(NSRange(location: start, length: NSMaxRange(line.range) - start), .heading(heading.level)))
       var content = NSRange(location: line.location(of: heading.end), length: line.range.length - heading.end)
       always.append(NSRange(location: line.location(of: heading.column), length: heading.end - heading.column))
-      if let closing = Lines.Patterns.closingHashes.firstMatch(in: text, range: content) {
+      if let closing = LinePatterns.closingHashes.firstMatch(in: text, range: content) {
         marks.append(Mark(range: closing.range(at: 1), scope: line.range))
         content.length = closing.range.location - content.location
       }
@@ -146,6 +146,13 @@ public enum LiveMarkdown {
       let body = line.body
       let rest = string.substring(with: body)
       let blank = rest.trimmingCharacters(in: .whitespaces).isEmpty
+      if line.lazy {
+        // It continues the paragraph above in its quote, which keeps its list, and a setext underline under it at
+        // its own fewer quotes is no underline of that paragraph.
+        if let above = previousParagraph { previousParagraph = (body, above.quotes) }
+        inline(string, body, &rendering, &marks)
+        continue
+      }
       let paragraph = previousParagraph.flatMap { $0.quotes == line.quotes.count ? $0.range : nil }
       previousParagraph = nil
       if list != nil && list != line.quotes.count { list = nil }
@@ -164,7 +171,7 @@ public enum LiveMarkdown {
           previousParagraph = (paragraph, line.quotes.count)
           continue
         }
-        if onCaretLine, caret == NSMaxRange(line.range), Lines.match(Lines.Patterns.typingDash, rest) != nil {
+        if onCaretLine, caret == NSMaxRange(line.range), Lines.match(LinePatterns.typingDash, rest) != nil {
           continue
         }
         if let level = Lines.setextLevel(rest) {
@@ -174,7 +181,7 @@ public enum LiveMarkdown {
           continue
         }
         // An empty item cannot interrupt a paragraph: the line continues it.
-        if Lines.match(Lines.Patterns.emptyItem, rest) != nil {
+        if Lines.match(LinePatterns.emptyItem, rest) != nil {
           inline(string, body, &rendering, &marks)
           previousParagraph = (body, line.quotes.count)
           continue
@@ -191,15 +198,28 @@ public enum LiveMarkdown {
         }
         leadingEnd = line.base + item.drawnLength
         var start = line.base + item.markLength
-        // A quote, or a heading, starting the item's text is drawn as one, its marks hidden as at a line's start.
-        let inner = line.drawnInnerQuotes
-        hide(line.innerQuotes.prefix(inner), on: line)
-        depth += inner
-        if inner > 0, let end = line.innerQuotes[inner - 1].end {
-          leadingEnd = end
-          start = end
+        // A quote, a nested item or a heading starting the item's text is drawn as one, its marks hidden or drawn as
+        // at a line's start; a quote mark that reads as typed leaves the rest as typed.
+        marks: for mark in line.inner {
+          switch mark {
+          case .quote(let quote):
+            guard let end = quote.end else { break marks }
+            hide([quote], on: line)
+            depth += 1
+            leadingEnd = end
+            start = end
+          case .item(let column, let nested):
+            let at = line.location(of: column)
+            rendering.spans.append(
+              Span(NSRange(location: at + nested.indent, length: nested.bulletLength), .listMark(level: level + 1)))
+            if let done = nested.task, let box = nested.taskOffset {
+              rendering.spans.append(Span(NSRange(location: at + box, length: 3), .task(done: done)))
+            }
+            leadingEnd = column + nested.drawnLength
+            start = column + nested.markLength
+          }
         }
-        if inner < line.innerQuotes.count { continue }
+        if line.innerQuotes.contains(where: { $0.end == nil }) { continue }
         if let heading = line.heading {
           leadingEnd = heading.end
           draw(heading, on: line)
@@ -231,15 +251,15 @@ public enum LiveMarkdown {
   }
 
   /// Where the caret goes from `caret`, put inside a line's leading marks, which show no text to be in: back to the
-  /// end of the line before where it came from the start of the line's text in the same text (an arrow, VoiceOver's
-  /// character navigation, a braille display's cursor routing or the keyboard's trackpad moving it back a unit), so it
-  /// can be moved back past them as past any line's start; to the start of the line's text otherwise (a tap, a line up
-  /// or down), and on the first line. Nil where it stays.
+  /// end of the line before where it stepped back one unit from the start of the line's text in the same text (an
+  /// arrow, VoiceOver's character navigation), so it can be moved back past them as past any line's start; to the
+  /// start of the line's text otherwise (a tap on the marks, Home, a braille display's cursor routing, a line up or
+  /// down), and on the first line. Nil where it stays.
   public static func caretOutsideLeadingMarks(_ rendering: Rendering, caret: Int, from previous: Int?) -> Int? {
     guard let span = rendering.leadingMarks.first(where: { $0.location <= caret && caret < NSMaxRange($0) }) else {
       return nil
     }
-    if previous == NSMaxRange(span), span.location > 0 { return span.location - 1 }
+    if previous == NSMaxRange(span), caret == NSMaxRange(span) - 1, span.location > 0 { return span.location - 1 }
     return NSMaxRange(span)
   }
 
@@ -253,7 +273,7 @@ public enum LiveMarkdown {
 
   /// An empty list item's mark and its one space with nothing after them (`- `, `1. `): the bullet's range in `rest`.
   private static func pendingItem(_ rest: String) -> NSRange? {
-    MarkdownLines.match(MarkdownLines.Patterns.emptyItem, rest)?.range(at: 2)
+    MarkdownLines.match(LinePatterns.emptyItem, rest)?.range(at: 2)
   }
 
   /// The inline elements of `range`: code spans first, whose content nothing else styles, then escapes, images (left as
@@ -301,6 +321,16 @@ public enum LiveMarkdown {
     delimited(InlinePatterns.strike, 2, .strike)
     delimited(InlinePatterns.starEmphasis, 1, .emphasis)
     delimited(InlinePatterns.underscoreEmphasis, 1, .emphasis)
+  }
+
+  /// The expressions only the rendering reads lines with, compiled once.
+  enum LinePatterns {
+    /// A heading's closing `#`s, after a space or as its whole text, and the spaces after them.
+    static let closingHashes = MarkdownLines.Patterns.expression(#"(?:^|[ \t]+)(#+)[ \t]*$"#)
+    /// A list item's mark and its one space with nothing after them.
+    static let emptyItem = MarkdownLines.Patterns.expression(#"^([ \t]*)([-+*]|\d{1,9}[.)]) $"#)
+    /// A lone `-`, the start of a bullet more often than a heading's underline.
+    static let typingDash = MarkdownLines.Patterns.expression(#"^[ \t]*-$"#)
   }
 
   /// The expressions inline elements are read with, compiled once.

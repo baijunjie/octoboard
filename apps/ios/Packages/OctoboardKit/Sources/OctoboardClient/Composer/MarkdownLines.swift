@@ -16,6 +16,9 @@ enum MarkdownLines {
     var end: Int?
     /// Whether its quote started on an earlier line.
     var continued: Bool
+    /// Whether it is inside a list item: indented to an item's text on a later line of it (`- a` then `  > b`), after
+    /// such a mark, or starting an item's text.
+    var inItem = false
 
     /// Whether the space after it is typed.
     var spaced: Bool { end == column + 2 }
@@ -27,6 +30,13 @@ enum MarkdownLines {
     var column: Int
     var end: Int
     var level: Int
+  }
+
+  /// A mark starting a list item's text after the item's own: a quote's, or a nested item's (`- > - a`), its offsets
+  /// from `column`.
+  enum Inner: Equatable {
+    case quote(QuoteMark)
+    case item(column: Int, ListItem)
   }
 
   /// What a line is as the quotes, list items and fenced code blocks around it read it.
@@ -45,16 +55,27 @@ enum MarkdownLines {
     /// The list item whose mark starts the rest of the line, its offsets from `base`, as its line alone reads it: an
     /// empty one may yet be a paragraph's text (`LiveMarkdown`, `MarkdownLists` judge that from the lines around it).
     var item: ListItem?
-    /// The quote marks that start the item's text (`- > a`); none for an empty item.
-    var innerQuotes: [QuoteMark] = []
-    /// The heading that starts the line's text after its marks (`# a`, `> # a`, `- # a`, `- > # a`).
+    /// The marks that start the item's text, in order, up to one that reads as typed (`- > a`, `- > - a`); none
+    /// for an empty item, or after a task's box, whose text is the item's paragraph whatever it starts with.
+    var inner: [Inner] = []
+    /// The heading that starts the line's text after its marks (`# a`, `> # a`, `- # a`, `- > # a`, and on an item's
+    /// later line indented to its text, `- a` then `    # b`).
     var heading: Heading?
+    /// Whether it continues the paragraph of a quote it has fewer marks of (a lazy continuation line), and the line
+    /// that paragraph starts on.
+    var lazy = false
+    var paragraph: Int?
+    /// The lines of the list items it is inside, outermost first, its own item not among them: by its indentation
+    /// after the quote marks before each item's (`- a` then `  b`, `  > c`).
+    var items: [Int] = []
 
     /// The quotes the line is drawn in: those before the first mark that reads as typed.
     var drawnQuotes: Int { quotes.firstIndex { $0.end == nil } ?? quotes.count }
 
-    /// The quotes starting the item's text that are drawn.
-    var drawnInnerQuotes: Int { innerQuotes.firstIndex { $0.end == nil } ?? innerQuotes.count }
+    /// The quotes starting the item's text.
+    var innerQuotes: [QuoteMark] {
+      inner.compactMap { if case .quote(let mark) = $0 { mark } else { nil } }
+    }
 
     /// What follows its quote marks.
     var body: NSRange { NSRange(location: range.location + base, length: range.length - base) }
@@ -65,63 +86,91 @@ enum MarkdownLines {
   /// The lines of `string`, each with its marks and the fenced code block it is in. A quote stays open from line to
   /// line while each has its mark, and past a line of text without it that continues a paragraph of the quote (a lazy
   /// continuation line); a blank line, a line starting another block, or the end of a fenced block's quote ends it. A
-  /// later line of a list item indented to its text may start with a quote of its own (`- a` then `  > b`), its mark
-  /// further in than a quote's three spaces.
+  /// quote inside a list item stays open only on the item's lines, a lazy one included. A later line of a list item
+  /// indented to its text may start with a quote or a heading of its own (`- a` then `  > b`), its mark further in
+  /// than three spaces.
   static func facts(_ string: NSString) -> [LineFacts] {
     var result: [LineFacts] = []
-    // The quotes open after the line before, and whether that line's text is a paragraph a line can continue lazily.
-    var open = 0
+    // The quotes open after the line before, each whether it is inside a list item; whether that line's text is a
+    // paragraph a line can continue lazily, and the line the paragraph starts on.
+    var open: [Bool] = []
     var lazy = false
+    var paragraph: Int?
     var fence: (line: Int, marker: String, quotes: Int)?
-    // The list item the lines are in: how many quote marks come before its mark, and its text's offset after them.
-    var list: (quotes: Int, offset: Int)?
+    // The list items the lines are in, outermost first.
+    var lists: [List] = []
     for range in lineRanges(string) {
       let index = result.count
       let text = string.substring(with: range) as NSString
-      var (columns, base) = quoteMarks(text, from: 0, limit: fence?.quotes, list: list)
-      if let current = fence, columns.count < current.quotes {
+      var read = quoteMarks(text, from: 0, limit: fence?.quotes, lists: lists)
+      if let current = fence, read.columns.count < current.quotes {
         // The quote the block is in has ended, and the block with it.
         fence = nil
-        (columns, base) = quoteMarks(text, from: 0, limit: nil, list: list)
+        read = quoteMarks(text, from: 0, limit: nil, lists: lists)
       }
+      let base = read.base
       let rest = text.substring(from: base)
-      let quotes = columns.enumerated().map { level, column in
-        QuoteMark(
-          column: column, end: quoteMarkEnd(text, column: column, continued: level < open), continued: level < open)
+      let quotes = read.columns.enumerated().map { level, column in
+        let continued = level < open.count && (!open[level] || read.inItem[level])
+        return QuoteMark(
+          column: column, end: quoteMarkEnd(text, column: column, continued: continued), continued: continued,
+          inItem: read.inItem[level])
       }
       var line = LineFacts(range: range, quotes: quotes, base: base, fence: nil)
       let blank = rest.trimmingCharacters(in: .whitespaces).isEmpty
+      let before = lists
+      if !blank {
+        while let last = lists.last, !inside(last, text, lists.dropLast()) { lists.removeLast() }
+      }
+      line.items = lists.map(\.line)
       if let current = fence {
         line.fence = current.line
         if isFence(rest, closing: current.marker) {
           line.closesFence = true
           fence = nil
         }
-        open = columns.count
+        open = quotes.map(\.inItem)
         lazy = false
-      } else if line.drawnQuotes == columns.count, let marker = fenceMarker(rest) {
+      } else if line.drawnQuotes == quotes.count, let marker = fenceMarker(rest) {
         line.fence = index
-        fence = (index, marker, columns.count)
-        open = columns.count
+        fence = (index, marker, quotes.count)
+        open = quotes.map(\.inItem)
         lazy = false
       } else {
-        readText(of: &line, text)
-        let marks = columns.count + line.innerQuotes.count
+        let indent = lists.last.flatMap { $0.quotes == quotes.count ? $0.offset : nil } ?? 0
+        readText(of: &line, text, indent: indent)
+        let marks = quotes.map(\.inItem) + line.innerQuotes.map { _ in true }
         if blank {
           open = marks
           lazy = false
-        } else if marks < open, lazy, startsParagraph(rest) == true {
-          // A lazy continuation line: the quotes stay open.
+        } else if marks.count < open.count || lists.count < before.count, lazy, startsParagraph(rest) == true,
+          quotes.allSatisfy(\.continued)
+        {
+          // A lazy continuation line, short of a quote's mark or an item's indentation and opening no quote of its
+          // own: the quotes and items stay open.
+          line.lazy = true
+          line.paragraph = paragraph
+          lists = before
+          line.items = lists.map(\.line)
         } else {
           open = marks
           lazy = startsParagraph(rest) != nil
+          paragraph = index
         }
-      }
-      if !blank {
-        if let item = line.item, line.fence == nil {
-          list = (columns.count, item.contentOffset)
-        } else if let current = list, !inside(current, text) {
-          list = nil
+        if !blank, let item = line.item {
+          lists.append(List(quotes: quotes.count, offset: item.contentOffset, line: index))
+          // A nested item's later lines are indented to its text after the quote marks before it.
+          var quotes = quotes.count
+          var after = base
+          for mark in line.inner {
+            switch mark {
+            case .quote(let quote):
+              quotes += 1
+              after = quote.end ?? quote.column + 1
+            case .item(let column, let inner):
+              lists.append(List(quotes: quotes, offset: column - after + inner.contentOffset, line: index))
+            }
+          }
         }
       }
       result.append(line)
@@ -129,22 +178,41 @@ enum MarkdownLines {
     return result
   }
 
-  /// Reads what starts the line's text after its quote marks: a list item's mark, the quotes starting the item's text,
-  /// and a heading's opening `#`s.
-  private static func readText(of line: inout LineFacts, _ text: NSString) {
+  /// A list item lines can be inside: how many quote marks come before its mark, its text's offset after them, and
+  /// its line.
+  private struct List {
+    var quotes: Int
+    var offset: Int
+    var line: Int
+  }
+
+  /// Reads what starts the line's text after its quote marks: a list item's mark, the quotes and items starting the
+  /// item's text, and a heading's opening `#`s, which on a line inside an item (`indent` its text's offset) may come
+  /// that far further in.
+  private static func readText(of line: inout LineFacts, _ text: NSString, indent: Int) {
     guard line.drawnQuotes == line.quotes.count else { return }
     var start = line.base
-    if let item = listItem(text.substring(from: line.base)) {
+    if let item = listItem(text.substring(from: start)) {
       line.item = item
-      start = line.base + item.markLength
-      if start < text.length {
-        let (columns, after) = quoteMarks(text, from: start, limit: nil, list: nil)
-        line.innerQuotes = columns.map { column in
-          QuoteMark(column: column, end: quoteMarkEnd(text, column: column, continued: false), continued: false)
+      start += item.markLength
+      // After a task's box the text is the item's paragraph, whatever it starts with.
+      guard item.task == nil else { return }
+      while start < text.length {
+        let (columns, after, _) = quoteMarks(text, from: start, limit: nil, lists: [])
+        let quotes = columns.map { column in
+          QuoteMark(
+            column: column, end: quoteMarkEnd(text, column: column, continued: false), continued: false, inItem: true)
         }
+        line.inner += quotes.map { .quote($0) }
+        if quotes.contains(where: { $0.end == nil }) { return }
         if !columns.isEmpty { start = after }
-        guard line.drawnInnerQuotes == line.innerQuotes.count else { return }
+        guard let nested = listItem(text.substring(from: start)) else { break }
+        line.inner.append(.item(column: start, nested))
+        start += nested.markLength
+        if nested.task != nil { return }
       }
+    } else if indent > 0, (text.substring(from: start) as String).prefix(while: { $0 == " " }).count >= indent {
+      start += indent
     }
     let rest = text.substring(from: start)
     if let found = match(Patterns.heading, rest) {
@@ -153,34 +221,39 @@ enum MarkdownLines {
     }
   }
 
-  /// Whether `text` is still a line of the list item `list` names: indented to the item's text after its quote marks.
-  private static func inside(_ list: (quotes: Int, offset: Int), _ text: NSString) -> Bool {
-    let (columns, base) = quoteMarks(text, from: 0, limit: list.quotes, list: nil)
-    guard columns.count == list.quotes else { return false }
+  /// Whether `text` is still a line of the list item `list`: indented to the item's text after its quote marks
+  /// (`outer` the items it is inside).
+  private static func inside(_ list: List, _ text: NSString, _ outer: ArraySlice<List>) -> Bool {
+    let read = quoteMarks(text, from: 0, limit: list.quotes, lists: Array(outer))
+    guard read.columns.count == list.quotes else { return false }
     var spaces = 0
-    while base + spaces < text.length, text.character(at: base + spaces) == 0x20 { spaces += 1 }
+    while read.base + spaces < text.length, text.character(at: read.base + spaces) == 0x20 { spaces += 1 }
     return spaces >= list.offset
   }
 
   /// A line's quote marks from `start`, at most `limit` of them: the columns of their `>`s, each after at most three
-  /// spaces (or, where `list` has as many quote marks before its item as are read, after the item's indentation and at
-  /// most three more), and the column after the last and the one space it takes after it.
+  /// spaces (or, inside an item of `lists` with as many quote marks before it as are read, after the item's
+  /// indentation and at most three more), the column after the last and the one space it takes after it, and whether
+  /// each is inside an item.
   private static func quoteMarks(
-    _ text: NSString, from start: Int, limit: Int?, list: (quotes: Int, offset: Int)?
-  ) -> (columns: [Int], base: Int) {
+    _ text: NSString, from start: Int, limit: Int?, lists: [List]
+  ) -> (columns: [Int], base: Int, inItem: [Bool]) {
     var columns: [Int] = []
+    var inItem: [Bool] = []
     var position = start
     while limit.map({ columns.count < $0 }) ?? true {
       var spaces = 0
       while position + spaces < text.length, text.character(at: position + spaces) == 0x20 { spaces += 1 }
-      let inItem = list.map { columns.count == $0.quotes && spaces >= $0.offset && spaces <= $0.offset + 3 } ?? false
+      let level = columns.count
+      let indented = lists.contains { $0.quotes == level && spaces >= $0.offset && spaces <= $0.offset + 3 }
       let at = position + spaces
-      guard spaces <= 3 || inItem, at < text.length, text.character(at: at) == 0x3E else { break }
+      guard spaces <= 3 || indented, at < text.length, text.character(at: at) == 0x3E else { break }
       columns.append(at)
+      inItem.append(indented || (inItem.last ?? false))
       position = at + 1
       if position < text.length, text.character(at: position) == 0x20 { position += 1 }
     }
-    return (columns, position)
+    return (columns, position, inItem)
   }
 
   /// Where the quote mark at `column` stops showing (`QuoteMark.end`): after the space typed after it, at its end
@@ -224,12 +297,6 @@ enum MarkdownLines {
   enum Patterns {
     /// An ATX heading's opening `#`s with the space after them, which makes the heading.
     static let heading = expression(#"^ {0,3}(#{1,6}) "#)
-    /// A heading's closing `#`s, after a space or as its whole text, and the spaces after them.
-    static let closingHashes = expression(#"(?:^|[ \t]+)(#+)[ \t]*$"#)
-    /// A list item's mark and its one space with nothing after them.
-    static let emptyItem = expression(#"^([ \t]*)([-+*]|\d{1,9}[.)]) $"#)
-    /// A lone `-`, the start of a bullet more often than a heading's underline.
-    static let typingDash = expression(#"^[ \t]*-$"#)
     static let fence = expression(#"^ {0,3}(`{3,}|~{3,})"#)
     static let setext1 = expression(#"^ {0,3}=+[ \t]*$"#)
     static let setext2 = expression(#"^ {0,3}-+[ \t]*$"#)
