@@ -184,7 +184,8 @@ export function keyConstants(base, english, providerReferences, codes = {}, reco
  * of its own (`daemon.<code>.alertTitle`); `detailLabel`, whether its `detail` is text the user wrote, handed back under
  * the label `daemon.<code>.detailLabel`; and what the desktop's `classifyError` reads of a code: `recovery`, the remedy
  * its alert gives (`error.recovery.<recovery>`, or a provider's `provider.<id>.<code>.remedy`), `causeOnly`, whether it
- * states only its cause, with no remedy, and `acknowledgedNotice`, whether it is a notice to acknowledge, no failure. */
+ * states only its cause, with no remedy, `acknowledgedNotice`, whether it is a notice to acknowledge, no failure, and
+ * `hostPathGone`, whether it says a file or folder is gone (`hostPathRecovery`). */
 export function daemonCodes(codes, causesSource = "") {
   const records = {};
   for (const [code, record] of Object.entries(codes).sort(([a], [b]) => a.localeCompare(b))) {
@@ -209,6 +210,7 @@ export function daemonCodes(codes, causesSource = "") {
     if (record.recovery) entry.recovery = record.recovery;
     if (record.causeOnly) entry.causeOnly = true;
     if (record.acknowledgedNotice) entry.acknowledgedNotice = true;
+    if (record.hostPathGone) entry.hostPathGone = true;
     if (Object.keys(entry).length > 0) records[code] = entry;
   }
   return `${JSON.stringify(records, null, 2)}\n`;

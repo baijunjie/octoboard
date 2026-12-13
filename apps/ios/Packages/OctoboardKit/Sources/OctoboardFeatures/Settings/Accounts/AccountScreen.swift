@@ -258,8 +258,9 @@ struct AccountScreen: View {
     Task {
       _ = await client.performAndWait(
         AccountRequests.setDisabled(agent: agent, account: account, disable),
-        failureTitle: l.shared(disable ? "settings.accounts.disableFailedTitle" : "settings.accounts.enableFailedTitle")
-      )
+        failureTitle: l.shared(
+          disable ? "settings.accounts.disableFailedTitle" : "settings.accounts.enableFailedTitle"),
+        recovery: l.appDataRecovery)
       disabling = false
     }
   }
@@ -268,6 +269,6 @@ struct AccountScreen: View {
     guard let next = AccountRequests.moved(order, account, by: step) else { return }
     client.perform(
       AccountRequests.reorderAccounts(agent: agent, next),
-      failureTitle: l.shared("settings.accounts.reorderAccountsFailedTitle"))
+      failureTitle: l.shared("settings.accounts.reorderAccountsFailedTitle"), recovery: l.appDataRecovery)
   }
 }

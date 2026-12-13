@@ -29,7 +29,7 @@ public final class AppModel {
     }
     connected.queueChangeFailedTitle = { client in Localizer.of(client).shared("queue.changeFailedTitle") }
     connected.errors.recoveryOf = { [weak connected] failure in
-      connected?.localizer(for: failure).classification(failure.error).recovery
+      connected?.localizer(for: failure).classification(failure.error, recovery: failure.recovery).recovery
     }
     devices = connected
     saved = SavedDevices(connected: connected, appName: info.name)
@@ -145,16 +145,23 @@ struct ErrorAlert: ViewModifier {
       presenting: current
     ) { _ in
       // The control the desktop's alert offers for the failure's remedy: Settings at Agent accounts, with the Add agent
-      // dialog in front for an agent that is not added, or the page Git is downloaded from.
+      // dialog in front for an agent that is not added, Change model for the session it is about, or the page Git is
+      // downloaded from.
       if let remedy = errors.currentRemedy {
         Button {
-          if remedy == .downloadGit { openURL(GitRetry.downloadURL) } else { errors.performCurrentRemedy() }
+          switch remedy {
+          case .link(let link): openURL(link.url)
+          case .device: errors.performCurrentRemedy()
+          }
         } label: {
           Text(verbatim: l.shared(Self.remedyLabelKey(remedy)))
         }
       }
       // An unexpected failure is reported from here, as the desktop's alert offers it.
-      if let error = current?.error, let url = l.issueReportURL(error, info: info) {
+      if let current,
+        let url = l.issueReportURL(
+          current.error, info: info, device: device(of: current), recovery: current.recovery)
+      {
         Button {
           openURL(url)
         } label: {
@@ -186,15 +193,20 @@ struct ErrorAlert: ViewModifier {
   /// The shared key of the label of a remedy's button, as the desktop's `recoveryAction` labels it.
   static func remedyLabelKey(_ remedy: ErrorRemedy) -> String {
     switch remedy {
-    case .manageAccounts: "sidebar.session.manageAccounts"
-    case .addAgent: "agents.addAction"
-    case .downloadGit: "error.recovery.installGit.action"
+    case .device(.settings(let request)): request.addAgent ? "agents.addAction" : "sidebar.session.manageAccounts"
+    case .device(.sessionModel): "sidebar.session.changeModel"
+    case .link(.downloadGit): "error.recovery.installGit.action"
     }
+  }
+
+  /// The device a failure came from, for the session it names and what its Issue report says of the device.
+  private func device(of failure: PresentedError) -> DeviceClient? {
+    failure.deviceID.flatMap { id in devices.devices.first { $0.id == id } }
   }
 
   /// The device's store a failure came from, for the session it names.
   private func store(of failure: PresentedError) -> DeviceStore? {
-    failure.deviceID.flatMap { id in devices.devices.first { $0.id == id } }?.store
+    device(of: failure)?.store
   }
 
   /// The alert's text: the session the failure is about and where it is (as the desktop's alert names it first), the
@@ -214,7 +226,8 @@ struct ErrorAlert: ViewModifier {
       let labelled = Localizer.daemonCodes[failure.error.code]?.detailLabel == true
       after.append(labelled ? l.shared(key) + "\n" + content : content)
     }
-    lines.append(l.alertText(failure.error, issueURL: issueURL, signInHint: hint, adding: after))
+    lines.append(
+      l.alertText(failure.error, issueURL: issueURL, signInHint: hint, recovery: failure.recovery, adding: after))
     return lines.joined(separator: "\n\n")
   }
 

@@ -36,13 +36,17 @@ public struct DaemonCodeRecord: Decodable, Equatable, Sendable {
   public var causeOnly: Bool
   /// Whether a session notice of the code is no failure but a notice to acknowledge (`acknowledgedNotice`).
   public var acknowledgedNotice: Bool
+  /// Whether the code says a file or folder is gone, which an action on the project's files finds again there
+  /// (`hostPathGone`, read by `ErrorClassifier.hostPathRecovery`).
+  public var hostPathGone: Bool
 
   public init(
     variant: DaemonVariantRule? = nil, defaultAccountParams: [String] = [], nested: Bool = false,
     failureAndRemedy: Bool = false, recoveryLine: Bool = false, summaryForDetail: Bool = false,
     detailBlock: Bool = false,
     recordIds: [String] = [], failureNotice: Bool = false, alertTitle: Bool = false, detailLabel: Bool = false,
-    recovery: String? = nil, causeOnly: Bool = false, acknowledgedNotice: Bool = false
+    recovery: String? = nil, causeOnly: Bool = false, acknowledgedNotice: Bool = false,
+    hostPathGone: Bool = false
   ) {
     self.variant = variant
     self.defaultAccountParams = defaultAccountParams
@@ -58,11 +62,12 @@ public struct DaemonCodeRecord: Decodable, Equatable, Sendable {
     self.recovery = recovery
     self.causeOnly = causeOnly
     self.acknowledgedNotice = acknowledgedNotice
+    self.hostPathGone = hostPathGone
   }
 
   enum CodingKeys: String, CodingKey {
     case variant, defaultAccountParams, nested, failureAndRemedy, recoveryLine, summaryForDetail, recordIds
-    case failureNotice, alertTitle, detailLabel, detailBlock, recovery, causeOnly, acknowledgedNotice
+    case failureNotice, alertTitle, detailLabel, detailBlock, recovery, causeOnly, acknowledgedNotice, hostPathGone
   }
 
   /// What the generator read of each daemon code from the desktop's `codes.ts`, as the app's bundle holds it
@@ -91,6 +96,7 @@ public struct DaemonCodeRecord: Decodable, Equatable, Sendable {
     recovery = try container.decodeIfPresent(String.self, forKey: .recovery)
     causeOnly = try container.decodeIfPresent(Bool.self, forKey: .causeOnly) ?? false
     acknowledgedNotice = try container.decodeIfPresent(Bool.self, forKey: .acknowledgedNotice) ?? false
+    hostPathGone = try container.decodeIfPresent(Bool.self, forKey: .hostPathGone) ?? false
   }
 }
 
@@ -171,8 +177,32 @@ public enum DaemonWording {
   /// catalogs were written in, as the desktop's.
   public static let defaultOS = "macos"
 
-  /// The keys to try for `error`, in order: the variant `record`'s rule chooses for its params on a host running `os`
-  /// (`daemon.<code>.<variant>`), then the code's own message, then its summary. A provider's own code
+  /// The code a failure of `code` is worded under (the desktop's `messageCode` in `errors/daemonMessage.ts`):
+  /// `<code>.<variant>` where `record`'s rule chooses a variant for `params` on a host running `os`, with the desktop's
+  /// own cases on top: a project folder that could not be trashed and is offered for the trash again
+  /// (`project_directory_shared`, and `project_directory_trash_failed`'s `unanswered` and `unreadable` variants) is
+  /// worded under `.retryTrash`, and a shell-environment timeout carrying its shell, command and timeout under
+  /// `.refused`, since a launch no longer waits on the snapshot and what the timeout refuses is the request that needed
+  /// it.
+  public static func messageCode(
+    _ code: String, params: [String: String], record: DaemonCodeRecord?, os: String = defaultOS
+  ) -> String {
+    let variant = record?.variant?.variant(for: params, os: os)
+    let message = variant.map { "\(code).\($0)" } ?? code
+    if code == "project_directory_shared"
+      || (code == "project_directory_trash_failed" && (variant == "unanswered" || variant == "unreadable"))
+    {
+      return "\(message).retryTrash"
+    }
+    if code == shellTimeoutCode, ["shell", "command", "timeout"].allSatisfy({ params[$0]?.isEmpty == false }) {
+      return "\(code).refused"
+    }
+    return message
+  }
+
+  /// The keys to try for `error`, in order: the code it is worded under (`messageCode`: the variant `record`'s rule
+  /// chooses for its params on a host running `os`, `daemon.<code>.<variant>`), then the code's own message, then its
+  /// summary. A provider's own code
   /// (`provider.<id>.<code>`) is its own key. With `summaryFirst`, for a screen that shows what the full message would
   /// add apart (the system's text, a remedy line), a message's summary comes before the message itself, as the
   /// desktop's `richMessageCode` words such a failure; a variant, more precise, still comes before the code's own.
@@ -180,7 +210,8 @@ public enum DaemonWording {
     _ error: DaemonError, record: DaemonCodeRecord?, os: String = defaultOS, summaryFirst: Bool = false
   ) -> [String] {
     let base = error.code.hasPrefix("provider.") ? error.code : "daemon.\(error.code)"
-    let variant = record?.variant?.variant(for: error.params, os: os).map { "\(base).\($0)" }
+    let worded = messageCode(error.code, params: error.params, record: record, os: os)
+    let variant = worded == error.code ? nil : base + worded.dropFirst(error.code.count)
     guard summaryFirst else { return [variant, base, "\(base).summary"].compactMap { $0 } }
     guard let variant else { return ["\(base).summary", base] }
     return ["\(variant).summary", variant, "\(base).summary", base]
@@ -248,20 +279,33 @@ public enum DaemonWording {
     return hasUnwordedTrustReason(error, has: has) ? error.params["reason"] : nil
   }
 
-  /// The failure a nesting code's `reason_code` names, with its own params (`nestedFailureParams`): the params that
-  /// arrive beside it, except that where the failure nests one in turn (`inner_reason_code`), its own `reason` and
-  /// `reason_code` are the inner one's, for it to word in turn. Nil where the code nests nothing or names no other
-  /// failure.
+  /// The failure a nesting code's `reason_code` names, as a failure of its own (the desktop's `nestedFailure` in
+  /// `errors/errorRecovery.ts`): its `reason` as the message and its own params (`nestedFailureParams`). Nil where it
+  /// names no failure or itself. Whether the code nests one at all is for its record to say
+  /// (`nestedFailure(of:record:)`); the classification reads every `reason_code`, as the desktop's does.
+  public static func nestedFailure(of error: DaemonError) -> DaemonError? {
+    guard let code = error.params["reason_code"], !code.isEmpty, code != error.code else { return nil }
+    return DaemonError(
+      code: code, params: nestedFailureParams(code: code, error.params), message: error.params["reason"] ?? "")
+  }
+
+  /// `nestedFailure(of:)` for a code whose record says it nests a failure (`nested`), whose message falls back on the
+  /// system's text (`detail`) where the daemon sent no `reason`. Nil for any other code.
   public static func nestedFailure(of error: DaemonError, record: DaemonCodeRecord?) -> DaemonError? {
-    guard record?.nested == true, let code = error.params["reason_code"], !code.isEmpty, code != error.code else {
-      return nil
-    }
-    var params = error.params
-    if let inner = params["inner_reason_code"] {
-      params["reason"] = params["inner_reason"] ?? ""
-      params["reason_code"] = inner
-    }
-    return DaemonError(code: code, params: params, message: error.params["reason"] ?? error.params["detail"] ?? "")
+    guard record?.nested == true, var nested = nestedFailure(of: error) else { return nil }
+    if error.params["reason"] == nil { nested.message = error.params["detail"] ?? "" }
+    return nested
+  }
+
+  /// The params of the failure `code` another message nests, as that failure carries them itself (the desktop's
+  /// `nestedFailureParams`): the params that arrive beside it, except that where the failure nests one in turn
+  /// (`inner_reason_code`), its own `reason` and `reason_code` are the inner one's, for it to word in turn.
+  public static func nestedFailureParams(code: String, _ params: [String: String]) -> [String: String] {
+    guard params["reason_code"] == code, let inner = params["inner_reason_code"] else { return params }
+    var nested = params
+    nested["reason"] = params["inner_reason"] ?? ""
+    nested["reason_code"] = inner
+    return nested
   }
 
   /// Whether `error` is worded by its summary where what its full message adds is shown apart (`richMessageCode`): a

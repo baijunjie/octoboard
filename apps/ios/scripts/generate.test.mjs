@@ -57,6 +57,7 @@ const CODES = {
   session_locked: { recovery: "unlock" },
   account_being_removed: { causeOnly: true },
   session_notice: { acknowledgedNotice: true, recovery: "none" },
+  path_gone: { recovery: "path", hostPathGone: true },
 };
 
 test("a message key belongs to the longest daemon code it starts with", () => {
@@ -87,6 +88,7 @@ test("the daemon codes list only what wording needs beyond the message", () => {
     session_locked: { recovery: "unlock" },
     account_being_removed: { causeOnly: true },
     session_notice: { recovery: "none", acknowledgedNotice: true },
+    path_gone: { recovery: "path", hostPathGone: true },
     path_link_refused: {
       variant: {
         literals: ["ambiguous", "other"],

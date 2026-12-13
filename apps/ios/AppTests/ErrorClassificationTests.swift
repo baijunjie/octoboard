@@ -343,10 +343,72 @@ import Testing
 
   @Test func theIssueReportQuotesTheRawTextAnAlertShows() {
     let detailed = DaemonError(code: "permission_denied", params: ["path": "/p", "detail": "EACCES"], message: "x")
-    #expect(english.reportRawText(detailed) == "EACCES")
-    #expect(english.reportRawText(DaemonError(code: "a_future_code", message: "Newer words.")) == "Newer words.")
-    #expect(english.reportRawText(DaemonError(code: "session_locked", message: "Locked.")) == nil)
+    #expect(english.rawFailureText(detailed) == "EACCES")
+    #expect(english.rawFailureText(DaemonError(code: "a_future_code", message: "Newer words.")) == "Newer words.")
+    #expect(english.rawFailureText(DaemonError(code: "session_locked", message: "Locked.")) == nil)
     #expect(Localizer.languageTag("zh-Hans") == "zh-CN")
     #expect(Localizer.languageTag("ja") == "ja")
+  }
+
+  private var classifier: ErrorClassifier { english.classifier }
+
+  @Test(arguments: [
+    ("Permission denied (os error 13)", "appDataAccess"), ("No space left on device (os error 28)", "appDataDiskSpace"),
+  ])
+  func aFailedWriteToTheAppsOwnDataNamesNoFolderToChoose(detail: String, recovery: String) {
+    let error = DaemonError(code: "internal_error", params: ["detail": detail], message: detail)
+    #expect(classifier.appDataRecovery(error) == recovery)
+    #expect(english.classification(error, recovery: classifier.appDataRecovery(error)) == .actionable(recovery))
+  }
+
+  @Test func anExplicitRemedyForTheAppsOwnDataWinsOverTheSystemsText() {
+    let denied = DaemonError(
+      code: "internal_error", params: ["detail": "Permission denied (os error 13)"], message: "x")
+    #expect(english.classification(denied, recovery: "appDataDiskSpace") == .actionable("appDataDiskSpace"))
+  }
+
+  @Test func aFailureWithoutAnAccessOrDiskSpaceTextKeepsItsOwnRemedy() {
+    let unoffered = DaemonError(
+      code: "invalid_launch_setting", params: ["field": "model", "value": "x", "agent": "Codex"], message: "no")
+    #expect(classifier.appDataRecovery(unoffered) == nil)
+    #expect(
+      english.classification(unoffered, recovery: classifier.appDataRecovery(unoffered))
+        == classify(
+          "invalid_launch_setting", ["field": "model", "value": "x", "agent": "Codex"]))
+  }
+
+  @Test func aDeniedAccessWhereAFolderIsChosenKeepsTheFolderRemedy() {
+    #expect(classify("internal_error", ["detail": "Permission denied (os error 13)"]) == .actionable("access"))
+    #expect(classify("relocation_failed", ["cause": "permission_denied"]) == .actionable("access"))
+  }
+
+  @Test func changeModelTakesBackALaunchSettingTheAgentDoesNotOffer() {
+    let params = ["field": "model", "value": "x", "agent": "Codex"]
+    let unoffered = DaemonError(code: "invalid_launch_setting", params: params, message: "no")
+    #expect(classifier.modelChangeRecovery(unoffered) == "changeModelSetting")
+    #expect(english.classification(unoffered, recovery: "changeModelSetting") == .actionable("changeModelSetting"))
+    #expect(classify("invalid_launch_setting", params) == .actionable("launchSetting"))
+    #expect(classifier.modelChangeRecovery(DaemonError(code: "model_change_did_not_stop", message: "x")) == nil)
+  }
+
+  @Test func aMissingPathAndTheSystemsCauseStandOverTheAppThatFailedToOpen() {
+    let gone = DaemonError(code: "path_open_failed", message: "gone")
+    #expect(english.classification(gone, recovery: "hostPathGone") == .actionable("hostPathGone"))
+    #expect(classify("directory_unavailable", ["detail": "Permission denied (os error 13)"]) == .actionable("access"))
+    // A path a host no longer has, from a code whose record says so.
+    #expect(
+      classifier.hostPathRecovery(DaemonError(code: "path_not_found", params: ["path": "/p"], message: "x"))
+        == "hostPathGone")
+    #expect(
+      classifier.hostPathRecovery(DaemonError(code: "outside_scope", params: ["path": "/p"], message: "x")) == nil)
+  }
+
+  @Test func theSystemsCauseIsSaidAfterACauseOnlySentence() {
+    let denied = DaemonError(
+      code: "account_directory_protected", params: ["detail": "Permission denied (os error 13)"], message: "x")
+    #expect(english.withSystemCause("Kept.", of: denied).hasPrefix("Kept."))
+    #expect(english.withSystemCause("Kept.", of: denied) != "Kept.")
+    let plain = DaemonError(code: "account_directory_protected", message: "x")
+    #expect(english.withSystemCause("Kept.", of: plain) == "Kept.")
   }
 }

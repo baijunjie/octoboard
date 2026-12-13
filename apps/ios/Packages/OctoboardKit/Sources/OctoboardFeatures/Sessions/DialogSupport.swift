@@ -9,9 +9,10 @@ struct DialogFailure: Identifiable, Equatable {
   enum Content: Equatable {
     /// A failure the app words itself, said as it is.
     case text(String)
-    /// A daemon failure, worded with what the desktop's alert adds (`Localizer.alertText`): the guidance a failure the
-    /// app has no words for takes, then `extra` (a further remedy), then, last, the daemon's English text its words
-    /// leave out.
+    /// A daemon failure, worded with what the desktop's alert adds (`Localizer.alertText`): the cause the system's text
+    /// names after a sentence that states only its cause, the guidance the alert adds (the remedy of an actionable
+    /// failure, or the guidance to report an unexpected one), then `extra` (a further remedy), then, last, the daemon's
+    /// English text its words leave out.
     case daemon(DaemonError, extra: [String])
     /// The sessions a batch could not switch to `account`, said together (`Localizer.accountSwitchFailureText`), with
     /// the guidance to report and Report issue where one of the failures is unexpected.
@@ -21,15 +22,19 @@ struct DialogFailure: Identifiable, Equatable {
   let id = UUID()
   var title: String
   var content: Content
+  /// The remedy the dialog names for its failure (the desktop's call-site `recovery`, such as
+  /// `ErrorClassifier.appDataRecovery`), which the classification weighs; nil where it names none.
+  var recovery: String?
 
   init(title: String, message: String) {
     self.title = title
     self.content = .text(message)
   }
 
-  init(title: String, error: DaemonError, extra: [String] = []) {
+  init(title: String, error: DaemonError, extra: [String] = [], recovery: String? = nil) {
     self.title = title
     self.content = .daemon(error, extra: extra)
+    self.recovery = recovery
   }
 
   init(title: String, content: Content) {
@@ -48,8 +53,8 @@ struct DialogFailure: Identifiable, Equatable {
 }
 
 extension View {
-  /// Shows `failure` in an alert with its title, acknowledged by its own button, with Report issue before it for an
-  /// unexpected failure.
+  /// Shows `failure` in an alert with its title, acknowledged by its own button, with the control of its remedy, or
+  /// Report issue for an unexpected failure, before it.
   func dialogFailure(_ failure: Binding<DialogFailure?>) -> some View {
     modifier(DialogFailureAlert(failure: failure))
   }
@@ -60,6 +65,7 @@ private struct DialogFailureAlert: ViewModifier {
   @Environment(\.localizer) private var l
   @Environment(\.appInfo) private var info
   @Environment(\.openURL) private var openURL
+  @Environment(\.deviceClient) private var client
 
   func body(content: Content) -> some View {
     content.alert(
@@ -67,8 +73,21 @@ private struct DialogFailureAlert: ViewModifier {
       isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
       presenting: failure
     ) { shown in
+      // The control of the failure's remedy, as the error alert offers it (`ErrorAlert`): Settings at Agent accounts,
+      // which takes the dialog's place (`DeviceClient.settingsRequest`), or a page to open.
+      if let remedy = l.dialogRemedy(of: shown, device: client) {
+        Button {
+          switch remedy {
+          case .link(let link): openURL(link.url)
+          case .device(.settings(let request)): client?.settingsRequest = request
+          case .device(.sessionModel): break
+          }
+        } label: {
+          Text(verbatim: l.shared(ErrorAlert.remedyLabelKey(remedy)))
+        }
+      }
       // An unexpected failure is reported from here, as the desktop's alert offers it.
-      if let url = l.issueReportURL(shown.errors, info: info) {
+      if let url = l.issueReportURL(shown.errors, info: info, device: client, recovery: shown.recovery) {
         Button {
           openURL(url)
         } label: {
@@ -82,9 +101,16 @@ private struct DialogFailureAlert: ViewModifier {
     } message: { shown in
       switch shown.content {
       case .text(let message): Text(verbatim: message)
-      case .daemon(let error, let extra): Text(verbatim: l.alertText(error, issueURL: info.issueURL, adding: extra))
+      case .daemon(let error, let extra):
+        Text(
+          verbatim: l.alertText(
+            error, issueURL: info.issueURL, signInHint: l.signInHint(of: error, device: client),
+            recovery: shown.recovery, adding: extra))
       case .accountSwitch(let failures, let account):
-        Text(verbatim: l.accountSwitchFailureText(failures, account: account, issueURL: info.issueURL))
+        Text(
+          verbatim: l.accountSwitchFailureText(
+            failures, account: account, issueURL: info.issueURL,
+            signInHint: { l.signInHint(of: $0, device: client) }))
       }
     }
   }
@@ -220,10 +246,51 @@ private struct HeldFailures: ViewModifier {
 }
 
 extension Localizer {
-  /// A request's failure in words, titled `title` as the desktop UI titles it.
-  func failure(_ error: RequestError, title: String) -> DialogFailure {
+  /// The control of the remedy a dialog's failure alert offers, as the desktop's alert does: the control of the remedy
+  /// of its one failure, or of the one remedy every failure of a batch shares (the desktop's `sharedRecovery`), unless
+  /// a provider's own way to log in stands in for the advice to log in. Settings needs the device the dialog is on.
+  /// Change model is not offered: the one dialog whose failure gives it is Change model itself, which stays open under
+  /// the alert for another try.
+  @MainActor func dialogRemedy(of failure: DialogFailure, device: DeviceClient?) -> ErrorRemedy? {
+    let recovery: String?
+    switch failure.content {
+    case .text: return nil
+    case .daemon(let error, _):
+      recovery = classification(error, recovery: failure.recovery).recovery
+      if recovery == "accountNotSignedIn", signInHint(of: error, device: device) != nil { return nil }
+    case .accountSwitch(let failures, _):
+      let errors = failures.compactMap(\.error.daemonError)
+      guard errors.count == failures.count, let first = errors.first else { return nil }
+      let shared = classification(first).recovery
+      guard errors.allSatisfy({ classification($0).recovery == shared }) else { return nil }
+      if shared == "accountNotSignedIn", errors.contains(where: { signInHint(of: $0, device: device) != nil }) {
+        return nil
+      }
+      recovery = shared
+    }
+    guard let remedy = recovery.flatMap(ErrorRemedy.of(recovery:)) else { return nil }
+    switch remedy {
+    case .link: return remedy
+    case .device(.settings): return device == nil ? nil : remedy
+    case .device(.sessionModel): return nil
+    }
+  }
+
+  /// The words of the provider's own way to log in that `error` asks for on `device` (`DeviceClient.signInHintTarget`),
+  /// which stand in for the advice to log in; nil for any other failure.
+  @MainActor func signInHint(of error: DaemonError, device: DeviceClient?) -> String? {
+    device?.signInHintTarget(of: error).map { signInHint(agent: $0.agent, displayedDir: $0.dir) }
+  }
+}
+
+extension Localizer {
+  /// A request's failure in words, titled `title` as the desktop UI titles it; `recovery` gives the remedy the dialog
+  /// names for a daemon failure (`DialogFailure.recovery`).
+  func failure(
+    _ error: RequestError, title: String, recovery: (DaemonError) -> String? = { _ in nil }
+  ) -> DialogFailure {
     switch error {
-    case .daemon(let error): DialogFailure(title: title, error: error)
+    case .daemon(let error): DialogFailure(title: title, error: error, recovery: recovery(error))
     case .connectionLost: DialogFailure(title: title, message: shared("connection.error.connectionClosed"))
     case .notConnected: DialogFailure(title: title, message: shared("connection.disconnected"))
     }
@@ -231,8 +298,10 @@ extension Localizer {
 
   /// A failure caught where the error's type is not inferred: a request's failure in words, anything else as a lost
   /// connection.
-  func failure(_ error: any Error, title: String) -> DialogFailure {
-    failure(error as? RequestError ?? .connectionLost, title: title)
+  func failure(
+    _ error: any Error, title: String, recovery: (DaemonError) -> String? = { _ in nil }
+  ) -> DialogFailure {
+    failure(error as? RequestError ?? .connectionLost, title: title, recovery: recovery)
   }
 
   /// How client logic words its sentences in the language shown.

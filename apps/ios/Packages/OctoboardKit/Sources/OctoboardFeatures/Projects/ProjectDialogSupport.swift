@@ -4,18 +4,19 @@ import SwiftUI
 
 extension DeviceClient {
   /// Sends `body` and returns its reply; a refusal the daemon words by its code is put in `failure`, titled `title`,
-  /// and returns nil, after `onRefusal` has seen the refusal (a form waiting out a `write_conflict` notes it there). A
-  /// request the dropped connection lost is not reported: the fresh snapshot shows what became of it.
+  /// with the remedy `recovery` names for it (`DialogFailure.recovery`), and returns nil, after `onRefusal` has seen
+  /// the refusal (a form waiting out a `write_conflict` notes it there). A request the dropped connection lost is not
+  /// reported: the fresh snapshot shows what became of it.
   @MainActor
   func submit(
     _ body: ControlInput.RequestBody, title: String, localizer l: Localizer, failure: Binding<DialogFailure?>,
-    onRefusal: (DaemonError) -> Void = { _ in }
+    recovery: (DaemonError) -> String? = { _ in nil }, onRefusal: (DaemonError) -> Void = { _ in }
   ) async -> ControlOutput.Event? {
     do {
       return try await request(body)
     } catch RequestError.daemon(let error) {
       onRefusal(error)
-      failure.wrappedValue = DialogFailure(title: title, error: error)
+      failure.wrappedValue = DialogFailure(title: title, error: error, recovery: recovery(error))
       return nil
     } catch {
       return nil

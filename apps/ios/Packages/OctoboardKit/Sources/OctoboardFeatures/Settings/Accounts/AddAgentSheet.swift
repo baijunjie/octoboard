@@ -77,7 +77,7 @@ struct AddAgentSheet: View {
     Task {
       _ = await client.performAndWait(
         AccountRequests.addAgent(agent), failureTitle: l.shared("settings.accounts.addAgentFailedTitle"),
-        keepTitle: true)
+        keepTitle: true, recovery: l.appDataRecovery)
       pending = nil
     }
   }

@@ -1,0 +1,7 @@
+// The desktop's modules the app's failure classification and issue report port, loaded as one module graph by the tests
+// of the app's scripts (`error-classification.test.mjs`, `issue-report.test.mjs`): loaded apart, each would hold its own
+// `CodedError` class, and a failure made with one would not be an instance of another's.
+export * as recovery from "../../../packages/ui/src/errors/errorRecovery.ts";
+export * as report from "../../../packages/ui/src/errors/issueReport.ts";
+export * as text from "../../../packages/ui/src/errors/errorText.ts";
+export * as coded from "../../../packages/ui/src/errors/codedError.ts";

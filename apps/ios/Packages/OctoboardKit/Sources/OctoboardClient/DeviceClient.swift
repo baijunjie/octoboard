@@ -22,6 +22,9 @@ public final class DeviceClient: Identifiable {
   public let reports = ReportPresence()
   /// A request that this device's Settings open at Agent accounts, which its screen takes up and clears.
   public var settingsRequest: SettingsRequest?
+  /// A request that Change model open for a session (an alert's remedy button), which this device's screen takes up and
+  /// clears.
+  public var modelChangeRequest: String?
   /// A request that this device's Scheduled tasks page open on a task (a run's notification tapped), which its screen
   /// takes up and clears.
   public var taskPageRequest: String?
@@ -166,9 +169,13 @@ public final class DeviceClient: Identifiable {
   }
 
   /// Sends `body` and shows its failure through the error center, under `title` where the failure's code has no alert
-  /// title of its own or `keepTitle` keeps it (a dialog's submit or confirmation); the reply itself is dropped.
-  public func perform(_ body: ControlInput.RequestBody, failureTitle title: String, keepTitle: Bool = false) {
-    Task { await performAndWait(body, failureTitle: title, keepTitle: keepTitle) }
+  /// title of its own or `keepTitle` keeps it (a dialog's submit or confirmation), with the remedy `recovery` names
+  /// for it (`PresentedError.recovery`); the reply itself is dropped.
+  public func perform(
+    _ body: ControlInput.RequestBody, failureTitle title: String, keepTitle: Bool = false,
+    recovery: @escaping @Sendable (DaemonError) -> String? = { _ in nil }
+  ) {
+    Task { await performAndWait(body, failureTitle: title, keepTitle: keepTitle, recovery: recovery) }
   }
 
   /// Sends `body` like `perform` and waits for the reply, for a control that shows it is waiting: true when the daemon
@@ -176,13 +183,16 @@ public final class DeviceClient: Identifiable {
   /// dropped is not retried.
   @discardableResult
   public func performAndWait(
-    _ body: ControlInput.RequestBody, failureTitle title: String, keepTitle: Bool = false
+    _ body: ControlInput.RequestBody, failureTitle title: String, keepTitle: Bool = false,
+    recovery: @Sendable (DaemonError) -> String? = { _ in nil }
   ) async -> Bool {
     do {
       _ = try await request(body)
       return true
     } catch RequestError.daemon(let error) {
-      errors.present(PresentedError(device: name, title: title, error: error, deviceID: id, keepTitle: keepTitle))
+      errors.present(
+        PresentedError(
+          device: name, title: title, error: error, deviceID: id, keepTitle: keepTitle, recovery: recovery(error)))
     } catch {
       // A request the connection dropped is not retried; the fresh snapshot shows what became of it.
     }
@@ -194,13 +204,23 @@ public final class DeviceClient: Identifiable {
 
   /// Shows a refusal the caller already holds through the error center, under `title` where its code has no alert
   /// title of its own or `keepTitle` keeps it.
+  /// `recovery` is the remedy the surface that failed names for it (`PresentedError.recovery`).
   public func report(
-    _ error: DaemonError, title: String?, content: String? = nil, session: String? = nil, keepTitle: Bool = false
+    _ error: DaemonError, title: String?, content: String? = nil, session: String? = nil, keepTitle: Bool = false,
+    recovery: String? = nil
   ) {
     errors.present(
       PresentedError(
         device: name, title: title, error: error, deviceID: id, content: content, session: session,
-        keepTitle: keepTitle))
+        keepTitle: keepTitle, recovery: recovery))
+  }
+
+  /// The account whose provider's own way to log in `error` asks for (`SignInHint.target`), with the configuration
+  /// directory as this device's host displays it; nil for any other failure.
+  public func signInHintTarget(of error: DaemonError) -> SignInHint.Target? {
+    guard var target = SignInHint.target(of: error, in: store) else { return nil }
+    target.dir = HostPath.display(target.dir, paths: store.hostPaths)
+    return target
   }
 
   /// Shows a failed request's refusal as `report(_:title:)` does; a request the connection dropped shows nothing, since

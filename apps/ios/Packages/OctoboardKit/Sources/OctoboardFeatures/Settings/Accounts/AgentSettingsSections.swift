@@ -31,7 +31,8 @@ struct AgentTagsSection: View {
     request.baseVersions = base.isEmpty ? nil : base
     Task {
       let ok = await client.performAndWait(
-        .updateSettings(request), failureTitle: l.shared("settings.accounts.tags.saveFailedTitle"))
+        .updateSettings(request), failureTitle: l.shared("settings.accounts.tags.saveFailedTitle"),
+        recovery: l.appDataRecovery)
       if !ok { client.settingsWrites.failed([path]) }
       asked = nil
     }
@@ -93,7 +94,7 @@ private struct SwitchSettingRow: View {
       _ = await client.performAndWait(
         AccountRequests.setProviderSetting(agent: agent, setting: descriptor.id, .bool(value)),
         failureTitle: ProviderCopy.setting(l, agent: agent, setting: descriptor.id, "saveFailedTitle")
-          ?? l.shared("settings.accounts.setting.saveFailedTitle"))
+          ?? l.shared("settings.accounts.setting.saveFailedTitle"), recovery: l.appDataRecovery)
       busy = false
     }
   }
@@ -171,7 +172,8 @@ private struct ChoiceSettingRow: View {
     Task {
       _ = await client.performAndWait(
         AccountRequests.setProviderSetting(agent: agent, setting: descriptor.id, value.map { .string($0) }),
-        failureTitle: copy("saveFailedTitle") ?? l.shared("settings.accounts.setting.saveFailedTitle"))
+        failureTitle: copy("saveFailedTitle") ?? l.shared("settings.accounts.setting.saveFailedTitle"),
+        recovery: l.appDataRecovery)
       busy = false
     }
   }

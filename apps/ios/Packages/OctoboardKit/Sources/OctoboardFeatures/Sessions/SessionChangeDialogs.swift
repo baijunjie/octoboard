@@ -509,29 +509,35 @@ extension Localizer {
   /// with its short reason (the switch's own reason for a session that did not stop or come back up, "Failed
   /// unexpectedly." for an unexpected failure the app has no words for, else the failure's summary), then each remedy
   /// once (`accountSwitchRemedies`), then the guidance to report where one of them is unexpected (`reportGuidance`),
-  /// then, last, each session's raw text (`rawFailureText`) under the session's name, as the desktop's alert keeps it
-  /// in its details.
-  func accountSwitchFailureText(_ failures: [AccountSwitching.Failure], account: String, issueURL: String) -> String {
+  /// then, last, each session's raw text (`detailsText`) under the session's name, as the desktop's alert keeps it
+  /// in its details. `signInHint` gives a provider's own way to log in for a failure that asks for one.
+  func accountSwitchFailureText(
+    _ failures: [AccountSwitching.Failure], account: String, issueURL: String,
+    signInHint: (DaemonError) -> String? = { _ in nil }
+  ) -> String {
     let errors = failures.compactMap(\.error.daemonError)
     let lines = failures.map { failure in
       app("accountSwitch.failedLine", isolated(failure.title), accountSwitchReason(failure.error))
     }
     let header = shared("dialog.switchAccount.failed", lines.count, isolated(account))
     let intro = shared("dialog.switchAccount.failedIntro", lines.count)
-    let guidance = errors.contains(where: isUnexpected) ? reportGuidance(issueURL: issueURL) : nil
+    let guidance = errors.contains(where: { isUnexpected($0) }) ? reportGuidance(issueURL: issueURL) : nil
     let details = failures.compactMap { failure in
-      failure.error.daemonError.flatMap { rawFailureText($0) }.map { failure.title + "\n" + $0 }
+      failure.error.daemonError.flatMap { detailsText($0) }.map { failure.title + "\n" + $0 }
     }
     return
-      ([header, intro, lines.joined(separator: "\n")] + accountSwitchRemedies(errors) + [guidance].compactMap { $0 }
+      ([header, intro, lines.joined(separator: "\n")] + accountSwitchRemedies(errors, signInHint: signInHint)
+      + [guidance].compactMap { $0 }
       + details)
       .joined(separator: "\n\n")
   }
 
   /// The remedies of a batch's failures, each said once (the desktop's `reportSwitchFailures`): a code's own remedy
   /// line once for the code, for the failures that have one, then the remedies of the others' classification and those
-  /// that go with a failure's own (`ErrorClassifier.additionalRecovery`), saving an older item set aside first.
-  func accountSwitchRemedies(_ errors: [DaemonError]) -> [String] {
+  /// that go with a failure's own (`ErrorClassifier.additionalRecovery`), saving an older item set aside first. A
+  /// provider's own way to log in (`signInHint`) stands in for the advice to log in, as the desktop's
+  /// `RecoveryGuidance` does for the failure it is said for.
+  func accountSwitchRemedies(_ errors: [DaemonError], signInHint: (DaemonError) -> String? = { _ in nil }) -> [String] {
     var specific: [String] = []
     var specificCodes = Set<String>()
     var generic: [String] = []
@@ -552,7 +558,9 @@ extension Localizer {
     let ordered = generic.filter { $0 == "notRestored" } + generic.filter { $0 != "notRestored" }
     return specific
       + ordered.compactMap { recovery in
-        recoveryText(recovery, error: remedied[recovery] ?? DaemonError(code: "", message: ""))
+        let error = remedied[recovery] ?? DaemonError(code: "", message: "")
+        if recovery == "accountNotSignedIn", let hint = signInHint(error) { return hint }
+        return recoveryText(recovery, error: error)
       }
   }
 
@@ -561,7 +569,7 @@ extension Localizer {
     if let key = AccountSwitching.failureReasonKey(error) { return shared(key) }
     guard let refusal = error.daemonError else { return failureSentence(error) }
     return isUncatalogued(refusal) && isUnexpected(refusal)
-      ? shared("dialog.switchAccount.unexpectedReason") : summary(refusal)
+      ? shared("dialog.switchAccount.unexpectedReason") : withSystemCause(summary(refusal), of: refusal)
   }
 }
 
@@ -746,8 +754,10 @@ struct SessionModelDialogView: View {
         _ = try await client.request(body)
         sheets?.dismiss()
       } catch {
+        // A model or effort the agent does not offer is picked again here, as the desktop's `modelChangeRecovery`.
         failure = l.failure(
-          error as? RequestError ?? .connectionLost, title: l.shared("dialog.sessionModel.failedTitle"))
+          error as? RequestError ?? .connectionLost, title: l.shared("dialog.sessionModel.failedTitle"),
+          recovery: l.classifier.modelChangeRecovery)
       }
     }
   }

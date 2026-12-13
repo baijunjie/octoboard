@@ -7,12 +7,13 @@ import SwiftUI
 /// the settings the app holds itself (Appearance, the sorting, App lock) are the same whichever device shows them.
 public enum SettingsDialogs {
   /// Settings over the device's screen, opened at `section` (its list when none); `addAgent` puts the Add agent
-  /// dialog in front of the Agent accounts section.
+  /// dialog in front of the Agent accounts section. `replacing` gives the route an id of its own, so it takes the place
+  /// of an open Settings too and opens at `section`, rather than leaving that one where it is.
   @MainActor
-  public static func settings(client: DeviceClient, section: SettingsSection? = nil, addAgent: Bool = false)
-    -> SheetRoute
-  {
-    SheetRoute(id: "settings") {
+  public static func settings(
+    client: DeviceClient, section: SettingsSection? = nil, addAgent: Bool = false, replacing: Bool = false
+  ) -> SheetRoute {
+    SheetRoute(id: replacing ? "settings-\(UUID().uuidString)" : "settings") {
       SettingsScreen(client: client, initial: section.map { SettingsTarget(section: $0, addAgent: addAgent) })
     }
   }

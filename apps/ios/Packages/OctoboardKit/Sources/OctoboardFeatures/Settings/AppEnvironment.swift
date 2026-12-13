@@ -54,3 +54,10 @@ extension ClientSettings.Theme {
     }
   }
 }
+
+extension EnvironmentValues {
+  /// The device whose screen a view is on, which a dialog's failure alert reads for what its Issue report says of the
+  /// device (its records' names, its home directory, its daemon's release), its provider's own way to log in, and the
+  /// remedy it opens there; set by `DeviceScreen`, nil outside a device's screen.
+  @Entry public var deviceClient: DeviceClient? = nil
+}

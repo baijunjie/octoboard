@@ -8,7 +8,7 @@ import { SOURCES } from "../../apps/ios/scripts/status-glyphs.mjs";
 import { uiImportClosure } from "./ui-imports.mjs";
 import {
   ALL_PACKAGES, DAEMON_READS_MARKDOWN, DAEMON_READS_NATIVE, NATIVE_READS_DAEMON, DAEMON_READS_UI, DESKTOP_CONTRACT, DESKTOP_READS_NATIVE, MENU_KEYS_FILE, matchingRules, planScope, PROTOCOL_SCHEMA, RULES, SWEEP_SHARED, DOCS_IMPORTS_FROM_UI, DOCS_RUNS_UI_GALLERY, DOCS_READS_WEB, DOCS_READS_DAEMON, DOCS_READS_NATIVE, DESKTOP_READS_UI, UI_READS_DAEMON, UI_READS_ELSEWHERE,
-  UI_IMPORTS_NATIVE, UI_READS_NATIVE, VERIFY_READS_DOCS, VERIFY_READS_IOS, VERIFY_READS_UI, IOS_IMPORTS_DESKTOP, IOS_READS_DAEMON, IOS_READS_NATIVE, IOS_LIVE_MARKDOWN, IOS_READS_UI, IOS_SETTINGS_SEARCH, WEB_IMPORTS_FROM_UI, WEB_READS_DOCS, WEB_PREVIEW_INPUTS, WEB_RESOLVES_UI, WIRE_PROTOCOL,
+  UI_IMPORTS_NATIVE, UI_READS_NATIVE, VERIFY_READS_DOCS, VERIFY_READS_IOS, VERIFY_READS_UI, IOS_IMPORTS_DESKTOP, IOS_READS_DAEMON, IOS_READS_NATIVE, IOS_LIVE_MARKDOWN, IOS_ERROR_PORTS, IOS_READS_UI, IOS_SETTINGS_SEARCH, WEB_IMPORTS_FROM_UI, WEB_READS_DOCS, WEB_PREVIEW_INPUTS, WEB_RESOLVES_UI, WIRE_PROTOCOL,
 } from "./scope.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -299,6 +299,16 @@ test("every module the desktop composer's live Markdown imports, directly or not
   }
   // A composer module the live Markdown does not import is not the app's input.
   assert.ok(!closure.includes("packages/ui/src/composer/editor/listEditing.ts"));
+});
+
+// The iOS app's failure classification and issue report case tables run through the desktop's modules with their whole
+// import closure, so each module of it selects the app.
+test("every module the desktop's failure classification and issue report import selects the iOS app", () => {
+  const closure = uiImportClosure(root, IOS_ERROR_PORTS);
+  for (const file of ["packages/ui/src/errors/errorRecovery.ts", "packages/ui/src/errors/issueReport.ts", "packages/ui/src/errors/codes.ts", "packages/ui/src/errors/daemonMessage.ts"]) {
+    assert.ok(closure.includes(file), file);
+  }
+  for (const file of closure) assert.ok(planScope([file]).packages.includes("ios"), file);
 });
 
 // The iOS app's settings search parity test executes the desktop's index with its whole import closure, which is derived

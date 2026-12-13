@@ -318,7 +318,7 @@ struct TrustedFoldersSettings: View {
     do {
       _ = try await client.request(.removeTrustedDirectory(ControlInput.RequestBody.RemoveTrustedDirectory(path: path)))
     } catch {
-      failure = l.failure(error, title: l.shared("settings.trusted.removeFailedTitle"))
+      failure = l.failure(error, title: l.shared("settings.trusted.removeFailedTitle"), recovery: l.appDataRecovery)
     }
   }
 }

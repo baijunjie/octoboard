@@ -204,6 +204,8 @@ struct AccountFormSheet: View {
         title: l.shared(
           route == .create ? "settings.accounts.dialog.addFailedTitle" : "settings.accounts.dialog.saveFailedTitle"),
         localizer: l, failure: $failure,
+        // Renaming the default account writes the application's own data, as the desktop's `AccountDialog` says.
+        recovery: route == .renameDefault ? l.appDataRecovery : { _ in nil },
         onRefusal: { error in followed.pending.refused(error, current: editing?.versions) })
       busy = false
       if reply != nil { onClose() }

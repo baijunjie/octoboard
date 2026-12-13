@@ -44,12 +44,23 @@ struct DeviceScreen: View {
       }
     }
     .presentingSheets(sheets, localizer: localizer, toasts: toasts)
-    // An error alert's remedy asked for Settings at Agent accounts on this device.
+    // An alert's remedy asked for Settings at Agent accounts on this device. It takes the place of the sheet open,
+    // whatever it is (the dialog whose failure offered it, or Settings on another page), as the desktop's remedy
+    // acknowledges the alert and opens Settings from anywhere.
     .onChange(of: client.settingsRequest, initial: true) { _, request in
       guard let request else { return }
       client.settingsRequest = nil
-      sheets.present(SettingsDialogs.settings(client: client, section: .accounts, addAgent: request.addAgent))
+      sheets.present(
+        SettingsDialogs.settings(client: client, section: .accounts, addAgent: request.addAgent, replacing: true))
     }
+    // An alert's remedy asked for Change model for a session of this device.
+    .onChange(of: client.modelChangeRequest, initial: true) { _, id in
+      guard let id else { return }
+      client.modelChangeRequest = nil
+      guard let session = client.store.sessions[id] else { return }
+      sheets.present(SessionChangeDialogs.changeModel(client: client, session: session))
+    }
+    .environment(\.deviceClient, client)
     // A run's notification was tapped: the Scheduled tasks page opens on its task once the device can show it and no
     // other sheet is open, so a dialog's or a form's unsaved changes are never dropped for it.
     .onChange(

@@ -15,22 +15,17 @@ public struct Localizer: Sendable {
   public let host: ControlOutput.HostInfo?
   /// The daemon's providers, by which a failure names an agent and its quota windows; empty with no device.
   public let providers: [ControlOutput.ProviderInfo]
-  /// The device whose screens this localizer words, for what an Issue report says of it (its records' names, its home
-  /// directory, its daemon's release); none with no device.
-  let reportSource: ReportSource
   private let bundlePath: String?
   private let englishPath: String?
 
   public init(
-    daemonLanguage: String?, host: ControlOutput.HostInfo? = nil, providers: [ControlOutput.ProviderInfo] = [],
-    device: DeviceClient? = nil
+    daemonLanguage: String?, host: ControlOutput.HostInfo? = nil, providers: [ControlOutput.ProviderInfo] = []
   ) {
     let preferred = Bundle.main.preferredLocalizations.first ?? "en"
     let language = daemonLanguage.map(Self.appleLocalization) ?? preferred
     self.language = language
     self.host = host
     self.providers = providers
-    reportSource = ReportSource(client: device)
     bundlePath = Bundle.main.path(forResource: language, ofType: "lproj")
     englishPath = Bundle.main.path(forResource: "en", ofType: "lproj")
   }
@@ -44,12 +39,7 @@ public struct Localizer: Sendable {
     guard let client else { return .system }
     return Localizer(
       daemonLanguage: client.store.settings?.interfaceLanguage ?? nil, host: client.store.host,
-      providers: client.store.providers, device: client)
-  }
-
-  /// A device held for an Issue report, not kept alive by it.
-  struct ReportSource: Sendable {
-    weak var client: DeviceClient?
+      providers: client.store.providers)
   }
 
   /// The UI's language tag as Apple names the localization: a copy of the desktop scripts' `appleLocalization`, held to

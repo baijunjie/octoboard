@@ -40,16 +40,18 @@ public final class SettingsWriteGuard {
 
 extension DeviceClient {
   /// Sends `changes` to the daemon as a checked write of `paths` (see `SettingsWriteGuard`). A refusal is shown
-  /// through the error center as a setting that could not be saved, titled `failureTitle`.
+  /// through the error center as a setting that could not be saved, titled `failureTitle`, with the remedy `recovery`
+  /// names for it.
   public func writeSettings(
-    _ changes: ControlInput.RequestBody.UpdateSettings, paths: [String], failureTitle: String
+    _ changes: ControlInput.RequestBody.UpdateSettings, paths: [String], failureTitle: String,
+    recovery: @escaping @Sendable (DaemonError) -> String? = { _ in nil }
   ) {
     let versions = store.settings?.versions ?? [:]
     guard let base = settingsWrites.begin(paths, versions: versions) else { return }
     var request = changes
     request.baseVersions = base.isEmpty ? nil : base
     Task {
-      if !(await performAndWait(.updateSettings(request), failureTitle: failureTitle)) {
+      if !(await performAndWait(.updateSettings(request), failureTitle: failureTitle, recovery: recovery)) {
         settingsWrites.failed(paths)
       }
     }

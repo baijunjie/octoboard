@@ -98,6 +98,48 @@ private func rule(_ json: String) throws -> DaemonVariantRule {
     #expect(DaemonWording.nestedFailure(of: outer, record: DaemonCodeRecord()) == nil)
   }
 
+  @Test func aNestedFailureWithoutARecordTakesTheReasonAsItsMessage() {
+    let outer = DaemonError(
+      code: "launch_failed", params: ["reason_code": "store_write_failed", "detail": "full"], message: "x")
+    // Record-free (the classification's): no reason is an empty message; with the record, the system's text.
+    #expect(DaemonWording.nestedFailure(of: outer)?.message == "")
+    #expect(DaemonWording.nestedFailure(of: outer, record: DaemonCodeRecord(nested: true))?.message == "full")
+    // A failure naming its own code, or none, nests nothing.
+    #expect(DaemonWording.nestedFailure(of: DaemonError(code: "a", params: ["reason_code": "a"], message: "")) == nil)
+    #expect(DaemonWording.nestedFailure(of: DaemonError(code: "a", params: ["reason_code": ""], message: "")) == nil)
+  }
+
+  @Test func theDesktopsOwnCasesChooseTheCodeAMessageIsWordedUnder() throws {
+    #expect(
+      DaemonWording.messageCode("project_directory_shared", params: ["project": "p"], record: nil)
+        == "project_directory_shared.retryTrash")
+    let cause = try rule(
+      """
+      {"literals": ["unanswered", "unreadable", "busy"], "tree": {"param": "cause",
+        "branches": {"=unanswered": {"variant": "unanswered"}, "=unreadable": {"variant": "unreadable"},
+          "=busy": {"variant": "busy"}}, "else": {"variant": null}}}
+      """)
+    let trash = DaemonCodeRecord(variant: cause)
+    for variant in ["unanswered", "unreadable"] {
+      #expect(
+        DaemonWording.messageCode("project_directory_trash_failed", params: ["cause": variant], record: trash)
+          == "project_directory_trash_failed.\(variant).retryTrash")
+    }
+    #expect(
+      DaemonWording.messageCode("project_directory_trash_failed", params: ["cause": "busy"], record: trash)
+        == "project_directory_trash_failed.busy")
+    let timeout = ["shell": "/bin/zsh", "command": "env", "timeout": "10s"]
+    #expect(
+      DaemonWording.messageCode("shell_environment_timeout", params: timeout, record: nil)
+        == "shell_environment_timeout.refused")
+    #expect(
+      DaemonWording.messageCode("shell_environment_timeout", params: ["shell": "/bin/zsh"], record: nil)
+        == "shell_environment_timeout")
+    // The keys follow the code it is worded under.
+    let refused = DaemonError(code: "shell_environment_timeout", params: timeout, message: "x")
+    #expect(DaemonWording.keys(refused, record: nil).first == "daemon.shell_environment_timeout.refused")
+  }
+
   @Test func summaryFirstTriesEachMessagesSummaryBeforeItTheVariantAhead() throws {
     let record = DaemonCodeRecord(variant: try rule(field))
     let named = DaemonError(code: "field_too_long", params: ["field": "name"], message: "x")

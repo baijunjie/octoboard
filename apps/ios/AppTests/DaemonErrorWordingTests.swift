@@ -492,19 +492,80 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
     // The alert offers Report issue from the failures it says.
     let alert = DialogFailure(title: "t", content: .accountSwitch(failures, account: "Work"))
     #expect(alert.errors.count == 5)
-    #expect(english.issueReportURL(alert.errors, info: info(issueURL)) != nil)
+    #expect(english.issueReportURL(alert.errors, info: info(issueURL), device: nil) != nil)
     // With none unexpected, no guidance and no Report issue.
     let expected = DialogFailure(title: "t", content: .accountSwitch([failures[1], failures[2]], account: "Work"))
-    #expect(english.issueReportURL(expected.errors, info: info(issueURL)) == nil)
+    #expect(english.issueReportURL(expected.errors, info: info(issueURL), device: nil) == nil)
     let full = english.accountSwitchFailureText([failures[1], failures[2]], account: "Work", issueURL: issueURL)
     #expect(!full.contains(english.reportGuidance(issueURL: issueURL)!))
   }
 
   @Test func aFailuresRawTextIsTheSystemsDetailOfItsCodeElseTheTextItsWordsLeaveOut() {
     let login = DaemonError(code: "login_failed", params: ["detail": "The CLI said no."], message: "Login failed.")
-    #expect(english.rawFailureText(login) == "The CLI said no.")
-    #expect(english.rawFailureText(DaemonError(code: "login_failed", params: ["detail": " "], message: "x")) == nil)
-    #expect(english.rawFailureText(DaemonError(code: "a_future_code", message: "Newer words.")) == "Newer words.")
-    #expect(english.rawFailureText(DaemonError(code: "file_not_found", message: "gone")) == nil)
+    #expect(english.detailsText(login) == "The CLI said no.")
+    #expect(english.detailsText(DaemonError(code: "login_failed", params: ["detail": " "], message: "x")) == nil)
+    #expect(english.detailsText(DaemonError(code: "a_future_code", message: "Newer words.")) == "Newer words.")
+    #expect(english.detailsText(DaemonError(code: "file_not_found", message: "gone")) == nil)
+  }
+}
+
+/// The control a failure over a dialog offers, as the error alert's: the remedy of its one failure, or the one a batch's
+/// failures share, which a provider's own way to log in stands in for.
+@MainActor
+@Suite struct DialogRemedyTests {
+  private let english = Localizer(daemonLanguage: "en")
+
+  private func switchFailure(_ code: String, _ params: [String: String] = [:]) -> AccountSwitching.Failure {
+    AccountSwitching.Failure(
+      session: UUID().uuidString, title: "S", error: .daemon(DaemonError(code: code, params: params, message: "x")))
+  }
+
+  @Test func aFailureOverADialogOffersTheControlOfItsRemedy() {
+    let devices = ConnectedDevices()
+    let client = devices.add(id: "d", name: "Mac", link: ScriptedLink(deviceID: "d"))
+    let notAdded = DialogFailure(title: "t", error: DaemonError(code: "agent_not_added", message: "x"))
+    #expect(english.dialogRemedy(of: notAdded, device: client) == .addAgent)
+    // Settings is opened on the dialog's device, which a dialog without one cannot.
+    #expect(english.dialogRemedy(of: notAdded, device: nil) == nil)
+    // A link out needs no device.
+    let git = DialogFailure(
+      title: "t", error: DaemonError(code: "binary_not_found", params: ["binary": "git"], message: "x"))
+    #expect(english.dialogRemedy(of: git, device: nil) == .downloadGit)
+    // The remedy the dialog names is weighed; Change model is not offered over Change model itself.
+    let unoffered = DialogFailure(
+      title: "t",
+      error: DaemonError(
+        code: "invalid_launch_setting", params: ["field": "model", "value": "x", "agent": "Codex"], message: "no"),
+      recovery: "changeModelSetting")
+    #expect(english.dialogRemedy(of: unoffered, device: client) == nil)
+    #expect(english.dialogRemedy(of: DialogFailure(title: "t", message: "words"), device: client) == nil)
+  }
+
+  @Test func aBatchOffersTheRemedyOnlyWhereEveryFailureSharesIt() {
+    let devices = ConnectedDevices()
+    let client = devices.add(id: "d", name: "Mac", link: ScriptedLink(deviceID: "d"))
+    let disabled = [switchFailure("account_disabled"), switchFailure("account_disabled")]
+    let shared = DialogFailure(title: "t", content: .accountSwitch(disabled, account: "Work"))
+    #expect(english.dialogRemedy(of: shared, device: client) == .manageAccounts)
+    let mixed = DialogFailure(
+      title: "t",
+      content: .accountSwitch([switchFailure("account_disabled"), switchFailure("session_locked")], account: "W"))
+    #expect(english.dialogRemedy(of: mixed, device: client) == nil)
+    let lost = DialogFailure(
+      title: "t",
+      content: .accountSwitch(
+        [
+          switchFailure("account_disabled"), AccountSwitching.Failure(session: "s", title: "S", error: .connectionLost),
+        ],
+        account: "W"))
+    #expect(english.dialogRemedy(of: lost, device: client) == nil)
+  }
+
+  @Test func theSignInHintStandsInForTheAdviceToLogInInABatch() {
+    let notSignedIn = DaemonError(code: "account_not_signed_in", params: ["agent_id": "plain"], message: "x")
+    let generic = english.accountSwitchRemedies([notSignedIn])
+    #expect(generic == [english.recoveryText("accountNotSignedIn", error: notSignedIn)].compactMap { $0 })
+    let hinted = english.accountSwitchRemedies([notSignedIn]) { _ in "Run plain login." }
+    #expect(hinted == ["Run plain login."])
   }
 }

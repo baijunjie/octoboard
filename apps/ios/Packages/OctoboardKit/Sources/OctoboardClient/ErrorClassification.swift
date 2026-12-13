@@ -82,7 +82,7 @@ public struct ErrorClassifier {
     // The work has moved and the receiving session is running, so nothing is left to retry: the remedy of the failure
     // it carries, without a step that retries, ahead of every other. A failure it names no code for stays unexpected.
     if Self.isHandoffAfterMove(error) {
-      guard let nested = Self.nestedFailure(of: error) else { return .unexpected }
+      guard let nested = DaemonWording.nestedFailure(of: error) else { return .unexpected }
       guard case .actionable(let recovery) = classify(nested) else { return .unexpected }
       let without = Self.withoutRetry[recovery] ?? recovery
       return .actionable(Self.handoffOriginal[without] ?? without)
@@ -105,7 +105,7 @@ public struct ErrorClassifier {
     // A failed automatic switch has nothing left to retry, and its nested cause's domain remedy is not for the person
     // to act on: only an older item kept aside and what the system said (a full disk, a denied access) are.
     if error.code == "account_switch_automatically_failed" {
-      guard let nested = Self.nestedFailure(of: error) else { return .unexpected }
+      guard let nested = DaemonWording.nestedFailure(of: error) else { return .unexpected }
       if DaemonWording.isUncatalogued(nested, record: record(nested.code), os: os, has: has) {
         guard case .actionable(let recovery) = classify(nested) else { return .unexpected }
         return .actionable(Self.withoutRetry[recovery] ?? recovery)
@@ -128,7 +128,7 @@ public struct ErrorClassifier {
     if Self.onlyKeptForTheirFolder(error) { return .actionable("none") }
     // Remedied as it is worded: the variant its record names for a missing `git`, or for a CLI not found on a launch's
     // fallback environment.
-    let worded = code.map { messageCode($0, params: Self.nestedFailureParams(code: $0, error.params)) }
+    let worded = code.map { messageCode($0, params: DaemonWording.nestedFailureParams(code: $0, error.params)) }
     if worded == "binary_not_found.git" { return .actionable("installGit") }
     if let worded, Self.shellFallbackVariants.contains(worded) { return .actionable("shellFallback") }
     if code == "session_did_not_stop", error.params["cause"] == "open_in_app" { return .actionable("stopProcessWait") }
@@ -150,7 +150,7 @@ public struct ErrorClassifier {
     if error.code == "handoff_archive_failed" { return "archiveOriginal" }
     if error.code == "handoff_move_failed" { return "handoffBothRunning" }
     if Self.isNotRestored(error) { return Self.environmentRecovery(error) }
-    guard error.code == "account_switch_automatically_failed", let cause = Self.nestedFailure(of: error),
+    guard error.code == "account_switch_automatically_failed", let cause = DaemonWording.nestedFailure(of: error),
       Self.isNotRestored(cause)
     else { return nil }
     return Self.environmentRecovery(cause).map { Self.withoutRetry[$0] ?? $0 }
@@ -162,6 +162,43 @@ public struct ErrorClassifier {
     guard record(error.code)?.causeOnly == true else { return nil }
     let cause = SystemFailureCause(daemon: error)
     return cause == .other ? nil : cause
+  }
+
+  /// The remedy a surface writing the application's own data (a setting, the order of the agents or accounts) gives
+  /// its failure (the desktop's `appDataRecovery`): a `store_write_failed`'s by its cause, or the folder holding that
+  /// data for a denied access or a full disk the system's text names, not a folder the person chose. Nil for any other
+  /// failure, which keeps its own.
+  public func appDataRecovery(_ error: DaemonError) -> String? {
+    if let stored = storeWriteRecovery(error) { return stored }
+    switch Self.environmentRecovery(error) {
+    case "access": return "appDataAccess"
+    case "diskSpace": return "appDataDiskSpace"
+    default: return nil
+    }
+  }
+
+  /// The remedy Change model gives a model or reasoning effort the agent does not offer (the desktop's
+  /// `modelChangeRecovery`): Change model is where to pick another, not the launch settings of a new session that the
+  /// code's own remedy points to. Nil for any other failure.
+  public func modelChangeRecovery(_ error: DaemonError) -> String? {
+    error.code == "invalid_launch_setting" ? "changeModelSetting" : nil
+  }
+
+  /// The remedy an action on the project's files gives a file or folder it no longer finds (the desktop's
+  /// `hostPathRecovery`): found again in the project's files, not by the general remedy of its code. Nil for any other
+  /// failure.
+  public func hostPathRecovery(_ error: DaemonError) -> String? {
+    record(error.code)?.hostPathGone == true ? "hostPathGone" : nil
+  }
+
+  /// The remedy a path link gives its failure (the desktop's `pathLinkRecovery`): a gone file or folder of the project
+  /// (`root` absent or `project`) is found again in the project's files, one anywhere else has nowhere to be found; an
+  /// older daemon's `outside_scope` has none. Nil for any other failure.
+  public func pathLinkRecovery(_ error: DaemonError) -> String? {
+    if error.code == "outside_scope" { return "none" }
+    guard let recovery = hostPathRecovery(error) else { return nil }
+    let root = error.params["root"]
+    return root != nil && root != "project" ? "none" : recovery
   }
 
   /// The remedy the system's text names (`environmentRecovery`): a full disk or a denied access.
@@ -183,31 +220,14 @@ public struct ErrorClassifier {
     error.code == "relocation_failed" && error.params["cause"] == "not_restored"
   }
 
-  /// The failure a nesting code's `reason_code` names, as a failure of its own (its `reason` as the message); nil where
-  /// it names none or itself.
-  private static func nestedFailure(of error: DaemonError) -> DaemonError? {
-    guard let cause = error.params["reason_code"], !cause.isEmpty, cause != error.code else { return nil }
-    return DaemonError(
-      code: cause, params: nestedFailureParams(code: cause, error.params), message: error.params["reason"] ?? "")
-  }
-
-  /// The params of the failure `code` another message nests, as it carries them itself (`nestedFailureParams`).
-  private static func nestedFailureParams(code: String, _ params: [String: String]) -> [String: String] {
-    guard params["reason_code"] == code, let inner = params["inner_reason_code"] else { return params }
-    var nested = params
-    nested["reason"] = params["inner_reason"] ?? ""
-    nested["reason_code"] = inner
-    return nested
-  }
-
   /// The code whose remedy `error` shows: the failure a `failureAndRemedy` code nests, or its own.
   private func remedyCode(_ error: DaemonError) -> String? {
     record(error.code)?.failureAndRemedy == true ? error.params["reason_code"] : error.code
   }
 
-  /// The code a failure of `code` is worded under (`messageCode`): `<code>.<variant>` where its rule chooses one.
+  /// The code a failure of `code` is worded under (`DaemonWording.messageCode`).
   private func messageCode(_ code: String, params: [String: String]) -> String {
-    record(code)?.variant?.variant(for: params, os: os).map { "\(code).\($0)" } ?? code
+    DaemonWording.messageCode(code, params: params, record: record(code), os: os)
   }
 
   /// The remedy of a failed read or write of the application's own database by the daemon's `cause`, raised directly

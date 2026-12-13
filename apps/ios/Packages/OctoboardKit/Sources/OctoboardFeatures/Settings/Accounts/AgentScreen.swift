@@ -115,7 +115,8 @@ struct AgentScreen: View {
   private func move(_ added: [String], by step: Int) {
     guard let next = AgentList.moved(added, agent, by: step) else { return }
     client.perform(
-      AccountRequests.reorderAgents(next), failureTitle: l.shared("settings.accounts.reorderAgentsFailedTitle"))
+      AccountRequests.reorderAgents(next), failureTitle: l.shared("settings.accounts.reorderAgentsFailedTitle"),
+      recovery: l.appDataRecovery)
   }
 }
 
@@ -171,7 +172,7 @@ struct RemoveAgentSheet: View {
     Task {
       let done = await client.performAndWait(
         AccountRequests.removeAgent(agent), failureTitle: l.shared("settings.accounts.removeAgentFailedTitle"),
-        keepTitle: true)
+        keepTitle: true, recovery: l.appDataRecovery)
       busy = false
       if done { onClose() }
     }

@@ -140,10 +140,12 @@ public enum IssueReport {
   }
 
   /// What the title says of the first unexpected failure: its code, except for the generic codes that say nothing,
-  /// which give way to the first line of its raw text.
+  /// which give way to the first line of its raw text; "Unexpected error" alone where that leaves nothing, an empty
+  /// code included, as the desktop's `titleOf` treats an empty summary.
   static func title(_ failures: [Failure], context: Context) -> String {
     guard let main = failures.first(where: { $0.classification == .unexpected }) else { return "Unexpected error" }
-    return "Unexpected error: \(summary(of: main, context: context))"
+    let summary = summary(of: main, context: context)
+    return summary.isEmpty ? "Unexpected error" : "Unexpected error: \(summary)"
   }
 
   private static func summary(of failure: Failure, context: Context) -> String {

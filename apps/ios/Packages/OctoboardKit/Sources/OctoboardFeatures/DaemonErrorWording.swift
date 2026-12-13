@@ -85,10 +85,11 @@ extension Localizer {
     return text
   }
 
-  /// The raw text a failure's details show, as the desktop's `rawFailureText` takes it: the system's text a code
-  /// carries apart (`detail` of a `detailBlock` code, such as what an agent's CLI said of a failed login), else the
-  /// English text its words leave out (`unwordedText`); nil with neither.
-  func rawFailureText(_ error: DaemonError) -> String? {
+  /// The raw text a failure's Error details show: the system's text a code carries apart (`detail` of a `detailBlock`
+  /// code, such as what an agent's CLI said of a failed login), else the English text its words leave out
+  /// (`unwordedText`, a nested cause's included); nil with neither. Unlike the desktop's `rawFailureText`
+  /// (`rawFailureText` here), it says a worded failure's unworded cause too, which the desktop's details hold apart.
+  func detailsText(_ error: DaemonError) -> String? {
     if Self.daemonCodes[error.code]?.detailBlock == true, let detail = error.params["detail"],
       !detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     {
@@ -104,9 +105,15 @@ extension Localizer {
   }
 
   /// How the desktop's alert treats `error` (`classifyError`): a failure the user can act on, with its remedy, or an
-  /// unexpected one.
-  func classification(_ error: DaemonError) -> ErrorClassification {
-    classifier.classify(error)
+  /// unexpected one; `recovery` is the remedy the surface that failed names for it (`PresentedError.recovery`).
+  func classification(_ error: DaemonError, recovery: String? = nil) -> ErrorClassification {
+    classifier.classify(error, recovery: recovery)
+  }
+
+  /// The remedy a surface writing the application's own data names for its failure
+  /// (`ErrorClassifier.appDataRecovery`), as a value the request helpers take.
+  var appDataRecovery: @Sendable (DaemonError) -> String? {
+    { [self] error in classifier.appDataRecovery(error) }
   }
 
   /// The shared key of the generic sentence a failure the app has no words for opens with, by how it is classified
@@ -117,8 +124,16 @@ extension Localizer {
 
   /// Whether the desktop's alert treats `error` as unexpected (`classification`), which it titles "Unexpected error"
   /// and asks to report.
-  func isUnexpected(_ error: DaemonError) -> Bool {
-    classification(error) == .unexpected
+  func isUnexpected(_ error: DaemonError, recovery: String? = nil) -> Bool {
+    classification(error, recovery: recovery) == .unexpected
+  }
+
+  /// `sentence`, the sentence of `error`, followed by the cause the system's text names where `error` states only its
+  /// cause (`ErrorClassifier.namedSystemCause`), as the desktop's `DaemonErrorMessage` draws a sentence, whole or in a
+  /// summary.
+  func withSystemCause(_ sentence: String, of error: DaemonError) -> String {
+    guard let cause = classifier.namedSystemCause(error) else { return sentence }
+    return sentence + shared("common.sentenceSeparator") + shared(cause.summaryKey)
   }
 
   /// The words of the remedy `recovery` (the desktop's `RecoveryGuidance`): a provider's own remedy filled from
@@ -150,14 +165,20 @@ extension Localizer {
   /// unexpected failure, the guidance to report it (`reportGuidance`); for one the user can act on, its remedy
   /// (`recoveryText`), unless its sentence already carries its remedy line (`DaemonWording.remedy`) or it has none, a
   /// provider's own way to log in (`signInHint`) standing in for the advice to log in; then the remedy that goes with
-  /// the failure's own as well (`ErrorClassifier.additionalRecovery`).
-  func guidance(_ error: DaemonError, issueURL: String, signInHint: String? = nil) -> [String] {
-    let classification = classification(error)
+  /// the failure's own as well (`ErrorClassifier.additionalRecovery`). `recovery` is the remedy the surface names.
+  func guidance(_ error: DaemonError, issueURL: String, signInHint: String? = nil, recovery explicit: String? = nil)
+    -> [String]
+  {
+    let classification = classification(error, recovery: explicit)
     var lines: [String?] = []
     switch classification {
     case .unexpected:
       lines.append(reportGuidance(issueURL: issueURL))
     case .actionable(let recovery):
+      // The desktop's `remedyInBody` (`hasErrorRemedy` of the default body): whether the message already says a remedy
+      // line. `DaemonWording.remedy` finds the same line the message draws (the code's own, a nested failure's that
+      // stands for it, the shell timeout's), which `message` includes whenever it is found, as every alert here draws
+      // the default body.
       let inBody =
         DaemonWording.remedy(of: error, record: { Self.daemonCodes[$0] }, os: hostOS, has: hasShared) != nil
       if !inBody {
@@ -183,42 +204,52 @@ extension Localizer {
 
   /// Where the alert's Report issue button opens the Issue page for `errors`, the failures an alert says, where one of
   /// them is unexpected (`isUnexpected`): `info`'s Issue address prefilled with a description of them and of where
-  /// they happened, from which the user's personal information is removed (`IssueReport`), as the desktop's
-  /// `useIssueReport` prefills it; the bare address where a prefilled one is no link. Nil where none is unexpected,
-  /// and where the address is no web link.
-  @MainActor func issueReportURL(_ errors: [DaemonError], info: AppInfo) -> URL? {
-    guard errors.contains(where: isUnexpected), let bare = Self.reportLink(info.issueURL) else { return nil }
-    let failures = errors.map { error in
+  /// they happened on `device`, from which the user's personal information is removed (`IssueReport`), as the
+  /// desktop's `useIssueReport` prefills it; the bare address where a prefilled one is no link. Nil where none is
+  /// unexpected, and where the address is no web link. `recovery` is the remedy the surface names, which an alert of
+  /// one failure carries.
+  @MainActor func issueReportURL(
+    _ errors: [DaemonError], info: AppInfo, device: DeviceClient?, recovery: String? = nil
+  ) -> URL? {
+    let classified = errors.map { (error: $0, classification: classification($0, recovery: recovery)) }
+    guard classified.contains(where: { $0.classification == .unexpected }), let bare = Self.reportLink(info.issueURL)
+    else { return nil }
+    let failures = classified.map { error, classification in
       IssueReport.Failure(
-        classification: classification(error), code: error.code, paramKeys: Array(error.params.keys),
-        rawText: reportRawText(error))
+        classification: classification, code: error.code, paramKeys: Array(error.params.keys),
+        rawText: rawFailureText(error))
     }
-    let client = reportSource.client
     let context = IssueReport.Context(
-      names: client.map { IssueReport.recordNames($0.store) } ?? [], homeDir: client?.store.homeDir)
+      names: device.map { IssueReport.recordNames($0.store) } ?? [], homeDir: device?.store.homeDir)
     let address = IssueReport.url(
-      info.issueURL, failures: failures, environment: issueEnvironment(info: info), context: context,
+      info.issueURL, failures: failures, environment: issueEnvironment(info: info, device: device), context: context,
       appName: info.name)
     return URL(string: address) ?? bare
   }
 
   /// `issueReportURL` for an alert saying one failure.
-  @MainActor func issueReportURL(_ error: DaemonError, info: AppInfo) -> URL? {
-    issueReportURL([error], info: info)
+  @MainActor func issueReportURL(
+    _ error: DaemonError, info: AppInfo, device: DeviceClient?, recovery: String? = nil
+  ) -> URL? {
+    issueReportURL([error], info: info, device: device, recovery: recovery)
   }
 
-  /// The raw text an Issue report quotes of a failure (the desktop's `rawFailureText`): the system's text a code
-  /// carries apart (`detail` of a `detailBlock` code), else the daemon's text of a failure the app has no words for.
-  func reportRawText(_ error: DaemonError) -> String? {
+  /// The raw text of a failure, as the desktop's `rawFailureText` takes it (the text an Issue report quotes): the
+  /// system's text a code carries apart (`detail` of a `detailBlock` code), else the daemon's text of a failure the app
+  /// has no words for, without its direction isolates; nil with neither.
+  func rawFailureText(_ error: DaemonError) -> String? {
+    let raw: String?
     if Self.daemonCodes[error.code]?.detailBlock == true, let detail = error.params["detail"], !detail.isEmpty {
-      return detail
+      raw = detail
+    } else {
+      raw = isUncatalogued(error) ? error.message : nil
     }
-    return isUncatalogued(error) ? error.message : nil
+    return raw.map { text in String(text.unicodeScalars.filter { !(0x2066...0x2069).contains($0.value) }) }
   }
 
-  /// What an Issue report says of where a failure happened: the app's version, the daemon's release, that it is the
-  /// iOS app and on which system, the daemon host's operating system, and the interface language's tag.
-  @MainActor private func issueEnvironment(info: AppInfo) -> IssueReport.Environment {
+  /// What an Issue report says of where a failure happened: the app's version, the release of `device`'s daemon, that
+  /// it is the iOS app and on which system, the daemon host's operating system, and the interface language's tag.
+  @MainActor private func issueEnvironment(info: AppInfo, device: DeviceClient?) -> IssueReport.Environment {
     let version = ProcessInfo.processInfo.operatingSystemVersion
     let numbers =
       [version.majorVersion, version.minorVersion] + (version.patchVersion == 0 ? [] : [version.patchVersion])
@@ -227,11 +258,10 @@ extension Localizer {
     #else
       let system = "macOS"
     #endif
-    let client = reportSource.client
     let language =
-      (client?.store.settings?.interfaceLanguage ?? nil) ?? Self.languageTag(language)
+      (device?.store.settings?.interfaceLanguage ?? nil) ?? Self.languageTag(language)
     return IssueReport.Environment(
-      version: info.version, daemonVersion: client?.daemon?.daemonVersion, platform: "iOS app",
+      version: info.version, daemonVersion: device?.daemon?.daemonVersion, platform: "iOS app",
       os: "\(system) \(numbers.map(String.init).joined(separator: "."))", daemonHost: host?.os.rawValue,
       language: language)
   }
@@ -254,19 +284,17 @@ extension Localizer {
   }
 
   /// `error` worded whole for an alert, which has no Details of its own, in the desktop's order: its `message`, after
-  /// which a failure that states only its cause names the cause the system's text gives
-  /// (`ErrorClassifier.namedSystemCause`), the guidance the alert adds (`guidance`, with `signInHint`), the caller's own
-  /// lines (`adding`: a further remedy, the device), then, last, the daemon's English text the message leaves out
+  /// which a failure that states only its cause names the cause the system's text gives (`withSystemCause`), the
+  /// guidance the alert adds (`guidance`, with `signInHint` and the surface's `recovery`), the caller's own lines
+  /// (`adding`: a further remedy, the device), then, last, the daemon's English text the message leaves out
   /// (`unwordedText`), each on a line of its own.
-  func alertText(_ error: DaemonError, issueURL: String, signInHint: String? = nil, adding lines: [String] = [])
-    -> String
-  {
-    var sentence = message(error)
-    if let cause = classifier.namedSystemCause(error) {
-      sentence += shared("common.sentenceSeparator") + shared(cause.summaryKey)
-    }
-    return ([sentence] + guidance(error, issueURL: issueURL, signInHint: signInHint) + lines + [unwordedText(error)])
-      .compactMap { $0 }.joined(separator: "\n\n")
+  func alertText(
+    _ error: DaemonError, issueURL: String, signInHint: String? = nil, recovery: String? = nil,
+    adding lines: [String] = []
+  ) -> String {
+    let sentence = withSystemCause(message(error), of: error)
+    let guidance = guidance(error, issueURL: issueURL, signInHint: signInHint, recovery: recovery)
+    return ([sentence] + guidance + lines + [unwordedText(error)]).compactMap { $0 }.joined(separator: "\n\n")
   }
 
   /// A request's failure as a sentence alone, for a surface that shows the daemon's text apart (`failureDetail`) or
@@ -389,7 +417,8 @@ extension Localizer {
   /// (`isUnexpected`), as the desktop titles one, and the generic one for any other.
   func alertTitle(of failure: PresentedError) -> String {
     if !failure.keepTitle, let key = codeTitleKey(failure.error) { return shared(key) }
-    return failure.title ?? shared(isUnexpected(failure.error) ? "error.unexpected.title" : "error.title")
+    return failure.title
+      ?? shared(isUnexpected(failure.error, recovery: failure.recovery) ? "error.unexpected.title" : "error.title")
   }
 
   /// The key of the alert title `error`'s code gives it, nil for a code with none.

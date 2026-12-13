@@ -84,11 +84,13 @@ struct SettingPickerRow<Value: Hashable>: View {
   }
 }
 
-/// The checked write of one or more settings fields, worded as a setting that could not be saved.
+/// The checked write of one or more settings fields, worded as a setting that could not be saved, a write of the
+/// application's own data (`Localizer.appDataRecovery`, as the desktop's `useSettingsWrite`).
 extension DeviceClient {
   @MainActor
   func write(_ changes: ControlInput.RequestBody.UpdateSettings, paths: [String], _ l: Localizer) {
-    writeSettings(changes, paths: paths, failureTitle: l.shared("settings.saveFailedTitle"))
+    writeSettings(
+      changes, paths: paths, failureTitle: l.shared("settings.saveFailedTitle"), recovery: l.appDataRecovery)
   }
 }
 

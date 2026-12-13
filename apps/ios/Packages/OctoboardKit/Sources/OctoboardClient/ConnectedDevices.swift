@@ -23,19 +23,23 @@ public final class ConnectedDevices {
 
   public init() {
     errors.onRemedy = { [weak self] failure, remedy in
-      // Download Git opens a web page, which the interface does itself.
-      guard let self, remedy != .downloadGit, let id = failure.deviceID,
-        let client = devices.first(where: { $0.id == id })
-      else { return }
+      guard let self, let id = failure.deviceID, let client = devices.first(where: { $0.id == id }) else { return }
       selectedID = id
-      client.settingsRequest = SettingsRequest(remedy)
+      switch remedy {
+      case .settings(let request): client.settingsRequest = request
+      case .sessionModel: client.modelChangeRequest = failure.session
+      }
+    }
+    errors.canChangeModel = { [weak self] failure in
+      guard let self, let id = failure.deviceID, let client = devices.first(where: { $0.id == id }),
+        let session = failure.session.flatMap({ client.store.sessions[$0] })
+      else { return false }
+      if case .unrecognized = session.status { return false }
+      return true
     }
     errors.signInHintOf = { [weak self] failure in
-      guard let self, let id = failure.deviceID, let client = devices.first(where: { $0.id == id }),
-        var target = SignInHint.target(of: failure.error, in: client.store)
-      else { return nil }
-      target.dir = HostPath.display(target.dir, paths: client.store.hostPaths)
-      return target
+      guard let self, let id = failure.deviceID, let client = devices.first(where: { $0.id == id }) else { return nil }
+      return client.signInHintTarget(of: failure.error)
     }
   }
 

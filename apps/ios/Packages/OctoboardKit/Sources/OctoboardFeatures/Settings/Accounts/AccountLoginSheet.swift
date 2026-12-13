@@ -367,7 +367,7 @@ struct AccountLoginSheet: View {
           Text(verbatim: guidance)
         }
         // The raw text, behind Error details as the desktop's failed login keeps it.
-        FailureDetails(cause.flatMap { l.rawFailureText($0) })
+        FailureDetails(cause.flatMap { l.detailsText($0) })
       }
       Section {
         Button(l.shared("settings.accounts.login.again"), action: begin)
@@ -401,7 +401,7 @@ struct AccountLoginSheet: View {
 
   /// Where Report issue opens the Issue page for a login that failed unexpectedly; nil for any other end.
   private var reportURL: URL? {
-    uncataloguedCause.flatMap { l.issueReportURL($0, info: info) }
+    uncataloguedCause.flatMap { l.issueReportURL($0, info: info, device: client) }
   }
 
   /// What the agent's CLI said when the login failed, where it said anything.
