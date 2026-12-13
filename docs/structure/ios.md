@@ -137,7 +137,8 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   that could not be read, the processes panel), a failed lookup or detection, the models a launch could not list, the
   handoff dialog's branch check, a configuration import's failed item, settings write and an inspected account or
   connector it cannot create, an account's sharing change that did not finish, an agent CLI's problem, an agent's
-  connectors that could not be read, and the viewer's failure. The bare line stays where it already sits behind a
+  connectors that could not be read, a server's Status sheet (the connection's detail and an expired sign-in's reason;
+  a popover on the desktop, a form here), and the viewer's failure. The bare line stays where it already sits behind a
   disclosure or in a popover: an interaction card's failed answer, behind its Details, a failure mark's popover (whose
   browse failure takes the same `failureDetail`, and whose mark beside a local MCP server that failed to start holds
   only what the server said), a failed run's Details and a standing notice's entry in the banner's list. Where the

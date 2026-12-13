@@ -74,4 +74,20 @@ import Testing
     queue = DialogFailure.queued(DialogFailure(title: first.title, message: "Gone."), in: queue)
     #expect(queue.count == 3)
   }
+
+  @Test func aHeldDaemonFailureIsACopyOnlyWithAnEqualError() {
+    let title = "Could not test the connection"
+    let error = DaemonError(code: "connector_not_found", params: ["id": "a"], message: "No such connector.")
+    var queue = DialogFailure.queued(DialogFailure(title: title, error: error), in: [])
+    // The same error in a failure of its own (another id) is a copy.
+    queue = DialogFailure.queued(DialogFailure(title: title, error: error), in: queue)
+    #expect(queue.count == 1)
+    // Other parameters, or another code, make another failure.
+    let otherParams = DaemonError(code: "connector_not_found", params: ["id": "b"], message: "No such connector.")
+    queue = DialogFailure.queued(DialogFailure(title: title, error: otherParams), in: queue)
+    #expect(queue.count == 2)
+    let otherCode = DaemonError(code: "internal_error", params: ["id": "a"], message: "No such connector.")
+    queue = DialogFailure.queued(DialogFailure(title: title, error: otherCode), in: queue)
+    #expect(queue.count == 3)
+  }
 }

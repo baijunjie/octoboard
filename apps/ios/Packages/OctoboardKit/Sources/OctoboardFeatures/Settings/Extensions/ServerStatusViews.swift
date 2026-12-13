@@ -281,9 +281,9 @@ enum MissingVariablesWords {
 
 /// The connection section of a server's details, ported from the desktop window's `connectionTests.tsx`: its heading
 /// with when the latest test ended at its end, then the result alone in a badge with the tools a connected server
-/// listed beside it, the short account of why in the app's words, and the server's or the system's own words as a
-/// diagnostic. While a test runs it says so, announced; where none has run, it says so. Test connection runs one now; a
-/// refusal is an alert over the details (`failure`) while they are up, else said as `SheetPresence` says.
+/// listed beside it, the short account of why in the app's words, and the server's or the system's own words behind
+/// Error details. While a test runs it says so, announced; where none has run, it says so. Test connection runs one
+/// now; a refusal is an alert over the details (`failure`) while they are up, else said as `SheetPresence` says.
 private struct ConnectionSection: View {
   let client: DeviceClient
   let library: ExtensionLibrary
