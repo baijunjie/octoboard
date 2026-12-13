@@ -296,11 +296,29 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
       params: ["agent": "codex", "reason_code": "config_dir_unreachable", "reason": "gone", "path": "/a"],
       message: "x")
     let remedy = english.shared("daemon.config_dir_unreachable.recovery")
-    // The error alert and the banner's one line show no remedy apart: the nested failure is worded whole.
+    // The error alert and the arrival's announcement show no remedy apart: the nested failure is worded whole.
     #expect(english.message(error).contains(remedy))
-    // The notice list shows the remedy on its own line, so the sentence leaves it out.
+    // The banner's line and its list, which shows the remedy on a line of its own, leave it out of the sentence.
     #expect(!english.summary(error).contains(remedy))
     #expect(plain(english.summary(error)).hasSuffix("is not a directory the daemon can reach."))
+  }
+
+  @Test func aNestedShellTimeoutIsItsCommandAndCauseOrItsCauseAloneInASummary() {
+    let error = DaemonError(
+      code: "launch_enhancements_unavailable",
+      params: [
+        "agent": "codex", "reason_code": "shell_environment_timeout", "reason": "timed out", "shell": "/bin/zsh",
+        "command": "env -0", "timeout": "10s",
+      ],
+      message: "x")
+    let cause = english.shared("daemon.shell_environment_timeout.cause")
+    let remedy = english.shared("daemon.shell_environment_timeout.recovery")
+    // The sentence says what did not finish and why, not what the timeout's own message says the app will not do.
+    let whole = plain(english.message(error))
+    #expect(whole.hasSuffix("Reason: /bin/zsh -l -i -c 'env -0' did not finish within 10s. \(cause)"))
+    #expect(!whole.contains(remedy))
+    // A summary, beside which the command and the remedy are lines of their own, says only why.
+    #expect(plain(english.summary(error)).hasSuffix("Reason: \(cause)"))
   }
 
   @Test func aLineBesideTheSentenceShapesItsValuesAsTheSentenceDoes() throws {

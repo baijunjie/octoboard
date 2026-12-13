@@ -299,10 +299,11 @@ that sends them it shows and saves everything above, with these differences:
 
 - **The Running mark** is a small spinner after the task's name in the list, read as part of the row's description,
   and a **Running** badge beside the name in the header.
-- **The form's cards are the form's groups**: Session (with the switches of the Advanced section), **Archive sessions
-  automatically** as a group of its own after it, then **Script**, then Schedule. The script's text, file path and
-  arguments are plain multi-line fields in a monospaced face, read left to right once they hold text; the Timeout is a
-  number with a stepper and its unit chosen below it. Save and Revert are the screen's toolbar buttons rather than a
+- **The form's cards are the form's groups**: the Session card's fields in groups, ending with the prompt; **Archive
+  sessions automatically** as a group of its own after them; the **Advanced** section, its switches included, as a
+  group of its own after that; then **Script**, then Schedule. The script's text, file path and arguments are plain
+  multi-line fields in a monospaced face, read left to right once they hold text; the Timeout is a number with a
+  stepper and its unit chosen below it. Save and Revert are the screen's toolbar buttons rather than a
   pinned bar, and a problem is said under its field from a pressed Save on, focus moving to the prompt where it is the
   first, and VoiceOver announcing any other.
 - **The schedule's group** has an Every year schedule's **Month** chosen from a menu and its **Day** a number with a

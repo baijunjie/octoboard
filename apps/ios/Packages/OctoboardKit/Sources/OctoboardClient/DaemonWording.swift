@@ -196,6 +196,15 @@ public enum DaemonWording {
     error.code == shellTimeoutCode && ["shell", "command", "timeout"].allSatisfy { error.params[$0]?.isEmpty == false }
   }
 
+  /// What fills the line saying which command of the shell-environment timeout `error` did not finish in time
+  /// (`daemon.shell_environment_timeout.command`): the whole command line the daemon ran, and the timeout.
+  public static func shellTimeoutCommand(_ error: DaemonError) -> DaemonError {
+    let params = error.params
+    let command = "\(params["shell"] ?? "") -l -i -c '\(params["command"] ?? "")'"
+    return DaemonError(
+      code: error.code, params: ["command": command, "timeout": params["timeout"] ?? ""], message: error.message)
+  }
+
   /// The remedy line of `error`, as the desktop's failure body adds it (`DaemonErrorMessage`): the code's own
   /// (`recoveryLine`, under the key of the message its rule chooses, or the shell-environment timeout's), else, for a
   /// code whose nested failure's remedy is its own (`failureAndRemedy`), that failure's; a shared key with the failure

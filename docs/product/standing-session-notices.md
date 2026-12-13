@@ -39,8 +39,10 @@ that predates standing notices" below for one that does not).
 - **A notice of a kind the window has no words for**, such as one a newer daemon sends, is shown by the daemon's own
   English text, in that text's own direction, and listed the same way with nothing else; alone, it has no Details.
 - **In the iOS app** the banner sits at the top of the session's view, over its message view as over its conversation
-  view, and moves the view down under it rather than covering its top rows; at the accessibility text sizes the sentence
-  takes up to three lines, with Details or All notices on a row under it. A dismissal there lasts while the app runs.
+  view, and moves the view down under it rather than covering its top rows; at the accessibility text sizes the summary
+  takes up to three lines, with Details or All notices on a row under it. With no tooltip to show a clipped summary
+  whole, a lone notice that has no Details shows its summary on as many lines as it takes. A dismissal there lasts
+  while the app runs.
 
 Its controls are compact and take no keyboard focus when pressed, so typing goes on reaching the conversation view. From
 the keyboard the banner is a stop of the `F6` cycle while it shows (see "Moving focus between regions with F6" in
@@ -56,7 +58,7 @@ when it is selected, or when the window connects, are read with the conversation
 held while the conversation view is out of reach (a maximized panel, or one floating over it at 768 px and below) or while its
 session's process cannot be reached, and said once it is back unless it was said already; one dismissed or withdrawn
 before it is said is not said. Of several arriving before one is said, only the newest is. In the iOS app, where nothing
-else reads it, the banner's sentence is read where it stands as well; there the notices a session already has are read
+else reads it, the banner's summary is read where it stands as well; there the notices a session already has are read
 with its view, and an arrival is held while a panel covers the session's view in the narrow layout or while its
 process cannot be reached.
 

@@ -53,6 +53,23 @@ final class ScheduledTasksUITests: UITestCase {
     XCTAssertTrue(condition.exists, "The script's condition is not shown as saved")
   }
 
+  /// The form follows the desktop's order: the prompt, then Archive sessions automatically, then the Advanced launch
+  /// settings.
+  @MainActor
+  func testArchivingFollowsThePromptAndAdvancedComesAfterIt() {
+    launch(["-demoDevice", "0", "-demoSheet", "scheduledTaskScript"])
+    let form = taskPage
+    let archive = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Archive sessions automatically"))
+      .firstMatch
+    reveal(archive, in: form)
+    let prompt = app.textViews["Prompt"].exists ? app.textViews["Prompt"] : app.textFields["Prompt"]
+    let advanced = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Advanced")).firstMatch
+    XCTAssertTrue(prompt.exists, "The prompt is not on the form")
+    XCTAssertTrue(advanced.exists, "Advanced is not on the form")
+    XCTAssertLessThan(prompt.frame.minY, archive.frame.minY, "Archive sessions automatically is not after the prompt")
+    XCTAssertLessThan(archive.frame.minY, advanced.frame.minY, "Advanced is not after Archive sessions automatically")
+  }
+
   /// The demo's weekly task catches up missed runs within 24 hours; picking 3 days from the menu and saving reads back
   /// as 3 days, and the picker offers the same windows the desktop window does.
   @MainActor

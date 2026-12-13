@@ -65,7 +65,11 @@ extension Localizer {
     var values: [String: any CVarArg] = [:]
     for name in names {
       if name == "reason", let nested = DaemonWording.nestedFailure(of: error, record: record) {
-        values[name] = remediesApart ? summary(nested) : message(nested)
+        if DaemonWording.hasShellTimeoutDetails(nested) {
+          values[name] = remediesApart ? timedOutCause : timedOutReason(nested)
+        } else {
+          values[name] = remediesApart ? summary(nested) : message(nested)
+        }
         continue
       }
       if name == "reason", let code = error.params["reason_code"], hasShared("daemon.trust_reason.\(code)") {
@@ -111,6 +115,19 @@ extension Localizer {
       }
     }
     return values
+  }
+
+  /// Why a shell environment capture probably timed out, as a summary words a timed-out capture it nests: what did not
+  /// finish is its details.
+  private var timedOutCause: String { shared("daemon.\(DaemonWording.shellTimeoutCode).cause") }
+
+  /// A timed-out shell environment capture as the reason of a failure that nests it (the desktop's
+  /// `timedOutSnapshotReason`): what did not finish in time and its likely cause, without what the timeout's own
+  /// message says the app will not do, which the nesting failure says in its own way.
+  private func timedOutReason(_ timeout: DaemonError) -> String {
+    let command = daemonLine(
+      key: "daemon.\(DaemonWording.shellTimeoutCode).command", failure: DaemonWording.shellTimeoutCommand(timeout))
+    return command + shared("common.sentenceSeparator") + timedOutCause
   }
 
   /// One param as the sentence shows it; `plural` says whether the message has a form per count.

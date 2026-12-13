@@ -53,16 +53,21 @@ public final class StandingNotices {
 /// selects and its params, its nested `reason` in that failure's own words and an account the daemon calls `Default`
 /// by its localized name; a code the app has no words for is the daemon's own English text.
 public enum StandingNoticeText {
-  /// How the text looks things up: `failure` words a daemon failure (its code, params and English text), and `words`
-  /// says whether the app words a failure itself rather than showing the daemon's English.
+  /// How the text looks things up: `failure` words a daemon failure (its code, params and English text) whole,
+  /// `summary` words it for a screen that shows its remedy and details apart (the screens' `Localizer.summary`;
+  /// `failure` where none is given), and `words` says whether the app words a failure itself rather than showing the
+  /// daemon's English.
   public struct Words: Sendable {
     public var failure: @Sendable (DaemonError) -> String
+    public var summary: @Sendable (DaemonError) -> String
     public var words: @Sendable (DaemonError) -> Bool
 
     public init(
-      failure: @escaping @Sendable (DaemonError) -> String, words: @escaping @Sendable (DaemonError) -> Bool
+      failure: @escaping @Sendable (DaemonError) -> String, summary: (@Sendable (DaemonError) -> String)? = nil,
+      words: @escaping @Sendable (DaemonError) -> Bool
     ) {
       self.failure = failure
+      self.summary = summary ?? failure
       self.words = words
     }
   }
@@ -78,9 +83,30 @@ public enum StandingNoticeText {
     words.words(failure(notice))
   }
 
-  /// `notice`'s sentence.
+  /// `notice`'s whole sentence, its remedy and details included, as it is announced on arrival.
   public static func sentence(_ notice: ControlOutput.StandingNotice, _ words: Words) -> String {
     words.failure(failure(notice))
+  }
+
+  /// `notice`'s summary, as the banner's line and the head of its entry in the list show it: the sentence without its
+  /// remedy or details, a failure it nests worded by that failure's summary. A code the app has no words for is the
+  /// daemon's English text, as in `sentence`.
+  public static func summary(_ notice: ControlOutput.StandingNotice, _ words: Words) -> String {
+    isWorded(notice, words) ? words.summary(failure(notice)) : sentence(notice, words)
+  }
+
+  /// Whether the banner offers the list of `notices` (oldest first): always while there are several (All notices),
+  /// and for a lone notice (Details) only where its entry holds more than the summary the banner's line already shows,
+  /// a remedy line, a failure it nests or details (`parts` gives its parts). A code with no words here is its text
+  /// alone.
+  public static func offersList(
+    _ notices: [ControlOutput.StandingNotice], _ words: Words,
+    parts: (ControlOutput.StandingNotice) -> StandingNoticeParts
+  ) -> Bool {
+    guard let newest = notices.last else { return false }
+    if notices.count > 1 { return true }
+    guard isWorded(newest, words) else { return false }
+    return !parts(newest).isEmpty || details(newest) != nil
   }
 
   /// The diagnostic details `notice` carries beside its sentence (what the agent wrote, a path), shown as a failure's
@@ -118,6 +144,9 @@ public struct StandingNoticeParts: Equatable, Sendable {
   /// timeout did not finish, or the further explanation the shared table has for its message (`<key>.details`).
   public var nestedDetails: Line?
 
+  /// Whether the entry shows nothing beside its sentence but, perhaps, the notice's own details.
+  public var isEmpty: Bool { remedy == nil && nested == nil && nestedDetails == nil }
+
   /// The parts of `notice`, given each code's record (`record`), the host's operating system a variant is chosen for,
   /// what the shared table has (`has`) and the argument names of its sentence's key (`sentenceArguments`).
   public init(
@@ -131,12 +160,8 @@ public struct StandingNoticeParts: Equatable, Sendable {
     guard let inner = DaemonWording.nestedFailure(of: failure, record: record(notice.code)) else { return }
     if !sentenceArguments.contains("reason") { nested = inner }
     if DaemonWording.hasShellTimeoutDetails(inner) {
-      let params = inner.params
-      let command = "\(params["shell"] ?? "") -l -i -c '\(params["command"] ?? "")'"
       nestedDetails = Line(
-        key: "daemon.\(DaemonWording.shellTimeoutCode).command",
-        failure: DaemonError(
-          code: inner.code, params: ["command": command, "timeout": params["timeout"] ?? ""], message: inner.message))
+        key: "daemon.\(DaemonWording.shellTimeoutCode).command", failure: DaemonWording.shellTimeoutCommand(inner))
     } else {
       // The message's key and the code's own, without the summary the keys end with.
       let keys = DaemonWording.keys(inner, record: record(inner.code), os: os).dropLast()

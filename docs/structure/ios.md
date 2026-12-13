@@ -106,7 +106,9 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   `.summary`, else the daemon's English `message`; a key whose message names a value the failure lacks is passed over
   for the next. Where a screen shows a remedy line and the system's text apart (`Localizer.summary`, `daemonLine`,
   `DaemonWording.remedy`), the summary comes first and the remedy is a line of its own, as the desktop's
-  `richMessageCode` does. A failure is worded in the language and with the host of the device it came from, and names a
+  `richMessageCode` does. A failure nesting a timed-out shell environment capture says, as its reason, the command
+  that did not finish and the likely cause, and in a summary the cause alone (the desktop's `timedOutSnapshotReason`).
+  A failure is worded in the language and with the host of the device it came from, and names a
   quota window by that device's agents (`Localizer.providers`), a run's notification included (`RunNotice`).
 
 ## Wire types
@@ -438,7 +440,9 @@ description (nothing where the bundle has none), with the window's motion, still
   (`Session.standing_notices`). `StandingNotices` gives those the user has not dismissed, the dismissal being this app's
   own and kept while it runs, keyed by session, code, detail and the time raised, so a notice raised again is not hidden
   by an earlier dismissal; `StandingNoticeArrivals` decides when VoiceOver is told of one (once, as it arrives for the
-  session on screen, held while the view is out of reach); the banner shows the newest, with Details for all of them.
+  session on screen, held while the view is out of reach, and speaks its whole sentence); the banner shows the newest
+  notice's summary (`StandingNoticeText.summary`, as the head of each entry in its list), and offers that list where
+  there are several notices or the lone one's entry holds more than its summary (`StandingNoticeText.offersList`).
 - **Quote** puts the terminal's selected text into the composer as a Markdown block quote (`QuotedText`, ported from the
   UI's `quotedText`; `SessionComposer.quote`), offered in the terminal's editing menu only where the session has a
   composer.
@@ -686,7 +690,8 @@ sidebar's foot (`Settings/SidebarFooter.swift`); memory from the console and pro
   `Prompts/TaskRequestSections.swift` shows under its sentence, a script in full) and `RunNotifications` (which run
   outcomes notify, by the daemon's switches, and `RunWatcher` following every connected device's runs for
   `SystemNotifications`). The page is `ScheduledTasksScreen` with the task's header, form (`TaskFormView`, its Script
-  section in `TaskScriptViews`) and run history (`TaskRunsSections`, a run's script outcome in `TaskScriptViews`).
+  section in `TaskScriptViews`; the task's page and the new task's screen, `ScheduledTaskDetail.swift`, each refresh
+  the clock its account picker words a used-up account's countdown with every 30 seconds) and run history (`TaskRunsSections`, a run's script outcome in `TaskScriptViews`).
 - **Memory** (`OctoboardClient/Memory/`, `OctoboardFeatures/Memory/`): `MemoryModel` follows one console's or project
   place's memory (`MemoryState` names whose and holds the rules of an entry), `MemoryScreen` lets the user read,
   correct, delete and add entries; Settings' Memory section is `Settings/MemorySettings.swift`, with the agents whose own

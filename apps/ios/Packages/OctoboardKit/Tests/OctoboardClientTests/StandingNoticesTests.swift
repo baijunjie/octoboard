@@ -20,7 +20,7 @@ private func event(_ frame: F.Fields) throws -> ControlOutput.Event {
 /// keys.
 private func words(known: Set<String>) -> StandingNoticeText.Words {
   StandingNoticeText.Words(
-    failure: { error in "failure:\(error.code)" },
+    failure: { error in "failure:\(error.code)" }, summary: { error in "summary:\(error.code)" },
     words: { error in DaemonWording.keys(error, record: nil).contains(where: known.contains) })
 }
 
@@ -120,6 +120,40 @@ private func words(known: Set<String>) -> StandingNoticeText.Words {
     // A provider's own code is its own key, its summary included.
     #expect(StandingNoticeText.isWorded(try standing("provider.p.hooks_off"), words))
     #expect(!StandingNoticeText.isWorded(try standing("agent_own_notice"), words))
+  }
+
+  @Test func theBannersLineIsTheSummaryTheArrivalTheWholeSentence() throws {
+    let words = words(known: Self.known)
+    let hooks = try standing("hooks_not_received")
+    #expect(StandingNoticeText.summary(hooks, words) == "summary:hooks_not_received")
+    #expect(StandingNoticeText.sentence(hooks, words) == "failure:hooks_not_received")
+    // A code with no words here is the daemon's English text either way, as it is worded whole.
+    let unknown = try standing("agent_own_notice")
+    #expect(StandingNoticeText.summary(unknown, words) == StandingNoticeText.sentence(unknown, words))
+    // Without a summary of its own, the summary is the whole sentence.
+    let plain = StandingNoticeText.Words(failure: { _ in "whole" }, words: { _ in true })
+    #expect(StandingNoticeText.summary(hooks, plain) == "whole")
+  }
+
+  @Test func aLoneNoticeOffersItsListOnlyWhereItsEntryHoldsMoreThanTheSummary() throws {
+    let words = words(known: Self.known.union(["daemon.launch_retried_plain"]))
+    let hooks = try standing("hooks_not_received")
+    let none = StandingNoticeParts(hooks, record: { records[$0] }, has: { _ in false }, sentenceArguments: [])
+    let remedy = StandingNoticeParts(
+      hooks, record: { records[$0] }, has: { $0 == "daemon.hooks_not_received.recovery" }, sentenceArguments: [])
+    #expect(none.isEmpty)
+    #expect(!remedy.isEmpty)
+    #expect(!StandingNoticeText.offersList([hooks], words, parts: { _ in none }))
+    #expect(StandingNoticeText.offersList([hooks], words, parts: { _ in remedy }))
+    // The notice's own details are more than its summary.
+    let retried = try standing("launch_retried_plain", ["detail": "exit 1"])
+    #expect(StandingNoticeText.offersList([retried], words, parts: { _ in none }))
+    // A code with no words here is its text alone, whatever it carries.
+    let unknown = try standing("agent_own_notice", ["detail": "exit 1"])
+    #expect(!StandingNoticeText.offersList([unknown], words, parts: { _ in remedy }))
+    // Several notices always offer All notices; none, nothing.
+    #expect(StandingNoticeText.offersList([unknown, hooks], words, parts: { _ in none }))
+    #expect(!StandingNoticeText.offersList([], words, parts: { _ in remedy }))
   }
 
   @Test func theDetailsAreTheDetailParamWhenItHasText() throws {

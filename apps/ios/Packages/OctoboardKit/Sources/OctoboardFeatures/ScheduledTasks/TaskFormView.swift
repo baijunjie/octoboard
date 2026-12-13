@@ -3,9 +3,9 @@ import OctoboardProtocol
 import SwiftUI
 
 /// The task form's sections, ported from the desktop window's `ScheduledTaskForm.tsx`: where the session starts
-/// (console, project), its name, agent and account, the console session a project task reports to, the prompt, the
-/// launch settings and whether its sessions are archived automatically, then its script step, the schedule and whether
-/// the task is on. Times are entered in the daemon's time zone.
+/// (console, project), its name, agent and account, the console session a project task reports to, the prompt, whether
+/// its sessions are archived automatically and the launch settings, then its script step, the schedule and whether the
+/// task is on. Times are entered in the daemon's time zone.
 struct TaskFormSections: View {
   let client: DeviceClient
   @Bindable var draft: TaskDraft
@@ -106,6 +106,15 @@ struct TaskFormSections: View {
               ? "scheduledTasks.form.prompt.descriptionOptional" : "scheduledTasks.form.prompt.description"))
       }
     }
+    Section {
+      Toggle(isOn: $draft.fields.autoArchive) {
+        SettingLabel(
+          label: l.shared("scheduledTasks.form.autoArchive"),
+          description: l.shared(
+            draft.fields.autoArchive
+              ? "scheduledTasks.form.autoArchive.descriptionOn" : "scheduledTasks.form.autoArchive.descriptionOff"))
+      }
+    }
     if let settled {
       AdvancedLaunchSection(
         client: client, store: store, agent: settled.choice.agent, account: settled.choice.account,
@@ -132,15 +141,6 @@ struct TaskFormSections: View {
         }
       )
       .disabled(gone(settled))
-    }
-    Section {
-      Toggle(isOn: $draft.fields.autoArchive) {
-        SettingLabel(
-          label: l.shared("scheduledTasks.form.autoArchive"),
-          description: l.shared(
-            draft.fields.autoArchive
-              ? "scheduledTasks.form.autoArchive.descriptionOn" : "scheduledTasks.form.autoArchive.descriptionOff"))
-      }
     }
     TaskScriptSection(draft: draft, problems: problems)
     ScheduleSection(draft: draft, zone: zone, problems: problems)

@@ -3,16 +3,17 @@ import OctoboardProtocol
 import SwiftUI
 
 /// The banner a session's standing notices are shown as (`docs/product/standing-session-notices.md`), at the top of its
-/// view, the content below it moved down so that nothing of it is covered: a warning mark, the newest notice's sentence
+/// view, the content below it moved down so that nothing of it is covered: a warning mark, the newest notice's summary
 /// (on one line, or at the accessibility text sizes on up to three lines of a row that holds the warning mark, the
-/// sentence and × alone, Details on the row under it), Details (All notices where there are several), which opens the
-/// list of them, newest first, each with its sentence, its remedy line, the failure it nests and that failure's
-/// details, and its own details, and the button that dismisses the notice the banner shows, in this app only. The
-/// banner goes with the last notice.
+/// summary and × alone, Details on the row under it; on as many lines as it takes where there is no Details), Details (All notices where there are several), which opens the
+/// list of them, newest first, each with its summary, its remedy line, the failure it nests and that failure's
+/// details, and its own details, and the button that dismisses the notice the banner shows, in this app only. A lone
+/// notice whose entry would only repeat the banner's line has no Details. The banner goes with the last notice.
 ///
-/// Assistive technology reads the sentence where it stands, and hears each notice once as it arrives for the session on
-/// screen (`StandingNoticeArrivals`): the notices the session already has when its view appears are read with it, and
-/// an arrival while the view is out of reach (`reachable` false) is held until it is back.
+/// Assistive technology reads the summary where it stands, and hears each notice's whole message once as it arrives for
+/// the session on screen (`StandingNoticeArrivals`): the notices the session already has when its view appears are read
+/// with it, and an arrival while the view is out of reach (`reachable` false) is held until it is back. The dismiss
+/// button is described by the summary, so a VoiceOver user who reaches it hears what it dismisses.
 struct StandingNoticeBanner: View {
   let client: DeviceClient
   let session: ControlOutput.Session
@@ -47,7 +48,8 @@ struct StandingNoticeBanner: View {
     newest: ControlOutput.StandingNotice, notices: [ControlOutput.StandingNotice], standing: StandingNotices
   ) -> some View {
     let words = StandingNoticeWords.of(l)
-    let sentence = StandingNoticeText.sentence(newest, words)
+    let summary = StandingNoticeText.summary(newest, words)
+    let listed = StandingNoticeText.offersList(notices, words, parts: parts)
     let mark = Image(systemName: "exclamationmark.triangle.fill")
       // A font of its own, so that the mark grows with the text but no further.
       .font(.footnote)
@@ -59,12 +61,12 @@ struct StandingNoticeBanner: View {
     } label: {
       Text(verbatim: l.shared(notices.count > 1 ? "terminal.standingNotice.all" : "error.details"))
         .font(.footnote.weight(.medium))
-        // On one line beside the sentence; on a row of its own at the accessibility sizes, where it may wrap.
+        // On one line beside the summary; on a row of its own at the accessibility sizes, where it may wrap.
         .lineLimit(accessibilitySize ? 2 : 1)
         .fixedSize(horizontal: !accessibilitySize, vertical: true)
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
-        // A capsule beside the sentence; a fixed radius at the accessibility sizes, where it may wrap, which a capsule
+        // A capsule beside the summary; a fixed radius at the accessibility sizes, where it may wrap, which a capsule
         // would make a blob.
         .background(
           Color.secondary.opacity(0.16),
@@ -86,29 +88,33 @@ struct StandingNoticeBanner: View {
     .buttonStyle(.plain)
     .foregroundStyle(.secondary)
     .accessibilityLabel(Text(verbatim: l.shared("terminal.standingNotice.dismiss")))
+    .accessibilityHint(Text(verbatim: summary))
     return Group {
       if accessibilitySize {
-        // At the accessibility text sizes the controls would leave the sentence no width on a narrow phone: the
-        // sentence takes a row of its own, over a few lines, with × at its end, and Details has the row under it.
+        // At the accessibility text sizes the controls would leave the summary no width on a narrow phone: the
+        // summary takes a row of its own, over a few lines, with × at its end, and Details has the row under it.
         VStack(alignment: .leading, spacing: 0) {
           HStack(alignment: .firstTextBaseline, spacing: 6) {
             mark
-            text(sentence, lines: 3, notice: newest, words: words)
+            text(summary, lines: listed ? 3 : nil, notice: newest, words: words)
             dismiss
           }
           .padding(.top, 6)
-          HStack(spacing: 0) {
-            Spacer(minLength: 0)
-            details
+          .padding(.bottom, listed ? 0 : 6)
+          if listed {
+            HStack(spacing: 0) {
+              Spacer(minLength: 0)
+              details
+            }
+            .padding(.trailing, 10)
+            .padding(.bottom, 6)
           }
-          .padding(.trailing, 10)
-          .padding(.bottom, 6)
         }
       } else {
         HStack(spacing: 4) {
           mark
-          text(sentence, lines: 1, notice: newest, words: words)
-          details
+          text(summary, lines: listed ? 1 : nil, notice: newest, words: words)
+          if listed { details }
           dismiss
         }
       }
@@ -121,11 +127,12 @@ struct StandingNoticeBanner: View {
     .accessibilityElement(children: .contain)
   }
 
-  /// The banner's sentence, on at most `lines` lines; it keeps what the controls leave, the controls their own size.
+  /// The banner's summary, on at most `lines` lines (nil for as many as it takes: with no list to read it whole in,
+  /// nothing of it is clipped); it keeps what the controls leave, the controls their own size.
   private func text(
-    _ sentence: String, lines: Int, notice: ControlOutput.StandingNotice, words: StandingNoticeText.Words
+    _ summary: String, lines: Int?, notice: ControlOutput.StandingNotice, words: StandingNoticeText.Words
   ) -> some View {
-    Text(verbatim: sentence)
+    Text(verbatim: summary)
       .font(.footnote)
       .lineLimit(lines)
       .truncationMode(.tail)
@@ -134,7 +141,7 @@ struct StandingNoticeBanner: View {
       .environment(\.layoutDirection, direction(notice, words))
   }
 
-  /// Every notice of the session, newest first: its sentence, its remedy line, the failure it nests and that failure's
+  /// Every notice of the session, newest first: its summary, its remedy line, the failure it nests and that failure's
   /// details, then its own details.
   private func list(_ notices: [ControlOutput.StandingNotice], words: StandingNoticeText.Words) -> some View {
     ScrollView {
@@ -154,19 +161,16 @@ struct StandingNoticeBanner: View {
   private func entry(_ notice: ControlOutput.StandingNotice, words: StandingNoticeText.Words) -> some View {
     let worded = StandingNoticeText.isWorded(notice, words)
     VStack(alignment: .leading, spacing: 6) {
-      // The sentence leaves to the lines under it what they say (`richMessageCode`).
-      let sentence = worded ? l.summary(StandingNoticeText.failure(notice)) : StandingNoticeText.sentence(notice, words)
-      Text(verbatim: sentence)
+      // The summary leaves to the lines under it what they say (`richMessageCode`).
+      Text(verbatim: StandingNoticeText.summary(notice, words))
         .font(.subheadline)
         .environment(\.layoutDirection, direction(notice, words))
       if worded {
-        let parts = StandingNoticeParts(
-          notice, record: { Localizer.daemonCodes[$0] }, os: l.hostOS, has: l.hasShared,
-          sentenceArguments: l.sharedArgumentNames("daemon.\(notice.code)"))
+        let shown = parts(notice)
         Group {
-          if let remedy = parts.remedy { Text(verbatim: line(remedy)) }
-          if let nested = parts.nested { Text(verbatim: l.summary(nested)) }
-          if let details = parts.nestedDetails { Text(verbatim: line(details)) }
+          if let remedy = shown.remedy { Text(verbatim: line(remedy)) }
+          if let nested = shown.nested { Text(verbatim: l.summary(nested)) }
+          if let details = shown.nestedDetails { Text(verbatim: line(details)) }
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
@@ -180,6 +184,13 @@ struct StandingNoticeBanner: View {
     }
     .fixedSize(horizontal: false, vertical: true)
     .accessibilityElement(children: .combine)
+  }
+
+  /// What `notice`'s entry in the list shows beside its summary and details.
+  private func parts(_ notice: ControlOutput.StandingNotice) -> StandingNoticeParts {
+    StandingNoticeParts(
+      notice, record: { Localizer.daemonCodes[$0] }, os: l.hostOS, has: l.hasShared,
+      sentenceArguments: l.sharedArgumentNames("daemon.\(notice.code)"))
   }
 
   /// A line in the shared table's words, its values shaped as the failure's sentence shapes them.
@@ -205,6 +216,8 @@ struct StandingNoticeBanner: View {
 /// The words `StandingNoticeText` looks things up with, in the interface's language.
 enum StandingNoticeWords {
   static func of(_ l: Localizer) -> StandingNoticeText.Words {
-    StandingNoticeText.Words(failure: { error in l.message(error) }, words: { error in l.words(error) })
+    StandingNoticeText.Words(
+      failure: { error in l.message(error) }, summary: { error in l.summary(error) },
+      words: { error in l.words(error) })
   }
 }

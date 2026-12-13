@@ -319,6 +319,8 @@ struct NewTaskScreen: View {
     .interactiveDismissDisabled(draft.busy || draft.edited)
     .dialogFailure($failure)
     .onAppear { if self.draft == nil { self.draft = draft } }
+    // A used-up account's note and countdown in the account picker follow the time, as on the task's own page.
+    .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in clock = nowMilliseconds() }
   }
 
   private func create(_ draft: TaskDraft, settled: LaunchChoice?, proxy: ScrollViewProxy) {
