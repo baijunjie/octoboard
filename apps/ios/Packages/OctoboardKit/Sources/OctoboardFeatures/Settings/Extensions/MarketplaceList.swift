@@ -33,7 +33,7 @@ struct MarketplaceList: View {
         } description: {
           Text(verbatim: l.shared("settings.extensions.marketplace.emptyDescription"))
         } actions: {
-          Button(l.shared("settings.extensions.marketplace.add.title")) { open(.addMarketplace) }
+          Button(l.shared("settings.extensions.marketplace.add.title")) { open(.addMarketplace(source: "")) }
         }
       }
     } else {

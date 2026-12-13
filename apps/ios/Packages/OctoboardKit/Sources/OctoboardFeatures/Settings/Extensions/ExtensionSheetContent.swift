@@ -10,6 +10,8 @@ struct ExtensionSheetContent: View {
   let library: ExtensionLibrary
   var sheet: ExtensionSheet
   var onAdded: (String, ControlOutput.ExtensionPackage) -> Void
+  /// The packages one Import brought in: one, named in a notice, or several skills, counted in one.
+  var onImported: ([ControlOutput.ExtensionPackage]) -> Void
   var onMarketplaceAdded: () -> Void
   var onConnectorsCreated: (Int) -> Void
   var open: (ExtensionSheet) -> Void
@@ -51,9 +53,11 @@ struct ExtensionSheetContent: View {
   private var content: some View {
     switch sheet {
     case .importPackage:
-      ImportExtensionSheet(client: client, onImported: { onAdded("imported", $0) }, onClose: onClose)
-    case .addMarketplace:
-      AddMarketplaceSheet(client: client, onAdded: onMarketplaceAdded, onClose: onClose)
+      ImportExtensionSheet(
+        client: client, onImported: onImported, onAddMarketplace: { open(.addMarketplace(source: $0)) },
+        onClose: onClose)
+    case .addMarketplace(let source):
+      AddMarketplaceSheet(client: client, source: source, onAdded: onMarketplaceAdded, onClose: onClose)
     case .support:
       AgentSupportSheet(client: client, onClose: onClose)
     case .files(let id, let skill):

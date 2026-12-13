@@ -10,7 +10,9 @@
   /// and a remote one whose sign-in expired as its address changed, overridden by an agent's own server); listed,
   /// switched on and off, tested, configured, signed out and deleted as the daemon answers and broadcasts them, so
   /// Settings' Skills, plugins and connectors section can be seen working. Saving a plugin server from a revision it
-  /// has moved on from is refused with `plugin_server_changed`, as the daemon refuses it.
+  /// has moved on from is refused with `plugin_server_changed`, as the daemon refuses it. Import inspects the sources
+  /// `sources` names (skills with a marketplace, a marketplace alone, searches cut short, a plugin) and imports a package
+  /// or the skills chosen, refusing a name the library's imported packages hold.
   enum DemoExtensions {
     private typealias F = ProtocolFixtures
     typealias Fields = ProtocolFixtures.Fields
@@ -22,6 +24,10 @@
     private static let state = Mutex(State())
 
     static func reset() { state.withLock { $0 = State() } }
+
+    /// The source `-demoImportSource <source>` names: the Skills tab opens with the Import sheet over it, the source
+    /// typed and Import pressed, for screenshots of what it found.
+    static var importSource: String? { UserDefaults.standard.string(forKey: "demoImportSource") }
 
     private static func package(
       _ id: String, kind: String, origin: String, name: String, description: String, skills: [Fields] = [],
@@ -273,6 +279,28 @@
           changeServer(&pkg, update.server) { server in apply(update, to: &server) }
         }
         connection.deliver(F.ack(id: request.id))
+      case .inspectExtensionSource(let inspect):
+        connection.deliver(inspected(inspect.source, id: id))
+      case .importExtension(let importing):
+        guard !sources.keys.contains(importing.path) || packageSource(importing.path) != nil else {
+          connection.deliver(notRecognised(importing.path, id: request.id))
+          return true
+        }
+        let name = packageSource(importing.path)?.name ?? DemoExtensions.name(of: importing.path)
+        guard let pkg = imported([name], on: connection, id: request.id)?.first else { return true }
+        connection.deliver(F.frame(["type": "extension_imported", "id": id, "extension": pkg]))
+      case .importExtensionSkills(let importing):
+        let listed = sources[importing.source]?.skills ?? []
+        let names = importing.skills.compactMap { path in listed.first { $0.path == path }?.name }
+        guard !importing.skills.isEmpty, names.count == importing.skills.count else {
+          connection.deliver(
+            F.error(
+              id: request.id, code: "extension_not_recognised", message: "No SKILL.md there",
+              params: ["path": importing.skills.first ?? importing.source]))
+          return true
+        }
+        guard let packages = imported(names, on: connection, id: request.id) else { return true }
+        connection.deliver(F.frame(["type": "extension_skills_imported", "id": id, "extensions": packages]))
       case .deleteExtension(let delete):
         state.withLock { $0.packages.removeAll { $0["id"] as? String == delete.extension } }
         broadcast(on: connection)
@@ -281,6 +309,94 @@
         return false
       }
       return true
+    }
+
+    /// What a source the demo knows holds: one package, or skills (listed by path) and whether it is a marketplace and
+    /// its search was cut short. Any other source is a folder holding one skill, named after it.
+    private struct DemoSource {
+      var package: (kind: String, name: String, description: String)?
+      var skills: [(path: String, name: String, description: String?)] = []
+      var marketplace = false
+      var truncated = false
+    }
+
+    private static let sources: [String: DemoSource] = [
+      "acme/agent-skills": DemoSource(
+        skills: [
+          ("skills/changelog", "changelog", "Writes the changelog entry for a release from its merged pull requests"),
+          ("skills/pr-review", "pr-review", "Reviews a pull request for correctness and missing tests"),
+          ("skills/tidy-commits", "tidy-commits", "Squashes and rewords a branch's commits before it is merged"),
+          ("tools/sql-explain", "sql-explain", nil),
+        ], marketplace: true),
+      "acme/agent-plugins": DemoSource(marketplace: true),
+      "acme/monorepo": DemoSource(
+        skills: [("docs/skills/style-guide", "style-guide", "Applies the docs style guide")], truncated: true),
+      "acme/huge-plugins": DemoSource(marketplace: true, truncated: true),
+      "acme/release-kit": DemoSource(
+        package: ("plugin", "release-kit", "Cuts, signs and publishes a release")),
+    ]
+
+    private static func packageSource(_ source: String) -> (kind: String, name: String, description: String)? {
+      sources[source]?.package
+    }
+
+    /// The name a folder or archive is imported under: its last part, without a `.zip`.
+    private static func name(of path: String) -> String {
+      let last = path.split(separator: "/").last.map(String.init) ?? path
+      return last.hasSuffix(".zip") ? String(last.dropLast(4)) : last
+    }
+
+    private static func inspected(_ source: String, id: any Sendable) -> String {
+      var reply: Fields = ["type": "extension_source_inspected", "id": id, "skills": [Fields](), "marketplace": false]
+      guard let known = sources[source] else {
+        reply["package"] = ["kind": "skill", "name": name(of: source)] as Fields
+        return F.frame(reply)
+      }
+      if let pkg = known.package {
+        reply["package"] = ["kind": pkg.kind, "name": pkg.name, "description": pkg.description] as Fields
+      }
+      reply["skills"] = known.skills.map { skill -> Fields in
+        var fields: Fields = ["path": skill.path, "name": skill.name]
+        if let description = skill.description { fields["description"] = description }
+        return fields
+      }
+      reply["marketplace"] = known.marketplace
+      if known.truncated { reply["truncated"] = true }
+      return F.frame(reply)
+    }
+
+    private static func notRecognised(_ source: String, id: String?) -> String {
+      F.error(
+        id: id, code: "extension_not_recognised", message: "\(source) is not a skill or plugin",
+        params: ["path": source])
+    }
+
+    /// Adds an imported package of each name, all or none: one the library's imported packages already hold, compared
+    /// without regard to case, refuses the lot with `extension_name_taken`, as the daemon does. Broadcasts the library
+    /// and gives the packages, nil after a refusal.
+    private static func imported(_ names: [String], on connection: ScriptedConnection, id: String?) -> [Fields]? {
+      let taken = state.withLock { held in
+        Set(
+          held.packages.filter { $0["origin"] as? String == "import" }.compactMap {
+            ($0["name"] as? String)?.lowercased()
+          })
+      }
+      if let clash = names.first(where: { taken.contains($0.lowercased()) }) {
+        connection.deliver(
+          F.error(
+            id: id, code: "extension_name_taken", message: "\(clash) is already installed", params: ["name": clash]))
+        return nil
+      }
+      let packages = names.map { name in
+        let kind = sources.values.compactMap(\.package).first { $0.name == name }?.kind ?? "skill"
+        let description = sources.values.flatMap(\.skills).first { $0.name == name }?.description ?? ""
+        return package(
+          "x-import-\(name)", kind: kind, origin: "import", name: name, description: description,
+          skills: kind == "skill" ? [skill(name, description)] : [])
+      }
+      state.withLock { $0.packages.append(contentsOf: packages) }
+      broadcast(on: connection)
+      return packages
     }
 
     /// Sets the sign-in of a connector, or of the plugin's server named.

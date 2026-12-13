@@ -2,90 +2,16 @@ import OctoboardClient
 import OctoboardProtocol
 import SwiftUI
 
-/// Imports a skill or plugin from the source typed, sent as it is (`import_extension`): a folder picked through the
-/// daemon's directory listing, or a path or repository typed. A refusal is an alert over the sheet, which keeps the
-/// source.
-struct ImportExtensionSheet: View {
-  let client: DeviceClient
-  var onImported: (ControlOutput.ExtensionPackage) -> Void
-  var onClose: () -> Void
-  @Environment(\.localizer) private var l
-  @State private var path = ""
-  @State private var attempted = false
-  @State private var busy = false
-  @State private var failure: DialogFailure?
-
-  private var missing: Bool { path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-  var body: some View {
-    NavigationStack {
-      Form {
-        Section {
-          PathField(
-            label: l.shared("settings.extensions.import.pathLabel"), text: $path,
-            prompt: l.shared("settings.extensions.import.pathPlaceholder"), isReadOnly: busy)
-          NavigationLink {
-            DirectoryBrowser(client: client, start: missing ? "~" : path) { path = $0 }
-          } label: {
-            Text(verbatim: l.shared("common.browse"))
-          }
-          .disabled(busy)
-        } header: {
-          Text(verbatim: l.shared("settings.extensions.import.pathLabel"))
-        } footer: {
-          VStack(alignment: .leading, spacing: 4) {
-            if attempted, missing { FormError(text: l.shared("settings.extensions.import.pathRequired")) }
-            Text(
-              verbatim: l.shared(
-                "settings.extensions.import.pathDescription", l.isolated("owner/repo"), l.isolated("SKILL.md"),
-                l.isolated("plugin.json")))
-          }
-        }
-      }
-      .navigationTitle(Text(verbatim: l.shared("settings.extensions.import.title")))
-      .navigationBarTitleDisplayModeInline()
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(l.shared("common.cancel"), action: onClose).disabled(busy)
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          Button(action: submit) {
-            Text(verbatim: l.shared("settings.extensions.import.submit")).pendingLabel(busy)
-          }
-          .disabled(busy)
-        }
-      }
-    }
-    .interactiveDismissDisabled(busy)
-    .dialogFailure($failure)
-  }
-
-  private func submit() {
-    attempted = true
-    guard !missing, !busy else { return }
-    busy = true
-    Task {
-      do {
-        if case .extensionImported(let reply) = try await client.request(.importExtension(.init(path: path))) {
-          onImported(reply.extension)
-        }
-      } catch {
-        failure = l.failure(error, title: l.shared("settings.extensions.import.failedTitle"))
-      }
-      busy = false
-    }
-  }
-}
-
-/// Adds a plugin marketplace: a folder on the daemon's host (Browse picks one), a git URL or a GitHub `owner/repo`,
-/// in the format of an agent that defines one, found from what it holds unless one is chosen. A refusal is an alert over
-/// the sheet, which keeps what was typed.
+/// Adds a plugin marketplace: a GitHub `owner/repo`, a git URL or a folder on the daemon's host (Choose a folder picks
+/// one through the daemon's directory listing, as the Import sheet's does), in the format of an agent that defines one,
+/// found from what it holds unless one is chosen. Opened from the Import sheet, the field starts with its source. A
+/// refusal is an alert over the sheet, which keeps what was typed.
 struct AddMarketplaceSheet: View {
   let client: DeviceClient
+  @State var source: String
   var onAdded: () -> Void
   var onClose: () -> Void
   @Environment(\.localizer) private var l
-  @State private var source = ""
   /// The chosen format: an agent's id, or nil to detect it.
   @State private var format: String?
   @State private var attempted = false
@@ -104,7 +30,7 @@ struct AddMarketplaceSheet: View {
           NavigationLink {
             DirectoryBrowser(client: client, start: missing ? "~" : source) { source = $0 }
           } label: {
-            Text(verbatim: l.shared("common.browse"))
+            Text(verbatim: l.shared("settings.extensions.import.chooseFolder"))
           }
           .disabled(busy)
         } header: {

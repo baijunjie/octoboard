@@ -202,7 +202,11 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   other two as off, as a daemon that sends none notified). An absent `message_queues` in a snapshot is a daemon without
   the composer queue (`DeviceStore.queueOffered`), whose composer keeps `send_message`. A feature a daemon of the
   generation lacks is offered through an `offers…` accessor beside that extension, which `DeviceStore` names, where the
-  daemon would take its requests and drop the fields it does not know; none is needed now; `host.export_projects`, a
+  daemon would take its requests and drop the fields it does not know; none is needed now. A feature that only the
+  daemon's version from `hello` tells, because an older daemon refuses its requests, is offered through an `offers…`
+  accessor on `DaemonVersion` in the same file, which `DeviceClient` names: `offersSourceInspection`, from 0.2.1 (a
+  pre-release of it, or a version the app cannot read, counted as older), decides whether Import inspects a source
+  (see "Skills, plugins and connectors"). `host.export_projects`, a
   capability flag the daemon sets, is read where the export screen offers its choice of projects. `ReleasedDaemonTests`
   decodes a first-release snapshot and holds the rest.
 - The support they are built on (`Tristate`, `JSONValue`, the container helpers, `WirePath`) is hand-written in
@@ -762,7 +766,10 @@ overtook is dropped and asked again once.
   fields, their checks and the server they send, a stored secret kept unless cleared, renamed or replaced) and
   `ConnectorEdit` (the edits over the connector as held, saved with the revision they started from), and
   `McpJsonImport.swift` (which parsed servers can be created and why the others are skipped, created one after
-  another). The connector field checks are the daemon's case table (`ConnectorFieldCasesTests`, see "Checks").
+  another). `ExtensionImport.swift` holds the Import sheet's steps and requests: on a daemon that inspects a source,
+  `inspect_extension_source` first, then one package through `import_extension` or the skills chosen through
+  `import_extension_skills`, a source listing none leading to the note under the field; on an older daemon,
+  `import_extension` alone. The connector field checks are the daemon's case table (`ConnectorFieldCasesTests`, see "Checks").
   A connector's server and a plugin's MCP server read as one `LibraryServer` (`ServerStatus.swift`), keyed by package
   and server name, whose `ServerStatus` is the one status badge of its row, in the desktop's order (`mainStatus.ts`);
   the same file words a connection test (`ConnectionWords`), an expired sign-in (`SignInWords`, an address changed
@@ -779,7 +786,10 @@ overtook is dropped and asked again once.
   count),
   `ExtensionSheetContent.swift` (the sheet open over the section, which closes once its package or marketplace is gone,
   and the confirmations), `ExtensionFilesSheet.swift`, `ExtensionInfoSheets.swift` (Versions with the update it runs,
-  Support by agent), `MarketplaceSheets.swift` (Import, Add marketplace, a marketplace's plugins),
+  Support by agent), `ImportExtensionSheet.swift` (Import, whose field, against a daemon older than 0.2.1, takes the app's
+  own folder-or-archive copy, `extensions.import.folderOrArchive.*`, the desktop window's words at 0.2.0, since the
+  shared catalog has only the words for a repository), `MarketplaceSheets.swift` (Add marketplace, which Import opens
+  with its source, and a marketplace's plugins),
   `ExtensionRulesSheet.swift`, `ConnectorList.swift` (the Connectors tab: the connectors, then the group From plugins of
   the plugins' MCP servers, each row with its status line), `ServerStatusViews.swift` (the status badge, Cancel and Sign
   out, and the details sheet the badge opens, with Test connection), `ConnectorFields.swift` (what the two editors
@@ -799,7 +809,11 @@ overtook is dropped and asked again once.
   marketplace and its catalogue with two MCP servers (one missing a variable, one whose sign-in expired as its address
   changed, overridden by an agent's own server), and connectors signed in and tested, waiting for a sign-in, expired
   and local, answered and broadcast as the daemon does, a connection test, a plugin server's save (refused from a
-  revision it moved on from) and a server's switch, sign-out and cancel included.
+  revision it moved on from) and a server's switch, sign-out and cancel included, and Import: the sources
+  `DemoExtensions.sources` names (`acme/agent-skills`, skills from a source that is also a marketplace;
+  `acme/agent-plugins`, a marketplace alone; `acme/monorepo` and `acme/huge-plugins`, searches cut short;
+  `acme/release-kit`, one plugin), any other source being a folder holding one skill, imported all or none and refused
+  for a name the imported packages hold.
 
 ## Settings search
 
@@ -821,7 +835,8 @@ change now and then. More launch arguments set the state shown, for screenshots:
 `settings:<section>`, and the scheduled tasks and memory screens as `scheduledTasks`, `scheduledTask`,
 `scheduledTaskScript` (the task with a script and its runs' script outcomes), `consoleMemory` and `projectMemory`), `-demoFocus project` and `-demoArchive project|console`. For Settings and the panels beside it:
 `-demoAccounts agent|account|mcp|login`, `-demoError <code>` (a refusal with its remedy), `-demoUpdate
-available|installed|manual|failed|current`, `-demoExport YES`, `-demoImport YES` and `-demoWaitAfter <seconds>` (a
+available|installed|manual|failed|current`, `-demoExport YES`, `-demoImport YES`, `-demoImportSource <source>` (Extensions' Skills tab with the Import sheet
+over it, the source typed and Import pressed) and `-demoWaitAfter <seconds>` (a
 session starts waiting for the user, which raises its notification). For the right-pane panels: `-demoFilesMode git`
 (the Files panel in Git mode), `-demoOpenFile <path>` (a file of the demo project open in the viewer) and
 `-demoOpenChange <index>` (a change of the Git mode open), `-demoExpand <run>` (that change's run of unchanged lines

@@ -11347,6 +11347,438 @@
         }
       }
     },
+    "extensions.import.folderOrArchive.description": {
+      "comment": "The Import sheet's field description where the daemon (below 0.2.1) imports only a folder or a zip archive on its host: %1$@ is the skill manifest's file name (SKILL.md), %2$@ the plugin manifest's (plugin.json), %3$@ the Browse button's label.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحتوي المهارة على ملف %1$@ في مستواها الأعلى، وتحتوي الإضافة على بيان %2$@. يختار %3$@ مجلدًا؛ اكتب مسار الأرشيف."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Skill enthält oben eine %1$@-Datei, ein Plugin ein %2$@-Manifest. Mit %3$@ wählst du einen Ordner; den Pfad eines Archivs gibst du ein."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A skill holds a %1$@ file at its top, and a plugin a %2$@ manifest. %3$@ picks a folder; type the path of an archive."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un skill tiene un archivo %1$@ en su nivel superior, y un plugin un manifiesto %2$@. %3$@ elige una carpeta; escribe la ruta de un archivo comprimido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un skill a un fichier %1$@ à sa racine, et un plugin un manifeste %2$@. %3$@ choisit un dossier ; saisissez le chemin d’une archive."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "स्किल के सबसे ऊपरी स्तर पर %1$@ फ़ाइल होती है, और प्लगइन में %2$@ मैनिफ़ेस्ट। %3$@ से फ़ोल्डर चुना जाता है; आर्काइव का पाथ टाइप करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skill memiliki file %1$@ di tingkat atasnya, dan plugin memiliki manifes %2$@. %3$@ memilih folder; ketik path arsip."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uno skill ha un file %1$@ al livello superiore, un plugin un manifest %2$@. %3$@ sceglie una cartella; digita il percorso di un archivio."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキルは最上位に %1$@ ファイルを、プラグインは %2$@ マニフェストを持ちます。%3$@ で選べるのはフォルダーだけなので、アーカイブはパスを入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스킬은 최상위에 %1$@ 파일이 있고, 플러그인은 %2$@ 매니페스트가 있습니다. %3$@로는 폴더만 선택할 수 있으니 아카이브는 경로를 입력하세요."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um skill tem um arquivo %1$@ no nível superior, e um plugin um manifesto %2$@. %3$@ escolhe uma pasta; digite o caminho de um arquivo compactado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У навыка в корне есть файл %1$@, у плагина — манифест %2$@. Кнопкой %3$@ выбирается папка; путь к архиву введите вручную."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "สกิลมีไฟล์ %1$@ อยู่ระดับบนสุด ส่วนปลั๊กอินมีไฟล์ระบุรายการ %2$@ %3$@ เลือกโฟลเดอร์ได้ ส่วนอาร์ไคฟ์ให้พิมพ์พาธ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir becerinin en üstünde %1$@ dosyası, bir eklentinin ise %2$@ bildirimi bulunur. %3$@ bir klasör seçer; arşivin yolunu yazın."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kỹ năng có tệp %1$@ ở cấp trên cùng, còn plugin có tệp kê khai %2$@. %3$@ chọn một thư mục; hãy gõ đường dẫn của tệp nén."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "技能的顶层有 %1$@ 文件，插件则有 %2$@ 清单。%3$@ 只能选择文件夹，压缩包请输入其路径。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "技能的頂層有 %1$@ 檔案，外掛則有 %2$@ 清單。%3$@ 只能選擇資料夾，壓縮檔請輸入其路徑。"
+          }
+        }
+      }
+    },
+    "extensions.import.folderOrArchive.label": {
+      "comment": "The Import sheet's field label where the daemon (below 0.2.1) imports only a folder or a zip archive on its host.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مجلد أو أرشيف zip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner oder ZIP-Archiv"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder or zip archive"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carpeta o archivo zip"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dossier ou archive zip"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "फ़ोल्डर या zip आर्काइव"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder atau arsip zip"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartella o archivio zip"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダーまたは zip アーカイブ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "폴더 또는 zip 압축 파일"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasta ou arquivo zip"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка или zip-архив"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "โฟลเดอร์หรือไฟล์ zip"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klasör veya zip arşivi"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thư mục hoặc tệp nén zip"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件夹或 zip 压缩包"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資料夾或 zip 壓縮檔"
+          }
+        }
+      }
+    },
+    "extensions.import.folderOrArchive.placeholder": {
+      "comment": "The Import sheet's field placeholder where the daemon (below 0.2.1) imports only a folder or a zip archive on its host.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثال: ~/Downloads/code-review.zip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "z. B. ~/Downloads/code-review.zip"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ex. ~/Downloads/code-review.zip"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ej.: ~/Downloads/code-review.zip"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ex. : ~/Downloads/code-review.zip"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उदा.: ~/Downloads/code-review.zip"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contoh: ~/Downloads/code-review.zip"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es.: ~/Downloads/code-review.zip"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例: ~/Downloads/code-review.zip"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: ~/Downloads/code-review.zip"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ex.: ~/Downloads/code-review.zip"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Например: ~/Downloads/code-review.zip"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เช่น ~/Downloads/code-review.zip"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Örn. ~/Downloads/code-review.zip"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ví dụ: ~/Downloads/code-review.zip"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如：~/Downloads/code-review.zip"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如：~/Downloads/code-review.zip"
+          }
+        }
+      }
+    },
+    "extensions.import.folderOrArchive.required": {
+      "comment": "The Import sheet's message for an empty field where the daemon (below 0.2.1) imports only a folder or a zip archive on its host.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتب مسار مجلد أو أرشيف zip."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib den Pfad eines Ordners oder ZIP-Archivs ein."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the path of a folder or a zip archive."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe la ruta de una carpeta o de un archivo zip."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez le chemin d’un dossier ou d’une archive zip."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "किसी फ़ोल्डर या zip आर्काइव का पाथ टाइप करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ketik jalur folder atau arsip zip."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digita il percorso di una cartella o di un archivio zip."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダーまたは zip アーカイブのパスを入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "폴더나 zip 압축 파일의 경로를 입력하세요."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite o caminho de uma pasta ou de um arquivo zip."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите путь к папке или zip-архиву."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "พิมพ์พาธของโฟลเดอร์หรือไฟล์ zip"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir klasörün veya zip arşivinin yolunu yazın."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập đường dẫn của thư mục hoặc tệp nén zip."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入文件夹或 zip 压缩包的路径。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請輸入資料夾或 zip 壓縮檔的路徑。"
+          }
+        }
+      }
+    },
     "files.change.openFile": {
       "comment": "Menu item of a change in the Files panel that opens the whole file behind the change in the file viewer.",
       "extractionState": "manual",

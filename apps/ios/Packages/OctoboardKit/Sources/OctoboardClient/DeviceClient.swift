@@ -30,6 +30,9 @@ public final class DeviceClient: Identifiable {
   public private(set) var state: ConnectionState = .idle
   /// The daemon the link reached last.
   public private(set) var daemon: DaemonVersion?
+  /// Whether Import looks at what a source holds first (`DaemonVersion.offersSourceInspection`); before a daemon has
+  /// been reached, it sends the source in one step, which every daemon of the generation takes.
+  public var offersSourceInspection: Bool { daemon?.offersSourceInspection ?? false }
 
   @ObservationIgnored public let link: any DaemonLink
   @ObservationIgnored private let heartbeat: HeartbeatPolicy

@@ -501,8 +501,15 @@ and does everything above, following the library as broadcast, with these differ
   needs attention; the help of Variables and of Environment variables or Request headers stands right under the
   heading, Sign-in's at the group's foot. The Import MCP JSON dialog's servers are rows checked when
   chosen, and **Choose a file** picks a file on the device.
-- **Browse** in the Import, Add marketplace and connector editor dialogs picks a folder through the daemon's directory
-  listing, on a screen pushed over the dialog; an archive's path is typed. A missing path is said under the field from
-  a pressed Import or Add on.
+- **Choose a folder** in the Import and Add marketplace dialogs, and **Browse** in the connector editor, pick a folder
+  through the daemon's directory listing, on a screen pushed over the dialog; an archive's path is typed. A missing
+  source is said under the field from a pressed Import or Add on.
+- **The Import dialog's skill list** is a group of rows, each a switch with the skill's name, its description and its
+  path in the source, under a row of Select all (Deselect all) and the count ticked of all, and **Back** takes Cancel's
+  place in the toolbar while it shows. The notes are rows under the field, or above the list.
+- **A daemon older than 0.2.1 cannot say what a source holds**, so against one the Import dialog imports a folder or a
+  zip archive in one step, as that daemon's own window did: the field is named **Folder or zip archive**, says only
+  those, with **Browse** under it, and offers no repository, which that daemon refuses. The desktop has no such
+  fallback, since its window always matches its daemon.
 - **Copy to Connectors** is a button on an account's MCP server that can be copied, in the account's MCP screen; the
   connector editor opens over that screen.

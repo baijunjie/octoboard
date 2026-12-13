@@ -27,3 +27,8 @@
       sign-in; the plugin server editor saving, holding Save with Reload when the server changed elsewhere; an agent's
       `update_plugin_server` request with its sentence and rows; the library listed again on returning to the
       foreground; each tab's own Add. All of it at an accessibility text size and with VoiceOver too.
+- [ ] Import against a 0.2.1 daemon: a GitHub repository holding several skills lists them, and the skills ticked are
+      imported with one notice of how many; a repository that is also a marketplace says so, and its Add marketplace
+      opens that sheet with the source filled in; a source that is one package is imported at once. Against a 0.2.0
+      daemon, a folder is imported in one step, the field saying only a folder or a zip archive. With VoiceOver, the
+      list says how many skills were found with focus on Select all, and each note is said as it shows.

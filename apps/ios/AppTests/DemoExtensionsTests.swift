@@ -109,7 +109,7 @@ import Testing
         case .extensionList(let list) where list.id == sent.id:
           answer.reply = event
           return answer
-        case .ack, .error, .connectorTested:
+        case .ack, .error, .connectorTested, .extensionSourceInspected, .extensionImported, .extensionSkillsImported:
           answer.reply = event
           return answer
         default: break

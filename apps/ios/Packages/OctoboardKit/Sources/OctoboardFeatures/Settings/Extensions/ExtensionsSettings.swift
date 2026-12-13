@@ -71,7 +71,15 @@ struct ExtensionsSettings: View {
           open: { sheet = $0 }, onRefresh: refresh)
       }
     }
-    .task { await library.follow(client) }
+    .task {
+      #if DEBUG
+        if DemoExtensions.importSource != nil, sheet == nil {
+          tab = .skills
+          sheet = .importPackage
+        }
+      #endif
+      await library.follow(client)
+    }
     // Only a return from the background lists again, not a moment inactive (a system alert, the app switcher).
     .onChange(of: scenePhase) { _, now in
       if now == .background { wasInBackground = true }
@@ -83,7 +91,7 @@ struct ExtensionsSettings: View {
     .toolbar { toolbar }
     .sheet(item: $sheet) { sheet in
       ExtensionSheetContent(
-        client: client, library: library, sheet: sheet, onAdded: added,
+        client: client, library: library, sheet: sheet, onAdded: added, onImported: imported,
         onMarketplaceAdded: {
           tab = .marketplace
           self.sheet = nil
@@ -234,7 +242,7 @@ struct ExtensionsSettings: View {
       }
     case .marketplace:
       Button {
-        sheet = .addMarketplace
+        sheet = .addMarketplace(source: "")
       } label: {
         Label(l.shared("settings.extensions.marketplace.add.title"), systemImage: "plus")
       }
@@ -261,6 +269,16 @@ struct ExtensionsSettings: View {
     tab = pkg.kind == .plugin ? .plugins : pkg.kind == .connector ? .connectors : .skills
     sheet = nil
     toasts?.show(kind: "extensions", l.shared("settings.extensions.\(how)", l.isolated(pkg.name)))
+  }
+
+  /// What one Import brought in: one package as `added` says it; several skills ticked from a source show the Skills
+  /// tab, with one notice of how many were imported.
+  private func imported(_ packages: [ControlOutput.ExtensionPackage]) {
+    if packages.count == 1 { return added("imported", packages[0]) }
+    sheet = nil
+    guard !packages.isEmpty else { return }
+    tab = .skills
+    toasts?.show(kind: "extensions", l.shared("settings.extensions.importedMany", packages.count))
   }
 
   /// Update all: what it did is a notice, each failure an error alert of its own; a press while it runs does nothing.
@@ -332,7 +350,8 @@ enum ExtensionsTab: String, CaseIterable, Identifiable {
 /// What the section has open over it: one sheet at a time, about one package or marketplace by id.
 enum ExtensionSheet: Identifiable {
   case importPackage
-  case addMarketplace
+  /// Add marketplace, its field starting with `source` (a source the Import sheet found to be a marketplace).
+  case addMarketplace(source: String)
   case support
   case files(String, skill: ControlOutput.ExtensionSkill?)
   case rules(String)

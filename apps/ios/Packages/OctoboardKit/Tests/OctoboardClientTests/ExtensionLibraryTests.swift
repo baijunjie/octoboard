@@ -488,13 +488,13 @@ struct RulesEditTests {
   }
 }
 
-/// A client connected to a scripted daemon that answers each request with `answer`, after the snapshot every connection
-/// starts with.
+/// A client connected to a scripted daemon of `version` that answers each request with `answer`, after the snapshot
+/// every connection starts with.
 @MainActor
-func connectedDaemon(answer: @escaping @Sendable (ControlInput.Request, ScriptedConnection) -> Void) async -> (
-  DeviceClient, ScriptedLink
-) {
-  let link = ScriptedLink(deviceID: "d") { connection in
+func connectedDaemon(
+  version: String = "0.1.0", answer: @escaping @Sendable (ControlInput.Request, ScriptedConnection) -> Void
+) async -> (DeviceClient, ScriptedLink) {
+  let link = ScriptedLink(deviceID: "d", version: version) { connection in
     connection.deliver(F.snapshot())
     connection.setOnSend { request, connection in
       if request.body == .ping { connection.deliver(F.ack(id: nil)) } else { answer(request, connection) }
