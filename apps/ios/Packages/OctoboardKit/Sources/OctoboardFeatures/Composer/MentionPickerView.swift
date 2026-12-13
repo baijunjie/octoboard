@@ -18,8 +18,8 @@ struct MentionPickerView: View {
   var pick: (MentionPicker.Option) -> Void
   var close: () -> Void
   @Environment(\.localizer) private var l
-  /// The picker's width, which caps a row's detail at 40% of it, as the desktop's does.
-  @State private var width: CGFloat = 0
+  /// The picker's width, which caps a row's detail at 40% of it, as the desktop's does; a phone's, until measured.
+  @State private var width: CGFloat = 360
 
   private var skills: Bool { picker.token?.skillPrefix != nil }
 
@@ -140,12 +140,13 @@ struct MentionPickerView: View {
             .accessibilityHidden(true)
           label(option)
           Spacer(minLength: 0)
-          // The detail keeps its width, up to 40% of the picker, against a long name, which gives way first.
+          // The detail keeps its own width, up to 40% of the picker, against a long name, which gives way first.
           if let detail = option.walked ? l.shared("composer.mention.thisFolder") : option.detail, !detail.isEmpty {
             Text(verbatim: detail)
               .lineLimit(1)
               .foregroundStyle(.secondary)
-              .frame(maxWidth: width > 0 ? width * 0.4 : nil, alignment: .trailing)
+              .frame(maxWidth: width * 0.4, alignment: .trailing)
+              .fixedSize(horizontal: true, vertical: false)
               .layoutPriority(2)
           }
         }
