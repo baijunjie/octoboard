@@ -788,8 +788,9 @@ overtook is dropped and asked again once.
   `ExtensionSheetContent.swift` (the sheet open over the section, which closes once its package or marketplace is gone,
   and the confirmations), `ExtensionFilesSheet.swift`, `ExtensionInfoSheets.swift` (Versions with the update it runs,
   Support by agent), `ImportExtensionSheet.swift` (Import, titled by the app's short
-  `settings.extensions.import.sheetTitle` with the desktop's title as its navigation subtitle on iOS 26, and whose
-  field, against a daemon older than 0.2.1, takes the app's own folder-or-archive copy,
+  `settings.extensions.import.sheetTitle` with the desktop's title as its navigation subtitle on iOS 26, its primary
+  button by the app's short `settings.extensions.import.submitShort` (the desktop's word but in Russian, whose verb
+  would hide the title), and whose field, against a daemon older than 0.2.1, takes the app's own folder-or-archive copy,
   `settings.extensions.import.folderOrArchive.*`, the desktop window's words at 0.2.0, since the shared catalog has only
   the words for a repository), `MarketplaceSheets.swift` (Add marketplace, which Import opens with its source, and a
   marketplace's plugins),

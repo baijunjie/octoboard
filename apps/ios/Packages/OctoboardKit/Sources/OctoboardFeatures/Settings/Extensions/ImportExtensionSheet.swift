@@ -236,11 +236,12 @@ struct ImportExtensionSheet: View {
 
   // MARK: - Submitting
 
-  /// The primary button's word, short as every sheet's is so the title keeps its room: Import, or Add where the source
-  /// is only a marketplace, the Add marketplace sheet's own button. The count ticked stays in the Select all row.
+  /// The primary button's word, short as every sheet's is so the title keeps its room: Import (the app's own short
+  /// word, the desktop's but where that is too long), or Add where the source is only a marketplace, the Add
+  /// marketplace sheet's own button. The count ticked stays in the Select all row.
   private var primaryLabel: String {
     none?.marketplace == true
-      ? l.shared("settings.extensions.marketplace.add.submit") : l.shared("settings.extensions.import.submit")
+      ? l.shared("settings.extensions.marketplace.add.submit") : l.app("settings.extensions.import.submitShort")
   }
 
   /// What the primary button does, in the desktop's words, for VoiceOver: "Import N skills", Add marketplace or Import.
