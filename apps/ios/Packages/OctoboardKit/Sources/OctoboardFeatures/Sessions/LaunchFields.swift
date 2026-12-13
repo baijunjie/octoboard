@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The agent picker joined to the account picker, with why the chosen account cannot run a session under them, or, for
 /// a session the user opens on an account last read as not logged in (`allowSignedOut`), the warning that it opens all
-/// the same.
+/// the same, and, for a used-up account, that it is used up and when it resets.
 struct AgentAccountSection: View {
   let store: DeviceStore
   let context: LaunchContext
@@ -58,8 +58,14 @@ struct AgentAccountSection: View {
     } footer: {
       if let problem = choice.problem {
         Text(verbatim: l.problem(problem, store: store, now: now)).foregroundStyle(.red)
-      } else if let name = choice.signInWarning {
-        SignInWarning(name: name)
+      } else {
+        VStack(alignment: .leading, spacing: 4) {
+          if let name = choice.signInWarning { SignInWarning(name: name) }
+          // The picker shows only the chosen account's name: a used-up one says so, and when it resets, under it.
+          if let window = choice.accountEntries.first(where: { $0.choice == choice.choice })?.exhaustedBy {
+            Text(verbatim: AccountRow.usedUpNote(window, now: now, l))
+          }
+        }
       }
     }
   }
@@ -95,8 +101,8 @@ private struct SignInWarning: View {
   }
 }
 
-/// An account in the picker: its name with a short note under it saying why it cannot be chosen, and a compact usage
-/// bar of what remains of its quota.
+/// An account in the picker: its name with a short note under it, saying why it cannot be chosen or that it is used up
+/// and when it resets, and a compact usage bar of what remains of its quota.
 private struct AccountRow: View {
   let entry: ChoiceEntry
   let now: Int
@@ -117,7 +123,12 @@ private struct AccountRow: View {
     if entry.disabled { return l.shared("accountChoice.disabled.reason") }
     if entry.signedOut { return l.shared("accountChoice.signedOut.reason") }
     guard let window = entry.exhaustedBy else { return nil }
-    return [l.shared("quota.usedUp"), l.resets(window, now: now)].compactMap { $0 }.joined(separator: " · ")
+    return Self.usedUpNote(window, now: now, l)
+  }
+
+  /// That an account is used up, and when `window` resets where the agent says.
+  static func usedUpNote(_ window: ControlOutput.QuotaWindow, now: Int, _ l: Localizer) -> String {
+    [l.shared("quota.usedUp"), l.resets(window, now: now)].compactMap { $0 }.joined(separator: " · ")
   }
 }
 

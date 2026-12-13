@@ -187,7 +187,7 @@ struct SwitchRequestSections: View {
   }
 }
 
-/// An account a session can be switched to, with why it cannot be chosen.
+/// An account a session can be switched to, with why it cannot be chosen or that it is used up.
 private struct SwitchRequestRow: View {
   let entry: AccountSwitching.Entry
   let block: AccountSwitching.Block?

@@ -85,27 +85,3 @@ enum ExtensionRuleWording {
     }
   }
 }
-
-/// Updating one package and saying what came of it: a notice that it was updated or is up to date, a failure an error
-/// alert.
-enum ExtensionUpdate {
-  @MainActor
-  static func run(
-    _ pkg: ControlOutput.ExtensionPackage, library: ExtensionLibrary, client: DeviceClient, _ l: Localizer,
-    toasts: ToastCenter?
-  ) async {
-    do {
-      guard let outcome = try await library.update(pkg, client: client) else { return }
-      let name = l.isolated(pkg.name)
-      let message =
-        switch outcome {
-        case .current: l.shared("settings.extensions.update.current", name)
-        case .updated(let version?): l.shared("settings.extensions.update.done", name, l.isolated(version))
-        case .updated(nil): l.shared("settings.extensions.update.doneUnversioned", name)
-        }
-      toasts?.show(kind: "extensions", message)
-    } catch {
-      client.report(error as? RequestError ?? .connectionLost, title: l.shared(ExtensionWords.updateFailedTitle(pkg)))
-    }
-  }
-}

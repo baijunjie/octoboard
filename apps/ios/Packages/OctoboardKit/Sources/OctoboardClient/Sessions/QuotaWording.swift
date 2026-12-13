@@ -56,4 +56,32 @@ public enum QuotaWording {
     default: return nil
     }
   }
+
+  /// The window an `account_quota_exhausted` refusal names, with the windows it is named among: its `window_kind`
+  /// (a session, weekly or credit window), `window_minutes` and `model_weekly` params, and the `agent` label, which
+  /// names one of `providers`, whose `quota_windows` say how the window is called. Nil when the params do not say it,
+  /// and the refusal names the window by its English `window`: a port of the desktop's `refusedQuotaWindow`.
+  public static func refusedWindow(
+    _ params: [String: String], providers: [ControlOutput.ProviderInfo]
+  ) -> RefusedWindow? {
+    let kinds: [ControlOutput.QuotaWindowKind] = [.session, .weekly, .creditPeriod]
+    guard let kind = kinds.first(where: { $0.rawValue == params["window_kind"] }),
+      let provider = providers.first(where: { $0.label == params["agent"] })
+    else { return nil }
+    let minutes = params["window_minutes"].flatMap(Int.init).flatMap { $0 >= 0 ? $0 : nil }
+    let window = ControlOutput.QuotaWindow(
+      kind: kind, label: nil, usedPercent: 100, resetsAt: nil, windowMinutes: minutes)
+    let modelWeekly = ControlOutput.QuotaWindow(
+      kind: .weeklyModel, label: nil, usedPercent: 0, resetsAt: nil, windowMinutes: nil)
+    return RefusedWindow(
+      window: window, naming: provider.quotaWindows,
+      windows: params["model_weekly"] == "true" ? [window, modelWeekly] : [window])
+  }
+
+  /// A refused window (`refusedWindow`): the window, how its provider names windows, and the windows it is named among.
+  public struct RefusedWindow: Equatable, Sendable {
+    public var window: ControlOutput.QuotaWindow
+    public var naming: ControlOutput.QuotaWindowNaming
+    public var windows: [ControlOutput.QuotaWindow]
+  }
 }

@@ -477,14 +477,14 @@ and does everything above, following the library as broadcast, with these differ
   sign-in waits. The editor's OAuth switch, while on, says the same of where to sign in once the connector is saved,
   and an import's result that created connectors to sign in to says it too.
 - **Every dialog is a sheet over Settings**, with Close, or Cancel and its action, in its toolbar. The Files dialog is
-  the list of files, each opening its content on a screen of its own, and the picked file is opened as the list loads;
-  a text file is shown as code, a recognised image as an image that zooms, anything else as a file that cannot be
-  shown with its size. The Rules dialog's choices are menus, a rule's chosen consoles and chosen agents each a list of
-  rows checked when chosen.
-  The Support by agent dialog is a group per agent, its badges one per row, then the legend. The connector editor's
-  fields are rows of its groups, each variable or header a group of its own with Remove; a problem is said under its
-  field from a pressed Create or Save on. The Import MCP JSON dialog's servers are rows checked when chosen, and
-  **Choose a file** picks a file on the device.
+  the list of files, each opening its content on a screen of its own, and the picked file is opened as the list loads; a
+  text file is shown as code, a recognised image as an image that zooms, anything else as a file that cannot be shown
+  with its size. The Rules dialog's choices are menus, a rule's chosen consoles and chosen agents each a list of rows
+  checked when chosen. The Support by agent dialog is a group per agent, its badges one per row, then the legend. The
+  connector editor's fields are rows of its groups, each variable or header a group of its own with Remove; what the "?"
+  beside the Environment variables or Request headers title says stands at the foot of that group instead; a problem is
+  said under its field from a pressed Create or Save on. The Import MCP JSON dialog's servers are rows checked when
+  chosen, and **Choose a file** picks a file on the device.
 - **Browse** in the Import, Add marketplace and connector editor dialogs picks a folder through the daemon's directory
   listing, on a screen pushed over the dialog; an archive's path is typed. A missing path is said under the field from
   a pressed Import or Add on.

@@ -1605,6 +1605,7 @@
     "accountChoice.signedOut.warningRemedy",
     "quota.window.plan",
     "quota.windowPhrase.plan",
+    "quota.windowPhrase.named",
     "rail.quota.noReporting",
     "rail.quota.noReportingHint",
     "dialog.removeProject.memory",

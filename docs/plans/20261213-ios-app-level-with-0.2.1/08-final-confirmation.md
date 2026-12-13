@@ -12,4 +12,5 @@
       is edited.
 - [ ] Switch, Handoff and the switch and handoff requests offer a used-up account with its used-up note beside it, and
       a 0.2.0 or later daemon takes the move; a 0.2.0-beta.2 to 0.2.0-beta.4 daemon, which still refuses it, has its
-      refusal worded as on the desktop.
+      refusal (`account_quota_exhausted`) name the limit reached and when it resets in the language shown, as the
+      desktop's does.

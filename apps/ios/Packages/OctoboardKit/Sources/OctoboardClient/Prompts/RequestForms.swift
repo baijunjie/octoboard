@@ -75,8 +75,8 @@ public enum RequestForms {
   }
 
   /// Judges `account` for `session` among `entries` (`switchEntries`), by the rules of the Switch account submenu: an
-  /// account whose quota is used up, that is not logged in or whose sharing is being changed cannot be chosen, nor one
-  /// that is turned off unless it is the session's own.
+  /// account that is not logged in or whose sharing is being changed cannot be chosen, nor one that is turned off unless
+  /// it is the session's own; a used-up one can, its used-up note shown beside it.
   public static func switchCheck(
     session: ControlOutput.Session, account: String?, entries: [AccountSwitching.Entry]
   ) -> SwitchCheck {

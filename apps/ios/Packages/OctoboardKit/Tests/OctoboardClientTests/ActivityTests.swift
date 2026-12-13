@@ -622,3 +622,38 @@ private func reading(
         == .addAgent)
   }
 }
+
+/// The window an `account_quota_exhausted` refusal names, read from its structured params as the desktop's
+/// `refusedQuotaWindow` reads them.
+@Suite struct RefusedQuotaWindowTests {
+  private func providers() throws -> [ControlOutput.ProviderInfo] {
+    try JSONDecoder().decode(
+      [ControlOutput.ProviderInfo].self,
+      from: JSONSerialization.data(withJSONObject: [ProtocolFixtures.provider(id: "claude", label: "Claude Code")]))
+  }
+
+  @Test func theWindowIsNamedAsItsProviderNamesItAmongTheWindowsItWasRefusedWith() throws {
+    let params = [
+      "agent": "Claude Code", "window_kind": "weekly", "window_minutes": "10080", "model_weekly": "true",
+      "window": "weekly", "resets_at": "5000",
+    ]
+    let refused = try #require(QuotaWording.refusedWindow(params, providers: try providers()))
+    #expect(refused.window.kind == .weekly && refused.window.windowMinutes == 10_080)
+    #expect(refused.windows.map(\.kind) == [.weekly, .weeklyModel])
+    #expect(refused.naming.sessionWindow == .session)
+    let session = try #require(
+      QuotaWording.refusedWindow(
+        ["agent": "Claude Code", "window_kind": "session"], providers: try providers()))
+    #expect(
+      QuotaWording.phrase(session.window, naming: session.naming, windows: session.windows)
+        == .key("quota.windowPhrase.session"))
+  }
+
+  @Test func aRefusalWithoutItsStructuredParamsOrOfAnAgentNotServedNamesNoWindow() throws {
+    let served = try providers()
+    #expect(QuotaWording.refusedWindow(["agent": "Claude Code", "window": "5h"], providers: served) == nil)
+    #expect(QuotaWording.refusedWindow(["agent": "Other", "window_kind": "session"], providers: served) == nil)
+    #expect(
+      QuotaWording.refusedWindow(["agent": "Claude Code", "window_kind": "weekly_model"], providers: served) == nil)
+  }
+}

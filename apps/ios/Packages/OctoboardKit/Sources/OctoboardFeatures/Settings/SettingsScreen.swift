@@ -116,8 +116,7 @@ struct SettingsScreen: View {
   }
 }
 
-/// One section's form, scrolled to the row a search result named, titled as the list names the section: Skills, plugins
-/// and connectors by its short name, which fits beside its toolbar at every width, its tabs spelling out the parts.
+/// One section's form, scrolled to the row a search result named, titled as the list names the section.
 private struct SettingsSectionScreen: View {
   let client: DeviceClient
   var target: SettingsTarget

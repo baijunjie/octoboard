@@ -47,8 +47,8 @@ private struct BlockedView: View {
 // MARK: - Hand off
 
 /// Hands a session off to a new session of another agent (`handoff_session`, see
-/// `docs/product/handing-off-sessions.md`). The receiving agent is never the session's own; its account never a used-up
-/// one.
+/// `docs/product/handing-off-sessions.md`). The receiving agent is never the session's own; a used-up account may
+/// receive it, its used-up note shown beside it.
 struct HandoffDialogView: View {
   let client: DeviceClient
   let session: ControlOutput.Session
@@ -501,7 +501,7 @@ struct SwitchAccountDialogView: View {
   }
 }
 
-/// An account a session can be switched to, with why it cannot be chosen.
+/// An account a session can be switched to, with why it cannot be chosen or that it is used up.
 private struct AccountSwitchRow: View {
   let entry: AccountSwitching.Entry
   let block: AccountSwitching.Block?

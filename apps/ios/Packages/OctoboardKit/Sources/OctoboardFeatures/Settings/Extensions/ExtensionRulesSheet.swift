@@ -5,10 +5,10 @@ import SwiftUI
 /// Edits a package's assignment rules, ported from the desktop window's `ExtensionRulesDialog.tsx`: each rule matches
 /// sessions by console (every console, or those chosen; the consoles that are gone shown ticked as one deleted console
 /// until unticked), by kind and by agent (every agent, or those chosen). Save replaces the rules at once and closes the
-/// sheet; it waits until the rules are known, and a rule of chosen consoles or chosen agents with none chosen is held at
-/// Save with a message under its consoles or agents. Until the
-/// first edit the sheet follows the rules as broadcast; a change made elsewhere while editing keeps the edits, says so,
-/// holds Save and offers Reload (`RulesEdit`). A page of many sections, so `GroupedSections`.
+/// sheet; it waits until the rules are known, and a rule of chosen consoles or chosen agents with none chosen is held
+/// at Save with a message under its consoles or agents. Until the first edit the sheet follows the rules as broadcast;
+/// a change made elsewhere while editing keeps the edits, says so, holds Save and offers Reload (`RulesEdit`). A page
+/// of many sections, so `GroupedSections`.
 struct ExtensionRulesSheet: View {
   let client: DeviceClient
   var pkg: ControlOutput.ExtensionPackage
@@ -140,7 +140,12 @@ struct ExtensionRulesSheet: View {
             chosen: choice.ids.contains(where: draft.chosenConsoles.contains)
           ) {
             edit.change(draft.id, held: held) { $0.toggleConsoles(choice.ids) }
+            // Unticked, the deleted consoles' row goes: VoiceOver moves on to what is still there.
+            if choice.name == nil { DispatchQueue.main.async { postLayoutChanged() } }
           }
+        }
+        if attempted, draft.lacksConsoles {
+          FormError(text: l.shared("settings.extensions.rules.consolesRequired"))
         }
       }
       LabeledPicker(
@@ -173,6 +178,9 @@ struct ExtensionRulesSheet: View {
             }
           }
         }
+        if attempted, draft.lacksAgents {
+          FormError(text: l.shared("settings.extensions.rules.agentsRequired"))
+        }
       }
       Button(role: .destructive) {
         edit.remove(draft.id, held: held)
@@ -183,13 +191,6 @@ struct ExtensionRulesSheet: View {
       }
     } header: {
       Text(verbatim: l.shared("settings.extensions.rules.ruleTitle", l.number(number)))
-    } footer: {
-      if attempted, draft.lacksConsoles || draft.lacksAgents {
-        VStack(alignment: .leading, spacing: 4) {
-          if draft.lacksConsoles { FormError(text: l.shared("settings.extensions.rules.consolesRequired")) }
-          if draft.lacksAgents { FormError(text: l.shared("settings.extensions.rules.agentsRequired")) }
-        }
-      }
     }
   }
 

@@ -2,8 +2,9 @@ import OctoboardClient
 import OctoboardProtocol
 import SwiftUI
 
-/// Imports a skill or plugin from a folder or a zip archive on the daemon's host: a folder picked through the daemon's
-/// directory listing, an archive's path typed. A refusal is an alert over the sheet, which keeps the path.
+/// Imports a skill or plugin from the source typed, sent as it is (`import_extension`): a folder picked through the
+/// daemon's directory listing, or a path or repository typed. A refusal is an alert over the sheet, which keeps the
+/// source.
 struct ImportExtensionSheet: View {
   let client: DeviceClient
   var onImported: (ControlOutput.ExtensionPackage) -> Void

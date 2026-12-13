@@ -275,13 +275,40 @@ struct ConnectorEditorSheet: View {
 }
 
 /// The environment variables or request headers, each a group of its own (its name, how its value is kept, the value,
-/// and Remove), with Add under them.
+/// and Remove), with Add under them; at the foot of the first group, when to pick each kind of value, as the desktop's
+/// "?" beside the section's title says (`ValuesHelpBody`), and for headers that a value is sent exactly as typed.
 private struct ConnectorEntrySections: View {
   /// Request headers (true) or environment variables.
   var header: Bool
   @Binding var entries: [ConnectorEntry]
   var problems: [ConnectorDraft.EntryProblem?]
   @Environment(\.localizer) private var l
+
+  /// When to pick each kind of value, led for headers by how a header's value is sent.
+  private var valuesHelp: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if header {
+        Text(
+          verbatim: l.shared(
+            "settings.extensions.connector.headersNote", l.isolated("Bearer <token>"), l.isolated("Authorization")))
+      }
+      ForEach(["plain", "env", "secret"], id: \.self) { kind in
+        VStack(alignment: .leading, spacing: 2) {
+          Text(verbatim: l.shared("settings.extensions.connector.kind.\(kind)")).fontWeight(.semibold)
+          Text(verbatim: kindNote(kind))
+        }
+        .accessibilityElement(children: .combine)
+      }
+    }
+  }
+
+  /// The line that says when to pick the kind of value `kind`.
+  private func kindNote(_ kind: String) -> String {
+    guard kind == "env" else { return l.shared("settings.extensions.connector.kind.\(kind).description") }
+    return l.shared(
+      "settings.extensions.connector.kind.env.description", l.isolated("${NAME}"),
+      l.isolated(header ? "Bearer ${API_TOKEN}" : "${LOG_LEVEL}"))
+  }
 
   var body: some View {
     Section {
@@ -294,6 +321,8 @@ private struct ConnectorEntrySections: View {
       }
     } header: {
       Text(verbatim: l.shared(header ? "settings.extensions.connector.headers" : "settings.extensions.connector.env"))
+    } footer: {
+      valuesHelp
     }
     ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
       let number = l.number(index + 1)

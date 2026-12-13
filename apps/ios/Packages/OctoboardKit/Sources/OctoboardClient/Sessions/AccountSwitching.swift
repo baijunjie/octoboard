@@ -9,7 +9,7 @@ public enum AccountSwitching {
     public var account: String?
     public var name: String
     public var current: Bool
-    /// The window that keeps the account from taking the session over; the entry is listed, but not offered.
+    /// The window the account has used up, shown beside it; the entry can still be chosen.
     public var exhaustedBy: ControlOutput.QuotaWindow?
     public var quota: ControlOutput.AccountQuota?
     public var changingSharing: Bool
@@ -18,7 +18,7 @@ public enum AccountSwitching {
     public var id: String { account ?? "" }
   }
 
-  /// Why an entry cannot be chosen apart from its quota being used up.
+  /// Why an entry cannot be chosen, other than its being turned off or the session's own account.
   public enum Block: Equatable, Sendable {
     case signedOut
     case switching

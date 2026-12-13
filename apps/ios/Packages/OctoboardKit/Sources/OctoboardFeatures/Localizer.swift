@@ -13,14 +13,19 @@ public struct Localizer: Sendable {
   /// The daemon's host, whose words (its operating system's name, its Trash, its settings app) a message about what
   /// happens there names; nil while the daemon has announced none, when macOS's are used, as on the desktop.
   public let host: ControlOutput.HostInfo?
+  /// The daemon's providers, by which a failure names an agent and its quota windows; empty with no device.
+  public let providers: [ControlOutput.ProviderInfo]
   private let bundlePath: String?
   private let englishPath: String?
 
-  public init(daemonLanguage: String?, host: ControlOutput.HostInfo? = nil) {
+  public init(
+    daemonLanguage: String?, host: ControlOutput.HostInfo? = nil, providers: [ControlOutput.ProviderInfo] = []
+  ) {
     let preferred = Bundle.main.preferredLocalizations.first ?? "en"
     let language = daemonLanguage.map(Self.appleLocalization) ?? preferred
     self.language = language
     self.host = host
+    self.providers = providers
     bundlePath = Bundle.main.path(forResource: language, ofType: "lproj")
     englishPath = Bundle.main.path(forResource: "en", ofType: "lproj")
   }
@@ -28,11 +33,13 @@ public struct Localizer: Sendable {
   /// The system's language.
   public static let system = Localizer(daemonLanguage: nil)
 
-  /// The localizer of what `client`'s screens show: its daemon's interface language and host; the system's with no
-  /// device.
+  /// The localizer of what `client`'s screens show: its daemon's interface language, host and providers; the system's
+  /// with no device.
   @MainActor public static func of(_ client: DeviceClient?) -> Localizer {
     guard let client else { return .system }
-    return Localizer(daemonLanguage: client.store.settings?.interfaceLanguage ?? nil, host: client.store.host)
+    return Localizer(
+      daemonLanguage: client.store.settings?.interfaceLanguage ?? nil, host: client.store.host,
+      providers: client.store.providers)
   }
 
   /// The UI's language tag as Apple names the localization: a copy of the desktop scripts' `appleLocalization`, held to

@@ -80,6 +80,25 @@ extension Localizer {
         values[name] = timeoutWords(seconds)
         continue
       }
+      // The window a used-up account reached, worded from its structured params; without them, as a limit of its
+      // English `window` name.
+      if name == "quota", error.code == "account_quota_exhausted" {
+        if let refused = QuotaWording.refusedWindow(error.params, providers: providers) {
+          values[name] = windowPhrase(refused.window, naming: refused.naming, windows: refused.windows)
+        } else if let window = error.params["window"] {
+          values[name] = shared("quota.windowPhrase.named", isolated(window))
+        } else {
+          return nil
+        }
+        continue
+      }
+      // The time left until a used-up account's quota resets, counted from when the message is worded.
+      if name == "time", error.code == "account_quota_exhausted",
+        let resetsAt = error.params["resets_at"].flatMap(Int.init)
+      {
+        values[name] = countdown(until: resetsAt, now: Int(Date().timeIntervalSince1970 * 1000))
+        continue
+      }
       // A record's id is shown by the record's name on the desktop, which this sentence cannot look up: the daemon's
       // own words, which name it, stand instead.
       if record?.recordIds.contains(name) == true { return nil }

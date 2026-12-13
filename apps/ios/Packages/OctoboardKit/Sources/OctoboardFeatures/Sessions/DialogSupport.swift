@@ -85,9 +85,9 @@ extension Localizer {
 
   /// The window named inside a sentence.
   func windowPhrase(
-    _ window: ControlOutput.QuotaWindow, provider: ControlOutput.ProviderInfo?, windows: [ControlOutput.QuotaWindow]
+    _ window: ControlOutput.QuotaWindow, naming: ControlOutput.QuotaWindowNaming?, windows: [ControlOutput.QuotaWindow]
   ) -> String {
-    switch QuotaWording.phrase(window, naming: provider?.quotaWindows, windows: windows) {
+    switch QuotaWording.phrase(window, naming: naming, windows: windows) {
     case .key(let key)?: shared(key)
     case .model(let key, let model)?: shared(key, isolated(model))
     case nil: ""

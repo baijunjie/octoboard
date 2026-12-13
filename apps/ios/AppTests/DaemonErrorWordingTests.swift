@@ -92,6 +92,29 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
     #expect(japanese.message(other).contains("Defaults"))
   }
 
+  @Test func aUsedUpAccountsRefusalNamesItsWindowAndWhenItResets() throws {
+    let providers = try JSONDecoder().decode(
+      [ControlOutput.ProviderInfo].self,
+      from: JSONSerialization.data(withJSONObject: [ProtocolFixtures.provider(id: "claude", label: "Claude Code")]))
+    let english = Localizer(daemonLanguage: "en", providers: providers)
+    let resetsAt = Int(Date().timeIntervalSince1970 * 1000) + 2 * 3_600_000 + 30 * 60_000
+    let params = [
+      "account": "Work", "agent": "Claude Code", "window": "session", "window_kind": "session",
+      "window_minutes": "300", "model_weekly": "false", "resets_at": String(resetsAt),
+    ]
+    let refusal = DaemonError(code: "account_quota_exhausted", params: params, message: "the daemon's own text")
+    let sentence = plain(english.message(refusal))
+    #expect(sentence.hasPrefix("Work (Claude Code) cannot run a session because it has reached its session limit."))
+    #expect(sentence.contains("It resets in 2h"))
+    // Without the structured params the window is named by the daemon's English name.
+    var bare = params
+    bare["window_kind"] = nil
+    bare["resets_at"] = nil
+    bare["window"] = "5h"
+    let named = plain(english.message(DaemonError(code: "account_quota_exhausted", params: bare, message: "x")))
+    #expect(named == "Work (Claude Code) cannot run a session because it has reached its 5h limit.")
+  }
+
   @Test func theDesktopsFixedWordsAreFilledInTheMessage() {
     let error = DaemonError(code: "path_not_absolute", params: ["path": "a/b"], message: "x")
     #expect(plain(english.message(error)) == "a/b is not an absolute path. Give the full path, or start it with ~/.")
