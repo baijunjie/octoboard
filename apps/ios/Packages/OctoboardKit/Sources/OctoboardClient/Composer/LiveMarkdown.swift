@@ -4,7 +4,7 @@ import Foundation
 /// `docs/product/message-composer.md`, the desktop's `liveMarkdown.ts` and `leadingMarks.ts`): the styles of the text's
 /// elements, a line's leading marks drawn or hidden always, and the other marks hidden where the caret is not. It
 /// changes only how the text looks; the text stays the Markdown source. Ranges count UTF-16 units, as the editor's text
-/// storage does. Images, tables and HTML are not rendered.
+/// storage does. Images and HTML are not rendered, and a table shows as its text with its cells styled.
 public enum LiveMarkdown {
   public enum Style: Hashable, Sendable {
     /// A heading's text, by level (1 to 6).
@@ -213,42 +213,96 @@ public enum LiveMarkdown {
       return end.map { NSRange(location: line.location, length: $0 - line.location) }
     }
 
-    /// The inline elements of a leaf's text on each of its lines, from `from` to `to`: past the marks of the quotes on
-    /// each line and the whitespace after them. In a table (`cells`), each row's cells are read on their own, as the
-    /// desktop's parser splits them (`MarkdownTree.Parser.row`), and the delimiter row (its second line) is not read.
+    /// The inline elements of a leaf's text from `from` to `to`, read across its lines as the desktop's parser reads
+    /// a leaf (`MarkdownInline`): the marks of the quotes on its later lines read as spaces, as that parser scrubs
+    /// them. In a table (`cells`), each row's cells are read on their own, as the desktop's parser splits them
+    /// (`MarkdownTree.Parser.row`), and the delimiter row (its second line) is not read.
     mutating func inlineText(of leaf: Int, from: Int, to: Int, cells: Bool = false) {
-      let first = tree.lineIndex(at: from)
-      let last = tree.lineIndex(at: to)
-      // The leaf's children are in the text's order: its quote marks are met once, line by line.
-      let children = tree.nodes[leaf].children
-      var next = 0
-      for index in first...last {
-        let line = tree.lines[index]
-        var start = max(from, line.location)
-        while next < children.count, tree.nodes[children[next]].from < NSMaxRange(line) {
-          let child = children[next]
-          if tree.nodes[child].kind == .quoteMark && tree.nodes[child].from >= start {
-            start = max(start, tree.nodes[child].to)
-          }
-          next += 1
+      guard from < to else { return }
+      if cells {
+        let first = tree.lineIndex(at: from)
+        for index in first...tree.lineIndex(at: to) where index != first + 1 {
+          let line = tree.lines[index]
+          inlineCells(of: leaf, max(from, line.location), min(to, NSMaxRange(line)))
         }
-        start = skipBlanks(start, to: NSMaxRange(line))
-        let end = min(to, NSMaxRange(line))
-        if cells {
-          if index != first + 1 { inlineCells(start, end) }
-        } else if start < end {
-          inline(string, NSRange(location: start, length: end - start), &rendering, &marks)
-        }
+        return
+      }
+      var text = units(from, to)
+      for child in tree.nodes[leaf].children where tree.nodes[child].kind == .quoteMark {
+        let mark = tree.nodes[child]
+        guard mark.from > from, mark.to <= to else { continue }
+        for at in mark.from..<mark.to { text[at - from] = 0x20 }
+      }
+      for element in MarkdownInline.parse(text, offset: from) { style(element) }
+    }
+
+    /// Styles a table row's cells from `from` to `end`, each on its own, past the marks of the quotes it is in.
+    mutating func inlineCells(of leaf: Int, _ from: Int, _ end: Int) {
+      var start = from
+      for child in tree.nodes[leaf].children where tree.nodes[child].kind == .quoteMark {
+        let mark = tree.nodes[child]
+        if mark.from >= start && mark.to <= end { start = mark.to }
+      }
+      start = skipBlanks(start, to: end)
+      guard start < end else { return }
+      let row = units(start, end)
+      for cell in MarkdownTree.Parser.row(row).cells {
+        let text = Array(row[cell])
+        for element in MarkdownInline.parse(text, offset: start + cell.lowerBound) { style(element) }
       }
     }
 
-    /// Styles a table row's cells from `from` to `end`, each on its own.
-    mutating func inlineCells(_ from: Int, _ end: Int) {
-      guard from < end else { return }
-      let row = Array(string.substring(with: NSRange(location: from, length: end - from)).utf16)
-      for cell in MarkdownTree.Parser.row(row).cells {
-        inline(string, NSRange(location: from + cell.lowerBound, length: cell.count), &rendering, &marks)
+    /// The text's UTF-16 units from `from` to `to`.
+    func units(_ from: Int, _ to: Int) -> [UInt16] {
+      [UInt16](unsafeUninitializedCapacity: to - from) { buffer, count in
+        string.getCharacters(buffer.baseAddress!, range: NSRange(location: from, length: to - from))
+        count = to - from
       }
+    }
+
+    /// Styles an inline element and those in it as the desktop's highlighter and `render` do: emphasis, strong, struck
+    /// text and code with their marks hidden unless the selection touches the element; a link, an autolink, an image
+    /// and a bare link in the link colour, a link's and an autolink's opening mark and what follows its text hidden
+    /// unless the selection touches it (an image's are left as typed); an escape's backslash hidden unless the
+    /// selection touches the escape.
+    mutating func style(_ element: MarkdownInline.Element) {
+      let range = NSRange(location: element.from, length: element.to - element.from)
+      func hideMarks(_ kind: MarkdownInline.Kind) {
+        for child in element.children where child.kind == kind {
+          marks.append(Mark(range: NSRange(location: child.from, length: child.to - child.from), scope: range))
+        }
+      }
+      switch element.kind {
+      case .emphasis:
+        rendering.spans.append(Span(range, .emphasis))
+        hideMarks(.emphasisMark)
+      case .strongEmphasis:
+        rendering.spans.append(Span(range, .strong))
+        hideMarks(.emphasisMark)
+      case .strikethrough:
+        rendering.spans.append(Span(range, .strike))
+        hideMarks(.strikethroughMark)
+      case .inlineCode:
+        rendering.spans.append(Span(range, .code))
+        hideMarks(.codeMark)
+      case .link, .autolink:
+        rendering.spans.append(Span(range, .link))
+        let linkMarks = element.children.filter { $0.kind == .linkMark }
+        if let opening = linkMarks.first {
+          marks.append(Mark(range: NSRange(location: opening.from, length: opening.to - opening.from), scope: range))
+        }
+        if linkMarks.count > 1 {
+          marks.append(
+            Mark(range: NSRange(location: linkMarks[1].from, length: element.to - linkMarks[1].from), scope: range))
+        }
+      case .image, .url:
+        rendering.spans.append(Span(range, .link))
+      case .escape:
+        marks.append(Mark(range: NSRange(location: element.from, length: 1), scope: range))
+      default:
+        break
+      }
+      for child in element.children { style(child) }
     }
 
     mutating func visit(_ node: Int) {
@@ -388,96 +442,11 @@ public enum LiveMarkdown {
     selection.location <= NSMaxRange(scope) && NSMaxRange(selection) >= scope.location
   }
 
-  /// The inline elements of `range`: code spans first, whose content nothing else styles, then escapes, images (left as
-  /// typed), links, strong, struck and emphasised text.
-  private static func inline(_ string: NSString, _ range: NSRange, _ rendering: inout Rendering, _ marks: inout [Mark])
-  {
-    guard range.length > 0 else { return }
-    var taken: [NSRange] = []
-    func free(_ candidate: NSRange) -> Bool {
-      !taken.contains { NSIntersectionRange($0, candidate).length > 0 }
-    }
-    func each(_ expression: NSRegularExpression, _ body: (NSTextCheckingResult) -> Void) {
-      for found in expression.matches(in: string as String, range: range) where free(found.range) { body(found) }
-    }
-    each(InlinePatterns.code) { found in
-      let open = found.range(at: 1)
-      let close = NSRange(location: NSMaxRange(found.range) - open.length, length: open.length)
-      rendering.spans.append(Span(found.range, .code))
-      marks.append(Mark(range: open, scope: found.range))
-      marks.append(Mark(range: close, scope: found.range))
-      taken.append(found.range)
-    }
-    each(InlinePatterns.escape) { found in
-      marks.append(Mark(range: NSRange(location: found.range.location, length: 1), scope: found.range))
-      taken.append(found.range)
-    }
-    each(InlinePatterns.image) { found in taken.append(found.range) }
-    each(InlinePatterns.link) { found in
-      let label = found.range(at: 1)
-      rendering.spans.append(Span(label, .link))
-      marks.append(Mark(range: NSRange(location: found.range.location, length: 1), scope: found.range))
-      let tail = NSRange(location: NSMaxRange(label), length: NSMaxRange(found.range) - NSMaxRange(label))
-      marks.append(Mark(range: tail, scope: found.range))
-      taken.append(tail)
-    }
-    // Strong, struck and emphasised text are read with each escaped character and each code span masked as
-    // punctuation that delimits nothing: an escaped delimiter is not one, and an element around an escape or a code span
-    // is drawn with it inside, as the desktop's parser reads them. Only an element's own marks must not be taken.
-    let masked = NSMutableString(string: string)
-    for mask in taken {
-      let masking =
-        string.character(at: mask.location) == 0x5C
-        ? NSRange(location: mask.location + 1, length: mask.length - 1) : mask
-      masked.replaceCharacters(in: masking, with: String(repeating: "!", count: masking.length))
-    }
-    func delimited(_ expression: NSRegularExpression, _ width: Int, _ style: Style) {
-      for found in expression.matches(in: masked as String, range: range) {
-        let open = NSRange(location: found.range.location, length: width)
-        let close = NSRange(location: NSMaxRange(found.range) - width, length: width)
-        guard free(open), free(close) else { continue }
-        rendering.spans.append(Span(found.range, style))
-        marks.append(Mark(range: open, scope: found.range))
-        marks.append(Mark(range: close, scope: found.range))
-      }
-    }
-    delimited(InlinePatterns.strong, 2, .strong)
-    delimited(InlinePatterns.underscoreStrong, 2, .strong)
-    delimited(InlinePatterns.strike, 2, .strike)
-    delimited(InlinePatterns.starEmphasis, 1, .emphasis)
-    delimited(InlinePatterns.underscoreEmphasis, 1, .emphasis)
-  }
-
   /// The expressions only the rendering reads lines with, compiled once.
   enum LinePatterns {
     /// A list item's mark and its one space with nothing after them.
     static let emptyItem = NSRegularExpression.fixed(#"^([ \t]*)([-+*]|\d{1,9}[.)]) $"#)
     /// A lone `-`, the start of a bullet more often than a heading's underline.
     static let typingDash = NSRegularExpression.fixed(#"^[ \t]*-$"#)
-  }
-
-  /// The expressions inline elements are read with, compiled once.
-  enum InlinePatterns {
-    static let code = NSRegularExpression.fixed(#"(`+)(?!`)(.+?)(?<!`)\1(?!`)"#)
-    static let escape = NSRegularExpression.fixed(#"\\[!-/:-@\[-`{-~]"#)
-    /// An image, whose source shows as typed: it is matched before a link so its `[alt](url)` is not one.
-    static let image = NSRegularExpression.fixed(#"!\[[^\]\n]*\]\([^)\s]*\)"#)
-    static let link = NSRegularExpression.fixed(#"\[([^\]\n]+)\]\(([^)\s]*)\)"#)
-    // Strong, struck and emphasised text are read where escaped characters and code spans are masked (`inline`). A
-    // delimiter opens only where it is left-flanking and closes only where it is right-flanking, as in CommonMark: next
-    // to punctuation, it needs whitespace or punctuation on its other side; `_` neither opens nor closes in a word, and
-    // strikethrough takes exactly two tildes.
-    static let strong = NSRegularExpression.fixed(
-      #"(?:(?<![^\s\p{P}\p{S}])\*\*(?=\S)|\*\*(?=[^\s\p{P}\p{S}]))(.+?)(?:(?<=[^\s\p{P}\p{S}])\*\*|(?<=\S)\*\*(?![^\s\p{P}\p{S}]))"#
-    )
-    static let underscoreStrong = NSRegularExpression.fixed(#"(?<![\w_])__(?=\S)(.+?)(?<=\S)__(?![\w_])"#)
-    static let strike = NSRegularExpression.fixed(
-      #"(?<!~)(?:(?<![^\s\p{P}\p{S}])~~(?=\S)|~~(?=[^\s\p{P}\p{S}]))(?!~)(.+?)(?<!~)(?:(?<=[^\s\p{P}\p{S}])~~|(?<=\S)~~(?![^\s\p{P}\p{S}]))(?!~)"#
-    )
-    static let starEmphasis = NSRegularExpression.fixed(
-      #"(?<![*\\])(?:(?<![^\s\p{P}\p{S}])\*(?=[^\s*])|\*(?=[^\s\p{P}\p{S}]))([^*]+?)(?:(?<=[^\s\p{P}\p{S}])\*|(?<=[^\s*\\])\*(?![^\s\p{P}\p{S}]))(?!\*)"#
-    )
-    static let underscoreEmphasis = NSRegularExpression.fixed(
-      #"(?<![\w_\\])_(?=[^\s_])([^_]+?)(?<=[^\s_\\])_(?![\w_])"#)
   }
 }

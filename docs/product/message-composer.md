@@ -115,12 +115,13 @@ the window loses it, chips and all.
 
 ## Markdown as it is typed
 
-The editor shows Markdown as a reader sees it, as it is typed: headings larger, bold, italic and struck text, inline
-and fenced code on a code background, list items with their bullet, number or task box (ticked or not) in one column
-and nested items indented by level, one fixed step a level (up to four) however many spaces were typed, the typed
-spaces hidden (behind a quote's marks they show as typed), wrapped lines starting under the item's mark, quotes behind
-a rule (one rule per level of a quote inside a quote, up to three),
-links by their text. A task box is named as done or not done for screen readers; it is drawn, not pressed.
+The editor shows Markdown as a reader sees it, as it is typed: headings larger, bold, italic and struck text, inline and
+fenced code on a code background, list items with their bullet, number or task box (ticked or not) in one column and
+nested items indented by level, one fixed step a level (up to four) however many spaces were typed, the typed spaces
+hidden (behind a quote's marks they show as typed), wrapped lines starting under the item's mark, quotes behind a rule
+(one rule per level of a quote inside a quote, up to three), links by their text, and a bare `http://`, `https://` or
+`www.` address or an email address in the link colour. Inline elements are read as the desktop's Markdown parser reads
+them, across a paragraph's lines. A task box is named as done or not done for screen readers; it is drawn, not pressed.
 
 **A line's leading marks** — a list item's mark, an ATX heading's opening `#`s, a quote's `>` — are drawn or hidden
 always, on the caret's line too, so the line's text stays where it is as the caret comes and goes:
@@ -171,18 +172,24 @@ With a selection, Backspace deletes the selection, marks or not.
 **Other marks are hidden where the caret is not.** While the editor has focus they show to be edited, element by
 element:
 
-- an inline element's marks (`*`, `_`, `**`, `__`, `~~`, backticks, a link's brackets and its target, an escape's
-  backslash) while the caret or a selection is in the element or at its edge, so a space typed after a closing `**`
-  hides both;
+- an inline element's marks (`*`, `_`, `**`, `__`, `~~`, backticks, a link's brackets and its target or label, an
+  autolink's angle brackets, an escape's backslash) while the caret or a selection is in the element or at its edge, so
+  a space typed after a closing `**` hides both;
 - a heading's closing `#`s, a setext heading's underline and a rule on the lines the selection touches, and a fenced
   code block's fences while the selection is in the block.
 
-A mark that shows, revealed or not hidden at all, is in the secondary colour.
+A mark that shows, revealed or not hidden at all, is in the secondary colour where it is a heading's `#`s or underline,
+a quote's `>`, a list item's mark, an emphasis, strikethrough, code, subscript (`~`) or superscript (`^`) mark, a hard
+break's backslash, or a table's pipes and delimiter row. A link's brackets and target, an autolink's angle brackets and
+an image's marks and source are in the link colour; an escape's backslash and a revealed rule's `---` are in the text's
+colour, as is a lone `>`, `#` or `-` before its space is typed, which is not a mark yet. A revealed mark keeps its
+element's weight and italic.
 
-While the editor has no focus, every line reads rendered. Images (their source shows) and HTML are not rendered; a
-table shows as its text, each cell's inline elements styled and its pipes and delimiter row in the secondary colour.
-The rendering holds still while an input method composes. It changes only how the text looks: the text, what is copied
-and the message sent are the Markdown source, and nothing inside a chip is styled by the Markdown around it.
+While the editor has no focus, every line reads rendered. Images (their marks and source show, in the link colour) and
+HTML are not rendered; a table shows as its text, each cell's inline elements styled and its pipes and delimiter row in
+the secondary colour. The rendering holds still while an input method composes. It changes only how the text looks: the
+text, what is copied and the message sent are the Markdown source, and nothing inside a chip is styled by the Markdown
+around it.
 
 ## Chips
 
@@ -386,23 +393,26 @@ these differences:
   holding the send back.
 - **The editor** renders Markdown as it is typed and holds chips as above, with these differences: a task box shows as
   its text in the secondary colour rather than drawn; a quote is indented in the secondary colour, a step for each
-  level, with no rule; a thematic break shows its `---` in the secondary colour rather than drawn as a rule; a mark that
-  shows (a table's pipes and delimiter row always, other marks where the selection reveals them) shows as typed rather
-  than in the secondary colour; a setext heading's underline line and a fenced code block's fence lines keep their line
-  breaks while hidden; HTML blocks and link reference definitions are read as paragraphs, so text in them is styled as
-  Markdown, a line after an HTML block starts its own block (a list item, a quote), and a link by reference is not drawn
-  as a link; Tab and Shift+Tab move list items only from a hardware keyboard, and outside a list item are the system's
-  own; on a quote line inside a list item (`- b` then `  > c`), Tab and Shift+Tab move the item's lines with the quote's
-  mark staying at the item's text, where the desktop moves the quote's text and leaves the mark where it was; a chip
-  shows a generic document glyph for a file rather than its type icon, and a ring rather than a spinner while its file
-  is on its way. A tap on an image or file chip opens it in the file viewer in a sheet, without raising the keyboard,
-  keyboard focus going back to the field as it closes; there is no shortcut for it. Undo is the system's and works as on
-  the desktop, except that a file removed for good (with VoiceOver's Remove or Cancel, or refused on its way while its
-  chip is in the text) starts the history afresh. Copying and pasting chips works as on the desktop between the app's
-  composers of sessions on the same host of the same device; anywhere else the paste takes the plain text. VoiceOver
-  reads the field's text with each chip by its name, and is told the chip beside the caret as on the desktop; in place
-  of the shortcut, its actions on the field offer **Open** for an image or file chip beside the caret whose file has
-  arrived, and **Remove**, or **Cancel** while its file is on its way.
+  level, with no rule; a thematic break shows its `---` in the tertiary colour rather than hidden and drawn as a rule; a
+  mark the desktop shows in the secondary colour (a table's pipes and delimiter row, a subscript's and a superscript's
+  marks and a hard break's backslash always, other marks where the selection reveals them) is in the text's colour
+  rather than the secondary colour; a setext heading's underline line and a fenced code block's fence lines keep their
+  line breaks while hidden; HTML blocks and link reference definitions are read as paragraphs, so text in them is styled
+  as Markdown, a line after an HTML block starts its own block (a list item, a quote), and a definition's label is drawn
+  as a link with its brackets hidden, its target in the link colour only where it is a bare address, where the desktop
+  shows the definition as typed with its target in the link colour; Tab and Shift+Tab move list items only from a
+  hardware keyboard, and outside a list item are the system's own; on a quote line inside a list item (`- b` then
+  `  > c`), Tab and Shift+Tab move the item's lines with the quote's mark staying at the item's text, where the desktop
+  moves the quote's text and leaves the mark where it was; a chip shows a generic document glyph for a file rather than
+  its type icon, and a ring rather than a spinner while its file is on its way. A tap on an image or file chip opens it
+  in the file viewer in a sheet, without raising the keyboard, keyboard focus going back to the field as it closes;
+  there is no shortcut for it. Undo is the system's and works as on the desktop, except that a file removed for good
+  (with VoiceOver's Remove or Cancel, or refused on its way while its chip is in the text) starts the history afresh.
+  Copying and pasting chips works as on the desktop between the app's composers of sessions on the same host of the same
+  device; anywhere else the paste takes the plain text. VoiceOver reads the field's text with each chip by its name, and
+  is told the chip beside the caret as on the desktop; in place of the shortcut, its actions on the field offer **Open**
+  for an image or file chip beside the caret whose file has arrived, and **Remove**, or **Cancel** while its file is on
+  its way.
 - **The @ picker and the skill picker** float above the composer, each list that has rows under its heading, the first
   row marked; a tap picks a row, Return picks the first, and a close button dismisses the picker until the mention is
   typed again.

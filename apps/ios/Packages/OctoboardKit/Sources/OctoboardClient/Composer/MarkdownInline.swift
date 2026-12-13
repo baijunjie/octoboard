@@ -1,0 +1,632 @@
+import Foundation
+
+/// The inline elements of a leaf block's text, as the desktop's editor reads them: a port of the inline parser of
+/// `@lezer/markdown` (1.8.3) with the extensions the desktop's `markdownLanguage` adds (GFM's strikethrough and bare
+/// links, subscript, superscript and emoji). Its parsers are tried at each position in the desktop's order (escape,
+/// entity, inline code, HTML, emphasis, strikethrough, hard break, link, image, bare link, subscript, superscript,
+/// emoji, link end), and emphasis and strikethrough delimiters are matched as `resolveMarkers` matches them, so nesting,
+/// runs of different lengths and the flanking rules come out as on the desktop. Offsets count the document's UTF-16
+/// units, as the editor's do.
+final class MarkdownInline {
+  enum Kind: Equatable {
+    case escape, entity, inlineCode, codeMark, autolink, url, linkMark, comment, processingInstruction, htmlTag
+    case emphasis, strongEmphasis, emphasisMark, hardBreak, link, image, linkLabel, linkTitle
+    case strikethrough, strikethroughMark, subscripted, subscriptMark, superscripted, superscriptMark, emoji
+  }
+
+  struct Element: Equatable {
+    var kind: Kind
+    var from: Int
+    var to: Int
+    var children: [Element] = []
+  }
+
+  /// Reads the inline elements of `text`, a leaf's text from document offset `offset`, the marks of the blocks it is in
+  /// on its later lines blanked as spaces (as the desktop's parser scrubs them).
+  static func parse(_ text: [UInt16], offset: Int) -> [Element] {
+    let context = MarkdownInline(text, offset: offset)
+    context.run()
+    return context.resolveMarkers(0)
+  }
+
+  private enum DelimiterType: Equatable {
+    case emphasisUnderscore, emphasisAsterisk, linkStart, imageStart, strikethrough
+
+    var resolve: Kind? {
+      switch self {
+      case .emphasisUnderscore, .emphasisAsterisk: .emphasis
+      case .strikethrough: .strikethrough
+      case .linkStart, .imageStart: nil
+      }
+    }
+
+    var mark: Kind? {
+      switch self {
+      case .emphasisUnderscore, .emphasisAsterisk: .emphasisMark
+      case .strikethrough: .strikethroughMark
+      case .linkStart, .imageStart: nil
+      }
+    }
+  }
+
+  private static let open = 1
+  private static let close = 2
+
+  private struct Delimiter {
+    var type: DelimiterType
+    var from: Int
+    var to: Int
+    var side: Int
+    var size: Int
+  }
+
+  private enum Part {
+    case element(Element)
+    case delimiter(Delimiter)
+  }
+
+  private let text: [UInt16]
+  private let offset: Int
+  private var parts: [Part?] = []
+  /// The text as a string, for the patterns read with expressions, made once when one is first needed.
+  private lazy var source = NSString(characters: text, length: text.count)
+  private var string: String { source as String }
+
+  private init(_ text: [UInt16], offset: Int) {
+    self.text = text
+    self.offset = offset
+  }
+
+  private var end: Int { offset + text.count }
+
+  private func char(_ position: Int) -> Int {
+    position >= end || position < offset ? -1 : Int(text[position - offset])
+  }
+
+  /// The unit before `position` and after it, nil where the text ends (`slice` giving "").
+  private func unit(_ position: Int) -> UInt16? {
+    position < offset || position >= end ? nil : text[position - offset]
+  }
+
+  private func append(_ part: Part, to: Int) -> Int {
+    parts.append(part)
+    return to
+  }
+
+  private func append(_ element: Element) -> Int { append(.element(element), to: element.to) }
+
+  private func run() {
+    var position = offset
+    while position < end {
+      let next = char(position)
+      if let result = parsers(next, position) {
+        position = result
+      } else {
+        position += 1
+      }
+    }
+  }
+
+  private func parsers(_ next: Int, _ start: Int) -> Int? {
+    if let end = escape(next, start) { return end }
+    if let end = entity(next, start) { return end }
+    if let end = inlineCode(next, start) { return end }
+    if let end = htmlTag(next, start) { return end }
+    if let end = emphasis(next, start) { return end }
+    if let end = strikethrough(next, start) { return end }
+    if let end = hardBreak(next, start) { return end }
+    if next == 91 {
+      return append(
+        .delimiter(Delimiter(type: .linkStart, from: start, to: start + 1, side: Self.open, size: 1)), to: start + 1)
+    }
+    if next == 33 && char(start + 1) == 91 {
+      return append(
+        .delimiter(Delimiter(type: .imageStart, from: start, to: start + 2, side: Self.open, size: 2)), to: start + 2)
+    }
+    if let end = bareLink(start) { return end }
+    if let end = subOrSuperscript(126, .subscripted, .subscriptMark, next, start) { return end }
+    if let end = subOrSuperscript(94, .superscripted, .superscriptMark, next, start) { return end }
+    if let end = emoji(next, start) { return end }
+    if let end = linkEnd(next, start) { return end }
+    return nil
+  }
+
+  // MARK: The parsers
+
+  private static let escapable = Set("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".utf16)
+
+  private func escape(_ next: Int, _ start: Int) -> Int? {
+    guard next == 92, start != end - 1, Self.escapable.contains(UInt16(char(start + 1))) else { return nil }
+    return append(Element(kind: .escape, from: start, to: start + 2))
+  }
+
+  private func entity(_ next: Int, _ start: Int) -> Int? {
+    guard next == 38 else { return nil }
+    // `/^(?:#\d+|#x[a-f\d]+|\w+);/i` within the 30 units after `&`.
+    let limit = min(end, start + 31)
+    var at = start + 1
+    func run(_ accepts: (Int) -> Bool) -> Bool {
+      let from = at
+      while at < limit, accepts(char(at)) { at += 1 }
+      return at > from
+    }
+    if char(at) == 35 {
+      at += 1
+      let digits = at
+      if run(Self.isDigit), char(at) == 59, at < limit {
+        return append(Element(kind: .entity, from: start, to: at + 1))
+      }
+      at = digits
+      guard char(at) == 120 || char(at) == 88 else { return nil }
+      at += 1
+      guard run({ Self.isDigit($0) || (97...102).contains($0 | 0x20) }), char(at) == 59, at < limit else { return nil }
+      return append(Element(kind: .entity, from: start, to: at + 1))
+    }
+    guard run(Self.isWord), char(at) == 59, at < limit else { return nil }
+    return append(Element(kind: .entity, from: start, to: at + 1))
+  }
+
+  private func inlineCode(_ next: Int, _ start: Int) -> Int? {
+    guard next == 96, !(start != 0 && char(start - 1) == 96) else { return nil }
+    var position = start + 1
+    while position < end && char(position) == 96 { position += 1 }
+    let size = position - start
+    var current = 0
+    while position < end {
+      if char(position) == 96 {
+        current += 1
+        if current == size && char(position + 1) != 96 {
+          return append(
+            Element(
+              kind: .inlineCode, from: start, to: position + 1,
+              children: [
+                Element(kind: .codeMark, from: start, to: start + size),
+                Element(kind: .codeMark, from: position + 1 - size, to: position + 1),
+              ]))
+        }
+      } else {
+        current = 0
+      }
+      position += 1
+    }
+    return nil
+  }
+
+  private static let autolinkInBrackets = NSRegularExpression.fixed(
+    #"(?:[a-z][-A-Za-z0-9_+.]+:[^\s>]+|[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*)>"#,
+    options: .caseInsensitive)
+  private static let htmlComment = NSRegularExpression.fixed(#"!--(?:-?>|[\s\S]*?-->)"#)
+  private static let processing = NSRegularExpression.fixed(#"\?[\s\S]*?\?>"#)
+  private static let tag = NSRegularExpression.fixed(
+    #"(?:![A-Z][\s\S]*?>|!\[CDATA\[[\s\S]*?\]\]>|/[a-zA-Z][A-Za-z0-9_-]*\s*>|[a-zA-Z][A-Za-z0-9_-]*(\s+[a-zA-Z:_][A-Za-z0-9_\-.:]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*/?>)"#
+  )
+
+  /// The length of `expression`'s match starting right at `position`.
+  private func match(_ expression: NSRegularExpression, at position: Int) -> NSTextCheckingResult? {
+    let from = position - offset
+    guard from <= text.count else { return nil }
+    return expression.firstMatch(
+      in: string, options: [.anchored, .withoutAnchoringBounds],
+      range: NSRange(location: from, length: text.count - from))
+  }
+
+  private func htmlTag(_ next: Int, _ start: Int) -> Int? {
+    guard next == 60, start != end - 1 else { return nil }
+    if let url = match(Self.autolinkInBrackets, at: start + 1) {
+      let length = url.range.length
+      return append(
+        Element(
+          kind: .autolink, from: start, to: start + 1 + length,
+          children: [
+            Element(kind: .linkMark, from: start, to: start + 1),
+            Element(kind: .url, from: start + 1, to: start + length),
+            Element(kind: .linkMark, from: start + length, to: start + 1 + length),
+          ]))
+    }
+    if let comment = match(Self.htmlComment, at: start + 1) {
+      return append(Element(kind: .comment, from: start, to: start + 1 + comment.range.length))
+    }
+    if let instruction = match(Self.processing, at: start + 1) {
+      return append(Element(kind: .processingInstruction, from: start, to: start + 1 + instruction.range.length))
+    }
+    guard let tag = match(Self.tag, at: start + 1) else { return nil }
+    return append(Element(kind: .htmlTag, from: start, to: start + 1 + tag.range.length))
+  }
+
+  private func emphasis(_ next: Int, _ start: Int) -> Int? {
+    guard next == 95 || next == 42 else { return nil }
+    var position = start + 1
+    while char(position) == next { position += 1 }
+    let (canOpen, canClose) = flanking(before: unit(start - 1), after: unit(position), underscore: next == 95)
+    let side = (canOpen ? Self.open : 0) | (canClose ? Self.close : 0)
+    let type: DelimiterType = next == 95 ? .emphasisUnderscore : .emphasisAsterisk
+    return append(
+      .delimiter(Delimiter(type: type, from: start, to: position, side: side, size: position - start)), to: position)
+  }
+
+  /// Whether a delimiter run between `before` and `after` can open and close: left- and right-flanking, as the
+  /// desktop's parser tests them on one UTF-16 unit each side; `_` also not inside a word.
+  private func flanking(before: UInt16?, after: UInt16?, underscore: Bool) -> (Bool, Bool) {
+    let pBefore = before.map(Self.isPunctuation) ?? false
+    let pAfter = after.map(Self.isPunctuation) ?? false
+    let sBefore = before.map(Self.isSpace) ?? true
+    let sAfter = after.map(Self.isSpace) ?? true
+    let left = !sAfter && (!pAfter || sBefore || pBefore)
+    let right = !sBefore && (!pBefore || sAfter || pAfter)
+    if !underscore { return (left, right) }
+    return (left && (!right || pBefore), right && (!left || pAfter))
+  }
+
+  private func strikethrough(_ next: Int, _ start: Int) -> Int? {
+    guard next == 126, char(start + 1) == 126, char(start + 2) != 126 else { return nil }
+    let before = unit(start - 1)
+    let after = unit(start + 2)
+    let sBefore = before.map(Self.isSpace) ?? true
+    let sAfter = after.map(Self.isSpace) ?? true
+    let pBefore = before.map(Self.isPunctuation) ?? false
+    let pAfter = after.map(Self.isPunctuation) ?? false
+    let canOpen = !sAfter && (!pAfter || sBefore || pBefore)
+    let canClose = !sBefore && (!pBefore || sAfter || pAfter)
+    let side = (canOpen ? Self.open : 0) | (canClose ? Self.close : 0)
+    return append(
+      .delimiter(Delimiter(type: .strikethrough, from: start, to: start + 2, side: side, size: 2)), to: start + 2)
+  }
+
+  private func hardBreak(_ next: Int, _ start: Int) -> Int? {
+    if next == 92 && char(start + 1) == 10 { return append(Element(kind: .hardBreak, from: start, to: start + 2)) }
+    guard next == 32 else { return nil }
+    var position = start + 1
+    while char(position) == 32 { position += 1 }
+    guard char(position) == 10 && position >= start + 2 else { return nil }
+    return append(Element(kind: .hardBreak, from: start, to: position + 1))
+  }
+
+  private func subOrSuperscript(_ mark: Int, _ kind: Kind, _ markKind: Kind, _ next: Int, _ start: Int) -> Int? {
+    guard next == mark, char(start + 1) != mark else { return nil }
+    var children = [Element(kind: markKind, from: start, to: start + 1)]
+    var index = start + 1
+    while index < end {
+      let next = char(index)
+      if next == mark {
+        children.append(Element(kind: markKind, from: index, to: index + 1))
+        return append(Element(kind: kind, from: start, to: index + 1, children: children))
+      }
+      if next == 92 {
+        children.append(Element(kind: .escape, from: index, to: index + 2))
+        index += 1
+      }
+      if Self.isLineSpace(next) { break }
+      index += 1
+    }
+    return nil
+  }
+
+  private func emoji(_ next: Int, _ start: Int) -> Int? {
+    guard next == 58 else { return nil }
+    var at = start + 1
+    while at < end, Self.isWord(char(at)) { at += 1 }
+    guard at > start + 1, char(at) == 58 else { return nil }
+    return append(Element(kind: .emoji, from: start, to: at + 1))
+  }
+
+  private func linkEnd(_ next: Int, _ start: Int) -> Int? {
+    guard next == 93 else { return nil }
+    for index in parts.indices.reversed() {
+      guard case .delimiter(let part)? = parts[index], part.type == .linkStart || part.type == .imageStart else {
+        continue
+      }
+      let following = char(start + 1)
+      if part.side == 0 || (skipSpace(part.to) == start && following != 40 && following != 91) {
+        parts[index] = nil
+        return nil
+      }
+      let content = takeContent(index)
+      let link = finishLink(content, part.type == .linkStart ? .link : .image, part.from, start + 1)
+      parts.append(.element(link))
+      if part.type == .linkStart {
+        for earlier in 0..<index {
+          if case .delimiter(var other)? = parts[earlier], other.type == .linkStart {
+            other.side = 0
+            parts[earlier] = .delimiter(other)
+          }
+        }
+      }
+      return link.to
+    }
+    return nil
+  }
+
+  private func finishLink(_ content: [Element], _ kind: Kind, _ start: Int, _ startPosition: Int) -> Element {
+    var content = content
+    let next = char(startPosition)
+    var endPosition = startPosition
+    content.insert(Element(kind: .linkMark, from: start, to: start + (kind == .image ? 2 : 1)), at: 0)
+    content.append(Element(kind: .linkMark, from: startPosition - 1, to: startPosition))
+    if next == 40 {
+      var position = skipSpace(startPosition + 1)
+      let destination = parseURL(position)
+      var title: Element?
+      if let destination {
+        position = skipSpace(destination.to)
+        if position != destination.to {
+          title = parseLinkTitle(position)
+          if let title { position = skipSpace(title.to) }
+        }
+      }
+      if char(position) == 41 {
+        content.append(Element(kind: .linkMark, from: startPosition, to: startPosition + 1))
+        endPosition = position + 1
+        if let destination { content.append(destination) }
+        if let title { content.append(title) }
+        content.append(Element(kind: .linkMark, from: position, to: endPosition))
+      }
+    } else if next == 91, let label = parseLinkLabel(startPosition) {
+      content.append(label)
+      endPosition = label.to
+    }
+    return Element(kind: kind, from: start, to: endPosition, children: content)
+  }
+
+  private func parseURL(_ start: Int) -> Element? {
+    let next = char(start)
+    if next == 60 {
+      var escaped = false
+      var position = start + 1
+      while position < end {
+        let character = char(position)
+        if character == 62 && !escaped { return Element(kind: .url, from: start, to: position + 1) }
+        if (character == 60 && !escaped) || character == 10 { return nil }
+        escaped = !escaped && character == 92
+        position += 1
+      }
+      return nil
+    }
+    var depth = 0
+    var position = start
+    var escaped = false
+    while position < end {
+      let character = char(position)
+      if Self.isLineSpace(character) {
+        break
+      } else if escaped {
+        escaped = false
+      } else if character == 40 {
+        depth += 1
+      } else if character == 41 {
+        if depth == 0 { break }
+        depth -= 1
+      } else if character == 92 {
+        escaped = true
+      }
+      position += 1
+    }
+    return position > start ? Element(kind: .url, from: start, to: position) : nil
+  }
+
+  private func parseLinkTitle(_ start: Int) -> Element? {
+    let next = char(start)
+    guard next == 39 || next == 34 || next == 40 else { return nil }
+    let close = next == 40 ? 41 : next
+    var escaped = false
+    var position = start + 1
+    while position < end {
+      let character = char(position)
+      if escaped {
+        escaped = false
+      } else if character == close {
+        return Element(kind: .linkTitle, from: start, to: position + 1)
+      } else if character == 92 {
+        escaped = true
+      }
+      position += 1
+    }
+    return nil
+  }
+
+  private func parseLinkLabel(_ start: Int) -> Element? {
+    var escaped = false
+    var position = start + 1
+    let limit = min(end, position + 1000)
+    while position < limit {
+      let character = char(position)
+      if escaped {
+        escaped = false
+      } else if character == 93 {
+        return Element(kind: .linkLabel, from: start, to: position + 1)
+      } else if character == 91 {
+        return nil
+      } else if character == 92 {
+        escaped = true
+      }
+      position += 1
+    }
+    return nil
+  }
+
+  // MARK: Bare links (GFM)
+
+  private static let bareLinkStart = NSRegularExpression.fixed(
+    #"(www\.)|(https?://)|([A-Za-z0-9_.+-]{1,100}@)|(mailto:|xmpp:)"#)
+  private static let bareURL = NSRegularExpression.fixed(
+    #"[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+(:[0-9]+)?(/[^\s<]*)?"#)
+  private static let lastTwoDomainWords = NSRegularExpression.fixed(#"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+($|[/:])"#)
+  private static let trailingEntity = NSRegularExpression.fixed(#"&(?:#[0-9]+|#x[a-f0-9]+|[A-Za-z0-9_]+);$"#)
+  private static let email = NSRegularExpression.fixed(#"[A-Za-z0-9_.+-]+@[A-Za-z0-9_-]+(\.[A-Za-z0-9_.-]+)+"#)
+  private static let xmppResource = NSRegularExpression.fixed(#"/[a-zA-Z0-9@.]+"#)
+  private static let noBracket = NSRegularExpression.fixed(#"([^\[\]]|\[[^\]]*\])*"#)
+
+  private func bareLink(_ absolute: Int) -> Int? {
+    let position = absolute - offset
+    if position > 0 && Self.isWord(Int(text[position - 1])) { return nil }
+    guard let start = match(Self.bareLinkStart, at: absolute) else { return nil }
+    var linkEnd = -1
+    if start.range(at: 1).location != NSNotFound || start.range(at: 2).location != NSNotFound {
+      linkEnd = urlEnd(position + start.range.length)
+      if linkEnd > -1 && hasOpenLink {
+        let slice = NSRange(location: position, length: linkEnd - position)
+        let found = Self.noBracket.firstMatch(in: string, options: [.anchored, .withoutAnchoringBounds], range: slice)
+        linkEnd = position + (found?.range.length ?? 0)
+      }
+    } else if start.range(at: 3).location != NSNotFound {
+      linkEnd = emailEnd(position)
+    } else {
+      linkEnd = emailEnd(position + start.range.length)
+      if linkEnd > -1, source.substring(with: start.range) == "xmpp:",
+        let resource = match(Self.xmppResource, at: linkEnd + offset)
+      {
+        linkEnd = resource.range.location + resource.range.length
+      }
+    }
+    guard linkEnd >= 0 else { return nil }
+    return append(Element(kind: .url, from: absolute, to: linkEnd + offset))
+  }
+
+  private func urlEnd(_ from: Int) -> Int {
+    guard let found = match(Self.bareURL, at: from + offset) else { return -1 }
+    let matched = source.substring(with: found.range)
+    guard
+      let last = Self.lastTwoDomainWords.firstMatch(
+        in: matched, range: NSRange(location: 0, length: (matched as NSString).length)),
+      !(matched as NSString).substring(with: last.range).contains("_")
+    else { return -1 }
+    var end = from + found.range.length
+    while true {
+      let last = text[end - 1]
+      if "?!.,:*_~".utf16.contains(last) {
+        end -= 1
+      } else if last == 41 && count(41, from, end) > count(40, from, end) {
+        end -= 1
+      } else if last == 59,
+        let entity = Self.trailingEntity.firstMatch(in: string, range: NSRange(location: from, length: end - from))
+      {
+        end = entity.range.location
+      } else {
+        break
+      }
+    }
+    return end
+  }
+
+  private func count(_ unit: UInt16, _ from: Int, _ to: Int) -> Int {
+    var result = 0
+    for index in from..<to where text[index] == unit { result += 1 }
+    return result
+  }
+
+  private func emailEnd(_ from: Int) -> Int {
+    guard let found = match(Self.email, at: from + offset) else { return -1 }
+    let last = text[from + found.range.length - 1]
+    if last == 95 || last == 45 { return -1 }
+    return from + found.range.length - (last == 46 ? 1 : 0)
+  }
+
+  private var hasOpenLink: Bool {
+    parts.contains {
+      if case .delimiter(let part)? = $0 { return part.type == .linkStart || part.type == .imageStart }
+      return false
+    }
+  }
+
+  // MARK: Delimiters
+
+  private func resolveMarkers(_ from: Int) -> [Element] {
+    var i = from
+    while i < parts.count {
+      defer { i += 1 }
+      guard case .delimiter(let close)? = parts[i], close.type.resolve != nil, close.side & Self.close != 0 else {
+        continue
+      }
+      let emphasis = close.type == .emphasisUnderscore || close.type == .emphasisAsterisk
+      let closeSize = close.to - close.from
+      var opening: Delimiter?
+      var j = i - 1
+      while j >= from {
+        if case .delimiter(let part)? = parts[j], part.side & Self.open != 0, part.type == close.type,
+          !(emphasis && (close.side & Self.open != 0 || part.side & Self.close != 0)
+            && (part.size + close.size) % 3 == 0 && (part.size % 3 != 0 || close.size % 3 != 0))
+        {
+          opening = part
+          break
+        }
+        j -= 1
+      }
+      guard let open = opening, var kind = close.type.resolve else { continue }
+      var start = open.from
+      var end = close.to
+      if emphasis {
+        let size = min(2, open.to - open.from, closeSize)
+        start = open.to - size
+        end = close.from + size
+        kind = size == 1 ? .emphasis : .strongEmphasis
+      }
+      var content: [Element] = []
+      if let mark = open.type.mark { content.append(Element(kind: mark, from: start, to: open.to)) }
+      for k in (j + 1)..<i {
+        if case .element(let element)? = parts[k] { content.append(element) }
+        parts[k] = nil
+      }
+      if let mark = close.type.mark { content.append(Element(kind: mark, from: close.from, to: end)) }
+      let element = Element(kind: kind, from: start, to: end, children: content)
+      parts[j] =
+        emphasis && open.from != start
+        ? .delimiter(Delimiter(type: open.type, from: open.from, to: start, side: open.side, size: open.size)) : nil
+      if emphasis && close.to != end {
+        parts[i] = .delimiter(Delimiter(type: close.type, from: end, to: close.to, side: close.side, size: close.size))
+        parts.insert(.element(element), at: i)
+      } else {
+        parts[i] = .element(element)
+      }
+    }
+    var result: [Element] = []
+    for index in from..<parts.count {
+      if case .element(let element)? = parts[index] { result.append(element) }
+    }
+    return result
+  }
+
+  private func takeContent(_ start: Int) -> [Element] {
+    let content = resolveMarkers(start)
+    parts.removeSubrange(start...)
+    return content
+  }
+
+  private func skipSpace(_ from: Int) -> Int {
+    var position = from
+    while position < end, Self.isLineSpace(char(position)) { position += 1 }
+    return position
+  }
+
+  // MARK: Characters
+
+  private static func isDigit(_ character: Int) -> Bool { (48...57).contains(character) }
+
+  /// JavaScript's `\w`.
+  private static func isWord(_ character: Int) -> Bool {
+    isDigit(character) || (65...90).contains(character) || (97...122).contains(character) || character == 95
+  }
+
+  /// The parser's `space`: a space, a tab or a line break.
+  private static func isLineSpace(_ character: Int) -> Bool {
+    character == 32 || character == 9 || character == 10 || character == 13
+  }
+
+  /// JavaScript's `\s`.
+  private static func isSpace(_ unit: UInt16) -> Bool {
+    switch unit {
+    case 9...13, 32, 0xA0, 0x1680, 0x2000...0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF: true
+    default: false
+    }
+  }
+
+  /// The desktop's `Punctuation`, `[\p{S}|\p{P}]`, of one UTF-16 unit (a lone surrogate is neither).
+  private static func isPunctuation(_ unit: UInt16) -> Bool {
+    guard let scalar = Unicode.Scalar(unit) else { return false }
+    switch scalar.properties.generalCategory {
+    case .connectorPunctuation, .dashPunctuation, .openPunctuation, .closePunctuation, .initialPunctuation,
+      .finalPunctuation, .otherPunctuation, .mathSymbol, .currencySymbol, .modifierSymbol, .otherSymbol:
+      return true
+    default:
+      return false
+    }
+  }
+}

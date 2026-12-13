@@ -213,9 +213,9 @@ struct MarkdownTree {
 
 extension NSRegularExpression {
   /// A fixed pattern of the composer's Markdown, which always compiles.
-  static func fixed(_ pattern: String) -> NSRegularExpression {
+  static func fixed(_ pattern: String, options: Options = []) -> NSRegularExpression {
     // swift-format-ignore: NeverUseForceTry
-    try! NSRegularExpression(pattern: pattern)
+    try! NSRegularExpression(pattern: pattern, options: options)
   }
 
   /// The first match in the whole of `text`.

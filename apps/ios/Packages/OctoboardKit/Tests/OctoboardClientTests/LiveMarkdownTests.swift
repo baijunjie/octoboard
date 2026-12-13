@@ -78,11 +78,11 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
 }
 
 @Suite struct LiveMarkdownElementTests {
-  @Test func anImagesSourceShowsAndIsNotRenderedAsALink() {
+  @Test func anImagesSourceShowsInTheLinkColour() {
     let text = "see ![alt](https://x/a.png) here"
     let rendering = LiveMarkdown.render(text, selection: nil)
     #expect(rendering.hidden.isEmpty)
-    #expect(!rendering.spans.contains { $0.style == .link })
+    #expect(rendering.spans.contains(.init(range(4, 23), .link)))
   }
 
   @Test func tablesAndHTMLAreNotRendered() {
@@ -108,12 +108,12 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
     #expect(texts(rendering.hidden, in: text).sorted() == ["### ", "*", "*", "> "].sorted())
   }
 
-  @Test func aLinksMarksShowWhileTheCaretIsInItAndOnlyItsTextIsStyledOtherwise() {
+  @Test func aLinksMarksShowWhileTheCaretIsInItAndAreInTheLinkColour() {
     let text = "go [here](https://x) now"
     #expect(LiveMarkdown.render(text, selection: range(5, 0)).hidden.isEmpty)
     let away = LiveMarkdown.render(text, selection: range(23, 0))
     #expect(texts(away.hidden, in: text) == ["[", "](https://x)"])
-    #expect(away.spans.contains(.init(range(4, 4), .link)))
+    #expect(away.spans.contains(.init(range(3, 17), .link)))
   }
 
   @Test func anUntickedTaskBoxIsMarkedNotDone() {
@@ -912,6 +912,211 @@ private func shiftTabbed(_ input: String) -> String? {
       check: .render(hidden: ["*", "*"], drawn: [.init(range(0, 5), .emphasis)])),
     Case(rule: "a delimiter must be flanking", input: "a**\"b\"**", check: .render(hidden: [], notDrawn: [.strong])),
     Case(rule: "a delimiter must be flanking", input: "x__a__", check: .render(hidden: [], notDrawn: [.strong])),
+    // Inline elements as the desktop's parser reads them, its results for each (`MarkdownInline`).
+    Case(
+      rule: "emphasis nests in emphasis", input: "*a **b** c*",
+      check: .render(
+        hidden: ["*", "**", "**", "*"], drawn: [.init(range(0, 11), .emphasis), .init(range(3, 5), .strong)],
+        notDrawn: [.strike, .code, .link])),
+    Case(
+      rule: "emphasis nests in emphasis", input: "**a **b** c**",
+      check: .render(
+        hidden: ["**", "**", "**", "**"], drawn: [.init(range(0, 13), .strong), .init(range(4, 5), .strong)],
+        notDrawn: [.emphasis, .strike, .code, .link])),
+    Case(
+      rule: "emphasis nests in emphasis", input: "_a __b__ c_",
+      check: .render(
+        hidden: ["_", "__", "__", "_"], drawn: [.init(range(0, 11), .emphasis), .init(range(3, 5), .strong)],
+        notDrawn: [.strike, .code, .link])),
+    Case(
+      rule: "emphasis inside a word", input: "a*b*c",
+      check: .render(
+        hidden: ["*", "*"], drawn: [.init(range(1, 3), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
+    Case(
+      rule: "emphasis inside a word", input: "a_b_c",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "emphasis inside a word", input: "a__b__",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "runs of delimiters", input: "***a***",
+      check: .render(
+        hidden: ["*", "**", "**", "*"], drawn: [.init(range(0, 7), .emphasis), .init(range(1, 5), .strong)],
+        notDrawn: [.strike, .code, .link])),
+    Case(
+      rule: "runs of delimiters", input: "**a*",
+      check: .render(
+        hidden: ["*", "*"], drawn: [.init(range(1, 3), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
+    Case(
+      rule: "runs of delimiters", input: "*a**",
+      check: .render(
+        hidden: ["*", "*"], drawn: [.init(range(0, 3), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
+    Case(
+      rule: "runs of delimiters", input: "***a**",
+      check: .render(
+        hidden: ["**", "**"], drawn: [.init(range(1, 5), .strong)], notDrawn: [.emphasis, .strike, .code, .link])),
+    Case(
+      rule: "runs of delimiters", input: "*a**b*",
+      check: .render(
+        hidden: ["*", "*"], drawn: [.init(range(0, 6), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
+    Case(
+      rule: "runs of delimiters", input: "a***b***c",
+      check: .render(
+        hidden: ["*", "**", "**", "*"], drawn: [.init(range(1, 7), .emphasis), .init(range(2, 5), .strong)],
+        notDrawn: [.strike, .code, .link])),
+    Case(
+      rule: "runs of delimiters", input: "a *******b",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "a delimiter must be flanking", input: "*„a„*",
+      check: .render(
+        hidden: ["*", "*"], drawn: [.init(range(0, 5), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
+    Case(
+      rule: "a delimiter must be flanking", input: "😀*a*",
+      check: .render(
+        hidden: ["*", "*"], drawn: [.init(range(2, 3), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
+    Case(
+      rule: "a delimiter must be flanking", input: "* a*",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "a delimiter must be flanking", input: "a*„b„*c",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "a delimiter must be flanking", input: "a*😀*b",
+      check: .render(
+        hidden: ["*", "*"], drawn: [.init(range(1, 4), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
+    Case(
+      rule: "emphasis reads across lines", input: "*a\nb*",
+      check: .render(
+        hidden: ["*", "*"], drawn: [.init(range(0, 5), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
+    Case(
+      rule: "emphasis reads across lines", input: "> *a\n> b*",
+      check: .render(
+        hidden: ["> ", "*", "> ", "*"], drawn: [.init(range(2, 7), .emphasis)],
+        notDrawn: [.strong, .strike, .code, .link])),
+    Case(
+      rule: "emphasis reads across lines", input: "- *a\n  b*",
+      check: .render(
+        hidden: ["*", "*"], drawn: [.init(range(2, 7), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
+    Case(
+      rule: "emphasis reads across lines", input: "> *a\n>*",
+      check: .render(hidden: ["> ", ">"], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "an escape comes before code", input: "\\`a`",
+      check: .render(hidden: ["\\"], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "an escape comes before code", input: "`a\\`b`",
+      check: .render(
+        hidden: ["`", "`"], drawn: [.init(range(0, 4), .code)], notDrawn: [.emphasis, .strong, .strike, .link])),
+    Case(
+      rule: "a code span takes a run of the same length", input: "``a`b``",
+      check: .render(
+        hidden: ["``", "``"], drawn: [.init(range(0, 7), .code)], notDrawn: [.emphasis, .strong, .strike, .link])),
+    Case(
+      rule: "a code span takes a run of the same length", input: "```a``",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "a code span takes a run of the same length", input: "`a``",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "an element stays within a link's text", input: "*a [b* c](d)",
+      check: .render(
+        hidden: ["[", "](d)"], drawn: [.init(range(3, 9), .link), .init(range(10, 1), .link)],
+        notDrawn: [.emphasis, .strong, .strike, .code])),
+    Case(
+      rule: "an element stays within a link's text", input: "[a *b](c) d*",
+      check: .render(
+        hidden: ["[", "](c)"], drawn: [.init(range(0, 9), .link), .init(range(7, 1), .link)],
+        notDrawn: [.emphasis, .strong, .strike, .code])),
+    Case(
+      rule: "a link reads as on the desktop", input: "[a](b \"t\")",
+      check: .render(
+        hidden: ["[", "](b \"t\")"], drawn: [.init(range(0, 10), .link), .init(range(4, 1), .link)],
+        notDrawn: [.emphasis, .strong, .strike, .code])),
+    Case(
+      rule: "a link reads as on the desktop", input: "[a][b]",
+      check: .render(
+        hidden: ["[", "][b]"], drawn: [.init(range(0, 6), .link)], notDrawn: [.emphasis, .strong, .strike, .code])),
+    Case(
+      rule: "a link reads as on the desktop", input: "[a]",
+      check: .render(
+        hidden: ["[", "]"], drawn: [.init(range(0, 3), .link)], notDrawn: [.emphasis, .strong, .strike, .code])),
+    Case(
+      rule: "a link reads as on the desktop", input: "[]",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "a link reads as on the desktop", input: "[a [b](c)](d)",
+      check: .render(
+        hidden: ["[", "](c)"], drawn: [.init(range(3, 6), .link), .init(range(7, 1), .link)],
+        notDrawn: [.emphasis, .strong, .strike, .code])),
+    Case(
+      rule: "a link reads as on the desktop", input: "![a](b)",
+      check: .render(
+        hidden: [], drawn: [.init(range(0, 7), .link), .init(range(5, 1), .link)],
+        notDrawn: [.emphasis, .strong, .strike, .code])),
+    Case(
+      rule: "a link reads as on the desktop", input: "<http://a.b>",
+      check: .render(
+        hidden: ["<", ">"], drawn: [.init(range(0, 12), .link), .init(range(1, 10), .link)],
+        notDrawn: [.emphasis, .strong, .strike, .code])),
+    Case(
+      rule: "a link reads as on the desktop", input: "see http://x.y/z.",
+      check: .render(hidden: [], drawn: [.init(range(4, 12), .link)], notDrawn: [.emphasis, .strong, .strike, .code])),
+    Case(
+      rule: "a link reads as on the desktop", input: "www.a.b)",
+      check: .render(hidden: [], drawn: [.init(range(0, 7), .link)], notDrawn: [.emphasis, .strong, .strike, .code])),
+    Case(
+      rule: "a link reads as on the desktop", input: "mail a@b.co",
+      check: .render(hidden: [], drawn: [.init(range(5, 6), .link)], notDrawn: [.emphasis, .strong, .strike, .code])),
+    Case(
+      rule: "a link reads as on the desktop", input: "[a www.b.c](d)",
+      check: .render(
+        hidden: ["[", "](d)"],
+        drawn: [.init(range(0, 14), .link), .init(range(3, 7), .link), .init(range(12, 1), .link)],
+        notDrawn: [.emphasis, .strong, .strike, .code])),
+    Case(
+      rule: "strikethrough takes two tildes", input: "~~a~~",
+      check: .render(
+        hidden: ["~~", "~~"], drawn: [.init(range(0, 5), .strike)], notDrawn: [.emphasis, .strong, .code, .link])),
+    Case(
+      rule: "strikethrough takes two tildes", input: "a ~~~b~~~ c",
+      check: .render(
+        hidden: ["~~", "~~"], drawn: [.init(range(3, 6), .strike)], notDrawn: [.emphasis, .strong, .code, .link])),
+    Case(
+      rule: "strikethrough takes two tildes", input: "a~~b~~c",
+      check: .render(
+        hidden: ["~~", "~~"], drawn: [.init(range(1, 5), .strike)], notDrawn: [.emphasis, .strong, .code, .link])),
+    Case(
+      rule: "subscript, superscript and emoji show as typed", input: "~a~ ^b^ :c:",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "subscript, superscript and emoji show as typed", input: "*~a~*",
+      check: .render(
+        hidden: ["*", "*"], drawn: [.init(range(0, 5), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
+    Case(
+      rule: "HTML and entities are text", input: "<b>*a*</b> &amp;*c*",
+      check: .render(
+        hidden: ["*", "*", "*", "*"], drawn: [.init(range(3, 3), .emphasis), .init(range(16, 3), .emphasis)],
+        notDrawn: [.strong, .strike, .code, .link])),
+    Case(
+      rule: "a hard break is text", input: "*a  \nb*",
+      check: .render(
+        hidden: ["*", "*"], drawn: [.init(range(0, 7), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
+    Case(
+      rule: "subscript, superscript and emoji show as typed", input: "^*a^ b*",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "subscript, superscript and emoji show as typed", input: "~*a~ b*",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "subscript, superscript and emoji show as typed", input: "_x :a_: y",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "HTML and entities are text", input: "_a &b_; c",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+    Case(
+      rule: "HTML and entities are text", input: "_a <b c_=1>",
+      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
     Case(rule: "a table's first row ends a paragraph", input: "- a\nb | c¦\n--|--", check: .newLine(nil)),
     Case(rule: "a table's first row ends a paragraph", input: "> a\nb | c¦\n--|--", check: .newLine(nil)),
     Case(
