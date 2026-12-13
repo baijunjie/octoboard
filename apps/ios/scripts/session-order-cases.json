@@ -1,5 +1,5 @@
 {
-  "description": "The session status order and shown statuses the iOS app ports from the desktop window (packages/ui/src/sessions/order.ts and sessionStatus.ts). Each case lists sessions (fields over a plain idle session that started at 0), the sessions an account-switch batch of this window holds (queued), the order the status sort gives (order) and what each session shows (shown). session-order.test.mjs runs every case through the desktop's own functions, SessionOrderCaseTests through the app's.",
+  "description": "The session status order and shown statuses the iOS app ports from the desktop window (packages/ui/src/sessions/order.ts and sessionStatus.ts). Each case lists sessions (fields over a plain idle session that started at 0), the sessions an account-switch batch of this window holds (queued), when this window saw a session enter its rank (entries, by id; none when left out), the order the status sort gives (order) and what each session shows (shown). session-order.test.mjs runs every case through the desktop's own functions, SessionOrderCaseTests through the app's.",
   "cases": [
     {
       "name": "every rank, from the most urgent to no process",
@@ -88,6 +88,43 @@
       ],
       "order": ["pinnedWorking", "waitingNew", "waitingOld"],
       "shown": { "pinnedWorking": "working", "waitingOld": "waiting_user", "waitingNew": "waiting_user" }
+    },
+    {
+      "name": "within one status, the session that entered it earliest comes first, by the daemon's stamp",
+      "queued": [],
+      "sessions": [
+        { "id": "late", "status": "idle", "started_at": 3, "has_conversation": true, "status_changed_at": 30 },
+        { "id": "early", "status": "idle", "started_at": 2, "has_conversation": true, "status_changed_at": 10 },
+        { "id": "unstamped", "status": "idle", "started_at": 1, "has_conversation": true }
+      ],
+      "order": ["unstamped", "early", "late"],
+      "shown": { "late": "done", "early": "done", "unstamped": "done" }
+    },
+    {
+      "name": "an entry this client observed after the daemon's stamp counts, one before it does not, and the start breaks a tie",
+      "queued": [],
+      "entries": { "observed": 50, "stale": 5 },
+      "sessions": [
+        { "id": "observed", "status": "idle", "started_at": 9, "has_conversation": true, "status_changed_at": 10 },
+        { "id": "older", "status": "idle", "started_at": 1, "has_conversation": true, "status_changed_at": 20 },
+        { "id": "newer", "status": "idle", "started_at": 5, "has_conversation": true, "status_changed_at": 20 },
+        { "id": "stale", "status": "idle", "started_at": 0, "has_conversation": true, "status_changed_at": 20 }
+      ],
+      "order": ["newer", "older", "stale", "observed"],
+      "shown": { "observed": "done", "older": "done", "newer": "done", "stale": "done" }
+    },
+    {
+      "name": "the rank comes before the entry, and equal entries and starts go by id",
+      "queued": [],
+      "entries": { "b": 1 },
+      "sessions": [
+        { "id": "lateDone", "status": "idle", "started_at": 0, "has_conversation": true, "status_changed_at": 2 },
+        { "id": "waiting", "status": "waiting_user", "started_at": 0, "status_changed_at": 100 },
+        { "id": "b", "status": "idle", "started_at": 4, "has_conversation": true },
+        { "id": "a", "status": "idle", "started_at": 4, "has_conversation": true, "status_changed_at": 1 }
+      ],
+      "order": ["waiting", "a", "b", "lateDone"],
+      "shown": { "lateDone": "done", "waiting": "waiting_user", "b": "done", "a": "done" }
     }
   ]
 }

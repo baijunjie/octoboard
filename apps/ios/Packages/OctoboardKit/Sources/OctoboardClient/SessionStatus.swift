@@ -20,9 +20,6 @@ public enum ShownStatus: String, CaseIterable, Sendable {
   case unknown
   case switching
   case reconnecting
-
-  /// The statuses that can supply a console's badge and the summaries, in their priority order.
-  public static let summary: [ShownStatus] = [.waitingUser, .paused, .done, .idle]
 }
 
 /// The status derivations over one set of sessions: the one place the shown status, the rank in the status order and
@@ -33,10 +30,13 @@ public struct SessionStatuses: Sendable {
   /// The sessions an account-switch batch of this app has not finished with, queued or running, which the daemon
   /// knows nothing of (`queuedAccountSwitches` in the desktop window).
   public let queuedSwitches: Set<String>
+  /// When this app saw each session's rank change last (`RankEntries`), which orders the sessions of one rank.
+  public let entries: RankEntries
 
-  public init<S: Sequence>(sessions: S, queuedSwitches: Set<String> = [])
+  public init<S: Sequence>(sessions: S, queuedSwitches: Set<String> = [], entries: RankEntries = [:])
   where S.Element == ControlOutput.Session {
     self.queuedSwitches = queuedSwitches
+    self.entries = entries
     var byID: [String: ControlOutput.Session] = [:]
     var active: [ControlOutput.Session] = []
     for session in sessions {
@@ -143,24 +143,37 @@ public struct SessionStatuses: Sendable {
   /// The rank of a project with no unarchived session, which ends the list.
   public static let inactiveRank = 11
 
-  /// The shown status of the most urgent unarchived session of `sessions`, ties going to the newest; nil when none is
-  /// left. What a collapsed project's marker shows.
+  /// The shown status of the most urgent unarchived session of `sessions` (`topStatus` in the desktop's
+  /// `sessions/order.ts`), pins aside, ties going to the session listed first by status (`byStatus`); nil when none is
+  /// left. What a collapsed project's marker and a focus-mode switch chip show.
   public func top<S: Sequence>(_ sessions: S) -> ShownStatus? where S.Element == ControlOutput.Session {
     var selected: ControlOutput.Session?
-    var selectedRank = Int.max
     for session in sessions where session.status != .archived {
-      let rank = rank(session)
-      if selected == nil || rank < selectedRank || (rank == selectedRank && session.startedAt > selected!.startedAt) {
-        selected = session
-        selectedRank = rank
-      }
+      if selected == nil || byStatus(session, selected!) == .orderedAscending { selected = session }
     }
     return selected.map(shown)
   }
 
-  /// The badge of a console: the top status among its sessions whose shown status is one of the summary statuses;
-  /// nil when none is.
-  public func badge<S: Sequence>(_ sessions: S) -> ShownStatus? where S.Element == ControlOutput.Session {
-    top(sessions.filter { ShownStatus.summary.contains(shown($0)) })
+  /// The badge of a console's avatar (`ConsoleAvatarBadge` in the desktop window): the raised hand while any of its
+  /// sessions shows as waiting for the user, otherwise how many of them are not archived; none when none is left.
+  public func badge<S: Sequence>(_ sessions: S) -> ConsoleBadge? where S.Element == ControlOutput.Session {
+    var count = 0
+    for session in sessions where session.status != .archived {
+      if shown(session) == .waitingUser { return .waiting }
+      count += 1
+    }
+    return count > 0 ? .count(count) : nil
+  }
+}
+
+/// What a console's avatar carries: the raised hand, or how many of its sessions are not archived.
+public enum ConsoleBadge: Equatable, Sendable {
+  case waiting
+  case count(Int)
+
+  /// The count as the badge shows it: past 99 the overflow label (`rail.countBadgeOverflow`), given by the caller.
+  public func text(overflow: String) -> String? {
+    guard case .count(let count) = self else { return nil }
+    return count > 99 ? overflow : String(count)
   }
 }

@@ -49,7 +49,7 @@ in one shared file.
 ## Milestones
 
 1. 01 Protocol generation 7 (closed)
-2. [02 Session order and console badges](02-session-order-and-console-badges.md)
+2. 02 Session order and console badges (closed)
 3. 03 The @ picker's order and the folder itself (closed)
 4. [04 The composer's leading marks, Backspace and Quote caret](04-composer-marks-backspace-and-quote-caret.md)
 5. 05 Standing notice summaries and the scheduled task form (closed)

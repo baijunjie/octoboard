@@ -41,9 +41,23 @@ public final class DeviceStore {
   /// The sessions an account-switch batch of this app has not finished with, queued or running: they show and rank as
   /// switching account although the daemon knows nothing of them (`AccountSwitching.runBatch`). Kept across snapshots,
   /// as the batch outlives a reconnection.
-  public var queuedAccountSwitches: Set<String> = []
+  public var queuedAccountSwitches: Set<String> = [] {
+    didSet { trackRanks() }
+  }
+  /// When this app saw each session's rank change last (`SessionStatuses.trackRankEntries`), kept up to date with
+  /// `sessions` and `queuedAccountSwitches`; reassigned only when a rank changed, so the views that order sessions
+  /// redraw only then.
+  public private(set) var rankEntries: RankEntries = [:]
+  /// The clock rank entries are stamped with, in milliseconds since 1970; replaced by tests.
+  @ObservationIgnored var now: () -> Int = { Int(Date().timeIntervalSince1970 * 1000) }
 
   public init() {}
+
+  private func trackRanks() {
+    let statuses = SessionStatuses(sessions: sessions.values, queuedSwitches: queuedAccountSwitches)
+    let next = statuses.trackRankEntries(rankEntries, sessions.values, now: now())
+    if next != rankEntries { rankEntries = next }
+  }
 
   /// Whether the daemon keeps a composer queue: one that predates it sends no `message_queues` and refuses its
   /// requests, and the app then offers neither the queue nor its send modes.
@@ -73,11 +87,14 @@ public final class DeviceStore {
       gitStatuses[event.project] = nil
     case .sessionUpserted(let event):
       sessions[event.session.id] = event.session
+      trackRanks()
     case .sessionOpened(let event):
       sessions[event.session.id] = event.session
+      trackRanks()
     case .sessionDeleted(let event):
       sessions[event.session] = nil
       messageQueues?[event.session] = nil
+      trackRanks()
     case .sessionMessageQueue(let event):
       var queues = messageQueues ?? [:]
       queues[event.session] = event.messages.isEmpty ? nil : event.messages
@@ -125,6 +142,7 @@ public final class DeviceStore {
     consoles = Dictionary(snapshot.consoles.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
     projects = Dictionary(snapshot.projects.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
     sessions = Dictionary(snapshot.sessions.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+    trackRanks()
     shellTerminals = Dictionary(snapshot.shellTerminals.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
     gitStatuses = Dictionary(snapshot.gitStatuses.map { ($0.project, $0) }, uniquingKeysWith: { _, last in last })
     providers = snapshot.providers

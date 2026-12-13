@@ -106,3 +106,13 @@ on its avatar is a **preview**:
 - When the sidebar can dock, showing it for good with its toggle while it previews a console shows the current
   console, not the one the card was previewing. The card goes away and the column eases open; see "Hiding the sidebar"
   and "A hidden pane floats in on hover" in `docs/product/pane-docking.md`.
+
+## In the iOS app
+
+The iOS app has no rail: the consoles are switched from the top of the sidebar, where the current console's avatar and
+name open a menu. The avatar carries the badge described above, at its top trailing corner. The menu lists every console
+in the order they were created, followed by **New console**; the current console is marked with a check, another
+console with the raised hand while one of its sessions waits for the user, and otherwise with the count of its
+unarchived sessions as the item's second line ("99+" past 99). While a session of any other console waits for the user,
+an orange dot follows the menu's chevron, and VoiceOver reads that with the current console's name. The switcher has no
+tooltip, and its accessible name does not count statuses.

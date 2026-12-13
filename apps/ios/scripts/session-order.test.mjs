@@ -35,13 +35,15 @@ const session = (fields) => ({
 });
 
 test("the desktop orders and shows every case as the table says", async () => {
-  const { compareSessions, NO_RANK_ENTRIES } = await load(orderModule);
+  const { compareSessions } = await load(orderModule);
   const { delegatingSessionIds, sessionShownStatusKind } = await load(statusModule);
   for (const entry of table.cases) {
     const sessions = entry.sessions.map(session);
     const delegating = delegatingSessionIds(sessions);
     const queued = new Set(entry.queued);
-    const order = [...sessions].sort((a, b) => compareSessions(a, b, { delegating, queuedSwitches: queued, entries: NO_RANK_ENTRIES }, "status")).map((s) => s.id);
+    // The order reads only when each session entered its rank, not the rank held with it.
+    const entries = new Map(Object.entries(entry.entries ?? {}).map(([id, since]) => [id, { rank: 0, since }]));
+    const order = [...sessions].sort((a, b) => compareSessions(a, b, { delegating, queuedSwitches: queued, entries }, "status")).map((s) => s.id);
     assert.deepEqual(order, entry.order, `${entry.name}: order`);
     const shown = Object.fromEntries(sessions.map((s) => [s.id, sessionShownStatusKind(s, delegating, queued)]));
     assert.deepEqual(shown, entry.shown, `${entry.name}: shown statuses`);

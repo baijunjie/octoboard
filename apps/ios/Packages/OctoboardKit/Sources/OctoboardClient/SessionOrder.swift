@@ -46,15 +46,83 @@ public struct ConsoleContent: Equatable, Sendable {
   public var projects: [ProjectEntry]
 }
 
+/// A session's rank (`SessionStatuses.rank`) as this app last saw it, and when it entered that rank here.
+public struct RankEntry: Equatable, Sendable {
+  public var rank: Int
+  /// When this app saw the session enter `rank`, in milliseconds since 1970; 0 for a session first seen with this rank,
+  /// which has no observed change.
+  public var since: Int
+
+  public init(rank: Int, since: Int) {
+    self.rank = rank
+    self.since = since
+  }
+}
+
+/// When this app saw each session's rank change last, by session id (`RankEntries` in the desktop's
+/// `sessions/order.ts`). Client state the daemon knows nothing of: the rank includes what the app derives (delegated
+/// work, a queued account switch), so only the app can tell when a session entered it.
+public typealias RankEntries = [String: RankEntry]
+
 extension SessionStatuses {
-  /// Pinned first; then by status unless `sort` is `started`; then newest first.
+  /// `previous` brought up to date with `sessions` as of `now` (`trackRankEntries` in the desktop window): a session
+  /// whose rank differs from the one held enters the new rank at `now`, one seen for the first time is held with no
+  /// observed change, and one gone is dropped. An observed entry is also placed after every entry time known for any
+  /// session, the daemon's included, since `now` is this device's clock and `status_changed_at` the daemon's, which may
+  /// be ahead; several sessions changing rank in one step (a snapshot after a reconnect) are placed in the order of the
+  /// daemon's stamps, then by id.
+  public func trackRankEntries<S: Sequence>(_ previous: RankEntries, _ sessions: S, now: Int) -> RankEntries
+  where S.Element == ControlOutput.Session {
+    var next: RankEntries = [:]
+    var moved: [(session: ControlOutput.Session, rank: Int)] = []
+    var latest = 0
+    for session in sessions {
+      let rank = rank(session)
+      latest = max(latest, Self.enteredRank(session, previous))
+      if let held = previous[session.id] {
+        if held.rank == rank { next[session.id] = held } else { moved.append((session, rank)) }
+      } else {
+        next[session.id] = RankEntry(rank: rank, since: 0)
+      }
+    }
+    moved.sort {
+      ($0.session.statusEnteredAt, $0.session.id) < ($1.session.statusEnteredAt, $1.session.id)
+    }
+    for (session, rank) in moved {
+      let since = max(now, latest + 1)
+      latest = since
+      next[session.id] = RankEntry(rank: rank, since: since)
+    }
+    return next
+  }
+
+  /// When `session` entered the rank it is in: the later of the daemon's `status_changed_at` (0 from a daemon that
+  /// predates it) and the change of rank this app observed, which also covers a rank only the app derives.
+  static func enteredRank(_ session: ControlOutput.Session, _ entries: RankEntries) -> Int {
+    max(session.statusEnteredAt, entries[session.id]?.since ?? 0)
+  }
+
+  /// Pinned first; then, unless `sort` is `started`, by status (`byStatus`); then newest started first, then by id
+  /// (`compareSessions` in the desktop window).
   public func precedes(_ a: ControlOutput.Session, _ b: ControlOutput.Session, sort: SessionOrder.Sessions) -> Bool {
     if a.pinned != b.pinned { return a.pinned }
-    if sort == .status {
-      let (rankA, rankB) = (rank(a), rank(b))
-      if rankA != rankB { return rankA < rankB }
-    }
-    return a.startedAt > b.startedAt
+    return (sort == .status ? byStatus(a, b) : Self.byStart(a, b)) == .orderedAscending
+  }
+
+  /// The order by status alone, pins aside: the rank, then the earliest entry into it, so a session that has just
+  /// reached a status goes to the end of its group; then `byStart`.
+  func byStatus(_ a: ControlOutput.Session, _ b: ControlOutput.Session) -> ComparisonResult {
+    let (rankA, rankB) = (rank(a), rank(b))
+    if rankA != rankB { return rankA < rankB ? .orderedAscending : .orderedDescending }
+    let (entryA, entryB) = (Self.enteredRank(a, entries), Self.enteredRank(b, entries))
+    if entryA != entryB { return entryA < entryB ? .orderedAscending : .orderedDescending }
+    return Self.byStart(a, b)
+  }
+
+  /// Newest started first, then by id.
+  static func byStart(_ a: ControlOutput.Session, _ b: ControlOutput.Session) -> ComparisonResult {
+    if a.startedAt != b.startedAt { return a.startedAt > b.startedAt ? .orderedAscending : .orderedDescending }
+    return a.id < b.id ? .orderedAscending : a.id > b.id ? .orderedDescending : .orderedSame
   }
 
   /// The unarchived sessions of `sessions` in the sidebar's order, the ones bound to a listed owner nested under it.
@@ -125,7 +193,7 @@ extension SessionStatuses {
 extension DeviceStore {
   /// The status derivations over every session of the device.
   public var statuses: SessionStatuses {
-    SessionStatuses(sessions: sessions.values, queuedSwitches: queuedAccountSwitches)
+    SessionStatuses(sessions: sessions.values, queuedSwitches: queuedAccountSwitches, entries: rankEntries)
   }
 
   /// Whether a console lists `session` among its console sessions: a console session, or one of a kind this build
@@ -155,8 +223,8 @@ extension DeviceStore {
       })
   }
 
-  /// The badge of `console`: the top summary status among all its sessions.
-  public func badge(console: String) -> ShownStatus? {
+  /// The badge of `console`'s avatar, over all its sessions, its console sessions included.
+  public func badge(console: String) -> ConsoleBadge? {
     statuses.badge(sessions.values.filter { $0.consoleId == console })
   }
 }

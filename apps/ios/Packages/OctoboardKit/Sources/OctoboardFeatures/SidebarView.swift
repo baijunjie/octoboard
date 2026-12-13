@@ -144,7 +144,7 @@ struct SidebarView: View {
 }
 
 /// The console switcher: the shown console's name, and a menu of every console in the order they were created, each
-/// marked with its badge (`DeviceStore.badge`).
+/// marked with its avatar's badge (`DeviceStore.badge`), as the desktop's rail marks its avatars.
 private struct ConsoleSwitcher: View {
   let client: DeviceClient
   @Binding var navigation: NavigationState
@@ -155,18 +155,24 @@ private struct ConsoleSwitcher: View {
     let store = client.store
     let consoles = store.orderedConsoles
     let current = navigation.consoleID.flatMap { store.consoles[$0] }
-    let othersBadge = consoles.contains { $0.id != current?.id && store.badge(console: $0.id) != nil }
+    let overflow = l.shared("rail.countBadgeOverflow")
+    // The one mark of the other consoles the closed switcher can carry is the raised hand: a count says nothing
+    // that asks for the user.
+    let othersWaiting = consoles.contains { $0.id != current?.id && store.badge(console: $0.id) == .waiting }
     Menu {
       ForEach(consoles, id: \.id) { console in
+        let badge = store.badge(console: console.id)
         Button {
           navigation.showConsole(console.id, sessions: store.sessions)
         } label: {
           if console.id == current?.id {
             Label(console.name, systemImage: "checkmark")
-          } else if let badge = store.badge(console: console.id) {
-            Label(console.name, systemImage: badge.badgeSymbol)
+          } else if badge == .waiting {
+            Label(console.name, systemImage: "hand.raised.fill")
           } else {
             Text(verbatim: console.name)
+            // A menu item's second text is its subtitle.
+            if let count = badge?.text(overflow: overflow) { Text(verbatim: count) }
           }
         }
       }
@@ -178,14 +184,15 @@ private struct ConsoleSwitcher: View {
       }
     } label: {
       HStack(spacing: 8) {
-        ConsoleAvatar(name: current?.name ?? "", badge: current.flatMap { store.badge(console: $0.id) })
+        ConsoleAvatar(
+          name: current?.name ?? "", badge: current.flatMap { store.badge(console: $0.id) }, overflow: overflow)
         Text(verbatim: current?.name ?? "")
           .font(.headline)
           .lineLimit(1)
         Image(systemName: "chevron.up.chevron.down")
           .font(.caption.weight(.semibold))
           .foregroundStyle(.secondary)
-        if othersBadge {
+        if othersWaiting {
           Circle().fill(Color.orange).frame(width: 7, height: 7)
         }
       }
@@ -195,14 +202,17 @@ private struct ConsoleSwitcher: View {
     .accessibilityLabel(l.app("console.switch"))
     // The dot is told with the shown console's name, so VoiceOver hears what a glance at it says.
     .accessibilityValue(
-      l.phrases([current?.name, othersBadge ? l.app("console.switch.othersActive") : nil].compactMap { $0 }))
+      l.phrases([current?.name, othersWaiting ? l.app("console.switch.othersWaiting") : nil].compactMap { $0 }))
   }
 }
 
-/// A console's avatar: its initial on a tile, with the badge of its top summary status at the bottom trailing corner.
+/// A console's avatar: its initial on a tile, with its badge at the top trailing corner, where the desktop's rail puts
+/// it: the raised hand on orange, or the count of its unarchived sessions on green.
 private struct ConsoleAvatar: View {
   var name: String
-  var badge: ShownStatus?
+  var badge: ConsoleBadge?
+  var overflow: String
+  @Environment(\.layoutDirection) private var direction
 
   var body: some View {
     Text(verbatim: name.first.map { String($0).uppercased() } ?? "")
@@ -210,29 +220,34 @@ private struct ConsoleAvatar: View {
       .foregroundStyle(.white)
       .frame(width: 28, height: 28)
       .background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: 7))
-      .overlay(alignment: .bottomTrailing) {
+      .overlay(alignment: .topTrailing) {
         if let badge {
-          Image(systemName: badge.badgeSymbol)
-            .font(.system(size: 8, weight: .bold))
+          mark(badge)
             .foregroundStyle(.white)
-            .frame(width: 14, height: 14)
-            .background(badge == .waitingUser ? Color.orange : Color.green, in: Circle())
-            .overlay(Circle().stroke(Color(white: 1, opacity: 0.9), lineWidth: 1.5))
-            .offset(x: 5, y: 5)
+            .overlay(Capsule().stroke(Color(white: 1, opacity: 0.9), lineWidth: 1.5))
+            .offset(x: direction == .rightToLeft ? -5 : 5, y: -5)
             .accessibilityHidden(true)
         }
       }
   }
-}
 
-extension ShownStatus {
-  /// The still symbol of a console badge, for the four summary statuses.
-  var badgeSymbol: String {
-    switch self {
-    case .waitingUser: "hand.raised.fill"
-    case .paused: "pause.fill"
-    case .done: "checkmark"
-    default: "bubble.left.fill"
+  @ViewBuilder private func mark(_ badge: ConsoleBadge) -> some View {
+    switch badge {
+    case .waiting:
+      Image(systemName: "hand.raised.fill")
+        .font(.system(size: 8, weight: .bold))
+        .frame(width: 14, height: 14)
+        .background(Color.orange, in: Circle())
+    case .count:
+      Text(verbatim: badge.text(overflow: overflow) ?? "")
+        .font(.system(size: 9, weight: .bold).monospacedDigit())
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, 3.5)
+        .frame(minWidth: 14, minHeight: 14)
+        .background(Color.green, in: Capsule())
+        // The overflow label is a number followed by a sign, read in that order in any language.
+        .environment(\.layoutDirection, .leftToRight)
     }
   }
 }

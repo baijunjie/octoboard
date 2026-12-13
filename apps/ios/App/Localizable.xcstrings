@@ -3895,110 +3895,110 @@
         }
       }
     },
-    "console.switch.othersActive": {
-      "comment": "Read by VoiceOver with the console switcher's value while its dot shows: another console has a session waiting for the user or with news.",
+    "console.switch.othersWaiting": {
+      "comment": "Read by VoiceOver with the console switcher's value while its dot shows: a session of another console is waiting for the user.",
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "توجد تحديثات في وحدات تحكم أخرى"
+            "value": "توجد جلسات في وحدات تحكم أخرى تنتظرك"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Andere Konsolen haben Neuigkeiten"
+            "value": "In anderen Konsolen warten Sitzungen auf dich"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Other consoles have updates"
+            "value": "Sessions in other consoles are waiting for you"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otras consolas tienen novedades"
+            "value": "Hay sesiones en otras consolas esperándote"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "D’autres consoles ont du nouveau"
+            "value": "Des sessions d’autres consoles vous attendent"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "अन्य कंसोल में अपडेट हैं"
+            "value": "अन्य कंसोल में सत्र आपका इंतज़ार कर रहे हैं"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konsol lain punya pembaruan"
+            "value": "Ada sesi di konsol lain yang menunggu Anda"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Altre console hanno novità"
+            "value": "Ci sono sessioni in altre console che ti aspettano"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ほかのコンソールに更新があります"
+            "value": "ほかのコンソールに応答を待っているセッションがあります"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "다른 콘솔에 새 소식이 있습니다"
+            "value": "다른 콘솔에 응답을 기다리는 세션이 있습니다"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outros consoles têm novidades"
+            "value": "Há sessões em outros consoles esperando por você"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "В других консолях есть новое"
+            "value": "В других консолях вас ждут сеансы"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "คอนโซลอื่นมีอัปเดต"
+            "value": "มีเซสชันในคอนโซลอื่นที่กำลังรอคุณ"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diğer konsollarda yenilik var"
+            "value": "Diğer konsollarda sizi bekleyen oturumlar var"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Các console khác có cập nhật"
+            "value": "Có phiên trong các console khác đang chờ bạn"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "其他控制台有更新"
+            "value": "其他控制台有会话在等你"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "其他主控台有更新"
+            "value": "其他主控台有工作階段在等你"
           }
         }
       }

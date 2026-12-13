@@ -12,6 +12,8 @@ import Testing
     struct Case: Decodable {
       var name: String
       var queued: [String]
+      /// When this client saw a session enter its rank, by id; none when the case leaves it out.
+      var entries: [String: Int]?
       var sessions: [[String: JSONValue]]
       var order: [String]
       var shown: [String: String]
@@ -71,7 +73,9 @@ import Testing
         let status = extra.removeValue(forKey: "status") as? String ?? "idle"
         return try decoded(ProtocolFixtures.session(id: id, console: "c", title: id, status: status, extra))
       }
-      let statuses = SessionStatuses(sessions: sessions, queuedSwitches: Set(entry.queued))
+      // The order reads only when each session entered its rank, not the rank held with it.
+      let entries = (entry.entries ?? [:]).mapValues { RankEntry(rank: 0, since: $0) }
+      let statuses = SessionStatuses(sessions: sessions, queuedSwitches: Set(entry.queued), entries: entries)
       let order = sessions.sorted { statuses.precedes($0, $1, sort: .status) }.map(\.id)
       #expect(order == entry.order, "\(entry.name)")
       for session in sessions {

@@ -93,19 +93,122 @@ private func sessions(_ fields: [ProtocolFixtures.Fields]) throws -> [ControlOut
     #expect(rows.last?.under == "owner")
   }
 
-  @Test func theTopStatusAndTheBadgeTakeTheMostUrgentSession() throws {
+  @Test func theTopStatusTakesTheMostUrgentSessionAndOfOneRankTheEarliestEntered() throws {
     let list = try sessions([
       F.session(id: "w", console: "c", title: "", status: "working"),
       F.session(id: "d", console: "c", title: "", status: "dormant"),
-      F.session(id: "done", console: "c", title: "", status: "idle", ["has_conversation": true]),
       F.session(id: "a", console: "c", title: "", status: "archived"),
     ])
     let statuses = SessionStatuses(sessions: list)
     #expect(statuses.top(list) == .dormant)
-    // Dormant cannot supply a badge, so the badge falls to the next summary status.
-    #expect(statuses.badge(list) == .done)
-    #expect(statuses.badge(list.filter { $0.id == "w" }) == nil)
     #expect(statuses.top(list.filter { $0.id == "a" }) == nil)
+
+    // A reconnecting session ranks by its stored status, so it ties with a plain waiting one: the one that entered the
+    // rank first gives the top status, whichever started later.
+    func pair(reconnectingEntered: Int, waitingEntered: Int) throws -> [ControlOutput.Session] {
+      try sessions([
+        F.session(
+          id: "reconnecting", console: "c", title: "", status: "waiting_user", startedAt: 1,
+          ["holder_link": "pending", "status_changed_at": reconnectingEntered]),
+        F.session(
+          id: "waiting", console: "c", title: "", status: "waiting_user", startedAt: 2,
+          ["status_changed_at": waitingEntered]),
+      ])
+    }
+    let earlyReconnecting = try pair(reconnectingEntered: 5, waitingEntered: 10)
+    #expect(SessionStatuses(sessions: earlyReconnecting).top(earlyReconnecting) == .reconnecting)
+    let earlyWaiting = try pair(reconnectingEntered: 10, waitingEntered: 5)
+    #expect(SessionStatuses(sessions: earlyWaiting).top(earlyWaiting) == .waitingUser)
+    // An entry this app observed counts over the daemon's earlier stamp.
+    let observed = SessionStatuses(
+      sessions: earlyReconnecting, entries: ["reconnecting": RankEntry(rank: 0, since: 20)])
+    #expect(observed.top(earlyReconnecting) == .waitingUser)
+  }
+
+  @Test func aConsoleBadgeIsTheHandWhileASessionWaitsOtherwiseTheUnarchivedCount() throws {
+    let list = try sessions([
+      F.session(id: "w", console: "c", title: "", status: "working"),
+      F.session(id: "d", console: "c", title: "", status: "dormant"),
+      F.session(id: "r", console: "c", title: "", status: "waiting_user", ["holder_link": "pending"]),
+      F.session(id: "a", console: "c", title: "", status: "archived"),
+      F.session(id: "u", console: "c", title: "", status: "waiting_user"),
+    ])
+    let statuses = SessionStatuses(sessions: list)
+    #expect(statuses.badge(list) == .waiting)
+    // A waiting session the daemon cannot reach shows as reconnecting, so it raises no hand; every unarchived session
+    // counts, whatever it shows.
+    #expect(statuses.badge(list.filter { $0.id != "u" }) == .count(3))
+    #expect(statuses.badge(list.filter { $0.id == "a" }) == nil)
+    #expect(statuses.badge([]) == nil)
+    #expect(ConsoleBadge.count(99).text(overflow: "99+") == "99")
+    #expect(ConsoleBadge.count(100).text(overflow: "99+") == "99+")
+    #expect(ConsoleBadge.waiting.text(overflow: "99+") == nil)
+  }
+
+  @Test func rankEntriesFollowTheChangesOfRank() throws {
+    func list(_ statuses: [String: String], stamps: [String: Int] = [:]) throws -> [ControlOutput.Session] {
+      try sessions(
+        statuses.keys.sorted().map { id in
+          F.session(
+            id: id, console: "c", title: "", status: statuses[id]!,
+            stamps[id].map { ["status_changed_at": $0] as F.Fields } ?? [:])
+        })
+    }
+    let first = try list(["a": "working", "b": "working", "gone": "working"])
+    let seen = SessionStatuses(sessions: first).trackRankEntries([:], first, now: 1000)
+    // A session first seen holds its rank with no observed change.
+    #expect(seen["a"] == RankEntry(rank: 7, since: 0))
+    #expect(SessionStatuses(sessions: first).trackRankEntries(seen, first, now: 2000) == seen)
+
+    // A change of rank is stamped now; a session gone is dropped.
+    let second = try list(["a": "waiting_user", "b": "working"])
+    let moved = SessionStatuses(sessions: second).trackRankEntries(seen, second, now: 2000)
+    #expect(moved == ["a": RankEntry(rank: 0, since: 2000), "b": RankEntry(rank: 7, since: 0)])
+
+    // A daemon whose clock is ahead: the observed entry still comes after every known entry. Sessions that change rank
+    // together are placed by the daemon's stamps, then by id.
+    let third = try list(
+      ["a": "dormant", "b": "waiting_user", "c": "waiting_user"], stamps: ["a": 9000, "b": 50, "c": 40])
+    let ahead = SessionStatuses(sessions: third).trackRankEntries(
+      moved.merging(["c": RankEntry(rank: 7, since: 0)]) { old, _ in old }, third, now: 3000)
+    #expect(ahead["c"] == RankEntry(rank: 0, since: 9001))
+    #expect(ahead["b"] == RankEntry(rank: 0, since: 9002))
+    #expect(ahead["a"] == RankEntry(rank: 1, since: 9003))
+  }
+
+  @MainActor
+  @Test func theStoreStampsAChangeOfRankItSeesAndOrdersTheGroupByIt() throws {
+    let store = DeviceStore()
+    var clock = 100
+    store.now = { clock }
+    store.apply(
+      try JSONDecoder().decode(
+        ControlOutput.Event.self,
+        from: Data(
+          F.snapshot(
+            consoles: [F.console(id: "c", name: "C")],
+            sessions: [
+              F.session(id: "old", console: "c", title: "", status: "working", startedAt: 3),
+              F.session(id: "new", console: "c", title: "", status: "waiting_user", startedAt: 2),
+            ]
+          ).utf8)))
+    #expect(store.rankEntries["old"]?.since == 0)
+
+    // A session starts waiting after another did: it goes to the end of the group, though it started later.
+    clock = 200
+    store.apply(
+      try JSONDecoder().decode(
+        ControlOutput.Event.self,
+        from: Data(
+          F.sessionUpserted(F.session(id: "old", console: "c", title: "", status: "waiting_user", startedAt: 3)).utf8)))
+    #expect(store.rankEntries["old"] == RankEntry(rank: 0, since: 200))
+    #expect(store.content(console: "c").consoleSessions.map(\.id) == ["new", "old"])
+
+    // A switch queued in this app moves the session into the loading rank as well.
+    clock = 300
+    store.queuedAccountSwitches.insert("new")
+    #expect(store.rankEntries["new"] == RankEntry(rank: SessionStatuses.loadingRank, since: 300))
+    #expect(store.badge(console: "c") == .waiting)
   }
 
   @MainActor
@@ -139,6 +242,6 @@ private func sessions(_ fields: [ProtocolFixtures.Fields]) throws -> [ControlOut
     #expect(content.projects.first { $0.id == "inactive" }?.top == nil)
     #expect(content.projects.first { $0.id == "waiting" }?.top == .waitingUser)
     #expect(content.consoleSessions.map(\.id) == ["cs"])
-    #expect(store.badge(console: "c") == .waitingUser)
+    #expect(store.badge(console: "c") == .waiting)
   }
 }
