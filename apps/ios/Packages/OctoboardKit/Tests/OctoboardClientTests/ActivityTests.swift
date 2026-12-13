@@ -649,6 +649,24 @@ private func reading(
         == .key("quota.windowPhrase.session"))
   }
 
+  @Test func aWeeklyWindowBesideAModelsOwnIsTheLimitForAllModelsWhereTheAgentSaysSo() throws {
+    var fields = ProtocolFixtures.provider(id: "claude", label: "Claude Code")
+    let windows: ProtocolFixtures.Fields = [
+      "kinds": ["session", "weekly"], "session_window": "session", "weekly_all_models": true,
+    ]
+    fields["quota_windows"] = windows
+    let served = try JSONDecoder().decode(
+      [ControlOutput.ProviderInfo].self, from: JSONSerialization.data(withJSONObject: [fields]))
+    func phrase(_ params: [String: String]) throws -> QuotaWording.Phrase? {
+      let refused = try #require(QuotaWording.refusedWindow(params, providers: served))
+      return QuotaWording.phrase(refused.window, naming: refused.naming, windows: refused.windows)
+    }
+    #expect(
+      try phrase(["agent": "Claude Code", "window_kind": "weekly", "model_weekly": "true"])
+        == .key("quota.windowPhrase.weeklyAll"))
+    #expect(try phrase(["agent": "Claude Code", "window_kind": "weekly"]) == .key("quota.windowPhrase.weekly"))
+  }
+
   @Test func aRefusalWithoutItsStructuredParamsOrOfAnAgentNotServedNamesNoWindow() throws {
     let served = try providers()
     #expect(QuotaWording.refusedWindow(["agent": "Claude Code", "window": "5h"], providers: served) == nil)

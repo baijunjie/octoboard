@@ -115,8 +115,14 @@ struct SwitchRequestSections: View {
           Text(verbatim: l.shared("dialog.sessionRequest.switch.account"))
         }
       } footer: {
-        if let field = check.field {
-          Text(verbatim: text(field)).foregroundStyle(.red)
+        // The picker shows only the chosen account's name: a used-up one says so, and when it resets, beside why the
+        // switch cannot be approved, if it cannot.
+        let usedUp = missing ? nil : entries.first(where: { $0.account == account && !$0.current })?.exhaustedBy
+        if check.field != nil || usedUp != nil {
+          VStack(alignment: .leading, spacing: 4) {
+            if let field = check.field { Text(verbatim: text(field)).foregroundStyle(.red) }
+            if let usedUp { Text(verbatim: l.usedUpNote(usedUp, now: clock)) }
+          }
         }
       }
       IncompleteSharingSection(
@@ -215,7 +221,7 @@ private struct SwitchRequestRow: View {
     case .ownSharingChange?: return l.shared("accountChoice.ownSharingChange.detail")
     case nil:
       guard !entry.current, let window = entry.exhaustedBy else { return nil }
-      return [l.shared("quota.usedUp"), l.resets(window, now: now)].compactMap { $0 }.joined(separator: " · ")
+      return l.usedUpNote(window, now: now)
     }
   }
 }

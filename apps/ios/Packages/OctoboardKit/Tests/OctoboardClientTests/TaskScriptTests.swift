@@ -339,6 +339,8 @@ private let home = HostPaths(home: "/home/dev")
             code: "script_timed_out", params: ["timeout_seconds": "60"],
             message: "late")))
     #expect(failure?.taskName == "Backup" && failure?.deviceName == "Mac")
+    // The failure is worded with the device's agents, so a used-up account's refusal names its window as they do.
+    #expect(failure?.providers == store.providers && failure?.host == store.host)
     #expect(try notice(notMet) == nil)
     #expect(try notice(started) == nil)
   }

@@ -93,7 +93,7 @@ public final class SystemNotifications: NSObject, WaitingNotificationSink, RunNo
       Task {
         if access == .undecided { await refresh() }
         guard access == .allowed else { return }
-        let l = Localizer(daemonLanguage: notice.language)
+        let l = Localizer(daemonLanguage: notice.language, host: notice.host, providers: notice.providers)
         let words = Self.words(notice, l)
         let content = UNMutableNotificationContent()
         content.title = words.title

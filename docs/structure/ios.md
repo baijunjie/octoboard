@@ -106,7 +106,8 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   `.summary`, else the daemon's English `message`; a key whose message names a value the failure lacks is passed over
   for the next. Where a screen shows a remedy line and the system's text apart (`Localizer.summary`, `daemonLine`,
   `DaemonWording.remedy`), the summary comes first and the remedy is a line of its own, as the desktop's
-  `richMessageCode` does. A failure is worded in the language and with the host of the device it came from.
+  `richMessageCode` does. A failure is worded in the language and with the host of the device it came from, and names a
+  quota window by that device's agents (`Localizer.providers`), a run's notification included (`RunNotice`).
 
 ## Wire types
 
@@ -711,12 +712,12 @@ listed after every `snapshot` and kept current by the `extension_list`, `extensi
   toolbar, the sheets it opens, and `ReadStatus`, the one view of a listing's or a read's loading and failure with Try
   again), `InstalledList.swift` (the Skills and Plugins tabs and their rows), `MarketplaceList.swift` (the Marketplace
   tab), `ExtensionRowParts.swift` (what the rows share: the badges, the switch and the details),
-  `ExtensionSheetContent.swift` (the sheet open over the section, which closes once its package or marketplace is
-  gone, and the confirmations), `ExtensionFilesSheet.swift`, `ExtensionInfoSheets.swift` (Versions with the update it runs, Support by agent),
-  `MarketplaceSheets.swift` (Import, Add marketplace, a marketplace's plugins), `ExtensionRulesSheet.swift`,
-  `ConnectorList.swift` (the Connectors tab), `ConnectorEditorSheet.swift` (also opened by Copy to Connectors in
-  `Settings/Accounts/McpInventoryScreen.swift`) and `ImportMcpJsonSheet.swift`. A configuration's connectors are
-  reviewed in `Settings/Configuration/ImportConnectorsReview.swift`.
+  `ExtensionSheetContent.swift` (the sheet open over the section, which closes once its package or marketplace is gone,
+  and the confirmations), `ExtensionFilesSheet.swift`, `ExtensionInfoSheets.swift` (Versions with the update it runs,
+  Support by agent), `MarketplaceSheets.swift` (Import, Add marketplace, a marketplace's plugins),
+  `ExtensionRulesSheet.swift`, `ConnectorList.swift` (the Connectors tab), `ConnectorEditorSheet.swift` (also opened by
+  Copy to Connectors in `Settings/Accounts/McpInventoryScreen.swift`) and `ImportMcpJsonSheet.swift`. A configuration's
+  connectors are reviewed in `Settings/Configuration/ImportConnectorsReview.swift`.
 - **The section is a form of its own**, not rows of the section screen's form: `SettingsSectionScreen` shows
   `ExtensionsSettings` in place of its `Form`, and the library is followed (`.task`), and the toolbar and the sheets
   are held, by that form. A `Form` or `List` lays its rows out lazily, so a `.task`, `.toolbar` or `.sheet` hung on one

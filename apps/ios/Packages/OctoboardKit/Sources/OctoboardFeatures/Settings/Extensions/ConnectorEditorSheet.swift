@@ -292,9 +292,9 @@ private struct ConnectorEntrySections: View {
           verbatim: l.shared(
             "settings.extensions.connector.headersNote", l.isolated("Bearer <token>"), l.isolated("Authorization")))
       }
-      ForEach(["plain", "env", "secret"], id: \.self) { kind in
+      ForEach(ConnectorValueKind.allCases, id: \.self) { kind in
         VStack(alignment: .leading, spacing: 2) {
-          Text(verbatim: l.shared("settings.extensions.connector.kind.\(kind)")).fontWeight(.semibold)
+          Text(verbatim: l.shared(kind.labelKey)).fontWeight(.semibold)
           Text(verbatim: kindNote(kind))
         }
         .accessibilityElement(children: .combine)
@@ -303,8 +303,8 @@ private struct ConnectorEntrySections: View {
   }
 
   /// The line that says when to pick the kind of value `kind`.
-  private func kindNote(_ kind: String) -> String {
-    guard kind == "env" else { return l.shared("settings.extensions.connector.kind.\(kind).description") }
+  private func kindNote(_ kind: ConnectorValueKind) -> String {
+    guard kind == .env else { return l.shared("\(kind.labelKey).description") }
     return l.shared(
       "settings.extensions.connector.kind.env.description", l.isolated("${NAME}"),
       l.isolated(header ? "Bearer ${API_TOKEN}" : "${LOG_LEVEL}"))

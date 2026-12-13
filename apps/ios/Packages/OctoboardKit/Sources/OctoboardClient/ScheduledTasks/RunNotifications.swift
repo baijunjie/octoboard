@@ -21,9 +21,14 @@ public struct RunNotice: Equatable, Sendable {
   public var outcome: Outcome
   /// The language the device's daemon holds, which the notice is worded in.
   public var language: String?
+  /// The device's host and agents as its store holds them, which word a failure's paths and quota windows as the
+  /// device's own screens do.
+  public var host: ControlOutput.HostInfo?
+  public var providers: [ControlOutput.ProviderInfo]
 
   public init(
-    deviceID: String, deviceName: String, taskID: String, taskName: String?, outcome: Outcome, language: String?
+    deviceID: String, deviceName: String, taskID: String, taskName: String?, outcome: Outcome, language: String?,
+    host: ControlOutput.HostInfo? = nil, providers: [ControlOutput.ProviderInfo] = []
   ) {
     self.deviceID = deviceID
     self.deviceName = deviceName
@@ -31,6 +36,8 @@ public struct RunNotice: Equatable, Sendable {
     self.taskName = taskName
     self.outcome = outcome
     self.language = language
+    self.host = host
+    self.providers = providers
   }
 }
 
@@ -64,7 +71,7 @@ public enum RunNotificationRule {
     return RunNotice(
       deviceID: deviceID, deviceName: deviceName, taskID: run.taskId,
       taskName: tasks.task(run.taskId).map(store.name(of:)), outcome: outcome,
-      language: settings?.interfaceLanguage ?? nil)
+      language: settings?.interfaceLanguage ?? nil, host: store.host, providers: store.providers)
   }
 }
 

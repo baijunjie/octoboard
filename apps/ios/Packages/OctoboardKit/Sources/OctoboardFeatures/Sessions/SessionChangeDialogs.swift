@@ -355,6 +355,11 @@ struct SwitchAccountDialogView: View {
         } label: {
           Text(verbatim: l.shared("dialog.agentSettings.account", l.isolated(agent)))
         }
+      } footer: {
+        // The picker shows only the chosen account's name: a used-up one says so, and when it resets, under it.
+        if let target, !target.current, let window = target.exhaustedBy {
+          Text(verbatim: l.usedUpNote(window, now: clock))
+        }
       }
       Section {
         Text(
@@ -523,7 +528,7 @@ private struct AccountSwitchRow: View {
     case .ownSharingChange?: return l.shared("accountChoice.ownSharingChange.detail")
     case nil:
       guard let window = entry.exhaustedBy else { return nil }
-      return [l.shared("quota.usedUp"), l.resets(window, now: now)].compactMap { $0 }.joined(separator: " · ")
+      return l.usedUpNote(window, now: now)
     }
   }
 }

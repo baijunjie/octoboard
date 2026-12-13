@@ -83,6 +83,11 @@ extension Localizer {
     return at <= now ? shared("quota.resetsNow") : shared("quota.resetsIn", countdown(until: at, now: now))
   }
 
+  /// That an account is used up, and when `window` resets where the agent says: "Limit reached · resets in 2h".
+  func usedUpNote(_ window: ControlOutput.QuotaWindow, now: Int) -> String {
+    [shared("quota.usedUp"), resets(window, now: now)].compactMap { $0 }.joined(separator: " · ")
+  }
+
   /// The window named inside a sentence.
   func windowPhrase(
     _ window: ControlOutput.QuotaWindow, naming: ControlOutput.QuotaWindowNaming?, windows: [ControlOutput.QuotaWindow]

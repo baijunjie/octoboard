@@ -59,11 +59,12 @@ struct AgentAccountSection: View {
       if let problem = choice.problem {
         Text(verbatim: l.problem(problem, store: store, now: now)).foregroundStyle(.red)
       } else {
-        VStack(alignment: .leading, spacing: 4) {
-          if let name = choice.signInWarning { SignInWarning(name: name) }
-          // The picker shows only the chosen account's name: a used-up one says so, and when it resets, under it.
-          if let window = choice.accountEntries.first(where: { $0.choice == choice.choice })?.exhaustedBy {
-            Text(verbatim: AccountRow.usedUpNote(window, now: now, l))
+        // The picker shows only the chosen account's name: a used-up one says so, and when it resets, under it.
+        let usedUp = choice.accountEntries.first(where: { $0.choice == choice.choice })?.exhaustedBy
+        if choice.signInWarning != nil || usedUp != nil {
+          VStack(alignment: .leading, spacing: 4) {
+            if let name = choice.signInWarning { SignInWarning(name: name) }
+            if let usedUp { Text(verbatim: l.usedUpNote(usedUp, now: now)) }
           }
         }
       }
@@ -123,12 +124,7 @@ private struct AccountRow: View {
     if entry.disabled { return l.shared("accountChoice.disabled.reason") }
     if entry.signedOut { return l.shared("accountChoice.signedOut.reason") }
     guard let window = entry.exhaustedBy else { return nil }
-    return Self.usedUpNote(window, now: now, l)
-  }
-
-  /// That an account is used up, and when `window` resets where the agent says.
-  static func usedUpNote(_ window: ControlOutput.QuotaWindow, now: Int, _ l: Localizer) -> String {
-    [l.shared("quota.usedUp"), l.resets(window, now: now)].compactMap { $0 }.joined(separator: " · ")
+    return l.usedUpNote(window, now: now)
   }
 }
 

@@ -96,7 +96,7 @@ extension Localizer {
       if name == "time", error.code == "account_quota_exhausted",
         let resetsAt = error.params["resets_at"].flatMap(Int.init)
       {
-        values[name] = countdown(until: resetsAt, now: Int(Date().timeIntervalSince1970 * 1000))
+        values[name] = countdown(until: resetsAt, now: nowMilliseconds())
         continue
       }
       // A record's id is shown by the record's name on the desktop, which this sentence cannot look up: the daemon's
