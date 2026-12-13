@@ -56,12 +56,9 @@ in one shared file.
 6. 06 Connection status and plugins' MCP servers on Connectors (closed)
 7. 07 Importing from repositories (closed)
 8. 07a Failures the app has no words for (closed)
-9. [07b Recovery guidance and the prefilled issue report](07b-recovery-guidance-and-issue-report.md)
+9. 07b Recovery guidance and the prefilled issue report (closed)
 10. [Final confirmation](08-final-confirmation.md)
 
 Milestones 02–07 depend on 01. Milestones 02, 03, 04, 05 and 06 can be developed in parallel. Milestone 07 shares the
 Extensions section's tab actions with 06, so it starts once 06 is merged. Milestones 03 and 04 both edit "In the iOS
 app" in `docs/product/message-composer.md`; the second to merge reconciles that section. (user)
-
-Milestone 07b builds on how the app words a failure it has no words for (`docs/structure/ios.md`, "Wording order").
-(user)

@@ -12,6 +12,13 @@ import Testing
   /// Where an unexpected failure is reported.
   private let issueURL = "https://example.com/issues/new"
 
+  /// The app's facts with `issueURL` as the address an unexpected failure is reported at.
+  private func info(_ issueURL: String) -> AppInfo {
+    AppInfo(
+      name: "Octoboard", version: "1.0.0", websiteURL: "", repositoryURL: "", issueURL: issueURL, license: "",
+      copyrightYear: "", author: "")
+  }
+
   @Test func aFailureIsWordedWithTheLanguageAndHostOfItsDevice() throws {
     let devices = ConnectedDevices()
     let client = devices.add(id: "d", name: "Mac", link: ScriptedLink(deviceID: "d"))
@@ -108,18 +115,20 @@ import Testing
     let guidance = l.shared("error.unexpected.prefilledReportGuidance", named: ["report": "Report issue"])
     #expect(guidance.contains("Report issue"))
     // An unexpected failure: its generic sentence, the guidance to report it with the alert's Report issue button, the
-    // device, then the daemon's text.
+    // device, then the daemon's text. A sign-in hint stands only in for the advice to log in.
     #expect(
       ErrorAlert.message(failure, hint: "Hint.", store: nil, l: l, issueURL: issueURL)
-        == "Something unexpected went wrong.\n\n\(guidance)\n\nHint.\n\nMac\n\nA newer daemon's words.")
+        == "Something unexpected went wrong.\n\n\(guidance)\n\nMac\n\nA newer daemon's words.")
     #expect(l.alertTitle(of: failure) == "Unexpected error")
-    #expect(l.issueReportURL(error, issueURL: issueURL) == URL(string: issueURL))
+    // Report issue opens the Issue page prefilled with the failure.
+    let prefilled = l.issueReportURL(error, info: info(issueURL))?.absoluteString ?? ""
+    #expect(prefilled.hasPrefix(issueURL + "?title=Unexpected+error%3A+a_future_code&body="))
     // An address that cannot be opened as a link is named for the person to open, with no button.
     let manual = l.shared("error.unexpected.manualReportGuidance", l.isolated("example.com/issues"))
     #expect(
       l.alertText(error, issueURL: "example.com/issues")
         == "Something unexpected went wrong.\n\n\(manual)\n\n\(error.message)")
-    #expect(l.issueReportURL(error, issueURL: "example.com/issues") == nil)
+    #expect(l.issueReportURL(error, info: info("example.com/issues")) == nil)
     // A caller's title still names what failed.
     #expect(l.alertTitle(of: PresentedError(device: "Mac", title: "Could not send", error: error)) == "Could not send")
     // A cause the system's text names gets its remedy instead, under the generic title.
@@ -129,28 +138,30 @@ import Testing
       ErrorAlert.message(fullFailure, hint: nil, store: nil, l: l, issueURL: issueURL)
         == "The disk is full.\n\n\(l.shared("error.recovery.diskSpace"))\n\nMac\n\n\(full.message)")
     #expect(l.alertTitle(of: fullFailure) == l.shared("error.title"))
-    #expect(l.issueReportURL(full, issueURL: issueURL) == nil)
+    #expect(l.issueReportURL(full, info: info(issueURL)) == nil)
     let denied = DaemonError(code: "a_future_code", params: ["errno": "13"], message: "denied")
     #expect(
       l.alertText(denied, issueURL: issueURL) == "Access was denied.\n\n\(l.shared("error.recovery.access"))\n\ndenied")
-    // A failure the app words adds no guidance and no English text.
+    // A failure the app words adds its remedy and no English text.
     let worded = DaemonError(code: "agent_order_invalid", message: "x")
-    #expect(l.alertText(worded, issueURL: issueURL) == l.message(worded))
-    #expect(l.issueReportURL(worded, issueURL: issueURL) == nil)
+    #expect(
+      l.alertText(worded, issueURL: issueURL)
+        == l.message(worded) + "\n\n" + (l.recoveryText("addedAgents", error: worded) ?? ""))
+    #expect(l.issueReportURL(worded, info: info(issueURL)) == nil)
     #expect(l.alertTitle(of: PresentedError(device: "Mac", title: nil, error: worded)) == l.shared("error.title"))
   }
 
   @Test func onlyAWebLinkWithAHostIsOpenedForAReport() {
     let l = Localizer(daemonLanguage: "en")
     let unexpected = DaemonError(code: "a_future_code", message: "Newer words.")
-    #expect(l.issueReportURL(unexpected, issueURL: "https://example.com/issues/new") != nil)
-    #expect(l.issueReportURL(unexpected, issueURL: "http://example.com") != nil)
+    #expect(l.issueReportURL(unexpected, info: info("https://example.com/issues/new")) != nil)
+    #expect(l.issueReportURL(unexpected, info: info("http://example.com")) != nil)
     for address in ["https://", "http:///issues", "example.com/issues", "mailto:someone@example.com", ""] {
-      #expect(l.issueReportURL(unexpected, issueURL: address) == nil, "\(address)")
+      #expect(l.issueReportURL(unexpected, info: info(address)) == nil, "\(address)")
     }
     // An alert of several failures offers the report where one of them is unexpected.
     let worded = DaemonError(code: "file_not_found", message: "gone")
-    #expect(l.issueReportURL([worded], issueURL: issueURL) == nil)
-    #expect(l.issueReportURL([worded, unexpected], issueURL: issueURL) != nil)
+    #expect(l.issueReportURL([worded], info: info(issueURL)) == nil)
+    #expect(l.issueReportURL([worded, unexpected], info: info(issueURL)) != nil)
   }
 }

@@ -97,6 +97,7 @@ private func taskFields(id: String) -> F.Fields {
     plain["capabilities"] = capabilities
     let withProvider = F.snapshot(providers: [plain])
     let devices = ConnectedDevices()
+    devices.errors.recoveryOf = { _ in "accountNotSignedIn" }
     let client = devices.add(
       id: "d", name: "Mac", link: ScriptedLink(deviceID: "d") { $0.deliver(withProvider) }, heartbeat: .idle)
     await eventually { client.store.hasSnapshot }

@@ -483,17 +483,16 @@ private func cliStatus(
 
 @MainActor
 @Suite struct ErrorRemedyTests {
-  @Test func theCoreCodesTheDesktopMapsOfferAButtonThatOpensAgentAccounts() {
-    for code in [
-      "account_disabled", "account_not_signed_in", "reset_credit_not_signed_in", "unknown_account",
-      "agent_already_added",
-      "agent_order_invalid",
-    ] {
-      #expect(ErrorRemedy.of(code: code) == .manageAccounts, "\(code)")
+  @Test func theRemediesTheDesktopGivesAControlOfferOne() {
+    for recovery in ["account", "accountDisabled", "accountNotSignedIn", "resetCreditLogin", "addedAgents"] {
+      #expect(ErrorRemedy.of(recovery: recovery) == .manageAccounts, "\(recovery)")
     }
-    #expect(ErrorRemedy.of(code: "agent_not_added") == .addAgent)
-    #expect(ErrorRemedy.of(code: "write_conflict") == nil)
-    #expect(ErrorRemedy.of(code: "") == nil)
+    #expect(ErrorRemedy.of(recovery: "agentNotAdded") == .addAgent)
+    #expect(ErrorRemedy.of(recovery: "installGit") == .downloadGit)
+    #expect(ErrorRemedy.of(recovery: "installGitNoRetry") == .downloadGit)
+    for recovery in ["refresh", "none", "changeModelSetting", "modelChange", ""] {
+      #expect(ErrorRemedy.of(recovery: recovery) == nil, "\(recovery)")
+    }
     #expect(SettingsRequest(.addAgent).addAgent)
     #expect(!SettingsRequest(.manageAccounts).addAgent)
   }
@@ -505,6 +504,7 @@ private func cliStatus(
     let client = devices.add(id: "laptop", name: "Laptop", link: link)
     devices.add(id: "server", name: "Server", link: other)
     devices.selectedID = "server"
+    devices.errors.recoveryOf = { $0.error.code == "agent_not_added" ? "agentNotAdded" : nil }
     client.report(DaemonError(code: "agent_not_added", message: "x"), title: nil)
     #expect(devices.errors.currentRemedy == .addAgent)
     devices.errors.performCurrentRemedy()
@@ -514,12 +514,23 @@ private func cliStatus(
 
   @Test func aFailureWithNoRemedyOrNoDeviceOffersNone() {
     let errors = ErrorCenter()
+    errors.recoveryOf = { $0.error.code == "unknown_account" ? "account" : "refresh" }
     errors.present(PresentedError(device: "d", title: nil, error: DaemonError(code: "unknown_account", message: "")))
     #expect(errors.currentRemedy == nil)
     errors.dismissCurrent()
     errors.present(
       PresentedError(device: "d", title: nil, error: DaemonError(code: "write_conflict", message: ""), deviceID: "d"))
     #expect(errors.currentRemedy == nil)
+  }
+
+  @Test func downloadGitLeavesTheDevicesSettingsAlone() {
+    let devices = ConnectedDevices()
+    let client = devices.add(id: "laptop", name: "Laptop", link: ScriptedLink(deviceID: "laptop") { _ in })
+    devices.errors.recoveryOf = { _ in "installGit" }
+    client.report(DaemonError(code: "binary_not_found", params: ["binary": "git"], message: "x"), title: nil)
+    #expect(devices.errors.currentRemedy == .downloadGit)
+    devices.errors.performCurrentRemedy()
+    #expect(client.settingsRequest == nil)
   }
 }
 

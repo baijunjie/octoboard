@@ -16,7 +16,8 @@
 //   host fact each word is read from.
 // - `Generated/Resources/DaemonCodes.json`: what wording a daemon code needs beyond its message (the rule choosing its
 //   variant, the params naming an account, whether it nests a failure and shows that failure's remedy, whether it has
-//   a remedy line of its own or is worded by its summary beside the system's text), from the UI's `errors/codes.ts`.
+//   a remedy line of its own or is worded by its summary beside the system's text, the remedy its alert gives, whether
+//   it states only its cause or is a notice to acknowledge), from the UI's `errors/codes.ts`.
 // - `Generated/Resources/Brand.xcassets`: the UI theme's accent colour, each built-in provider's mark, and the session
 //   status glyphs' images and colours (`StatusGlyph/`, `status-glyphs.mjs`).
 // - `Generated/Resources/StatusGlyphs.json`: how each status's glyph is drawn from those images and colours, and the
@@ -152,8 +153,10 @@ export function codeOfKey(key, codes) {
  * (`provider.<id>.<name>`) the provider's name as `{agent}` and the literal references its module gives that message
  * (a file name, a command), as the desktop window's `ProviderMessage` fills them; and for a daemon code's message the
  * fixed words the desktop's `codes.ts` gives the code (`uiParams`: `PATH`, `~/`, `Enter`, an example), so they have
- * one source. `codes` is `codes.ts`'s `CODES`. */
-export function keyConstants(base, english, providerReferences, codes = {}) {
+ * one source; a provider's own remedy (`provider.<id>.<code>.remedy`) also takes the literals its module gives every
+ * remedy (`recoveryReferences`), as the desktop's `ProviderRemedyGuidance` fills them. `codes` is `codes.ts`'s
+ * `CODES`. */
+export function keyConstants(base, english, providerReferences, codes = {}, recoveryReferences = () => ({})) {
   return (key) => {
     const code = codeOfKey(key, codes);
     const fixed = (code !== undefined && codes[code].uiParams) || {};
@@ -161,7 +164,8 @@ export function keyConstants(base, english, providerReferences, codes = {}) {
     if (!match) return { ...base, ...fixed };
     const [, id, name] = match;
     const label = english[`provider.${id}.label`];
-    return { ...base, ...fixed, ...(typeof label === "string" ? { agent: label } : {}), ...providerReferences(id, name) };
+    const remedy = name.endsWith(".remedy") ? recoveryReferences(id) : {};
+    return { ...base, ...fixed, ...(typeof label === "string" ? { agent: label } : {}), ...providerReferences(id, name), ...remedy };
   };
 }
 
@@ -178,7 +182,9 @@ export function keyConstants(base, english, providerReferences, codes = {}) {
  * `recordIds`, the params that hold a record's id, which the desktop shows by the record's name; `failureNotice`, whether
  * a session notice of the code is a failure, shown as an error alert; `alertTitle`, whether the code has an alert title
  * of its own (`daemon.<code>.alertTitle`); `detailLabel`, whether its `detail` is text the user wrote, handed back under
- * the label `daemon.<code>.detailLabel`. */
+ * the label `daemon.<code>.detailLabel`; and what the desktop's `classifyError` reads of a code: `recovery`, the remedy
+ * its alert gives (`error.recovery.<recovery>`, or a provider's `provider.<id>.<code>.remedy`), `causeOnly`, whether it
+ * states only its cause, with no remedy, and `acknowledgedNotice`, whether it is a notice to acknowledge, no failure. */
 export function daemonCodes(codes, causesSource = "") {
   const records = {};
   for (const [code, record] of Object.entries(codes).sort(([a], [b]) => a.localeCompare(b))) {
@@ -200,6 +206,9 @@ export function daemonCodes(codes, causesSource = "") {
     if (record.failureNotice) entry.failureNotice = true;
     if (record.alertTitle) entry.alertTitle = true;
     if (record.detailLabel) entry.detailLabel = true;
+    if (record.recovery) entry.recovery = record.recovery;
+    if (record.causeOnly) entry.causeOnly = true;
+    if (record.acknowledgedNotice) entry.acknowledgedNotice = true;
     if (Object.keys(entry).length > 0) records[code] = entry;
   }
   return `${JSON.stringify(records, null, 2)}\n`;
@@ -272,7 +281,7 @@ export async function generate({ project = true } = {}) {
   const catalogs = Object.fromEntries(Object.entries(modules.catalog.CATALOGS).filter(([, catalog]) => catalog));
   const providerLabels = Object.keys(modules.agentMarks.AGENT_MARKS).map((id) => `provider.${id}.label`);
   const keys = [...new Set([...listed, ...keysMatching(patterns, catalogs.en), ...providerLabels])];
-  const constants = keyConstants(constantPlaceholders(modules), catalogs.en, modules.registry.providerReferences, modules.codes.CODES);
+  const constants = keyConstants(constantPlaceholders(modules), catalogs.en, modules.registry.providerReferences, modules.codes.CODES, (id) => modules.registry.providerPresentation(id)?.recoveryReferences ?? {});
   const runtime = daemonHostWord(modules.platformTerms.platformParamBase);
   write(path.join(generatedDir, "Resources/Shared.xcstrings"), stringCatalog(keys, catalogs, { constants, localization: appleLocalization, vocabulary: vocabularyWord(modules.platformTerms), runtime }));
   write(path.join(generatedDir, "Resources/SharedArguments.json"), argumentNames(keys, catalogs, { constants, runtime }));

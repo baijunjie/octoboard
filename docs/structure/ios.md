@@ -92,7 +92,8 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   provider's module gives that message (a file name), as the desktop window's `ProviderMessage` does.
 - **The whole `daemon.*` catalog is shared** (the `daemon.*`, `daemon.*.*` and `daemon.*.*.*` patterns of
   `shared-keys.json`), so a daemon failure is worded in the language shown; so is the whole `settings.extensions.*`
-  catalog (its four patterns, a key of up to six segments), the Skills, plugins and connectors section's. What the desktop's `errors/codes.ts` decides
+  catalog (its four patterns, a key of up to six segments), the Skills, plugins and connectors section's, every remedy
+  (`error.recovery.*`) and every provider's own remedy (`provider.*.*.remedy`, its module's `recoveryReferences` filled at generation). What the desktop's `errors/codes.ts` decides
   per code that is not in the messages reaches the app as data in `Generated/Resources/DaemonCodes.json`, one record per
   code that needs any (`DaemonCodeRecord`, `OctoboardClient/DaemonWording.swift`): the choice of the message variant
   (`daemon.<code>.<variant>`) as a decision tree over the params' classes and the host's operating system, derived by
@@ -100,7 +101,9 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   the app holds no copy of a rule); the params that name an account (the default one shown by its localized name) and
   those that hold a record's id; whether the code nests another failure (and shows that failure's remedy as its own),
   has a remedy line (`.recovery`), is worded by its summary beside the system's text, is a failure notice, or has an
-  alert title (`.alertTitle`) or a label for the text the user wrote (`.detailLabel`). The fixed words a code's message
+  alert title (`.alertTitle`) or a label for the text the user wrote (`.detailLabel`); and what the desktop's
+  `classifyError` reads of it: the remedy its alert gives (`recovery`), whether it states only its cause
+  (`causeOnly`) or is a notice to acknowledge (`acknowledgedNotice`). The fixed words a code's message
   takes (`uiParams`: `PATH`, `Enter`, an example) are filled at generation from the same record.
 - **Wording order** (`DaemonWording.keys` in `OctoboardClient/`, run by `Localizer.message` in
   `OctoboardFeatures/DaemonErrorWording.swift`): the variant the rule chooses, else the code's message, else its
@@ -111,8 +114,9 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   `isUncataloguedFailure`: no message for the variant its rule chooses or for its code, or a code whose only words are
   the system's, `internal_error` and `unexpected_error`; the codes the app raises itself with a message already in the
   language shown, `appWordedCodes`, excepted) is worded by the desktop's generic sentence
-  (`DaemonWording.uncataloguedSummaryKey`): the cause the system's text names, a full disk or a denied access, read as
-  the desktop's `environmentRecovery` reads a daemon failure, else "Something unexpected went wrong." A nested failure
+  (`DaemonWording.uncataloguedSummaryKey`), by how it is classified: the cause the system's text names, a full disk or
+  a denied access, read as the desktop's `environmentRecovery` reads a daemon failure, "Something unexpected went
+  wrong." for an unexpected one, else that the operation did not complete. A nested failure
   of that kind, and a trust reason with no `daemon.trust_reason.<code>`, fill the sentence's reason the same way, whole
   and in a summary. The daemon's English text then goes only to its details (`Localizer.unwordedText`), on each
   surface where its desktop counterpart shows Details, as a line of its own, left to right, monospaced and selectable
@@ -120,17 +124,16 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   `docs/conventions/ui-standard.md` keeps raw text out of sight; the system alert, which holds no disclosure, puts it
   as its last line. That is the error alert and every dialog's failure alert (`Localizer.alertText`, through
   `DialogFailure`'s `.daemon` content), where it comes after the sentence, the guidance the desktop's alert body adds
-  (the remedy for a full disk or a denied access, else, under the title "Unexpected error", the guidance to report an
-  Issue with the alert's Report issue button, which opens the Issue page, `Localizer.issueReportURL`), a hint, a
-  further remedy and the device. The account switch's failure alert (`DialogFailure`'s `.accountSwitch` content,
+  (`Localizer.guidance`, see "Recovery guidance" below) and the device. The account switch's failure alert
+  (`DialogFailure`'s `.accountSwitch` content,
   `Localizer.accountSwitchFailureText`) says, after the count and the account, that they stay on their current account,
-  lists each session with its short reason (its summary, or "Failed unexpectedly." for an unexpected failure), adds the
-  guidance to report and Report issue where one of them is unexpected, and ends with each session's raw text under the
-  session's name. A failed account login offers the same guidance and Report issue, with its raw text behind Error
-  details (`Localizer.rawFailureText`: what the agent's CLI said, else the English text its words leave out). For now
-  the app counts a failure as unexpected, and adds guidance or a full-disk or denied-access remedy, only for a failure
-  it has no words for, and Report issue opens the bare Issue page with no description of the failure filled in
-  (transitional, TODO: `docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md`). Behind
+  lists each session with its short reason (its summary, or "Failed unexpectedly." for an unexpected failure it has no
+  words for), says each remedy once (`Localizer.accountSwitchRemedies`: a code's own remedy line once for the code, then
+  the others' remedies, saving an older item set aside first), adds the guidance to report and Report issue where one
+  of them is unexpected, and ends with each session's raw text under the session's name. A failed account login
+  classifies a cause it has no words for as the desktop's does, offering the guidance to report and Report issue for an
+  unexpected one and the remedy of the cause the system's text names otherwise, with its raw text behind Error details
+  (`Localizer.rawFailureText`: what the agent's CLI said, else the English text its words leave out). Behind
   Error details are the panes and forms whose desktop counterpart is a `PaneFailure`, `FailureAlert`, `FailureBody`,
   `FailureReason`, `DetailsDisclosure`, a status mark holding a diagnostic (an agent CLI's problem) or a retry status
   mark: a list that failed to load (the Files and Git panes through `Localizer.failureDetail(BrowseFailure)`, a change
@@ -149,6 +152,33 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   a summary the cause alone (the desktop's `timedOutSnapshotReason`). A failure is worded in the language and with the
   host of the device it came from, and names a quota window by that device's agents (`Localizer.providers`), a run's
   notification included (`RunNotice`).
+- **Recovery guidance** (`ErrorClassifier` in `OctoboardClient/ErrorClassification.swift`, the desktop's
+  `classifyError`, `additionalRecovery` and `namedSystemCause` ported with their special cases): a failure is
+  actionable, with the remedy its alert gives (a name of the desktop's `ErrorRecovery`), or unexpected. It reads the
+  code's record (`recovery`, `causeOnly`, `acknowledgedNotice`), the cause the system's text names
+  (`SystemFailureCause(daemon:)`) and the failure a nesting code carries; a failure with no remedy is unexpected
+  whatever its code. An alert (`Localizer.guidance`, as the desktop's `ErrorAlertBody`) adds after the sentence the
+  remedy's words (`Localizer.recoveryText`: `error.recovery.<recovery>`, or a provider's own remedy, with the controls
+  and literals it names filled as the desktop's `recoveryParams` fills them), unless the sentence already carries the
+  code's remedy line (`DaemonWording.remedy`) or the remedy is `none`; a provider's own way to log in stands in for
+  the advice to log in (`SignInHint`). It adds the remedy that goes with the failure's own as well (what a handoff that
+  failed after the work moved left behind), and, for a failure that states only its cause, the cause the system's text
+  names after its sentence. An unexpected failure is titled "Unexpected error" and asks to be reported instead. The
+  remedies with a control (`ErrorRemedy`, the desktop's `recoveryAction`, which `ErrorCenter.recoveryOf` reads from
+  the classification) add a button to the error alert: Manage accounts, Add agent, or Download Git. The desktop's
+  Change model for the session the alert is about is not offered: the app's error alert has no session to open it for.
+- **Report issue** (`IssueReport` in `OctoboardClient/IssueReport.swift` and `IssueReportCleaning.swift`, the
+  desktop's `issueReportUrl` and `sanitizeReportText` ported; `Localizer.issueReportURL`) opens the Issue page
+  prefilled as the desktop's does: a title naming the first unexpected failure's code (the first line of its raw text
+  for `internal_error` and `unexpected_error`), and a body with what happened, the environment (the app's version, the
+  daemon's release, `Platform: iOS app`, the system's version, the daemon host's operating system, the interface
+  language's tag) and each failure's kind, code and parameter names, with an unexpected failure's raw text
+  (`Localizer.reportRawText`, the desktop's `rawFailureText`) in a code block. Paths, the home directory, URLs, email
+  and IP addresses, secrets, identifiers and the names of the device's records (`IssueReport.recordNames`) are
+  replaced by placeholders first, and the raw text is cut to keep the address within what GitHub accepts. The
+  desktop's pointer to its log files is left out, the logs being on the daemon's machine. The patterns are the
+  desktop's, with JavaScript's ASCII `\w`, `\d` and `\b` spelled out for ICU. The bare address stands where the
+  prefilled one cannot be built.
 
 ## Wire types
 

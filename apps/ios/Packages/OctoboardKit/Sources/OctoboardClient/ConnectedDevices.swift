@@ -23,7 +23,10 @@ public final class ConnectedDevices {
 
   public init() {
     errors.onRemedy = { [weak self] failure, remedy in
-      guard let self, let id = failure.deviceID, let client = devices.first(where: { $0.id == id }) else { return }
+      // Download Git opens a web page, which the interface does itself.
+      guard let self, remedy != .downloadGit, let id = failure.deviceID,
+        let client = devices.first(where: { $0.id == id })
+      else { return }
       selectedID = id
       client.settingsRequest = SettingsRequest(remedy)
     }

@@ -12,6 +12,13 @@ test("a provider's own message gets the provider's name and its module's referen
   assert.deepEqual(constants("settings.title"), { appName: "Octoboard" });
 });
 
+test("a provider's own remedy also gets the literals its module gives every remedy", () => {
+  const recovery = (id) => (id === "codex" ? { configToml: "config.toml" } : {});
+  const constants = keyConstants({}, { "provider.codex.label": "Codex" }, () => ({}), {}, recovery);
+  assert.deepEqual(constants("provider.codex.relocation_config_unreadable.remedy"), { agent: "Codex", configToml: "config.toml" });
+  assert.deepEqual(constants("provider.codex.relocation_config_unreadable"), { agent: "Codex" });
+});
+
 test("About's facts are written as Swift string constants", () => {
   const source = appConfigSource({ websiteUrl: "https://e.dev", repositoryUrl: "r", issueUrl: "i", license: "MIT", copyrightYear: 2026, author: { name: "A \"B\"" } });
   assert.match(source, /static let websiteURL = "https:\/\/e\.dev"/);
@@ -47,6 +54,9 @@ const CODES = {
   account_sharing_failed: { detailBlock: true, summaryForDetail: false },
   plain: {},
   "provider.p.hooks_off": { uiParams: { command: "p --hooks" } },
+  session_locked: { recovery: "unlock" },
+  account_being_removed: { causeOnly: true },
+  session_notice: { acknowledgedNotice: true, recovery: "none" },
 };
 
 test("a message key belongs to the longest daemon code it starts with", () => {
@@ -74,6 +84,9 @@ test("the daemon codes list only what wording needs beyond the message", () => {
     launch_failed: { nested: true, failureAndRemedy: true },
     permission_denied: { detailBlock: true, summaryForDetail: true },
     account_sharing_failed: { detailBlock: true },
+    session_locked: { recovery: "unlock" },
+    account_being_removed: { causeOnly: true },
+    session_notice: { recovery: "none", acknowledgedNotice: true },
     path_link_refused: {
       variant: {
         literals: ["ambiguous", "other"],

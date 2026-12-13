@@ -237,6 +237,7 @@ private func json(_ body: ControlInput.RequestBody) throws -> [String: Any] {
     errors.present(
       PresentedError(
         device: "Mac", title: nil, error: DaemonError(code: "account_not_signed_in", message: "x"), deviceID: "d1"))
+    errors.recoveryOf = { _ in "accountNotSignedIn" }
     #expect(errors.currentRemedy == .manageAccounts)
     #expect(errors.currentSignInHint == nil)
     errors.signInHintOf = { _ in .init(agent: "plain", dir: "~/.tool") }

@@ -68,7 +68,7 @@ private struct DialogFailureAlert: ViewModifier {
       presenting: failure
     ) { shown in
       // An unexpected failure is reported from here, as the desktop's alert offers it.
-      if let url = l.issueReportURL(shown.errors, issueURL: info.issueURL) {
+      if let url = l.issueReportURL(shown.errors, info: info) {
         Button {
           openURL(url)
         } label: {

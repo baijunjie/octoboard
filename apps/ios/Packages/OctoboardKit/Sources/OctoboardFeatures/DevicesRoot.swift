@@ -28,6 +28,9 @@ public final class AppModel {
       NoticeToast.make(notice, session: session, store: client.store, l: Localizer.of(client))
     }
     connected.queueChangeFailedTitle = { client in Localizer.of(client).shared("queue.changeFailedTitle") }
+    connected.errors.recoveryOf = { [weak connected] failure in
+      connected?.localizer(for: failure).classification(failure.error).recovery
+    }
     devices = connected
     saved = SavedDevices(connected: connected, appName: info.name)
     self.info = info
@@ -141,17 +144,17 @@ struct ErrorAlert: ViewModifier {
       isPresented: Binding(get: { errors.current != nil }, set: { if !$0 { errors.dismissCurrent() } }),
       presenting: current
     ) { _ in
-      // The recovery the desktop's alert offers for the codes it maps: Settings at Agent accounts, with the Add agent
-      // dialog in front for an agent that is not added.
+      // The control the desktop's alert offers for the failure's remedy: Settings at Agent accounts, with the Add agent
+      // dialog in front for an agent that is not added, or the page Git is downloaded from.
       if let remedy = errors.currentRemedy {
         Button {
-          errors.performCurrentRemedy()
+          if remedy == .downloadGit { openURL(GitRetry.downloadURL) } else { errors.performCurrentRemedy() }
         } label: {
-          Text(verbatim: l.shared(remedy == .addAgent ? "agents.addAction" : "sidebar.session.manageAccounts"))
+          Text(verbatim: l.shared(Self.remedyLabelKey(remedy)))
         }
       }
       // An unexpected failure is reported from here, as the desktop's alert offers it.
-      if let error = current?.error, let url = l.issueReportURL(error, issueURL: info.issueURL) {
+      if let error = current?.error, let url = l.issueReportURL(error, info: info) {
         Button {
           openURL(url)
         } label: {
@@ -180,14 +183,23 @@ struct ErrorAlert: ViewModifier {
     }
   }
 
+  /// The shared key of the label of a remedy's button, as the desktop's `recoveryAction` labels it.
+  static func remedyLabelKey(_ remedy: ErrorRemedy) -> String {
+    switch remedy {
+    case .manageAccounts: "sidebar.session.manageAccounts"
+    case .addAgent: "agents.addAction"
+    case .downloadGit: "error.recovery.installGit.action"
+    }
+  }
+
   /// The device's store a failure came from, for the session it names.
   private func store(of failure: PresentedError) -> DeviceStore? {
     failure.deviceID.flatMap { id in devices.devices.first { $0.id == id } }?.store
   }
 
   /// The alert's text: the session the failure is about and where it is (as the desktop's alert names it first), the
-  /// failure's words and the guidance a failure the app has no words for takes, the sign-in hint, the device, the
-  /// content it hands back under its label, then, last, the daemon's English text its words leave out
+  /// failure's words and the guidance the alert adds, the sign-in hint standing in for the advice to log in, the
+  /// device, the content it hands back under its label, then, last, the daemon's English text its words leave out
   /// (`Localizer.alertText`); `issueURL` is where an unexpected failure is reported.
   static func message(
     _ failure: PresentedError, hint: String?, store: DeviceStore?, l: Localizer, issueURL: String
@@ -196,13 +208,13 @@ struct ErrorAlert: ViewModifier {
     if let id = failure.session, let named = sessionLines(id, store: store, l: l) {
       lines.append(named)
     }
-    var after = [hint].compactMap { $0 } + [failure.device]
+    var after = [failure.device]
     if let content = failure.content {
       let key = "daemon.\(failure.error.code).detailLabel"
       let labelled = Localizer.daemonCodes[failure.error.code]?.detailLabel == true
       after.append(labelled ? l.shared(key) + "\n" + content : content)
     }
-    lines.append(l.alertText(failure.error, issueURL: issueURL, adding: after))
+    lines.append(l.alertText(failure.error, issueURL: issueURL, signInHint: hint, adding: after))
     return lines.joined(separator: "\n\n")
   }
 

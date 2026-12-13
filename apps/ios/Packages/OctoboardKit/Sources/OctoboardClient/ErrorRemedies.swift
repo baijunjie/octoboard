@@ -1,23 +1,25 @@
 import Foundation
 
-/// The control an error alert offers besides its words, for the core daemon codes whose recovery is in Settings:
-/// ported from `errors/codes.ts` (each code's `recovery`) and `components/alerts/ErrorGuidance.tsx` (`recoveryAction`).
+/// The control an error alert offers besides its words, for the remedies the desktop's alert gives one
+/// (`recoveryAction` in `packages/ui/src/components/alerts/ErrorGuidance.tsx`), the remedy being how the alert
+/// classifies the failure (`ErrorClassification`).
 public enum ErrorRemedy: Equatable, Sendable {
   /// Opens Settings at Agent accounts.
   case manageAccounts
   /// Opens Settings at Agent accounts with the Add agent dialog in front.
   case addAgent
+  /// Opens the page Git is downloaded from (`GitRetry.downloadURL`).
+  case downloadGit
 
-  /// The remedy of a daemon code, nil for one with none.
-  public static func of(code: String) -> ErrorRemedy? {
-    switch code {
-    case "account_disabled", "account_not_signed_in", "reset_credit_not_signed_in", "unknown_account",
-      "agent_already_added", "agent_order_invalid":
-      .manageAccounts
-    case "agent_not_added":
-      .addAgent
-    default:
-      nil
+  /// The control of the remedy `recovery`, nil for one with nothing to open. The desktop's Change model for the session
+  /// the alert is about (`changeModelSetting`, `modelChange`) is not offered: the app's alert has no session to open it
+  /// for.
+  public static func of(recovery: String) -> ErrorRemedy? {
+    switch recovery {
+    case "account", "accountDisabled", "accountNotSignedIn", "resetCreditLogin", "addedAgents": .manageAccounts
+    case "agentNotAdded": .addAgent
+    case "installGit", "installGitNoRetry": .downloadGit
+    default: nil
     }
   }
 

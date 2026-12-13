@@ -169,7 +169,9 @@ private func rule(_ json: String) throws -> DaemonVariantRule {
 
   @Test func anUncataloguedFailureOpensWithTheCauseTheSystemsTextNamesElseAsUnexpected() {
     func key(_ message: String, _ params: [String: String] = [:]) -> String {
-      DaemonWording.uncataloguedSummaryKey(DaemonError(code: "a_future_code", params: params, message: message))
+      let error = DaemonError(code: "a_future_code", params: params, message: message)
+      return DaemonWording.uncataloguedSummaryKey(
+        ErrorClassifier(record: { _ in nil }, has: { _ in false }).classify(error))
     }
     #expect(key("daemon words") == "error.unexpected.summary")
     #expect(key("No space left on device (os error 28)") == "error.systemFailure.diskSpace")
@@ -185,6 +187,8 @@ private func rule(_ json: String) throws -> DaemonVariantRule {
       key("No space left on device (os error 28)", ["detail": "denied (os error 13)"]) == "error.systemFailure.access")
     #expect(key("(os error 2) then (os error 28)") == "error.unexpected.summary")
     #expect(key("x", ["detail": "(os error 2)"]) == "error.unexpected.summary")
+    // A failure the user can act on for another reason says only that the operation did not complete.
+    #expect(DaemonWording.uncataloguedSummaryKey(.actionable("refresh")) == "error.systemFailure.other")
   }
 
   @Test func theUnwordedReasonIsANestedFailuresTextOrATrustReasonsWhereTheAppHasNoWordsForIt() {

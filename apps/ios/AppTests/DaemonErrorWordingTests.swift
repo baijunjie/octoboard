@@ -39,6 +39,13 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
 @Suite struct DaemonErrorWordingTests {
   private let english = Localizer(daemonLanguage: "en")
 
+  /// The app's facts with `issueURL` as the address an unexpected failure is reported at.
+  private func info(_ issueURL: String) -> AppInfo {
+    AppInfo(
+      name: "Octoboard", version: "1.0.0", websiteURL: "", repositoryURL: "", issueURL: issueURL, license: "",
+      copyrightYear: "", author: "")
+  }
+
   /// A provider the bundle has a label for, and that label.
   private var provider: (id: String, label: String) {
     get throws {
@@ -379,8 +386,13 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
       }
       // The daemon's text is said once, on the detail line.
       #expect(english.unwordedText(error) == raw)
-      // The failure itself is worded, so the alert adds no guidance of its own.
-      #expect(english.alertText(error, issueURL: "https://example.com") == english.message(error) + "\n\n" + raw)
+      // The alert adds the guidance of the nested failure's classification, as the desktop's does: the guidance to
+      // report an unexpected one, the remedy of a full disk.
+      let guidance = english.guidance(error, issueURL: "https://example.com")
+      #expect(guidance.count == 1)
+      #expect(
+        english.alertText(error, issueURL: "https://example.com")
+          == ([english.message(error)] + guidance + [raw]).joined(separator: "\n\n"))
       #expect(english.words(error))
     }
   }
@@ -390,7 +402,10 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
       code: "launch_enhancements_unavailable",
       params: ["agent": "a", "reason": "English reason", "reason_code": "agent_order_invalid"], message: "x")
     #expect(english.unwordedText(error) == nil)
-    #expect(english.alertText(error, issueURL: "https://example.com") == english.message(error))
+    // The nested failure has no remedy line of its own in the sentence, so the alert adds its remedy.
+    #expect(
+      english.alertText(error, issueURL: "https://example.com")
+        == english.message(error) + "\n\n" + (english.recoveryText("addedAgents", error: error) ?? ""))
   }
 
   @Test func aTrustReasonTheAppHasNoWordsForIsSaidGenerically() {
@@ -421,7 +436,7 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
     #expect(english.failureDetail(BrowseFailure.unreadable) == nil)
   }
 
-  @Test func theAccountSwitchAlertSaysEachReasonAndEachSessionsRawTextUnderItsName() {
+  @MainActor @Test func theAccountSwitchAlertSaysEachReasonAndEachSessionsRawTextUnderItsName() {
     let failures = [
       AccountSwitching.Failure(
         session: "s1", title: "One", error: .daemon(DaemonError(code: "a_future_code", message: "First words."))),
@@ -456,20 +471,31 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
     #expect(plain(lines[5]).contains("The app is not allowed to read /srv/a."))
     #expect(!lines[5].contains("EACCES"))
     #expect(!paragraphs[2].contains("First words."))
-    // The guidance to report, as one of them is unexpected, then each session's raw text under its name.
-    #expect(paragraphs[3] == english.reportGuidance(issueURL: issueURL))
+    // Each remedy once, as the desktop's alert says them: stopping the session that did not stop, freeing space, and
+    // the access to read.
+    let remedies = english.accountSwitchRemedies(failures.compactMap(\.error.daemonError))
+    let session = DaemonError(code: "session_did_not_stop", message: "x")
     #expect(
-      Array(paragraphs[4...]) == [
+      remedies
+        == [
+          english.recoveryText("stopProcess", error: session), english.recoveryText("diskSpace", error: session),
+          english.recoveryText("readAccess", error: session),
+        ].compactMap { $0 })
+    #expect(Array(paragraphs[3..<6]) == remedies)
+    // The guidance to report, as one of them is unexpected, then each session's raw text under its name.
+    #expect(paragraphs[6] == english.reportGuidance(issueURL: issueURL))
+    #expect(
+      Array(paragraphs[7...]) == [
         "One\nFirst words.", "Three\nNo space left on device (os error 28)", "Four\nFirst words.",
         "Six\nEACCES: denied",
       ])
     // The alert offers Report issue from the failures it says.
     let alert = DialogFailure(title: "t", content: .accountSwitch(failures, account: "Work"))
     #expect(alert.errors.count == 5)
-    #expect(english.issueReportURL(alert.errors, issueURL: issueURL) != nil)
+    #expect(english.issueReportURL(alert.errors, info: info(issueURL)) != nil)
     // With none unexpected, no guidance and no Report issue.
     let expected = DialogFailure(title: "t", content: .accountSwitch([failures[1], failures[2]], account: "Work"))
-    #expect(english.issueReportURL(expected.errors, issueURL: issueURL) == nil)
+    #expect(english.issueReportURL(expected.errors, info: info(issueURL)) == nil)
     let full = english.accountSwitchFailureText([failures[1], failures[2]], account: "Work", issueURL: issueURL)
     #expect(!full.contains(english.reportGuidance(issueURL: issueURL)!))
   }

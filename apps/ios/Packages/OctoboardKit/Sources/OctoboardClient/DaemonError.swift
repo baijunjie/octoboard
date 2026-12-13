@@ -82,6 +82,9 @@ public final class ErrorCenter {
   /// Finds, for a failure, the account whose provider's own way to log in it asks for (`SignInHint.target`), with the
   /// configuration directory as the device's host displays it; set by the owner of the devices.
   @ObservationIgnored public var signInHintOf: (@MainActor (PresentedError) -> SignInHint.Target?)?
+  /// The remedy the desktop's alert gives a failure (`ErrorClassification.recovery`), nil for an unexpected one; set
+  /// by the interface, which holds the shared table the classification reads.
+  @ObservationIgnored public var recoveryOf: (@MainActor (PresentedError) -> String?)?
 
   public init() {}
 
@@ -91,11 +94,11 @@ public final class ErrorCenter {
     current.flatMap { signInHintOf?($0) }
   }
 
-  /// The remedy button the failure on screen offers, if its code has one and its device is known, and its provider's
-  /// own way to log in does not stand in for it.
+  /// The remedy button the failure on screen offers, if its remedy has one (`recoveryOf`) and its device is known, and
+  /// its provider's own way to log in does not stand in for it.
   public var currentRemedy: ErrorRemedy? {
     guard let current, current.deviceID != nil, currentSignInHint == nil else { return nil }
-    return ErrorRemedy.of(code: current.error.code)
+    return recoveryOf?(current).flatMap(ErrorRemedy.of(recovery:))
   }
 
   /// Carries out the remedy of the failure on screen. The alert is dismissed by the press itself, which takes the

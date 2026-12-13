@@ -504,12 +504,13 @@ struct SwitchAccountDialogView: View {
 }
 
 extension Localizer {
-  /// What the alert says of sessions that could not be switched to `account`, as the desktop's alert has it: the count
-  /// and the account, that they stay on their current account, then each session with its short reason (the switch's
-  /// own reason for a session that did not stop or come back up, "Failed unexpectedly." for an unexpected failure,
-  /// else the failure's summary), then the guidance to report where one of them is unexpected (`reportGuidance`), then,
-  /// last, each session's raw text (`rawFailureText`) under the session's name, as the desktop's alert keeps it in its
-  /// details.
+  /// What the alert says of sessions that could not be switched to `account`, as the desktop's alert has it
+  /// (`reportSwitchFailures`): the count and the account, that they stay on their current account, then each session
+  /// with its short reason (the switch's own reason for a session that did not stop or come back up, "Failed
+  /// unexpectedly." for an unexpected failure the app has no words for, else the failure's summary), then each remedy
+  /// once (`accountSwitchRemedies`), then the guidance to report where one of them is unexpected (`reportGuidance`),
+  /// then, last, each session's raw text (`rawFailureText`) under the session's name, as the desktop's alert keeps it
+  /// in its details.
   func accountSwitchFailureText(_ failures: [AccountSwitching.Failure], account: String, issueURL: String) -> String {
     let errors = failures.compactMap(\.error.daemonError)
     let lines = failures.map { failure in
@@ -521,15 +522,46 @@ extension Localizer {
     let details = failures.compactMap { failure in
       failure.error.daemonError.flatMap { rawFailureText($0) }.map { failure.title + "\n" + $0 }
     }
-    return ([header, intro, lines.joined(separator: "\n"), guidance].compactMap { $0 } + details)
+    return
+      ([header, intro, lines.joined(separator: "\n")] + accountSwitchRemedies(errors) + [guidance].compactMap { $0 }
+      + details)
       .joined(separator: "\n\n")
+  }
+
+  /// The remedies of a batch's failures, each said once (the desktop's `reportSwitchFailures`): a code's own remedy
+  /// line once for the code, for the failures that have one, then the remedies of the others' classification and those
+  /// that go with a failure's own (`ErrorClassifier.additionalRecovery`), saving an older item set aside first.
+  func accountSwitchRemedies(_ errors: [DaemonError]) -> [String] {
+    var specific: [String] = []
+    var specificCodes = Set<String>()
+    var generic: [String] = []
+    var remedied: [String: DaemonError] = [:]
+    for error in errors {
+      if let line = DaemonWording.remedy(of: error, record: { Self.daemonCodes[$0] }, os: hostOS, has: hasShared),
+        line.failure.code == error.code, words(error)
+      {
+        if specificCodes.insert(error.code).inserted {
+          specific.append(daemonLine(key: line.key, failure: line.failure))
+        }
+      } else if case .actionable(let recovery) = classification(error), recovery != "none" {
+        if !generic.contains(recovery) { generic.append(recovery) }
+        if remedied[recovery] == nil { remedied[recovery] = error }
+      }
+      if let also = classifier.additionalRecovery(error), !generic.contains(also) { generic.append(also) }
+    }
+    let ordered = generic.filter { $0 == "notRestored" } + generic.filter { $0 != "notRestored" }
+    return specific
+      + ordered.compactMap { recovery in
+        recoveryText(recovery, error: remedied[recovery] ?? DaemonError(code: "", message: ""))
+      }
   }
 
   /// A failed session's short reason in the account switch's alert.
   private func accountSwitchReason(_ error: RequestError) -> String {
     if let key = AccountSwitching.failureReasonKey(error) { return shared(key) }
     guard let refusal = error.daemonError else { return failureSentence(error) }
-    return isUnexpected(refusal) ? shared("dialog.switchAccount.unexpectedReason") : summary(refusal)
+    return isUncatalogued(refusal) && isUnexpected(refusal)
+      ? shared("dialog.switchAccount.unexpectedReason") : summary(refusal)
   }
 }
 

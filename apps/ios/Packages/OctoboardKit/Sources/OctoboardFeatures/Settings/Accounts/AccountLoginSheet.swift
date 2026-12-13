@@ -361,8 +361,9 @@ struct AccountLoginSheet: View {
         } else {
           Text(verbatim: l.shared("settings.accounts.login.failedLead", l.isolated(agentName), l.isolated(name)))
         }
-        // An unexpected failure asks to be reported, as the desktop's failed login does with the alert's guidance.
-        if let cause, l.isUnexpected(cause), let guidance = l.reportGuidance(issueURL: info.issueURL) {
+        // A cause the app has no words for is classified as the desktop's failed login classifies it: an unexpected
+        // one asks to be reported, one the system's text names a cause for says its remedy.
+        if let guidance = uncataloguedGuidance {
           Text(verbatim: guidance)
         }
         // The raw text, behind Error details as the desktop's failed login keeps it.
@@ -383,9 +384,24 @@ struct AccountLoginSheet: View {
   /// Why the login ended, said as its cause: the refusal, else what the agent's CLI said; none for a timeout.
   private var endCause: DaemonError? { loginTimedOut ? nil : refusal ?? failedCause }
 
+  /// The cause of the login's end where the app has no words for it, which the desktop's failed login classifies.
+  private var uncataloguedCause: DaemonError? {
+    endCause.flatMap { l.isUncatalogued($0) ? $0 : nil }
+  }
+
+  /// What the failed login adds for a cause the app has no words for (the desktop's `AccountLoginDialog`): the
+  /// guidance to report an unexpected one, else the remedy of the cause the system's text names.
+  private var uncataloguedGuidance: String? {
+    guard let cause = uncataloguedCause else { return nil }
+    switch l.classification(cause) {
+    case .unexpected: return l.reportGuidance(issueURL: info.issueURL)
+    case .actionable(let recovery): return l.recoveryText(recovery, error: cause)
+    }
+  }
+
   /// Where Report issue opens the Issue page for a login that failed unexpectedly; nil for any other end.
   private var reportURL: URL? {
-    endCause.flatMap { l.issueReportURL($0, issueURL: info.issueURL) }
+    uncataloguedCause.flatMap { l.issueReportURL($0, info: info) }
   }
 
   /// What the agent's CLI said when the login failed, where it said anything.

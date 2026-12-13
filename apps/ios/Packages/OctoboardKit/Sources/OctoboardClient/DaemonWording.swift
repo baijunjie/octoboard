@@ -27,12 +27,22 @@ public struct DaemonCodeRecord: Decodable, Equatable, Sendable {
   public var alertTitle: Bool
   /// Whether the failure's `detail` is text the user wrote, handed back under the label `daemon.<code>.detailLabel`.
   public var detailLabel: Bool
+  /// The remedy the desktop's alert gives a failure of the code (`recovery` in `codes.ts`, read by `classifyError`):
+  /// worded by `error.recovery.<recovery>`, or by a provider's own `provider.<id>.<code>.remedy`; `none` for a code
+  /// whose sentence is all there is to it; nil for a code with none.
+  public var recovery: String?
+  /// Whether the code states only its cause, with no remedy, after which the alert names the cause the system's text
+  /// gives (`causeOnly`).
+  public var causeOnly: Bool
+  /// Whether a session notice of the code is no failure but a notice to acknowledge (`acknowledgedNotice`).
+  public var acknowledgedNotice: Bool
 
   public init(
     variant: DaemonVariantRule? = nil, defaultAccountParams: [String] = [], nested: Bool = false,
     failureAndRemedy: Bool = false, recoveryLine: Bool = false, summaryForDetail: Bool = false,
     detailBlock: Bool = false,
-    recordIds: [String] = [], failureNotice: Bool = false, alertTitle: Bool = false, detailLabel: Bool = false
+    recordIds: [String] = [], failureNotice: Bool = false, alertTitle: Bool = false, detailLabel: Bool = false,
+    recovery: String? = nil, causeOnly: Bool = false, acknowledgedNotice: Bool = false
   ) {
     self.variant = variant
     self.defaultAccountParams = defaultAccountParams
@@ -45,11 +55,14 @@ public struct DaemonCodeRecord: Decodable, Equatable, Sendable {
     self.failureNotice = failureNotice
     self.alertTitle = alertTitle
     self.detailLabel = detailLabel
+    self.recovery = recovery
+    self.causeOnly = causeOnly
+    self.acknowledgedNotice = acknowledgedNotice
   }
 
   enum CodingKeys: String, CodingKey {
     case variant, defaultAccountParams, nested, failureAndRemedy, recoveryLine, summaryForDetail, recordIds
-    case failureNotice, alertTitle, detailLabel, detailBlock
+    case failureNotice, alertTitle, detailLabel, detailBlock, recovery, causeOnly, acknowledgedNotice
   }
 
   /// What the generator read of each daemon code from the desktop's `codes.ts`, as the app's bundle holds it
@@ -75,6 +88,9 @@ public struct DaemonCodeRecord: Decodable, Equatable, Sendable {
     failureNotice = try container.decodeIfPresent(Bool.self, forKey: .failureNotice) ?? false
     alertTitle = try container.decodeIfPresent(Bool.self, forKey: .alertTitle) ?? false
     detailLabel = try container.decodeIfPresent(Bool.self, forKey: .detailLabel) ?? false
+    recovery = try container.decodeIfPresent(String.self, forKey: .recovery)
+    causeOnly = try container.decodeIfPresent(Bool.self, forKey: .causeOnly) ?? false
+    acknowledgedNotice = try container.decodeIfPresent(Bool.self, forKey: .acknowledgedNotice) ?? false
   }
 }
 
@@ -192,11 +208,16 @@ public enum DaemonWording {
     return !keys(error, record: record, os: os).prefix(1).contains(where: has)
   }
 
-  /// The shared key of the sentence a failure the app has no words for opens with (the desktop's
-  /// `uncataloguedSummaryKey`): the cause the system's text names, a full disk or a denied access, where it names one
-  /// (`SystemFailureCause(daemon:)`), else "Something unexpected went wrong."
-  public static func uncataloguedSummaryKey(_ error: DaemonError) -> String {
-    SystemFailureCause(daemon: error).summaryKey
+  /// The shared key of the sentence a failure the app has no words for opens with, by how it is classified (the
+  /// desktop's `uncataloguedSummaryKey`): "Something unexpected went wrong." for an unexpected one; for one the user can
+  /// act on, the cause its remedy names, a full disk or a denied access, else only that the operation did not complete.
+  public static func uncataloguedSummaryKey(_ classification: ErrorClassification) -> String {
+    switch classification.recovery {
+    case nil: SystemFailureCause.other.summaryKey
+    case "diskSpace": SystemFailureCause.diskSpace.summaryKey
+    case "access": SystemFailureCause.access.summaryKey
+    default: "error.systemFailure.other"
+    }
   }
 
   /// The trust failures whose `reason_code` names a trust reason of their own (`daemon.trust_reason.<code>`), not a
