@@ -69,6 +69,8 @@ struct SwitchRequestSections: View {
         Color.clear.frame(height: 0).listRowBackground(Color.clear)
       }
     }
+    // The quota a used-up account waits on is read again as its reset passes.
+    .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in clock = nowMilliseconds() }
     // Without the session or its console there is nothing to change: the approval carries the request's own values.
     .onChange(of: request.target.flatMap { store.sessions[$0] } == nil, initial: true) { _, gone in
       if gone { onReport(RequestFormReport(edits: RequestForms.Edits(), unavailable: false)) }
@@ -261,6 +263,8 @@ struct HandoffRequestSections: View {
         Color.clear.frame(height: 0).listRowBackground(Color.clear)
       }
     }
+    // The quota a used-up account waits on is read again as its reset passes.
+    .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in clock = nowMilliseconds() }
     // Without the console there is nothing to change: the approval carries the request's own values.
     .onChange(of: store.consoles[request.console] == nil, initial: true) { _, gone in
       if gone { onReport(RequestFormReport(edits: RequestForms.Edits(), unavailable: false)) }

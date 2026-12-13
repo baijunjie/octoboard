@@ -92,6 +92,8 @@ struct HandoffDialogView: View {
       .navigationTitle(Text(verbatim: l.shared("dialog.handoff.title")))
       .navigationBarTitleDisplayModeInline()
     }
+    // The quota a used-up account waits on is read again as its reset passes.
+    .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in clock = nowMilliseconds() }
     .dialogFailure($failure)
     .onChange(of: failure == nil) { _, cleared in
       if cleared && closeOnAcknowledge { sheets?.dismiss() }
@@ -317,6 +319,8 @@ struct SwitchAccountDialogView: View {
         form(entries: candidates, target: target)
       }
     }
+    // The quota a used-up account waits on is read again as its reset passes.
+    .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in clock = nowMilliseconds() }
     .dialogFailure($failure)
     .onChange(of: failure == nil) { _, cleared in
       if cleared && closeOnAcknowledge { sheets?.dismiss() }
@@ -357,7 +361,7 @@ struct SwitchAccountDialogView: View {
         }
       } footer: {
         // The picker shows only the chosen account's name: a used-up one says so, and when it resets, under it.
-        if let target, !target.current, let window = target.exhaustedBy {
+        if let window = target?.exhaustedBy {
           Text(verbatim: l.usedUpNote(window, now: clock))
         }
       }

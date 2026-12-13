@@ -295,7 +295,8 @@ private let home = HostPaths(home: "/home/dev")
     let store = DeviceStore()
     let snapshot = F.snapshot(
       consoles: [F.console(id: "c-1", name: "Work")],
-      sessions: [F.session(id: "s-1", console: "c-1", title: "Nightly")], settings: settings)
+      sessions: [F.session(id: "s-1", console: "c-1", title: "Nightly")],
+      providers: [F.provider(id: "claude", label: "Claude Code")], settings: settings)
     store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
     let tasks = ScheduledTaskStore()
     tasks.apply(
@@ -340,7 +341,7 @@ private let home = HostPaths(home: "/home/dev")
             message: "late")))
     #expect(failure?.taskName == "Backup" && failure?.deviceName == "Mac")
     // The failure is worded with the device's agents, so a used-up account's refusal names its window as they do.
-    #expect(failure?.providers == store.providers && failure?.host == store.host)
+    #expect(!store.providers.isEmpty && failure?.providers == store.providers && failure?.host == store.host)
     #expect(try notice(notMet) == nil)
     #expect(try notice(started) == nil)
   }

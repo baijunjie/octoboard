@@ -21,8 +21,8 @@ public struct RunNotice: Equatable, Sendable {
   public var outcome: Outcome
   /// The language the device's daemon holds, which the notice is worded in.
   public var language: String?
-  /// The device's host and agents as its store holds them, which word a failure's paths and quota windows as the
-  /// device's own screens do.
+  /// The device's host and agents as its store holds them, so a failure is worded as the device's own screens word it:
+  /// the host's own words (its operating system, its Trash, its settings app) and its agents' names for quota windows.
   public var host: ControlOutput.HostInfo?
   public var providers: [ControlOutput.ProviderInfo]
 
