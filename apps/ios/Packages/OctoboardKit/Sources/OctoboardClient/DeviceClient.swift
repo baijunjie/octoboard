@@ -300,17 +300,6 @@ public final class DeviceClient: Identifiable {
     observers[token] = nil
   }
 
-  /// The sessions a console's or project's deletion takes with it, read before the store drops them.
-  private func sessionsTaken(by event: ControlOutput.Event) -> [String] {
-    let taken: (ControlOutput.Session) -> Bool
-    switch event {
-    case .consoleDeleted(let deleted): taken = { $0.consoleId == deleted.console }
-    case .projectDeleted(let deleted): taken = { $0.projectId == deleted.project }
-    default: return []
-    }
-    return store.sessions.values.filter(taken).map(\.id).sorted()
-  }
-
   /// Hands `event` to the stores and then to the observers.
   private func deliver(_ event: ControlOutput.Event) {
     store.apply(event)
@@ -326,7 +315,7 @@ public final class DeviceClient: Identifiable {
   }
 
   private func handle(_ event: ControlOutput.Event) {
-    let taken = sessionsTaken(by: event)
+    let taken = store.sessionsTaken(by: event)
     deliver(event)
     // The daemon says that a deleted console or project took its sessions with it only through that one event:
     // everything that keeps something per session (prompts, pages, terminals, conversations) hears of each as deleted,

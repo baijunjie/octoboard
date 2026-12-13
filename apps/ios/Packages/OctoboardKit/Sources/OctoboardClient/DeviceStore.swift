@@ -53,11 +53,22 @@ public final class DeviceStore {
 
   public init() {}
 
-  /// Drops the sessions `matching` picks, with their composer queues and rank entries (`withoutSessions` in the desktop
-  /// window's store).
-  private func removeSessions(matching: (ControlOutput.Session) -> Bool) {
-    let removed = sessions.values.filter(matching).map(\.id)
-    for id in removed {
+  /// The sessions a console's or project's deletion takes with it, which the daemon says only through that event; none
+  /// for any other event. Read before the event is applied.
+  func sessionsTaken(by event: ControlOutput.Event) -> [String] {
+    let taken: (ControlOutput.Session) -> Bool
+    switch event {
+    case .consoleDeleted(let deleted): taken = { $0.consoleId == deleted.console }
+    case .projectDeleted(let deleted): taken = { $0.projectId == deleted.project }
+    default: return []
+    }
+    return sessions.values.filter(taken).map(\.id).sorted()
+  }
+
+  /// Drops the sessions `ids`, with their composer queues and rank entries (`withoutSessions` in the desktop window's
+  /// store).
+  private func removeSessions(_ ids: [String]) {
+    for id in ids {
       sessions[id] = nil
       messageQueues?[id] = nil
     }
@@ -99,19 +110,21 @@ public final class DeviceStore {
       consoles[event.console.id] = event.console
     case .consoleDeleted(let event):
       // The daemon's database takes the console's projects and sessions with it and says so only through this event.
+      let taken = sessionsTaken(by: .consoleDeleted(event))
       consoles[event.console] = nil
       projects = projects.filter { $0.value.consoleId != event.console }
       gitStatuses = gitStatuses.filter { projects[$0.key] != nil }
       pruneShellTerminals()
-      removeSessions { $0.consoleId == event.console }
+      removeSessions(taken)
     case .projectUpserted(let event):
       projects[event.project.id] = event.project
     case .projectDeleted(let event):
       // The same cascade as a deleted console's, one level down.
+      let taken = sessionsTaken(by: .projectDeleted(event))
       projects[event.project] = nil
       gitStatuses[event.project] = nil
       pruneShellTerminals()
-      removeSessions { $0.projectId == event.project }
+      removeSessions(taken)
     case .sessionUpserted(let event):
       sessions[event.session.id] = event.session
       trackRanks()
@@ -119,9 +132,8 @@ public final class DeviceStore {
       sessions[event.session.id] = event.session
       trackRanks()
     case .sessionDeleted(let event):
-      // A queue is held by session id, whether or not the session's record is.
-      messageQueues?[event.session] = nil
-      removeSessions { $0.id == event.session }
+      // By id, so a queue goes even when the session's record is not held.
+      removeSessions([event.session])
     case .sessionMessageQueue(let event):
       var queues = messageQueues ?? [:]
       queues[event.session] = event.messages.isEmpty ? nil : event.messages
