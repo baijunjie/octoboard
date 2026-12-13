@@ -12,6 +12,11 @@
   shown.
 - [ ] The scheduled task form: the prompt, then Archive automatically, then Advanced at the end of the card.
 
+## Handoff
+
+- The New scheduled task screen holds its clock once, so a used-up account's note and countdown in its account
+  picker stay as they were when it opened; refresh it every 30 s as the edit screen does.
+
 ## Notes for the developer
 
 - **Reusable capabilities**: the standing notice banner and its announcer; the scheduled task form.
