@@ -66,6 +66,10 @@ definition; which test helper to use for what is in the "Shared entry points" ta
   `UI_DISK_TESTS_COVERED` (`scripts/verify/quick.mjs`), for the iOS app in a relation of `scope.mjs` selecting `ios`;
   and each reader's doc comment names the table and the other readers. Example: `apps/daemon/testdata/restart_impact_cases.json`, run by
   `apps/daemon/src/coordinator/handover_check.rs` and `packages/ui/src/lifecycle/useAppExit.test.ts`.
+- **A desktop rule an iOS port follows is pinned by a case table in `apps/ios/scripts/` that the desktop's own code
+  generates** (`<topic>-cases.mjs`, run by `generate:<topic>-cases`): its Node test holds the committed table to a fresh
+  run and names the regenerate command on failure, a Swift test runs the port over it, and a field kept by hand (an app
+  result that differs on purpose, a pinned pattern) is carried over by each run and checked by the test.
 - **Platform contract tests hold every host to one behaviour:** `fs/contract_tests.rs`, `proc/contract_tests.rs` and
   `term/contract_tests.rs` run the same cases against whatever `platform` provides on the host. A new platform
   behaviour gets its case there rather than in one host's file.
