@@ -174,8 +174,9 @@ The visual and interaction conventions are `docs/conventions/ui-standard.md`; wh
   placeholder, which goes once it holds text; a label drawn beside the field (not a section header) is then hidden from VoiceOver, so the name
   is not read twice (`LabelledField`).
 - **A control with visible text and a name of its own has the visible text in the name verbatim, ignoring letter
-  case, numbers included** (WCAG 2.5.3), checked against every state the text has; the one accepted exception is a
-  shortcut's key caps as its edit button.
+  case, numbers included** (WCAG 2.5.3), checked against every state the text has; where the visible text is only part
+  of a longer word in the name, the control's input labels (`accessibilityInputLabels` on iOS) lead with the visible
+  text; the one accepted exception is a shortcut's key caps as its edit button.
 - **A name made of two messages is assembled with `aria-labelledby` over the elements that carry them**, never joined
   into one `aria-label`; a control in a table of fields is named by its column and row headers that way, with no
   `aria-label` of its own; a name drawn as several flex boxes is one `sr-only` string with the boxes hidden (WebKit puts
