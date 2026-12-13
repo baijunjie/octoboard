@@ -49,3 +49,14 @@ test("the desktop orders and shows every case as the table says", async () => {
     assert.deepEqual(shown, entry.shown, `${entry.name}: shown statuses`);
   }
 });
+
+test("the desktop tracks the rank entries every tracking case says", async () => {
+  const { trackRankEntries } = await load(orderModule);
+  const { delegatingSessionIds } = await load(statusModule);
+  for (const entry of table.tracking) {
+    const sessions = entry.sessions.map(session);
+    const previous = new Map(Object.entries(entry.previous));
+    const next = trackRankEntries(previous, sessions, delegatingSessionIds(sessions), new Set(entry.queued), entry.now);
+    assert.deepEqual(Object.fromEntries(next), entry.entries, entry.name);
+  }
+});

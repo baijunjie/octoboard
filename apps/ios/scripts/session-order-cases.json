@@ -1,5 +1,5 @@
 {
-  "description": "The session status order and shown statuses the iOS app ports from the desktop window (packages/ui/src/sessions/order.ts and sessionStatus.ts). Each case lists sessions (fields over a plain idle session that started at 0), the sessions an account-switch batch of this window holds (queued), when this window saw a session enter its rank (entries, by id; none when left out), the order the status sort gives (order) and what each session shows (shown). session-order.test.mjs runs every case through the desktop's own functions, SessionOrderCaseTests through the app's.",
+  "description": "The session status order and shown statuses the iOS app ports from the desktop window (packages/ui/src/sessions/order.ts and sessionStatus.ts). Each case lists sessions (fields over a plain idle session that started at 0), the sessions an account-switch batch of this window holds (queued), when this window saw a session enter its rank (entries, by id; none when left out), the order the status sort gives (order) and what each session shows (shown). Each tracking case lists the rank entries held before (previous), the sessions and queued switches now, the clock (now) and the entries tracking gives (entries). session-order.test.mjs runs every case through the desktop's own functions, SessionOrderCaseTests through the app's.",
   "cases": [
     {
       "name": "every rank, from the most urgent to no process",
@@ -125,6 +125,61 @@
       ],
       "order": ["waiting", "a", "b", "lateDone"],
       "shown": { "lateDone": "done", "waiting": "waiting_user", "b": "done", "a": "done" }
+    }
+  ],
+  "tracking": [
+    {
+      "name": "a session seen for the first time holds its rank with no observed change",
+      "queued": [],
+      "previous": {},
+      "sessions": [
+        { "id": "a", "status": "working" },
+        { "id": "b", "status": "waiting_user", "status_changed_at": 40 }
+      ],
+      "now": 1000,
+      "entries": { "a": { "rank": 7, "since": 0 }, "b": { "rank": 0, "since": 0 } }
+    },
+    {
+      "name": "a change of rank is stamped now, a rank kept keeps its entry, and a session gone is dropped",
+      "queued": [],
+      "previous": { "a": { "rank": 7, "since": 0 }, "b": { "rank": 0, "since": 0 }, "gone": { "rank": 7, "since": 0 } },
+      "sessions": [
+        { "id": "a", "status": "waiting_user" },
+        { "id": "b", "status": "waiting_user" }
+      ],
+      "now": 2000,
+      "entries": { "a": { "rank": 0, "since": 2000 }, "b": { "rank": 0, "since": 0 } }
+    },
+    {
+      "name": "with the daemon's clock ahead, an observed entry still comes after every known one, several in the order of the daemon's stamps",
+      "queued": [],
+      "previous": { "a": { "rank": 0, "since": 2000 }, "b": { "rank": 7, "since": 0 }, "c": { "rank": 7, "since": 0 } },
+      "sessions": [
+        { "id": "a", "status": "dormant", "status_changed_at": 9000 },
+        { "id": "b", "status": "waiting_user", "status_changed_at": 50 },
+        { "id": "c", "status": "waiting_user", "status_changed_at": 40 }
+      ],
+      "now": 3000,
+      "entries": { "a": { "rank": 1, "since": 9003 }, "b": { "rank": 0, "since": 9002 }, "c": { "rank": 0, "since": 9001 } }
+    },
+    {
+      "name": "sessions changing rank together with equal stamps are placed by id",
+      "queued": [],
+      "previous": { "x": { "rank": 7, "since": 0 }, "y": { "rank": 7, "since": 0 } },
+      "sessions": [
+        { "id": "y", "status": "waiting_user", "status_changed_at": 10 },
+        { "id": "x", "status": "waiting_user", "status_changed_at": 10 }
+      ],
+      "now": 500,
+      "entries": { "x": { "rank": 0, "since": 500 }, "y": { "rank": 0, "since": 501 } }
+    },
+    {
+      "name": "a switch queued in this window moves a session into the loading rank",
+      "queued": ["a"],
+      "previous": { "a": { "rank": 4, "since": 0 } },
+      "sessions": [{ "id": "a", "status": "idle" }],
+      "now": 700,
+      "entries": { "a": { "rank": 8, "since": 700 } }
     }
   ]
 }

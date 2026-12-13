@@ -155,7 +155,6 @@ private struct ConsoleSwitcher: View {
     let store = client.store
     let consoles = store.orderedConsoles
     let current = navigation.consoleID.flatMap { store.consoles[$0] }
-    let overflow = l.shared("rail.countBadgeOverflow")
     // The one mark of the other consoles the closed switcher can carry is the raised hand: a count says nothing
     // that asks for the user.
     let othersWaiting = consoles.contains { $0.id != current?.id && store.badge(console: $0.id) == .waiting }
@@ -165,14 +164,17 @@ private struct ConsoleSwitcher: View {
         Button {
           navigation.showConsole(console.id, sessions: store.sessions)
         } label: {
+          // A menu item's second text is its subtitle, which VoiceOver reads; its image it does not. The current
+          // console is told by the switcher's own value.
           if console.id == current?.id {
             Label(console.name, systemImage: "checkmark")
           } else if badge == .waiting {
-            Label(console.name, systemImage: "hand.raised.fill")
+            Text(verbatim: console.name)
+            Text(verbatim: l.shared(ShownStatus.waitingUser.labelKey))
+            Image(systemName: "hand.raised.fill")
           } else {
             Text(verbatim: console.name)
-            // A menu item's second text is its subtitle.
-            if let count = badge?.text(overflow: overflow) { Text(verbatim: count) }
+            if case .count(let count) = badge { Text(verbatim: l.countBadge(count)) }
           }
         }
       }
@@ -184,8 +186,7 @@ private struct ConsoleSwitcher: View {
       }
     } label: {
       HStack(spacing: 8) {
-        ConsoleAvatar(
-          name: current?.name ?? "", badge: current.flatMap { store.badge(console: $0.id) }, overflow: overflow)
+        ConsoleAvatar(name: current?.name ?? "", badge: current.flatMap { store.badge(console: $0.id) })
         Text(verbatim: current?.name ?? "")
           .font(.headline)
           .lineLimit(1)
@@ -207,11 +208,12 @@ private struct ConsoleSwitcher: View {
 }
 
 /// A console's avatar: its initial on a tile, with its badge at the top trailing corner, where the desktop's rail puts
-/// it: the raised hand on orange, or the count of its unarchived sessions on green.
+/// it: the waving hand on orange, or the count of its unarchived sessions on green, each in a dark foreground as the
+/// desktop's badges are.
 private struct ConsoleAvatar: View {
   var name: String
   var badge: ConsoleBadge?
-  var overflow: String
+  @Environment(\.localizer) private var l
   @Environment(\.layoutDirection) private var direction
 
   var body: some View {
@@ -223,7 +225,6 @@ private struct ConsoleAvatar: View {
       .overlay(alignment: .topTrailing) {
         if let badge {
           mark(badge)
-            .foregroundStyle(.white)
             .overlay(Capsule().stroke(Color(white: 1, opacity: 0.9), lineWidth: 1.5))
             .offset(x: direction == .rightToLeft ? -5 : 5, y: -5)
             .accessibilityHidden(true)
@@ -231,16 +232,21 @@ private struct ConsoleAvatar: View {
       }
   }
 
+  /// The dark foreground of a badge on its bright fill.
+  private static let foreground = Color.black.opacity(0.85)
+
   @ViewBuilder private func mark(_ badge: ConsoleBadge) -> some View {
     switch badge {
     case .waiting:
-      Image(systemName: "hand.raised.fill")
-        .font(.system(size: 8, weight: .bold))
+      // The status glyph's own hand, which waves as it does and stands still under reduced motion.
+      StatusGlyph(.waitingUser, small: true, tint: Self.foreground)
+        .scaleEffect(0.75)
         .frame(width: 14, height: 14)
         .background(Color.orange, in: Circle())
-    case .count:
-      Text(verbatim: badge.text(overflow: overflow) ?? "")
+    case .count(let count):
+      Text(verbatim: l.countBadge(count))
         .font(.system(size: 9, weight: .bold).monospacedDigit())
+        .foregroundStyle(Self.foreground)
         .lineLimit(1)
         .fixedSize()
         .padding(.horizontal, 3.5)

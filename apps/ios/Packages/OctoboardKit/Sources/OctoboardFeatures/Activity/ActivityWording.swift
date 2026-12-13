@@ -50,7 +50,7 @@ struct CountBadge: View {
   @Environment(\.localizer) private var l
 
   var body: some View {
-    Text(verbatim: count > 99 ? l.shared("rail.countBadgeOverflow") : l.number(count))
+    Text(verbatim: l.countBadge(count))
       .font(.caption2.weight(.semibold).monospacedDigit())
       .foregroundStyle(.green)
       .padding(.horizontal, 6)

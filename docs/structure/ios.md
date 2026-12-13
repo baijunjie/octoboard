@@ -77,7 +77,8 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   (`Localizer.isolated`, and `isolatedList` for a list of them, joined as the language joins a list through
   `ListWording` in `OctoboardClient/`, the one place the app joins names for a sentence), as the desktop window's
   `isolate()` does; a string that is matched, sorted or searched is never isolated.
-- **Sizes are written by `Localizer.size`**, the app's copy of the desktop window's `formatFileSize`.
+- **Sizes are written by `Localizer.size`**, the app's copy of the desktop window's `formatFileSize`, and every count
+  badge's count by `Localizer.countBadge` ("99+" past 99, as the desktop's `RailCountBadge`).
 - **The daemon host's words are filled by the app at run time.** `Generated/Resources/HostWords.json` holds, per
   language, the text of `{osName}` and of the Trash and settings app words in each form a language asks for, for every
   value the daemon can announce, with the host fact (`HostInfo`: operating system, trash, settings) each is read from;

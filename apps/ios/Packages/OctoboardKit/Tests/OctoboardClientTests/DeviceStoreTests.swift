@@ -55,10 +55,29 @@ private func event(_ frame: String) throws -> ControlOutput.Event {
     store.apply(try event(F.projectUpserted(F.project(id: "p2", console: "c0", name: "web"))))
     store.apply(try event(F.projectDeleted("p1")))
     #expect(store.projects.keys.sorted() == ["p2"])
+    // The project's sessions and shell terminals go with it.
+    #expect(store.sessions.keys.sorted() == ["s3"])
+    #expect(!store.hasShellTerminal(project: "p1"))
 
     store.apply(try event(F.consoleUpserted(F.console(id: "c2", name: "Side", createdAt: 3))))
     store.apply(try event(F.consoleDeleted("c0")))
     #expect(store.orderedConsoles.map(\.id) == ["c1", "c2"])
+  }
+
+  @Test func aDeletedConsoleTakesItsProjectsSessionsAndTheirRecordsWithIt() throws {
+    let store = try filledStore()
+    store.apply(try event(F.sessionUpserted(F.session(id: "s0", console: "c0", title: "Elsewhere"))))
+    store.apply(try event(F.sessionMessageQueue(session: "s2", messages: [F.queuedMessage(id: "m1", text: "hi")])))
+    #expect(store.badge(console: "c1") == .count(2))
+    #expect(store.queue("s2").count == 1)
+
+    store.apply(try event(F.consoleDeleted("c1")))
+    #expect(store.projects.isEmpty)
+    #expect(store.sessions.keys.sorted() == ["s0"])
+    #expect(store.queue("s2").isEmpty)
+    #expect(!store.hasShellTerminal(project: "p1"))
+    #expect(store.rankEntries.keys.sorted() == ["s0"])
+    #expect(store.badge(console: "c1") == nil)
   }
 
   @Test func aLaterSnapshotReplacesEverything() throws {

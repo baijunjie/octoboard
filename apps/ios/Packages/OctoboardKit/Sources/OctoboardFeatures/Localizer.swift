@@ -191,6 +191,12 @@ public struct Localizer: Sendable {
     value.formatted(.number.locale(locale))
   }
 
+  /// A count as a count badge shows it (the desktop window's `RailCountBadge`): `number`, and past 99 the overflow
+  /// label.
+  public func countBadge(_ count: Int) -> String {
+    count > 99 ? shared("rail.countBadgeOverflow") : number(count)
+  }
+
   /// Phrases told together where no sentence joins them (a name and a mark VoiceOver reads as one value), in the
   /// language's narrow list form ("repo, git"), as the desktop window's `joinPhrases` writes them: never with "and".
   public func phrases(_ items: [String]) -> String {

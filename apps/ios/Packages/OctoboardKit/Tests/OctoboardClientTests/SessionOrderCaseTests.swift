@@ -5,8 +5,8 @@ import Testing
 @testable import OctoboardClient
 
 /// The case table of the session status order (`apps/ios/scripts/session-order-cases.json`), which a test of the app's
-/// scripts (`session-order.test.mjs`) runs through the desktop window's own functions: the app's port orders and shows
-/// every case as the desktop does.
+/// scripts (`session-order.test.mjs`) runs through the desktop window's own functions: the app's port orders, shows and
+/// tracks rank entries for every case as the desktop does.
 @Suite struct SessionOrderCaseTests {
   private struct Table: Decodable {
     struct Case: Decodable {
@@ -19,7 +19,22 @@ import Testing
       var shown: [String: String]
     }
 
+    struct Tracking: Decodable {
+      struct Entry: Decodable, Equatable {
+        var rank: Int
+        var since: Int
+      }
+
+      var name: String
+      var queued: [String]
+      var previous: [String: Entry]
+      var sessions: [[String: JSONValue]]
+      var now: Int
+      var entries: [String: Entry]
+    }
+
     var cases: [Case]
+    var tracking: [Tracking]
   }
 
   /// A JSON value of a case's session fields, handed on to the protocol fixture as it was written.
@@ -67,12 +82,7 @@ import Testing
     let table = try table()
     #expect(!table.cases.isEmpty)
     for entry in table.cases {
-      let sessions = try entry.sessions.map { fields -> ControlOutput.Session in
-        var extra = fields.mapValues(\.raw) as ProtocolFixtures.Fields
-        let id = extra.removeValue(forKey: "id") as? String ?? ""
-        let status = extra.removeValue(forKey: "status") as? String ?? "idle"
-        return try decoded(ProtocolFixtures.session(id: id, console: "c", title: id, status: status, extra))
-      }
+      let sessions = try sessions(entry.sessions)
       // The order reads only when each session entered its rank, not the rank held with it.
       let entries = (entry.entries ?? [:]).mapValues { RankEntry(rank: 0, since: $0) }
       let statuses = SessionStatuses(sessions: sessions, queuedSwitches: Set(entry.queued), entries: entries)
@@ -81,6 +91,28 @@ import Testing
       for session in sessions {
         #expect(statuses.shown(session) == entry.shown[session.id].flatMap(shownStatus), "\(entry.name): \(session.id)")
       }
+    }
+  }
+
+  @Test func theAppTracksRankEntriesAsTheDesktopDoes() throws {
+    let table = try table()
+    #expect(!table.tracking.isEmpty)
+    for entry in table.tracking {
+      let sessions = try sessions(entry.sessions)
+      let previous = entry.previous.mapValues { RankEntry(rank: $0.rank, since: $0.since) }
+      let statuses = SessionStatuses(sessions: sessions, queuedSwitches: Set(entry.queued))
+      let next = statuses.trackRankEntries(previous, sessions, now: entry.now)
+      #expect(next == entry.entries.mapValues { RankEntry(rank: $0.rank, since: $0.since) }, "\(entry.name)")
+    }
+  }
+
+  /// A case's sessions: its fields over the protocol fixture's session.
+  private func sessions(_ fields: [[String: JSONValue]]) throws -> [ControlOutput.Session] {
+    try fields.map { fields in
+      var extra = fields.mapValues(\.raw) as ProtocolFixtures.Fields
+      let id = extra.removeValue(forKey: "id") as? String ?? ""
+      let status = extra.removeValue(forKey: "status") as? String ?? "idle"
+      return try decoded(ProtocolFixtures.session(id: id, console: "c", title: id, status: status, extra))
     }
   }
 }

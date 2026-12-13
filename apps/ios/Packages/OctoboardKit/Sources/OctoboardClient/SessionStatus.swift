@@ -170,10 +170,4 @@ public struct SessionStatuses: Sendable {
 public enum ConsoleBadge: Equatable, Sendable {
   case waiting
   case count(Int)
-
-  /// The count as the badge shows it: past 99 the overflow label (`rail.countBadgeOverflow`), given by the caller.
-  public func text(overflow: String) -> String? {
-    guard case .count(let count) = self else { return nil }
-    return count > 99 ? overflow : String(count)
-  }
 }

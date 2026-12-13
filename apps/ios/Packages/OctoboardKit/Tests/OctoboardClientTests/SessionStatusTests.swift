@@ -140,40 +140,6 @@ private func sessions(_ fields: [ProtocolFixtures.Fields]) throws -> [ControlOut
     #expect(statuses.badge(list.filter { $0.id != "u" }) == .count(3))
     #expect(statuses.badge(list.filter { $0.id == "a" }) == nil)
     #expect(statuses.badge([]) == nil)
-    #expect(ConsoleBadge.count(99).text(overflow: "99+") == "99")
-    #expect(ConsoleBadge.count(100).text(overflow: "99+") == "99+")
-    #expect(ConsoleBadge.waiting.text(overflow: "99+") == nil)
-  }
-
-  @Test func rankEntriesFollowTheChangesOfRank() throws {
-    func list(_ statuses: [String: String], stamps: [String: Int] = [:]) throws -> [ControlOutput.Session] {
-      try sessions(
-        statuses.keys.sorted().map { id in
-          F.session(
-            id: id, console: "c", title: "", status: statuses[id]!,
-            stamps[id].map { ["status_changed_at": $0] as F.Fields } ?? [:])
-        })
-    }
-    let first = try list(["a": "working", "b": "working", "gone": "working"])
-    let seen = SessionStatuses(sessions: first).trackRankEntries([:], first, now: 1000)
-    // A session first seen holds its rank with no observed change.
-    #expect(seen["a"] == RankEntry(rank: 7, since: 0))
-    #expect(SessionStatuses(sessions: first).trackRankEntries(seen, first, now: 2000) == seen)
-
-    // A change of rank is stamped now; a session gone is dropped.
-    let second = try list(["a": "waiting_user", "b": "working"])
-    let moved = SessionStatuses(sessions: second).trackRankEntries(seen, second, now: 2000)
-    #expect(moved == ["a": RankEntry(rank: 0, since: 2000), "b": RankEntry(rank: 7, since: 0)])
-
-    // A daemon whose clock is ahead: the observed entry still comes after every known entry. Sessions that change rank
-    // together are placed by the daemon's stamps, then by id.
-    let third = try list(
-      ["a": "dormant", "b": "waiting_user", "c": "waiting_user"], stamps: ["a": 9000, "b": 50, "c": 40])
-    let ahead = SessionStatuses(sessions: third).trackRankEntries(
-      moved.merging(["c": RankEntry(rank: 7, since: 0)]) { old, _ in old }, third, now: 3000)
-    #expect(ahead["c"] == RankEntry(rank: 0, since: 9001))
-    #expect(ahead["b"] == RankEntry(rank: 0, since: 9002))
-    #expect(ahead["a"] == RankEntry(rank: 1, since: 9003))
   }
 
   @MainActor

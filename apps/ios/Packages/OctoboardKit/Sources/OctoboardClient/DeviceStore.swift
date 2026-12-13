@@ -53,6 +53,20 @@ public final class DeviceStore {
 
   public init() {}
 
+  /// Drops the sessions `matching` picks, with their composer queues and the shell terminals of projects no longer
+  /// held, as the desktop window's store does when a console or project is deleted (`withoutSessions`).
+  private func removeSessions(matching: (ControlOutput.Session) -> Bool) {
+    let removed = sessions.values.filter(matching).map(\.id)
+    for id in removed {
+      sessions[id] = nil
+      messageQueues?[id] = nil
+    }
+    if shellTerminals.values.contains(where: { projects[$0.projectId] == nil }) {
+      shellTerminals = shellTerminals.filter { projects[$0.value.projectId] != nil }
+    }
+    trackRanks()
+  }
+
   private func trackRanks() {
     let statuses = SessionStatuses(sessions: sessions.values, queuedSwitches: queuedAccountSwitches)
     let next = statuses.trackRankEntries(rankEntries, sessions.values, now: now())
@@ -79,12 +93,18 @@ public final class DeviceStore {
     case .consoleUpserted(let event):
       consoles[event.console.id] = event.console
     case .consoleDeleted(let event):
+      // The daemon's database takes the console's projects and sessions with it and says so only through this event.
       consoles[event.console] = nil
+      projects = projects.filter { $0.value.consoleId != event.console }
+      gitStatuses = gitStatuses.filter { projects[$0.key] != nil }
+      removeSessions { $0.consoleId == event.console }
     case .projectUpserted(let event):
       projects[event.project.id] = event.project
     case .projectDeleted(let event):
+      // The same cascade as a deleted console's, one level down.
       projects[event.project] = nil
       gitStatuses[event.project] = nil
+      removeSessions { $0.projectId == event.project }
     case .sessionUpserted(let event):
       sessions[event.session.id] = event.session
       trackRanks()

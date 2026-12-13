@@ -12,12 +12,15 @@ import SwiftUI
 public struct StatusGlyph: View {
   public var status: ShownStatus
   public var small: Bool
+  /// One colour every layer is drawn in, in place of the glyph's own tones: for a glyph on a coloured badge.
+  public var tint: Color?
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  public init(_ status: ShownStatus, small: Bool = false) {
+  public init(_ status: ShownStatus, small: Bool = false, tint: Color? = nil) {
     self.status = status
     self.small = small
+    self.tint = tint
   }
 
   private var size: CGFloat { small ? 14 : 16 }
@@ -66,7 +69,7 @@ public struct StatusGlyph: View {
 
   @ViewBuilder
   private func shape(_ layer: StatusGlyphDescription.Layer, side: CGFloat) -> some View {
-    let tone = Color("StatusGlyph/\(layer.tone)", bundle: .main)
+    let tone = tint ?? Color("StatusGlyph/\(layer.tone)", bundle: .main)
     if let image = layer.image {
       // Decorative: the asset's name is no name for the status; a glyph that stands alone is named by its caller.
       Image(decorative: "StatusGlyph/\(image)", bundle: .main)
