@@ -70,9 +70,14 @@ private func event(_ frame: String) throws -> ControlOutput.Event {
     store.apply(try event(F.sessionMessageQueue(session: "s2", messages: [F.queuedMessage(id: "m1", text: "hi")])))
     #expect(store.badge(console: "c1") == .count(2))
     #expect(store.queue("s2").count == 1)
+    store.apply(
+      .projectGitStatus(
+        .init(status: .init(project: "p1", repository: true, detached: false, ahead: 0, behind: 0, activity: .idle))))
+    #expect(store.gitStatuses["p1"] != nil)
 
     store.apply(try event(F.consoleDeleted("c1")))
     #expect(store.projects.isEmpty)
+    #expect(store.gitStatuses.isEmpty)
     #expect(store.sessions.keys.sorted() == ["s0"])
     #expect(store.queue("s2").isEmpty)
     #expect(!store.hasShellTerminal(project: "p1"))

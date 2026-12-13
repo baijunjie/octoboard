@@ -252,8 +252,6 @@ private struct ConsoleAvatar: View {
         .padding(.horizontal, 3.5)
         .frame(minWidth: 14, minHeight: 14)
         .background(Color.green, in: Capsule())
-        // The overflow label is a number followed by a sign, read in that order in any language.
-        .environment(\.layoutDirection, .leftToRight)
     }
   }
 }

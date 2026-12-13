@@ -256,4 +256,50 @@ private let pin = ControlInput.RequestBody.setSessionPinned(.init(session: "s1",
     #expect(DeviceConversations.of(a) === kept)
     a.stop()
   }
+
+  @Test func aDeletedConsoleOrProjectTakesWhatIsHeldForItsSessions() async throws {
+    let link = link {
+      F.snapshot(
+        consoles: [F.console(id: "c1", name: "Work"), F.console(id: "c2", name: "Home")],
+        projects: [F.project(id: "p1", console: "c1", name: "api"), F.project(id: "p2", console: "c2", name: "web")],
+        sessions: [
+          F.session(id: "s1", console: "c1", project: "p1", title: "", status: "waiting_user"),
+          F.session(id: "s2", console: "c1", title: ""),
+          F.session(id: "s3", console: "c2", project: "p2", title: "", status: "waiting_user"),
+        ])
+    }
+    let client = DeviceClient(id: "d", name: "Mac", link: link, errors: ErrorCenter(), heartbeat: .idle)
+    let deleted = Mutex<[String]>([])
+    client.addObserver { event in
+      if case .sessionDeleted(let gone) = event { deleted.withLock { $0.append(gone.session) } }
+    }
+    client.start()
+    await eventually { client.state == .connected }
+    for session in ["s1", "s3"] {
+      link.current?.deliver(
+        F.frame([
+          "type": "trust_prompt", "session": session, "agent": "claude", "project": session == "s1" ? "p1" : "p2",
+          "path": "/home/dev/api", "trust_dir": NSNull(),
+        ]))
+      link.current?.deliver(
+        .pageCreated(
+          .init(
+            page: ControlOutput.Page(
+              id: "page-\(session)", sessionId: session, content: .init(body: [.unrecognized("x")]), submission: nil,
+              submissionRevision: 0, createdAt: 0))))
+    }
+    await eventually { client.prompts.trustPrompts.count == 2 && client.reports.offers("s3") }
+
+    link.current?.deliver(F.consoleDeleted("c1"))
+    await eventually { deleted.withLock { $0 } == ["s1", "s2"] }
+    #expect(client.prompts.trustPrompts.map(\.session) == ["s3"])
+    #expect(!client.reports.offers("s1"))
+    #expect(client.reports.offers("s3"))
+
+    link.current?.deliver(F.projectDeleted("p2"))
+    await eventually { deleted.withLock { $0 } == ["s1", "s2", "s3"] }
+    #expect(client.prompts.trustPrompts.isEmpty)
+    #expect(!client.reports.offers("s3"))
+    client.stop()
+  }
 }

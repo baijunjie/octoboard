@@ -111,8 +111,8 @@ on its avatar is a **preview**:
 
 The iOS app has no rail: the consoles are switched from the top of the sidebar, where the current console's avatar and
 name open a menu. The avatar carries the badge described above, at its top trailing corner. The menu lists every console
-in the order they were created, followed by **New console**; the current console is marked with a check, another
-console with the raised hand and "Waiting for you" as the item's second line while one of its sessions waits for the
-user, and otherwise with the count of its unarchived sessions as that line ("99+" past 99). While a session of any other console waits for the user,
-an orange dot follows the menu's chevron, and VoiceOver reads that with the current console's name. The switcher has no
-tooltip, and its accessible name does not count statuses.
+in the order they were created, followed by **New console**; the current console is marked with a check, another console
+with the raised hand and "Waiting for you" as the item's second line while one of its sessions waits for the user, and
+otherwise with the count of its unarchived sessions as that line ("99+" past 99). While a session of any other console
+waits for the user, an orange dot follows the menu's chevron, and VoiceOver reads that with the current console's name.
+The switcher has no tooltip, and its accessible name does not count statuses.

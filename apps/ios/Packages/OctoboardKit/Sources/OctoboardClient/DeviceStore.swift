@@ -53,18 +53,23 @@ public final class DeviceStore {
 
   public init() {}
 
-  /// Drops the sessions `matching` picks, with their composer queues and the shell terminals of projects no longer
-  /// held, as the desktop window's store does when a console or project is deleted (`withoutSessions`).
+  /// Drops the sessions `matching` picks, with their composer queues and rank entries (`withoutSessions` in the desktop
+  /// window's store).
   private func removeSessions(matching: (ControlOutput.Session) -> Bool) {
     let removed = sessions.values.filter(matching).map(\.id)
     for id in removed {
       sessions[id] = nil
       messageQueues?[id] = nil
     }
+    trackRanks()
+  }
+
+  /// Drops the shell terminals of projects no longer held (`withoutRemovedProjectTerminals` in the desktop window's
+  /// store).
+  private func pruneShellTerminals() {
     if shellTerminals.values.contains(where: { projects[$0.projectId] == nil }) {
       shellTerminals = shellTerminals.filter { projects[$0.value.projectId] != nil }
     }
-    trackRanks()
   }
 
   private func trackRanks() {
@@ -97,6 +102,7 @@ public final class DeviceStore {
       consoles[event.console] = nil
       projects = projects.filter { $0.value.consoleId != event.console }
       gitStatuses = gitStatuses.filter { projects[$0.key] != nil }
+      pruneShellTerminals()
       removeSessions { $0.consoleId == event.console }
     case .projectUpserted(let event):
       projects[event.project.id] = event.project
@@ -104,6 +110,7 @@ public final class DeviceStore {
       // The same cascade as a deleted console's, one level down.
       projects[event.project] = nil
       gitStatuses[event.project] = nil
+      pruneShellTerminals()
       removeSessions { $0.projectId == event.project }
     case .sessionUpserted(let event):
       sessions[event.session.id] = event.session
@@ -112,9 +119,9 @@ public final class DeviceStore {
       sessions[event.session.id] = event.session
       trackRanks()
     case .sessionDeleted(let event):
-      sessions[event.session] = nil
+      // A queue is held by session id, whether or not the session's record is.
       messageQueues?[event.session] = nil
-      trackRanks()
+      removeSessions { $0.id == event.session }
     case .sessionMessageQueue(let event):
       var queues = messageQueues ?? [:]
       queues[event.session] = event.messages.isEmpty ? nil : event.messages

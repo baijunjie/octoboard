@@ -192,9 +192,10 @@ public struct Localizer: Sendable {
   }
 
   /// A count as a count badge shows it (the desktop window's `RailCountBadge`): `number`, and past 99 the overflow
-  /// label.
+  /// label, isolated left to right: a number followed by a sign, which reads in that order in any language and would
+  /// come out as "+99" in a right-to-left one.
   public func countBadge(_ count: Int) -> String {
-    count > 99 ? shared("rail.countBadgeOverflow") : number(count)
+    count > 99 ? "\u{2066}\(shared("rail.countBadgeOverflow"))\u{2069}" : number(count)
   }
 
   /// Phrases told together where no sentence joins them (a name and a mark VoiceOver reads as one value), in the

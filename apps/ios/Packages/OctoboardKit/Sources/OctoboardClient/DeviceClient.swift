@@ -285,9 +285,10 @@ public final class DeviceClient: Identifiable {
     }
   }
 
-  /// Calls `observer` with every event the daemon sends from now on, after the store and the prompts took it, until
-  /// the returned token is passed to `removeObserver`. For replies and announcements that no store keeps (a page
-  /// list, a notice, an import's progress).
+  /// Calls `observer` with every event the daemon sends from now on, after the store and the prompts took it (and, after
+  /// a console's or project's deletion, a session deletion for each session it took with it), until the returned token
+  /// is passed to `removeObserver`. For replies and announcements that no store keeps (a page list, a notice, an
+  /// import's progress).
   @discardableResult
   public func addObserver(_ observer: @escaping @MainActor (ControlOutput.Event) -> Void) -> UUID {
     let token = UUID()
@@ -299,7 +300,19 @@ public final class DeviceClient: Identifiable {
     observers[token] = nil
   }
 
-  private func handle(_ event: ControlOutput.Event) {
+  /// The sessions a console's or project's deletion takes with it, read before the store drops them.
+  private func sessionsTaken(by event: ControlOutput.Event) -> [String] {
+    let taken: (ControlOutput.Session) -> Bool
+    switch event {
+    case .consoleDeleted(let deleted): taken = { $0.consoleId == deleted.console }
+    case .projectDeleted(let deleted): taken = { $0.projectId == deleted.project }
+    default: return []
+    }
+    return store.sessions.values.filter(taken).map(\.id).sorted()
+  }
+
+  /// Hands `event` to the stores and then to the observers.
+  private func deliver(_ event: ControlOutput.Event) {
     store.apply(event)
     prompts.apply(event)
     scheduledTasks.apply(event)
@@ -310,6 +323,15 @@ public final class DeviceClient: Identifiable {
       browseLane.release(ticket)
     }
     for observer in observers.values { observer(event) }
+  }
+
+  private func handle(_ event: ControlOutput.Event) {
+    let taken = sessionsTaken(by: event)
+    deliver(event)
+    // The daemon says that a deleted console or project took its sessions with it only through that one event:
+    // everything that keeps something per session (prompts, pages, terminals, conversations) hears of each as deleted,
+    // as the desktop window's store drops them all (`withoutSessions`).
+    for session in taken { deliver(.sessionDeleted(.init(session: session))) }
     // Only a reply someone waits for, or an error, needs its id read.
     let isError = if case .error = event { true } else { false }
     let id = pending.isEmpty && !isError ? nil : event.requestID

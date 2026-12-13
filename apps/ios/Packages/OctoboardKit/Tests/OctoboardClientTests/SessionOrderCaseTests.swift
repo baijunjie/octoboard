@@ -20,7 +20,7 @@ import Testing
     }
 
     struct Tracking: Decodable {
-      struct Entry: Decodable, Equatable {
+      struct Entry: Decodable {
         var rank: Int
         var since: Int
       }
