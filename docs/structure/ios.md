@@ -561,7 +561,10 @@ Code keeps "conversation" for the feed and what follows it, "message view" for t
   desktop's `mentions.ts`, `useMentionPaths.ts` and `useSessionSkills.ts`: the token at the caret (`@`, or the agent's
   `skill_mention` prefix, at the start or anywhere), the whole-path fuzzy score, the listing then whole-project search
   then name search for paths (one browse slot per project, `DeviceClient.fetch`), the skills from `list_session_skills`
-  once per opening and again after a reconnect, and which picks are chips (`MentionPicker.applying`).
+  once per opening and again after a reconnect, and which picks are chips (`MentionPicker.applying`). `options` lists
+  the sessions before the files, as the desktop's picker does; the folder walked into leads the files only while
+  `pathDirectory` holds the directory the daemon listed for the query, and its row (`Option.walked`) takes its This
+  folder note from the view, since the client layer has no strings.
 - **The composer queue** is offered when the daemon keeps one
   (`DeviceStore.queueOffered`, true once a `snapshot` carried `message_queues`, held in `DeviceStore.messageQueues`).
   Then a message goes onto the session's queue with `create_queued_message`, sent now or queued by the session's send

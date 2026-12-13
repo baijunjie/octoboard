@@ -393,8 +393,9 @@ these differences:
   and **Remove**, or **Cancel** while its file is on its way.
 - **The @ picker and the skill picker** float above the composer, each list under its heading, the first row marked;
   a tap picks a row, Return picks the first, and a close button dismisses the picker until the mention is typed again.
-  They offer what the desktop's offer (see `docs/product/composer-mentions-and-skills.md`), the session rows naming
-  where each session is.
+  They offer what the desktop's offer, in its order (see `docs/product/composer-mentions-and-skills.md`): the sessions,
+  each row naming where the session is, then the files, led inside a folder by that folder itself with its
+  **This folder** note.
 - **Queued messages** are listed with their chips in place, display only. Edit is unavailable only for a message with a
   kind of segment or mention the app does not know; it can still be sent now, moved, given a mode and withdrawn, and
   the app never sends it back changed.

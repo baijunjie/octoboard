@@ -1845,6 +1845,7 @@
     "composer.mention.skills",
     "composer.mention.skillsFailed",
     "composer.mention.skillsLoading",
+    "composer.mention.thisFolder",
     "composer.image",
     "queue.label",
     "queue.sendNow",

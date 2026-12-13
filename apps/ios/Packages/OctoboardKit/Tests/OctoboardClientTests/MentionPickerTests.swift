@@ -139,7 +139,7 @@ private final class PickerDaemon {
     #expect(other.pathChoices.isEmpty)
   }
 
-  @Test func theOptionsAreChipsForFilesAndSessionsAndAPathToGoOnIntoADirectory() async throws {
+  @Test func theOptionsAreSessionsThenFilesAsChipsAndAPathToGoOnIntoADirectory() async throws {
     let daemon = PickerDaemon()
     let picker = MentionPicker(session: "s0", sleep: noWait)
     sync(picker, daemon, "@")
@@ -151,24 +151,29 @@ private final class PickerDaemon {
       try decoded(ProtocolFixtures.session(id: "s1", console: "c1", project: "p1", title: "Other"))
       as ControlOutput.Session
     let options = picker.options(sessions: [current, other], current: current, title: \.title) { _ in "p1" }
-    #expect(options.map(\.kind) == [.directory, .file, .session])
-    #expect(options[0].inserted == "@src/")
+    // Sessions come first, so the first row, which Return picks, is a session where any matches.
+    #expect(options.map(\.kind) == [.session, .directory, .file])
     #expect(
-      ComposerDraft.pieces(of: options[1].inserted)
-        == [.token(.mention(.init(kind: .file, label: "README.md", content: "README.md")))])
+      ComposerDraft.pieces(of: options[0].inserted)
+        == [.token(.mention(.init(kind: .session, label: "Other", content: "s1")))])
+    #expect(options[0].detail == "p1")
+    #expect(options[1].inserted == "@src/")
     #expect(
       ComposerDraft.pieces(of: options[2].inserted)
-        == [.token(.mention(.init(kind: .session, label: "Other", content: "s1")))])
-    #expect(options[2].detail == "p1")
+        == [.token(.mention(.init(kind: .file, label: "README.md", content: "README.md")))])
+    // At the top directory there is no folder walked into to offer.
+    let walked = options.contains(where: \.walked)
+    #expect(!walked)
     sync(picker, daemon, "see @")
-    let applied = try #require(picker.applying(options[0], to: "see @"))
+    let applied = try #require(picker.applying(options[1], to: "see @"))
     #expect(applied.draft == "see @src/")
     #expect(applied.caret == 9)
     // A chip picked after another chip lands after it, the caret after its space, counting each chip as one.
     let earlier = ComposerDraft.marker(.attachment(UUID()))
     sync(picker, daemon, "\u{FFFC} @Oth")
     let session = try #require(
-      picker.options(sessions: [current, other], current: current, title: \.title) { _ in nil }.last)
+      picker.options(sessions: [current, other], current: current, title: \.title) { _ in nil }.first)
+    #expect(session.kind == .session)
     let picked = try #require(picker.applying(session, to: earlier + " @Oth"))
     #expect(picked.draft == earlier + " " + session.inserted + " ")
     #expect(picked.caret == 4)
@@ -243,6 +248,78 @@ private final class PickerDaemon {
     #expect(
       ComposerDraft.pieces(of: options[2].inserted)
         == [.token(.mention(.init(kind: .file, label: "a b.txt", content: "'a b.txt'")))])
+  }
+
+  @Test func aFolderWalkedIntoLeadsTheFilesAsItselfAndPickingItInsertsItsChipAndASpace() async throws {
+    let daemon = PickerDaemon()
+    daemon.directories["src"] = [entry("ui", directory: true), entry("core.swift")]
+    let picker = MentionPicker(session: "s1", sleep: noWait)
+    sync(picker, daemon, "@src/")
+    await whenObserved { picker.pathPhase == .loaded }
+    #expect(picker.pathDirectory == "src")
+    let current = try decoded(ProtocolFixtures.session(id: "s1", console: "c1", title: "Me")) as ControlOutput.Session
+    let options = picker.options(sessions: [], current: current, title: \.title) { _ in nil }
+    #expect(options.map(\.label) == ["src/", "src/ui", "src/core.swift"])
+    #expect(options.map(\.walked) == [true, false, false])
+    #expect(
+      ComposerDraft.pieces(of: options[0].inserted)
+        == [.token(.mention(.init(kind: .directory, label: "src", content: "src")))])
+    // The folders under it still walk further.
+    #expect(options[1].inserted == "@src/ui/")
+    let applied = try #require(picker.applying(options[0], to: "@src/"))
+    #expect(applied.draft == options[0].inserted + " ")
+    #expect(applied.caret == 2)
+  }
+
+  @Test func aFolderWalkedIntoIsOfferedOnlyOnceListedAndNeverForAPathWithAPercentEscape() async throws {
+    let current = try decoded(ProtocolFixtures.session(id: "s1", console: "c1", title: "Me")) as ControlOutput.Session
+    // A folder that cannot be listed, such as one whose name is still being typed, is not offered.
+    let failing = PickerDaemon()
+    failing.listFails = true
+    let unlisted = MentionPicker(session: "s1", sleep: noWait)
+    sync(unlisted, failing, "@sr/")
+    await whenObserved { unlisted.pathPhase == .loaded }
+    #expect(unlisted.pathDirectory == nil)
+    #expect(unlisted.options(sessions: [], current: current, title: \.title) { _ in nil }.isEmpty)
+
+    // Nor is one typed with a `%` escape, whose wire form reads otherwise.
+    let daemon = PickerDaemon()
+    daemon.directories["a%20b"] = [entry("x.txt")]
+    let escaped = MentionPicker(session: "s1", sleep: noWait)
+    sync(escaped, daemon, "@a%20b/")
+    await whenObserved { escaped.pathPhase == .loaded }
+    let escapedOffered = escaped.options(sessions: [], current: current, title: \.title) { _ in nil }
+      .contains(where: \.walked)
+    #expect(!escapedOffered)
+
+    // A name typed after the `/` matches entries instead of offering the folder.
+    let named = MentionPicker(session: "s1", sleep: noWait)
+    sync(named, daemon, "@src/c")
+    await whenObserved { named.pathPhase == .loaded }
+    #expect(named.pathDirectory == nil)
+    let namedOffered = named.options(sessions: [], current: current, title: \.title) { _ in nil }
+      .contains(where: \.walked)
+    #expect(!namedOffered)
+  }
+
+  @Test func aFolderWalkedIntoCountsTowardTheThirtyFilesListedAndAnEmptyOneOffersOnlyItself() async throws {
+    let daemon = PickerDaemon()
+    daemon.directories["big"] = (0..<40).map { entry(String(format: "f%02d", $0)) }
+    daemon.directories["empty"] = []
+    let current = try decoded(ProtocolFixtures.session(id: "s1", console: "c1", title: "Me")) as ControlOutput.Session
+    let picker = MentionPicker(session: "s1", sleep: noWait)
+    sync(picker, daemon, "@big/")
+    await whenObserved { picker.pathPhase == .loaded }
+    let listed = picker.options(sessions: [], current: current, title: \.title) { _ in nil }
+    #expect(listed.count == MentionPicker.pathLimit)
+    #expect(listed.first?.walked == true)
+    #expect(listed.last?.label == "big/f28")
+
+    sync(picker, daemon, "@empty/")
+    await whenObserved { picker.pathPhase == .loaded && picker.pathDirectory == "empty" }
+    let options = picker.options(sessions: [], current: current, title: \.title) { _ in nil }
+    #expect(options.map(\.label) == ["empty/"])
+    #expect(options.map(\.walked) == [true])
   }
 
   @Test func atMostThirtySessionsAreOffered() async throws {

@@ -42,6 +42,9 @@ public final class MentionPicker {
     public var inserted: String
     public var label: String
     public var detail: String?
+    /// The directory walked into, offered as itself: not one of its entries, so the files' note does not count it, and
+    /// its row's note says it is the folder itself.
+    public var walked = false
   }
 
   /// The browse requests of `client`, as the picker reads its files.
@@ -56,6 +59,9 @@ public final class MentionPicker {
   private var dismissed: Int?
   public private(set) var pathPhase: Phase = .loading
   public private(set) var pathChoices: [Mentions.PathChoice] = []
+  /// The directory a query ending in `/` names, where the daemon listed it, so the picker can offer that directory
+  /// itself; held, as `pathChoices` are, while the next answer is out.
+  public private(set) var pathDirectory: String?
   public private(set) var skillPhase: Phase = .loading
   public private(set) var skills: [ControlOutput.SessionSkill] = []
 
@@ -153,8 +159,9 @@ public final class MentionPicker {
   }
 
   /// What the picker offers for the mention being typed: the matching skills, written with the token's prefix, for a
-  /// skill mention; for an `@` mention, the files and directories found, then the sessions `Mentions.sessions` offers
-  /// among `sessions` for `current`, by `title`, each with where it is (`location`).
+  /// skill mention; for an `@` mention, the sessions `Mentions.sessions` offers among `sessions` for `current`, by
+  /// `title`, each with where it is (`location`), then the files and directories found, led, for a query ending in `/`
+  /// that names a listed directory, by that directory itself, which picking makes a chip of rather than going on into.
   public func options(
     sessions: some Sequence<ControlOutput.Session>, current: ControlOutput.Session,
     title: (ControlOutput.Session) -> String, location: (ControlOutput.Session) -> String?
@@ -167,7 +174,32 @@ public final class MentionPicker {
           detail: skill.description)
       }
     }
-    var options = pathChoices.map { choice -> Option in
+    let offered = Mentions.sessions(sessions, current: current, query: token.query, title: title)
+      .prefix(Self.sessionLimit)
+    var options = offered.map { other in
+      // The chip shows the title; the agent is sent the id alone, which Octoboard's session tools take.
+      let chip = ComposerToken.Mention(kind: .session, label: title(other), content: other.id)
+      return Option(
+        id: "session:\(other.id)", kind: .session, inserted: ComposerDraft.marker(.mention(chip)),
+        label: title(other), detail: location(other))
+    }
+    // The directory walked into, offered first to be picked as itself, only for the query it was listed for. A path
+    // whose wire form would read otherwise (a typed `%` escape) is not offered, as such an entry is not walked into. It
+    // counts toward the files' limit.
+    let walked = Mentions.splitPath(token.query)
+    let here =
+      walked.name.isEmpty && pathDirectory != nil && pathDirectory == walked.directory
+      && FilePaths.displayed(walked.directory) == walked.directory
+    if here {
+      let chip = ComposerToken.Mention(
+        kind: .directory, label: Mentions.baseName(walked.directory),
+        content: ComposerDraft.pastedPath(walked.directory))
+      options.append(
+        Option(
+          id: "here:\(walked.directory)", kind: .directory, inserted: ComposerDraft.marker(.mention(chip)),
+          label: walked.directory + "/", walked: true))
+    }
+    options += pathChoices.prefix(here ? Self.pathLimit - 1 : Self.pathLimit).map { choice -> Option in
       let shown = FilePaths.displayed(choice.path)
       // A directory goes in as the mention of its entries where its path reads back as the one the daemon lists;
       // anything else as a chip, its path quoted where it holds whitespace, as an agent splits a bare one there.
@@ -178,16 +210,6 @@ public final class MentionPicker {
       return Option(
         id: "path:\(choice.path)", kind: choice.directory ? .directory : .file,
         inserted: into ?? ComposerDraft.marker(.mention(chip)), label: shown)
-    }
-    let offered = Mentions.sessions(sessions, current: current, query: token.query, title: title)
-      .prefix(Self.sessionLimit)
-    for other in offered {
-      // The chip shows the title; the agent is sent the id alone, which Octoboard's session tools take.
-      let chip = ComposerToken.Mention(kind: .session, label: title(other), content: other.id)
-      options.append(
-        Option(
-          id: "session:\(other.id)", kind: .session, inserted: ComposerDraft.marker(.mention(chip)),
-          label: title(other), detail: location(other)))
     }
     return options
   }
@@ -203,8 +225,9 @@ public final class MentionPicker {
   /// Asks for the files and directories `@` offers in `project` for `query`, after `debounce`: the listing of the
   /// directory the query names; for a query with a name part, the project's files too, searched for once while the
   /// picker stays open, and where that search could not reach them all, a file-name search for the name part as well. A
-  /// directory that cannot be listed (one still being typed) lists nothing; a failed file search is a failure. What was
-  /// found last stays while the next answer is out.
+  /// directory that cannot be listed (one still being typed) lists nothing; a failed file search is a failure. A query
+  /// ending in `/` whose directory was listed records it (`pathDirectory`). What was found last stays while the next
+  /// answer is out.
   private func askPaths(project: String, query: String, browse: @escaping Browse) {
     if let asked = pathsAsked, asked.project == project, asked.query == query { return }
     pathsAsked = (project, query)
@@ -217,12 +240,14 @@ public final class MentionPicker {
       let (directory, name) = Mentions.splitPath(query)
       let slot = "mention:\(project)"
       var listed: [Mentions.PathChoice] = []
+      var listedDirectory: String?
       if case .success(.projectDir(let reply)) = await browse(FilesRequests.list(project, path: directory), slot),
         reply.project == project
       {
         listed = DirectoryListing(directory: directory, entries: reply.entries, complete: reply.complete).nodes.map {
           Mentions.PathChoice(path: $0.path, directory: $0.isFolder)
         }
+        if !directory.isEmpty, name.isEmpty { listedDirectory = directory }
       }
       if Task.isCancelled { return }
       var found: [String] = []
@@ -256,12 +281,14 @@ public final class MentionPicker {
       }
       if Task.isCancelled { return }
       pathChoices = Mentions.paths(query: query, listed: listed, files: found, limit: Self.pathLimit)
+      pathDirectory = listedDirectory
       pathPhase = .loaded
     }
   }
 
   private func fail() {
     pathChoices = []
+    pathDirectory = nil
     pathPhase = .failed
   }
 

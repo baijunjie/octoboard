@@ -3,9 +3,9 @@ import OctoboardProtocol
 import SwiftUI
 
 /// The picker the composer opens above its field as a mention is typed
-/// (`docs/product/composer-mentions-and-skills.md`): for `@`, the files and directories of the session's project (none
-/// for a console session) and the other sessions, under a heading each; for the agent's skill prefix, its skills, under
-/// one. A row picked goes in place of what was typed; Return picks the first row, as the desktop's Enter picks the one
+/// (`docs/product/composer-mentions-and-skills.md`): for `@`, the other sessions, then the files and directories of the
+/// session's project (none for a console session), led inside a folder by that folder itself, under a heading each; for
+/// the agent's skill prefix, its skills, under one. A row picked goes in place of what was typed; Return picks the first row, as the desktop's Enter picks the one
 /// moved to. Where a list has nothing to show, a note says why, which VoiceOver is told. The @ picker's name ("Files and
 /// sessions") is VoiceOver's alone, as the desktop's is; the skill picker shows its own.
 struct MentionPickerView: View {
@@ -49,16 +49,17 @@ struct MentionPickerView: View {
             rows(options)
             if options.isEmpty { note(skillsNote, phase: picker.skillPhase) }
           } else {
-            if listsFiles {
-              heading("composer.mention.files")
-              let files = options.filter { $0.kind == .file || $0.kind == .directory }
-              rows(files)
-              if files.isEmpty { note(filesNote, phase: picker.pathPhase) }
-            }
             heading("composer.mention.sessions")
             let sessions = options.filter { $0.kind == .session }
             rows(sessions)
             if sessions.isEmpty { note(l.shared("composer.mention.none"), phase: .loaded) }
+            if listsFiles {
+              heading("composer.mention.files")
+              let files = options.filter { $0.kind == .file || $0.kind == .directory }
+              rows(files)
+              // An empty folder walked into still says that none of its entries match, below the folder itself.
+              if !files.contains(where: { !$0.walked }) { note(filesNote, phase: picker.pathPhase) }
+            }
           }
         }
         .padding(.bottom, 6)
@@ -81,7 +82,7 @@ struct MentionPickerView: View {
   /// The note shown where a list has nothing to show, which VoiceOver is told as it appears.
   private var shownNote: String? {
     if skills { return options.isEmpty ? skillsNote : nil }
-    if listsFiles, !options.contains(where: { $0.kind != .session }) { return filesNote }
+    if listsFiles, !options.contains(where: { $0.kind != .session && !$0.walked }) { return filesNote }
     if !listsFiles, options.isEmpty { return l.shared("composer.mention.none") }
     return nil
   }
@@ -123,7 +124,7 @@ struct MentionPickerView: View {
             .frame(width: 20)
             .accessibilityHidden(true)
           label(option)
-          if let detail = option.detail, !detail.isEmpty {
+          if let detail = option.walked ? l.shared("composer.mention.thisFolder") : option.detail, !detail.isEmpty {
             Text(verbatim: detail)
               .lineLimit(1)
               .foregroundStyle(.secondary)
