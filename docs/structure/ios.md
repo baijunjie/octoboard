@@ -606,7 +606,9 @@ Code keeps "conversation" for the feed and what follows it, "message view" for t
   lines may take a quote or a heading of their own indented to the item's text, and the fenced code block it is in,
   whose lines hold no marks of their own. The desktop's results on the same
   texts are what their tests expect. The rendering hides a line's leading marks (quote marks, a heading's opening
-  `#`s) and draws its list mark whatever the selection, the other marks only away from it; it also gives each line's
+  `#`s, a nested item's typed spaces, its depth (`LineFacts.depth`) drawn instead as a step of about 20pt at the
+  default body size, scaled with the font) and draws its list mark whatever the selection, the other marks only away
+  from it; it also gives each line's
   leading marks (`Rendering.leadingMarks`), out of which the editor keeps the caret after every selection change
   (`LiveMarkdown.caretOutsideLeadingMarks`): a caret stepped back one unit from the start of a line's text goes on to
   the end of the line before, so an arrow, VoiceOver or the keyboard's trackpad passes the marks, and one put there

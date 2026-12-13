@@ -51,7 +51,8 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
   @Test func aListItemsMarkIsDrawnAlwaysWithItsLevelAndTaskBox() {
     let text = "- one\n  1. two\n- [x] done"
     let rendering = LiveMarkdown.render(text, selection: nil)
-    #expect(rendering.hidden.isEmpty)
+    // Only the nested item's typed indentation is hidden, drawn as its level's step.
+    #expect(rendering.hidden == [range(6, 2)])
     #expect(rendering.spans.contains(.init(range(0, 1), .listMark(level: 0))))
     #expect(rendering.spans.contains(.init(range(8, 2), .listMark(level: 1))))
     #expect(rendering.spans.contains(.init(range(17, 3), .task(done: true))))
@@ -325,6 +326,45 @@ private func texts(_ ranges: [NSRange], in text: String) -> [String] {
     let text = "> - a\n>> b\n> Title\n> ---"
     let rendering = LiveMarkdown.render(text, selection: nil)
     #expect(rendering.spans.contains(.init(range(21, 3), .rule)))
+  }
+}
+
+/// A nested item's typed indentation, drawn as the desktop draws it (`md-indent-*`): hidden, a fixed step a level.
+@Suite struct LiveMarkdownIndentTests {
+  @Test(arguments: [2, 3, 4])
+  func aNestedItemsSpacesAreHiddenHoweverManyWereTyped(spaces: Int) {
+    let text = "- a\n" + String(repeating: " ", count: spaces) + "- b"
+    for selection in [nil, range(NSMaxRange(range(0, (text as NSString).length)), 0)] {
+      let rendering = LiveMarkdown.render(text, selection: selection)
+      #expect(rendering.hidden == [range(4, spaces)])
+      #expect(rendering.spans.contains(.init(range(4, spaces + 3), .listItem(depth: 1))))
+      #expect(rendering.leadingMarks == [range(0, 2), range(4, spaces + 2)])
+    }
+  }
+
+  @Test func eachLevelOfNestingIsAStepUpToFour() {
+    let text = "- a\n  - b\n    - c\n      - d\n        - e\n          - f"
+    let depths = LiveMarkdown.render(text, selection: nil).spans.compactMap { span -> Int? in
+      if case .listItem(let depth) = span.style { depth } else { nil }
+    }
+    #expect(depths == [0, 1, 2, 3, 4, 4])
+    let mixed = "1. a\n   - b\n     1. c"
+    #expect(texts(LiveMarkdown.render(mixed, selection: nil).hidden, in: mixed) == ["   ", "     "])
+  }
+
+  @Test func spacesBehindQuoteMarksOrBeforeAnItemAtTheTopShowAsTyped() {
+    let quoted = LiveMarkdown.render("> - a\n>   - b", selection: nil)
+    #expect(quoted.hidden == [range(0, 2), range(6, 2)])
+    #expect(quoted.spans.contains(.init(range(6, 7), .listItem(depth: 0))))
+    let top = LiveMarkdown.render("  - a", selection: nil)
+    #expect(top.hidden.isEmpty)
+    #expect(top.spans.contains(.init(range(0, 5), .listItem(depth: 0))))
+  }
+
+  @Test func theCaretKeepsOutOfTheHiddenSpacesAsOutOfTheMark() {
+    let rendering = LiveMarkdown.render("- a\n  - b", selection: range(9, 0))
+    #expect(LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: 5, from: nil) == 8)
+    #expect(LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: 7, from: 8) == 3)
   }
 }
 

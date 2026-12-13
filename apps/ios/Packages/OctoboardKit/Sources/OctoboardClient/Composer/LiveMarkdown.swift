@@ -26,8 +26,10 @@ public enum LiveMarkdown {
     case task(done: Bool)
     /// A thematic break.
     case rule
-    /// A list item's lines, indented by its nesting level and its mark's width.
-    case listItem(level: Int, markWidth: Int)
+    /// A list item's lines, indented a fixed step per `depth`: its nesting (up to four), where its typed indentation,
+    /// hidden, is nothing but spaces; 0 for an item at the top, or one behind quote marks, whose spaces show as typed.
+    /// Its wrapped lines start where its first line does, under its mark.
+    case listItem(depth: Int)
   }
 
   public struct Span: Equatable, Sendable {
@@ -190,7 +192,11 @@ public enum LiveMarkdown {
       if let item = line.item {
         list = line.quotes.count
         let level = item.indent / 2
-        rendering.spans.append(Span(line.range, .listItem(level: level, markWidth: item.markLength - item.indent)))
+        // A nested item's typed indentation, behind nothing but spaces, is drawn as a step a level of nesting (the
+        // desktop's `md-indent-*`): hidden however many spaces were typed, as the line's other leading marks are.
+        let nesting = line.quotes.isEmpty && item.indent > 0 ? min(line.depth, 4) : 0
+        if nesting > 0 { always.append(NSRange(location: line.range.location, length: item.indent)) }
+        rendering.spans.append(Span(line.range, .listItem(depth: nesting)))
         let mark = NSRange(location: body.location + item.indent, length: item.bulletLength)
         rendering.spans.append(Span(mark, .listMark(level: level)))
         if let done = item.task, let box = item.taskOffset {

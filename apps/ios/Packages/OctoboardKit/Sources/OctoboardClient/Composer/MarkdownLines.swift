@@ -69,6 +69,10 @@ enum MarkdownLines {
     /// after the quote marks before each item's (`- a` then `  b`, `  > c`).
     var items: [Int] = []
 
+    /// How deep its own item is nested: the items it is inside, each a list around its own (the desktop's list
+    /// ancestors, which its `md-indent-*` counts).
+    var depth: Int { items.count }
+
     /// The quotes the line is drawn in: those before the first mark that reads as typed.
     var drawnQuotes: Int { quotes.firstIndex { $0.end == nil } ?? quotes.count }
 

@@ -206,10 +206,13 @@ import SwiftUI
         storage.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range)
       case .rule:
         storage.addAttribute(.foregroundColor, value: UIColor.tertiaryLabel, range: range)
-      case .listItem(let level, let markWidth):
+      case .listItem(let depth):
+        guard depth > 0 else { break }
+        // The desktop's 20px a level at its body size, as 20pt at the default body size, growing with the text size.
+        let step = font.pointSize * 20 / 17
         let style = paragraphStyle(at: range, in: storage)
-        let space = (" " as NSString).size(withAttributes: [.font: font]).width
-        style.headIndent += CGFloat(level * 2 + markWidth) * space
+        style.firstLineHeadIndent += CGFloat(depth) * step
+        style.headIndent += CGFloat(depth) * step
         storage.addAttribute(.paragraphStyle, value: style, range: range)
       }
     }
