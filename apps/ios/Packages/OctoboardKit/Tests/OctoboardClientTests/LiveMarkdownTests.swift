@@ -580,6 +580,62 @@ private func shiftTabbed(_ input: String) -> String? {
     #expect(returned(input) == result)
   }
 
+  // An item starting another's text (`- - a`, `- > - a`) heads a list of its own, which later lines go on at any
+  // depth of quotes and items.
+  @Test(
+    arguments: [
+      ("- > - a\n  > - |b", "- > - a\n  >   |b"),
+      ("- > 1. a\n  > 2. |b", "- > 1. a\n  >    |b"),
+      ("- > 1. a\n  > 2. b\n  > 3. |c", "- > 1. a\n  > 2. b\n  >    |c"),
+      ("- - a\n  - |b", "- - a\n    |b"),
+      ("1. 1. a\n   2. |b", "1. 1. a\n      |b"),
+      ("- > - a\n  >   - |c\n  > - b", "- > - a\n  >   |c\n  > - b"),
+      ("- > - a\n  > - |", "- > - a\n  |"),
+      ("- > 1. a\n  > 2. |", "- > 1. a\n  |"),
+      ("> - > - a\n>   > - |b", "> - > - a\n>   >   |b"),
+    ] as [(String, String?)])
+  func aBackspaceAfterALaterItemOfANestedListJoinsItToTheItemBefore(input: String, result: String?) {
+    #expect(backspaced(input) == result)
+  }
+
+  @Test(
+    arguments: [
+      ("- > 1. a|\n  > 2. b", "- > 1. a\n  > 2. |\n  > 3. b"),
+      ("- > 1. a\n  > 2. b|\n  > 3. c", "- > 1. a\n  > 2. b\n  > 3. |\n  > 4. c"),
+      ("- > 1. a\n  > 2. |\n  > 3. c", "- > 1. a\n  > |\n  > 2. c"),
+      ("- > 1. a\n  >    1. |\n  > 2. c", "- > 1. a\n  > 2. |\n  > 3. c"),
+      ("- - a\n  - b|", "- - a\n  - b\n  - |"),
+      ("1. 1. a|\n   2. b", "1. 1. a\n   2. |\n   3. b"),
+      ("- > - a\n  > - b|", "- > - a\n  > - b\n  > - |"),
+      ("1. a\n   1. b\n      more\n3. c|", "1. a\n   1. b\n      more\n3. c\n4. |"),
+    ] as [(String, String?)])
+  func aNewLineInANestedListRenumbersItAsOnTheDesktop(input: String, result: String?) {
+    #expect(returned(input) == result)
+  }
+
+  @Test(
+    arguments: [
+      ("- > - a\n  > - b|", "- > - a\n  >   - b|"),
+      ("- > 1. a\n  > 2. b|\n  > 3. c", "- > 1. a\n  >    1. b|\n  > 2. c"),
+      ("- - a\n  - b|", "- - a\n    - b|"),
+      ("1. 1. a\n   2. b|\n   3. c", "1. 1. a\n      1. b|\n   2. c"),
+      ("- > 1. a\n  > 2. b\n  >    more|\n  > 3. c", "- > 1. a\n  >    1. b\n  >       more|\n  > 2. c"),
+    ] as [(String, String?)])
+  func tabInANestedListMovesTheItemUnderTheOneBefore(input: String, result: String?) {
+    #expect(tabbed(input) == result)
+  }
+
+  @Test(
+    arguments: [
+      ("- > 1. a\n  >    1. b|\n  > 2. c", "- > 1. a\n  > 2. b|\n  > 3. c"),
+      ("- > - a\n  >   - b|", "- > - a\n  > - b|"),
+      ("- - a\n    - b|", "- - a\n  - b|"),
+      ("1. 1. a\n      1. b|\n   2. c", "1. 1. a\n   2. b|\n   3. c"),
+    ] as [(String, String?)])
+  func shiftTabInANestedListMovesTheItemOut(input: String, result: String?) {
+    #expect(shiftTabbed(input) == result)
+  }
+
   @Test func afterATasksBoxNothingIsReadAsAQuoteOrAHeading() {
     #expect(backspaced("- [ ] # |a") == nil)
     #expect(backspaced("- [ ] >|") == "|")

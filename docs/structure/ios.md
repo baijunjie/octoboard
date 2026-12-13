@@ -595,7 +595,9 @@ Code keeps "conversation" for the feed and what follows it, "message view" for t
   `U+FFFC` attachment character drawn as a chip (`ChipAttachment` and `ChipLook`, `ComposerChips.swift`); Markdown is
   styled on its text storage from `LiveMarkdown.render`, only the paragraphs whose styling changed rewritten, and
   Return, Backspace, Tab and Shift+Tab in lists and quotes come from `MarkdownLists`, a port of the desktop's CodeMirror
-  commands and `listEditing.ts` whose edits touch only marks and whitespace, both counting UTF-16 units, while
+  commands and `listEditing.ts` whose edits touch only marks and whitespace (an item starting another item's text,
+  `- - a` or `- > - a`, is a list's item like one starting a line, named by its line and place on it, so siblings,
+  renumbering and Tab hold at any depth), both counting UTF-16 units, while
   `Mentions` counts `Character`s. Neither has the desktop's syntax tree: both read the text line by line through
   `MarkdownLines` (`OctoboardClient/Composer/MarkdownLines.swift`): each line's quote marks, whether each reads as typed
   and whether its quote started on an earlier line (lazy continuation lines included, the paragraph's line recorded
