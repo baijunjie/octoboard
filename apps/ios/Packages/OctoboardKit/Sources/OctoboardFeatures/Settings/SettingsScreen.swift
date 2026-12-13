@@ -20,11 +20,13 @@ public enum SettingsDialogs {
 }
 
 /// Where Settings is opened or a search result leads: a section, the row to bring into view, and whether to put the
-/// Add agent dialog in front.
+/// Add agent dialog in front. `nonce` gives a steer (`SettingsSteering`) an identity of its own, so the section opens
+/// afresh, as the desktop's navigation nonce does, even where the same section is already shown.
 public struct SettingsTarget: Hashable, Sendable {
   public var section: SettingsSection
   public var row: String?
   public var addAgent = false
+  var nonce: UUID?
 
   public init(section: SettingsSection, row: String? = nil, addAgent: Bool = false) {
     self.section = section
@@ -41,6 +43,8 @@ struct SettingsScreen: View {
   /// Settings.
   @State private var presence = SheetPresence()
   @State private var heldFailures: [DialogFailure] = []
+  /// The section whose own page is on top, nil while a page pushed from it covers it or the list shows.
+  @State private var onTop: SettingsTarget?
   @Environment(\.localizer) private var l
   @Environment(\.dismiss) private var dismiss
   @Environment(\.appInfo) private var info
@@ -87,6 +91,11 @@ struct SettingsScreen: View {
       }
       .navigationDestination(for: SettingsTarget.self) { target in
         SettingsSectionScreen(client: client, target: target)
+          // A page of its own for each target, so a steer (a new `nonce`) opens the section afresh rather than the
+          // stack keeping the page it had at that place with its state (whether Add agent was opened).
+          .id(target)
+          .onAppear { onTop = target }
+          .onDisappear { if onTop == target { onTop = nil } }
       }
     }
     // A failure within Settings whose remedy is Settings at Agent accounts steers this Settings there, closing the
@@ -97,11 +106,15 @@ struct SettingsScreen: View {
   }
 
   /// Shows Agent accounts, with the Add agent dialog in front where `request` asks for it, as the desktop's
-  /// `openSettingsAt` steers its one Settings; from the list, so what was open over the section closes with it.
+  /// `openSettingsAt` steers its one Settings and clears its search: a page of its own in the path's place, so what was
+  /// pushed over the section goes with it. Where Agent accounts' own page already shows and no dialog is asked for, the
+  /// sheet the alert stood over has closed and nothing moves.
   private func steer(_ request: SettingsRequest) {
-    let target = SettingsTarget(section: .accounts, addAgent: request.addAgent)
-    path = []
-    Task { @MainActor in path = [target] }
+    query = ""
+    if !request.addAgent, let onTop, onTop.section == .accounts, path.last == onTop, path.count == 1 { return }
+    var target = SettingsTarget(section: .accounts, addAgent: request.addAgent)
+    target.nonce = UUID()
+    path = [target]
   }
 
   @ViewBuilder

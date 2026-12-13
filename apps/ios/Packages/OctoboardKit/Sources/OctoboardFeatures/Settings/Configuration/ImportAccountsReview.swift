@@ -220,7 +220,7 @@ private struct AccountReviewRow: View {
       return l.shared("configuration.import.accounts.status.directoryInUse", l.isolated(account.inUseBy ?? ""))
     }
     guard let error = account.error else { return l.shared("configuration.import.accounts.status.invalid") }
-    return l.shared("configuration.import.accounts.status.invalidReason", l.message(error.daemonError))
+    return l.shared("configuration.import.accounts.status.invalidReason", l.sentence(error.daemonError))
   }
 
   private var choice: Binding<AccountRow.Choice> {

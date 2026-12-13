@@ -141,4 +141,47 @@ final class DialogRemedyUITests: UITestCase {
     tap("Close")
     XCTAssertFalse(app.navigationBars["Switch account"].waitForExistence(timeout: 2))
   }
+
+  /// A refusal inside Settings whose remedy is Settings at Agent accounts steers the one Settings there, closing the
+  /// dialog and the page it was opened from, so Close leaves the device's screen with no other Settings under it.
+  @MainActor
+  func testAFailureInsideSettingsSteersTheOneSettings() {
+    addAccountRefused("unknown_account", remedy: "Manage accounts")
+    app.navigationBars["Agent accounts"].waitOrFail()
+    XCTAssertFalse(app.navigationBars["Add account"].exists)
+    closeSettingsToTheDevice()
+  }
+
+  @MainActor
+  func testAnAddAgentRemedyInsideSettingsOpensAddAgentInTheOneSettings() {
+    addAccountRefused("agent_not_added", remedy: "Add agent")
+    app.navigationBars["Add agent"].waitOrFail().buttons["Close"].tap()
+    app.navigationBars["Agent accounts"].waitOrFail()
+    closeSettingsToTheDevice()
+  }
+
+  /// Opens Claude's page in Settings, asks for a new account and presses the refusal's remedy.
+  @MainActor
+  private func addAccountRefused(_ code: String, remedy: String) {
+    launch(["-demoDevice", "0", "-demoSheet", "settings:accounts", "-demoAccounts", "agent", "-demoRefuse", code])
+    app.navigationBars["Claude Code"].waitOrFail()
+    tap("Add account")
+    let form = app.navigationBars["Add account"].waitOrFail()
+    let name = field("Name").waitOrFail()
+    name.tap()
+    name.typeText("Spare")
+    let directory = field("Config directory")
+    directory.tap()
+    directory.typeText("~/.claude-spare")
+    form.buttons["Add"].tap()
+    tap(remedy)
+  }
+
+  @MainActor
+  private func closeSettingsToTheDevice() {
+    app.navigationBars["Agent accounts"].buttons["Settings"].tap()
+    tap("Close")
+    XCTAssertFalse(app.navigationBars["Settings"].waitForExistence(timeout: 2))
+    XCTAssertFalse(app.navigationBars["Agent accounts"].exists)
+  }
 }

@@ -298,7 +298,7 @@ extension Localizer {
     _ error: DaemonError, issueURL: String, signInHint: String? = nil, recovery: String? = nil,
     adding lines: [String] = []
   ) -> String {
-    let sentence = withSystemCause(message(error), of: error)
+    let sentence = self.sentence(error)
     let guidance = guidance(error, issueURL: issueURL, signInHint: signInHint, recovery: recovery)
     return ([sentence] + guidance + lines + [unwordedText(error)]).compactMap { $0 }.joined(separator: "\n\n")
   }
@@ -308,7 +308,7 @@ extension Localizer {
   /// (`withSystemCause`), as the desktop's `DaemonErrorMessage` draws every failure's sentence.
   func failureSentence(_ error: RequestError) -> String {
     switch error {
-    case .daemon(let error): withSystemCause(message(error), of: error)
+    case .daemon(let error): sentence(error)
     case .connectionLost: shared("connection.error.connectionClosed")
     case .notConnected: shared("connection.disconnected")
     }

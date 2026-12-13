@@ -64,6 +64,6 @@ struct ImportConnectorsReview: View {
 
   private func invalidReason(_ connector: ControlOutput.InspectedConnector) -> String {
     guard let error = connector.error else { return l.shared("configuration.import.connectors.status.invalid") }
-    return l.shared("configuration.import.connectors.status.invalidReason", l.message(error.daemonError))
+    return l.shared("configuration.import.connectors.status.invalidReason", l.sentence(error.daemonError))
   }
 }

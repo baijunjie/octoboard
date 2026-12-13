@@ -238,7 +238,7 @@ struct SessionMessageView: View {
     case .ended:
       noticeBox(l.app("conversation.ended"))
     case .failed(let error):
-      noticeBox(l.message(error))
+      noticeBox(l.sentence(error))
     default:
       EmptyView()
     }

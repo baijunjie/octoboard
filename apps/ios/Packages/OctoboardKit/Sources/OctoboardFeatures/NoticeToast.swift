@@ -9,7 +9,7 @@ enum NoticeToast {
   static func make(_ notice: DaemonError, session: String, store: DeviceStore, l: Localizer) -> Toast {
     Toast(
       kind: notice.code, title: store.sessions[session].map { location($0, store: store, l: l) },
-      message: l.message(notice), session: session)
+      message: l.sentence(notice), session: session)
   }
 
   /// Where `session` is, as the desktop titles a toast about it (`sessionLocationPhrase`): its project's name standing

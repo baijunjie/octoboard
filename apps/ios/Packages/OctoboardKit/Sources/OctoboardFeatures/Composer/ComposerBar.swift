@@ -183,10 +183,10 @@ struct ComposerBar: View {
               .foregroundStyle(.secondary)
             }
             if let refusal = composer.refusal {
-              notice(l.message(refusal)) { composer.clearRefusal() }
+              notice(l.sentence(refusal)) { composer.clearRefusal() }
             }
             ForEach(composer.shownNotices(hiding: hiddenNotices), id: \.code) { notice in
-              self.notice(l.message(notice)) { composer.dismiss(code: notice.code) }
+              self.notice(l.sentence(notice)) { composer.dismiss(code: notice.code) }
             }
           }
           .onGeometryChange(for: CGFloat.self) {
@@ -319,7 +319,7 @@ struct ComposerBar: View {
     }
     // A refused send stays in place above the field, and is said once as it appears.
     .onChange(of: composer.refusal) { _, refusal in
-      if let refusal { AccessibilityNotification.Announcement(l.message(refusal)).post() }
+      if let refusal { AccessibilityNotification.Announcement(l.sentence(refusal)).post() }
     }
   }
 

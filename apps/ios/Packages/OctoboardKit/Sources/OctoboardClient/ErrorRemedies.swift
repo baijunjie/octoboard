@@ -44,8 +44,10 @@ public enum LinkRemedy: Equatable, Sendable {
 }
 
 /// A request that a device's Settings be opened at Agent accounts: from outside that device's screen (the error
-/// alert's remedy button), which the device's screen takes up once and clears, or from a dialog's failure alert, which
-/// draws Settings over its dialog.
+/// alert's remedy button), which the device's screen takes up once and clears, opening Settings as its sheet in the
+/// place of whatever sheet is open (`replacing`); or from a dialog's failure alert, which draws Settings over its
+/// dialog, puts it in the place of a dialog with nothing left to try, or, within Settings, steers that Settings to
+/// Agent accounts, closing the sheet or page the alert stood over.
 public struct SettingsRequest: Equatable, Sendable {
   /// Whether the Add agent dialog is put in front.
   public var addAgent: Bool

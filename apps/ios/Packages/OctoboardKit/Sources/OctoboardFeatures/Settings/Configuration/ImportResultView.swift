@@ -464,7 +464,7 @@ struct ImportResultView: View {
           .foregroundStyle(.secondary)
       } else {
         // The desktop's alert for a failed write keeps the daemon's text behind its details.
-        Text(verbatim: l.shared("\(key).failed", l.message(error.daemonError))).font(.footnote)
+        Text(verbatim: l.shared("\(key).failed", l.sentence(error.daemonError))).font(.footnote)
         FailureDetails(l.unwordedText(error.daemonError))
       }
     } header: {
@@ -486,7 +486,7 @@ private struct ImportFailureReason: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
-      Text(verbatim: l.message(failure.daemonError)).font(.footnote).foregroundStyle(.red)
+      Text(verbatim: l.sentence(failure.daemonError)).font(.footnote).foregroundStyle(.red)
       FailureDetails(l.unwordedText(failure.daemonError))
     }
   }

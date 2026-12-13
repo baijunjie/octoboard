@@ -24,10 +24,17 @@
     }
 
     private static let held = Mutex(Held())
+    /// The screens `-demoAccounts` has opened, each once, so a screen shown again (Settings steered back to Agent
+    /// accounts) is not pushed over again.
+    private static let opened = Mutex(Set<String>())
 
-    /// Whether `-demoAccounts` asks for the screen `name` to be opened, which it does for the one it names and each
-    /// screen on the way to it: the agent, the account, then its connectors and MCP servers or a login.
+    /// Whether `-demoAccounts` asks for the screen `name` to be opened, which it does once for the one it names and
+    /// each screen on the way to it: the agent, the account, then its connectors and MCP servers or a login.
     static func opens(_ name: String) -> Bool {
+      asks(name) && opened.withLock { $0.insert(name).inserted }
+    }
+
+    private static func asks(_ name: String) -> Bool {
       switch UserDefaults.standard.string(forKey: "demoAccounts") {
       case "agent": name == "agent"
       case "account": ["agent", "account"].contains(name)
@@ -232,6 +239,10 @@
         connection.deliver(F.frame(["type": "settings_updated", "settings": settingsFields]))
       }
       switch request.body {
+      case .createAccount:
+        // `-demoRefuse <code>` refuses a new account with that code, for a failure within Settings and its remedy.
+        guard let code = UserDefaults.standard.string(forKey: "demoRefuse") else { return false }
+        connection.deliver(F.error(id: request.id, code: code, message: "Refused.", params: ["account": "Work"]))
       case .addAgent(let add): changed { $0.added.append(add.agent) }
       case .removeAgent(let remove): changed { $0.added.removeAll { $0 == remove.agent } }
       case .reorderAgents(let order): changed { $0.added = order.agents }

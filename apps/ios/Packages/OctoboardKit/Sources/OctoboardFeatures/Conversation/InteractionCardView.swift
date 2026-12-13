@@ -326,7 +326,7 @@ struct InteractionCardView: View {
       let detail = error.params["detail"].flatMap { $0.isEmpty ? nil : $0 }
       return (summary + separator + recovery, detail)
     case .daemon(let error):
-      return (l.message(error) + separator + recovery, l.unwordedText(error))
+      return (l.sentence(error) + separator + recovery, l.unwordedText(error))
     case .connectionLost:
       return (l.shared("connection.error.connectionClosed") + separator + recovery, nil)
     case .notConnected:
