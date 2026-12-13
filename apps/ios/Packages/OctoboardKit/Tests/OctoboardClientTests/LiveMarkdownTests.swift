@@ -805,14 +805,12 @@ private func shiftTabbed(_ input: String) -> String? {
   }
 }
 
-/// The desktop's parsing rules (`@lezer/markdown`): the block rules `MarkdownTree` ports, which decide what a line is,
-/// and the inline rules `LiveMarkdown` follows, each through the rendering and the keys, with the desktop's results on
-/// the same texts as expectations. `¦` marks the caret.
+/// The desktop's parsing rules (`@lezer/markdown`) through the keys: Return and Backspace where the block rules
+/// `MarkdownTree` ports decide what a line is, with the desktop's results on the same texts as expectations. `¦` marks
+/// the caret. What the rules make of a text's rendering is held by the desktop's case table (`MarkdownDesktopCaseTests`).
 @Suite struct MarkdownDesktopRuleTests {
   struct Case: Sendable, CustomTestStringConvertible {
     enum Check: Sendable {
-      /// The rendering without focus: the marks hidden (in the text's order), spans drawn and styles not drawn.
-      case render(hidden: [String], drawn: [LiveMarkdown.Span] = [], notDrawn: [LiveMarkdown.Style] = [])
       /// Return at the caret: the text after it, nil where the key does what it does.
       case newLine(String?)
       /// Backspace at the caret, likewise.
@@ -827,296 +825,23 @@ private func shiftTabbed(_ input: String) -> String? {
   }
 
   static let cases: [Case] = [
-    // " \t" reaches column 4, so the line is code: nothing in it is styled. A tab counted as one column would leave
-    // it a paragraph, its strong text drawn.
-    Case(
-      rule: "a tab goes to the next multiple of four", input: " \t**a**",
-      check: .render(hidden: [], notDrawn: [.strong])),
     Case(rule: "a tab goes to the next multiple of four", input: "\t- **a**¦", check: .newLine(nil)),
-    Case(rule: "indented code holds no marks", input: "    - a", check: .render(hidden: [], notDrawn: [.listMark])),
     Case(rule: "indented code holds no marks", input: "    - a¦", check: .newLine(nil)),
     Case(rule: "indented code holds no marks", input: "    > ¦b", check: .backspace(nil)),
-    // The fence's line keeps its line break where the desktop hides it with the fence ("In the iOS app").
-    Case(
-      rule: "a fence ends a lazy paragraph", input: "> a\n```\n**x**",
-      check: .render(hidden: ["> ", "```"], drawn: [.init(range(4, 9), .codeBlock)], notDrawn: [.strong])),
-    Case(
-      rule: "an ATX heading ends a lazy paragraph", input: "> a\n# **h**",
-      check: .render(hidden: ["> ", "# ", "**", "**"], drawn: [.init(range(4, 7), .heading(1))])),
-    Case(
-      rule: "a number other than 1 cannot interrupt a paragraph", input: "a\n2. **b**",
-      check: .render(hidden: ["**", "**"], notDrawn: [.listMark])),
     Case(rule: "a number other than 1 cannot interrupt a paragraph", input: "a\n2. **b**¦", check: .newLine(nil)),
     Case(
       rule: "a number other than 1 cannot interrupt a paragraph", input: "a\n1. **b**¦",
       check: .newLine("a\n1. **b**\n2. ¦")),
-    // The rule is greyed where the desktop hides its dashes ("In the iOS app").
-    Case(
-      rule: "a setext underline beats a rule only at full depth", input: "> a\n---",
-      check: .render(hidden: ["> "], drawn: [.init(range(4, 3), .rule)], notDrawn: [.heading(2)])),
-    // The underline's line keeps its line break where the desktop hides it with the underline ("In the iOS app").
-    Case(
-      rule: "a setext underline beats a rule only at full depth", input: "> a\n> ---",
-      check: .render(hidden: ["> ", "> ", "> ---"], drawn: [.init(range(2, 1), .heading(2))], notDrawn: [.rule])),
-    Case(
-      rule: "a setext underline beats a rule only at full depth", input: "> a\n===",
-      check: .render(hidden: ["> "], notDrawn: [.heading(1)])),
-    Case(
-      rule: "the quote marks of blank lines after indented code at the end are the quote's", input: ">     code\n> ",
-      check: .render(hidden: ["> ", "> "], drawn: [.init(range(11, 2), .quote(depth: 1))])),
     Case(
       rule: "the quote marks of blank lines after indented code at the end are the quote's", input: ">     code\n> ¦",
       check: .backspace(">     code\n¦")),
     Case(
       rule: "the quote marks of blank lines after indented code at the end are the quote's", input: ">     code\n> ¦",
       check: .newLine(">     code\n>\n> ¦")),
-    // A table's first line with its delimiter row under it is a table, not a task item's text: no box.
-    Case(
-      rule: "a table is a leaf of its own", input: "- [ ] a | b\n  --|--",
-      check: .render(hidden: [], drawn: [.init(range(0, 1), .listMark)], notDrawn: [.task(done: false)])),
-    Case(
-      rule: "a table is a leaf of its own", input: "- [ ] a | b\n  -|",
-      check: .render(hidden: [], drawn: [.init(range(2, 3), .task(done: false))])),
-    // Each cell is read on its own, so no element spans a pipe, even inside backticks.
-    Case(
-      rule: "a table's cells are styled one by one", input: "a | *b*\n--|--\n*c | d* | `e|f`",
-      check: .render(hidden: ["*", "*"], drawn: [.init(range(4, 3), .emphasis)], notDrawn: [.code])),
-    // A pipe escaped is the cell's text, so the code span around it holds.
-    Case(
-      rule: "a table's cells are styled one by one", input: "`a \\| b` | c\n--|--",
-      check: .render(hidden: ["`", "`"], drawn: [.init(range(0, 8), .code)])),
     // An escaped pipe does not split the row: two cells, as many as the delimiter row's, make it a table, which ends
     // the quote; split there, its three would leave it the quote's lazy line.
     Case(
-      rule: "a table's cells are styled one by one", input: "> a\n`a \\| b` | c¦\n--|--", check: .newLine(nil)),
-    // An escaped delimiter is text, inside an element as well as outside one, and an element holds the escapes and
-    // code spans inside it.
-    Case(
-      rule: "an escaped delimiter is text", input: "*a \\* b*",
-      check: .render(hidden: ["*", "\\", "*"], drawn: [.init(range(0, 8), .emphasis)])),
-    Case(
-      rule: "an escaped delimiter is text", input: "~~a \\~~ b~~",
-      check: .render(hidden: ["~~", "\\", "~~"], drawn: [.init(range(0, 11), .strike)])),
-    Case(
-      rule: "an escaped delimiter is text", input: "*a \\\\* b*",
-      check: .render(hidden: ["*", "\\", "*"], drawn: [.init(range(0, 6), .emphasis)])),
-    Case(rule: "an escaped delimiter is text", input: "\\*a*", check: .render(hidden: ["\\"], notDrawn: [.emphasis])),
-    Case(
-      rule: "an escaped delimiter is text", input: "*a `b` c*",
-      check: .render(
-        hidden: ["*", "`", "`", "*"], drawn: [.init(range(0, 9), .emphasis), .init(range(3, 3), .code)])),
-    // Next to punctuation, a delimiter opens or closes only with whitespace or punctuation on its other side.
-    Case(rule: "a delimiter must be flanking", input: "a*\"b\"*c", check: .render(hidden: [], notDrawn: [.emphasis])),
-    Case(
-      rule: "a delimiter must be flanking", input: "*\"a\"*",
-      check: .render(hidden: ["*", "*"], drawn: [.init(range(0, 5), .emphasis)])),
-    Case(rule: "a delimiter must be flanking", input: "a**\"b\"**", check: .render(hidden: [], notDrawn: [.strong])),
-    Case(rule: "a delimiter must be flanking", input: "x__a__", check: .render(hidden: [], notDrawn: [.strong])),
-    // Inline elements as the desktop's parser reads them, its results for each (`MarkdownInline`).
-    Case(
-      rule: "emphasis nests in emphasis", input: "*a **b** c*",
-      check: .render(
-        hidden: ["*", "**", "**", "*"], drawn: [.init(range(0, 11), .emphasis), .init(range(3, 5), .strong)],
-        notDrawn: [.strike, .code, .link])),
-    Case(
-      rule: "emphasis nests in emphasis", input: "**a **b** c**",
-      check: .render(
-        hidden: ["**", "**", "**", "**"], drawn: [.init(range(0, 13), .strong), .init(range(4, 5), .strong)],
-        notDrawn: [.emphasis, .strike, .code, .link])),
-    Case(
-      rule: "emphasis nests in emphasis", input: "_a __b__ c_",
-      check: .render(
-        hidden: ["_", "__", "__", "_"], drawn: [.init(range(0, 11), .emphasis), .init(range(3, 5), .strong)],
-        notDrawn: [.strike, .code, .link])),
-    Case(
-      rule: "emphasis inside a word", input: "a*b*c",
-      check: .render(
-        hidden: ["*", "*"], drawn: [.init(range(1, 3), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
-    Case(
-      rule: "emphasis inside a word", input: "a_b_c",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "emphasis inside a word", input: "a__b__",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "runs of delimiters", input: "***a***",
-      check: .render(
-        hidden: ["*", "**", "**", "*"], drawn: [.init(range(0, 7), .emphasis), .init(range(1, 5), .strong)],
-        notDrawn: [.strike, .code, .link])),
-    Case(
-      rule: "runs of delimiters", input: "**a*",
-      check: .render(
-        hidden: ["*", "*"], drawn: [.init(range(1, 3), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
-    Case(
-      rule: "runs of delimiters", input: "*a**",
-      check: .render(
-        hidden: ["*", "*"], drawn: [.init(range(0, 3), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
-    Case(
-      rule: "runs of delimiters", input: "***a**",
-      check: .render(
-        hidden: ["**", "**"], drawn: [.init(range(1, 5), .strong)], notDrawn: [.emphasis, .strike, .code, .link])),
-    Case(
-      rule: "runs of delimiters", input: "*a**b*",
-      check: .render(
-        hidden: ["*", "*"], drawn: [.init(range(0, 6), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
-    Case(
-      rule: "runs of delimiters", input: "a***b***c",
-      check: .render(
-        hidden: ["*", "**", "**", "*"], drawn: [.init(range(1, 7), .emphasis), .init(range(2, 5), .strong)],
-        notDrawn: [.strike, .code, .link])),
-    Case(
-      rule: "runs of delimiters", input: "a *******b",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "a delimiter must be flanking", input: "*„a„*",
-      check: .render(
-        hidden: ["*", "*"], drawn: [.init(range(0, 5), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
-    Case(
-      rule: "a delimiter must be flanking", input: "😀*a*",
-      check: .render(
-        hidden: ["*", "*"], drawn: [.init(range(2, 3), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
-    Case(
-      rule: "a delimiter must be flanking", input: "* a*",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "a delimiter must be flanking", input: "a*„b„*c",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "a delimiter must be flanking", input: "a*😀*b",
-      check: .render(
-        hidden: ["*", "*"], drawn: [.init(range(1, 4), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
-    Case(
-      rule: "emphasis reads across lines", input: "*a\nb*",
-      check: .render(
-        hidden: ["*", "*"], drawn: [.init(range(0, 5), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
-    Case(
-      rule: "emphasis reads across lines", input: "> *a\n> b*",
-      check: .render(
-        hidden: ["> ", "*", "> ", "*"], drawn: [.init(range(2, 7), .emphasis)],
-        notDrawn: [.strong, .strike, .code, .link])),
-    Case(
-      rule: "emphasis reads across lines", input: "- *a\n  b*",
-      check: .render(
-        hidden: ["*", "*"], drawn: [.init(range(2, 7), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
-    Case(
-      rule: "emphasis reads across lines", input: "> *a\n>*",
-      check: .render(hidden: ["> ", ">"], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "an escape comes before code", input: "\\`a`",
-      check: .render(hidden: ["\\"], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "an escape comes before code", input: "`a\\`b`",
-      check: .render(
-        hidden: ["`", "`"], drawn: [.init(range(0, 4), .code)], notDrawn: [.emphasis, .strong, .strike, .link])),
-    Case(
-      rule: "a code span takes a run of the same length", input: "``a`b``",
-      check: .render(
-        hidden: ["``", "``"], drawn: [.init(range(0, 7), .code)], notDrawn: [.emphasis, .strong, .strike, .link])),
-    Case(
-      rule: "a code span takes a run of the same length", input: "```a``",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "a code span takes a run of the same length", input: "`a``",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "an element stays within a link's text", input: "*a [b* c](d)",
-      check: .render(
-        hidden: ["[", "](d)"], drawn: [.init(range(3, 9), .link), .init(range(10, 1), .link)],
-        notDrawn: [.emphasis, .strong, .strike, .code])),
-    Case(
-      rule: "an element stays within a link's text", input: "[a *b](c) d*",
-      check: .render(
-        hidden: ["[", "](c)"], drawn: [.init(range(0, 9), .link), .init(range(7, 1), .link)],
-        notDrawn: [.emphasis, .strong, .strike, .code])),
-    Case(
-      rule: "a link reads as on the desktop", input: "[a](b \"t\")",
-      check: .render(
-        hidden: ["[", "](b \"t\")"], drawn: [.init(range(0, 10), .link), .init(range(4, 1), .link)],
-        notDrawn: [.emphasis, .strong, .strike, .code])),
-    Case(
-      rule: "a link reads as on the desktop", input: "[a][b]",
-      check: .render(
-        hidden: ["[", "][b]"], drawn: [.init(range(0, 6), .link)], notDrawn: [.emphasis, .strong, .strike, .code])),
-    Case(
-      rule: "a link reads as on the desktop", input: "[a]",
-      check: .render(
-        hidden: ["[", "]"], drawn: [.init(range(0, 3), .link)], notDrawn: [.emphasis, .strong, .strike, .code])),
-    Case(
-      rule: "a link reads as on the desktop", input: "[]",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "a link reads as on the desktop", input: "[a [b](c)](d)",
-      check: .render(
-        hidden: ["[", "](c)"], drawn: [.init(range(3, 6), .link), .init(range(7, 1), .link)],
-        notDrawn: [.emphasis, .strong, .strike, .code])),
-    Case(
-      rule: "a link reads as on the desktop", input: "![a](b)",
-      check: .render(
-        hidden: [], drawn: [.init(range(0, 7), .link), .init(range(5, 1), .link)],
-        notDrawn: [.emphasis, .strong, .strike, .code])),
-    Case(
-      rule: "a link reads as on the desktop", input: "<http://a.b>",
-      check: .render(
-        hidden: ["<", ">"], drawn: [.init(range(0, 12), .link), .init(range(1, 10), .link)],
-        notDrawn: [.emphasis, .strong, .strike, .code])),
-    Case(
-      rule: "a link reads as on the desktop", input: "see http://x.y/z.",
-      check: .render(hidden: [], drawn: [.init(range(4, 12), .link)], notDrawn: [.emphasis, .strong, .strike, .code])),
-    Case(
-      rule: "a link reads as on the desktop", input: "www.a.b)",
-      check: .render(hidden: [], drawn: [.init(range(0, 7), .link)], notDrawn: [.emphasis, .strong, .strike, .code])),
-    Case(
-      rule: "a link reads as on the desktop", input: "mail a@b.co",
-      check: .render(hidden: [], drawn: [.init(range(5, 6), .link)], notDrawn: [.emphasis, .strong, .strike, .code])),
-    Case(
-      rule: "a link reads as on the desktop", input: "[a www.b.c](d)",
-      check: .render(
-        hidden: ["[", "](d)"],
-        drawn: [.init(range(0, 14), .link), .init(range(3, 7), .link), .init(range(12, 1), .link)],
-        notDrawn: [.emphasis, .strong, .strike, .code])),
-    Case(
-      rule: "strikethrough takes two tildes", input: "~~a~~",
-      check: .render(
-        hidden: ["~~", "~~"], drawn: [.init(range(0, 5), .strike)], notDrawn: [.emphasis, .strong, .code, .link])),
-    Case(
-      rule: "strikethrough takes two tildes", input: "a ~~~b~~~ c",
-      check: .render(
-        hidden: ["~~", "~~"], drawn: [.init(range(3, 6), .strike)], notDrawn: [.emphasis, .strong, .code, .link])),
-    Case(
-      rule: "strikethrough takes two tildes", input: "a~~b~~c",
-      check: .render(
-        hidden: ["~~", "~~"], drawn: [.init(range(1, 5), .strike)], notDrawn: [.emphasis, .strong, .code, .link])),
-    Case(
-      rule: "subscript, superscript and emoji show as typed", input: "~a~ ^b^ :c:",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "subscript, superscript and emoji show as typed", input: "*~a~*",
-      check: .render(
-        hidden: ["*", "*"], drawn: [.init(range(0, 5), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
-    Case(
-      rule: "HTML and entities are text", input: "<b>*a*</b> &amp;*c*",
-      check: .render(
-        hidden: ["*", "*", "*", "*"], drawn: [.init(range(3, 3), .emphasis), .init(range(16, 3), .emphasis)],
-        notDrawn: [.strong, .strike, .code, .link])),
-    Case(
-      rule: "a hard break is text", input: "*a  \nb*",
-      check: .render(
-        hidden: ["*", "*"], drawn: [.init(range(0, 7), .emphasis)], notDrawn: [.strong, .strike, .code, .link])),
-    Case(
-      rule: "subscript, superscript and emoji show as typed", input: "^*a^ b*",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "subscript, superscript and emoji show as typed", input: "~*a~ b*",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "subscript, superscript and emoji show as typed", input: "_x :a_: y",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "HTML and entities are text", input: "_a &b_; c",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
-    Case(
-      rule: "HTML and entities are text", input: "_a <b c_=1>",
-      check: .render(hidden: [], notDrawn: [.emphasis, .strong, .strike, .code, .link])),
+      rule: "an escaped pipe does not split a table's row", input: "> a\n`a \\| b` | c¦\n--|--", check: .newLine(nil)),
     Case(rule: "a table's first row ends a paragraph", input: "- a\nb | c¦\n--|--", check: .newLine(nil)),
     Case(rule: "a table's first row ends a paragraph", input: "> a\nb | c¦\n--|--", check: .newLine(nil)),
     Case(
@@ -1129,13 +854,6 @@ private func shiftTabbed(_ input: String) -> String? {
   @Test(arguments: cases)
   func aTextIsReadAsOnTheDesktop(_ example: Case) {
     switch example.check {
-    case .render(let hidden, let drawn, let notDrawn):
-      let rendering = LiveMarkdown.render(example.input, selection: nil)
-      #expect(
-        texts(rendering.hidden.sorted { ($0.location, $0.length) < ($1.location, $1.length) }, in: example.input)
-          == hidden)
-      for span in drawn { #expect(rendering.spans.contains(span)) }
-      for style in notDrawn { #expect(!rendering.spans.contains { $0.style == style }) }
     case .newLine(let result):
       #expect(typed({ MarkdownLists.newLine(in: $0, caret: $1.location) }, example.input, caret: "¦") == result)
     case .backspace(let result):

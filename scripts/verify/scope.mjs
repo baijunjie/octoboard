@@ -159,6 +159,10 @@ export const IOS_STATUS_GLYPHS = "packages/ui/src/components/status/StatusIcon.t
 // The desktop's session status order and shown statuses, which a test of the iOS app's scripts runs the app's case
 // table through (`session-order.test.mjs`).
 export const IOS_SESSION_ORDER = ["packages/ui/src/sessions/order.ts", "packages/ui/src/sessions/sessionStatus.ts"];
+// The desktop composer's live Markdown, which the iOS app's generator runs, with `@lezer/markdown` as it configures it,
+// into the case table of the app's Markdown ports (`markdown-cases.mjs`), and a test of its scripts holds that table to
+// (`markdown-cases.test.mjs`). A new version of the parser changes the lock file, which selects the app's scripts too.
+export const IOS_LIVE_MARKDOWN = "packages/ui/src/composer/editor/liveMarkdown.ts";
 // The iOS app's generator (`apps/ios/scripts/generate.mjs`) loads the UI's catalogs, with what they import (the providers'
 // modules, the application configuration's reader and the platform words), and the providers' marks, and resolves
 // HeroUI's theme, whose accent the app takes, through the UI's manifest. Its copies of the viewer's code palettes, diff
@@ -189,6 +193,7 @@ export const IOS_READS_UI = [...new Set([
   ...uiImportClosure(root, [IOS_SETTINGS_SEARCH]),
   ...uiImportClosure(root, [IOS_STATUS_GLYPHS]),
   ...uiImportClosure(root, IOS_SESSION_ORDER),
+  ...uiImportClosure(root, [IOS_LIVE_MARKDOWN]),
   "packages/ui/src/style.css",
   "packages/ui/src/components/status/statusGlyphs.css",
   "packages/ui/src/primitives/Spinner.css",
@@ -287,7 +292,7 @@ export const RULES = [
   { match: VERIFY_READS_UI, consumers: ["verify", "ui"], why: "a verify test reads it" },
   { match: VERIFY_READS_IOS, consumers: ["verify", "ios"], why: "a verify test imports it" },
   { match: VERIFY_READS_DOCS, consumers: ["verify"], why: "the registered writes check reads the section each registered exception names in it" },
-  { match: IOS_READS_UI, consumers: ["verify", "ui", "ios"], why: "the iOS app's String Catalog of shared strings, its daemon codes' records, its agent marks, its accent colour and its session status glyphs are generated from them, its copies of the viewer's code palettes are held to them, its settings search index is checked against the desktop's, which a test of its scripts runs with every module it imports, and its session order's case table is run through the desktop's order" },
+  { match: IOS_READS_UI, consumers: ["verify", "ui", "ios"], why: "the iOS app's String Catalog of shared strings, its daemon codes' records, its agent marks, its accent colour and its session status glyphs are generated from them, its copies of the viewer's code palettes are held to them, its settings search index is checked against the desktop's, which a test of its scripts runs with every module it imports, its session order's case table is run through the desktop's order, and its Markdown ports' case table through the desktop composer's live Markdown" },
   { match: IOS_IMPORTS_DESKTOP, consumers: ["verify", "desktop", "ios"], why: "the iOS app's generators import its language-tag mapping and its release version order, and a test of its scripts holds the app's copy of the mapping to it" },
   { match: IOS_READS_DAEMON, consumers: ["verify", "daemon", "ios"], why: "the daemon's checks and a Swift test of the iOS app run the same case table" },
   { match: IOS_READS_NATIVE, consumers: ["verify", "native", "ios"], why: "the iOS app's project takes the desktop application's icon, and a test of the app holds its authorized-keys commands to the desktop application's" },

@@ -83,7 +83,7 @@ final class MarkdownInline {
     position >= end || position < offset ? -1 : Int(text[position - offset])
   }
 
-  /// The unit before `position` and after it, nil where the text ends (`slice` giving "").
+  /// The unit at `position`, nil outside the text, where the desktop's parser reads `""` (its `slice`).
   private func unit(_ position: Int) -> UInt16? {
     position < offset || position >= end ? nil : text[position - offset]
   }
@@ -192,16 +192,21 @@ final class MarkdownInline {
     return nil
   }
 
+  /// JavaScript's `\s` as a class's members, which the expressions below spell out where the desktop's use `\s`: ICU's
+  /// differs (it takes U+0085 and leaves out U+FEFF). Its `\w` and `/i` are spelled out too, as ASCII: ICU's would take
+  /// letters such as `ſ` and the Kelvin sign. (`[\s\S]`, any character, is the same in both.)
+  private static let space = #"\t\n\u000B\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF"#
   private static let autolinkInBrackets = NSRegularExpression.fixed(
-    #"(?:[a-z][-A-Za-z0-9_+.]+:[^\s>]+|[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*)>"#,
-    options: .caseInsensitive)
+    #"(?:[a-zA-Z][-A-Za-z0-9_+.]+:[^\#(space)>]+|[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*)>"#
+  )
   private static let htmlComment = NSRegularExpression.fixed(#"!--(?:-?>|[\s\S]*?-->)"#)
   private static let processing = NSRegularExpression.fixed(#"\?[\s\S]*?\?>"#)
   private static let tag = NSRegularExpression.fixed(
-    #"(?:![A-Z][\s\S]*?>|!\[CDATA\[[\s\S]*?\]\]>|/[a-zA-Z][A-Za-z0-9_-]*\s*>|[a-zA-Z][A-Za-z0-9_-]*(\s+[a-zA-Z:_][A-Za-z0-9_\-.:]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*/?>)"#
+    #"(?:![A-Z][\s\S]*?>|!\[CDATA\[[\s\S]*?\]\]>|/[a-zA-Z][A-Za-z0-9_-]*[\#(space)]*>|[a-zA-Z][A-Za-z0-9_-]*([\#(space)]+[a-zA-Z:_][A-Za-z0-9_\-.:]*(?:[\#(space)]*=[\#(space)]*(?:[^\#(space)"'=<>`]+|'[^']*'|"[^"]*"))?)*[\#(space)]*/?>)"#
   )
 
-  /// The length of `expression`'s match starting right at `position`.
+  /// `expression`'s match starting right at `position` and running at most to the text's end, its range counted from
+  /// the text's start.
   private func match(_ expression: NSRegularExpression, at position: Int) -> NSTextCheckingResult? {
     let from = position - offset
     guard from <= text.count else { return nil }
@@ -223,15 +228,36 @@ final class MarkdownInline {
             Element(kind: .linkMark, from: start + length, to: start + 1 + length),
           ]))
     }
-    if let comment = match(Self.htmlComment, at: start + 1) {
-      return append(Element(kind: .comment, from: start, to: start + 1 + comment.range.length))
+    // Each of the rest ends with a closer: an expression is run only where its closer comes later in the text, so an
+    // unclosed `<!--`, `<?` or `<![CDATA[` does not read on to the text's end each time it is met.
+    guard closers.greater > start else { return nil }
+    if char(start + 1) == 33 && char(start + 2) == 45 && char(start + 3) == 45 {
+      let shortClose = char(start + 4) == 62 || (char(start + 4) == 45 && char(start + 5) == 62)
+      if shortClose || closers.comment > start + 3, let comment = match(Self.htmlComment, at: start + 1) {
+        return append(Element(kind: .comment, from: start, to: start + 1 + comment.range.length))
+      }
     }
-    if let instruction = match(Self.processing, at: start + 1) {
+    if char(start + 1) == 63, closers.instruction > start + 1, let instruction = match(Self.processing, at: start + 1) {
       return append(Element(kind: .processingInstruction, from: start, to: start + 1 + instruction.range.length))
     }
+    if char(start + 1) == 33 && char(start + 2) == 91 && closers.cdata < start { return nil }
     guard let tag = match(Self.tag, at: start + 1) else { return nil }
     return append(Element(kind: .htmlTag, from: start, to: start + 1 + tag.range.length))
   }
+
+  /// Where the last `>`, `-->`, `?>` and `]]>` of the text start, -1 where there is none: read once, when an HTML
+  /// element is first looked for.
+  private lazy var closers: (greater: Int, comment: Int, instruction: Int, cdata: Int) = {
+    func last(_ sequence: [UInt16]) -> Int {
+      guard text.count >= sequence.count else { return -1 }
+      for index in stride(from: text.count - sequence.count, through: 0, by: -1)
+      where text[index] == sequence[0] && text[index..<index + sequence.count].elementsEqual(sequence) {
+        return index + offset
+      }
+      return -1
+    }
+    return (last([62]), last([45, 45, 62]), last([63, 62]), last([93, 93, 62]))
+  }()
 
   private func emphasis(_ next: Int, _ start: Int) -> Int? {
     guard next == 95 || next == 42 else { return nil }
@@ -448,7 +474,7 @@ final class MarkdownInline {
   private static let bareLinkStart = NSRegularExpression.fixed(
     #"(www\.)|(https?://)|([A-Za-z0-9_.+-]{1,100}@)|(mailto:|xmpp:)"#)
   private static let bareURL = NSRegularExpression.fixed(
-    #"[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+(:[0-9]+)?(/[^\s<]*)?"#)
+    #"[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+(:[0-9]+)?(/[^\#(space)<]*)?"#)
   private static let lastTwoDomainWords = NSRegularExpression.fixed(#"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+($|[/:])"#)
   private static let trailingEntity = NSRegularExpression.fixed(#"&(?:#[0-9]+|#x[a-f0-9]+|[A-Za-z0-9_]+);$"#)
   private static let email = NSRegularExpression.fixed(#"[A-Za-z0-9_.+-]+@[A-Za-z0-9_-]+(\.[A-Za-z0-9_.-]+)+"#)

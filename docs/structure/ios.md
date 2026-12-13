@@ -344,7 +344,7 @@ description (nothing where the bundle has none), with the window's motion, still
 | `Packages/OctoboardKit/` | The local Swift package with the app's code outside the app target, one library per responsibility: `OctoboardProtocol` (the wire types), `OctoboardTransport` (the SSH transport and the connections over it), `OctoboardClient` (the client state of each device) and `OctoboardFeatures` (the screens) |
 | `protocol-baseline/` | The protocol baseline the generator holds the wire types to: the output schemas and `release.json` of the first release of the current protocol generation, and under `later/<version>/` those of each later release of it (see "Wire types") |
 | `Localization/shared-keys.json` | The UI catalog keys the app takes, besides the providers' labels |
-| `scripts/` | `generate.mjs`, `protocol-bindings.mjs`, `shared-strings.mjs`, `variant-rules.mjs` (a daemon code's variant rule as data), `brand-assets.mjs`, `code-theme.mjs`, `xcode.mjs` (build, test and UI test), `swift-format.mjs` (the Swift lint), `toolchain.mjs`, with their Node tests beside them, and `settings-search-index.json` with its parity test, `status-glyphs.mjs` (the session status glyphs, see "Brand") and the tests that hold the app's copies to the desktop's sources (`session-order.test.mjs` with the case table `session-order-cases.json`, `apple-localization.test.mjs`, `language-names.test.mjs`) |
+| `scripts/` | `generate.mjs`, `protocol-bindings.mjs`, `shared-strings.mjs`, `variant-rules.mjs` (a daemon code's variant rule as data), `brand-assets.mjs`, `code-theme.mjs`, `xcode.mjs` (build, test and UI test), `swift-format.mjs` (the Swift lint), `toolchain.mjs`, with their Node tests beside them, and `settings-search-index.json` with its parity test, `status-glyphs.mjs` (the session status glyphs, see "Brand") and the tests that hold the app's copies to the desktop's sources (`session-order.test.mjs` with the case table `session-order-cases.json`, `markdown-cases.test.mjs` with the case table `markdown-cases.json` its generator `markdown-cases.mjs` writes, `apple-localization.test.mjs`, `language-names.test.mjs`) |
 | `.swift-format` | The swift-format configuration, used by the pre-commit formatter and the Swift lint |
 | `Generated/`, `Octoboard.xcodeproj`, `project.local.yml`, `build/` | Generated or local, gitignored |
 
@@ -601,38 +601,44 @@ Code keeps "conversation" for the feed and what follows it, "message view" for t
   (`MarkdownTree+Parser.swift`) ports the block rules of `@lezer/markdown` as the desktop's editor configures it:
   quotes, bullet and ordered lists and their items, paragraphs (lazy continuation lines included), indented and fenced
   code, ATX and setext headings, rules, GFM tables (as a block, not their rows and cells) and task items, with their
-  quote, list and heading marks, each node at the offsets and with the parent and children the desktop's tree gives
-  it, so an item starting another item's text (`- - a`, `- > - a`) and the interruption rules (an empty item, or a
-  numbered one not starting at 1, cannot interrupt a paragraph; a table's first row ends one) come out as on the
-  desktop. HTML blocks and link reference definitions are not parsed. A leaf block's inline elements are read by
-  `MarkdownInline` (`MarkdownInline.swift`), a port of `@lezer/markdown`'s inline parser with the extensions the
-  desktop enables (GFM strikethrough and bare links, subscript, superscript, emoji): its parsers in the desktop's order
-  and its delimiter matching (`resolveMarkers`), over the leaf's whole text with the quote marks on its later lines read
-  as spaces, as that parser scrubs them, and over each table cell on its own.
-  `MarkdownListDocument.swift` reads from the tree what CodeMirror's commands read (the quotes and items around a
-  position, an item's number, a list's looseness), positions resolved in the tree as CodeMirror's `resolveInner`
-  resolves them, and `LiveMarkdown` goes through the tree's nodes as the desktop's `render` does. The desktop's results
-  on the same
-  texts are what their tests expect. The rendering hides a line's leading marks (quote marks, a heading's opening
-  `#`s, a nested item's typed spaces, its depth (the lists it is in) drawn instead as a step of about 20pt at the
-  default body size, scaled with the font) and draws its list mark whatever the selection, the other marks only away
-  from it; it also gives each line's
-  leading marks (`Rendering.leadingMarks`), out of which the editor keeps the caret after every selection change
-  (`LiveMarkdown.caretOutsideLeadingMarks`): a caret stepped back one unit from the start of a line's text goes on to
-  the end of the line before, so an arrow, VoiceOver or the keyboard's trackpad passes the marks, and one put there
-  otherwise (a tap, Home, a braille display's routing) goes to the text. The styling of the text storage lives in
-  `ComposerEditor+Styling.swift`. The editor makes every change of its own
-  (a list edit, a chip placed, a pick merged in by its common prefix and suffix (`EditorUnit.common`, in
-  `OctoboardClient`), a cut, a paste, plain or of chips) one undoable
-  step it registers itself, so the system's typing undo stays in order; text the composer appends goes in unregistered,
-  past every step, a caret at the end of the text moving to the new end (`EditorUnit.selection`), and `SessionComposer.histories` changing (a send, a save, an edit begun or ended, an attachment
-  dropped for good) writes the text afresh and clears the history. The composer places an attachment's chip through the
-  editor's `placer` (at the caret), or at the end of the draft where no editor shows or a message is on its way. A
-  message goes as segments in the draft's order (`ComposerDraft.segments`), an attachment whose chip was deleted, or
-  still on its way, left out; a copy writes each chip as what it sends (`ComposerDraft.expanded`) and, beside it under
-  its own type, a `ComposerClip` of the chips, which `SessionComposer.adopt` takes back in the composer of a session on the
-  same host of the same device (`ComposerClip`'s device and `Session.hostId`, as the desktop's `clipboardOrigin`),
-  each file by the route that session gives it.
+  quote, list and heading marks, each node at the offsets and with the parent and children the desktop's tree gives it,
+  so an item starting another item's text (`- - a`, `- > - a`) and the interruption rules (an empty item, or a numbered
+  one not starting at 1, cannot interrupt a paragraph; a table's first row ends one) come out as on the desktop. HTML
+  blocks and link reference definitions are not parsed. A leaf block's inline elements are read by `MarkdownInline`
+  (`MarkdownInline.swift`), a port of `@lezer/markdown`'s inline parser with the extensions the desktop enables (GFM
+  strikethrough and bare links, subscript, superscript, emoji): its parsers in the desktop's order and its delimiter
+  matching (`resolveMarkers`), over the leaf's whole text with the quote marks on its later lines read as spaces, as
+  that parser scrubs them, and over each table cell on its own. `MarkdownListDocument.swift` reads from the tree what
+  CodeMirror's commands read (the quotes and items around a position, an item's number, a list's looseness), positions
+  resolved in the tree as CodeMirror's `resolveInner` resolves them, and `LiveMarkdown` goes through the tree's nodes as
+  the desktop's `render` does. The desktop's results are what their tests expect: the rendering's, for each text of a
+  case table (`apps/ios/scripts/markdown-cases.json`), which `markdown-cases.mjs` generates by running the desktop
+  composer's `liveMarkdown.ts` with its `@lezer/markdown` in Node: per case the block nodes the app's tree models, the
+  hidden marks and the styles, unfocused, and the app's own result with the reason where it differs on purpose.
+  `markdown-cases.test.mjs` holds the committed table to a fresh run and `MarkdownDesktopCaseTests` runs the ports
+  against it; `IOS_LIVE_MARKDOWN` in `scripts/verify/scope.mjs` selects the iOS checks for a change to that module or
+  what it imports, and a new parser version changes the lock file, which selects them too. After adding a case (a `rule`
+  and an `input`) or a change on the desktop, regenerate it with `pnpm --filter @octoboard/ios generate:markdown-cases`.
+  The keys' results, Return and Backspace, are typed into `MarkdownDesktopRuleTests`. The rendering hides a line's
+  leading marks (quote marks, a heading's opening `#`s, a nested item's typed spaces, its depth (the lists it is in)
+  drawn instead as a step of about 20pt at the default body size, scaled with the font) and draws its list mark whatever
+  the selection, the other marks only away from it; it also gives each line's leading marks (`Rendering.leadingMarks`),
+  out of which the editor keeps the caret after every selection change (`LiveMarkdown.caretOutsideLeadingMarks`): a
+  caret stepped back one unit from the start of a line's text goes on to the end of the line before, so an arrow,
+  VoiceOver or the keyboard's trackpad passes the marks, and one put there otherwise (a tap, Home, a braille display's
+  routing) goes to the text. The styling of the text storage lives in `ComposerEditor+Styling.swift`. The editor makes
+  every change of its own (a list edit, a chip placed, a pick merged in by its common prefix and suffix
+  (`EditorUnit.common`, in `OctoboardClient`), a cut, a paste, plain or of chips) one undoable step it registers itself,
+  so the system's typing undo stays in order; text the composer appends goes in unregistered, past every step, a caret
+  at the end of the text moving to the new end (`EditorUnit.selection`), and `SessionComposer.histories` changing (a
+  send, a save, an edit begun or ended, an attachment dropped for good) writes the text afresh and clears the history.
+  The composer places an attachment's chip through the editor's `placer` (at the caret), or at the end of the draft
+  where no editor shows or a message is on its way. A message goes as segments in the draft's order
+  (`ComposerDraft.segments`), an attachment whose chip was deleted, or still on its way, left out; a copy writes each
+  chip as what it sends (`ComposerDraft.expanded`) and, beside it under its own type, a `ComposerClip` of the chips,
+  which `SessionComposer.adopt` takes back in the composer of a session on the same host of the same device
+  (`ComposerClip`'s device and `Session.hostId`, as the desktop's `clipboardOrigin`), each file by the route that
+  session gives it.
 - **The pickers** (`OctoboardClient/Composer/Mentions.swift`, `MentionPicker.swift`; `MentionPickerView`) port the
   desktop's `mentions.ts`, `useMentionPaths.ts` and `useSessionSkills.ts`: the token at the caret (`@`, or the agent's
   `skill_mention` prefix, at the start or anywhere), the whole-path fuzzy score, the listing then whole-project search
@@ -924,21 +930,20 @@ rows on its screen as its accessibility value (`TerminalSurface`), which is how 
 
 ## Checks
 
-The package scripts are `generate`, `generate:protocol`, `generate:code-theme`, `build`, `test`, `test:ui`,
-`test:packages` (the local package's tests on the Mac, without a simulator), `lint:swift` and `test:scripts`
-([`apps/ios/README.md`](../../apps/ios/README.md) says what each does).
+The package scripts are `generate`, `generate:protocol`, `generate:code-theme`, `generate:markdown-cases`, `build`,
+`test`, `test:ui`, `test:packages` (the local package's tests on the Mac, without a simulator), `lint:swift` and
+`test:scripts` ([`apps/ios/README.md`](../../apps/ios/README.md) says what each does).
 
 `pnpm verify` selects the iOS checks for a change under `apps/ios/` and for the inputs above: the lint of the scripts,
-their Node tests (`test:scripts`, which include the checks that the wire types, the code theme and the image types
-match what they are generated from, that the status glyphs are generated for every status the app shows, and that the
-settings search index, the session order's case table, the language mapping and the language list match the
-desktop's), the Swift lint (`lint:swift`, swift-format's layout and rules with warnings as
-errors) and the app's tests (`test`, which builds the app and runs the scheme's tests, the app's and the package's
-(among them the daemon's case tables the app's rules are held to, read by `#filePath` and registered in
-`IOS_READS_DAEMON` of `scripts/verify/scope.mjs` so a change to one selects the iOS checks: the connector field cases
-in `ConnectorFieldCasesTests`, the transfer scope cases, `transfer_scope_cases.json`, in `QueueTransferTests`), on the
+their Node tests (`test:scripts`, which include the checks that the wire types, the code theme and the image types match
+what they are generated from, that the status glyphs are generated for every status the app shows, and that the settings
+search index, the session order's and the composer Markdown's case tables, the language mapping and the language list
+match the desktop's), the Swift lint (`lint:swift`, swift-format's layout and rules with warnings as errors) and the
+app's tests (`test`, which builds the app and runs the scheme's tests, the app's and the package's (among them the
+daemon's case tables the app's rules are held to, read by `#filePath` and registered in `IOS_READS_DAEMON` of
+`scripts/verify/scope.mjs` so a change to one selects the iOS checks: the connector field cases in
+`ConnectorFieldCasesTests`, the transfer scope cases, `transfer_scope_cases.json`, in `QueueTransferTests`), on the
 newest available iPhone simulator, or the one `OCTOBOARD_IOS_SIMULATOR` names, so a session can test on a simulator of
-its own). A quick run leaves the app's tests out, as it does the other builds and full suites. The UI tests
-(`test:ui`) are not a verify step: they take several minutes on top of the app's tests and drive one simulator at a
-time, so they run by hand after a change to what a screen does. The pre-commit hook
-formats staged Swift files with swift-format.
+its own). A quick run leaves the app's tests out, as it does the other builds and full suites. The UI tests (`test:ui`)
+are not a verify step: they take several minutes on top of the app's tests and drive one simulator at a time, so they
+run by hand after a change to what a screen does. The pre-commit hook formats staged Swift files with swift-format.

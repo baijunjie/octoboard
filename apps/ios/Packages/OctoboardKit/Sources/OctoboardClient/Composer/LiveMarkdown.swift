@@ -18,7 +18,7 @@ public enum LiveMarkdown {
     case codeBlock
     /// A quoted line's text, behind its hidden marks: `depth` counts the quotes it is drawn in.
     case quote(depth: Int)
-    /// A link's text.
+    /// A link or an image, marks and target included, or an address: in the link colour.
     case link
     /// A list item's bullet or number, drawn always.
     case listMark
@@ -261,10 +261,10 @@ public enum LiveMarkdown {
     }
 
     /// Styles an inline element and those in it as the desktop's highlighter and `render` do: emphasis, strong, struck
-    /// text and code with their marks hidden unless the selection touches the element; a link, an autolink, an image
-    /// and a bare link in the link colour, a link's and an autolink's opening mark and what follows its text hidden
-    /// unless the selection touches it (an image's are left as typed); an escape's backslash hidden unless the
-    /// selection touches the escape.
+    /// text and code with their marks hidden unless the selection touches the element; a link and an image in the link
+    /// colour, marks included, and an autolink's and a bare link's address; a link's and an autolink's opening mark and
+    /// what follows its text (an autolink's closing mark) hidden unless the selection touches it, an image's left as
+    /// typed; an escape's backslash hidden unless the selection touches the escape.
     mutating func style(_ element: MarkdownInline.Element) {
       let range = NSRange(location: element.from, length: element.to - element.from)
       func hideMarks(_ kind: MarkdownInline.Kind) {
@@ -286,7 +286,9 @@ public enum LiveMarkdown {
         rendering.spans.append(Span(range, .code))
         hideMarks(.codeMark)
       case .link, .autolink:
-        rendering.spans.append(Span(range, .link))
+        // A link's colour takes in its marks; an autolink's only its address (its `.url`), as the desktop's highlighter
+        // gives the link tag to what a link holds and the URL tag to an autolink alone.
+        if element.kind == .link { rendering.spans.append(Span(range, .link)) }
         let linkMarks = element.children.filter { $0.kind == .linkMark }
         if let opening = linkMarks.first {
           marks.append(Mark(range: NSRange(location: opening.from, length: opening.to - opening.from), scope: range))

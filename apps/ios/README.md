@@ -35,6 +35,9 @@ Run these commands from the repository root:
 - `pnpm --filter @octoboard/ios generate:protocol` — regenerates the wire types after the protocol schema changed.
 - `pnpm --filter @octoboard/ios generate:code-theme` — regenerates the code colours and image types copied from the UI's
   viewer after those changed.
+- `pnpm --filter @octoboard/ios generate:markdown-cases` — regenerates the desktop's results in the composer Markdown
+  case table (`scripts/markdown-cases.json`) after a case was added or the desktop's editor or its Markdown parser
+  changed.
 
 The build and test scripts generate the project first and wait for the machine-wide heavy-step slot.
 

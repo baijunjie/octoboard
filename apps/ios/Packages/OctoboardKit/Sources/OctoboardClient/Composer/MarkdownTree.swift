@@ -6,8 +6,8 @@ import Foundation
 /// (CommonMark with GFM's tables and task items): quotes, bullet and ordered lists and their items, and the leaf blocks
 /// (paragraphs, lazily continued too, indented and fenced code, ATX and setext headings, thematic breaks, tables, task
 /// items), with their marks, each node at the offsets the desktop's tree gives it. Not ported: HTML blocks and link
-/// reference definitions, read as paragraphs, a table's rows and cells, and the inline elements, which `LiveMarkdown`
-/// reads itself. Offsets count UTF-16 units, as the editor's text storage does; columns count a tab to the next multiple
+/// reference definitions, read as paragraphs, a table's rows and cells, and the inline elements, which `MarkdownInline`
+/// reads within each leaf. Offsets count UTF-16 units, as the editor's text storage does; columns count a tab to the next multiple
 /// of four, as the parser does.
 struct MarkdownTree {
   /// What a node is (`@lezer/markdown`'s node names).
@@ -193,17 +193,30 @@ struct MarkdownTree {
     offset < string.length && string.character(at: offset) == 0x20
   }
 
-  /// The ranges of `string`'s lines, without their line breaks; one empty line for empty text.
+  /// The ranges of `string`'s lines, without their line breaks; one empty line for empty text. A line ends at a line
+  /// feed, a carriage return or the two together, as the desktop's editor splits lines: U+0085, U+2028 and U+2029,
+  /// which Foundation's lines end at too, are text there.
   static func lineRanges(_ string: NSString) -> [NSRange] {
     var ranges: [NSRange] = []
-    var start = 0
-    while start < string.length {
-      var end = 0
-      var contentsEnd = 0
-      string.getLineStart(nil, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: start, length: 0))
-      ranges.append(NSRange(location: start, length: contentsEnd - start))
-      start = end
+    let units = [UInt16](unsafeUninitializedCapacity: string.length) { buffer, count in
+      if let base = buffer.baseAddress {
+        string.getCharacters(base, range: NSRange(location: 0, length: string.length))
+      }
+      count = string.length
     }
+    var start = 0
+    var at = 0
+    while at < units.count {
+      let character = units[at]
+      guard character == 0x0A || character == 0x0D else {
+        at += 1
+        continue
+      }
+      ranges.append(NSRange(location: start, length: at - start))
+      at += character == 0x0D && at + 1 < units.count && units[at + 1] == 0x0A ? 2 : 1
+      start = at
+    }
+    if start < string.length { ranges.append(NSRange(location: start, length: string.length - start)) }
     if string.length == 0 || string.hasSuffix("\n") {
       ranges.append(NSRange(location: string.length, length: 0))
     }
@@ -213,9 +226,9 @@ struct MarkdownTree {
 
 extension NSRegularExpression {
   /// A fixed pattern of the composer's Markdown, which always compiles.
-  static func fixed(_ pattern: String, options: Options = []) -> NSRegularExpression {
+  static func fixed(_ pattern: String) -> NSRegularExpression {
     // swift-format-ignore: NeverUseForceTry
-    try! NSRegularExpression(pattern: pattern, options: options)
+    try! NSRegularExpression(pattern: pattern)
   }
 
   /// The first match in the whole of `text`.
