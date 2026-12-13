@@ -132,21 +132,22 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   it has no words for, and Report issue opens the bare Issue page with no description of the failure filled in
   (transitional, TODO: `docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md`). Behind
   Error details are the panes and forms whose desktop counterpart is a `PaneFailure`, `FailureAlert`, `FailureBody`,
-  `FailureReason`, `DetailsDisclosure` or a retry status mark: a list that failed to load (the Files and Git panes
-  through `Localizer.failureDetail(BrowseFailure)`, a change that could not be read, the processes panel), a failed
-  lookup or detection, the models a launch could not list, the handoff dialog's branch check, a configuration import's
-  failed item, settings write and an inspected account or connector it cannot create, an account's sharing change that
-  did not finish, an agent CLI's problem, an agent's connectors that could not be read, and the viewer's failure. The
-  bare line stays where it already sits behind a disclosure or in a popover: an interaction card's failed answer, behind
-  its Details, a failure mark's popover (whose browse failure takes the same `failureDetail`, and whose mark beside a
-  local MCP server that failed to start holds only what the server said), a failed run's Details and a standing notice's
-  entry in the banner's list. Where the desktop says the failure inside a sentence of its own or on a status line (a
-  toast, the composer's notice, a system notification), the app shows the generic sentence alone (`Localizer.message`,
-  `failureSentence`). A standing notice of a code the app has no words for stays its English text, as the desktop's
-  banner shows it. A failure nesting a timed-out shell environment capture says, as its reason, the command that did not
-  finish and the likely cause, and in a summary the cause alone (the desktop's `timedOutSnapshotReason`). A failure is
-  worded in the language and with the host of the device it came from, and names a quota window by that device's agents
-  (`Localizer.providers`), a run's notification included (`RunNotice`).
+  `FailureReason`, `DetailsDisclosure`, a status mark holding a diagnostic (an agent CLI's problem) or a retry status
+  mark: a list that failed to load (the Files and Git panes through `Localizer.failureDetail(BrowseFailure)`, a change
+  that could not be read, the processes panel), a failed lookup or detection, the models a launch could not list, the
+  handoff dialog's branch check, a configuration import's failed item, settings write and an inspected account or
+  connector it cannot create, an account's sharing change that did not finish, an agent CLI's problem, an agent's
+  connectors that could not be read, and the viewer's failure. The bare line stays where it already sits behind a
+  disclosure or in a popover: an interaction card's failed answer, behind its Details, a failure mark's popover (whose
+  browse failure takes the same `failureDetail`, and whose mark beside a local MCP server that failed to start holds
+  only what the server said), a failed run's Details and a standing notice's entry in the banner's list. Where the
+  desktop says the failure inside a sentence of its own or on a status line (a toast, the composer's notice, a system
+  notification), the app shows the generic sentence alone (`Localizer.message`, `failureSentence`). A standing notice of
+  a code the app has no words for stays its English text, as the desktop's banner shows it. A failure nesting a
+  timed-out shell environment capture says, as its reason, the command that did not finish and the likely cause, and in
+  a summary the cause alone (the desktop's `timedOutSnapshotReason`). A failure is worded in the language and with the
+  host of the device it came from, and names a quota window by that device's agents (`Localizer.providers`), a run's
+  notification included (`RunNotice`).
 
 ## Wire types
 
