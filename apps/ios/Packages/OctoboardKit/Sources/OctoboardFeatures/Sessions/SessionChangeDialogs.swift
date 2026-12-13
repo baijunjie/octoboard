@@ -61,7 +61,8 @@ struct HandoffDialogView: View {
   private enum Inspection {
     case pending
     case found(Int)
-    case failed
+    /// The check failed; the daemon's refusal where it gave one.
+    case failed(DaemonError?)
   }
 
   @State private var picks = LaunchPicks()
@@ -184,11 +185,18 @@ struct HandoffDialogView: View {
       }
       if moves.owned > 0 { Text(verbatim: l.shared("dialog.handoff.movesSessions", moves.owned)) }
       if let owner = moves.ownerTitle { Text(verbatim: l.shared("dialog.handoff.movesOwner", l.isolated(owner))) }
-      if case .failed = inspection {
+      if case .failed(let error) = inspection {
         Button {
           retries += 1
         } label: {
           Label(l.shared("dialog.handoff.movesBranchesFailed"), systemImage: "exclamationmark.triangle.fill")
+        }
+        // Why, as the desktop's retry mark's popover says it: the failure's sentence, its text behind Error details.
+        if let error {
+          VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: l.message(error)).font(.footnote).foregroundStyle(.secondary)
+            FailureDetails(l.unwordedText(error))?.font(.footnote)
+          }
         }
       } else if nothingMoves(moves) {
         Text(verbatim: l.shared("dialog.handoff.movesNothing"))
@@ -216,11 +224,14 @@ struct HandoffDialogView: View {
       if case .sessionBranchesInspected(let found) = reply {
         inspection = .found(HandoffRules.branchCount(found.items))
       } else {
-        inspection = .failed
+        inspection = .failed(nil)
       }
+    } catch .daemon(let error) {
+      guard !Task.isCancelled else { return }
+      inspection = .failed(error)
     } catch {
       guard !Task.isCancelled else { return }
-      inspection = .failed
+      inspection = .failed(nil)
     }
   }
 
@@ -488,29 +499,29 @@ struct SwitchAccountDialogView: View {
       } else {
         failure = DialogFailure(
           title: l.shared("dialog.switchAccount.failedTitle"),
-          message: failureText(outcome.failures, account: target.name))
+          message: l.accountSwitchFailureText(outcome.failures, account: target.name))
         closeOnAcknowledge = true
       }
     }
   }
+}
 
-  private func failureText(_ failures: [AccountSwitching.Failure], account: String) -> String {
-    let lines = failures.map { failure -> String in
-      let reason: String
-      if let key = AccountSwitching.failureReasonKey(failure.error) {
-        reason = l.shared(key)
-      } else if case .daemon(let error) = failure.error {
-        reason = l.message(error)
-      } else {
-        reason = l.failureSentence(failure.error)
-      }
-      return l.app("accountSwitch.failedLine", l.isolated(failure.title), reason)
+extension Localizer {
+  /// What the alert says of sessions that could not be switched to `account`, as the desktop's alert has it: the count
+  /// and the account, then each session with its reason (the remedy the app gives a known cause, else the failure's
+  /// sentence), then, last, the daemon's English text of the reasons the app has no words for, each once and in order
+  /// (as `ErrorAlertBody` dedupes the details), on lines of their own.
+  func accountSwitchFailureText(_ failures: [AccountSwitching.Failure], account: String) -> String {
+    let lines = failures.map { failure in
+      let reason = AccountSwitching.failureReasonKey(failure.error).map { shared($0) } ?? failureSentence(failure.error)
+      return app("accountSwitch.failedLine", isolated(failure.title), reason)
     }
-    let list = ([l.shared("dialog.switchAccount.failed", lines.count, l.isolated(account))] + lines)
+    let list = ([shared("dialog.switchAccount.failed", lines.count, isolated(account))] + lines)
       .joined(separator: "\n")
-    // The daemon's English text of each reason the app has no words for, which the desktop keeps behind Error details,
-    // follows the list, each on a line of its own.
-    let details = failures.compactMap { l.failureDetail($0.error) }
+    var details: [String] = []
+    for detail in failures.compactMap({ failureDetail($0.error) }) where !details.contains(detail) {
+      details.append(detail)
+    }
     return ([list] + details).joined(separator: "\n\n")
   }
 }

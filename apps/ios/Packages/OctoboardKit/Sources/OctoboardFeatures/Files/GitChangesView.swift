@@ -236,6 +236,7 @@ private struct ChangeListView: View {
       }
       Text(verbatim: failure.isChanging ? l.shared("git.error.changing") : l.failureText(failure))
         .font(.footnote).foregroundStyle(.secondary)
+      if !failure.isChanging { FailureDetails(l.failureDetail(failure))?.font(.footnote) }
       Button {
         Task { await model.refresh(askedByPerson: true) }
       } label: {

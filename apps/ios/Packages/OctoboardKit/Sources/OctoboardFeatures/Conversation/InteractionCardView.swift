@@ -297,11 +297,7 @@ struct InteractionCardView: View {
       if let reason = words.reason {
         // The daemon's reason is behind Details, as the desktop window's alert has it.
         DisclosureGroup {
-          Text(verbatim: reason)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
+          FailureDetailLine(reason)
         } label: {
           Text(verbatim: l.shared("error.details")).font(.caption)
             .frame(minHeight: 44, alignment: .leading)
@@ -330,7 +326,7 @@ struct InteractionCardView: View {
       let detail = error.params["detail"].flatMap { $0.isEmpty ? nil : $0 }
       return (summary + separator + recovery, detail)
     case .daemon(let error):
-      return (l.message(error) + separator + recovery, nil)
+      return (l.message(error) + separator + recovery, l.unwordedText(error))
     case .connectionLost:
       return (l.shared("connection.error.connectionClosed") + separator + recovery, nil)
     case .notConnected:

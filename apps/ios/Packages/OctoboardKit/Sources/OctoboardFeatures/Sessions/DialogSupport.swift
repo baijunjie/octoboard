@@ -5,26 +5,34 @@ import SwiftUI
 /// A refusal or failure shown over a dialog, which stays open for another try. The sheet itself presents it
 /// (`dialogFailure`), since an alert of the device's root view would sit behind the sheet.
 struct DialogFailure: Identifiable, Equatable {
+  /// What the alert says.
+  enum Content: Equatable {
+    /// A failure the app words itself, said as it is.
+    case text(String)
+    /// A daemon failure, worded with what the desktop's alert adds (`Localizer.alertText`): the guidance a failure the
+    /// app has no words for takes, then `extra` (a further remedy), then, last, the daemon's English text its words
+    /// leave out.
+    case daemon(DaemonError, extra: [String])
+  }
+
   let id = UUID()
   var title: String
-  /// The alert's text, for a failure the app words itself; empty for a daemon failure (`error`), worded as it shows.
-  var message: String
-  /// The daemon failure the alert says, worded with what the desktop's alert adds (`Localizer.alertText`): the
-  /// guidance a failure the app has no words for takes, then, last, the daemon's English text it leaves out.
-  var error: DaemonError?
-  /// Lines said after a daemon failure's own words and before its English text (a further remedy).
-  var extra: [String] = []
+  var content: Content
 
   init(title: String, message: String) {
     self.title = title
-    self.message = message
+    self.content = .text(message)
   }
 
   init(title: String, error: DaemonError, extra: [String] = []) {
     self.title = title
-    self.message = ""
-    self.error = error
-    self.extra = extra
+    self.content = .daemon(error, extra: extra)
+  }
+
+  /// The daemon failure the alert says, if it says one.
+  var error: DaemonError? {
+    guard case .daemon(let error, _) = content else { return nil }
+    return error
   }
 }
 
@@ -39,19 +47,31 @@ private struct DialogFailureAlert: ViewModifier {
   @Binding var failure: DialogFailure?
   @Environment(\.localizer) private var l
   @Environment(\.appInfo) private var info
+  @Environment(\.openURL) private var openURL
 
   func body(content: Content) -> some View {
     content.alert(
       failure?.title ?? l.shared("error.title"),
       isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
       presenting: failure
-    ) { _ in
+    ) { shown in
+      // An unexpected failure is reported from here, as the desktop's alert offers it.
+      if let error = shown.error, let url = l.issueReportURL(error, issueURL: info.issueURL) {
+        Button {
+          openURL(url)
+        } label: {
+          Text(verbatim: l.shared("error.issue.report"))
+        }
+      }
       Button(role: .cancel) {
       } label: {
         Text(verbatim: l.shared("error.acknowledge"))
       }
     } message: { shown in
-      Text(verbatim: shown.error.map { l.alertText($0, issueURL: info.issueURL, adding: shown.extra) } ?? shown.message)
+      switch shown.content {
+      case .text(let message): Text(verbatim: message)
+      case .daemon(let error, let extra): Text(verbatim: l.alertText(error, issueURL: info.issueURL, adding: extra))
+      }
     }
   }
 }

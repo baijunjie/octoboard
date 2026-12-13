@@ -136,7 +136,7 @@ struct ScheduledTasksScreen: View {
         Label(l.shared("scheduledTasks.listFailedTitle"), systemImage: "exclamationmark.triangle")
       } description: {
         Text(verbatim: l.message(failure))
-        FailureDetailLine(l.unwordedText(failure))
+        FailureDetails(l.unwordedText(failure))
       } actions: {
         Button(l.shared("error.tryAgain")) { Task { await tasks.refresh(client) } }
       }

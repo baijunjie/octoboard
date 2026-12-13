@@ -14,7 +14,7 @@ struct ImportConnectorsReview: View {
   var body: some View {
     Section {
       ForEach(connectors.indices, id: \.self) { index in
-        row(connectors[index])
+        entry(connectors[index])
       }
     } header: {
       Text(verbatim: l.shared("configuration.import.tab.connectors"))
@@ -49,6 +49,20 @@ struct ImportConnectorsReview: View {
       }
     }
     .accessibilityElement(children: .combine)
+  }
+
+  /// The row, then the daemon's text an invalid connector's reason leaves out behind Error details, a control of its
+  /// own outside the row's combined label.
+  private func entry(_ connector: ControlOutput.InspectedConnector) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      row(connector)
+      if connector.status == .invalid {
+        FailureDetails(
+          connector.error.flatMap { l.unwordedText(DaemonError(code: $0.code, params: $0.params, message: $0.message)) }
+        )?
+        .font(.footnote)
+      }
+    }
   }
 
   private func invalidReason(_ connector: ControlOutput.InspectedConnector) -> String {

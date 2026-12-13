@@ -16,6 +16,8 @@ final class ProcessesModel {
   }
 
   var phase: Phase = .loading
+  /// Why the first reading failed, for its pane's Error details.
+  var failure: RequestError?
   var trees: [ControlOutput.ProcessTree] = []
   /// A reading after the first failed: the list shown may be out of date.
   var refreshFailed = false
@@ -44,7 +46,12 @@ final class ProcessesModel {
       phase = .loaded
       refreshFailed = false
     } catch {
-      if phase == .loaded { refreshFailed = true } else { phase = .failed }
+      if phase == .loaded {
+        refreshFailed = true
+      } else {
+        failure = error
+        phase = .failed
+      }
     }
   }
 }
@@ -120,6 +127,8 @@ struct ProcessesPanel: View {
         Label(l.shared("processes.listFailedTitle"), systemImage: "exclamationmark.triangle")
       } description: {
         Text(verbatim: l.shared("processes.listFailed"))
+        // The desktop's pane keeps the failure's own text behind Details, under its fixed summary.
+        FailureDetails(model.failure.flatMap { l.failureDetail($0) })
       } actions: {
         Button(l.shared("error.tryAgain")) {
           model.phase = .loading

@@ -74,7 +74,7 @@ private struct OrphanedMemoryScreen: View {
           Label(l.shared("settings.memory.leftBehind.listFailed"), systemImage: "exclamationmark.triangle")
         } description: {
           Text(verbatim: model.failure.map { l.message($0) } ?? l.shared("connection.disconnected"))
-          FailureDetailLine(model.failure.flatMap { l.unwordedText($0) })
+          FailureDetails(model.failure.flatMap { l.unwordedText($0) })
         } actions: {
           Button(l.shared("error.tryAgain")) { Task { await model.list(client) } }
         }

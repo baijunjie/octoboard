@@ -130,6 +130,7 @@ extension ConnectedDevices {
 struct ErrorAlert: ViewModifier {
   let devices: ConnectedDevices
   @Environment(\.appInfo) private var info
+  @Environment(\.openURL) private var openURL
 
   func body(content: Content) -> some View {
     let errors = devices.errors
@@ -151,6 +152,14 @@ struct ErrorAlert: ViewModifier {
       }
       // Content the failure hands back (a dropped queued message) is copied from here, since an alert's text cannot be
       // selected.
+      // An unexpected failure is reported from here, as the desktop's alert offers it.
+      if let error = current?.error, let url = l.issueReportURL(error, issueURL: info.issueURL) {
+        Button {
+          openURL(url)
+        } label: {
+          Text(verbatim: l.shared("error.issue.report"))
+        }
+      }
       if let content = current?.content {
         Button {
           copyToPasteboard(content)

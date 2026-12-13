@@ -34,7 +34,7 @@ struct TaskRunsSections: View {
           Label(l.shared("scheduledTasks.runs.listFailedTitle"), systemImage: "exclamationmark.triangle")
             .foregroundStyle(.red)
           Text(verbatim: l.failureSentence(failure)).font(.footnote)
-          FailureDetailLine(l.failureDetail(failure))
+          FailureDetails(l.failureDetail(failure))
           Button {
             loading.attempt += 1
           } label: {

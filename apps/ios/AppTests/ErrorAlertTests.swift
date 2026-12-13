@@ -105,12 +105,21 @@ import Testing
     let l = Localizer(daemonLanguage: "en")
     let error = DaemonError(code: "a_future_code", message: "A newer daemon's words.")
     let failure = PresentedError(device: "Mac", title: nil, error: error)
-    let guidance = l.shared("error.unexpected.manualReportGuidance", l.isolated(issueURL))
-    // An unexpected failure: its generic sentence, the guidance to report it, the device, then the daemon's text.
+    let guidance = l.shared("error.unexpected.prefilledReportGuidance", named: ["report": "Report issue"])
+    #expect(guidance.contains("Report issue"))
+    // An unexpected failure: its generic sentence, the guidance to report it with the alert's Report issue button, the
+    // device, then the daemon's text.
     #expect(
       ErrorAlert.message(failure, hint: "Hint.", store: nil, l: l, issueURL: issueURL)
         == "Something unexpected went wrong.\n\n\(guidance)\n\nHint.\n\nMac\n\nA newer daemon's words.")
     #expect(l.alertTitle(of: failure) == "Unexpected error")
+    #expect(l.issueReportURL(error, issueURL: issueURL) == URL(string: issueURL))
+    // An address that cannot be opened as a link is named for the person to open, with no button.
+    let manual = l.shared("error.unexpected.manualReportGuidance", l.isolated("example.com/issues"))
+    #expect(
+      l.alertText(error, issueURL: "example.com/issues")
+        == "Something unexpected went wrong.\n\n\(manual)\n\n\(error.message)")
+    #expect(l.issueReportURL(error, issueURL: "example.com/issues") == nil)
     // A caller's title still names what failed.
     #expect(l.alertTitle(of: PresentedError(device: "Mac", title: "Could not send", error: error)) == "Could not send")
     // A cause the system's text names gets its remedy instead, under the generic title.
@@ -120,12 +129,14 @@ import Testing
       ErrorAlert.message(fullFailure, hint: nil, store: nil, l: l, issueURL: issueURL)
         == "The disk is full.\n\n\(l.shared("error.recovery.diskSpace"))\n\nMac\n\n\(full.message)")
     #expect(l.alertTitle(of: fullFailure) == l.shared("error.title"))
+    #expect(l.issueReportURL(full, issueURL: issueURL) == nil)
     let denied = DaemonError(code: "a_future_code", params: ["errno": "13"], message: "denied")
     #expect(
       l.alertText(denied, issueURL: issueURL) == "Access was denied.\n\n\(l.shared("error.recovery.access"))\n\ndenied")
     // A failure the app words adds no guidance and no English text.
     let worded = DaemonError(code: "agent_order_invalid", message: "x")
     #expect(l.alertText(worded, issueURL: issueURL) == l.message(worded))
+    #expect(l.issueReportURL(worded, issueURL: issueURL) == nil)
     #expect(l.alertTitle(of: PresentedError(device: "Mac", title: nil, error: worded)) == l.shared("error.title"))
   }
 }

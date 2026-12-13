@@ -138,8 +138,9 @@ private struct ItemRow: View {
         ItemState(state: state)
       }
       if case .failed(let failure) = state {
-        Text(verbatim: l.message(DaemonError(code: failure.code, params: failure.params, message: failure.message)))
-          .font(.footnote).foregroundStyle(.red)
+        let error = DaemonError(code: failure.code, params: failure.params, message: failure.message)
+        Text(verbatim: l.message(error)).font(.footnote).foregroundStyle(.red)
+        FailureDetails(l.unwordedText(error))?.font(.footnote)
       }
       if case .notAttempted = state {
         Text(verbatim: l.shared("configuration.import.result.detail.consoleFailed")).font(.footnote)
@@ -480,8 +481,14 @@ struct ImportResultView: View {
     }
   }
 
+  /// Why an item was not imported, and the daemon's text its words leave out behind Error details, as the desktop's
+  /// `FailureReason` shows it.
   private func failureText(_ error: ControlOutput.ImportFailure) -> some View {
-    Text(verbatim: l.message(DaemonError(code: error.code, params: error.params, message: error.message)))
-      .font(.footnote).foregroundStyle(.red)
+    let failure = DaemonError(code: error.code, params: error.params, message: error.message)
+    return VStack(alignment: .leading, spacing: 2) {
+      Text(verbatim: l.message(failure)).foregroundStyle(.red)
+      FailureDetails(l.unwordedText(failure))
+    }
+    .font(.footnote)
   }
 }

@@ -207,6 +207,8 @@ private struct AccountReviewRow: View {
         verbatim: ImportReviewState.hasNameProblem(account)
           ? l.shared("configuration.import.accounts.status.leftOut")
           : l.shared("configuration.import.accounts.status.remedy"))
+      FailureDetails(
+        account.error.flatMap { l.unwordedText(DaemonError(code: $0.code, params: $0.params, message: $0.message)) })
     }
     .font(.footnote)
   }

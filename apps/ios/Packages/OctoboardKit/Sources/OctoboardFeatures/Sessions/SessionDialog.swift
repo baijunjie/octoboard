@@ -398,11 +398,13 @@ struct SessionDialogView: View {
       }
     } else if let problem = resolution?.problem {
       VStack(alignment: .leading) {
-        Text(verbatim: l.shared("dialog.session.resumeProblemTitle")).bold()
-        Text(verbatim: problemText(problem))
+        Group {
+          Text(verbatim: l.shared("dialog.session.resumeProblemTitle")).bold()
+          Text(verbatim: problemText(problem))
+        }
+        .foregroundStyle(.red)
+        if case .lookupFailed(let error) = problem { FailureDetails(l.failureDetail(error)) }
       }
-      .foregroundStyle(.red)
-      if case .lookupFailed(let error) = problem { FailureDetailLine(l.failureDetail(error)) }
     } else if let target = resolution?.target {
       Text(verbatim: foundText(target))
     }

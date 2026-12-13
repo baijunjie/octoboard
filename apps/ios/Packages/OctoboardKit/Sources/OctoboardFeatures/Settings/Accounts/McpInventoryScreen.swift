@@ -155,7 +155,7 @@ private struct McpInventoryContent: View {
         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
       }
       if let detail { Footnote(text: detail) }
-      FailureDetailLine(unworded)
+      FailureDetails(unworded)
       if retry {
         Button(l.shared("error.tryAgain")) { model.refresh() }.disabled(model.reading)
       }

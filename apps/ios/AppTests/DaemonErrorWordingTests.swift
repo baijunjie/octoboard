@@ -408,7 +408,41 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
     #expect(english.failureSentence(refused) == "Something unexpected went wrong.")
     #expect(english.failureDetail(refused) == "Newer words.")
     #expect(english.failureSentence(.connectionLost) == english.shared("connection.error.connectionClosed"))
-    #expect(english.failureDetail(.connectionLost) == nil)
-    #expect(english.failureDetail(.daemon(DaemonError(code: "agent_order_invalid", message: "x"))) == nil)
+    #expect(english.failureDetail(RequestError.connectionLost) == nil)
+    #expect(english.failureDetail(RequestError.daemon(DaemonError(code: "agent_order_invalid", message: "x"))) == nil)
+  }
+
+  @Test func aFailedReadsEnglishTextIsItsDetailOnlyForADaemonFailure() {
+    let unworded = BrowseFailure.daemon(DaemonError(code: "a_future_code", message: "Newer words."))
+    #expect(english.failureText(unworded) == "Something unexpected went wrong.")
+    #expect(english.failureDetail(unworded) == "Newer words.")
+    #expect(english.failureDetail(BrowseFailure.daemon(DaemonError(code: "file_not_found", message: "gone"))) == nil)
+    #expect(english.failureDetail(BrowseFailure.connectionLost) == nil)
+    #expect(english.failureDetail(BrowseFailure.unreadable) == nil)
+  }
+
+  @Test func theAccountSwitchAlertSaysEachReasonAndTheEnglishTextOnceInOrder() {
+    let failures = [
+      AccountSwitching.Failure(
+        session: "s1", title: "One", error: .daemon(DaemonError(code: "a_future_code", message: "First words."))),
+      AccountSwitching.Failure(
+        session: "s2", title: "Two", error: .daemon(DaemonError(code: "session_did_not_stop", message: "x"))),
+      AccountSwitching.Failure(
+        session: "s3", title: "Three", error: .daemon(DaemonError(code: "a_future_code", message: "Second words."))),
+      AccountSwitching.Failure(
+        session: "s4", title: "Four", error: .daemon(DaemonError(code: "another_code", message: "First words."))),
+      AccountSwitching.Failure(session: "s5", title: "Five", error: .connectionLost),
+    ]
+    let paragraphs = english.accountSwitchFailureText(failures, account: "Work").components(separatedBy: "\n\n")
+    #expect(paragraphs.count == 3)
+    let lines = paragraphs[0].components(separatedBy: "\n")
+    #expect(lines.count == 6)
+    #expect(plain(lines[0]).contains("Work"))
+    #expect(plain(lines[1]).contains("One") && lines[1].contains("Something unexpected went wrong."))
+    #expect(lines[2].contains(english.shared("dialog.switchAccount.stopReason")))
+    #expect(lines[5].contains(english.shared("connection.error.connectionClosed")))
+    #expect(!paragraphs[0].contains("First words.") && !paragraphs[0].contains("Second words."))
+    // The English text of each reason the app has no words for, each once, in the order of the sessions.
+    #expect(Array(paragraphs[1...]) == ["First words.", "Second words."])
   }
 }

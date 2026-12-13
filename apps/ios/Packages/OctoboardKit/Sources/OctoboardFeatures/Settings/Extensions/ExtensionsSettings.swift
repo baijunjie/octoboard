@@ -304,7 +304,7 @@ struct ReadStatus: View {
             Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red).accessibilityHidden(true)
           }
           Footnote(text: l.failureSentence(failure))
-          FailureDetailLine(l.failureDetail(failure))
+          FailureDetails(l.failureDetail(failure))
         }
         .accessibilityElement(children: .combine)
         Button(action: retry) {

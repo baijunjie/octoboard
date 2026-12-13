@@ -195,18 +195,7 @@ struct FileViewerScreen: View {
         VStack(spacing: 8) {
           Text(verbatim: failureText(failure))
           // The system's own text stays behind a disclosure, as the failure sheet keeps it.
-          if let detail = failureDetail(failure) {
-            DisclosureGroup {
-              Text(verbatim: detail)
-                .font(.footnote.monospaced())
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } label: {
-              Text(verbatim: l.shared("error.diagnostics"))
-            }
-            .frame(maxWidth: 360)
-          }
+          FailureDetails(failureDetail(failure))?.frame(maxWidth: 360)
         }
       }
     case .file(let body, _):
@@ -641,14 +630,7 @@ private struct ViewerFailureSheet: View {
       Form {
         Section {
           Text(verbatim: failure.message)
-          DisclosureGroup {
-            Text(verbatim: failure.details)
-              .font(.footnote.monospaced())
-              .foregroundStyle(.secondary)
-              .textSelection(.enabled)
-          } label: {
-            Text(verbatim: l.shared("error.diagnostics"))
-          }
+          FailureDetails(failure.details)
         }
       }
       .navigationTitle(Text(verbatim: failure.title))

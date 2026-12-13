@@ -385,11 +385,13 @@ struct ProjectDialog: View {
 
   private func detectionFailure(_ error: DaemonError) -> some View {
     VStack(alignment: .leading, spacing: 2) {
-      Text(verbatim: l.shared("dialog.project.detectFailedTitle")).font(.footnote.weight(.semibold))
-      Text(verbatim: l.message(error)).font(.footnote)
-      FailureDetailLine(l.unwordedText(error))
+      Group {
+        Text(verbatim: l.shared("dialog.project.detectFailedTitle")).font(.footnote.weight(.semibold))
+        Text(verbatim: l.message(error)).font(.footnote)
+      }
+      .foregroundStyle(.red)
+      FailureDetails(l.unwordedText(error))?.font(.footnote)
     }
-    .foregroundStyle(.red)
   }
 
   // MARK: Actions
@@ -508,7 +510,7 @@ struct DirectoryBrowser: View {
       } else if let loadFailure {
         VStack(alignment: .leading, spacing: 4) {
           Text(verbatim: "\(l.shared("directoryPicker.failed"))\n\(l.message(loadFailure))").foregroundStyle(.red)
-          FailureDetailLine(l.unwordedText(loadFailure))
+          FailureDetails(l.unwordedText(loadFailure))
         }
       }
     }

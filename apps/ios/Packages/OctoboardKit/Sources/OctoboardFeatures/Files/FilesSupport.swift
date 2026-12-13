@@ -20,6 +20,13 @@ extension Localizer {
       }
     }
   }
+
+  /// The daemon's English text a failed read's words leave out (`unwordedText`), behind Error details where the
+  /// failure is shown; nil for a failure of the connection or of the reply, which the app words whole.
+  func failureDetail(_ failure: BrowseFailure) -> String? {
+    guard case .daemon(let error) = failure else { return nil }
+    return unwordedText(error)
+  }
 }
 
 /// A failure shown in place of what could not be loaded: its heading, the reason and Try again.
@@ -37,7 +44,10 @@ struct FailureView: View {
         Image(systemName: "exclamationmark.triangle")
       }
     } description: {
-      if let failure { Text(verbatim: l.failureText(failure)) }
+      if let failure {
+        Text(verbatim: l.failureText(failure))
+        FailureDetails(l.failureDetail(failure))
+      }
     } actions: {
       if let retry {
         Button(action: retry) { Text(verbatim: l.shared("error.tryAgain")) }
@@ -119,9 +129,7 @@ struct FailureMark: View {
 
   /// The daemon's English text under the reason.
   private var shownDetail: String? {
-    if let detail { return detail }
-    guard case .daemon(let error)? = failure else { return nil }
-    return l.unwordedText(error)
+    detail ?? failure.flatMap { l.failureDetail($0) }
   }
 
   var body: some View {

@@ -238,13 +238,16 @@ struct LaunchPickers: View {
         Text(verbatim: l.shared("dialog.agentSettings.modelsLoading")).foregroundStyle(.secondary)
       }
     } else if let reason = failure {
-      Label {
-        Text(verbatim: reason)
-      } icon: {
-        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+      // One row: the reason, and the daemon's text behind Error details under it.
+      VStack(alignment: .leading, spacing: 4) {
+        Label {
+          Text(verbatim: reason)
+        } icon: {
+          Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        }
+        .font(.callout)
+        FailureDetails(failureDetail)
       }
-      .font(.callout)
-      FailureDetailLine(failureDetail)
     }
     modelPicker
     effortPicker

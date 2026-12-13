@@ -1586,6 +1586,8 @@
     "error.unexpected.summary",
     "error.unexpected.title",
     "error.unexpected.manualReportGuidance",
+    "error.unexpected.prefilledReportGuidance",
+    "error.issue.report",
     "dialog.session.reportDirectlyToUser",
     "dialog.session.resumeNotFoundReason",
     "dialog.session.resumeNotFoundRemedy",

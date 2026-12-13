@@ -74,7 +74,7 @@ private struct ReportPanelContent: View {
       }
     } description: {
       Text(verbatim: l.failureSentence(error))
-      FailureDetailLine(l.failureDetail(error))
+      FailureDetails(l.failureDetail(error))
     } actions: {
       Button(l.shared("error.tryAgain")) { Task { await model.retry() } }
         .disabled(model.retrying)

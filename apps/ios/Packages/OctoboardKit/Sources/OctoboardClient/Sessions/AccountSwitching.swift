@@ -127,6 +127,12 @@ public enum AccountSwitching {
     public var session: String
     public var title: String
     public var error: RequestError
+
+    public init(session: String, title: String, error: RequestError) {
+      self.session = session
+      self.title = title
+      self.error = error
+    }
   }
 
   /// Switches the sessions in `ids` with `switchOne`, at most `concurrency` at a time; a session that is gone or

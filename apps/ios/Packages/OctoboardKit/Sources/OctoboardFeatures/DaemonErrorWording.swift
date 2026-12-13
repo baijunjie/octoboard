@@ -93,12 +93,32 @@ extension Localizer {
 
   /// The line an alert adds after the sentence of a failure the app has no words for, as the desktop's alert body
   /// does (`ErrorAlertBody`): the remedy for the cause its system text names (`SystemFailureCause.remedyKey`), else the
-  /// guidance to report it as an Issue at `issueURL`; nil for any other failure, and for an unexpected one while no
-  /// address is known.
+  /// guidance to report it as an Issue, pointing at the alert's Report issue button (`issueReportURL`), or, where
+  /// `issueURL` cannot be opened as a link, naming the address; nil for any other failure, and for an unexpected one
+  /// while no address is known.
   func uncataloguedGuidance(_ error: DaemonError, issueURL: String) -> String? {
     guard isUncatalogued(error) else { return nil }
     if let key = SystemFailureCause(daemon: error).remedyKey { return shared(key) }
+    if Self.reportLink(issueURL) != nil {
+      return shared("error.unexpected.prefilledReportGuidance", named: ["report": shared("error.issue.report")])
+    }
     return issueURL.isEmpty ? nil : shared("error.unexpected.manualReportGuidance", isolated(issueURL))
+  }
+
+  /// Where the alert's Report issue button opens the Issue page for `error`: the address `issueURL`, for an unexpected
+  /// failure only (`isUnexpected`); nil for any other, and where the address is no web link. Unlike the desktop's, the
+  /// page is not prefilled with a description of the failure, which takes the desktop's removal of personal
+  /// information first.
+  func issueReportURL(_ error: DaemonError, issueURL: String) -> URL? {
+    isUnexpected(error) ? Self.reportLink(issueURL) : nil
+  }
+
+  /// `address` as a link that can be opened: an http or https URL with a host.
+  private static func reportLink(_ address: String) -> URL? {
+    guard let url = URL(string: address), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+      url.host?.isEmpty == false
+    else { return nil }
+    return url
   }
 
   /// `error` worded whole for an alert, which has no Details of its own, in the desktop's order: its `message`, the

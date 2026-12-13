@@ -100,7 +100,7 @@ struct SessionHistoryView: View {
       } description: {
         if case .daemon(let daemon) = error {
           Text(verbatim: l.message(daemon))
-          FailureDetailLine(l.unwordedText(daemon))
+          FailureDetails(l.unwordedText(daemon))
         }
       } actions: {
         Button {
