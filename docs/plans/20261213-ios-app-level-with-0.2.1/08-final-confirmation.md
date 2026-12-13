@@ -14,3 +14,7 @@
       a 0.2.0 or later daemon takes the move; a 0.2.0-beta.2 to 0.2.0-beta.4 daemon, which still refuses it, has its
       refusal (`account_quota_exhausted`) name the limit reached and when it resets in the language shown, as the
       desktop's does.
+- [ ] A failure the app has no words for (a daemon's `internal_error`, or a code newer than the app) shows in its error
+      alert, in a dialog's failure alert and in the viewer as the generic sentence, with the daemon's English text on a
+      line of its own (the viewer's under Error details); a standing notice nesting such a failure says it generically
+      on the banner's line, and a lone one offers Details, whose entry shows the English text once as a details line.

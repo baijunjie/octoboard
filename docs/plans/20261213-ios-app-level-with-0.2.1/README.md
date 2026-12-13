@@ -55,7 +55,7 @@ in one shared file.
 5. 05 Standing notice summaries and the scheduled task form (closed)
 6. [06 Connection status and plugins' MCP servers on Connectors](06-connectors-status-and-plugin-servers.md)
 7. [07 Importing from repositories](07-import-from-repositories.md)
-8. [07a Failures the app has no words for](07a-uncatalogued-failures.md)
+8. 07a Failures the app has no words for (closed)
 9. [07b Recovery guidance and the prefilled issue report](07b-recovery-guidance-and-issue-report.md)
 10. [Final confirmation](08-final-confirmation.md)
 

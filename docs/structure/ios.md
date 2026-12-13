@@ -107,7 +107,18 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   `.summary`, else the daemon's English `message`; a key whose message names a value the failure lacks is passed over
   for the next. Where a screen shows a remedy line and the system's text apart (`Localizer.summary`, `daemonLine`,
   `DaemonWording.remedy`), the summary comes first and the remedy is a line of its own, as the desktop's
-  `richMessageCode` does. A failure nesting a timed-out shell environment capture says, as its reason, the command
+  `richMessageCode` does. A failure the app has no words for (`DaemonWording.isUncatalogued`, the desktop's
+  `isUncataloguedFailure`: no message for the variant its rule chooses or for its code, or a code whose only words are
+  the system's, `internal_error` and `unexpected_error`; the codes the app raises itself with a message already in the
+  language shown, `appWordedCodes`, excepted) is worded by the desktop's generic sentence
+  (`DaemonWording.uncataloguedSummaryKey`): the cause the system's text names, a full disk or a denied access, read as
+  the desktop's `environmentRecovery` reads a daemon failure, else "Something unexpected went wrong." A nested failure
+  of that kind, and a trust reason with no `daemon.trust_reason.<code>`, fill the sentence's reason the same way, whole
+  and in a summary. The daemon's English text then goes only on a detail line (`Localizer.unwordedText`): an alert's
+  own line (`Localizer.alertText`, which every failure alert and dialog failure uses), the viewer's Error details, and
+  a details line of a standing notice's entry; a surface that puts a failure inside a sentence of its own, a toast or a
+  status line shows the sentence alone. A standing notice of a code the app has no words for stays its English text,
+  as the desktop's banner shows it. A failure nesting a timed-out shell environment capture says, as its reason, the command
   that did not finish and the likely cause, and in a summary the cause alone (the desktop's `timedOutSnapshotReason`).
   A failure is worded in the language and with the host of the device it came from, and names a
   quota window by that device's agents (`Localizer.providers`), a run's notification included (`RunNotice`).
