@@ -37,10 +37,13 @@ pub enum ViaName {
 #[serde(rename_all = "camelCase")]
 pub struct ConnectRequest {
     pub id: String,
-    /// The password, or for a pasted key (`Auth::KeyText`) its text; kept for this connection's
-    /// reconnections alone.
+    /// The password (`Auth::Password`, or `Auth::Device` to sign in again), or for a pasted key
+    /// (`Auth::KeyText`) its text; `None` for `Auth::Auto` and `Auth::Key`, which ask for none. The
+    /// password, or the key decoded from the text, is kept for this connection's reconnections
+    /// alone.
     pub secret: Option<String>,
-    /// The passphrase of a key file or of a pasted key that has one.
+    /// The passphrase of a key that has one: the key file's (`Auth::Key`) or the pasted key's
+    /// (`Auth::KeyText`).
     #[serde(default)]
     pub passphrase: Option<String>,
     /// The fingerprint the owner just confirmed, for an entry with none pinned.

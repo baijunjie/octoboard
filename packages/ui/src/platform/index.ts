@@ -855,10 +855,11 @@ export interface RemoteDaemonSaved {
 
 export interface RemoteDaemonConnectRequest {
   id: string;
-  /** The password (`auth` "password", or "device" to sign in again and reinstall the device key) or the key's
-   * passphrase (`auth` "key") or the text of the private key (`auth` "keyText"); the shell never stores it. */
+  /** The password (`auth` "password", or "device" to sign in again and reinstall the device key) or the text of the
+   * private key (`auth` "keyText"); null for `auth` "auto" and "key", which ask for none. The shell never stores it. */
   secret: string | null;
-  /** The passphrase of a pasted key that has one (`auth` "keyText", whose `secret` is the key's text). */
+  /** The passphrase of a key that has one: the key file's (`auth` "key") or the pasted key's (`auth` "keyText"). Absent
+   * until the shell asks for it, and for every other `auth`. */
   passphrase?: string;
   /** The fingerprint the owner has just confirmed for a host with none pinned. */
   confirmFingerprint: string | null;
