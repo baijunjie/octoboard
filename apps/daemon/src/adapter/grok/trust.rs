@@ -40,10 +40,9 @@ const LOCK_TIMEOUT: Duration = Duration::from_secs(2);
 /// Octoboard's press or by the person in the terminal — that one entry is carried, unchanged, into
 /// the user's own store, every other entry there left as it is.
 ///
-/// Kept in the terminal's holder meta for adoption (`super::adoption`), so it crosses builds: a
-/// field added later needs `#[serde(default)]`, and it is kept readable by every build in the
-/// compatible range: `crate::holder::compat::FLOOR` only moves by the previous-stable release
-/// rule.
+/// Kept in the terminal's holder meta for adoption (`super::adoption`), so it crosses builds.
+/// A field added later needs `#[serde(default)]` so every build in the holder's compatible
+/// range can read it.
 #[derive(Serialize, Deserialize)]
 pub struct CarriedTrust {
     /// The session's copy of the store, which Grok rewrites when its confirmation is pressed.

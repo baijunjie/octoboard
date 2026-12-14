@@ -10,8 +10,8 @@
 //! struct that crosses the link is `#[serde(default)]`, a field is read when it is there and
 //! ignored when it is not known, and every enum that can grow has a `#[serde(other)]` variant
 //! that the receiver treats as something it does not understand and does nothing for. The
-//! protocol is kept compatible within the promised range: `super::compat::FLOOR` only moves by
-//! the previous-stable release rule, never to admit a change that breaks the protocol.
+//! protocol stays compatible throughout the range set by `super::compat::FLOOR`, including
+//! across patch releases that share a floor.
 
 use std::io;
 

@@ -36,8 +36,9 @@ in the environment wins.
   `release-linux.mjs`, the daemon's Linux server archive for the host's architecture (below).
 - `release-desktop.mjs` (`pnpm release:version`) — prepares a version commit in an isolated worktree, checks it and
   pushes it with its annotated tag to start release CI (see "Releasing by tag"); `--platforms` makes a version for some
-  of the platforms. The holder floor in `config/holder-floor.txt` must equal the greatest stable `desktop-v*` tag
-  below the new version (`0.0.0` while none is tagged). The script runs the protocol compatibility test through
+  of the platforms. The holder floor in `config/holder-floor.txt` is the first stable `desktop-v*` tag in the previous
+  published major.minor series on `origin`, or `0.0.0` when no earlier series has a stable tag there. Prereleases and
+  patches use the same floor as their series. The script runs the protocol compatibility test through
   `pnpm test:rust` before the version commit refreshes the snapshot in `contracts/protocol/released/`.
   `release-desktop.test.mjs` covers version-file preparation, argument parsing and release orchestration.
 - `tag-message.mjs` — prints the notes or the platforms of a tag message read from standard input, for

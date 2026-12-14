@@ -188,24 +188,78 @@ test("a version for one platform ends its tag message with the platforms line, w
   assert.deepEqual(readTagMessage(message), { notes: options.notes.trim(), platforms: ["macos"] });
 });
 
-test("the holder floor must be the greatest stable release below the new version, or the initial value when none is tagged", (t) => {
+test("the holder floor is the first stable release in the preceding published series", (t) => {
   const { root } = fixture(t);
-  assert.equal(holderFloorProblem(root, "0.1.0-beta.2", []), null);
-  assert.equal(holderFloorProblem(root, "0.1.0-beta.2", ["0.1.0", "0.2.0"]), null);
-  assert.match(holderFloorProblem(root, "0.2.0-beta.1", ["0.1.0"]), /floor to 0\.1\.0/);
-  assert.match(holderFloorProblem(root, "0.3.0", ["0.1.0", "0.2.0"]), /greatest stable release below 0\.3\.0 is 0\.2\.0/);
-  writeFileSync(path.join(root, HOLDER_FLOOR_FILE), "0.1.0\n");
-  assert.equal(holderFloorProblem(root, "0.2.0-beta.1", ["0.1.0", "0.2.0"]), null);
-  assert.match(holderFloorProblem(root, "0.1.0-beta.2", []), /initial value/);
+  const cases = [
+    { version: "0.1.0-beta.2", tagged: [], floor: "0.0.0" },
+    { version: "0.1.2", tagged: ["0.1.0", "0.1.1", "0.2.0"], floor: "0.0.0" },
+    { version: "0.4.0-beta.1", tagged: ["0.2.5", "0.3.5", "0.3.0", "0.4.0"], floor: "0.3.0" },
+    { version: "0.4.8", tagged: ["0.2.5", "0.3.10", "0.4.7", "0.3.2", "0.5.0"], floor: "0.3.2" },
+    { version: "2.0.0", tagged: ["1.6.0", "1.8.4", "1.8.0"], floor: "1.8.0" },
+  ];
+  for (const { version, tagged, floor } of cases) {
+    writeFileSync(path.join(root, HOLDER_FLOOR_FILE), `${floor}\n`);
+    assert.equal(holderFloorProblem(root, version, tagged), null, version);
+  }
+});
+
+test("release dry runs use the same floor for a series' prereleases and patches", (t) => {
+  const { root, remote, git, calls, options } = fixture(t);
+  const floorFile = path.join(root, HOLDER_FLOOR_FILE);
+  git("tag", "desktop-v0.1.0-beta.1");
+  for (const [file, content] of Object.entries(versionFiles(root, "0.1.0").files)) {
+    writeFileSync(path.join(root, file), content);
+  }
+  git("commit", "-qam", "release 0.1.0");
+  git("tag", "-am", "Release 0.1.0", "desktop-v0.1.0");
+  git("--git-dir", remote, "fetch", "-q", root,
+    "refs/tags/desktop-v0.1.0:refs/tags/desktop-v0.1.0",
+    "refs/tags/desktop-v0.1.0-beta.1:refs/tags/desktop-v0.1.0-beta.1");
+  git("tag", "-d", "desktop-v0.1.0");
+
+  for (const [file, content] of Object.entries(versionFiles(root, "0.2.1").files)) {
+    writeFileSync(path.join(root, file), content);
+  }
+  writeFileSync(floorFile, "0.2.0\n");
+  git("commit", "-qam", "release 0.2.1 with the old policy");
+  git("tag", "-am", "Release 0.2.1", "desktop-v0.2.1");
+  git("--git-dir", remote, "fetch", "-q", root, "refs/tags/desktop-v0.2.1:refs/tags/desktop-v0.2.1");
+
+  assert.throws(
+    () => releaseDesktop({ ...options, version: "0.2.2", dryRun: true }),
+    /holder floor[\s\S]*0\.2\.2 requires 0\.1\.0/,
+  );
+
+  writeFileSync(floorFile, "0.1.0\n");
+  git("commit", "-qam", "restore the preceding series' compatible range");
+  const before = git("show-ref");
+  for (const version of ["0.2.2-beta.1", "0.2.2"]) {
+    releaseDesktop({ ...options, version, dryRun: true });
+  }
+  assert.deepEqual(calls, []);
+  assert.equal(git("show-ref"), before);
+  assert.equal(git("status", "--porcelain"), "");
 });
 
 test("a release whose holder floor is stale is refused before any file, ref or command", (t) => {
-  const { git, calls, options } = fixture(t);
+  const { root, remote, git, calls, options } = fixture(t);
   git("tag", "desktop-v0.0.5");
+  git("--git-dir", remote, "fetch", "-q", root, "refs/tags/desktop-v0.0.5:refs/tags/desktop-v0.0.5");
   const before = git("show-ref");
   assert.throws(() => releaseDesktop(options), /holder floor[\s\S]*0\.0\.5/);
   assert.deepEqual(calls, []);
   assert.equal(git("show-ref"), before);
+});
+
+test("a local-only release tag cannot move the published holder floor", (t) => {
+  const { root, remote, git, options } = fixture(t);
+  git("tag", "desktop-v0.2.0");
+  git("--git-dir", remote, "fetch", "-q", root, "refs/tags/desktop-v0.2.0:refs/tags/desktop-v0.2.0");
+  git("tag", "desktop-v0.3.0");
+  writeFileSync(path.join(root, HOLDER_FLOOR_FILE), "0.2.0\n");
+  git("commit", "-qam", "set the published series' floor");
+
+  releaseDesktop({ ...options, version: "0.4.0", dryRun: true });
 });
 
 test("a machine that cannot run the Windows cross-check is refused before any file, ref or command, dry run included", (t) => {

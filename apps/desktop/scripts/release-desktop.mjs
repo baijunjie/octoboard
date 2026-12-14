@@ -18,8 +18,7 @@ const SNAPSHOT_DIRECTORY = `${SCHEMA_DIRECTORY}/released`;
 const SNAPSHOT_RECORD = "release.json";
 const SCHEMA_SUFFIX = ".schema.json";
 const PROTOCOL_GUARD_TEST = "protocol::compatibility::the_schema_only_grows_since_the_last_release";
-// A release is only made when the daemon's holder floor (`FLOOR`) names the previous stable release, or the initial
-// value while there is none.
+// Before any earlier release series has a stable tag, the daemon adopts holders of any older build.
 const INITIAL_HOLDER_FLOOR = "0.0.0";
 const NUMBER = "(?:0|[1-9][0-9]*)";
 const IDENTIFIER = `(?:${NUMBER}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)`;
@@ -61,23 +60,32 @@ export function refreshProtocolSnapshot(root, version) {
   writeFileSync(path.join(snapshot, SNAPSHOT_RECORD), `${JSON.stringify({ version, generation }, null, 2)}\n`);
 }
 
-// The versions of the stable releases already tagged, locally or on origin.
-function stableTaggedVersions(root) {
-  const local = gitChecked(root, "tag", "--list", "desktop-v*").split("\n");
-  const remote = gitChecked(root, "ls-remote", "--tags", "--refs", "origin", "refs/tags/desktop-v*").split("\n").map((line) => line.split("\t")[1]?.replace("refs/tags/", ""));
-  const stable = /^desktop-v(\d+\.\d+\.\d+)$/;
-  return [...new Set([...local, ...remote])].map((name) => stable.exec(name ?? "")?.[1]).filter((found) => found !== undefined);
+// Only tags on origin have been released. A failed push can leave an unpublished local tag.
+function publishedStableVersions(root) {
+  const remote = gitChecked(root, "ls-remote", "--tags", "--refs", "origin", "refs/tags/desktop-v*");
+  const stable = /\trefs\/tags\/desktop-v(\d+\.\d+\.\d+)$/;
+  return remote.split("\n").map((line) => stable.exec(line)?.[1]).filter((version) => version !== undefined);
 }
 
-// Why `version` cannot be released with the floor the daemon names, or null when the floor is the greatest stable
-// release below `version` (the initial value when there is none). `tagged` lists the stable versions already tagged.
+// The holder range includes the current major.minor series and the preceding one with a stable release.
+function releaseSeries(version) {
+  return version.split(".", 2).join(".");
+}
+
 export function holderFloorProblem(root, version, tagged) {
   const floor = readHolderFloor(root);
   if (floor === undefined) return `${HOLDER_FLOOR_FILE} has no stable version to check.`;
-  const below = tagged.filter((found) => compareVersions(found, version) < 0).sort(compareVersions);
-  const wanted = below.at(-1) ?? INITIAL_HOLDER_FLOOR;
+  const seriesStart = `${releaseSeries(version)}.0`;
+  const earlier = tagged.filter((found) => compareVersions(found, seriesStart) < 0).sort(compareVersions);
+  const latestEarlier = earlier.at(-1);
+  const previousSeries = latestEarlier === undefined ? undefined : releaseSeries(latestEarlier);
+  const earliestInPrevious = earlier.find((found) => releaseSeries(found) === previousSeries);
+  const wanted = earliestInPrevious ?? INITIAL_HOLDER_FLOOR;
   if (floor === wanted) return null;
-  return `The holder floor in ${HOLDER_FLOOR_FILE} is ${floor}, but the greatest stable release below ${version} is ${wanted}${below.length === 0 ? " (the initial value: none is tagged)" : ""}. Set the floor to ${wanted} in its own commit first.`;
+  const reason = previousSeries === undefined
+    ? "there is no earlier stable release series"
+    : `it is the first stable release in the previous series (${previousSeries}.x)`;
+  return `The holder floor in ${HOLDER_FLOOR_FILE} is ${floor}, but ${version} requires ${wanted} because ${reason}. Set the floor to ${wanted} before releasing.`;
 }
 
 export function parseOptions(args, cwd = process.cwd()) {
@@ -114,7 +122,7 @@ export function releaseDesktop({ root, version, notes, platforms = parsePlatform
   cleanMain();
   if (!notes?.trim()) throw new Error("The release notes are empty.");
   const { current } = versionFiles(root, version);
-  const floorProblem = holderFloorProblem(root, version, stableTaggedVersions(root));
+  const floorProblem = holderFloorProblem(root, version, publishedStableVersions(root));
   if (floorProblem) throw new Error(floorProblem);
   // The release checks end with the Windows cross-check; a machine that cannot run it is refused before any
   // file or ref changes, rather than after main has been fast-forwarded and every other check has run.
@@ -153,7 +161,7 @@ export function releaseDesktop({ root, version, notes, platforms = parsePlatform
   // A fast-forward can have changed the current version and the floor, so validate both again before creating any
   // release files.
   versionFiles(root, version);
-  const floorAfter = holderFloorProblem(root, version, stableTaggedVersions(root));
+  const floorAfter = holderFloorProblem(root, version, publishedStableVersions(root));
   if (floorAfter) throw new Error(floorAfter);
   const start = git("rev-parse", "HEAD");
   mkdirSync(path.dirname(worktree), { recursive: true });

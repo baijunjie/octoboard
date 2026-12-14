@@ -81,9 +81,8 @@ pub struct Adopted {
 
 /// What a session terminal's meta holds; see `crate::session::term::launch`, which writes it.
 /// It crosses builds: a daemon of an older build in the holder's compatible range writes it and a
-/// newer one reads it, so a field added later needs `#[serde(default)]`, and it is kept readable
-/// by every build in that range: `crate::holder::compat::FLOOR` only moves by the
-/// previous-stable release rule.
+/// newer one reads it, so a field added later needs `#[serde(default)]`. Every build in the
+/// range set by `crate::holder::compat::FLOOR` must be able to read it.
 #[derive(Deserialize)]
 struct SessionMeta {
     session_id: String,

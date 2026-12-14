@@ -331,9 +331,10 @@ version are told apart.
 
 - **New terminals go to a holder of the daemon's own build**, as a rule: a start keeps one holder of its build for
   them, and a holder that cannot be connected to for a while is replaced by a new one for them.
-- A daemon takes over the holders of builds from the **previous stable release** up to its own version. No stable
-  release exists yet, so it takes over a holder of every earlier build. A holder of another build within that range
-  keeps the terminals it runs but is given no new ones, and exits once its last terminal ends.
+- A daemon takes over holders from the **first stable release of the preceding published major.minor series**
+  through its own version, inclusive. Patch releases and prereleases in the same series share this lower bound.
+  When no earlier series has a stable release, the lower bound is `0.0.0`. A holder of another compatible build
+  keeps only its existing terminals and exits once its last terminal ends.
 - A holder of a version outside that range, or one whose version or greeting cannot be read, is not taken over: it is
   ended with its programs, and the sessions it ran are interrupted.
 

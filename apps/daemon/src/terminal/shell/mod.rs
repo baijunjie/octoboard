@@ -102,9 +102,8 @@ const CONTAINMENT_INSTANCE: &str = "shell-terminal";
 /// What a shell terminal's holder keeps of it, which is what a daemon that adopts the terminal
 /// puts its record back from; the name the user gave it is the store's, not the holder's.
 /// It crosses builds: a daemon of an older build in the holder's compatible range writes it and a
-/// newer one reads it, so a field added later needs `#[serde(default)]`, and it is kept readable
-/// by every build in that range: `crate::holder::compat::FLOOR` only moves by the
-/// previous-stable release rule.
+/// newer one reads it, so a field added later needs `#[serde(default)]`. Every build in the
+/// range set by `crate::holder::compat::FLOOR` must be able to read it.
 #[derive(Serialize, Deserialize)]
 pub struct ShellMeta {
     pub id: String,

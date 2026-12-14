@@ -27,10 +27,9 @@ use crate::providers::grok::GROK_CONFIG_FILE;
 /// chosen in the session looks like; choosing the launch's own model again cannot be told from the
 /// launch write, and is left in the session copy.
 ///
-/// Kept in the terminal's holder meta for adoption (`super::adoption`), so it crosses builds: a
-/// field added later needs `#[serde(default)]`, and it is kept readable by every build in the
-/// compatible range: `crate::holder::compat::FLOOR` only moves by the previous-stable release
-/// rule.
+/// Kept in the terminal's holder meta for adoption (`super::adoption`), so it crosses builds.
+/// A field added later needs `#[serde(default)]` so every build in the holder's compatible
+/// range can read it.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SharedConfigWriteback {
     session_config: PathBuf,

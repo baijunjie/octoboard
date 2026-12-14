@@ -3,13 +3,9 @@
 
 use std::cmp::Ordering;
 
-/// The oldest version of a holder this build adopts. It must hold the previous stable release
-/// before this build's version, whose holders and protocol this build still understands. No stable
-/// release exists yet, so it is the lowest version there is: every holder up to this build's own
-/// is accepted. `apps/desktop/scripts/release-desktop.mjs` (`release:version`) refuses a release
-/// while this is not the greatest stable `desktop-v*` tag below the new version (`0.0.0` while
-/// there is none), so the first release after a stable release moves it to that stable release,
-/// in a commit of its own, first.
+/// The oldest version of a holder this build adopts. The range covers this build's major.minor
+/// series and the previous published series, starting at its first stable release. Without an
+/// earlier stable series the floor is `0.0.0`. The release script checks it against the Git tags.
 pub const FLOOR: &str = include_str!("../../../../config/holder-floor.txt").trim_ascii();
 
 /// A version as semantic versioning orders it: the numbers first, then a prerelease before the

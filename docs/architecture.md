@@ -156,10 +156,10 @@ terminal. These choices are not visible from any one module:
   for a while is replaced by a new one for new terminals. One holder carries many terminals over one link, so a
   terminal whose output nobody takes (its reader stopped) holds up the link, and with it the other terminals of that
   holder and the replies to the daemon, until it is read again: a stated limit. A daemon adopts holders from the
-  previous stable release up to its own build and ends any other with its programs: a session whose helpers could not
-  reach the new daemon would be silently broken. The protocol ignores message types and fields it does not know, so
-  builds within that range keep talking; it is kept compatible within that promised range, and the range's floor only
-  moves by the previous-stable release rule, set in `config/holder-floor.txt`.
+  floor in `config/holder-floor.txt` up to its own build. Outside that range it ends the holders and their programs,
+  since a session whose helpers could not reach the new daemon would be silently broken. The protocol ignores
+  unknown message types and fields so builds within that range keep talking. The range starts at the first stable
+  release in the preceding published major.minor series, including when the new build is a patch or a prerelease.
 - **Helpers reach the daemon through their holder.** A session's hooks, MCP bridge, git gate and status line get the
   holder's port and a key per launch, which stay valid as long as the holder, and the holder relays to whichever
   daemon is linked. Reports wait for a daemon; a call its caller waits on waits up to a deadline that covers an

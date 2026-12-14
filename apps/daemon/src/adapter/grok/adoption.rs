@@ -15,9 +15,8 @@ use crate::adapter::RebuiltLaunch;
 /// What a Grok launch keeps in its terminal's meta to rebuild its trust carrier and write-back at
 /// adoption, with the types it embeds ([`CarriedTrust`], [`SharedConfigWriteback`]).
 /// It crosses builds: a daemon of an older build in the holder's compatible range writes it and a
-/// newer one reads it, so a field added later needs `#[serde(default)]`, and it is kept readable
-/// by every build in that range: `crate::holder::compat::FLOOR` only moves by the
-/// previous-stable release rule.
+/// newer one reads it, so a field added later needs `#[serde(default)]`. Every build in the
+/// range set by `crate::holder::compat::FLOOR` must be able to read it.
 #[derive(Serialize)]
 struct Record<'a> {
     carried_trust: &'a CarriedTrust,
