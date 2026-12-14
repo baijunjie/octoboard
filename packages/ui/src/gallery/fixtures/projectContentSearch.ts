@@ -108,6 +108,7 @@ export const projectContentSearchScenarios: Scenario[] = [
       ...openFiles,
       (ui) => ui.contextMenu("src"),
       (ui) => ui.press(ui.t("contentSearch.findInDirectory")),
+      (ui) => ui.focus(ui.t("contentSearch.query")),
       (ui) => ui.type("reindex"),
       waitForResults,
     ],

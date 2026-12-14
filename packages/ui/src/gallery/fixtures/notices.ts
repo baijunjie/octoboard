@@ -344,7 +344,7 @@ export const noticeScenarios: Scenario[] = [
     title: "Request to switch to an account whose usage limit is reached",
     description: "The Switch to picker is open on Work. Its bars and note show the reached session limit and reset time. Work stays selectable. The Switch account button can confirm the request with Work selected.",
     state: moveState(switchRequestTo("a-work")),
-    steps: [(ui) => ui.press(ui.t("dialog.sessionRequest.switch.account"))],
+    steps: [(ui) => ui.press("Work")],
   },
   {
     id: "session-request-handoff",

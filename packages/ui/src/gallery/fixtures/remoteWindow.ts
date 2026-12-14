@@ -8,7 +8,7 @@ import type { Scenario } from "../scenario";
 import { PATH_LINK_FIXTURE, PATH_LINKS, TEMP_IMAGE_PATH } from "./pathLinkFiles";
 import { buildServer, relay, staging } from "./remoteDaemons";
 import { callbackConnectorLibrary, openConnectors, signInToNotion, waitForPasteAddress } from "./extensions";
-import { CLAUDE_CALLBACK, CLAUDE_PAGE, loginOf, signedInState, withLogins } from "./settings";
+import { callbackLoginState, CLAUDE_CALLBACK } from "./settings";
 import { callbackSignInKey } from "../../remoteDaemons/callbackSignInKey";
 
 const { console: console_, web, api, sessions } = SAMPLE;
@@ -78,6 +78,8 @@ const pickSession: Step = async (ui) => {
 /** A dev server on the daemon's machine, whose port the window forwards. */
 const devServer = processTreeOf("700:1", SAMPLE.sessions[1], "node server.js --port 3000", 8, { ports: [3000], memory_bytes: 96_000_000 });
 
+const claudeCallbackAddress = `${CLAUDE_CALLBACK.scheme}://${CLAUDE_CALLBACK.host}:${CLAUDE_CALLBACK.port}${CLAUDE_CALLBACK.path}`;
+
 /** The windows of the daemons of another computer, which the desktop shell opens on a loopback address. */
 export const remoteWindowScenarios: Scenario[] = [
   {
@@ -113,7 +115,7 @@ export const remoteWindowScenarios: Scenario[] = [
     description:
       "Work's login on Staging waits at a loopback address whose port this window forwards to this computer, so the browser's redirect is expected to come through: the modal shows no field, only the closed disclosure \"Page did not open after authorizing?\" under the waiting line, opened here, with the field and Send inside it and the line to paste the address if the page did not open.",
     state: {
-      ...withLogins(signedInState, loginOf("claude", "a-work", { authorization_url: CLAUDE_PAGE, callback: CLAUDE_CALLBACK })),
+      ...callbackLoginState,
       ...LINUX_MACHINE,
       callbackForwards: new Map([[
         callbackSignInKey({ kind: "account_login", agent: "claude", account: "a-work" }),
@@ -121,7 +123,9 @@ export const remoteWindowScenarios: Scenario[] = [
       ]]),
     },
     ...REMOTE_WINDOW,
-    remoteForwards: [],
+    remoteForwards: [
+      { remotePort: CLAUDE_CALLBACK.port, localPort: CLAUDE_CALLBACK.port, address: claudeCallbackAddress, localAddress: claudeCallbackAddress },
+    ],
     steps: [
       (ui) => ui.press(ui.t("rail.settings")),
       (ui) => ui.press(ui.t("settings.section.accounts")),
