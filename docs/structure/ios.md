@@ -928,7 +928,7 @@ A debug build launched with `-demo YES` adds two devices played by `ScriptedLink
 change now and then. More launch arguments set the state shown, for screenshots: `-demoDevice <index>`,
 `-demoSession <id>`, `-demoOverlay sidebar|report|terminal|files|processes`, `-demoPanels files,processes`,
 `-demoConnection connecting|reconnecting|disconnected|incompatible`, `-demoLanguage <UI language tag>`,
-`-demoPrompt trust|request|handoff|taskRequest`, `-demoToast YES` (a toast), `-demoSheet <dialog>` (shown once, over the first device screen to appear; the names are in `DemoDevices.sheet`, Settings among them as `settings` or
+`-demoPrompt trust|request|handoff|taskRequest`, `-demoToast YES` (a toast), `-demoRefuse <code>` (a new console, an account switch and a new account refused with that code, for a failure alert and its remedy), `-demoSheet <dialog>` (shown once, over the first device screen to appear; the names are in `DemoDevices.sheet`, Settings among them as `settings` or
 `settings:<section>`, and the scheduled tasks and memory screens as `scheduledTasks`, `scheduledTask`,
 `scheduledTaskScript` (the task with a script and its runs' script outcomes), `consoleMemory` and `projectMemory`), `-demoFocus project` and `-demoArchive project|console`. For Settings and the panels beside it:
 `-demoAccounts agent|account|mcp|login`, `-demoError <code>` (a refusal with its remedy), `-demoUpdate

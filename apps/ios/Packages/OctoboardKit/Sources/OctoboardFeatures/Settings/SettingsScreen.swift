@@ -45,6 +45,10 @@ struct SettingsScreen: View {
   @State private var heldFailures: [DialogFailure] = []
   /// The section whose own page is on top, nil while a page pushed from it covers it or the list shows.
   @State private var onTop: SettingsTarget?
+  /// Settings' own navigation stack, to tell its pages from sheets over them (`SettingsSteering`).
+  @State private var stack = NavigationStackReference()
+  /// Whether a section has a sheet open that the failures handed up to Settings wait for (`SettingsSteering`).
+  @State private var holdsAlerts = false
   @Environment(\.localizer) private var l
   @Environment(\.dismiss) private var dismiss
   @Environment(\.appInfo) private var info
@@ -73,6 +77,8 @@ struct SettingsScreen: View {
           results(context: context, listed: listed)
         }
       }
+      // Which navigation stack is Settings' own, for a steer to tell its pages from sheets.
+      .background(NavigationStackReader(reference: stack))
       .searchable(
         text: $query, placement: .navigationBarDrawerCompat, prompt: Text(verbatim: l.shared("settings.search.label"))
       )
@@ -100,9 +106,12 @@ struct SettingsScreen: View {
     }
     // A failure within Settings whose remedy is Settings at Agent accounts steers this Settings there, closing the
     // sheet or page its alert stands over; Settings' own alert has none to close.
-    .environment(\.settingsSteering, SettingsSteering(closesSheet: true, steer: steer))
-    .heldFailures($heldFailures, presence: presence, showsHere: true)
-    .environment(\.settingsSteering, SettingsSteering(closesSheet: false, steer: steer))
+    .environment(
+      \.settingsSteering,
+      SettingsSteering(closesSheet: true, stack: stack, steer: steer, holdsAlerts: { holdsAlerts = $0 })
+    )
+    .heldFailures($heldFailures, presence: presence, showsHere: !holdsAlerts)
+    .environment(\.settingsSteering, SettingsSteering(closesSheet: false, stack: stack, steer: steer))
   }
 
   /// Shows Agent accounts, with the Add agent dialog in front where `request` asks for it, as the desktop's

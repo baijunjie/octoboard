@@ -2,6 +2,10 @@ import OctoboardClient
 import OctoboardProtocol
 import SwiftUI
 
+#if canImport(UIKit)
+  import UIKit
+#endif
+
 /// A refusal or failure shown over a dialog, which stays open for another try unless the failure says it has nothing
 /// left to try (`closesDialog`). The sheet itself presents it (`dialogFailure`), since an alert of the device's root
 /// view would sit behind the sheet.
@@ -85,6 +89,8 @@ private struct DialogFailureAlert: ViewModifier {
   private final class HandOff {
     var toSettings = false
     var steerOnceGone: (@MainActor () -> Void)?
+    /// The navigation stack the alert's view is shown in, to tell a page of Settings' own stack from a sheet.
+    let stack = NavigationStackReference()
   }
 
   /// Settings at Agent accounts over a dialog, as its failure's remedy asked.
@@ -96,7 +102,8 @@ private struct DialogFailureAlert: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      // The sheet or page a steer closed has gone, so a sheet the steered page opens (Add agent) is not dropped as it
+      .background(NavigationStackReader(reference: handedOff.stack))
+      // The sheet a steer closed has gone, so a sheet the steered page opens (Add agent) is not dropped as it
       // would be while another is still closing.
       .onDisappear {
         guard let steer = handedOff.steerOnceGone else { return }
@@ -111,21 +118,16 @@ private struct DialogFailureAlert: ViewModifier {
       }
       .alert(
         failure?.title ?? l.shared("error.title"),
-        isPresented: Binding(
-          get: { failure != nil },
-          set: { presented in
-            guard !presented, let shown = failure else { return }
-            failure = nil
-            // A dialog with nothing left to try closes with its alert, unless its remedy already put Settings in its
-            // place, whichever of the two the alert does first.
-            if shown.closesDialog, !handedOff.toSettings { sheets?.dismiss() }
-          }),
+        // Taken off only by one of its buttons (`acknowledge`): an alert SwiftUI closes as its view goes leaves its
+        // failure, which a view holding failures then hands up (`heldFailures`) rather than dropping it.
+        isPresented: Binding(get: { failure != nil }, set: { _ in }),
         presenting: failure
       ) { shown in
         // The control of the failure's remedy, as the error alert offers it (`ErrorAlert`): Settings at Agent accounts,
         // or a page to open.
         if let remedy = l.dialogRemedy(of: shown, device: client) {
           Button {
+            acknowledge(shown)
             switch remedy {
             case .link(let link): openURL(link.url)
             case .settings(let request): openSettings(request, for: shown)
@@ -137,12 +139,14 @@ private struct DialogFailureAlert: ViewModifier {
         // An unexpected failure is reported from here, as the desktop's alert offers it.
         if let url = l.issueReportURL(shown.errors, info: info, device: client, recovery: shown.recovery) {
           Button {
+            acknowledge(shown)
             openURL(url)
           } label: {
             Text(verbatim: l.shared("error.issue.report"))
           }
         }
         Button(role: .cancel) {
+          acknowledge(shown)
         } label: {
           Text(verbatim: l.shared("error.acknowledge"))
         }
@@ -314,20 +318,35 @@ private struct HeldFailures: ViewModifier {
 }
 
 extension DialogFailureAlert {
+  /// Takes `shown` off as one of its alert's buttons is pressed. A dialog with nothing left to try closes with it,
+  /// unless its remedy put Settings in its place (`openSettings` runs after this, so it is told by the remedy).
+  fileprivate func acknowledge(_ shown: DialogFailure) {
+    guard failure?.id == shown.id else { return }
+    failure = nil
+    guard shown.closesDialog else { return }
+    Task { @MainActor in if !handedOff.toSettings { sheets?.dismiss() } }
+  }
+
   /// Opens Settings at Agent accounts for a failure's remedy, as the desktop acknowledges the alert and opens Settings,
   /// one only: within Settings, the open Settings is steered there (`settingsSteering`), the dialog closed so the page
   /// shows; for a dialog with nothing left to try, Settings takes its place as the device's sheet; over any other
   /// dialog, Settings is drawn over it, which keeps what was typed in it.
   fileprivate func openSettings(_ request: SettingsRequest, for shown: DialogFailure) {
     if let steering {
-      if steering.closesSheet, isPresented {
-        // Once the sheet or page it closes has gone (`onDisappear`), which is also after the alert is done with its
-        // failure, so what the page held is handed up without it.
+      switch SteerMove.of(
+        closesSheet: steering.closesSheet, presented: isPresented,
+        onSettingsStack: handedOff.stack.isSame(as: steering.stack))
+      {
+      case .atOnce:
+        // In one move, as the desktop goes straight to the section: a page of Settings' own stack goes as the path is
+        // replaced. After this turn, so the alert is done with its failure and what the page held is handed up
+        // without it.
+        Task { @MainActor in steering.steer(request) }
+      case .onceSheetGone:
+        // Once the sheet has gone (`onDisappear`), since a sheet the steered page opens (Add agent) is dropped while
+        // another is still closing.
         handedOff.steerOnceGone = { steering.steer(request) }
         dismiss()
-      } else {
-        // Once the alert is done with its failure, so what the page held is handed up without it.
-        Task { @MainActor in steering.steer(request) }
       }
     } else if shown.closesDialog, let sheets, let client {
       handedOff.toSettings = true
@@ -340,12 +359,73 @@ extension DialogFailureAlert {
 }
 
 /// How a failure inside Settings opens Settings at Agent accounts: by steering the Settings it is in rather than
-/// opening another (the desktop's `openSettingsAt`). `closesSheet` says whether the failure's alert stands over a
-/// sheet or page of Settings to close first, so the page shows; Settings' own alert has none.
+/// opening another (the desktop's `openSettingsAt`). `closesSheet` says whether the failure's alert may stand over a
+/// sheet or page of Settings; Settings' own alert stands over neither. `stack` is Settings' own navigation stack, to tell
+/// a page of it, which the steer replaces, from a sheet, which has to close first; `holdsAlerts` asks Settings to keep
+/// the failures handed up to it for after a sheet a page opens (Add agent), which an alert would collide with.
 struct SettingsSteering {
   var closesSheet: Bool
+  var stack: NavigationStackReference
   var steer: @MainActor (SettingsRequest) -> Void
+  var holdsAlerts: @MainActor (Bool) -> Void = { _ in }
 }
+
+/// How a steer moves Settings: at once where the failure's alert stands over a page of Settings' own stack (or over
+/// nothing to close), which the new path replaces, or once the sheet it stands over has gone.
+enum SteerMove: Equatable {
+  case atOnce
+  case onceSheetGone
+
+  static func of(closesSheet: Bool, presented: Bool, onSettingsStack: Bool) -> SteerMove {
+    closesSheet && presented && !onSettingsStack ? .onceSheetGone : .atOnce
+  }
+}
+
+/// The navigation stack a view is shown in, read from UIKit by a `NavigationStackReader` in its background: the
+/// navigation controller of the view controller holding it (none for a sheet without a stack of its own).
+@MainActor
+final class NavigationStackReference {
+  #if canImport(UIKit)
+    weak var view: UIView?
+
+    var controller: UINavigationController? {
+      var responder: UIResponder? = view
+      while let next = responder?.next {
+        if let owner = next as? UIViewController { return owner.navigationController }
+        responder = next
+      }
+      return nil
+    }
+
+    func isSame(as other: NavigationStackReference) -> Bool {
+      guard let mine = controller, let theirs = other.controller else { return false }
+      return mine === theirs
+    }
+  #else
+    func isSame(as other: NavigationStackReference) -> Bool { false }
+  #endif
+}
+
+#if canImport(UIKit)
+  struct NavigationStackReader: UIViewRepresentable {
+    let reference: NavigationStackReference
+
+    func makeUIView(context: Context) -> UIView {
+      let view = UIView()
+      view.isUserInteractionEnabled = false
+      view.isAccessibilityElement = false
+      reference.view = view
+      return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) { reference.view = view }
+  }
+#else
+  struct NavigationStackReader: View {
+    let reference: NavigationStackReference
+    var body: some View { Color.clear }
+  }
+#endif
 
 extension EnvironmentValues {
   /// Set by Settings for what is shown within it.

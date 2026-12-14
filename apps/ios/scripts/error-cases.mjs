@@ -1,12 +1,30 @@
-// Generates the case tables that hold the iOS app's ports of the desktop's failure classification and issue report to
-// the desktop window's own functions (`error-classification-cases.json`, `issue-report-cases.json`): curated failures and
-// texts, each with what the desktop's `errorRecovery.ts`, `issueReport.ts` and `errorText.ts` answer for it. A test of the
-// app's scripts (`error-cases.test.mjs`) holds the committed tables to a fresh run, so a change to the desktop fails until
-// the tables are written again (`pnpm --filter @octoboard/ios generate:error-cases`), and the Swift tests
-// (`ErrorClassificationCaseTests`, `IssueReportCaseTests`) then hold the app to them. The issue report table's
-// `patterns`, each cleaning pattern of the desktop beside the app's ICU spelling of it, are not generated: a run keeps
-// them as committed, and the test checks them against both sources, so a pattern changed on one side is ported by hand.
+// The case tables of the desktop's failure classification and issue report (`error-classification-cases.json`,
+// `issue-report-cases.json`): curated failures and texts, each with what the desktop window's own functions answer for
+// it, from `packages/ui/src/errors/errorRecovery.ts`, `issueReport.ts` and `errorText.ts`, loaded as one module graph
+// through `error-ports.ts`. The app's ports (`ErrorClassifier`, `IssueReport`, `IssueReportCleaning`) run the same tables
+// in Swift tests (`ErrorClassificationCaseTests`, `IssueReportCaseTests`), and `error-cases.test.mjs` holds the committed
+// tables to a fresh run, so a change to the desktop fails until the tables, and with them the app, follow.
+//
+// The classification table's cases, two for every code of the desktop's `CODES`, then the cases its classification
+// decides in code:
+// - `classify`: a failure (`code`, `params`, `message`) and the remedy its surface names (`recovery`, absent for none),
+//   with the classification (`expected`: `kind`, and `recovery` for an actionable one), the remedy said after it
+//   (`additional`) and the cause the system's text names after a sentence that states only its cause (`systemCause`);
+// - `helpers`: a failure and, in `expected`, each call-site remedy the desktop gives it (`appDataRecovery`,
+//   `modelChangeRecovery`, `hostPathRecovery`, `pathLinkRecovery`, null for none) with the classification under it
+//   (`<name>Classified`).
+// The issue report table's fields:
+// - `baseUrl`, `contexts` and `environments`: the report address and the named contexts and environments the cases use;
+// - `sanitize`: a text, the context it is cleaned in and the result (`expected`);
+// - `urls`: the failures (each with the desktop's classification and its raw text, `rawText`), the environment and
+//   context, and the prefilled address (`expected`);
+// - `patterns`, kept by hand: each cleaning pattern's declaration in the desktop (`desktop`) beside the app's ICU
+//   spelling of it (`ios`). A run carries them over as committed; the test checks that each is found in its source and
+//   that the two spellings differ (one the same would pin nothing), so a pattern changed on one side is ported by hand.
+//
+// Regenerate with `pnpm --filter @octoboard/ios generate:error-cases` after adding a case or changing the desktop.
 import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const CLASSIFICATION_TABLE = fileURLToPath(new URL("./error-classification-cases.json", import.meta.url));
@@ -230,7 +248,7 @@ export function issueReportTable({ recovery, report, text, coded: { CodedError }
 }
 
 /** `table` as committed: one case per line, so a change to a case is a change to its line. */
-export function formatTable(table) {
+export function format(table) {
   const line = (value) => JSON.stringify(value);
   const parts = Object.entries(table).map(([key, value]) => {
     if (Array.isArray(value)) return `  ${line(key)}: [\n${value.map((item) => `    ${line(item)}`).join(",\n")}\n  ]`;
@@ -240,17 +258,14 @@ export function formatTable(table) {
   return `{\n${parts.join(",\n")}\n}\n`;
 }
 
-/** Both tables as a run writes them, the issue report's patterns kept from `committedIssue`. */
-export async function generate(committedIssue = JSON.parse(readFileSync(ISSUE_REPORT_TABLE, "utf8"))) {
+/** Both tables as a run gives them, the issue report's hand-kept `patterns` carried over from `committedIssue`. */
+export async function regenerate(committedIssue = JSON.parse(readFileSync(ISSUE_REPORT_TABLE, "utf8"))) {
   const ports = await loadPorts();
-  return {
-    classification: formatTable(classificationTable(ports)),
-    issueReport: formatTable(issueReportTable(ports, committedIssue.patterns)),
-  };
+  return { classification: classificationTable(ports), issueReport: issueReportTable(ports, committedIssue.patterns) };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const tables = await generate();
-  writeFileSync(CLASSIFICATION_TABLE, tables.classification);
-  writeFileSync(ISSUE_REPORT_TABLE, tables.issueReport);
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  const tables = await regenerate();
+  writeFileSync(CLASSIFICATION_TABLE, format(tables.classification));
+  writeFileSync(ISSUE_REPORT_TABLE, format(tables.issueReport));
 }

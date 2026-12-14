@@ -109,8 +109,10 @@ final class SettingsUITests: UITestCase {
   }
 }
 
-/// A dialog's failure whose remedy is Settings draws Settings over the dialog, as the desktop does: closing Settings
-/// returns to the dialog with what was typed in it.
+/// A failure whose remedy is Settings opens one Settings, as the desktop does: drawn over a dialog that stays open, so
+/// closing Settings returns to the dialog with what was typed in it; in the place of a dialog with nothing left to try
+/// (an account switch batch with failures); and, for a failure inside Settings, by steering that Settings to Agent
+/// accounts (with Add agent in front where the remedy asks for it).
 final class DialogRemedyUITests: UITestCase {
   @MainActor
   func testSettingsOpensOverTheDialogAndKeepsItsInput() {
@@ -139,7 +141,8 @@ final class DialogRemedyUITests: UITestCase {
     let accounts = app.navigationBars["Agent accounts"].waitOrFail()
     accounts.buttons["Settings"].tap()
     tap("Close")
-    XCTAssertFalse(app.navigationBars["Switch account"].waitForExistence(timeout: 2))
+    app.navigationBars["Settings"].waitGone()
+    XCTAssertFalse(app.navigationBars["Switch account"].exists)
   }
 
   /// A refusal inside Settings whose remedy is Settings at Agent accounts steers the one Settings there, closing the
@@ -181,7 +184,7 @@ final class DialogRemedyUITests: UITestCase {
   private func closeSettingsToTheDevice() {
     app.navigationBars["Agent accounts"].buttons["Settings"].tap()
     tap("Close")
-    XCTAssertFalse(app.navigationBars["Settings"].waitForExistence(timeout: 2))
+    app.navigationBars["Settings"].waitGone()
     XCTAssertFalse(app.navigationBars["Agent accounts"].exists)
   }
 }

@@ -13,6 +13,7 @@ struct AccountsSettings: View {
   @Environment(\.localizer) private var l
   @State private var sheet: AccountsRoute?
   @State private var opened = false
+  @Environment(\.settingsSteering) private var steering
   #if DEBUG
     @State private var demoAgent = false
   #endif
@@ -40,6 +41,10 @@ struct AccountsSettings: View {
         #if DEBUG
           .navigationDestination(isPresented: $demoAgent) { AgentScreen(client: client, agent: "claude") }
         #endif
+        // A failure handed up to Settings as a steer opened Add agent waits for the sheet, which its alert would
+        // collide with.
+        .onChange(of: sheet != nil, initial: true) { _, open in steering?.holdsAlerts(open) }
+        .onDisappear { steering?.holdsAlerts(false) }
         .sheet(item: $sheet) { route in
           switch route {
           case .addAgent:
