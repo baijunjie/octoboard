@@ -3,7 +3,7 @@
 The rules for daemon tests (one shared dispatcher executable, `PATIENCE`, windows ending on test events, never proving
 absence by a window, signal-handling fixtures, files written by rename, markers, seeded models, no real agent CLI and no
 live data directory, weak state, lowered budgets, permissions, cgroup and reftable skips, the paused clock, free ports)
-are in `docs/conventions/tests.md`, "Daemon tests". What follows is how to carry some of them out, and how to read a
+are in `docs/standards/tests.md`, "Daemon tests". What follows is how to carry some of them out, and how to read a
 failure before changing a timeout.
 
 ## A test that fails only in a parallel run is the machine's exec cost or stalls first, not a short timeout

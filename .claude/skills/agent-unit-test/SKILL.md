@@ -72,7 +72,7 @@ write each out separately.
 
     A new exception is added only as such a helper, with its reason, waiting through `waitOnRealClock`
     (`packages/ui/src/test/clock.ts`), which tests never call directly. Daemon tests that drive a real child process
-    follow the real-process rules in `docs/conventions/tests.md`, "Daemon tests" (the patience window, the
+    follow the real-process rules in `docs/standards/tests.md`, "Daemon tests" (the patience window, the
     short-timeout override getters), not a fake clock.
   - **Let React commit between timers.** In a `packages/ui` component test, advance the fake clock inside `act`, and
     where more than one timer is pending while React renders, one timer per step
@@ -88,7 +88,7 @@ write each out separately.
     assert after it. Known sources: a containing react-aria `FocusScope` puts focus back one frame after it leaves the
     scope; `useDialog` refocuses 500 ms after mount when focus is on the dialog or `<body>` (`trackMountRefocus()`,
     armed after the dialog mounts); the tooltip warm-up and the status region's first write are in
-    `docs/conventions/tests.md`, "UI component tests (jsdom)".
+    `docs/standards/tests.md`, "UI component tests (jsdom)".
   - **Leave nothing running.** A test that faked timers runs out its pending timers and asserts `vi.getTimerCount()`
     is 0 before restoring real ones; teardown is bound to the test with `onTestFinished`. In `packages/ui`,
     `fakeTimers()` does all of this.

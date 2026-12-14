@@ -4,6 +4,12 @@
 //! It also holds the same rewrite of the daemon's own process environment
 //! (`forget_inherited_session`), for a daemon started inside an agent session.
 //!
+//! The agent-session markers are enumerated, never matched by prefix
+//! (`docs/standards/daemon-processes-and-io.md`, "Processes"). Only Octoboard's own markers
+//! (`INHERITED_SESSION_VARS`), the snapshot shell's terminal variables and the variables a
+//! provider declares as its session's (`inherited_session_vars`) are filtered by name. A value an agent's CLI sets for its commands under a name users also set is declared by
+//! the provider with its exact value and recorded by `session_exports`, never filtered by name.
+//!
 //! The snapshot shell is run with `TERM=dumb`, which keeps it from printing a prompt. That `TERM`
 //! is for the snapshot shell only and must not reach the agent: `env -0` dumps it like any other
 //! variable, and an agent inheriting `TERM=dumb` downgrades its own renderer, colour handling and

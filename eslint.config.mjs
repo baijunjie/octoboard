@@ -15,7 +15,7 @@ const javascript = ["**/*.{js,mjs,cjs}"];
 const typescript = ["**/*.{ts,tsx,mts,cts}", "**/*.vue"];
 const source = [...javascript, ...typescript];
 
-const NULLISH_ASSIGNMENT = { selector: "AssignmentExpression[operator='??=']", message: "The React Compiler cannot lower `??=`: write `x = x ?? y`, an `if`, or a getter for a module-level value made on first use (docs/conventions/ui-code.md, \"The React Compiler\")." };
+const NULLISH_ASSIGNMENT = { selector: "AssignmentExpression[operator='??=']", message: "The React Compiler cannot lower `??=`: write `x = x ?? y`, an `if`, or a getter for a module-level value made on first use (docs/standards/ui-code.md, \"The React Compiler\")." };
 
 const unusedVariables = ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" }];
 
@@ -89,7 +89,7 @@ export default defineConfig(
   },
   {
     // The React Compiler cannot lower `??=`, so a component or hook holding one is left uncompiled
-    // (`docs/conventions/ui-code.md`, "The React Compiler"). Tests and test support may keep it: they are not what
+    // (`docs/standards/ui-code.md`, "The React Compiler"). Tests and test support may keep it: they are not what
     // users run.
     files: ["packages/ui/src/**/*.{ts,tsx}"],
     ignores: [...UI_TESTS, "packages/ui/src/test/**"],
@@ -99,11 +99,11 @@ export default defineConfig(
   },
   ...uiLayers,
   // A lucide-react icon carries `aria-hidden` itself (see "Names, roles and states" in
-  // docs/conventions/ui-accessibility.md).
+  // docs/standards/ui-accessibility.md).
   { files: ["packages/ui/**/*.{ts,tsx}"], plugins: { lucide }, rules: { "lucide/lucide-aria-hidden": "error" } },
   {
     // The UI's rules about class names, the native `title`, the Cmd/Ctrl test and `navigator`
-    // (docs/conventions/ui-standard.md, ui-accessibility.md, ui-components.md, ui-code.md). Tests assert on class names
+    // (docs/standards/ui.md, ui-accessibility.md, ui-components.md, ui-code.md). Tests assert on class names
     // and stub the browser, and the gallery, the shared fixtures and the website preview are not application source
     // (their scenario text is prose).
     files: ["packages/ui/src/**/*.{ts,tsx}"],
@@ -120,12 +120,12 @@ export default defineConfig(
       "no-restricted-syntax": ["error", NULLISH_ASSIGNMENT,
         {
           selector: "MemberExpression[computed=false][property.name=/^(?:userAgent|platform|userAgentData)$/]:matches([object.name='navigator'], [object.object.name=/^(?:window|globalThis|self)$/][object.property.name='navigator'])",
-          message: "Behaviour or words that depend on the operating system read the host: `usePlatform()` / `useHost()` for the client's, `useHostPaths()` for the daemon machine's (docs/conventions/ui-code.md, \"Behaviour or words that depend on the operating system read the host, never `navigator`\").",
+          message: "Behaviour or words that depend on the operating system read the host: `usePlatform()` / `useHost()` for the client's, `useHostPaths()` for the daemon machine's (docs/standards/principles.md, P11; docs/standards/ui-code.md, \"Platform and the page\").",
         },
         { selector: "MemberExpression[computed=false][object.name='React'][property.name='lazy']", message: LAZY_MESSAGE },
         {
           selector: "ImportDeclaration[source.value='lucide-react'] > ImportSpecifier[imported.name=/^Loader/]",
-          message: "A wait is drawn with the layer's `Spinner`, never a lucide loader glyph (docs/conventions/ui-standard.md, \"Icon vocabulary\").",
+          message: "A wait is drawn with the layer's `Spinner`, never a lucide loader glyph (docs/standards/ui.md, \"Icon vocabulary\").",
         },
       ],
     },

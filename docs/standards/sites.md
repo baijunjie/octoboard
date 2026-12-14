@@ -1,21 +1,38 @@
-# Documentation site conventions
+# Site conventions
 
-The rules for the Starlight documentation site (`apps/docs/`). Placement and the shared entry points are in
-`docs/structure/docs.md`; how copy is worded and translated is in the `knowledge-i18n-copy` skill. Paths below are
-relative to `apps/docs/` unless they start with `apps/`, `packages/`, `scripts/` or `docs/`.
+The rules for the two static sites: the Nuxt website (`apps/web/`) and the Starlight documentation site (`apps/docs/`).
+Placement and the shared entry points are in `docs/structure/web.md` and `docs/structure/docs.md`; how copy is worded and
+translated is in the `knowledge-i18n-copy` skill. Paths are relative to the site's directory unless they start with
+`apps/`, `packages/`, `scripts/` or `docs/`.
 
 ## General principles
 
-- **The site keeps Starlight's own components and look.** The accent comes only from the `--sl-color-accent*` tokens in
-  `src/styles/theme.css`, which may also carry narrow readability fixes (a minimum width for table cells, say), and the
-  header changes only through the `SiteTitle` override (`src/components/SiteTitle.astro`).
+- None beyond [P2](principles.md) and [P3](principles.md) for the website.
+- **The documentation site keeps Starlight's own components and look.** The accent comes only from the
+  `--sl-color-accent*` tokens in `src/styles/theme.css`, which may also carry narrow readability fixes (a minimum width
+  for table cells, say), and the header changes only through the `SiteTitle` override
+  (`src/components/SiteTitle.astro`).
 
-## Quoted values and names
+## Website
+
+- **The website imports from `@octoboard/ui` only the subpaths its `exports` map names, and hosts the React preview in
+  an iframe; it never imports UI components.** The website is a separate build with a different framework, and the
+  `exports` map is the contract between the two.
+- **Links to the documentation site are built with `docsPath` from `docsPages` (`seo/site-seo.ts`), never hard-coded.**
+- **A feature app view (`packages/ui/src/website-preview/features/`) that reuses an application message also shows
+  what that message refers to** (a row "below", a chosen option), or uses a message that points at nothing outside
+  itself: the view is a still picture, and a reference to a missing part reads as a broken one in every language.
+- **An icon is a local SVG in `app/assets/icons/` drawn by `SiteIcon.vue`, from one of the sources
+  `docs/structure/web.md` lists; a new source adds its licence or attribution file to `public/licenses/`.**
+
+## Documentation site
+
+### Quoted values and names
 
 - **A command, value or address a page quotes comes only from `src/commands.ts`**, never written out in the page, so one
-  change reaches every page and language. An entry no page uses is removed. The rule covers what Octoboard itself
-  decides (its commands, port, addresses, its data paths, the folders it suggests); a name another program defines (an
-  agent's `CLAUDE.md` or `/status`, the system's `PATH`, `git status`) is written in the page, as a technical value.
+  change reaches every page and language. The rule covers what Octoboard itself decides (its commands, port, addresses,
+  its data paths, the folders it suggests); a name another program defines (an agent's `CLAUDE.md` or `/status`, the
+  system's `PATH`, `git status`) is written in the page, as a technical value.
 - **A value `src/commands.ts` copies from the daemon or the UI names its source in a comment**, and is taken from a
   shared source where one exists (`config/app.json`, as the default port is), so whoever changes the source finds the
   copy.
@@ -30,7 +47,7 @@ relative to `apps/docs/` unless they start with `apps/`, `packages/`, `scripts/`
 - **A technical value (an address, path, command, port, `127.0.0.1`) is `<code dir="ltr">`, not a backtick span**,
   inside Asides, lists and tables too, so it keeps its order inside a right-to-left paragraph of the Arabic pages.
 
-## Pages, snippets and links
+### Pages, snippets and links
 
 - **A sidebar entry takes its page's title, and a group's label is translated in `sidebar.ts` per language tag.** No
   per-entry label override is kept: it would drift from the page's own title.
@@ -41,12 +58,8 @@ relative to `apps/docs/` unless they start with `apps/`, `packages/`, `scripts/`
 - **In a translated page, an anchor uses the target heading's slug in that language**: Starlight derives a heading's id
   from its text, so an English fragment copied into a translation is a broken link (it is right only where that language
   has no translation of the target page). Retitling a heading changes the anchors to it.
-- **A section the application links to has a language-independent anchor**, `<span id="<english-slug>"></span>` right
-  before its heading in every translation (`packages/ui/src/format/docsLinks.ts` cannot know a translated slug); the English
-  page needs none. `apps/docs/src/docsLinks.test.ts` holds every page and anchor `DOCS_LINKS` names to the pages, so
-  retitling the English heading fails it until the spans and the helper follow.
 
-## Features pages
+### Features pages
 
 - **A Features page separates what the feature does from why it is designed that way.** After the opening paragraph and
   the lead screenshot come "What it does" (the feature's behaviour, rules, values and limits, closing with its Limits
@@ -60,24 +73,21 @@ relative to `apps/docs/` unless they start with `apps/`, `packages/`, `scripts/`
   does", and a page with no qualifying choice has no "Why it works this way" section: a reason invented for ordinary
   behaviour buries the ones that matter.
 
-## Screenshots
+### Screenshots
 
-- **A page's screenshot is a capture of a UI state gallery scenario**, listed in `screenshots/<group>.mjs` and written
-  by `pnpm --filter @octoboard/docs screenshots` into `src/assets/features/`, never a hand-made or hand-edited image, so
-  it can be captured again when the UI changes.
-- **It is captured in English, in the light theme**; a translated page shows the English image and translates only
-  the alt text and the caption.
+- **A page's screenshot is a capture of a UI state gallery scenario** listed in `screenshots/<group>.mjs` and written by
+  `pnpm --filter @octoboard/docs screenshots`, never a hand-made or hand-edited image; a translated page shows the
+  English capture and translates only the alt text and the caption.
 - **Alt text describes only what the image shows**, in the page's language.
 - **A capture shows what the text describes and nothing that distracts from it:** no stress-test data (long
-  right-to-left or CJK names, fixture file names), no focus ring the user would not see after using the mouse, no
-  tooltip over the control the text names, no cut-off key content. Where no scenario shows the state cleanly, a
-  scenario is added for it.
-- **A page shows a capture with `<Screenshot id alt />` (`src/components/Screenshot.astro`), never a Markdown image:**
-  the component draws it at its width over the entry's `scale`, the size the UI really has, and never enlarges it.
+  right-to-left or CJK names, fixture file names), no tooltip over the control the text names, no cut-off key content.
+  Where no scenario shows the state cleanly, a scenario is added for it.
+- **A page shows a capture with `<Screenshot id alt />`, never a Markdown image:** the component sizes it to the UI's
+  real size, which a Markdown image does not.
 
-## Look and feel
+### Look and feel
 
-- **The UI conventions bind the site in part:** the contrast thresholds of `docs/conventions/ui-standard.md` (held as
+- **The UI conventions bind the site in part:** the contrast thresholds of `docs/standards/ui.md` (held as
   references, "Conformance level and exceptions"), and the pointer target size (24 by 24 CSS pixels, "Pointer target
-  size") and text direction rules ("Text direction") of `docs/conventions/ui-accessibility.md` apply to the site's own
+  size") and text direction rules ("Text direction") of `docs/standards/ui-accessibility.md` apply to the site's own
   styling and markup; their component rules are for `packages/ui`.

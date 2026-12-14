@@ -14,6 +14,9 @@ use crate::providers::ProviderCode;
 /// type `Code`, made from a string literal, and a code is never made anywhere else in this file.
 /// The one exception is a code only one provider raises, which its descriptor declares
 /// ([`Code::of_provider`]).
+///
+/// A code a record stores and reads back (a scheduled task run's failure) is a `String` written
+/// from [`Code::as_str`], since a `Code` cannot be rebuilt from storage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Code(&'static str);
 

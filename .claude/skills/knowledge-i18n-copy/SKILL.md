@@ -509,7 +509,7 @@ changed.
   `vi`, `zh-CN` (Simplified), `zh-TW` (Traditional); all 17 have complete catalogs.
   (`packages/ui/src/i18n/languages.ts`; `docs/product/language.md`, "What is translated so far")
 - **Chinese tags**: the generic sections' `zh-Hans` and `zh-Hant` mean this project's `zh-CN` and `zh-TW`.
-- **Catalogs**: copy is written to fit `docs/conventions/i18n-in-code.md`: a sentence with a variable part is one
+- **Catalogs**: copy is written to fit `docs/standards/i18n-in-code.md`: a sentence with a variable part is one
   message, and two whole sentences in a paragraph are written to be joined by the separator.
 - **Glossary**: zh-CN follows Apple's zh-Hans macOS terminology with the fixed terms 控制台 console, 会话 session,
   控制台会话 console session, 项目会话 project session, 智能体 agent, 移交 handoff, 转移 transfer (of branches, process
@@ -662,7 +662,7 @@ changed.
     happen first for its disabled confirm button to become available.
   - An error with a way out plus Cancel makes the way out the default action.
   - A button never takes in-progress text, so "In-progress states" applies to status lines and banners only (the
-    button side is `docs/conventions/ui-standard.md`, "Buttons").
+    button side is `docs/standards/ui.md`, "Buttons").
 
   (the user's decision)
 - **Destructive confirmations**: the optional control under a confirmation's message settles what Confirm does rather

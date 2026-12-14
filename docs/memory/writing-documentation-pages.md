@@ -1,6 +1,6 @@
 # Writing documentation pages
 
-How the pages (`apps/docs/src/content/docs/`) are written is in `docs/conventions/docs-site.md`; where pages and
+How the pages (`apps/docs/src/content/docs/`) are written is in `docs/standards/sites.md`, "Documentation site"; where pages and
 snippets live is in `docs/structure/docs.md`. What follows is what no check enforces.
 
 ## Check anchors against the built pages after translating or retitling a heading

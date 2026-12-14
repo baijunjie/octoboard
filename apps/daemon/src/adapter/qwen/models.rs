@@ -16,7 +16,7 @@
 //! Qwen Code has no command that lists models. Its ACP mode lists exactly these entries, entry for
 //! entry (0.28.3, `docs/agent-cli-reference.md`, "Qwen Code", "ACP mode"), but it takes a process of
 //! 6 to 15 seconds and writes into the Qwen home it runs in (P9 of
-//! `docs/conventions/principles.md`); the effort levels it adds are of no use to a launch, since
+//! `docs/standards/principles.md`); the effort levels it adds are of no use to a launch, since
 //! Qwen Code has no flag that takes one. So the file is read instead. A model picked for a session
 //! is the entry's `id`, which `--model` takes, and Qwen Code was measured to send that id in its
 //! requests (0.28.3).

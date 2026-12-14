@@ -1,6 +1,6 @@
 # Reading daemon state in the UI
 
-The rules are in `docs/conventions/ui-code.md`, "Reading daemon state". What they leave out:
+The rules are in `docs/standards/ui-code.md`, "Reading daemon state". What they leave out:
 
 ## Prove a component stayed idle by counting its executions, not by its DOM
 
@@ -18,3 +18,12 @@ exposes it.
 A branch written before `App` stopped subscribing to the map may still read it there, or count on `App` or a list's
 parent (the sidebar's `ConsoleBody`) rendering on every session change. When it is merged, rewrite it to select the
 value it waits for (`archivingStatus` in `packages/ui/src/app/useArchiveSession.ts`) or to watch the DOM.
+
+## A gate on `hosts !== undefined` is caught by a hook's unit test, not by the gallery
+
+Fixture scenarios are built with `hosts` set, so a gallery cannot catch a missing gate; a unit test of the hook can.
+
+## Polling hooks in `App` compare explicitly
+
+They read the latest state through `useLatest`, compare an error's message and diagnostics explicitly (`sameValue` omits
+an Error's message and stack), and let a success clear a previous failure even when its list is unchanged.

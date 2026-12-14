@@ -24,7 +24,7 @@ load average has moved between about 15 and 170.
   build), and never set `SCCACHE_NO_DAEMON=1` on the build command itself: cargo then waits forever on a server it
   forked.
 - Run a Rust measurement with cargo directly, not through `pnpm test:rust`, whose wait for the heavy-step slot would
-  distort the timing; the exception is stated in `docs/conventions/tooling.md`, "Running tests, lint and checks".
+  distort the timing; the exception is stated in `docs/standards/tooling.md`, "Running tests, lint and checks".
 - A change that shows no gain by those numbers is dropped, not kept on the hope that it helps on a quieter machine.
 
 ## Make checks cheaper by doing less work and caching it, not by running more at once

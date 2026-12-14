@@ -4,7 +4,7 @@ The one place in the application that imports `@heroui/react`, `@heroui/styles`,
 and the `@react-aria/*`, `@react-stately/*` and `@react-types/*` packages. Everything else — feature code and the
 project's own composite components alike — uses what this layer exports, whether or not the project changes anything
 about a component, so a treatment every instance needs is made once, in its wrapper, and no call site can miss it. The
-rule is in `docs/conventions/ui-components.md`, "General principles" and "The wrapper layer"; lint enforces it
+rule is in `docs/standards/ui-components.md`, "General principles" and "The wrapper layer"; lint enforces it
 (`packages/ui/eslint.layers.mjs`).
 
 It is the bottom layer of `src/`: every other directory, the pure layers included, may import it, and it imports
@@ -15,7 +15,7 @@ import.
 ## Using it
 
 The entry point is `primitives` (its `index.ts`). The rules for using the layer are in
-`docs/conventions/ui-components.md`, "The wrapper layer".
+`docs/standards/ui-components.md`, "The wrapper layer".
 
 `partSelector` (`parts.ts`) lists the parts of a component that code outside the layer needs to find in the DOM (a focus
 hand-off, a measurement, a test fixture's target); a part not listed there is added to it. Where the application writes
@@ -36,12 +36,18 @@ such a part itself (a tag drawn outside a tag group, a group's error message), t
   through (`Tabs.List`, `Popover.Trigger`): define the type the project needs here, and convert at the wrapper. So
   replacing the library changes only this directory.
 - **Appearance stays HeroUI's.** Render HeroUI's own component and pick its look through its variants and slots, as
-  `docs/conventions/ui-standard.md` requires; a wrapper adds no styling the standard does not already approve.
+  `docs/standards/ui.md` requires; a wrapper adds no styling the standard does not already approve.
 - **A treatment the standard approves lives in the wrapper.** A fix or approved departure that every instance of the
   component needs (a WebKit compositing treatment, a size the standard confirms) is applied by the wrapper, with its CSS
-  in an adjacent stylesheet and a comment naming the heading of `docs/conventions/ui-standard.md` or the reason it rests
+  in an adjacent stylesheet and a comment naming the heading of `docs/standards/ui.md` or the reason it rests
   on. It is removed from call sites and the global stylesheet's rule bodies. A treatment that only some uses need is a
   prop of the wrapper, not a class each call site repeats.
+- **A wrapper passes a react-aria prop only when its caller set the project prop behind it, never a value computed from
+  the wrapper's own default.** An explicit value, `false` included, beats what a parent's context supplies:
+  `excludeFromTabOrder: !tabStop` with `tabStop` defaulting to `true` made a `SearchField`'s clear button a tab stop.
+  Write `tabStop === false || undefined`.
+- **Pass optional props to a HeroUI part through `definedProps`** (`props.ts`): some parts spread `...props` after their
+  own values, so a key present as `undefined` erases what the part set.
 - **Hooks and utilities.** A `react-aria` hook the application uses is wrapped by a project hook with the project's
   arguments and results (`useKeyboardModality`, `useFocusVisibleProps`, `useObjectRef`). A utility
   that is neither a component nor a hook (`mergeRefs`) is re-exported from the entry point, with its type redefined

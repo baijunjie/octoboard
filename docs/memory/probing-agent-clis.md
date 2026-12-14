@@ -25,6 +25,13 @@ login (the measurement is in the "Moving a conversation to another config direct
 `docs/agent-cli-reference.md`). With `USER` in place, a "Not logged in" result from a correctly filtered probe is a real
 finding, not an artefact of the filtering.
 
+## Probe in a neutral directory so a capture holds no local path
+
+A capture that becomes a committed test fixture must name no machine-local path (a home directory, an external volume, a
+user name; `docs/standards/comments.md`, "Content"). Probe in a neutral directory (`/tmp/probe/...`) so what the agent
+prints names only that, and where a capture already holds one, rewrite it consistently, together with any test that
+asserts on it.
+
 ## Find out which install of a CLI you are probing, and put its version on the finding
 
 The same agent CLI is often installed more than once at different versions — a package manager's copy that stays
@@ -67,7 +74,7 @@ compare the output size and the elapsed time with the cap and timeout the readin
 
 When no account of the needed kind is reachable from this machine (a paid plan, a subscription, an OAuth sign-in), for
 a reading or a sign-in route alike, the feature is still built, and what it rests on stays unverified rather than
-treated as measured (`docs/conventions/principles.md`, P7). Skip the test; do not ask the user to run it on another
+treated as measured (`docs/standards/principles.md`, P7). Skip the test; do not ask the user to run it on another
 machine (the user's direction). Instead:
 
 - Take the shape from the agent's own bundle or source and its upstream documentation, and probe as far as no account
@@ -76,7 +83,7 @@ machine (the user's direction). Instead:
 - Read any shape the code does not recognise as unreadable, never as a number or as a refused or signed-out account
   (P6 in the same doc), and test against fixtures of the shape the source and docs give.
 - Mark every unverified point beside the code that rests on it with `TODO(<the account it needs>)`, as
-  `docs/conventions/comments.md`, "TODO", sets out for an outside condition out of reach. Write no verification plan:
+  `docs/standards/comments.md`, "TODO", sets out for an outside condition out of reach. Write no verification plan:
   no account of the kind is expected, so nothing would carry it out.
 
 ## `--help` is not the authority on what a CLI supports

@@ -78,8 +78,8 @@ export function MenuTrigger({ ref, label, describedBy, hidden, disabled, pending
  *
  * `filtered` is for a popover that holds a `MenuFilter`: the field's row sticks to the top of the popover, which is the
  * scroller, so the popover keeps the row's height (and a few pixels) clear at its top for the highlighted item the
- * arrow keys scroll to; the usual few pixels would leave it under the row (see the scroll padding rule under "Focus" in
- * `docs/conventions/ui-accessibility.md`). Its content is an unfiltered menu unless it holds a `MenuFilter` itself, so
+ * arrow keys scroll to; the usual few pixels would leave it under the row (`components/scroll/scrollFade.tsx` owns the scroll
+ * padding). Its content is an unfiltered menu unless it holds a `MenuFilter` itself, so
  * a submenu's popover is not narrowed by the filter of the menu it opens from. */
 export function MenuPopover({ at, placement, filtered, className, children, ...data }: DataAttributes & {
   at?: { x: number; y: number };
@@ -223,7 +223,7 @@ export function menuOfTrigger(trigger: Element | null | undefined): Element | nu
 
 /** HeroUI's check mark of a `MenuItem` in `MenuChoices`, shown while it is the chosen one. HeroUI sets it at the item's
  * start; `Menu.css` makes it part of the row instead, so it is given last, after the rest of the item's content
- * (`docs/conventions/ui-standard.md`, "Menus"). */
+ * (`docs/standards/ui.md`, "Menus"). */
 export function MenuItemCheck(): React.ReactElement {
   return <Dropdown.ItemIndicator />;
 }

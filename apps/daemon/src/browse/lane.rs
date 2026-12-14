@@ -690,7 +690,10 @@ impl Lane {
     /// nothing else is ever sent for it: a cancel ends it with nothing more sent, since a newer
     /// request has taken its place or nobody is left to read it, and `work` itself ends every
     /// other way it can stop with its last event (a failure it returns, or a panic, is only
-    /// logged).
+    /// logged). Every event carries the client's correlation field, whose length is bounded and
+    /// refused before the `ack`. The request holds its read slot for as long as any of its threads
+    /// read; where it gives the slot back while it waits on the reply queue, its readers pause
+    /// until the slot is taken back.
     pub async fn submit_stream<W>(
         self: &Arc<Self>,
         id: Option<String>,

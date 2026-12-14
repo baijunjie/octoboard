@@ -270,7 +270,7 @@ export function daemonParams<V = never>(
     marked[name] = mark(shownName ?? all[name], recordId && shownName === undefined);
   }
   // A product name the host supplies (an agent's label, Git, the application's own name) is plain text, isolated, with
-  // no chip (the UI standard, "Badge, reference or plain name").
+  // no chip (`docs/standards/ui.md`, "Badge, reference or plain name").
   for (const name of referenceNameParams(code, all)) {
     const value = all[name] ?? globalParam(name);
     if (value !== undefined) marked[name] = mark(value, false, true);

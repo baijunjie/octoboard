@@ -4,7 +4,7 @@
    placeholder colour. */
 /* A rich-text field on the surface colour with the theme's border, not HeroUI's borderless field: the field tokens are
    set here whole, since HeroUI derives its hover and focus ones from them on the root. The focus ring is HeroUI's.
-   This white, bordered field on the pane is the user's exception to the UI standard's "Fields and choices" (whose
+   This white, bordered field on the pane is the user's exception to the UI standards' "Fields and choices" (whose
    default variant for a field on a pane is HeroUI's borderless one): `--border` against `--surface` is 1.35:1 in the
    light theme and 1.21:1 in the dark one, so the field reads by its fill against the pane as much as by its edge. */
 .composer-editor {

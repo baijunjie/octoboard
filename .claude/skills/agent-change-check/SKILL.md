@@ -23,29 +23,28 @@ project, stop and ask the user to rerun the installer that installed this skill,
 why.
 
 - Coding conventions:
-  - `docs/conventions/principles.md`
-  - `docs/conventions/provider-neutral-core.md`
-  - `docs/conventions/daemon.md`
-  - `docs/conventions/daemon-processes-and-io.md`
-  - `docs/conventions/error-codes.md`
-  - `docs/conventions/protocol-and-contracts.md`
-  - `docs/conventions/ui-code.md`
-  - `docs/conventions/ui-components.md`
-  - `docs/conventions/ui-standard.md`
-  - `docs/conventions/ui-accessibility.md`
-  - `docs/conventions/i18n-in-code.md`
-  - `docs/conventions/desktop-shell.md`
-  - `docs/conventions/website.md`
-  - `docs/conventions/docs-site.md`
-  - `docs/conventions/comments.md`
-  - `docs/conventions/tests.md`
-  - `docs/conventions/tooling.md`
+  - `docs/standards/principles.md`
+  - `docs/standards/provider-neutral-core.md`
+  - `docs/standards/daemon.md`
+  - `docs/standards/daemon-processes-and-io.md`
+  - `docs/standards/error-codes.md`
+  - `docs/standards/protocol-and-contracts.md`
+  - `docs/standards/ui-code.md`
+  - `docs/standards/ui-components.md`
+  - `docs/standards/ui.md`
+  - `docs/standards/ui-accessibility.md`
+  - `docs/standards/i18n-in-code.md`
+  - `docs/standards/desktop-shell.md`
+  - `docs/standards/sites.md`
+  - `docs/standards/comments.md`
+  - `docs/standards/tests.md`
+  - `docs/standards/tooling.md`
   - `.claude/skills/knowledge-i18n-copy/SKILL.md`
 
-  The UI conventions are `docs/conventions/ui-standard.md` and `docs/conventions/ui-accessibility.md` (the whole
-  documents), `docs/conventions/ui-components.md`, `docs/conventions/ui-code.md`, `docs/conventions/i18n-in-code.md`,
-  `docs/conventions/website.md`, `docs/conventions/docs-site.md`, the UI sections of
-  `docs/conventions/provider-neutral-core.md`, and the UI copy conventions in
+  The UI conventions are `docs/standards/ui.md` and `docs/standards/ui-accessibility.md` (the whole
+  documents), `docs/standards/ui-components.md`, `docs/standards/ui-code.md`, `docs/standards/i18n-in-code.md`,
+  `docs/standards/sites.md`, the UI sections of
+  `docs/standards/provider-neutral-core.md`, and the UI copy conventions in
   `.claude/skills/knowledge-i18n-copy/SKILL.md`.
 - UI code:
   - `packages/ui/`

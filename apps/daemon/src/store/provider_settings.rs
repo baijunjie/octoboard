@@ -29,7 +29,9 @@ impl Store {
         read_provider_settings(&self.lock())
     }
 
-    /// `agent`'s settings in effect, as its launch reads them.
+    /// `agent`'s settings in effect, without the switches a launch level holds: a launch reads them
+    /// through `coordinator::launch::launch_provider_settings`, never this directly, so those
+    /// switches are applied.
     pub fn provider_settings_of(&self, agent: AgentId) -> Result<ProviderSettings> {
         let mut all = read_provider_settings(&self.lock())?;
         Ok(ProviderSettings::new(

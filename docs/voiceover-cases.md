@@ -2,7 +2,7 @@
 
 Real-device VoiceOver results for the packaged macOS application, kept as reusable cases. A new implementation that
 matches a passing case below needs no further real-device testing; one that matches none needs one listening pass and a
-case of its own. How to build an announcement lives in `docs/conventions/ui-accessibility.md` ("Announcements"); this
+case of its own. How to build an announcement lives in `docs/standards/ui-accessibility.md` ("Announcements"); this
 file holds what was actually heard.
 
 ## Rules
@@ -75,7 +75,7 @@ result and they are not a listening result themselves; report them as checks.
   behavior around the write.
 - Browser inspection of the rendered DOM: the effective role, accessible name and description, the live attributes, and
   that neither the region nor an ancestor is hidden by `aria-hidden` or `inert` while the real overlay is open (a marked
-  element is left exposed with its ancestors; the rule is in `docs/conventions/ui-accessibility.md`, "Announcements").
+  element is left exposed with its ancestors; the rule is in `docs/standards/ui-accessibility.md`, "Announcements").
 - A statement of which case is matched and, item by item, why each point under "What \"matches a case\" means" holds.
 
 ### When a new listening pass is needed

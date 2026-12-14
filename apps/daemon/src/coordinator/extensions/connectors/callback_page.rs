@@ -6,6 +6,10 @@
 //! `crate::interface_language`; a language without a row, or none chosen, gets English. Everything
 //! is inline (the icon is a data URI, the styles and glyphs are in the page), so the page asks for
 //! nothing and runs no script.
+//!
+//! The table's terms are those of the UI's catalogs. A `platformTerms.ts` word is chosen by the
+//! daemon's host system (the browser runs there), and the direction is the one `languages.ts`
+//! gives; `crate::interface_language` has one entry per tag of `languages.ts`.
 
 use axum::response::Html;
 use base64::Engine;

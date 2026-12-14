@@ -1,7 +1,7 @@
 # Keeping the UI responsive in WebKit
 
-The rules are in `docs/conventions/ui-code.md`, "Performance in the app's WebKit", and
-`docs/conventions/ui-components.md`, "Styling mechanisms". What they leave to judgement and measurement:
+The rules are in `docs/standards/ui-code.md`, "Performance in the app's WebKit", and
+`docs/standards/ui-components.md`, "Styling mechanisms". What they leave to judgement and measurement:
 
 ## Judge an interaction's cost as restyle cost times forced passes, and make the restyle cheap first
 

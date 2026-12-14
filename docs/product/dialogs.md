@@ -9,20 +9,13 @@ out of reach in the rest of the window is in "What an open dialog, menu or popov
 
 ## A dialog's title
 
-**A dialog's title is a plain name** for what it does or what failed — "Switch account", "Delete session", "Cannot open
-a session" — the same words whatever it is opened on, for every form dialog, confirmation, error alert and failure
-modal. It names no session, account, project, branch or path and holds no count: what the dialog is about is named by
-the first sentence of its body ("The session Fix search will be switched to Work."), everything else following it. An
-account's dialogs are titled "Account details", "Account settings" and "Connectors and MCP", the body's first line
-naming the account (see "The account details dialog" and "The account settings dialog" in
-`docs/product/agent-accounts.md`, and "The Connectors and MCP dialog" in
-`docs/product/account-mcp-servers-and-connectors.md`). A dialog that shows one piece of content rather than asking or
-reporting anything, the file viewer, keeps the name of what it shows as its title (see `docs/product/file-viewer.md`).
-
-The one exception is the confirmation of a setting choice that raises risk, such as Claude Code's Bypass permissions or
-Codex's Full access: its title asks a question, since what it confirms is a standing choice the user is about to grant,
-not an action on a subject. It still holds no variable content. Destructive confirmations (deleting, removing,
-archiving) keep the plain name.
+**A dialog's title is a plain name** for what it does or what failed ("Switch account", "Delete session", "Cannot open
+a session"), the same words whatever it is opened on; the rule and its exceptions (a setting's risk confirmation, the
+file viewer, see `docs/product/file-viewer.md`) are in `docs/standards/ui.md`, "A modal's title is a plain name". Destructive confirmations (deleting,
+removing, archiving) keep the plain name. An account's dialogs are titled "Account details", "Account settings" and
+"Connectors and MCP", the body's first line naming the account (see "The account details dialog" and "The account
+settings dialog" in `docs/product/agent-accounts.md`, and "The Connectors and MCP dialog" in
+`docs/product/account-mcp-servers-and-connectors.md`).
 
 ## Destructive confirmations
 
@@ -37,7 +30,8 @@ one and keyboard focus starts on it (see "Unbinding a session from the window" i
 
 ## Where keyboard focus starts in a confirmation
 
-A confirmation opens with keyboard focus on its confirm button, so Enter confirms at once. Five kinds start elsewhere:
+A confirmation opens with keyboard focus on its confirm button, so Enter confirms at once (the rule every dialog's
+opening focus follows is in `docs/standards/ui-components.md`, "Dialogs and fields"). Five kinds start elsewhere:
 
 - **A destructive confirmation** — one whose confirm button is drawn in the danger colour, such as quitting with
   sessions running, removing a project, deleting a session or removing an account — opens with focus on the dialog

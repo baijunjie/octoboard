@@ -23,7 +23,7 @@ which resets the dev app's `octoboard.*` preferences (hence port 5175 for `pnpm 
 - `frame.tsx` renders the real `App` under `AppRoot` (`src/AppRoot.tsx`, the provider tree `main.tsx` and the website
   preview share) over a fixture daemon in place of the WebSocket one, and leaves out what only a native shell does.
   `prepare.ts` sets the app's stored preferences from the URL and the scenario before the app's modules load (what may
-  be imported before it is in `docs/conventions/tests.md`, "The UI state gallery and its fixtures"). The two choices the
+  be imported before it is in `prepareStorage`'s doc comment). The two choices the
   desktop shell holds (a scenario's `shellSettings`) are not stored: the frame sets them on their preference objects
   once the app's modules are loaded.
 - A `Scenario` (`scenario.ts`, extending `Fixture` in `packages/ui/src/fixtures/fixture.ts`) is a starting `state`,
@@ -79,7 +79,7 @@ which resets the dev app's `octoboard.*` preferences (hence port 5175 for `pnpm 
 - `src/gallery/preview/` is git-ignored, so it exists per checkout: `fixtures/index.ts` appends to `SCENARIOS` the
   `Scenario[]` that every `.ts` or `.tsx` file directly in it (not in a subdirectory) default-exports. Those scenarios
   are listed, swept and held by the gallery's tests in that checkout only. What the files may import and what else goes
-  in the directory is in `docs/conventions/tests.md`, "The UI state gallery and its fixtures".
+  in the directory is in `.claude/skills/agent-gallery/SKILL.md`, "Preview scratch location".
 
 ## Preview widths
 
@@ -100,8 +100,7 @@ teaching it a new reply, are in [`../fixtures/README.md`](../fixtures/README.md)
 
 ## Writing scenarios
 
-The code-level rules (typed state and mocks, daemon error codes, what the fixture daemon answers, what loads before
-`prepare.ts`, what `preview/` files import) are in `docs/conventions/tests.md`, "The UI state gallery and its fixtures";
+The code-level rules (typed state and mocks, daemon error codes, what the fixture daemon answers) are in `docs/standards/tests.md`, "The UI state gallery and its fixtures";
 which scenarios to write against copy, form-control values and viewing conditions is in the "Project conventions" of
 `.claude/skills/agent-gallery/SKILL.md`. What a scenario shows and what the fields do in the gallery:
 
@@ -109,7 +108,7 @@ which scenarios to write against copy, form-control values and viewing condition
   interacts. Presentation and verification are separate: behavioural assertions go into tests, and a few more
   assertions are no reason for a new scenario. Initialise straight to the target: a declarative initial state where
   possible, otherwise the shortest `steps`, without visiting unrelated views or regression assertions.
-- **Docs screenshots.** A scenario a docs screenshot needs (`docs/conventions/docs-site.md`, "Screenshots") may repeat
+- **Docs screenshots.** A scenario a docs screenshot needs (`docs/standards/sites.md`, "Documentation site", "Screenshots") may repeat
   another scenario's UI with plainer data, or without its hover or focus; its description names what it leaves out and
   the scenario it differs from.
 - **Category and group.** `group` is one of the titles in `GROUPS` (`fixtures/groups.ts`); a new group gets the icon its

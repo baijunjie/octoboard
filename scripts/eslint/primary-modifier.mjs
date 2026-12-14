@@ -1,5 +1,6 @@
 // An ESLint rule for the UI's rule that a Cmd/Ctrl test never accepts either key (see "Key handling" in
-// docs/conventions/ui-accessibility.md, "Any Cmd/Ctrl test goes through `isPrimaryModifier`"). Which of the two is the
+// docs/standards/ui-accessibility.md; a Cmd/Ctrl test goes through `isPrimaryModifier` from input/keys.ts and the key is
+// shown by `host.modifier`, so the platform is never derived again). Which of the two is the
 // primary modifier depends on the host, so `event.metaKey || event.ctrlKey` is right on neither Mac nor Windows alone:
 // Ctrl-click on a Mac is a secondary click.
 //
@@ -44,7 +45,7 @@ export const primaryModifier = {
     docs: { description: "Disallow a test that accepts either `metaKey` or `ctrlKey`." },
     schema: [],
     messages: {
-      either: "Do not accept either of `metaKey` and `ctrlKey`: test the primary modifier with `isPrimaryModifier` from input/keys.ts, and show it by `host.modifier` (docs/conventions/ui-accessibility.md, \"Key handling\").",
+      either: "Do not accept either of `metaKey` and `ctrlKey`: test the primary modifier with `isPrimaryModifier` from input/keys.ts, and show it by `host.modifier` (docs/standards/ui-accessibility.md, \"Key handling\").",
     },
   },
   create(context) {

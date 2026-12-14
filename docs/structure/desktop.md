@@ -23,7 +23,7 @@ A concern that differs by platform is a module with the shared surface in its `m
 implementations in `macos.rs` and `windows.rs` (a small concern keeps them as inline `mod macos` and `mod windows` in
 its own file, as `languages.rs`, `notification_settings.rs`, `diagnostics.rs`, `open_address.rs`,
 `remote/credentials.rs`, `remote/device_key.rs` and `sidecar/stop.rs` do); the rule for platform code is in
-`docs/conventions/desktop-shell.md`, "Code that differs by platform".
+`docs/standards/desktop-shell.md`, "Code that differs by platform".
 
 | Path | Role |
 |---|---|
@@ -96,7 +96,7 @@ only counterpart of this surface.
   the capability in the UI's platform adapter (`packages/ui/src/platform/`). A command a remote window may call is also
   listed in `capabilities/remote.json`, the remote windows' general allowlist (`remote-window.json` holds only port
   forwarding and file copies). What the shell may carry, and a difference by OS the UI must know of (a field of
-  `host_facts.rs` and `HostFacts`), are in `docs/conventions/desktop-shell.md`, "General principles" and "What the
+  `host_facts.rs` and `HostFacts`), are in `docs/standards/desktop-shell.md`, "General principles" and "What the
   shell carries".
 - Menu bar icon work stays inside `src/tray/`: parse in `model.rs`, build in `items.rs`, pictures in `icon.rs`, the
   words daemons are named by in `names.rs`, native-only finishing in `macos/` (`windows.rs` for its counterpart, the
@@ -105,14 +105,14 @@ only counterpart of this surface.
   daemon work in `src/remote/` by the split above.
 - Code that differs by platform goes into the concern's `macos.rs` and `windows.rs` (or its inline `mod macos` and `mod
   windows`) behind the shared surface its `mod.rs` selects; what shared code may still carry is in
-  `docs/conventions/desktop-shell.md`, "Code that differs by platform".
+  `docs/standards/desktop-shell.md`, "Code that differs by platform".
 - A desktop build or release command belongs in this package's `scripts/` and `package.json`. Build steps share
   `bundle.mjs`. The part of publishing that needs no GitHub goes in `release-manifest.mjs`, which reads the holder
   floor from `config/holder-floor.txt` and can be tested locally.
 
 ## Shared entry points
 
-The rows are the helper list; the prohibitions behind some of them are in `docs/conventions/desktop-shell.md`, "Shared
+The rows are the helper list; the prohibitions behind some of them are in `docs/standards/desktop-shell.md`, "Shared
 entry points with a rule behind them".
 
 | Need | Entry point |
@@ -137,3 +137,12 @@ entry points with a rule behind them".
 Consistency checks that hold structure: `src-tauri/build.rs` (app name, repository, license and the two version values),
 `pnpm test` in this package (the release scripts and the update archive), and Rust format, clippy and tests through the repository checks.
 `lifecycle::windows::tests::the_desktop_precedes_default_processes_at_session_end` checks the Windows shutdown order.
+
+### Test support
+
+The helpers the shell's tests use rather than a hand-rolled version (the rules are in `docs/standards/tests.md`).
+
+| Need | Helper | Why not hand-rolled |
+|---|---|---|
+| A process spawned in a test, or by code under test under `#[cfg(test)]` (as `command_line` in `remote/device_key.rs` does) | `crate::spawning()` | A process forked while another test holds a locked file inherits it until the exec |
+| A free port | `crate::test_support::ClosedPort` | Binding port 0 and dropping the listener leaves a child's copy until its `exec` |

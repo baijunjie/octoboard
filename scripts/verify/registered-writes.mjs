@@ -1,5 +1,5 @@
 // Hold every write of the application's own Rust code to a file its crate's registration names (P9 in
-// docs/conventions/principles.md): a call of the vocabulary below, in production code, outside a registered file
+// docs/standards/principles.md): a call of the vocabulary below, in production code, outside a registered file
 // fails. What this cannot see is in README.md, "Registered writes".
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -256,7 +256,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const failures = checkRegisteredWrites(process.cwd());
   for (const failure of failures) console.error(`${failure.file}${failure.line ? `:${failure.line}` : ""}: ${failure.text}`);
   if (failures.length) {
-    console.error("\nA write outside a registered file: move it behind a registered entry point, or register the file in its crate's registered_writes.json. A new `exception` needs the user's approval (docs/conventions/principles.md, P9).");
+    console.error("\nA write outside a registered file: move it behind a registered entry point, or register the file in its crate's registered_writes.json. A new `exception` needs the user's approval (docs/standards/principles.md, P9).");
     process.exitCode = 1;
   } else console.log("Registered writes check passed.");
 }

@@ -114,7 +114,10 @@ async function downloadBytes(url) {
   return Buffer.from(await response.arrayBuffer());
 }
 
-// `tar` reads a zip on Windows 10 and later and on macOS; the package is one.
+// `tar` reads a zip on Windows 10 and later and on macOS; the package is one. On a GitHub Actions Windows job the
+// script runs in Git Bash, which puts its own GNU tar first on the `PATH` at every start (it reads no zip and takes the
+// `D:` of an absolute path for a remote host) and which a directory added with `$GITHUB_PATH` does not get ahead of, so
+// System32's `tar.exe` is called by its full path.
 export const TAR = process.platform === "win32"
   ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe")
   : "tar";

@@ -13,7 +13,7 @@ export function unsentSettingsOf(settings: Settings): (keyof Settings)[] {
 
 /** Whether the daemon has the setting `field`, which it says by sending it. A control that writes a setting the daemon
  * does not send is not offered, since a daemon released before it would drop the write without a word (see "Versions
- * and compatibility" in docs/conventions/protocol-and-contracts.md). */
+ * and compatibility" in docs/standards/protocol-and-contracts.md). */
 export function offersSetting(state: Pick<State, "unsentSettings">, field: keyof Settings): boolean {
   return !state.unsentSettings.includes(field);
 }

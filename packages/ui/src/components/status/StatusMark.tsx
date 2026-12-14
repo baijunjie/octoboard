@@ -51,7 +51,7 @@ interface StatusMarkProps {
  * The minimal mark of a warning, an error or a note that belongs to one point (a row, a cell, a name, a
  * field, a setting, a section's heading or a title, a spot in text): a glyph named by `label` whose
  * content opens from the glyph in one floating surface, never two. What each tone opens, how a popover
- * opens and takes focus, and the in-header and inline forms are in `docs/conventions/ui-standard.md`, "Alerts
+ * opens and takes focus, and the in-header and inline forms are in `docs/standards/ui.md`, "Alerts
  * and marks", and `docs/product/error-alerts.md`.
  *
  * Every tone is the same mark: a button (`MarkButton`) that opens its content in a popover
@@ -78,7 +78,7 @@ export function StatusMark(props: StatusMarkProps): React.ReactElement {
 }
 
 /** The mark's trigger, the same for every tone: an icon button, ghost, tinted under the pointer like any icon button, or the
- * glyph and its word, which draws no layer and so no tint (`docs/conventions/ui-standard.md`, "Alerts and marks"). The rest of its props are the trigger wiring of
+ * glyph and its word, which draws no layer and so no tint (`docs/standards/ui.md`, "Alerts and marks"). The rest of its props are the trigger wiring of
  * the hint that wraps it. */
 function MarkButton({
   label,

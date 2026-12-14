@@ -15,7 +15,7 @@ import { UNAVAILABLE_BUTTON_CLASS, useUnavailable } from "./unavailable";
 export type ButtonVariant = "primary" | "secondary" | "tertiary" | "outline" | "ghost" | "danger" | "danger-soft";
 
 /** HeroUI's button sizes, and `xs`: the project's extra-small size for compact actions
- * (`docs/conventions/ui-accessibility.md`, "Pointer target size"), 24px high, a 24px square when icon-only, with 12px
+ * (`docs/standards/ui-accessibility.md`, "Pointer target size"), 24px high, a 24px square when icon-only, with 12px
  * text and 14px icons (`.app-button--xs`, `Button.css`). */
 export type ButtonSize = "xs" | "sm" | "md" | "lg";
 
@@ -128,7 +128,7 @@ export function Button(props: ButtonBaseProps & {
   /** Whether a pending button is dimmed; false keeps its normal opacity while presses remain blocked. */
   dimWhilePending?: boolean;
   /** Why the button cannot act now, which makes it unavailable rather than disabled (see "Buttons" in
-   * `docs/conventions/ui-standard.md`): it stays focusable, reads as `aria-disabled` and in HeroUI's disabled style
+   * `docs/standards/ui.md`): it stays focusable, reads as `aria-disabled` and in HeroUI's disabled style
    * with neither hover fill nor press shrink, and has the reason as its description, from a visually hidden copy inside
    * it, in place of `describedBy`; its name stays the action. A press (click, Enter or Space) does nothing and never
    * reaches `onPress`. The reason is also the button's tooltip, which replaces `tooltip`, and on touch a tap opens it in

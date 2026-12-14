@@ -115,7 +115,9 @@ export function useExternalLinkAction({ href, onOpen, onFailure }: Pick<Props, "
 }
 
 /** A browser destination stays a real anchor while native shells open it outside the application. An explicitly
- * disabled link or a link in a busy modal drops its destination and tab stop while keeping its accessible role. */
+ * disabled link or a link in a busy modal drops its destination and tab stop while keeping its accessible role. While
+ * its address opens the link is disabled and a spinner takes the place of its trailing icon, in the same space, the
+ * label staying visible. */
 export function ExternalLink({ href, appearance = "text", size, variant = "secondary", onOpen, onFailure, disabled, children, className = "", ...props }: Props): React.ReactElement {
   const t = useT();
   const focus = useFocusVisibleProps();

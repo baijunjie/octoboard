@@ -116,7 +116,7 @@ export function useSettingsDialog({
   };
 
   // Read through a ref so the subscription is made once. `byKey` is the page's own handling of the key, which draws the
-  // ring on what Settings focuses, as a keyboard handler that moves focus does (`docs/conventions/ui-accessibility.md`,
+  // ring on what Settings focuses, as a keyboard handler that moves focus does (`docs/standards/ui-accessibility.md`,
   // "Focus"), and only once the dialog will open.
   const requestFromMenuRef = useLatest((byKey = false) => {
     if (!ready || open || otherModalOpen || isActionMenuOpen()) return;

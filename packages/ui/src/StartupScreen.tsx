@@ -57,8 +57,8 @@ export function StartupScreen({ message }: { message: React.ReactNode }): React.
 /**
  * A failure that is the whole page: the empty state's shape in the danger tone, its heading `title`, the line under it
  * `description` in the application's own words, the `remedy` after that, and `details` (any further explanation, then
- * the raw text) on a surface of its own under them (see "Empty states" in
- * `docs/conventions/ui-standard.md`). It is the failure's only presentation, so the page announces its heading and
+ * the raw text) on a surface of its own under them (see "The full panel" in
+ * `docs/product/empty-states.md`). It is the failure's only presentation, so the page announces its heading and
  * `description`, inserted after the first paint. `action` is the failure's recovery, its primary button.
  *
  * Report issue stands after the recovery, or alone, built from `diagnostic`, the plain text of the failure. By default

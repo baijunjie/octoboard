@@ -1253,8 +1253,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
 Enforced by the test `layering_tests::every_top_level_module_depends_only_downward_or_as_listed` in
 `src/layering_tests/` (`pnpm test:rust -p octoboardd layering_tests`). Its `LAYERS` and `UPWARD` constants
 (`layering_tests/mod.rs`; the scanner is `layering_tests/scan.rs`) are the source of truth; the two tables below keep in
-step with them. An edge that must point upward goes into `UPWARD` and the table below together, with its reason
-(`docs/conventions/daemon.md`, "Modules and entry points").
+step with them. An edge that must point upward goes into `UPWARD` and the table below together, with its reason.
 
 The rule: every top-level module sits in one layer, and a module may use its own layer and the layers below it. An edge
 (a `crate::` path in production code, in a `use` or inline, from the module the file sits in to the module the path
@@ -1313,7 +1312,7 @@ Enforced by the test `layering_tests::os_tokens_appear_only_in_the_platform_laye
 `layering_tests/os_tokens.rs`, the scan is the same `layering_tests/scan.rs` pass, so "production code" means exactly
 what it means for the dependency rule). The test fails on an OS-specific token anywhere in production code outside
 `src/platform/`, and its failure names the way out: the site moves behind a platform function, and business code
-branches on a declared fact instead (`docs/conventions/daemon-processes-and-io.md`, "Platform differences"). The tokens,
+branches on a declared fact instead (`docs/standards/daemon-processes-and-io.md`, "Platform differences"). The tokens,
 by the kind name the test reports:
 
 | Kind | Token |
@@ -1365,18 +1364,20 @@ them is `docs/README.md`, "Coding conventions".
   coordinator's arm for it only refuses; regenerate `packages/ui/src/protocol.generated.ts` and the schema in
   `contracts/protocol/` with `OCTOBOARD_WRITE_BINDINGS=1 pnpm test:rust -p octoboardd bindings` and
   `... protocol::schema` (the same tests fail while either is stale), and follow
-  `docs/conventions/protocol-and-contracts.md`, "Wire types and generated files" and "The envelope and field
-  conventions".
+  `docs/standards/protocol-and-contracts.md`, "Wire types and generated files" and "The envelope and field
+  conventions". The body of an HTTP route that only the daemon's own subcommands read (`POST /restart-check`,
+  `POST /revert-gate/:session`, `POST /git-ref/:session`) is defined in the module that handles it, without the `TS` and
+  `JsonSchema` derives, and is documented in `apps/daemon/PROTOCOL.md`.
 - A new code the daemon names a failure or notice by: a `pub const` of the matching module in `src/protocol/codes.rs`
   (the only place a core `Code` is made); a code only one provider raises is a `ProviderCode` const in
   `src/providers/<id>.rs`, listed in that descriptor's `codes`. The UI's record and wording go in the same change (the
   UI's side: the UI structure doc). The rules, including store code's `Result`, are in
-  `docs/conventions/error-codes.md`, "Daemon codes" and "Provider codes".
-- Adding or updating an agent: P10 "Terminal first" (`docs/conventions/principles.md`) applies: no version gate, enhancements degrade individually, and a launch notice tells the user what is unavailable. In code that is: the provider's `bare_plan` (required, the CLI as a person would start it), `launch_refusal` or `check_launch` only for what a plain terminal would fail at too, `plan` returning an error (never a refusal) where an enhancement cannot be prepared, `reduced_plan` where a release may refuse part of the enhanced launch, `first_hook_due` where its hooks come, `further_launch_notices` for more to tell of one launch, and `ScreenReader::reads_input_box` where its title-read idle can rely on its box; the tier decision itself stays in `src/session/term/tiers.rs`, the early-exit relaunch in `src/coordinator/early_exit.rs`, and generic code reads a launch's answers through `src/session/integration.rs`, never the provider directly.
+  `docs/standards/error-codes.md`, "Daemon codes" and "Provider codes".
+- Adding or updating an agent: P10 "Terminal first" (`docs/standards/principles.md`) applies: no version gate, enhancements degrade individually, and a launch notice tells the user what is unavailable. In code that is: the provider's `bare_plan` (required, the CLI as a person would start it), `launch_refusal` or `check_launch` only for what a plain terminal would fail at too, `plan` returning an error (never a refusal) where an enhancement cannot be prepared, `reduced_plan` where a release may refuse part of the enhanced launch, `first_hook_due` where its hooks come, `further_launch_notices` for more to tell of one launch, and `ScreenReader::reads_input_box` where its title-read idle can rely on its box; the tier decision itself stays in `src/session/term/tiers.rs`, the early-exit relaunch in `src/coordinator/early_exit.rs`, and generic code reads a launch's answers through `src/session/integration.rs`, never the provider directly.
 - A new provider: its descriptor in `src/providers/<id>.rs` and its behavior in `src/adapter/<id>/`, plus one line in
   each registry (`REGISTRY` in `src/providers/mod.rs`, `PROVIDERS` in `src/adapter/mod.rs`); everything keyed by
   provider (`protocol::PerAgent`, the store's per-provider tables) covers the new one without a change, and the UI adds
-  its presentation module (see the UI structure doc). The rule is in `docs/conventions/provider-neutral-core.md`,
+  its presentation module (see the UI structure doc). The rule is in `docs/standards/provider-neutral-core.md`,
   "General principles".
 - A per-agent difference the code has no capability or interface method for yet: a fact (a yes/no or small value) is a
   field of `Capabilities`, or of the descriptor beside the other facts, in `src/providers/mod.rs`, with a doc comment
@@ -1391,7 +1392,7 @@ them is `docs/README.md`, "Coding conventions".
 - A new setting of one provider: declared in the provider's descriptor (`settings`) and read by the provider from
   `LaunchSpec.settings`; the store (`src/store/provider_settings.rs`), the wire (`provider_settings`,
   `set_provider_setting`), the configuration document, the MCP `get_settings` tool and the UI's provider settings read
-  the declaration (the rule: `docs/conventions/provider-neutral-core.md`, "Daemon"). A switch that declares
+  the declaration (the rule: `docs/standards/provider-neutral-core.md`, "Daemon"). A switch that declares
   `compatibility_with` is also held per console, project and session, validated and shown from the same declaration.
 - A new provider's live conversation feed: a `FeedReader` in `src/adapter/<id>/feed.rs`, returned by its `RecordStore::feed_reader` (and
   `feed_companion` when the agent writes what it is still producing to a file beside the record); the generic code in
@@ -1423,7 +1424,7 @@ them is `docs/README.md`, "Coding conventions".
   is never in a database column, a wire type, a tool's result or a configuration document: only a reference to the credential
   store's item (or the secrets file's entry), and whether it is set.
 - A new MCP tool: the catalogue in `src/session_tools/catalogue/`, its dispatch in `src/mcp/dispatch.rs` and the tool in
-  a file of `src/mcp/tools/` (the rules: `docs/conventions/protocol-and-contracts.md`, "MCP tools and the MCP
+  a file of `src/mcp/tools/` (the rules: `docs/standards/protocol-and-contracts.md`, "MCP tools and the MCP
   contract").
 - A new kind of report-page component: a type and a row of `KINDS` in `src/protocol/page_content/` (with its arms in
   the accessors of `Component` and, for an input field or a submitter, in `rules.rs`), and a topic entry in
@@ -1431,20 +1432,25 @@ them is `docs/README.md`, "Coding conventions".
   UI structure doc).
 - A new table or column: `SCHEMA` in `src/store/schema.rs`, in the file of its table family, and, for each released
   version, `src/store/schema/v{N}.sql` with its step in `MIGRATIONS` (the migration tests build a database from every
-  past one); when each is touched is in `docs/conventions/protocol-and-contracts.md`, "Versions and compatibility", and
+  past one); when each is touched is in `docs/standards/protocol-and-contracts.md`, "Versions and compatibility", and
   where per-provider data goes in its "Store schema". A plain boolean application setting is one line of the
   `bool_settings!` table (`src/store/settings.rs`). A database at an older version is backed up as
   `octoboard.db.pre-v{N}` and migrated; `PRAGMA application_id` marks Octoboard's databases.
 - State derived at run time from sessions, claims and processes: on `AppState` (`src/state/`), not in a stored record
-  (which state may live there is in `docs/conventions/daemon.md`, "State").
+  (which state may live there is in `docs/standards/daemon.md`, "State").
+- A setting in the configuration document: an application setting is a field of `DocumentSettings`
+  (`src/protocol/configuration.rs`), filled in `config_document/export.rs` and inspected and applied in
+  `config_document/import/mod.rs`; an Agent accounts setting is in `DocumentAgentSettings` and `InspectedAgentSettings`
+  (`config_document/import/accounts.rs`), never in `DocumentSettings` (the rules: `docs/standards/protocol-and-contracts.md`,
+  "The configuration document").
 - A record that a form edits (the settings, a console, a project, an account in the settings): versioned in
   `src/state/field_versions/` (paths in `paths.rs`) and `src/state/field_versions.rs` (the guarded write and the
   publishers `AppState::publish_settings`, `publish_console` and `publish_project`); the rules for publishing it and for
-  a new field are in `docs/conventions/protocol-and-contracts.md`, "The envelope and field conventions".
+  a new field are in `docs/standards/protocol-and-contracts.md`, "The envelope and field conventions".
 - What is specific to one provider lives in the provider: its descriptor (`src/providers/<id>.rs`) for its facts and
   declared capabilities, and its behavior (`src/adapter/<id>/`), including its accounts (quota, sign-in, reset credits,
   shared configuration, thread registry), model catalogue, status line and trust carrying. What generic code may and may
-  not do about it is in `docs/conventions/provider-neutral-core.md`.
+  not do about it is in `docs/standards/provider-neutral-core.md`.
 - A new agent: its per-agent code lives only in its descriptor (`src/providers/<id>.rs`), its adapter directory
   (`src/adapter/<id>/`) and, in the UI, its presentation module (see the UI structure doc); its test data is the captures
   and notes under `testdata/` named for it (`<id>_*.bin`, `<id>-captures.md`) and its rows in
@@ -1467,19 +1473,19 @@ them is `docs/README.md`, "Coding conventions".
   have the test-only provider declare a trust screen, an interrupt key, a hook interpreter, a screen reader or reported
   signals of a test's own on the test's thread, which also holds `code_of` and `param_of`, the code and a param of a coded error), and `src/test_support/clock.rs` holds the helpers for a clock (`tasks_idle` and
   `runtime_settled`/`runtime_advanced` on a paused tokio clock, `next_millisecond` for the named wait on the wall
-  clock). How tests are written is in `docs/conventions/tests.md`, "Where tests sit", "Time in tests" and "Daemon
+  clock). How tests are written is in `docs/standards/tests.md`, "Where tests sit", "Time in tests" and "Daemon
   tests".
 
 ## Shared entry points
 
-New code uses these rather than a second implementation (`docs/conventions/principles.md`, P2). None is enforced by a
+New code uses these rather than a second implementation (`docs/standards/principles.md`, P2). None is enforced by a
 check unless stated. The rows are the helper list; the rules that go beyond "use it" are in the convention docs
-(`docs/conventions/daemon.md`, "Modules and entry points", and `docs/conventions/daemon-processes-and-io.md`) and in the
+(`docs/standards/daemon.md`, "Modules and entry points", and `docs/standards/daemon-processes-and-io.md`) and in the
 helpers' doc comments.
 
 | Need | Entry point |
 |---|---|
-| Run `git` in a user's repository or against their remote | `src/git/run.rs`: a family's `Runner` (`UserGit` with the call site's `Policy` and `Limits`; `read`, `write`, and `write_remote` for a command that may reach a remote) and `GitError`, the one error type. A command that reaches a remote is built with `remote_command` (`src/git/env.rs`). The user's `git` comes from `HostTools::get().git_for(Pace)` (`src/host_tools.rs`; `Pace::Person` or `Pace::Scheduled`). A project's own repository goes through `project_git::project_git(state, pace)`. Browse reads use `IsolatedGit` (`src/git/isolated.rs`) from `isolated_git` or, for a browse request carrying `asked_by_person`, `isolated_git_per_request`. The revert gate's own `src/revert_gate/git.rs`, which runs inside the user's hook, is not run through it (the rules: `docs/conventions/daemon-processes-and-io.md`, "Git from the daemon") |
+| Run `git` in a user's repository or against their remote | `src/git/run.rs`: a family's `Runner` (`UserGit` with the call site's `Policy` and `Limits`; `read`, `write`, and `write_remote` for a command that may reach a remote) and `GitError`, the one error type. A command that reaches a remote is built with `remote_command` (`src/git/env.rs`). The user's `git` comes from `HostTools::get().git_for(Pace)` (`src/host_tools.rs`; `Pace::Person` or `Pace::Scheduled`). A project's own repository goes through `project_git::project_git(state, pace)`. Browse reads use `IsolatedGit` (`src/git/isolated.rs`) from `isolated_git` or, for a browse request carrying `asked_by_person`, `isolated_git_per_request`. The revert gate's own `src/revert_gate/git.rs`, which runs inside the user's hook, is not run through it (the rules: `docs/standards/daemon-processes-and-io.md`, "Git from the daemon") |
 | Change or end a terminal, or remove what one works in, from an operation a planned stop must not interleave with | `AppState::admit_change` (`src/state/handover_barrier.rs`); once the barrier is raised it refuses with `daemon_shutting_down` |
 | Fetch a short text answer over HTTPS (a version lookup, a vendor's documented usage endpoint) | `http_client::get_text` with its `Get` (`src/http_client.rs`); the release download of the self-update has its own fetcher (`src/self_update/fetch.rs`) |
 | Replace a file whole | `hostfs::replace::replace_file` (`src/hostfs/replace.rs`) |
@@ -1501,9 +1507,9 @@ helpers' doc comments.
 | Listen on a private channel for a child process, and connect to it | `platform::ipc` (`PrivateListen`, `Address`, `Connection`); the caller owns what travels over it (Codex's is `src/adapter/codex/transport/`); a provider's private server for a launch goes through `terminal::server_host`, which makes the `PrivateListen` where the daemon runs the server |
 | Run a provider's private server for a launch (in the daemon, or in the holder that outlives it) | `ServerHost` (`src/terminal/server_host.rs`), given by `terminal::backend::Helpers::server_host` to `PrivateServer::start`; the holder side is its companions ([README](../../apps/daemon/src/holder/README.md)); a provider links to the server a holder kept through `AgentProvider::rebuild_launch` |
 | Start a terminal and its program for the daemon (it lives in a holder, or in this process where none is installed) | `terminal::backend::start` with `Helpers::issue` for the launch's helper credentials (`src/terminal/backend.rs`); the lifecycle around it is `terminal::pty::PtyCore`. `platform::term::spawn` is what the local backend and the holder itself call |
-| Whether a session's agent is in a turn, before acting on it | `LiveSession::turn_reading` and `TurnReading` (`src/session/turn_reading.rs`), which combine the title's activity, the dialog sighting and the hooks' status (the rule: `docs/conventions/daemon-processes-and-io.md`, "Writing text into a session") |
+| Whether a session's agent is in a turn, before acting on it | `LiveSession::turn_reading` and `TurnReading` (`src/session/turn_reading.rs`), which combine the title's activity, the dialog sighting and the hooks' status (the rule: `docs/standards/daemon-processes-and-io.md`, "Writing text into a session") |
 | Write the daemon's own paste or key into a terminal | `platform::term` (`Pty::write_input` with `Input`), which a held terminal answers over the link (`holder::client::HeldTerminal`) |
-| Give a helper process the launch key | a file for the `octoboardd` helpers that take `--key-file` (`src/key_file.rs`: `write` makes it owner-only, `read` reads it), the same file for the git hook helpers, whose path the `OCTOBOARD_DAEMON_CREDENTIAL_PATH` variable carries (`src/session_git_hooks/`); Claude Code's own HTTP hook URL carries the key inside the owner-only settings file (`src/adapter/claude/`); where the key may not be is in `docs/conventions/daemon-processes-and-io.md`, "Processes" |
+| Give a helper process the launch key | a file for the `octoboardd` helpers that take `--key-file` (`src/key_file.rs`: `write` makes it owner-only, `read` reads it), the same file for the git hook helpers, whose path the `OCTOBOARD_DAEMON_CREDENTIAL_PATH` variable carries (`src/session_git_hooks/`); Claude Code's own HTTP hook URL carries the key inside the owner-only settings file (`src/adapter/claude/`); where the key may not be is in `docs/standards/daemon-processes-and-io.md`, "Processes" |
 | Read a request's body before any answer goes out, the body limit and its `413` | `src/request_body.rs` (`drain_unread`, outermost; `buffer`, inside the guard); the daemon's router and a holder's listener layer them |
 | Check a request's Origin and Host, compare a key, make a key | `src/request_guard.rs` (`headers_allowed`, `key_matches`, `same_secret`, `generate_key`); the daemon's guard is `src/server/access.rs`, and a holder's helper routes use it too |
 | Run an agent's CLI as an account for a short query | `src/adapter/account_cli.rs`: `query` (admits the run, held to `Bounds::agent_query`), `admitted_command_in` asks the provider for a background run home inside the admission. `admitted_command_in_home` uses the same command builder for a home the caller already holds, and always admits the account's own directory; `AdmittedCommand::run`, `run_leaving_descendants` for a CLI that hands its work to an application that must outlive it, and `run_query` only where the account's directory is already held (a sign-in); `failure_detail` words a failure |
@@ -1587,3 +1593,28 @@ The wire contract is held by five checks: `protocol::bindings` (the generated Ty
 agree on every property), `protocol::compatibility` (the schema only grows against the last release's snapshot unless
 `GENERATION` is raised) and the UI's `daemonCodes.test.ts` (every code the daemon declares has a record and wording in
 the UI).
+
+### Test support
+
+The helpers tests use rather than a hand-rolled version (the rules are in `docs/standards/tests.md`). They are in
+`src/test_support/` unless stated.
+
+| Need | Helper | Why not hand-rolled |
+|---|---|---|
+| A script of the test's own as a program | `test_support::fake_agent` | One dispatcher executable per test binary; a fresh executable per test costs tens of ms of macOS code-signature evaluation on first `exec`, read as a too-short timeout under parallel runs |
+| Waiting on anything a spawned process does | `PATIENCE`, polling and returning early | Endpoint-security software can stall every `exec` for seconds |
+| Whether a process still runs | `test_support::is_running`, `assert_stops_running` | On Windows a process is gone only once its handle is signalled |
+| A loopback stand-in's connections | `is_port_probe`, `probe_port`, `accept_past_probes`, `accepted_past_probes`, `accept_from`, `assert_only_probes_connected` | The running daemon sends `HEAD /` to every port a session's tree listens on |
+| Waiting for a status or hook effect applied later | `reports_applied`, `hook_applied`, `LiveSession::settle_program_status`, `HookQueues::settled` | Applied on a queue or task of its own |
+| Asserting a stand-in session was sent nothing or something | `running`, `heard_after_marker`, `output_containing`, `exit_settled` | The marker orders only against writes already made |
+| Models and efforts of a console, project or session | `offer_models` | The check runs against the CLI installed on the machine |
+| Shortening a production window | `#[cfg(test)]` getters returning `PATIENCE` with `thread_local!` overrides (`settle`/`SETTLE_OVERRIDE`) | Asserting or widening the figure hides a real defect |
+| Lowering a production budget | `TREE_DIFF_STDOUT_OVERRIDE`, or `Bounds` passed in where the work runs on threads of its own | A `thread_local!` override does not reach those threads |
+| A paused-clock advance | `runtime_advanced`, `tasks_idle`, `runtime_settled`, `within` | Nothing on a paused clock blocks on real I/O |
+| A real-time exception | `next_millisecond` (`test_support/clock.rs`) | Real time is spent only inside a named helper |
+| The test-only provider's switches | `providers::test_provider`, `test_support::test_provider` | Never edit a real provider |
+| A free port | `test_support::ClosedPort` (`closed_port::let_go`, `platform::proc_table::listening_ports`) | Binding port 0 and dropping the listener leaves a child's copy until its `exec` |
+| Skipping for a missing cgroup or old git | `cgroups::skip`, `grouped_launch`, `ChildCgroup::new`, `init_reftable`, `skip_without_reftable` | They fail under `OCTOBOARD_REQUIRE_CGROUP=1` / `OCTOBOARD_TEST_REQUIRE_REFTABLE` in CI; never a bare `eprintln!("skipped")` |
+| Holders | `holder::client::test_holders` | Code a test reaches takes the data directory from its caller |
+| Git read-only check fixtures | `test_support/git.rs` (`move_modification_time_back`, `git_dir_state`), `git_has_show_ref_exists` | Stale stat information plus a positive control |
+| Windows host paths and stand-ins | `host_path`, `commit_holding`, `tree_holding`, `stand_in_launch_echoing`, `stand_in_running_steps`, `idle_stand_in`, `console_writer` | Windows `git` cannot hold some fixture names; Git Bash scripts are not native stand-ins |

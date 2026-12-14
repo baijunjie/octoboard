@@ -84,7 +84,7 @@ It is excluded from the production type check and from release verification, and
 
 The fixture stands on the daemon's side of the protocol, so a reply it sends must be one the real daemon could send.
 
-- Which requests get a handler is in `docs/conventions/tests.md`, "The UI state gallery and its fixtures".
+- Which requests get a handler is in `docs/standards/tests.md`, "The UI state gallery and its fixtures".
 - A handler that changes state delivers the change's broadcast to the window's listeners before it answers the request,
   as the real daemon does (`create_console` and `update_console` in `fixtureConsoles.ts`, the saves and deletions of
   `fixtureMemory.ts`, the extension replies of `fixtureExtensions.ts`). UI that compares the revision from its own save

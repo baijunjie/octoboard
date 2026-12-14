@@ -140,7 +140,7 @@ on a generic agent-id branch and checks its failing exit status. Run it with
 
 ## Registered writes
 
-`registered-writes.mjs` guards P9 of `docs/conventions/principles.md` (Octoboard leaves the user's own system as it
+`registered-writes.mjs` guards P9 of `docs/standards/principles.md` (Octoboard leaves the user's own system as it
 was): in the production Rust of both crates, a call that writes is allowed only in a file the crate's registration
 names. It is a light step in every non-`unread` plan, checks all of the source rather than the changed lines, and
 reports the file, line and source of each unregistered write with exit status 1. Run it alone with
@@ -319,8 +319,10 @@ retention and timing measurements are documented in the [Rust cache module](../.
   `RUST_MARKDOWN_READERS`; the tests fail with the file to name. A file outside the UI package that a UI test reads runs
   the full UI suite in a quick run until `UI_READERS` names its readers; the tests fail when an entry leaves a reader
   out.
-- A script that other packages import or only run, and a test that creates a temporary Git repository: the rules are in
-  `docs/conventions/tooling.md`, "Scripts".
+- A script that another package imports is named in the matching rule of `scope.mjs` (the cross-package scan in
+  `scope.test.mjs` fails with the file to name); one that others only run (`heavy.mjs`) selects the verify package
+  alone. A test that creates a temporary Git repository follows `docs/standards/tooling.md`, "Scripts".
+- A daemon file a UI test reads goes in `UI_READS_DAEMON` of `scope.mjs`.
 
 ## External interfaces
 

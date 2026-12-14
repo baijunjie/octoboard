@@ -2,7 +2,7 @@
 //! effect on the host outside Octoboard's own directories, and clearing all of it at once.
 //!
 //! Every write of the daemon's outside its own directories that is a registered exception (P9 in
-//! `docs/conventions/principles.md`) and has something to undo is one line of [`EXCEPTIONS`], with
+//! `docs/standards/principles.md`) and has something to undo is one line of [`EXCEPTIONS`], with
 //! its two answers: what of it is in effect now, and clear all of it. The module of the feature
 //! holds both, and clearing goes through the one function the feature's own switch goes through.
 //! What has nothing to undo is not registered: the user's data a feature moved or copied stays

@@ -1,6 +1,6 @@
 # Building on HeroUI and react-aria
 
-The rules for building on HeroUI 3 and react-aria are in `docs/conventions/ui-components.md`. These are the traps
+The rules for building on HeroUI 3 and react-aria are in `docs/standards/ui-components.md`. These are the traps
 behind them, most of which a jsdom test that only asserts the DOM passes.
 
 ## Pin what a react-aria element puts in the DOM on a render, not from its file
@@ -68,3 +68,12 @@ whose items show `ListBox.ItemIndicator` needs `pe-7` per item.
   child's effect runs catches it.
 - A panel that stays a tab stop after a child turns tabbable late: a jsdom test makes the late change and asserts the
   `tabpanel` has no `tabindex` afterwards.
+
+## Check HeroUI's installed files before assembling or placing anything
+
+The installed `packages/ui/node_modules/@heroui/react/dist/components/` is the authoritative list of what HeroUI 3
+provides; a component's file there, not its typings, shows what it puts in the DOM. A hand-assembled toast lacked
+`Toast`'s pause on hover, queueing and region semantics. For a compound component, its stylesheet under
+`packages/ui/node_modules/@heroui/styles/dist/components/` shows direct-child selectors, and its file under
+`@heroui/react/dist/components/` whether the parent scans its children; a component with neither (`ProgressBar`) may
+hold elements of yours.

@@ -1,40 +1,46 @@
-# UI standard
+# UI
 
-The visual and interaction bar `packages/ui` is held to, as the user confirmed it. Accessibility is
-`docs/conventions/ui-accessibility.md`; UI copy is the `knowledge-i18n-copy` skill, and where the two disagree this
-standard wins: a name referenced within copy takes an `InlineReference`, never the skill's quotation marks. The
-documentation site (`apps/docs/`) is bound by only part of it, as `docs/conventions/docs-site.md` sets out. What each
-view shows and does is in `docs/product/`; a component's own design is in its doc comment.
+The visual and interaction bar `packages/ui` is held to, as the user confirmed it, and the principles every UI change
+follows. What each view shows and does is in `docs/product/`; a component's own design is in its doc comment. The
+companion documents:
+
+- `docs/standards/ui-accessibility.md`: keyboard, focus, key handling, names and roles, announcements, target size,
+  colour and text direction.
+- `docs/standards/ui-components.md`: the wrapper layer, HeroUI and React Aria, shared components, dialogs and fields,
+  scrollers and styling mechanisms.
+- `docs/standards/ui-code.md`: the React Compiler, the store and daemon state, requests and performance in the app's
+  WebKit.
+- `docs/standards/i18n-in-code.md`: localized text in code.
+
+UI copy is the `knowledge-i18n-copy` skill; where the two disagree this document wins: a name referenced within copy
+takes an `InlineReference`, never the skill's quotation marks.
+
+The documentation site (`apps/docs/`) is bound by only part of this document, as `docs/standards/sites.md`, "Documentation site", sets out.
 
 ## General principles
 
-- **Reuse the design system and the shared components.** HeroUI's component through its wrapper, the project's shared
-  component where one exists (`docs/conventions/ui-components.md`), one token per meaning: two recipes for one look
-  drift apart.
-- **HeroUI's look is kept.** Its variants and slots give the appearance; the application's own styles aim at WCAG 2.2
-  AA in both appearances.
-- **Contrast figures are a reference, not a requirement.** A ratio under a threshold is worth weighing but is not on
-  its own a defect: a style that reads well and fits the design is kept, and HeroUI's colours, opacity, borders or other
-  treatments are never overridden to meet a threshold.
+- **HeroUI's look is kept; the application's own styles aim at WCAG 2.2 AA in both appearances, the contrast figures a
+  reference.** A ratio under a threshold is weighed, not on its own a defect, and never a reason to override HeroUI's
+  colours, opacity, borders or other treatments.
 - **Nothing under a title says the title again.** A dialog, card or alert whose title already names its content drops
   whatever only repeats it: a lone field's visible label (hidden with `hideLabel`, kept as the accessible name), a
   heading, or an opening sentence (an error alert's body then starts with what the title leaves unexplained, or the
   remedy, as `docs/product/error-alerts.md` describes).
-- **A kept exception is marked at its code and needs the user.** Each shortfall or override the user chose carries a
-  comment saying so, with its figures; leave a marked one as it is, and add none without the user's say.
+- **A kept exception is marked at its code and needs the user**: a comment with its figures; leave a marked one as it
+  is and add none without the user's say.
 
 ## Conformance level and exceptions
 
 - **Thresholds, for reference**: text 4.5:1 against its background (3:1 large); an icon or state indicator 3:1 against
   what it sits on; a boundary 3:1 where it alone shows where a control is. Application-authored text on a custom
   surface is checked against its actual background in both appearances.
-- **A shortfall in application styling is fixed at its custom part, surface or shared token**, never by overriding a
-  HeroUI component's default look, and an existing override is no licence for another.
-- **Do not change how a HeroUI component looks**: its text and placeholder colours, hover opacity, and the fill,
-  foreground and shadow of the variant or status chosen. Layout and sizing adaptations do not license replacing its
-  visual treatment. The approved departures are marked at their code (an Alert's status fill and shadow, the dark
-  floating surfaces, a modal body's foreground text, a disabled menu item's or option's dimming, the Settings section
-  menu, the Terminal panel's tabs, the menu filter row, compact key caps, a ghost select's trigger, the composer editor's white bordered field, among them).
+- **A shortfall in application styling is fixed at its custom part, surface or shared token, never by changing a HeroUI
+  component's text, placeholder, hover, fill, foreground or shadow**; layout and sizing adaptations license no visual
+  replacement, and an existing override licenses no other.
+- **A border that identifies a control or shows a selected state stays when HeroUI's look is kept:** it is not
+  decorative, and keeps its 3:1 colour.
+- **A colour mark that only echoes what words beside it, its tooltip or its row's name say is decorative** and not held
+  to 3:1; a mark that is the only carrier of a state is.
 
 ## Colour
 
@@ -56,12 +62,9 @@ recipe for a role that has a token, or overrides a HeroUI component's semantic c
 | Secondary text | The project's `--app-muted` (`text-app-muted`), HeroUI's `--muted` missing 4.5:1 on a selected sidebar row |
 | Help, the project's purple for help and hints | The project's `--help`, with its soft fill, text and edge derived like the others |
 
-- **Native colours that cannot read CSS (the menu bar icon's) are generated from or read back from the same values**,
-  and a provider's colour is written once, in its presentation module. The terminal's ANSI palette, syntax
-  highlighting, provider and identity colours are not semantic and keep their own palettes.
-- **Secondary text is chosen where the text is written, never inherited from a container.** A modal's body text is
-  the foreground colour in every modal (`Dialog` sets it back from HeroUI's muted); text in a modal that is secondary
-  takes `text-app-muted` on its own element.
+- **The terminal's ANSI palette, syntax highlighting, provider and identity colours are not semantic** and keep their
+  own palettes.
+- **Secondary text takes `text-app-muted` on its own element, never inherited from a container.**
 - **A solid semantic fill stands behind a line of copy only in the window's full-width status strips** (the update
   notice, the connection banner), which are bands, not Alerts, and hold no primary button; elsewhere a solid warning or
   danger fill is only a glyph-sized mark.
@@ -81,15 +84,13 @@ recipe for a role that has a token, or overrides a HeroUI component's semantic c
   setting value) its monospace, left-to-right form. Never a raw `code`, the layer's `Code` or `Chip`, or a hand-built
   pill. A product name the host supplies to a message (an agent's label `{agent}`, `{git}`, `{appName}`) stays plain
   text, isolated where it can carry left-to-right content, and takes no chip.
-- **A name is referenced once per piece of copy**; later mentions use a pronoun or a plain reference.
 - **A name shown on its own takes no chip**: a row's title, a list entry, a heading that is just the name, a label, a
-  value on its own line, and a run of names joined only by a symbol such as `・` or `｜` (one chip around the whole run when that run is
-  itself referenced).
+  value on its own line, and a run of names joined only by a symbol such as `・` or `｜` (one chip around the whole run
+  when that run is itself referenced).
 - **A navigation path through menus or settings is one `InlinePath`** (the sentence takes it as one parameter), never
   separate chips joined by words.
 - **Plain-text surfaces (accessible names, native labels, announcements, notifications) carry no chip markup**, and
-  collection keys, `textValue`, sorting and submitted values stay raw. Badge and chip read one set of tint tokens
-  (`styles/palette.css`), so a chip and a badge of one colour never differ.
+  collection keys, `textValue`, sorting and submitted values stay raw.
 
 ### Icon vocabulary
 
@@ -102,8 +103,7 @@ recipe for a role that has a token, or overrides a HeroUI component's semantic c
 | Restart to apply an installed update | Lucide `Power` |
 
 Activity glyphs are 14px in compact markers, the device badge and the connection banner, 16px in regular status slots
-and beside a line of text, and 24px in a state that takes a whole pane, and every rotating glyph holds still with
-reduced motion.
+and beside a line of text, and 24px in a state that takes a whole pane.
 
 ## Controls
 
@@ -120,23 +120,15 @@ reduced motion.
   the footer drops Cancel. Quiet status about the dialog's content (a count) goes in `footerStart`, text only, except a
   selection count, which stands beside its own Select all over the list it counts (`SelectionSummary`). The
   trailing buttons wrap together, never one without the other.
-- **Every button is the wrapper layer's `Button`**; a band or row that is itself the control is `BareButton`; a native
-  `<button>` only where neither can serve, with the reason in a comment. Tree chevrons are `TreeExpandButton`.
-- **A running action holds its button `pending`**: content hidden in place, a spinner over it, `aria-busy`, no further
-  press, focus kept. The label never changes to a progressive form, so no catalog carries a pending variant of a
-  button's label.
-- **A busy dialog (`busy` on `Dialog`) disables everything in it but the pending action**, Cancel, the × and links
-  included, and is never made `inert`; holds that are not the action itself (a file picker waiting, a quick lookup's
-  `waiting`) leave it leavable.
+- **A running action holds its own button `pending`, never `disabled` and never a progressive label**: disabling blurs
+  it and takes the dialog's Escape and Tab with it.
 - **An action the agent's provider cannot offer at all is left out, not shown unavailable**: one resting on a
   capability the provider does not declare (Add account for an agent with only its default account, Log in for one
   Octoboard cannot log in, Connectors and MCP, Open in the agent's app) is not drawn.
-- **A control unavailable for a reason the user needs says why in its tooltip, and nowhere else.** `Button`, `Switch`
-  and `Checkbox` take the reason as `unavailable`: `aria-disabled`, focusable, faded, no hover tint or press, the reason
-  as plain tooltip and description, nothing on a click, Enter or Space, and on touch the reason in the touch popover.
-  A control disabled only for the moment an operation takes, or whose cause the screen already shows where it
-  happens, carries no reason. A select option or menu item shows its reason as secondary text within the item and
-  stays in the arrow-key walk (`disabledBehavior: "selection"`).
+- **A control unavailable for a reason the user needs takes the reason as `unavailable` (`Button`, `Switch`,
+  `Checkbox`) and says it nowhere else; a select option or menu item shows it as secondary text within the item
+  (`disabledBehavior: "selection"`).** One disabled only while its own operation runs, or whose cause the screen already
+  shows, carries none.
 
 ### Fields and choices
 
@@ -147,28 +139,19 @@ reduced motion.
 - **Every select is an `OptionSelect`**, which owns the option layout; a caller never sets an option's height or
   padding. A select whose options load shows it inside the control (the spinner for the chevron, `aria-busy`, a
   chosen value kept), never as a line below.
-- **A field that has a default is never required: left blank, it stands for the default**, which is what is used (and
-  how it is saved, as blank), and its placeholder is that default alone, with no example prefix (`common.example`):
-  the SSH port's `22`, a key file's `~/.ssh/id_ed25519`. Only a field with no default may be required, and only an
-  example of what to type takes the prefix.
+- **A field that has a default is never required: left blank it stands for that default, which is used and saved as
+  blank**; its placeholder is that default alone, with no example prefix (`common.example`), and only an example of what
+  to type takes the prefix; the rest follows the copy skill's "Input placeholders".
 - **A field's description is a light hint of one short sentence**; the full explanation (how a blank field is
   resolved, where a value comes from, what to do when it does not work) goes into a `HelpTip` beside the label or the
   documentation site, never a paragraph under the field.
 - **A field's clear action is `FieldClearButton`**, beside a select's trigger, never inside it.
-- **A disclosure folding away a form's rarely set fields (a dialog's Advanced section) uses `QuietDisclosureTrigger`
-  and `FlushDisclosureContent`**, never a copy of their classes. The welcome screen's tools not detected keeps them too.
-- **Every other disclosure in a dialog's or a page's body is a `TextDisclosure`: its label as text after a
-  `DisclosureTriangle`, never a button's look or a chevron**, whatever it folds away (error details, what an option
-  covers, a text someone wrote); tree rows, a pane's collapsible section headings and menu items keep their chevrons.
-  A standalone disclosure starts with its triangle at the surrounding content edge. Its content starts under the
-  label, with code blocks (`DiagnosticBlock` or `CodeBlock`) at the surrounding content edge (`code`). A summary that
-  lays out a row of its own draws the same `DisclosureTriangle` and follows the same rule for its content.
-- **A disclosure attached to a row starts its triangle at the row's leading edge.** Place both in the same parent
-  layout column. When the subject has its own column beside a control, use the subject's column for the disclosure
-  too. In a process option, for example, the checkbox has its own column, and the process icon and the Details
-  triangle both start at the edge of the process column. The shared column is the sole source of that alignment.
-  Use `OptionDetails` below options. The disclosure sets the inset for its label and expanded body, so both start
-  at the same position after the triangle.
+- **A form's rarely set fields (a dialog's Advanced section, the welcome screen's tools not detected) fold under
+  `QuietDisclosureTrigger` + `FlushDisclosureContent`; every other disclosure in a dialog's or page's body is a
+  `TextDisclosure`** (its label as text after a `DisclosureTriangle`, never a button look or chevron); tree rows, a
+  pane's collapsible headings and menu items keep chevrons.
+- **A disclosure attached to a row (`OptionDetails`) shares the parent layout column of the row's subject**, so its
+  triangle starts at the subject's leading edge.
 
 ### A modal's title is a plain name
 
@@ -180,13 +163,6 @@ showing one piece of content in a modal layer (the file viewer) keeps that conte
 
 ### Tooltips and hints
 
-- **Nothing uses the native `title` attribute for a tooltip**, except where no tooltip of the application's can be
-  rendered (the diff's separators in a shadow root) or the description is the point (a link in a Markdown document).
-- **Every tooltip and every floating hint is drawn from one surface definition** (HeroUI's `tooltip` class with
-  `control-fills`, `tooltipSurfaceClassName`), so all of them look alike; the component to use is in
-  `docs/conventions/ui-components.md`, "HeroUI and React Aria".
-- **A tooltip answers the pointer, and a control's keyboard focus**; whether a tap opens a touch popover is the kind's
-  parameter (a `mark`'s is on, turned off with a comment where the mark sits in something answering the same tap).
 - **An icon-only control's tooltip that must say more than the action is a `HeadedTooltip`** (the action's name, a
   divider, the sentence, which also reaches the control as a hidden description); the reason a control is unavailable
   replaces its tooltip as plain text, with no heading.
@@ -199,17 +175,15 @@ showing one piece of content in a modal layer (the file viewer) keeps that conte
 
 ### Clipped text
 
-- **Single-line text that may be clipped uses `FadeOverflow`** (an edge fade, a hover marquee and a full-text tooltip
-  while clipped). An excerpt of a file's content (a search result's line) may be cut with an ellipsis where it is cut.
 - **A clipped label's marquee runs only while the pointer is over its own text region**: independent labels in a row
   have independent regions, and `data-marquee-scope` is only for a single-target control holding one label (a menu
   item, a selector, a picked tag), never a general row, card or header.
 
 ### Cards, grooves and hairlines
 
-- **A hand-built card its content identifies has no outline of its own**: the panel shadow (`shadow-(--panel-shadow)`)
-  with a transparent border holding the place a selected state's border takes; its selected state takes the accent
-  icon colour.
+- **A card takes no decorative outline**: a card in the layout takes the panel shadow (`shadow-(--panel-shadow)`) with
+  a transparent border holding the place a selected state's border takes, its selected state the accent icon colour; a
+  floating non-panel surface keeps `shadow-lg` / `shadow-xl` minus the outline; a panel card takes `PANEL_CARD_CLASS`.
 - **A card on a dialog's own surface is a `FlatCard`**: a hairline round it, no shadow, filled header bands with no
   line of their own, so a caller writes no divider, inset or fill class.
 - **A groove (`groove-b` and its other sides) is only for the dimensional parts**: panes, panel headers and toolbars,
@@ -240,10 +214,9 @@ showing one piece of content in a modal layer (the file viewer) keeps that conte
 - **A chosen item's check mark sits at the item's end**, after its label and anything else at the end, never at its
   start: every item's icon and label keep one column whether or not it is a choice. A choice's mark keeps its place
   while it is not shown.
-- **A submenu list that is incomplete or failed to load puts one status glyph on its trigger**, after the label and
-  before the chevron. A truncated list uses a warning triangle and still offers the returned choices. A failed
-  list uses a circled error mark and closes the submenu. The glyph's tooltip explains the status on hover and
-  whenever the trigger takes keyboard focus. Opening the submenu again reads the list anew.
+- **An incomplete or failed submenu list puts one status glyph on its trigger, after the label and before the
+  chevron** (triangle for truncated, still offering what came back; circled error for failed, closing the submenu);
+  opening again reads the list anew.
 
 ### External links
 
@@ -251,24 +224,17 @@ showing one piece of content in a modal layer (the file viewer) keeps that conte
   a `target` (the shell would open it twice). Its appearance follows what stands around it: the text appearance in
   prose or on its own, the button appearance beside buttons or among a place's button actions, and the text appearance
   for an address shown as data. Callers never remove the icon or restyle it.
-- **While its address opens, an `ExternalLink` is disabled and shows a spinner in place of its trailing icon.** The
-  spinner takes up the same space as the icon and the label stays visible.
 - **A chip that names a separate control is not interactive**; a chip is never itself a link.
 
 ### Empty states
 
-- **Every place with nothing to show is an `EmptyPanel`**: a glyph, a heading naming what is missing, optionally a line
-  under it and a centred row of at most two buttons, the action that fills it first. Never a second one of centred
-  text, and never HeroUI's bare `EmptyState`.
+- **Every place with nothing to show is an `EmptyPanel`**, never centred text of its own or HeroUI's bare
+  `EmptyState`.
 - **A normal absence takes a neutral or purpose glyph, never a warning glyph.**
-- **A whole page, pane or list whose subject could not be loaded is an `EmptyPanel` with the danger tone**: a heading
-  saying what could not be loaded, the line saying why and how to recover, the further explanation and raw text on a
-  surface under it, Try again in its row, and no status mark or Details. What the subject is (not a repository, a gone
-  worktree) is an empty state, since no retry would change it. A state inside a dialog's running text, above its own
-  controls, is instead a line at that text's start edge: a spinner line, or the failure in the danger text colour with
-  Try again beside it.
-- **Where another region already speaks the state, the panel takes `silent`** (with no action), and that region says
-  the whole state from a `.sentence` message.
+- **A subject that could not be loaded is a danger `EmptyPanel`; what the subject is (not a repository, a gone
+  worktree) is an empty state, since no retry would change it.** Inside a dialog's running text the state is one line at
+  that text's start edge.
+- **Where another region already speaks the state, the panel takes `silent`**, with no action.
 
 ## Errors
 
@@ -292,46 +258,24 @@ Where an error or a warning is shown follows from how it arises, not from the sc
 
 - **A notice that says a protection is not in force, or names a step the user must take, is acknowledged**
   (`acknowledgedNotice`), never a timed toast; a notice that only informs may be a toast.
-- **A condition of a running session that lasts (a standing notice) is shown in that session's terminal banner, never
-  as a toast or an alert to acknowledge**: the record keeps it, so a window that connects later shows it too; the
-  banner's × hides it in this window only, and it goes when the daemon withdraws it.
 - **A refusal the window could have foreseen is prevented, not alerted**: the confirm or submit is disabled while the
   state holds, the reason standing where the action is (an Alert under the choice, a `FieldError`, or a consequence
   line), and announced as it appears. The error alert is for what could not be known beforehand: a state that changed
   since, the operation failing, or what only a slow check would find.
-- **A value changed elsewhere replaces the form's own**: as soon as the store shows a field at a newer version with a
-  different value, the field shows it (`useCheckedEdit`), whether or not the user had edited it, and a replaced edit is
-  announced; only the race the window cannot foresee is refused at submit (`write_conflict`). A dialog that saves a
-  whole list in one write (a package's rules) instead keeps the edits, holds its submit, says so (announced) and offers
-  Reload.
 
 ### The error alert dialog
 
-- **It stays until dismissed on purpose**, with its acknowledgement or its ×, never a toast, a timeout, an outside
-  press or Escape. It is HeroUI's alert dialog (the layer's `Modal` with `alert`, `status="danger"`); a notice to
-  acknowledge (`acknowledgedNotice`), being no failure, takes `status="warning"` and a non-danger acknowledgement. It
-  takes focus on the alert itself and announces through `role="alertdialog"` alone. Distinct failures queue; copies of
-  a pending one do not multiply.
-- **Its body is the application's own prose**; what is not written for the reader (system, Git, daemon or agent text,
-  a stack, a diagnostic block) sits behind **Error details**, each block on a surface of its own. Only text handed
-  back to keep or send again (a cleared draft, a message cleared before it was carried out) stands in the body, as a
-  `DiagnosticBlock` under a label.
-- **A recovery action is a button in its footer, never in its body**, secondary beside the acknowledgement; with Report
-  issue and a recovery both offered, the acknowledgement goes, the × standing for it, and the recovery is the primary
-  in the accent colour. A failure the user can resolve names its remedy; an unexpected one keeps its diagnostics and
-  offers the issue entry, never asking for a screenshot or the raw text.
-- **A failure that ends a dialog's purpose turns that dialog into a failure modal in the alert's form**, in the same
-  modal: danger icon, a title naming the failure, the explanation, Error details, an × and no Escape. A confirmation
-  whose subject has gone with nothing left to change closes without a word.
+- **An error alert's body is the application's own prose**: system, Git, daemon or agent text goes behind **Error
+  details**; only text handed back to keep or resend stands in the body, as a `DiagnosticBlock` under a label.
+- **A recovery is a footer button, never in the body**; a failure the user can resolve names its remedy.
+- **A failure that ends a dialog's purpose turns that dialog into a failure modal** (not a second alert); a
+  confirmation whose subject has gone closes without a word.
 
 ### Alerts and marks
 
-- **An Alert is HeroUI's `Alert` through `ErrorAlert` (or `FailureAlert`, `ChoiceWarning`)**: a title saying what
-  happened, then at most two sentences (why, and the one main thing to do), then at most two buttons, **Details**
-  (opening the rest: further explanation, then raw text) and the recovery action at the trailing edge, in the Alert's
-  status colour. Raw text never shows outside Details, nothing of the Alert stands outside it as loose text, and its
-  indicator, typography, spacing and structure stay stock HeroUI (its status fill and shadow are the approved
-  exceptions). Try again appears only where trying again can change the answer.
+- **An Alert is a title saying what happened, then at most two sentences (why, and the one main thing to do), then at
+  most two buttons**: **Details** (opening the rest: further explanation, then raw text) and the recovery action. Raw
+  text never shows outside Details, and Try again appears only where trying again can change the answer.
 - **A mark is a `StatusMark`: a button opening a `PopoverHint`, never also a tooltip**, named for what it is about,
   its 14px glyph a circled `!` for an error, a triangle for a warning, a circled `i` for a note. A mark that draws a
   word beside its glyph with nothing more to say is plain text.
@@ -350,13 +294,6 @@ Where an error or a warning is shown follows from how it arises, not from the sc
 - **An animation or transition that is not essential stops under `prefers-reduced-motion: reduce`**
   (`motion-safe:` / `motion-reduce:`); motion driven from script reads `prefersReducedMotion()` before it starts and
   cuts a running effect short through `onReducedMotion()`.
-- **Overlays react-aria opens and closes appear and go at once**: one rule in `packages/ui/src/style.css` stops the
-  enter and exit animation of every `data-entering` / `data-exiting` element, and `style.test.ts` fails on any other
-  unguarded transition an imported HeroUI sheet brings.
-- **No transition starts inside content folded with `hidden="until-found"`**: one never reports its end there, and
-  react-aria holds every focus move after a press without a pointer until none runs. One rule in `style.css` turns them
-  off; a new element there needs nothing unless its transition is set by inline style, `!important` or a more specific
-  unlayered rule, and a dialog that must take focus at once places it itself.
 - **Items added, removed, reordered or folded in a visible collection move through `useListMotion`** (or
   `useBrowserListMotion`, `MotionListBox`), keyed by stable identities, never array indices or labels, with its timing
   and preference handling left to the shared implementation; a removed item stops taking input at once. A filtered

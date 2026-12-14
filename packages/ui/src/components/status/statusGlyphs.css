@@ -31,7 +31,7 @@
 /* Three copies of the large Z drift up the diagonal, a third of a period apart. Both ends of
    the loop put the whole letter outside the clipped SVG, so the jump back is hidden. Full opacity
    preserves the glyph's colour as it crosses the box. The scaled stroke can render below the
-   contrast threshold while the letter is small (docs/conventions/ui-standard.md, "Conformance level
+   contrast threshold while the letter is small (docs/standards/ui.md, "Conformance level
    and exceptions").
 
    Equal times give equal size ratios: scale = 0.3 * (1.6 / 0.3)^t, where t is the fraction of the

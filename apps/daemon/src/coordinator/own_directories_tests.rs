@@ -1,5 +1,5 @@
 //! A session's launch and end leave the user's home as it was outside Octoboard's own directory
-//! (P9 in `docs/conventions/principles.md`): the dynamic half of the registered writes check
+//! (P9 in `docs/standards/principles.md`): the dynamic half of the registered writes check
 //! (`scripts/verify/README.md`, "Registered writes"), for what a search of the source cannot see.
 //!
 //! Octoboard's own paths follow the process's home (`crate::paths`), so the launch runs in this

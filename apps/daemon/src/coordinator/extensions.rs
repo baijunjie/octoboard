@@ -33,7 +33,7 @@ pub(super) fn lock_library_writes() -> std::sync::MutexGuard<'static, ()> {
 
 /// Runs `work`, which can run for minutes (a git clone), on a thread of its own rather than the
 /// runtime's blocking pool, so that a stop or planned restart does not wait for it
-/// (`docs/conventions/daemon-processes-and-io.md`, "Blocking work and shutdown"), and answers its
+/// (`docs/standards/daemon-processes-and-io.md`, "Blocking work and shutdown"), and answers its
 /// result. Fails where the thread cannot be started or ends without one (a panic).
 async fn on_own_thread<T: Send + 'static>(
     name: &str,

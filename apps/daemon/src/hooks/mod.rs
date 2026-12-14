@@ -127,6 +127,13 @@ impl HookCarry {
 /// provider implements only what its events carry. A session's end is deliberately not taken from
 /// a hook at all: the process exit is observed directly, and whether it means archived or
 /// interrupted is not the agent's to say.
+///
+/// A default is the answer of a provider with none of the thing, never what the built-in
+/// providers happen to share. Not: a default that reads a payload field they happen to share
+/// (`agent_type`, `session_id`): reading one is a helper their overrides call
+/// (`crate::hooks::is_named_subagent`, `crate::hooks::agent_session_id`); a `past_startup`
+/// default of `true`, which would release the held messages of a provider that runs a hook
+/// before its trust screen is answered, so that a message's Enter answers the screen.
 pub trait HookInterpreter: Send + Sync {
     /// A live context measurement from the main conversation of the launch that posted the hook.
     fn context_report(

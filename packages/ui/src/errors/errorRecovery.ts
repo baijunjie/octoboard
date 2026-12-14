@@ -191,6 +191,9 @@ function secretFileRecovery(error: unknown): ErrorRecovery | undefined {
   return appDataRecovery(error) ?? "none";
 }
 
+/** A remedy that must hold whatever the operating system's text says gets an early return here, ahead of the signature
+ * check, and the code is covered in `errorRecovery.test.ts` with a signature where the daemon puts it (its `detail`, or
+ * the message where the code sends none). */
 export function classifyError(error: unknown, recovery?: ErrorRecovery): ErrorClassification {
   // The work has moved and the receiving session is running, so nothing is left to retry: the remedy of the failure it
   // carries, without a step that retries (for the original session where it is the one to unlock or wait for), ahead of

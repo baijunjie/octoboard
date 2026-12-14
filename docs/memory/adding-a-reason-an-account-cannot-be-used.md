@@ -3,7 +3,7 @@
 ## Where each place that picks or accepts an account checks it
 
 The rule, a new reason checked at every place that picks or accepts an account in the same change, is
-`docs/conventions/daemon.md`, "Agent accounts". The places, by file:
+P4 in `docs/standards/principles.md`. The places, by file:
 
 - Daemon refusals: `refuse_unless_account_usable` in `apps/daemon/src/coordinator/accounts.rs`, whose `AccountGate`
   says which reasons each operation refuses. The full gate applies to scheduled runs and automatic quota recovery.

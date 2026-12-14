@@ -92,7 +92,7 @@ const PROVIDER_SIBLING_FIXTURE_IMPORT = { regex: "^\\./(?:servedFixtures|[^/]*\\
 const notIntoApp = (depth) => ({ ...notInto(depth, ["app"], APP_MESSAGE), caseSensitive: true });
 
 // The third-party UI libraries that reach the application only through the wrapper layer, `src/primitives/`
-// (docs/conventions/ui-components.md, "The wrapper layer"). The rule is
+// (docs/standards/ui-components.md, "The wrapper layer"). The rule is
 // typescript-eslint's `no-restricted-imports`, not the core one the blocks above replace among themselves, so it holds
 // alongside them. Like them it sees import and export declarations, not `import("…")` calls or type expressions. Tests
 // and test support, the gallery, the shared fixtures and the website preview are not application source and may import
@@ -103,9 +103,9 @@ const WRAPPED_LIBRARIES = [
   "@react-aria/*", "@react-stately/*", "@react-types/*",
 ];
 // `@tauri-apps/*` is the platform layer's alone, which hides whether the page is in the desktop shell or a browser behind
-// PlatformAdapter (docs/conventions/ui-code.md, "Reach native capabilities only through `PlatformAdapter`").
+// PlatformAdapter (docs/standards/ui-code.md, "Reach native capabilities only through `PlatformAdapter`").
 const TAURI_PATTERN = { group: ["@tauri-apps/*"], message: "Reach native capabilities through PlatformAdapter (src/platform/): `@tauri-apps/*` is imported only by the platform layer." };
-export const LAZY_MESSAGE = "Use retryableLazy from components/hooks, not React.lazy: a failed chunk then retries instead of staying failed (docs/conventions/ui-code.md, \"Lazy components use `retryableLazy`\").";
+export const LAZY_MESSAGE = "Use retryableLazy from components/hooks, not React.lazy: a failed chunk then retries instead of staying failed (docs/standards/ui-code.md, \"The React Compiler\").";
 const LAZY_PATHS = [{ name: "react", importNames: ["lazy"], message: LAZY_MESSAGE }];
 const importBans = (patterns) => ["error", { paths: LAZY_PATHS, patterns }];
 const WRAPPED_MESSAGE = "Third-party UI components, hooks and utilities reach the application only through the wrapper layer: import them from primitives, adding a wrapper there if it lacks one.";

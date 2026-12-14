@@ -61,20 +61,20 @@ function classRule({ description, message, matches, also }) {
 
 export const noFocusVisible = classRule({
   description: "Disallow styling focus with CSS `:focus-visible`.",
-  message: "`{{name}}` styles focus with CSS `:focus-visible`, which the app's WKWebView does not match after a click. Draw the ring from react-aria's modality (`useFocusVisibleProps`, `data-focus-visible`; docs/conventions/ui-accessibility.md, \"Focus\").",
+  message: "`{{name}}` styles focus with CSS `:focus-visible`, which the app's WKWebView does not match after a click. Draw the ring from react-aria's modality (`useFocusVisibleProps`, `data-focus-visible`; docs/standards/ui-accessibility.md, \"Focus\").",
   matches: ({ variants }) => variants.some((variant) => /^(?:group-|peer-|has-|in-|not-)?focus-visible(?:\/.+)?$/.test(variant)),
   also: /:focus-visible\b/,
 });
 
 export const noEllipsis = classRule({
   description: "Disallow ellipsis and line-clamp utilities on text.",
-  message: "`{{name}}` cuts text with an ellipsis or a line clamp. Single-line text that may be clipped uses FadeOverflow (docs/conventions/ui-standard.md, \"Clipped text\").",
+  message: "`{{name}}` cuts text with an ellipsis or a line clamp. Single-line text that may be clipped uses FadeOverflow (docs/standards/ui.md, \"Clipped text\").",
   matches: ({ utility }) => /^(?:truncate|text-ellipsis|line-clamp-(?!none$).+)$/.test(utility),
 });
 
 export const noPhysicalDirection = classRule({
   description: "Disallow physical left/right utilities in favour of logical ones.",
-  message: "`{{name}}` is a physical direction, which does not mirror under a right-to-left language. Use the logical utility (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`, `rounded-s-`, `rounded-e-`, `border-s`, `border-e`), or give a hand-placed decoration its `rtl:` twin and disable the rule there (docs/conventions/ui-accessibility.md, \"Text direction\").",
+  message: "`{{name}}` is a physical direction, which does not mirror under a right-to-left language. Use the logical utility (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`, `rounded-s-`, `rounded-e-`, `border-s`, `border-e`), or give a hand-placed decoration its `rtl:` twin and disable the rule there (docs/standards/ui-accessibility.md, \"Text direction\").",
   // A utility under `rtl:` or `ltr:` is the twin that a physical decoration is given.
   matches: ({ utility, variants }) => !variants.some((variant) => variant === "rtl" || variant === "ltr")
     && (/^(?:(?:scroll-)?[mp][lr]|left|right)-/.test(utility)
@@ -86,7 +86,7 @@ export const noPhysicalDirection = classRule({
 
 export const noBorderDivider = classRule({
   description: "Disallow `border-separator` on one side's border and `divide-*` as a divider between a pane's parts.",
-  message: "`{{name}}` draws a divider with the HeroUI separator colour on a single side's border, or with Tailwind's divide utilities. A line dividing a pane's parts or rows is a groove (`groove-b` and siblings); a flat card or a table divides with `hairline-b` (docs/conventions/ui-components.md, \"A line that divides a pane's parts or rows\"; docs/conventions/ui-standard.md, \"Cards, grooves and hairlines\").",
+  message: "`{{name}}` draws a divider with the HeroUI separator colour on a single side's border, or with Tailwind's divide utilities. A line dividing a pane's parts or rows is a groove (`groove-b` and siblings); a flat card or a table divides with `hairline-b` (docs/standards/ui.md, \"Cards, grooves and hairlines\").",
   // `--separator` stays for HeroUI components and composite frames, whose border goes round the whole box: only a
   // single side's border carrying it is a divider. A zero-width side or `divide-*-0` draws nothing.
   matches: ({ utility }, utilities) => /^divide-(?![xy]-0$)/.test(utility)

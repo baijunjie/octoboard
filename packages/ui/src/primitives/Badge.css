@@ -1,4 +1,4 @@
-/* A notification dot has no count or glyph to clear; see docs/conventions/ui-standard.md, "Conformance level and
+/* A notification dot has no count or glyph to clear; see docs/standards/ui.md, "Conformance level and
    exceptions". */
 .app-badge--xs {
   width: 10px;

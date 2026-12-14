@@ -1,7 +1,7 @@
 # Writing desktop shell code
 
 The shell's rules (native callbacks and threads, states readable by a command, native hooks, `msg_send!` answers, native
-menus) are in `docs/conventions/desktop-shell.md`, and `crate::spawning()` in its tests in `docs/conventions/tests.md`.
+menus) are in `docs/standards/desktop-shell.md`, and `crate::spawning()` in its tests in `docs/standards/tests.md`.
 What they leave to verification:
 
 ## A move of `tauri`, `tray-icon` or `muda` in `Cargo.lock`: check every native hook in the running app

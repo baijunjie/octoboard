@@ -21,7 +21,7 @@ import type { ConnectionDetails } from "./connectionDetails";
 import { DEFAULT_KEY_FILE, DEFAULT_SSH_PORT, hostCarriesPort, parsePort, savedHost, SSH_CONFIG, SSH_FOLDER, userAtHost } from "./sshDestination";
 
 /** What the fields show, formats that are the same in every language: examples of what to type, and, for the port and the
- * key file, the value a blank field stands for, which takes no "Ex." (`docs/conventions/ui-standard.md`). */
+ * key file, the value a blank field stands for, which takes no "Ex." (`docs/standards/ui.md`). */
 const EXAMPLES = {
   host: "server.example.com",
   port: String(DEFAULT_SSH_PORT),

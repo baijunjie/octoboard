@@ -1,5 +1,6 @@
-// An ESLint rule for the UI's rule that nothing in the window uses the native `title` attribute to show a tooltip (see
-// "Tooltips and hints" in docs/conventions/ui-standard.md). A `title` JSX attribute is reported on a DOM
+// An ESLint rule that nothing in the window uses the native `title` attribute to show a tooltip, except where no tooltip
+// of the application's can be rendered (the diff's separators in a shadow root) or the description is the point (a link
+// in a Markdown document); those lines disable it with the reason. A `title` JSX attribute is reported on a DOM
 // element (a lowercase name) and on a component imported from the wrapper layer, `primitives`, whose components are
 // HeroUI's controls. A component of the application's own may take a `title` prop of its own (a dialog's, an alert's), so
 // those are not followed.
@@ -28,7 +29,7 @@ export const nativeTitle = {
     docs: { description: "Disallow the native `title` attribute as a tooltip on a DOM element or a primitive." },
     schema: [],
     messages: {
-      title: "`title` on `<{{name}}>` is the browser's tooltip, which draws outside the application's control. Use the application's own Tooltip, or name the control with `aria-label` (docs/conventions/ui-standard.md, \"Tooltips and hints\").",
+      title: "`title` on `<{{name}}>` is the browser's tooltip, which draws outside the application's control. Use the application's own Tooltip, or name the control with `aria-label`.",
     },
   },
   create(context) {

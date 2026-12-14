@@ -6,7 +6,7 @@ import { FlushDisclosureContent } from "./FlushDisclosureContent";
 /** The marker of a disclosure that is not a form's: a filled triangle in the text's colour, the size of the browser's
  * own `summary` marker, pointing to the inline end, and pointing down while `group/disclosure` (the trigger, or the
  * `details` its summary opens) is expanded. It switches between the two shapes rather than turning one (see "Text
- * direction" in `docs/conventions/ui-accessibility.md`), and mirrors in a right-to-left layout. Drawn by
+ * direction" in `docs/standards/ui-accessibility.md`), and mirrors in a right-to-left layout. Drawn by
  * `TextDisclosure`, and by a summary that lays out a row of its own (a list's row). */
 export function DisclosureTriangle({ className = "" }: { className?: string }): React.ReactElement {
   return (
@@ -18,7 +18,7 @@ export function DisclosureTriangle({ className = "" }: { className?: string }): 
 }
 
 /** Extends a 20px trigger's pointer target to 24px above and below without changing what it draws ("Pointer target
- * size" in `docs/conventions/ui-accessibility.md`); the trigger stands outside the content's clip. */
+ * size" in `docs/standards/ui-accessibility.md`); the trigger stands outside the content's clip. */
 export const EXTENDED_TARGET = "relative after:absolute after:inset-x-0 after:-inset-y-0.5 after:content-['']";
 
 /** A disclosure outside a form's fields (details of an error, what an option covers, a text someone wrote): its trigger

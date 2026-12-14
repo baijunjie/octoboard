@@ -1,5 +1,9 @@
 //! A session's place in the orchestration tree and what hangs on it: its binding to an owner, its
 //! lock and the notice of a change of owner.
+//!
+//! Every write that sets or clears `Session.bound_to` writes `Session.role` with it, since
+//! capability checks read the stored role (`Session::is_worker()`); a console session and a
+//! session with no parent are always coordinators.
 
 use super::Result;
 use rusqlite::{params, OptionalExtension};

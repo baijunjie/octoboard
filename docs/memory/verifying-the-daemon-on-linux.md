@@ -15,7 +15,7 @@ daemon code below, since a clean run on macOS says nothing about it:
   outliving its process therefore cannot fail on macOS.
 
 So run the daemon's tests and clippy inside a Linux container (Docker). A container with no Node runs plain `cargo`,
-which `docs/conventions/tooling.md`, "Running tests, lint and checks", allows there, with the flags `scripts/cargo.mjs`
+which `docs/standards/tooling.md`, "Running tests, lint and checks", allows there, with the flags `scripts/cargo.mjs`
 passes for one crate: `cargo test -p octoboardd`, and `cargo clippy -p octoboardd --all-targets -- -D warnings` for the
 Linux-only code (a warning fails the Linux checks a release runs). Do not install Node only to run the wrapper. Start
 the container with `docker run --init`: without an init that reaps, orphans reparented to PID 1 (here cargo) stay

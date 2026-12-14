@@ -84,7 +84,7 @@ it is stable; do not certify it from a sweep that spanned edits.
 ## Look at the website's product preview yourself when it starts drawing on new daemon state
 
 How the fixture daemon is taught a reply, and that the preview scenario (`createPreviewScenario`) gets the same state,
-are in `docs/conventions/tests.md`, "The UI state gallery and its fixtures". Neither `pnpm gallery:sweep`, the guard
+are in `docs/standards/tests.md`, "The UI state gallery and its fixtures". Neither `pnpm gallery:sweep`, the guard
 test over the fixture daemon's replies nor the `agent-gallery` skill reads the preview, so look at it itself
 (`pnpm --filter @octoboard/web dev`): left out, the feature renders empty there and nothing fails.
 
@@ -102,7 +102,7 @@ to the captured frames.
 
 ## Two premises about `git` output that hand-written fixtures got wrong
 
-Hand-written `git` output is taken from real `git` (`docs/conventions/tests.md`, "What a test asserts"). Two literals
+Hand-written `git` output is taken from real `git` (`docs/standards/tests.md`, "What a test asserts"). Two literals
 had stood in fixtures for a long time, both wrong: `git` does not write zeros in a patch's `index` line for a side it
 read from the worktree (it hashes the file; it is `git diff --raw` that writes zeros for that side), and a rename whose
 content is unchanged does not have an empty patch (`git` writes the rename's headers with no hunk; only a change at one
@@ -132,8 +132,8 @@ through `page.mouse` rather than a click dispatched from script. A gallery step'
 pointer events at all (a virtual press), and a jsdom test dispatches its events by hand, so neither shows what a change
 to a press's pointer handling does to a real mouse press: a field focused early on `pointerdown` passed both and closed
 the list it opened on every real click. The same holds for where focus scrolls a scroller: the engines' focus scrolls
-differ in timing and in what CSS they honour (see the scroll padding rule under "Focus" in
-`docs/conventions/ui-accessibility.md`), so a `scroll-margin` fix that holds a list still in Chrome can leave it
+differ in timing and in what CSS they honour (see `scrollPadding` in
+`packages/ui/src/components/scroll/scrollFade.tsx`), so a `scroll-margin` fix that holds a list still in Chrome can leave it
 jumping in WebKit. Playwright is a pinned devDependency of `packages/ui`, so `pnpm install` is all such a check needs
 from the repository; the dependency downloads no browser of its own, and the browser is fetched explicitly with
 `pnpm exec playwright install webkit`, run from `packages/ui` — from the workspace root `pnpm exec playwright` resolves
@@ -168,7 +168,7 @@ setting.
 
 A jsdom test and a gallery step dispatch touch or pointer events straight at an element (`ui.swipe` in
 `packages/ui/src/fixtures/interact.ts` sends plain `Event`s), so neither goes through the browser's gesture handling,
-which is where a gesture breaks (how to detect one is `docs/conventions/ui-accessibility.md`, "Keyboard").
+which is where a gesture breaks (how to detect one is `docs/memory/focus-and-key-handling-in-the-ui.md`, "A finger gesture is read from touch events, and an Escape in a test is not neutral").
 
 To verify a gesture, drive the gallery page in Playwright's Chromium with a context created with
 `isMobile: true, hasTouch: true`. Send the touch over CDP: `Input.dispatchTouchEvent` with `touchStart`, several

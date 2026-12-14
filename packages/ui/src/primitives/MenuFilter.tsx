@@ -26,7 +26,7 @@ export function UnfilteredMenu({ children }: { children: React.ReactNode }): Rea
 
 // The filter field's row reads as the menu's own first row rather than a form control set into it, the user's confirmed
 // decision (a departure from HeroUI's search field look, see "Conformance level and exceptions" in
-// `docs/conventions/ui-standard.md`): no fill, border or focus ring (the caret shows where typing goes), its glyph and
+// `docs/standards/ui.md`): no fill, border or focus ring (the caret shows where typing goes), its glyph and
 // text on the columns of the items' icons and labels, and a rule under it. The popover is the scroller, so the row
 // sticks to its top on the popover's own fill. The menu's 6px padding and the items' 10px start padding and 12px gap
 // put the search glyph and the text on those columns; the input takes the rest of the row, and the clear button's glyph
@@ -64,7 +64,7 @@ export const FILTERED_ITEM_CLASS = "ui-focused:bg-(--default) ui-focused:hover:b
  * The pointer moves the highlight too, so that one row is filled at a time: react-aria leaves a hovered item alone
  * while the keyboard was the last input, which would leave the highlighted row and the hovered one filled alike.
  *
- * The items do not move as the text changes: the list's motion ("Motion" in `docs/conventions/ui-standard.md`) is left
+ * The items do not move as the text changes: the list's motion ("Motion" in `docs/standards/ui.md`) is left
  * out, the user's confirmed decision. A filtered menu takes no single-letter shortcuts, since react-aria hands each key
  * typed in the field on to the highlighted item; its items show and announce none, and the caller runs none. Escape
  * clears the text first, and closes the menu the second time. */

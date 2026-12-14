@@ -364,7 +364,7 @@ their cascade order does not depend on which screen opened first.
   daemon's.
 - `src/process/` — the Processes panel and its data, the polled global process count the rail shows
   (`processPolling.ts` holds the polling paces), and the rail's process panel (`ProcessCounts`).
-- `src/configuration/` — configuration export and import dialogs, by Settings section and by agent. Shared cards and parts: `SettingsGroups.tsx` (the sections' cards), `AgentSettingsCard.tsx` (the per-agent cards: `AgentCardSections` lays out an agent's card, `useAgentSettingLines` words one line per setting of that agent, from the served schema and the providers' copy, naming an unpresented setting by `idWords` of its id) and `importParts.tsx` (review rows, status lines, `ImportChoice` and `choiceHeader`, `LEFT_OUT_STATUS`); `ImportConnectors.tsx` the review of the document's connectors (which are created, which kept, which refused); `settingsSections.ts` holds the Settings sections a document carries, in Settings order, with their labels; `useImportChoices.ts` holds the review's choice state (which parts, sections and agents are taken) and `useClientSettingsReview.ts` the values this client holds now, for the review to compare against; `clientSettings.ts` carries the settings only this client holds (appearance, Markdown style, terminal font size, terminal scroll speed, run in the background, menu bar icon, language, session order) into and out of the document, with `clientSettingsPlatform` saying which of them this platform has; `ExportProjectPicker.tsx` is the export dialog's choice of one console's projects (a `FlatCard` list narrowed by the sidebar's project filter, shown only where `offersExportProjects` says the daemon reads the choice); `ImportProgress.tsx` shows a running import item by item, its state kept in `progressState.ts`, with `ResultCards.tsx` shared by progress and result; `keepAwakeWhen.ts` holds the labels of Prevent sleep's choices of when, and the descriptions the Settings search indexes, shared by its Settings row, the search index and the import's cards; and the list of plain switch settings (`booleanSettings.ts`, grouped by the Settings section each belongs to).
+- `src/configuration/` — configuration export and import dialogs, by Settings section and by agent. Shared cards and parts: `SettingsGroups.tsx` (the sections' cards), `AgentSettingsCard.tsx` (the per-agent cards: `AgentCardSections` lays out an agent's card, `useAgentSettingLines` words one line per setting of that agent, from the served schema and the providers' copy, naming an unpresented setting by `idWords` of its id) and `importParts.tsx` (review rows, status lines, `ImportChoice` and `choiceHeader`, `LEFT_OUT_STATUS`); `ImportConnectors.tsx` the review of the document's connectors (which are created, which kept, which refused); `settingsSections.ts` holds the Settings sections a document carries, in Settings order, with their labels; `useImportChoices.ts` holds the review's choice state (which parts, sections and agents are taken) and `useClientSettingsReview.ts` the values this client holds now, for the review to compare against; `clientSettings.ts` carries the settings only this client holds (appearance, Markdown style, terminal font size, terminal scroll speed, run in the background, menu bar icon, language, session order) into and out of the document, with `clientSettingsPlatform` saying which of them this platform has (a new client setting is an optional `DocumentSettings` field the daemon neither builds nor reads, added in `heldClientSettings` and applied only from the import reply's `settings_applied`; its lines in `SettingsGroups.tsx` come from `clientLines(...)`); `ExportProjectPicker.tsx` is the export dialog's choice of one console's projects (a `FlatCard` list narrowed by the sidebar's project filter, shown only where `offersExportProjects` says the daemon reads the choice); `ImportProgress.tsx` shows a running import item by item, its state kept in `progressState.ts`, with `ResultCards.tsx` shared by progress and result; `keepAwakeWhen.ts` holds the labels of Prevent sleep's choices of when, and the descriptions the Settings search indexes, shared by its Settings row, the search index and the import's cards; and the list of plain switch settings (`booleanSettings.ts`, grouped by the Settings section each belongs to; a new switch is a `COPY` entry there).
 - `src/about/`, `src/updates/` — the licenses dialog and its data; the UI side of self-update: one `UpdateStore` interface, whose shared part (`createUpdateStoreBase`) lives in `updateStore.ts` beside the desktop shell's updater, over that updater or a daemon that updates itself (`daemonUpdateStore.ts`, from `snapshot.daemon_update`; its writes of the settings go through `store/settingsWrite.ts`), chosen by `UpdatesProvider`, which sits inside the daemon's provider. `UpdateNotice.tsx` is the notice, `useReloadAfterRestart.ts` reloads the page that asked for a daemon restart once the daemon is back on the new version (through `src/platform/reloadPage.ts`) and `useUpdatedNotice.tsx` tells a browser once per version that the daemon it uses was updated, `restartBlockedReason.ts` gives Restart now the reason it is unavailable, `downloadFraction.ts` is the one place that turns an update's download progress into a 0–1 fraction (`undefined` while the size is unknown), shared by the notice, the rail entry and Settings' updates section, and `restartFailure.tsx` raises the alert of a refused daemon restart (also used by the exit flow); the command for an update the daemon cannot put in place itself comes from the daemon (`manual.command` of the status), not from a file here. Settings shows it in its `updates` section (`src/settings/UpdatesSetting.tsx`).
 
 ### Dev-only and website-facing
@@ -412,7 +412,7 @@ the shape is:
 - `@heroui/react`, `@heroui/styles`, `react-aria-components`, `react-aria` and the `@react-aria/*`, `@react-stately/*`
   and `@react-types/*` packages are confined to `primitives/` (`WRAPPED_LIBRARIES` in `eslint.layers.mjs`, a
   typescript-eslint rule of its own so the layer blocks above do not replace it); the rule is in
-  `docs/conventions/ui-components.md`, "The wrapper layer".
+  `docs/standards/ui-components.md`, "The wrapper layer".
 - The alert parts (`Alert` and the parts named after it, from `primitives` or HeroUI) are imported only by
   `components/alerts/AlertFrame.tsx` and `ErrorAlert.tsx` (lint), so every alert
   has a title.
@@ -429,7 +429,7 @@ Where a file goes. The rules the code in it follows are in the convention docs t
 is `docs/README.md`, "Coding conventions".
 
 - A third-party UI component, hook or utility the application needs and `src/primitives/` does not export yet gets its
-  wrapper in `src/primitives/` (the rule: `docs/conventions/ui-components.md`, "The wrapper layer"; how a wrapper is
+  wrapper in `src/primitives/` (the rule: `docs/standards/ui-components.md`, "The wrapper layer"; how a wrapper is
   written is in the layer's README).
 - A common correction or approved extension of a wrapped control belongs in that wrapper's adjacent stylesheet in
   `src/primitives/`. A composite or feature's own layout and visual treatment belongs beside that owner. Shared
@@ -448,8 +448,8 @@ is `docs/README.md`, "Coding conventions".
   provider's presentation module; Settings does not show a setting whose provider has no heading copy for it, while the
   configuration import review still lists such a setting in its agent's card, named by `idWords` of the setting's id.
   Text that names a provider sets its name apart through `ProviderName` (`src/components/text/`). What generic code may
-  and may not do about it is in `docs/conventions/provider-neutral-core.md`, "General principles" and "UI".
-- Adding or updating an agent: P10 "Terminal first" (`docs/conventions/principles.md`) applies; the UI's part is the wording of what the daemon's degraded launch tells (the standing notices the banner in `src/terminal/StandingNoticeBanner.tsx` draws), which is the record and wording of each code the provider declares, in its presentation module.
+  and may not do about it is in `docs/standards/provider-neutral-core.md`, "General principles" and "UI".
+- Adding or updating an agent: P10 "Terminal first" (`docs/standards/principles.md`) applies; the UI's part is the wording of what the daemon's degraded launch tells (the standing notices the banner in `src/terminal/StandingNoticeBanner.tsx` draws), which is the record and wording of each code the provider declares, in its presentation module.
 - A new provider: its presentation module `src/providers/<id>.ts` (mark, colour, its messages in every language, the
   record and wording of each code it declares, with the code's recovery copy `provider.<id>.<code>.remedy`, the copy of
   each of its settings, `planNames`, `params`), added to `BUILT_IN` in `src/providers/registry.ts`, whose keys type the
@@ -457,27 +457,27 @@ is `docs/README.md`, "Coding conventions".
   scenario (`src/gallery/providerMarksGallery.tsx`) reads `BUILT_IN`, so it needs no line per provider. The released fixtures serve Claude Code, Codex, Grok Build, Antigravity CLI, GitHub Copilot CLI, OpenCode, Qwen Code and Pi. A provider
   the daemon registers only in test and development builds is not served by the gallery, the fixture daemon and the
   website preview until its id is added to the released list (`RELEASED`) in `src/fixtures/fixtureProviders.ts`; the tests
-  serve it as soon as it is registered. `providers/agentMarks.ts` and the website's marks are outside this bar (see
-  `docs/conventions/provider-neutral-core.md`, "UI").
+  serve it as soon as it is registered. `providers/agentMarks.ts` and the website's marks are outside this bar (see the comment in
+  `providers/agentMarks.ts`).
 - A per-agent difference the daemon now declares (a capability, a descriptor fact): read from the provider info the
   daemon serves (generated into `protocol.generated.ts`) through `src/agents/providers.ts`, never copied into a table
   keyed by id; its copy and codes go in the presentation module `src/providers/<id>.ts`, and its test uses the test
   provider `src/providers/testAgent.ts`.
 - A settings control that saves a field the daemon versions, and a dialog that edits a console, a project or an account,
-  write through `useSettingsWrite` and `useCheckedEdit` (`docs/conventions/protocol-and-contracts.md`, "The envelope and
+  write through `useSettingsWrite` and `useCheckedEdit` (`docs/standards/protocol-and-contracts.md`, "The envelope and
   field conventions"); a field a form edits has its path in the daemon's versioned paths (see the daemon structure doc).
 - A page of its own beside the sessions (Remote devices, Scheduled tasks): a hook in `app/` on `useAnchoredPage`, a
   feature directory whose provider is mounted around `App`, its sidebar and page in the content area's place, a rail
   button in `shell/`, a location in `navigation/history.ts` and, if it takes the keyboard region the terminal has, a
   region name beside `TASKS_REGION`. A form on such a page declares its unsaved changes to the guard, and every way out
   of the page goes through it (see "Shared entry points").
-- A user-facing string goes through `i18n/` (the rules: `docs/conventions/i18n-in-code.md`).
+- A user-facing string goes through `i18n/` (the rules: `docs/standards/i18n-in-code.md`).
 - A new daemon error code needs its record in `errors/codes.ts` in the same change; a code only one provider raises has
-  its record and wording in that provider's presentation module instead (`docs/conventions/error-codes.md`, "The UI's
+  its record and wording in that provider's presentation module instead (`docs/standards/error-codes.md`, "The UI's
   record of a daemon code" and "Provider codes").
 - A new wire type is added in the daemon's Rust types (`apps/daemon/src/protocol/`) and `protocol.generated.ts` is
   regenerated; a new request names its reply in `REPLY_TYPES` in `requests.ts`. The rules, including where a UI rule
-  about a wire value goes, are in `docs/conventions/protocol-and-contracts.md`, "Wire types and generated files"; what a
+  about a wire value goes, are in `docs/standards/protocol-and-contracts.md`, "Wire types and generated files"; what a
   client has to do with the wire in general is `apps/daemon/PROTOCOL.md`'s "What every client implements" section.
 - A new kind of report-page component is added to the daemon's `page_content` first (see the daemon structure doc);
   `src/report/page/registry.tsx` then fails type checking until the kind has its renderer there.
@@ -487,13 +487,13 @@ is `docs/README.md`, "Coding conventions".
   quota and no login flow (`NO_QUOTA_PROVIDER`, `src/fixtures/fixtureProviders.ts`), is scenario-only: a scenario serves
   it beside the released ones (`src/gallery/fixtures/noQuotaProvider.ts`).
 - Tests sit beside the code (`*.test.ts(x)`); how they are written and where their data comes from is in
-  `docs/conventions/tests.md`, "Where tests sit" and "UI component tests (jsdom)".
+  `docs/standards/tests.md`, "Where tests sit" and "UI component tests (jsdom)".
 
 ## Shared entry points
 
 New code uses these rather than a second implementation. None is enforced by a check unless a check is named. The rows
-are the helper list; the rules that go beyond "use helper X" are in `docs/conventions/ui-code.md`,
-`docs/conventions/ui-components.md` and the other convention docs they point to.
+are the helper list; the rules that go beyond "use helper X" are in `docs/standards/ui-code.md`,
+`docs/standards/ui-components.md` and the other convention docs they point to.
 
 | Need | Entry point |
 |---|---|
@@ -503,7 +503,7 @@ are the helper list; the rules that go beyond "use helper X" are in `docs/conven
 | The button a recovery offers besides its words (Settings, Change model, or a link out such as Download Git) | `recoveryAction` and its `RecoveryAction` union in `src/components/alerts/ErrorGuidance.tsx`; a link is drawn by `RecoveryLink` among the actions of the alert footer or popover, and a pane failure takes it as `PaneFailure`'s `linkAction` (`src/components/alerts/PaneFailure.tsx`) |
 | Hold a status or a toast until the user has been in the window for the wait of a focus move (one that can come while they are away, or with focus coming back) | `useAttendedDelivery` (`src/components/announce/useAttendedDelivery.ts`), which returns the sentence once the window has been attended (`useWindowAttended`) for `AFTER_FOCUS_MOVE_DELAY_MS`, the wait started over on each return; the terminal's announcements (`useAnnouncedOnRise`, `useAnnouncedOnArrival`, `useAnnouncedWhilePending`) and the composer's kept-edit toast use it |
 | Speak a failure that is on the screen at once | `StatusAnnouncer` (`src/components/announce/StatusAnnouncer.tsx`) with `role="alert"`; the default `role` is `status` |
-| Speak the outcome of a retry the user asked for | `AttendedStatusAnnouncer` (`src/components/announce/`), as `useGitRetryAnnouncement` does for the Git-missing mark (`src/sidebar/useGitRetryAnnouncement.tsx`); how it is used is in `docs/conventions/ui-components.md`, "Shared components to reuse" |
+| Speak the outcome of a retry the user asked for | `AttendedStatusAnnouncer` (`src/components/announce/`), as `useGitRetryAnnouncement` does for the Git-missing mark (`src/sidebar/useGitRetryAnnouncement.tsx`); how it is used is in `docs/standards/ui-accessibility.md`, "Announcements" |
 | Wording and handling of an error code | one record per code in `src/errors/codes.ts` (`CODES`; `Code` and `CODE` name a code, `variantOf` on a record picks the message variant; `detailBlock` shows the failure's `detail` as raw diagnostics behind "Error details", `detailLabel` as text the user wrote, under its own label after the explanation: the alert's `attached` part, drawn by `DiagnosticBlock` with `wrap` and `dir="auto"`) |
 | A request to the daemon, and the type of its reply | `Daemon.request` (`src/store/connection.ts`) typed by `REPLY_TYPES` in `src/requests.ts`; a reply of another type rejects with the client code `unexpected_reply` (checked in `DaemonClient.request`, which `Daemon.request` wraps). `looseRequestSender` adapts a stand-in for the daemon (fixture daemon, preview, `testDaemon`) and does not check the reply type |
 | A failure carrying a daemon or client code | `CodedError` (`src/errors/codedError.ts`) |
@@ -540,6 +540,8 @@ are the helper list; the rules that go beyond "use helper X" are in `docs/conven
 | A strip of text tabs | the tab wrappers in `src/primitives/Tabs.tsx`, with `fit="content"` on `TabListContainer` and `TabList`, shared by every such strip (`TextTabStrip`, `RegionTabs`, `AgentTabList`, the console launch fields, the project browser); `Tab size="content"` is the tab of these strips, `size="compact"` that of the project browser's Files / Changes tabs in a pane header |
 | The frame of the sidebar's console and focus headers and the archive header | `PANE_HEADER_FRAME_CLASS` (`src/components/panel/paneHeaderFrame.ts`) |
 | The content area's `<main>` (the sessions' and every page that takes the area beside the sidebar) | `ContentMain` (`src/components/panel/ContentMain.tsx`), which owns its positioning and the docked sidebar's edge shadow; a page adds layout through `className` |
+| A band or row that is itself the control, drawn without a button's look | `BareButton` (`src/primitives/Button.tsx`); a native `<button>` only where neither it nor `Button` can serve, with the reason in a comment |
+| A tree row's expand / collapse chevron | `TreeExpandButton` (`src/primitives/Tree.tsx`) |
 | A previous / next pager button | `PagerButton` (`src/components/controls/PagerButton.tsx`) |
 | A block with a copy button over its top end corner (a report page's code, diff and copyable blocks, a command in Settings) | `CopyBox`, and `CopyCommand` for a command line (`src/components/controls/CopyBox.tsx`), over `ScrollBox` (`src/components/scroll/ScrollBox.tsx`), a box that scrolls sideways instead of wrapping |
 | A button that confirms its action by turning to a done state (a tooltip text and glyph change, announced) | `FeedbackButton` with `useDoneFeedback` (`src/components/controls/FeedbackButton.tsx`), as `CopyButton` and `PasteButton` use it |
@@ -548,7 +550,7 @@ are the helper list; the rules that go beyond "use helper X" are in `docs/conven
 | Open an external address with the platform adapter and shared failure handling | `ExternalLink` (`src/components/text/ExternalLink.tsx`) for application links; `useExternalLinkAction` from the same module for document-owned link markup, and, through its `activate`, for a control that is not an anchor (an icon button) and wants the same open, double-press guard and failure alert |
 | Words that say where keyboard shortcuts apply (the desktop app or this browser) | `useShortcutScopeDescription` (`src/components/hooks/useShortcutScopeDescription.ts`), from the platform adapter's `kind`, independently of where sessions run |
 | A settings section's lead paragraph and the rows under it | `SettingsLead` and `LeadRows` (`src/settings/SettingsLead.tsx`) |
-| A new row, or a block of a section's own, in Settings | `SettingRow` / `SwitchSettingRow` with a `searchId`, or `SettingsSearchBlock` around the block, and its entry in `SETTINGS_SEARCH_INDEX` (`src/settings/settingsSearch.ts`); a group's `SettingsGroup` `title` is a message key; `LeadRows` takes `hidden`. `src/settings/settingsSearch.test.tsx` fails when a row and the index drift apart; what the entry must carry is in `docs/conventions/ui-components.md`, "Shared components to reuse" |
+| A new row, or a block of a section's own, in Settings | `SettingRow` / `SwitchSettingRow` with a `searchId`, or `SettingsSearchBlock` around the block, and its entry in `SETTINGS_SEARCH_INDEX` (`src/settings/settingsSearch.ts`); a group's `SettingsGroup` `title` is a message key; `LeadRows` takes `hidden`. `src/settings/settingsSearch.test.tsx` fails when a row and the index drift apart; what the entry must carry is in `docs/standards/ui-components.md`, "Shared components to reuse" |
 | An on/off switch in Settings that saves | `SettingSwitch` or `SwitchSettingRow` (`src/settings/SettingRow.tsx`); the `onChange` may return the save, so the switch ignores presses until it settles; `DaemonSwitchSetting` and `GitSection` return nothing and rely on `useSettingsWrite`'s version guard instead |
 | Pin and lock buttons of a session row; its derived state | `PinButton`, `LockButton` and `SessionMarkButtons` (`src/sidebar/MarkButtons.tsx`); `sessionRowModel` (`src/sessions/sessionRowModel.ts`) with the `useSessionRowModel` hook (`src/sidebar/`) |
 | Resolve the selected session's focus context for an action or shortcut | `selectedSessionFocusTarget` (`src/sidebar/focus.ts`), shared by `useFocusMode` and session menus; it resolves ownership through `consoleSessionAbove` and checks target availability through `resolveFocus` |
@@ -593,7 +595,7 @@ are the helper list; the rules that go beyond "use helper X" are in `docs/conven
 | Follow changes to the extension library (packages, marketplaces, one package's rules) | `Daemon.onExtensionChange` (`src/store/connection.ts`), which delivers the broadcast `extension_list`, `extension_marketplace_list`, `extension_rules` and `connector_sign_in_ended` events through `createExtensionListeners` (`src/store/extensionListeners.ts`); the library is not in the store, so what shows it lists it at mount and after every `snapshot` and keeps it by these (`src/settings/extensions/useExtensionLibrary.ts`); the fixture daemon implements it too |
 | Follow a running configuration import | `Daemon.onImportProgress` (`src/store/connection.ts`), which delivers the `configuration_import_progress` events of one import (named by the `import_id` the request sent) to its listener outside the store and reducer, through `createImportProgressListeners` (`src/store/importProgressListeners.ts`); the fixture daemon implements it too |
 | A dialog whose work cannot be left while it runs | `Dialog`'s `busy` prop (`src/components/dialog/Dialog.tsx`), which sets `Modal`'s `busy` (`src/primitives/Modal.tsx`): Escape and an outside click are ignored, and every control in the dialog is disabled but a `pending` `Button`, which takes the focus from a control that busy disables and gives it back to the control it was taken from when the request is over (`useFocusLeavingWhenBusy`, `src/components/dialog/useFocusLeavingWhenBusy.ts`). The wrappers read the state through `useDisabled` (`src/primitives/busy.ts`), and code that draws a control of its own (a link) reads `useBusy` |
-| A wait indicator other than a refresh (a session status that is starting, switching account or reconnecting, a pane, terminal cover, list, row, field, menu or select that is loading, a reconnecting mark, a pending button) | the layer's `Spinner` (`src/primitives/Spinner.tsx`), the one glyph for it; `eslint.config.mjs` rejects a lucide `Loader*` import, and its colour is in `docs/conventions/ui-standard.md`, "Icon vocabulary". `Button` (while `pending`, which also sets `aria-busy`) draws it too |
+| A wait indicator other than a refresh (a session status that is starting, switching account or reconnecting, a pane, terminal cover, list, row, field, menu or select that is loading, a reconnecting mark, a pending button) | the layer's `Spinner` (`src/primitives/Spinner.tsx`), the one glyph for it; `eslint.config.mjs` rejects a lucide `Loader*` import, and its colour is in `docs/standards/ui.md`, "Icon vocabulary". `Button` (while `pending`, which also sets `aria-busy`) draws it too |
 | Load a component lazily, with a way to load it again after a failed import | `retryableLazy` (`src/components/hooks/retryableLazy.ts`) |
 | Observe visible Suspense content before a capture | `observeLazyReadiness` and `trackSuspenseFallback` (`src/components/hooks/lazyReadiness.tsx`); the gallery frame enables observation, while production hosts leave it disabled |
 | Poll a daemon answer that is shown or counted (process trees, the global process counts), publishing only a changed one | `usePolled` (`src/components/hooks/usePoll.ts`), under `useProcessTrees` and `useAllProcesses` at the paces in `src/process/processPolling.ts` |

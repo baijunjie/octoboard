@@ -22,7 +22,7 @@ const InBlocksContext = createContext(false);
  *   against a band or the card's edge, and none is drawn against the header, since it is drawn below an item only.
  *
  * Only the header and the band run the card's full width. See "Cards, grooves and hairlines" in
- * docs/conventions/ui-standard.md.
+ * docs/standards/ui.md.
  */
 function FlatCardRoot({ children }: { children: React.ReactNode }): React.ReactElement {
   const headingId = useId();

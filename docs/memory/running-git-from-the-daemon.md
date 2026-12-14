@@ -1,9 +1,9 @@
 # Running git from the daemon
 
 The rules (every `git` through `git/run.rs` with a family `Runner`, the pace, remote commands with an
-`SshConfiguration`, the deadline, browse decorations, `--ignore-submodules`, `<revision>:<path>` operands, full ref
-names, one Unicode form) are in `docs/conventions/daemon-processes-and-io.md`, "Git from the
-daemon"; the fixture rules (stale stat with a positive control, Git 2.36 commands) in `docs/conventions/tests.md`,
+`SshConfiguration`, `--ignore-submodules`, `<revision>:<path>` operands, full ref
+names, one Unicode form) are in `docs/standards/daemon-processes-and-io.md`, "Git from the
+daemon"; the deadline of a git run that decorates a browse reply is in `apps/daemon/src/browse/budget.rs`; the fixture rules (stale stat with a positive control, Git 2.36 commands) in `docs/standards/tests.md`,
 "Daemon tests". What they leave out:
 
 ## A status-only `git diff --quiet` runs through `read`

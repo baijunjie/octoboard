@@ -138,7 +138,7 @@ export function WelcomeScreen({ onOpenDialog, ref }: WelcomeScreenProps): React.
           {folded.length > 0 && (
             <Disclosure>
               {/* A ghost trigger, not a `TextDisclosure`: the user's exception to the disclosure rule
-                  ("Fields and choices" in docs/conventions/ui-standard.md). */}
+                  ("Fields and choices" in docs/standards/ui.md). */}
               <QuietDisclosureTrigger className="mx-auto mt-3 flex">{notDetected}</QuietDisclosureTrigger>
               <FlushDisclosureContent>
                 {/* Rows here carry no status region: what they say does not change while folded,

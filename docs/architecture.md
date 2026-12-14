@@ -117,7 +117,7 @@ and exit heartbeat, system notifications, the Dock badge, the native window's ow
 chrome the top bar must keep clear, the app menu's items and the menu bar icon's menu) only through a platform adapter
 chosen at startup, with a Tauri implementation and a browser one; in a browser a capability that is not there means the
 feature is absent, not an error (copying instead falls back to the browser's selection copy; the rule is in
-`docs/conventions/desktop-shell.md`, "What the shell carries"). It finds the daemon without Tauri as well: by an address
+`docs/standards/ui-code.md`, "Platform and the page"). It finds the daemon without Tauri as well: by an address
 handed to it, or at the origin it was loaded from. Its state is one store fed by the daemon client's events, readable
 outside React too. The phone's browser is not a design target — the native mobile apps have their own UI.
 
@@ -297,9 +297,9 @@ it that way, with the reasons that are not visible in the code.
   each piece behind a neutral signature on macOS first with behaviour unchanged, so the existing suites verified each
   extraction on a platform that already worked, and with a Windows compile check from the first step, so the signatures
   were shaped against a real second target before any Windows code was written.
-- **Business code reads a declared fact rather than the OS** (`docs/conventions/daemon-processes-and-io.md`, "Platform
-  differences"). Where behaviour must differ by host, the platform layer states a fact and business code reads it, as
-  providers already do with declared capabilities: `HostFacts` (the host's OS, path style, file links and the words it
+- **Business code reads a declared fact rather than the OS** (P11 in `docs/standards/principles.md`;
+  `docs/standards/daemon-processes-and-io.md`, "Platform differences"). Where behaviour must differ by host, the
+  platform layer states a fact and business code reads it, as providers already do with declared capabilities: `HostFacts` (the host's OS, path style, file links and the words it
   uses) goes to clients in the snapshot, the desktop shell reports the client's own to the UI, and `TermFacts` describes
   the terminal backend. A fact belongs to whatever decides, which need not be the OS: `TermFacts` is the facts of the
   console host that started, because Windows has two of them.
@@ -307,11 +307,11 @@ it that way, with the reasons that are not visible in the code.
   dispatch and no second implementation to keep in step; a trait appears only where a test needs a fake (same section).
 - **Semantics over bytes.** Where the host renders the stream (Windows' system console host), terminal state is read
   from the parsed screen rather than the bytes, and the daemon's own writes into a terminal are semantic inputs that
-  each backend encodes (`docs/conventions/daemon-processes-and-io.md`, "Platform differences" and "Writing text into a
+  each backend encodes (`docs/standards/daemon-processes-and-io.md`, "Platform differences" and "Writing text into a
   session"). The stream of the system's console host is its repaint of a screen, not the program's bytes: titles
   collapse and repeats drop, the alternate screen is not passed, frames between two paints are lost, and a phrase is
   split by cursor moves, so only the parsed screen holds what is drawn.
-- **One normalisation point per boundary for paths** (`docs/conventions/daemon-processes-and-io.md`, "Paths and files").
+- **One normalisation point per boundary for paths** (`docs/standards/daemon-processes-and-io.md`, "Paths and files").
   Clients only show a host path or split it for display. A name is its bytes in the host's native encoding, which on
   Windows is the WTF-8 of the UTF-16 name, so a name with an unpaired surrogate survives the trip. A Windows host never
   shows `~`: it is a PowerShell habit that Windows' own tools do not share.
@@ -440,7 +440,7 @@ Claude Code alike, and the agent still took input and gave output through the ho
   because Codex exports nothing to an MCP child and Grok's `{{session_id}}` templating does not work; a token issued per
   launch and dropped with the process means a local process that guesses the port cannot reach the tools, and the
   daemon resolves the calling session from the token rather than from an argument.
-- **Structure in tool arguments, natural language in content** (`docs/conventions/protocol-and-contracts.md`, "Wire
+- **Structure in tool arguments, natural language in content** (`docs/standards/protocol-and-contracts.md`, "Wire
   types and generated files"). JSON in reply text mixes with prose and code fences, while tool arguments are validated
   against a schema by the agent runtime. Fields a program acts on (status, open items) are arguments; what an agent must
   understand (the brief, a summary) stays prose.
@@ -490,7 +490,7 @@ Claude Code alike, and the agent still took input and gave output through the ho
 
 ## Terminal-first design decisions
 
-P10 "Terminal first" (`docs/conventions/principles.md`) says a session always starts and runs as its agent's CLI would
+P10 "Terminal first" (`docs/standards/principles.md`) says a session always starts and runs as its agent's CLI would
 in a plain terminal, and each of Octoboard's additions degrades on its own. What the user sees of it is in
 `docs/product/launching-without-octoboards-additions.md` and `docs/product/turns-hooks-do-not-report.md`; these are the
 decisions behind it.
@@ -548,7 +548,8 @@ decisions behind it.
   condition ends; an older client still gets the event and shows its toast. One generic code nests the provider's own
   coded error as its reason, so adapters keep raising the errors they always raised.
 - **No version gate without proof of when the capability came.** An option is passed regardless of version, and a CLI
-  that refuses it is caught by the early exit, so a floor is kept only on the proof P10 asks for.
+  that refuses it is caught by the early exit, so a floor is kept only on the proof the version-floor rule asks for
+  (`docs/standards/provider-neutral-core.md`).
 - **A reading of Octoboard's own never refuses the user's own request.** The login-shell snapshot falls back to the last
   capture however old, then to the daemon's own environment. An account read as signed out does not refuse a session
   the user opens from a window; a switch, a handoff's receiving session, a session an agent or a scheduled task opens,
@@ -567,14 +568,14 @@ Each has an established solution unless noted; any outstanding manual verificati
   because the login shell's serial chain of execs can take seconds; with none valid it waits for a fresh one. The
   snapshot taken once per daemon start to work out which agents are available (`src/agents/availability.rs`) is the
   first one a launch can reuse. The daemon spawns the agent directly rather than inside a shell
-  (`docs/conventions/daemon-processes-and-io.md`, "Processes").
+  (`docs/standards/daemon-processes-and-io.md`, "Processes").
 - **The snapshot must be filtered, not only taken.** The shell passes the daemon's own environment through, so a daemon
   started from inside an agent session would hand that session's identity to every agent it launches. On Claude Code
   that silently turns transcript saving off and makes `--permission-mode` not apply. Stripping the markers does not
   disturb authentication, which lives in the macOS Keychain. The markers are enumerated, never matched by prefix, and
-  stripped regardless of which agent is being launched (`docs/conventions/daemon-processes-and-io.md`, "Processes").
+  stripped regardless of which agent is being launched (`docs/standards/daemon-processes-and-io.md`, "Processes").
 - **Terminal data does not go through Tauri IPC.** High-frequency output would pay serialization overhead, and it would
-  break the constraint above (`docs/conventions/desktop-shell.md`, "General principles").
+  break the constraint above (`docs/standards/desktop-shell.md`, "General principles").
 - **Sidecar signing.** The bundled daemon must be signed and notarized with the application or Gatekeeper blocks it.
   Credential access is not a concern: an agent launched from the bundle reaches the user's Keychain login normally,
   because a Keychain ACL is evaluated against the agent binary's own signature rather than its parent's.
@@ -619,7 +620,7 @@ Each has an established solution unless noted; any outstanding manual verificati
   sharing, a rename over it or a removal fails with a sharing violation, where Unix would unlink the name and let the
   holder keep its file. A dying process can hold its files a moment after it is reported gone, so cleanup that runs at
   start (the data directory's `run/`) tolerates the violation and leaves the file for the next start, and code that
-  replaces a file in place must expect the failure (`docs/conventions/daemon-processes-and-io.md`, "Paths and files").
+  replaces a file in place must expect the failure (`docs/standards/daemon-processes-and-io.md`, "Paths and files").
 - **File links on Windows need Developer Mode or elevation.** A directory alias is a junction, which any user can make,
   but a file symlink needs the `SeCreateSymbolicLinkPrivilege` that only Developer Mode or an elevated process grants.
   The daemon probes once per run whether it can make one (`platform::fs::file_links_available`) and announces it as the
@@ -741,16 +742,16 @@ write-ahead log checkpointed into it first and any sidecar files moved with it; 
 while a fresh database starts. An older file is copied aside as `<name>.pre-v<N>` and brought up to date by the steps in
 `MIGRATIONS`, one per version, all in one transaction, so a failure leaves it as it was. A file of a newer version or
 one below 1, one marked as another application's, or one that is not SQLite, is refused and left untouched. Version
-changes and migration code are written only between released versions (`docs/conventions/protocol-and-contracts.md`,
+changes and migration code are written only between released versions (`docs/standards/protocol-and-contracts.md`,
 "Versions and compatibility" and "Store schema").
 
 - What belongs to one provider of a console or a project (its account, account-default flag, launch model and effort)
   is kept per provider so that a provider is added without a schema change; the rule is in
-  `docs/conventions/protocol-and-contracts.md`, "Store schema".
+  `docs/standards/protocol-and-contracts.md`, "Store schema".
 - `Session.id` is Octoboard's own and `agent_session_id` the agent's. They are separate because some agents cannot
   pre-allocate an id.
 - A session row's fields change on tasks of their own — hooks, renames, archives, the exit watcher, account switches —
-  so it is written column by column, never whole (`docs/conventions/daemon.md`, "State").
+  so it is written column by column, never whole (`docs/standards/daemon.md`, "General principles").
 - `Session.bound_to` is the id of a session's parent — a console session or a project coordinator of the same project —
   or unset for an independent session. `open_session` sets it to the creating session; `transfer_session` changes the
   parent; `bind_to_session` sets a parent for an independent project coordinator; and `release_session` clears it and
@@ -759,7 +760,7 @@ changes and migration code are written only between released versions (`docs/con
   sent to clients and MCP records, separately from the parent id) preserves that capability even when it has no
   children; a project session created under a console session starts as a coordinator, and one created under a project
   coordinator as a worker. Capability checks read the stored role, so it is written together with `bound_to`
-  (`docs/conventions/daemon.md`, "State"). A project session reporting to another project session is always a worker, so
+  (the module doc of `apps/daemon/src/store/session_links.rs`). A project session reporting to another project session is always a worker, so
   orchestration has at most two levels of reporting relationships. Reports route directly to the parent id because a
   console may hold several console sessions at once.
 - `Session.colour` and `Session.ordinal` are set only for a console session: a badge colour from a fixed palette,

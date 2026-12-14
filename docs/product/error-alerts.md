@@ -1,17 +1,10 @@
 # Error alerts
 
-Where a failure, a warning or a note is shown follows from how it arises, not from the screen it arises on:
-
-| How it arises | Where it is shown |
-|---|---|
-| A failure of the user's own action, once it has been sent: a submitted form, a Save or a confirm, a switch, a menu or row action, copying, opening, and daemon and connection failures reported in reply | The **error alert**, a dialog that requires acknowledgement (see "The error alert" below). A submit or a save that fails inside a dialog opens it over that dialog, which keeps what was entered |
-| An error located at one input field: the form's own validation (a field left empty, a malformed or too long value, a duplicate of a name the window knows); a lookup the form makes on its own that finds the field's value wrong (a path that does not exist or is not a directory, a conversation ID found nowhere); a value the field holds that cannot be used (an account turned off, not logged in or having its sharing changed) | Under its field, which is marked invalid (see "Errors under a field" below) |
-| An important failure of automatic behaviour — a load, a refresh, a lookup a form makes on its own that could not run — one that blocks what follows, or that a component cannot do its job without | On that screen: in place of a whole page, pane, panel or list that could not be loaded, an empty-state failure; among other content, a compact alert (see "Failures shown on the screen" below) |
-| A submenu that could not load its choices or could load only part of the list | A warning or error icon on the item that opens the submenu, with its explanation in a tooltip. A failed read closes the submenu (see "Switching the local branch" in `docs/product/project-git-actions.md`) |
-| A warning about the consequence of a choice the user is making: an option of a dialog that, selected, makes what the dialog does riskier; or the reason an option, selected, cannot be carried out | A warning alert directly under that option, only while it is selected, never a mark (see "Warnings about a choice being made" below). A warning about the state of what an option acts on is a mark beside it, as below |
-| A failure or a warning about the state of something that does not block what follows, and a note | A mark at the point it concerns — a row, a table cell, a field, a checkbox, a setting, a list section's heading, a page's heading or a pane's or view's title, a line naming what it is about, a spot in a rendered document; one with no point to be located at is a compact alert in a shared place, the top of a dialog's body or of a section (see "Failures, warnings and notes marked at their point" below) |
-| A result view showing a failed result | In that view: a part that failed as a whole is a compact alert, such as a configuration import's application settings that could not be applied; an item of the result that failed has its outcome and its reason written out in its row, such as a console, project or account of a configuration import (see "The import result" in `docs/product/configuration-import-progress-and-result.md`) |
-| A failure that ends what a dialog was opened for, while it is open | The dialog turns into a failure modal (see "The failure modal" below) |
+Where a failure, a warning or a note is shown follows from how it arises, not from the screen it arises on; the routing
+is `docs/standards/ui.md`, "Where an error is shown". The sections below describe each presentation: the error alert
+(see "The error alert"), a failure under a field ("Errors under a field"), the failure modal ("The failure modal"), a
+failure on the screen ("Failures shown on the screen"), a warning about a choice being made ("Warnings about a choice
+being made") and a mark at a point ("Failures, warnings and notes marked at their point").
 
 A destructive confirmation is not a failure: it is a warning modal, the warning icon in its header and what it does as
 its body text (see "What an open dialog, menu or popover covers" in `docs/product/window-layout.md`).

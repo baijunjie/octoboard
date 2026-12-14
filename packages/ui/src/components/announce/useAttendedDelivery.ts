@@ -8,7 +8,7 @@ import { useWindowAttended } from "./useWindowAttended";
  * `sentence` once it is due, `undefined` until then: for a status announcer to write or a toast to show, queued under
  * `key` (the subject it is about) and dropped as `key` goes `undefined`. It is due after `AFTER_FOCUS_MOVE_DELAY_MS` of
  * attended time (`useWindowAttended`), the wait started over each time the user comes back to the window and cancelled
- * while they are away, as "Announcements" in `docs/conventions/ui-accessibility.md` sets out for a status that can
+ * while they are away, as "Announcements" in `docs/standards/ui-accessibility.md` sets out for a status that can
  * arrive while the user is away or with a focus move.
  *
  * A queued sentence whose subject is hidden, switched to another subject or resolved before it is due is never

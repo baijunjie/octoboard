@@ -408,7 +408,8 @@ pub(crate) async fn exit_settled(live: &Arc<LiveSession>) {
 /// so the turn reading, at once, on the caller's thread; where the reports give the session its
 /// status, its move of the status and the turn is applied later, on a blocking task, so a test that
 /// then reads either, writes either through another channel or starts what depends on them feeds
-/// its reports through here.
+/// its reports through here. An unwaited report can land after the test's own write and undo it
+/// under load.
 pub(crate) async fn reports_applied(live: &LiveSession, output: &[u8]) {
     live.on_output(output);
     live.settle_program_status().await;

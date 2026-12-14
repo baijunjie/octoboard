@@ -474,41 +474,44 @@ Where to start, by question:
 
 Binding rules for code, one home per rule; the structure docs keep placement and the shared entry points.
 
-- [General principles](conventions/principles.md) — the principles every convention builds on and the cases no rule
-  writes down are judged by.
-- [Provider-neutral core](conventions/provider-neutral-core.md) — agent-specific facts and behaviour live in the
-  provider, generic code branches on declared capabilities, provider defaults and settings, and how to check a change
-  for agent knowledge in generic code.
-- [Daemon](conventions/daemon.md) — Rust and daemon code in general: modules, state, store, timing, concurrency and
-  claims, agent accounts.
-- [Daemon processes and I/O](conventions/daemon-processes-and-io.md) — processes, blocking work, paths and files, git
+- [General principles](standards/principles.md) — the principles every convention builds on and the cases no rule
+  settles: following the code, reuse, one source per fact, complete sets, agent differences in the provider, unknown is
+  not "no", real runs, fixing checks at their cause, leaving the user's system as it was (P9, with its exception
+  conditions), terminal first (P10) and OS differences behind per-OS modules (P11).
+- [Provider-neutral core](standards/provider-neutral-core.md) — agent-specific facts and behaviour live in the
+  provider; generic code never branches on an agent, version floors need proof, a per-agent difference gets a home
+  first, and how a change is checked against this rule.
+- [Daemon](standards/daemon.md) — Rust and daemon code in general: modules, state, store, timing, concurrency and
+  claims, nothing slow under a request lock, agent accounts.
+- [Daemon processes and I/O](standards/daemon-processes-and-io.md) — processes, blocking work, paths and files, git
   from the daemon, writing text into a session, platform differences.
-- [Error codes](conventions/error-codes.md) — coded failures and notices, provider codes, and how the UI maps and words
+- [Error codes](standards/error-codes.md) — coded failures and notices, provider codes, and how the UI maps and words
   them.
-- [Protocol and contracts](conventions/protocol-and-contracts.md) — wire types, protocol changes, versions and
-  compatibility, store schema and migrations, the configuration document, settings and the agents' MCP tools.
-- [UI code](conventions/ui-code.md) — React and TypeScript in `packages/ui`: the platform adapter and the page, the React
-  Compiler, reading daemon state, requests and browse budgets, performance in WebKit.
-- [UI components](conventions/ui-components.md) — the wrapper layer, HeroUI and React Aria, shared components, dialogs
-  and fields, scrollers and their fade, styling mechanisms.
-- [UI standard](conventions/ui-standard.md) — the visual and interaction bar `packages/ui` is held to: conformance and
-  kept exceptions, semantic colours, badges and references, icons, buttons, fields, tooltips, clipped text, cards, tab
-  strips, Settings pages, menus, links, empty states, where an error is shown, and motion.
-- [UI accessibility](conventions/ui-accessibility.md) — keyboard reach, focus and key handling in code, accessible
-  names and roles, announcements, pointer target size, not by colour alone, and text direction.
-- [Internationalization in code](conventions/i18n-in-code.md) — catalogs, keys, `useT`, `Translate` and `<Message>`,
-  placeholders, numbers and plurals in code, for the UI and the website.
-- [Desktop shell](conventions/desktop-shell.md) — Tauri shell code in `apps/desktop/`: what the shell carries, platform
-  modules, entry points with a prohibition, native callbacks and threads, native menu accelerators.
-- [Website](conventions/website.md) — Nuxt website code in `apps/web/`.
-- [Documentation site](conventions/docs-site.md) — Starlight docs code in `apps/docs/`: quoted values, UI names and
-  platform words, sidebar, snippets, links and anchors, Features page sections, screenshots, look and feel.
-- [Comments](conventions/comments.md) — the project's comment rules beyond the `agent-docs` skill: machine-local
-  content, what a comment may refer to and how `TODO` is written.
-- [Tests](conventions/tests.md) — what tests assert, real runs, time, jsdom component tests, daemon and desktop shell
-  tests, Windows and Linux runs, and the code-level rules of the UI state gallery and its fixtures.
-- [Tooling](conventions/tooling.md) — running cargo outside the heavy-step slot, CI workflows, scripts, dependencies,
-  single sources of configuration, line width and local ESLint rules.
+- [Protocol and contracts](standards/protocol-and-contracts.md) — the rules code follows to keep `PROTOCOL.md`: wire
+  types, versions and migrations, normalisers, the configuration document, settings and the agents' MCP tools.
+- [UI](standards/ui.md) — entry to the UI standards: the principles every UI change follows, the companion documents,
+  and the visual and interaction bar `packages/ui` is held to (conformance and kept exceptions, colour, badges and
+  references, icons, buttons, fields, tooltips, empty states, where an error is shown, motion).
+- [UI accessibility](standards/ui-accessibility.md) — keyboard reach, focus and key handling, names and roles,
+  announcements, pointer target size, not by colour alone, and text direction.
+- [UI components](standards/ui-components.md) — the wrapper layer, HeroUI and React Aria, shared components, dialogs
+  and fields (opening focus, busy, confirmations, form edits), scrollers and their fade, styling mechanisms.
+- [UI code](standards/ui-code.md) — React and TypeScript in `packages/ui`: the platform and the page, the React
+  Compiler, reading daemon state, requests and polling, performance in WebKit.
+- [Internationalization in code](standards/i18n-in-code.md) — every string the user reads is a catalog message:
+  `useT`, `Translate` and `<Message>`, key changes, placeholders, numbers and plurals, the native catalogs.
+- [Desktop shell](standards/desktop-shell.md) — Tauri shell code in `apps/desktop/`: what the shell carries, platform
+  splits (P11), native text direction, entry points with a prohibition, native callbacks, native menu accelerators.
+- [Sites](standards/sites.md) — the Nuxt website (`apps/web/`) and the Starlight docs site (`apps/docs/`): what the
+  website imports from the UI package, docs links, feature app views and icons; the docs site's quoted values and UI
+  names, pages and links, Features pages, screenshots, and which UI rules bind it.
+- [Comments](standards/comments.md) — the project's comment rules beyond the `agent-docs` skill: nothing machine-local
+  in a committed file, what a comment may refer to and how `TODO` is written.
+- [Tests](standards/tests.md) — what tests assert, real runs, time, jsdom component tests, daemon and desktop shell
+  tests, Windows and Linux runs, and the UI state gallery and its fixtures; helpers are in the "Test support" tables of
+  the daemon and desktop structure docs and the UI's "Shared entry points".
+- [Tooling](standards/tooling.md) — scripts, cargo runs outside the heavy-step slot, workflow `if`, parity tests,
+  dependencies, line width and local ESLint rules.
 
 ## Development memory
 
@@ -549,7 +552,8 @@ Binding rules for code, one home per rule; the structure docs keep placement and
   measured back to back, what to avoid when making checks cheaper, and profiling a slow UI test file before splitting
   it.
 - [Probing the agent CLIs](memory/probing-agent-clis.md) — establishing what an agent CLI actually does: which install,
-  oracles, positive controls and out-of-band proof, and building an account feature with no account of its kind.
+  oracles, positive controls and out-of-band proof, building an account feature with no account of its kind, and probing in a neutral directory so a
+  capture holds no local path.
 - [Raising an error alert in the UI](memory/raising-an-error-alert-in-the-ui.md) — reproducing a daemon failure with a
   real daemon on a throwaway `HOME` before keying a remedy or fixture to it.
 - [Reading daemon state in the UI](memory/reading-daemon-state-in-the-ui.md) — proving a component stayed idle by
@@ -565,9 +569,10 @@ Binding rules for code, one home per rule; the structure docs keep placement and
 - [Verifying changes for Windows](memory/verifying-changes-for-windows.md) — cross-checking, cross-linking and running
   the tests of Rust changes for Windows from a Mac, confirming Windows behaviour as a standard user on that user's own
   desktop, and measuring what Windows itself does through its own API.
-- [Writing automated tests](memory/writing-automated-tests.md) — producing a tool's failure for real, how to
-  inject the delay and the shape of the load proof, `fakeTimers()` faking animation frames, and reading a
-  `window is not defined` crash.
+- [Writing automated tests](memory/writing-automated-tests.md) — producing a tool's failure for real, reproducing a race on
+  demand and the shape of the load proof, breaking the rule a new test is named for, replaying a terminal capture into a
+  real xterm, settling a queued toast, `fakeTimers()` faking animation frames, and reading a `window is not defined`
+  crash.
 - [Writing daemon tests](memory/writing-daemon-tests.md) — reading a failure that only shows in a parallel run before
   changing a timeout, and techniques the daemon test rules call for.
 - [Writing daemon code](memory/writing-daemon-code.md) — moving aside a developer database left behind by an amended

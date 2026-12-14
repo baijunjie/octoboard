@@ -25,11 +25,12 @@ use super::AgentId;
 pub struct AgentLayout {
     /// The environment variable the agent reads its configuration directory from: the one an
     /// adapter exports for a pinned account and a shell snapshot may already carry for the
-    /// default one.
-    pub config_dir_var: &'static str,
-    /// What [`config_dir_var`](Self::config_dir_var) names. Generic code does not read the two
-    /// together: it goes through [`AgentLayout::config_dir_export`] and
+    /// default one. Generic code never exports or reads it alone, since it may name the
+    /// directory's parent ([`ConfigDirVarNames::Parent`]) and a hand-written export then names the
+    /// wrong directory: it goes through [`AgentLayout::config_dir_export`] and
     /// [`AgentLayout::config_dir_of_export`].
+    pub config_dir_var: &'static str,
+    /// What [`config_dir_var`](Self::config_dir_var) names.
     pub config_dir_var_names: ConfigDirVarNames,
     /// The configuration directory's name under the home directory when the variable is unset.
     pub default_dir: &'static str,

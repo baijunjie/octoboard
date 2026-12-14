@@ -99,7 +99,7 @@ function keepSameQuotas(previous: AccountQuota[], quotas: AccountQuota[]): Accou
 
 /** The settings a daemon sent with each field it did not send taken from `DEFAULT_SETTINGS`: a daemon of the same
  * generation that predates a setting sends none of it, and the store holds exactly what it is given (see "Versions and
- * compatibility" in docs/conventions/protocol-and-contracts.md). */
+ * compatibility" in docs/standards/protocol-and-contracts.md). */
 function withDefaults(settings: Settings): Settings {
   return { ...DEFAULT_SETTINGS, ...settings };
 }

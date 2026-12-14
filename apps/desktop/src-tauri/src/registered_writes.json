@@ -1,5 +1,5 @@
 {
-  "about": "The desktop shell's files that may write: read by scripts/verify/registered-writes.mjs, which fails on a raw write in any other production file (scripts/verify/README.md, \"Registered writes\"). Paths are relative to this directory; one ending in \"/\" is a directory and everything under it, and the most specific entry decides for a file. An entry of the kind `exception`, and a new exception, need the product owner's approval (docs/conventions/principles.md, P9).",
+  "about": "The desktop shell's files that may write: read by scripts/verify/registered-writes.mjs, which fails on a raw write in any other production file (scripts/verify/README.md, \"Registered writes\"). Paths are relative to this directory; one ending in \"/\" is a directory and everything under it, and the most specific entry decides for a file. An entry of the kind `exception`, and a new exception, need the product owner's approval (docs/standards/principles.md, P9).",
   "exceptions": {
     "device-key": {
       "approved": "This device's key for a saved remote daemon: one line in the remote user's authorized keys, and its private half in the system's credential store.",

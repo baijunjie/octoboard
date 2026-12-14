@@ -2,16 +2,15 @@
 
 How components in `packages/ui` are built and used: the wrapper layer (`src/primitives/`), HeroUI and React Aria,
 shared components, dialogs and fields, scrollers and styling mechanisms. How a component must look and behave for users
-is `docs/conventions/ui-standard.md` and `docs/conventions/ui-accessibility.md`; directory placement and the shared
+is `docs/standards/ui.md` and `docs/standards/ui-accessibility.md`; directory placement and the shared
 entry points are `docs/structure/ui.md`.
 
 ## General principles
 
-- **HeroUI first, through `primitives`.** A component HeroUI 3 provides is used, through its wrapper in
-  `src/primitives/` (a missing wrapper is added there in the same change); how a wrapper is written is
-  `packages/ui/src/primitives/README.md`.
-- **HeroUI's look stays unchanged.** Its supported variants and slots give the look; layout and sizing adaptations may
-  stay, appearance overrides may not (`docs/conventions/ui-standard.md`, "Conformance level and exceptions").
+- **HeroUI first**: a component HeroUI 3 provides is used through its wrapper in `src/primitives/` (a missing wrapper
+  added there in the same change; how a wrapper is written is `packages/ui/src/primitives/README.md`), never a
+  look-alike; a hand-built element only where HeroUI has none or cannot meet a stated requirement, built on the layer's
+  React Aria hooks, with a comment saying why.
 - **Styles come from tokens and literal Tailwind classes**, so every surface reads one source and Tailwind sees every
   class.
 
@@ -23,83 +22,52 @@ entry points are `docs/structure/ui.md`.
   stylesheet, which themes HeroUI's own sheet, is the exception. A wrapper element's state (pressed, hovered, selected,
   disabled, keyboard focus) is styled through the layer's `ui-` variants (`ui-pressed:`, `ui-keyboard-focus:`, defined
   in `style.css`), never the attribute that marks it.
-- **A wrapper passes a react-aria prop only when its caller set the project prop behind it, never a value computed from
-  the wrapper's own default.** An explicit value, `false` included, beats what a parent's context supplies:
-  `excludeFromTabOrder: !tabStop` with `tabStop` defaulting to `true` made a `SearchField`'s clear button a tab stop.
-  Write `tabStop === false || undefined`.
-- **Pass optional props to a HeroUI part through `definedProps`** (`primitives/props.ts`): some parts spread `...props`
-  after their own values, so a key present as `undefined` erases what the part set.
 
 ## HeroUI and React Aria
 
-- **Before writing a component, check whether HeroUI 3 provides it and use that one**, never a look-alike assembled from
-  other parts or plain elements. The installed `packages/ui/node_modules/@heroui/react/dist/components/` is the
-  authoritative list; a component's file there, not its typings, shows what it puts in the DOM. A hand-assembled toast
-  lacked `Toast`'s pause on hover, queueing and region semantics.
 - **Use the project composite where one exists** (`Dialog`, `ActionMenu`, the shared dialogs). Where what is being
   built is a shape only one case needs and the composite cannot hold it, build on the wrapper's parts and comment at
   the component why, rather than widening the composite with a switch only that case passes; a shape many callers
   share is a parameter or kind of the composite (P2).
-- **A hand-built element is acceptable only where HeroUI has no equivalent or cannot meet a stated requirement**; build
-  it on the layer's React Aria hooks, not bare DOM events, and comment why HeroUI's is not used.
 - **Give a compound component's layout classes to its parts, and put no element of your own between two parts of a
   component whose variants use direct-child selectors (`.tabs--secondary > .tabs__list-container`) or whose parent
   scans its direct children for parts (`Tag` for `Tag.RemoveButton`)**: a wrapper `div` switches the variant off or
-  leaves the default part beside yours. Where the parent takes a render-function child, wrap a part that way. Its
-  stylesheet under `packages/ui/node_modules/@heroui/styles/dist/components/` shows direct-child selectors, and its
-  file under `packages/ui/node_modules/@heroui/react/dist/components/` whether the parent scans its children; a
-  component with neither (`ProgressBar`) may hold elements of yours.
+  leaves the default part beside yours. Where the parent takes a render-function child, wrap a part that way.
 - **Never pass a react-aria-owned state attribute (`data-selected`, `data-hovered`, `data-pressed`, `data-expanded`,
-  `data-disabled`, `data-focused`) to mark your own state.** The element writes over it; use another name
-  (`data-current`) or a class.
+  `data-disabled`, `data-focused`) to mark your own state on an element react-aria renders.** The element writes over it;
+  use another name (`data-current`) or a class.
 - **Every tooltip goes through `Tooltip` (`primitives/Tooltip.tsx`), and `trigger` says what carries it.** The `control`
   kind (the default) goes only around a child that consumes react-aria's `FocusableContext` (a `ToggleButton`, a
   `MenuTrigger`, a `ModalCloseButton`); never around a plain element, a `span` or a collection item. A mark that is no
   control takes `trigger="mark"`; where nothing can be a trigger, `trigger="anchored"`. HeroUI's tooltip parts
   (`primitives/tooltipParts.tsx`) are `Tooltip`'s own, used elsewhere only for `tooltipSurfaceClassName`, the surface a
   `PopoverHint` is drawn on. `Button`, `Switch` and `Checkbox` carry their own tooltip (`tooltip`, and `unavailable`
-  for the reason that replaces it) and are never wrapped in a `Tooltip`: a dev-time `console.error` reports it, as the
-  outer one would never open. Content with something to press or select is a `PopoverHint`, not a tooltip.
+  for the reason that replaces it) and are never wrapped in a `Tooltip`.
+  Content with something to press or select is a `PopoverHint`, not a tooltip.
 - **Where a tooltip only repeats the control's name and the repeat cannot be seen (a rich `content`, a `mark`), pass
-  `aria-describedby=""` on the control**, or the name is announced twice. `Button` and the `control` kind see a
-  `content` equal to the control's `label` and set `describedBy=""` themselves. A tooltip that says more than the name
+  `aria-describedby=""` on the control**, or the name is announced twice. A tooltip that says more than the name
   keeps the link. A `box` tooltip (a `Switch`'s or a `Checkbox`'s) is linked to nothing, so it never needs
   `aria-describedby=""`.
 - **A field's explanatory note is HeroUI's `Description`, a direct child of the field and a sibling of the control and
-  label part.** HeroUI styles it only there and react-aria wires its id into `aria-describedby`. For a `Select` whose
-  note can appear after mount, give it a `useId` and set `aria-describedby` only while it exists, keeping the control
-  mounted. A checkbox with a `StatusMark` after its label is `w-fit` with the mark in `MarkLineBox` and the note beneath
-  (use `ConfirmOption`'s `mark`).
+  label part.** HeroUI styles it only there and react-aria wires its id into `aria-describedby`. A checkbox with a
+  `StatusMark` after its label is `w-fit` with the mark in `MarkLineBox` and the note beneath (use `ConfirmOption`'s
+  `mark`).
 
 ## Shared components to reuse
 
 The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; the rules that go beyond "use helper X":
 
-- **A confirmation is `ConfirmDialog` (`typeToConfirm` for a typed word), never a dialog assembled for the occasion**,
-  so every confirmation shares its focus, busy and error handling.
 - **Raw error text shown as a block of its own is `DiagnosticBlock`**, never a `<p className="font-mono">` or a bare
   `CodeBlock`. It sits on a surface of its own and carries the named, keyboard-reachable scroll region and the copy
   control; a label stays outside, named via `labelledBy` (a disclosure trigger carries an id for it, `TextDisclosure`'s
-  `id`), and `wrap` breaks long lines (for text a person or an agent wrote). Change its look in the component, not in
-  one caller.
-- **A dialog whose work cannot be left uses `Dialog`'s `busy` prop.** Wrappers read the state through `useDisabled`,
-  custom controls through `useBusy`; a dialog does not disable its own controls for it.
-- **Announce outcomes and silent changes through `AttendedStatusAnnouncer`, `ChangeAnnouncer` and
-  `ChangedElsewhereAnnouncer`, from the request's outcome, not from broadcast status changes**, mounted beside a
-  `role="button"` row, not inside it.
-- **An open menu takes window commands through `ActionMenuItem.commandShortcut` / `runMenuCommand`, and components
-  never import `shortcuts/`** (lint: the `components/` layer does not).
-- **A field with a button or another field beside it in one row stands in a `FieldRow`, and a button there, icon or
-  text, is a standard button at the default size (never `sm`/`xs` or a row's 24px icon control such as `IconToggle`)**,
-  never a gap, a height or an icon-only look of its own: the default button is the field's height at every width and
-  square when icon-only, keeps a button's own corners (not the field's), by the user's decision, is 8px from it
-  (`--field-row-gap`, through `FieldRow`), and its variant says how it bears on the field,
-  `secondary` for an action that fills or submits it (Paste, Browse, Go), `tertiary` for one that leaves it alone
-  (copying the value it shows), by the user's decision. A select whose label stands beside it (`OptionSelect`'s
-  `besideLabel`) stands in a `labelled` `FieldRow`. A control drawn inside the field's frame and a compact toolbar cut
-  to the row-control height are outside the rule. Browse stands beside a field only where the field takes nothing but a
-  local path; a field that also takes something not local (a repository, a URL) puts its pickers under it as
-  `FieldActions`, small secondary buttons with icons, by the user's decision: a Browse beside it reads as local-only.
+  `id`), and `wrap` breaks long lines (for text a person or an agent wrote).
+- **An open menu takes window commands through `ActionMenuItem.commandShortcut` / `runMenuCommand`.**
+- **A field with a button or another field beside it stands in a `FieldRow`, the button a standard button at the
+  default size** (never `sm`/`xs` or a 24px row control): `secondary` for an action that fills or submits the field
+  (Paste, Browse, Go), `tertiary` for one that leaves it alone (Copy), by the user's decision. A select labelled beside
+  itself is a `labelled` `FieldRow`. Browse stands beside a field only when it takes nothing but a local path;
+  otherwise pickers go under it as `FieldActions`, by the user's decision. A control inside the field's frame and a
+  compact toolbar cut to row-control height are outside the rule.
 - **A pinned row or strip that is not a heading spreads `useStickyHeadingFocus`** (headings use `StickyHeading`); the
   scroll fade's padding would otherwise scroll the list on every focus move onto the pinned element.
 - **Settings: a new row or block gets a `searchId` (or `SettingsSearchBlock`) and an entry in `SETTINGS_SEARCH_INDEX` in
@@ -112,6 +80,20 @@ The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; th
 
 ## Dialogs and fields
 
+- **A confirmation is `ConfirmDialog` (`typeToConfirm` for a typed word), never a dialog assembled for the occasion**,
+  so every confirmation shares its focus, busy and error handling; a failure that ends a dialog's purpose turns that
+  dialog into a failure modal (`docs/standards/ui.md`, "The error alert dialog").
+- **A dialog's opening focus is the one `docs/product/dialogs.md` sets for its kind, through `ConfirmDialog`'s
+  `destructive` / `unprompted` and `Dialog`: pass them truthfully, and never open on Cancel.** A confirmation opens on
+  its confirm button; a destructive one and a question the user did not ask for open on the dialog itself, so an Enter
+  pressed before the user moved onto a control does nothing; one with a typed word opens in that field; a form dialog
+  opens in its first text field (on its submit button where it has none), except a question form the user did not ask
+  for with nothing chosen yet, which opens on the dialog itself. A field that appears later never takes focus. A
+  confirmation opened by picking a choice in a select returns focus to that select's trigger however it closes, the
+  select showing the old choice until it succeeds.
+- **A dialog whose work cannot be left uses `Dialog`'s `busy` prop.** Wrappers read the state through `useDisabled`,
+  custom controls through `useBusy`; a dialog does not disable its own controls for it, and is never made `inert`. A
+  hold that is not the action itself (a file picker waiting, a quick lookup's `waiting`) leaves the dialog leavable.
 - **A modal whose content is one body is built on `Dialog`; a modal of independently scrolling panels (the settings
   dialog) keeps its own frame from the wrapper layer's `Modal`.** Do not widen `Dialog` with an absent header, a panel
   mode or a size of its own to take such a modal in.
@@ -135,26 +117,21 @@ The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; th
   alone: a free-text area and the tags input.
 - **A message about one field's value shows under that field as `TextInput`'s `errorMessage`, from the first submit
   on**, computed each render and passed through `useSubmitValidation` (`shown`, `attempt`); gate the submit on what
-  `attempt` answers. A failure after the submit passed, a daemon refusal included, is placed as `ui-standard.md`,
-  "Where an error is shown", says. A
-  page form (Remote devices, Scheduled tasks) stays open while the user works through it, so its message also shows
-  once its field was edited and left.
+  `attempt` answers. A page form (Remote devices, Scheduled tasks) stays open while the user works through it, so its
+  message also shows once its field was edited and left.
 - **A field marked invalid by hand keeps `validationBehavior="aria"` and renders its message through
   `FieldErrorMessage`** (`role="alert"` on its own element inside `FieldError`; never `role` on `FieldError`, which
   react-aria drops). `native` validation locks the dialog out of submitting. A `SearchField` takes that message through
   its `error` prop, drawn under the whole field, its trailing toggles included; a `TextField` holding a `FieldRow` puts
   the `FieldErrorMessage` after the row, so it sits under the input and the button beside it.
-- **A form dialog that edits a console, a project or an account uses `useCheckedEdit` and sends only the fields the user
-  changed, with their `base_versions`.** Two clients changing different fields then do not conflict; a field the store
-  moved past is put back to the current value and, if the user had edited it, announced through
-  `ChangedElsewhereAnnouncer`.
-- **A form over a record that changes under it, and that has no `useCheckedEdit`, keeps the user's edits over a base**,
-  as the scheduled task form does (`scheduledTasks/taskDraft.ts`): the base is the stored record overlaid with what this
-  form's unsettled save sent; an edit equal to the base is not an edit; a refused save puts its parts back as edits; a
-  save is settled when the stored record's version is at or past its reply's, so the record carries a version that
-  grows with every stored change. Not: deciding what is an edit by comparing the draft with the record's previous and
-  new values, or by flags for a save in flight. The model is a pure function, tested over the orders a reply, its
-  broadcast and the user's edits can arrive in.
+- **A form that edits a console, project or account uses `useCheckedEdit` and sends only the changed fields with their
+  `base_versions`**; a field the store moved past shows the store's value (announced through
+  `ChangedElsewhereAnnouncer` if the user had edited it), and only the race the window cannot foresee is refused at
+  submit (`write_conflict`). A dialog saving a whole list in one write instead keeps the edits, holds its submit, says
+  so and offers Reload.
+- **A form over a changing record without `useCheckedEdit` keeps the user's edits over a base, modelled as a pure,
+  order-tested function as `scheduledTasks/taskDraft.ts` is**; never by comparing old and new record values or by
+  save-in-flight flags.
 - **A form with a Save of its own that stays on screen (a page form) declares its unsaved changes through
   `useUnsavedChanges`, and every action that would replace it runs through `useLeaveGuard`**, never around it.
 - **An option's note may follow its own state and the options above it, never an option below.** Narrow the earlier
@@ -162,19 +139,16 @@ The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; th
 
 ## Scrollers and the fade
 
-- **Every scroller that hides content behind its edge takes its fade (size and scroll padding) from
-  `components/scroll/scrollFade.tsx`**, never `ScrollShadow` or a hand-built fade; `scrollFadeCoverage.test.ts` fails on
-  one that does not, and one that cannot is declared with its reason in that test's `EXEMPTIONS`.
-- **Pick the API by scroller.** `FadedScroller` (an element wrapped around the content) by default. `useScrollFade`
-  where the element must be the scroller: virtualized, carrying its own role and key handling, or with an animating
-  ancestor (put it on the inner list or panel, never on a `Popover` or `Tabs.Panel`: the fade's animation never finishes
-  and the surface never unmounts). `useStickyScrollFade` or `FadedScroller` with `stickyHeadingHeight` where something
-  is pinned above the fade (pass 0 while the pinned element is absent; `stickySurface` off the side-pane colour).
-  `useForeignScrollFade` where a library makes and owns the scroller (CodeMirror's `.cm-scroller`).
-- **On a masked scroller, focus-ring room goes on the scroller itself; a frame, border or background goes on an element
-  around it** (`flex min-h-0 flex-col` in a flex column, or the scroller is cut off in a short window). A focusable fade
-  region draws `ring-2 ring-app-focus` on the wrapper from `useFadeRegion`'s `focused`, with clear space around it and
-  `ring-inset` at the window edge.
+- **Pick the API by scroller, never `ScrollShadow` or a hand-built fade.** `FadedScroller` (an element wrapped around
+  the content) by default. `useScrollFade` where the element must be the scroller: virtualized, carrying its own role
+  and key handling, or with an animating ancestor (put it on the inner list or panel, never on a `Popover` or
+  `Tabs.Panel`: the fade's animation never finishes and the surface never unmounts). `useStickyScrollFade` or
+  `FadedScroller` with `stickyHeadingHeight` where something is pinned above the fade (pass 0 while the pinned element
+  is absent; `stickySurface` off the side-pane colour). `useForeignScrollFade` where a library makes and owns the
+  scroller (CodeMirror's `.cm-scroller`).
+- **On a masked scroller, focus-ring room goes on the scroller; a frame, border, background or `useFadeRegion`'s ring
+  (`ring`, `insetRing` at the window edge, `overlayRing` where content would cover it) goes on an element around it**,
+  which in a flex column is `flex min-h-0 flex-col`.
 - **The fade is a hint over a normal overflow container; do not replace the container with one that scrolls by script.**
 
 ## Styling mechanisms
@@ -183,8 +157,8 @@ The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; th
   from component modules; a wrapper's common correction goes in its adjacent stylesheet in `primitives/`.
 - **A Tailwind class name stands in the source as literal text**: no runtime concatenation, and no interpolation glued
   to the end of a class (put the space inside the template literal). Tailwind reads source as text and emits nothing for
-  an assembled name, and neither lint nor jsdom tests notice. After adding a utility, grep the built `dist/assets/*.css`
-  for it. Not: `` `${side}-0` ``, `` `hover:bg-panel-hover${cond ? " x" : ""}` ``.
+  an assembled name, and neither lint nor jsdom tests notice.
+  Not: `` `${side}-0` ``, `` `hover:bg-panel-hover${cond ? " x" : ""}` ``.
 - **There is no `tailwind-merge`: to change a property a project component sets itself, add a prop that picks the
   value** (`StatusBadge`'s `single`), not a `className`, which loses to the component's own utility. A background given
   to a HeroUI part through `className` beats its state fills; restore each with the state variant
@@ -199,22 +173,14 @@ The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; th
 - **Dim a region with a veil** (`INACTIVE_VEIL_CLASS` plus `after:bg-<surface>/55` in the surface's actual colour,
   `after:-m-px` and the rounding to cover a border), **never `opacity` below 1 on an ancestor**: WKWebView paints fading
   and GPU-layer descendants as blank tiles. A panel card is `bg-panel-sidebar`, a popover `bg-overlay`.
-- **`dir="auto"` goes only on an element that holds its own text.** The engine stops at every descendant carrying a
-  `dir`, so a container whose text sits in such descendants (the paragraphs of a rendered Markdown list or quote) never
-  resolves, falls back to `ltr`, and costs WebKit time quadratic in the document. Where blocks wrap their text in
-  further elements, write each block's direction as an explicit `dir` from its subtree's first strong character, as
-  `packages/ui/src/viewer/markdown/blockDirection.ts` does.
 - **A line height given as a ratio must not land a hair under a whole pixel** (`1.3334`, never `calc(4 / 3)` or
   `1.33333`): WebKit rounds it down, Chrome does not.
 - **Horizontal padding or margin that places content against the sidebar's or right pane's edge uses `--pane-inset`,
   `--row-fill-inset` and `--row-content-inset`** (`styles/layout.css`), never a literal `px-2/3/4`; layered values are a
   `calc` of the token; vertical padding keeps its own value.
-- **A line that divides parts or rows is a groove (`groove-b` and siblings) or a hairline (`hairline-b` and siblings)
-  as `docs/conventions/ui-standard.md`, "Cards, grooves and hairlines" assigns them, never a bare `border-*`**.
-  `--separator` stays for HeroUI components and composite frames. A card takes no decorative outline: a card in the
-  layout takes `shadow-(--panel-shadow)`, a floating non-panel surface keeps `shadow-lg` / `shadow-xl` minus
-  the outline, a panel card takes `PANEL_CARD_CLASS`. A surface meant to look like an existing one reuses that surface's
-  class or tokens.
+- **`--separator` stays for HeroUI components and composite frames; a surface meant to look like an existing one reuses
+  that surface's class or tokens.** A line dividing parts or rows is `docs/standards/ui.md`, "Cards, grooves and
+  hairlines".
 - **Every CSS rule written or generated keeps a tag, class or id in its rightmost compound** (`:where()` around
   ancestors or as a suffix, never `.prose :where(pre)`); WebKit tries rules without one against every element. Load
   `@tailwindcss/typography` only through `packages/ui/typography.mjs`.
@@ -222,5 +188,3 @@ The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; th
   remote window's daemon chip**; anything else goes in the opaque content panel, since the material's colour shifts with
   what is behind the window. A glyph or tint placed there is measured against the material's colours in the comment on
   the window's surfaces in `packages/ui/src/styles/surfaces.css`.
-- **A border that identifies a control or shows a selected state stays when HeroUI's look is kept:** it is not
-  decorative, and keeps its 3:1 colour.

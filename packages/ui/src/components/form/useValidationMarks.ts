@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * Which fields of a page form say what is wrong with them (`docs/conventions/ui-components.md`, "Dialogs and fields"):
+ * Which fields of a page form say what is wrong with them (`docs/standards/ui-components.md`, "Dialogs and fields"):
  * a field that was edited and then left, and every field from a Save pressed with something invalid. A page form stays
  * open while the user works through it, so a field is never marked merely because another control changed.
  *

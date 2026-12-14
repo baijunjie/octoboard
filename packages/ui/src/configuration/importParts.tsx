@@ -118,7 +118,7 @@ export function EntryStatus({ entry }: { entry: StatusEntry }): React.ReactEleme
 export type Shown = ReturnType<typeof useSubmitValidation>["shown"];
 
 /** A labelled path or URL on a line of its own, shown as plain monospace text (see the "Badge, reference or
- * plain name" section of docs/conventions/ui-standard.md). It is a pair of cells of a `dl` laid out as a
+ * plain name" section of docs/standards/ui.md). It is a pair of cells of a `dl` laid out as a
  * two-column grid. */
 export function Field({ label, value, mark }: {
   label: string;
@@ -139,7 +139,7 @@ export function Field({ label, value, mark }: {
 
 /** A directory on a line of its own, led by a folder icon in place of a label repeated on every row. The icon is a mark
  * that nothing else on screen names, so it is a named image (`label`) with the same words as its tooltip. Kept
- * shortfall, marked here as "General principles" in docs/conventions/ui-standard.md asks: a
+ * shortfall, marked here as "General principles" in docs/standards/ui.md asks: a
  * sighted user working from the keyboard reaches no tooltip, so the folder's name reaches them nowhere. */
 export function DirectoryLine({ label, value }: { label: string; value: string }): React.ReactElement {
   return (

@@ -29,7 +29,7 @@ interface SeparatorTints {
  * ones are GitHub's translucent fills composited on the dark reading surface, so every one is a
  * plain colour a ratio can be taken from. They stand in place of the application's own tint and
  * accent tokens BY THE USER'S CHOICE, who asked for GitHub's look exactly — see
- * docs/conventions/ui-standard.md's "One definition per semantic colour" section for the rule
+ * docs/standards/ui.md's "One definition per semantic colour" section for the rule
  * they are an exception to. The light deletion line is a shade paler than GitHub's,
  * which would take the palette's comments under 4.5:1.
  */

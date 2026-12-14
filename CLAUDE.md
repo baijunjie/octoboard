@@ -73,11 +73,11 @@ call for are dispatched as the workflow, their skills and the rules below say, a
 
 ## Coding conventions
 
-- The coding conventions in `docs/conventions/` (listed in `docs/README.md`, "Coding conventions") are binding: code
+- The coding conventions in `docs/standards/` (listed in `docs/README.md`, "Coding conventions") are binding: code
   follows them, and a change that breaks one is not done unless the user accepts it as an exception. Read the ones a
   change touches before designing it, not only at review; where one seems wrong for the case, report back instead of
   deviating.
-- The rule most often broken is the provider-neutral core (`docs/conventions/provider-neutral-core.md`): anything that
+- The rule most often broken is the provider-neutral core (`docs/standards/provider-neutral-core.md`): anything that
   differs between agents lives in that agent's provider, and generic code never branches on which agent it is. Check it
   before designing a feature that behaves differently per agent.
 - A brief to a subagent or a session that writes or reviews code names the convention docs that apply and says where
@@ -241,10 +241,10 @@ the test-adding subagent runs as its definition says, do not count).
   `git config branch.<name>.targetBranch <target branch>`, so the checks measure the branch against its own target
   (`pnpm verify --quick` from the local target, the pre-push hook a new branch from the remote one) instead of
   guessing it from the remote HEAD.
-- UI copy: where `docs/conventions/ui-standard.md` and the `knowledge-i18n-copy` skill disagree, the UI standard wins (a
+- UI copy: where `docs/standards/ui.md` and the `knowledge-i18n-copy` skill disagree, the UI standards win (a
   name referenced within copy is an `InlineReference`, not quoted). Whoever writes or translates UI copy reads both.
-- Within "Documentation update": `docs/conventions/ui-standard.md` and `docs/conventions/ui-accessibility.md`, the UI
-  standard and its accessibility half, have no writer subagent of their own — you maintain them yourself, from what the
+- Within "Documentation update": `docs/standards/ui.md` and `docs/standards/ui-accessibility.md`, the UI
+  standards entry and its accessibility half, have no writer subagent of their own — you maintain them yourself, from what the
   change turned up and from what a writer subagent hands back as belonging to them. Skip them when this round's changes
   touch nothing they state.
 - Timing override for "Formatting and checks", including the pre-merge flow and other skills' verification baselines: by

@@ -2,7 +2,7 @@
 
 ## What the fade rules leave to you
 
-Which module, which API and where padding, frames and rings go are in `docs/conventions/ui-components.md`, "Scrollers
+Which module, which API and where padding, frames and rings go are in `docs/standards/ui-components.md`, "Scrollers
 and the fade". Beyond them:
 
 - `EXEMPTIONS` in `packages/ui/src/components/scroll/scrollFadeCoverage.test.ts` is the whole account of what the rule

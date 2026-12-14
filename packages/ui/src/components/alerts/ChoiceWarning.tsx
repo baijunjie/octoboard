@@ -5,7 +5,7 @@ import { AFTER_FOCUS_MOVE_DELAY_MS } from "../announce/StatusAnnouncer";
 
 /**
  * A warning about the consequence of a choice the user is making (rule 4 of "Where an error is
- * shown" in `docs/conventions/ui-standard.md`). The caller mounts it only while the option is selected
+ * shown" in `docs/standards/ui.md`). The caller mounts it only while the option is selected
  * and puts its `id` in the option's `aria-describedby`. It is announced as it mounts, after
  * `AFTER_FOCUS_MOVE_DELAY_MS`, because the tick has VoiceOver speaking the checkbox's new state at that moment.
  */

@@ -14,7 +14,7 @@ function measuringContext(): CanvasRenderingContext2D | null {
  * pixels: the text in the input's font, with the input's padding and border, and what else the row holds beside the
  * input (the toggle and the gap); undefined until the input is laid out or where text cannot be measured.
  *
- * It follows layout as `docs/conventions/ui-code.md` ("Performance in the app's WebKit") has it: measured after every
+ * It follows layout as `docs/standards/ui-code.md` ("Performance in the app's WebKit") has it: measured after every
  * render, in a layout effect so the first paint has it, and whenever the input resizes (the field grows taller below the
  * tablet width, and the toggle beside it with it) or the interface's font finishes loading; state is written only when
  * the width moved. */

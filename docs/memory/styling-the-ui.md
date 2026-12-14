@@ -1,7 +1,7 @@
 # Styling the UI
 
-The styling rules are in `docs/conventions/ui-components.md`, "Styling mechanisms", and the visual rules in
-`docs/conventions/ui-standard.md`. What they leave to judgement:
+The styling rules are in `docs/standards/ui-components.md`, "Styling mechanisms", and the visual rules in
+`docs/standards/ui.md`. What they leave to judgement:
 
 ## Read HeroUI's own sheet, not its component file, before styling content inside a component
 
@@ -52,3 +52,8 @@ component rule (which does not make that placeholder an application-authored sty
   `packages/ui/src/components/form/AdvancedSection.test.tsx` does.
 - When text in the app or Safari sits a pixel off from Chrome, compare the line box's height in the two engines first: a
   half-pixel text position on its own is not the cause, since both engines draw it on the same pixel rows.
+
+## Grep the built CSS for a new utility
+
+Tailwind emits nothing for a class name it cannot read as literal source text, and neither lint nor a jsdom test
+notices. After adding a utility, grep the built `dist/assets/*.css` for it.

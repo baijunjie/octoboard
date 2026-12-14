@@ -1,6 +1,6 @@
 # Writing UI dialogs and fields
 
-The rules for dialogs and fields are in `docs/conventions/ui-components.md`, "Shared components to reuse" and "Dialogs
+The rules for dialogs and fields are in `docs/standards/ui-components.md`, "Shared components to reuse" and "Dialogs
 and fields". What they call for checking:
 
 ## Keep HeroUI typography out of a react-aria field, and find which fields those are by grepping react-aria

@@ -66,7 +66,10 @@ const SETTLE: Duration = Duration::from_secs(5);
 /// answers each key through a PTY, a `cat` and a polling thread, which under the suite's load can
 /// take longer than a real agent's hook, so tests wait up to `PATIENCE` (the wait returns as soon
 /// as the turn ends) and a test proving the window runs out lowers it with `SETTLE_OVERRIDE`.
-/// Read on the caller's thread, before the press moves onto a blocking one.
+/// Read on the caller's thread, before the press leaves it (`spawn_blocking`, the
+/// coordinator or its first `.await`): a `thread_local!` override reaches only the test's own
+/// thread. Only the test proving the window runs out sets a short override, and a case where the
+/// window is not under test sets a zero override once its fixture is ready.
 fn settle() -> Duration {
     #[cfg(test)]
     {

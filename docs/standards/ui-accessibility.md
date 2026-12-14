@@ -2,20 +2,17 @@
 
 How `packages/ui` is reached and understood by keyboard, screen reader, touch and in either reading direction: keyboard
 reach, focus, key handling, names and roles, announcements, target size, colour and text direction. The visual and
-interaction conventions are `docs/conventions/ui-standard.md`; what each view does is in `docs/product/`.
+interaction conventions are `docs/standards/ui.md`; what each view does is in `docs/product/`.
 
 ## General principles
 
 - **Keyboard access, accessible names, focus handling and announcements are required**, unlike the contrast figures,
-  which are a reference: a miss is a defect, and a kept shortfall is marked at its code with the user's say.
+  which are a reference: a miss is a defect.
 - **Focus never falls to `<body>`.** When what holds focus goes away (a control, a region, a dialog's subject), code
   moves focus itself to a named element; it is never left to the library, and WebKit drops it silently where Chromium
   catches it.
 - **A focus move the user did not ask for follows the last input's ring** (`ringForAutomaticFocus`): a ring after a
   key, none after a press of a mouse, a finger or a pen, none before any input.
-- **Never move focus by script inside a mouse press's `pointerdown`, from a layout-effect cleanup or in a microtask.**
-  The browser's `mousedown` default takes focus back, react-aria never hears of a cleanup's move, and passive effects of
-  a synchronous commit run before a microtask.
 - **Nothing is told by colour alone**: a state that differs in colour also differs in glyph, shape or text.
 - **Every announcement or automatic focus move is built to a passing case in `docs/voiceover-cases.md`**, matched on
   every item of "What \"matches a case\" means" and named in the plan before building; a status case plus a focus case
@@ -23,24 +20,13 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
 
 ## Keyboard
 
-- **Every interactive control is reachable from the keyboard and operable with Enter / Space**; the one exception is a
-  report page's chart (hover tooltip, legend toggles, zoom), a named `role="img"` whose numbers the page's own tables
-  carry (the user's decision).
 - **Inside a dialog's form, a control that holds a choice (a checkbox, a radio, a switch, a closed select, a tab) takes
   Space and its arrows, and Enter submits the dialog from it**, as from a text field; a button that acts and an open
   popover's list keep Enter. The dialog does this for a closed select, a tab and a non-native radio.
-- **A confirmation opens with focus on its confirm button, except a destructive one and a question the user did not ask
-  for, which open with focus on the dialog itself**, so an Enter pressed before the user moved onto a control does
-  nothing; one with a typed word opens in that field. One opened by picking a choice in a select returns focus to that
-  select's trigger however it closes, the select showing the old choice until it succeeds. A form dialog opens in its
-  first text field (on its submit button where it has none), however it was opened, except a question form the user did
-  not ask for with nothing chosen yet, which opens on the dialog itself, never on Cancel; a field that appears later never
-  takes focus. A dialog's form ignores the repeats of a held Enter or Space (except Space in a text field and Enter in a
-  multi-line one).
 - **A control inside the row of a react-aria collection that manages focus (`GridList`, `Tree`) takes no tab stop of
   its own**: the row is the stop and the arrows move to its controls (the grid and tree pattern). A collection whose
   rows hold tabbable controls takes `useCollectionOptionTab`, so WebKit's Option+Tab leaves it as Tab does. A tag
-  group is one stop (`Tag`'s remove button is `excludeFromTabOrder`), Delete or Backspace removing a tag.
+  group is one stop, Delete or Backspace removing a tag.
 - **A control in a collection's section header is reached through the collection's own walk, extended by the
   application** (Up and Down through rows and headings, Right through a heading's controls, mirrored right to left):
   react-aria's delegate walks items only. Such a control takes no tab stop and `focusOnPress={false}`, and a popover
@@ -59,8 +45,6 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
   tab-row and tab menus for the exited notice's).
 - **A touch gesture is never the only way**: every pane a swipe (`useSwipe`) opens, closes or switches is also reached
   with the top bar's toggles, and the swipe goes through the same open and close paths, so it moves focus as they do.
-  Detect a finger gesture from touch events, not pointer events, and never use `touch-action` to keep pointer events
-  alive: Chromium sends `pointercancel` once a sideways touch becomes a pan.
 - **A menu that opens on right-click also opens with the Menu key or Shift+F10, focus on its first item, and has a
   visible `ActionMenu` trigger offering the same items**; dragging to reorder has a menu counterpart named by reading
   order ("Move earlier" / "Move later"). A text-editing menu (Copy, Paste, Select all) and the rail's console avatars
@@ -68,46 +52,38 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
 
 ## Focus
 
-- **A focus ring is drawn only while the input under way is a keyboard's or an assistive technology's** (react-aria's
-  virtual modality); focus placed at launch draws none (`settleUnknownModality`).
-- **Never style focus with CSS `:focus-visible`** (lint bars it in class names). Once the last focus came from a click,
-  the app's WKWebView does not match it on an element focused by script, so F6 and Tab inside a focus-trapped dialog
-  land without a ring; Playwright's `webkit` matches it, so only the packaged app shows the miss.
 - **A hand-built focusable element that removes the outline puts a ring back from `useFocusVisibleProps`**
   (`ui-keyboard-focus:ring-2 ui-keyboard-focus:ring-focus`, `group-ui-keyboard-focus:` from a child,
-  `has-ui-keyboard-focus:` from a parent), in HeroUI's `--focus`. A container whose focus is held by a library's hidden
-  input (xterm's textarea) draws the ring on the container from `useArrivalFocusProps`. Inside a rendering library's
-  shadow root the ring is a `data-focus-visible` attribute set by hand and styled from the stylesheet injected there.
-- **A handoff because what held focus went away calls `ringForAutomaticFocus()` before it focuses**, not
-  `setKeyboardModality()`, which is kept for what a key alone starts (F6, a shortcut, a find key). A keyboard handler
-  that moves focus itself calls `setKeyboardModality()` first when it sits on the window's capture phase and stops
-  propagation, or handles a chord with ⌘ or Ctrl (Alt outside macOS), and only once it knows it will act. After a tap
-  (`interactionIsTouch`) the window never moves focus into a terminal or a text field on its own: it lands on a control
-  that takes no text (`focusLandingWithoutText`).
+  `has-ui-keyboard-focus:` from a parent), in HeroUI's `--focus`. A ring is drawn only while the input under way is a
+  keyboard's or an assistive technology's (react-aria's virtual modality); focus placed at launch draws none
+  (`settleUnknownModality`). A container whose focus is held by a library's hidden input (xterm's textarea) draws the
+  ring on the container from `useArrivalFocusProps`. Inside a rendering library's shadow root the ring is a
+  `data-focus-visible` attribute set by hand and styled from the stylesheet injected there.
+- **A keyboard handler that moves focus itself calls `setKeyboardModality()` first** (kept for what a key alone
+  starts: F6, a shortcut, a find key) when it sits on the window's capture phase and stops propagation, or handles a
+  chord with ⌘ or Ctrl (Alt outside macOS), and only once it knows it will act. After a tap (`interactionIsTouch`) the
+  window never moves focus into a terminal or a text field on its own: it lands on a control that takes no text
+  (`focusLandingWithoutText`).
 - **A pressable control in the sidebar, toasts, banners and the terminal's surroundings takes `focusOnPress={false}`**
-  unless its handler refocuses the terminal; it must still be reachable. Every "⋯" menu is built on `ActionMenu`, which
-  returns focus to its trigger.
-- **Every path that hides a region able to hold focus first hands focus on when the region contains
-  `document.activeElement`** (a toggle, scrim, Escape, a breakpoint change, `inert`: `releaseFocus`,
-  `HandoffOnUnmount`), in the close path or a `useLayoutEffect`, never a passive effect, which runs after the browser
-  has already moved focus.
-- **Move focus to a named element yourself when its holder goes**: `handFocusOff` before removing a control; for an
-  element that leaves by a state change, `useFocusHandoff` (the caller stays mounted and selects the value itself), not
-  a hand-rolled "forget on blur", since WebKit blurs a control as it is disabled. A handoff as the holder goes runs
-  through `HandoffOnUnmount` (which replays `focusin` after commit) or `useHandoffAfterRemoval`.
-- **A list whose order can change while a row may hold focus renders through `useListMotion`**; where rows leave a
-  react-aria collection, focus moves to a row that stays in the handler, before the state change.
-- **A button disabled for the duration of its own action is `pending`, not `disabled`**, which blurs it and takes the
-  dialog's Escape and Tab with it; a control disabled for an outside reason while it may hold focus uses
-  `useFocusLeavingWhenDisabled` (buttons) or `useFocusHandoff` (fields).
+  unless its handler refocuses the terminal; it must still be reachable.
+- **When what holds focus goes, hand it on before it goes**: `handFocusOff` before removing a control; `useFocusHandoff`
+  for one that leaves by a state change (the caller stays mounted and selects the value itself; not a hand-rolled
+  "forget on blur", since WebKit blurs a control as it is disabled); `HandoffOnUnmount` (which replays `focusin` after
+  commit) / `useHandoffAfterRemoval` as the holder unmounts; `releaseFocus` / `HandoffOnUnmount` on every path that
+  hides a region containing `document.activeElement` (a toggle, scrim, Escape, a breakpoint change, `inert`), in the
+  close path or a `useLayoutEffect`, never a passive effect, which runs after the browser has already moved focus. A
+  handoff calls `ringForAutomaticFocus()` before it focuses.
+- **Where rows leave a react-aria collection, focus moves to a row that stays, in the handler, before the state
+  change.**
+- **A control disabled for an outside reason while it may hold focus uses `useFocusLeavingWhenDisabled` (buttons) or
+  `useFocusHandoff` (fields).**
 - **Where a dialog replaces content that can hold focus, restore it with `useRefocusIfLost` or `Dialog`'s `resetKey`**,
   never by re-keying the dialog (`key={item.id}`), whose remounted modal records the outgoing element as its restore
   target. A field that sends its value on blur is decided for dialog close, where no blur fires.
 - **Nothing focuses at dialog mount except the control the dialog opens on**, through react-aria's `autoFocus` or, for a
   hand-focused control, a mount `useLayoutEffect`; never the DOM element's `autoFocus`, which a dialog over another
   loses to the outer containment. Content replacing other content in an open dialog takes focus through
-  `useFocusWhenShown`. A "refocus if lost" hook compares its dependencies with the last ones, never a "skip the first
-  run" flag (StrictMode runs it twice).
+  `useFocusWhenShown`.
 - **A modal shown from state of its own (an error alert, a pending question) is rendered from the commit after the
   raising one, from a `useLayoutEffect`, and passes `topLayerAtMount`** for that commit only: two react-aria modals
   mounting in one commit each hide the other and focus falls to `<body>`.
@@ -116,17 +92,16 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
   that focuses the modal itself passes `focusesItselfOnOpen`. A restore after a press decides by whether the pressed
   control had focus, never by whether the press was a key, since VoiceOver presses with a click.
 - **Focus given back as a menu, popover or dialog closes goes only to an element still in view (`isInView`), focused
-  with `preventScroll`**; otherwise it is not moved there. Focusing an element scrolled out of its scroller moves the
-  view to it, and a react-aria collection item focused under keyboard modality (Escape included) scrolls itself into
-  view whatever `preventScroll` says.
+  with `preventScroll`**; otherwise it is not moved there.
 - **A rule of the shape "hide, close or hand focus once focus leaves" gates on the window having focus before it answers
   a `focusout` without `relatedTarget`**, and follows window focus only through `components/hooks/windowFocus.ts`, not
   `visibilitychange` or `focusin`/`focusout`.
-- **Retry a focus move across frames with `tryEachFrame` / `afterFrames`, send focus into a panel opened on purpose with
-  `landInPanel`, and put a panel on screen with `showPanel`**; never a timer.
-- **A scroller whose edges fade has a `scroll-padding` of at least the fade's size** (the fade's own capability gives
-  it, adding a sticky heading's height or a pinned column's width), so a focused control never lands under the fade; a
-  scroller that scrolls rows by script stops `FADE_SIZE` short of the edge (imported, not written out).
+- **Time a focus move through the helpers, never a timer**: retry across frames with `tryEachFrame` / `afterFrames`,
+  send focus into a panel opened on purpose with `landInPanel`, put a panel on screen with `showPanel`; never move
+  focus by script inside a mouse press's `pointerdown`, from a layout-effect cleanup or in a microtask (the browser's
+  `mousedown` default takes focus back, react-aria never hears of a cleanup's move, and passive effects of a
+  synchronous commit run before a microtask).
+- **A scroller that scrolls rows by script stops `FADE_SIZE` short of the edge** (imported, not written out).
 - **A scroller nothing else on screen would scroll becomes a focusable, named `region` while it overflows**, so the
   keyboard reaches what its fade says is there; a region that also does something of its own (the file viewer's
   reading surfaces) stays a tab stop whether or not it scrolls.
@@ -142,10 +117,11 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
   `continuePropagation()` on every path.
 - **Escape is taken above the React tree; never guard it locally.** While the drawer or a floating pane card is open,
   `layout/usePaneToggles.ts` holds a capture-phase `window` listener: a control in a `data-escape-scope` region that
-  needs Escape is accounted for in its test (`holdsText`). A dispatched Escape is never a neutral way to close a
-  tooltip in a scenario or a test.
+  needs Escape is accounted for in its test (`holdsText`).
 - **A surface that dismisses itself on Escape calls `useEscapeWhileTooltipOpen`** (dialogs already do), since react-aria
   stops every Escape at `document` capture while a tooltip with a trigger is open.
+- **A Cmd/Ctrl test goes through `isPrimaryModifier` (`input/keys.ts`), and the key is shown by `host.modifier`**; the
+  platform is never derived again.
 - **Every window shortcut is a command registered in `shortcuts/commands.ts`** (`REBINDABLE`, or `FIXED` for a key the
   user may not change), shown with `ShortcutKbd` and matched with `matchesCommand` inside `useWindowShortcut`; a key
   outside the registry is missing from Settings and from the conflict check.
@@ -157,17 +133,14 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
 - **A matcher that accepts keys beyond its command's binding yields when the pressed keys are another command's binding
   on this client** (`terminal/terminalFontShortcut.ts`): `useWindowShortcut` stops propagation but not immediate
   propagation, so one press could run two commands.
-- **Any Cmd/Ctrl test goes through `isPrimaryModifier` from `input/keys.ts`, and showing the key goes by
-  `host.modifier`** (`ShortcutKbd`); never derive the platform again.
 - **Add a window `keydown` listener in an effect (`useWindowShortcut`), never at module evaluation, and keep it in the
   statically imported graph from `App.tsx`**: `shortcuts/recording.ts` installs its capture listener at module load so
   that it runs first while a shortcut is recorded.
 
 ## Names, roles and states
 
-- **Every control has an accessible name**: its visible text, or an `aria-label` when it has none. An icon beside a
-  name is `aria-hidden` (lucide adds it; a slot taking a caller's icon types it `LucideIcon`); an icon that alone
-  carries a meaning is a named `role="img"`.
+- **A slot taking a caller's icon types it `LucideIcon`; an icon that alone carries a meaning is a named
+  `role="img"`.**
 - **A control with visible text and a name of its own has the visible text in the name verbatim, numbers included**
   (WCAG 2.5.3), checked against every state the text has; the one accepted exception is a shortcut's key caps as its
   edit button.
@@ -176,11 +149,10 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
   `aria-label` of its own; a name drawn as several flex boxes is one `sr-only` string with the boxes hidden (WebKit puts
   a space around every flex item); a field whose visible label shows less than its name keeps both inside its
   `<label>` (`TextInput`'s `labelContent`), never an `aria-label` beside it.
-- **An element that takes an `aria-label` without being a control gets a role that can be named** (`role="region"`).
 - **An icon-only control carries both a tooltip and an accessible name**, not always the same text
-  (`docs/product/labels-and-tooltips.md`, "Tooltips on icon-only controls"); a control whose hover opens a panel showing
-  what its tooltip would say, a stepper's − and +, and a tree chevron carry only the name. Inside a react-aria
-  collection row the name is the bare verb, as react-aria composes it with the row's.
+  (`docs/product/labels-and-tooltips.md`, "Tooltips on icon-only controls"), except the controls that document lists with
+  no tooltip; inside a react-aria collection row the name
+  is the bare verb, as react-aria composes it with the row's.
 - **What a tooltip says, or visible text hidden from assistive technology because an announcer speaks it once,
   reaches a screen reader by another route it can return to** (the control the region lands on described by it, say):
   a tooltip answers the pointer (and a control's keyboard focus) only, an anchored one is linked to nothing, and an
@@ -206,11 +178,12 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
 
 ## Announcements
 
-- **A change nobody acted for is announced from `role="status"`, an error from `role="alert"`**; HeroUI's `Alert`
-  renders no role, so an error appearing in one after the user moved on puts `role="alert"` on an element of its own.
+- **HeroUI's `Alert` renders no role**, so an error appearing in one after the user moved on puts `role="alert"` on an
+  element of its own.
 - **Announce through `StatusAnnouncer` and its family, never a region rendered with its text**: a region holding text
   as it is inserted is not reliably read, so the region stays mounted (empty between texts, `sr-only` in a laid-out
-  row, never `display:none`) and its first write is deferred.
+  row, never `display:none`) and its first write is deferred. An outcome comes from the request's outcome, not from
+  broadcast status changes, and its announcer is mounted beside a `role="button"` row, not inside it.
 - **A write near a focus move waits `AFTER_FOCUS_MOVE_DELAY_MS`** (`firstWriteDelayMs`, or `AttendedStatusAnnouncer`):
   VoiceOver drops a status written within about 300 ms of one. A repeat in the same words is said only if the region
   was emptied between.
@@ -223,8 +196,8 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
   (`useWindowAttended`)**, its region a live announcer (`liveAnnouncerProps`), since the wait can end with an unrelated
   modal open, which hides every unmarked region; anything re-read or let go on the user's return or departure goes
   through `onWindowFocusReturn`, `onWindowFocusLoss` or `subscribeWindowFocus`.
-- **A change made under the user that nothing on screen marks goes through `ChangeAnnouncer`**, which remounts per
-  change and clears after `READ_TIME_MS`; `ChangedElsewhereAnnouncer` words a form's replaced fields.
+- **A change made under the user that nothing on screen marks goes through `ChangeAnnouncer`**;
+  `ChangedElsewhereAnnouncer` words a form's replaced fields.
 - **A status region for content a disclosure folds away is mounted outside the folded body, only while it is open.**
 - **A dialog step whose title says what happened moves focus to the dialog instead of adding a status**, and a dialog
   whose footer changes with a state the user waits on puts focus on the state's main action.
@@ -250,16 +223,12 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
   it shows a region). A region it takes away while focused hands focus back to it.
 - **A selection is a shape: a fill only the selected item has, a bar, or a check mark**, with `aria-current` or
   `aria-selected`; a change in the colour of a fill every item has, or of a label or icon, is not enough.
-- **A notice's severity is its glyph (circled `i`, triangle, circled `!`), never its fill alone.**
-- **A colour mark that only echoes what words beside it, its tooltip or its row's name say is decorative** and not held
-  to 3:1; a mark that is the only carrier of a state is.
 
 ## Text direction
 
-- **Position, spacing, borders, corners and alignment use Tailwind's logical utilities** (`start-*` / `end-*`, `ms-*` /
-  `me-*`, `ps-*` / `pe-*`, `border-s`, `rounded-s-*`, `text-start`), not `left` / `right` / `ml` / `pr`; `translate-x-*`
-  has no logical form, so a slide gets an `rtl:` twin with the opposite sign. Why: under a right-to-left language the
-  window mirrors, and nobody sees a miss without switching to Arabic.
+- **`translate-x-*` has no logical form, so a slide gets an `rtl:` twin with the opposite sign**; under a right-to-left
+  language the window mirrors, and nobody sees a miss without switching to Arabic (the other physical utilities are
+  caught by lint).
 - **Prose follows the interface; a value keeps its own order** (WCAG 1.3.2). A value that is not prose (a path, a URL,
   an email address, a branch, a commit id, a command, a port, a shortcut, a `1 / 12` count, a literal to type, a
   diagram, a formula) is drawn with `dir="ltr"` on the element that draws it (on a field's group where it holds an
@@ -271,14 +240,17 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
   of a kind passes through (`daemonMessage`). A number, date or time an `Intl` formatter wrote in the interface's
   language needs none, since the formatter already orders it for that language; a string that is matched, sorted,
   keyed or a collection's `textValue` is never isolated, and a value in an element that carries a `dir` needs none.
-  Native text the desktop shell or the Windows installer shows outside the interface (a Win32 message box, the
-  installer's details) marks such a value with a left-to-right mark (U+200E) on each side instead, since a Win32 message
-  box is not relied on to honour isolates; a bare ASCII number there needs none. Why: in a right-to-left line the bidi algorithm
-  alone misplaces the spaces, parentheses and digits beside such a value.
-- **An LTR value field whose placeholder is prose lays the placeholder out in the interface's direction**, and its
-  value left to right once it holds one (`Input`'s and `TextInput`'s `ltrValue`; `TextAreaInput`'s `code` does it
-  itself). An example placeholder (`common.example`, "Ex. …") counts as prose, its prefix being interface text; `dir="ltr"` throughout is
-  only for a placeholder that is itself a value (a port, a default path).
+  Why: in a right-to-left line the bidi algorithm alone misplaces the spaces, parentheses and digits beside such a
+  value.
+- **`dir="auto"` goes only on an element that holds its own text.** The engine stops at every descendant carrying a
+  `dir`, so a container whose text sits in such descendants (the paragraphs of a rendered Markdown list or quote) never
+  resolves, falls back to `ltr`, and costs WebKit time quadratic in the document. Where blocks wrap their text in
+  further elements, write each block's direction as an explicit `dir` from its subtree's first strong character, as
+  `packages/ui/src/viewer/markdown/blockDirection.ts` does.
+- **An LTR value field whose placeholder is prose lays the placeholder out in the interface's direction**, and its value
+  left to right once it holds one (`Input`'s and `TextInput`'s `ltrValue`; `TextAreaInput`'s `code` does it itself). An
+  example placeholder (`common.example`, "Ex. …") counts as prose, its prefix being interface text; `dir="ltr"`
+  throughout is only for a placeholder that is itself a value (a port, a default path).
 - **An icon mirrors only when its meaning is a direction** (`rtl:-scale-x-100`; Back and Forward, a disclosure or
   submenu chevron, a pane toggle, a leading-side layout glyph); an expand / collapse chevron switches between two glyphs
   (forward collapsed, down expanded), never one rotated, since a mirrored forward chevron turned a quarter points up

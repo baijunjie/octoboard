@@ -95,7 +95,7 @@ export function TabList({ label, fit, ref, className, children }: {
 /** Kept on every tab, whichever strip it is in. A hovered tab keeps full opacity where HeroUI dims it, matching both of
  * HeroUI's hover selectors: react-aria's `data-hovered` outlives `:hover` by a frame when the pointer leaves, and
  * dimming in that frame starts an opacity transition that has WKWebView repaint the whole masked strip, shaking every
- * tab's icon and label (an approved exception by the user's decision, `docs/conventions/ui-standard.md`, "Conformance
+ * tab's icon and label (an approved exception by the user's decision, `docs/standards/ui.md`, "Conformance
  * level and exceptions"). And every tab keeps its own composited layer, so WKWebView does not shift its rasterized icon
  * and label between pixel rows while the selection indicator moves inside the strip's masked scroller; HeroUI's tab is
  * already `position: relative; z-index: 1`, so the transform's only other effect is that the tab contains its

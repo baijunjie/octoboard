@@ -71,7 +71,7 @@ const UNINSTALL_COMMAND = `${COMMAND_LINE_TOOL} uninstall`;
 /**
  * The cleanup before the application is uninstalled, as one row of Settings' Cleanup section: what it is for, whether
  * anything is in effect (a count, never a list), and the one action that clears all of it and turns those features off
- * (P9 in `docs/conventions/principles.md`). Nothing here clears one item: one is undone at its own feature's switch,
+ * (P9 in `docs/standards/principles.md`). Nothing here clears one item: one is undone at its own feature's switch,
  * which the row says once.
  *
  * The action is offered only on the computer itself, in the local daemon's window of the desktop application, which
@@ -468,7 +468,7 @@ const NOT_KNOWN: StatusEntry = { label: "settings.uninstall.done.unknown", icon:
 const REMOVED: StatusEntry = { label: "settings.uninstall.result.cleared", icon: CircleCheck, tone: STATUS_TONE.success };
 const NOT_REMOVED: StatusEntry = { label: "settings.uninstall.result.left", icon: CircleAlert, tone: STATUS_TONE.danger };
 
-/** Why an item was not removed, as a report of outcomes writes it (`docs/conventions/ui-standard.md`, "Alerts and
+/** Why an item was not removed, as a report of outcomes writes it (`docs/standards/ui.md`, "Alerts and
  * marks"): `reason`, one short plain sentence, and `remedy`, what to do about it or where to remove what stays, both
  * written under the item's line; and `details`, the rest (what stays of a device key in full, the system's own words),
  * which its Details disclosure holds (none where there is nothing more to say). */

@@ -57,7 +57,8 @@ outside that promise; the first point below says what Octoboard itself does ther
   session changes in the files Octoboard wrote for its launch is carried back into the user's own, except Grok Build's
   trust entry and Grok Build's settings saved in a session, both listed below.
 - **Octoboard's own writes into the user's agent configuration are the operations listed below**, each with what sets
-  it off.
+  it off. A write outside Octoboard's own directories is listed here only as a registered exception, and the
+  conditions for one are P9 in `docs/standards/principles.md`.
 
 **What an agent writes for itself is not Octoboard's change.** An agent's CLI writes as it does in the user's own use
 of it: its conversation records, its caches and logs, a login's credentials, and the trust it records when its own

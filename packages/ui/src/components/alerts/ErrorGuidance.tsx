@@ -26,7 +26,8 @@ export type RecoveryAction =
   | { kind: "sessionModel"; label: string }
   | { kind: "link"; label: string; href: string };
 
-/** The control a recovery offers besides its words, or none for a recovery with nothing to open. */
+/** The control a recovery offers besides its words, or none for a recovery with nothing to open. A remedy done in
+ * Settings' Agent accounts section gets a case here, and the recovery text says only what to do there. */
 export function recoveryAction(t: Translate, recovery: ErrorRecovery): RecoveryAction | undefined {
   switch (recovery) {
     case "account":

@@ -1,6 +1,6 @@
 # Focus and key handling in the UI
 
-The rules are in `docs/conventions/ui-accessibility.md`, "Focus" and "Key handling"; the test helpers
+The rules are in `docs/standards/ui-accessibility.md`, "Focus" and "Key handling"; the test helpers
 they need (`packages/ui/src/components/dialog/dialogTestSupport.ts`, `packages/ui/src/test/`) say on their doc comments
 when to use them. jsdom and the gallery miss most of these defects in their own ways; what follows is where each one
 shows and how a test reaches it.
@@ -66,3 +66,10 @@ shows and how a test reaches it.
   scenario at a normal width, with the sidebar docked and nothing floating, never reaches it.
 - A surface that stays undimmed while a dialog is open yet takes no pointer event has its top-layer marking but sits
   under the modal's backdrop, which takes the presses: lower the backdrop. It is not the marking failing.
+
+## A finger gesture is read from touch events, and an Escape in a test is not neutral
+
+- Detect a finger gesture (`useSwipe`) from touch events, not pointer events, and never use `touch-action` to keep
+  pointer events alive: Chromium sends `pointercancel` once a sideways touch becomes a pan.
+- A dispatched Escape is never a neutral way to close a tooltip in a scenario or a test: the window's Escape listener
+  and react-aria's capture-phase handling both act on it.

@@ -1438,7 +1438,7 @@ fn guarded(text: &str, guard: &str) -> String {
 /// new session's first task, which reaches the plan as it was given. Keeping the agent's CLI from
 /// reading the argument as something else than a prompt (a leading `-` as an option, a word as a
 /// subcommand) is the provider's plan's, where it places the argument, for a task and an
-/// instruction alike (`docs/conventions/daemon-processes-and-io.md`, "Processes"), so a leading
+/// instruction alike (`docs/standards/daemon-processes-and-io.md`, "Processes"), so a leading
 /// `-` is left as it is here.
 pub(crate) fn launch_prompt(text: &str) -> Option<String> {
     if is_blank_once_stripped(text) {

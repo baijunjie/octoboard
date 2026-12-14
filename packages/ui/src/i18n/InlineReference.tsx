@@ -16,7 +16,7 @@ export type InlineReferenceProps = Omit<React.ComponentProps<typeof Chip>, "size
   startContent?: React.ReactNode;
 };
 
-/** A reference mixed into running copy, where prose would use quotation marks (`docs/conventions/ui-standard.md`,
+/** A reference mixed into running copy, where prose would use quotation marks (`docs/standards/ui.md`,
  * "Badge, reference or plain name"). It always takes the font of the text it sits in — size, weight, line height and
  * family, a technical literal keeping its monospace `code` child at the same size — and sits inline on that text's
  * baseline. The sizes differ only in padding, the tint drawn around the text:

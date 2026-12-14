@@ -9,6 +9,8 @@ import { qwen } from "./qwen";
 
 export { markArt } from "./markArt";
 
+// This file and the website's marks are updated by hand when a provider is to be shown there.
+
 /** Each built-in provider's mark, by provider id: the entry `@octoboard/ui/agent-marks` exposes to the website, which
  * draws the marks without the UI's registry. */
 export const AGENT_MARKS = {

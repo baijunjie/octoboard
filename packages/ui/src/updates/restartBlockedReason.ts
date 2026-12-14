@@ -9,7 +9,7 @@ const BLOCKS: Record<NonNullable<UpdateState["restartBlocked"]>, PlainMessageKey
 
 /** Why Restart now is unavailable while the window knows the daemon would refuse the restart (see
  * `UpdateState.restartBlocked`), for `Button`'s `unavailable`; undefined when nothing blocks. While blocked the button
- * takes no press, so its restart is not reached (see "Buttons" in `docs/conventions/ui-standard.md`). */
+ * takes no press, so its restart is not reached (see "Buttons" in `docs/standards/ui.md`). */
 export function restartBlockedReason(t: Translate, state: UpdateState): string | undefined {
   return state.restartBlocked === undefined ? undefined : t(BLOCKS[state.restartBlocked]);
 }

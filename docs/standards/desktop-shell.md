@@ -10,24 +10,19 @@ relative to `apps/desktop/src-tauri/src/` unless they start with `apps/` or `pac
   shared state), which is what lets a browser or a remote window run the same UI; the shell passes only bare signals,
   display values, opaque ids, grants, update information and user-chosen files or paths. A command that carries daemon
   data does not belong in the shell, and terminal output never crosses Tauri IPC.
-- **Platform code sits in per-OS modules behind one surface**, so shared code reads the same on every target ("Code
-  that differs by platform").
-- **Leave a native callback before work that must follow it**: AppKit and Win32 run a callback's follow-up work in
-  place, not after it ("Native callbacks and threads").
 
 ## What the shell carries
 
-- **The UI reaches a native capability only through the platform adapter** (`packages/ui/src/platform/`), chosen once at
-  startup, and `platform/tauri.ts` is the only counterpart of the IPC surface. In a browser a missing capability means
-  the feature is absent, not that it fails.
 - **The shell never gives a remote window the remote daemons' commands.**
 - **A difference by operating system that the UI must know is a field of `HostFacts`** (`host_facts.rs`, mirrored in
   `packages/ui/src/platform/host.ts`), never a user-agent test: the shell states the machine's facts once, per target.
 - **A setting the shell must know before the page loads is a field of `AppSettings`** (`app_settings.rs`), applied in
-  `set_app_settings`; the page side (`createShellPreference`) is in `docs/conventions/ui-code.md`. The shell cannot read
+  `set_app_settings`; the page side (`createShellPreference`) is in `docs/standards/ui-code.md`. The shell cannot read
   the page's storage, and the tray and the background mode start before any page exists.
 
 ## Code that differs by platform
+
+OS differences follow P11 (`docs/standards/principles.md`); what is specific to the shell:
 
 - **Platform code goes into the concern's `macos.rs` and `windows.rs`** (or inline `mod macos` / `mod windows`) behind a
   shared surface selected in `mod.rs`, not behind `cfg(target_os)` in shared code. Shared code may carry only the
@@ -40,6 +35,13 @@ relative to `apps/desktop/src-tauri/src/` unless they start with `apps/` or `pac
 - **`windows.rs` serves every target but macOS, Linux included**: what needs a Windows API is compiled out, does
   nothing or has a development stand-in. A Linux checkout must still compile and test the shell's shared code.
   `pnpm check:windows` catches Windows compile breaks only; it does not test the code.
+- **On macOS the shell never uses Apple Events** (`docs/standards/daemon-processes-and-io.md`, "Platform
+  differences").
+- **Native text the desktop shell or the Windows installer shows outside the interface (a Win32 message box, the
+  installer's details) marks a value that can carry left-to-right content with a left-to-right mark (U+200E) on each
+  side**, since a Win32 message box is not relied on to honour isolates (the UI isolates such values:
+  `docs/standards/ui-accessibility.md`, "Text direction"); a bare ASCII number there needs none. Why: in a right-to-left
+  line the bidi algorithm alone misplaces the spaces, parentheses and digits beside such a value.
 
 ## Shared entry points with a rule behind them
 
@@ -48,16 +50,11 @@ The list of helpers is in `docs/structure/desktop.md`, "Shared entry points"; th
 - **Open an address only through `open_address::open` / `open_file`** (a System Settings pane, a Settings page, the
   browser, a downloaded remote file), and never repeat the address in a failure message: an address can carry a user
   name, a host or a key.
-- **Write a diagnostic with `diagnostic!`**, so it reaches `desktop.log` as well as stderr. Write JSON under the app config directory with
-  `config_dir::write_json`, which writes atomically.
-- **Stop the daemon before a restart or quit only through `sidecar::stop_daemon` with a `StopKind`** (the update restart
-  is the planned stop, which hands the sessions over instead of interrupting them); a process with no window, whose
-  daemon nothing has asked to stop yet (the uninstaller's clean-up), stops it through `sidecar::stop_daemon_unasked`,
-  with the time the daemon's whole stop may take, since `stop_daemon` allows only for the end of a stop the UI asked
-  for already. Once the exit flow exists leave
-  or end the application only through `exit::confirm_quit`, `exit::on_exit_requested` and `exit::on_exit`. macOS Quit
-  does not raise Tauri's `ExitRequested`, so a path that bypasses these skips the confirmation, the quit note and the
-  update install. A startup failure before it exists may end the shell directly.
+- **Stop the daemon before a restart or quit only through `sidecar::stop_daemon` with a `StopKind`** (`stop_daemon_unasked`
+  from a windowless process such as the uninstaller's clean-up), **and once the exit flow exists, leave or end the
+  application only through `exit::confirm_quit`, `exit::on_exit_requested` and `exit::on_exit`**: macOS Quit raises no
+  `ExitRequested`, so a path that bypasses them skips the confirmation, the quit note and the update install. A startup
+  failure before the flow exists may end the shell directly.
 
 ## Native callbacks and threads
 
@@ -85,6 +82,6 @@ The list of helpers is in `docs/structure/desktop.md`, "Shared entry points"; th
 ## Native menus
 
 - **A command that is a native menu item has its binding pushed to the shell as the menu accelerator**
-  (`useNativeMenuLabels`, `set_menu_labels`), and `packages/ui/src/shortcuts/validate.ts` refuses Shift with a number
-  or symbol key for it: AppKit matches a menu key against the character with Shift applied, so that combination never
-  fires. The window's own key listeners never see a native menu item's key.
+  (`useNativeMenuLabels`, `set_menu_labels`): AppKit matches a menu key against the character with Shift applied, so a
+  Shift combination with a number or symbol key never fires (`packages/ui/src/shortcuts/validate.ts` refuses it). The
+  window's own key listeners never see a native menu item's key.

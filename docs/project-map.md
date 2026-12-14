@@ -41,7 +41,7 @@ the schema to (see "Versions and compatibility" in `apps/daemon/PROTOCOL.md`).
 Each doc holds that end's directory map, its dependency direction, where new code goes, and the shared entry points new
 code must use.
 
-The coding rules new code must follow are not in these docs: the binding ones are in `docs/conventions/`, and the
+The coding rules new code must follow are not in these docs: the binding ones are in `docs/standards/`, and the
 documentation index, `docs/README.md`, "Coding conventions", lists them. The structure docs point to them where a rule
 applies.
 

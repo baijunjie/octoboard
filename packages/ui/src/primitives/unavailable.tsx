@@ -1,6 +1,6 @@
 import React, { useEffect, useId } from "react";
 
-// What a control unavailable for a reason shares (see "Buttons" in `docs/conventions/ui-standard.md`), used by `Button`,
+// What a control unavailable for a reason shares (see "Buttons" in `docs/standards/ui.md`), used by `Button`,
 // `Checkbox` and `Switch`: they stay focusable and read as `aria-disabled`, look faded, take no press, say the reason as
 // their tooltip and as their description, and the reason replaces the control's own tooltip while it lasts. The three
 // carry their tooltip themselves (`tooltip` and `unavailable`) and always render the same tree, the tooltip held back

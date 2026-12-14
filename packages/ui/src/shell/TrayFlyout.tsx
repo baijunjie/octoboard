@@ -23,7 +23,7 @@ const TAB_CLASS = `gap-2 px-2 forced-colors:ui-selected:underline forced-colors:
  *
  * A choice or a close the shell could not be asked for leaves the flyout open with an Alert at its top, which stays
  * until the flyout is next shown: the window is too small for the error alert dialog, and the shell, which acts on the
- * choice, never heard of it ("Where an error is shown" in `docs/conventions/ui-standard.md`).
+ * choice, never heard of it ("Where an error is shown" in `docs/standards/ui.md`).
  */
 export function TrayFlyout(): React.ReactElement {
   const { trayFlyout } = usePlatform();

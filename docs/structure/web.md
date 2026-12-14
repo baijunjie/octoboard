@@ -28,8 +28,7 @@ Paths in this doc that do not start with `apps/` or `packages/` are relative to 
 
 ## Dependency direction
 
-The rules behind these edges are in `docs/conventions/website.md`, "General principles" and "Imports and
-dependencies".
+The rules behind these edges are in `docs/standards/sites.md`, "Website".
 
 - The website depends on `@octoboard/ui` (`workspace:*`) and imports from it, by package name, only what its `exports`
   map names: the language list (`@octoboard/ui/languages`), the language matcher (`@octoboard/ui/match-language`), the
@@ -57,8 +56,8 @@ dependencies".
   share image.
 - A download target, tab or the commands the Linux copy quotes: `seo/downloads.ts`, which the Vue app and the Markdown
   renderer share; the install script itself is `public/install.sh`.
-- A link into the docs: a page of `docsPages` in `seo/site-seo.ts`, built with `docsPath` from the site's base path,
-  never hard-coded; the page has to exist in every language of the docs (`docs.md`'s "Where new code goes").
+- A link into the docs: a page of `docsPages` in `seo/site-seo.ts`, built with `docsPath` from the site's base path;
+  the page has to exist in every language of the docs (`docs.md`'s "Where new code goes").
 - A page that should not be indexed: the page kinds in `unindexedPageKinds` (`seo/site-seo.ts`); the sitemap excludes
   follow from it.
 - A homepage section, feature group or workflow item: `seo/page-outline.ts`, so the Vue app and the Markdown renderer
@@ -67,14 +66,13 @@ dependencies".
   come from Font Awesome Free 6.7.2 and keep their embedded attribution, other UI icons from Phosphor, the diagram
   glyphs of `app/components/FeatureGlyph.vue` from Lucide (`@lucide/vue`) and the agent marks of `AgentMark.vue` from
   LobeHub; the licence files of the sources are in `public/licenses/`, and adding an icon is in
-  `docs/conventions/website.md`, "Icons".
-- Anything both `nuxt.config.ts` and the Vue app need goes in `seo/` (the reason is in `docs/conventions/website.md`,
-  "Imports and dependencies").
+  `docs/standards/sites.md`, "Website".
+- Anything both `nuxt.config.ts` and the Vue app need goes in `seo/` as a plain `.ts` module, never in Nuxt's `shared/`:
+  a file there is externalized and `nuxt generate` fails.
 
 ## Shared entry points
 
-The rows are the helper list; the rule to use them in place of the lower level is in `docs/conventions/website.md`,
-"General principles".
+The rows are the helper list; new code uses them rather than the lower level they wrap (`docs/standards/principles.md`, P2).
 
 | Need | Entry point |
 |---|---|
@@ -86,7 +84,7 @@ The rows are the helper list; the rule to use them in place of the lower level i
 | Which pages are indexed, and the sitemap excludes | `seo/site-seo.ts` (`isIndexedPage`, `unindexedSitemapExcludes`) |
 | Privacy revision date across HTML and Markdown | `seo/privacy-date.ts` (`privacyUpdatedDate`, `formatPrivacyDate`) |
 | Product and operator names in copy | `app/composables/useSiteCopy.ts` |
-| SEO head tags on a page | `app/composables/useSiteSeo.ts` |
+| SEO head tags on a page (a page may override its own fields with `useSeoMeta`) | `app/composables/useSiteSeo.ts` |
 | Visibility and reduced-motion gating of animation | `app/composables/useVisibleMotion.ts` |
 | Hosting a React preview or feature view | `app/components/ProductPreview.vue`, `FeatureAppView.vue`, over `app/composables/usePreviewFrame.ts` |
 | An agent's mark | `app/components/AgentMark.vue` |

@@ -15,7 +15,7 @@ import { useSettingsReads } from "./settingsReads";
  * the search counts the row by too): read ahead of the first opening and kept from the last answer, so the row is
  * there as the dialog opens. What the switch shows is the system's own state, and its description
  * also says what the switch adds to the system and takes away again, the entry in the system's list of what opens at
- * login (P9 in `docs/conventions/principles.md`). A registration the
+ * login (P9 in `docs/standards/principles.md`). A registration the
  * system holds for the user's approval shows as on, with the description saying where to allow it and a button that
  * opens that list. */
 export function LaunchAtLoginSetting(): React.ReactElement | null {

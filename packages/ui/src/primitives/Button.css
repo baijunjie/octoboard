@@ -32,7 +32,7 @@
 }
 
 /* Pending content keeps its flex items and width; its id still names the button while hidden.
-   See docs/conventions/ui-standard.md, "Buttons". */
+   See docs/standards/ui.md, "Buttons". */
 .app-button__content {
   display: contents;
 }

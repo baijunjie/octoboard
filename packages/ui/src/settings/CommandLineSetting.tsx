@@ -23,7 +23,7 @@ type Change = "install" | "remove";
  * and again whenever the window gets focus back (it can be changed from a terminal), and the actions that fit: install
  * where there is none, reinstall where it runs another copy or leads nowhere (or is fine), remove where there is one.
  * Where it is not installed the row also says what installing adds and where, since the link goes outside the
- * application's own directories (P9 in `docs/conventions/principles.md`).
+ * application's own directories (P9 in `docs/standards/principles.md`).
  * The state, a state that could not be read and a failure of a change are said in the row, never in a dialog; a failure
  * is an alert in the row, worded by the shell's code with its own words behind Details. While a change is out its
  * button is pending and the other disabled, a read of the state made meanwhile is skipped, and the answer of a read

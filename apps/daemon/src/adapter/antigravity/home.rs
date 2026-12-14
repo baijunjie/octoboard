@@ -1527,7 +1527,7 @@ mod tests {
     /// (`super::super::hooks::EVENTS_READ`: the interpreter, the background work and the pending
     /// interactions), so that no reader waits on an event a real session never posts; a tool
     /// event with an entry that matches every tool, since a plain entry there never runs
-    /// (`docs/conventions/tests.md`: the registration holds each event the interpreter reads).
+    /// (`docs/standards/tests.md`, "What a test asserts").
     #[test]
     fn the_hook_is_registered_for_every_event_read() {
         let fixture = isolated();

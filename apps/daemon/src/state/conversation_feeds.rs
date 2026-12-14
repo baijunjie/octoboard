@@ -195,8 +195,9 @@ impl FeedChannel {
     }
 
     /// The conversation whole, for a connection that missed events, and a receiver of what
-    /// changes after it, taken together as [`Self::subscribe`] does; `None` for a feed that has
-    /// stopped, as there.
+    /// changes after it, taken together as [`Self::subscribe`] does, under the publisher's lock, so
+    /// that nothing published between the two is lost or sent before the page; `None` for a feed
+    /// that has stopped, as there.
     pub fn resubscribe(&self) -> Option<(Event, broadcast::Receiver<Event>)> {
         let state = self.lock();
         if self.is_stopped() {

@@ -2,7 +2,7 @@
 
 How the repository is built, checked and released, outside the code of any one end. The product ends are described in
 [`daemon.md`](daemon.md), [`ui.md`](ui.md), [`desktop.md`](desktop.md), [`web.md`](web.md) and [`docs.md`](docs.md). The rules for the
-scripts, the checks, the dependencies and the single sources of configuration are in `docs/conventions/tooling.md`.
+scripts, the checks and the dependencies are in `docs/standards/tooling.md`.
 
 ## Workspaces and toolchains
 
@@ -34,9 +34,9 @@ scripts, the checks, the dependencies and the single sources of configuration ar
   Cargo crates' `build.rs` (the daemon's turns the port into the browser port's default); the website's
   `install-script.test.ts` holds the install script and the example systemd unit to naming no port of their own; copies the toolchain
   requires elsewhere are checked against it (the UI's `appConfig.test.ts`, the build scripts). `pnpm identity:sync`
-  regenerates the tracked `LICENSE` copyright line and `Cargo.toml` workspace authors from it (when to run it:
-  `docs/conventions/tooling.md`, "Dependencies and single sources of configuration"); builds and installation do not
-  rewrite these outputs.
+  regenerates the tracked `LICENSE` copyright line and `Cargo.toml` workspace authors from it; `author.name` is the only
+  editable author source, and after changing it or `copyrightYear`, run `pnpm identity:sync`; builds and installation do
+  not rewrite these outputs.
 - `config/launchable-extensions.json` — the lists of file extensions the system launches or acts on rather than shows, the one
   source of that security judgement: read by the daemon (`apps/daemon/src/platform/open/mod.rs`), the desktop shell
   (`apps/desktop/src-tauri/src/remote/files/mod.rs`) and the UI (`packages/ui/src/launchable.ts`).
@@ -80,7 +80,7 @@ in the [desktop scripts README](../../apps/desktop/scripts/README.md).
 
 ## Dependency direction
 
-The rules behind these edges are in `docs/conventions/tooling.md`, "Scripts".
+The rules behind these edges are in `docs/standards/tooling.md`, "Scripts".
 
 - Repository scripts depend on nothing in the product code. The desktop scripts (`apps/desktop/scripts/`) import
   `scripts/lib/env.mjs` and `scripts/lib/git.mjs`, the UI's gallery sweep and the docs' screenshot script import `scripts/verify/lock.mjs` (and through it
@@ -95,10 +95,15 @@ The rules behind these edges are in `docs/conventions/tooling.md`, "Scripts".
 ## Where new code goes
 
 - A new repository-level command is a script in `scripts/` run through a root `package.json` script; code shared by
-  scripts goes in `scripts/lib/` (the rules: `docs/conventions/tooling.md`, "Scripts").
+  scripts goes in `scripts/lib/`; a command for one package lives in that package's `package.json`, invoked with
+  `pnpm --filter`.
 - A new check or workspace package follows the verification README's "Changing it".
 - A new fact about product identity goes in `config/app.json`; a dependency patch in `patches/` and
-  `patchedDependencies` (the rules: `docs/conventions/tooling.md`, "Dependencies and single sources of configuration").
+  `patchedDependencies`.
+- A local ESLint plugin (one rule, or several on one concern) is `scripts/eslint/<plugin>.mjs` with its `node:test` file
+  beside it (ESLint's `RuleTester` bridged to `node:test`), loaded as a plugin by `eslint.config.mjs`; the lint
+  configuration rule in `scripts/verify/scope.mjs` matches `scripts/eslint/`, and the plugin takes its `meta.version`
+  from the file's own content hash (the existing plugins show how).
 
 ## Shared entry points
 
@@ -109,6 +114,8 @@ The rules behind these edges are in `docs/conventions/tooling.md`, "Scripts".
 | Update or check generated author fields | `pnpm identity:sync` writes the tracked outputs; `pnpm identity:check` checks for drift without writing |
 | Run the checks a change calls for | `pnpm verify` ([`scripts/verify/`](../../scripts/verify/README.md)) |
 | `pnpm verify` fails with `unregistered write` after a new file write in Rust | The verification README's "Registered writes" and the crate's `registered_writes.json` (beside its path helpers) |
+| Drive the UI state gallery in a browser from a script (the browser, dev server, frame loading and run lifecycle) | `packages/ui/scripts/gallery-browser.mjs` |
+| Take the heavy-step slot | `scripts/verify/lock.mjs` |
 | Format staged files | `pnpm format:staged` (the pre-commit hook) |
 
 Checks that hold this area: `pnpm identity:check`, the `scripts/**/*.test.mjs` tests, the UI's `appConfig.test.ts`, and

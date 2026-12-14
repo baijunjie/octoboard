@@ -1,6 +1,6 @@
 /* The session context mark's ring (`ContextRing`) and its card's meter, in the tone of how full the
    window is. A mark of meaning drawn on a surface takes HeroUI's soft foreground of that colour (see
-   docs/conventions/ui-standard.md's "One definition per semantic colour" section), not the solid colour. Its
+   docs/standards/ui.md's "One definition per semantic colour" section), not the solid colour. Its
    stroke is 6 of the 36-unit view box (about 2px at its 12px size) in place of HeroUI's 4, which reads
    as a hairline that small; the radius stays HeroUI's, which its arc length is computed from, so the
    stroke grows outwards past the view box as well as inwards. */

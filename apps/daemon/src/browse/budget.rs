@@ -5,6 +5,15 @@
 //! behind them are recorded in `apps/daemon/PROTOCOL.md`'s "Browse budgets" section; a change here
 //! is a change there. A change listing is counted against its two limits here too
 //! (`ChangeBudget`), so the cut is made the same way wherever one is built.
+//!
+//! A `git` run that only decorates an already-read reply gets a deadline of a few seconds here
+//! (not `GIT_READ_TIMEOUT`): failing or overrunning means "no addition", not a failed reply.
+//! Repeated asks are remembered while their inputs are unchanged, and every buffer such a run holds
+//! is a constant here, added to the reply's reservation.
+//!
+//! Where a test lowers a budget for work that runs on threads of its own, a `thread_local!`
+//! override would not reach them, so the limit is passed in as a bounds value instead
+//! (`browse::content_search::Bounds`, whose `standard()` reads this file).
 
 use std::time::Duration;
 

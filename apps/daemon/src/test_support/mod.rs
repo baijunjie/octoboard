@@ -157,7 +157,7 @@ pub(crate) const PATIENCE: Duration = Duration::from_secs(30);
 /// How long a test watches a child process for something it must not do, where nothing else can
 /// say it did not: the child runs in a process of its own and tells nothing of what it did not do
 /// (a stand-in CLI that would write a file only if it were answered), so no state, counter or event
-/// in the daemon can stand in for the wait (`docs/conventions/tests.md`, "Daemon tests"). A test
+/// in the daemon can stand in for the wait (`docs/standards/tests.md`, "Daemon tests"). A test
 /// that waits it out passes either way where the machine stalls the child; it can only miss a
 /// defect, never report a false one.
 pub(crate) const UNPROMPTED_WINDOW: Duration = Duration::from_millis(300);
