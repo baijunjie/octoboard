@@ -770,7 +770,7 @@
           "required": [
             "kind"
           ],
-          "description": "A secret: with `value`, that value (not blank) is kept in the system's credential store, in\nplace of a secret this entry had; without one, `set: true` keeps the secret this entry has\n(refused where it has none that is set), and `set: false`, or `set` left out, leaves the\nentry a secret that is not set, removing one it had."
+          "description": "A secret: with `value`, that value (not blank) is kept in the system's credential store or\nthe secrets file, in place of a secret this entry had; without one, `set: true` keeps the\nsecret this entry has (refused where it has none that is set), and `set: false`, or `set`\nleft out, leaves the entry a secret that is not set, removing one it had."
         }
       ],
       "description": "The value of one environment variable or request header of a connector's server, as a client\nsends it in `create_connector` and `update_connector`. A [`ConnectorValue`] read from the daemon\nreads as one, keeping what it says."
@@ -4047,7 +4047,7 @@
             "name",
             "server"
           ],
-          "description": "Creates a connector in the extension library: the MCP server `server`, named `name` (1 to\n64 letters, digits, `-` and `_`, never `octoboard`), with the default rule an imported\npackage is given. A secret value of `server` is kept in the system's credential store, the\nconnector holding only a reference to it. Refused with `connector_invalid` for a name or a\nfield of `server` that breaks the rules, `connector_secret_failed` where the credential store\ndoes not keep a secret, and `extension_name_taken` while a connector of the same name,\ncompared without regard to case, is in the library. Answered with `connector_created`; every client\nhears of the library from `extension_list` first."
+          "description": "Creates a connector in the extension library: the MCP server `server`, named `name` (1 to 64\nletters, digits, `-` and `_`, never `octoboard`), with the default rule an imported package\nis given. A secret value of `server` is kept in the system's credential store, or in\nOctoboard's secrets file where there is none or it refuses the secret, the connector holding\nonly a reference to it. Refused with `connector_invalid` for a name or a field of `server`\nthat breaks the rules, `connector_secret_file_failed` where the secrets file cannot keep a\nsecret the store did not take, and `extension_name_taken` while a connector of the same\nname, compared without regard to case, is in the library. Answered with `connector_created`;\nevery client hears of the library from `extension_list` first."
         },
         {
           "type": "object",
@@ -4066,7 +4066,7 @@
               "description": "Absent leaves the description alone; an explicit `null` (or a blank string) clears it."
             },
             "server": {
-              "description": "The server that replaces the connector's whole. A secret it sends with `set: true` and no\nvalue keeps the one the same entry has; a secret it drops, replaces or clears is removed\nfrom the credential store.",
+              "description": "The server that replaces the connector's whole. A secret it sends with `set: true` and no\nvalue keeps the one the same entry has; a secret it drops, replaces or clears is removed\nfrom the credential store or the secrets file.",
               "$ref": "#/$defs/ConnectorServerInput"
             },
             "base_revision": {
@@ -4146,7 +4146,7 @@
             "extension",
             "server"
           ],
-          "description": "Configures the MCP server `server` of the plugin `extension`: the values given to its\nvariables, environment variables or request headers, and whether Octoboard signs in to it;\nnothing of its definition, which is the plugin's, is changed. Each of `variables`, `env`\n(a local server) and `headers` (a remote one) replaces the values given whole: absent leaves\nthem alone, and `null` or an empty map takes every one back. `oauth`: absent leaves it\nalone, `null` leaves signing in to the agent, an object has Octoboard sign in to the\nserver. With `base_revision` (the `revision` of the server's `plugin_servers` entry as the\nclient read it), refused with `plugin_server_changed` unless the server is still at that\nrevision. Reaches new and restarted sessions only. Answered with `ack`; refused with\n`unknown_extension` for a package that is no plugin or a server its current version does not\ndeclare, `connector_invalid` for values or a sign-in the server cannot be given, and\n`connector_secret_failed` where the credential store does not keep a secret. Every client\nhears of the library from `extension_list` first."
+          "description": "Configures the MCP server `server` of the plugin `extension`: the values given to its\nvariables, environment variables or request headers, and whether Octoboard signs in to it;\nnothing of its definition, which is the plugin's, is changed. Each of `variables`, `env` (a\nlocal server) and `headers` (a remote one) replaces the values given whole: absent leaves\nthem alone, and `null` or an empty map takes every one back. `oauth`: absent leaves it\nalone, `null` leaves signing in to the agent, an object has Octoboard sign in to the server.\nWith `base_revision` (the `revision` of the server's `plugin_servers` entry as the client\nread it), refused with `plugin_server_changed` unless the server is still at that revision.\nReaches new and restarted sessions only. Answered with `ack`; refused with\n`unknown_extension` for a package that is no plugin or a server its current version does not\ndeclare, `connector_invalid` for values or a sign-in the server cannot be given, and\n`connector_secret_file_failed` where the secrets file cannot keep a secret the credential\nstore did not take. Every client hears of the library from `extension_list` first."
         },
         {
           "type": "object",
@@ -4185,7 +4185,7 @@
             "type",
             "extension"
           ],
-          "description": "Signs Octoboard in to the server of the connector `extension`, which signs in with OAuth,\nfor the whole application: finds the server's authorization server, registers a client\nwhere the connector names none, and waits for the browser's sign-in on a loopback address of\nthe daemon's host for up to ten minutes. Answered with `connector_sign_in_started`, carrying\nthe address the client opens in the user's browser; the sign-in's end reaches every client\nas the connector's `connector_sign_in` in `extension_list`. A sign-in already waiting for\nthe connector is cancelled. Refused with `unknown_extension` for a package that is no\nconnector, `connector_invalid` (field `oauth`) for one that does not sign in with OAuth,\nand `connector_sign_in_failed` where the server's authorization server cannot be found or\ngives no client.\n\nWith `server`, the sign-in is to that MCP server of the plugin `extension`, which Octoboard\nsigns in to, for the address its URL settles to as the request is made; refused with\n`unknown_extension` for a package that is no plugin declaring `server`, and with\n`connector_invalid` (field `oauth`) for a server Octoboard does not sign in to, one whose\nURL names a variable nothing fills, and one whose URL settles to an `http` address other\nthan a loopback one."
+          "description": "Signs Octoboard in to the server of the connector `extension`, which signs in with OAuth,\nfor the whole application: finds the server's authorization server, registers a client\nwhere the connector names none, and waits for the browser's sign-in on a loopback address of\nthe daemon's host for up to ten minutes. Answered with `connector_sign_in_started`, carrying\nthe address the client opens in the user's browser; the sign-in's end reaches every client\nas the connector's `connector_sign_in` in `extension_list`. A sign-in already waiting for\nthe connector is cancelled. Refused with `unknown_extension` for a package that is no\nconnector, `connector_invalid` (field `oauth`) for one that does not sign in with OAuth,\n`connector_secret_failed` or `connector_secret_file_failed` where its client secret cannot\nbe read, and `connector_sign_in_failed` where the server's authorization server cannot be\nfound or gives no client.\n\nWith `server`, the sign-in is to that MCP server of the plugin `extension`, which Octoboard\nsigns in to, for the address its URL settles to as the request is made; refused with\n`unknown_extension` for a package that is no plugin declaring `server`, and with\n`connector_invalid` (field `oauth`) for a server Octoboard does not sign in to, one whose\nURL names a variable nothing fills, and one whose URL settles to an `http` address other\nthan a loopback one, and with `connector_secret_failed` or `connector_secret_file_failed`\nwhere a secret its URL names cannot be read."
         },
         {
           "type": "object",
@@ -4216,6 +4216,31 @@
             "server": {
               "type": "string"
             },
+            "address": {
+              "type": "string",
+              "description": "The address as pasted."
+            },
+            "type": {
+              "type": "string",
+              "const": "submit_connector_sign_in_callback"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "address"
+          ],
+          "description": "Brings the address the browser was sent back to by the sign-in page of the connector\n`extension`'s waiting sign-in (or with `server`, of that MCP server of the plugin\n`extension`), pasted by a user whose browser runs on another computer, to the loopback\naddress the sign-in waits on: the daemon requests it once there, as a browser on its host\nwould have. Only an address on a loopback host whose port and path are the sign-in's\n`callback` is requested, at that callback, its query unchanged. Answered with `ack` once the\nsign-in's listener has answered; the sign-in's own outcome follows as\n`connector_sign_in_ended`. Refused, with no request made, with\n`connector_sign_in_not_running` where none waits, `sign_in_callback_not_loopback` and\n`sign_in_callback_mismatch`; with `sign_in_callback_not_answered` where the listener did not\nanswer."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "server": {
+              "type": "string"
+            },
             "type": {
               "type": "string",
               "const": "sign_out_connector"
@@ -4225,7 +4250,7 @@
             "type",
             "extension"
           ],
-          "description": "Signs Octoboard out of the server of the connector `extension`: its tokens are removed from\nthe system's credential store, and the sessions' requests to it fail, saying to sign in, from\nthen on. Signing out of a connector not signed in succeeds. Answered with `ack`; refused as\n`sign_in_connector` is for a package that is no OAuth connector.\n\nWith `server`, signs out of that MCP server of the plugin `extension`."
+          "description": "Signs Octoboard out of the server of the connector `extension`: its tokens are removed from\nthe system's credential store or the secrets file, and the sessions' requests to it fail,\nsaying to sign in, from then on. Signing out of a connector not signed in succeeds. Answered\nwith `ack`; refused as `sign_in_connector` is for a package that is no OAuth connector.\n\nWith `server`, signs out of that MCP server of the plugin `extension`."
         },
         {
           "type": "object",
@@ -4996,6 +5021,34 @@
           "type": "object",
           "properties": {
             "agent": {
+              "$ref": "#/$defs/Agent"
+            },
+            "account": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "address": {
+              "type": "string",
+              "description": "The address as pasted."
+            },
+            "type": {
+              "type": "string",
+              "const": "submit_account_login_callback"
+            }
+          },
+          "required": [
+            "type",
+            "agent",
+            "address"
+          ],
+          "description": "Brings the address the browser was sent back to by an account's login page, pasted by a\nuser whose browser runs on another computer, to the loopback address the login's CLI waits\non (`AccountLogin`'s `callback`): the daemon requests it once there, as a browser on its host\nwould have. Only an address on a loopback host whose port and path are the login's\n`callback` is requested, at that callback, its query unchanged. Answered with `ack` once the\nCLI's listener has answered; the login's own outcome follows as `account_login_updated`.\nRefused, with no request made, with `login_not_running` when the account has no login\nrunning, `sign_in_callback_not_loopback` and `sign_in_callback_mismatch` (also for a login\nwith no `callback`); with `sign_in_callback_not_answered` where the listener did not answer."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "agent": {
               "anyOf": [
                 {
                   "$ref": "#/$defs/Agent"
@@ -5056,7 +5109,7 @@
           "required": [
             "type"
           ],
-          "description": "Downloads the daemon update the last check found, checks it and replaces the daemon's\nexecutable with it, in the background; the daemon keeps running the build it started as\nuntil `restart_daemon`. Answered with `daemon_update_started` once it has started; its\nprogress and outcome follow as `daemon_update_status_updated` (`progress`, `install`,\n`phase`), the install's `started_at` being the one the reply gives. Refused with\n`daemon_update_unavailable` where this daemon does not update itself,\n`daemon_update_running` while a download or an update from the command line runs,\n`daemon_update_installed` once one has been installed, `daemon_update_nothing_to_install`\nwhen the last check found none, `daemon_update_not_writable` (`path`) when the daemon may\nnot replace its executable, and `daemon_shutting_down` once the daemon is stopping. The\ndaemon never does this on its own."
+          "description": "Downloads the daemon update the last check found, or a newer one its channel names by the\ntime the download starts, checks it and replaces the daemon's\nexecutable with it, in the background; the daemon keeps running the build it started as\nuntil `restart_daemon`. Answered with `daemon_update_started` once it has started; its\nprogress and outcome follow as `daemon_update_status_updated` (`progress`, `install`,\n`phase`), the install's `started_at` being the one the reply gives. Refused with\n`daemon_update_unavailable` where this daemon does not update itself,\n`daemon_update_running` while a download or an update from the command line runs,\n`daemon_update_installed` once one has been installed, `daemon_update_nothing_to_install`\nwhen the last check found none, `daemon_update_not_writable` (`path`) when the daemon may\nnot replace its executable, and `daemon_shutting_down` once the daemon is stopping. The\ndaemon never does this on its own."
         },
         {
           "type": "object",

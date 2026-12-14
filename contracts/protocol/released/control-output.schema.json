@@ -145,6 +145,10 @@
             }
           ],
           "description": "Why a `failed` login failed, as a coded message of the same shape as an `error`; codes in\n`login_failure_code`."
+        },
+        "callback": {
+          "description": "The loopback address on the daemon's host that the authorization page sends the browser\nback to, for a login whose agent's CLI waits there for that redirect and makes the address\nknown; given with `authorization_url`. Absent for a login that ends otherwise (a device\ncode, a code to copy) and for one whose address the agent does not make known.",
+          "$ref": "#/$defs/LoopbackCallback"
         }
       },
       "required": [
@@ -2500,7 +2504,7 @@
           "description": "The client id the server's operator issued, for a server that offers no dynamic client\nregistration; absent to register one at each sign-in."
         },
         "client_secret": {
-          "description": "The secret of that client, always a secret kept in the system's credential store; absent\nfor a client with none (a public client).",
+          "description": "The secret of that client, always a secret kept in the system's credential store or the\nsecrets file; absent for a client with none (a public client).",
           "$ref": "#/$defs/ConnectorValue"
         }
       },
@@ -2742,7 +2746,7 @@
             "kind",
             "set"
           ],
-          "description": "A secret kept in the system's credential store, never in the database and never on the\nwire: only whether one is `set`. One that is not set is a slot the user is still to fill."
+          "description": "A secret kept in the system's credential store or the secrets file, never in the database\nand never on the wire: only whether one is `set`. One that is not set is a slot the user is\nstill to fill."
         }
       ],
       "description": "The value of one environment variable or request header of a connector's server, as the daemon\nreports it. A later kind may be added; a client reads an unknown `kind` as a value it cannot\nshow."
@@ -3295,7 +3299,7 @@
         "holder_floor",
         "channel"
       ],
-      "description": "A release newer than the daemon that the last check found."
+      "description": "A release newer than the daemon that the last check found, or that the look at the start of a\ndownload found newer still."
     },
     "DaemonUpdateChannel": {
       "oneOf": [
@@ -3529,7 +3533,7 @@
               "type": "null"
             }
           ],
-          "description": "The newer release the last check found and none has replaced yet; null otherwise."
+          "description": "The newer release the last check found, or a newer one the look at the start of a download\nfound, and none has replaced yet; null otherwise."
         },
         "progress": {
           "anyOf": [
@@ -6693,6 +6697,10 @@
               "format": "uint64",
               "minimum": 0,
               "description": "The run of this sign-in, which `connector_sign_in_ended` and the listing's\n`waiting_run` name again: what tells it from an earlier or a later run of the connector."
+            },
+            "callback": {
+              "description": "The loopback address the sign-in page sends the browser back to, the `redirect_uri`\nthis sign-in registered and waits on.",
+              "$ref": "#/$defs/LoopbackCallback"
             },
             "type": {
               "type": "string",
@@ -10612,6 +10620,37 @@
       ],
       "description": "Where an account's login is."
     },
+    "LoopbackCallback": {
+      "type": "object",
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "description": "`http` today."
+        },
+        "host": {
+          "type": "string",
+          "description": "The loopback host as the `redirect_uri` writes it: `127.0.0.1`, `localhost` or `[::1]`."
+        },
+        "port": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "The port the sign-in's listener waits on: the `redirect_uri`'s, 80 where it names none."
+        },
+        "path": {
+          "type": "string",
+          "description": "The path, `/` at least, without a query or a fragment."
+        }
+      },
+      "required": [
+        "scheme",
+        "host",
+        "port",
+        "path"
+      ],
+      "description": "The loopback address a sign-in's browser is sent back to on the daemon's host: the sign-in's\n`redirect_uri`, as the authorization request names it, taken apart. A browser on another\ncomputer reaches nothing there unless the port is brought to it."
+    },
     "MarketplacePlugin": {
       "type": "object",
       "properties": {
@@ -13746,6 +13785,11 @@
           "type": "integer",
           "format": "int64"
         },
+        "status_changed_at": {
+          "type": "integer",
+          "format": "int64",
+          "description": "When the session's stored `status` last changed to a different value (milliseconds since the\nUnix epoch); `started_at` for a session just created. A write that keeps the status leaves it alone.\nWhat a client orders sessions of one status by: the one that reached it first comes first."
+        },
         "ended_at": {
           "type": [
             "integer",
@@ -13777,6 +13821,7 @@
         "locked",
         "send_mode",
         "started_at",
+        "status_changed_at",
         "ended_at"
       ]
     },
