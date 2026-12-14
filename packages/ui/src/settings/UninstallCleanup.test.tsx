@@ -331,6 +331,21 @@ it("lists a connector's secrets by the connector and how many items they are, an
   expect(dialog()!.textContent).toContain("The system’s credential store could not remove the connector’s secrets.");
 });
 
+it("gives the secrets file's refusal as the reason a connector's secrets stay, worded as a removal", async () => {
+  const path = "/home/u/.octoboard/secrets.json";
+  const failure = { code: "connector_secret_file_failed", params: { path }, message: `the connector's secret could not be kept, read or removed in the secrets file: could not read the secrets file ${path}: expected value at line 1 column 1` };
+  const refused: ShellSystemChangeResult = { change: SECRETS, outcome: { result: "connector_secrets_left", failure } };
+  const { container } = mount({ shell: shellWith([SECRETS], { results: [refused] }) });
+  await settle();
+  await open(container);
+  typeWord();
+  await click(button(dialog()!, "Remove all"));
+  await settle();
+  expect(dialog()!.textContent).toContain("1 item could not be removed");
+  expect(dialog()!.textContent).toContain("could not remove the connector’s secrets from its secrets file");
+  expect(dialog()!.textContent).not.toContain("set the connectors’ secrets again");
+});
+
 it("asks the shell again as the dialog opens, so that it counts what appeared since the row was read", async () => {
   const shell = shellWith([LOGIN]);
   const { container } = mount({ shell });

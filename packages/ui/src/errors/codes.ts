@@ -1,6 +1,6 @@
 import { EXAMPLE_CONVERSATION_ID } from "../agents/conversationId";
 import { CodedError, type MessageParams } from "./codedError";
-import { accountTrashFailedCause, invalidFileMaskCause, invalidSearchPatternCause, pathLinkRefusedCause, projectTrashFailedCause, sessionDidNotStopCause, sessionGitHooksUnavailableCause, shellEnvironmentUnavailableCause } from "./causes";
+import { accountTrashFailedCause, connectorSecretFailedCause, invalidFileMaskCause, invalidSearchPatternCause, pathLinkRefusedCause, projectTrashFailedCause, sessionDidNotStopCause, sessionGitHooksUnavailableCause, shellEnvironmentUnavailableCause } from "./causes";
 import { PROVIDER_CODES } from "../agents/providers";
 import type { ErrorRecovery } from "./errorRecovery";
 import type { PlatformHost } from "../i18n/platformTerms";
@@ -232,8 +232,10 @@ const CORE_CODES = {
   extension_not_updatable: { origin: "daemon", recovery: "none" },
   // A connector's name or server breaks a rule; the name has a sentence of its own, the other fields share one.
   connector_invalid: { origin: "daemon", recovery: "none", variants: { name: { codeParams: ["serverKey"] }, oauth: {} }, uiParams: { serverKey: RESERVED_CONNECTOR_NAME }, variantOf: (params) => params.field === "name" ? "name" : params.field === "oauth" ? "oauth" : undefined },
-  // The system's credential store did not keep, read or remove a connector's secret (`removing` is the clean-up's refusal to remove): locked, its prompt dismissed, or none on the host.
-  connector_secret_failed: { origin: "daemon", recovery: "none", variants: { removing: {} }, variantOf: (params) => (params.removing === "true" ? "removing" : undefined) },
+  // The system's credential store did not read a connector's secret, locked or its prompt dismissed (`removing` is the clean-up's refusal to remove one), or, with the cause `missing`, neither it nor the secrets file holds the secret any more, so it is set again.
+  connector_secret_failed: { origin: "daemon", recovery: "none", variants: { missing: {}, removing: {} }, variantOf: (params) => connectorSecretFailedCause(params.cause) ?? (params.removing === "true" ? "removing" : undefined) },
+  // The secrets file, where secrets are kept without a credential store or when it refuses one, could not be read, written or removed from (`removing` is the clean-up's refusal to remove); the sentence names the file and what to check.
+  connector_secret_file_failed: { origin: "daemon", recovery: "none", codeParams: ["path"], variants: { removing: { codeParams: ["path"] } }, variantOf: (params) => (params.removing === "true" ? "removing" : undefined) },
   // The MCP JSON `parse_mcp_json` was given is not JSON, holds no map of servers, or its file could not be read.
   mcp_json_invalid: { origin: "daemon", recovery: "none", codeParams: ["mcpServers"], uiParams: { mcpServers: "mcpServers" } },
   // An account's configuration did not give the definition of a server to copy into the library.

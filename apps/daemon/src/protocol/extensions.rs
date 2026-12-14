@@ -68,8 +68,9 @@ pub enum ConnectorValue {
     /// the launch the connector is given to, as a plugin's MCP server's references are
     /// (`Bearer ${API_TOKEN}`, say).
     Env { text: String },
-    /// A secret kept in the system's credential store, never in the database and never on the
-    /// wire: only whether one is `set`. One that is not set is a slot the user is still to fill.
+    /// A secret kept in the system's credential store or the secrets file, never in the database
+    /// and never on the wire: only whether one is `set`. One that is not set is a slot the user is
+    /// still to fill.
     Secret { set: bool },
 }
 
@@ -84,10 +85,10 @@ pub enum ConnectorValueInput {
     Plain { text: String },
     /// As [`ConnectorValue::Env`].
     Env { text: String },
-    /// A secret: with `value`, that value (not blank) is kept in the system's credential store, in
-    /// place of a secret this entry had; without one, `set: true` keeps the secret this entry has
-    /// (refused where it has none that is set), and `set: false`, or `set` left out, leaves the
-    /// entry a secret that is not set, removing one it had.
+    /// A secret: with `value`, that value (not blank) is kept in the system's credential store or
+    /// the secrets file, in place of a secret this entry had; without one, `set: true` keeps the
+    /// secret this entry has (refused where it has none that is set), and `set: false`, or `set`
+    /// left out, leaves the entry a secret that is not set, removing one it had.
     Secret {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
@@ -159,8 +160,8 @@ pub struct ConnectorOAuth {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub client_id: Option<String>,
-    /// The secret of that client, always a secret kept in the system's credential store; absent
-    /// for a client with none (a public client).
+    /// The secret of that client, always a secret kept in the system's credential store or the
+    /// secrets file; absent for a client with none (a public client).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub client_secret: Option<ConnectorValue>,

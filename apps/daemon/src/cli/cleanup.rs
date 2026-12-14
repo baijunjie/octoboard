@@ -40,7 +40,8 @@ pub(super) const LEFT: &str = "the links in each such account's directory that l
 agent's default account's directory, and beside them the backups of the account's own \
 configuration that sharing set aside (`<entry>.bak-<stamp>`), and the items of the connectors' \
 secrets and OAuth sign-ins in the system's credential store (service \
-`dev.octoboard.connector-secret`)";
+`dev.octoboard.connector-secret`) or in Octoboard's secrets file (`secrets.json` in its data \
+directory)";
 
 /// The daemon `owner` names, asked over loopback with its launch key.
 struct Asked {
@@ -165,11 +166,11 @@ fn change_text(change: &Value, still: bool) -> String {
             let items = change["items"].as_u64().unwrap_or(0);
             if still {
                 format!(
-                    "connector \"{name}\" keeps {items} item(s) in the system's credential store"
+                    "connector \"{name}\" keeps {items} item(s) in the system's credential store or Octoboard's secrets file"
                 )
             } else {
                 format!(
-                    "connector \"{name}\" no longer keeps items in the system's credential store"
+                    "connector \"{name}\" no longer keeps items in the system's credential store or Octoboard's secrets file"
                 )
             }
         }
@@ -304,8 +305,9 @@ pub(super) mod tests {
         assert!(list_lines(&[]).is_empty());
     }
 
-    /// A connector's items in the credential store are one item of the clean-up, named by the
-    /// connector with how many items it keeps; cleared, it says it keeps none.
+    /// A connector's items in the credential store or the secrets file are one item of the
+    /// clean-up, named by the connector with how many items it keeps; cleared, it says it keeps
+    /// none.
     #[test]
     fn a_connectors_secrets_are_named_by_the_connector_and_their_number_while_in_effect() {
         let secrets = json!({
@@ -313,7 +315,11 @@ pub(super) mod tests {
         });
         let lines = list_lines(std::slice::from_ref(&secrets));
         assert_eq!(lines.len(), 1);
-        for word in ["connector \"Atlas\"", "3 item", "credential store"] {
+        for word in [
+            "connector \"Atlas\"",
+            "3 item",
+            "the system's credential store or Octoboard's secrets file",
+        ] {
             assert!(lines[0].contains(word), "{word}: {}", lines[0]);
         }
 
@@ -326,6 +332,10 @@ pub(super) mod tests {
             "{text}"
         );
         assert!(!text.contains("3 item"), "{text}");
+        assert!(
+            text.contains("the system's credential store or Octoboard's secrets file"),
+            "{text}"
+        );
         assert!(
             text.ends_with("1 cleared; nothing is left in effect."),
             "{text}"
@@ -343,6 +353,14 @@ pub(super) mod tests {
             "{left}"
         );
         assert!(left.ends_with("0 cleared, 1 still in effect."), "{left}");
+    }
+
+    /// What the uninstall says it leaves names the secrets file beside the credential store.
+    #[test]
+    fn what_is_left_names_the_credential_store_and_the_secrets_file() {
+        assert!(LEFT.contains("the system's credential store"), "{LEFT}");
+        assert!(LEFT.contains("Octoboard's secrets file"), "{LEFT}");
+        assert!(LEFT.contains("secrets.json"), "{LEFT}");
     }
 
     /// A cleared item says what of it is kept; nothing is left in effect.

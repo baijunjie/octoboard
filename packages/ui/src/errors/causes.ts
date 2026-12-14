@@ -78,6 +78,18 @@ export function sessionDidNotStopCause(raw: string | undefined): SessionDidNotSt
   return SESSION_DID_NOT_STOP_CAUSES.find((cause) => cause === raw);
 }
 
+const CONNECTOR_SECRET_FAILED_CAUSES = ["missing"] as const;
+
+/** The `cause` of a `connector_secret_failed`: that the secret is not kept anywhere (neither the credential store nor the
+ * secrets file holds it), to be set again. */
+export type ConnectorSecretFailedCause = (typeof CONNECTOR_SECRET_FAILED_CAUSES)[number];
+
+/** `raw` as a `connector_secret_failed` cause: none, and one this client does not know, are `undefined`, the credential
+ * store's own refusal to read, worded by the code's own key. */
+export function connectorSecretFailedCause(raw: string | undefined): ConnectorSecretFailedCause | undefined {
+  return CONNECTOR_SECRET_FAILED_CAUSES.find((cause) => cause === raw);
+}
+
 const PROJECT_TRASH_FAILED_CAUSES = ["unanswered", "unreadable"] as const;
 
 /** The `cause` of a `project_directory_trash_failed`: why a project's directory was not moved to the Trash. */

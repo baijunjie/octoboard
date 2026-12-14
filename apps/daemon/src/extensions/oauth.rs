@@ -6,9 +6,9 @@
 //! messages to the server with the token.
 //!
 //! What a sign-in holds ([`Grant`]: the tokens, the client and the token endpoint) is kept whole in
-//! one item of the system's credential store (`crate::extensions::secrets`), under a reference the
-//! store's `connector_sign_ins` row names. Every function here blocks on the network: a request
-//! runs it on a blocking thread.
+//! one item of the system's credential store or secrets file (`crate::extensions::secrets`), under
+//! a reference the store's `connector_sign_ins` row names. Every function here blocks on the
+//! network: a request runs it on a blocking thread.
 //!
 //! An endpoint is reached over `https`, or over `http` only at a loopback address, so that no
 //! token or code crosses the network in the clear.
@@ -35,8 +35,8 @@ const ANSWER_LIMIT: u64 = 256 * 1024;
 /// not arrive after it ran out.
 pub const REFRESH_MARGIN_MILLIS: i64 = 60_000;
 
-/// What a sign-in holds, kept whole in the credential store: the tokens, when the access token
-/// runs out, and what refreshing it takes.
+/// What a sign-in holds, kept whole in the credential store or secrets file: the tokens, when the
+/// access token runs out, and what refreshing it takes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Grant {
     pub access_token: String,

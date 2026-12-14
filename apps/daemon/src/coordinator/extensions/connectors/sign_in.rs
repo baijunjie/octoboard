@@ -6,9 +6,10 @@
 //! registered for the sign-in), then waits on a loopback address of the daemon's host for the
 //! browser to come back from the sign-in page whose address the request answers with, for up to
 //! [`SIGN_IN_WAIT`]. The code it comes back with is exchanged for the tokens, which are kept whole
-//! in one item of the system's credential store; the store records the item's reference and that
-//! the connector is signed in. The item is kept before the record that refers to it is written,
-//! and the one a record no longer refers to is removed after, as for the connector's secrets.
+//! in one item of the system's credential store or secrets file; the database records the item's
+//! reference and that the connector is signed in. The item is kept before the record that refers
+//! to it is written, and the one a record no longer refers to is removed after, as for the
+//! connector's secrets.
 //!
 //! The same requests sign in to a plugin's MCP server that Octoboard signs in to (`server` given;
 //! see `plugin_servers`): the sign-in is for the address the server's URL settles to as the user
@@ -459,7 +460,8 @@ fn prepare(state: &AppState, subject: &Subject) -> Result<Prepared> {
 /// The address the URL of the plugin `extension`'s server `server` settles to in `env`, with the
 /// values given to its variables: refused with `connector_invalid` (field `oauth`) where it names a
 /// variable nothing fills, or settles to an `http` address other than a loopback one, and with
-/// `connector_secret_failed` where a secret of a variable it names cannot be read.
+/// `connector_secret_failed` or `connector_secret_file_failed` where a secret of a variable it
+/// names cannot be read.
 pub(crate) fn settled_url(
     state: &AppState,
     extension: &str,
@@ -809,9 +811,10 @@ fn record_signed_in(
     })
 }
 
-/// Keeps `grant` under `reference` in the credential store, replacing what was kept there; `of`
-/// names the connector or the plugin's server (`connector <name>`, `plugin <name>`), which the
-/// store's manager shows.
+/// Keeps `grant` under `reference` in the credential store, or in the secrets file where the store
+/// does not take it; a reference is put once, and a new grant takes a new one. `of` names the
+/// connector or the plugin's server (`connector <name>`, `plugin <name>`), which the store's manager
+/// shows.
 pub(super) fn keep_grant(state: &AppState, of: &str, reference: &str, grant: &Grant) -> Result<()> {
     let label = format!("{} {of}: OAuth sign-in", crate::APP_NAME);
     let value = serde_json::to_string(grant)?;

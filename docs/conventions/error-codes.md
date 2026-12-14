@@ -76,7 +76,8 @@ messages". What code must do to meet it:
   a catalog sentence**; it is shown only as the alert's detail. Why: a sentence in the user's language with English
   inside reads as broken, and that text is not worded for users.
 - **A remedy that must hold whatever the operating system's text says gets an early return in `classifyError`** ahead
-  of the signature check, and the code is covered in `errorRecovery.test.ts` with a signature in its `detail`.
+  of the signature check, and the code is covered in `errorRecovery.test.ts` with a signature where the daemon puts
+  it (its `detail`, or the message where the code sends none).
 - **A code worded by a param uses `variantOf`**, with `daemon.<code>.<variant>` per variant; the code's own key is
   worded for any variant (what an unknown variant shows), never as a placeholder.
 - **A notice shown as an error alert sets `failureNotice: true`**; nothing else makes it one.

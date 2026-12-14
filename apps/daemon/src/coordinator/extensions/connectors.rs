@@ -2,11 +2,12 @@
 //! server, defined in Octoboard and recorded with no files and no versions. Turning it on and off,
 //! its rules and its deletion go through the library's package requests, as for any package.
 //!
-//! A secret value is kept in the system's credential store (`crate::extensions::secrets`) under a
-//! fresh reference, which the database records beside the server; the server itself says only
-//! whether the secret is set. A new item is kept before the record that refers to it is written,
-//! and an item no record refers to any more is removed after, so a failure in between can leave an
-//! item behind (logged) but never a record referring to an item that is not there.
+//! A secret value is kept in the system's credential store, or in Octoboard's secrets file where
+//! the store is missing or refuses it (`crate::extensions::secrets`), under a fresh reference,
+//! which the database records beside the server; the server itself says only whether the secret is
+//! set. A new item is kept before the record that refers to it is written, and an item no record
+//! refers to any more is removed after, so a failure in between can leave an item behind (logged)
+//! but never a record referring to an item that is not there.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -378,9 +379,9 @@ pub(super) fn plan_entries(
         .collect()
 }
 
-/// Keeps each value `planned` holds in the credential store, labelled with the connector's name
-/// and the entry's; where one is not kept, removes those kept before it and refuses with
-/// `connector_secret_failed`.
+/// Keeps each value `planned` holds in the credential store, or in the secrets file where the store
+/// does not take it, labelled with the connector's name and the entry's; where one is not kept,
+/// removes those kept before it and refuses with `connector_secret_file_failed`.
 fn keep_secrets(state: &AppState, connector: &str, planned: &Planned) -> Result<()> {
     keep_values(state, &format!("connector {connector}"), &planned.to_keep)
 }

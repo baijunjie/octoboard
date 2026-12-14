@@ -127,7 +127,8 @@ dynamic client registration, `client_secret` only ever `{kind: "secret"}` or, ke
 `update_connector` whose `server` leaves `oauth` out turns OAuth off, which signs Octoboard out. Each environment variable and
 header is a value: `{kind: "plain", text}` passed as written, `{kind: "env", text}` whose `${NAME}` and
 `${NAME:-default}` are filled in from the launch's environment, or `{kind: "secret"}`, a secret kept in the system's
-credential store.
+credential store, or in Octoboard's secrets file where the store does not keep it (see "Connectors" in
+`docs/product/skills-and-plugins.md`).
 
 **A secret's value never passes through a tool**: a value the agent could pass would already be in its conversation.
 A token is given as an `env` reference (`Bearer ${API_TOKEN}`), or the entry is left a secret that is not set, for the

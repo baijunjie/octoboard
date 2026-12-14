@@ -471,8 +471,9 @@ pub struct AppState {
     pub agent_query_homes: std::path::PathBuf,
     /// The extension library (`~/.octoboard/extensions`); see `crate::extensions`.
     pub extensions: crate::extensions::Library,
-    /// Where connectors' secret values are kept: the system's credential store, or a store in
-    /// memory in a test build.
+    /// Where connectors' secret values are kept: the system's credential store (a store in memory
+    /// in a test build), or the secrets file at the path given to [`Self::new`] where the system
+    /// has none or refuses to keep one.
     pub secrets: crate::extensions::secrets::Secrets,
     /// The connectors' OAuth sign-ins waiting for the browser, and the sessions their servers gave
     /// the launches forwarding to them (`crate::extensions::oauth::live`).
@@ -507,6 +508,7 @@ impl AppState {
         composer_dir: std::path::PathBuf,
         agent_query_homes: std::path::PathBuf,
         extensions_dir: std::path::PathBuf,
+        secrets_path: std::path::PathBuf,
         process_ledger: Arc<crate::processes::ledger::ProcessLedger>,
     ) -> Self {
         let (events, _) = broadcast::channel(1024);
@@ -585,7 +587,7 @@ impl AppState {
             composer: Default::default(),
             agent_query_homes,
             extensions: crate::extensions::Library::new(extensions_dir),
-            secrets: Default::default(),
+            secrets: crate::extensions::secrets::Secrets::with_file(secrets_path),
             connector_auth: Default::default(),
             server_overrides: Default::default(),
             connection_checks: Default::default(),

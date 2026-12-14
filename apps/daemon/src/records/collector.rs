@@ -1450,6 +1450,7 @@ mod tests {
             directory.join("composer"),
             directory.join("agent-query-homes"),
             directory.join("extensions"),
+            crate::paths::secrets_path_in(&directory),
             crate::processes::ledger::ProcessLedger::new(&directory),
         ));
         state.process_ledger.without_scanner();

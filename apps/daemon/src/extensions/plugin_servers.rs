@@ -238,9 +238,10 @@ pub fn fill(
     Some(out)
 }
 
-/// The values of the secrets that are set among `given`, read from the credential store: an `Err`
-/// (`connector_secret_failed`) where one is not set or cannot be read, since the server cannot be
-/// settled then.
+/// The values of the secrets that are set among `given`, read from the credential store or secrets
+/// file: an `Err` (`connector_secret_failed`, or `connector_secret_file_failed` where the file
+/// cannot be read) where one is not set or cannot be read, since the server cannot be settled
+/// then.
 pub fn read_secrets(
     store: &crate::store::Store,
     secrets: &super::secrets::Secrets,
@@ -268,9 +269,9 @@ pub fn read_secrets(
 
 /// The URL of the remote `definition` settled as a launch settles it, with the values given to
 /// `variables` and the environment `env`, without settling the rest of the server: only a secret
-/// given to a variable the URL names is read from the credential store. `Ok(None)` where the
-/// server is local or the URL names a variable nothing fills, and an `Err` where a secret it
-/// needs is not set or cannot be read: in either case the URL cannot be settled.
+/// given to a variable the URL names is read from the credential store or secrets file. `Ok(None)`
+/// where the server is local or the URL names a variable nothing fills, and an `Err` where a secret
+/// it needs is not set or cannot be read: in either case the URL cannot be settled.
 pub fn settle_url(
     store: &crate::store::Store,
     secrets: &super::secrets::Secrets,
@@ -416,7 +417,7 @@ pub fn settle(
     }
 }
 
-/// The values of a server's secrets, read from the credential store, by entry name.
+/// The values of a server's secrets, read from the credential store or secrets file, by entry name.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Secrets {
     pub variables: BTreeMap<String, String>,

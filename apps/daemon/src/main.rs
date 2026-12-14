@@ -303,6 +303,7 @@ async fn run_daemon(
         paths::composer_dir(),
         paths::agent_query_homes_dir(),
         paths::extensions_dir(),
+        paths::secrets_path(),
         processes::ledger::ProcessLedger::new(&paths::data_dir()),
     ));
     let _ = state_out.set(state.clone());
@@ -311,6 +312,11 @@ async fn run_daemon(
     let library = state.extensions.clone();
     if let Err(err) = tokio::task::spawn_blocking(move || library.clear_leftovers()).await {
         tracing::warn!("clearing the extension library's leftovers did not finish: {err}");
+    }
+    // The plain-text copies of the secrets file a crash mid-write left beside it.
+    {
+        let state = state.clone();
+        let _ = tokio::task::spawn_blocking(move || state.secrets.clear_leftovers()).await;
     }
     // Before anything starts or adopts a terminal, which may be asked its colours at once.
     let display_writer = state.restore_display_fallback();

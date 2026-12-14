@@ -21,7 +21,26 @@ it("words a taken name for a connector, and a refused removal of connector secre
   expect(daemonMessage("en", "extension_name_taken", { name: "atlas", kind: "connector" }, "x", records)).toBe(`A connector named ${isolate("atlas")} already exists. Choose another name.`);
   expect(daemonMessage("en", "extension_name_taken", { name: "atlas" }, "x", records)).toContain("A skill or plugin named");
   expect(daemonMessage("en", "connector_secret_failed", { removing: "true" }, "x", records)).toContain("could not remove the connector’s secrets");
-  expect(daemonMessage("en", "connector_secret_failed", {}, "x", records)).toContain("could not keep or read");
+  expect(daemonMessage("en", "connector_secret_failed", {}, "x", records)).toContain("could not read the connector’s secret");
+  expect(daemonMessage("en", "connector_secret_failed", { cause: "missing" }, "x", records)).toContain("no longer kept");
+  expect(daemonMessage("en", "connector_secret_file_failed", { path: "/home/u/.octoboard/secrets.json" }, "x", records)).toContain(`secrets file, ${isolate("/home/u/.octoboard/secrets.json")}.`);
+});
+
+it("words a refused removal from the secrets file apart from a failure to keep or read a secret there", () => {
+  const path = "/home/u/.octoboard/secrets.json";
+  const removing = daemonMessage("en", "connector_secret_file_failed", { path, removing: "true" }, "x", records);
+  expect(removing).toBe(`The app could not remove the connector’s secrets from its secrets file, ${isolate(path)}. Check that the file and its folder can be written to; if the file is damaged, delete it.`);
+  expect(removing).not.toMatch(/again/i);
+  const keeping = daemonMessage("en", "connector_secret_file_failed", { path }, "x", records);
+  expect(keeping).toContain("keep, read or remove a connector’s secret");
+  expect(keeping).toContain("set the connectors’ secrets again");
+});
+
+it("words a connector secret that is kept nowhere without the unlock remedy of an unreadable store", () => {
+  const missing = daemonMessage("en", "connector_secret_failed", { cause: "missing" }, "x", records);
+  expect(missing).toContain("Set it again");
+  expect(missing).not.toMatch(/unlock/i);
+  expect(daemonMessage("en", "connector_secret_failed", {}, "x", records)).toMatch(/unlock/i);
 });
 
 it("words a known code from the catalog, showing a record by its name and an unknown record by its id", () => {

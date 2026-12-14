@@ -3,8 +3,9 @@
 //! a server, and the marks a listing carries that follow the login shell's environment (see
 //! `crate::extensions::plugin_servers` for the pure parts).
 //!
-//! A secret is kept in the credential store as a connector's is (`connectors::keep_values`): a new
-//! item before the record that refers to it, an item nothing refers to any more removed after.
+//! A secret is kept in the credential store or secrets file as a connector's is
+//! (`connectors::keep_values`): a new item before the record that refers to it, an item nothing
+//! refers to any more removed after.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -33,10 +34,10 @@ pub(crate) fn definitions(dir: &Path) -> BTreeMap<String, ConnectorServer> {
 }
 
 /// What follows another version of the plugin `package` becoming current: the items of the
-/// credential store the store removed with what the version left no place for (`removed`, `None`
-/// where the package was not there) go from the store, a sign-in waiting for the browser of a
-/// server the version left no sign-in for ends, and the sign-ins of the servers whose address the
-/// version moved expire.
+/// credential store or secrets file the store removed with what the version left no place for
+/// (`removed`, `None` where the package was not there) go from the store, a sign-in waiting for the
+/// browser of a server the version left no sign-in for ends, and the sign-ins of the servers whose
+/// address the version moved expire.
 pub(crate) fn after_version_change(state: &AppState, package: &str, removed: Option<Vec<String>>) {
     settle_version_change(state, package, removed, super::last_captured_environment());
 }
@@ -339,7 +340,7 @@ enum Address {
     Same,
     Moved,
     /// One of them is not known (the URL cannot be settled now: a variable nothing fills, a secret
-    /// the credential store does not give), so the sign-in is judged by neither.
+    /// the credential store or secrets file does not give), so the sign-in is judged by neither.
     Unknown,
 }
 

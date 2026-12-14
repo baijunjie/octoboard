@@ -127,8 +127,9 @@ const ABOUT: &str =
 const CONNECTORS: &str = "A connector is a package holding one standalone MCP server, a local \
     command or a remote URL, defined in Octoboard: the sessions its rules match get it beside \
     their agent's own servers, and it wins over a plugin's or the account's own server of the \
-    same name. Its secrets are kept in the system's credential store and never shown: the library \
-    tells only whether each is set.";
+    same name. Its secrets are kept in the system's credential store, or in a private file of \
+    Octoboard's where the system has none or refuses, and never shown: the library tells only \
+    whether each is set.";
 
 /// What the guide says of connector secrets to a session that can change the library.
 const CONNECTOR_SECRETS: &str = "Never pass a token's value through a tool: give it as an \

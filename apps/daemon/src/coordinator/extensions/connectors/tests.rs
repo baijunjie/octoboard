@@ -777,19 +777,22 @@ async fn a_secret_is_kept_by_reference_replaced_cleared_and_removed_with_its_con
         .is_empty());
 }
 
-/// A credential store that does not keep a secret refuses the request and leaves the connector as
-/// it was, with no item behind; a blank secret is refused before the store is asked.
+/// A secret that neither the credential store nor the secrets file keeps refuses the request and
+/// leaves the connector as it was, with no item behind; a blank secret is refused before the store
+/// is asked. A store that refuses alone has the secret kept in the file instead.
 #[tokio::test]
 async fn a_secret_the_store_does_not_keep_changes_nothing() {
-    let (state, _dir) = app_state("connectors-secret-refused");
+    let (state, dir) = app_state("connectors-secret-refused");
+    std::fs::write(crate::paths::secrets_path_in(&dir), "not json").unwrap();
     state.secrets.memory().fail(true);
     let refused = create(&state, "acme", secret_server(vec![("TOKEN", secret("x"))]))
         .await
         .unwrap_err();
-    assert_eq!(code_of(&refused), error_code::CONNECTOR_SECRET_FAILED);
+    assert_eq!(code_of(&refused), error_code::CONNECTOR_SECRET_FILE_FAILED);
     assert!(list(&state).await.is_empty());
 
     state.secrets.memory().fail(false);
+    std::fs::remove_file(crate::paths::secrets_path_in(&dir)).unwrap();
     let created = create(
         &state,
         "acme",
@@ -798,6 +801,7 @@ async fn a_secret_the_store_does_not_keep_changes_nothing() {
     .await
     .unwrap();
     state.secrets.memory().fail(true);
+    std::fs::write(crate::paths::secrets_path_in(&dir), "not json").unwrap();
     let refused = handle(
         &state,
         None,
@@ -805,8 +809,9 @@ async fn a_secret_the_store_does_not_keep_changes_nothing() {
     )
     .await
     .unwrap_err();
-    assert_eq!(code_of(&refused), error_code::CONNECTOR_SECRET_FAILED);
+    assert_eq!(code_of(&refused), error_code::CONNECTOR_SECRET_FILE_FAILED);
     state.secrets.memory().fail(false);
+    std::fs::remove_file(crate::paths::secrets_path_in(&dir)).unwrap();
     assert_eq!(resolve(&state, &created.id, "TOKEN").unwrap(), "kept");
     assert_eq!(state.secrets.memory().items().len(), 1);
 

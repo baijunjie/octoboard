@@ -2504,7 +2504,7 @@
           "description": "The client id the server's operator issued, for a server that offers no dynamic client\nregistration; absent to register one at each sign-in."
         },
         "client_secret": {
-          "description": "The secret of that client, always a secret kept in the system's credential store; absent\nfor a client with none (a public client).",
+          "description": "The secret of that client, always a secret kept in the system's credential store or the\nsecrets file; absent for a client with none (a public client).",
           "$ref": "#/$defs/ConnectorValue"
         }
       },
@@ -2746,7 +2746,7 @@
             "kind",
             "set"
           ],
-          "description": "A secret kept in the system's credential store, never in the database and never on the\nwire: only whether one is `set`. One that is not set is a slot the user is still to fill."
+          "description": "A secret kept in the system's credential store or the secrets file, never in the database\nand never on the wire: only whether one is `set`. One that is not set is a slot the user is\nstill to fill."
         }
       ],
       "description": "The value of one environment variable or request header of a connector's server, as the daemon\nreports it. A later kind may be added; a client reads an unknown `kind` as a value it cannot\nshow."

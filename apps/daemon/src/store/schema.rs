@@ -128,11 +128,11 @@ macro_rules! step_5_to_6 {
 /// naming it as its base refuses to overwrite a later one.
 /// `connector_secrets` holds, for each environment variable (`field` `env`) or request header
 /// (`headers`) of a connector whose value is a secret that is set, the reference its value is kept
-/// under in the system's credential store (see `crate::extensions::secrets`), never the value, and
-/// the same for the client secret of a server that signs in with OAuth (`field` `oauth`, `name`
-/// `client_secret`); it goes with its package.
+/// under in the system's credential store or secrets file (see `crate::extensions::secrets`),
+/// never the value, and the same for the client secret of a server that signs in with OAuth
+/// (`field` `oauth`, `name` `client_secret`); it goes with its package.
 /// `connector_sign_ins` holds the OAuth sign-in of a connector Octoboard is signed in to: the
-/// reference its tokens are kept under in the credential store (see
+/// reference its tokens are kept under in the credential store or secrets file (see
 /// `crate::extensions::oauth`), whether it is `signed_in` or `expired` (its refresh failed or the
 /// server refused it, with the reason in `error`) and when it was signed in; no row is signed out.
 /// It goes with its package.
@@ -236,12 +236,12 @@ CREATE INDEX extension_versions_package_id ON extension_versions (package_id);
 /// and `headers`, JSON objects of `ConnectorValue` by name, a secret only as set or not), the
 /// OAuth settings Octoboard signs in with (`oauth`, the JSON of `ConnectorOAuth`; NULL where the
 /// agent signs in) and how many times it was changed (`revision`). `plugin_server_secrets` holds
-/// the reference each secret that is set is kept under in the system's credential store (`field`
-/// as for `connector_secrets`, with `variables` besides). `plugin_server_sign_ins` holds the
-/// OAuth sign-in of a server: the reference its tokens are kept under (NULL once they were
-/// removed), whether it is `signed_in` or `expired`, when it was signed in, why it expired (`error`,
-/// the words of the server or the daemon; or `address_changed_through`, what moved the address it
-/// was for), and a digest of the address it is for. All go with their package.
+/// the reference each secret that is set is kept under in the system's credential store or secrets
+/// file (`field` as for `connector_secrets`, with `variables` besides). `plugin_server_sign_ins`
+/// holds the OAuth sign-in of a server: the reference its tokens are kept under (NULL once they
+/// were removed), whether it is `signed_in` or `expired`, when it was signed in, why it expired
+/// (`error`, the words of the server or the daemon; or `address_changed_through`, what moved the
+/// address it was for), and a digest of the address it is for. All go with their package.
 macro_rules! plugin_server_tables {
     () => {
         "CREATE TABLE plugin_server_settings (

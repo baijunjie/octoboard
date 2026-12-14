@@ -182,6 +182,15 @@ function storeWriteRecovery(error: unknown): ErrorRecovery | undefined {
   return code === CODE.store_write_failed ? STORE_WRITE_CAUSE_RECOVERY[storeWriteCause(error.params.cause)] : undefined;
 }
 
+/** The remedy of a `connector_secret_file_failed`: the secrets file lives in the application's data folder, so what the
+ * operating-system signature of the failure names (a denied access, a full disk) is the application data's remedy, not
+ * the general one for a folder the person chose; any other failure (a damaged file) is worded by the sentence, which
+ * says what to do. Undefined for any other failure. */
+function secretFileRecovery(error: unknown): ErrorRecovery | undefined {
+  if (!(error instanceof CodedError) || error.code !== CODE.connector_secret_file_failed) return undefined;
+  return appDataRecovery(error) ?? "none";
+}
+
 export function classifyError(error: unknown, recovery?: ErrorRecovery): ErrorClassification {
   // The work has moved and the receiving session is running, so nothing is left to retry: the remedy of the failure it
   // carries, without a step that retries (for the original session where it is the one to unlock or wait for), ahead of
@@ -199,6 +208,8 @@ export function classifyError(error: unknown, recovery?: ErrorRecovery): ErrorCl
   // the explicit remedies of a call site (access, disk space) would word for a folder the person chose.
   const stored = storeWriteRecovery(error);
   if (stored) return { kind: "actionable", recovery: stored };
+  const secretFile = secretFileRecovery(error);
+  if (secretFile) return { kind: "actionable", recovery: secretFile };
   const explicit = recovery ?? (error instanceof ActionableError ? error.recovery : undefined);
   if (!explicit && error instanceof CodedError && error.code === CODE.message_not_sent && error.params.submit_retry === "once") {
     return { kind: "actionable", recovery: "submitRetry" };

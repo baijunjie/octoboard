@@ -1,9 +1,9 @@
 //! What a plugin's MCP servers were given (see `crate::extensions::plugin_servers`): values for the
 //! variables a server's definition names, for its environment variables and its request headers,
 //! whether Octoboard signs in to it, and that sign-in. Each is kept by package and server name, so
-//! that it survives the plugin's updates (`prune_for_version` takes out what a new version leaves no
-//! place for) and goes with the package. A secret's value is in the system's credential store; the
-//! rows hold the reference it is kept under.
+//! that it survives the plugin's updates (`prune_for_version` takes out what a new version leaves
+//! no place for) and goes with the package. A secret's value is in the system's credential store or
+//! secrets file; the rows hold the reference it is kept under.
 
 use std::collections::BTreeMap;
 
@@ -245,14 +245,14 @@ impl Store {
         Ok(earlier)
     }
 
-    /// The references of every item the plugin `id`'s servers have in the credential store: their
-    /// secrets' and their sign-ins' tokens'.
+    /// The references of every item the plugin `id`'s servers have in the credential store or
+    /// secrets file: their secrets' and their sign-ins' tokens'.
     pub fn plugin_credential_references(&self, id: &str) -> Result<Vec<String>> {
         references_of_package(&self.lock(), id)
     }
 
-    /// The plugins that have an item in the system's credential store, by name, each with the
-    /// references of all its items.
+    /// The plugins that have an item in the system's credential store or secrets file, by name,
+    /// each with the references of all its items.
     pub fn plugins_with_stored_secrets(&self) -> Result<Vec<ConnectorStoredSecrets>> {
         let conn = self.lock();
         let mut statement = conn.prepare(
@@ -280,9 +280,10 @@ impl Store {
             .collect()
     }
 
-    /// Records that the items named by `removed` are gone from the credential store: each of the
-    /// plugin `id`'s servers' secrets among them reads as not set from now on, and a sign-in whose
-    /// tokens are among them is signed out. Each server changed moves its revision on.
+    /// Records that the items named by `removed` are gone from the credential store or secrets
+    /// file: each of the plugin `id`'s servers' secrets among them reads as not set from now on,
+    /// and a sign-in whose tokens are among them is signed out. Each server changed moves its
+    /// revision on.
     pub fn forget_plugin_secrets(&self, id: &str, removed: &[String]) -> Result<()> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;

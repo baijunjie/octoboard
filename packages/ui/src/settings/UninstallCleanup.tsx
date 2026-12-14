@@ -591,7 +591,8 @@ function leftOf(t: Translate, { outcome }: ShellSystemChangeResult, macos: boole
     case "account_sharing_left":
       return failureLeft(outcome.failure);
     case "connector_secrets_left":
-      // The store refused a removal here, which `connector_secret_failed` words apart from keeping or reading a secret.
+      // The credential store or the secrets file refused a removal here, which `connector_secret_failed` and
+      // `connector_secret_file_failed` word apart (`removing`) from keeping or reading a secret.
       return failureLeft({ ...outcome.failure, params: { ...outcome.failure.params, removing: "true" } });
   }
 }

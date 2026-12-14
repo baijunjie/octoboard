@@ -57,8 +57,8 @@ launch gives.
 ## Deleting a skill or plugin
 
 Deleting a package removes it whole: its record, its rules and every stored version, at once, the versions running
-sessions were given included; for a connector, its record, its rules, and its secrets and OAuth sign-in in the system's
-credential store; for a plugin, also what its MCP servers were given, their values, secrets and sign-ins (see
+sessions were given included; for a connector, its record, its rules, and its secrets and OAuth sign-in, wherever they
+are kept (see "Connectors" below); for a plugin, also what its MCP servers were given, their values, secrets and sign-ins (see
 "Configuring a plugin's MCP server" below). Sessions launched afterwards are no longer given it. A built-in package
 cannot be deleted; turning it off stops it reaching sessions instead (see "Turning skills and plugins on and off"
 below).
@@ -241,12 +241,15 @@ server in the MCP configuration the launch injects, whatever its agent.
   configuration. Where the agent would read a `${` in the value as a variable of its own and cannot be told otherwise —
   Claude Code and Codex in any value, Grok Build in the command, an argument or the URL — the connector is left out of
   that agent's launches with a warning in the daemon's log.
-- **A secret** is kept in the system's credential store, never in `octoboard.db` (see "In the system's credential store,
-  the daemon's own items" in `docs/product/files-octoboard-owns.md`); the protocol, the console session's tools and a
-  configuration export say only whether it is set, never its value. A launch reads it when it gives the connector. A
-  connector with a secret that is not set, or that the store cannot give (a locked keychain, say), is left out of the
-  launch with a warning in the daemon's log, and a plugin server of its name, if any, takes its place. Replacing or
-  clearing a secret, removing its entry, or deleting the connector removes its item from the store.
+- **A secret** is kept in the system's credential store, or, where the host has none or the store does not keep it, in
+  plain text in Octoboard's secrets file, readable by the user alone; never in `octoboard.db` (see "In the system's
+  credential store, the daemon's own items" and "In the secrets file, the daemon's items the store does not keep" in
+  `docs/product/files-octoboard-owns.md`, which also give the errors met when it cannot be kept, read or removed); the
+  protocol, the console session's tools and a configuration export say only whether it is set, never its value. A
+  launch reads it when it gives the connector. A connector with a secret that is not set, or that cannot be read (a
+  locked keychain, a damaged secrets file, say), is left out of the launch with a warning in the daemon's log, and a
+  plugin server of its name, if any, takes its place. Replacing or clearing a secret, removing its entry, or deleting
+  the connector removes its item from wherever it is kept.
 - **Values that may be secrets stay off the agent's command line**: where the agent's configuration is an argument
   (Claude Code) or a file Octoboard writes for it (Grok Build), each environment and header value is carried in a
   variable of the agent's process and the configuration refers to it. The values given to a plugin's server are
@@ -267,8 +270,8 @@ itself, once for the whole application, rather than each agent account signing i
 every session the connector is given to, whatever its agent and account, and whatever the agent's own OAuth support.
 
 - **Settings.** The connector's editor has the OAuth switch, and for a server that offers no dynamic client registration
-  a client id the server's operator issued and its optional client secret, kept in the system's credential store as the
-  connector's other secrets are; a client secret needs a client id. A server over SSE, or at an `http` address other
+  a client id the server's operator issued and its optional client secret, kept as the connector's other
+  secrets are; a client secret needs a client id. A server over SSE, or at an `http` address other
   than a loopback one, cannot sign in with OAuth. The connector's row shows whether Octoboard is signed in, signed out or its sign-in expired, with
   **Sign in** and **Sign out**.
 - **Signing in.** Octoboard finds the server's authorization server, as the MCP specification's authorization section
@@ -280,7 +283,7 @@ every session the connector is given to, whatever its agent and account, and wha
   finished within ten minutes ends; the user can cancel it before that, and starting another replaces it, the replaced
   one ending as cancelled. Each sign-in is a run with a number of its own, by which its end is told apart from an
   earlier run's; while one waits, the library's listing says so (`waiting_run`), so every window shows it.
-- **The token** is kept in the system's credential store, never in `octoboard.db`, and refreshed by Octoboard as it runs
+- **The token** is kept as a connector's secret is (see "Connectors" above), never in `octoboard.db`, and refreshed by Octoboard as it runs
   out. Signing out, deleting the connector, or changing its server's URL or client id, or turning OAuth off, removes it;
   changing its URL or client id, or turning OAuth off, also ends a sign-in that is waiting.
 - **What a session is given.** In place of the server, the session is given Octoboard's bridge under the connector's
@@ -327,15 +330,15 @@ header the plugin leaves to the environment without declaring it.
   of that name, whole, and adds the variable or header where the plugin declares none; header names are matched
   without regard to case. A reference given here is expanded as the plugin's own are: from the values given to the
   server's variables, then from the environment. An entry given nothing stays the plugin's own.
-- **A secret**, a variable's or an entry's, is kept in the system's credential store as a connector's is, never shown
-  again, and removed from the store when it is replaced or cleared, when its value is taken back, and with its plugin.
+- **A secret**, a variable's or an entry's, is kept as a connector's is (see "Connectors" above), never shown
+  again, and removed from where it is kept when it is replaced or cleared, when its value is taken back, and with its plugin.
   A variable's secret is as hidden at a launch as the place the plugin names it in: in the value of an environment
   variable or a header it is carried as a connector's values are (see "Connectors" above); in the command, an argument
   or the URL it is written wherever the launch writes those, which is the server's own command line for a command or
   an argument, and for some agents their own as well. Settings says so on such a variable.
 - **Left out of a launch**, with a warning in the daemon's log: a server that, with all of this in place, still names
   a variable that was given no value, is not in the environment and has no default, and one given a secret that is not
-  set or that the store cannot give. Settings marks both on the server's row.
+  set or that cannot be read. Settings marks both on the server's row.
 - **The marks follow the environment.** What the environment holds is judged by Octoboard's last capture of the login
   shell's environment (see "The launch environment" in `docs/product/launching-agents.md`): taken at the daemon's
   start and at launches, and, in the background, whenever the library is listed (Settings opening the section, or a
@@ -354,7 +357,7 @@ header the plugin leaves to the environment without declaring it.
   for a remote server over Streamable HTTP whose address is `https`, or `http` at a loopback address, as a
   connector's has to be. Turned on, the server is signed in to as a connector that signs in with OAuth is (see
   "Connectors that sign in with OAuth" above): once for the whole application, with an optional client id and client
-  secret, the token in the system's credential store, and every session given Octoboard's bridge under the server's
+  secret, the token kept as a connector's is, and every session given Octoboard's bridge under the server's
   name in place of the server, in a plugin's copy too. The sign-in belongs to the plugin and the server's name;
   turning it off, or changing the client id, removes it.
 - **A sign-in is for one address**: the server's URL as it stands when the user signs in, its variables filled in from

@@ -366,8 +366,8 @@ what the daemon's features have in effect outside Octoboard's own directories, w
 never over a client connection (see `docs/product/clean-up-before-uninstalling.md`). Today each such item is an account
 that shares its agent's default configuration or whose last change of sharing is incomplete, named by its agent's
 product name, the account's name and the account's directory, or a connector of the extension library that keeps items
-in the system's credential store (its secrets, OAuth client secret or sign-in), named by the connector's name and how
-many items it keeps; an item of a kind this `octoboardd` does not know, as a
+in the system's credential store or Octoboard's secrets file (its secrets, OAuth client secret or sign-in), named by
+the connector's name and how many items it keeps; an item of a kind this `octoboardd` does not know, as a
 newer running daemon may list, is named by its kind. `--dry-run` cannot be given with `--yes`.
 
 It is refused, removing nothing and exiting with status 1, for a build the install script does not install (one that
@@ -440,8 +440,10 @@ cannot be done:
    starting no daemon and stopping none for it (a daemon that runs is stopped once, in step 7), with a warning on the error output that what
    is in effect was left in place: the links in each such account's directory that lead into its agent's default
    account's directory, and beside them the backups of the account's own configuration that sharing set aside
-   (`<entry>.bak-<stamp>`, see `docs/product/sharing-the-default-configuration.md`), which nothing clears once
-   `octoboardd` is removed and which can be deleted by hand.
+   (`<entry>.bak-<stamp>`, see `docs/product/sharing-the-default-configuration.md`), and the items of the connectors'
+   secrets and OAuth sign-ins in the system's credential store (service `dev.octoboard.connector-secret`) or in
+   Octoboard's secrets file (`secrets.json` in its data directory), which nothing clears once `octoboardd` is removed
+   and which can be deleted by hand.
 7. **The stop**: a daemon that runs — the clean-up run, after a clean-up; with nothing cleared, the ordinary daemon —
    is stopped as `octoboardd stop` stops it, with the same check and refusal where stopping would interrupt work (see
    `stop` above). The clean-up run starts no session and relaunches none (not the ones a sharing change ends either),
@@ -472,7 +474,9 @@ cannot be done:
      cannot be removed stops it there, saying so, with status 1; one that is already gone, as another `uninstall` run
      at the same time leaves it, counts as removed.
 9. **`~/.octoboard`**, the daemon's own data (consoles, session records, settings and logs), is left as it is, and named
-   with `rm -rf ~/.octoboard` as the way to remove it too.
+   with `rm -rf ~/.octoboard` as the way to remove it too. Where `secrets.json` is in it, that file is named next, as
+   holding connector secrets in plain text, readable by the user alone (see "In the secrets file, the daemon's items
+   the store does not keep" in `docs/product/files-octoboard-owns.md`).
 
 | Status | Meaning |
 |---|---|
@@ -538,8 +542,9 @@ one of another schema version is said to be unreadable that way. Nothing is clea
   refused for an account whose sessions work, in the daemon's own words, and one refusal does not stop the others (see
   "When a change is carried out" in `docs/product/sharing-the-default-configuration.md`). It prints one line per item,
   `cleared: <agent> account "<name>" no longer shares the default configuration (<dir>)`, followed, where conversation
-  history stays, by `kept: its conversation history stays in <dir> (<entries>)`, or `not cleared: …: <the daemon's
-  reason>`; a feature of the daemon's that could not tell what it has is said as not known, some of it possibly
+  history stays, by `kept: its conversation history stays in <dir> (<entries>)`; for a connector, `cleared: connector
+  "<name>" no longer keeps items in the system's credential store or Octoboard's secrets file`; or `not cleared: …:
+  <the daemon's reason>`; a feature of the daemon's that could not tell what it has is said as not known, some of it possibly
   cleared. Then comes a count line, how many were cleared and that nothing is left in effect, or how many are still in
   effect; and, with everything cleared, that the conversation history sharing moved into a default account's directory
   stays there.
@@ -558,9 +563,8 @@ one of another schema version is said to be unreadable that way. Nothing is clea
   not come to its end (it took longer than `stop` waits), the command says that the daemon did not stop as asked,
   and to look with `octoboardd status` before running `octoboardd uninstall` again. It says how to go on: finish or end the work that holds
   what is left (an account stops sharing only while none of its sessions is running) and run `octoboardd uninstall`
-  again, or run `octoboardd uninstall --keep-changes` to uninstall and leave it in place: the links in each such
-  account's directory that lead into its agent's default account's directory, and beside them the backups of the
-  account's own configuration that sharing set aside, which nothing clears afterwards but deleting them by hand.
+  again, or run `octoboardd uninstall --keep-changes` to uninstall and leave it in place: what step 6 lists as
+  `--keep-changes` leaving, which nothing clears afterwards but deleting it by hand.
 - **The daemon stopped for the clean-up is started again** wherever the uninstall does not go on after step 6's stop
   (the clean-up left something, did not finish or could not start, or the clean-up run's stop in step 7 was refused),
   the way it ran: through the unit with `systemctl --user start octoboardd.service` where the unit was active when it

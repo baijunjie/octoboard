@@ -73,6 +73,17 @@ pub fn db_path() -> PathBuf {
     data_dir().join("octoboard.db")
 }
 
+/// The file connector secrets are kept in where the system has no credential store, or refuses
+/// to keep them; see `crate::extensions::secrets::file`.
+pub fn secrets_path() -> PathBuf {
+    secrets_path_in(&data_dir())
+}
+
+/// The secrets file of the daemon whose data directory is `data`.
+pub fn secrets_path_in(data: &Path) -> PathBuf {
+    data.join("secrets.json")
+}
+
 /// Parent of the consoles' working directories, one per console.
 pub fn consoles_dir() -> PathBuf {
     data_dir().join("consoles")

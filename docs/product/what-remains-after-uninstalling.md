@@ -17,7 +17,8 @@ runs. The clean-up before uninstalling undoes all of the features' modifications
 below).
 
 A statement followed by a mark such as `(not verified on Windows: …)` describes behaviour that depends on a platform it
-has not yet been checked on: a Windows machine, a Linux user session with systemd, or an installed macOS application.
+has not yet been checked on: a Windows machine, a Linux user session with systemd, a Linux host without a desktop
+session, or an installed macOS application.
 The statement says what the code does; the mark says it has not yet been seen to happen there, and, where only part of
 it has not, which part.
 
@@ -94,8 +95,9 @@ Nothing runs when it is deleted, so nothing else is removed. Quit Octoboard firs
 ### What stays in Octoboard's own directories
 
 - **`~/.octoboard`**, the daemon's data directory: consoles, session records, settings, logs and everything else
-  `docs/product/files-octoboard-owns.md` lists. To remove it: `rm -rf ~/.octoboard`. A later installation takes it up
-  again as it is, so removing it loses every console, session record and setting.
+  `docs/product/files-octoboard-owns.md` lists, among them `secrets.json` where connector secrets were kept there in
+  plain text (see "The secrets of the daemon's connectors" below). To remove it: `rm -rf ~/.octoboard`. A later
+  installation takes it up again as it is, so removing it loses every console, session record and setting.
 - **`~/Library/Application Support/dev.octoboard.desktop`**, the application's config directory and, on macOS, its
   local data directory too: `window-state.json`, `daemon-window-state.json`, `remote-daemons.json`,
   `remote-windows.json`, `settings.json` and `remote-files/`, the copies of remote files opened on this computer with
@@ -136,13 +138,16 @@ Nothing runs when it is deleted, so nothing else is removed. Quit Octoboard firs
 - **The secrets of the daemon's connectors**, in the login keychain: one generic password per connector environment
   variable or request header whose value is a secret that is set, per OAuth client secret, and per connector signed in
   to with OAuth (its tokens), whose service is `dev.octoboard.connector-secret`
-  and whose account is a random reference (see "In the system's credential store" in
-  `docs/product/files-octoboard-owns.md`). Deleting a connector, or replacing or clearing its secret, removes its
-  item, and so does the clean-up before uninstalling, which removes every item the database refers to (a locked
-  keychain can make it leave some, which the result names). What stays is an item nothing refers to (left by a refused
-  removal earlier), or every item where the clean-up was not run. Nothing reads them once the application is gone. To
-  remove them, delete the items of that service in Keychain Access, or run `security delete-generic-password -s
-  dev.octoboard.connector-secret` until it finds none.
+  and whose account is a random reference (see "In the system's credential store, the daemon's own items" in
+  `docs/product/files-octoboard-owns.md`); and, for each the keychain did not keep (locked, its prompt dismissed), an
+  entry in plain text in `~/.octoboard/secrets.json`, readable by the user alone (see "In the secrets file, the
+  daemon's items the store does not keep" there). Deleting a connector, or replacing or clearing its secret, removes
+  its item, and so does the clean-up before uninstalling, which removes every item the database refers to, from either
+  place (a locked keychain or a secrets file that cannot be written can make it leave some, which the result names).
+  What stays is an item nothing refers to (left by a refused removal earlier), or every item where the clean-up was not
+  run. Nothing reads them once the application is gone. To remove them, delete the items of that service in Keychain
+  Access, or run `security delete-generic-password -s dev.octoboard.connector-secret` until it finds none, and delete
+  `~/.octoboard/secrets.json` (or the whole directory, as above).
 - **What macOS keeps under the application's identifier**, `dev.octoboard.desktop`, as for any application: the web
   view's data and caches in `~/Library/WebKit/dev.octoboard.desktop` and `~/Library/Caches/dev.octoboard.desktop`;
   where macOS created them, `~/Library/HTTPStorages/dev.octoboard.desktop`,
@@ -246,10 +251,12 @@ data" box is ticked; otherwise both stay. Where one stays, delete the folder.
   Manager.
 - **The secrets of the daemon's connectors**, as on macOS, in the Credential Manager: one generic credential named
   `dev.octoboard.connector-secret:<reference>` per connector secret that is set, OAuth client secret and OAuth
-  sign-in. The clean-up before uninstalling removes every one the
+  sign-in; and, for each the Credential Manager did not keep, an entry in plain text in
+  `%USERPROFILE%\.octoboard\secrets.json`. The clean-up before uninstalling removes every one the
   database refers to; what stays is an item nothing refers to, or all of them where it was not run. Nothing reads them
   once the application is gone. To remove them, delete them under Windows Credentials in the Credential Manager, or list them
-  with `cmdkey /list:dev.octoboard.connector-secret:*` and delete each with `cmdkey /delete:<name>`.
+  with `cmdkey /list:dev.octoboard.connector-secret:*` and delete each with `cmdkey /delete:<name>`, and delete
+  `secrets.json` (or the whole data directory).
 - **The web view's data and caches**, which WebView2 keeps in `%LOCALAPPDATA%\dev.octoboard.desktop`, the
   application's local data directory, its `EBWebView` folder among them. They have no effect without the application.
   They go with that directory when "Delete the application data" is ticked; where it stays, delete it.
@@ -288,7 +295,8 @@ nothing first. Where it goes through, it removes:
 ### What stays in Octoboard's own directories
 
 - **`~/.octoboard`**, the daemon's data directory, which the uninstall names, with `rm -rf ~/.octoboard` as the way to
-  remove it. Where lingering was left on because another service of the user's is enabled, or could not be turned
+  remove it. Where `secrets.json` is in it, the uninstall names that file too, as holding connector secrets in plain
+  text, readable by the user alone (see "The secrets of the daemon's connectors" below). Where lingering was left on because another service of the user's is enabled, or could not be turned
   off, `install.lingering` stays in it, and the uninstall prints `loginctl disable-linger <user>` as the way to turn
   lingering off.
 
@@ -310,13 +318,19 @@ nothing first. Where it goes through, it removes:
   have no effect; empty ones can be deleted with `rmdir`.
 - **The daemon's lines in the user's journal**, which `journalctl --user -u octoboardd` shows. journald keeps them under
   its own retention; they have no effect and age out, or `journalctl --user --vacuum-time=<age>` removes older entries.
-- **The secrets of the daemon's connectors**, where the server has a Secret Service (GNOME Keyring or KWallet; a
-  server without one keeps none, and setting a connector's secret is refused there and a sign-in to one fails): one item per
-  connector secret that is set, OAuth client secret and OAuth sign-in, in the default collection, with the attributes `service` `dev.octoboard.connector-secret` and
-  `username` a random reference. `octoboardd uninstall` removes every one the daemon's database refers to, as its
-  clean-up; `--keep-changes` leaves them, and so does an item nothing refers to. Nothing reads them once the daemon is
-  gone. To remove them:
-  `secret-tool clear service dev.octoboard.connector-secret`.
+- **The secrets of the daemon's connectors**: one item per connector secret that is set, OAuth client secret and OAuth
+  sign-in. Where the server has a Secret Service with a default collection (GNOME Keyring or KWallet in a desktop
+  session) and it keeps the item, it is there, in the default collection, with the attributes `service`
+  `dev.octoboard.connector-secret` and `username` a random reference; otherwise, as on a server without a desktop
+  session, it is an entry in plain text in `~/.octoboard/secrets.json`, readable by the user alone (see "In the secrets
+  file, the daemon's items the store does not keep" in `docs/product/files-octoboard-owns.md`) (not verified on a Linux
+  host without a desktop session: that such a host, with no Secret Service installed, or with GNOME Keyring started
+  without a desktop session's login keyring, counts as having no credential store, and what KWallet's Secret Service
+  answers, have not yet been seen there). `octoboardd uninstall`
+  removes every one the daemon's database refers to, from either place, as its clean-up, the file going once it holds
+  nothing; `--keep-changes` leaves them, and so does an item nothing refers to. Nothing reads them once the daemon is
+  gone. To remove them: `secret-tool clear service dev.octoboard.connector-secret`, and `rm ~/.octoboard/secrets.json`
+  (or the whole data directory, as above).
 - **This server's authorized keys**: a desktop application that connected to it may have added one line, marked
   `Octoboard on <that computer's name>`, to `~/.ssh/authorized_keys`. That application takes it back when its key is
   turned off, the saved daemon removed or its own clean-up before uninstalling run; otherwise delete the line. It is

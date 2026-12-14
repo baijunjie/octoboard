@@ -81,7 +81,7 @@ pub struct PluginServerLaunch {
     pub definition: ConnectorServer,
     /// The values given, a secret only as set or not.
     pub values: pure::Values,
-    /// The values of the secrets that are set, read from the credential store.
+    /// The values of the secrets that are set, read from the credential store or secrets file.
     pub secrets: pure::Secrets,
     /// Whether Octoboard signs in to the server, which a launch is given as Octoboard's bridge.
     pub oauth: bool,
@@ -175,7 +175,7 @@ pub struct LaunchExtensions {
     /// The connectors, by name (unique among connectors), as their records hold them, winning over
     /// a plugin's server of the same name.
     pub connectors: BTreeMap<String, ConnectorServer>,
-    /// The values of the connectors' secrets, read from the credential store.
+    /// The values of the connectors' secrets, read from the credential store or secrets file.
     pub connector_secrets: ConnectorSecrets,
     /// The package id of each of `connectors`, by name: what a connector forwarded by Octoboard
     /// (one that signs in with OAuth) is reached by, so that a rename does not break it.
@@ -314,10 +314,10 @@ impl LaunchExtensions {
         gathered
     }
 
-    /// Reads the secrets of the connectors gathered from `resolved` out of the credential store, for
-    /// the launch to put in their places. A connector one of whose secrets is not set or cannot be
-    /// read is left out of the launch, with a warning, leaving its name to a plugin's server.
-    /// Blocks on the credential store.
+    /// Reads the secrets of the connectors gathered from `resolved` out of the credential store or
+    /// secrets file, for the launch to put in their places. A connector one of whose secrets is not
+    /// set or cannot be read is left out of the launch, with a warning, leaving its name to a
+    /// plugin's server. Blocks on the credential store or secrets file.
     pub fn resolve_connector_secrets(
         &mut self,
         resolved: &[ResolvedExtension],
@@ -358,10 +358,10 @@ impl LaunchExtensions {
     /// Reads the secrets given to the plugin servers gathered from `resolved` out of the credential
     /// store. A server one of whose secrets is not set or cannot be read is left out of the launch,
     /// with a warning (an agent that loads the plugin whole is given it without that server).
-    /// Blocks on the credential store.
+    /// Blocks on the credential store or secrets file.
     pub fn resolve_plugin_secrets(&mut self, store: &Store, secrets: &Secrets) {
         // A server a plugin gives a launch whole is also one the launch settles for itself, and
-        // its secrets are read from the credential store once.
+        // its secrets are read from the credential store or secrets file once.
         let mut cache: HashMap<(String, String), Option<pure::Secrets>> = HashMap::new();
         let mut read_once = |configured: &PluginServerLaunch, name: &str| {
             cache

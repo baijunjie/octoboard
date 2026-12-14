@@ -53,6 +53,17 @@ pub fn read(service: &str, account: &str) -> Result<Option<String>, SecretStoreE
     host::read(service, account)
 }
 
+/// Whether the host has a credential store to keep items in at all. Always on macOS and Windows;
+/// on Linux, whether the session bus has a Secret Service with a default collection, which a
+/// server without a desktop session usually lacks. A store that is there but locked is there: its
+/// calls say what went wrong. One that does not answer the probe in time counts as missing, which
+/// is no worse than a store whose calls fail: the secrets are then kept in the secrets file.
+// A test build keeps connector secrets in memory (`extensions::secrets`), so nothing calls it there.
+#[cfg_attr(test, allow(dead_code))]
+pub fn available() -> bool {
+    host::available()
+}
+
 /// Removes the item of `service` and `account`; no such item is no error.
 pub fn remove(service: &str, account: &str) -> Result<(), SecretStoreError> {
     check_name(service)?;
@@ -98,5 +109,11 @@ mod tests {
     fn only_text_is_read_back_as_a_secret() {
         assert_eq!(text_of(b"token".to_vec()), Ok("token".to_string()));
         assert!(text_of(vec![0xff, 0xfe]).is_err());
+    }
+
+    #[cfg(any(target_os = "macos", windows))]
+    #[test]
+    fn the_store_is_always_there_on_macos_and_windows() {
+        assert!(available());
     }
 }

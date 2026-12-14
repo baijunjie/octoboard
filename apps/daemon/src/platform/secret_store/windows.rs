@@ -32,6 +32,10 @@ fn failed(what: &str) -> SecretStoreError {
     ))
 }
 
+pub(super) fn available() -> bool {
+    true
+}
+
 pub(super) fn store(
     service: &str,
     account: &str,

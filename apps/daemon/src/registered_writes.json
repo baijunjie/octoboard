@@ -54,6 +54,7 @@
     { "path": "instance_lock.rs", "kind": "own", "writes": "`~/.octoboard` itself and `daemon.lock` in it." },
     { "path": "key_file.rs", "kind": "own", "writes": "A session's key file in its scratch directory." },
     { "path": "log_file.rs", "kind": "own", "writes": "`~/.octoboard/logs/` and the rotation of its files." },
+    { "path": "extensions/secrets/file.rs", "kind": "own", "writes": "`~/.octoboard/secrets.json`: connector secrets in plain text, owner-only, where the credential store is missing or refuses; removed once empty." },
     { "path": "owner_key.rs", "kind": "own", "writes": "`~/.octoboard/owner.key`." },
     { "path": "owner_record.rs", "kind": "own", "writes": "`daemon.owner`, `daemon.key` and `daemon.handover` in `~/.octoboard`." },
     { "path": "store/mod.rs", "kind": "own", "writes": "`~/.octoboard/octoboard.db`, its backups and the copies moved aside." },

@@ -1314,14 +1314,15 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional))]
         base_revision: Option<i64>,
     },
-    /// Creates a connector in the extension library: the MCP server `server`, named `name` (1 to
-    /// 64 letters, digits, `-` and `_`, never `octoboard`), with the default rule an imported
-    /// package is given. A secret value of `server` is kept in the system's credential store, the
-    /// connector holding only a reference to it. Refused with `connector_invalid` for a name or a
-    /// field of `server` that breaks the rules, `connector_secret_failed` where the credential store
-    /// does not keep a secret, and `extension_name_taken` while a connector of the same name,
-    /// compared without regard to case, is in the library. Answered with `connector_created`; every client
-    /// hears of the library from `extension_list` first.
+    /// Creates a connector in the extension library: the MCP server `server`, named `name` (1 to 64
+    /// letters, digits, `-` and `_`, never `octoboard`), with the default rule an imported package
+    /// is given. A secret value of `server` is kept in the system's credential store, or in
+    /// Octoboard's secrets file where there is none or it refuses the secret, the connector holding
+    /// only a reference to it. Refused with `connector_invalid` for a name or a field of `server`
+    /// that breaks the rules, `connector_secret_file_failed` where the secrets file cannot keep a
+    /// secret the store did not take, and `extension_name_taken` while a connector of the same
+    /// name, compared without regard to case, is in the library. Answered with `connector_created`;
+    /// every client hears of the library from `extension_list` first.
     CreateConnector {
         name: String,
         /// A description of what the server offers; absent or blank for none.
@@ -1347,7 +1348,7 @@ pub enum RequestBody {
         description: Option<Option<String>>,
         /// The server that replaces the connector's whole. A secret it sends with `set: true` and no
         /// value keeps the one the same entry has; a secret it drops, replaces or clears is removed
-        /// from the credential store.
+        /// from the credential store or the secrets file.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         server: Option<ConnectorServerInput>,
@@ -1359,17 +1360,17 @@ pub enum RequestBody {
     },
     /// Configures the MCP server `server` of the plugin `extension`: the values given to its
     /// variables, environment variables or request headers, and whether Octoboard signs in to it;
-    /// nothing of its definition, which is the plugin's, is changed. Each of `variables`, `env`
-    /// (a local server) and `headers` (a remote one) replaces the values given whole: absent leaves
+    /// nothing of its definition, which is the plugin's, is changed. Each of `variables`, `env` (a
+    /// local server) and `headers` (a remote one) replaces the values given whole: absent leaves
     /// them alone, and `null` or an empty map takes every one back. `oauth`: absent leaves it
-    /// alone, `null` leaves signing in to the agent, an object has Octoboard sign in to the
-    /// server. With `base_revision` (the `revision` of the server's `plugin_servers` entry as the
-    /// client read it), refused with `plugin_server_changed` unless the server is still at that
-    /// revision. Reaches new and restarted sessions only. Answered with `ack`; refused with
+    /// alone, `null` leaves signing in to the agent, an object has Octoboard sign in to the server.
+    /// With `base_revision` (the `revision` of the server's `plugin_servers` entry as the client
+    /// read it), refused with `plugin_server_changed` unless the server is still at that revision.
+    /// Reaches new and restarted sessions only. Answered with `ack`; refused with
     /// `unknown_extension` for a package that is no plugin or a server its current version does not
     /// declare, `connector_invalid` for values or a sign-in the server cannot be given, and
-    /// `connector_secret_failed` where the credential store does not keep a secret. Every client
-    /// hears of the library from `extension_list` first.
+    /// `connector_secret_file_failed` where the secrets file cannot keep a secret the credential
+    /// store did not take. Every client hears of the library from `extension_list` first.
     UpdatePluginServer {
         extension: String,
         server: String,
@@ -1416,15 +1417,17 @@ pub enum RequestBody {
     /// as the connector's `connector_sign_in` in `extension_list`. A sign-in already waiting for
     /// the connector is cancelled. Refused with `unknown_extension` for a package that is no
     /// connector, `connector_invalid` (field `oauth`) for one that does not sign in with OAuth,
-    /// and `connector_sign_in_failed` where the server's authorization server cannot be found or
-    /// gives no client.
+    /// `connector_secret_failed` or `connector_secret_file_failed` where its client secret cannot
+    /// be read, and `connector_sign_in_failed` where the server's authorization server cannot be
+    /// found or gives no client.
     ///
     /// With `server`, the sign-in is to that MCP server of the plugin `extension`, which Octoboard
     /// signs in to, for the address its URL settles to as the request is made; refused with
     /// `unknown_extension` for a package that is no plugin declaring `server`, and with
     /// `connector_invalid` (field `oauth`) for a server Octoboard does not sign in to, one whose
     /// URL names a variable nothing fills, and one whose URL settles to an `http` address other
-    /// than a loopback one.
+    /// than a loopback one, and with `connector_secret_failed` or `connector_secret_file_failed`
+    /// where a secret its URL names cannot be read.
     SignInConnector {
         extension: String,
         #[serde(default)]
@@ -1461,9 +1464,9 @@ pub enum RequestBody {
         address: String,
     },
     /// Signs Octoboard out of the server of the connector `extension`: its tokens are removed from
-    /// the system's credential store, and the sessions' requests to it fail, saying to sign in, from
-    /// then on. Signing out of a connector not signed in succeeds. Answered with `ack`; refused as
-    /// `sign_in_connector` is for a package that is no OAuth connector.
+    /// the system's credential store or the secrets file, and the sessions' requests to it fail,
+    /// saying to sign in, from then on. Signing out of a connector not signed in succeeds. Answered
+    /// with `ack`; refused as `sign_in_connector` is for a package that is no OAuth connector.
     ///
     /// With `server`, signs out of that MCP server of the plugin `extension`.
     SignOutConnector {

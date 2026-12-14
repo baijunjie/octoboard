@@ -1331,8 +1331,8 @@ export type ConnectorOAuth = {
    */
   client_id?: string,
   /**
-   * The secret of that client, always a secret kept in the system's credential store; absent
-   * for a client with none (a public client).
+   * The secret of that client, always a secret kept in the system's credential store or the
+   * secrets file; absent for a client with none (a public client).
    */
   client_secret?: ConnectorValue,
 };
@@ -6873,7 +6873,7 @@ export type Request = {
   /**
    * The server that replaces the connector's whole. A secret it sends with `set: true` and no
    * value keeps the one the same entry has; a secret it drops, replaces or clears is removed
-   * from the credential store.
+   * from the credential store or the secrets file.
    */
   server?: ConnectorServerInput,
   /**
@@ -8317,7 +8317,7 @@ export type RequestBody = {
   /**
    * The server that replaces the connector's whole. A secret it sends with `set: true` and no
    * value keeps the one the same entry has; a secret it drops, replaces or clears is removed
-   * from the credential store.
+   * from the credential store or the secrets file.
    */
   server?: ConnectorServerInput,
   /**

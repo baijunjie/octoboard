@@ -109,6 +109,14 @@ it.each([
   expect(appDataRecovery(error)).toBe(recovery);
 });
 
+it.each([
+  ["Permission denied (os error 13)", "appDataAccess"], ["No space left on device (os error 28)", "appDataDiskSpace"], ["expected value at line 1 column 1", "none"],
+])("gives a connector_secret_file_failed that says %s the remedy %s", (text, recovery) => {
+  const path = "/home/u/.octoboard/secrets.json";
+  const error = new CodedError(`the connector's secret could not be kept, read or removed in the secrets file: could not write the secrets file ${path}: ${text}`, "connector_secret_file_failed", { path });
+  expect(classifyError(error)).toEqual({ kind: "actionable", recovery });
+});
+
 it("keeps the cause of a store_write_failed over a signature in its detail and over a remedy a call site names", () => {
   const full = new CodedError("text", "store_write_failed", { cause: "disk_full", detail: "Permission denied (os error 13)" });
   expect(classifyError(full)).toEqual({ kind: "actionable", recovery: "appDataDiskSpace" });

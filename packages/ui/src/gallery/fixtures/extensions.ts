@@ -538,6 +538,16 @@ export const extensionsScenarios: Scenario[] = [
     steps: [...openConnectors, editConnector("filesystem")],
   },
   {
+    id: "settings-extensions-connector-values-help",
+    group: GROUP,
+    category: "normal",
+    title: "Connector editor, the help tip on the kinds of value open",
+    description: "The \"?\" beside the Environment variables heading of the local connector filesystem is open on its popover: one entry for each kind of value, Plain text, Variable reference and Secret, each with the line saying when to pick it. Look at the Secret line, the longest, which says the value is kept in the system's credential store or, where the system has none or it refuses, in plain text in the app's secrets file that only the user can read: it wraps within the popover's width without clipping or overflowing, in every language. The popover stays inside the window.",
+    state,
+    extensions: connectorLibrary,
+    steps: [...openConnectors, editConnector("filesystem"), (ui) => ui.touchPress(ui.t("settings.extensions.connector.valuesHelpLabel"))],
+  },
+  {
     id: "settings-extensions-connector-edit-remote",
     group: GROUP,
     category: "normal",

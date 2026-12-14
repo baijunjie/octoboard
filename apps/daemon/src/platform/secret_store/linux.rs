@@ -25,6 +25,17 @@ const PROMPT: &str = "org.freedesktop.Secret.Prompt";
 /// How long one call may take, an unlock prompt the user answers included.
 const DEADLINE: Duration = Duration::from_secs(120);
 
+/// How long asking whether there is a store at all may take: no prompt is shown, and a bus that
+/// has not answered by then is taken to have no store. That only has the secrets kept in the
+/// secrets file, where they would go too were a call to the store to fail.
+const PROBE_DEADLINE: Duration = Duration::from_secs(10);
+
+/// The bus's errors for a name nothing owns and nothing can be started for.
+const NO_SERVICE: [&str; 2] = [
+    "org.freedesktop.DBus.Error.ServiceUnknown",
+    "org.freedesktop.DBus.Error.NameHasNoOwner",
+];
+
 /// A secret as the protocol carries it: the session, its parameters (none for `plain`), the value
 /// and its content type.
 type Secret = (OwnedObjectPath, Vec<u8>, Vec<u8>, String);
@@ -37,12 +48,19 @@ fn failed(error: impl std::fmt::Display) -> SecretStoreError {
 fn run<T>(
     call: impl std::future::Future<Output = Result<T, SecretStoreError>>,
 ) -> Result<T, SecretStoreError> {
+    run_within(DEADLINE, call)
+}
+
+fn run_within<T>(
+    deadline: Duration,
+    call: impl std::future::Future<Output = Result<T, SecretStoreError>>,
+) -> Result<T, SecretStoreError> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(failed)?;
     runtime.block_on(async {
-        tokio::time::timeout(DEADLINE, call)
+        tokio::time::timeout(deadline, call)
             .await
             .unwrap_or_else(|_| {
                 Err(SecretStoreError(
@@ -50,6 +68,40 @@ fn run<T>(
                 ))
             })
     })
+}
+
+/// No session bus, no Secret Service on it (none running and none the bus can start), or one with
+/// no default collection, as a service started without a desktop session's login keyring has:
+/// nothing there to keep an item in; or a bus that does not answer within [`PROBE_DEADLINE`], or
+/// whose service proxy cannot be built (the probe's error is `unwrap_or(false)`). Any other answer
+/// to the `ReadAlias` call, an error included, is a store that is there.
+// TODO(a run on a headless Linux host, with and without gnome-keyring): unconfirmed on a real
+// host are that the bus answers ServiceUnknown or NameHasNoOwner for the Secret Service where no
+// keyring is installed, that a gnome-keyring started without a desktop session answers
+// ReadAlias("default") with `/` (no default collection), and what KWallet's Secret Service
+// answers.
+pub(super) fn available() -> bool {
+    let probe = run_within(PROBE_DEADLINE, async {
+        let Ok(connection) = Connection::session().await else {
+            return Ok(false);
+        };
+        let bus = Bus { connection };
+        let service = bus.service().await?;
+        let reply: zbus::Result<OwnedObjectPath> = service.call("ReadAlias", &("default",)).await;
+        Ok(match reply {
+            Ok(collection) => !is_none(&collection),
+            Err(error) => !names_no_service(&error),
+        })
+    });
+    probe.unwrap_or(false)
+}
+
+/// Whether `error` is the bus saying the Secret Service's name has no owner it could start.
+fn names_no_service(error: &zbus::Error) -> bool {
+    match error {
+        zbus::Error::MethodError(name, _, _) => NO_SERVICE.contains(&name.as_str()),
+        _ => false,
+    }
 }
 
 pub(super) fn store(
@@ -266,5 +318,38 @@ mod tests {
         assert!(!is_none(
             &OwnedObjectPath::try_from("/org/freedesktop/secrets/prompt/p1").unwrap()
         ));
+    }
+
+    fn method_error(name: &str) -> zbus::Error {
+        let message = zbus::message::Message::method_call("/", "Ping")
+            .unwrap()
+            .build(&())
+            .unwrap();
+        zbus::Error::MethodError(
+            zbus::names::OwnedErrorName::try_from(name).unwrap(),
+            None,
+            message,
+        )
+    }
+
+    #[test]
+    fn the_buses_errors_for_a_name_nothing_owns_say_there_is_no_service() {
+        for name in [
+            "org.freedesktop.DBus.Error.ServiceUnknown",
+            "org.freedesktop.DBus.Error.NameHasNoOwner",
+        ] {
+            assert!(names_no_service(&method_error(name)), "{name}");
+        }
+    }
+
+    #[test]
+    fn any_other_error_leaves_the_service_there() {
+        assert!(!names_no_service(&method_error(
+            "org.freedesktop.Secret.Error.IsLocked"
+        )));
+        assert!(!names_no_service(&method_error(
+            "org.freedesktop.DBus.Error.NoReply"
+        )));
+        assert!(!names_no_service(&zbus::Error::Unsupported));
     }
 }

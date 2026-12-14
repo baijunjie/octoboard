@@ -824,6 +824,16 @@ pub(super) fn run_on(
                     dir = install.data_dir.display()
                 ),
             );
+            let secrets = crate::paths::secrets_path_in(&install.data_dir);
+            if secrets.is_file() {
+                say(
+                    out,
+                    &format!(
+                        "{}, in it, holds connector secrets in plain text, readable by you only.",
+                        secrets.display()
+                    ),
+                );
+            }
         }
     };
     // Run through a link, this is not the installation: that is where the link leads, and removing
@@ -2471,6 +2481,41 @@ mod tests {
         host.changes = Err("unreadable".into());
         assert_eq!(uninstall(keep, &fixture, &host, "", false).0, 0);
         assert!(fixture.removed());
+    }
+
+    /// The data directory stays after an uninstall, and where it holds the secrets file the
+    /// closing message names that file as holding connector secrets in plain text; without the
+    /// file it says nothing of secrets.
+    #[test]
+    fn a_kept_data_directory_names_the_secrets_file_in_it_only_when_there_is_one() {
+        let keep = Options {
+            keep_changes: true,
+            ..YES
+        };
+        for (label, options) in [("uninstall-data-yes", YES), ("uninstall-data-keep", keep)] {
+            let fixture = Fixture::new(label, false);
+            let secrets = crate::paths::secrets_path_in(&fixture.install.data_dir);
+            std::fs::write(&secrets, "{\"items\":{\"a\":\"b\"}}").unwrap();
+            let host = StandIn::new(Vec::new(), false);
+            let (status, out, err) = uninstall(options, &fixture, &host, "", false);
+            assert_eq!(status, 0, "{err}");
+            let said = format!(
+                "{}, in it, holds connector secrets in plain text",
+                secrets.display()
+            );
+            assert!(out.contains(&said), "{said}: {out}");
+            assert!(
+                secrets.is_file(),
+                "the secrets file is the user's to remove"
+            );
+
+            let fixture = Fixture::new(label, false);
+            let host = StandIn::new(Vec::new(), false);
+            let (status, out, err) = uninstall(options, &fixture, &host, "", false);
+            assert_eq!(status, 0, "{err}");
+            assert!(out.contains("is left as it is"), "{out}");
+            assert!(!out.contains("plain text"), "{out}");
+        }
     }
 
     /// With no terminal the command needs `--yes`; in a terminal only the typed word uninstalls.

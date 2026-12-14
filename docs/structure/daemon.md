@@ -215,7 +215,7 @@ owner-only key record, `daemon.key`, which four things read: `address`; `stop` a
 a successor by its key where its record does not name its predecessor; `stop` on Windows and `restart` on every host,
 which ask over loopback; and the git hook modes' fallback; the `_in` reads take the data directory from their caller),
 `request_body.rs` (the layers that read a request's body before anything answers, the daemon's listener and the holders' alike: a refused request's is read and thrown away, only an admitted one's is held, up to a limit of 2 MiB), `request_guard.rs` (the Origin/Host rules, the key compare and the key generator that the daemon's guard and the
-holders' helper routes and secret share), `paths.rs` (where Octoboard keeps its files under the data directory; `registered_writes.json` beside it names the files that may write),
+holders' helper routes and secret share), `paths.rs` (where Octoboard keeps its files under the data directory, `secrets_path` and `secrets_path_in` the secrets file among them; `registered_writes.json` beside it names the files that may write),
 `sign_in_callback.rs` (the loopback callback of a sign-in whose browser may run on another computer, shared by an account's login and a connector's OAuth sign-in and told which one by neither: `loopback_callback_in` reads the loopback address a sign-in page names in one of its query parameters into the `LoopbackCallback` of `protocol/accounts.rs`, and `submit`, with `no_callback` for a sign-in that waits on none, replays a pasted callback address once at that callback on the daemon's own loopback, only the query taken from the pasted address), `text.rs` (`trimmed_or_none`, free text as stored, `without_paste_wrapper`, a prompt with the wrapper an agent puts
 around a paste taken off, and `percent_encode`, `percent_encode_unprintable` and `percent_decode`, the percent-coding of a value that goes into or comes out of a URI), `time.rs` (the clock, `now_millis`, `now_micros` and `now_secs`, and the RFC 3339, compact
 and readable timestamps) and `wire_path.rs` (`RelPath`, the canonical wire form of a path or branch name, made and
@@ -374,7 +374,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   linked to, interrupted once it is gone; the screen a planned stop saved for a session whose holder is gone at the next
   start becomes its preview, `unlinked::keep_screens_as_previews`), `planned_stop.rs` (the daemon's planned stop: every
   terminal handed over to its holder, each handed-over screen saved for the next daemon, the holders parted from and
-  left running, nothing ended or recorded; an ordinary stop asked for meanwhile cuts it short), `stop_check.rs` (what a stop would interrupt, `stop_impact`), `system_changes.rs` (the daemon's part of the clean-up before Octoboard is uninstalled, which only `octoboardd uninstall` and the desktop application's own window reach, through the local routes of `server/system_changes.rs`: `EXCEPTIONS`, the daemon's registered exceptions to P9 that have something to undo, each with what of it is in effect, read from the store alone, and clear all of it, held in its feature's module as `account_sharing::EXCEPTION` is, and `extensions::CONNECTOR_SECRETS_EXCEPTION` (`extensions/connectors/clean_up.rs`) for the connectors' credential-store items; `list`, `listed` and `cleared`; `system_changes/wire.rs` the answers' types, `SystemChange`, `SystemChangesListed` and `SystemChangesCleared` among them, which are no part of the protocol), `handover_check.rs` (the
+  left running, nothing ended or recorded; an ordinary stop asked for meanwhile cuts it short), `stop_check.rs` (what a stop would interrupt, `stop_impact`), `system_changes.rs` (the daemon's part of the clean-up before Octoboard is uninstalled, which only `octoboardd uninstall` and the desktop application's own window reach, through the local routes of `server/system_changes.rs`: `EXCEPTIONS`, the daemon's registered exceptions to P9 that have something to undo, each with what of it is in effect, read from the store alone, and clear all of it, held in its feature's module as `account_sharing::EXCEPTION` is, and `extensions::CONNECTOR_SECRETS_EXCEPTION` (`extensions/connectors/clean_up.rs`) for the connectors' items in the credential store or the secrets file; `list`, `listed` and `cleared`; `system_changes/wire.rs` the answers' types, `SystemChange`, `SystemChangesListed` and `SystemChangesCleared` among them, which are no part of the protocol), `handover_check.rs` (the
   `handover_check` request: given the next daemon's holder floor and version, which running sessions and shell
   terminals, and which shell terminals of holders not yet reached, a planned stop followed by that daemon would not
   carry over, judged by `holder::compat::Range`; and `restart_impact`, the same read as a window asks the user about it,
@@ -608,7 +608,10 @@ and deadline in `adapter/copilot/models.rs`.
   connectors, which have no files, beside the packages), and `built_in/` the packages shipped with the
   application (the orchestration plugin), installed at start by `coordinator/extensions/built_in.rs`. The connectors
   have their own parts here: `secrets.rs` the one interface (`Secrets`) to the connectors' secret values, one item each in the
-  system's credential store (`platform::secret_store`) with only a reference in `octoboard.db`, `mcp_json.rs` the one reader
+  system's credential store (`platform::secret_store`) with only a reference in `octoboard.db`, or, where the host has no
+  credential store (`secret_store::available`) or the store refuses the item, in the data directory's `secrets.json`
+  (`secrets/file.rs`, `SecretFile`: owner-only, in plain text; `Secrets::clear_leftovers`, called at startup from `main.rs`,
+  removes the staged copies a crashed write left), `mcp_json.rs` the one reader
   of MCP JSON (a connector's definition from a pasted text, a console session's `create_connector` or an account's configured
   server), and `oauth.rs` with `oauth/` Octoboard as the OAuth client of a connector's remote server (discovery, client
   registration, the PKCE sign-in address, the token requests, `forward.rs` the streamable-HTTP forwarding, `live.rs` what is
@@ -855,8 +858,9 @@ and deadline in `adapter/copilot/models.rs`.
   `credential_store/linux.rs` searches Secret Service by service and username and counts locked and unlocked
   matching paths. `secret_store.rs` is the other half, which writes, reads and removes the daemon's own items (only ones it
   names itself; the connectors' secrets, through `extensions/secrets.rs`) with `secret_store/macos.rs` (the login keychain),
-  `linux.rs` (Secret Service) and `windows.rs` (Credential Manager); every call may wait on the store, so callers run it off
-  the async runtime. Both native readers return presence alone within the same deadline and distinguish an absent
+  `linux.rs` (Secret Service) and `windows.rs` (Credential Manager); `available` says whether the host has a store at all
+  (always on macOS and Windows; on Linux a probe of Secret Service over D-Bus); every call may wait on the store, so callers
+  run it off the async runtime. Both native readers return presence alone within the same deadline and distinguish an absent
   item from a store that cannot answer; `sleep/` holding the host awake (`Hold`, `available`; macOS IOKit assertions, a Windows power request, Linux's logind
   inhibitor lock and the session bus's screen saver inhibition over `zbus`), whose answer is `HostFacts::keep_awake`;
   `proc_table/` the native reads of the system's process table (list, every pid, start time, parent and children, process group, a
@@ -1403,14 +1407,14 @@ them is `docs/README.md`, "Coding conventions".
 - A change to connectors (the library's standalone MCP servers): the record and its rules are
   `src/store/extensions.rs` and `src/protocol/extensions.rs`, the requests `src/coordinator/extensions/connectors.rs` and
   `connectors/` (`parse.rs`, `sign_in.rs`, `forward.rs`, `clean_up.rs`), the tools `src/mcp/tools/extensions/connectors.rs`, the
-  secrets `src/extensions/secrets.rs` over `src/platform/secret_store.rs`, the OAuth client `src/extensions/oauth.rs`, and how
+  secrets `src/extensions/secrets.rs` over `src/platform/secret_store.rs` and the fallback file `src/extensions/secrets/file.rs`, the OAuth client `src/extensions/oauth.rs`, and how
   a launch is given them `src/extensions/launch.rs` with `src/adapter/launch_servers.rs` and the providers' own parts. The MCP
   servers a plugin declares follow the same rules for what the user gave them: `src/store/plugin_servers.rs`,
   `src/extensions/plugin_servers.rs`, `src/coordinator/extensions/plugin_servers.rs` and the tool
   `src/mcp/tools/extensions/plugin_servers.rs`; the connection test of either kind is `src/coordinator/extensions/connection_test.rs`. A rule
   on a connector's field is held in both the daemon and the UI by `testdata/connector_field_cases.json`. A secret's value
   is never in a database column, a wire type, a tool's result or a configuration document: only a reference to the credential
-  store's item, and whether it is set.
+  store's item (or the secrets file's entry), and whether it is set.
 - A new MCP tool: the catalogue in `src/session_tools/catalogue/`, its dispatch in `src/mcp/dispatch.rs` and the tool in
   a file of `src/mcp/tools/` (the rules: `docs/conventions/protocol-and-contracts.md`, "MCP tools and the MCP
   contract").
@@ -1482,7 +1486,7 @@ helpers' doc comments.
 | Run text or a file the user wrote as a program (a scheduled task's script) | `src/coordinator/scheduled_tasks/script.rs` over `platform::shell::script_shell` (the shell that runs inline text) and `processes::subprocess::run_tailed`; the result block a session is told is `messaging::script_result::prompt_with_result` |
 | Run an agent's CLI for an account in the background, on pipes or on a pseudo-terminal of its own | `accounts::background_cli` (`Process`; `TerminalProcess` for a CLI that asks only a terminal) |
 | Ask whether the host's credential store holds an item, never reading it | `accounts::credential_presence::item_present` (the host's query is `platform::credential_store`) |
-| Keep, read or remove a secret of the daemon's own in the host's credential store | `extensions::Secrets` (`src/extensions/secrets.rs`) for a connector's secrets, over `platform::secret_store` (`src/platform/secret_store.rs`), never `credential_store` or `credential_presence`, which only ask whether an agent's item is there; calls wait on the store, so they run off the async runtime; a test build's `Secrets` is a store in memory |
+| Keep, read or remove a secret of the daemon's own in the host's credential store | `extensions::Secrets` (`src/extensions/secrets.rs`) for a connector's secrets, over `platform::secret_store` (`src/platform/secret_store.rs`) and, where the host has no store or it refuses, the secrets file (`src/extensions/secrets/file.rs`; built by `AppState::new` from the path it is given, `paths::secrets_path` live), never `credential_store` or `credential_presence`, which only ask whether an agent's item is there; calls wait on the store, so they run off the async runtime; a test build's `Secrets` is a store in memory |
 | Read MCP servers written as MCP JSON as connector definitions | `extensions::mcp_json` (`src/extensions/mcp_json.rs`), the one reader: `parse_mcp_json`, the console tool `create_connector` and an account server's copy all go through it |
 | Complete a sign-in whose browser ran on another computer, from the callback address the user pasted; read the loopback callback a sign-in page names | `src/sign_in_callback.rs` (`submit`, `no_callback`, `loopback_callback_in`), the one place for it: an account's login (`accounts::login`) and a connector's sign-in (`coordinator::extensions`, `connectors/sign_in.rs`) both call it and never request the pasted address themselves |
 | Sign in to a connector's remote server, or send its messages on with the token | `extensions::oauth` (`src/extensions/oauth.rs`, `oauth/forward.rs`) for the protocol and `coordinator::extensions` (`connectors/sign_in.rs`, `connectors/forward.rs`) for the requests; a launch gives an agent the bridge `octoboardd connector` instead of the server, never the token |

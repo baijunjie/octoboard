@@ -210,7 +210,8 @@ Each variable or header is a card with its **Name**, how its **Value** is kept, 
 for a value that is not private, sent as typed and shown; a reference is for a value already in the login shell's
 environment (an `export` in `~/.zshrc`, say), read when a session starts so it stays out of the app, written as
 `${NAME}` (`Bearer ${API_TOKEN}` for a header); a secret is for a token, password or key, kept in the system's credential
-store, sent as typed and never shown again; and, for headers, that a header's value is sent exactly as typed, so a
+store or, where the system has none or it refuses, in plain text in the app's secrets file, which only the user can
+read, sent as typed and never shown again; and, for headers, that a header's value is sent exactly as typed, so a
 token usually needs its scheme in front (`Bearer <token>` in an `Authorization` header). A secret the connector already
 keeps reads as **Set**, with **Clear** (it is no longer set) and **Replace**, which gives a password field for the new
 value with an icon-only **Cancel replacing** button (an X) after the show/hide toggle, which discards what was typed

@@ -1055,6 +1055,9 @@ const CONNECTORS_RESULT = imported({
   ],
 });
 
+/** Where the daemon keeps connector secrets that the system's credential store does not (`~/.octoboard/secrets.json`). */
+const SECRETS_FILE = "/home/dev/.octoboard/secrets.json";
+
 /** Where importing `CONNECTORS_REVIEW` stands part-way: the console and its projects done, the first connector created, the
  * second failed, the third being created and the rest waiting. */
 const CONNECTORS_UNDER_WAY: ImportProgressFixture[] = [
@@ -1062,7 +1065,7 @@ const CONNECTORS_UNDER_WAY: ImportProgressFixture[] = [
   { item: { kind: "project", console: 0, project: 0 }, state: "done" },
   { item: { kind: "project", console: 0, project: 1 }, state: "done" },
   { item: { kind: "connector", connector: 0 }, state: "done" },
-  { item: { kind: "connector", connector: 1 }, state: "failed", error: failure("connector_secret_failed", {}, "The system's credential store did not keep the secret") },
+  { item: { kind: "connector", connector: 1 }, state: "failed", error: failure("connector_secret_file_failed", { path: SECRETS_FILE }, `the connector's secret could not be kept, read or removed in the secrets file: could not read the secrets file ${SECRETS_FILE}: expected value at line 1 column 1`) },
   { item: { kind: "connector", connector: 2 }, state: "creating" },
 ];
 const connectorsTab = (ui: Ui) => ui.pressTab(ui.t("configuration.import.tab.attention", { tab: ui.t("configuration.import.tab.connectors") }));
@@ -1574,7 +1577,7 @@ export const configurationScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Import, in progress with connectors",
-    description: "The import of a file with a console and five connectors is part-way: the bar labelled \"Importing configuration\" reads \"5 of 8 processed\". The Documentation console card shows it and its two projects Done; under it a Connectors card has a row per connector with its state: linear Done, filesystem Failed with the reason under it, github Creating… with a spinner, and sentry and \"bad name\" Waiting. Nothing else is listed, as no settings, accounts or clone directory are imported.",
+    description: "The import of a file with a console and five connectors is part-way: the bar labelled \"Importing configuration\" reads \"5 of 8 processed\". The Documentation console card shows it and its two projects Done; under it a Connectors card has a row per connector with its state: linear Done, filesystem Failed with the reason under it (the secrets file could not be read, its path set as a literal that wraps), github Creating… with a spinner, and sentry and \"bad name\" Waiting. Nothing else is listed, as no settings, accounts or clone directory are imported.",
     state,
     configuration: reviewing({ inspection: CONNECTORS_REVIEW, imported: "pending", progress: CONNECTORS_UNDER_WAY }),
     steps: [...importFromSettings, chooseFile, importNow],

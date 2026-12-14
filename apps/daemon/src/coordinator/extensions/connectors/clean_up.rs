@@ -1,7 +1,8 @@
 //! The connectors' and the plugins' MCP servers' part of the clean-up before Octoboard is uninstalled
 //! (`crate::coordinator::system_changes`): every item they keep in the system's credential store
-//! (service [`crate::extensions::secrets::SERVICE`]: the secrets of environment variables and
-//! headers, OAuth client secrets and OAuth tokens), which deleting the application does not remove.
+//! (service [`crate::extensions::secrets::SERVICE`]) or in Octoboard's secrets file (the secrets of
+//! environment variables and headers, OAuth client secrets and OAuth tokens), which deleting the
+//! application does not remove.
 //!
 //! One item of the clean-up is one connector, or one plugin whose MCP servers were given secrets or a
 //! sign-in, however many items of the store it has. Clearing
@@ -25,7 +26,8 @@ use crate::protocol::{error_parts, ConnectorSignInOutcome};
 use crate::state::AppState;
 use crate::store::{ConnectorStoredSecrets, Store};
 
-/// The connectors' items in the credential store as the daemon registers them for the clean-up.
+/// The connectors' items in the credential store or the secrets file as the daemon registers them
+/// for the clean-up.
 pub const EXCEPTION: Exception = Exception {
     kind: "connector_secrets",
     in_effect,
@@ -40,8 +42,8 @@ fn change_of(connector: &ConnectorStoredSecrets) -> SystemChange {
     }
 }
 
-/// Every connector and plugin that has an item in the credential store, each with whether it is a
-/// plugin, read from the database alone.
+/// Every connector and plugin that has an item in the credential store or the secrets file, each
+/// with whether it is a plugin, read from the database alone.
 fn with_items(store: &Store) -> Result<Vec<(ConnectorStoredSecrets, bool)>> {
     let mut all: Vec<(ConnectorStoredSecrets, bool)> = store
         .connectors_with_stored_secrets()?
@@ -57,7 +59,7 @@ fn with_items(store: &Store) -> Result<Vec<(ConnectorStoredSecrets, bool)>> {
     Ok(all)
 }
 
-/// The connectors and plugins that have an item in the credential store.
+/// The connectors and plugins that have an item in the credential store or the secrets file.
 fn in_effect(store: &Store) -> Result<Vec<SystemChange>> {
     Ok(with_items(store)?
         .iter()

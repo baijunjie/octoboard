@@ -265,8 +265,8 @@ impl Store {
         Ok(changed > 0)
     }
 
-    /// The connectors that have an item in the system's credential store, by name: each with the
-    /// references of all its items, its set secrets' and its OAuth sign-in's.
+    /// The connectors that have an item in the system's credential store or secrets file, by name:
+    /// each with the references of all its items, its set secrets' and its OAuth sign-in's.
     pub fn connectors_with_stored_secrets(&self) -> Result<Vec<ConnectorStoredSecrets>> {
         let conn = self.lock();
         let mut statement = conn.prepare(
@@ -305,11 +305,11 @@ impl Store {
             .collect()
     }
 
-    /// Records that the items named by `removed` are gone from the credential store: each of the
-    /// connector `id`'s secrets among them reads as not set from now on (the value of its entry
-    /// becomes a secret that is not set), and its OAuth sign-in, where its tokens are among them,
-    /// is signed out. The connector's revision moves on. Nothing is recorded for a connector that
-    /// is not there.
+    /// Records that the items named by `removed` are gone from the credential store or secrets
+    /// file: each of the connector `id`'s secrets among them reads as not set from now on (the
+    /// value of its entry becomes a secret that is not set), and its OAuth sign-in, where its
+    /// tokens are among them, is signed out. The connector's revision moves on. Nothing is recorded
+    /// for a connector that is not there.
     pub fn forget_connector_secrets(&self, id: &str, removed: &[String]) -> Result<()> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
@@ -503,7 +503,8 @@ impl Store {
 
     /// Makes the stored version `version` the current one of the package `id`, pruning what its
     /// servers were given as [`Store::add_extension_version`] does. Answers the references of the
-    /// credential store's items that removed, or `None` where the package does not hold it.
+    /// items of the credential store or secrets file that removed, or `None` where the package
+    /// does not hold it.
     pub fn set_extension_current_version(
         &self,
         id: &str,
@@ -833,7 +834,7 @@ pub fn connector_changed(id: &str, base: i64, revision: i64) -> anyhow::Error {
     )
 }
 
-/// A connector's items in the system's credential store.
+/// A connector's items in the system's credential store or secrets file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectorStoredSecrets {
     pub id: String,
@@ -843,7 +844,7 @@ pub struct ConnectorStoredSecrets {
 }
 
 /// Where the value of a connector's secret that is set is kept: the entry `name` of `field`, and
-/// the reference its item in the system's credential store is named by.
+/// the reference its item in the system's credential store or secrets file is named by.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectorSecretReference {
     pub field: ConnectorSecretField,

@@ -312,7 +312,7 @@ it("says in the help beside the values what each kind of value is for, with the 
   expect(reference.textContent).toContain("It is read when a session starts, so it is never stored.");
   expect(reference.textContent).toContain("Write it as ${NAME}, as in ${LOG_LEVEL}.");
   expect(references(reference)).toEqual(["${NAME}", "${LOG_LEVEL}"]);
-  expect(paragraph("For a token, password or key.").textContent).toBe("For a token, password or key. It is kept in the system’s credential store, sent as typed and never shown again.");
+  expect(paragraph("For a token, password or key.").textContent).toBe("For a token, password or key. It is kept in the system’s credential store or, where the system has none or it refuses, in plain text in the app’s secrets file, which only you can read. It is sent as typed and never shown again.");
 });
 
 it("gives a header's reference the example of a header in the help, and notes that a header's value is sent as typed", async () => {

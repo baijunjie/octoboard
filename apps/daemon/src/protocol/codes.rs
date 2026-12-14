@@ -458,9 +458,17 @@ pub mod error_code {
     /// and it is left as it is.
     pub const PLUGIN_SERVER_CHANGED: Code = Code("plugin_server_changed");
     /// The system's credential store (the login keychain, the Credential Manager, Secret Service)
-    /// did not keep, read or remove a connector's secret: it is locked, the user dismissed its
-    /// prompt, or the host has none. The English text gives the store's own reason.
+    /// did not read or remove a connector's secret (a store that refuses to keep one has it kept
+    /// in the secrets file instead, see `CONNECTOR_SECRET_FILE_FAILED`): it is locked or the user
+    /// dismissed its prompt, and the English text gives the store's own reason. With the `cause`
+    /// `missing`, neither the store nor the secrets file holds the secret, or the entry holds none
+    /// that is set.
     pub const CONNECTOR_SECRET_FAILED: Code = Code("connector_secret_failed");
+    /// The secrets file `path` (`~/.octoboard/secrets.json`), where connector secrets are kept
+    /// where the system has no credential store or the store refused one, could not be read,
+    /// written or removed from: it is damaged, unwritable or on a full disk. A secret the store
+    /// refused first has the store's reason in the English text too.
+    pub const CONNECTOR_SECRET_FILE_FAILED: Code = Code("connector_secret_file_failed");
     /// The MCP JSON `parse_mcp_json` was given is not JSON, holds no map of servers, or its file
     /// cannot be read; or the request gave both or neither of `text` and `path`. The English text
     /// says which.

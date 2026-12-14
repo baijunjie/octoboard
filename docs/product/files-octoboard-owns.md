@@ -52,6 +52,7 @@ and every file below it inherits it.
 | `~/.octoboard/update-installed.json` | The last replacement of the daemon's executable by the server form's update: the version installed, its holder floor, the version it replaced, the database schema version and the holder floor of the replaced build (each absent in a record an earlier build wrote) and the executable's path. Written after every replacement, by the daemon or by `octoboardd update`, so that a running daemon learns of an update `octoboardd update` made under it (see "Downloading and replacing the executable" in `docs/product/server-form-updates.md`), and so that `octoboardd update --rollback` can name the version it goes back to, tell whether that build reads the database and judge the restart into it by its holder floor (see "The `octoboardd update` command" in `docs/product/server-form-updates.md`); a record that names another file, or a version not newer than the running daemon's, is ignored. Removed by `octoboardd update --rollback`, and by a planned restart that falls back to the build that ran (see "When the update does not start" in `docs/product/server-form-updates.md`). |
 | `~/.octoboard/daemon.version` | The version of the last daemon that updates itself to start, one line. Each such daemon reads it as it starts, then writes its own; one that finds an older version there started in place of that version, which the browser says once (see "What the browser shows" in `docs/product/server-form-updates.md`). Any other daemon neither reads nor writes it. |
 | `~/.octoboard/process-ledger.json` | The launch identities, attributed processes and user keeps used for background-process cleanup across daemon restarts (see "Automatic stopping and its boundaries" in `docs/product/background-processes.md`). It records the boot ID of the system it was written in (on Linux), and records from before the system last started are ignored. An unreadable file is moved aside as `process-ledger.json.unreadable`; processes identified only by their launch tag are kept rather than stopped without knowing the user's choices. A file whose boot ID cannot be compared with the running system's (it records none, written before boot IDs were recorded, on a system that has one, or the daemon cannot read the system's) is treated as unreadable but not moved aside. |
+| `~/.octoboard/secrets.json` | The connectors' secrets, and those given to plugins' MCP servers, that the system's credential store does not keep, in plain text (see "In the secrets file, the daemon's items the store does not keep" below for when): a JSON object whose `items` map each secret's reference to its value, one entry per reference. Owner-only: mode 0600 on Linux and macOS, and on Windows through the data directory's access control list; nothing else guards what it holds. Replaced whole at each change, and removed once it holds nothing; never created where no secret went to it. A write cut short by a crash can leave a hidden copy beside it, `.secrets.json.octoboard-<pid>`, holding the same secrets in plain text; each daemon start removes one whose process is gone and that is older than a write takes. |
 
 ## The desktop application's own files
 
@@ -107,19 +108,49 @@ that is set, one for the OAuth client secret of a connector or plugin's server t
 or plugin's server Octoboard is signed in to with OAuth, holding that sign-in's tokens and client; each named by the
 service `dev.octoboard.connector-secret` and a random reference as its account (the credential
 `dev.octoboard.connector-secret:<reference>` on Windows; the attributes `service` and `username` on Linux), and nothing
-else. `octoboard.db` holds only the reference (`connector_secrets`, `connector_sign_ins`, and for a plugin's servers
-`plugin_server_secrets`, `plugin_server_sign_ins`), never the value, and the protocol says only whether a secret is set
-or a server signed in. An item is removed when its connector or plugin is deleted, when its secret is replaced, cleared
-or dropped with its entry, when a plugin update leaves no place for it (see "Configuring a plugin's MCP server" in
-`docs/product/skills-and-plugins.md`), and for a sign-in when the server is signed out or signed in again, or changed
-so that the sign-in no longer holds; where the store does not remove it (a locked keychain, say), it stays with
-nothing referring to it, and the daemon's log names its service and account. The service is the same for every build
-and data directory, each item told apart by its reference. Where an item cannot be kept (a locked store, a dismissed
-prompt, a host with no Secret Service), setting the secret is refused and nothing is recorded, and a sign-in fails. The clean-up before
-uninstalling removes every item the database refers to, one item of the clean-up per connector or plugin (see "The
+else. Where the store does not keep one, the item is kept in the secrets file instead (below). `octoboard.db` holds
+only the reference (`connector_secrets`, `connector_sign_ins`, and for a plugin's servers `plugin_server_secrets`,
+`plugin_server_sign_ins`), never the value, wherever the value is kept, and the protocol says only whether a secret is
+set or a server signed in. An item is removed when its connector or plugin is deleted, when its secret is replaced,
+cleared or dropped with its entry, when a plugin update leaves no place for it (see "Configuring a plugin's MCP server"
+in `docs/product/skills-and-plugins.md`), and for a sign-in when the server is signed out or signed in again, or
+changed so that the sign-in no longer holds; where the store or the secrets file does not remove it (a locked keychain,
+a file that cannot be written, say), it stays with nothing referring to it, and the daemon's log names its service and
+account. The service is the same for every build
+and data directory, each item told apart by its reference. The clean-up before uninstalling removes every item the
+database refers to, from the store or the secrets file, one item of the clean-up per connector or plugin (see "The
 items" in `docs/product/clean-up-before-uninstalling.md`), and their secrets then read as not set and their sign-ins
-as signed out; the store
-cannot list its items, so one nothing refers to is not removed by it.
+as signed out; neither the store nor the file is searched for items, so one nothing refers to is not removed by it.
+
+**In the secrets file, the daemon's items the store does not keep** — `~/.octoboard/secrets.json` (see its row above)
+holds, in plain text, the same items where the host has no credential store or the store does not keep one:
+
+- **No credential store**: on Linux, where there is no session bus, no Secret Service on it (none running and none the
+  bus can start), or a Secret Service with no default collection, as a server without a desktop session usually has;
+  and where the session bus does not answer whether there is one within **10 seconds** (not verified on a Linux host
+  without a desktop session: that the bus answers so where no keyring is installed, that GNOME Keyring started without
+  a desktop session's login keyring has no default collection, and what KWallet's Secret Service answers, have not yet
+  been seen there; the statement says what the code does). macOS and Windows always have one.
+- **A store that does not keep it**: it is locked, its prompt is dismissed or fails, or it does not answer in time. The
+  item then goes to the file even on a desktop, with a warning in the daemon's log naming the file.
+
+Each new value takes a new reference, so an item is in one place only. A secret is read from the file first, then
+from the store, so one kept in the file while the store was missing or refusing is still found once the store is back,
+and is not moved there. An item the file holds is removed from the file alone, the store not asked (no unlock prompt
+for it); any other is removed from the store, where the host has one (with none, the daemon's log notes that an item
+may stay in a store that is missing now).
+
+What a connector meets when the value cannot be kept, read or removed:
+
+- **The secrets file cannot be read or written** (damaged, not writable, its disk full), where the value was to go
+  there or might be there: refused with `connector_secret_file_failed`, naming the file's path. Setting a secret or
+  signing in then records nothing. The remedy is to check that the file and its folder can be written to and, where the
+  file is damaged, to delete it and set the connectors' secrets again; in the clean-up before uninstalling, where only
+  removing is at stake, the remedy stops at deleting a damaged file.
+- **The credential store does not read or remove an item** (locked, its prompt dismissed): refused with
+  `connector_secret_failed`, the remedy being to unlock it, or allow access when it asks, and try again.
+- **Neither holds the secret any more**, or the entry holds none that is set: `connector_secret_failed` with the cause
+  `missing`, saying that the secret is no longer kept and to set it again.
 
 In the same config directory, `settings.json` holds the two choices the desktop application must know before the
 window's UI has loaded: keeping it running in the background when the window is closed, under `run_in_background`,

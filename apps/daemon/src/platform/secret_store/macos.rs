@@ -102,6 +102,10 @@ fn bounded<T: Send + 'static>(
     }
 }
 
+pub(super) fn available() -> bool {
+    true
+}
+
 pub(super) fn store(
     service: &str,
     account: &str,
