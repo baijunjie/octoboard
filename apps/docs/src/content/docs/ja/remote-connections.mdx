@@ -59,11 +59,11 @@ import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 3. <strong>リモートデーモンを追加</strong>を選び、続けて<strong>接続情報から入力…</strong>を選び、コピーした行を貼り付けて<strong>入力</strong>を選びます。
 4. <strong>サインイン</strong>の下で、アカウントのパスワードでサインインするなら<strong>パスワード</strong>を選びます。サーバーの提供元から代わりに秘密鍵ファイルを渡されている場合（<code dir="ltr">id_ed25519</code> のような名前や、<code dir="ltr">.pem</code> で終わる名前のことが多いです）は<strong>秘密鍵ファイル</strong>を選び、このコンピューター上の場所を入力します。
 
-   既定の<strong>自動</strong>は、<code dir="ltr">ssh</code> コマンドと同じ方法でサインインし、何も尋ねません。SSH エージェントの鍵（<code dir="ltr">IdentityAgent</code> や <code dir="ltr">SSH_AUTH_SOCK</code> 経由の 1Password のものを含む）、<code dir="ltr">~/.ssh/config</code> に書かれた秘密鍵ファイル（何も書かれていなければ <code dir="ltr">~/.ssh/id_rsa</code>、<code dir="ltr">~/.ssh/id_ecdsa</code>、<code dir="ltr">~/.ssh/id_ed25519</code>）の順に試します。パスフレーズで保護された秘密鍵ファイルは、エージェントが持っていない限りスキップされます。<strong>秘密鍵ファイル</strong>は、これらの場所にない鍵のためのものです。パスフレーズがあれば接続のたびに尋ね、このコンピューターの鍵はこの鍵では提案されず、パスを空にすると <code dir="ltr">{sshAccess.keyFile}</code> が使われます。
+   既定の<strong>自動</strong>は、<code dir="ltr">ssh</code> コマンドと同じ方法でサインインし、何も尋ねません。SSH エージェントの鍵（<code dir="ltr">IdentityAgent</code> や <code dir="ltr">SSH_AUTH_SOCK</code> 経由の 1Password のものを含む）、<code dir="ltr">&#126;/.ssh/config</code> に書かれた秘密鍵ファイル（何も書かれていなければ <code dir="ltr">&#126;/.ssh/id_rsa</code>、<code dir="ltr">&#126;/.ssh/id_ecdsa</code>、<code dir="ltr">&#126;/.ssh/id_ed25519</code>）の順に試します。パスフレーズで保護された秘密鍵ファイルは、エージェントが持っていない限りスキップされます。<strong>秘密鍵ファイル</strong>は、これらの場所にない鍵のためのものです。パスフレーズがあれば接続のたびに尋ね、このコンピューターの鍵はこの鍵では提案されず、パスを空にすると <code dir="ltr">{sshAccess.keyFile}</code> が使われます。
 
    鍵がメモやパスワードマネージャーなどにテキストとしてしかない場合は<strong>秘密鍵のテキスト</strong>を選びます。接続のたびに貼り付け、保存されません。
 
-   <strong>ホスト</strong>には <code dir="ltr">~/.ssh/config</code> にある名前も使えます。その <code dir="ltr">HostName</code>、<code dir="ltr">User</code>、<code dir="ltr">Port</code> はどのサインイン方法にも適用され、<strong>ユーザー</strong>または <strong>SSH ポート</strong>を空にするとそこで設定された値が使われ、そこに設定がない場合はこのコンピューターのユーザー名とポート <code dir="ltr">{sshAccess.port}</code> が使われます。<code dir="ltr">ProxyJump</code> と <code dir="ltr">ProxyCommand</code> には対応しておらず、<code dir="ltr">Match</code> ブロックは無視されます。
+   <strong>ホスト</strong>には <code dir="ltr">&#126;/.ssh/config</code> にある名前も使えます。その <code dir="ltr">HostName</code>、<code dir="ltr">User</code>、<code dir="ltr">Port</code> はどのサインイン方法にも適用され、<strong>ユーザー</strong>または <strong>SSH ポート</strong>を空にするとそこで設定された値が使われ、そこに設定がない場合はこのコンピューターのユーザー名とポート <code dir="ltr">{sshAccess.port}</code> が使われます。<code dir="ltr">ProxyJump</code> と <code dir="ltr">ProxyCommand</code> には対応しておらず、<code dir="ltr">Match</code> ブロックは無視されます。
 5. <strong>保存</strong>を選び、続けて<strong>接続</strong>を選びます。聞かれたらパスワードを入力します。
 
    <strong>パスワード</strong>または<strong>秘密鍵のテキスト</strong>でサインインしたあとにだけ、アプリは<strong>このコンピューターの鍵を追加</strong>するかどうかを尋ねます。<strong>鍵を追加</strong>を選ぶと、以後このコンピューターからはパスワードなしでサインインできます。<strong>追加しない</strong>を選ぶと、これまでどおりの方法でサインインし続けます。
@@ -296,7 +296,7 @@ SSH は各設定について最初に読んだ値を使います。ファイル�
 - <strong>「ホストが見つかりませんでした」と表示され、詳細に「failed to lookup address information」または「nodename nor servname provided」または「No such host is known. (os error 11001)」とある:</strong> このコンピューターが、その名前ではホストを見つけられません。<code dir="ltr">.local</code> で終わる名前は、同じネットワーク内でしか使えません。[別のネットワークから](#別のネットワークから)のように通り道を用意し、<strong>ホスト</strong>と<strong>SSH ポート</strong>をそれに合わせて変えるか、別の保存済みのリモートデーモンを追加してください。
 - <strong>「サインインできませんでした」と表示される、または「Permission denied」と表示される:</strong> ユーザー名、パスワード、鍵ファイルのどれかが違っています。<strong>自動</strong>では、SSH エージェントの鍵にも鍵ファイルにも、サーバーが受け付けるものがありません。または、ホストでパスワードでのサインインがオフになっているか、このコンピューターの鍵がホストから削除されています。
 - <strong>「秘密鍵を読み込めませんでした」と表示される:</strong> 鍵ファイルがないか開けない、鍵を解析できない、またはパスフレーズが正しくありません。
-- <strong>「サインインするユーザーがありません」と表示される:</strong> <strong>ユーザー</strong>が空で、<code dir="ltr">~/.ssh/config</code> にも指定がなく、このコンピューターのユーザー名も不明です。<strong>ユーザー</strong>を入力してください。
+- <strong>「サインインするユーザーがありません」と表示される:</strong> <strong>ユーザー</strong>が空で、<code dir="ltr">&#126;/.ssh/config</code> にも指定がなく、このコンピューターのユーザー名も不明です。<strong>ユーザー</strong>を入力してください。
 - <strong>「ホスト鍵が一致しません」と表示される:</strong> 応答しているマシンが、以前に接続したものと別のマシンです。サーバーを入れ直したあとに起きることがありますが、何か問題が起きている可能性もあります。理由がわかるまで、先へ進まないでください。
 - <strong>ブラウザのページが開かない:</strong> SSH のウィンドウが閉じられたか、コマンドが止まっています。もう一度実行して、ページを再読み込みしてください。
 

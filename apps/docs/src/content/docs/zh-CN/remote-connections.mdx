@@ -59,11 +59,11 @@ import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 3. 点击<strong>添加远程守护进程</strong>，再点击<strong>从连接信息填写…</strong>，粘贴复制的那一行，然后点击<strong>填写</strong>。
 4. 在<strong>登录</strong>中，如果你用账户密码登录，选<strong>密码</strong>；如果服务器提供商给的是私钥文件（文件名常像 <code dir="ltr">id_ed25519</code>，或以 <code dir="ltr">.pem</code> 结尾），选<strong>私钥文件</strong>，并填写它在这台电脑上的位置。
 
-   默认的<strong>自动</strong>与 <code dir="ltr">ssh</code> 命令的登录方式相同，不会询问任何内容：依次尝试 SSH 代理中的密钥（包括通过 <code dir="ltr">IdentityAgent</code> 或 <code dir="ltr">SSH_AUTH_SOCK</code> 使用的 1Password）、<code dir="ltr">~/.ssh/config</code> 中列出的私钥文件（没有列出时，则是 <code dir="ltr">~/.ssh/id_rsa</code>、<code dir="ltr">~/.ssh/id_ecdsa</code> 和 <code dir="ltr">~/.ssh/id_ed25519</code>）。有密码短语保护的私钥文件会被跳过，除非代理持有它。<strong>私钥文件</strong>用于不在这些位置的密钥：有密码短语时每次连接都会询问，不会为它提供这台电脑的密钥，路径留空时使用 <code dir="ltr">{sshAccess.keyFile}</code>。
+   默认的<strong>自动</strong>与 <code dir="ltr">ssh</code> 命令的登录方式相同，不会询问任何内容：依次尝试 SSH 代理中的密钥（包括通过 <code dir="ltr">IdentityAgent</code> 或 <code dir="ltr">SSH_AUTH_SOCK</code> 使用的 1Password）、<code dir="ltr">&#126;/.ssh/config</code> 中列出的私钥文件（没有列出时，则是 <code dir="ltr">&#126;/.ssh/id_rsa</code>、<code dir="ltr">&#126;/.ssh/id_ecdsa</code> 和 <code dir="ltr">&#126;/.ssh/id_ed25519</code>）。有密码短语保护的私钥文件会被跳过，除非代理持有它。<strong>私钥文件</strong>用于不在这些位置的密钥：有密码短语时每次连接都会询问，不会为它提供这台电脑的密钥，路径留空时使用 <code dir="ltr">{sshAccess.keyFile}</code>。
 
    如果密钥只有文本形式，例如保存在笔记或密码管理器中，请选<strong>私钥文本</strong>：每次连接时粘贴，不会保存。
 
-   <strong>主机</strong>也可以是 <code dir="ltr">~/.ssh/config</code> 中的主机名：它的 <code dir="ltr">HostName</code>、<code dir="ltr">User</code> 和 <code dir="ltr">Port</code> 对所有登录方式都生效；<strong>用户</strong>或 <strong>SSH 端口</strong>留空时取那里设置的值；那里没有设置时，使用这台电脑的用户名和端口 <code dir="ltr">{sshAccess.port}</code>。不支持 <code dir="ltr">ProxyJump</code> 和 <code dir="ltr">ProxyCommand</code>，<code dir="ltr">Match</code> 块会被忽略。
+   <strong>主机</strong>也可以是 <code dir="ltr">&#126;/.ssh/config</code> 中的主机名：它的 <code dir="ltr">HostName</code>、<code dir="ltr">User</code> 和 <code dir="ltr">Port</code> 对所有登录方式都生效；<strong>用户</strong>或 <strong>SSH 端口</strong>留空时取那里设置的值；那里没有设置时，使用这台电脑的用户名和端口 <code dir="ltr">{sshAccess.port}</code>。不支持 <code dir="ltr">ProxyJump</code> 和 <code dir="ltr">ProxyCommand</code>，<code dir="ltr">Match</code> 块会被忽略。
 5. 点击<strong>保存</strong>，再点击<strong>连接</strong>。如果要求输入密码，请输入。
 
    只有用<strong>密码</strong>或<strong>私钥文本</strong>登录之后，应用才会询问<strong>添加本机密钥</strong>。选择<strong>添加密钥</strong>，以后从这台电脑登录就不用再输入密码；选择<strong>不添加</strong>，则继续按现在的方式登录。
@@ -296,7 +296,7 @@ SSH 对每项设置采用它最先读到的值。文件名以 <code dir="ltr">{s
 - <strong>提示“找不到主机”，详情里有“failed to lookup address information”或“nodename nor servname provided”或“No such host is known. (os error 11001)”：</strong>这台电脑按这个名称找不到主机。以 <code dir="ltr">.local</code> 结尾的名称只在同一网络中有效。请按[从另一个网络连接](#从另一个网络连接)准备一条路径，再相应修改<strong>主机</strong>和<strong>SSH 端口</strong>，或另外添加一个已保存的远程守护进程。
 - <strong>提示“无法登录”，或“Permission denied”：</strong>用户名、密码或密钥文件不对；或者使用<strong>自动</strong>时，服务器不接受 SSH 代理或密钥文件中的任何密钥；或者主机上的密码登录已关闭，或这台电脑的密钥已从主机上删除。
 - <strong>提示“无法读取私钥”：</strong>密钥文件不存在或无法打开，无法解码密钥，或密码短语不正确。
-- <strong>提示“没有可用于登录的用户”：</strong><strong>用户</strong>为空，<code dir="ltr">~/.ssh/config</code> 中也没有指定，而且无法得知这台电脑的用户名。请填写<strong>用户</strong>。
+- <strong>提示“没有可用于登录的用户”：</strong><strong>用户</strong>为空，<code dir="ltr">&#126;/.ssh/config</code> 中也没有指定，而且无法得知这台电脑的用户名。请填写<strong>用户</strong>。
 - <strong>提示“主机密钥不匹配”：</strong>应答的机器不是你之前连过的那台。服务器重装后会这样，但也可能是出了问题。弄清原因之前请不要继续。
 - <strong>浏览器页面打不开：</strong>SSH 窗口被关掉了，或其中的命令已停止。请重新运行它，再刷新页面。
 
