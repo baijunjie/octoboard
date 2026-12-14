@@ -69,6 +69,12 @@ impl Version {
             prerelease,
         })
     }
+
+    /// Whether it has a prerelease part (`1.0.0-beta.1`); build metadata (`1.0.0+build-7`) is no
+    /// prerelease.
+    pub fn is_prerelease(&self) -> bool {
+        !self.prerelease.is_empty()
+    }
 }
 
 impl Ord for Version {

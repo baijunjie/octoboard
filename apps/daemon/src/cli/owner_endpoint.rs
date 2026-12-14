@@ -107,7 +107,8 @@ fn say_unreachable(endpoint: &Endpoint, err: &io::Error) -> i32 {
 /// `address --json`: prints on one line of stdout a JSON object with the running daemon's owner
 /// key (`owner_key`), the protocol generation it speaks (`generation`) and its release version
 /// (`daemon_version`), as the daemon itself states them on its owner endpoint, once it has accepted
-/// the key there. The exit statuses are `proxy`'s (3, [`NO_OWNER_ENDPOINT`],
+/// the key there, and whether `octoboardd update` updates it (`updates_itself`,
+/// [`super::update::updates`]). The exit statuses are `proxy`'s (3, [`NO_OWNER_ENDPOINT`],
 /// [`ENDPOINT_UNREACHABLE`], [`APPLICATION_NOT_RUNNING`]); a key the daemon refuses, or an answer
 /// that cannot be read, is status 1, the reason on stderr and nothing on stdout.
 pub(super) fn print_answer() -> Result<i32> {
@@ -131,7 +132,8 @@ pub(super) fn print_answer() -> Result<i32> {
     };
     match ask_hello(stream, owner.port, &key) {
         Ok(hello) => {
-            println!("{}", answer_json(&key, &hello));
+            let updates_itself = super::update::updates(&owner);
+            println!("{}", answer_json(&key, &hello, updates_itself));
             Ok(0)
         }
         Err(Asked::KeyRefused) => {
@@ -153,11 +155,12 @@ pub(super) fn print_answer() -> Result<i32> {
 }
 
 /// The line `address --json` prints.
-fn answer_json(key: &str, hello: &Hello) -> String {
+fn answer_json(key: &str, hello: &Hello, updates_itself: bool) -> String {
     serde_json::json!({
         "owner_key": key,
         "generation": hello.generation,
         "daemon_version": hello.daemon_version,
+        "updates_itself": updates_itself,
     })
     .to_string()
 }
@@ -629,11 +632,19 @@ mod tests {
                 generation: 4,
                 daemon_version: "1.2.3".to_owned(),
             },
+            true,
         );
         assert_eq!(
             line,
-            r#"{"owner_key":"ab","generation":4,"daemon_version":"1.2.3"}"#
+            r#"{"owner_key":"ab","generation":4,"daemon_version":"1.2.3","updates_itself":true}"#
         );
+        let hello = Hello {
+            generation: 4,
+            daemon_version: "1.2.3".to_owned(),
+        };
+        let line: serde_json::Value =
+            serde_json::from_str(&answer_json("ab", &hello, false)).unwrap();
+        assert_eq!(line["updates_itself"], false);
     }
 
     #[test]

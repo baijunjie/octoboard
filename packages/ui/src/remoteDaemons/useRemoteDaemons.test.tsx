@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { LanguageProvider } from "../i18n/react";
-import type { RemoteDaemonEntry, RemoteDaemonsCapability, RemoteDaemonStatus } from "../platform";
+import type { RemoteDaemonEntry, RemoteDaemonLeftBehind, RemoteDaemonsCapability, RemoteDaemonStatus } from "../platform";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { mountHost } from "../test/mountHost";
 import { useRemoteDaemons } from "./useRemoteDaemons";
@@ -17,12 +17,14 @@ const LAB = entryOf("lab");
 
 const list = vi.fn(async (): Promise<RemoteDaemonEntry[]> => [STAGING]);
 const status = vi.fn(async (): Promise<RemoteDaemonStatus[]> => []);
+const leftBehind = vi.fn(async (): Promise<RemoteDaemonLeftBehind[]> => []);
 const unsubscribe = vi.fn();
 let changed: (() => void) | undefined;
 beforeEach(() => {
   acknowledgeAllAlerts();
   list.mockReset().mockResolvedValue([STAGING]);
   status.mockReset().mockResolvedValue([]);
+  leftBehind.mockReset().mockResolvedValue([]);
   unsubscribe.mockClear();
   changed = undefined;
 });
@@ -39,6 +41,8 @@ const CAPABILITY: RemoteDaemonsCapability = {
   setDeviceKey: async () => ({ line: { result: "not_installed" as const }, privateKeyLeft: null }),
   connect: async () => ({ outcome: "opened" }),
   disconnect: async () => {},
+  leftBehind: () => leftBehind(),
+  onLaunchNotice: () => () => {},
   onPageRequested: () => () => {},
   onHandedOver: () => () => {},
   showMainWindow: async () => {},
@@ -135,4 +139,24 @@ it("answers a reload once both reads have ended, whether or not they succeeded",
   status.mockRejectedValueOnce(new Error("busy"));
   await act(async () => latest.reload());
   expect(latest.entries).toEqual([LAB]);
+});
+
+const MISMATCH: RemoteDaemonLeftBehind = { id: "staging", outcome: { outcome: "generation_mismatch", remoteGeneration: 1, localGeneration: 2, remoteVersion: "1.0.0", localVersion: "2.0.0", updateOffered: false } };
+
+it("reads which devices a launch left behind for a version mismatch, again whenever the shell says they changed", async () => {
+  leftBehind.mockResolvedValue([MISMATCH]);
+  await mount();
+  expect(latest.leftBehind).toEqual([MISMATCH]);
+  leftBehind.mockResolvedValue([]);
+  await act(async () => changed!());
+  expect(latest.leftBehind).toEqual([]);
+});
+
+it("keeps the devices left behind as they were when reading them fails, with no alert", async () => {
+  leftBehind.mockResolvedValue([MISMATCH]);
+  await mount();
+  leftBehind.mockRejectedValue(new Error("gone"));
+  await act(async () => changed!());
+  expect(latest.leftBehind).toEqual([MISMATCH]);
+  expect(errorAlerts.getSnapshot()).toEqual([]);
 });

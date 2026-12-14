@@ -9,6 +9,7 @@ import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
 import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonEntryInput, RemoteDaemonHandedOutcome, RemoteDaemonStatus, RemoteDaemonsCapability } from "../platform";
 import { reportKeyRemoval } from "./deviceKeyRemoval";
+import { useLaunchNotice } from "./useLaunchNotice";
 import { useRemoteDaemonConnect } from "./useRemoteDaemonConnect";
 import type { useRemoteDaemons } from "./useRemoteDaemons";
 
@@ -22,6 +23,7 @@ const QUESTIONS: ReadonlySet<RemoteDaemonConnectOutcome["outcome"]> = new Set([
   "no_daemon",
   "application_not_running",
   "generation_mismatch",
+  "restart_would_interrupt",
 ]);
 
 /** What the Remote devices page's sidebar and content area share. */
@@ -29,6 +31,8 @@ export interface RemoteDevicesState {
   entries: RemoteDaemonEntry[];
   entriesRead: boolean;
   statuses: RemoteDaemonStatus[];
+  /** Whether a launch left `entry` unconnected for a version mismatch, and nothing holds a connection to it. */
+  leftBehind: (entry: RemoteDaemonEntry) => boolean;
   /** The device the content area shows, if any is saved; none while a new one is being added. */
   selectedId: string | undefined;
   /** A new device's form is in the content area. */
@@ -69,9 +73,10 @@ export function useRemoteDevices(): RemoteDevicesState {
  * shows the page (`onShow`: the shell's request for it, `onPageRequested`, which asks before it replaces a form with
  * changes not saved), but what a connection asks or reports on its own (`onAttention`), and a hand-over, shows it only
  * while no form holds such changes: otherwise the dialog opens over the window, with the page and the device it shows
- * left as they are. A hand-over selects the device (`onSelect`) under the same condition. What is handed over waits while
- * a connection is under way or a dialog of the page is open, and is shown one at a time once the list has been read; one
- * for an entry that is no longer saved is dropped, and so is a question for an entry that has been connected since (a
+ * left as they are. The version mismatches a launch left behind are announced by one system notification, whose click
+ * hands them over likewise (`useLaunchNotice`). A hand-over selects the device (`onSelect`) under the same condition.
+ * What is handed over waits while a connection is under way or a dialog of the page is open, and is shown one at a
+ * time once the list has been read; one for an entry that is no longer saved is dropped, and so is a question for an entry that has been connected since (a
  * failure is still shown). Choosing another device or a new one's form while a form holds changes asks first
  * (`useLeaveGuard`); the window keeps which device is selected and whether the new device's form is open
  * (`selectedId`, `adding`), so that every way of showing a device ends the form with it. The list itself
@@ -102,7 +107,7 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
   children: React.ReactNode;
 }): React.ReactElement {
   const t = useT();
-  const { entries, entriesRead, statuses, reload } = list;
+  const { entries, entriesRead, statuses, leftBehind, reload } = list;
   const { connecting, connect, resume, idle: connectIdle, dialogs } = useRemoteDaemonConnect(capability, reload, onAttention);
   const guard = useHeldGuard();
   const leaveForm = useLeaveGuard();
@@ -120,15 +125,14 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
   // Held by a window, which the shell brings forward, or for the browser, which it opens again: neither needs a
   // password.
   const held = (entry: RemoteDaemonEntry) => statuses.some((status) => status.id === entry.id);
+  // What the shell hands over, or the launch's notice, waits its turn and shows the page.
+  const handOver = useStableHandler((items: RemoteDaemonHandedOutcome[]) => {
+    setHanded((waiting) => [...waiting, ...items]);
+    onAttention();
+  });
+  useLaunchNotice(capability, list, handOver);
   useEffect(() => capability.onPageRequested(onShow), [capability, onShow]);
-  useEffect(
-    () =>
-      capability.onHandedOver((items) => {
-        setHanded((waiting) => [...waiting, ...items]);
-        onAttention();
-      }),
-    [capability, onAttention],
-  );
+  useEffect(() => capability.onHandedOver(handOver), [capability, handOver]);
   useEffect(() => {
     if (!idle || !entriesRead || handed.length === 0) return;
     const [next, ...rest] = handed;
@@ -155,6 +159,7 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
     entries,
     entriesRead,
     statuses,
+    leftBehind: (entry) => !held(entry) && leftBehind.some((one) => one.id === entry.id),
     selectedId: adding ? undefined : selectedId,
     adding,
     select,

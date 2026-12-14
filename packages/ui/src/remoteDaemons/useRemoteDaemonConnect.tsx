@@ -10,20 +10,53 @@ import { InlineReference } from "../i18n/InlineReference";
 import { isolate } from "../i18n/isolate";
 import { Message, useT } from "../i18n/react";
 import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonsCapability } from "../platform";
+import { RemoteDaemonMismatchDialog, type GenerationMismatch, type UpdateStage } from "./RemoteDaemonMismatchDialog";
 import { hostAndPort, SSH_CONFIG, SSH_FOLDER, signedInUser, userAtHost } from "./sshDestination";
 import { RemoteDaemonPathDialog, RemoteDaemonSecretDialog } from "./RemoteDaemonPrompts";
+import { RemoteDaemonRestartDialog, type RestartWouldInterrupt } from "./RemoteDaemonRestartDialog";
 
-type GenerationMismatch = Extract<RemoteDaemonConnectOutcome, { outcome: "generation_mismatch" }>;
+type UpdateFailed = Extract<RemoteDaemonConnectOutcome, { outcome: "update_failed" }>;
+
+/** The sentences an update's failure is told in. */
+type UpdateFailureKey =
+  | "remoteDaemons.update.failed.noRelease"
+  | "remoteDaemons.update.failed.busy"
+  | "remoteDaemons.update.failed.notWritable"
+  | "remoteDaemons.update.failed.download"
+  | "remoteDaemons.update.failed.refused"
+  | "remoteDaemons.update.failed.restartFailed"
+  | "remoteDaemons.update.failed.body";
+
+/** The failures of an update whose cause is known, by the daemon's code, and the sentence each is told in: it says what
+ * to do about it, so its alert offers no report. */
+const KNOWN_UPDATE_FAILURES: Record<string, UpdateFailureKey> = {
+  no_release: "remoteDaemons.update.failed.noRelease",
+  busy: "remoteDaemons.update.failed.busy",
+  not_writable: "remoteDaemons.update.failed.notWritable",
+  lookup_failed: "remoteDaemons.update.failed.download",
+  download_failed: "remoteDaemons.update.failed.download",
+  refused: "remoteDaemons.update.failed.refused",
+};
 
 /** What a connection waits on from the owner, between two attempts. */
 type Step =
-  | { kind: "secret"; secretKind: "password" | "passphrase" | "keyText"; deviceKeyRefused?: boolean }
+  /** `pending`: an update the owner asked for, which the shell answered by asking for a secret (a restart question
+   * handed back with none in hand): it runs with the secret, from the dialog that asked for it. */
+  | { kind: "secret"; secretKind: "password" | "passphrase" | "keyText"; deviceKeyRefused?: boolean; pending?: PendingUpdate }
   | { kind: "host_key"; fingerprint: string }
   | { kind: "no_daemon" }
   | { kind: "application_not_running"; detail: string }
   | { kind: "path"; tried: string[] }
   | { kind: "device_key"; mark: string; file: string; browser: boolean }
-  | { kind: "mismatch"; mismatch: GenerationMismatch };
+  | { kind: "mismatch"; mismatch: GenerationMismatch; update?: UpdateStage }
+  /** A restart an update left for the owner, handed back with no mismatch dialog to ask it in. */
+  | { kind: "restart"; restart: RestartWouldInterrupt };
+
+/** An update waiting on the secret the shell asked for: what it does, and the step whose question started it. */
+interface PendingUpdate {
+  action: "update" | "update_and_restart";
+  step: Step;
+}
 
 /** One connection in progress: what the owner has given so far, which the retries of this one connection reuse and
  * which is dropped as the connection ends. */
@@ -55,7 +88,13 @@ const LOCAL_SUFFIX = ".local";
  * takes, so it does not start with focus on its confirm button. The password, the pasted private key's text, the passphrase, the
  * fingerprint just confirmed and that answer live in the flow's state alone, for the retries of this one connection. A version mismatch
  * offers to open the daemon's own web interface in the system browser (the shell holds the connection for it and opens
- * the browser itself, `opened_in_browser`); it never updates either side, which is done on each machine itself. One
+ * the browser itself, `opened_in_browser`). Where the daemon is behind and updates itself (`updateOffered`), it also
+ * offers to update the daemon to this app's version, which the shell does over the same connection before it connects
+ * (`runUpdate`): the dialog stays busy meanwhile, asks before a restart that would interrupt work on the server, says
+ * when the version is installed and waits for a restart, raises an alert over itself for a failure (one that installed
+ * the version and only failed to restart into it saying so), and closes as the daemon's window opens. An update's
+ * question or failure the shell hands back (the page loaded again while it ran) is asked or told the same way, the
+ * restart question on its own. Nothing else updates a remote daemon, and nothing here updates this app. One
  * entry is connected at a time. `connecting` is the id of the entry being connected, to show its row pending and the
  * others' Connect disabled, and `dialogs` is what the flow has in front, to render beside the list; `onChanged` runs
  * when the shell may have changed the list (it pins the host key itself), and `onAttention` when a connection ended in
@@ -196,6 +235,12 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
       case "generation_mismatch":
         ask({ kind: "mismatch", mismatch: outcome });
         break;
+      case "restart_would_interrupt":
+        ask({ kind: "restart", restart: outcome });
+        break;
+      case "update_failed":
+        raiseUpdateFailure(entry, outcome);
+        break;
       case "action_failed":
         fail(t(`remoteDaemons.error.${outcome.action}Failed.title`), t(`remoteDaemons.error.${outcome.action}Failed.body`), outcome.detail);
         break;
@@ -227,6 +272,95 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
     );
   };
 
+  /** Runs an update of the daemon `flow` asks about, offered by its dialog, which stays open and busy while it runs:
+   * the shell installs this app's version and restarts the daemon into it, unless that would interrupt work (`update`)
+   * or all the same (`update_and_restart`), then connects as usual. A restart left for the owner, a mismatch again, or
+   * an update that failed (whose alert is raised here, a version with no build for servers ending the offer) keeps the
+   * dialog at that; anything else closes it and is settled as a connection's outcome is. A failure to ask the shell
+   * rejects, for the dialog's alert. */
+  const runUpdate = async (flow: Flow, action: "update" | "update_and_restart") => {
+    if (running.current) return;
+    running.current = true;
+    setConnecting(flow.entry.id);
+    const { entry, secret, passphrase, confirmFingerprint, deviceKey, step } = flow;
+    const answered = deviceKey === undefined ? {} : { deviceKey };
+    const unlocked = passphrase === null ? {} : { passphrase };
+    const at = (next: Step) => setFlow({ ...flow, step: next });
+    // A stage of the update in the mismatch dialog that offered it; the restart question on its own has none.
+    const update = (stage: UpdateStage) => {
+      if (step.kind === "mismatch") at({ ...step, update: stage });
+    };
+    await settleAction(
+      async () => {
+        const outcome = await capability.connect({ id: entry.id, secret, confirmFingerprint, action, browser: false, ...answered, ...unlocked });
+        switch (outcome.outcome) {
+          case "restart_would_interrupt":
+            if (step.kind === "mismatch") update({ kind: "interrupts", restart: outcome });
+            else at({ kind: "restart", restart: outcome });
+            break;
+          case "update_failed":
+            if (outcome.code === "no_release") update({ kind: "unavailable" });
+            raiseUpdateFailure(entry, outcome);
+            break;
+          case "generation_mismatch":
+            at({ kind: "mismatch", mismatch: outcome });
+            break;
+          // The update goes on once the owner gives the secret, rather than as a plain connection.
+          case "secret_needed":
+            at({ kind: "secret", secretKind: outcome.kind, pending: { action, step } });
+            break;
+          case "device_key_refused":
+            at({ kind: "secret", secretKind: "password", deviceKeyRefused: true, pending: { action, step } });
+            break;
+          default:
+            setFlow(undefined);
+            settle(entry, secret, passphrase, confirmFingerprint, outcome, false, deviceKey);
+        }
+      },
+      // The dialog's alert says it, under the update's title.
+      (error) => {
+        throw error;
+      },
+      () => {
+        running.current = false;
+        setConnecting(undefined);
+        onChanged();
+      },
+    );
+  };
+
+  /** Raises the alert for the failure an update ended with, in the app's words, the server and the versions as chips and
+   * what the server said under Error details. A failure of a known cause says what to do about it (no build for
+   * servers, another update running, an executable this user cannot replace, a download that failed) or that the
+   * version is installed and the daemon refused to restart into it; a restart refused or failed says so under its own
+   * title. Any other is unexpected, and the alert offers to report it. */
+  const raiseUpdateFailure = (entry: RemoteDaemonEntry, failed: UpdateFailed) => {
+    const isKnown = Object.hasOwn(KNOWN_UPDATE_FAILURES, failed.code);
+    const key: UpdateFailureKey = isKnown ? KNOWN_UPDATE_FAILURES[failed.code] : (failed.code === "restart_failed" ? "remoteDaemons.update.failed.restartFailed" : "remoteDaemons.update.failed.body");
+    // The generic body names the version the daemon still runs.
+    const version = key === "remoteDaemons.update.failed.body" ? failed.remoteVersion : failed.version;
+    const details = t("error.diagnostics");
+    const message = t(key, { name: isolate(entry.name), version: isolate(version), remoteVersion: isolate(failed.remoteVersion), octoboardd: isolate("octoboardd"), details });
+    const content = (
+      <Message
+        id={key}
+        params={{
+          name: <InlineReference dir="auto" wrap>{entry.name}</InlineReference>,
+          version: <InlineReference monospace>{version}</InlineReference>,
+          remoteVersion: <InlineReference monospace>{failed.remoteVersion}</InlineReference>,
+          octoboardd: <InlineReference monospace>octoboardd</InlineReference>,
+          details: <InlineReference>{details}</InlineReference>,
+        }}
+      />
+    );
+    const restartFailed = failed.code === "refused" || failed.code === "restart_failed";
+    const title = t(restartFailed ? "remoteDaemons.update.restartFailed.title" : "remoteDaemons.update.failed.title");
+    const detail = failed.detail || undefined;
+    if (isKnown) raiseError(new ActionableError(message, "none", { detail }), { title, keepTitle: true, content });
+    // The report names the code the daemon gave, ahead of what it said.
+    else raiseError(new Error(detail ? `${failed.code}: ${detail}` : failed.code), { title, keepTitle: true, content });
+  };
+
   const connect = (entry: RemoteDaemonEntry, held = false) => {
     if (running.current) return;
     if ((entry.auth === "password" || entry.auth === "keyText") && !held) setFlow({ entry, secret: null, passphrase: null, confirmFingerprint: null, step: { kind: "secret", secretKind: entry.auth === "password" ? "password" : "keyText" } });
@@ -246,7 +380,19 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
     const errorTitle = t("remoteDaemons.error.failed.title");
     switch (step.kind) {
       case "secret":
-        dialogs = <RemoteDaemonSecretDialog kind={step.secretKind} name={entry.name} user={signedInUser(entry) || undefined} message={step.deviceKeyRefused ? t("remoteDaemons.secret.deviceKeyRefused.signIn") : undefined} onSubmit={(value) => void (step.secretKind === "passphrase" ? attempt(entry, secret, value, confirmFingerprint, null, false, deviceKey) : attempt(entry, value, passphrase, confirmFingerprint, null, false, deviceKey))} onClose={end} />;
+        dialogs = <RemoteDaemonSecretDialog kind={step.secretKind} name={entry.name} user={signedInUser(entry) || undefined} message={step.deviceKeyRefused ? t("remoteDaemons.secret.deviceKeyRefused.signIn") : undefined} onSubmit={(value) => {
+          // A passphrase unlocks the key the flow already has; anything else is the secret itself.
+          const given = step.secretKind === "passphrase" ? { secret, passphrase: value } : { secret: value, passphrase };
+          const pending = step.pending;
+          if (!pending) {
+            void attempt(entry, given.secret, given.passphrase, confirmFingerprint, null, false, deviceKey);
+            return;
+          }
+          // Back to the question that started the update, which goes on with the secret, busy until it ends (`connecting`).
+          const resumed: Flow = { ...flow, ...given, step: pending.step };
+          setFlow(resumed);
+          runUpdate(resumed, pending.action).catch((error: unknown) => raiseError(error, { title: t("remoteDaemons.update.failed.title") }));
+        }} onClose={end} />;
         break;
       case "device_key":
         // Both buttons answer the question and connect again; the close button ends the connection, nothing installed.
@@ -341,32 +487,27 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
           />
         );
         break;
-      case "mismatch": {
-        // Nothing here updates either side: updating is done on each machine itself. The dialog says which side is
-        // behind and offers the daemon's own web interface, which matches its version; with this app behind, it also
-        // offers Settings' Updates in this app's own window, the × then being the way out.
-        const older = step.mismatch.remoteGeneration < step.mismatch.localGeneration;
+      case "mismatch":
         dialogs = (
-          <ConfirmDialog
-            title={t("remoteDaemons.mismatch.title")}
-            errorTitle={errorTitle}
-            hideCancel={!older}
-            otherAction={older ? undefined : {
-              label: t("remoteDaemons.mismatch.goToUpdates"),
-              onPress: () => {
-                end();
-                capability.showUpdates().catch(alertFailure({ title: t("remoteDaemons.mismatch.goToUpdatesFailedTitle") }));
-              },
+          <RemoteDaemonMismatchDialog
+            name={name}
+            mismatch={step.mismatch}
+            update={step.update}
+            busy={connecting === entry.id}
+            onOpenInBrowser={() => void attempt(entry, secret, passphrase, confirmFingerprint, null, true, deviceKey)}
+            onShowUpdates={() => {
+              end();
+              capability.showUpdates().catch(alertFailure({ title: t("remoteDaemons.mismatch.goToUpdatesFailedTitle") }));
             }}
-            subject={<Message id="remoteDaemons.mismatch.subject" params={{ name, remoteVersion: <InlineReference monospace>{step.mismatch.remoteVersion}</InlineReference>, localVersion: <InlineReference monospace>{step.mismatch.localVersion}</InlineReference> }} />}
-            message={`${t(older ? "remoteDaemons.mismatch.older" : "remoteDaemons.mismatch.newer")}${t("common.sentenceSeparator")}${t("remoteDaemons.mismatch.browser")}`}
-            confirmLabel={t("remoteDaemons.browser.open")}
-            onConfirm={async () => void attempt(entry, secret, passphrase, confirmFingerprint, null, true, deviceKey)}
-            onCancel={end}
+            onUpdate={(action) => runUpdate(flow, action)}
+            onLater={() => setFlow({ ...flow, step: { ...step, update: { kind: "installed" } } })}
+            onClose={end}
           />
         );
         break;
-      }
+      case "restart":
+        dialogs = <RemoteDaemonRestartDialog name={name} restart={step.restart} busy={connecting === entry.id} onRestart={() => runUpdate(flow, "update_and_restart")} onLater={end} />;
+        break;
     }
   }
   return { connecting, connect, resume, idle: connecting === undefined && flow === undefined, dialogs };

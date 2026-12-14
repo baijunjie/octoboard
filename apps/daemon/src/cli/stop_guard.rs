@@ -154,11 +154,13 @@ mod tests {
                     id: "s1".to_owned(),
                     title: "Fix the build".to_owned(),
                     status: "waiting_user".to_owned(),
+                    ..ImpactSession::default()
                 },
                 ImpactSession {
                     id: "s2".to_owned(),
                     title: String::new(),
                     status: "idle".to_owned(),
+                    ..ImpactSession::default()
                 },
             ],
             shell_terminals: vec![ImpactTerminal {
@@ -187,6 +189,7 @@ mod tests {
                     id: n.to_string(),
                     title: format!("s{n}"),
                     status: "working".to_owned(),
+                    ..ImpactSession::default()
                 })
                 .collect(),
             shell_terminals: Vec::new(),

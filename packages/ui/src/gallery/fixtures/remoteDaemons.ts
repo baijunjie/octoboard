@@ -1,4 +1,5 @@
-import type { RemoteDaemonEntry } from "../../platform";
+import { appConfig } from "../../appConfig";
+import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry } from "../../platform";
 import { SAMPLE, consoleOf, snapshotState } from "../../fixtures/builders";
 import type { Ui } from "../../fixtures/interact";
 import { scheduledTaskOf } from "../../fixtures/scheduledTaskBuilders";
@@ -81,6 +82,33 @@ const showPage = (ui: Ui) => ui.press((name) => name.startsWith(ui.t("remoteDevi
 
 /** The Connect button in the header of the selected device's page, as it names itself. */
 const connectOf = (ui: Ui, entry: RemoteDaemonEntry) => ui.t("remoteDaemons.connectLabel", { name: entry.name });
+
+/** The daemon on the server is behind this application and updates itself, so the version mismatch dialog offers to update it. */
+const behind: Extract<RemoteDaemonConnectOutcome, { outcome: "generation_mismatch" }> = { outcome: "generation_mismatch", remoteGeneration: 1, localGeneration: 2, remoteVersion: "1.4.0", localVersion: "2.0.0", updateOffered: true };
+
+/** What restarting the daemon into the version just installed would interrupt: more sessions than the dialog names (one
+ * title too long for its line), of two agents, several statuses and named and default accounts, and shell terminals,
+ * one of which could not be asked. */
+const restartInterrupts: Extract<RemoteDaemonConnectOutcome, { outcome: "restart_would_interrupt" }> = {
+  outcome: "restart_would_interrupt",
+  version: "2.0.0",
+  remoteVersion: "1.4.0",
+  uncertain: false,
+  sessions: [
+    { id: "r1", title: "Migrate the billing tables to the new schema", status: "working", agent: "claude", account: { name: "", path: false } },
+    { id: "r2", title: "Fix flaky checkout tests that only fail in CI when the whole suite runs in parallel on the shared runner", status: "waiting_user", agent: "codex", account: { name: "Work", path: false } },
+    { id: "r3", title: "Review the search index pull request", status: "idle", agent: "claude", account: { name: "Personal", path: false } },
+    { id: "r4", title: "Draft the release notes", status: "dormant", agent: "claude", account: { name: "", path: false } },
+    { id: "r5", title: "Profile the nightly import", status: "working", agent: "codex", account: { name: "", path: false } },
+    { id: "r6", title: "Rotate the staging credentials", status: "working", agent: "claude", account: { name: "", path: false } },
+    { id: "r7", title: "Clean up stale feature flags", status: "idle", agent: "claude", account: { name: "", path: false } },
+  ],
+  shellTerminals: ["deploy", "tail -f logs"],
+  unreachedShellTerminals: 1,
+};
+
+/** Presses Connect on the entry and then the Update daemon the dialog of its version mismatch offers. */
+const pressUpdate = [showPage, (ui: Ui) => ui.press(connectOf(ui, staging)), (ui: Ui) => ui.press(ui.t("remoteDaemons.mismatch.update.confirm"))];
 
 /** Selects a device in the sidebar by pressing its row, which the page shows the form of; the first one saved is
  * selected already. */
@@ -403,6 +431,19 @@ export const remoteDaemonsScenarios: Scenario[] = [
   },
 
   {
+    id: "remote-devices-update-restart",
+    group: GROUP,
+    category: "normal",
+    title: "Remote devices page asking before an update restarts the daemon",
+    description:
+      "Update daemon was pressed and the new version is installed on the server, but restarting the daemon into it would interrupt work: the Restart the remote daemon dialog names the server and both versions as chips, says that restarting interrupts the sessions below and the shell terminals, and lists the sessions one to a line as the app's own restart confirmation does, each with its status glyph and its agent's mark, the long title cut off at its end, the last line counting those it does not name. A further line says that terminals it could not ask may end too. Restart (destructive) restarts it all the same; Later, the close button and Escape leave the version installed. Focus starts on the dialog, not on Restart.",
+    state,
+    desktopApp: true,
+    remoteDaemons: { entries: [staging], outcomes: { staging: behind }, updates: { staging: restartInterrupts } },
+    steps: pressUpdate,
+  },
+
+  {
     id: "remote-devices-offline",
     group: GROUP,
     category: "exceptional",
@@ -499,14 +540,88 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "exceptional",
     title: "Remote devices page with a daemon of another version",
     description:
-      "The daemon on the server is older than this application: the dialog names both versions, says the daemon has to be updated on the server itself, and offers Open in browser (the primary action), which has the shell open the daemon's own web interface in the system browser, besides Cancel. Nothing here updates the daemon. A daemon that is newer than the application has a different footer, in its own scenario.",
+      "The daemon on the server is older than this application and cannot update itself from here (an update is not offered, as when this version has no build for servers): the dialog names both versions, says the daemon has to be updated on the server itself, and offers Open in browser (the primary action), which has the shell open the daemon's own web interface in the system browser, besides Cancel. A daemon that can update itself, and one newer than the application, have a different footer, in their own scenarios.",
     state,
     desktopApp: true,
     remoteDaemons: {
       entries: [staging],
-      outcomes: { staging: { outcome: "generation_mismatch", remoteGeneration: 1, localGeneration: 2, remoteVersion: "1.4.0", localVersion: "2.0.0" } },
+      outcomes: { staging: { outcome: "generation_mismatch", remoteGeneration: 1, localGeneration: 2, remoteVersion: "1.4.0", localVersion: "2.0.0", updateOffered: false } },
     },
     steps: [showPage, (ui) => ui.press(connectOf(ui, staging))],
+  },
+
+  {
+    id: "remote-devices-version-mismatch-update",
+    group: GROUP,
+    category: "exceptional",
+    title: "Remote devices page offering to update a daemon behind the application",
+    description:
+      "The daemon on the server is older than this application and can update itself: the dialog's footer holds Open in browser and Update daemon (the primary action), with no Cancel; the close button is the way out. Read the copy for what is updated: the daemon on the named server, to the application's version, not the application itself.",
+    state,
+    desktopApp: true,
+    remoteDaemons: { entries: [staging], outcomes: { staging: behind } },
+    steps: [showPage, (ui) => ui.press(connectOf(ui, staging))],
+  },
+
+  {
+    id: "remote-devices-version-mismatch-updating",
+    group: GROUP,
+    category: "exceptional",
+    title: "Remote devices page while a daemon is being updated",
+    description:
+      "Update daemon was pressed and the update has not ended: the version mismatch dialog stays open with only Update daemon active, showing its spinner, and the other controls unavailable. The dialog closes as the update ends and the daemon's window opens.",
+    state,
+    desktopApp: true,
+    remoteDaemons: { entries: [staging], outcomes: { staging: behind } },
+    steps: pressUpdate,
+  },
+
+  {
+    id: "remote-devices-version-mismatch-installed",
+    group: GROUP,
+    category: "exceptional",
+    title: "Remote devices page with the new version installed, waiting for a restart",
+    description:
+      "Later was chosen on the restart question: the version mismatch dialog is back, saying the version is installed and the daemon uses it once it restarts, with Restart daemon as its primary action beside Open in browser. Restart daemon asks the same restart question again while work would be interrupted.",
+    state,
+    desktopApp: true,
+    remoteDaemons: { entries: [staging], outcomes: { staging: behind }, updates: { staging: restartInterrupts } },
+    steps: [...pressUpdate, (ui) => ui.press(ui.t("updates.notice.later"))],
+  },
+
+  {
+    id: "remote-devices-update-failed",
+    group: GROUP,
+    category: "exceptional",
+    title: "Remote devices page after a failed update of a daemon",
+    description:
+      "Update daemon was pressed and the server could not install the version: the alert titled Could not update the remote daemon stands over the version mismatch dialog, saying that this user cannot replace the server's octoboardd and that the owner of the folder it is installed in updates it with the command under Error details; the server's name, octoboardd and Error details are chips. Error details holds the daemon's message with the install command on a line of its own. There is no Report issue. The dialog stays as it was, with Update daemon to try again.",
+    state,
+    desktopApp: true,
+    remoteDaemons: {
+      entries: [staging],
+      outcomes: { staging: behind },
+      updates: { staging: { outcome: "update_failed", version: "2.0.0", remoteVersion: "1.4.0", code: "not_writable", detail: `/usr/local/bin/octoboardd cannot be replaced by this user; have the owner of its folder upgrade it with:\n  curl --proto '=https' --tlsv1.2 -fsSL ${appConfig.websiteUrl}/install.sh | sh -s -- --bin-dir /usr/local/bin` } },
+    },
+    steps: pressUpdate,
+  },
+
+  {
+    id: "remote-devices-left-behind",
+    group: GROUP,
+    category: "exceptional",
+    title: "Remote devices page with a daemon a launch left behind",
+    description:
+      "At launch Staging's window could not be brought back because its daemon is of another version, and nothing holds a connection to it: its page header carries the warning badge Versions do not match, and its sidebar row a warning glyph, whose tooltip (the pointer rests on it) reads the same. Production, which is connected, carries no mark. Connect shows the version mismatch dialog again.",
+    state,
+    desktopApp: true,
+    remoteDaemons: {
+      entries: [staging, production],
+      status: [{ id: production.id, state: "connected", via: "browser" }],
+      outcomes: { staging: behind },
+      leftBehind: [{ id: staging.id, outcome: behind }],
+    },
+    steps: [showPage, (ui) => ui.hoverRemoteDeviceStatus((name) => name.startsWith(staging.name), ui.t("remoteDaemons.state.versionMismatch"))],
   },
 
   {
@@ -520,7 +635,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     desktopApp: true,
     remoteDaemons: {
       entries: [staging],
-      outcomes: { staging: { outcome: "generation_mismatch", remoteGeneration: 3, localGeneration: 2, remoteVersion: "2.1.0", localVersion: "2.0.0" } },
+      outcomes: { staging: { outcome: "generation_mismatch", remoteGeneration: 3, localGeneration: 2, remoteVersion: "2.1.0", localVersion: "2.0.0", updateOffered: false } },
     },
     steps: [showPage, (ui) => ui.press(connectOf(ui, staging))],
   },

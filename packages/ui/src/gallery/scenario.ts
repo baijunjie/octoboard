@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 import type { ThirdPartyLicenses } from "../about/thirdPartyLicenses";
 import type { StartupCause } from "../daemon";
 import type { Language } from "../i18n/languages";
-import type { AvailableUpdate, CommandLineError, CommandLineState, HostFacts, LaunchAtLoginStatus, LinkForwardError, MacosPermissionsStatus, RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonStatus, RemoteDeviceKeyRemoval, RemoteForward, ShellSystemChange, ShellSystemChangeResult, ShellSystemChangesFailure, UpdateProgress } from "../platform";
+import type { AvailableUpdate, CommandLineError, CommandLineState, HostFacts, LaunchAtLoginStatus, LinkForwardError, MacosPermissionsStatus, RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonLeftBehind, RemoteDaemonStatus, RemoteDeviceKeyRemoval, RemoteForward, ShellSystemChange, ShellSystemChangeResult, ShellSystemChangesFailure, UpdateProgress } from "../platform";
 import type { Fixture } from "../fixtures/fixture";
 import type { Step } from "../fixtures/interact";
 import type { Preferences } from "../fixtures/preferences";
@@ -57,6 +57,12 @@ export interface RemoteDaemonsFixture {
   /** What a press on an entry ends in, by its id; an entry without one never finishes connecting. A press that asks to
    * hold the connection for the browser (`browser`) is answered with its address, and the entry then counts as held. */
   outcomes?: Record<string, RemoteDaemonConnectOutcome>;
+  /** What a press on an update offered by a version mismatch's dialog (a connection asked with `action` "update" or
+   * "update_and_restart") ends in, by the entry's id; an update without one never finishes, so the dialog stays busy. */
+  updates?: Record<string, RemoteDaemonConnectOutcome>;
+  /** The saved daemons a launch left unconnected for a version mismatch, as the shell keeps them until a window shows
+   * the daemon or it is removed; one that holds a connection is not marked. */
+  leftBehind?: RemoteDaemonLeftBehind[];
   /** What taking back the key of an entry that has this computer's key installed (`auth` "device") comes to, by its id:
    * the line removed from its server and the private key gone from this computer unless this says otherwise, for
    * example the line left on its server (`line`) or the private key left in the credential store (`privateKeyLeft`). */

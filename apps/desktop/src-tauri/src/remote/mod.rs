@@ -45,6 +45,7 @@ mod entries;
 pub mod files;
 mod forward;
 mod key_removal;
+pub mod left_behind;
 mod octoboardd;
 mod outcome;
 pub mod page;
@@ -94,6 +95,8 @@ pub struct RemoteState {
     connecting: connect::Connecting,
     /// What a connection asked for away from the Remote devices page left it to show.
     page: page::PageState,
+    /// The saved daemons a launch could not bring back for a version mismatch.
+    left_behind: left_behind::LeftBehind,
     /// The copies of remote files being written for "Download and open" (`files`).
     files: files::Copies,
 }
@@ -392,7 +395,15 @@ pub fn remote_daemons_list(app: AppHandle) -> Result<Vec<Listed>, String> {
 /// save that gives up the entry's device key takes the key back first, and says what became of it.
 #[tauri::command]
 pub async fn remote_daemon_save(app: AppHandle, entry: EntryInput) -> Result<SavedEntry, String> {
+    let before = entry.id.as_deref().and_then(|id| {
+        saved(&app)
+            .ok()?
+            .list()
+            .into_iter()
+            .find(|one| one.id == id)
+    });
     let saved = saved(&app)?.save(entry).await?;
+    left_behind::saved(&app, before.as_ref(), &saved.entry);
     // Outside the entries' lock: rebuilding the menus reads them again, on the main thread, which
     // may be this one.
     entries_changed(&app);
@@ -404,6 +415,7 @@ pub async fn remote_daemon_save(app: AppHandle, entry: EntryInput) -> Result<Sav
 #[tauri::command]
 pub async fn remote_daemon_remove(app: AppHandle, id: String) -> Result<KeyRemoval, String> {
     let removal = saved(&app)?.remove(&id).await?;
+    left_behind::forget(&app, &id);
     entries_changed(&app);
     Ok(removal)
 }
@@ -738,6 +750,8 @@ mod tests {
             "remote_daemon_disconnect",
             "remote_connect_pending_take",
             "remote_page_requested_take",
+            "remote_daemons_left_behind",
+            "remote_launch_notice_take",
             "main_window_show",
         ] {
             assert!(permission.contains(&format!("\"{command}\"")), "{command}");

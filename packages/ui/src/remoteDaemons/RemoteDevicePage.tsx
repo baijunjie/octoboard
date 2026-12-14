@@ -24,7 +24,7 @@ import { useRemoteDevices } from "./RemoteDevices";
 
 /**
  * The Remote devices page's content area: the selected device's settings as a form (`RemoteDaemonForm`) under a header
- * with its name, how it is connected, where it connects to and Connect (Open once it is connected), then whether this
+ * with its name, how it is connected (or that a launch left it unconnected for a version mismatch), where it connects to and Connect (Open once it is connected), then whether this
  * computer's own key is installed on its server, with its switch (`RemoteDeviceKeyCard`), and Remove, the one
  * destructive action, in a row of its own at the bottom; or a new device's blank form, titled Add remote daemon; or,
  * with none saved, the empty state alone, centred. Nothing but the frame is drawn until the list has been read.
@@ -38,7 +38,7 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
   const guideUrl = useDocsUrl(DOCS_LINKS.connectOverSsh);
   // The page's scroller is a region named by what the page is of: the device it shows, or the new one's form.
   const titleId = useId();
-  const { entries, entriesRead, statuses, selectedId, adding, startAdd, cancelAdd, save, connecting, connect, askRemove } = useRemoteDevices();
+  const { entries, entriesRead, statuses, leftBehind, selectedId, adding, startAdd, cancelAdd, save, connecting, connect, askRemove } = useRemoteDevices();
   const region = useFadeRegion({ labelledBy: entriesRead ? titleId : undefined });
   const pageRef = useRef<HTMLElement>(null);
   const entry = entries.find((one) => one.id === selectedId);
@@ -97,6 +97,10 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
                       </span>
                     ) : t(CONNECTION_STATE_WORDS[state])}
                   </StatusBadge>
+                )}
+                {/* Left unconnected at launch for a version mismatch: Connect shows the mismatch again. */}
+                {!state && leftBehind(entry) && (
+                  <StatusBadge color="warning" variant="soft">{t("remoteDaemons.state.versionMismatch")}</StatusBadge>
                 )}
               </div>
               <p dir="ltr" className="align-match-parent font-mono text-sm text-app-muted [overflow-wrap:anywhere]">

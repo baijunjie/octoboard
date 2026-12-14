@@ -47,6 +47,9 @@ export interface ConfirmDialogProps {
   consequences?: React.ReactNode;
   /** Holds Confirm, shown as pending, while what it would act on is still being found out. */
   waiting?: boolean;
+  /** Busy as while `onConfirm` runs, for an action the caller runs for this question that the dialog did not start (one
+   * begun from another dialog that handed over to this one): Confirm is pending, and the dialog cannot be left. */
+  busy?: boolean;
   /** Disables Confirm while what it would do is refused, with the reason shown in the dialog. */
   confirmDisabled?: boolean;
   /** Names what the dialog currently asks about, for one reused across subjects: a change clears
@@ -90,6 +93,7 @@ export function ConfirmDialog({
   extraControl,
   consequences,
   waiting = false,
+  busy: callerBusy = false,
   confirmDisabled = false,
   destructive,
   otherAction,
@@ -106,12 +110,14 @@ export function ConfirmDialog({
 }: ConfirmDialogProps): React.ReactElement {
   const t = useT();
   const language = useCurrentLanguage();
-  const { busy, run } = useDialogAction(resetKey, errorTitle, errorRecovery);
+  const action = useDialogAction(resetKey, errorTitle, errorRecovery);
+  const busy = action.busy || callerBusy;
+  const { run } = action;
   // Which of the two actions the dialog is busy with: the other action's run, by its number, so that a run that ends
   // after a later one began does not clear the later one's mark.
   const [otherRun, setOtherRun] = useState<number>();
   const otherRuns = useRef(0);
-  const otherPending = busy && otherRun !== undefined;
+  const otherPending = action.busy && otherRun !== undefined;
   const pressOther = () => {
     const running = otherAction?.onPress();
     if (!running) return;

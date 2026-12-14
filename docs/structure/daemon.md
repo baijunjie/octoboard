@@ -237,7 +237,7 @@ holds the captured agent screens and records tests replay, `testdata/restart_imp
 restart would interrupt that the restart check's test and the UI's `useAppExit.test.ts` both run, `testdata/quit_holders_cases.json`, the quit-holder
 rule that the stop check (`coordinator/stop_check.rs`) and the UI's quit confirmation both run the same way, `testdata/transfer_scope_cases.json`, the level rule for transferring a queued message that `in_transfer_scope` (`coordinator/composer.rs`, run by `coordinator/composer/tests.rs`) and the UI's `transferableBetween` (`src/sessions/order.test.ts`) both run,
 `testdata/connector_field_cases.json`, which texts a connector's name, an environment variable's or header's name and a remote server's URL are accepted as, which `coordinator/extensions/connectors/tests.rs` and the connector editor's `connectorFieldCases.test.ts` both run (and `scripts/verify` registers as an input of that UI test),
-`testdata/system_changes_wire.json`, the bodies of the clean-up's two local routes that the daemon's `coordinator/system_changes/wire.rs` serializes into and the desktop shell's `system_changes/daemon.rs` reads, `testdata/shell_contract.json`, the clean-up run's option and the instance lock's exit status that the desktop shell's `sidecar/mod.rs` holds to the daemon's, `testdata/docs_uninstall_command.json`, the `octoboardd uninstall` options and confirmation word that `apps/docs/src/commands.test.ts` holds the documentation site to, `testdata/docs_short_options.json`, the one-letter options (and their long forms) that the same docs test holds the site's `shortOptions` to and the daemon's `cli/mod.rs` holds to the CLI, and
+`testdata/system_changes_wire.json`, the bodies of the clean-up's two local routes that the daemon's `coordinator/system_changes/wire.rs` serializes into and the desktop shell's `system_changes/daemon.rs` reads, `testdata/shell_contract.json`, the clean-up run's option and the instance lock's exit status that the desktop shell's `sidecar/mod.rs` holds to the daemon's, `testdata/docs_uninstall_command.json`, the `octoboardd uninstall` options and confirmation word that `apps/docs/src/commands.test.ts` holds the documentation site to, `testdata/docs_short_options.json`, the one-letter options (and their long forms) that the same docs test holds the site's `shortOptions` to and the daemon's `cli/mod.rs` holds to the CLI, `testdata/session_account_cases.json`, how a session's account is named in a restart check's answer, which `ImpactSession::of` (`coordinator/handover_check.rs`) and the UI's `sessionLabel.test.ts` both run (and `scripts/verify` registers as an input of that UI test), and
 `testdata/self_update/`, a signed test archive and its test key for the self-update's tests. `apps/daemon/dist/` holds hand-written distribution files, not build output
 (`dist/systemd/octoboardd.service`, an example systemd user unit for running the daemon in the background on Linux,
 which the Linux release archive ships and the website's `install.sh` installs with `--service`).
@@ -322,8 +322,9 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   macOS and the owner pipe on Windows; `proxy` carries bytes between its standard input and output and the endpoint, and
   `address --json` prints the owner key, the protocol generation and the release version of the daemon there),
   `uninstall.rs` the user's `uninstall` and `cleanup.rs` its clean-up step, `connection.rs` the `connection` mode, which prints the connection details (`connection_details`) as a line and a QR
-  code, `update.rs` the user's `update [--check] [--rollback] [--channel] [--yes | --no-restart]` (the server form's
-  update from the command line, over `self_update/`, refused for a daemon that follows the application),
+  code, `update/` the user's `update [--check] [--rollback] [--channel] [--to <version> [--json]] [--yes |
+  --no-restart]` (the server form's update from the command line, over `self_update/`, refused for a daemon that
+  follows the application; `update/report.rs` the JSON outcome `--json` prints for the desktop application),
   `restart_check.rs` what `restart` and `update` ask the daemon before a planned restart (`POST /restart-check`) and
   whether they go ahead, ask the user or leave it, `succession.rs` how those commands find
   the daemon through a planned restart caught half-way (`find_daemon`, `next_may_come`), tell the daemon that took over
@@ -378,7 +379,9 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   `handover_check` request: given the next daemon's holder floor and version, which running sessions and shell
   terminals, and which shell terminals of holders not yet reached, a planned stop followed by that daemon would not
   carry over, judged by `holder::compat::Range`; and `restart_impact`, the same read as a window asks the user about it,
-  for `POST /restart-check`), `archive_cleanup.rs` (a daemon task) and `resume_on_start.rs` (a
+  for `POST /restart-check`; each `ImpactSession` carries the session's agent and its account as a client names it,
+  `ImpactSession::of`, which `testdata/session_account_cases.json` holds to the UI's `sessionAccount`),
+  `archive_cleanup.rs` (a daemon task) and `resume_on_start.rs` (a
   daemon task: at start, resumes the interrupted sessions when the `resume_sessions_on_start` setting is on, through the
   same path as resuming an interrupted session; the store lists them, `Store::list_interrupted_sessions`, and the
   adopted ones are not among them, as they never stopped), `extensions.rs` with `extensions/` (the requests on the extension
@@ -649,9 +652,11 @@ and deadline in `adapter/copilot/models.rs`.
   `forget_inherited_session` applies it to the daemon's own process environment at start, in the daemon only.
 - `src/self_update/` — the server form's self-update (see "Daemon updates" in `PROTOCOL.md`): `mod.rs` holds the status on
   `AppState::daemon_update`, `task.rs` the scheduled check and the work each request starts (`check_daemon_update`,
-  `update_daemon`, `restart_daemon`), `check.rs` and `manifest.rs` the release manifest, `fetch.rs` the HTTP behind the
+  `update_daemon`, `restart_daemon`), `check.rs` and `manifest.rs` the release manifest and, for `update --to`, the release of one version
+  (`find_version`: a channel manifest naming it, else the versioned release's archive with its `.sha256` and `.sig`),
+  `fetch.rs` the HTTP behind the
   `Fetcher` seam, `verify.rs` (SHA-256, minisign signature, the file the signature names), `unpack.rs`, `replace.rs`
-  (the atomic replacement keeping `<name>.previous`) and `install.rs` (the order of those), which `cli/update.rs`
+  (the atomic replacement keeping `<name>.previous`) and `install.rs` (the order of those), which `cli/update/`
   (`octoboardd update`) shares; `probe.rs` runs a build with `--version` through `processes::subprocess::run_bounded` (a new
   build has to answer it before it replaces the executable; `rollback.rs` uses it for the previous build's version);
   `rollback.rs` what going back to `<name>.previous` checks first (its version, and whether it reads the database's schema
@@ -931,7 +936,9 @@ and deadline in `adapter/copilot/models.rs`.
   executable it runs (`running_image`, `running_image_file` and `names_running_image`, which read the open image,
   `/proc/self/exe` on Linux, so that an update replacing the file does not change what they say; `image_of`, the same of
 another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
-  holder build copy; `self_update_host`, whether the host has a release to update to), whether a failure to run a
+  holder build copy; `self_update_host`, whether the host has a release to update to), `divert_stdout_to_stderr`
+  (standard output pointed at the error output for a command that prints one answer for a program on it, `update
+  --json`, returning the original one, kept close-on-exec; a no-op on Windows), whether a failure to run a
   program was its file being busy (`is_text_busy`, `ETXTBSY`), `systemd.rs` (with `systemd_stub.rs` on other Unix hosts)
   which systemd user service the daemon is the main process of (`user_service_unit`), what systemd says of a user unit
   (`unit_state`, asking `systemctl --user show`, read by `unit_state.rs`'s `UnitState`) and starting a process as a

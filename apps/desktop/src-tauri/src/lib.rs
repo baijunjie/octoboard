@@ -187,6 +187,8 @@ pub fn run() {
             remote::remote_daemon_disconnect,
             remote::page::remote_connect_pending_take,
             remote::page::remote_page_requested_take,
+            remote::left_behind::remote_daemons_left_behind,
+            remote::left_behind::remote_launch_notice_take,
             remote::remote_connection_retry,
             remote::remote_link_address,
             remote::remote_forwards_list,

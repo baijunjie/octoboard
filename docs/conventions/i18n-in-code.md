@@ -43,7 +43,9 @@ How code produces text the user reads, in the UI and on the website. How copy is
 ## Looking messages up
 
 - **A component looks a message up through `useT()`** (`react.tsx`); the module-level `t()` (`language.ts`) is only for
-  code outside React. A component calling `t()` keeps the old language after the user switches, with no error.
+  text built outside render, such as code outside React or a notification raised from an effect, which reads the
+  language at that moment. A component rendering with `t()` keeps the old language after the user switches, with no
+  error.
 - **A helper that returns display text takes the `Translate` function as its first parameter** (`statusLabel(t, status)`
   in `sessions/sessionLabel.ts`); a module-level table (options, menu items, rows) stores a `PlainMessageKey` and looks
   it up at render, never text resolved when the module loads.

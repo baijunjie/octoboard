@@ -54,7 +54,7 @@ pub(super) enum Mode {
 
 /// What came of the check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Decision {
+pub(crate) enum Decision {
     /// Restart.
     Restart,
     /// Do not: the user declined, or the mode does not restart what it would interrupt. What it
@@ -109,11 +109,23 @@ pub(crate) enum Restarted {
     Left,
 }
 
+/// What [`restart_into`] learned on its way, for a caller that reports it (`update --json`):
+/// what the daemon said the restart would interrupt and what was decided from it, each `None`
+/// where it did not come to that (a restart made regardless asks nothing, and no daemon may have
+/// been found to ask).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Seen {
+    pub impact: Option<RestartImpact>,
+    pub decision: Option<Decision>,
+}
+
 /// Restarts the daemon that runs into `target` as `mode` decides, asking the user on the terminal
 /// where it asks: what `octoboardd restart` and `octoboardd update` do. A restart made regardless
-/// asks the daemon nothing first, as `octoboardd restart` always did.
-pub(super) fn restart_into(target: &Target, mode: Mode) -> Result<Restarted> {
+/// asks the daemon nothing first, as `octoboardd restart` always did. What it came to, with what
+/// it saw on the way.
+pub(super) fn restart_into(target: &Target, mode: Mode) -> Result<(Restarted, Seen)> {
     let mut left = false;
+    let mut seen = Seen::default();
     let version = target
         .version
         .clone()
@@ -131,6 +143,10 @@ pub(super) fn restart_into(target: &Target, mode: Mode) -> Result<Restarted> {
             &mut std::io::stdout(),
             &mut |out| confirm_from(&mut stdin.lock(), out),
         )?;
+        seen = Seen {
+            impact,
+            decision: Some(decision),
+        };
         Ok(match decision {
             Decision::Restart => Proceed::Request,
             Decision::Follow => Proceed::Follow,
@@ -141,11 +157,12 @@ pub(super) fn restart_into(target: &Target, mode: Mode) -> Result<Restarted> {
             Decision::Refused => Proceed::End(1),
         })
     })?;
-    Ok(if left {
+    let restarted = if left {
         Restarted::Left
     } else {
         Restarted::Ran(status)
-    })
+    };
+    Ok((restarted, seen))
 }
 
 /// The [`Mode`] of a command given `--yes` (`regardless`) or `--if-safe` (`only_if_safe`), or
@@ -173,7 +190,7 @@ pub(super) const DECLINED: i32 = 4;
 pub(super) fn run_restart(mode: Mode) -> Result<i32> {
     // What a restart not made says is said as it is decided ([`decide`]); with `--if-safe` it
     // names no command to run next, which the install script names as it runs it.
-    let restarted = restart_into(&Target::this_build(), mode)?;
+    let (restarted, _) = restart_into(&Target::this_build(), mode)?;
     Ok(exit_status(restarted, mode))
 }
 
@@ -337,7 +354,11 @@ fn describe(impact: &RestartImpact, version: &str, out: &mut dyn Write) -> Resul
         let status = status_phrase(&session.status)
             .map(|status| format!(", {status}"))
             .unwrap_or_default();
-        writeln!(out, "  - session{title} ({}){status}", session.id)?;
+        // Named by its agent where this build knows it: `Claude Code session "…"`.
+        let agent = crate::providers::AgentId::from_wire_name(&session.agent)
+            .map(|agent| format!("{} ", agent.label()))
+            .unwrap_or_default();
+        writeln!(out, "  - {agent}session{title} ({}){status}", session.id)?;
     }
     for terminal in &impact.shell_terminals {
         let title = if terminal.title.is_empty() {
@@ -428,11 +449,14 @@ mod tests {
                     id: "s1".into(),
                     title: "Fix\nthe build".into(),
                     status: "working".into(),
+                    agent: "claude".into(),
+                    ..ImpactSession::default()
                 },
                 ImpactSession {
                     id: "s2".into(),
                     title: String::new(),
                     status: "something new".into(),
+                    ..ImpactSession::default()
                 },
             ],
             shell_terminals: vec![ImpactTerminal {
@@ -475,7 +499,7 @@ mod tests {
             "{out}"
         );
         assert!(
-            out.contains("session \"Fix the build\" (s1), working"),
+            out.contains("  - Claude Code session \"Fix the build\" (s1), working"),
             "{out}"
         );
         assert!(out.contains("  - session (s2)\n"), "{out}");
@@ -806,6 +830,7 @@ mod tests {
                     id: "s1".into(),
                     title: "Only".into(),
                     status: status.into(),
+                    ..ImpactSession::default()
                 }],
                 shell_terminals: vec![ImpactTerminal {
                     id: "t1".into(),

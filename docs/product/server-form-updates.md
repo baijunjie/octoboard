@@ -4,7 +4,9 @@ The server form (the daemon `octoboardd` alone on a Linux server; see `docs/prod
 way the desktop application does (see `docs/product/in-app-updates.md`): the daemon looks for a newer release by itself
 and the browser says when it finds one, but **nothing is downloaded and nothing is restarted on the daemon's own**. The
 new executable is downloaded, checked and put in place only when the user asks — **Download and install** in a browser,
-or `octoboardd update` on the server. A successful installation, from either, also requests a planned restart, checking
+or `octoboardd update` on the server, which the desktop application on another device also runs, over SSH, for a
+daemon of an older protocol generation than its own (see `docs/product/updating-a-remote-daemon.md`). A successful
+installation, from any of them, also requests a planned restart, checking
 first whether sessions can be handed over: one that interrupts nothing goes ahead, one that would or may interrupt work
 is asked about first (see "Restarting into the update" below and "The `octoboardd update` command"). An update the
 command line installed and did not restart waits for **Restart now** in a browser or `octoboardd restart` on the server.
@@ -325,6 +327,7 @@ not reported in this one; the update stays offered, so it can be tried again.
 
 ```sh
 octoboardd update [--channel stable|beta] [--yes | --no-restart]
+octoboardd update --to <version> [--json] [--yes | --no-restart]
 octoboardd update --check [--channel stable|beta]
 octoboardd update --rollback [--yes | --no-restart]
 ```
@@ -338,13 +341,14 @@ the build it installed would interrupt, judged by that build's version and holde
   says `restarting Octoboard into <version>; every session keeps running` and restarts, printing the next daemon's pid
   and address as `octoboardd restart` does.
 - **Something would end, or may** (the daemon cannot tell which it carries over, as a daemon from before the check
-  cannot): it lists the sessions, by title, id and what each is doing, and the shell terminals running a command, that
-  the restart would interrupt (or may), says that every other session keeps running and an interrupted session can be
-  resumed, and then, where its standard input is a terminal, asks `Restart now? [y/N]`; only a yes restarts, and
-  anything else says `not restarted`. Run otherwise (a script, a pipe, cron), it does not restart, saying that the
-  restart would interrupt the work listed (or may, where the daemon cannot tell). Either way, not restarting, it says
-  that the running daemon goes on running its version until `octoboardd restart` (which asks first in a terminal) or
-  `octoboardd restart --yes` (which restarts it whatever it interrupts), and exits 0: the update is installed.
+  cannot): it lists the sessions, by agent (where this build knows it), title, id and what each is doing, and the shell
+  terminals running a command, that the restart would interrupt (or may), says that every other session keeps running
+  and an interrupted session can be resumed, and then, where its standard input is a terminal, asks
+  `Restart now? [y/N]`; only a yes restarts, and anything else says `not restarted`. Run otherwise (a script, a pipe,
+  cron), it does not restart, saying that the restart would interrupt the work listed (or may, where the daemon cannot
+  tell). Either way, not restarting, it says that the running daemon goes on running its version until
+  `octoboardd restart` (which asks first in a terminal) or `octoboardd restart --yes` (which restarts it whatever it
+  interrupts), and exits 0: the update is installed.
 - **`--yes`** restarts without asking, whatever the restart interrupts (a restart the daemon refuses is requested all
   the same, and the daemon says why); **`--no-restart`** only replaces the executable, leaving the daemon on its build
   until `octoboardd restart`.
@@ -383,6 +387,18 @@ version comes from" in `docs/product/agent-cli-updates.md`); like the daemon, it
   the build it runs, or the directory is not writable, in which case it says to have the owner of that directory upgrade
   it with the install command for that directory and the channel (see "Downloading and replacing the executable"
   above).
+- **`--to <version>`** installs the release of exactly that version instead of a channel's newest, then restarts the
+  daemon into it as above. Before anything is downloaded it refuses, with status 1: a value that is not a semantic
+  version; a version not newer than the running daemon's (or, with none running, than this build), saying that going
+  back is `--rollback`'s; a version older than the build at the path; and a version whose release has no archive for
+  this machine's architecture (a release that leaves Linux out, or none at all), which is never replaced by another
+  release. The release is the one a channel manifest names where either names that version, its holder floor with it;
+  otherwise the versioned release's own archive, `.sha256` and `.sig`, and its holder floor is not known, so the restart
+  may interrupt any running session and is asked about as such. The archive is checked as any update's is. Where the
+  build at the path is that version already (installed earlier without a restart), nothing is downloaded and the daemon
+  is restarted into it. **`--json`**, only with `--to`, prints the outcome as one JSON object for a program and never
+  asks (see "Updating to a given version over SSH" in `docs/product/daemon-command-line.md`). `--to` takes no `--check`,
+  `--rollback` or `--channel`.
 - **`--check`** only checks, printing what it found: exit status **0** when up to date, **10** when a newer version is
   available, **1** when the check failed.
 - **`--rollback`** puts `octoboardd.previous` (kept by the last update, rollback or run of the install script) back at

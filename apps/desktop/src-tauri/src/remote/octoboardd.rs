@@ -1,12 +1,13 @@
 //! What the application runs on the remote machine, and how it reads the answers: where it looks
-//! for `octoboardd`, the commands it runs there (`address --json`, `proxy` and `start`), and what
+//! for `octoboardd`, the commands it runs there (`address --json`, `proxy`, `start` and
+//! `update --to`), and what
 //! their exit statuses and output mean. A command run over SSH is handed to the remote user's shell
 //! without a login shell's `PATH`, so the places Octoboard installs to are tried by path; the
 //! commands are formed for the shell the host's SSH server runs them through, which is told apart
 //! by a probe (`Shell`): a POSIX one on a Linux or macOS host, the command prompt or PowerShell on
 //! a Windows one.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::menu::APP_NAME;
 
@@ -191,6 +192,15 @@ impl Remote {
         self.command("start")
     }
 
+    /// The command that installs the release of exactly `version` (a release version, which needs
+    /// no quoting) and restarts the daemon into it,
+    /// its report as one line of JSON: where the restart would interrupt work it is left for
+    /// later, unless `restart` (`--yes`) has it made all the same.
+    pub fn update_command(&self, version: &str, restart: bool) -> String {
+        let yes = if restart { " --yes" } else { "" };
+        self.command(&format!("update --to {version} --json{yes}"))
+    }
+
     /// Reads a run of `address --json` as `interpret_address` does, except that a Windows host's
     /// status 3 (no daemon) is the application not running: a Windows host has only the
     /// application's daemon, which an older build answers that way.
@@ -217,6 +227,24 @@ pub struct Answer {
     pub owner_key: String,
     pub generation: u32,
     pub daemon_version: String,
+    /// Whether `octoboardd update` updates it: a server form's official Linux build, not started
+    /// by the desktop application. An `octoboardd` from before the field, which also has no
+    /// `update --to`, does not say, and is taken for one that does not.
+    #[serde(default)]
+    pub updates_itself: bool,
+}
+
+impl Answer {
+    /// Whether the application offers to update this daemon to its own version: it speaks an older
+    /// protocol generation than the application, and updates itself.
+    pub fn update_offered(&self) -> bool {
+        self.update_offered_against(LOCAL_GENERATION)
+    }
+
+    /// `update_offered`, against an application of protocol generation `local`.
+    fn update_offered_against(&self, local: u32) -> bool {
+        self.updates_itself && self.generation < local
+    }
 }
 
 /// What a run of `address --json` found.
@@ -310,6 +338,9 @@ pub struct GenerationMismatch {
     pub local_generation: u32,
     pub remote_version: String,
     pub local_version: String,
+    /// Whether it can be updated to the application's version from here: it is behind and
+    /// updates itself.
+    pub update_offered: bool,
 }
 
 /// Refuses a daemon whose generation is not `local`'s.
@@ -322,7 +353,175 @@ pub fn check_generation(answer: &Answer, local: u32) -> Result<(), GenerationMis
         local_generation: local,
         remote_version: answer.daemon_version.clone(),
         local_version: LOCAL_VERSION.to_owned(),
+        update_offered: answer.update_offered_against(local),
     })
+}
+
+/// The exit status of an `octoboardd` that does not take a command line it is given: one from
+/// before `update --to`.
+const USAGE: u32 = 2;
+
+/// What `octoboardd update --to <version> --json` reports (see "Updating to a given version over
+/// SSH" in `docs/product/daemon-command-line.md`); a field it adds later is ignored.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+struct UpdateReport {
+    error: Option<UpdateError>,
+    restarted: Option<bool>,
+    not_restarted: Option<NotRestarted>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+struct UpdateError {
+    code: String,
+    message: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+struct NotRestarted {
+    reason: String,
+    refusal: Option<Refusal>,
+    #[serde(default)]
+    sessions: Vec<RemoteSession>,
+    #[serde(default)]
+    shell_terminals: Vec<Named>,
+    #[serde(default)]
+    unreached_shell_terminals: u32,
+}
+
+/// Why the daemon would refuse the restart, in its words.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+struct Refusal {
+    message: String,
+}
+
+/// A session of the remote daemon a restart would interrupt, as `update --to` reports it and the
+/// page is handed it: each field a string the daemon may fill with a value this application does
+/// not know, and empty where the daemon could not read the session's record.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemoteSession {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    /// Its status as the protocol names it (`working`, `waiting_user`...).
+    #[serde(default)]
+    pub status: String,
+    /// Its agent, by its provider's wire name (`claude`, `codex`...).
+    #[serde(default)]
+    pub agent: String,
+    /// The account it runs under, as the remote daemon names it; `None` where it names none.
+    #[serde(default)]
+    pub account: Option<RemoteAccount>,
+}
+
+/// The account a [`RemoteSession`] runs under.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemoteAccount {
+    /// Its name; empty for the agent's default account with no name of the owner's.
+    #[serde(default)]
+    pub name: String,
+    /// Whether `name` is a configuration directory rather than a name.
+    #[serde(default)]
+    pub path: bool,
+}
+
+/// A shell terminal of the remote daemon, by its title.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+struct Named {
+    #[serde(default)]
+    title: String,
+}
+
+/// What restarting the remote daemon into the version installed would interrupt.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Interruptions {
+    /// The daemon could not tell which it would take over, so they may be interrupted rather than
+    /// will be.
+    pub uncertain: bool,
+    /// The sessions.
+    pub sessions: Vec<RemoteSession>,
+    /// The titles of the shell terminals running something.
+    pub shell_terminals: Vec<String>,
+    /// How many shell terminals the daemon could not ask, which may end too.
+    pub unreached_shell_terminals: u32,
+}
+
+/// What a run of `update --to` came to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Update {
+    /// The daemon runs the version, or none runs and the next one started will: what comes next
+    /// is the connection's own steps.
+    Done,
+    /// The version is installed, and the restart into it was left for later, as it would
+    /// interrupt these.
+    WouldInterrupt(Interruptions),
+    /// Nothing was installed, or the restart into what was failed: the report's code (`error.code`
+    /// in the contract, `refused` or `restart_failed` for a restart, `unsupported` for an
+    /// `octoboardd` from before `--to`, `failed` for anything else), and what the command said.
+    Failed { code: String, detail: String },
+}
+
+/// Reads a run of `update --to <version> --json` from its exit status and its output. What it said
+/// is handed to the page with any key-shaped value taken out.
+pub fn interpret_update(status: Option<u32>, stdout: &[u8], stderr: &[u8]) -> Update {
+    let said = || without_keys(String::from_utf8_lossy(stderr).trim());
+    let failed = |code: &str, detail: String| Update::Failed {
+        code: code.to_owned(),
+        detail: without_keys(&detail),
+    };
+    let line = String::from_utf8_lossy(stdout);
+    let report = line
+        .lines()
+        .rev()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .and_then(|line| serde_json::from_str::<UpdateReport>(line).ok());
+    let Some(report) = report else {
+        let detail = match (said(), status) {
+            (said, _) if !said.is_empty() => said,
+            (_, Some(status)) => format!("exited with status {status}"),
+            (_, None) => "ended without an exit status".to_owned(),
+        };
+        let code = if status == Some(USAGE) {
+            "unsupported"
+        } else {
+            "failed"
+        };
+        return failed(code, detail);
+    };
+    if let Some(error) = report.error {
+        return failed(&error.code, error.message);
+    }
+    if report.restarted == Some(true) {
+        return Update::Done;
+    }
+    let Some(not_restarted) = report.not_restarted else {
+        return match status {
+            Some(0) => Update::Done,
+            _ => failed("failed", said()),
+        };
+    };
+    let titles = |named: Vec<Named>| named.into_iter().map(|named| named.title).collect();
+    match not_restarted.reason.as_str() {
+        reason @ ("would_interrupt" | "may_interrupt") => Update::WouldInterrupt(Interruptions {
+            uncertain: reason == "may_interrupt",
+            sessions: not_restarted.sessions,
+            shell_terminals: titles(not_restarted.shell_terminals),
+            unreached_shell_terminals: not_restarted.unreached_shell_terminals,
+        }),
+        "refused" => failed(
+            "refused",
+            not_restarted
+                .refusal
+                .map_or_else(said, |refusal| refusal.message),
+        ),
+        "failed" => failed("restart_failed", said()),
+        // `no_daemon`, `already_running`, and `not_requested`, which a run without
+        // `--no-restart` does not report; a reason this application does not know, with the
+        // update installed, is left to the connection's own steps too.
+        _ if status == Some(0) => Update::Done,
+        _ => failed("failed", said()),
+    }
 }
 
 #[cfg(test)]
@@ -463,6 +662,7 @@ mod tests {
                 owner_key: "0a1B".into(),
                 generation: 4,
                 daemon_version: "1.2.3".into(),
+                updates_itself: false,
             })
         );
         assert!(matches!(
@@ -517,6 +717,7 @@ mod tests {
             owner_key: "aa".into(),
             generation,
             daemon_version: "9.9.9".into(),
+            updates_itself: false,
         };
         assert_eq!(check_generation(&answer(4), 4), Ok(()));
         assert_eq!(
@@ -526,9 +727,220 @@ mod tests {
                 local_generation: 4,
                 remote_version: "9.9.9".into(),
                 local_version: LOCAL_VERSION.into(),
+                update_offered: false,
             })
         );
         assert!(check_generation(&answer(5), 4).is_err());
+    }
+
+    #[test]
+    fn an_update_is_offered_for_a_daemon_behind_that_says_it_updates_itself() {
+        let read = |line: &str| match interpret_address(Some(0), line.as_bytes(), b"") {
+            Address::Answer(answer) => answer,
+            other => panic!("{other:?}"),
+        };
+        let behind = LOCAL_GENERATION - 1;
+        let older = read(&format!(
+            r#"{{"owner_key":"aa","generation":{behind},"daemon_version":"1"}}"#
+        ));
+        assert!(!older.updates_itself && !older.update_offered());
+        let updating = read(&format!(
+            r#"{{"owner_key":"aa","generation":{behind},"daemon_version":"1","updates_itself":true}}"#
+        ));
+        assert!(updating.update_offered());
+        assert_eq!(
+            check_generation(&updating, LOCAL_GENERATION).map_err(|m| m.update_offered),
+            Err(true)
+        );
+        let ahead = Answer {
+            generation: LOCAL_GENERATION + 1,
+            ..updating.clone()
+        };
+        assert!(!ahead.update_offered());
+        assert_eq!(
+            check_generation(&ahead, LOCAL_GENERATION).map_err(|m| m.update_offered),
+            Err(false)
+        );
+        let same = Answer {
+            generation: LOCAL_GENERATION,
+            ..updating
+        };
+        assert!(!same.update_offered());
+    }
+
+    #[test]
+    fn the_update_command_names_the_version_and_restarts_only_when_told() {
+        let remote = Remote::new(Shell::Posix, "~/.local/bin/octoboardd");
+        assert_eq!(
+            remote.update_command("1.2.3", false),
+            "\"$HOME\"/'.local/bin/octoboardd' update --to 1.2.3 --json"
+        );
+        assert_eq!(
+            remote.update_command("1.2.3-beta.1", true),
+            "\"$HOME\"/'.local/bin/octoboardd' update --to 1.2.3-beta.1 --json --yes"
+        );
+    }
+
+    #[test]
+    fn the_update_report_is_read_as_the_contract_says() {
+        let run = |status, report: serde_json::Value| {
+            interpret_update(Some(status), format!("{report}\n").as_bytes(), b"")
+        };
+        let installed = |reason: &str| {
+            run(
+                0,
+                serde_json::json!({
+                    "version": "2.0.0", "replaced": true, "restarted": false,
+                    "not_restarted": {"reason": reason, "sessions": [], "shell_terminals": [],
+                                      "unreached_shell_terminals": 0},
+                }),
+            )
+        };
+        let installed_with = |sessions: serde_json::Value| {
+            run(
+                0,
+                serde_json::json!({
+                    "version": "2.0.0", "replaced": true, "restarted": false,
+                    "not_restarted": {"reason": "would_interrupt", "sessions": sessions,
+                                      "shell_terminals": [], "unreached_shell_terminals": 0},
+                }),
+            )
+        };
+        assert_eq!(
+            run(
+                0,
+                serde_json::json!({"version": "2.0.0", "replaced": true, "restarted": true})
+            ),
+            Update::Done
+        );
+        for reason in [
+            "no_daemon",
+            "already_running",
+            "not_requested",
+            "a_later_reason",
+        ] {
+            assert_eq!(installed(reason), Update::Done, "{reason}");
+        }
+        assert_eq!(
+            run(
+                0,
+                serde_json::json!({
+                    "version": "2.0.0", "replaced": true, "restarted": false, "later": 1,
+                    "not_restarted": {"reason": "would_interrupt",
+                        "sessions": [{"id": "s1", "title": "Fix", "status": "working",
+                                      "agent": "claude", "account": {"name": "Work", "path": false},
+                                      "later": true}],
+                        "shell_terminals": [{"id": "t1", "title": "make"}],
+                        "unreached_shell_terminals": 1},
+                })
+            ),
+            Update::WouldInterrupt(Interruptions {
+                uncertain: false,
+                sessions: vec![RemoteSession {
+                    id: "s1".into(),
+                    title: "Fix".into(),
+                    status: "working".into(),
+                    agent: "claude".into(),
+                    account: Some(RemoteAccount {
+                        name: "Work".into(),
+                        path: false
+                    }),
+                }],
+                shell_terminals: vec!["make".into()],
+                unreached_shell_terminals: 1,
+            })
+        );
+        // A session from an `octoboardd` that names no agent or account is read all the same.
+        match installed_with(serde_json::json!([{"id": "s2", "title": "Old", "status": "idle"}])) {
+            Update::WouldInterrupt(Interruptions { sessions, .. }) => assert_eq!(
+                sessions,
+                vec![RemoteSession {
+                    id: "s2".into(),
+                    title: "Old".into(),
+                    status: "idle".into(),
+                    ..RemoteSession::default()
+                }]
+            ),
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(
+            installed("may_interrupt"),
+            Update::WouldInterrupt(Interruptions {
+                uncertain: true,
+                ..
+            })
+        ));
+        let failed = |code: &str, detail: &str| Update::Failed {
+            code: code.into(),
+            detail: detail.into(),
+        };
+        assert_eq!(
+            run(
+                1,
+                serde_json::json!({"error": {"code": "no_release", "message": "none"}})
+            ),
+            failed("no_release", "none")
+        );
+        assert_eq!(
+            run(
+                1,
+                serde_json::json!({
+                    "version": "2.0.0", "replaced": true, "restarted": false,
+                    "not_restarted": {"reason": "refused",
+                        "refusal": {"reason": "agent_cli_updating", "message": "an agent is updating"},
+                        "sessions": [], "shell_terminals": [], "unreached_shell_terminals": 0},
+                })
+            ),
+            failed("refused", "an agent is updating")
+        );
+        assert_eq!(
+            interpret_update(
+                Some(1),
+                br#"{"version":"2.0.0","replaced":true,"restarted":false,"not_restarted":{"reason":"failed","sessions":[],"shell_terminals":[],"unreached_shell_terminals":0}}"#,
+                b"the daemon did not come back\n"
+            ),
+            failed("restart_failed", "the daemon did not come back")
+        );
+    }
+
+    #[test]
+    fn a_report_that_says_nothing_of_the_restart_is_done_only_where_the_command_succeeded() {
+        let report = br#"{"version":"2.0.0","replaced":true}"#;
+        assert_eq!(interpret_update(Some(0), report, b""), Update::Done);
+        assert_eq!(
+            interpret_update(Some(1), report, b"it went wrong"),
+            Update::Failed {
+                code: "failed".into(),
+                detail: "it went wrong".into()
+            }
+        );
+    }
+
+    #[test]
+    fn an_octoboardd_without_update_to_or_without_a_report_fails_saying_what_it_said() {
+        assert_eq!(
+            interpret_update(Some(2), b"", b"error: unexpected argument '--to'\n"),
+            Update::Failed {
+                code: "unsupported".into(),
+                detail: "error: unexpected argument '--to'".into(),
+            }
+        );
+        assert_eq!(
+            interpret_update(Some(1), b"not json", b""),
+            Update::Failed {
+                code: "failed".into(),
+                detail: "exited with status 1".into(),
+            }
+        );
+        let key = "0a1b2c3d4e5f60718293a4b5c6d7e8f9";
+        match interpret_update(
+            Some(1),
+            format!(r#"{{"error":{{"code":"failed","message":"key {key}"}}}}"#).as_bytes(),
+            b"",
+        ) {
+            Update::Failed { detail, .. } => assert_eq!(detail, "key [key]"),
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]

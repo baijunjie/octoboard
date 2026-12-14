@@ -844,7 +844,10 @@ async fn address_json_prints_the_owner_key_and_the_hello_of_the_endpoint() {
         .expect("a JSON line");
     assert_eq!(
         line,
-        format!(r#"{{"owner_key":"{OWNER_KEY}","generation":7,"daemon_version":"9.8.7"}}"#)
+        format!(
+            r#"{{"owner_key":"{OWNER_KEY}","generation":7,"daemon_version":"9.8.7","updates_itself":{}}}"#,
+            updates_itself_here()
+        )
     );
     let (code, stdout, stderr) = refused;
     assert_eq!(code, 1, "{stdout}{stderr}");
@@ -853,6 +856,66 @@ async fn address_json_prints_the_owner_key_and_the_hello_of_the_endpoint() {
         !stdout.lines().any(|line| line.starts_with('{')),
         "{stdout}"
     );
+}
+
+/// Whether `octoboardd update` updates a daemon that does not follow the desktop application, run
+/// by this build on this machine.
+fn updates_itself_here() -> bool {
+    super::update::this_build_updates_itself()
+}
+
+/// `update --to <version> --json` that is refused prints one JSON line on standard output, the
+/// reason on the error output as well, and exits 1: where this build does not update itself it is
+/// `not_self_updating`, and where it does, the running daemon following the desktop application
+/// is `follows_application`, which is what `address --json` leaves `updates_itself` false for.
+#[test]
+fn update_to_with_json_that_is_refused_prints_one_json_line_with_its_code() {
+    let home = ScratchDir::for_sockets("update-json-refused");
+    let home_path = home.to_path_buf();
+    let _stand_in = StandIn::start_application_now(&home_path, false);
+    let (code, stdout, stderr) = finished(command(&home_path, "update --to 9.9.9 --json"));
+    assert_eq!(code, 1, "{stdout}{stderr}");
+    // The test harness the command runs under writes its own lines beside it.
+    let lines: Vec<&str> = stdout
+        .lines()
+        .filter(|line| line.starts_with('{'))
+        .collect();
+    assert_eq!(lines.len(), 1, "{stdout}{stderr}");
+    let report: serde_json::Value = serde_json::from_str(lines[0]).expect("one JSON line");
+    let expected = if updates_itself_here() {
+        "follows_application"
+    } else {
+        "not_self_updating"
+    };
+    assert_eq!(report["error"]["code"], expected, "{stdout}");
+    let message = report["error"]["message"].as_str().unwrap();
+    assert!(!message.is_empty());
+    assert!(stderr.contains(message), "{stderr}");
+    assert_eq!(report.as_object().unwrap().len(), 1, "{stdout}");
+}
+
+/// `address --json` says whether `octoboardd update` updates the daemon (`updates_itself`): never
+/// one that follows the desktop application, which updates it itself.
+#[tokio::test(flavor = "multi_thread")]
+async fn address_json_says_a_daemon_following_the_application_does_not_update_itself() {
+    let home = ScratchDir::for_sockets("address-json-application");
+    let hello = r#"{"type":"hello","generation":4,"daemon_version":"0.0.9"}"#;
+    let _served = serve_endpoint(&home, control_router_opening_with(hello));
+    let home_path = home.to_path_buf();
+    let (code, stdout, stderr) = tokio::task::spawn_blocking(move || {
+        let _stand_in = StandIn::start_application_now(&home_path, true);
+        crate::owner_key::write_in(&home_path.join(".octoboard"), OWNER_KEY);
+        finished(command(&home_path, "address --json"))
+    })
+    .await
+    .unwrap();
+    assert_eq!(code, 0, "{stdout}{stderr}");
+    let line = stdout
+        .lines()
+        .find(|line| line.starts_with('{'))
+        .expect("a JSON line");
+    let said: serde_json::Value = serde_json::from_str(line).unwrap();
+    assert_eq!(said["updates_itself"], false, "{line}");
 }
 
 /// A daemon that holds the lock without having recorded where it listens (it is starting or
@@ -1012,7 +1075,10 @@ async fn address_json_reads_the_hello_of_any_generation_and_nothing_else() {
         .expect("a JSON line");
     assert_eq!(
         line,
-        format!(r#"{{"owner_key":"{OWNER_KEY}","generation":4,"daemon_version":"0.0.9"}}"#)
+        format!(
+            r#"{{"owner_key":"{OWNER_KEY}","generation":4,"daemon_version":"0.0.9","updates_itself":{}}}"#,
+            updates_itself_here()
+        )
     );
     assert_eq!(
         stdout.lines().filter(|line| line.starts_with('{')).count(),

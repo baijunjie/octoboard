@@ -200,6 +200,21 @@ mod tests {
                 local_generation: 2,
                 remote_version: "1".into(),
                 local_version: "2".into(),
+                update_offered: false,
+            },
+            ConnectOutcome::RestartWouldInterrupt {
+                version: "2".into(),
+                remote_version: "1".into(),
+                uncertain: false,
+                sessions: vec![],
+                shell_terminals: vec![],
+                unreached_shell_terminals: 0,
+            },
+            ConnectOutcome::UpdateFailed {
+                version: "2".into(),
+                remote_version: "1".into(),
+                code: "failed".into(),
+                detail: "x".into(),
             },
             ConnectOutcome::ActionFailed {
                 action: Action::Start,

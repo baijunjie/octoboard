@@ -26,6 +26,7 @@ import type {
   PlatformAdapter,
   RemoteDaemonEntry,
   RemoteDaemonHandedOutcome,
+  RemoteDaemonLeftBehind,
   RemoteDaemonSaved,
   RemoteDaemonsCapability,
   RemoteForward,
@@ -708,6 +709,12 @@ function tauriRemoteDaemons(): RemoteDaemonsCapability {
     // page loading, when it does (an event reaches only a page already listening).
     onHandedOver: (listener) =>
       listenThenTake<RemoteDaemonHandedOutcome[]>("remote-connect-pending", "remote_connect_pending_take", (items) => items.length > 0 && listener(items)),
+    async leftBehind() {
+      const { invoke } = await import("@tauri-apps/api/core");
+      return invoke<RemoteDaemonLeftBehind[]>("remote_daemons_left_behind");
+    },
+    // Listened to first, then asked, as `onHandedOver` is: the launch's connections may end before the page listens.
+    onLaunchNotice: (listener) => listenThenTake<string[]>("remote-launch-notice", "remote_launch_notice_take", (ids) => ids.length > 0 && listener(ids)),
     // Listened to first, then asked, as `onHandedOver` is.
     onPageRequested: (listener) => listenThenTake<boolean>("remote-page-requested", "remote_page_requested_take", (asked) => asked && listener()),
     async showMainWindow() {

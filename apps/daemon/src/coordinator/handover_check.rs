@@ -29,7 +29,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::holder::compat::{Range, Verdict, Version};
-use crate::protocol::{ShellTerminal, ShellTerminalState};
+use crate::protocol::{Account, Session, ShellTerminal, ShellTerminalState};
 use crate::state::AppState;
 use crate::store::{HeldKind, HeldTerminalRecord};
 
@@ -135,7 +135,7 @@ pub enum RestartVerdict {
 }
 
 /// A session that [`RestartImpact`] counts.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImpactSession {
     pub id: String,
     /// Its title; empty where its record could not be read.
@@ -144,6 +144,84 @@ pub struct ImpactSession {
     /// record could not be read. A string, so that a command line of another build reads a status
     /// it does not know.
     pub status: String,
+    /// The agent it runs, by its provider's wire name (`claude`, `codex`...); empty where its
+    /// record could not be read. A string, so that a program of another build reads an agent it
+    /// does not know.
+    #[serde(default)]
+    pub agent: String,
+    /// The account it runs under, as a client names it; `None` where its record or the account
+    /// records could not be read, or it names an account no longer kept and no directory.
+    #[serde(default)]
+    pub account: Option<ImpactAccount>,
+}
+
+/// The account an [`ImpactSession`] runs under, as a client names it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImpactAccount {
+    /// The account's name; empty for the agent's default account with no name of the owner's,
+    /// which a client words in its own language.
+    pub name: String,
+    /// Whether `name` is the configuration directory of an account no longer kept rather than a
+    /// name.
+    #[serde(default)]
+    pub path: bool,
+}
+
+impl ImpactSession {
+    /// `session`, shown with `status`, its account named from the stored `accounts` (`None` where
+    /// they could not be read) and the default accounts' `default_names` (by agent).
+    ///
+    /// The account is named as a window names it (the UI's `sessionAccount`,
+    /// `packages/ui/src/sessions/sessionLabel.ts`): the two must stay in step, and a test of each
+    /// runs the cases in `apps/daemon/testdata/session_account_cases.json`.
+    pub fn of(
+        session: Session,
+        status: String,
+        accounts: Option<&[Account]>,
+        default_names: &BTreeMap<String, String>,
+    ) -> Self {
+        let account = match &session.account_id {
+            // A blank name is no name, which the client words as the default account's.
+            None => Some(ImpactAccount {
+                name: default_names
+                    .get(session.agent.wire_name())
+                    .map(|name| name.trim().to_owned())
+                    .unwrap_or_default(),
+                path: false,
+            }),
+            // Accounts that could not be read leave the account unnamed rather than taken for one
+            // no longer kept.
+            Some(id) => accounts.and_then(|accounts| {
+                match accounts.iter().find(|account| &account.id == id) {
+                    Some(account) => Some(ImpactAccount {
+                        name: account.name.clone(),
+                        path: false,
+                    }),
+                    None => session.config_dir.clone().map(|dir| ImpactAccount {
+                        name: dir,
+                        path: true,
+                    }),
+                }
+            }),
+        };
+        Self {
+            agent: session.agent.wire_name().to_owned(),
+            account,
+            status,
+            id: session.id,
+            title: session.title,
+        }
+    }
+}
+
+/// The account records and default account names [`ImpactSession::of`] names accounts from: no
+/// records where they cannot be read, so that no session's account is named, and no default names,
+/// so that a default account is named as one with no name of the owner's.
+pub(crate) fn account_names(state: &AppState) -> (Option<Vec<Account>>, BTreeMap<String, String>) {
+    (
+        state.store.list_accounts().ok(),
+        state.store.default_account_names().unwrap_or_default(),
+    )
 }
 
 /// A shell terminal that [`RestartImpact`] counts.
@@ -192,6 +270,7 @@ pub fn restart_impact(
 ) -> RestartImpact {
     let answer = check(state, holder_floor, target_version);
     let terminals = state.shell_terminals.list();
+    let (accounts, default_names) = account_names(state);
     let sessions: Vec<ImpactSession> = state
         .store
         .list_sessions()
@@ -200,13 +279,12 @@ pub fn restart_impact(
             Vec::new()
         })
         .into_iter()
-        .map(|session| ImpactSession {
-            status: serde_json::to_value(state.shown_status(&session))
+        .map(|session| {
+            let status = serde_json::to_value(state.shown_status(&session))
                 .ok()
                 .and_then(|value| value.as_str().map(str::to_owned))
-                .unwrap_or_default(),
-            id: session.id,
-            title: session.title,
+                .unwrap_or_default();
+            ImpactSession::of(session, status, accounts.as_deref(), &default_names)
         })
         .collect();
     let mut impact = impact_of(&answer, &sessions, &terminals);
@@ -253,8 +331,7 @@ fn impact_of(
                     .cloned()
                     .unwrap_or_else(|| ImpactSession {
                         id: id.clone(),
-                        title: String::new(),
-                        status: String::new(),
+                        ..ImpactSession::default()
                     })
             })
             .collect();
@@ -522,6 +599,7 @@ mod tests {
             id: id.to_string(),
             title: format!("session {id}"),
             status: "idle".to_string(),
+            ..ImpactSession::default()
         }
     }
 
@@ -633,6 +711,7 @@ mod tests {
                     id: session.id.clone(),
                     title: String::new(),
                     status: session.status.clone(),
+                    ..ImpactSession::default()
                 })
                 .collect();
             let terminals: Vec<ShellTerminal> = case
@@ -710,6 +789,51 @@ mod tests {
         );
     }
 
+    /// Runs every case of `apps/daemon/testdata/session_account_cases.json`, which the UI's
+    /// `sessionAccount` test runs too.
+    #[test]
+    fn a_session_s_account_is_named_as_a_window_names_it() {
+        #[derive(serde::Deserialize)]
+        struct Cases {
+            cases: Vec<Case>,
+        }
+        #[derive(serde::Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Case {
+            name: String,
+            accounts: Option<Vec<Account>>,
+            default_names: BTreeMap<String, String>,
+            session: SessionCase,
+            expected: Option<ImpactAccount>,
+        }
+        #[derive(serde::Deserialize)]
+        struct SessionCase {
+            agent: String,
+            account_id: Option<String>,
+            config_dir: Option<String>,
+        }
+        let cases: Cases =
+            serde_json::from_str(include_str!("../../testdata/session_account_cases.json"))
+                .unwrap();
+        assert!(!cases.cases.is_empty());
+        for case in cases.cases {
+            let agent = AgentId::from_wire_name(&case.session.agent).unwrap();
+            let session = Session {
+                account_id: case.session.account_id,
+                config_dir: case.session.config_dir,
+                ..crate::test_support::sessions::project_session("s", agent, SessionStatus::Idle)
+            };
+            let impact = ImpactSession::of(
+                session,
+                "idle".into(),
+                case.accounts.as_deref(),
+                &case.default_names,
+            );
+            assert_eq!(impact.account, case.expected, "{}", case.name);
+            assert_eq!(impact.agent, case.session.agent, "{}", case.name);
+        }
+    }
+
     /// Without a floor or a target version, or with one that does not read, nothing is known to be
     /// carried over: every running session may be interrupted, whatever it is doing, and the
     /// answer says so rather than that it will.
@@ -742,11 +866,17 @@ mod tests {
                         id: "a".into(),
                         title: title_of("a"),
                         status: "waiting_user".into(),
+                        agent: "claude".into(),
+                        // The default account, with no name of the owner's.
+                        account: Some(ImpactAccount::default()),
                     },
                     ImpactSession {
                         id: "b".into(),
                         title: title_of("b"),
                         status: "idle".into(),
+                        agent: "claude".into(),
+                        // The default account, with no name of the owner's.
+                        account: Some(ImpactAccount::default()),
                     },
                 ],
                 "{case}"
@@ -857,6 +987,7 @@ mod tests {
                 id: "ghost".into(),
                 title: String::new(),
                 status: String::new(),
+                ..ImpactSession::default()
             }]
         );
     }

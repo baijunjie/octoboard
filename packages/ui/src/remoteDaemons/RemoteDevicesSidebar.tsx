@@ -1,4 +1,4 @@
-import { AppWindow, Link, Plug, Plus, Server, ServerPlus, Trash2 } from "lucide-react";
+import { AppWindow, Link, Plug, Plus, Server, ServerPlus, Trash2, TriangleAlert } from "lucide-react";
 import React, { useRef } from "react";
 
 import { RowControls, RowIconGroup, RowIconSlot } from "../components/controls/RowControls";
@@ -19,13 +19,14 @@ import { Spinner, Tooltip } from "../primitives";
 
 /** The sidebar's content while the Remote devices page shows: a header with the page's title and Add remote daemon, and
  * below it the saved devices in the order they were saved, one row each: the server glyph, the name, where the device
- * is connected a status glyph with a tooltip, and the row's menu (Connect or Open, Remove), also on a right-click.
+ * is connected, or a launch left it unconnected for a version mismatch, a status glyph with a tooltip, and the row's
+ * menu (Connect or Open, Remove), also on a right-click.
  * The selected row is marked as the current item. With none saved, one compact empty row stands in the list's place,
  * whose press starts Add remote daemon. The menu's Connect and Open are unavailable while another device is being
  * connected, as the page's button is. */
 export function RemoteDevicesSidebar(): React.ReactElement {
   const t = useT();
-  const { entries, entriesRead, statuses, selectedId, select, startAdd, connecting, connect, askRemove } = useRemoteDevices();
+  const { entries, entriesRead, statuses, leftBehind, selectedId, select, startAdd, connecting, connect, askRemove } = useRemoteDevices();
   const listRef = useListMotion<HTMLDivElement>();
   return (
     <>
@@ -51,6 +52,7 @@ export function RemoteDevicesSidebar(): React.ReactElement {
                   <DeviceRow
                     entry={entry}
                     state={status && connectionState(status)}
+                    leftBehind={leftBehind(entry)}
                     selected={entry.id === selectedId}
                     connectable={connecting === undefined || connecting === entry.id}
                     onSelect={select}
@@ -67,9 +69,11 @@ export function RemoteDevicesSidebar(): React.ReactElement {
   );
 }
 
-function DeviceRow({ entry, state, selected, connectable, onSelect, onConnect, onRemove }: {
+function DeviceRow({ entry, state, leftBehind, selected, connectable, onSelect, onConnect, onRemove }: {
   entry: RemoteDaemonEntry;
   state: ConnectionState | undefined;
+  /** A launch left it unconnected for a version mismatch. */
+  leftBehind: boolean;
   selected: boolean;
   /** No other device is being connected. */
   connectable: boolean;
@@ -80,7 +84,7 @@ function DeviceRow({ entry, state, selected, connectable, onSelect, onConnect, o
   const t = useT();
   const rowRef = useRef<HTMLDivElement>(null);
   const name = isolate(entry.name);
-  const statusLabel = state ? t(CONNECTION_STATE_WORDS[state]) : undefined;
+  const statusLabel = state ? t(CONNECTION_STATE_WORDS[state]) : leftBehind ? t("remoteDaemons.state.versionMismatch") : undefined;
   return (
     <TreeRow
       ref={rowRef}
@@ -92,8 +96,8 @@ function DeviceRow({ entry, state, selected, connectable, onSelect, onConnect, o
       <RowLabel title={entry.name} className="min-w-0 flex-1">{entry.name}</RowLabel>
       <RowControls
         reserve
-        fixed={state && statusLabel ? (
-          <RowIconSlot><ConnectionStatusIcon state={state} label={statusLabel} /></RowIconSlot>
+        fixed={statusLabel ? (
+          <RowIconSlot><ConnectionStatusIcon state={state ?? "version_mismatch"} label={statusLabel} /></RowIconSlot>
         ) : undefined}
       >
         <ActionMenu
@@ -110,15 +114,18 @@ function DeviceRow({ entry, state, selected, connectable, onSelect, onConnect, o
   );
 }
 
-/** The row names the state itself and handles a tap on the glyph as a row press. */
-function ConnectionStatusIcon({ state, label }: { state: ConnectionState; label: string }): React.ReactElement {
+/** The row names the state itself and handles a tap on the glyph as a row press. `version_mismatch` is a device a launch
+ * left unconnected for a version mismatch. */
+function ConnectionStatusIcon({ state, label }: { state: ConnectionState | "version_mismatch"; label: string }): React.ReactElement {
   const ConnectedIcon = state === "connected" ? Link : AppWindow;
   return (
     <Tooltip trigger="mark" content={label} className="inline-flex shrink-0" touchPopover={false}>
       <StatusSlot aria-hidden="true">
         {state === "reconnecting"
           ? <Spinner size="sm" />
-          : <ConnectedIcon className="size-4 text-[var(--tint-success-fg)]" />}
+          : state === "version_mismatch"
+            ? <TriangleAlert className="size-4 text-warning-soft-foreground" />
+            : <ConnectedIcon className="size-4 text-success-soft-foreground" />}
       </StatusSlot>
     </Tooltip>
   );

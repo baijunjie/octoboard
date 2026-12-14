@@ -1,8 +1,8 @@
 import React from "react";
 
-import { ConfirmConsequences } from "../components/dialog/ConfirmConsequences";
+import { ConfirmConsequences, type ConsequenceLine } from "../components/dialog/ConfirmConsequences";
 import { ConfirmDialog } from "../components/dialog/ConfirmDialog";
-import type { PlainMessageKey } from "../i18n/catalog";
+import type { PlainMessageKey, Translate } from "../i18n/catalog";
 import { useT } from "../i18n/react";
 import type { Session } from "../protocol";
 import type { QuitHolders, RestartDetail, UseAppExitResult } from "./useAppExit";
@@ -38,25 +38,31 @@ export function exitMessage(restarts: boolean, holders: QuitHolders, named: numb
   return message(holders.terminals ? "app.restart.interrupts.both" : "app.restart.interrupts.sessions");
 }
 
-/** The sessions a restart would interrupt, by name (those it cannot name gathered with the rest under "and N more"),
- * the terminals that cannot be reached and may end too, and, where it can be said (`keepsRest`), that everything else
- * keeps running. */
-function RestartInterruptions({ sessions, detail, keepsRest, unreachedInMessage }: { sessions: Session[]; detail: RestartDetail; keepsRest: boolean; unreachedInMessage: boolean }): React.ReactElement {
-  const t = useT();
+/** What a restart's confirmation lists under its message, for this window's sessions or another daemon's: the
+ * sessions it names (`named`: those of `sessions`, which have a name, up to `MAX_NAMED_INTERRUPTED`, `undefined` for
+ * none), the row that gathers the rest with those it cannot name (`detail.unnamedSessions`) under "and N more", the
+ * line saying terminals that cannot be reached may end too (unless the message says it, `unreachedInMessage`), and,
+ * where it can be said (`keepsRest`), that everything else keeps running. */
+export function restartInterruptions<T>(t: Translate, sessions: T[], detail: Pick<RestartDetail, "unnamedSessions" | "unreachedTerminals">, unreachedInMessage: boolean, keepsRest = false): { named: T[] | undefined; more: string | undefined; lines: ConsequenceLine[] } {
   const total = sessions.length + detail.unnamedSessions;
   const named = total > MAX_NAMED_INTERRUPTED ? sessions.slice(0, MAX_NAMED_INTERRUPTED - 1) : sessions;
   const more = total - named.length;
-  const lines = [
-    ...(detail.unreachedTerminals > 0 && !unreachedInMessage ? [{ key: "unreached", text: t("app.restart.interrupts.unreached") }] : []),
-    ...(keepsRest ? [{ key: "rest", text: t("app.restart.interrupts.rest") }] : []),
-  ];
-  return (
-    <ConfirmConsequences
-      sessions={named.length > 0 ? named : undefined}
-      sessionsMore={named.length > 0 && more > 0 ? t("app.restart.interrupts.more", { count: more }) : undefined}
-      lines={lines}
-    />
-  );
+  return {
+    named: named.length > 0 ? named : undefined,
+    more: named.length > 0 && more > 0 ? t("app.restart.interrupts.more", { count: more }) : undefined,
+    lines: [
+      ...(detail.unreachedTerminals > 0 && !unreachedInMessage ? [{ key: "unreached", text: t("app.restart.interrupts.unreached") }] : []),
+      ...(keepsRest ? [{ key: "rest", text: t("app.restart.interrupts.rest") }] : []),
+    ],
+  };
+}
+
+/** The sessions a restart of this window's daemon would interrupt, and what else it says of them
+ * (`restartInterruptions`). */
+function RestartInterruptions({ sessions, detail, keepsRest, unreachedInMessage }: { sessions: Session[]; detail: RestartDetail; keepsRest: boolean; unreachedInMessage: boolean }): React.ReactElement {
+  const t = useT();
+  const { named, more, lines } = restartInterruptions(t, sessions, detail, unreachedInMessage, keepsRest);
+  return <ConfirmConsequences sessions={named} sessionsMore={more} lines={lines} />;
 }
 
 /** The confirmation that sessions or terminals are still running, which `useAppExit` opens before a quit or a restart:

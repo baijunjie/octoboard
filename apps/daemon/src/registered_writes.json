@@ -86,7 +86,7 @@
     { "path": "coordinator/unlinked.rs", "kind": "own", "writes": "Removes the scratch directory of a session whose process is gone." },
     { "path": "coordinator/remote_access/ways.rs", "kind": "own", "writes": "Removes `browser.sock` in `~/.octoboard`." },
     { "path": "cli/background.rs", "kind": "own", "writes": "`~/.octoboard`, before the daemon is started in it." },
-    { "path": "cli/update.rs", "kind": "own", "writes": "`~/.octoboard` and `update.lock` in it." },
+    { "path": "cli/update/mod.rs", "kind": "own", "writes": "`~/.octoboard` and `update.lock` in it." },
     { "path": "self_update/install.rs", "kind": "own", "writes": "`updates/`, `update-installed.json`, `daemon.version` and `update.lock` in `~/.octoboard`." },
     { "path": "self_update/record.rs", "kind": "own", "writes": "`updates/`, `update-installed.json`, `daemon.version` and `update.lock` in `~/.octoboard`." },
     { "path": "self_update/successor.rs", "kind": "own", "writes": "`updates/`, `update-installed.json`, `daemon.version` and `update.lock` in `~/.octoboard`." },

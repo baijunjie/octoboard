@@ -332,6 +332,8 @@ mod tests {
             "remote_daemon_disconnect",
             "remote_connect_pending_take",
             "remote_page_requested_take",
+            "remote_daemons_left_behind",
+            "remote_launch_notice_take",
             "main_window_show",
             // The clean-up before an uninstall, which is the application's on this computer.
             "system_changes_list",

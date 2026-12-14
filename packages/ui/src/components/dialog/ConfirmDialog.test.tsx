@@ -16,7 +16,7 @@ import { Checkbox } from "../../primitives";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** Renders a confirmation and takes it down when the test finishes. */
-function mount(props: { errorTitle?: string; onConfirm?: () => Promise<void>; destructive?: boolean; typeToConfirm?: string; hideCancel?: boolean; confirmDisabled?: boolean; subject?: React.ReactNode; message?: string; unprompted?: boolean; failure?: AcknowledgementView; onCancel?: () => void }): void {
+function mount(props: { errorTitle?: string; onConfirm?: () => Promise<void>; destructive?: boolean; typeToConfirm?: string; hideCancel?: boolean; confirmDisabled?: boolean; subject?: React.ReactNode; message?: string; unprompted?: boolean; failure?: AcknowledgementView; onCancel?: () => void; busy?: boolean }): void {
   // A previous test's script click leaves virtual modality, which defers react-aria's opening focus to a frame.
   withModality("pointer");
   fakeTimers();
@@ -229,6 +229,20 @@ it("shows Cancel and the close button by default", () => {
   mount({});
   expect(labels()).toEqual(["Cancel", "Archive"]);
   expect(closeButton()).not.toBeNull();
+});
+
+it("is busy for an action its caller runs, as for its own: Confirm pending, Cancel and the close button disabled, Confirm taking no press", () => {
+  const onConfirm = vi.fn(async () => {});
+  const onCancel = vi.fn();
+  mount({ busy: true, onConfirm, onCancel });
+  const button = (label: string) => Array.from(document.body.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")).find((candidate) => candidate.textContent === label)!;
+  expect(button("Archive").getAttribute("aria-busy")).toBe("true");
+  expect(button("Cancel").disabled || button("Cancel").getAttribute("aria-disabled") === "true").toBe(true);
+  const close = closeButton() as HTMLButtonElement;
+  expect(close.disabled || close.getAttribute("aria-disabled") === "true").toBe(true);
+  act(() => button("Archive").click());
+  expect(onConfirm).not.toHaveBeenCalled();
+  expect(onCancel).not.toHaveBeenCalled();
 });
 
 it("with hideCancel, only Confirm remains, focused, and the close button stays", () => {

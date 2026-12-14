@@ -11,7 +11,8 @@ updates itself shows that daemon's update instead, in the same notice and Settin
 main window: a remote window of the application shows no update notice, no update strip and no Version row, and makes
 no check, whichever daemon it shows (see "No updates in a remote window" in `docs/product/remote-daemons.md`), and a
 remote daemon of another version is refused before its window loads, pointing to this application's Updates where the
-application is behind (see "A version mismatch" in the same doc).
+application is behind, and offering to update the daemon where it is behind and updates itself (see "A version
+mismatch" in the same doc).
 
 ## Update channels
 

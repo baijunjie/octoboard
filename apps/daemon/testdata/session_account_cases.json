@@ -1,0 +1,54 @@
+{
+  "description": "The account a session is shown under, as the daemon names it for a command line or another computer's client (coordinator/handover_check.rs, ImpactSession::of) and a window names it (packages/ui/src/sessions/sessionLabel.ts, sessionAccount). A Rust test and a UI test both run every case, so that the two copies of the rule stay in step. `accounts` are the stored account records (null where they could not be read, which only the daemon meets), `defaultNames` the owner's names for the agents' default accounts, and `session` the session's agent, `account_id` and `config_dir`. `expected` is the account as the daemon reports it: `name` empty for the agent's default account with no name of the owner's, which a client words in its own language (the UI test expects the English default name there); `path` true where `name` is the configuration directory of an account no longer kept; null where none is named.",
+  "cases": [
+    {
+      "name": "the default account, with no name of the owner's",
+      "accounts": [],
+      "defaultNames": {},
+      "session": { "agent": "claude", "account_id": null, "config_dir": null },
+      "expected": { "name": "", "path": false }
+    },
+    {
+      "name": "the default account, named by the owner (blank names are no name)",
+      "accounts": [],
+      "defaultNames": { "claude": "Personal", "codex": "  " },
+      "session": { "agent": "claude", "account_id": null, "config_dir": null },
+      "expected": { "name": "Personal", "path": false }
+    },
+    {
+      "name": "the default account of an agent whose default name is blank",
+      "accounts": [],
+      "defaultNames": { "claude": "Personal", "codex": "  " },
+      "session": { "agent": "codex", "account_id": null, "config_dir": null },
+      "expected": { "name": "", "path": false }
+    },
+    {
+      "name": "a stored account, by its name",
+      "accounts": [{ "id": "acc-work", "agent": "claude", "name": "Work", "config_dir": "/home/me/.claude-work" }],
+      "defaultNames": { "claude": "Personal" },
+      "session": { "agent": "claude", "account_id": "acc-work", "config_dir": "/home/me/.claude-work" },
+      "expected": { "name": "Work", "path": false }
+    },
+    {
+      "name": "an account no longer kept, by the directory the session recorded",
+      "accounts": [{ "id": "acc-work", "agent": "claude", "name": "Work", "config_dir": "/home/me/.claude-work" }],
+      "defaultNames": {},
+      "session": { "agent": "claude", "account_id": "acc-gone", "config_dir": "/home/me/.claude-gone" },
+      "expected": { "name": "/home/me/.claude-gone", "path": true }
+    },
+    {
+      "name": "an account no longer kept, with no directory recorded",
+      "accounts": [],
+      "defaultNames": {},
+      "session": { "agent": "claude", "account_id": "acc-gone", "config_dir": null },
+      "expected": null
+    },
+    {
+      "name": "accounts that could not be read name no account rather than call it gone",
+      "accounts": null,
+      "defaultNames": {},
+      "session": { "agent": "claude", "account_id": "acc-work", "config_dir": "/home/me/.claude-work" },
+      "expected": null
+    }
+  ]
+}

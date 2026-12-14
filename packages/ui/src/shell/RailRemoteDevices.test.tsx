@@ -34,6 +34,8 @@ const DESKTOP: PlatformAdapter = {
     connect: async () => ({ outcome: "opened" }),
     disconnect: async () => {},
     onHandedOver: () => () => {},
+    leftBehind: async () => [],
+    onLaunchNotice: () => () => {},
     onPageRequested: () => () => {},
     showMainWindow: async () => {},
     showUpdates: async () => {},

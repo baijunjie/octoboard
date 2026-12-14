@@ -47,12 +47,34 @@ export function SessionAgentTooltip({ providers, session, accounts, defaultNames
       </div>
     );
   }
+  return <AgentAccountTooltip providers={providers} agent={session.agent} account={account} />;
+}
+
+/** The account an agent mark names: a name, or the configuration directory of an account no longer kept
+ * (`isPath`). */
+export interface NamedAccount {
+  name: string;
+  isPath: boolean;
+}
+
+/** The tooltip of an agent mark whose account is named already: the agent's name as plain text, then the account as
+ * a badge (see `SessionAgentTooltip`). */
+export function AgentAccountTooltip({ providers, agent, account }: { providers: readonly ProviderInfo[]; agent: string; account: NamedAccount | undefined }): React.ReactElement {
+  const t = useT();
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-      <span dir="auto">{providerLabel(t, providers, session.agent)}</span>
-      {account !== undefined && <StatusBadge overflow="wrap" dir={account.isPath ? "ltr" : "auto"}>{accountName}</StatusBadge>}
+      <span dir="auto">{providerLabel(t, providers, agent)}</span>
+      {account !== undefined && (
+        <StatusBadge overflow="wrap" dir={account.isPath ? "ltr" : "auto"}>{account.isPath ? <code dir="ltr">{account.name}</code> : account.name}</StatusBadge>
+      )}
     </span>
   );
+}
+
+/** An agent's mark with the tooltip `AgentAccountTooltip` draws, for a session this window holds no record of (a remote
+ * daemon's), its account named already. An agent this app does not know shows as `AgentIcon` shows one. */
+export function AgentAccountIcon({ providers, agent, account, touchPopover }: { providers: readonly ProviderInfo[]; agent: string; account: NamedAccount | undefined; touchPopover?: boolean }): React.ReactElement {
+  return <AgentIcon agent={agent} tooltip={<AgentAccountTooltip providers={providers} agent={agent} account={account} />} touchPopover={touchPopover} />;
 }
 
 /** A session's agent mark with the tooltip `SessionAgentTooltip` draws. It lives apart from `AgentIcon` so that one

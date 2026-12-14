@@ -1223,3 +1223,28 @@ mod handed_listener_tests {
         assert!(status.success(), "the helper ended with {status}:\n{said}");
     }
 }
+
+/// Points this process's standard output at its error output, so that what it says from then on
+/// goes there, and returns the original standard output, for a command that prints one answer for
+/// a program on it (`octoboardd update --json`); `None` where that could not be done, standard
+/// output then left as it was.
+pub(crate) fn divert_stdout_to_stderr() -> Option<std::fs::File> {
+    use std::io::Write as _;
+    use std::os::fd::FromRawFd as _;
+    std::io::stdout().flush().ok();
+    // SAFETY: `fcntl` and `dup2` act on this process's own standard descriptors; the duplicate is
+    // owned by the file made of it, and closed here where the second step fails. It is made
+    // close-on-exec, so that no child (the next daemon a restart starts, say) inherits the
+    // original standard output, which may be an SSH channel the caller waits on to close.
+    unsafe {
+        let saved = libc::fcntl(libc::STDOUT_FILENO, libc::F_DUPFD_CLOEXEC, 3);
+        if saved < 0 {
+            return None;
+        }
+        if libc::dup2(libc::STDERR_FILENO, libc::STDOUT_FILENO) < 0 {
+            libc::close(saved);
+            return None;
+        }
+        Some(std::fs::File::from_raw_fd(saved))
+    }
+}

@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 import { accountOf, projectOf, sessionOf } from "../fixtures/builders";
@@ -6,7 +9,7 @@ import { displayColumns } from "../i18n/displayColumns";
 import type { Translate } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import type { Account } from "../protocol";
-import { sessionChoiceTitle, sessionAgentLabel, sessionAriaLabel, sessionDisplayTitle, sessionRowName, sessionWithLocation, statusLabel } from "./sessionLabel";
+import { sessionAccount, sessionChoiceTitle, sessionAgentLabel, sessionAriaLabel, sessionDisplayTitle, sessionRowName, sessionWithLocation, statusLabel } from "./sessionLabel";
 import { TEST_PROVIDERS } from "../test/testProviders";
 
 const t: Translate = ((key: string, ...args: unknown[]) => format("en", key as never, args[0] as never)) as Translate;
@@ -23,6 +26,29 @@ describe("sessionAgentLabel", () => {
   });
 });
 
+/** A case of `apps/daemon/testdata/session_account_cases.json`, which the daemon's `ImpactSession::of` runs too. */
+interface AccountCase {
+  name: string;
+  accounts: { id: string; agent: string; name: string; config_dir: string }[] | null;
+  defaultNames: Record<string, string>;
+  session: { agent: string; account_id: string | null; config_dir: string | null };
+  expected: { name: string; path: boolean } | null;
+}
+
+describe("the account rule shared with the daemon", () => {
+  const { cases } = JSON.parse(
+    readFileSync(new URL("../../../../apps/daemon/testdata/session_account_cases.json", pathToFileURL(`${import.meta.dirname}/`)), "utf8"),
+  ) as { cases: AccountCase[] };
+
+  // Accounts that could not be read are the daemon's case alone: a window holds the records it was sent.
+  it.each(cases.filter((testCase) => testCase.accounts !== null).map((testCase) => [testCase.name, testCase] as const))("%s", (_, testCase) => {
+    const stored = testCase.accounts!.map((account) => accountOf(account.id, account.agent, account.name, account.config_dir));
+    const session = sessionOf("s", "c", "p", "Title", "idle", { agent: testCase.session.agent, account_id: testCase.session.account_id, config_dir: testCase.session.config_dir });
+    // The daemon leaves the default account with no name of the owner's to the client's words.
+    const expected = testCase.expected && { name: testCase.expected.name === "" ? "Default" : testCase.expected.name, isPath: testCase.expected.path };
+    expect(sessionAccount(t, session, stored, testCase.defaultNames)).toEqual(expected ?? undefined);
+  });
+});
 
 describe("sessionAriaLabel", () => {
   it.each([

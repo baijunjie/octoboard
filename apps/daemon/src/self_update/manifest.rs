@@ -73,10 +73,20 @@ pub fn manifest_url(channel: DaemonUpdateChannel) -> String {
     )
 }
 
+/// The address of the file `name` of the versioned release of `version`, `desktop-v<version>`.
+pub fn release_asset_url(version: &str, name: &str) -> String {
+    format!("{REPOSITORY_URL}/releases/download/desktop-v{version}/{name}")
+}
+
 /// The manifest's key for this machine's release: `linux-` and the architecture the daemon was
 /// built for.
 pub fn platform_key() -> String {
-    format!("linux-{}", std::env::consts::ARCH)
+    platform_key_for(std::env::consts::ARCH)
+}
+
+/// The manifest's key for the release of the architecture `arch`.
+pub fn platform_key_for(arch: &str) -> String {
+    format!("linux-{arch}")
 }
 
 /// The name of the release archive of `version` for `arch`, which the signature names too.
@@ -118,6 +128,25 @@ fn is_plain(version: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'+' | b'-'))
 }
 
+/// Whether `text` is a version a release can have: a semantic version, made only of what a file
+/// name may carry ([`is_plain`]).
+pub fn is_version(text: &str) -> bool {
+    is_plain(text) && Version::parse(text).is_some()
+}
+
+/// `text` as an archive's SHA-256, lowercase hex, or `None` where it is not one. `text` is the
+/// manifest's field, or a `.sha256` file's content, whose first word is the hash.
+pub fn checked_sha256(text: &str) -> Option<String> {
+    let sha256 = text.split_whitespace().next()?.to_ascii_lowercase();
+    (sha256.len() == 64 && sha256.bytes().all(|byte| byte.is_ascii_hexdigit())).then_some(sha256)
+}
+
+/// A signature as a manifest or a `.sig` file carries it, trimmed, or `None` where it is empty.
+pub fn checked_signature(text: &str) -> Option<String> {
+    let signature = text.trim();
+    (!signature.is_empty()).then(|| signature.to_owned())
+}
+
 impl Release {
     /// Whether this release is strictly newer than the build `running`.
     pub fn is_newer_than(&self, running: &str) -> bool {
@@ -145,7 +174,7 @@ struct Entry {
 pub fn parse(body: &str, key: &str, channel: DaemonUpdateChannel) -> Result<Release, String> {
     let manifest: Manifest =
         serde_json::from_str(body).map_err(|err| format!("the manifest is not readable: {err}"))?;
-    if !is_plain(&manifest.version) || Version::parse(&manifest.version).is_none() {
+    if !is_version(&manifest.version) {
         return Err(format!(
             "the manifest's version `{}` is not a version",
             manifest.version
@@ -161,13 +190,13 @@ pub fn parse(body: &str, key: &str, channel: DaemonUpdateChannel) -> Result<Rele
             entry.url
         ));
     }
-    let sha256 = entry.sha256.trim().to_ascii_lowercase();
-    if sha256.len() != 64 || !sha256.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return Err("the archive's SHA-256 in the manifest is not a SHA-256".to_owned());
-    }
-    if entry.signature.trim().is_empty() {
-        return Err("the manifest carries no signature for the archive".to_owned());
-    }
+    // The field is the hash alone: a second word would be no SHA-256.
+    let sha256 = (entry.sha256.split_whitespace().count() == 1)
+        .then(|| checked_sha256(&entry.sha256))
+        .flatten()
+        .ok_or_else(|| "the archive's SHA-256 in the manifest is not a SHA-256".to_owned())?;
+    let signature = checked_signature(&entry.signature)
+        .ok_or_else(|| "the manifest carries no signature for the archive".to_owned())?;
     // The floor only informs the restart's confirmation; a value that is no version is left out
     // rather than failing the whole manifest.
     let holder_floor = manifest
@@ -177,7 +206,7 @@ pub fn parse(body: &str, key: &str, channel: DaemonUpdateChannel) -> Result<Rele
         version: manifest.version,
         holder_floor,
         url: entry.url.clone(),
-        signature: entry.signature.trim().to_owned(),
+        signature,
         sha256,
         channel,
     })

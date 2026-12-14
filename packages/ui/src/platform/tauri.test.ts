@@ -971,6 +971,29 @@ describe("the remote daemons", () => {
     undo();
   });
 
+  it("reads the devices a launch left unconnected for a version mismatch by the shell's command", async () => {
+    const left = [{ id: "a", outcome: { outcome: "generation_mismatch", remoteGeneration: 1, localGeneration: 2, remoteVersion: "1.0.0", localVersion: "2.0.0", updateOffered: true } }];
+    invoke.mockResolvedValueOnce(left);
+    expect(await tauriPlatform().remoteDaemons!.leftBehind()).toEqual(left);
+    expect(invoke).toHaveBeenLastCalledWith("remote_daemons_left_behind");
+  });
+
+  it("takes the launch's notice once it listens, and again whenever the shell announces one, passing on none that is empty", async () => {
+    invoke.mockImplementation(async (command: string) => (command === "remote_launch_notice_take" ? ["a", "b"] : undefined));
+    const listener = vi.fn();
+    const undo = tauriPlatform().remoteDaemons!.onLaunchNotice(listener);
+    await afterQueuedWork();
+    expect(listeners.has("remote-launch-notice")).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenLastCalledWith(["a", "b"]);
+    invoke.mockImplementation(async () => []);
+    listeners.get("remote-launch-notice")!({ payload: undefined });
+    await afterQueuedWork();
+    expect(listener).toHaveBeenCalledTimes(1);
+    undo();
+    expect(listeners.has("remote-launch-notice")).toBe(false);
+  });
+
   it("stops hearing what was handed over once undone, even where undone before the shell was listened to", async () => {
     invoke.mockImplementation(async () => [{ id: "a", outcome: { outcome: "no_daemon" } }]);
     const listener = vi.fn();

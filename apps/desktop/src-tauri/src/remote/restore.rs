@@ -5,8 +5,10 @@
 //! are connected again, all at once, and each window opens where it was left (`window_state`);
 //! nothing is asked: an entry that needs a password the application cannot supply, a host that
 //! cannot be reached or a daemon of another generation opens no dialog and no window, and stays
-//! unconnected (the rail lists the connected daemons alone) until the owner connects it. A launch
-//! at login that keeps the application in the background brings none back.
+//! unconnected (the rail lists the connected daemons alone) until the owner connects it. A daemon
+//! of another generation is recorded as such, and announced once every connection of the launch
+//! has ended (`left_behind`). A launch at login that keeps the application in the background
+//! brings none back.
 //!
 //! A remote-only user, who closed the main window and kept a remote one on screen, sees only their
 //! remote windows: while such a launch connects them the main window is held hidden, the UI's
@@ -176,23 +178,45 @@ pub fn begin(app: &AppHandle, stays_in_background: bool) {
         // its window had, so they are listed, and remembered at the next quit, in the order they
         // were opened in whichever connects first.
         let (told, came_back) = mpsc::unbounded_channel();
+        let mut connections = Vec::new();
         for id in remembered.entries {
             let app = app.clone();
             let order = super::next_order();
             let told = told.clone();
-            tauri::async_runtime::spawn(async move {
+            connections.push(tauri::async_runtime::spawn(async move {
                 let outcome =
                     super::connect::connect(&app, restoring_request(&id), Some(order)).await;
                 let opened = matches!(outcome, Ok(ConnectOutcome::Opened));
-                match outcome {
-                    Ok(ConnectOutcome::Opened) => {}
-                    Ok(other) => diagnostic!("not bringing back the window of {id}: {other:?}"),
-                    Err(err) => diagnostic!("not bringing back the window of {id}: {err}"),
-                }
+                // A version mismatch is recorded for the daemon rather than left as a mere
+                // failure; every other outcome leaves it unconnected.
+                let left_behind = match &outcome {
+                    Ok(ConnectOutcome::Opened) => false,
+                    Ok(other) => {
+                        diagnostic!("not bringing back the window of {id}: {other:?}");
+                        super::left_behind::record(&app, &id, other)
+                    }
+                    Err(err) => {
+                        diagnostic!("not bringing back the window of {id}: {err}");
+                        false
+                    }
+                };
                 let _ = told.send(opened);
-            });
+                left_behind.then_some(id)
+            }));
         }
         drop(told);
+        // Once every connection has ended, however long after the hold, the daemons left behind
+        // for a version mismatch are announced, in one notice.
+        let announcing = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let mut left_behind = Vec::new();
+            for connection in connections {
+                if let Ok(Some(id)) = connection.await {
+                    left_behind.push(id);
+                }
+            }
+            super::left_behind::announce(&announcing, left_behind);
+        });
         // The hold ends at the first window back, or once none has come back in time; the
         // connections still under way go on, and their windows open whenever they connect.
         let opened = came_back_within(came_back, HOLD_LIMIT).await;

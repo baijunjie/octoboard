@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::handover_check::{ImpactSession, ImpactTerminal};
+use super::handover_check::{account_names, ImpactSession, ImpactTerminal};
 use crate::protocol::{Session, SessionStatus, ShellTerminal, ShellTerminalState};
 use crate::state::AppState;
 
@@ -48,19 +48,19 @@ fn terminal_holds_quit(terminal: &ShellTerminal) -> bool {
 /// with none listed would let a stop interrupt them unasked. **Blocks** briefly on the state's
 /// locks, the store, and a fresh look at each running shell terminal's processes.
 pub fn stop_impact(state: &AppState) -> crate::store::Result<StopImpact> {
+    let (accounts, default_names) = account_names(state);
     let sessions = state
         .store
         .list_sessions()?
         .into_iter()
         .map(|session| state.wire_session(session))
         .filter(holds_quit)
-        .map(|session| ImpactSession {
-            status: serde_json::to_value(session.status)
+        .map(|session| {
+            let status = serde_json::to_value(session.status)
                 .ok()
                 .and_then(|value| value.as_str().map(str::to_owned))
-                .unwrap_or_default(),
-            id: session.id,
-            title: session.title,
+                .unwrap_or_default();
+            ImpactSession::of(session, status, accounts.as_deref(), &default_names)
         })
         .collect();
     // Read now: the watcher's last look may predate a command just started.

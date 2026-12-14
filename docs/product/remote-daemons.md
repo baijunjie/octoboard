@@ -139,9 +139,10 @@ reports" below says:
    files in `/Applications` and `~/Applications`; on a Windows host, the application's per-user install and its
    per-machine one.
 5. **Reading the daemon** through `octoboardd address --json` (see "Another device reaching the daemon over SSH" in
-   `docs/product/daemon-command-line.md`): its owner key, the protocol generation it speaks and its release version. A
-   daemon of another protocol generation than the application's is refused here, before any window opens (see "A
-   version mismatch" below).
+   `docs/product/daemon-command-line.md`): its owner key, the protocol generation it speaks, its release version and
+   whether it updates itself. An update of the daemon the owner asked for from the version mismatch dialog runs here,
+   and the daemon is read again after it (see `docs/product/updating-a-remote-daemon.md`). A daemon of another protocol
+   generation than the application's is refused here, before any window opens (see "A version mismatch" below).
 6. **This computer's key**, after a login with the password or a pasted private key: the owner is asked whether to add
    it, the connection ending with the question, and it is added only where they agree (see "Asking before the key is
    added" in `docs/product/this-computers-key-on-remote-hosts.md`).
@@ -162,8 +163,9 @@ shows one, and none is open for that daemon yet. A failure is an error alert (se
 `docs/product/error-alerts.md`). What the host or `octoboardd` said is under the alert's **Error details**, with
 anything shaped like a key taken out.
 
-Two kinds of connection ask and report nothing: those a launch makes (see "Bringing remote windows back at launch"
-below), and the reconnection of a window whose connection dropped (see "A dropped connection" below).
+Two kinds of connection ask and report nothing: those a launch makes, a version mismatch being only marked and
+announced afterwards (see "Bringing remote windows back at launch" below), and the reconnection of a window whose
+connection dropped (see "A dropped connection" below).
 
 - **A password, a private key or a key's passphrase is needed**: the password dialog; **Paste private key**, which
   takes the key's text in a monospace text area, with a **Paste** button at its end (as described in "Copy buttons" in
@@ -228,16 +230,21 @@ key are kept for the retries of that one connection, and dropped when it ends.
 
 A remote daemon of another protocol generation is refused before its window opens: the dialog, on the Remote devices
 page, names the daemon and the two release versions, the daemon's and this application's, and says which side is
-behind. Neither side is updated from here: updating is done on each machine itself (see "No updates in a remote window"
-below).
-
-- **The daemon is behind**: it says the two cannot work together until the daemon is updated, on the server itself.
-  Its footer holds **Cancel** and **Open in browser**.
+behind. This application is never updated from here, and the daemon only where it is behind and updates itself.
+- **The daemon is behind, and updates itself** (see "When the update is offered" in
+  `docs/product/updating-a-remote-daemon.md`): it says the two cannot work together until the daemon is updated, and
+  that it can be updated to this application's version from here. Its footer holds **Open in browser** and **Update
+  daemon**, which updates the daemon and then connects to it (see `docs/product/updating-a-remote-daemon.md`, which
+  also gives the dialog's states while it runs); the dialog's close button dismisses it. It opens with focus on the
+  dialog itself rather than on Update daemon.
+- **The daemon is behind, and does not update itself**, or this application's version turned out to have no build for
+  servers: it says the two cannot work together until the daemon is updated, on the server itself. Its footer holds
+  **Cancel** and **Open in browser**.
 - **This application is behind**: it says they cannot work together until this application is updated. Its footer holds
   **Go to Updates**, which closes the dialog and opens Settings' Updates section in the main window, and **Open in
   browser**; the dialog's close button dismisses it.
 
-Either way it says that the daemon's own web interface, which matches its version, can be opened in the browser
+Every variant says that the daemon's own web interface, which matches its version, can be opened in the browser
 instead. **Open in browser** connects again, holding the connection for the browser (see below).
 
 A remote daemon of the same protocol generation is connected whatever its release version. What a newer one reports
@@ -308,7 +315,8 @@ differences:
 
 ### No updates in a remote window
 
-The application is updated only on its own machine, and a remote daemon only on its machine. A remote window shows no
+The application is updated only on its own machine, and a remote daemon only on its machine, except from the version
+mismatch dialog before a window opens (see `docs/product/updating-a-remote-daemon.md`). A remote window shows no
 update notice, no update strip, no "updated" notice, and no Version row, and makes no update check. Its Settings has an
 Updates section only where its daemon updates itself (see "Which daemons update themselves" in
 `docs/product/server-form-updates.md`), and it then holds only that daemon's **Check for updates automatically** and
@@ -386,6 +394,23 @@ owner connects it. One that would be asked about this computer's key goes on wit
 the question for a connection the owner makes. A launch at login that keeps the application in the background brings
 none back. None of these
 connections shows the Remote devices page.
+
+**A window not brought back for a version mismatch**, whichever side is behind, is told apart from the other failures:
+
+- **The saved daemon is marked** on the Remote devices page as its versions not matching (see "The list of devices"
+  and "A saved device" in `docs/product/remote-devices-page.md`), while no connection is held for it, until a window
+  of the application shows that daemon, or the saved daemon is removed or saved with another host, SSH port or user. A
+  later connection that meets a version mismatch again keeps the mark, with what it found; one that fails otherwise,
+  or that holds the connection for the browser, leaves the mark as it is. The mark lasts until the application quits.
+- **One system notification** names those daemons, once every connection of the launch has ended, however long after
+  the main window was held hidden: it is raised whether the main window is shown or held hidden, and only where there
+  is at least one such daemon still saved. Choosing it brings the main window forward with the version mismatch dialog
+  (see "A version mismatch" above) of each daemon still marked then, handed to the Remote devices page as a menu's
+  connection hands its questions (see "What is handed to the page" in `docs/product/remote-devices-page.md`), the
+  update included where the daemon is behind and updates itself. The notification is best-effort: without the
+  system's permission for notifications, nothing is shown, and the page marks the daemons all the same.
+- **Connecting such a daemon** from the page or a menu is an ordinary connection, which shows the version mismatch
+  dialog where the mismatch is still there.
 
 **Where the main window was hidden at quit**, it is held hidden while the remote windows are connected, and stays hidden
 once at least one of them is back, until something shows it. When none has come back within **15 seconds**, it is shown

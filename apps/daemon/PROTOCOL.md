@@ -5798,10 +5798,11 @@ replace it. A caller reads the new key from `owner.key` (`octoboardd address --r
 | `409` | The daemon holds no owner key, so serves no browser (remote access is off in the desktop application's daemon, its build carries no UI, or it could not open the way in or read or write the file); JSON body `{"reason": "no_owner_key", "message": "<English prose>"}`, and nothing changes |
 | `500` | The new key could not be written; the old key stands, in memory and on disk; JSON body `{"reason": "write_failed", "message": "<English prose>"}` |
 
-## `octoboardd proxy`, `address --json` and `connection` — another device reaching the daemon over SSH
+## `octoboardd proxy`, `address --json`, `connection` and `update --to --json` — another device reaching the daemon over SSH
 
 The application on another device reaches a daemon through three modes of the `octoboardd` on the daemon's machine, run
-there over SSH as the daemon's user. They are a contract between releases: the device's application and the machine's
+there over SSH as the daemon's user, and updates a server form's daemon of an older protocol generation through a
+fourth. They are a contract between releases: the device's application and the machine's
 `octoboardd` are installed and updated separately, so what follows only grows, as the protocol does within a generation
 (see "Versions and compatibility").
 
@@ -5809,12 +5810,16 @@ there over SSH as the daemon's user. They are a contract between releases: the d
 there:
 
 ```
-{"owner_key": "<64 hex>", "generation": <number>, "daemon_version": "<release version>"}
+{"owner_key": "<64 hex>", "generation": <number>, "daemon_version": "<release version>", "updates_itself": <bool>}
 ```
 
 `owner_key` is the key in `owner.key`, and `generation` and `daemon_version` are the daemon's own, read from the `hello`
 (see "Versions and compatibility") it sends on opening a control connection on its owner endpoint, which is made with
-that key, so the line is printed only once the daemon has accepted the key. A reader ignores a field it does not know.
+that key, so the line is printed only once the daemon has accepted the key. `updates_itself` is whether
+`octoboardd update` updates it: this `octoboardd` is a build that updates itself, on a host it updates on, and the daemon
+does not follow the desktop application (the checks `update` refuses with `not_self_updating` and `follows_application`).
+An `octoboardd` from before the field, which has no `update --to` either, leaves it out, and a reader takes that for
+`false`. A reader ignores a field it does not know.
 The key is never in an argument, and it is on stdout alone.
 
 **`octoboardd proxy`** connects to the daemon's owner endpoint and carries bytes both ways between it and its own
@@ -5860,6 +5865,13 @@ be read); `octoboardd`, the path of this executable; `name`, the name the machin
 Every component is UTF-8 percent-encoded except the characters a URI never reserves (and `:`, `/` and `@` in a query
 value). A reader ignores a query field it does not know. Where the host came from, and any field that could not be
 told, is said on stderr. It exits `0`, or `1` when the user's or the machine's name cannot be read.
+
+**`octoboardd update --to <version> --json`** installs the release of exactly `<version>` on a server form's
+installation and restarts its daemon into it, then prints one line on stdout, a JSON object saying the version put in
+place, whether the daemon was restarted and, where not, why and what the restart would interrupt, or why the update
+failed. It runs in its own process and does not depend on the daemon's protocol generation. The object, its codes and
+the exit statuses are in "Updating to a given version over SSH" in `docs/product/daemon-command-line.md`; an
+`octoboardd` from before `--to` refuses the command line with status 2 and prints nothing on stdout.
 
 ## `POST /restart` — a planned restart
 
@@ -5914,7 +5926,7 @@ its next check (see "Daemon updates"), unless the update lock is held. The answe
 |---|---|
 | `verdict` | `safe` where nothing that asks would end; `interrupts` where the range is known and something listed would end; `may_interrupt` where the range is not known (as `handover_check`'s `known: false`) and something running may end |
 | `known` | As in `handover_check`: both ends of the range were given and read |
-| `sessions` | `[{"id", "title", "status"}]`: with a known range, the sessions `handover_check` lists, those not carried over, whatever they are doing (`title` and `status` empty where the record cannot be read); without one, every recorded session whose shown status has a process (`starting`, `working`, `waiting_user`, `dormant` or `idle`), as a window counts them. `status` is the status a client is shown, as the protocol names it |
+| `sessions` | `[{"id", "title", "status", "agent", "account"}]`: with a known range, the sessions `handover_check` lists, those not carried over, whatever they are doing (`title`, `status` and `agent` empty and `account` `null` where the record cannot be read); without one, every recorded session whose shown status has a process (`starting`, `working`, `waiting_user`, `dormant` or `idle`), as a window counts them. `status` is the status a client is shown, as the protocol names it; `agent` the agent's provider id; `account` the account as a client names it, `{"name", "path"}` (`name` empty for the agent's default account with no name of the owner's, `path` true for the configuration directory of an account no longer kept), or `null` where none is named |
 | `shell_terminals` | `[{"id", "title"}]`: the busy ones among the shell terminals `handover_check` lists, a listed one the daemon no longer finds counting as busy; one at its prompt is closed by the restart too but does not count, as in a window |
 | `unreached_shell_terminals` | How many shell terminals of holders not linked to yet `handover_check` lists; each counts, since whether one is busy is not known |
 | `refusal` | `{"reason", "message"}` of the refusal a planned restart asked for now would meet (the reasons of `POST /restart`, and `stop_in_progress` while a stop or restart is under way), else `null`. Foreseen without claiming anything: the restart itself is judged again |
@@ -5927,7 +5939,8 @@ interrupt.
 
 What `octoboardd stop` asks before it stops the daemon (or, on the desktop application's own copy, quits the application),
 to refuse when the stop would interrupt work. It takes no body (`{}` is sent), is behind the guard like every route,
-changes nothing, and answers `200` with `{"sessions": [{"id", "title", "status"}], "shell_terminals": [{"id", "title"}]}`.
+changes nothing, and answers `200` with `{"sessions": [{"id", "title", "status", "agent", "account"}], "shell_terminals":
+[{"id", "title"}]}`, a session's fields as `/restart-check` gives them.
 It lists what the application's quit confirmation asks about, as the UI's `quitHolders` counts it: the sessions that are
 starting, working, dormant or waiting for the user, or idle with work left running in the background (their `status`
 as a client is shown it), and the shell terminals that are running and busy. Both lists empty means a stop interrupts

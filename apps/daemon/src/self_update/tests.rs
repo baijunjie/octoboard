@@ -8,12 +8,14 @@ use std::time::Duration;
 use minisign_verify::PublicKey;
 use sha2::{Digest, Sha256};
 
-use super::check::{check, Checked};
+use super::check::{check, find_version, Checked, Found};
 use super::fetch::{FetchError, Fetcher, Sink};
 #[cfg(unix)]
 use super::install::replaceable;
 use super::install::{install, InstallError, Sources};
-use super::manifest::{self, archive_name, manifest_url, parse, platform_key, Release};
+use super::manifest::{
+    self, archive_name, manifest_url, parse, platform_key, release_asset_url, Release,
+};
 use super::record::Files;
 use super::replace::replace;
 #[cfg(unix)]
@@ -4545,5 +4547,186 @@ mod starting_with_a_fallback {
         assert!(started);
         assert_eq!(calls, [unhanded(), unhanded()]);
         drop(closed);
+    }
+}
+
+/// Finding the release of exactly one version (`octoboardd update --to`).
+mod finding_a_version {
+    use super::*;
+
+    const GIVEN: &str = "9.9.9";
+
+    fn archive_address(version: &str) -> String {
+        release_asset_url(version, &archive_name(version, ARCH))
+    }
+
+    /// A channel manifest naming `version` for the architecture the lookup is made for.
+    fn manifest_for(version: &str, floor: &str) -> String {
+        serde_json::json!({
+            "version": version,
+            "holder_floor": floor,
+            "platforms": {
+                format!("linux-{ARCH}"): {
+                    "url": ARCHIVE_URL,
+                    "signature": SIGNATURE.trim(),
+                    "sha256": sha256_of(ARCHIVE),
+                },
+            },
+        })
+        .to_string()
+    }
+
+    /// A host with the versioned release's own two files and no manifest.
+    fn releasing(version: &str) -> Host {
+        let host = Host::default();
+        host.answer(
+            &format!("{}.sha256", archive_address(version)),
+            Answer::Body(
+                format!("{}  {}\n", sha256_of(ARCHIVE), archive_name(version, ARCH)).into(),
+            ),
+        );
+        host.answer(
+            &format!("{}.sig", archive_address(version)),
+            Answer::Body(format!("{}\n", SIGNATURE.trim()).into()),
+        );
+        host
+    }
+
+    fn release_of(found: Result<Found, String>) -> Release {
+        match found {
+            Ok(Found::Release(release)) => release,
+            other => panic!("expected a release, found {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_manifest_naming_the_version_gives_its_release_with_its_holder_floor() {
+        for channel in [DaemonUpdateChannel::Stable, DaemonUpdateChannel::Beta] {
+            let host = Host::default();
+            host.answer(
+                &manifest_url(channel),
+                Answer::Body(manifest_for(GIVEN, "9.0.0").into()),
+            );
+            let release = release_of(find_version(&host, GIVEN, ARCH));
+            assert_eq!(release.version, GIVEN);
+            assert_eq!(release.holder_floor.as_deref(), Some("9.0.0"));
+            assert_eq!(release.url, ARCHIVE_URL);
+            assert_eq!(release.channel, channel);
+        }
+    }
+
+    #[test]
+    fn the_versioned_release_gives_its_archive_checksum_and_signature_without_a_holder_floor() {
+        // A manifest of another version, a manifest that cannot be read: neither stands in.
+        let host = releasing(GIVEN);
+        host.answer(
+            &manifest_url(DaemonUpdateChannel::Stable),
+            Answer::Body(manifest_for("9.9.10", "9.0.0").into()),
+        );
+        host.answer(
+            &manifest_url(DaemonUpdateChannel::Beta),
+            Answer::Error(FetchError::Failed("offline".into())),
+        );
+        let release = release_of(find_version(&host, GIVEN, ARCH));
+        assert_eq!(release.version, GIVEN);
+        assert_eq!(release.holder_floor, None);
+        assert_eq!(release.url, archive_address(GIVEN));
+        assert_eq!(release.sha256, sha256_of(ARCHIVE));
+        assert_eq!(release.signature, SIGNATURE.trim());
+    }
+
+    #[test]
+    fn a_checksum_in_capitals_is_read_as_lowercase() {
+        let host = releasing(GIVEN);
+        host.answer(
+            &format!("{}.sha256", archive_address(GIVEN)),
+            Answer::Body(sha256_of(ARCHIVE).to_uppercase().into()),
+        );
+        let release = release_of(find_version(&host, GIVEN, ARCH));
+        assert_eq!(release.sha256, sha256_of(ARCHIVE));
+    }
+
+    #[test]
+    fn a_prerelease_is_of_the_beta_channel_and_any_other_version_of_the_stable_one() {
+        for (version, channel) in [
+            ("9.9.9-beta.1", DaemonUpdateChannel::Beta),
+            ("9.9.9-rc.1+build-7", DaemonUpdateChannel::Beta),
+            (GIVEN, DaemonUpdateChannel::Stable),
+            // A hyphen in build metadata makes no prerelease.
+            ("9.9.9+build-7", DaemonUpdateChannel::Stable),
+        ] {
+            let release = release_of(find_version(&releasing(version), version, ARCH));
+            assert_eq!(release.channel, channel, "{version}");
+        }
+    }
+
+    #[test]
+    fn a_version_missing_either_file_is_not_published() {
+        // Neither file, as for a version that was never released.
+        let host = Host::default();
+        assert_eq!(find_version(&host, GIVEN, ARCH), Ok(Found::NotPublished));
+
+        let host = releasing(GIVEN);
+        host.answer(
+            &format!("{}.sha256", archive_address(GIVEN)),
+            Answer::Error(FetchError::Status(404)),
+        );
+        assert_eq!(find_version(&host, GIVEN, ARCH), Ok(Found::NotPublished));
+
+        let host = releasing(GIVEN);
+        host.answer(
+            &format!("{}.sig", archive_address(GIVEN)),
+            Answer::Error(FetchError::Status(404)),
+        );
+        assert_eq!(find_version(&host, GIVEN, ARCH), Ok(Found::NotPublished));
+
+        // Another architecture's archive does not stand in.
+        assert_eq!(
+            find_version(&releasing(GIVEN), GIVEN, "aarch64"),
+            Ok(Found::NotPublished)
+        );
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_for_another_reason_is_an_error_naming_it() {
+        for suffix in [".sha256", ".sig"] {
+            for failure in [
+                FetchError::Status(500),
+                FetchError::Failed("offline".into()),
+            ] {
+                let host = releasing(GIVEN);
+                let address = format!("{}{suffix}", archive_address(GIVEN));
+                host.answer(&address, Answer::Error(failure.clone()));
+                let err = find_version(&host, GIVEN, ARCH).unwrap_err();
+                assert!(err.contains(&address), "{err}");
+                assert!(err.contains(&failure.to_string()), "{err}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_checksum_that_is_no_sha256_or_an_empty_signature_is_an_error() {
+        for body in [
+            "",
+            "not a hash  file.tar.gz",
+            &"a".repeat(63),
+            &"g".repeat(64),
+        ] {
+            let host = releasing(GIVEN);
+            host.answer(
+                &format!("{}.sha256", archive_address(GIVEN)),
+                Answer::Body(body.as_bytes().to_vec()),
+            );
+            let err = find_version(&host, GIVEN, ARCH).unwrap_err();
+            assert!(err.contains("SHA-256"), "{body}: {err}");
+        }
+
+        let host = releasing(GIVEN);
+        host.answer(
+            &format!("{}.sig", archive_address(GIVEN)),
+            Answer::Body(b"  \n".to_vec()),
+        );
+        let err = find_version(&host, GIVEN, ARCH).unwrap_err();
+        assert!(err.contains("empty"), "{err}");
     }
 }

@@ -81,6 +81,8 @@ const DESKTOP: PlatformAdapter = {
     setDeviceKey: async () => ({ line: { result: "not_installed" as const }, privateKeyLeft: null }),
     connect: (request) => connect(request),
     disconnect: async () => {},
+    leftBehind: async () => [],
+    onLaunchNotice: () => () => {},
     onPageRequested: (listener) => {
       askForPage = listener;
       return () => {};

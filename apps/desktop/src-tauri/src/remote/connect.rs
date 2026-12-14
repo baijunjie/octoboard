@@ -1,5 +1,6 @@
 //! Making a connection to a remote daemon: the SSH connection, `octoboardd` found on the host, the
-//! requested action run, the owner key read and the generation checked, a device key installed
+//! requested action run (starting the daemon, or updating one that is behind to the application's
+//! version), the owner key read and the generation checked, a device key installed
 //! where the owner has agreed to it, and the loopback port and its tunnel set up, then the daemon
 //! shown in a window of its own, or the browser. One window at most shows a daemon, however many entries name it,
 //! and a second request for a daemon a connection is being made to waits for that one.
@@ -31,6 +32,10 @@ use crate::diagnostics::diagnostic;
 
 /// How long running an action (`octoboardd start`, which waits for the daemon to come up) may take.
 const ACTION_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// How long `octoboardd update --to` may take: it downloads a release, puts it in place, and waits
+/// for the daemon it restarts to come back.
+const UPDATE_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// The daemons a connection is being made to, by identity: a second request for one waits until
 /// the first is over, and then finds its window, or makes its own connection where the first made
@@ -261,6 +266,42 @@ async fn run_action(
     Err(failed(detail))
 }
 
+/// Updates the daemon to the application's own version with `octoboardd update --to`, restarting
+/// it into that version where the restart interrupts nothing, or where `restart`; once it runs
+/// that version, or none runs, the connection goes on with its own steps.
+async fn run_update(
+    session: &Session,
+    remote: &Remote,
+    remote_version: &str,
+    restart: bool,
+) -> Result<(), ConnectOutcome> {
+    let command = remote.update_command(octoboardd::LOCAL_VERSION, restart);
+    let failed = |code: String, detail: String| ConnectOutcome::UpdateFailed {
+        version: octoboardd::LOCAL_VERSION.to_owned(),
+        remote_version: remote_version.to_owned(),
+        code,
+        detail,
+    };
+    let output = session
+        .run_within(&command, UPDATE_TIMEOUT)
+        .await
+        .map_err(|err| failed("failed".to_owned(), err.to_string()))?;
+    match octoboardd::interpret_update(output.status, &output.stdout, &output.stderr) {
+        octoboardd::Update::Done => Ok(()),
+        octoboardd::Update::WouldInterrupt(interruptions) => {
+            Err(ConnectOutcome::RestartWouldInterrupt {
+                version: octoboardd::LOCAL_VERSION.to_owned(),
+                remote_version: remote_version.to_owned(),
+                uncertain: interruptions.uncertain,
+                sessions: interruptions.sessions,
+                shell_terminals: interruptions.shell_terminals,
+                unreached_shell_terminals: interruptions.unreached_shell_terminals,
+            })
+        }
+        octoboardd::Update::Failed { code, detail } => Err(failed(code, detail)),
+    }
+}
+
 /// Connects to the daemon `entry` names: SSH, `octoboardd` found, the requested action run, the
 /// owner key read and the generation checked. The connection is ended on every failure.
 async fn reach(
@@ -309,14 +350,31 @@ async fn reach_over(
     };
     let (remote, mut found) = discover(session, shell, &places).await?;
     if let Some(action) = action {
-        match action {
-            Action::Start => run_action(session, action, &remote.start_command()).await?,
+        let ran = match action {
+            Action::Start => {
+                run_action(session, action, &remote.start_command()).await?;
+                true
+            }
+            // Only a daemon behind the application that updates itself is updated; any other is
+            // connected to, or refused, as it is.
+            Action::Update | Action::UpdateAndRestart => match &found {
+                Address::Answer(answer) if answer.update_offered() => {
+                    let restart = action == Action::UpdateAndRestart;
+                    run_update(session, &remote, &answer.daemon_version, restart).await?;
+                    true
+                }
+                _ => false,
+            },
+        };
+        if ran {
+            // A daemon that has just started or restarted may still be recording itself, which
+            // `address` waits through: longer than a command is usually given.
+            let output = session
+                .run_within(&remote.address_command(), ACTION_TIMEOUT)
+                .await
+                .map_err(run_failed)?;
+            found = remote.read_address(output.status, &output.stdout, &output.stderr);
         }
-        let output = session
-            .run(&remote.address_command())
-            .await
-            .map_err(run_failed)?;
-        found = remote.read_address(output.status, &output.stdout, &output.stderr);
     }
     match found {
         Address::Answer(answer) => {
@@ -666,13 +724,15 @@ pub(super) async fn connect(
         .ok_or_else(|| "This remote daemon has been removed.".to_owned())?;
     // Before anything else can end this: the answer is the owner's whatever becomes of the request.
     let entry = record_answer(&saved, entry, &request);
-    if let Some(shown) = show_existing(app, &entry.identity()) {
-        return Ok(shown);
-    }
-    match hold(app, &saved, &entry, &request, order).await {
-        Ok(held) => Ok(show(app, held)),
-        Err(outcome) => Ok(outcome),
-    }
+    let outcome = match show_existing(app, &entry.identity()) {
+        Some(shown) => shown,
+        None => match hold(app, &saved, &entry, &request, order).await {
+            Ok(held) => show(app, held),
+            Err(outcome) => outcome,
+        },
+    };
+    super::left_behind::settle(app, &entry.id, &outcome);
+    Ok(outcome)
 }
 
 /// A connection held for a daemon, to be shown.
@@ -853,7 +913,7 @@ mod tests {
     #[cfg(unix)]
     use super::super::credentials;
     use super::super::live;
-    use super::super::ssh::test_server::{Behaviour, TestServer};
+    use super::super::ssh::test_server::{self, Behaviour, TestServer};
     use super::*;
     use crate::config_dir::test_support::Scratch;
     use std::path::PathBuf;
@@ -1088,6 +1148,7 @@ mod tests {
                 local_generation: octoboardd::LOCAL_GENERATION,
                 remote_version: "0.9.0".into(),
                 local_version: octoboardd::LOCAL_VERSION.into(),
+                update_offered: false,
             })
         );
         // Refusing it runs nothing on the server: no update, no restart.
@@ -1095,6 +1156,257 @@ mod tests {
             .commands()
             .iter()
             .any(|command| command.ends_with(" update") || command.ends_with(" restart")));
+    }
+
+    /// What `update --to --json` prints and exits with.
+    fn update_report(status: u32, report: serde_json::Value) -> (u32, Vec<u8>, Vec<u8>) {
+        (status, format!("{report}\n").into_bytes(), Vec::new())
+    }
+
+    fn update_command(restart: bool) -> String {
+        let yes = if restart { " --yes" } else { "" };
+        format!(
+            "'octoboardd' update --to {} --json{yes}",
+            octoboardd::LOCAL_VERSION
+        )
+    }
+
+    #[tokio::test]
+    async fn an_update_is_offered_only_for_a_daemon_behind_that_updates_itself() {
+        let local = octoboardd::LOCAL_GENERATION;
+        let line = |generation: u32, updates_itself: bool| {
+            format!(
+                "{{\"owner_key\":\"aa\",\"generation\":{generation},\"daemon_version\":\"0.9.0\",\
+                 \"updates_itself\":{updates_itself}}}"
+            )
+        };
+        for (generation, updates_itself, offered) in [
+            (local - 1, true, true),
+            (local - 1, false, false),
+            (local + 1, true, false),
+        ] {
+            let server = TestServer::start(Behaviour {
+                address: Some((0, line(generation, updates_itself).into_bytes(), Vec::new())),
+                ..Behaviour::default()
+            })
+            .await;
+            match outcome(&entry(&server), &request(None)).await {
+                Err(ConnectOutcome::GenerationMismatch { update_offered, .. }) => {
+                    assert_eq!(update_offered, offered, "{generation} {updates_itself}");
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn updating_installs_the_application_s_version_and_connects_to_the_daemon_restarted() {
+        let server = TestServer::start(Behaviour {
+            address: Some(test_server::self_updating_answer(
+                octoboardd::LOCAL_GENERATION - 1,
+                "0.9.0",
+            )),
+            update: Some(update_report(
+                0,
+                serde_json::json!({"version": octoboardd::LOCAL_VERSION, "replaced": true, "restarted": true}),
+            )),
+            updated_address: Some(test_server::self_updating_answer(
+                octoboardd::LOCAL_GENERATION,
+                octoboardd::LOCAL_VERSION,
+            )),
+            ..Behaviour::default()
+        })
+        .await;
+        assert_eq!(
+            outcome(&entry(&server), &request(Some(Action::Update))).await,
+            Ok("aa".into())
+        );
+        assert_eq!(
+            server.commands(),
+            vec![
+                octoboardd::SHELL_PROBE.to_owned(),
+                "'octoboardd' address --json".to_owned(),
+                update_command(false),
+                "'octoboardd' address --json".to_owned(),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_restart_that_would_interrupt_work_is_left_to_the_owner_and_then_made_with_yes() {
+        let behind = test_server::self_updating_answer(octoboardd::LOCAL_GENERATION - 1, "0.9.0");
+        let server = TestServer::start(Behaviour {
+            address: Some(behind.clone()),
+            update: Some(update_report(
+                0,
+                serde_json::json!({
+                    "version": octoboardd::LOCAL_VERSION,
+                    "replaced": true,
+                    "restarted": false,
+                    "not_restarted": {
+                        "reason": "may_interrupt",
+                        "sessions": [{"id": "s1", "title": "Fix the build", "status": "working"}],
+                        "shell_terminals": [{"id": "t1", "title": "make"}],
+                        "unreached_shell_terminals": 2,
+                    },
+                }),
+            )),
+            ..Behaviour::default()
+        })
+        .await;
+        assert_eq!(
+            outcome(&entry(&server), &request(Some(Action::Update))).await,
+            Err(ConnectOutcome::RestartWouldInterrupt {
+                version: octoboardd::LOCAL_VERSION.into(),
+                remote_version: "0.9.0".into(),
+                uncertain: true,
+                sessions: vec![octoboardd::RemoteSession {
+                    id: "s1".into(),
+                    title: "Fix the build".into(),
+                    status: "working".into(),
+                    ..Default::default()
+                }],
+                shell_terminals: vec!["make".into()],
+                unreached_shell_terminals: 2,
+            })
+        );
+        // Nothing is read of the daemon after it: it still runs its own version.
+        assert_eq!(server.commands().last(), Some(&update_command(false)));
+
+        let server = TestServer::start(Behaviour {
+            address: Some(behind),
+            update: Some(update_report(
+                0,
+                serde_json::json!({"version": octoboardd::LOCAL_VERSION, "replaced": false, "restarted": true}),
+            )),
+            updated_address: Some(test_server::answer("aa")),
+            ..Behaviour::default()
+        })
+        .await;
+        assert_eq!(
+            outcome(&entry(&server), &request(Some(Action::UpdateAndRestart))).await,
+            Ok("aa".into())
+        );
+        assert!(server.commands().contains(&update_command(true)));
+    }
+
+    #[tokio::test]
+    async fn a_failed_update_says_why_and_reads_nothing_more() {
+        let server = TestServer::start(Behaviour {
+            address: Some(test_server::self_updating_answer(
+                octoboardd::LOCAL_GENERATION - 1,
+                "0.9.0",
+            )),
+            update: Some(update_report(
+                1,
+                serde_json::json!({"error": {"code": "no_release", "message": "no Linux archive"}}),
+            )),
+            ..Behaviour::default()
+        })
+        .await;
+        assert_eq!(
+            outcome(&entry(&server), &request(Some(Action::Update))).await,
+            Err(ConnectOutcome::UpdateFailed {
+                version: octoboardd::LOCAL_VERSION.into(),
+                remote_version: "0.9.0".into(),
+                code: "no_release".into(),
+                detail: "no Linux archive".into(),
+            })
+        );
+        assert_eq!(server.commands().last(), Some(&update_command(false)));
+    }
+
+    #[tokio::test]
+    async fn an_octoboardd_from_before_update_to_is_told_apart_from_a_failed_update() {
+        let server = TestServer::start(Behaviour {
+            address: Some(test_server::self_updating_answer(
+                octoboardd::LOCAL_GENERATION - 1,
+                "0.9.0",
+            )),
+            update: Some((
+                2,
+                Vec::new(),
+                b"error: unexpected argument '--to'\n".to_vec(),
+            )),
+            ..Behaviour::default()
+        })
+        .await;
+        assert_eq!(
+            outcome(&entry(&server), &request(Some(Action::Update))).await,
+            Err(ConnectOutcome::UpdateFailed {
+                version: octoboardd::LOCAL_VERSION.into(),
+                remote_version: "0.9.0".into(),
+                code: "unsupported".into(),
+                detail: "error: unexpected argument '--to'".into(),
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn a_daemon_still_of_another_generation_after_the_update_is_refused_as_any_is() {
+        let server = TestServer::start(Behaviour {
+            address: Some(test_server::self_updating_answer(
+                octoboardd::LOCAL_GENERATION - 1,
+                "0.9.0",
+            )),
+            update: Some(update_report(
+                0,
+                serde_json::json!({"version": octoboardd::LOCAL_VERSION, "replaced": true, "restarted": true}),
+            )),
+            updated_address: Some(test_server::self_updating_answer(
+                octoboardd::LOCAL_GENERATION + 1,
+                "9.0.0",
+            )),
+            ..Behaviour::default()
+        })
+        .await;
+        assert_eq!(
+            outcome(&entry(&server), &request(Some(Action::Update))).await,
+            Err(ConnectOutcome::GenerationMismatch {
+                remote_generation: octoboardd::LOCAL_GENERATION + 1,
+                local_generation: octoboardd::LOCAL_GENERATION,
+                remote_version: "9.0.0".into(),
+                local_version: octoboardd::LOCAL_VERSION.into(),
+                update_offered: false,
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn only_a_daemon_behind_that_updates_itself_is_updated() {
+        // Of the same generation, or one that does not update itself: connected to, or refused, as
+        // it is, with nothing run.
+        for address in [
+            test_server::self_updating_answer(octoboardd::LOCAL_GENERATION, "1.0.0"),
+            test_server::answer("aa"),
+            (
+                0,
+                format!(
+                    "{{\"owner_key\":\"aa\",\"generation\":{},\"daemon_version\":\"0.9.0\"}}",
+                    octoboardd::LOCAL_GENERATION - 1
+                )
+                .into_bytes(),
+                Vec::new(),
+            ),
+            test_server::self_updating_answer(octoboardd::LOCAL_GENERATION + 1, "9.0.0"),
+        ] {
+            let server = TestServer::start(Behaviour {
+                address: Some(address),
+                ..Behaviour::default()
+            })
+            .await;
+            for action in [Action::Update, Action::UpdateAndRestart] {
+                let _ = outcome(&entry(&server), &request(Some(action))).await;
+            }
+            assert!(
+                !server
+                    .commands()
+                    .iter()
+                    .any(|command| command.contains(" update")),
+                "{:?}",
+                server.commands()
+            );
+        }
     }
 
     #[tokio::test]

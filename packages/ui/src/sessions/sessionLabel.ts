@@ -123,7 +123,9 @@ export function statusLabel(t: Translate, status: ShownStatusKind, keyOf: KeyOf 
 
 /** The account a session is shown under: the default account's own name for a session on it, the
  * account's name while it is stored, else the directory the session recorded (`isPath`, text of its
- * own direction) — or nothing when it recorded none. */
+ * own direction) — or nothing when it recorded none. The daemon names a session's account the same way for a client
+ * that holds no records of its own (`ImpactSession::of`, `apps/daemon/src/coordinator/handover_check.rs`): a test of
+ * each runs the cases in `apps/daemon/testdata/session_account_cases.json`. */
 export function sessionAccount(t: Translate, session: Session, accounts: Account[], defaultNames: Settings["default_account_names"]): { name: string; isPath: boolean } | undefined {
   if (!session.account_id) return { name: defaultAccountName(t, defaultNames, session.agent), isPath: false };
   const stored = accounts.find((account) => account.id === session.account_id)?.name;
@@ -139,9 +141,14 @@ export function sessionAccountName(t: Translate, session: Session, accounts: Acc
 /** The agent and the account a session runs under, as one phrase: the agent part of the session's
  * accessible name, and what a dialog listing sessions reads out beside the agent's mark. */
 export function sessionAgentLabel(t: Translate, providers: readonly ProviderInfo[], session: Session, accounts: Account[], defaultNames: Settings["default_account_names"]): string {
-  const agent = providerLabel(t, providers, session.agent);
-  const account = sessionAccountName(t, session, accounts, defaultNames);
-  return account === undefined ? agent : t("session.agentAccount", { agent: isolate(agent), account: isolate(account) });
+  return agentAccountLabel(t, providers, session.agent, sessionAccountName(t, session, accounts, defaultNames));
+}
+
+/** The agent `agent` and the account `account` it runs under (none named where `undefined`), as one phrase: see
+ * `sessionAgentLabel`, for a session whose account is named already (a remote daemon's). */
+export function agentAccountLabel(t: Translate, providers: readonly ProviderInfo[], agent: string, account: string | undefined): string {
+  const label = providerLabel(t, providers, agent);
+  return account === undefined ? label : t("session.agentAccount", { agent: isolate(label), account: isolate(account) });
 }
 
 /** The line beside a session's agent mark: the account it runs under, then `modelLabel` (see

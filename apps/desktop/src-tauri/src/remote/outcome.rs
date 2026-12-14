@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::octoboardd::GenerationMismatch;
+use super::octoboardd::{GenerationMismatch, RemoteSession};
 use super::ssh::ConnectError;
 use super::ssh_config::Unresolved;
 
@@ -79,11 +79,18 @@ impl std::fmt::Debug for ConnectRequest {
 
 /// What is run on the remote machine before the daemon is reached.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum Action {
-    /// `octoboardd start`, for a server with no daemon running. Nothing here updates a daemon:
-    /// updating is done on the machine itself.
+    /// `octoboardd start`, for a server with no daemon running.
     Start,
+    /// `octoboardd update --to <the application's version>`, for a daemon of an older protocol
+    /// generation that updates itself, and only for one (`Answer::update_offered`): it installs
+    /// that version and restarts into it, unless the restart would interrupt work
+    /// (`RestartWouldInterrupt`). Nothing else updates a remote daemon.
+    Update,
+    /// The same, restarting into the version even where that interrupts work (`--yes`): the
+    /// owner's answer to `RestartWouldInterrupt`.
+    UpdateAndRestart,
 }
 
 /// How a connection ended, for the UI to say what happened and offer what can be done.
@@ -160,6 +167,30 @@ pub enum ConnectOutcome {
         local_generation: u32,
         remote_version: String,
         local_version: String,
+        /// The daemon is behind and updates itself, so it can be updated to `local_version`
+        /// (`Action::Update`).
+        update_offered: bool,
+    },
+    /// `Action::Update` installed `version`, and left the daemon's restart into it for later, as it
+    /// would interrupt these sessions and shell terminals (`uncertain`: it may, the daemon could not
+    /// tell). The daemon still runs its own version, `remote_version`; nothing is connected.
+    RestartWouldInterrupt {
+        version: String,
+        remote_version: String,
+        uncertain: bool,
+        sessions: Vec<RemoteSession>,
+        shell_terminals: Vec<String>,
+        unreached_shell_terminals: u32,
+    },
+    /// `Action::Update` or `Action::UpdateAndRestart` failed: the daemon runs the version it did,
+    /// and nothing is connected. `code` is `octoboardd update`'s, or `refused`, `restart_failed`,
+    /// `unsupported` or `failed` (see `octoboardd::Update::Failed`). `version` is the one it was
+    /// updating to, and `remote_version` the one the daemon ran when it started.
+    UpdateFailed {
+        version: String,
+        remote_version: String,
+        code: String,
+        detail: String,
     },
     ActionFailed {
         action: Action,
@@ -214,6 +245,7 @@ impl From<GenerationMismatch> for ConnectOutcome {
             local_generation: mismatch.local_generation,
             remote_version: mismatch.remote_version,
             local_version: mismatch.local_version,
+            update_offered: mismatch.update_offered,
         }
     }
 }
@@ -260,6 +292,7 @@ mod tests {
                 local_generation: 4,
                 remote_version: "a".into(),
                 local_version: "b".into(),
+                update_offered: true,
             }),
             serde_json::json!({
                 "outcome": "generation_mismatch",
@@ -267,6 +300,7 @@ mod tests {
                 "localGeneration": 4,
                 "remoteVersion": "a",
                 "localVersion": "b",
+                "updateOffered": true,
             })
         );
         assert_eq!(
@@ -279,6 +313,45 @@ mod tests {
         assert_eq!(
             json(ConnectOutcome::UserUnknown),
             serde_json::json!({"outcome": "user_unknown"})
+        );
+        assert_eq!(
+            json(ConnectOutcome::RestartWouldInterrupt {
+                version: "2.0.0".into(),
+                remote_version: "1.4.0".into(),
+                uncertain: false,
+                sessions: vec![RemoteSession {
+                    id: "s1".into(),
+                    title: "Fix".into(),
+                    status: "working".into(),
+                    agent: "claude".into(),
+                    account: Some(super::super::octoboardd::RemoteAccount {
+                        name: String::new(),
+                        path: false,
+                    }),
+                }],
+                shell_terminals: vec!["make".into()],
+                unreached_shell_terminals: 1,
+            }),
+            serde_json::json!({
+                "outcome": "restart_would_interrupt",
+                "version": "2.0.0",
+                "remoteVersion": "1.4.0",
+                "uncertain": false,
+                "sessions": [{"id": "s1", "title": "Fix", "status": "working", "agent": "claude",
+                              "account": {"name": "", "path": false}}],
+                "shellTerminals": ["make"],
+                "unreachedShellTerminals": 1,
+            })
+        );
+        assert_eq!(
+            json(ConnectOutcome::UpdateFailed {
+                version: "2.0.0".into(),
+                remote_version: "1.4.0".into(),
+                code: "no_release".into(),
+                detail: "x".into()
+            }),
+            serde_json::json!({"outcome": "update_failed", "version": "2.0.0",
+                               "remoteVersion": "1.4.0", "code": "no_release", "detail": "x"})
         );
         assert_eq!(
             json(ConnectOutcome::ActionFailed {
@@ -461,6 +534,7 @@ mod tests {
             local_generation: 5,
             remote_version: "0.9.0".into(),
             local_version: "1.0.0".into(),
+            update_offered: true,
         });
         assert_eq!(
             outcome,
@@ -469,19 +543,25 @@ mod tests {
                 local_generation: 5,
                 remote_version: "0.9.0".into(),
                 local_version: "1.0.0".into(),
+                update_offered: true,
             }
         );
     }
 
     #[test]
-    fn a_connection_can_only_ask_for_starting() {
+    fn a_connection_can_only_ask_for_starting_or_updating() {
         let read = |action: &str| {
             serde_json::from_value::<ConnectRequest>(serde_json::json!({
                 "id": "e", "secret": null, "confirmFingerprint": null, "action": action
             }))
         };
         assert_eq!(read("start").unwrap().action, Some(Action::Start));
-        for refused in ["update", "stop", "restart", "rm -rf ~", ""] {
+        assert_eq!(read("update").unwrap().action, Some(Action::Update));
+        assert_eq!(
+            read("update_and_restart").unwrap().action,
+            Some(Action::UpdateAndRestart)
+        );
+        for refused in ["stop", "restart", "rollback", "rm -rf ~", ""] {
             assert!(read(refused).is_err(), "{refused:?}");
         }
     }

@@ -150,7 +150,8 @@ free is gone at once.
   daemon starts its next daemon from, as `octoboardd update` does — judged by that build's version and holder floor, as
   the in-app restart judges it (see "Restarting into the update" in `docs/product/server-form-updates.md`). Where nothing
   that asks would end it says that every session keeps running and goes on; where sessions or shell terminals running a
-  command would end, or may (the daemon cannot tell, as one from before the check cannot), it lists them and asks
+  command would end, or may (the daemon cannot tell, as one from before the check cannot), it lists them as
+  `octoboardd update` does (see "The `octoboardd update` command" in `docs/product/server-form-updates.md`) and asks
   `Restart now? [y/N]`, and anything but a yes leaves the daemon running, saying `not restarted`, with status 0. A
   restart the daemon would refuse is not asked about: where it would interrupt work, or may, it is not requested
   either, the command saying the daemon's reason and exiting with status 1; where it would interrupt nothing, the
@@ -579,17 +580,23 @@ one of another schema version is said to be unreadable that way. Nothing is clea
 
 ## Another device reaching the daemon over SSH
 
-Two modes of `octoboardd` are for a program run on the daemon's machine as the daemon's user — the desktop application
-on another device, running them over SSH (see `docs/product/remote-daemons.md`). They reach the running daemon at its
-owner endpoint: its browser socket on Linux and macOS, and on Windows the owner pipe of the desktop application's daemon
-(see "Remote access to the desktop application's daemon" in `docs/product/who-can-reach-the-daemon.md`). Neither takes
-a key on its command line. They are a contract between releases, since the device's application and the machine's
-`octoboardd` are installed and updated apart: what they print only grows.
+Three modes of `octoboardd` are for a program run on the daemon's machine as the daemon's user — the desktop
+application on another device, running them over SSH (see `docs/product/remote-daemons.md`). Two reach the running
+daemon at its owner endpoint: its browser socket on Linux and macOS, and on Windows the owner pipe of the desktop
+application's daemon (see "Remote access to the desktop application's daemon" in
+`docs/product/who-can-reach-the-daemon.md`); the third, `update --to <version> --json`, updates a server form's daemon
+(see "Updating to a given version over SSH" below). None takes a key on its command line. They are a contract between
+releases, since the device's application and the machine's `octoboardd` are installed and updated apart: what they
+print only grows.
 
 - **`octoboardd address --json`** (which takes no `--rotate`) prints one line on standard output, a JSON object, and
-  nothing else there: `{"owner_key": "<64 hex>", "generation": <number>, "daemon_version": "<release version>"}` — the
-  owner key, and the protocol generation and release version the daemon greets a connection with. It is printed only
-  once the daemon, asked on its owner endpoint with that key, has accepted it. A reader ignores a field it does not know.
+  nothing else there: `{"owner_key": "<64 hex>", "generation": <number>, "daemon_version": "<release version>",
+  "updates_itself": <bool>}` — the owner key, the protocol generation and release version the daemon greets a
+  connection with, and whether `octoboardd update` updates it: this `octoboardd` updates itself and the daemon does not
+  follow the desktop application (the refusals `not_self_updating` and `follows_application` below). It is printed only
+  once the daemon, asked on its owner endpoint with that key, has accepted it. An `octoboardd` from before
+  `updates_itself`, which has no `update --to` either, leaves it out, and a reader takes that for `false`. A reader
+  ignores a field it does not know.
 - **`octoboardd proxy`** connects to the owner endpoint and carries bytes both ways between it and its own standard
   input and output until either side closes, writing nothing else on standard output (its messages go to its error
   output). It reads no key: the program speaks the daemon's protocol over it, sending the owner key in its own requests
@@ -611,6 +618,69 @@ why they could not reach it, the reason on their error output:
 
 A status a program does not know is a failure. `3` and `6` differ only in what can be done: a server form's daemon is
 started on the machine (`octoboardd start`), the application's by opening the application there.
+
+### Updating to a given version over SSH
+
+**`octoboardd update --to <version> --json [--yes | --no-restart]`** installs the release of exactly `<version>` and
+restarts the running daemon into it, as `octoboardd update` does (see "The `octoboardd update` command" in
+`docs/product/server-form-updates.md`), for the desktop application to update a server form's daemon of an older
+protocol generation to its own version. It is the same contract between releases: what it prints only grows.
+
+It prints one line on standard output, a JSON object, and nothing else there; what the command and its restart say
+otherwise goes to its error output. It never asks: without `--yes`, a restart that would interrupt work, or may, is
+not made, as with no terminal. A reader ignores a field it does not know. The fields:
+
+| Field | Present | Meaning |
+|---|---|---|
+| `error` | Where the update itself failed; a restart that failed or was refused is told by `not_restarted`, the exit status being 1 | `{"code": "<code>", "message": "<text>"}`, the message being what the command says on its error output |
+| `version` | Where a build of the version is at the installation's path | The version put in place, always `<version>` |
+| `replaced` | With `version` | `true` where this run downloaded and put it in place; `false` where the path held that version already (installed earlier and not restarted into), and the daemon was only restarted into it |
+| `restarted` | With `version`, unless `error` is there (a failure after the build was put in place) | Whether the running daemon was restarted into it |
+| `not_restarted` | Where `restarted` is there and `false` | Why, and what the restart would interrupt (below) |
+
+`not_restarted` is `{"reason": …, "refusal"?: {"reason": "<code>", "message": "<text>"}, "sessions": [{"id", "title",
+"status", "agent", "account"}], "shell_terminals": [{"id", "title"}], "unreached_shell_terminals": <number>}`, the lists
+being those the terminal output names, as the running daemon gave them (empty where it was not asked). Of a session,
+`status` is the status a client is shown and `agent` its agent's provider id (`claude`, `codex`…), each a string a
+reader may not know, empty where the session's record could not be read; `account` is the account it runs under as a
+client names it, `{"name": "<text>", "path": <bool>}` (`name` empty for the agent's default account with no name of the
+owner's, `path` true where `name` is the configuration directory of an account no longer kept), or `null` where none is
+named. `reason` is one of:
+
+| Reason | Meaning |
+|---|---|
+| `would_interrupt` | The restart would interrupt the sessions and shell terminals listed; it is left for later |
+| `may_interrupt` | The daemon cannot tell which it would take over (its holder floor for the version is not known, or a daemon that does not answer the check), so it may interrupt any listed; left for later |
+| `refused` | The daemon would refuse the restart, for the `refusal` given (an agent's CLI being updated, say); not requested, and the command fails |
+| `failed` | The restart was requested and did not end with a daemon running, or the daemon refused it then; the command fails |
+| `not_requested` | `--no-restart` |
+| `no_daemon` | No daemon runs |
+| `already_running` | The daemon runs that version already |
+
+A restart left for later is made by running the command again with `--yes` (the version is at the path by then, so
+nothing is downloaded), or with `octoboardd restart`.
+
+`error.code` is one of:
+
+| Code | Meaning |
+|---|---|
+| `invalid_version` | `<version>` is not a semantic version |
+| `not_newer` | `<version>` is not newer than the running daemon's (or, with none running, than the installed build), or older than the build at the path; going back is `--rollback`'s |
+| `no_release` | The release of `<version>` has no archive for this machine's architecture (it leaves Linux out, or does not exist); nothing was downloaded |
+| `lookup_failed` | The release's files could not be read for another reason (a network failure, a server error) |
+| `not_self_updating` | This build does not update itself |
+| `follows_application` | The running daemon follows the desktop application, which updates it itself |
+| `busy` | The daemon or another `octoboardd update` is updating the installation |
+| `not_writable` | The user may not replace the executable; the message names the install command for its owner |
+| `download_failed`, `unverified`, `replace_failed` | The download failed, the archive is not the one the release key signed, or the new build could not be put in place; nothing was changed |
+| `replaced_elsewhere` | The file at the path is no longer the build this command runs; nothing was changed |
+| `failed` | Anything else; `version` may be there where it came after the build was put in place |
+
+A code a program does not know is a failure. The exit status is `0` where the update is installed and the restart was
+made or left for later (`would_interrupt`, `may_interrupt`, `not_requested`, `no_daemon`, `already_running`), and `1`
+otherwise, the report saying why. An `octoboardd` from before `--to` refuses the option as any command line it does not
+take: exit status **2**, a usage message on its error output and nothing on standard output, which tells it apart from
+a failed update, that always prints its report.
 
 ## Printing the connection details
 

@@ -862,15 +862,32 @@ export interface RemoteDaemonConnectRequest {
   passphrase?: string;
   /** The fingerprint the owner has just confirmed for a host with none pinned. */
   confirmFingerprint: string | null;
-  /** What to do on the server before connecting: start its daemon. Nothing here updates it, which is done on the
-   * server. */
-  action: "start" | null;
+  /** What to do on the server before connecting: start its daemon, or update a daemon behind this application to this
+   * application's version (`update`: offered only by `generation_mismatch`'s `updateOffered`, and done only for such a
+   * daemon), restarting it into that version even where the restart interrupts work (`update_and_restart`: the owner's
+   * answer to `restart_would_interrupt`). */
+  action: "start" | "update" | "update_and_restart" | null;
   /** Hold the connection without opening a window, and have the shell open the daemon's own web interface in the system
    * browser (`opened_in_browser`), which skips the check that its version matches this application's. */
   browser: boolean;
   /** The owner's answer to `device_key_offered`: install this device's key, or do not and remember it. Absent while
    * the owner was not asked. */
   deviceKey?: boolean;
+}
+
+/** A session of a remote daemon that a restart would interrupt, as that daemon reports it: each field a string it may
+ * fill with a value this app does not know (an unknown `status` or `agent`), and empty where it could not read the
+ * session's record. */
+export interface RemoteDaemonSession {
+  id: string;
+  title: string;
+  /** Its status as the protocol names it (`working`, `waiting_user`, …). */
+  status: string;
+  /** Its agent, by its provider's id. */
+  agent: string;
+  /** The account it runs under: a name (empty for the agent's default account with no name of the owner's), or the
+   * configuration directory of an account no longer kept (`path`); `null` where none is named. */
+  account: { name: string; path: boolean } | null;
 }
 
 /** How a connection attempt ended. */
@@ -908,7 +925,19 @@ export type RemoteDaemonConnectOutcome =
   | { outcome: "application_not_running"; detail: string }
   | { outcome: "no_owner_endpoint"; detail: string }
   | { outcome: "endpoint_unreachable"; detail: string }
-  | { outcome: "generation_mismatch"; remoteGeneration: number; localGeneration: number; remoteVersion: string; localVersion: string }
+  /** The daemon speaks another protocol generation than this application. `updateOffered`: it is behind and updates
+   * itself, so it can be updated to `localVersion` from here (`action` "update"). */
+  | { outcome: "generation_mismatch"; remoteGeneration: number; localGeneration: number; remoteVersion: string; localVersion: string; updateOffered: boolean }
+  /** An update installed `version` and left the daemon's restart into it for later, as the restart would interrupt
+   * these sessions and shell terminals (`uncertain`: it may, the daemon could not tell), and may end
+   * `unreachedShellTerminals` terminals it could not ask. The daemon still runs its own version, `remoteVersion`;
+   * nothing is connected. */
+  | { outcome: "restart_would_interrupt"; version: string; remoteVersion: string; uncertain: boolean; sessions: RemoteDaemonSession[]; shellTerminals: string[]; unreachedShellTerminals: number }
+  /** An update failed and the daemon runs the version it did: `code` is `octoboardd update`'s (`no_release` where this
+   * application's version has no server build, `busy`, `not_writable`, …), or `refused` or `restart_failed` for a
+   * restart, `unsupported` or `failed`; `detail` is what the server said. `version` is the one it was updating to, and
+   * `remoteVersion` the one the daemon ran when it started. */
+  | { outcome: "update_failed"; version: string; remoteVersion: string; code: string; detail: string }
   | { outcome: "action_failed"; action: "start"; detail: string }
   | { outcome: "failed"; detail: string };
 
@@ -927,6 +956,13 @@ export interface RemoteDaemonStatus {
 export interface RemoteDaemonHandedOutcome {
   id: string;
   outcome: RemoteDaemonConnectOutcome;
+}
+
+/** A saved remote daemon whose window a launch could not bring back because the daemon is of another protocol
+ * generation, with that mismatch. Kept until a window shows the daemon, or it is removed or pointed elsewhere. */
+export interface RemoteDaemonLeftBehind {
+  id: string;
+  outcome: Extract<RemoteDaemonConnectOutcome, { outcome: "generation_mismatch" }>;
 }
 
 export interface RemoteDaemonsCapability {
@@ -956,6 +992,12 @@ export interface RemoteDaemonsCapability {
   /** Calls `listener` with what a connection asked for away from the Remote devices page (a menu's saved daemon) left
    * for it to show, those already waiting included; only the main window is given any. Returns the unsubscribe. */
   onHandedOver(listener: (items: RemoteDaemonHandedOutcome[]) => void): () => void;
+  /** The saved daemons a launch left unconnected for a version mismatch. Read again on `onChanged`. */
+  leftBehind(): Promise<RemoteDaemonLeftBehind[]>;
+  /** Calls `listener` with the ids of the saved daemons a launch left unconnected for a version mismatch, once every
+   * connection of that launch has ended, also when that was before this page listened; once per launch, and only the
+   * main window is given any. Returns the unsubscribe. */
+  onLaunchNotice(listener: (ids: string[]) => void): () => void;
   /** Calls `listener` when the Remote devices page is asked for (the Remote Devices menu item), also for a request made
    * before this page listened; only the main window is given any. Returns the unsubscribe. */
   onPageRequested(listener: () => void): () => void;

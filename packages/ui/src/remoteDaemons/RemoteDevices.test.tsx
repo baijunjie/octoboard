@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { createRoot } from "react-dom/client";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { UnsavedChangesProvider, useUnsavedChangesGuard } from "../components/dialog/UnsavedChanges";
@@ -8,7 +9,7 @@ import { closeOpenTooltip, enter, openTooltip } from "../components/hint/tooltip
 import { ActionableError } from "../errors/actionableError";
 import { setLanguage } from "../i18n/language";
 import { LanguageProvider } from "../i18n/react";
-import type { PlatformAdapter, RemoteDaemonConnectOutcome, RemoteDaemonHandedOutcome, RemoteDaemonEntry, RemoteDaemonEntryInput, RemoteDaemonSaved, RemoteDaemonStatus, RemoteDeviceKeyRemoval } from "../platform";
+import type { PlatformAdapter, RemoteDaemonConnectOutcome, RemoteDaemonHandedOutcome, RemoteDaemonEntry, RemoteDaemonLeftBehind, RemoteDaemonEntryInput, RemoteDaemonSaved, RemoteDaemonStatus, RemoteDeviceKeyRemoval } from "../platform";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { fakeTimers, runOutTimers } from "../test/clock";
 import { MAC_HOST } from "../test/hosts";
@@ -48,6 +49,8 @@ const setDeviceKey = vi.fn(async (_id: string, _enabled: boolean): Promise<Remot
 const connect = vi.fn(async (_request: unknown): Promise<RemoteDaemonConnectOutcome> => ({ outcome: "opened" }));
 const disconnect = vi.fn(async (_id: string) => {});
 const showUpdates = vi.fn(async () => {});
+const leftBehind = vi.fn(async (): Promise<RemoteDaemonLeftBehind[]> => []);
+const notify = vi.fn(async (_notification: { title: string; body: string; target?: string }) => {});
 beforeEach(() => {
   setLanguage("en");
   acknowledgeAllAlerts();
@@ -60,6 +63,10 @@ beforeEach(() => {
   showUpdates.mockClear();
   connect.mockReset().mockResolvedValue({ outcome: "opened" });
   handOver = undefined;
+  launchNotice = undefined;
+  chooseNotification = undefined;
+  leftBehind.mockReset().mockResolvedValue([]);
+  notify.mockClear();
   onShow.mockClear();
   onAttention.mockClear();
   onSelect.mockClear();
@@ -70,6 +77,8 @@ const onAttention = vi.fn();
 const onSelect = vi.fn();
 let askForPage: (() => void) | undefined;
 let handOver: ((items: RemoteDaemonHandedOutcome[]) => void) | undefined;
+let launchNotice: ((ids: string[]) => void) | undefined;
+let chooseNotification: ((target: string) => void) | undefined;
 
 const DESKTOP: PlatformAdapter = {
   kind: "tauri",
@@ -86,6 +95,11 @@ const DESKTOP: PlatformAdapter = {
     setDeviceKey: (id, enabled) => setDeviceKey(id, enabled),
     connect: (request) => connect(request),
     disconnect: (id) => disconnect(id),
+    leftBehind: () => leftBehind(),
+    onLaunchNotice: (listener) => {
+      launchNotice = listener;
+      return () => {};
+    },
     onPageRequested: (listener) => {
       askForPage = listener;
       return () => {};
@@ -96,6 +110,14 @@ const DESKTOP: PlatformAdapter = {
     },
     showMainWindow: async () => {},
     showUpdates: () => showUpdates(),
+  },
+  notifications: {
+    ensurePermission: async () => true,
+    notify: (notification) => notify(notification),
+    onChosen: (listener) => {
+      chooseNotification = listener;
+      return () => {};
+    },
   },
 };
 
@@ -299,7 +321,7 @@ it("ends the connection when the question about this computer's key is closed, s
 });
 
 it("asks about this computer's key for the browser's connection too, and holds the answered one for the browser", async () => {
-  connect.mockResolvedValueOnce({ outcome: "generation_mismatch", remoteGeneration: 1, localGeneration: 2, remoteVersion: "0.9.0", localVersion: "1.0.0" });
+  connect.mockResolvedValueOnce({ outcome: "generation_mismatch", remoteGeneration: 1, localGeneration: 2, remoteVersion: "0.9.0", localVersion: "1.0.0", updateOffered: false });
   connect.mockResolvedValueOnce({ outcome: "device_key_offered", mark: "Octoboard on Desk", file: "~/.ssh/authorized_keys" });
   const container = await mount();
   await pressTile(container);
@@ -579,8 +601,8 @@ it("names the daemon's own words beside the application not running, when it giv
   expect(modal()!.textContent).toContain("no owner socket");
 });
 
-const OLDER = { outcome: "generation_mismatch", remoteGeneration: 1, localGeneration: 2, remoteVersion: "1.4.0", localVersion: "2.0.0" } as const;
-const NEWER = { outcome: "generation_mismatch", remoteGeneration: 3, localGeneration: 2, remoteVersion: "3.0.0", localVersion: "2.0.0" } as const;
+const OLDER = { outcome: "generation_mismatch", remoteGeneration: 1, localGeneration: 2, remoteVersion: "1.4.0", localVersion: "2.0.0", updateOffered: false } as const;
+const NEWER = { outcome: "generation_mismatch", remoteGeneration: 3, localGeneration: 2, remoteVersion: "3.0.0", localVersion: "2.0.0", updateOffered: false } as const;
 const buttonLabels = (root: ParentNode) => Array.from(root.querySelectorAll<HTMLButtonElement>("button")).map((button) => button.textContent?.trim());
 
 it("names both versions when the server's daemon is older, says it is updated on the server itself, and offers no update", async () => {
@@ -647,6 +669,253 @@ it("offers a newer daemon's own web interface and no update", async () => {
   expect(buttonNamed(modal()!, "Update daemon")).toBeUndefined();
   await press(modal()!, "Open in browser");
   expect(sentRequest()).toEqual({ id: "staging", secret: "pw", confirmFingerprint: null, action: null, browser: true });
+});
+
+const UPDATABLE = { ...OLDER, updateOffered: true } as const;
+const WOULD_INTERRUPT: RemoteDaemonConnectOutcome = { outcome: "restart_would_interrupt", version: "2.0.0", remoteVersion: "1.4.0", uncertain: false, sessions: [{ id: "s1", title: "Fix the build", status: "working", agent: "claude", account: { name: "", path: false } }, { id: "s2", title: "", status: "", agent: "", account: null }], shellTerminals: ["make"], unreachedShellTerminals: 0 };
+/** An update of Staging from 1.4.0 to 2.0.0 that failed as `code`. */
+const updateFailed = (code: string, detail: string): RemoteDaemonConnectOutcome => ({ outcome: "update_failed", version: "2.0.0", remoteVersion: "1.4.0", code, detail });
+/** The alert's body as it shows: the server and the versions as chips. */
+const alertBody = async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  await act(async () => root.render(<LanguageProvider>{alert().content}</LanguageProvider>));
+  onTestFinished(() => root.unmount());
+  return host;
+};
+/** `text` without the isolates that keep its names apart. */
+const plain = (text: string) => text.replace(/[\u2068\u2069]/g, "");
+/** The dialog under any alert raised over it. */
+const dialogUnder = () => document.body.querySelector<HTMLElement>("[role=dialog], [role=alertdialog]")!;
+
+async function mismatchOffered(outcome: RemoteDaemonConnectOutcome = UPDATABLE) {
+  connect.mockResolvedValueOnce(outcome);
+  const container = await mount();
+  await pressTile(container);
+  await type(firstInput(modal()!), "pw");
+  await press(modal()!, "Connect");
+  return container;
+}
+
+it("offers to update an older daemon that updates itself to this app's version, naming the server, with Open in browser and the × as the way out", async () => {
+  await mismatchOffered();
+  const text = modal()!.textContent!;
+  expect(text).toContain("They cannot work together until the daemon is updated. You can update it to version 2.0.0 from here.");
+  expect(text).not.toContain("Update it on the server itself.");
+  const labels = buttonLabels(modal()!).filter((label) => label);
+  expect(labels).toEqual(expect.arrayContaining(["Open in browser", "Update daemon"]));
+  expect(labels).not.toContain("Cancel");
+  expect(modal()!.querySelector("button[type=submit]")!.textContent!.trim()).toBe("Update daemon");
+  // It comes up after the seconds a connection takes: Enter does not install anything.
+  expect(document.activeElement).not.toBe(buttonNamed(modal()!, "Update daemon"));
+});
+
+it("offers no update to a newer daemon, whatever it says of itself", async () => {
+  await mismatchOffered({ ...NEWER, updateOffered: true });
+  expect(buttonNamed(modal()!, "Update daemon")).toBeUndefined();
+  expect(buttonNamed(modal()!, "Go to Updates")).toBeDefined();
+});
+
+it("updates the daemon over the connection with the same password, busy until the daemon's window opens, then closes", async () => {
+  await mismatchOffered();
+  let finish!: (outcome: RemoteDaemonConnectOutcome) => void;
+  connect.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+  await press(modal()!, "Update daemon");
+  expect(sentRequest()).toEqual({ id: "staging", secret: "pw", confirmFingerprint: null, action: "update", browser: false });
+  // Busy: nothing in the dialog can be pressed but the pending update, so it is not dismissed by accident.
+  expect(buttonNamed(modal()!, "Update daemon")!.getAttribute("aria-busy")).toBe("true");
+  expect(buttonNamed(modal()!, "Open in browser")!.hasAttribute("disabled") || buttonNamed(modal()!, "Open in browser")!.getAttribute("aria-disabled") === "true").toBe(true);
+  await act(async () => finish({ outcome: "opened" }));
+  expect(modal()).toBeUndefined();
+  expect(errorAlerts.getSnapshot()).toEqual([]);
+});
+
+it("asks before a restart that would interrupt work, listing the sessions, and restarts with the owner's answer", async () => {
+  await mismatchOffered();
+  connect.mockResolvedValueOnce(WOULD_INTERRUPT).mockResolvedValueOnce({ outcome: "opened" });
+  await press(modal()!, "Update daemon");
+  const text = modal()!.textContent!;
+  expect(text).toContain("Restart the remote daemon");
+  expect(text).toContain("Version 2.0.0 is installed on Staging. Its daemon runs version 1.4.0 until it restarts.");
+  expect(text).toContain("Fix the build");
+  expect(text).toContain("and 1 more");
+  expect(text).toContain("ends programs running in terminals");
+  expect(buttonLabels(modal()!).filter((label) => label)).toEqual(expect.arrayContaining(["Later", "Restart"]));
+  await press(modal()!, "Restart");
+  expect(sentRequest()).toEqual({ id: "staging", secret: "pw", confirmFingerprint: null, action: "update_and_restart", browser: false });
+  expect(modal()).toBeUndefined();
+});
+
+it("leaves the version installed on Later, the dialog saying it waits for a restart, whose Restart daemon checks again", async () => {
+  await mismatchOffered();
+  connect.mockResolvedValueOnce(WOULD_INTERRUPT);
+  await press(modal()!, "Update daemon");
+  await press(modal()!, "Later");
+  const text = modal()!.textContent!;
+  expect(text).toContain("Versions do not match");
+  expect(text).toContain("Version 2.0.0 is installed, and the daemon uses it once it restarts.");
+  expect(document.activeElement).not.toBe(buttonNamed(modal()!, "Restart daemon"));
+  connect.mockResolvedValueOnce(WOULD_INTERRUPT);
+  await press(modal()!, "Restart daemon");
+  expect(sentRequest()).toMatchObject({ action: "update" });
+  expect(modal()!.textContent).toContain("Restart the remote daemon");
+});
+
+it("says why an update failed in an alert over the dialog, which keeps offering it", async () => {
+  await mismatchOffered();
+  connect.mockResolvedValueOnce(updateFailed("busy", "another update holds the lock"));
+  await press(modal()!, "Update daemon");
+  expect(alert().title).toBe("Could not update the remote daemon");
+  expect(plain((alert().error as Error).message)).toBe("The daemon on Staging is already being updated. Try again once that update has finished.");
+  expect((alert().error as ActionableError).detail).toBe("another update holds the lock");
+  acknowledgeAllAlerts();
+  expect(buttonNamed(dialogUnder(), "Update daemon")).toBeDefined();
+});
+
+it("stops offering the update once this app's version turns out to have no build for servers", async () => {
+  await mismatchOffered();
+  connect.mockResolvedValueOnce(updateFailed("no_release", "no archive"));
+  await press(modal()!, "Update daemon");
+  expect(plain((alert().error as Error).message)).toBe("Version 2.0.0 has no build for servers, so the daemon on Staging cannot be updated to it from here. Update it on the server itself.");
+  acknowledgeAllAlerts();
+  expect(buttonNamed(dialogUnder(), "Update daemon")).toBeUndefined();
+  expect(buttonNamed(dialogUnder(), "Cancel")).toBeDefined();
+});
+
+it.each([
+  ["not_writable", "The daemon on Staging was not updated: this user cannot replace its octoboardd. Have the owner of the folder it is installed in update it with the command under Error details."],
+  ["lookup_failed", "Version 2.0.0 could not be downloaded to Staging, so its daemon was not updated. Try again."],
+  ["download_failed", "Version 2.0.0 could not be downloaded to Staging, so its daemon was not updated. Try again."],
+])("says why an update that failed as %s did and what to do, the server and the version as chips, and keeps offering it", async (code, message) => {
+  await mismatchOffered();
+  connect.mockResolvedValueOnce(updateFailed(code, "exit 2"));
+  await press(modal()!, "Update daemon");
+  expect(plain((alert().error as Error).message)).toBe(message);
+  expect(alert().error).toBeInstanceOf(ActionableError);
+  expect((alert().error as ActionableError).recovery).toBe("none");
+  expect((alert().error as ActionableError).detail).toBe("exit 2");
+  const body = await alertBody();
+  expect(plain(body.textContent!)).toBe(message);
+  const chips = [...body.querySelectorAll("[data-inline-reference]")].map((chip) => chip.textContent);
+  expect(chips).toContain("Staging");
+  if (message.includes("2.0.0")) expect(chips).toContain("2.0.0");
+  if (code === "not_writable") expect(chips).toEqual(expect.arrayContaining(["octoboardd", "Error details"]));
+  acknowledgeAllAlerts();
+  expect(buttonNamed(dialogUnder(), "Update daemon")).toBeDefined();
+});
+
+it.each(["unsupported", "failed", "replace_failed"])("says the daemon was not updated, still running its version, for an update that failed as %s, as an unexpected failure with what the server said", async (code) => {
+  await mismatchOffered();
+  connect.mockResolvedValueOnce(updateFailed(code, "exit 2"));
+  await press(modal()!, "Update daemon");
+  expect(alert().title).toBe("Could not update the remote daemon");
+  expect(plain((await alertBody()).textContent!)).toBe("The daemon on Staging was not updated, and still runs version 1.4.0.");
+  // Unexpected: no remedy is claimed, and the alert offers to report it with what the server said.
+  expect(alert().error).not.toBeInstanceOf(ActionableError);
+  // The report names the daemon's code ahead of what it said.
+  expect((alert().error as Error).message).toBe(`${code}: exit 2`);
+  acknowledgeAllAlerts();
+  expect(buttonNamed(dialogUnder(), "Update daemon")).toBeDefined();
+});
+
+it.each([
+  ["restart_failed", "Version 2.0.0 is installed on Staging, but restarting its daemon into it failed.", false],
+  ["refused", "Version 2.0.0 is installed on Staging, but its daemon refused to restart and still runs version 1.4.0.", true],
+])("says a restart that failed as %s left the version installed, under its own title, and keeps asking", async (code, message, actionable) => {
+  await mismatchOffered();
+  connect.mockResolvedValueOnce(WOULD_INTERRUPT);
+  await press(modal()!, "Update daemon");
+  connect.mockResolvedValueOnce(updateFailed(code, "did not come back"));
+  await press(modal()!, "Restart");
+  expect(alert().title).toBe("Could not restart the remote daemon");
+  expect(plain((await alertBody()).textContent!)).toBe(message);
+  // A refusal is told with its remedy; a restart that failed for a reason unknown is unexpected, reported with its code.
+  expect(alert().error instanceof ActionableError).toBe(actionable);
+  if (actionable) expect((alert().error as ActionableError).detail).toBe("did not come back");
+  else expect((alert().error as Error).message).toBe(`${code}: did not come back`);
+  acknowledgeAllAlerts();
+  expect(buttonNamed(dialogUnder(), "Restart")).toBeDefined();
+  expect(buttonNamed(dialogUnder(), "Later")).toBeDefined();
+});
+
+it("keeps the one dialog through the update's stages, so focus goes back to where it was once it closes", async () => {
+  await mismatchOffered();
+  const dialog = modal()!;
+  connect.mockResolvedValueOnce(WOULD_INTERRUPT);
+  await press(modal()!, "Update daemon");
+  expect(modal()).toBe(dialog);
+  await press(modal()!, "Later");
+  expect(modal()).toBe(dialog);
+  expect(dialog.contains(document.activeElement)).toBe(true);
+});
+
+it("asks a restart the shell handed back after the page was loaded again on its own, and restarts with the answer", async () => {
+  await mount();
+  await act(async () => handOver!([{ id: "staging", outcome: WOULD_INTERRUPT }]));
+  const text = plain(modal()!.textContent!);
+  expect(text).toContain("Version 2.0.0 is installed on Staging. Its daemon runs version 1.4.0 until it restarts.");
+  expect(text).toContain("Fix the build");
+  connect.mockResolvedValueOnce({ outcome: "opened" });
+  await press(modal()!, "Restart");
+  expect(sentRequest()).toMatchObject({ id: "staging", action: "update_and_restart" });
+  expect(modal()).toBeUndefined();
+});
+
+it("goes on with a handed-back restart once the password the shell asks for is given", async () => {
+  await mount();
+  await act(async () => handOver!([{ id: "staging", outcome: WOULD_INTERRUPT }]));
+  connect.mockResolvedValueOnce({ outcome: "secret_needed", kind: "password" });
+  await press(modal()!, "Restart");
+  expect(sentRequest()).toMatchObject({ secret: null, action: "update_and_restart" });
+  expect(modal()!.textContent).toContain("Enter password");
+  let finish!: (outcome: RemoteDaemonConnectOutcome) => void;
+  connect.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+  await type(firstInput(modal()!), "pw");
+  await press(modal()!, "Connect");
+  expect(sentRequest()).toEqual({ id: "staging", secret: "pw", confirmFingerprint: null, action: "update_and_restart", browser: false });
+  // Back at the restart question, busy for the whole resumed update: Restart is pending, Later and Escape do nothing.
+  expect(buttonNamed(modal()!, "Restart")!.getAttribute("aria-busy")).toBe("true");
+  expect(isDisabled(buttonNamed(modal()!, "Later")!)).toBe(true);
+  const question = modal()!;
+  await act(async () => question.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  expect(modal()).toBe(question);
+  await act(async () => finish({ outcome: "opened" }));
+  expect(modal()).toBeUndefined();
+});
+
+it("goes on with a handed-back restart once the passphrase the shell asks for is given, sending it as the passphrase", async () => {
+  await mount();
+  await act(async () => handOver!([{ id: "staging", outcome: WOULD_INTERRUPT }]));
+  connect.mockResolvedValueOnce({ outcome: "secret_needed", kind: "passphrase" });
+  await press(modal()!, "Restart");
+  connect.mockResolvedValueOnce({ outcome: "opened" });
+  await type(firstInput(modal()!), "phrase");
+  await press(modal()!, "Connect");
+  expect(sentRequest()).toEqual({ id: "staging", secret: null, passphrase: "phrase", confirmFingerprint: null, action: "update_and_restart", browser: false });
+  expect(modal()).toBeUndefined();
+});
+
+it("raises the alert of an update failure the shell handed back", async () => {
+  await mount();
+  await act(async () => handOver!([{ id: "staging", outcome: updateFailed("failed", "exit 1") }]));
+  expect(alert().title).toBe("Could not update the remote daemon");
+  expect(plain((await alertBody()).textContent!)).toBe("The daemon on Staging was not updated, and still runs version 1.4.0.");
+});
+
+it("shows the new mismatch where the daemon is still of another generation once updated, offering the update again only where it is behind", async () => {
+  await mismatchOffered();
+  connect.mockResolvedValueOnce({ ...NEWER, updateOffered: true });
+  await press(modal()!, "Update daemon");
+  expect(modal()!.textContent).toContain("3.0.0");
+  expect(buttonNamed(modal()!, "Update daemon")).toBeUndefined();
+  expect(buttonNamed(modal()!, "Go to Updates")).toBeDefined();
+});
+
+it("settles anything else an update ends with as a connection's outcome, closing the dialog", async () => {
+  await mismatchOffered();
+  connect.mockResolvedValueOnce({ outcome: "no_daemon" });
+  await press(modal()!, "Update daemon");
+  expect(modal()!.textContent).toContain("No daemon is running on Staging.");
 });
 
 it("connects an entry held for the browser without asking for the password again", async () => {
@@ -1076,7 +1345,7 @@ it.each([
   if (glyph !== undefined) {
     const icon = trigger.querySelector(`svg.${glyph}`)!;
     expect(icon.closest('[aria-hidden="true"]')).not.toBeNull();
-    expect(icon.classList.contains("text-[var(--tint-success-fg)]")).toBe(true);
+    expect(icon.classList.contains("text-success-soft-foreground")).toBe(true);
     expect(icon.classList.contains("size-4")).toBe(true);
     expect(trigger.querySelector("[data-slot=spinner]")).toBeNull();
   }
@@ -1095,7 +1364,7 @@ it("draws a reconnecting device's row with the grey spinner, nothing amber", asy
   const spinner = trigger.querySelector("[data-slot=spinner]")!;
   expect(spinner.closest('[aria-hidden="true"]')).not.toBeNull();
   expect(spinner.classList.contains("text-app-muted")).toBe(true);
-  expect(trigger.innerHTML).not.toContain("tint-warning-fg");
+  expect(trigger.innerHTML).not.toContain("text-warning-soft-foreground");
 });
 
 it("marks the selected device's row, and a press on another row shows that device in its place", async () => {
@@ -1483,4 +1752,98 @@ it.each([
   const main = container.querySelector("main[data-region=devices]")!;
   expect(main).not.toBeNull();
   for (const name of ["pane-docked:shadow-(--panel-shadow)", "relative"]) expect(main.classList.contains(name), name).toBe(true);
+});
+
+const LEFT_BEHIND_STAGING: RemoteDaemonLeftBehind = { id: "staging", outcome: { outcome: "generation_mismatch", remoteGeneration: 1, localGeneration: 2, remoteVersion: "1.4.0", localVersion: "2.0.0", updateOffered: false } };
+
+it("marks a device a launch left unconnected for a version mismatch in its header and on its row", async () => {
+  list.mockResolvedValue([KEYED, STAGING]);
+  leftBehind.mockResolvedValue([LEFT_BEHIND_STAGING]);
+  const container = await mount();
+  const row = rowNamed(container, "Staging");
+  expect(row.getAttribute("aria-label")).toContain("Versions do not match");
+  const icon = row.querySelector("[role=presentation] svg.lucide-triangle-alert")!;
+  expect(icon.classList.contains("text-warning-soft-foreground")).toBe(true);
+  expect(rowNamed(container, "Keyed").getAttribute("aria-label")).toBe("Keyed");
+  await act(async () => row.click());
+  const badge = container.querySelector('header [data-color="warning"][data-variant="soft"]')!;
+  expect(badge.textContent).toBe("Versions do not match");
+});
+
+it("drops the mark once a connection holds the device", async () => {
+  leftBehind.mockResolvedValue([LEFT_BEHIND_STAGING]);
+  status.mockResolvedValue([{ id: "staging", state: "connected", via: "browser" }]);
+  const container = await mount();
+  const header = container.querySelector("header")!;
+  expect(header.textContent).toContain("Opened in browser");
+  expect(header.textContent).not.toContain("Versions do not match");
+});
+
+it("shows the version mismatch dialog when a marked device is connected from the page", async () => {
+  leftBehind.mockResolvedValue([LEFT_BEHIND_STAGING]);
+  connect.mockResolvedValueOnce(LEFT_BEHIND_STAGING.outcome);
+  const container = await mount();
+  await pressTile(container);
+  await type(firstInput(modal()!), "pw");
+  await press(modal()!, "Connect");
+  expect(modal()!.textContent).toContain("Versions do not match");
+  expect(modal()!.textContent).toContain("1.4.0");
+});
+
+it("raises one notification naming the devices a launch left behind, once the list is read", async () => {
+  const lab = { ...STAGING, id: "lab", name: "Home lab" };
+  list.mockResolvedValue([STAGING, lab, KEYED]);
+  await mount();
+  await act(async () => launchNotice!(["staging", "lab", "gone"]));
+  expect(notify).toHaveBeenCalledOnce();
+  expect(notify.mock.calls[0][0]).toEqual({
+    title: "Could not reopen 2 remote windows",
+    body: "The daemons on \u2068Staging\u2069 and \u2068Home lab\u2069 do not match this app’s version.",
+    target: "remote-daemons:launch-mismatch",
+  });
+});
+
+it("raises nothing for a notice that names only devices removed since", async () => {
+  await mount();
+  await act(async () => launchNotice!(["gone"]));
+  expect(notify).not.toHaveBeenCalled();
+});
+
+it("shows the version mismatch dialog of each device still left behind when the notification is chosen", async () => {
+  list.mockResolvedValue([KEYED, STAGING]);
+  const container = await mount();
+  await act(async () => launchNotice!(["staging"]));
+  expect(notify.mock.calls[0][0].title).toBe("Could not reopen a remote window");
+  leftBehind.mockResolvedValue([LEFT_BEHIND_STAGING]);
+  // Another notification's target is not this one's.
+  await act(async () => chooseNotification!("session:s-1"));
+  expect(modal()).toBeUndefined();
+  await act(async () => chooseNotification!("remote-daemons:launch-mismatch"));
+  expect(onAttention).toHaveBeenCalled();
+  expect(onSelect).toHaveBeenLastCalledWith("staging");
+  expect(heading(container)).toBe("Staging");
+  expect(modal()!.textContent).toContain("Versions do not match");
+  expect(modal()!.textContent).toContain("Update it on the server itself.");
+  // Nothing was connected to show it.
+  expect(connect).not.toHaveBeenCalled();
+});
+
+it("offers the update from the dialog a notification opens, connecting with what the device signs in with", async () => {
+  list.mockResolvedValue([DEVICE]);
+  await mount();
+  await act(async () => launchNotice!(["device"]));
+  leftBehind.mockResolvedValue([{ id: "device", outcome: UPDATABLE }]);
+  await act(async () => chooseNotification!("remote-daemons:launch-mismatch"));
+  await press(modal()!, "Update daemon");
+  expect(sentRequest()).toEqual({ id: "device", secret: null, confirmFingerprint: null, action: "update", browser: false });
+  expect(modal()).toBeUndefined();
+});
+
+it("shows nothing when the notification is chosen after the device was brought back", async () => {
+  await mount();
+  await act(async () => launchNotice!(["staging"]));
+  leftBehind.mockResolvedValue([]);
+  await act(async () => chooseNotification!("remote-daemons:launch-mismatch"));
+  expect(modal()).toBeUndefined();
+  expect(onAttention).not.toHaveBeenCalled();
 });

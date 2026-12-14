@@ -201,6 +201,7 @@ fn check_answer(
                 id: "s1".into(),
                 title: "Fix the build".into(),
                 status: "working".into(),
+                ..ImpactSession::default()
             }]
         } else {
             Vec::new()

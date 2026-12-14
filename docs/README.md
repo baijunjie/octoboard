@@ -380,6 +380,9 @@ Where to start, by question:
 - [This computer's key on remote hosts](product/this-computers-key-on-remote-hosts.md) — the app's own SSH key on a
   remote host: offered only after a Password or Private key text sign-in, asking, installing, turning it off and on,
   and taking one or every key back.
+- [Updating a remote daemon](product/updating-a-remote-daemon.md) — updating a remote daemon that is behind from the
+  version mismatch dialog: when it is offered, the exact target version, running `octoboardd update --to` over SSH,
+  the restart question, the failures and reconnecting afterwards.
 - [Values a newer daemon sends](product/values-a-newer-daemon-sends.md) — what the window does with an enum value a
   newer daemon of the same protocol generation sends that it does not know: shown neutrally, left out or blank, and
   never acted on.

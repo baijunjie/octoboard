@@ -209,6 +209,15 @@ pub(crate) enum Command {
         /// `octoboardd restart`.
         #[arg(long, conflicts_with = "check")]
         no_restart: bool,
+        /// Install the release of exactly this version instead of a channel's newest. It has to
+        /// be newer than the running daemon, and to have an archive for this machine.
+        #[arg(long, value_name = "VERSION", conflicts_with_all = ["check", "rollback", "channel"])]
+        to: Option<String>,
+        /// Print the outcome as one JSON object on standard output, for a program, and nothing
+        /// else there; never asks, so a restart that would interrupt work is made only with
+        /// `--yes`. Only with `--to`.
+        #[arg(long, requires = "to")]
+        json: bool,
     },
     /// Check that a downloaded release archive is the one the release key signed and that the
     /// signature names the archive's file name; exits 0 when it is and 1 when it is not, changing
@@ -234,9 +243,10 @@ pub(crate) enum Command {
         /// Print instead, for a program to read, one line of JSON with the owner key
         /// (`owner_key`), the protocol generation (`generation`) and the release version
         /// (`daemon_version`) the running daemon states on its owner endpoint, once it has accepted
-        /// the key there. Exits 3 when no daemon runs, 4 when it has no owner endpoint, 5 when the
-        /// endpoint cannot be reached and 6 when this is the desktop application's own copy and the
-        /// application is not running.
+        /// the key there, and whether `octoboardd update` updates it (`updates_itself`). Exits 3
+        /// when no daemon runs, 4 when it has no owner endpoint, 5 when the endpoint cannot be
+        /// reached and 6 when this is the desktop application's own copy and the application is
+        /// not running.
         #[arg(long, conflicts_with = "rotate")]
         json: bool,
     },
@@ -510,15 +520,20 @@ pub(crate) fn run(command: Command) -> Result<()> {
             channel,
             yes,
             no_restart,
+            to,
+            json,
         } => {
-            let task = match (check, rollback) {
-                (true, _) => update::Task::Check,
-                (_, true) => update::Task::Rollback,
+            let task = match (check, rollback, to.as_deref()) {
+                (true, _, _) => update::Task::Check,
+                (_, true, _) => update::Task::Rollback,
+                (_, _, Some(version)) => update::Task::To(version),
                 _ => update::Task::Install,
             };
+            // A program reading the report has no terminal to be asked in, so `--json` leaves a
+            // restart that would interrupt work for later, as `--if-safe` does.
             let restart = (!no_restart)
-                .then(|| restart_check::mode_of(yes, false, restart_check::Mode::OnlyIfSafe));
-            std::process::exit(update::run(task, channel, restart)?)
+                .then(|| restart_check::mode_of(yes, json, restart_check::Mode::OnlyIfSafe));
+            std::process::exit(update::run(task, channel, restart, json)?)
         }
         Command::VerifyArchive { archive, signature } => {
             std::process::exit(verify_archive::run(&archive, &signature))
@@ -1170,7 +1185,9 @@ mod tests {
                 rollback: false,
                 channel: None,
                 yes: false,
-                no_restart: false
+                no_restart: false,
+                to: None,
+                json: false,
             })
         ));
         assert!(matches!(
@@ -1180,7 +1197,8 @@ mod tests {
                 rollback: false,
                 channel: None,
                 yes: false,
-                no_restart: false
+                no_restart: false,
+                ..
             })
         ));
         assert!(matches!(
@@ -1239,6 +1257,36 @@ mod tests {
         assert!(update(&["--channel", "nightly"]).is_err());
         assert!(update(&["--channel"]).is_err());
         assert!(parse(&["--port", "1", "update"]).is_err());
+    }
+
+    /// `--to` names the version to install, with `--json` for a program, and the ways to restart;
+    /// it is no check, rollback or channel, and `--json` goes with it alone.
+    #[test]
+    fn update_to_a_version_takes_json_and_how_to_restart() {
+        let update = |args: &[&str]| parse(&[&["update"], args].concat());
+        assert!(matches!(
+            update(&["--to", "0.3.0", "--json", "--yes"]).unwrap().command,
+            Some(Command::Update {
+                to: Some(version),
+                json: true,
+                yes: true,
+                ..
+            }) if version == "0.3.0"
+        ));
+        assert!(matches!(
+            update(&["--to", "0.3.0", "--no-restart"]).unwrap().command,
+            Some(Command::Update {
+                json: false,
+                no_restart: true,
+                ..
+            })
+        ));
+        assert!(update(&["--json"]).is_err());
+        assert!(update(&["--to"]).is_err());
+        assert!(update(&["--to", "0.3.0", "--check"]).is_err());
+        assert!(update(&["--to", "0.3.0", "--rollback"]).is_err());
+        assert!(update(&["--to", "0.3.0", "--channel", "beta"]).is_err());
+        assert!(update(&["--to", "0.3.0", "--yes", "--no-restart"]).is_err());
     }
 
     #[test]

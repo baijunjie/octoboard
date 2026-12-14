@@ -1187,3 +1187,10 @@ impl RestartRequests {
 pub(crate) fn restart_requested() -> RestartRequests {
     RestartRequests
 }
+
+/// Where the Unix half points standard output at the error output: not done here, where no
+/// command that asks it runs (`octoboardd update` refuses on Windows before it says anything), so
+/// standard output is left as it is.
+pub(crate) fn divert_stdout_to_stderr() -> Option<std::fs::File> {
+    None
+}

@@ -58,7 +58,9 @@ with no console at all. To assistive technology it is named Remote devices.
 - **Its header** reads **Remote devices**, with a **+** button, Add remote daemon.
 - **One row for each saved remote daemon**, in the order they were saved: a server glyph, its name, and where it is
   connected a status glyph. A green chain link means **Connected**, a green browser window means
-  **Opened in browser**, and the grey spinner means **Reconnecting**. The spinner holds still with reduced motion.
+  **Opened in browser**, and the grey spinner means **Reconnecting**. The spinner holds still with reduced motion. A
+  device not connected whose window a launch could not bring back for a version mismatch (see "Bringing remote windows
+  back at launch" in `docs/product/remote-daemons.md`) shows an amber warning triangle, **Versions do not match**.
   Hovering over the glyph shows the status in words. The glyphs follow connections as they are made, dropped and ended.
   The row of the device the content area shows is marked as the selected one, and choosing a row shows that device.
 - **A row's ⋮ menu**, also opened by a right-click on the row, holds **Connect** (**Open** for one that is connected)
@@ -77,10 +79,12 @@ The content area shows the selected device under a header holding its name, as t
 connection where it is connected, its SSH destination as saved, `user@host:port` with a blank user or port left out,
 read left to right in every language, and
 **Connect** (**Open** for one that is connected; see "Connecting from the page" below). The **Reconnecting** badge, a
-warning badge, pairs a spinner in the badge's text colour with its status text. Under the header is the device's form
-(see "The form" below), then the **This computer's key** card (see "This computer's key" below), and last, in a card of
-its own, the **Remove remote daemon** row with **Remove**. The This computer's key card is not shown for a device saved
-to sign in **Automatic**ally or with a **Private key file**, for which the key is never offered (see
+warning badge, pairs a spinner in the badge's text colour with its status text. A device not connected that a launch
+left behind for a version mismatch has a warning badge, **Versions do not match**, in its place; its Connect shows the
+version mismatch dialog where the mismatch is still there. Under the header is the device's form (see "The form" below), then
+the **This computer's key** card (see "This computer's key" below), and last, in a card of its own, the **Remove remote
+daemon** row with **Remove**. The This computer's key card is not shown for a device saved to sign in **Automatic**ally
+or with a **Private key file**, for which the key is never offered (see
 `docs/product/this-computers-key-on-remote-hosts.md`).
 
 **Remove**, from this row or from the row's menu in the sidebar, asks first, in a confirmation saying the daemon is
@@ -221,7 +225,10 @@ it is.
 ## What is handed to the page
 
 A question or a failure of a connection made from a menu's item for a saved daemon (see "Where remote daemons are
-reached from" in `docs/product/remote-daemons.md`) is handed to the page: the main window is shown and focused, and
+reached from" in `docs/product/remote-daemons.md`) is handed to the page, and so is, when the notification of the
+windows a launch could not bring back for a version mismatch is chosen, the version mismatch of each daemon still
+marked then (see "Bringing remote windows back at launch" in `docs/product/remote-daemons.md`): the main
+window is shown and focused, and
 the page shows it, selecting its device — except while a page's form holds changes not saved, when its dialog opens over
 the window with the page, and the device it shows, left as they are. What is handed over waits until the saved remote daemons have been read, no
 connection from the page is under way and none of the page's dialogs is open, and is then shown one at a time, in the

@@ -96,6 +96,12 @@ pub struct Behaviour {
     pub methods: Methods,
     /// The commands (whole, as run) the host starts and never finishes.
     pub hang: Vec<String>,
+    /// What `update --to` exits with and prints, standing for an update with a report; `None` lets
+    /// it succeed silently, or as `action` says.
+    pub update: Option<(u32, Vec<u8>, Vec<u8>)>,
+    /// What `address --json` answers once an `update --to` has exited 0, as a daemon restarted into
+    /// another version does.
+    pub updated_address: Option<(u32, Vec<u8>, Vec<u8>)>,
     /// The port of this computer a `direct-tcpip` channel (to whatever port) is carried to; `None`
     /// refuses them as a host that does not allow forwarding does.
     pub forward_to: Option<u16>,
@@ -177,6 +183,15 @@ fn runs(command: &str, arguments: &str) -> bool {
     ]
     .iter()
     .any(|tail| command.ends_with(tail))
+}
+
+/// The answer of `address --json` from a daemon of `generation` and `version` that updates itself.
+pub fn self_updating_answer(generation: u32, version: &str) -> (u32, Vec<u8>, Vec<u8>) {
+    let line = format!(
+        "{{\"owner_key\":\"aa\",\"generation\":{generation},\"daemon_version\":\"{version}\",\
+         \"updates_itself\":true}}\n"
+    );
+    (0, line.into_bytes(), Vec::new())
 }
 
 /// The default answer of `address --json` with `key`.
@@ -385,6 +400,16 @@ impl Host {
                 .clone()
                 .unwrap_or_else(|| answer("aa"));
             return Response::Exit(status, stdout, stderr);
+        }
+        if command.contains(" update --to ") {
+            if let Some((status, stdout, stderr)) = shared.behaviour.update.clone() {
+                if status == 0 {
+                    if let Some(updated) = shared.behaviour.updated_address.clone() {
+                        shared.behaviour.address = Some(updated);
+                    }
+                }
+                return Response::Exit(status, stdout, stderr);
+            }
         }
         if let Some((status, stdout, stderr)) = shared.behaviour.action.clone() {
             if ["start", "update", "restart"]

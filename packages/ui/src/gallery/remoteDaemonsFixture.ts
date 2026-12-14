@@ -21,14 +21,15 @@ const destinationOf = ({ user, host, port }: Pick<RemoteDaemonEntry, "user" | "h
  * here and tell the listener, as the shell does (`entries.rs`, `saved.rs`): a save trims the name, host and user (a
  * blank name becomes the host) and the optional texts, and rejects an entry that has been removed; an
  * entry that is new, or that is saved for another destination, signs in with a password even where the form asked for
- * this computer's key. A connection ends as the scenario's `outcomes` say, and otherwise never, so the entry that was
- * pressed stays pending. One held for the browser is reported as such until it is disconnected, as is one a window
+ * this computer's key. A connection ends as the scenario's `outcomes` say, and an update (`action` "update" or
+ * "update_and_restart") as its `updates` say, and otherwise never, so the entry that was pressed stays pending. The
+ * daemons a launch left behind (`leftBehind`) are those of the scenario that are still saved. One held for the browser is reported as such until it is disconnected, as is one a window
  * holds. This computer's key an entry has installed is taken back by removing the entry, turning the key off, or a save
  * that leaves it (another destination or another sign-in): the entry then signs in with a password and keeps no line,
  * but keeps the owner's no, and the removal is what the scenario's `keyRemovals` says for it, otherwise the line
  * removed. A connection asked again with the answer to the question about the key (`deviceKey`) never ends either. The
  * shell's windows are not drawn here: opening one does nothing. */
-export function fixtureRemoteDaemons({ entries, status = [], outcomes = {}, keyRemovals = {} }: RemoteDaemonsFixture): RemoteDaemonsCapability {
+export function fixtureRemoteDaemons({ entries, status = [], outcomes = {}, updates = {}, leftBehind = [], keyRemovals = {} }: RemoteDaemonsFixture): RemoteDaemonsCapability {
   let list: RemoteDaemonEntry[] = entries.map((entry) => ({ ...entry, deviceKey: { ...entry.deviceKey } }));
   const states: RemoteDaemonStatus[] = status.map((one) => ({ ...one }));
   const listeners = new Set<() => void>();
@@ -84,13 +85,13 @@ export function fixtureRemoteDaemons({ entries, status = [], outcomes = {}, keyR
       changed();
       return keyRemoval;
     },
-    connect: async ({ id, browser, deviceKey }) => {
+    connect: async ({ id, browser, action, deviceKey }) => {
       if (browser || states.some((one) => one.id === id && one.via === "browser")) {
         if (!states.some((one) => one.id === id)) states.push({ id, state: "connected", via: "browser" });
         changed();
         return { outcome: "opened_in_browser" };
       }
-      const outcome = outcomes[id];
+      const outcome = action === "update" || action === "update_and_restart" ? updates[id] : outcomes[id];
       return outcome === undefined || (outcome.outcome === "device_key_offered" && deviceKey !== undefined) ? NEVER : outcome;
     },
     disconnect: async (id) => {
@@ -99,6 +100,8 @@ export function fixtureRemoteDaemons({ entries, status = [], outcomes = {}, keyR
       changed();
     },
     onHandedOver: () => () => {},
+    leftBehind: async () => leftBehind.filter(({ id }) => list.some((entry) => entry.id === id)).map((one) => ({ ...one })),
+    onLaunchNotice: () => () => {},
     onPageRequested: () => () => {},
     showMainWindow: async () => {},
     showUpdates: async () => {},
