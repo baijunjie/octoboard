@@ -162,7 +162,7 @@ export function ValuesHelpBody({ kind, before, kinds = VALUE_KINDS }: { kind: "v
 function KindNote({ kind, referenceExample }: { kind: ValueKind; referenceExample: string }): React.ReactElement {
   const t = useT();
   return (
-    <p className="text-sm text-app-muted">
+    <p className="text-app-muted">
       {kind === "env" ? (
         <Message
           id="settings.extensions.connector.kind.env.description"
