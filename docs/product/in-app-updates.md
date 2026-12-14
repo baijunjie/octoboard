@@ -113,9 +113,17 @@ Once a release is published, the website is published again, so that its downloa
 ## When the application checks
 
 - **Automatically**, while **Check for updates automatically** is on, as it is to begin with (see "Check for updates
-  automatically" in `docs/product/update-settings.md`): the first time **30 seconds** after Octoboard starts, so it
-  never competes with the window opening, and then every **6 hours** for as long as it runs, whichever screen the window
-  shows; and at once when the switch is turned on. With the switch off no check is made but on request.
+  automatically" in `docs/product/update-settings.md`): the application first looks **30 seconds** after Octoboard
+  starts, so it never competes with the window opening, then once an hour for as long as it runs, whichever screen the
+  window shows, and makes a check whenever one is due; and it checks at once when the switch is turned on. A check is due
+  when none has ended since Octoboard started, when **6 hours** have passed since the last check ended, or when the
+  clock has been set back since then. The 6 hours are counted on the wall clock, so a check missed while the machine
+  slept is made within an hour of it waking. Every check that ended counts, whatever made it: one asked for, the one
+  turning the switch on or switching the channel makes, one that failed, and the look before a download when it is
+  recorded as a check (see "Downloading and installing" below). So a check asked for within the first 30 seconds leaves
+  the first look with nothing to do. A check the application refuses because it is already busy with one, or that does
+  nothing because a download is under way, counts as none, and the next look tries again. With the switch off no check
+  is made but on request.
 - **Before a download**: **Download and install** looks once more on the update's channel first (see "Downloading and
   installing" below).
 - **On request**: **Check for updates** in Settings' Updates section, or the menu bar icon's update entry while it

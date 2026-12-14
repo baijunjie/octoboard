@@ -55,7 +55,7 @@ function createDaemonUpdateStoreFor(daemon: Daemon): UpdateStore {
  * included, inside the daemon's provider, so the checks run whichever screen is up and a crash that is recovered from
  * does not start the state over while an update is installed. The channel is the one the user chose, else the running
  * build's default (`effectiveUpdateChannel`); choosing another looks again at once, on the new one (the store drops the
- * result of a check that was asking about the old one). `firstCheckDelayMs` moves the first automatic check from its
+ * result of a check that was asking about the old one). `firstCheckDelayMs` moves the schedule's first look from its
  * default of `FIRST_CHECK_DELAY_MS`; `null` leaves out the automatic checks altogether, for a surface that must hold a
  * state of its own (the gallery). A window of the desktop application opened on a daemon elsewhere provides nothing
  * either: updating is done on each machine itself, so that window shows no update and starts none

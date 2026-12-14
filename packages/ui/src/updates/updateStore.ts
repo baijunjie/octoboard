@@ -5,8 +5,12 @@ import { UpdaterError, type AvailableUpdate, type UpdateChannel, type UpdaterCap
 /** How long after launch the first automatic check waits, so it never competes with the window opening. */
 export const FIRST_CHECK_DELAY_MS = 30_000;
 
-/** How often the running application looks again. */
+/** How long after a check ended the next automatic one is due, by the wall clock. */
 export const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+/** How often the schedule looks at the wall clock to see whether a check is due. An hour, not the interval itself: a
+ * timer need not advance while the machine sleeps, so one of six hours can fire days late on a laptop. */
+export const CHECK_WAKE_MS = 60 * 60 * 1000;
 
 export type UpdatePhase = "idle" | "checking" | "downloading" | "installed";
 
@@ -104,9 +108,10 @@ export interface UpdateStore {
   /** Registers what answers `restart`, returning the function that unregisters it. The handler's promise settles when
    * the confirmation is open or the relaunch is under way. */
   onRestartRequested(handler: (holderFloor: string | null, targetVersion: string | null) => Promise<void>): () => void;
-  /** Starts the automatic checks, the first `firstCheckDelayMs` after the call (`FIRST_CHECK_DELAY_MS` unless
-   * given) and then every `CHECK_INTERVAL_MS`, while the automatic checks are on; returns the function that stops them.
-   * With `null` there are none. */
+  /** Starts the automatic checks: a first look `firstCheckDelayMs` after the call (`FIRST_CHECK_DELAY_MS` unless
+   * given), then one every `CHECK_WAKE_MS`; each makes a check while the automatic checks are on and none has ended yet,
+   * `CHECK_INTERVAL_MS` has passed by the wall clock since the last ended, or the clock went back before it. Returns the
+   * function that stops them. With `null` there are none. */
   start(firstCheckDelayMs?: number | null): () => void;
 }
 
@@ -225,6 +230,15 @@ export function createUpdateStore({
   function withdrawAsGone(): void {
     set({ phase: "idle", update: undefined, updateChannel: undefined, progress: undefined });
     reportFailure({ action: "install", reason: "gone", detail: "" });
+  }
+
+  /** Whether an automatic check is due: none has ended yet, `CHECK_INTERVAL_MS` has passed since the last one ended, or
+   * the wall clock went back before it. Any check that ended counts, the user's included. */
+  function checkDue(): boolean {
+    const last = state.lastCheck?.at;
+    if (last === undefined) return true;
+    const current = now();
+    return current < last || current - last >= CHECK_INTERVAL_MS;
   }
 
   async function check(trigger: "manual" | "automatic"): Promise<void> {
@@ -355,10 +369,10 @@ export function createUpdateStore({
     onRestartRequested: base.onRestartRequested,
     start(firstCheckDelayMs = FIRST_CHECK_DELAY_MS) {
       if (firstCheckDelayMs === null) return () => {};
-      // The switch is read at each check, so turning it off stops the checks without stopping the timer.
+      // The switch is read at each look, so turning it off stops the checks without stopping the timer.
       return startPeriodicSweep(() => {
-        if (getAutoCheck()) void check("automatic");
-      }, CHECK_INTERVAL_MS, firstCheckDelayMs);
+        if (getAutoCheck() && checkDue()) void check("automatic");
+      }, CHECK_WAKE_MS, firstCheckDelayMs);
     },
   };
 }

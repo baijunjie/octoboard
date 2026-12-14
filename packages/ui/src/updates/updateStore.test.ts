@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { UpdaterError, type AvailableUpdate, type UpdateChannel, type UpdaterCapability, type UpdateProgress } from "../platform";
 import { effectiveUpdateChannel } from "./updateChannel";
-import { CHECK_INTERVAL_MS, createUpdateStore, createUpdateStoreBase, FIRST_CHECK_DELAY_MS, type UpdateFailure, type UpdateState } from "./updateStore";
+import { CHECK_INTERVAL_MS, CHECK_WAKE_MS, createUpdateStore, createUpdateStoreBase, FIRST_CHECK_DELAY_MS, type UpdateFailure, type UpdateState } from "./updateStore";
 import { afterQueuedWork, fakeTimers } from "../test/clock";
 
 const FOUND: AvailableUpdate = { version: "0.2.0" };
@@ -25,13 +25,14 @@ function fakeUpdater(currentVersion: () => Promise<string> = async () => "0.1.0"
   return { updater, checks, installs };
 }
 
-function setup(initial: UpdateChannel = "beta") {
+/** The store over a fake updater; `clock` is the wall clock it reads (a settable one that stands still, by default). */
+function setup(initial: UpdateChannel = "beta", clock?: () => number) {
   const fake = fakeUpdater();
   const failures: UpdateFailure[] = [];
   let channel = initial;
   let autoCheck = true;
   let time = 1000;
-  const store = createUpdateStore({ updater: fake.updater, getChannel: () => channel, setChannel: (next) => void (channel = next), getAutoCheck: () => autoCheck, setAutoCheck: (value) => void (autoCheck = value), reportFailure: (failure) => failures.push(failure), now: () => time });
+  const store = createUpdateStore({ updater: fake.updater, getChannel: () => channel, setChannel: (next) => void (channel = next), getAutoCheck: () => autoCheck, setAutoCheck: (value) => void (autoCheck = value), reportFailure: (failure) => failures.push(failure), now: clock ?? (() => time) });
   return { ...fake, failures, store, switchTo: (next: UpdateChannel) => (channel = next), setTime: (next: number) => (time = next) };
 }
 
@@ -768,21 +769,135 @@ describe("restarting", () => {
 });
 
 describe("the schedule", () => {
-  beforeEach(() => fakeTimers());
+  /** A fixed, arbitrary wall-clock start, so the times the tests reason about do not depend on when they run. */
+  const START = Date.UTC(2026, 0, 1);
 
-  it("checks shortly after it starts and then on every interval, until stopped", async () => {
-    const { store, checks } = setup();
-    const stop = store.start();
-    expect(checks).toHaveLength(0);
+  beforeEach(() => fakeTimers({ now: START }));
+
+  /** The store reading the faked wall clock, started with `firstCheckDelayMs`; the schedule is stopped when the test ends. */
+  function scheduled(firstCheckDelayMs: number | null = FIRST_CHECK_DELAY_MS) {
+    const context = setup("beta", () => Date.now());
+    const stop = context.store.start(firstCheckDelayMs);
+    onTestFinished(stop);
+    return { ...context, stop };
+  }
+
+  /** Runs the first automatic check, answering with `answer` (by default that nothing newer is on offer), so a check
+   * has ended at that moment. */
+  async function firstCheckEnded(context: ReturnType<typeof scheduled>, answer: AvailableUpdate | undefined | Error = undefined) {
     await vi.advanceTimersByTimeAsync(FIRST_CHECK_DELAY_MS);
+    expect(context.checks).toHaveLength(1);
+    context.checks[0].settle(answer);
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  it("checks shortly after it starts, and not before", async () => {
+    const { checks } = scheduled();
+    expect(checks).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(FIRST_CHECK_DELAY_MS - 1);
+    expect(checks).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
     expect(checks).toHaveLength(1);
-    checks[0].settle(undefined);
-    await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS);
+  });
+
+  it("looks every hour but checks again only once the interval has passed since the last check ended, until stopped", async () => {
+    const context = scheduled();
+    const { checks, stop } = context;
+    await firstCheckEnded(context);
+    await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS - CHECK_WAKE_MS);
+    expect(checks).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(CHECK_WAKE_MS);
     expect(checks).toHaveLength(2);
     stop();
     checks[1].settle(undefined);
     await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS * 2);
     expect(checks).toHaveLength(2);
+  });
+
+  it("measures the interval from where the last check ended, not from where it started", async () => {
+    const context = scheduled();
+    const { checks } = context;
+    await vi.advanceTimersByTimeAsync(FIRST_CHECK_DELAY_MS);
+    // The check takes a while; the clock keeps running meanwhile.
+    await vi.advanceTimersByTimeAsync(CHECK_WAKE_MS);
+    expect(checks).toHaveLength(1);
+    checks[0].settle(undefined);
+    await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS - CHECK_WAKE_MS);
+    expect(checks).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(CHECK_WAKE_MS);
+    expect(checks).toHaveLength(2);
+  });
+
+  it("checks at the next hourly look once the wall clock has gone an interval ahead while the timers advanced less, as after a sleep", async () => {
+    const context = scheduled();
+    const { checks } = context;
+    await firstCheckEnded(context);
+    vi.setSystemTime(Date.now() + CHECK_INTERVAL_MS + 1);
+    expect(checks).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(CHECK_WAKE_MS);
+    expect(checks).toHaveLength(2);
+  });
+
+  it("checks at the next hourly look once the wall clock has gone back before the last check", async () => {
+    const context = scheduled();
+    const { checks } = context;
+    await firstCheckEnded(context);
+    vi.setSystemTime(Date.now() - 2 * CHECK_WAKE_MS);
+    await vi.advanceTimersByTimeAsync(CHECK_WAKE_MS);
+    expect(checks).toHaveLength(2);
+  });
+
+  it.each([
+    ["a check the user made", (store: ReturnType<typeof setup>["store"]) => void store.check("manual")],
+    ["the look a channel switch makes", (store: ReturnType<typeof setup>["store"]) => store.setChannel("stable")],
+  ])("counts %s as the last check", async (_name, startCheck) => {
+    const context = scheduled();
+    const { checks, store } = context;
+    await firstCheckEnded(context);
+    await vi.advanceTimersByTimeAsync(3 * CHECK_WAKE_MS);
+    startCheck(store);
+    expect(checks).toHaveLength(2);
+    checks[1].settle(undefined);
+    await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS - CHECK_WAKE_MS);
+    expect(checks).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(CHECK_WAKE_MS);
+    expect(checks).toHaveLength(3);
+  });
+
+  it("starts no first check when a check ended before the delay, and counts that one as the last", async () => {
+    const { checks, store } = scheduled();
+    await vi.advanceTimersByTimeAsync(FIRST_CHECK_DELAY_MS / 3);
+    void store.check("manual");
+    checks[0].settle(undefined);
+    await vi.advanceTimersByTimeAsync(FIRST_CHECK_DELAY_MS);
+    expect(checks).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS - CHECK_WAKE_MS);
+    expect(checks).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(CHECK_WAKE_MS);
+    expect(checks).toHaveLength(2);
+  });
+
+  it("counts a failed check as the last one", async () => {
+    const context = scheduled();
+    const { checks, failures } = context;
+    await firstCheckEnded(context, new UpdaterError("failed", "offline"));
+    await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS - CHECK_WAKE_MS);
+    expect(checks).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(CHECK_WAKE_MS);
+    expect(checks).toHaveLength(2);
+    expect(failures).toEqual([]);
+  });
+
+  it("tries again at the next hourly look after a check that ended without recording anything, as when the shell was busy", async () => {
+    const context = scheduled();
+    const { checks } = context;
+    await firstCheckEnded(context, new UpdaterError("busy"));
+    expect(context.store.getState().lastCheck).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(CHECK_WAKE_MS);
+    expect(checks).toHaveLength(2);
+    checks[1].settle(new UpdaterError("busy"));
+    await vi.advanceTimersByTimeAsync(CHECK_WAKE_MS);
+    expect(checks).toHaveLength(3);
   });
 
   it("makes no automatic check while they are switched off, and looks at once when they are switched back on", async () => {
@@ -791,28 +906,44 @@ describe("the schedule", () => {
     expect(store.getState().autoCheck).toBe(false);
     expect(checks).toHaveLength(0);
     const stop = store.start();
+    onTestFinished(stop);
     await vi.advanceTimersByTimeAsync(FIRST_CHECK_DELAY_MS + CHECK_INTERVAL_MS);
     expect(checks).toHaveLength(0);
     store.setAutoCheck(true);
     expect(checks).toHaveLength(1);
-    stop();
+  });
+
+  it("keeps looking while the automatic checks are off, and counts the check that switching them on makes", async () => {
+    const context = scheduled();
+    const { checks, store } = context;
+    await firstCheckEnded(context);
+    store.setAutoCheck(false);
+    await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS + CHECK_WAKE_MS);
+    expect(checks).toHaveLength(1);
+    store.setAutoCheck(true);
+    expect(checks).toHaveLength(2);
+    checks[1].settle(undefined);
+    await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS - CHECK_WAKE_MS);
+    expect(checks).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(CHECK_WAKE_MS);
+    expect(checks).toHaveLength(3);
   });
 
   it("starts the first check after the delay it is given", async () => {
     const { store, checks } = setup();
     const stop = store.start(1000);
+    onTestFinished(stop);
     await vi.advanceTimersByTimeAsync(999);
     expect(checks).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(1);
     expect(checks).toHaveLength(1);
-    stop();
   });
 
   it("checks automatically never when the delay is null", async () => {
-    const { store, checks } = setup();
-    store.start(null)();
+    const { checks } = scheduled(null);
     await vi.advanceTimersByTimeAsync(CHECK_INTERVAL_MS * 2);
     expect(checks).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
