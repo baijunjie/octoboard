@@ -10,12 +10,13 @@ struct AccountsSettings: View {
   let client: DeviceClient
   /// Puts the Add agent dialog in front, as the error alert's and the empty session area's Add agent button ask.
   var addAgent = false
+  /// The steer that opened this page as it asked for Add agent, whose hold on Settings' alert (`SettingsAlertHolds`)
+  /// this page releases once Add agent closes.
+  var steerHold: UUID?
   @Environment(\.localizer) private var l
   @State private var sheet: AccountsRoute?
   @State private var opened = false
-  /// The hold a steer took on Settings' alert as it asked for Add agent (`SettingsAlertHold`), released once that closes.
-  var steerHold: UUID?
-  @Environment(\.settingsAlertHold) private var alertHold
+  @Environment(\.settingsAlertHolds) private var alertHolds
   /// This page's own hold on Settings' alert while a sheet is open here.
   @State private var holdID = UUID()
   #if DEBUG
@@ -49,7 +50,7 @@ struct AccountsSettings: View {
         // page's own hold, and, once the Add agent a steer asked for closes, the steer's.
         .onChange(of: sheet != nil) { _, open in
           if open {
-            alertHold?.take(holdID)
+            alertHolds?.take(holdID)
           } else {
             releaseHolds()
           }
@@ -90,8 +91,8 @@ struct AccountsSettings: View {
   }
 
   private func releaseHolds() {
-    alertHold?.release(holdID)
-    if let steerHold { alertHold?.release(steerHold) }
+    alertHolds?.release(holdID)
+    if let steerHold { alertHolds?.release(steerHold) }
   }
 
   /// What opening the section does: the Add agent dialog when asked, a login found running taken up where it can be

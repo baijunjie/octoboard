@@ -78,10 +78,11 @@ struct ExtensionsSettings: View {
           sheet = .importPackage
         }
         if let place = DemoExtensions.queuedFailuresPlace, heldFailures.isEmpty {
+          // Queued with the sheet asked for, they wait for it: the section says none while a sheet is open, and the
+          // sheet says them once presented (`dialogFailures(inSheet:)`).
           if place == "sheet" {
             tab = .skills
             sheet = .importPackage
-            try? await Task.sleep(for: .seconds(1))
           }
           heldFailures = DemoExtensions.queuedFailures(l)
         }

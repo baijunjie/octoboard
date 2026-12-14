@@ -47,10 +47,12 @@ struct SettingsScreen: View {
   @State private var onTop: SettingsTarget?
   /// Settings' own navigation stack, to tell its pages from sheets over them (`SettingsSteering`).
   @State private var stack = NavigationStackReference()
-  /// The holds on Settings' own alert (`SettingsAlertHold`): it says the failures handed up to it once none is held.
-  @State private var alertHolds: Set<UUID> = []
+  /// The holds on Settings' own alert (`SettingsAlertHolds`): it says the failures handed up to it once none is held.
+  @State private var alertHolds = SettingsAlertHolds()
   /// The steers begun (`SettingsSteering.steers`).
   @State private var steers = SteerCount()
+  /// The page the steer begun opens (`SettingsTarget.nonce`), named as it begins so its hold is the page's.
+  @State private var begunPage: UUID?
   @Environment(\.localizer) private var l
   @Environment(\.dismiss) private var dismiss
   @Environment(\.appInfo) private var info
@@ -110,14 +112,13 @@ struct SettingsScreen: View {
     // sheet or page its alert stands over; Settings' own alert has none to close.
     .environment(
       \.settingsSteering,
-      SettingsSteering(closesSheet: true, stack: stack, steers: steers, steer: steer)
+      SettingsSteering(closesSheet: true, stack: stack, steers: steers, begin: begin, steer: steer)
     )
+    .environment(\.settingsAlertHolds, alertHolds)
+    .heldFailures($heldFailures, presence: presence, showsHere: true, holds: alertHolds)
     .environment(
-      \.settingsAlertHold,
-      SettingsAlertHold(take: { alertHolds.insert($0) }, release: { alertHolds.remove($0) })
+      \.settingsSteering, SettingsSteering(closesSheet: false, stack: stack, steers: steers, begin: begin, steer: steer)
     )
-    .heldFailures($heldFailures, presence: presence, showsHere: alertHolds.isEmpty)
-    .environment(\.settingsSteering, SettingsSteering(closesSheet: false, stack: stack, steers: steers, steer: steer))
   }
 
   /// Shows Agent accounts, with the Add agent dialog in front where `request` asks for it, as the desktop's
@@ -126,13 +127,29 @@ struct SettingsScreen: View {
   /// sheet the alert stood over has closed and nothing moves.
   private func steer(_ request: SettingsRequest) {
     query = ""
-    if !request.addAgent, let onTop, onTop.section == .accounts, path.last == onTop, path.count == 1 { return }
+    let page = begunPage ?? UUID()
+    begunPage = nil
+    guard moves(request) else { return }
     var target = SettingsTarget(section: .accounts, addAgent: request.addAgent)
-    let nonce = UUID()
-    target.nonce = nonce
-    // What the page held goes up to Settings as it goes; Add agent opens first, and they follow once it closes.
-    if request.addAgent { alertHolds.insert(nonce) }
+    target.nonce = page
     path = [target]
+  }
+
+  /// Begins the steer `request` asks for as its remedy is pressed (`SettingsSteering.begin`): one that will move counts,
+  /// and one that asks for Add agent holds Settings' alert at once, for the page it opens to release once Add agent
+  /// closes.
+  private func begin(_ request: SettingsRequest) {
+    guard moves(request) else { return }
+    let page = UUID()
+    begunPage = page
+    if request.addAgent { alertHolds.holdForSteer(page) }
+    steers.begin()
+  }
+
+  /// Whether a steer moves Settings: not where Agent accounts' own page already shows and no Add agent is asked for.
+  private func moves(_ request: SettingsRequest) -> Bool {
+    if !request.addAgent, let onTop, onTop.section == .accounts, path.last == onTop, path.count == 1 { return false }
+    return true
   }
 
   @ViewBuilder

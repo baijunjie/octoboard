@@ -13,9 +13,10 @@
   /// language its daemon holds, `-demoPrompt trust|request|handoff|taskRequest` a prompt the first device's daemon
   /// sends after its snapshot, `-demoSheet <name>` a dialog shown once, over the first device screen to appear
   /// (`sheet(_:client:navigation:)`), and `-demoFocus project` / `-demoArchive project|console` the sidebar's focus
-  /// mode or the archive view, `-demoRefuse <code>` a new console, an account switch and a new account refused with
-  /// that code, `-demoToast YES` a toast, `-demoView conversation|terminal` the view the selected session is switched
-  /// to and `-demoOpenCalls <call ids>` its conversation's tool call cards shown open. Debug builds only.
+  /// mode or the archive view, `-demoRefuse <code>` a new console, an account switch, a new account and a trusted
+  /// folder's removal refused with that code (the trusted folder is there only with it), `-demoToast YES` a toast,
+  /// `-demoView conversation|terminal` the view the selected session is switched to and `-demoOpenCalls <call ids>` its
+  /// conversation's tool call cards shown open. Debug builds only.
   public enum DemoDevices {
     /// Whether `-demoSheet` has been shown: once, over the first device screen to appear, not again over each device
     /// shown later.

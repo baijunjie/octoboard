@@ -29,21 +29,26 @@
     /// typed and Import pressed, for screenshots of what it found; an empty source opens the sheet as it starts.
     static var importSource: String? { UserDefaults.standard.string(forKey: "demoImportSource") }
 
-    /// Where `-demoQueuedFailures page|sheet` queues two failures as the section opens: over the section, or over the
+    /// Where `-demoQueuedFailures page|sheet|twice` queues failures as the section opens: over the section, or over the
     /// Import sheet opened for them. The first is refused with `agent_not_added`, whose remedy steers Settings to Add
-    /// agent; the second with a code of no remedy, to be said over Settings once Add agent closes.
+    /// agent, and the last with a code of no remedy, to be said over Settings once Add agent closes; `twice` puts a
+    /// second `agent_not_added` between them, over the section, whose remedy is then pressed over Settings' own alert.
     static var queuedFailuresPlace: String? { UserDefaults.standard.string(forKey: "demoQueuedFailures") }
 
     @MainActor
     static func queuedFailures(_ l: Localizer) -> [DialogFailure] {
-      [
+      let notAdded = { (agent: String, title: String) in
         l.failure(
-          RequestError.daemon(DaemonError(code: "agent_not_added", params: ["agent": "codex"], message: "Refused.")),
-          title: l.shared("settings.extensions.update.failedTitle.plugin")),
-        l.failure(
-          RequestError.daemon(DaemonError(code: "demo_refused", message: "Refused.")),
-          title: l.shared("settings.extensions.connection.testFailedTitle")),
-      ]
+          RequestError.daemon(DaemonError(code: "agent_not_added", params: ["agent": agent], message: "Refused.")),
+          title: l.shared(title))
+      }
+      return [notAdded("codex", "settings.extensions.update.failedTitle.plugin")]
+        + (queuedFailuresPlace == "twice" ? [notAdded("grok", "settings.extensions.update.failedTitle.skill")] : [])
+        + [
+          l.failure(
+            RequestError.daemon(DaemonError(code: "demo_refused", message: "Refused.")),
+            title: l.shared("settings.extensions.connection.testFailedTitle"))
+        ]
     }
 
     private static func package(

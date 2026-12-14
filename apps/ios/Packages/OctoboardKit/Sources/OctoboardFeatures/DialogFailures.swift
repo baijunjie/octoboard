@@ -126,7 +126,7 @@ private struct DialogFailureAlert: ViewModifier {
             acknowledge(shown)
             // The steer begins in the same moment the failure is taken off, so the page on its way out does not say the
             // next (`dialogFailures`).
-            if case .settings = remedy { steering?.steers.begin() }
+            if case .settings(let request) = remedy { steering?.begin(request) }
             switch remedy {
             case .link(let link): openURL(link.url)
             case .settings(let request): openSettings(request, for: shown)
@@ -233,10 +233,13 @@ extension View {
   /// Holds the failures sheets gone hand up to this view (`SheetPresence`), in `queue`: the first is an alert over the
   /// view while `showsHere`, the next once it is acknowledged; a copy of one waiting is not added again
   /// (`DialogFailure.queued`). A view with a sheet open says them over the sheet instead (`dialogFailures` there), or
-  /// holds them until it closes, so it passes `showsHere` false meanwhile. The views under it see `presence` as their
-  /// parent.
-  func heldFailures(_ queue: Binding<[DialogFailure]>, presence: SheetPresence, showsHere: Bool) -> some View {
-    modifier(HeldFailures(queue: queue, presence: presence, showsHere: showsHere))
+  /// holds them until it closes, so it passes `showsHere` false meanwhile. Settings passes its alert's `holds` instead,
+  /// read as SwiftUI asks for the next failure, since a steer takes its hold in the moment the remedy takes a failure
+  /// off. The views under it see `presence` as their parent.
+  func heldFailures(
+    _ queue: Binding<[DialogFailure]>, presence: SheetPresence, showsHere: Bool, holds: SettingsAlertHolds? = nil
+  ) -> some View {
+    modifier(HeldFailures(queue: queue, presence: presence, showsHere: showsHere, holds: holds))
   }
 
   /// Says the first of `queue` in an alert, the next once it is acknowledged. On a sheet's content (`inSheet`), only
@@ -275,7 +278,10 @@ private struct QueuedFailures: ViewModifier {
     // the steer begins in the same moment the remedy takes the first off.
     let steering = steering?.closesSheet == true ? steering : nil
     let appearedAt = appearedAt
-    let steered = { appearedAt.map { $0 != steering?.steers.value } == true && steering != nil }
+    let steered = {
+      guard let steering, let appearedAt else { return false }
+      return appearedAt != steering.steers.value
+    }
     content
       .onAppear { self.appearedAt = steering?.steers.value }
       .dialogFailure(
@@ -306,12 +312,20 @@ private struct HeldFailures: ViewModifier {
   @Binding var queue: [DialogFailure]
   let presence: SheetPresence
   var showsHere: Bool
+  var holds: SettingsAlertHolds?
   @Environment(\.parentPresence) private var parent
 
   func body(content: Content) -> some View {
+    let held = $queue
+    let showsHere = showsHere
+    let holds = holds
     content
       .environment(\.parentPresence, presence)
-      .dialogFailures(showsHere ? $queue : .constant([]))
+      .dialogFailures(
+        Binding(
+          get: { showsHere && holds?.isEmpty != false ? held.wrappedValue : [] },
+          set: { held.wrappedValue = $0 })
+      )
       .onAppear {
         presence.parent = parent
         let queue = $queue

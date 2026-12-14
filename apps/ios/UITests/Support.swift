@@ -229,6 +229,36 @@ extension XCUIElement {
     return self
   }
 
+  /// How long `staysAbsent(until:)` waits for the element that ends its watch, as `waitOrFail` does.
+  static let watchTimeout: TimeInterval = 15
+  /// How long `staysAbsent(for:)` watches for an element that must not come back: an XCUITest gets no signal from the
+  /// app that something will not be shown, so its absence is proved over a window, as `docs/conventions/tests.md`
+  /// ("Time in tests") allows where no signal exists.
+  static let absenceWindow: TimeInterval = 3
+
+  /// Fails with `message` when the element shows at any moment before `end` does, then waits for `end`. XCUITest gets
+  /// no signal from the app when it presents something, so this polls the accessibility tree, each query a round trip
+  /// to the app: it catches an element shown for longer than one query, not a flash shorter than that.
+  func staysAbsent(
+    until end: XCUIElement, _ message: String, timeout: TimeInterval = XCUIElement.watchTimeout,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let deadline = Date().addingTimeInterval(timeout)
+    while !end.exists, Date() < deadline {
+      if exists { XCTFail(message, file: file, line: line) }
+    }
+    end.waitOrFail(0, file: file, line: line)
+  }
+
+  /// Fails with `message` when the element shows within `window`: proof, over a window, that it does not come (back),
+  /// since the app sends no signal that it will not.
+  func staysAbsent(
+    for window: TimeInterval = XCUIElement.absenceWindow, _ message: String, file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    if waitForExistence(timeout: window) { XCTFail(message, file: file, line: line) }
+  }
+
   /// Waits for the element to go away, failing the test when it is still there after `timeout`.
   func waitGone(_ timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
     let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: self)

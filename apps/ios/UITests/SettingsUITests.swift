@@ -191,27 +191,41 @@ final class DialogRemedyUITests: UITestCase {
     queuedFailuresThenSteer("sheet")
   }
 
+  /// Three failures queued over Extensions, the first two steering to Add agent: the second, handed up to Settings, is
+  /// pressed over Settings' own alert, and the third is still said once, after the second Add agent closes.
+  @MainActor
+  func testTheFailureAfterTwoSteersIsSaidOnceOverSettings() {
+    queuedFailuresThenSteer("twice")
+  }
+
   @MainActor
   private func queuedFailuresThenSteer(_ place: String) {
     launch(["-demoDevice", "0", "-demoSheet", "settings:extensions", "-demoQueuedFailures", place])
     let first = app.alerts["Could not update the plugin"]
-    first.waitOrFail(15)
-    tap("Add agent")
-    let second = app.alerts["Could not test the connection"]
+    let again = app.alerts["Could not update the skill"]
+    let last = app.alerts["Could not test the connection"]
     let addAgent = app.navigationBars["Add agent"]
-    let deadline = Date().addingTimeInterval(15)
-    while !addAgent.exists, Date() < deadline {
-      XCTAssertFalse(second.exists, "the second failure was said before Add agent opened")
-    }
-    addAgent.waitOrFail()
-    XCTAssertFalse(second.exists, "the second failure was said over Add agent")
+    first.waitOrFail(XCUIElement.watchTimeout)
+    XCTAssertEqual(
+      app.navigationBars["Import"].exists, place == "sheet", "the first failure is not where it was queued")
+    first.buttons["Add agent"].tap()
+    last.staysAbsent(until: addAgent, "the last failure was said before Add agent opened")
+    XCTAssertFalse(last.exists, "the last failure was said over Add agent")
     addAgent.buttons["Close"].tap()
-    second.waitOrFail()
+    if place == "twice" {
+      again.waitOrFail()
+      again.buttons["Add agent"].tap()
+      last.staysAbsent(until: addAgent, "the last failure was said before the second Add agent opened")
+      XCTAssertFalse(last.exists, "the last failure was said over the second Add agent")
+      addAgent.buttons["Close"].tap()
+    }
+    last.waitOrFail()
     XCTAssertTrue(app.navigationBars["Agent accounts"].exists)
-    second.buttons["OK"].tap()
-    second.waitGone()
-    XCTAssertFalse(second.waitForExistence(timeout: 3), "the second failure was said again")
+    last.buttons["OK"].tap()
+    last.waitGone()
+    last.staysAbsent("the last failure was said again")
     XCTAssertFalse(first.exists, "the failure whose remedy was pressed was said again")
+    XCTAssertFalse(again.exists, "the failure whose remedy was pressed was said again")
     closeSettingsToTheDevice()
   }
 

@@ -8,13 +8,17 @@ import SwiftUI
 /// How a failure inside Settings opens Settings at Agent accounts: by steering the Settings it is in rather than
 /// opening another (the desktop's `openSettingsAt`). `closesSheet` says whether the failure's alert may stand over a
 /// sheet or page of Settings; Settings' own alert stands over neither. `stack` is Settings' own navigation stack, to tell
-/// a page of it, which the steer replaces at once, from a sheet, which has to close first. `steers` counts the steers
-/// begun (as the remedy is pressed): a page or sheet shown before the last stops presenting the failures it queues,
-/// which go up to Settings as the page goes rather than flash over a page on its way out.
+/// a page of it, which the steer replaces at once, from a sheet, which has to close first. `begin` is called as the
+/// remedy is pressed, in the same moment its failure is taken off, before the steer itself (which may wait for a sheet
+/// to go): a steer that will move counts in `steers`, so a page or sheet shown before it stops presenting the failures it
+/// queues, which go up to Settings as the page goes rather than flash over a page on its way out, and one that asks for
+/// Add agent takes Settings' alert hold (`SettingsAlertHolds`) at once, so Settings' own queue does not say its next
+/// over the page on its way out either.
 struct SettingsSteering {
   var closesSheet: Bool
   var stack: NavigationStackReference
   var steers: SteerCount
+  var begin: @MainActor (SettingsRequest) -> Void
   var steer: @MainActor (SettingsRequest) -> Void
 }
 
@@ -28,19 +32,35 @@ final class SteerCount {
   func begin() { value += 1 }
 }
 
-/// The holds on Settings' own alert, which says the failures handed up to it: each holder (a sheet open over Agent
-/// accounts, a steer opening Add agent there) takes and releases its own, so one releasing cannot end another's, and
-/// Settings says them only once none is held, rather than collide with the sheet.
-struct SettingsAlertHold {
-  var take: @MainActor (UUID) -> Void
-  var release: @MainActor (UUID) -> Void
+/// The holds on Settings' own alert, which says the failures handed up to it only once none is held, rather than
+/// collide with a sheet over Agent accounts. A page holds while it has a sheet open (`take`, `release`, each page its
+/// own, so one releasing cannot end another's); the steer that asks for Add agent holds in a slot of its own, each steer
+/// taking it over (`holdForSteer`), released by the page it opened once Add agent closes, only while it is still that
+/// steer's. An object, so the alert's binding reads the holds as they stand when SwiftUI asks.
+@MainActor
+@Observable
+final class SettingsAlertHolds {
+  private var pages: Set<UUID> = []
+  private var steer: UUID?
+
+  var isEmpty: Bool { pages.isEmpty && steer == nil }
+
+  func take(_ page: UUID) { pages.insert(page) }
+
+  /// Ends the hold `id` took: a page's own, or the steer's while it is still that steer's.
+  func release(_ id: UUID) {
+    pages.remove(id)
+    if steer == id { steer = nil }
+  }
+
+  func holdForSteer(_ id: UUID) { steer = id }
 }
 
 extension EnvironmentValues {
   /// Set by Settings for what is shown within it.
   @Entry var settingsSteering: SettingsSteering? = nil
   /// Set by Settings for what is shown within it.
-  @Entry var settingsAlertHold: SettingsAlertHold? = nil
+  @Entry var settingsAlertHolds: SettingsAlertHolds? = nil
 }
 
 /// How a steer moves Settings: at once where the failure's alert stands over a page of Settings' own stack (or over
