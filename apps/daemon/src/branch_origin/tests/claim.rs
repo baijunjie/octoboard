@@ -8,7 +8,7 @@ use crate::branch_origin::claim::{claim_records, first_refusals, BranchClaim, Un
 use crate::branch_origin::session_branches::tips_of;
 use crate::protocol::{Session, SessionStatus};
 use crate::session_git_hooks::fixture::rev;
-use crate::test_support::{branch_made_by, init_reftable, repo_with};
+use crate::test_support::{branch_made_by, fixture_git, init_reftable, repo_with};
 
 fn names(names: &[&str]) -> Vec<String> {
     names.iter().map(|n| n.to_string()).collect()
@@ -182,18 +182,20 @@ fn the_first_branch_that_cannot_be_claimed_is_the_one_named() {
 
 #[test]
 fn a_claim_makes_the_caller_responsible_with_a_record_shaped_like_attributions() {
+    const TOPIC_BIRTH_TIME: i64 = 1_700_000_001;
     let fixture = Fixture::new();
-    git(&fixture.repo, &["branch", "topic"]);
+    let created = fixture_git(&fixture.repo)
+        .env("GIT_COMMITTER_DATE", format!("@{TOPIC_BIRTH_TIME} +0000"))
+        .args(["branch", "topic"])
+        .output()
+        .expect("git runs");
+    assert!(
+        created.status.success(),
+        "git branch topic: {}",
+        String::from_utf8_lossy(&created.stderr)
+    );
     git(&fixture.repo, &["branch", "plain"]);
     let tip = rev(&fixture.repo, "topic");
-    let born: i64 = String::from_utf8(git(
-        &fixture.repo,
-        &["reflog", "show", "--format=%ct", "refs/heads/topic"],
-    ))
-    .unwrap()
-    .trim()
-    .parse()
-    .unwrap();
     let mut claim = claim_of(&fixture, &["topic", "plain"]);
     claim
         .targets
@@ -208,7 +210,7 @@ fn a_claim_makes_the_caller_responsible_with_a_record_shaped_like_attributions()
     assert_eq!(topic.responsible_session, "b");
     assert_eq!(topic.responsible_title, "Session b");
     assert_eq!(topic.birth_commit, tip);
-    assert_eq!(topic.birth_time, born);
+    assert_eq!(topic.birth_time, TOPIC_BIRTH_TIME);
     assert!(topic.responsible_since >= before && topic.responsible_since <= now_millis());
     assert_eq!(topic.target_branch.as_deref(), Some("main"));
     assert_eq!(row(&fixture, "plain").target_branch, None);
