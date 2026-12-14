@@ -51,7 +51,8 @@ pub enum DaemonUpdatePhase {
     Installed,
 }
 
-/// A release newer than the daemon that the last check found.
+/// A release newer than the daemon that the last check found, or that the look at the start of a
+/// download found newer still.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DaemonUpdateAvailable {
@@ -164,7 +165,8 @@ pub struct DaemonUpdateManual {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DaemonUpdateStatus {
     pub phase: DaemonUpdatePhase,
-    /// The newer release the last check found and none has replaced yet; null otherwise.
+    /// The newer release the last check found, or a newer one the look at the start of a download
+    /// found, and none has replaced yet; null otherwise.
     pub available: Option<DaemonUpdateAvailable>,
     /// How far the archive has come while `phase` is `downloading`; null otherwise.
     pub progress: Option<DaemonUpdateProgress>,

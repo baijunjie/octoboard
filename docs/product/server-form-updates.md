@@ -126,12 +126,22 @@ Settings' Updates section holds the version, the update's controls, the automati
 
 ## Downloading and replacing the executable
 
-**Download and install**, on the rail, in the notice or in Settings, starts the download of the update the last check found, in the
+**Download and install**, on the rail, in the notice or in Settings, starts the download of the update offered, in the
 daemon; the download goes on whether or not the page stays open, and every browser shows its progress, a bar with the
 percentage when the archive's size is known. The page where it was pressed shows the download under way from the
 press, with an indeterminate bar until the daemon reports its progress, and a second press there does nothing; a
-refusal (see below) ends it. `octoboardd update` does the same in its own process.
+refusal (see below) ends it. `octoboardd update` does the same in its own process, checking and installing in one go.
 
+- **The release installed**: the update offered is what the last check found, which may be hours old, so as the
+  download starts the daemon reads the manifest of the channel that update was found on once more. When it names a
+  release newer than the one offered, that release takes the offered one's place: the daemon's status offers it from
+  then on, its version and holder floor included, so every browser names that version while it downloads; it is the
+  release downloaded, checked, installed and recorded as installed, and the one whose version and holder floor the
+  restart is judged by (see "Restarting into the update" below). Any other answer — the same release, an older one, no
+  manifest, a network failure, a manifest that does not read — installs the release offered, and that look reports no
+  failure of its own. Unlike the desktop application's look (see "Downloading and installing" in
+  `docs/product/in-app-updates.md`), this one never withdraws the update: finding nothing newer than the release
+  offered, or than the running daemon, never stops the installation.
 - **What is replaced** is the executable at the path a planned restart starts the next daemon from (see "Who starts the
   next daemon" in `docs/product/planned-restart-and-planned-stop.md`), its links followed to the file itself.
 - **Not writable**: when the user the daemon runs as may not write to that file's directory, nothing is downloaded; the

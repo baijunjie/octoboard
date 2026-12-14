@@ -56,6 +56,12 @@ fn sha256_of(bytes: &[u8]) -> String {
 
 /// A manifest for the platform this build runs on, naming the fixture archive.
 fn manifest_text(version: &str, floor: &str, sha256: &str) -> String {
+    manifest_text_at(version, floor, sha256, ARCHIVE_URL)
+}
+
+/// [`manifest_text`], naming the archive at `url`: where a test tells which release was downloaded
+/// by the address that was asked for.
+fn manifest_text_at(version: &str, floor: &str, sha256: &str, url: &str) -> String {
     serde_json::json!({
         "version": version,
         // Real manifests carry the release notes, which the check ignores.
@@ -64,7 +70,7 @@ fn manifest_text(version: &str, floor: &str, sha256: &str) -> String {
         "holder_floor": floor,
         "platforms": {
             platform_key(): {
-                "url": ARCHIVE_URL,
+                "url": url,
                 "signature": SIGNATURE.trim(),
                 "sha256": sha256,
             },
@@ -2047,6 +2053,187 @@ mod requests {
         assert_ne!(status.phase, DaemonUpdatePhase::Installed);
     }
 
+    /// Where the archive of the release the daemon's last check found is served, apart from where
+    /// [`ARCHIVE_URL`] is: which archive was downloaded is told by the address asked for.
+    const OFFERED_URL: &str = "https://downloads.example/offered/octoboardd_linux_x86_64.tar.gz";
+
+    /// A host that serves the release at `offered_version` (its archive at [`OFFERED_URL`]) and an
+    /// enabled daemon whose check has found it. The fixture archive holds the daemon of
+    /// [`VERSION`] only, so a release that is to install is that version.
+    async fn offered_release(
+        label: &str,
+        offered_version: &str,
+    ) -> (Arc<AppState>, Installation, Arc<Host>, ScratchDir) {
+        let host = Host::serving(&manifest_text_at(
+            offered_version,
+            "50.0.0",
+            &sha256_of(ARCHIVE),
+            OFFERED_URL,
+        ));
+        host.answer(OFFERED_URL, Answer::Body(ARCHIVE.to_vec()));
+        let (state, installation, dir) = enabled(label, host.clone());
+        super::super::check_requested(&state).await.unwrap();
+        until(&state, |updates| {
+            updates.status().unwrap().available.is_some()
+        })
+        .await;
+        let available = state.daemon_update.status().unwrap().available.unwrap();
+        assert_eq!(available.version, offered_version);
+        assert_eq!(available.holder_floor.as_deref(), Some("50.0.0"));
+        (state, installation, host, dir)
+    }
+
+    fn manifest_reads(host: &Host) -> usize {
+        let url = manifest_url(DaemonUpdateChannel::Stable);
+        host.asked().iter().filter(|asked| **asked == url).count()
+    }
+
+    /// The release at `fetched` is installed with `floor`, its archive alone was fetched (not the
+    /// one at `not_fetched`), the manifest was read twice (the check, then the look), and the
+    /// installation reports no failure.
+    fn assert_installed_from(
+        state: &AppState,
+        installation: &Installation,
+        host: &Host,
+        floor: &str,
+        (fetched, not_fetched): (&str, &str),
+    ) {
+        let status = state.daemon_update.status().unwrap();
+        let installed = status.installed.unwrap();
+        assert_eq!(installed.version.as_deref(), Some(VERSION));
+        assert_eq!(installed.holder_floor.as_deref(), Some(floor));
+        assert_eq!(status.available, None);
+        let record = installation.files.read_installed().unwrap();
+        assert_eq!(record.version, VERSION);
+        assert_eq!(record.holder_floor.as_deref(), Some(floor));
+        let install = status.install.unwrap();
+        assert_eq!(install.state, DaemonUpdateInstallState::Succeeded);
+        assert_eq!(install.error, None);
+        assert_eq!(std::fs::read(&installation.exe).unwrap(), NEW_DAEMON);
+        let asked = host.asked();
+        assert!(asked.iter().any(|url| url == fetched), "{asked:?}");
+        assert!(!asked.iter().any(|url| url == not_fetched), "{asked:?}");
+        assert_eq!(manifest_reads(host), 2, "the check, then the look");
+    }
+
+    /// The offered release is installed, and the look before it reported nothing.
+    fn assert_offered_release_installed(
+        state: &AppState,
+        installation: &Installation,
+        host: &Host,
+    ) {
+        assert_installed_from(
+            state,
+            installation,
+            host,
+            "50.0.0",
+            (OFFERED_URL, ARCHIVE_URL),
+        );
+    }
+
+    /// A release published between two checks is the one an update installs, not the one the last
+    /// check found: the user is not given the older release and offered the newer right after.
+    #[tokio::test]
+    async fn an_update_installs_a_release_published_since_the_last_check() {
+        let (state, installation, host, _dir) =
+            offered_release("update-newer-published", "9.9.8").await;
+        host.answer(
+            &manifest_url(DaemonUpdateChannel::Stable),
+            Answer::Body(manifest_text(VERSION, "99.0.0", &sha256_of(ARCHIVE)).into()),
+        );
+        let mut events = state.subscribe();
+        super::super::update_requested(&state).await.unwrap();
+        until(&state, |updates| {
+            phase(updates) == DaemonUpdatePhase::Installed
+        })
+        .await;
+
+        assert_installed_from(
+            &state,
+            &installation,
+            &host,
+            "99.0.0",
+            (ARCHIVE_URL, OFFERED_URL),
+        );
+
+        // The newer release was offered, and announced, while it downloaded.
+        let announced: Vec<_> = std::iter::from_fn(|| events.try_recv().ok())
+            .filter_map(|event| match event {
+                crate::protocol::Event::DaemonUpdateStatusUpdated { status } => Some(status),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            announced.iter().any(|status| {
+                status.phase == DaemonUpdatePhase::Downloading
+                    && status.available.as_ref().is_some_and(|available| {
+                        available.version == VERSION
+                            && available.holder_floor.as_deref() == Some("99.0.0")
+                            && available.channel == DaemonUpdateChannel::Stable
+                    })
+            }),
+            "announced: {announced:?}"
+        );
+    }
+
+    /// Where the manifest still names the release that was offered, that one is installed.
+    #[tokio::test]
+    async fn an_update_installs_the_offered_release_when_the_manifest_still_names_it() {
+        let (state, installation, host, _dir) =
+            offered_release("update-same-published", VERSION).await;
+        super::super::update_requested(&state).await.unwrap();
+        until(&state, |updates| {
+            phase(updates) == DaemonUpdatePhase::Installed
+        })
+        .await;
+        assert_offered_release_installed(&state, &installation, &host);
+    }
+
+    /// A manifest naming an older release (which a published manifest never does) never takes the
+    /// offered release's place.
+    #[tokio::test]
+    async fn an_update_installs_the_offered_release_when_the_manifest_names_an_older_one() {
+        let (state, installation, host, _dir) =
+            offered_release("update-older-published", VERSION).await;
+        host.answer(
+            &manifest_url(DaemonUpdateChannel::Stable),
+            Answer::Body(manifest_text("9.9.7", "10.0.0", &sha256_of(ARCHIVE)).into()),
+        );
+        super::super::update_requested(&state).await.unwrap();
+        until(&state, |updates| {
+            phase(updates) == DaemonUpdatePhase::Installed
+        })
+        .await;
+        assert_offered_release_installed(&state, &installation, &host);
+    }
+
+    /// A look that fails, however it does, installs the offered release and reports nothing of it.
+    #[tokio::test]
+    async fn an_update_installs_the_offered_release_when_the_look_before_it_fails() {
+        let failures = [
+            ("not-found", Answer::Error(FetchError::Status(404))),
+            (
+                "offline",
+                Answer::Error(FetchError::Failed("offline".into())),
+            ),
+            (
+                "unreadable",
+                Answer::Body(b"this is not a manifest".to_vec()),
+            ),
+        ];
+        for (name, failure) in failures {
+            let (state, installation, host, _dir) =
+                offered_release(&format!("update-look-fails-{name}"), VERSION).await;
+            host.answer(&manifest_url(DaemonUpdateChannel::Stable), failure);
+            super::super::update_requested(&state).await.unwrap();
+            until(&state, |updates| {
+                phase(updates) == DaemonUpdatePhase::Installed
+            })
+            .await;
+            assert_offered_release_installed(&state, &installation, &host);
+        }
+    }
+
     /// Where the update is not enabled the restart check learns of nothing and does not fail.
     #[tokio::test]
     async fn the_restart_check_learns_of_nothing_where_updating_is_not_enabled() {
@@ -2140,7 +2327,9 @@ mod requests {
         let installed = state.daemon_update.status().unwrap().installed.unwrap();
         assert_eq!((installed.version, installed.holder_floor), (None, None));
         assert_eq!(std::fs::read(&installation.exe).unwrap(), OLD_DAEMON);
-        assert_eq!(host.asked().len(), 1, "only the manifest was fetched");
+        // The check and the look before the installation: the manifest twice, and nothing else.
+        let manifest = manifest_url(DaemonUpdateChannel::Stable);
+        assert_eq!(host.asked(), [manifest.clone(), manifest]);
         assert!(installation.files.read_installed().is_none());
         drop(dir);
     }

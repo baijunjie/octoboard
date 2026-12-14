@@ -306,7 +306,9 @@ it("keeps the focused check button after finding an update and lets it find a ne
   let settle: (found: AvailableUpdate) => void = () => {};
   const checkForUpdate = vi.fn<UpdaterCapability["check"]>()
     .mockResolvedValueOnce(FOUND)
-    .mockImplementationOnce(() => new Promise((resolve) => (settle = resolve)));
+    .mockImplementationOnce(() => new Promise((resolve) => (settle = resolve)))
+    // The look right before the download finds the same release.
+    .mockResolvedValueOnce({ version: "0.3.0" });
   const installUpdate = vi.fn(async () => {});
   const { container } = mount({ kind: "tauri", host: MAC_HOST, updater: updaterOf(checkForUpdate, installUpdate) });
   await act(async () => {});
@@ -349,6 +351,8 @@ it("speaks an install that finishes while Settings is open, though the notice st
   await act(async () => {});
   await act(async () => store().check("automatic"));
   act(() => void store().install());
+  // Let the look right before the download end, so what it sets is not taken for a change made while Settings is open.
+  await act(async () => {});
   open();
   expect(await spoken(container)).toBe("");
   await act(async () => finish());

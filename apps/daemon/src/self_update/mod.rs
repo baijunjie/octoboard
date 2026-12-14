@@ -108,8 +108,8 @@ pub struct DaemonUpdates {
 
 struct Inner {
     status: DaemonUpdateStatus,
-    /// The release the last check found, with the address and the signature the status leaves
-    /// out.
+    /// The release the last check found, or the newer one the look at the start of an installation
+    /// found in its place, with the address and the signature the status leaves out.
     release: Option<Release>,
     working: Option<Work>,
     /// When a check or download last ended, for [`CHECK_FLOOR`].
@@ -399,6 +399,23 @@ impl DaemonUpdates {
         }
         inner.status.manual = Some(manual);
         self.announce(state, &inner);
+    }
+
+    /// Offers `release` in place of the release an installation taken under `claim` began with,
+    /// which the look at its start found newer, and announces it: what is downloaded, and then
+    /// installed, is that one.
+    pub(crate) fn record_newer_release(&self, claim: &Claim, release: &Release) {
+        let mut inner = self.lock();
+        if inner.status.phase != DaemonUpdatePhase::Downloading {
+            return;
+        }
+        inner.status.available = Some(DaemonUpdateAvailable {
+            version: release.version.clone(),
+            holder_floor: release.holder_floor.clone(),
+            channel: release.channel,
+        });
+        inner.release = Some(release.clone());
+        self.announce(&claim.state, &inner);
     }
 
     /// Records the end of an installation taken under `claim`: the executable replaced (or found

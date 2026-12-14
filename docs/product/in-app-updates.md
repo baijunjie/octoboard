@@ -116,6 +116,8 @@ Once a release is published, the website is published again, so that its downloa
   automatically" in `docs/product/update-settings.md`): the first time **30 seconds** after Octoboard starts, so it
   never competes with the window opening, and then every **6 hours** for as long as it runs, whichever screen the window
   shows; and at once when the switch is turned on. With the switch off no check is made but on request.
+- **Before a download**: **Download and install** looks once more on the update's channel first (see "Downloading and
+  installing" below).
 - **On request**: **Check for updates** in Settings' Updates section, or the menu bar icon's update entry while it
   offers to check (see "The menu bar update entry" below).
 
@@ -235,8 +237,32 @@ it was announced is never announced.
 
 ## Downloading and installing
 
-**Download and install**, on the rail, in the notice or in Settings, downloads the update the last check found and
-installs it, then starts the restart flow in "Restarting to apply an update" below. The download is checked against the release's signature before anything is installed; one that does not verify is not
+**Download and install**, on the rail, in the notice or in Settings, first looks once more on the channel the offered
+update was found on, since a newer release may have been published after the last check. The download shows as
+started from the press — the notice, the rail, the menu bar icon's update entry and Settings show it downloading, its
+size not yet known — while that look runs, and what the look finds decides what follows:
+
+- **A newer version** than the one running: that version is downloaded and installed, then the restart flow in
+  "Restarting to apply an update" below starts. A release published since the last check takes the place of the one
+  offered: the notice, the rail, the menu bar icon's update entry and Settings name it from then on, its holder floor is
+  the one the restart checks against, and, should its install fail, it is the one left on offer, its notice shown again
+  even where the earlier version's was hidden with **Later**.
+- **Nothing newer any more**: nothing is downloaded or installed; the update and its notice are withdrawn, with the
+  alert for an update no longer available (see "When something fails" below).
+- **The look fails** (the update server cannot be reached, say): the update offered is downloaded and installed all the
+  same; the failed look opens no alert of its own.
+- **The application is busy** and refuses the look: the press ends with nothing installed, saying nothing,
+  and the update stays offered for another press.
+- **The application reports the update already installed**: nothing is downloaded; the offered update counts as
+  installed and the restart flow starts, as for any installation.
+
+The look always goes to the channel the offered update came from, even where the channel has been switched since (in
+another window, or during the press). It counts as a check only when it finds nothing newer on the channel now chosen:
+it is then recorded as an up-to-date check, the time the Version row shows for the last check (see "The Version row"
+in `docs/product/update-settings.md`). When it finds nothing newer on a channel no longer chosen, while the automatic
+checks are on, a check of the chosen channel follows at once.
+
+The download is checked against the release's signature before anything is installed; one that does not verify is not
 installed and the install fails. A download may take up to **30 minutes** before it fails. On macOS the new version
 replaces the application in place while Octoboard keeps running. On Windows the downloaded installer is kept and runs
 when Octoboard quits: the installer cannot replace the running application, and starting it ends Octoboard at once.
@@ -315,9 +341,10 @@ behind **Error details**:
 - **Download and install** that fails: titled "Could not install the update"; the update could not be downloaded and
   installed; check the internet connection and the free disk space of the computer Octoboard is installed on, then try
   again. The update stays offered, so it can be tried again.
-- **Download and install** when the application no longer holds the update the window offers: titled "Could not
-  install the update"; the update is no longer available to install; check for updates to look for it again. The offer
-  and its notice are withdrawn, and the alert has no Error details.
+- **Download and install** when the application no longer holds the update the window offers, or when the look before
+  the download finds the channel offering nothing newer any more (see "Downloading and installing" above): titled
+  "Could not install the update"; the update is no longer available to install; check for updates to look for it
+  again. The offer and its notice are withdrawn, and the alert has no Error details.
 
 None of these asks for a report or offers **Report issue**.
 

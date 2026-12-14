@@ -3295,7 +3295,7 @@
         "holder_floor",
         "channel"
       ],
-      "description": "A release newer than the daemon that the last check found."
+      "description": "A release newer than the daemon that the last check found, or that the look at the start of a\ndownload found newer still."
     },
     "DaemonUpdateChannel": {
       "oneOf": [
@@ -3529,7 +3529,7 @@
               "type": "null"
             }
           ],
-          "description": "The newer release the last check found and none has replaced yet; null otherwise."
+          "description": "The newer release the last check found, or a newer one the look at the start of a download\nfound, and none has replaced yet; null otherwise."
         },
         "progress": {
           "anyOf": [

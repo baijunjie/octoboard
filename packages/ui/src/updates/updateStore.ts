@@ -81,7 +81,9 @@ export interface UpdateStore {
    * failure; an `automatic` one only records it. A check that settles after the channel was changed says nothing about
    * the new one, so its result is dropped and the new channel is checked in its place. */
   check(trigger: "manual" | "automatic"): Promise<void>;
-  /** Downloads and installs the update the last check found, then requests a restart through the exit flow. Does nothing
+  /** Looks once more on the update's channel, so a release published since the last check is the one installed, then
+   * downloads and installs what that look found (the update offered, when the look fails), or withdraws the update
+   * when the channel no longer offers one; once installed, requests a restart through the exit flow. Does nothing
    * without one, while anything else is under way or once an update is installed, so nothing is ever installed twice. */
   install(): Promise<void>;
   /** Chooses the channel to look on, withdrawing an update another channel offered, and, where the automatic checks are on, looks again at once on it. For the daemon's update it is the setting the daemon
@@ -212,6 +214,19 @@ export function createUpdateStore({
     }
   }
 
+  /** The state that offers `found`, found on `channel`. Another version than the one dismissed is news again. */
+  const offering = (found: AvailableUpdate, channel: UpdateChannel): Partial<UpdateState> => ({
+    update: found,
+    updateChannel: channel,
+    noticeDismissed: state.update?.version === found.version && state.noticeDismissed,
+  });
+
+  /** Ends a press whose update the shell no longer holds, which is then not offered either. */
+  function withdrawAsGone(): void {
+    set({ phase: "idle", update: undefined, updateChannel: undefined, progress: undefined });
+    reportFailure({ action: "install", reason: "gone", detail: "" });
+  }
+
   async function check(trigger: "manual" | "automatic"): Promise<void> {
     const channel = getChannel(state.currentVersion);
     withdrawOtherChannel(channel);
@@ -224,14 +239,7 @@ export function createUpdateStore({
         return check(trigger);
       }
       if (found) {
-        // Another version than the one dismissed is news again.
-        set({
-          phase: "idle",
-          update: found,
-          updateChannel: channel,
-          noticeDismissed: state.update?.version === found.version && state.noticeDismissed,
-          lastCheck: { outcome: "available", at: now() },
-        });
+        set({ phase: "idle", ...offering(found, channel), lastCheck: { outcome: "available", at: now() } });
       } else {
         set({ phase: "idle", update: undefined, updateChannel: undefined, lastCheck: { outcome: "upToDate", at: now() } });
       }
@@ -255,10 +263,49 @@ export function createUpdateStore({
     }
   }
 
+  /** Looks on `channel` once more right before a download, since the update offered may have been found hours earlier
+   * and a newer release published since: the shell installs what its last check found. Answers the update to install,
+   * which is the one found now when the look went through, or `null` once it has settled the press itself. */
+  async function recheckBeforeInstall(offered: AvailableUpdate, channel: UpdateChannel): Promise<AvailableUpdate | null> {
+    let found: AvailableUpdate | undefined;
+    try {
+      found = await updater.check(channel);
+    } catch (error) {
+      const kind = error instanceof UpdaterError ? error.kind : "failed";
+      if (kind === "installed") {
+        set(installed(offered));
+        await base.restart();
+        return null;
+      }
+      if (kind === "busy") {
+        set({ phase: "idle", progress: undefined });
+        return null;
+      }
+      // A failed look leaves the shell holding what it found before, which is still worth trying to install.
+      return offered;
+    }
+    // The look is no check of the channel now chosen when that is another one (the offer came from a channel left in
+    // another window, or the choice changed meanwhile), so it records no check; and it records none while a download
+    // goes ahead, which hides the last check, so Settings does not take its end for news.
+    const onChosenChannel = channel === getChannel(state.currentVersion);
+    if (!found) {
+      // The channel no longer offers anything newer, and the shell has let go of what it found.
+      if (onChosenChannel) set({ lastCheck: { outcome: "upToDate", at: now() } });
+      withdrawAsGone();
+      // The channel chosen during the press has not been looked at yet.
+      if (!onChosenChannel && state.autoCheck) void check("automatic");
+      return null;
+    }
+    set(offering(found, channel));
+    return found;
+  }
+
   async function install(): Promise<void> {
-    const update = state.update;
-    if (state.phase !== "idle" || !update) return;
+    const offered = state.update;
+    if (state.phase !== "idle" || !offered) return;
     set({ phase: "downloading", progress: { downloaded: 0 } });
+    const update = await recheckBeforeInstall(offered, state.updateChannel ?? getChannel(state.currentVersion));
+    if (!update) return;
     try {
       await updater.install((progress) => {
         if (state.phase === "downloading") set({ progress });
@@ -275,9 +322,7 @@ export function createUpdateStore({
         // The shell is busy with something of its own; the update stays offered for another press.
         set({ phase: "idle", progress: undefined });
       } else if (kind === "nothing_to_install") {
-        // The shell no longer holds the update this window offers, so it is not offered either.
-        set({ phase: "idle", update: undefined, updateChannel: undefined, progress: undefined });
-        reportFailure({ action: "install", reason: "gone", detail: "" });
+        withdrawAsGone();
       } else {
         // The update stays offered, so a failed install can be tried again.
         set({ phase: "idle", progress: undefined });

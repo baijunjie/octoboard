@@ -1941,7 +1941,8 @@ pub enum RequestBody {
     /// does not update itself (`snapshot.daemon_update` is null). The user's own check; the
     /// automatic ones follow `Settings.daemon_update_check`. See "Daemon updates" in `PROTOCOL.md`.
     CheckDaemonUpdate,
-    /// Downloads the daemon update the last check found, checks it and replaces the daemon's
+    /// Downloads the daemon update the last check found, or a newer one its channel names by the
+    /// time the download starts, checks it and replaces the daemon's
     /// executable with it, in the background; the daemon keeps running the build it started as
     /// until `restart_daemon`. Answered with `daemon_update_started` once it has started; its
     /// progress and outcome follow as `daemon_update_status_updated` (`progress`, `install`,

@@ -129,8 +129,9 @@ fn spawn_check(check: impl FnOnce() + Send + 'static) {
     }
 }
 
-/// `update_daemon`: starts the download and replacement of the release the last check found, and
-/// returns once it has started, with the `install.started_at` the status gives it.
+/// `update_daemon`: starts the download and replacement of the release the last check found, or of
+/// a newer one its channel names by the time the download starts (`newest`), and returns once it
+/// has started, with the `install.started_at` the status gives it.
 pub(crate) async fn update_requested(state: &Arc<AppState>) -> Result<i64> {
     let setup = setup_of(state)?;
     state.refuse_while_shutting_down()?;
@@ -283,6 +284,7 @@ fn run_install(
     release: &super::manifest::Release,
     lock: std::fs::File,
 ) {
+    let release = &newest(state, setup, &claim, release);
     let stopping = || state.stop_asked();
     let sources = Sources {
         fetcher: &*setup.fetcher,
@@ -314,6 +316,31 @@ fn run_install(
         .daemon_update
         .record_installed(&claim, release, outcome.map(|done| done.replaced));
     drop(lock);
+}
+
+/// The release an installation under `claim` installs in place of `offered`: the one the manifest
+/// of its channel names now, where that is newer, as `offered` was found by the last check, up to
+/// a scheduled period earlier, and a release may have been published since. Any other answer
+/// installs `offered`: the manifest never moves back, and the download finds out for itself
+/// whether the host can be reached. Blocking.
+fn newest(
+    state: &AppState,
+    setup: &Setup,
+    claim: &Claim,
+    offered: &super::manifest::Release,
+) -> super::manifest::Release {
+    match check(&*setup.fetcher, offered.channel, RUNNING) {
+        Ok(Checked::Available(found)) if found.is_newer_than(&offered.version) => {
+            tracing::info!(
+                offered = %offered.version,
+                version = %found.version,
+                "a newer release was published since the last check"
+            );
+            state.daemon_update.record_newer_release(claim, &found);
+            found
+        }
+        _ => offered.clone(),
+    }
 }
 
 /// Learns at once of what `octoboardd update` did to this daemon's executable meanwhile, rather

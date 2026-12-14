@@ -1747,7 +1747,8 @@ export type ConversationLocation = {
 export type CreditPeriodName = "plan";
 
 /**
- * A release newer than the daemon that the last check found.
+ * A release newer than the daemon that the last check found, or that the look at the start of a
+ * download found newer still.
  */
 export type DaemonUpdateAvailable = {
   version: string,
@@ -1885,7 +1886,8 @@ export type DaemonUpdateProgress = {
 export type DaemonUpdateStatus = {
   phase: Received<DaemonUpdatePhase>,
   /**
-   * The newer release the last check found and none has replaced yet; null otherwise.
+   * The newer release the last check found, or a newer one the look at the start of a download
+   * found, and none has replaced yet; null otherwise.
    */
   available: DaemonUpdateAvailable | null,
   /**

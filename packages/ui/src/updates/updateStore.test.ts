@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UpdaterError, type AvailableUpdate, type UpdateChannel, type UpdaterCapability, type UpdateProgress } from "../platform";
 import { effectiveUpdateChannel } from "./updateChannel";
 import { CHECK_INTERVAL_MS, createUpdateStore, createUpdateStoreBase, FIRST_CHECK_DELAY_MS, type UpdateFailure, type UpdateState } from "./updateStore";
-import { fakeTimers } from "../test/clock";
+import { afterQueuedWork, fakeTimers } from "../test/clock";
 
 const FOUND: AvailableUpdate = { version: "0.2.0" };
 
@@ -30,8 +30,23 @@ function setup(initial: UpdateChannel = "beta") {
   const failures: UpdateFailure[] = [];
   let channel = initial;
   let autoCheck = true;
-  const store = createUpdateStore({ updater: fake.updater, getChannel: () => channel, setChannel: (next) => void (channel = next), getAutoCheck: () => autoCheck, setAutoCheck: (value) => void (autoCheck = value), reportFailure: (failure) => failures.push(failure), now: () => 1000 });
-  return { ...fake, failures, store, switchTo: (next: UpdateChannel) => (channel = next) };
+  let time = 1000;
+  const store = createUpdateStore({ updater: fake.updater, getChannel: () => channel, setChannel: (next) => void (channel = next), getAutoCheck: () => autoCheck, setAutoCheck: (value) => void (autoCheck = value), reportFailure: (failure) => failures.push(failure), now: () => time });
+  return { ...fake, failures, store, switchTo: (next: UpdateChannel) => (channel = next), setTime: (next: number) => (time = next) };
+}
+
+/**
+ * Presses install, then settles the look that press starts, the last check recorded (by default with the update on offer, so
+ * the update installed is the one offered; `"nothing"` answers that the channel offers nothing newer) and lets what
+ * follows run up to the install's own call or its end. The press is handed back in an object, since a bare promise
+ * would be awaited along with it, and settles once the install does.
+ */
+async function pressInstall(context: ReturnType<typeof setup>, recheck: "offered" | "nothing" | AvailableUpdate | Error = "offered"): Promise<{ pressed: Promise<void> }> {
+  const offered = context.store.getState().update;
+  const pressed = context.store.install();
+  context.checks[context.checks.length - 1].settle(recheck === "offered" ? offered : recheck === "nothing" ? undefined : recheck);
+  await afterQueuedWork();
+  return { pressed };
 }
 
 const flush = () => Promise.resolve().then(() => Promise.resolve());
@@ -73,6 +88,21 @@ describe("the channel with the automatic checks off and an update on the other",
   });
 
   it("keeps an update being downloaded", async () => {
+    const context = setup("stable");
+    const { store, checks, installs } = context;
+    const found = store.check("manual");
+    checks[0].settle(FOUND);
+    await found;
+    store.setAutoCheck(false);
+    const { pressed } = await pressInstall(context);
+    store.setChannel("beta");
+    expect(store.getState()).toMatchObject({ phase: "downloading", update: { version: "0.2.0" } });
+    expect(installs).toHaveLength(1);
+    installs[0].settle();
+    await pressed;
+  });
+
+  it("keeps an update whose last look before downloading is still under way", async () => {
     const { store, checks, installs } = setup("stable");
     const found = store.check("manual");
     checks[0].settle(FOUND);
@@ -80,8 +110,14 @@ describe("the channel with the automatic checks off and an update on the other",
     store.setAutoCheck(false);
     void store.install();
     store.setChannel("beta");
-    expect(store.getState()).toMatchObject({ phase: "downloading", update: { version: "0.2.0" } });
+    expect(store.getState()).toMatchObject({ phase: "downloading", update: { version: "0.2.0" }, updateChannel: "stable" });
+    expect(checks).toHaveLength(2);
+    expect(installs).toHaveLength(0);
+    checks[1].settle(FOUND);
+    await afterQueuedWork();
     expect(installs).toHaveLength(1);
+    installs[0].settle();
+    await afterQueuedWork();
   });
 });
 
@@ -217,17 +253,18 @@ describe("an update offered from another channel", () => {
   });
 
   it("stays offered while it is being downloaded, and remembers the channel it came from", async () => {
-    const { store, checks, installs, switchTo } = setup("beta");
+    const context = setup("beta");
+    const { store, checks, installs, switchTo } = context;
     const done = store.check("automatic");
     checks[0].settle(FOUND);
     await done;
     expect(store.getState().updateChannel).toBe("beta");
-    void store.install();
+    const { pressed } = await pressInstall(context);
     switchTo("stable");
     await store.check("automatic");
-    expect(store.getState()).toMatchObject({ phase: "downloading", update: FOUND });
+    expect(store.getState()).toMatchObject({ phase: "downloading", update: FOUND, updateChannel: "beta" });
     installs[0].settle();
-    await flush();
+    await pressed;
   });
 });
 
@@ -286,8 +323,9 @@ describe("installing", () => {
   });
 
   it("shows the download's progress, then waits for a restart", async () => {
-    const { store, installs } = await found();
-    const done = store.install();
+    const context = await found();
+    const { store, installs } = context;
+    const { pressed: done } = await pressInstall(context);
     expect(store.getState()).toMatchObject({ phase: "downloading", progress: { downloaded: 0 } });
     installs[0].progress({ downloaded: 50, total: 100 });
     expect(store.getState().progress).toEqual({ downloaded: 50, total: 100 });
@@ -297,28 +335,47 @@ describe("installing", () => {
   });
 
   it("neither installs twice nor checks while downloading", async () => {
+    const context = await found();
+    const { store, installs, checks } = context;
+    const { pressed } = await pressInstall(context);
+    await store.install();
+    await store.check("manual");
+    expect(installs).toHaveLength(1);
+    expect(checks).toHaveLength(2);
+    installs[0].settle();
+    await pressed;
+  });
+
+  it("neither installs twice nor checks while it looks again before downloading", async () => {
     const { store, installs, checks } = await found();
     void store.install();
     await store.install();
     await store.check("manual");
+    expect(checks).toHaveLength(2);
+    expect(installs).toHaveLength(0);
+    checks[1].settle(FOUND);
+    await afterQueuedWork();
     expect(installs).toHaveLength(1);
-    expect(checks).toHaveLength(1);
+    installs[0].settle();
+    await afterQueuedWork();
   });
 
   it("offers nothing more once an update is installed", async () => {
-    const { store, installs, checks } = await found();
-    const done = store.install();
+    const context = await found();
+    const { store, installs, checks } = context;
+    const { pressed: done } = await pressInstall(context);
     installs[0].settle();
     await done;
     await store.check("manual");
     await store.install();
-    expect(checks).toHaveLength(1);
+    expect(checks).toHaveLength(2);
     expect(installs).toHaveLength(1);
   });
 
   it("keeps the update on offer after a failed install, and reports it", async () => {
-    const { store, installs, failures } = await found();
-    const done = store.install();
+    const context = await found();
+    const { store, installs, failures } = context;
+    const { pressed: done } = await pressInstall(context);
     installs[0].settle(new UpdaterError("failed", "disk full"));
     await done;
     expect(store.getState()).toMatchObject({ phase: "idle", update: FOUND, progress: undefined });
@@ -326,8 +383,9 @@ describe("installing", () => {
   });
 
   it("takes an install the shell says is already done as waiting for a restart", async () => {
-    const { store, installs, failures } = await found();
-    const done = store.install();
+    const context = await found();
+    const { store, installs, failures } = context;
+    const { pressed: done } = await pressInstall(context);
     installs[0].settle(new UpdaterError("installed"));
     await done;
     expect(store.getState()).toMatchObject({ phase: "installed", installedVersion: "0.2.0" });
@@ -335,15 +393,226 @@ describe("installing", () => {
   });
 });
 
+describe("looking again before installing", () => {
+  const OFFERED: AvailableUpdate = { version: "0.2.0", holderFloor: "0.1.0" };
+  const NEWER: AvailableUpdate = { version: "0.2.1", holderFloor: "0.2.0" };
+
+  async function offered(initial: UpdateChannel = "beta") {
+    const context = setup(initial);
+    const done = context.store.check("automatic");
+    context.checks[0].settle(OFFERED);
+    await done;
+    context.setTime(5000);
+    return context;
+  }
+
+  it("goes into downloading at once and looks on the channel the update was found on, before anything is installed", async () => {
+    const { store, checks, installs } = await offered("beta");
+    void store.install();
+    expect(store.getState()).toMatchObject({ phase: "downloading", progress: { downloaded: 0 }, update: OFFERED });
+    expect(checks).toHaveLength(2);
+    expect(checks[1].channel).toBe("beta");
+    expect(installs).toHaveLength(0);
+    checks[1].settle(OFFERED);
+    await afterQueuedWork();
+    expect(installs).toHaveLength(1);
+    installs[0].settle();
+    await afterQueuedWork();
+  });
+
+  it("looks on the channel the update was found on, not the one chosen since", async () => {
+    const context = await offered("beta");
+    context.switchTo("stable");
+    const { pressed } = await pressInstall(context);
+    expect(context.checks[1].channel).toBe("beta");
+    context.installs[0].settle();
+    await pressed;
+  });
+
+  it("installs the release published since the last check, and records that one", async () => {
+    const context = await offered();
+    const { store, installs } = context;
+    const handler = vi.fn(async () => {});
+    store.onRestartRequested(handler);
+    const { pressed } = await pressInstall(context, NEWER);
+    expect(store.getState()).toMatchObject({ phase: "downloading", update: NEWER, updateChannel: "beta" });
+    expect(installs).toHaveLength(1);
+    installs[0].settle();
+    await pressed;
+    expect(store.getState()).toMatchObject({ phase: "installed", installedVersion: "0.2.1", installedHolderFloor: "0.2.0", update: undefined, updateChannel: undefined, progress: undefined });
+    expect(handler).toHaveBeenCalledExactlyOnceWith("0.2.0", "0.2.1");
+  });
+
+  it("records no check for the look that finds an update, which the download hides", async () => {
+    const context = await offered();
+    const before = context.store.getState().lastCheck;
+    expect(before).toEqual({ outcome: "available", at: 1000 });
+    const { pressed } = await pressInstall(context, NEWER);
+    expect(context.store.getState().lastCheck).toEqual(before);
+    context.installs[0].settle(new UpdaterError("failed", "disk full"));
+    await pressed;
+    expect(context.store.getState().lastCheck).toEqual(before);
+  });
+
+  it("brings the notice back for a different release than the one dismissed, even when the install then fails", async () => {
+    const context = await offered();
+    context.store.dismissNotice();
+    const { pressed } = await pressInstall(context, NEWER);
+    expect(context.store.getState().noticeDismissed).toBe(false);
+    context.installs[0].settle(new UpdaterError("failed", "disk full"));
+    await pressed;
+    expect(context.store.getState()).toMatchObject({ phase: "idle", update: NEWER, noticeDismissed: false });
+  });
+
+  it("keeps the notice dismissed when the look finds the release dismissed", async () => {
+    const context = await offered();
+    context.store.dismissNotice();
+    const { pressed } = await pressInstall(context, { ...OFFERED });
+    expect(context.store.getState().noticeDismissed).toBe(true);
+    context.installs[0].settle(new UpdaterError("failed", "disk full"));
+    await pressed;
+    expect(context.store.getState()).toMatchObject({ phase: "idle", update: OFFERED, noticeDismissed: true });
+  });
+
+  it("records the newer release when the shell says it is already installed", async () => {
+    const context = await offered();
+    const { pressed } = await pressInstall(context, NEWER);
+    context.installs[0].settle(new UpdaterError("installed"));
+    await pressed;
+    expect(context.store.getState()).toMatchObject({ phase: "installed", installedVersion: "0.2.1", installedHolderFloor: "0.2.0" });
+  });
+
+  it("installs and records the same release when nothing newer has been published", async () => {
+    const context = await offered();
+    const { pressed } = await pressInstall(context, { ...OFFERED });
+    context.installs[0].settle();
+    await pressed;
+    expect(context.store.getState()).toMatchObject({ phase: "installed", installedVersion: "0.2.0", installedHolderFloor: "0.1.0" });
+    expect(context.installs).toHaveLength(1);
+  });
+
+  it("withdraws the update and says it is gone, without downloading, when the channel offers nothing newer now", async () => {
+    const context = await offered();
+    const { store, installs, failures } = context;
+    const handler = vi.fn(async () => {});
+    store.onRestartRequested(handler);
+    const { pressed } = await pressInstall(context, "nothing");
+    await pressed;
+    expect(store.getState()).toMatchObject({ phase: "idle", update: undefined, updateChannel: undefined, progress: undefined, lastCheck: { outcome: "upToDate", at: 5000 } });
+    expect(installs).toHaveLength(0);
+    expect(failures).toEqual([{ action: "install", reason: "gone", detail: "" }]);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("leaves the last check alone and looks on the chosen channel when the look on another one finds nothing newer", async () => {
+    const context = await offered("beta");
+    const { store, checks, installs, failures, switchTo } = context;
+    const before = store.getState().lastCheck;
+    switchTo("stable");
+    const { pressed } = await pressInstall(context, "nothing");
+    await pressed;
+    expect(checks[1].channel).toBe("beta");
+    expect(store.getState()).toMatchObject({ update: undefined, updateChannel: undefined, progress: undefined, phase: "checking", lastCheck: before });
+    expect(checks).toHaveLength(3);
+    expect(checks[2].channel).toBe("stable");
+    expect(installs).toHaveLength(0);
+    expect(failures).toEqual([{ action: "install", reason: "gone", detail: "" }]);
+    checks[2].settle(undefined);
+    await afterQueuedWork();
+    expect(store.getState()).toMatchObject({ phase: "idle", lastCheck: { outcome: "upToDate", at: 5000 } });
+  });
+
+  it("looks at nothing else when the look on another channel finds nothing newer and the automatic checks are off", async () => {
+    const context = await offered("beta");
+    const { store, checks, failures, switchTo } = context;
+    const before = store.getState().lastCheck;
+    store.setAutoCheck(false);
+    switchTo("stable");
+    const { pressed } = await pressInstall(context, "nothing");
+    await pressed;
+    expect(store.getState()).toMatchObject({ phase: "idle", update: undefined, updateChannel: undefined, progress: undefined, lastCheck: before });
+    expect(checks).toHaveLength(2);
+    expect(failures).toEqual([{ action: "install", reason: "gone", detail: "" }]);
+  });
+
+  it("takes a look refused as already installed as the offered update waiting for a restart, without installing", async () => {
+    const context = await offered();
+    const { store, installs, failures } = context;
+    const handler = vi.fn(async () => {});
+    store.onRestartRequested(handler);
+    const { pressed } = await pressInstall(context, new UpdaterError("installed"));
+    await pressed;
+    expect(store.getState()).toMatchObject({ phase: "installed", installedVersion: "0.2.0", installedHolderFloor: "0.1.0", update: undefined, progress: undefined });
+    expect(installs).toHaveLength(0);
+    expect(failures).toEqual([]);
+    expect(handler).toHaveBeenCalledExactlyOnceWith("0.1.0", "0.2.0");
+  });
+
+  it("leaves the update on offer without a report when the shell is busy with the look", async () => {
+    const context = await offered();
+    const { store, installs, failures } = context;
+    const handler = vi.fn(async () => {});
+    store.onRestartRequested(handler);
+    const { pressed } = await pressInstall(context, new UpdaterError("busy"));
+    await pressed;
+    expect(store.getState()).toMatchObject({ phase: "idle", update: OFFERED, updateChannel: "beta", progress: undefined });
+    expect(installs).toHaveLength(0);
+    expect(failures).toEqual([]);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("can be pressed again after the shell was busy with the look", async () => {
+    const context = await offered();
+    const busy = await pressInstall(context, new UpdaterError("busy"));
+    await busy.pressed;
+    const { pressed } = await pressInstall(context, NEWER);
+    expect(context.installs).toHaveLength(1);
+    context.installs[0].settle();
+    await pressed;
+    expect(context.store.getState()).toMatchObject({ phase: "installed", installedVersion: "0.2.1" });
+  });
+
+  it.each([new UpdaterError("failed", "offline"), new UpdaterError("nothing_to_install"), new Error("network down")])("goes on to install the update offered when the look fails (%s), reporting nothing of the look", async (error) => {
+    const context = await offered();
+    const { store, installs, failures } = context;
+    const { pressed } = await pressInstall(context, error);
+    expect(store.getState()).toMatchObject({ phase: "downloading", update: OFFERED });
+    expect(installs).toHaveLength(1);
+    installs[0].settle();
+    await pressed;
+    expect(store.getState()).toMatchObject({ phase: "installed", installedVersion: "0.2.0", installedHolderFloor: "0.1.0" });
+    expect(failures).toEqual([]);
+  });
+
+  it("still reports an install that fails after a look that failed, and keeps the offered update", async () => {
+    const context = await offered();
+    const { store, installs, failures } = context;
+    const { pressed } = await pressInstall(context, new UpdaterError("failed", "offline"));
+    installs[0].settle(new UpdaterError("failed", "disk full"));
+    await pressed;
+    expect(store.getState()).toMatchObject({ phase: "idle", update: OFFERED, progress: undefined });
+    expect(failures).toEqual([{ action: "install", reason: "failed", detail: "disk full" }]);
+  });
+
+  it("keeps the newer release on offer after an install of it fails", async () => {
+    const context = await offered();
+    const { pressed } = await pressInstall(context, NEWER);
+    context.installs[0].settle(new UpdaterError("failed", "disk full"));
+    await pressed;
+    expect(context.store.getState()).toMatchObject({ phase: "idle", update: NEWER });
+  });
+});
+
 describe("automatically restarting after installation", () => {
   it.each([undefined, new UpdaterError("installed")])("asks the exit flow once after a completed install (%s), and leaves Later final", async (result) => {
-    const { store, checks, installs } = setup();
+    const context = setup();
+    const { store, checks, installs } = context;
     const handler = vi.fn(async () => {});
     store.onRestartRequested(handler);
     const checked = store.check("manual");
     checks[0].settle({ ...FOUND, holderFloor: "0.1.0" });
     await checked;
-    const installed = store.install();
+    const { pressed: installed } = await pressInstall(context);
     expect(handler).not.toHaveBeenCalled();
     installs[0].settle(result);
     await installed;
@@ -358,13 +627,14 @@ describe("automatically restarting after installation", () => {
   });
 
   it.each(["failed", "busy", "nothing_to_install"] as const)("does not restart after an install refused as %s", async (kind) => {
-    const { store, checks, installs } = setup();
+    const context = setup();
+    const { store, checks, installs } = context;
     const handler = vi.fn(async () => {});
     store.onRestartRequested(handler);
     const checked = store.check("manual");
     checks[0].settle(FOUND);
     await checked;
-    const installed = store.install();
+    const { pressed: installed } = await pressInstall(context);
     installs[0].settle(new UpdaterError(kind));
     await installed;
     expect(handler).not.toHaveBeenCalled();
@@ -377,7 +647,7 @@ describe("an install the shell refuses", () => {
     const done = context.store.check("automatic");
     context.checks[0].settle(FOUND);
     await done;
-    const install = context.store.install();
+    const { pressed: install } = await pressInstall(context);
     return { ...context, install };
   }
 
@@ -409,12 +679,12 @@ describe("an install the shell refuses", () => {
 describe("restarting", () => {
   async function installed() {
     const context = setup();
-    let done = context.store.check("automatic");
+    const done = context.store.check("automatic");
     context.checks[0].settle(FOUND);
     await done;
-    done = context.store.install();
+    const { pressed } = await pressInstall(context);
     context.installs[0].settle();
-    await done;
+    await pressed;
     return context;
   }
 
@@ -433,12 +703,12 @@ describe("restarting", () => {
 
   it("hands the exit flow the installed update's holder floor and version", async () => {
     const context = setup();
-    let done = context.store.check("automatic");
+    const done = context.store.check("automatic");
     context.checks[0].settle({ ...FOUND, holderFloor: "0.2.0" });
     await done;
-    done = context.store.install();
+    const { pressed } = await pressInstall(context);
     context.installs[0].settle();
-    await done;
+    await pressed;
     const handler = vi.fn();
     context.store.onRestartRequested(handler);
     context.store.restart();
