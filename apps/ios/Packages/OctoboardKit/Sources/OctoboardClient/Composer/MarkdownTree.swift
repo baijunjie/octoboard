@@ -225,7 +225,10 @@ struct MarkdownTree {
 }
 
 extension NSRegularExpression {
-  /// A fixed pattern of the composer's Markdown, which always compiles.
+  /// A fixed pattern of the composer's Markdown, which always compiles. One ported from the desktop's JavaScript spells
+  /// out what ICU reads otherwise: `JavaScriptSpace` for `\s`, `[0-9]` for `\d` (ICU's takes in every script's
+  /// digits), and `\z` for `$` where the text may end in a line break, before which ICU's `$` also matches (`$` stays
+  /// where it cannot, as in an address).
   static func fixed(_ pattern: String) -> NSRegularExpression {
     // swift-format-ignore: NeverUseForceTry
     try! NSRegularExpression(pattern: pattern)

@@ -10,8 +10,8 @@
 // - `hidden`: the ranges its rendering hides (a list item's mark, drawn as a widget, is not hidden);
 // - `styles`: the ranges of each style the app draws too: `emphasis`, `strong`, `strike` and `link` as the highlighter
 //   gives them, `code` as inline code's tint;
-// - `quoted`, where any: the lines (from 0) with text in the quote's colour, the quote's tag outside a line read as
-//   typed text (`md-plain`).
+// - `quoted`, where any: the lines (from 0) with any character under the quote's tag (`md-quote`) and outside text
+//   read as typed (`md-plain`).
 // Ranges count UTF-16 units and are merged where they touch. A case where the app does otherwise on purpose gives the
 // app's result in `ios`, field by field, with the reason in `difference`; regenerating keeps both. A case's text holds
 // no carriage return: the editor turns each line break into a line feed, so the offsets would not be the text's; the
