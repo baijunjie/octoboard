@@ -205,12 +205,14 @@ final class DialogRemedyUITests: UITestCase {
     let again = app.alerts["Could not update the skill"]
     let last = app.alerts["Could not test the connection"]
     let addAgent = app.navigationBars["Add agent"]
-    first.waitOrFail(XCUIElement.watchTimeout)
+    first.waitOrFail()
     XCTAssertEqual(
       app.navigationBars["Import"].exists, place == "sheet", "the first failure is not where it was queued")
     first.buttons["Add agent"].tap()
-    last.staysAbsent(until: addAgent, "the last failure was said before Add agent opened")
-    XCTAssertFalse(last.exists, "the last failure was said over Add agent")
+    // The failure queued next is the one that could be said over the page on its way out.
+    let next = place == "twice" ? again : last
+    next.staysAbsent(until: addAgent, "the next failure was said before Add agent opened")
+    XCTAssertFalse(next.exists, "the next failure was said over Add agent")
     addAgent.buttons["Close"].tap()
     if place == "twice" {
       again.waitOrFail()

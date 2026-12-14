@@ -229,7 +229,8 @@ extension XCUIElement {
     return self
   }
 
-  /// How long `staysAbsent(until:)` waits for the element that ends its watch, as `waitOrFail` does.
+  /// How long `staysAbsent(until:)` waits for the element that ends its watch, failing when it does not show, as
+  /// `waitOrFail` fails.
   static let watchTimeout: TimeInterval = 15
   /// How long `staysAbsent(for:)` watches for an element that must not come back: an XCUITest gets no signal from the
   /// app that something will not be shown, so its absence is proved over a window, as `docs/conventions/tests.md`
@@ -245,9 +246,12 @@ extension XCUIElement {
   ) {
     let deadline = Date().addingTimeInterval(timeout)
     while !end.exists, Date() < deadline {
-      if exists { XCTFail(message, file: file, line: line) }
+      if exists {
+        XCTFail(message, file: file, line: line)
+        break
+      }
     }
-    end.waitOrFail(0, file: file, line: line)
+    end.waitOrFail(max(0, deadline.timeIntervalSinceNow), file: file, line: line)
   }
 
   /// Fails with `message` when the element shows within `window`: proof, over a window, that it does not come (back),

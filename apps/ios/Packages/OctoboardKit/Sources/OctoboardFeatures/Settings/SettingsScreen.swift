@@ -115,7 +115,7 @@ struct SettingsScreen: View {
       SettingsSteering(closesSheet: true, stack: stack, steers: steers, begin: begin, steer: steer)
     )
     .environment(\.settingsAlertHolds, alertHolds)
-    .heldFailures($heldFailures, presence: presence, showsHere: true, holds: alertHolds)
+    .heldFailures($heldFailures, presence: presence, showsHere: { alertHolds.isEmpty })
     .environment(
       \.settingsSteering, SettingsSteering(closesSheet: false, stack: stack, steers: steers, begin: begin, steer: steer)
     )

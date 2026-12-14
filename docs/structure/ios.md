@@ -940,7 +940,7 @@ change now and then. More launch arguments set the state shown, for screenshots:
 `scheduledTaskScript` (the task with a script and its runs' script outcomes), `consoleMemory` and `projectMemory`), `-demoFocus project` and `-demoArchive project|console`. For Settings and the panels beside it:
 `-demoAccounts agent|account|mcp|login`, `-demoError <code>` (a refusal with its remedy), `-demoUpdate
 available|installed|manual|failed|current`, `-demoExport YES`, `-demoImport YES`, `-demoImportSource <source>` (Extensions' Skills tab with the Import sheet
-over it, the source typed and Import pressed; an empty one opens the sheet as it starts), `-demoQueuedFailures page|sheet|twice` (failures queued over the Extensions section or its Import sheet, the first with Add agent as its remedy; `twice` adds a second with Add agent, pressed over Settings' own alert) and `-demoWaitAfter <seconds>` (a
+over it, the source typed and Import pressed; an empty one opens the sheet as it starts), `-demoQueuedFailures page|sheet|twice` (failures queued over the Extensions section or its Import sheet, the first with Add agent as its remedy; `twice` (over the section) adds a second with Add agent, pressed over Settings' own alert) and `-demoWaitAfter <seconds>` (a
 session starts waiting for the user, which raises its notification). For the right-pane panels: `-demoFilesMode git`
 (the Files panel in Git mode), `-demoOpenFile <path>` (a file of the demo project open in the viewer) and
 `-demoOpenChange <index>` (a change of the Git mode open), `-demoExpand <run>` (that change's run of unchanged lines

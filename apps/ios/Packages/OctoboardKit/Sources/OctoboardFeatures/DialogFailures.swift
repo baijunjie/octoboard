@@ -233,13 +233,13 @@ extension View {
   /// Holds the failures sheets gone hand up to this view (`SheetPresence`), in `queue`: the first is an alert over the
   /// view while `showsHere`, the next once it is acknowledged; a copy of one waiting is not added again
   /// (`DialogFailure.queued`). A view with a sheet open says them over the sheet instead (`dialogFailures` there), or
-  /// holds them until it closes, so it passes `showsHere` false meanwhile. Settings passes its alert's `holds` instead,
-  /// read as SwiftUI asks for the next failure, since a steer takes its hold in the moment the remedy takes a failure
-  /// off. The views under it see `presence` as their parent.
+  /// holds them until it closes, so `showsHere` answers false meanwhile. It is read as SwiftUI asks for the next failure,
+  /// not as the body last ran, since what it reads (a steer's hold on Settings' alert) can change in the moment a remedy
+  /// takes a failure off. The views under it see `presence` as their parent.
   func heldFailures(
-    _ queue: Binding<[DialogFailure]>, presence: SheetPresence, showsHere: Bool, holds: SettingsAlertHolds? = nil
+    _ queue: Binding<[DialogFailure]>, presence: SheetPresence, showsHere: @escaping @MainActor () -> Bool
   ) -> some View {
-    modifier(HeldFailures(queue: queue, presence: presence, showsHere: showsHere, holds: holds))
+    modifier(HeldFailures(queue: queue, presence: presence, showsHere: showsHere))
   }
 
   /// Says the first of `queue` in an alert, the next once it is acknowledged. On a sheet's content (`inSheet`), only
@@ -311,19 +311,17 @@ private struct SheetFailures: ViewModifier {
 private struct HeldFailures: ViewModifier {
   @Binding var queue: [DialogFailure]
   let presence: SheetPresence
-  var showsHere: Bool
-  var holds: SettingsAlertHolds?
+  var showsHere: @MainActor () -> Bool
   @Environment(\.parentPresence) private var parent
 
   func body(content: Content) -> some View {
     let held = $queue
     let showsHere = showsHere
-    let holds = holds
     content
       .environment(\.parentPresence, presence)
       .dialogFailures(
         Binding(
-          get: { showsHere && holds?.isEmpty != false ? held.wrappedValue : [] },
+          get: { showsHere() ? held.wrappedValue : [] },
           set: { held.wrappedValue = $0 })
       )
       .onAppear {

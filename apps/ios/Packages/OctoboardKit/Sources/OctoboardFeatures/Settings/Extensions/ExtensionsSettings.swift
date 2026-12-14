@@ -113,8 +113,9 @@ struct ExtensionsSettings: View {
       )
       .dialogFailures($heldFailures, inSheet: true)
     }
-    // Said over the section only while no sheet is open over it, which says them instead.
-    .heldFailures($heldFailures, presence: presence, showsHere: sheet == nil)
+    // Said over the section only while no sheet is open over it, which says them instead: read as the body runs, so a
+    // sheet closing runs it again.
+    .heldFailures($heldFailures, presence: presence, showsHere: { [noSheet = sheet == nil] in noSheet })
   }
 
   /// The tabs as the system's segmented control, as the iOS app switches the views of a page
