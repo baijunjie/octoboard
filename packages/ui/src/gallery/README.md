@@ -47,7 +47,11 @@ which resets the dev app's `octoboard.*` preferences (hence port 5175 for `pnpm 
   page the desktop app: what the app alone has by its platform kind (the console-session switch, which exists in the app on
   any system; the Back and Forward rows of Settings, on macOS) needs the scenario's
   `desktopApp`, which gives the page that kind, the window chrome and the native menu bar, for a view that exists only in
-  the app (the full Keyboard shortcuts list). A scenario's `host` gives the page the facts a desktop shell reports about its machine (`HostFacts`: the
+  the app (the full Keyboard shortcuts list). What opens on the daemon's host (the file manager, a file's default application,
+  the system terminal, and a folder path link in the terminal) is offered only in the desktop app's own window on its local
+  daemon, never in a browser or a `remoteWindow` (`useDaemonHostIsThisMachine`): a `desktopApp` scenario has it, and
+  `hostActions` gives it alone, taking the desktop platform kind and the local daemon but none of the window chrome, menu bar or
+  exit capability, for a scenario whose target is one of those actions. A scenario's `host` gives the page the facts a desktop shell reports about its machine (`HostFacts`: the
   system's words such as Recycle Bin, which Settings sections exist, no window controls over a native chrome), with the
   snapshot's `state.host` and `state.homeDir` saying the same of the daemon's machine (`WINDOWS_MACHINE`); without one the
   browser's own facts stand, and a host with no native menu (`appMenu: false`, the Windows app's) gives a `desktopApp`

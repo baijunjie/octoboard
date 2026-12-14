@@ -14,8 +14,8 @@ import type { PathLinkTarget } from "./pathLinks";
  * it nothing happens. A folder with a `view` (its README or index file, shown without a line) is read first and shown
  * in the viewer with what was read when it is text or an image; one that is not, or is past the read cap, or whose
  * entry file cannot be read, is opened in the file manager instead, and a folder at once when `onHost` asks. A folder
- * with no `view` is opened in the file manager. Where `hostActions` is false (a remote window, whose host's file manager
- * is not on the user's screen) nothing is opened on the host: a folder's entry file goes to the viewer unread, which
+ * with no `view` is opened in the file manager. Where `hostActions` is false (any window but the desktop app's own on its local daemon, whose host's
+ * file manager may not be on the user's screen) nothing is opened on the host: a folder's entry file goes to the viewer unread, which
  * says what it cannot show, and a folder with none does nothing. A failed read or open is reported; a folder gone
  * since the link was drawn gets the remedy of finding it in the project's files, when it was in the project rather
  * than elsewhere on the host.
@@ -31,7 +31,7 @@ export async function openPathTarget({
   target: PathLinkTarget;
   /** The click asked for the path to be opened on the host; only a folder is moved by it. */
   onHost?: boolean;
-  /** Whether a folder may be opened in the host's file manager; false in a remote window. */
+  /** Whether a folder may be opened in the host's file manager; false in any window but the desktop app's own on its local daemon (`useDaemonHostIsThisMachine`). */
   hostActions?: boolean;
   /** The session's project, if it has one. */
   project: string | undefined;

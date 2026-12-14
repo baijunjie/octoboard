@@ -208,6 +208,7 @@ export const gitScenarios: Scenario[] = [
     { id: "custom-host", host: "code.example.org", remote: "https://code.example.org/octoboard/search-api" },
   ].map(({ id, host, remote }): Scenario => ({
     id: `project-open-in-${id}`,
+    hostActions: true,
     group: "Projects",
     category: "normal",
     title: `Open a project in ${host}`,
@@ -392,6 +393,7 @@ export const gitScenarios: Scenario[] = [
   },
   {
     id: "project-open-panel-menu",
+    hostActions: true,
     group: "Projects",
     category: "normal",
     title: "A project's Open panel menu",
@@ -410,6 +412,7 @@ export const gitScenarios: Scenario[] = [
   },
   {
     id: "project-open-file-manager-error",
+    hostActions: true,
     group: "Projects",
     category: "exceptional",
     title: "Open in file manager failed",

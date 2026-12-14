@@ -226,6 +226,14 @@ export interface Scenario extends Fixture {
    * console-session switch on any system, Back and Forward on macOS; `chrome=1` alone does not give those), and the
    * exit capability the shell always has (a quit confirms nothing and ends nothing; see `quitRequested`). */
   desktopApp?: boolean;
+  /** The window is the desktop app's own on its local daemon, so what opens on the daemon's host is offered: the file
+   * manager, a file's default application (and the stand-in's Open in default application) and the system terminal, in
+   * the project and row menus, the viewer's header and the terminal's path-link menu. A browser never has them, nor does
+   * a `remoteWindow`. It gives the page the desktop platform kind, so everything that follows from that kind applies (the
+   * shortcut labels and the console-session switch, the context-menu guard, link interception, the issue report's manual
+   * form, the composer's desktop behaviour), and the local daemon; but not the window chrome, the native menu bar or the
+   * exit capability, which `desktopApp` adds. A `desktopApp` already has this. */
+  hostActions?: boolean;
   /** The window is the local daemon's in the desktop app, whose shell has the system's own dialogs for choosing a folder
    * and a zip archive on this computer (the Import dialog's Browse is then a menu, `useDirectoryBrowse`'s native
    * picker). Each dialog opens and is never closed: nothing is chosen, so what waits on it shows its pending state. Needs a

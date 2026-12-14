@@ -66,9 +66,11 @@ const degraded = sessionOf("s-degraded", console_.id, project.id, "Resume the pa
 });
 
 /** What the path link scenarios share: the sample output naming files, and which of them the fixture
- * daemon finds (and, for a file the viewer shows, where it reads it from). */
+ * daemon finds (and, for a file the viewer shows, where it reads it from). They are the desktop app's own window: only
+ * there is a folder without a README a link, and the file manager and default application are offered. */
 const PATH_LINK_SCENARIO = {
   ...PATH_LINK_FIXTURE,
+  hostActions: true,
   state: connected("open"),
 } satisfies Partial<Scenario>;
 

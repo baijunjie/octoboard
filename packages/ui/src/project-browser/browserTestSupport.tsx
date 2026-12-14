@@ -79,7 +79,10 @@ interface NotificationSpies {
 
 interface MountRowsOptions {
   request?: RequestHandler;
-  /** The platform the rows render on. */
+  /** The platform the rows render on: a browser at a non-loopback address unless `kind` and `isLocal` say otherwise (the
+   * daemon host's actions are offered only for `"tauri"` and `isLocal: true`). */
+  kind?: PlatformAdapter["kind"];
+  isLocal?: boolean;
   clipboard?: PlatformAdapter["clipboard"];
   /** Where the daemon's notifications go. */
   notifications?: NotificationSpies;
@@ -99,7 +102,7 @@ interface MountRowsOptions {
  * is being torn down: the scheduler then dies on the missing `window`, as an unhandled error the
  * whole run is blamed for.
  */
-export function mountRows(children: React.ReactNode, { request, clipboard, notifications = { notice: () => {}, error: () => {} }, state }: MountRowsOptions = {}): HTMLElement {
+export function mountRows(children: React.ReactNode, { request, kind = "browser", isLocal, clipboard, notifications = { notice: () => {}, error: () => {} }, state }: MountRowsOptions = {}): HTMLElement {
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   onTestFinished(() => {
@@ -108,8 +111,8 @@ export function mountRows(children: React.ReactNode, { request, clipboard, notif
   });
   // The error alerts go where the daemon's notifications do.
   onTestFinished(forwardAlerts(notifications.error));
-  const daemon = testDaemon({ state, request, showNotice: notifications.notice });
-  act(() => root.render(<TestHost daemon={daemon} platform={{ kind: "browser", host: BROWSER_HOST, clipboard }}>{children}</TestHost>));
+  const daemon = testDaemon({ isLocal, state, request, showNotice: notifications.notice });
+  act(() => root.render(<TestHost daemon={daemon} platform={{ kind, host: BROWSER_HOST, clipboard }}>{children}</TestHost>));
   return container;
 }
 

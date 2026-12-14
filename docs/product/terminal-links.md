@@ -133,8 +133,8 @@ opens, is described under "Web addresses" and "File paths" below; the rest holds
 A file path in the output is a link only once the machine the daemon runs on has confirmed it names a file or folder the
 session may open. That machine does the checking for every client — the desktop application's main window, a browser,
 and a remote window of the desktop application, whose daemon is another machine's — so a path is always one of the
-daemon's machine; what a remote window leaves out is under "In a remote window" below. Until then — for a moment after
-it appears — and whenever it does not, it is plain text. A path the pointer already rests on when it is confirmed
+daemon's machine; what a browser and a remote window leave out is under "In a browser and in a remote window" below.
+Until then — for a moment after it appears — and whenever it does not, it is plain text. A path the pointer already rests on when it is confirmed
 becomes a link under the pointer — underlined, and opened by a click — without the pointer having to move; when the
 pointer is outside the terminal or a mouse button is held at that moment, it does so at the pointer's next move over the
 terminal or the button's release there. In a terminal one row high, the pointer has to move first.
@@ -257,9 +257,8 @@ terminal or the button's release there. In a terminal one row high, the pointer 
   `docs/product/file-viewer.md`. A click on a folder inside the project opens the folder's README or index file in the
   file viewer instead, when it has one the viewer can show; which file that is, and when and how the folder opens in
   the file manager instead, is in the same section. Any other folder — one outside the project, or a project folder
-  that opens in the file manager by that section's rules — opens in the file manager on the machine the daemon runs on,
-  not on the machine a browser client happens to be open
-  on. A line given with a folder's path plays no part. A path link has no tooltip. A folder is checked again by the
+  that opens in the file manager by that section's rules — opens in the file manager on the machine the daemon runs on.
+  A line given with a folder's path plays no part. A path link has no tooltip. A folder is checked again by the
   rules above as it is opened on the host, and one that no longer passes them is not opened. Every error alert a click
   raises is titled that the path could not be opened; which of them carry a remedy is in "Recovery and unexpected
   errors" in `docs/product/error-alerts.md`. The system failing to open the folder raises one. One where nothing is any
@@ -303,9 +302,11 @@ terminal or the button's release there. In a terminal one row high, the pointer 
     opened. A failure raises an error alert titled that it could not open in the default application, with the
     sentence and remedy the same failure of a click opening a folder on the host gets (above), the system's own failure
     being the default application's.
-- **In a remote window** of the desktop application nothing is opened on the daemon's machine, whose screen is not the
-  user's (see "The remote window" in `docs/product/remote-daemons.md`). A file link opens in the file viewer as in any
-  window, from where a copy of the file can be opened on this computer (see "Download and open" in
+- **In a browser and in a remote window** of the desktop application nothing is opened on the daemon's machine, whose
+  screen may not be in front of the user: opening a folder on the host and Open in are only the desktop application's
+  own window's on its local daemon (see "Where they are offered" in
+  `docs/product/actions-that-open-on-the-daemons-machine.md`). A file link opens in the file viewer as in any window; in
+  a remote window a copy of the file can be opened on this computer from there (see "Download and open" in
   `docs/product/file-viewer.md`). A folder is a link only when it lies in the project and has a README or index file,
   which a click opens in the viewer, the viewer saying why where it cannot show that file; any other folder stays plain
   text. Cmd/Ctrl changes nothing about a click, and the editing menu has no Open in.

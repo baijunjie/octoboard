@@ -61,18 +61,23 @@ vi.mock("./terminal/TerminalController", () => ({
   },
 }));
 
-function mountApp(narrow = false, clipboard?: { writeText: (text: string) => Promise<void> }, withSession = false, links?: PlatformAdapter["links"]) {
+/** The desktop application's own window on its local daemon: the one place the daemon host's actions are offered. */
+const DESKTOP = { kind: "tauri", isLocal: true } as const;
+
+/** Mounts the app in a browser at a non-loopback address unless `shell` says otherwise. */
+function mountApp(narrow = false, clipboard?: { writeText: (text: string) => Promise<void> }, withSession = false, links?: PlatformAdapter["links"], shell: { kind: PlatformAdapter["kind"]; isLocal?: boolean } = { kind: "browser" }) {
   stubWindow(narrow ? 390 : 1400);
   const console_ = consoleOf("c-actions", "Main");
   const projects = [projectOf("p-actions", console_.id, "Website"), projectOf("p-other", console_.id, "API")];
   const sessions = withSession ? [sessionOf("s-archive", console_.id, "p-actions", "Fix bug", "idle")] : [];
   const daemon = testDaemon({
+    isLocal: shell.isLocal,
     state: snapshotState({ consoles: [console_], projects, sessions }),
     request: vi.fn(withEmptyReplies(async () => ({ type: "ack", id: null }))) as never,
     showNotice: vi.fn(),
   });
   const container = mountForTooltip(
-    <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST, clipboard, links }}>
+    <PlatformProvider value={{ kind: shell.kind, host: BROWSER_HOST, clipboard, links }}>
       <ThemeProvider><DaemonProvider value={daemon}><App /><ErrorAlerts daemon={daemon} /></DaemonProvider></ThemeProvider>
     </PlatformProvider>,
   );
@@ -107,7 +112,7 @@ const openPanel = async (label: string) => {
 };
 
 it.each([false, true])("reopens a hidden project's Files pane when narrow=%s", async (narrow) => {
-  const { container, project } = mountApp(narrow);
+  const { container, project } = mountApp(narrow, undefined, false, undefined, DESKTOP);
   if (narrow) await press("Show sessions");
   await openProjectMenu(project.name);
   await openPanel("Files");
@@ -197,7 +202,7 @@ it("hands focus on the pane's width handle to the terminal when the pane goes", 
 });
 
 it("sends the project directory request and reports a failure through the shared error channel", async () => {
-  const { daemon, project } = mountApp();
+  const { daemon, project } = mountApp(false, undefined, false, undefined, DESKTOP);
   await openProjectMenu(project.name);
   vi.mocked(daemon.request).mockRejectedValueOnce(new Error("The system file manager could not be opened."));
   await press("Open in");
@@ -249,8 +254,28 @@ it("starts no shell from Open panel when the project already has one", async () 
   expect(toggle("Hide terminal panel")).not.toBeNull();
 });
 
+it.each([
+  ["a browser at a loopback address, which may be an SSH forward to another machine", { kind: "browser", isLocal: true }],
+  ["a browser at another address", { kind: "browser", isLocal: false }],
+  ["a remote window of the desktop application", { kind: "tauri", isLocal: false }],
+  ["a window of a daemon whose locality is unknown", { kind: "tauri" }],
+] as const)("offers the project menu no File manager or System terminal in %s", async (_window, shell) => {
+  const { daemon, project } = mountApp(false, undefined, false, { open: async () => {} }, shell);
+  // The menu keeps its Open in for the repository, so the absence below is of the two entries and not of the submenu.
+  await act(async () => daemon.store.setState((state) => ({
+    projects: new Map(state.projects).set(project.id, { ...project, remote_url: "git@gitlab.com:team/app.git" }),
+  })));
+  await openProjectMenu(project.name);
+  await press("Open in");
+  expect(menuHas("GitLab")).toBe(true);
+  expect(menuHas("File manager")).toBe(false);
+  expect(menuHas("System terminal")).toBe(false);
+  expect(daemon.request).not.toHaveBeenCalledWith(expect.objectContaining({ type: "open_project_directory" }));
+  expect(daemon.request).not.toHaveBeenCalledWith(expect.objectContaining({ type: "open_project_terminal" }));
+});
+
 it("sends the system terminal request and reports a failure through the shared error channel", async () => {
-  const { daemon, project } = mountApp();
+  const { daemon, project } = mountApp(false, undefined, false, undefined, DESKTOP);
   await openProjectMenu(project.name);
   vi.mocked(daemon.request).mockRejectedValueOnce(new Error("The system terminal could not be opened."));
   await press("Open in");
@@ -579,7 +604,7 @@ it("shows a warning on Switch branch for a truncated list and still lets the use
 });
 
 it("keeps a native operation rejection string as the error diagnostic", async () => {
-  const { daemon } = mountApp();
+  const { daemon } = mountApp(false, undefined, false, undefined, DESKTOP);
   await openProjectMenu("Website");
   vi.mocked(daemon.request).mockRejectedValueOnce("Native file manager rejected");
   await press("Open in");

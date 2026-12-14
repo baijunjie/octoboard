@@ -11,7 +11,7 @@ import { RowControls } from "../components/controls/RowControls";
 import { useResolveAbsolutePath } from "../components/host/useResolveAbsolutePath";
 import { useCopyPath } from "../components/host/useCopyPath";
 import { type HostPath, useHostPathActions } from "../components/host/useHostPathActions";
-import { useDaemon } from "../store";
+import { useDaemonHostIsThisMachine } from "../components/host/useDaemonHostIsThisMachine";
 import { isolate } from "../i18n/isolate";
 import { useT } from "../i18n/react";
 import { useHostPathsOrEmpty } from "../components/hooks/useHostPaths";
@@ -50,7 +50,7 @@ export function RowActions({ path, name, directory = false, reserve = false, con
   const resolveAbsolutePath = useResolveAbsolutePath();
   const scope = useContext(RowPathScope);
   const hostAction = useHostPathActions();
-  const { isLocal } = useDaemon();
+  const onHost = useDaemonHostIsThisMachine();
   const hostPaths = useHostPathsOrEmpty();
   const openTerminal = useContext(OpenShellTerminal);
   const findIn = useContext(FindInDirectory);
@@ -96,9 +96,8 @@ export function RowActions({ path, name, directory = false, reserve = false, con
     const fileManager = { label: t("common.fileManager"), icon: FolderOpen, onClick: () => run("reveal_project_path") };
     // A folder's default application would be the file manager again, so a folder offers Terminal in its place.
     const terminal = openTerminal && { label: t("common.terminal"), icon: SquareTerminal, onClick: () => openTerminal({ ...scope, path }) };
-    // The file manager and the default application are this machine's: not offered for a daemon elsewhere. A file the
-    // system could launch has no default application, which the daemon would refuse.
-    const onHost = isLocal !== false;
+    // The file manager and the default application open on the daemon's host: offered only where that is this machine.
+    // A file the system could launch has no default application, which the daemon would refuse.
     const openIn: ActionMenuEntry[] = directory
       ? [...(onHost ? [fileManager] : []), ...(terminal ? [terminal] : [])]
       : onHost ? [fileManager, ...(isLaunchableName(name, hostPaths.style === "windows") ? [] : [{ label: t("common.defaultApplication"), icon: SquareArrowOutUpRight, onClick: () => run("open_project_path") }])] : [];

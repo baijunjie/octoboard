@@ -18,6 +18,7 @@ import { InlineReference } from "../../i18n/InlineReference";
 import { Message, useT } from "../../i18n/react";
 import { ringForAutomaticFocus } from "../../input/lastInput";
 import { useOptionalPlatform } from "../../platform/react";
+import { useDaemonHostIsThisMachine } from "../../components/host/useDaemonHostIsThisMachine";
 import { Button, Checkbox } from "../../primitives";
 import type { ExtensionPackage, InspectedSkill } from "../../protocol";
 import { useDaemon } from "../../store";
@@ -58,7 +59,7 @@ export function ImportExtensionDialog({ onImported, onAddMarketplace, onClose }:
   const daemon = useDaemon();
   const platform = useOptionalPlatform();
   const { style } = useHostPaths();
-  const archivePicker = platform?.kind === "tauri" && daemon.isLocal ? platform.archivePicker : undefined;
+  const archivePicker = useDaemonHostIsThisMachine() ? platform?.archivePicker : undefined;
   const [source, setSource] = useState("");
   const [step, setStep] = useState<Step>({ kind: "source" });
   const [choosing, setChoosing] = useState(false);

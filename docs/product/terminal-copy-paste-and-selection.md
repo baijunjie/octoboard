@@ -18,8 +18,8 @@ form one group, in that order, with no divider between them.
   system could launch rather than show. It is offered only when the menu was opened with the pointer — a right-click,
   or a Mac's Control-click — on a file path the terminal shows as a link, and then comes first, set apart from the items
   below by a separator. A menu opened from the keyboard, or with the pointer anywhere else, does not have it, and
-  neither does any menu in a remote window of the desktop application (see "The remote window" in
-  `docs/product/remote-daemons.md`).
+  neither does any menu in a browser or in a remote window of the desktop application (see "Where they are offered" in
+  `docs/product/actions-that-open-on-the-daemons-machine.md`).
 - **Copy** copies the terminal text selected when the menu opened or, with nothing selected in the terminal, the text a
   program last copied, while that is still on offer (see "Text a program copies" below). It is disabled with neither.
   When it is disabled while the running program has mouse reporting on, it says under its name how to make a

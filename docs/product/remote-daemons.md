@@ -283,16 +283,16 @@ differences:
   conversation view font size, the terminals' scroll speed, the message composer and its send key, the keyboard
   shortcuts — are this window's own, and changing them here leaves the main window's as they are (see
   `docs/product/settings-the-client-keeps.md`).
-- **Nothing is opened on the remote machine, and nothing of this computer is offered for the daemon's files**: no File
-  manager, Default application or System terminal under Open in (see `docs/product/sidebar-project-rows.md` and "A row's
-  actions" in `docs/product/project-pane.md`), no File manager or Default application in the file viewer's header, which
-  has **Download and open** in their place, opening a copy of the file on this computer (see "Files opened on this
-  computer" in `docs/product/links-and-files-in-a-remote-window.md`), no Open in in the terminal's editing menu, and
-  Browse uses the application's directory browser, which lists the remote machine's directories, instead of the system's
-  picker (see "Browsing directories" in `docs/product/projects.md`). **File paths in a terminal are links** all the
-  same, checked on the remote machine by the rules of any window: a click opens a file in the file viewer, which reads
-  it through the remote daemon, and a folder is a link only when it has a README or index file to show there (see "File
-  paths" in `docs/product/terminal-links.md`).
+- **Nothing is opened on the remote machine, and nothing of this computer is offered for the daemon's files**: the
+  actions that open on the daemon's machine — the file manager, a file's default application, the system terminal, the
+  system's pickers — are left out, as everywhere but the desktop application's own window on its local daemon (see
+  `docs/product/actions-that-open-on-the-daemons-machine.md`). The file viewer has **Download and open** in their
+  place, opening a copy of the file on this computer (see "Files opened on this computer" in
+  `docs/product/links-and-files-in-a-remote-window.md`), and Browse uses the application's directory browser, which
+  lists the remote machine's directories (see "Browsing directories" in `docs/product/projects.md`). **File paths in a
+  terminal are links** all the same, checked on the remote machine by the rules of any window: a click opens a file in
+  the file viewer, which reads it through the remote daemon, and a folder is a link only when it has a README or index
+  file to show there (see "File paths" in `docs/product/terminal-links.md`).
 - **Web addresses open in this computer's browser**, one on the remote machine's own loopback through a forwarded port
   (see "Loopback addresses of the remote machine" in `docs/product/links-and-files-in-a-remote-window.md`).
 - **It neither quits the application nor stops its daemon.** Quitting is the main window's (see "Quitting" in

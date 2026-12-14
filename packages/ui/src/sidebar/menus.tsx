@@ -93,7 +93,8 @@ export function consoleMenu(
  * project focus mode to enter from there. */
 export type MenuPlacement = "list" | "focused" | "nested";
 
-/** Open in: the file manager and the system terminal where the daemon shares this machine, and the repository's web
+/** Open in: the file manager and the system terminal where they are given (the desktop app's own window on its
+ * local daemon), and the repository's web
  * page; nothing at all when none of them is offered. */
 function openInItems(
   t: Translate,

@@ -412,6 +412,7 @@ const failedRead: FixtureError = { code: "git_failed", params: { detail: "fatal:
 const reviewScenarios: Scenario[] = [
   {
     id: "git-changes",
+    hostActions: true,
     group: GROUP,
     category: "normal",
     title: "The project folder's branch",
@@ -433,6 +434,7 @@ const reviewScenarios: Scenario[] = [
   },
   {
     id: "git-session-branch",
+    hostActions: true,
     group: GROUP,
     category: "normal",
     title: "The selected session's branch",
@@ -585,6 +587,7 @@ const reviewScenarios: Scenario[] = [
   },
   {
     id: "git-session-unchecked",
+    hostActions: true,
     group: GROUP,
     category: "normal",
     title: "A branch checked out nowhere",
@@ -677,6 +680,7 @@ const reviewScenarios: Scenario[] = [
   },
   {
     id: "git-changes-tree-folder-menu",
+    hostActions: true,
     group: GROUP,
     category: "normal",
     title: "A grouping folder’s actions menu",
@@ -1015,6 +1019,7 @@ const reviewScenarios: Scenario[] = [
   },
   {
     id: "git-change-viewer",
+    hostActions: true,
     group: "File viewer",
     category: "normal",
     title: "Change viewer with collapsed lines",

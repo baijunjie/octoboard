@@ -23,6 +23,7 @@ import { FieldRow } from "../form/FieldRow";
 import { useTrimmedField } from "../form/useTrimmedField";
 import { raiseError } from "../alerts/raiseError";
 import { useOptionalPlatform } from "../../platform/react";
+import { useDaemonHostIsThisMachine } from "../host/useDaemonHostIsThisMachine";
 import type { DirectoryPickerCapability } from "../../platform";
 import { useLatest } from "../hooks/useLatest";
 import { Button, Description, Input, ListBox, ListBoxItem, openingFocus } from "../../primitives";
@@ -316,7 +317,7 @@ export function useDirectoryBrowse(
   const daemon = useDaemon();
   const { style } = useHostPaths();
   const platform = useOptionalPlatform();
-  const native = platform?.kind === "tauri" && daemon.isLocal ? platform.directoryPicker : undefined;
+  const native = useDaemonHostIsThisMachine() ? platform?.directoryPicker : undefined;
   const [pending, setPending] = useState<{
     value: string;
     daemon: typeof daemon;

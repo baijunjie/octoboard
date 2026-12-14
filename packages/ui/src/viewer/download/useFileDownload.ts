@@ -4,6 +4,7 @@ import { useT } from "../../i18n/react";
 import type { RangeFile } from "../../protocol";
 import { usePlatform } from "../../platform/react";
 import { useDaemon } from "../../store";
+import { useDaemonHostIsThisMachine } from "../../components/host/useDaemonHostIsThisMachine";
 import { downloadFile, DownloadCancelled } from "./downloadFile";
 import { raiseDownloadFailure } from "./downloadFailure";
 
@@ -35,7 +36,8 @@ export function useFileDownload({ key, file, name, launchable }: {
   launchable: boolean;
 }): FileDownload | undefined {
   const t = useT();
-  const { request, isLocal } = useDaemon();
+  const { request } = useDaemon();
+  const onDaemonHost = useDaemonHostIsThisMachine();
   const { remoteFiles: files, host } = usePlatform();
   const running = useRef<AbortController | null>(null);
   const [held, setHeld] = useState<DownloadProgress & { key: string }>();
@@ -47,7 +49,7 @@ export function useFileDownload({ key, file, name, launchable }: {
     },
     [key],
   );
-  if (isLocal !== false || !files || !file || launchable) return undefined;
+  if (onDaemonHost || !files || !file || launchable) return undefined;
   const start = () => {
     if (running.current) return;
     const abort = new AbortController();

@@ -87,7 +87,11 @@ function shell() {
 }
 
 type Mount = {
+  /** Whether the daemon is reached at a loopback address outside a remote window; false when not given. */
   isLocal?: boolean;
+  /** The platform's kind: the desktop application's window where the daemon is local or the shell copies files, a
+   * browser otherwise. */
+  kind?: PlatformAdapter["kind"];
   remoteFiles?: RemoteFilesCapability;
   request?: (body: never) => Promise<unknown>;
   state?: Record<string, unknown>;
@@ -96,9 +100,10 @@ type Mount = {
   desktop?: "macos" | "windows";
 };
 
-function show(subject: ViewerSubject, { isLocal = false, remoteFiles, request, state, clipboard, desktop }: Mount = {}) {
+function show(subject: ViewerSubject, { isLocal = false, kind: asked, remoteFiles, request, state, clipboard, desktop }: Mount = {}) {
   const host = desktop ? { ...BROWSER_HOST, os: desktop } : BROWSER_HOST;
-  const platform: PlatformAdapter = { kind: remoteFiles ? "tauri" : "browser", host, remoteFiles, clipboard };
+  const kind = asked ?? (isLocal || remoteFiles ? "tauri" : "browser");
+  const platform: PlatformAdapter = { kind, host, remoteFiles, clipboard };
   const daemonHandle = testDaemon({ isLocal, request: request as never, state: state as never });
   act(() => {
     root.render(
@@ -447,9 +452,11 @@ it("offers a file too large to display the same button, and the header's Default
   expect(headerButtons()).not.toContain("Download and open");
 });
 
-it("sends a browser on the daemon's own machine, which is local, the same actions", () => {
-  show(linkedFile(BIN), { isLocal: true });
-  expect(headerButtons().slice(-2)).toEqual(["Open in file manager", "Open in default application"]);
+it("offers a browser at a loopback address none of the daemon host's actions: the address may be an SSH forward to another machine", () => {
+  show(linkedFile(BIN), { isLocal: true, kind: "browser" });
+  const labels = headerButtons();
+  for (const label of ["Download and open", "Open in file manager", "Open in default application"]) expect(labels).not.toContain(label);
+  expect(standInButtons()).toEqual([]);
 });
 
 // ---- A change's file that is shown whole: an untracked file, and a file in conflict

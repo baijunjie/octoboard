@@ -1149,7 +1149,7 @@ const textFile = (path: string, text: string, host?: ViewerSubject["host"]): Vie
 
 it("offers File manager and Default application last in the controls, on a subject with a place on the host", async () => {
   const request = vi.fn(async () => ({ type: "ack", id: null }) as never);
-  show(textFile("src/a.ts", "x", { project: "p", worktree: "w", path: "src/a.ts" }), undefined, { clipboard: { writeText: async () => {} }, request });
+  show(textFile("src/a.ts", "x", { project: "p", worktree: "w", path: "src/a.ts" }), undefined, { kind: "tauri", isLocal: true, clipboard: { writeText: async () => {} }, request });
   await settleLazyImport();
   const group = dialog()!.querySelector("[data-viewer-last-details]")!.nextElementSibling!;
   const labels = [...group.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
@@ -1204,14 +1204,30 @@ it.each([
 
 it("sends no worktree for a file of the project's own directory, and offers the buttons for nothing without a host path", async () => {
   const request = vi.fn(async () => ({ type: "ack", id: null }) as never);
-  show(textFile("a.ts", "x", { project: "p", path: "a.ts" }), undefined, { request });
+  show(textFile("a.ts", "x", { project: "p", path: "a.ts" }), undefined, { kind: "tauri", isLocal: true, request });
   await settleLazyImport();
   act(() => button("Open in default application").click());
   expect(request).toHaveBeenCalledWith({ type: "open_project_path", project: "p", path: "a.ts" });
-  show(textFile("b.ts", "x"), undefined, { request });
+  show(textFile("b.ts", "x"), undefined, { kind: "tauri", isLocal: true, request });
   await settleLazyImport();
   expect(document.querySelector('button[aria-label="Open in file manager"]')).toBeNull();
   expect(document.querySelector('button[aria-label="Open in default application"]')).toBeNull();
+});
+
+it.each([
+  ["a browser at a loopback address, which may be an SSH forward to another machine", "browser", true],
+  ["a browser at another address", "browser", false],
+  ["a remote window of the desktop application", "tauri", false],
+  ["a window of a daemon whose locality is unknown", "tauri", undefined],
+] as const)("offers no File manager or Default application in %s, though the subject has a place on the host", async (_window, kind, isLocal) => {
+  const request = vi.fn(async () => ({ type: "ack", id: null }) as never);
+  show(textFile("a.ts", "x", { project: "p", path: "a.ts" }), undefined, { kind, isLocal, request });
+  await settleLazyImport();
+  // The header's controls are drawn, so the buttons are absent from them and not from a header that never rendered.
+  expect(button("Copy path")).not.toBeNull();
+  expect(button("Open in file manager")).toBeNull();
+  expect(button("Open in default application")).toBeNull();
+  expect(request).not.toHaveBeenCalled();
 });
 
 it("hands a line to the code it shows, and opens a Markdown file's source at one", async () => {

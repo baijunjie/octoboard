@@ -12,6 +12,7 @@ import { useDaemon } from "../store";
 import { useHostPaths } from "../components/hooks/useHostPaths";
 import { openPathInDefaultApplication } from "../components/host/openPathInDefaultApplication";
 import { revealPathTarget } from "../components/host/revealPathTarget";
+import { useDaemonHostIsThisMachine } from "../components/host/useDaemonHostIsThisMachine";
 import { openPathTarget } from "./links/openPathTarget";
 import { pathLinkKindOf } from "./links/pathLinks";
 import type { HoveredTerminalLink } from "./links/terminalLinks";
@@ -78,7 +79,7 @@ export function useTerminalController({
   options?: Omit<TerminalControllerOptions, "host">;
 }): void {
   const t = useT();
-  const { request, isLocal, store } = useDaemon();
+  const { request, store } = useDaemon();
   const { links, clipboard, host, kind: platformKind } = usePlatform();
   const { style: pathStyle } = useHostPaths();
   const { resolved: colorTheme } = useOctoboardTheme();
@@ -96,8 +97,8 @@ export function useTerminalController({
     return session !== undefined && takesMessageImages(state.providers, session.agent);
   };
   const latest = useLatest({ t, request, project: project ?? undefined, viewFile, takesImages });
-  // Read once with the controller, like `isLocal` was.
-  const hostActions = isLocal !== false;
+  // Read once with the controller: the window and its daemon do not change under it.
+  const hostActions = useDaemonHostIsThisMachine();
   // What the controller's theme currently is: the construction below reads it for the initial
   // value, and the `colorTheme` effect further down both reads and updates it. One ref rather than
   // two so the two can never claim different things about the same instance.
@@ -118,8 +119,8 @@ export function useTerminalController({
           platformKind === "tauri",
         ) : undefined,
         dropFiles: takesAttachments ? dropFilesHandler(() => ({ ...latest.current, attachmentLimits: store.getState().attachmentLimits })) : undefined,
-        // A path is checked and read on the daemon's host, whichever it is, but opened or revealed there only where the
-        // host is this machine: in the window of a daemon elsewhere a file opens in the viewer and a folder is a link
+        // A path is checked and read on the daemon's host, whichever it is, but opened or revealed there only in the
+        // desktop app's own window on its local daemon: anywhere else a file opens in the viewer and a folder is a link
         // only when it has a README or index file for the viewer to show.
         pathLinks: {
           pathStyle,

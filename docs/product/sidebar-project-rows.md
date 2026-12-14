@@ -69,8 +69,9 @@ without moving the others.
   below). System terminal opens the operating system's terminal application at that directory (see "Opening a project
   terminal" in `docs/product/project-terminal.md`). Both are offered for every project, including one that is not a
   git repository and one whose git status has not arrived. Neither raises a success notice; a failure is an error alert.
-  In a remote window of the desktop application both are left out, the daemon being another machine's (see "The remote
-  window" in `docs/product/remote-daemons.md`), and Open in is left out too when no repository entry remains.
+  Both are offered only in the desktop application's own window on its local daemon, and left out in a browser and in a
+  remote window (see "Where they are offered" in `docs/product/actions-that-open-on-the-daemons-machine.md`); Open in
+  is left out too when no repository entry remains.
   The repository entry opens the recorded remote's web address in the client's browser and carries a trailing external-link icon.
   Public GitHub, GitLab and Bitbucket hosts carry their brand names and icons; other hosts carry their hostname and a
   globe icon, including self-hosted installations. A missing, invalid, local or unsupported remote, or a client unable
@@ -139,8 +140,9 @@ mode. View archive, Open in, Open panel and Git are submenus and have no tempora
 
 **File manager** under **Open in** is available for every project in all the project-menu placements above,
 independently of whether its project pane is visible, which mode it shows, and whether the directory is a Git
-repository. It opens the project's directory on the machine running the daemon, including when the client is a browser
-on another machine. It changes no session selection or pane ownership. Success raises no notice; a refusal raises an
+repository, in the windows that offer it (see "Where they are offered" in
+`docs/product/actions-that-open-on-the-daemons-machine.md`). It opens the project's directory on the machine running
+the daemon. It changes no session selection or pane ownership. Success raises no notice; a refusal raises an
 error alert with the reason.
 
 On macOS this asks Finder to open the directory through the system directory opener. The request waits for that launcher

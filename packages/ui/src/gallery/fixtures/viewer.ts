@@ -588,7 +588,8 @@ const RECORDING_PATH = "video/screen-recording.mov";
 const RECORDING_BYTES = 48_000_000;
 
 // A file from the tree has no source: only a committed change opened from the Changes view says where it is from.
-// A live file is the project's, so the header offers File manager and Default application on it.
+// A live file is the project's, so where the window is the desktop app's own (a scenario's `hostActions`) the header
+// offers File manager and Default application on it; a browser's has neither.
 function file(path: string, body: ViewerBody): ViewerSubject {
   return { key: `live:${path}`, path, host: hostOf(path), content: { state: "file", body } };
 }
@@ -1355,6 +1356,7 @@ const REMOTE_VIEWER = {
 export const viewerScenarios: Scenario[] = [
   {
     id: "viewer-default-application-refused",
+    hostActions: true,
     group: GROUP,
     category: "exceptional",
     title: "Default application refused for a file the system would run",
@@ -1431,6 +1433,7 @@ export const viewerScenarios: Scenario[] = [
   ...bodiesFailureScenarios,
   {
     id: "viewer-files",
+    hostActions: true,
     group: GROUP,
     category: "normal",
     title: "Files",
@@ -1518,6 +1521,7 @@ export const viewerScenarios: Scenario[] = [
   },
   {
     id: "viewer-changes",
+    hostActions: true,
     group: GROUP,
     category: "normal",
     title: "Changes",

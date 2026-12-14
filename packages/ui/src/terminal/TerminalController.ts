@@ -140,10 +140,10 @@ export interface TerminalControllerHandlers {
      * a view. */
     open: (target: PathLinkTarget, onHost: boolean) => Promise<void>;
     /** Shows a path that was found in the host's file manager, a file selected in its folder. Absent where the
-     * host's file manager is not the user's (a remote window). */
+     * host's file manager may not be the user's (any window but the desktop app's own on its local daemon). */
     reveal?: (target: PathLinkTarget) => Promise<void>;
-    /** Opens a file that was found with the host's default application. Absent where the host's applications are not
-     * the user's (a remote window). */
+    /** Opens a file that was found with the host's default application. Absent where the host's applications may not
+     * be the user's (any window but the desktop app's own on its local daemon). */
     openDefault?: (target: PathLinkTarget) => Promise<void>;
     /** How the daemon host writes a path (`snapshot.host.path_style`), read once: `unix` where unsaid. */
     pathStyle?: PathStyle;

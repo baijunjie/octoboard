@@ -399,6 +399,7 @@ export const focusScenarios: Scenario[] = [
   },
   {
     id: "focus-project-menu",
+    hostActions: true,
     group: GROUP,
     category: "normal",
     title: "Project focus, header menu",

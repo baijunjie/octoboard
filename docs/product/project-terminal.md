@@ -1,11 +1,10 @@
 # Opening a project terminal
 
 **System terminal** under **Open in** in a project's action menu opens the system terminal at that project's directory,
-on the machine the daemon runs on — not on the machine a browser client happens to be open on. It is not offered in a
-remote window of the desktop application (see "The remote window" in `docs/product/remote-daemons.md`). It is offered for
-every project,
-including one that is not a git repository and one whose git status has not arrived yet. That menu is on the project's
-row, on the focused project's header, and on a project's heading in a console session's focus mode; a right-click opens
+on the machine the daemon runs on. It is offered only in the desktop application's own window on its local daemon, not
+in a browser or in a remote window (see "Where they are offered" in
+`docs/product/actions-that-open-on-the-daemons-machine.md`). There it is offered for every project, including one
+that is not a git repository and one whose git status has not arrived yet. That menu is on the project's row, on the focused project's header, and on a project's heading in a console session's focus mode; a right-click opens
 it too (see "Project rows" in `docs/product/sidebar-project-rows.md`). Choosing it closes the menu at once. No notice is
 raised when the terminal has been opened. A failure is an error alert titled that the project could not be opened in
 the system terminal, worded from the refusal below.

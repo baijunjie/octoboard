@@ -11,7 +11,7 @@ import { Dialog } from "../components/dialog/Dialog";
 import { useCurrentLanguage, useT } from "../i18n/react";
 import { useHost } from "../platform/react";
 import type { RangeFile } from "../protocol";
-import { useDaemon } from "../store";
+import { useDaemonHostIsThisMachine } from "../components/host/useDaemonHostIsThisMachine";
 import { useIsNarrow } from "../components/hooks/breakpoint";
 import { basename, display } from "../format/hostPath";
 import { displayWirePath, wireBaseName } from "../format/wirePath";
@@ -91,7 +91,7 @@ export function FileViewer({
   const { content } = subject;
   useRendererScope();
   // What the stand-in and the header offer for a live file, outside the viewer. One copy at a time, shared by both.
-  const { isLocal } = useDaemon();
+  const onDaemonHost = useDaemonHostIsThisMachine();
   const file: RangeFile | undefined = subject.host
     ? { kind: "project", project: subject.host.project, ...(subject.host.worktree !== undefined && { worktree: subject.host.worktree }), path: subject.host.path }
     : subject.linkHost
@@ -109,7 +109,7 @@ export function FileViewer({
   const openDefault = useOpenInDefaultApplication({ host: subject.host, linkHost: subject.linkHost });
   const standInAction: StandInAction | undefined = !file
     ? undefined
-    : isLocal === false
+    : !onDaemonHost
       ? download && { kind: "download", download }
       : launchable
         ? undefined

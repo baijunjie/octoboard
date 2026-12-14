@@ -41,8 +41,9 @@ The header has three parts, one under the other:
   `docs/product/finding-in-the-file-viewer.md`), then **Copy path**, then the diff's unified-or-split choice, then the
   wrap choice (see "Wrapping long lines" below), then the **source choice** — the document-or-source choice for a
   Markdown file (see `docs/product/markdown-documents.md`) or the image-or-source choice for an SVG (see "An SVG as an
-  image or as its source" below) — then **File manager** and **Default application** — in a remote window of the
-  desktop application, **Download and open** alone. The source choice comes after Find in file and the wrap choice,
+  image or as its source" below) — then **File manager** and **Default application** — only in the desktop application's
+  own window on its local daemon; in a remote window, **Download and open** alone in their place, and in a browser
+  nothing. The source choice comes after Find in file and the wrap choice,
   which its source view brings and its other view does not, so they appear before it and pressing it leaves it under
   the pointer. The size shows as a tag of its own, drawn as the title's neutral stage tag
   is, where the size is known; a rename's origin reads as a sentence naming the path. A file outside the project,
@@ -55,7 +56,7 @@ The header has three parts, one under the other:
 At most two of the three view choices are ever offered at once, since the source choice belongs to a whole Markdown
 file's or SVG's body and the unified-or-split choice to a two-sided diff, and a diff of either keeps its source view
 alone. So the header never holds more than Find in file, Copy path, two view choices, and File manager and Default
-application or, in a remote window, Download and open, and the order on screen is also the order the keyboard moves
+application or Download and open, and the order on screen is also the order the keyboard moves
 through them.
 
 **Copy path** is the same action a file's row offers, on the same path and in the same form (see "A row's actions" in
@@ -78,9 +79,9 @@ and with the same effect (see "A row's actions" in `docs/product/project-pane.md
 holding the file and selects it, Default application opens the file with the operating system's default application, both on the
 machine running the daemon. They are offered only on a live file — a file opened from Files or from the terminal, and an
 uncommitted change that is not a deletion, in the worktree it is read from; a committed change and a change that deletes
-the file have neither; a remote window of the desktop application has neither, and offers **Download and open** on the
-same live files in their place (see "Download and open" below and "The remote window" in
-`docs/product/remote-daemons.md`). On a file outside the project they are the two actions of
+the file have neither. Only the desktop application's own window on its local daemon has them (see "Where they are
+offered" in `docs/product/actions-that-open-on-the-daemons-machine.md`): a remote window offers **Download and open**
+on the same live files in their place (see "Download and open" below), and a browser has neither. On a file outside the project they are the two actions of
 the terminal's Open in on that path, by its rules (see "File paths" in `docs/product/terminal-links.md`). **Default
 application is left out for a file the system could launch rather than show** — told by the daemon for a file opened
 from the terminal, and by the file's name otherwise — and the daemon refuses to open such a file all the same, one with
@@ -134,10 +135,10 @@ one's do not, or when one subject has the subtitle row and the next has none.
 - **Any other binary file** says it cannot be displayed, with its size, and **a file larger than the 4 MiB a read
   delivers** says it is too large to display, with its size where the daemon gives it, whatever it holds but for a
   large image (see the bullet above). Under either, a live file (see "The header" above) has a button that opens it
-  outside the viewer: **Open in default application**
-  in the main window and in a browser, which is the header's Default application; **Download and open** in a remote
-  window of the desktop application (see "Download and open" below). A file the system could launch rather than show
-  has no such button.
+  outside the viewer: **Open in default application** in the desktop application's own window on its local daemon,
+  which is the header's Default application; **Download and open** in a remote window of the desktop application (see
+  "Download and open" below). A browser offers neither, and a file the system could launch rather than show has no
+  such button.
 - **While a file is being read**, and until its code is drawn, the viewer says it is loading. It never shows another
   file's content under this file's name, not even for a moment while moving between files. Assistive technology is
   told it is loading while the file is read — in a viewer just opened, after the viewer itself has been announced —
@@ -452,9 +453,10 @@ A folder outside the project always opens in the file manager. On macOS, whereve
 in the file manager, one the system treats as a package is refused instead (see "File paths" in
 `docs/product/terminal-links.md`).
 
-In a remote window of the desktop application, which offers no file manager (see "The remote window" in
-`docs/product/remote-daemons.md`), a folder is a link only when it has an entry file, a click opens that file in the
-viewer whatever it holds, the viewer saying why where it cannot show it, and Cmd+click changes nothing.
+In any window but the desktop application's own on its local daemon — a browser or a remote window, which offer no
+file manager (see "Where they are offered" in `docs/product/actions-that-open-on-the-daemons-machine.md`) — a folder is
+a link only when it has an entry file, a click opens that file in the viewer whatever it holds, the viewer saying why
+where it cannot show it, and Cmd+click changes nothing.
 
 **The viewer is shown over the window and leaves the right pane as it is**: no Files panel is opened and no tree row is
 selected. It shows only the file it was opened on: it has no Previous file or Next file, and the arrow keys do not

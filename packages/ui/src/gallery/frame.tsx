@@ -89,9 +89,15 @@ let requestQuit: (() => void) | undefined;
 /** The window's handler of the daemon exiting by itself once the app has registered it, for a scenario that says so. */
 let daemonExited: ((detail: string) => void) | undefined;
 
+/** Whether the window is the desktop application's own, on its local daemon: the only window that offers what opens on
+ * the daemon's host (the file manager, a file's default application, the system terminal; `useDaemonHostIsThisMachine`).
+ * A `desktopApp` is one, and so is a scenario that says `hostActions`, which takes nothing else of the desktop app. A
+ * remote window is not. */
+const localDesktopWindow = !!scenario && !scenario.remoteWindow && (!!scenario.desktopApp || !!scenario.hostActions);
+
 /** The browser platform, with what the desktop app alone offers added so it can be driven in the gallery:
  * `windowChrome` while the URL says `chrome=1` (the top bar's drag region, and on a macOS host the window's own Back
- * and Forward keys) and, with the scenario's `desktopApp`, the desktop platform kind (which the app's shortcuts follow:
+ * and Forward keys) and, with the scenario's `desktopApp` (and, for the platform kind alone, its `hostActions`), the desktop platform kind (which the app's shortcuts follow:
  * the console-session switch's Ctrl+Tab on any system, Back and Forward on macOS) and native menu bar (which no menu is
  * drawn for, and which a scenario's `host` without one, as the Windows app's has none, leaves out), the macOS privacy
  * grants stubbed from the scenario's `macosPermissions` (its System Settings pane refused when it gives a
@@ -132,7 +138,7 @@ function galleryPlatform(): ReturnType<typeof selectPlatform> {
   const sameChange = (a: ShellSystemChange, b: ShellSystemChange) => JSON.stringify(a) === JSON.stringify(b);
   return {
     ...platform,
-    kind: scenario?.desktopApp ? "tauri" : platform.kind,
+    kind: scenario?.desktopApp || localDesktopWindow ? "tauri" : platform.kind,
     host,
     ...((params.get("chrome") === "1" || scenario?.desktopApp) && host.chrome !== "native" && { windowChrome: { leftInset: () => 0, subscribe: () => () => {} } }),
     ...(appMenu && { appMenu }),
@@ -355,7 +361,7 @@ ReactDOM.createRoot(document.getElementById("root")!, {
   <React.StrictMode>
     <AppRoot
       platform={platformOfWindow}
-      daemon={daemon && scenario?.remoteWindow ? { ...daemon, isLocal: false, retriesUntilConnected: true } : daemon && scenario?.systemPickers ? { ...daemon, isLocal: true } : daemon}
+      daemon={daemon && scenario?.remoteWindow ? { ...daemon, isLocal: false, retriesUntilConnected: true } : daemon && localDesktopWindow ? { ...daemon, isLocal: true } : daemon}
       nativeSync={false}
       firstCheckDelayMs={null}
       insideUpdates={scenario?.updater?.checked && <CheckedOnOpen />}

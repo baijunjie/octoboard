@@ -31,7 +31,7 @@ const openFiles = [(ui: Ui) => ui.press(ui.session("Fix the summary layout")), (
 const openAndCloseMain = [
   (ui: Ui) => ui.press("src"),
   (ui: Ui) => ui.press("main.ts"),
-  (ui: Ui) => ui.waitForControl(ui.t("viewer.openInFileManager")),
+  (ui: Ui) => ui.waitForControl(ui.t("viewer.wrap")),
   (ui: Ui) => ui.press(ui.t("common.close")),
 ];
 const filterFiles: FixtureFiles = {
@@ -92,6 +92,7 @@ const fileTypeFiles: FixtureFiles = {
 export const projectFilesScenarios: Scenario[] = [
   {
     id: "files-viewer-error-toast", group: "File viewer", category: "exceptional",
+    hostActions: true,
     title: "File viewer with an error alert, the file gone",
     description: "File manager is pressed on a file that has been removed from the disk, so the host refuses it and the error alert opens over the viewer, titled \"Could not open in the file manager\" and saying the file does not exist any more; its remedy says it may have been moved, renamed or deleted and, if moved or renamed, to find it in the project's files and try again from there, not to pick one with Browse. The alert for a project folder that is gone also carries Error details, as in \"A terminal started in a worktree that lacks the project's folder\".",
     state,
@@ -238,6 +239,7 @@ export const projectFilesScenarios: Scenario[] = [
   },
   {
     id: "files-project-focus-menu",
+    hostActions: true,
     group: GROUP,
     category: "normal",
     title: "Project focus actions with its files already visible",
@@ -248,6 +250,7 @@ export const projectFilesScenarios: Scenario[] = [
   },
   {
     id: "files-project-copy-menu",
+    hostActions: true,
     group: GROUP,
     category: "normal",
     title: "Copying a project's name or absolute path",
@@ -257,6 +260,7 @@ export const projectFilesScenarios: Scenario[] = [
   },
   {
     id: "files-copy-menu",
+    hostActions: true,
     group: GROUP,
     category: "normal",
     title: "Copying a file's relative or absolute path",
@@ -266,6 +270,7 @@ export const projectFilesScenarios: Scenario[] = [
   },
   {
     id: "files-copy-menu-pending",
+    hostActions: true,
     group: GROUP,
     category: "normal",
     title: "Copy actions while the absolute path is being resolved",
@@ -276,6 +281,7 @@ export const projectFilesScenarios: Scenario[] = [
   },
   {
     id: "files-row-menu",
+    hostActions: true,
     group: GROUP,
     category: "normal",
     title: "A file’s context menu",
@@ -285,6 +291,7 @@ export const projectFilesScenarios: Scenario[] = [
   },
   {
     id: "files-folder-row-menu",
+    hostActions: true,
     group: GROUP,
     category: "normal",
     title: "A folder’s context menu",
@@ -303,6 +310,7 @@ export const projectFilesScenarios: Scenario[] = [
   },
   {
     id: "files-viewer",
+    hostActions: true,
     group: "File viewer",
     category: "normal",
     title: "A file open from the tree",
@@ -313,6 +321,7 @@ export const projectFilesScenarios: Scenario[] = [
   },
   {
     id: "files-project-copy-menu-failed",
+    hostActions: true,
     group: GROUP,
     category: "exceptional",
     title: "Copying a project whose absolute path cannot be resolved",

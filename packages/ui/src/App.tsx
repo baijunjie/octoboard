@@ -92,6 +92,7 @@ import { Sidebar } from "./sidebar/Sidebar";
 import { useSidebarView } from "./sidebar/sidebarView";
 import { useDaemon, useDaemonStore, useDaemonStoreEqual, useNativeAppsRefresh, useProviders } from "./store";
 import { useOpenSessionInApp } from "./components/host/useOpenSessionInApp";
+import { useDaemonHostIsThisMachine } from "./components/host/useDaemonHostIsThisMachine";
 import { terminalEmptyState } from "./app/emptyState";
 import { TerminalPane } from "./terminal/TerminalPane";
 import { SessionComposer, useComposerShown } from "./composer/SessionComposer";
@@ -135,7 +136,8 @@ const NO_PROJECTS = new Map<string, Project>();
 export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {}): React.ReactElement {
   const t = useT();
   const hostPaths = useHostPaths();
-  const { request, reconnect, store, isLocal, retriesUntilConnected = false } = useDaemon();
+  const { request, reconnect, store, retriesUntilConnected = false } = useDaemon();
+  const onDaemonHost = useDaemonHostIsThisMachine();
   const connectionState = useDaemonStore((s) => s.connectionState);
   const retryPending = useDaemonStore((s) => s.retryPending);
   const hosts = useDaemonStore((s) => s.hosts);
@@ -794,8 +796,8 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
         onOpenArchive={stableOpenArchive}
         visibleProjectPanels={visibleProjectPanels}
         onOpenProjectPanel={stableOpenProjectPanel}
-        onOpenProjectDirectory={isLocal === false ? undefined : stableOpenProjectDirectory}
-        onOpenSystemTerminal={isLocal === false ? undefined : stableOpenSystemTerminal}
+        onOpenProjectDirectory={onDaemonHost ? stableOpenProjectDirectory : undefined}
+        onOpenSystemTerminal={onDaemonHost ? stableOpenSystemTerminal : undefined}
         onOpenRepository={stableOpenRepository}
         onCopyProjectName={stableCopyProjectName}
         onLoadProjectCopyPathItem={stableLoadProjectCopyPathItem}

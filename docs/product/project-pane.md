@@ -340,18 +340,19 @@ desktop app).
   in folder, while the session the window shows is one of this project and not archived (see the Add as context item
   below); the Git mode's rows have none. On a file's row Open in holds
   **File manager**, then **Default application**; on a folder's row — a symbolic link listed as a folder included —
-  **File manager**, then **Terminal**. In a remote window of the desktop application, whose daemon is another machine's,
-  File manager and Default application are left out, and so is Open in when nothing is left in it (see "The remote
-  window" in `docs/product/remote-daemons.md`).
+  **File manager**, then **Terminal**. File manager and Default application are offered only in the desktop
+  application's own window on its local daemon, and left out in a browser and in a remote window, as is Open in when
+  nothing is left in it (see "Where they are offered" in `docs/product/actions-that-open-on-the-daemons-machine.md`);
+  Terminal is offered in every window.
 - **File manager** shows the entry in the file manager: a file, or a symbolic link whatever it leads to, is selected in
   its containing folder, and a folder is opened. On macOS a folder that macOS treats as a package, such as an `.app` or
   an `.xcodeproj`, which opening would launch, is selected in its containing folder instead, and so is a folder whose
   name has an extension when Spotlight cannot tell its type. **Default application** opens the live file with the
   operating system's default application. It is left out on a file whose name says the system could launch it rather
   than show it, and the daemon refuses to open such a file all the same, one with an executable bit included (see "File
-  paths" in `docs/product/terminal-links.md`). Both act on the machine running the daemon, including when the client is
-  a browser on another machine. Files uses the project directory; a change, uncommitted or committed, uses the worktree
-  the chosen branch is checked out in and the project's directory within it. When the branch is checked out nowhere, a
+  paths" in `docs/product/terminal-links.md`). Both act on the machine running the daemon. Files uses the project
+  directory; a change, uncommitted or committed, uses the worktree the chosen branch is checked out in and the
+  project's directory within it. When the branch is checked out nowhere, a
   committed change uses the project's registered directory, which can itself be in a linked worktree. A folder row of
   the change list uses the same place as the changes under it. They act on what is on disk now, including for a staged
   change or a change under an individual commit; they do not open a historical version, and the current file can differ

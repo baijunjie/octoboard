@@ -118,6 +118,9 @@ it("offers Copy path where the platform has no clipboard, copying through the se
 });
 
 
+/** The desktop application's own window on its local daemon: the one place the daemon host's actions are offered. */
+const DESKTOP = { kind: "tauri", isLocal: true } as const;
+
 const openIn = () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((item) => item.textContent === "Open in")!;
 
 it.each([
@@ -139,7 +142,7 @@ it.each([
         changeView={changeViewFixture({ layout })}
       />
     </RowPathScope.Provider>,
-    { request, notifications },
+    { request, notifications, ...DESKTOP },
   );
   for (const [label, type] of [["File manager", "reveal_project_path"], ["Default application", "open_project_path"]] as const) {
     act(() => actionsOf(rowOf(container, "alpha.ts")).click());
@@ -159,7 +162,7 @@ it.each(["open_project_path", "reveal_project_path"] as const)("sends %s with th
     <RowPathScope.Provider value={{ project: "p", worktree: "w" }}>
       <RowActions path="src/caf%C3%A9.ts" name="café.ts" />
     </RowPathScope.Provider>,
-    { request, notifications },
+    { request, notifications, ...DESKTOP },
   );
   act(() => actionsOf(container).click());
   expect([...document.querySelectorAll<HTMLElement>("[role=menuitem]")].map((entry) => entry.textContent)).toEqual(["Copy relative path", "Copy absolute path", "Open in"]);
@@ -181,7 +184,7 @@ it.each([undefined, "w"])("offers a folder File manager and Terminal in worktree
     <OpenShellTerminal.Provider value={openTerminal}>
       <RowPathScope.Provider value={{ project: "p", worktree }}><RowActions path="src/ui" name="ui" directory /></RowPathScope.Provider>
     </OpenShellTerminal.Provider>,
-    { request, notifications },
+    { request, notifications, ...DESKTOP },
   );
   act(() => actionsOf(container).click());
   act(() => openIn().click());
@@ -196,7 +199,7 @@ it("sends reveal_project_path for a folder's File manager", async () => {
   const request = vi.fn(async (_body: { type: string }) => ({ type: "ack" as const, id: null }));
   const container = mountRows(
     <RowPathScope.Provider value={{ project: "p" }}><RowActions path="src/ui" name="ui" directory /></RowPathScope.Provider>,
-    { request, notifications },
+    { request, notifications, ...DESKTOP },
   );
   act(() => actionsOf(container).click());
   act(() => openIn().click());
@@ -211,17 +214,47 @@ it("leaves Terminal out of a file's Open in", () => {
     <OpenShellTerminal.Provider value={vi.fn()}>
       <RowPathScope.Provider value={{ project: "p" }}><RowActions path="a.ts" name="a.ts" /></RowPathScope.Provider>
     </OpenShellTerminal.Provider>,
-    { notifications },
+    { notifications, ...DESKTOP },
   );
   act(() => actionsOf(container).click());
   act(() => openIn().click());
   expect(openInItems()).toEqual(["Copy relative path", "Copy absolute path", "Open in", "File manager", "Default application"]);
 });
 
+it.each([
+  ["a remote window of the desktop application", "tauri", false],
+  ["a browser at a loopback address, which may be an SSH forward to another machine", "browser", true],
+  ["a browser at another address", "browser", false],
+  ["a window of a daemon whose locality is unknown", "tauri", undefined],
+] as const)("offers a file no File manager or Default application in %s", (_window, kind, isLocal) => {
+  const container = mountRows(
+    <RowPathScope.Provider value={{ project: "p" }}><RowActions path="notes.txt" name="notes.txt" /></RowPathScope.Provider>,
+    { notifications, kind, isLocal },
+  );
+  act(() => actionsOf(container).click());
+  expect(openInItems()).toEqual(["Copy relative path", "Copy absolute path"]);
+});
+
+it.each([
+  ["a browser at a loopback address", "browser", true],
+  ["a remote window of the desktop application", "tauri", false],
+] as const)("leaves a folder's File manager out in %s and keeps its in-app Terminal", (_window, kind, isLocal) => {
+  const openTerminal = vi.fn();
+  const container = mountRows(
+    <OpenShellTerminal.Provider value={openTerminal}>
+      <RowPathScope.Provider value={{ project: "p" }}><RowActions path="src/ui" name="ui" directory /></RowPathScope.Provider>
+    </OpenShellTerminal.Provider>,
+    { notifications, kind, isLocal },
+  );
+  act(() => actionsOf(container).click());
+  act(() => openIn().click());
+  expect(openInItems()).toEqual(["Copy relative path", "Copy absolute path", "Open in", "Terminal"]);
+});
+
 it.each([["notes.txt", true], ["run.sh", false], ["Setup.EXE", false], ["tool.py", false], ["Thing.app", false]] as const)("offers %s a Default application in Open in only if the system would not launch it (%s)", (name, offered) => {
   const container = mountRows(
     <RowPathScope.Provider value={{ project: "p" }}><RowActions path={name} name={name} /></RowPathScope.Provider>,
-    { notifications },
+    { notifications, ...DESKTOP },
   );
   act(() => actionsOf(container).click());
   act(() => openIn().click());
@@ -258,7 +291,7 @@ it("gives the tree layout's folder row the actions button, reserved and reached 
 it("reports a system-open failure through the existing error notification", async () => {
   const container = mountRows(
     <RowPathScope.Provider value={{ project: "p" }}><RowActions path="gone.ts" name="gone.ts" /></RowPathScope.Provider>,
-    { request: async () => { throw new Error("File not found"); }, notifications },
+    { request: async () => { throw new Error("File not found"); }, notifications, ...DESKTOP },
   );
   act(() => actionsOf(container).click());
   act(() => openIn().click());
@@ -353,7 +386,7 @@ it("opens immediately with a disabled absolute path and usable relative path whi
   const request = vi.fn(() => new Promise<never>(() => {}));
   const container = mountRows(
     <RowPathScope.Provider value={{ project: "p" }}><RowActions path="src/a.ts" name="a.ts" /></RowPathScope.Provider>,
-    { request, clipboard: { writeText }, notifications },
+    { request, clipboard: { writeText }, notifications, ...DESKTOP },
   );
   expect(request).not.toHaveBeenCalled();
   act(() => actionsOf(container).click());

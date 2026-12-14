@@ -15,15 +15,20 @@ import { NoticeSlotBoxes, NoticeSlotsProvider } from "./notices";
 
 const NO_NOTIFICATIONS = { notice: () => {}, error: () => {} };
 
-/** The platform and daemon a `FileViewer` renders inside. `notifications` is where the daemon's notifications go, and
- * the error alerts too. */
+/** The platform and daemon a `FileViewer` renders inside: a browser at a non-loopback address unless `kind` and
+ * `isLocal` say otherwise (the daemon host's actions are offered only for `"tauri"` and `isLocal: true`).
+ * `notifications` is where the daemon's notifications go, and the error alerts too. */
 export function ViewerHost({
+  kind = "browser",
+  isLocal,
   clipboard,
   links,
   notifications = NO_NOTIFICATIONS,
   request,
   children,
 }: {
+  kind?: PlatformAdapter["kind"];
+  isLocal?: boolean;
   clipboard?: PlatformAdapter["clipboard"];
   links?: PlatformAdapter["links"];
   notifications?: { notice: (message: string) => void; error: (message: string) => void };
@@ -31,13 +36,13 @@ export function ViewerHost({
   children: React.ReactNode;
 }): React.ReactElement {
   const daemon = React.useMemo<Daemon>(
-    () => testDaemon({ request, showNotice: notifications.notice }),
-    [notifications.notice, request],
+    () => testDaemon({ isLocal, request, showNotice: notifications.notice }),
+    [isLocal, notifications.notice, request],
   );
   // A layout effect, so it is installed before the children's passive effects (where an alert raised as they mount
   // would be missed otherwise) and is replaced when `notifications.error` changes.
   React.useLayoutEffect(() => forwardAlerts(notifications.error), [notifications.error]);
-  return <TestHost daemon={daemon} platform={{ kind: "browser", host: BROWSER_HOST, clipboard, links }}>{children}</TestHost>;
+  return <TestHost daemon={daemon} platform={{ kind, host: BROWSER_HOST, clipboard, links }}>{children}</TestHost>;
 }
 
 /** The places the viewer's header gives what a body draws into it, for a test that mounts a body without a

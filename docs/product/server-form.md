@@ -87,7 +87,9 @@ copying to the clipboard works and the browser's notifications are available, a 
 the browser has allowed them (see `docs/product/notification-settings.md`). Consoles, projects and their sessions
 work as in the desktop application, every path, directory and account being the server's: Browse uses the application's
 directory browser, which lists the server's directories (see "Browsing directories" in `docs/product/projects.md`).
-What only the desktop application provides is absent, as each feature's own doc says.
+Nothing is opened on the server's screen: the file manager, a file's default application and the system terminal are
+not offered (see `docs/product/actions-that-open-on-the-daemons-machine.md`). What else only the desktop application
+provides is absent, as each feature's own doc says.
 
 **How long an address keeps opening the daemon.** The key in the address `octoboardd address` prints is the owner
 key wherever the daemon holds one (see "The owner key" in `docs/product/who-can-reach-the-daemon.md`), and it stays the

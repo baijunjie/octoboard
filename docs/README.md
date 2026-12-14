@@ -397,6 +397,9 @@ Where to start, by question:
 - [Leaving a form with unsaved changes](product/leaving-a-form-with-unsaved-changes.md) — the Discard changes question
   asked before a page form (Remote devices, Scheduled tasks) that holds unsaved changes is left: what asks, what does
   not, changes nobody asked for, and what cannot ask.
+- [Actions that open on the daemon's machine](product/actions-that-open-on-the-daemons-machine.md) — which actions
+  (File manager, Default application, System terminal, system pickers) open on the daemon's machine, why only the
+  desktop app's own window on its local daemon offers them, and what browsers and remote windows get instead.
 - [Links and files in a remote window](product/links-and-files-in-a-remote-window.md) — how a remote window forwards
   the remote machine's loopback addresses to this computer, the Forwarded ports button on its rail, and the copies
   Download and open keeps of remote files.

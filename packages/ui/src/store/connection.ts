@@ -21,9 +21,9 @@ import { broadcastNotification, type NotifiedBroadcast, type WindowNotification,
  * `main.tsx`) and alive until the window closes. The store is a vanilla one, so code outside React
  * can read and subscribe to it; components use `useDaemonStore`. */
 export interface Daemon {
-  /** True only when the connection establishes that the daemon runs on this machine. Unknown counts as remote, and so
-   * does a window the desktop shell opened on a daemon elsewhere, which reaches it at a loopback address too. For a
-   * browser page it only means a loopback origin, which may be an SSH forward to a daemon elsewhere. */
+  /** True when the daemon is reached at a loopback address, outside a window the desktop shell opened on a daemon
+   * elsewhere (which reaches it at a loopback address too). Unknown counts as remote. A browser's loopback address may
+   * still be an SSH forward: whether the daemon's host is this machine is `useDaemonHostIsThisMachine`. */
   readonly isLocal?: boolean;
   store: StoreApi<State>;
   /** Sends a request and resolves with its correlated reply, of the type the request is answered with (`ReplyOf`), or

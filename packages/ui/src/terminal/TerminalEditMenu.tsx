@@ -6,6 +6,7 @@ import type { ActionMenuEntry } from "../components/menus/menuEntries";
 import { copyText } from "../components/host/copyText";
 import type { QuoteBlock } from "../components/host/quoteTarget";
 import { raiseQuoteRefused } from "../components/host/raiseQuoteRefused";
+import { useDaemonHostIsThisMachine } from "../components/host/useDaemonHostIsThisMachine";
 import { quoteIntoComposer } from "../composer/composerDrafts";
 import { composerTakesInput } from "../composer/composerInput";
 import { useLatest, useStableHandler } from "../components/hooks/useLatest";
@@ -30,8 +31,9 @@ export function TerminalEditMenu({ controllerRef, contextTargetRef, sessionId, q
   const t = useT();
   const { clipboard, host } = usePlatform();
   const optionForcesSelection = (host.xtermSelectionModifier ?? (host.os === "macos" ? "alt" : "shift")) === "alt";
-  // The host's file manager and applications are this machine's only where the daemon shares it.
-  const { isLocal, store } = useDaemon();
+  const { store } = useDaemon();
+  // The host's file manager and applications are in front of the user only in the desktop app's own local window.
+  const onDaemonHost = useDaemonHostIsThisMachine();
   const currentSession = useLatest(sessionId);
   const mounted = useRef(true);
   useEffect(() => {
@@ -65,7 +67,7 @@ export function TerminalEditMenu({ controllerRef, contextTargetRef, sessionId, q
   // Open in, as a row of the project pane has it: File manager, then for a file Default application, which a file the
   // system could launch rather than show is not offered.
   const openIn: ActionMenuEntry[] =
-    pathLink && isLocal !== false
+    pathLink && onDaemonHost
       ? [
         { label: t("common.fileManager"), icon: FolderOpen, onClick: () => revealLink(pathLink) },
         ...(pathLink.kind === "file" && !pathLink.viewerOnly

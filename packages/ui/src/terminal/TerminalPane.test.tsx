@@ -158,6 +158,7 @@ let attention: ReturnType<typeof windowAttention>;
 beforeEach(() => {
   attention = windowAttention();
   fakeTimers();
+  platform.kind = "browser";
   platform.links = undefined;
   request.mockClear();
   daemon = testDaemon({ state: { connectionState: "open" }, request, terminalUrl: () => "" });
@@ -770,6 +771,9 @@ it("reports a native terminal opener failure with the shared actionable destinat
 });
 
 it("hands a file to the file viewer unread, a folder with no view to the host", async () => {
+  // The desktop application's own window on its local daemon, the one place the host opens anything.
+  platform.kind = "tauri";
+  daemon = testDaemon({ state: { connectionState: "open" }, request, terminalUrl: () => "", isLocal: true });
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   roots.push(root);
@@ -786,8 +790,14 @@ it("hands a file to the file viewer unread, a folder with no view to the host", 
   expect(request).toHaveBeenLastCalledWith({ type: "open_path_link", project: "p-1", path: "/tmp/dir" });
 });
 
-it("makes paths links in the window of a daemon elsewhere too, with nothing to open on the host, and still opens web links", async () => {
-  daemon = testDaemon({ state: { connectionState: "open" }, request, terminalUrl: () => "", isLocal: false });
+it.each([
+  ["a remote window of the desktop application", "tauri", false],
+  ["a browser at a loopback address, which may be an SSH forward to another machine", "browser", true],
+  ["a browser at another address", "browser", false],
+  ["a window of a daemon whose locality is unknown", "tauri", undefined],
+] as const)("makes paths links in %s too, with nothing to open on the host, and still opens web links", async (_window, kind, isLocal) => {
+  platform.kind = kind;
+  daemon = testDaemon({ state: { connectionState: "open" }, request, terminalUrl: () => "", isLocal });
   platform.links = { open: vi.fn().mockResolvedValue(undefined) };
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   roots.push(root);
@@ -798,8 +808,21 @@ it("makes paths links in the window of a daemon elsewhere too, with nothing to o
   expect(platform.links.open).toHaveBeenCalledExactlyOnceWith("https://example.com/docs");
 });
 
-it("leaves a folder with no entry file to show as plain text where nothing opens on the host", async () => {
-  daemon = testDaemon({ state: { connectionState: "open" }, request, terminalUrl: () => "", isLocal: false });
+it("offers the desktop application's own window on its local daemon the host's file manager and default application for a path link", () => {
+  platform.kind = "tauri";
+  daemon = testDaemon({ state: { connectionState: "open" }, request, terminalUrl: () => "", isLocal: true });
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  roots.push(root);
+  render(root);
+  expect(FakeController.last.hasHostActions()).toBe(true);
+});
+
+it.each([
+  ["a remote window of the desktop application", "tauri", false],
+  ["a browser at a loopback address", "browser", true],
+] as const)("leaves a folder with no entry file to show as plain text in %s, where nothing opens on the host", async (_window, kind, isLocal) => {
+  platform.kind = kind;
+  daemon = testDaemon({ state: { connectionState: "open" }, request, terminalUrl: () => "", isLocal });
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   roots.push(root);
   request.mockResolvedValueOnce({ type: "path_links", id: null, links: [{ path: "a", kind: "directory" }, { path: "b", kind: "directory", view: { path: "b/README.md" } }, { path: "c", kind: "file" }] } as never);
@@ -807,7 +830,9 @@ it("leaves a folder with no entry file to show as plain text where nothing opens
   expect((await FakeController.last.probe(["a", "b", "c"])).map(({ kind }) => kind)).toEqual(["none", "directory", "file"]);
 });
 
-it("makes paths links in the local daemon's window", () => {
+it("makes paths links in the desktop application's own window on its local daemon", () => {
+  platform.kind = "tauri";
+  daemon = testDaemon({ state: { connectionState: "open" }, request, terminalUrl: () => "", isLocal: true });
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   roots.push(root);
   render(root);

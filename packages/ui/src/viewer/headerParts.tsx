@@ -6,6 +6,7 @@ import { FileTypeIcon } from "../components/icons/FileTypeIcon";
 import { ROW_ICON_BUTTON_CLASS } from "../components/controls/RowControls";
 import { PlainMarkedPath } from "../components/text/MarkedPath";
 import { type HostPath, useHostPathActions } from "../components/host/useHostPathActions";
+import { useDaemonHostIsThisMachine } from "../components/host/useDaemonHostIsThisMachine";
 import { useDaemon } from "../store";
 import { Message, useT } from "../i18n/react";
 import { displayWirePath } from "../format/wirePath";
@@ -49,15 +50,15 @@ export function useOpenInDefaultApplication({ host, linkHost }: { host?: HostPat
  * an icon button that takes no focus from a press, like the others. A file of a project is acted on
  * by `host`; one only a terminal's path link names, by `linkHost`, through the path link rules. Default application
  * (`openDefault`, which the viewer holds for its stand-in as well) is left out for a `launchable` file, which the daemon
- * would refuse to open. In a remote window, whose daemon's
- * machine is not this computer's, they give way to Download and open (`download`), where the window can copy a file
- * here, and there are none where it cannot. */
+ * would refuse to open. Only the desktop app's own window on its local daemon has them
+ * (`useDaemonHostIsThisMachine`); elsewhere the daemon's machine may not be this computer, and they give way to
+ * Download and open (`download`), where the window can copy a file here, and there are none where it cannot. */
 export function HostPathButtons({ host, linkHost, launchable = false, download, openDefault }: { host?: HostPath; linkHost?: { project?: string; path: string }; launchable?: boolean; download?: FileDownload; openDefault: () => void }): React.ReactElement | null {
   const t = useT();
   const act = useHostPathActions();
-  // Both are this machine's: not offered for a daemon elsewhere.
-  const { request, isLocal } = useDaemon();
-  if (isLocal === false) return download ? <DownloadButton download={download} /> : null;
+  const { request } = useDaemon();
+  const onDaemonHost = useDaemonHostIsThisMachine();
+  if (!onDaemonHost) return download ? <DownloadButton download={download} /> : null;
   // The tooltip is the short label the row menu has; the accessible name says what pressing does.
   const buttons = [
     {

@@ -25,12 +25,13 @@ let controller: { selectedText: string; programCopiedText?: string; mouseReporti
 let clipboard: ClipboardCapability | undefined;
 let sessionId: string;
 let isLocal: boolean | undefined;
+let platformKind: "tauri" | "browser";
 let quoting: boolean;
 let daemon: Daemon;
 const controllerRef = { current: undefined as TerminalController | undefined };
 const targetRef = createRef<HTMLDivElement>();
 const render = () => act(() => root.render(
-  <TestHost daemon={daemon} platform={{ kind: "browser", host: BROWSER_HOST, clipboard }}>
+  <TestHost daemon={daemon} platform={{ kind: platformKind, host: BROWSER_HOST, clipboard }}>
     <TerminalEditMenu key={sessionId} sessionId={sessionId} quote={quoting} controllerRef={controllerRef} contextTargetRef={targetRef} />
   </TestHost>,
 ));
@@ -46,6 +47,8 @@ beforeEach(() => {
   controllerRef.current = controller as unknown as TerminalController;
   clipboard = { writeText: vi.fn(async () => {}), readText: vi.fn(async () => "clipboard text") };
   sessionId = "s-1";
+  // The desktop application's own window on its local daemon, the one place the daemon host's actions are offered.
+  platformKind = "tauri";
   isLocal = true;
   quoting = false;
   daemon = testDaemon({ isLocal });
@@ -300,8 +303,14 @@ it("offers no Open in to a menu opened with the keyboard, whatever was hovered",
   expect(item("Open in")).toBeUndefined();
 });
 
-it("offers no Open in in the window of a daemon elsewhere", async () => {
-  isLocal = false;
+it.each([
+  ["a remote window of the desktop application", "tauri", false],
+  ["a browser at a loopback address, which may be an SSH forward to another machine", "browser", true],
+  ["a browser at another address", "browser", false],
+  ["a daemon whose locality is unknown", "tauri", undefined],
+] as const)("offers no Open in in %s", async (_window, kind, local) => {
+  platformKind = kind;
+  isLocal = local;
   daemon = testDaemon({ isLocal });
   render();
   controller.pathLinkAt.mockReturnValue({ path: "/r/a.ts", kind: "file" });
