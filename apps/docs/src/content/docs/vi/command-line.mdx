@@ -4,7 +4,7 @@ description: "Các lệnh của octoboardd trên máy chủ Linux, máy Mac và 
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, system, tunnel } from "../../../commands.ts";
+import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd là chương trình chạy {productName} (ứng dụng gọi nó là daemon). Trên máy chủ Linux, bạn tự cài và khởi động nó. Trên máy Mac hoặc máy tính Windows, nó nằm sẵn trong ứng dụng, ứng dụng khởi động nó khi mở và dừng nó khi thoát. Các lệnh giống nhau trên cả ba, trừ những điểm khác dưới đây.
 
@@ -39,6 +39,14 @@ Chạy các lệnh với tư cách người dùng đang chạy {productName}. C�
 | <code dir="ltr">{commands.version}</code> | In phiên bản đã cài. |
 
 Để xem danh sách đầy đủ các lệnh, chạy <code dir="ltr">{commands.help}</code>; để xem tùy chọn của một lệnh, chạy <code dir="ltr">{commands.commandHelp}</code>. Danh sách còn có các lệnh do {productName} tự chạy, mà bạn không bao giờ cần chạy thủ công.
+
+Các lệnh ở trên cũng nhận một số tùy chọn ở dạng một chữ cái:
+
+<ul>
+  {shortOptions.map(([short, long]) => (
+    <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
+  ))}
+</ul>
 
 ## Trên máy Mac hoặc máy tính Windows
 

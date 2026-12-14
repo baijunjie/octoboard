@@ -27,7 +27,7 @@ pub(crate) enum Action {
     On {
         /// The loopback port to serve the browser at, kept across restarts; the one set before
         /// when absent.
-        #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
+        #[arg(short, long, value_parser = clap::value_parser!(u16).range(1..))]
         port: Option<u16>,
     },
     /// Turn browser access off: the daemon closes the browser port and every connection made

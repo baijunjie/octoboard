@@ -4,7 +4,7 @@ description: "Linux サーバー、Mac、Windows PC での octoboardd のコマ�
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, system, tunnel } from "../../../commands.ts";
+import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd は {productName} を動かすプログラムです（アプリでは「デーモン」と呼びます）。Linux サーバーでは、自分でインストールして起動します。Mac や Windows PC ではアプリに含まれていて、アプリが開くと起動し、終了すると停止します。コマンドは 3 つの環境で共通で、違いは以下のとおりです。
 
@@ -39,6 +39,14 @@ octoboardd は {productName} を動かすプログラムです（アプリでは
 | <code dir="ltr">{commands.version}</code> | インストールされているバージョンを表示します。 |
 
 コマンドの一覧は <code dir="ltr">{commands.help}</code> で、1 つのコマンドのオプションは <code dir="ltr">{commands.commandHelp}</code> で確認できます。一覧には {productName} が内部で実行するコマンドも含まれますが、これらを手動で実行することはありません。
+
+上のコマンドでは、一部のオプションを 1 文字の短縮形でも指定できます。
+
+<ul>
+  {shortOptions.map(([short, long]) => (
+    <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
+  ))}
+</ul>
 
 ## Mac または Windows PC では
 

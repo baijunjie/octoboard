@@ -4,7 +4,7 @@ description: "Perintah octoboardd di server Linux, Mac, dan PC Windows: memulai,
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, system, tunnel } from "../../../commands.ts";
+import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd adalah program yang menjalankan {productName} (aplikasi menyebutnya daemon). Di server Linux, Anda memasang dan memulainya sendiri. Di Mac atau PC Windows, program ini sudah ada di dalam aplikasi, yang memulainya saat dibuka dan menghentikannya saat ditutup. Perintahnya sama di ketiganya, kecuali perbedaan di bawah.
 
@@ -39,6 +39,14 @@ Jalankan perintah sebagai pengguna yang menjalankan {productName}. Perintah ini 
 | <code dir="ltr">{commands.version}</code> | Mencetak versi yang terpasang. |
 
 Untuk daftar lengkap perintah, jalankan <code dir="ltr">{commands.help}</code>; untuk opsi satu perintah, jalankan <code dir="ltr">{commands.commandHelp}</code>. Daftar itu juga menampilkan perintah yang dijalankan {productName} sendiri dan tidak pernah Anda jalankan secara manual.
+
+Perintah di atas juga menerima beberapa opsi dalam bentuk satu huruf:
+
+<ul>
+  {shortOptions.map(([short, long]) => (
+    <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
+  ))}
+</ul>
 
 ## Di Mac atau PC Windows
 

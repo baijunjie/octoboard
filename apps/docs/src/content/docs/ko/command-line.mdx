@@ -4,7 +4,7 @@ description: "Linux 서버, Mac, Windows PC에서 쓰는 octoboardd 명령입니
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, system, tunnel } from "../../../commands.ts";
+import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd는 {productName}을(를) 실행하는 프로그램입니다(앱에서는 ‘데몬’이라고 부릅니다). Linux 서버에서는 직접 설치하고 시작합니다. Mac이나 Windows PC에서는 앱에 포함되어 있으며, 앱이 열릴 때 시작하고 종료될 때 멈춥니다. 명령은 아래의 차이를 빼면 세 곳 모두 같습니다.
 
@@ -39,6 +39,14 @@ octoboardd는 {productName}을(를) 실행하는 프로그램입니다(앱에서
 | <code dir="ltr">{commands.version}</code> | 설치된 버전을 출력합니다. |
 
 전체 명령 목록을 보려면 <code dir="ltr">{commands.help}</code>을(를) 실행하고, 명령 하나의 옵션을 보려면 <code dir="ltr">{commands.commandHelp}</code>을(를) 실행하세요. 목록에는 {productName}이(가) 스스로 실행하는 명령도 있으며, 직접 실행할 일은 없습니다.
+
+위 명령은 일부 옵션을 한 글자 형식으로도 받습니다.
+
+<ul>
+  {shortOptions.map(([short, long]) => (
+    <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
+  ))}
+</ul>
 
 ## Mac 또는 Windows PC에서
 

@@ -4,7 +4,7 @@ description: "Os comandos do octoboardd em um servidor Linux, em um Mac e em um 
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, system, tunnel } from "../../../commands.ts";
+import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 O octoboardd é o programa que executa o {productName} (o app o chama de daemon). Em um servidor Linux, você mesmo o instala e o inicia. Em um Mac ou em um PC com Windows, ele vem dentro do app, que o inicia ao abrir e o para ao fechar. Os comandos são os mesmos nos três, exceto pelas diferenças abaixo.
 
@@ -39,6 +39,14 @@ Execute os comandos como o usuário que executa o {productName}. Eles atuam sobr
 | <code dir="ltr">{commands.version}</code> | Imprime a versão instalada. |
 
 Para ver a lista completa de comandos, execute <code dir="ltr">{commands.help}</code>; para as opções de um comando, execute <code dir="ltr">{commands.commandHelp}</code>. A lista também mostra comandos que o {productName} executa por conta própria e que você nunca executa manualmente.
+
+Os comandos acima também aceitam algumas opções numa forma de uma letra só:
+
+<ul>
+  {shortOptions.map(([short, long]) => (
+    <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
+  ))}
+</ul>
 
 ## Em um Mac ou em um PC com Windows
 

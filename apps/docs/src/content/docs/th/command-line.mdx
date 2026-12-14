@@ -4,7 +4,7 @@ description: "คำสั่งของ octoboardd บนเซิร์ฟเ
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, system, tunnel } from "../../../commands.ts";
+import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd คือโปรแกรมที่รัน {productName} (แอปเรียกว่า “ดีมอน”) บนเซิร์ฟเวอร์ Linux ต้องติดตั้งและเริ่มเอง ส่วนบน Mac หรือพีซี Windows โปรแกรมนี้มาอยู่ในแอป ซึ่งจะเริ่มให้เมื่อเปิดแอปและหยุดให้เมื่อปิดแอป คำสั่งของทั้งสามแบบเหมือนกัน ยกเว้นความต่างด้านล่าง
 
@@ -39,6 +39,14 @@ octoboardd คือโปรแกรมที่รัน {productName} (แ�
 | <code dir="ltr">{commands.version}</code> | แสดงเวอร์ชันที่ติดตั้งอยู่ |
 
 หากต้องการดูรายการคำสั่งทั้งหมด ให้รัน <code dir="ltr">{commands.help}</code> หากต้องการดูตัวเลือกของคำสั่งเดียว ให้รัน <code dir="ltr">{commands.commandHelp}</code> รายการนี้ยังแสดงคำสั่งที่ {productName} รันเอง ซึ่งคุณไม่จำเป็นต้องรันด้วยตนเอง
+
+คำสั่งข้างต้นรับตัวเลือกบางตัวในรูปแบบตัวอักษรเดียวได้ด้วย:
+
+<ul>
+  {shortOptions.map(([short, long]) => (
+    <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
+  ))}
+</ul>
 
 ## บน Mac หรือพีซี Windows
 

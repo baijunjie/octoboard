@@ -4,7 +4,7 @@ description: "Linux 服务器、Mac 和 Windows 电脑上的 octoboardd 命令�
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, system, tunnel } from "../../../commands.ts";
+import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd 是运行 {productName} 的程序（应用里称它为“守护进程”）。在 Linux 服务器上，需要你自己安装并启动它；在 Mac 或 Windows 电脑上，它包含在应用里，应用打开时启动它，退出时停止它。三种系统上的命令相同，只有下面几处不同。
 
@@ -39,6 +39,14 @@ octoboardd 是运行 {productName} 的程序（应用里称它为“守护进程
 | <code dir="ltr">{commands.version}</code> | 输出已安装的版本。 |
 
 想查看完整的命令列表，请运行 <code dir="ltr">{commands.help}</code>；想查看某条命令的选项，请运行 <code dir="ltr">{commands.commandHelp}</code>。列表中也包含 {productName} 自己运行的命令，你无需手动运行。
+
+上面这些命令的部分选项还可以用单字母简写：
+
+<ul>
+  {shortOptions.map(([short, long]) => (
+    <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
+  ))}
+</ul>
 
 ## 在 Mac 或 Windows 电脑上
 

@@ -653,9 +653,18 @@ is served (see "Connection details" in `docs/product/remote-access-settings.md`)
 with a line pasted into the form that adds or edits a remote daemon is in "Saved remote daemons" in
 `docs/product/remote-daemons.md`.
 
+## One-letter options
+
+The options people type have a one-letter form as well, taken by the commands named here: `-v` for `--version` (clap's
+`-V` is still taken), `-p` for `--port` (the daemon's own, `start`'s and `browser on`'s), `-f` for `--force` (`stop`,
+`uninstall`), `-y` for `--yes` (`restart`, `update`, `uninstall`) and `-n` for `--dry-run` (`uninstall`). They are for
+typing: what Octoboard runs passes the long forms, and the options only it passes (`--parent-pid`, `--key-stdin`,
+`--listen-fd`, `--service-managed`) and those of the commands Octoboard runs for itself have none. The documentation
+site's command-line page lists the same forms (`shortOptions` in `apps/docs/src/commands.ts`).
+
 ## Printing the version
 
-`octoboardd --version`, or `-V`, prints one line on standard output, `octoboardd <version>`, and exits with status 0. It
+`octoboardd --version`, or `-v` or `-V`, prints one line on standard output, `octoboardd <version>`, and exits with status 0. It
 touches nothing: it creates no data directory, takes no lock and makes no request, whatever daemon runs. It is an
 option of `octoboardd` alone: none of the commands above takes it. The server form's update runs a new build this way
 before putting it in place (see "Downloading and replacing the executable" in `docs/product/server-form-updates.md`).

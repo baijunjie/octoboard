@@ -4,7 +4,7 @@ description: "The octoboardd commands on a Linux server, a Mac and a Windows PC:
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, system, tunnel } from "../../commands.ts";
+import { commands, productName, shortOptions, system, tunnel } from "../../commands.ts";
 
 octoboardd is the program that runs {productName} (the app calls it the daemon). On a Linux server you install and start it yourself. On a Mac or a Windows PC it comes inside the app, which starts it when it opens and stops it when it quits. Its commands are the same on all three, apart from the differences below.
 
@@ -39,6 +39,14 @@ Run the commands as the user who runs {productName}. They act on that user's oct
 | <code dir="ltr">{commands.version}</code> | Prints the installed version. |
 
 For the full list of commands, run <code dir="ltr">{commands.help}</code>; for one command's options, run <code dir="ltr">{commands.commandHelp}</code>. The list also shows commands {productName} runs for itself, which you never run by hand.
+
+The commands above also take some options in a one-letter form:
+
+<ul>
+  {shortOptions.map(([short, long]) => (
+    <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
+  ))}
+</ul>
 
 ## On a Mac or a Windows PC
 

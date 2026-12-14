@@ -45,10 +45,20 @@ use crate::protocol::AgentId;
 use crate::{adapter, cross_project_guard, mcp, protocol, revert_gate, session_git_hooks};
 
 #[derive(Parser)]
-#[command(name = "octoboardd", version, args_conflicts_with_subcommands = true)]
+#[command(
+    name = "octoboardd",
+    version,
+    disable_version_flag = true,
+    args_conflicts_with_subcommands = true
+)]
 pub(crate) struct Cli {
     #[command(subcommand)]
     pub(crate) command: Option<Command>,
+
+    // In place of clap's own flag, to take `-v` too; `-V`, clap's short form, still works.
+    /// Print version
+    #[arg(short = 'v', short_alias = 'V', long, action = clap::ArgAction::Version)]
+    version: Option<bool>,
 
     /// Stop once this process is gone. The application passes its own pid, so closing or crashing
     /// it never leaves the daemon running with no application: a quit it wrote to the daemon's
@@ -58,7 +68,7 @@ pub(crate) struct Cli {
 
     /// Listen on this loopback port instead of one the system assigns, so that it stays the same
     /// across starts; the browser port (`octoboardd browser`) is another.
-    #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
+    #[arg(short, long, value_parser = clap::value_parser!(u16).range(1..))]
     pub(crate) port: Option<u16>,
 
     /// Read the key the daemon requires of every connection from the first line of stdin instead
@@ -141,7 +151,7 @@ pub(crate) enum Command {
     Start {
         /// The loopback port the daemon listens on, and keeps across restarts; one the system
         /// assigns when absent. The browser port (`octoboardd browser`) is another.
-        #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
+        #[arg(short, long, value_parser = clap::value_parser!(u16).range(1..))]
         port: Option<u16>,
     },
     /// Stop the daemon running against this data directory, which ends every session it runs
@@ -150,7 +160,7 @@ pub(crate) enum Command {
     /// exits with status 1. On macOS, the desktop application's own copy quits the application instead.
     Stop {
         /// Stop regardless of the work it would interrupt.
-        #[arg(long)]
+        #[arg(short, long)]
         force: bool,
     },
     /// Restart the daemon running against this data directory, keeping every session it runs
@@ -162,7 +172,7 @@ pub(crate) enum Command {
     /// restarts regardless. Refused for a daemon that follows the desktop application.
     Restart {
         /// Restart without asking, whatever the restart would interrupt.
-        #[arg(long, conflicts_with = "if_safe")]
+        #[arg(short, long, conflicts_with = "if_safe")]
         yes: bool,
         /// Restart only when it would interrupt nothing; otherwise say what it would interrupt and
         /// exit with status 4 without restarting.
@@ -193,7 +203,7 @@ pub(crate) enum Command {
         #[arg(long, value_parser = parse_channel)]
         channel: Option<protocol::DaemonUpdateChannel>,
         /// Restart the running daemon without asking, whatever the restart would interrupt.
-        #[arg(long, conflicts_with_all = ["check", "no_restart"])]
+        #[arg(short, long, conflicts_with_all = ["check", "no_restart"])]
         yes: bool,
         /// Only replace the executable: leave the running daemon on the build it runs until
         /// `octoboardd restart`.
@@ -250,10 +260,10 @@ pub(crate) enum Command {
     /// `--dry-run`, and 1 when nothing or not everything was removed.
     Uninstall {
         /// Uninstall without asking: needed where there is no terminal to ask in.
-        #[arg(long)]
+        #[arg(short, long)]
         yes: bool,
         /// Stop the daemon whatever work that interrupts, as `stop --force` does.
-        #[arg(long)]
+        #[arg(short, long)]
         force: bool,
         /// Do not clear first what Octoboard's features have in effect outside its own
         /// directories: it stays in place (the links in a sharing account's directory that lead
@@ -262,7 +272,7 @@ pub(crate) enum Command {
         #[arg(long)]
         keep_changes: bool,
         /// Only say what would be cleared, stopped and removed, and change nothing.
-        #[arg(long, conflicts_with = "yes")]
+        #[arg(short = 'n', long, conflicts_with = "yes")]
         dry_run: bool,
     },
     /// Print the connection details another device sets itself up from: the SSH host, port and
@@ -737,8 +747,87 @@ mod tests {
     fn the_daemon_takes_a_port_only_when_one_is_given() {
         assert_eq!(parse(&[]).unwrap().port, None);
         assert_eq!(parse(&["--port", "7531"]).unwrap().port, Some(7531));
+        assert_eq!(parse(&["-p", "7531"]).unwrap().port, Some(7531));
+        assert_eq!(parse(&["-p7531"]).unwrap().port, Some(7531));
         assert!(parse(&["--port", "70000"]).is_err());
         assert!(parse(&["--port", "0"]).is_err());
+    }
+
+    /// `-v` and `-V` print the version as `--version` does (the install script and the update
+    /// rely on `--version`), and each ends the run without starting anything.
+    #[test]
+    fn the_version_is_printed_by_v_capital_v_and_the_long_option() {
+        for flag in ["-v", "-V", "--version"] {
+            let error = match parse(&[flag]) {
+                Err(error) => error,
+                Ok(_) => panic!("{flag} did not end the run"),
+            };
+            assert_eq!(
+                error.kind(),
+                clap::error::ErrorKind::DisplayVersion,
+                "{flag}"
+            );
+            assert_eq!(
+                error.to_string(),
+                format!("octoboardd {}\n", env!("CARGO_PKG_VERSION")),
+                "{flag}"
+            );
+        }
+    }
+
+    /// The one-letter options are the few the docs list: no other option, hidden ones included,
+    /// has one, and the ones that do are the pairs of the fixture that the documentation site's
+    /// test (`apps/docs/src/commands.test.ts`) holds its `shortOptions` to. `-V` is the one
+    /// alias, kept for `--version` as clap's own flag had it.
+    #[test]
+    fn the_one_letter_options_are_exactly_the_ones_the_docs_list() {
+        use std::collections::BTreeSet;
+
+        type Pairs = BTreeSet<(String, String)>;
+
+        fn collect(command: &clap::Command, shorts: &mut Pairs, aliases: &mut Pairs) {
+            for arg in command.get_arguments() {
+                // The built-in help is clap's own, not an option of the daemon.
+                if arg.get_id() == "help" {
+                    continue;
+                }
+                let long = format!("--{}", arg.get_long().unwrap_or_default());
+                if let Some(short) = arg.get_short() {
+                    shorts.insert((format!("-{short}"), long.clone()));
+                }
+                for alias in arg.get_all_short_aliases().into_iter().flatten() {
+                    aliases.insert((format!("-{alias}"), long.clone()));
+                }
+            }
+            for subcommand in command.get_subcommands() {
+                collect(subcommand, shorts, aliases);
+            }
+        }
+
+        let (mut shorts, mut aliases) = (Pairs::new(), Pairs::new());
+        collect(
+            &<Cli as clap::CommandFactory>::command(),
+            &mut shorts,
+            &mut aliases,
+        );
+        let quoted: serde_json::Value =
+            serde_json::from_str(include_str!("../../testdata/docs_short_options.json")).unwrap();
+        let expected: Pairs = quoted["short_options"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|pair| {
+                (
+                    pair[0].as_str().unwrap().to_string(),
+                    pair[1].as_str().unwrap().to_string(),
+                )
+            })
+            .collect();
+        assert_eq!(shorts, expected);
+        assert_eq!(
+            aliases,
+            Pairs::from([("-V".to_string(), "--version".to_string())])
+        );
     }
 
     #[test]
@@ -856,6 +945,13 @@ mod tests {
                 if_safe: true
             })
         ));
+        assert!(matches!(
+            parse(&["restart", "-y"]).unwrap().command,
+            Some(Command::Restart {
+                yes: true,
+                if_safe: false
+            })
+        ));
         assert!(parse(&["restart", "--yes", "--if-safe"]).is_err());
         assert!(parse(&["restart", "--port", "7531"]).is_err());
     }
@@ -872,9 +968,18 @@ mod tests {
             Some(Command::Start { port: Some(7531) })
         ));
         assert!(matches!(
+            parse(&["start", "-p", "7531"]).unwrap().command,
+            Some(Command::Start { port: Some(7531) })
+        ));
+        assert!(matches!(
             parse(&["stop"]).unwrap().command,
             Some(Command::Stop { force: false })
         ));
+        assert!(matches!(
+            parse(&["stop", "-f"]).unwrap().command,
+            Some(Command::Stop { force: true })
+        ));
+        assert!(parse(&["stop", "-p", "7531"]).is_err());
         assert!(matches!(
             parse(&["stop", "--force"]).unwrap().command,
             Some(Command::Stop { force: true })
@@ -900,6 +1005,10 @@ mod tests {
             action(&["browser", "on", "--port", "4000"]),
             Action::On { port: Some(4000) }
         ));
+        assert!(matches!(
+            action(&["browser", "on", "-p", "4000"]),
+            Action::On { port: Some(4000) }
+        ));
         assert!(matches!(action(&["browser", "off"]), Action::Off));
         assert!(matches!(action(&["browser", "status"]), Action::Status));
         // A port is a number from 1 to 65535, and only `on` takes one; the action is not optional.
@@ -907,6 +1016,7 @@ mod tests {
             &["browser", "on", "--port", "0"][..],
             &["browser", "on", "--port", "65536"],
             &["browser", "off", "--port", "4000"],
+            &["browser", "off", "-p", "4000"],
             &["browser", "status", "--port", "4000"],
             &["browser"],
         ] {
@@ -936,6 +1046,11 @@ mod tests {
             uninstall(&["--dry-run", "--keep-changes"]).unwrap(),
             (false, false, true, true)
         );
+        assert_eq!(uninstall(&["-y"]).unwrap(), (true, false, false, false));
+        assert_eq!(uninstall(&["-f"]).unwrap(), (false, true, false, false));
+        assert_eq!(uninstall(&["-n"]).unwrap(), (false, false, false, true));
+        assert_eq!(uninstall(&["-yf"]).unwrap(), (true, true, false, false));
+        assert_eq!(uninstall(&["-fn"]).unwrap(), (false, true, false, true));
         assert!(uninstall(&["--dry-run", "--yes"]).is_err());
         assert!(uninstall(&["--bin-dir", "/x"]).is_err());
         assert!(uninstall(&["--port", "7531"]).is_err());
@@ -1094,6 +1209,14 @@ mod tests {
         ));
         assert!(matches!(
             update(&["--yes"]).unwrap().command,
+            Some(Command::Update {
+                yes: true,
+                no_restart: false,
+                ..
+            })
+        ));
+        assert!(matches!(
+            update(&["-y"]).unwrap().command,
             Some(Command::Update {
                 yes: true,
                 no_restart: false,

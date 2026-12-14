@@ -4,7 +4,7 @@ description: "Bir Linux sunucusunda, Mac’te ve Windows bilgisayarda octoboardd
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, system, tunnel } from "../../../commands.ts";
+import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd, {productName}’u çalıştıran programdır (uygulama ona “hizmet” der). Linux sunucusunda onu kendiniz kurar ve başlatırsınız. Mac’te veya Windows bilgisayarda uygulamanın içinde gelir; uygulama açılırken onu başlatır, kapanırken durdurur. Komutlar üçünde de aynıdır, aşağıdaki farklar dışında.
 
@@ -39,6 +39,14 @@ Komutları {productName} uygulamasını çalıştıran kullanıcı olarak çalı
 | <code dir="ltr">{commands.version}</code> | Kurulu sürümü yazdırır. |
 
 Komutların tam listesi için <code dir="ltr">{commands.help}</code> komutunu; tek bir komutun seçenekleri için <code dir="ltr">{commands.commandHelp}</code> komutunu çalıştırın. Listede, {productName} tarafından otomatik olarak çalıştırılan ve sizin elle çalıştırmanız gerekmeyen komutlar da yer alır.
+
+Yukarıdaki komutlar bazı seçenekleri tek harfli biçimde de kabul eder:
+
+<ul>
+  {shortOptions.map(([short, long]) => (
+    <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
+  ))}
+</ul>
 
 ## Mac’te veya Windows bilgisayarda
 

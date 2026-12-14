@@ -98,6 +98,7 @@ const CASES = [
   ["apps/desktop/src-tauri/tauri.windows.conf.json", ["verify", "desktop", "native"]],
   ["apps/desktop/src-tauri/windows/installer-hooks.nsh", ["verify", "docs", "desktop", "daemon", "native"]],
   ["apps/daemon/testdata/docs_uninstall_command.json", ["verify", "docs", "daemon"]],
+  ["apps/daemon/testdata/docs_short_options.json", ["verify", "docs", "daemon"]],
   ["apps/desktop/src-tauri/testdata/docs_system_paths.json", ["verify", "docs", "native"]],
   ["apps/daemon/testdata/system_changes_wire.json", ["verify", "daemon", "native"]],
   ["apps/daemon/testdata/shell_contract.json", ["verify", "daemon", "native"]],

@@ -1,0 +1,9 @@
+{
+  "short_options": [
+    ["-v", "--version"],
+    ["-p", "--port"],
+    ["-f", "--force"],
+    ["-y", "--yes"],
+    ["-n", "--dry-run"]
+  ]
+}

@@ -4,7 +4,7 @@ description: "Linux 伺服器、Mac 與 Windows 電腦上的 octoboardd 指令�
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, system, tunnel } from "../../../commands.ts";
+import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd 是執行 {productName} 的程式（應用程式裡稱它為「背景服務」）。在 Linux 伺服器上，需要你自己安裝並啟動它；在 Mac 或 Windows 電腦上，它內建於應用程式中，應用程式開啟時啟動它，結束時停止它。三種系統上的指令相同，只有下面幾處不同。
 
@@ -39,6 +39,14 @@ octoboardd 是執行 {productName} 的程式（應用程式裡稱它為「背景
 | <code dir="ltr">{commands.version}</code> | 輸出已安裝的版本。 |
 
 想查看完整的指令清單，請執行 <code dir="ltr">{commands.help}</code>；想查看某個指令的選項，請執行 <code dir="ltr">{commands.commandHelp}</code>。清單中也包含 {productName} 自己執行的指令，你不需要手動執行。
+
+上面這些指令的部分選項還可以用單字母簡寫：
+
+<ul>
+  {shortOptions.map(([short, long]) => (
+    <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
+  ))}
+</ul>
 
 ## 在 Mac 或 Windows 電腦上
 

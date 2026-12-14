@@ -4,7 +4,7 @@ description: "Los comandos de octoboardd en un servidor Linux, un Mac y un PC co
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, system, tunnel } from "../../../commands.ts";
+import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd es el programa que ejecuta {productName} (la app lo llama el servicio). En un servidor Linux lo instalas y lo inicias tú. En un Mac o en un PC con Windows viene dentro de la app, que lo inicia al abrirse y lo detiene al cerrarse. Sus comandos son los mismos en los tres, salvo las diferencias que se indican abajo.
 
@@ -39,6 +39,14 @@ Ejecuta los comandos como el usuario que ejecuta {productName}. Actúan sobre el
 | <code dir="ltr">{commands.version}</code> | Muestra la versión instalada. |
 
 Para ver la lista completa de comandos, ejecuta <code dir="ltr">{commands.help}</code>; para las opciones de un comando, ejecuta <code dir="ltr">{commands.commandHelp}</code>. La lista también muestra comandos que {productName} ejecuta por sí mismo y que tú nunca ejecutas a mano.
+
+Los comandos de arriba también aceptan algunas opciones en una forma de una sola letra:
+
+<ul>
+  {shortOptions.map(([short, long]) => (
+    <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
+  ))}
+</ul>
 
 ## En un Mac o en un PC con Windows
 

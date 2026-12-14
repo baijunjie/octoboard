@@ -4,7 +4,7 @@ description: "Die octoboardd-Befehle auf einem Linux-Server, einem Mac und einem
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, system, tunnel } from "../../../commands.ts";
+import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd ist das Programm, das {productName} ausführt (die App nennt es den Hintergrunddienst). Auf einem Linux-Server installierst und startest du es selbst. Auf einem Mac oder einem Windows-PC steckt es in der App, die es beim Öffnen startet und beim Beenden stoppt. Seine Befehle sind auf allen dreien gleich, abgesehen von den Unterschieden unten.
 
@@ -39,6 +39,14 @@ Führe die Befehle als der Benutzer aus, der {productName} ausführt. Sie wirken
 | <code dir="ltr">{commands.version}</code> | Gibt die installierte Version aus. |
 
 Die vollständige Liste der Befehle zeigt <code dir="ltr">{commands.help}</code>; die Optionen eines einzelnen Befehls zeigt <code dir="ltr">{commands.commandHelp}</code>. Die Liste enthält auch Befehle, die {productName} selbst ausführt und die du nie von Hand ausführst.
+
+Die Befehle oben akzeptieren einige Optionen auch als Kurzform aus einem Buchstaben:
+
+<ul>
+  {shortOptions.map(([short, long]) => (
+    <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
+  ))}
+</ul>
 
 ## Auf einem Mac oder einem Windows-PC
 

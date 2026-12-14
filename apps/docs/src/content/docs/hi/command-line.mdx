@@ -4,7 +4,7 @@ description: "Linux सर्वर, Mac और Windows PC पर octoboardd क
 ---
 
 import { Code } from "@astrojs/starlight/components";
-import { commands, productName, system, tunnel } from "../../../commands.ts";
+import { commands, productName, shortOptions, system, tunnel } from "../../../commands.ts";
 
 octoboardd वह प्रोग्राम है जो {productName} को चलाता है (ऐप इसे डेमन कहता है)। Linux सर्वर पर आप इसे खुद इंस्टॉल करके शुरू करते हैं। Mac या Windows PC पर यह ऐप के भीतर ही आता है; ऐप खुलने पर इसे शुरू करता है और बंद होने पर इसे रोक देता है। इसकी कमांड तीनों पर एक जैसी हैं, सिवाय नीचे बताए अंतरों के।
 
@@ -39,6 +39,14 @@ octoboardd वह प्रोग्राम है जो {productName} को
 | <code dir="ltr">{commands.version}</code> | इंस्टॉल किया हुआ वर्शन प्रिंट करती है। |
 
 कमांड की पूरी सूची देखने के लिए <code dir="ltr">{commands.help}</code> चलाएँ; किसी एक कमांड के विकल्प देखने के लिए <code dir="ltr">{commands.commandHelp}</code> चलाएँ। सूची में वे कमांड भी दिखती हैं जिन्हें {productName} खुद चलाता है और जिन्हें आपको कभी हाथ से नहीं चलाना पड़ता।
+
+ऊपर दी गई कमांड कुछ विकल्पों को एक अक्षर वाले रूप में भी लेती हैं:
+
+<ul>
+  {shortOptions.map(([short, long]) => (
+    <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
+  ))}
+</ul>
 
 ## Mac या Windows PC पर
 

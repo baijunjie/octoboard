@@ -48,9 +48,10 @@ export const DOCS_READS_WEB = [
   "apps/web/seo/downloads.ts",
   "apps/web/public/install.sh",
 ];
-// What a docs test (`src/commands.test.ts`) holds the facts "Your system stays as it was" quotes to: the daemon's
-// uninstall command as a fixture its own tests (`cli/mod.rs`, `cli/uninstall.rs`) hold to the source, ...
-export const DOCS_READS_DAEMON = ["apps/daemon/testdata/docs_uninstall_command.json"];
+// What a docs test (`src/commands.test.ts`) holds the facts "Your system stays as it was" quotes to, and the one-letter
+// options the command-line page lists: the daemon's uninstall command and its short options, each as a fixture its own
+// tests (`cli/mod.rs`, `cli/uninstall.rs`) hold to the source, ...
+export const DOCS_READS_DAEMON = ["apps/daemon/testdata/docs_uninstall_command.json", "apps/daemon/testdata/docs_short_options.json"];
 // ... and the desktop application's identifier, its installer hooks, and the link's places and the clean-up's log as
 // a fixture its own tests (`command_line/macos.rs`, `system_changes/headless.rs`) hold to the source.
 export const DOCS_READS_NATIVE = ["apps/desktop/src-tauri/testdata/docs_system_paths.json", "apps/desktop/src-tauri/tauri.conf.json", "apps/desktop/src-tauri/windows/installer-hooks.nsh"];
@@ -204,7 +205,7 @@ export const RULES = [
   { match: DOCS_IMPORTS_FROM_UI, consumers: ["verify", "ui", "docs"], why: "the docs build their locale table from the UI's language list, resolved through its `exports` map" },
   { match: DOCS_RUNS_UI_GALLERY, consumers: ["verify", "ui", "docs"], why: "the docs' screenshot script, run by hand, imports the gallery sweep's browser and dev server helpers" },
   { match: DOCS_READS_WEB, consumers: ["verify", "web", "docs"], why: "the docs import the website's logo and wordmark, and a docs test reads the website's redirect, address and download modules, its navigation labels and the install script" },
-  { match: DOCS_READS_DAEMON, consumers: ["verify", "daemon", "docs"], why: "a docs test reads the uninstall command's quoted facts, which daemon tests hold to the source" },
+  { match: DOCS_READS_DAEMON, consumers: ["verify", "daemon", "docs"], why: "a docs test reads the uninstall command's quoted facts and the one-letter options the docs list, which daemon tests hold to the source" },
   { match: DOCS_READS_NATIVE, consumers: ["verify", "native", "docs"], why: "a docs test reads the desktop application's identifier, installer hooks and quoted paths" },
   { match: WIRE_PROTOCOL, consumers: ["verify", "ui", "daemon"], why: "the wire protocol is kept in step across the daemon and the UI: the UI reads the generated types, which the daemon writes from its own, and a UI test (`daemonCodes.test.ts`) reads the daemon's code registry from `protocol/codes.rs`" },
   { match: PROTOCOL_SCHEMA, consumers: ["verify", "daemon"], why: "the protocol schema is written by a daemon test from the daemon's types, and the same test fails when it is stale; the compatibility guard reads it and its release snapshot" },

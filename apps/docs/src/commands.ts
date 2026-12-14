@@ -62,6 +62,17 @@ export const commands = {
   localhost: "localhost",
 } as const;
 
+// The one-letter forms of the octoboardd options people type, each beside its long form, as `--help` lists them. They
+// are the daemon's own (the `short` of each option in `apps/daemon/src/cli/`), taken by the commands people run that
+// take the long form.
+export const shortOptions = [
+  ["-v", "--version"],
+  ["-p", "--port"],
+  ["-f", "--force"],
+  ["-y", "--yes"],
+  ["-n", "--dry-run"],
+] as const;
+
 // The Tailscale app from the App Store keeps its command inside the app, so it is run by this path.
 const macCli = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
 

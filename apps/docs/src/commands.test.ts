@@ -75,6 +75,19 @@ test("the file that turns off password sign-in sorts before the system's own dro
   assert.ok(sshAccess.undoLinux.endsWith(sshAccess.reloadLinux));
 });
 
+// The fixture is held to the daemon's command line by `the_one_letter_options_are_exactly_the_ones_the_docs_list` in
+// `apps/daemon/src/cli/mod.rs`.
+test("the one-letter options the docs list are the daemon's, each beside its long form", () => {
+  const { shortOptions } = loadWithEnv(commandsModule, ["shortOptions"]) as unknown as { shortOptions: readonly (readonly string[])[] };
+  const quoted = JSON.parse(readFileSync(new URL("../../../apps/daemon/testdata/docs_short_options.json", import.meta.url), "utf8")) as { short_options: string[][] };
+  assert.deepEqual(shortOptions, quoted.short_options);
+  for (const [short, long] of shortOptions) {
+    assert.match(short, /^-[A-Za-z]$/);
+    assert.match(long, /^--[a-z]+(-[a-z]+)*$/);
+  }
+  assert.equal(new Set(shortOptions.map(([short]) => short)).size, shortOptions.length, "one long form per short form");
+});
+
 // The facts "Your system stays as it was" quotes are copies of what the daemon, the install script and the desktop
 // application decide, which the docs read from none of them: each is held here to what decides it. What a Rust source
 // decides is quoted in a fixture beside it, which that package's own test holds to the source; the rest is read as it
