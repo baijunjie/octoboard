@@ -233,8 +233,9 @@ the application's. From top to bottom:
    "When quotas are read" in `docs/product/account-quota-readings.md`); since the menu never changes while open, what that
    brings shows from the next time it is opened. The menu does not wait for the reply.
 4. **Check for Updates**, the application's, whichever tab is chosen, which opens Settings on its Updates section in
-   the main window and checks when no newer version is known. Its label identifies a known newer version, or a download
-   in progress, as described in "The menu bar update entry" in `docs/product/in-app-updates.md`.
+   the main window and checks when no newer version is known. Its label names the version running once it is known,
+   and instead identifies a known newer version or a download in progress, as described in "The menu bar update entry"
+   in `docs/product/in-app-updates.md`.
 5. **Open Board**, which brings the chosen tab's daemon's window back from the background, as described under "Closing
    the window" in `docs/product/application-lifecycle.md`. A window that is shown, or minimized, is brought to the front,
    restored first if it was minimized. For a remote daemon whose connection is held for the browser it is **Open in

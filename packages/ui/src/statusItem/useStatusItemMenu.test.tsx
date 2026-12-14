@@ -284,7 +284,7 @@ it("keeps the tray update entry in sync even after the update notice is dismisse
       <UpdatesProvider firstCheckDelayMs={null}><UpdatedHost /></UpdatesProvider>
     </TestHost>,
   ));
-  expect(setMenu.mock.lastCall![0].updates).toBe("Check for updates");
+  expect(setMenu.mock.lastCall![0].updates).toBe(`Check for updates (current version ${isolate("1.0.0")})`);
   await act(async () => updates!.check("manual"));
   expect(setMenu.mock.lastCall![0].updates).toContain("99.0.0");
   const sent = setMenu.mock.calls.length;
@@ -293,7 +293,7 @@ it("keeps the tray update entry in sync even after the update notice is dismisse
   expect(setMenu.mock.lastCall![0].updates).toContain("99.0.0");
   available = false;
   await act(async () => updates!.check("manual"));
-  expect(setMenu.mock.lastCall![0].updates).toBe("Check for updates");
+  expect(setMenu.mock.lastCall![0].updates).toBe(`Check for updates (current version ${isolate("1.0.0")})`);
   expect(check).toHaveBeenCalledTimes(2);
   available = true;
   await act(async () => updates!.check("manual"));
@@ -302,8 +302,8 @@ it("keeps the tray update entry in sync even after the update notice is dismisse
 });
 
 it.each([
-  ["macOS", MAC_HOST, "Check for Updates", `Version ${isolate("99.0.0")} Available`],
-  ["Windows", WINDOWS_HOST, "Check for updates", `Version ${isolate("99.0.0")} available`],
+  ["macOS", MAC_HOST, `Check for Updates (Current Version ${isolate("1.0.0")})`, `Version ${isolate("99.0.0")} Available`],
+  ["Windows", WINDOWS_HOST, `Check for updates (current version ${isolate("1.0.0")})`, `Version ${isolate("99.0.0")} available`],
 ])("words the tray's update entry in the case of the %s menu", async (_system, host, check, available) => {
   const setMenu = vi.fn<StatusItemCapability["setMenu"]>(() => Promise.resolve());
   const statusItem: StatusItemCapability = { setMenu, setVisible: async () => {}, onSessionChosen: () => () => {}, onOpened: () => () => {} };

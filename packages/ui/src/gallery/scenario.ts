@@ -86,8 +86,10 @@ export interface TrayFlyoutFixture {
   tabs: TrayFlyoutTabFixture[];
   /** The tab the flyout opens on; the first by default. */
   chosen?: number;
-  /** The version a known newer release has, which the Check for updates line then names; without it the line only
-   * offers the check. */
+  /** The version running, which the Check for updates line names while no newer release is known; without it (the
+   * shell has not said yet) the line only offers the check. */
+  currentVersion?: string;
+  /** The version a known newer release has, which the Check for updates line then names in place of the running one. */
   updateVersion?: string;
   /** The shell cannot be handed a choice: the flyout's `choose` rejects, as it does when the shell is unreachable, so a
    * chosen line leaves the flyout open with the error Alert at its top. */

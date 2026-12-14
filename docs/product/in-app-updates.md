@@ -116,8 +116,8 @@ Once a release is published, the website is published again, so that its downloa
   automatically" in `docs/product/update-settings.md`): the first time **30 seconds** after Octoboard starts, so it
   never competes with the window opening, and then every **6 hours** for as long as it runs, whichever screen the window
   shows; and at once when the switch is turned on. With the switch off no check is made but on request.
-- **On request**: **Check for updates** in Settings' Updates section, or the menu bar icon's update entry, which reads
-  **Check for Updates** in the macOS menu (see "The menu bar update entry" below).
+- **On request**: **Check for updates** in Settings' Updates section, or the menu bar icon's update entry while it
+  offers to check (see "The menu bar update entry" below).
 
 A check does nothing while another check or a download is under way, and nothing once an update is installed and waits
 for its restart: until Octoboard restarts nothing more is looked for or offered. The update state survives the screen
@@ -139,13 +139,20 @@ A check ends in one of three ways:
 ## The menu bar update entry
 
 The menu bar icon's menu always includes an update entry immediately above the entry for opening the board
-(see "The icon's menu" in `docs/product/menu-bar-icon.md`). It normally offers to check for updates; while a newer
-version is known it names that version as available, and while it is downloading it identifies the version being
-downloaded. In English these labels are in title case in the macOS menu ("Check for Updates", "Version 1.4.0
-Available", "Downloading Version 1.4.0…") and in sentence case in the Windows flyout, as the rest of each menu is (see
-"The icon's menu" in `docs/product/menu-bar-icon.md`). Hiding the update notice does not hide this entry or the
-available version it names. After installation the entry uses a neutral update label; Settings still shows the pending restart, and no further check runs until Octoboard
-restarts.
+(see "The icon's menu" in `docs/product/menu-bar-icon.md`). Its label, the first of these that applies:
+
+- after installation, a neutral update label;
+- while an update is downloading, the version being downloaded;
+- while a newer version is known, that version as available;
+- otherwise it offers to check for updates, naming the version running once the desktop application has reported it,
+  and without a version until then.
+
+In English these labels are in title case in the macOS menu ("Check for Updates (Current Version 0.2.1)", "Check for
+Updates" before the running version is known, "Version 1.4.0 Available", "Downloading Version 1.4.0…") and in sentence
+case in the Windows flyout ("Check for updates (current version 0.2.1)"), as the rest of each menu is (see "The icon's
+menu" in `docs/product/menu-bar-icon.md`). Hiding the update notice does not hide this entry or the
+available version it names. After installation Settings still shows the pending restart, and no further check runs
+until Octoboard restarts.
 
 Choosing the entry brings the main window to the front, restoring it from the background or from being minimized,
 and opens Settings on its Updates section (see `docs/product/update-settings.md`). Settings already open on another

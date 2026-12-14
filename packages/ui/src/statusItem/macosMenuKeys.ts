@@ -18,6 +18,7 @@ export const MACOS_MENU_KEYS = {
   "updates.notice.downloading": "statusItem.macos.downloading",
   "statusItem.updateAvailable": "statusItem.macos.updateAvailable",
   "settings.updates.check": "statusItem.macos.updatesCheck",
+  "statusItem.updatesCheckVersion": "statusItem.macos.updatesCheckVersion",
   "statusItem.more": "statusItem.macos.more",
   "statusItem.noListedSessions": "statusItem.macos.noListedSessions",
   "statusItem.quota": "statusItem.macos.quota",

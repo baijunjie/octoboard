@@ -9,6 +9,7 @@ import { indexSessions } from "../sessions/sessionIndex";
 import { withIcons } from "../statusItem/statusItemIcons";
 import { buildStatusItemMenu, statusItemAppLabels } from "../statusItem/statusItemMenu";
 import { sessionOrderPreference } from "../store";
+import { updateMenuLabel } from "../updates/useUpdateMenuLabel";
 import type { TrayFlyoutFixture, TrayFlyoutTabFixture } from "./scenario";
 
 /** One daemon's menu as its window's UI sends it to the shell: the app's own builder over the tab's state. */
@@ -80,7 +81,7 @@ function actionsOf(t: Translate, tab: TrayFlyoutTabFixture, menu: StatusItemMenu
 export async function trayFlyoutModel(fixture: TrayFlyoutFixture, language: Language, appearance: Appearance): Promise<TrayFlyoutModel> {
   const t = translatorFor(language);
   const labels = statusItemAppLabels(t, "windows");
-  const updatesLabel = fixture.updateVersion === undefined ? t("settings.updates.check") : t("statusItem.updateAvailable", { version: fixture.updateVersion });
+  const updatesLabel = updateMenuLabel(t, { phase: "idle", update: fixture.updateVersion === undefined ? undefined : { version: fixture.updateVersion }, currentVersion: fixture.currentVersion });
   const menus = await Promise.all(fixture.tabs.map((tab) => (tab.held || !tab.state ? undefined : menuOf(t, language, appearance, tab, updatesLabel))));
   const tabs = fixture.tabs.map((tab, at) => ({
     key: `tab-${at}`,
