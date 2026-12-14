@@ -578,8 +578,8 @@ fn update_blocking(
             recheck_addresses(state, &env, AddressChangedThrough::Variable);
         }
     }
-    announce(state);
     super::connection_test::test_in_background(state, extension, Some(server));
+    announce(state);
     Ok(())
 }
 

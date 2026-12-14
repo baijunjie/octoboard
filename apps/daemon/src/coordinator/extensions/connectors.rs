@@ -147,8 +147,8 @@ fn create_with(
             }
         }
     }
-    announce(state);
     super::connection_test::test_in_background(state, &package.id, None);
+    announce(state);
     Ok(package)
 }
 
@@ -231,8 +231,8 @@ fn update_blocking(
     if !sign_in::same_sign_in(&current, &planned.server) {
         sign_in::drop_sign_in(state, extension);
     }
-    announce(state);
     super::connection_test::test_in_background(state, extension, None);
+    announce(state);
     Ok(())
 }
 

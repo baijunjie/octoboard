@@ -11,8 +11,10 @@ use axum::{Json, Router};
 
 use super::*;
 use crate::coordinator::handle;
-use crate::protocol::{ConnectorServerInput, ConnectorTransport, ConnectorValueInput, RequestBody};
-use crate::test_support::app_state;
+use crate::protocol::{
+    error_code, ConnectorServerInput, ConnectorTransport, ConnectorValueInput, RequestBody,
+};
+use crate::test_support::{app_state, code_of, within, PATIENCE};
 
 /// What the stand-in saw: the `X-Key` header of each request.
 type Keys = Arc<Mutex<Vec<String>>>;
@@ -298,8 +300,11 @@ async fn a_test_that_ends_without_finishing_releases_its_claim() {
         let (state, id) = (state.clone(), id.clone());
         async move { test(&state, &id, None).await }
     });
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    assert!(!joiner.is_finished(), "the request joined the running test");
+    assert!(
+        listening(&state, &key, 1).await,
+        "the request joined the running test"
+    );
+    assert!(!joiner.is_finished());
     drop(first);
     let joined = tokio::time::timeout(Duration::from_secs(5), joiner)
         .await
@@ -319,7 +324,10 @@ async fn a_test_that_ends_without_finishing_releases_its_claim() {
         let (state, id) = (state.clone(), id.clone());
         async move { test(&state, &id, None).await }
     });
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(
+        listening(&state, &key, 1).await,
+        "the request joined the running test"
+    );
     drop(second);
     let answered = tokio::time::timeout(Duration::from_secs(5), joiner)
         .await
@@ -348,9 +356,8 @@ fn a_test_with_no_time_left_is_a_timeout() {
 #[tokio::test]
 async fn a_request_joins_the_running_test_and_the_result_reaches_the_listing() {
     let (state, _dir) = app_state("connection-test-join");
-    let first = match state.begin_connection_test("c") {
-        Test::Started(started) => started,
-        Test::Joined(_) => panic!("nothing was running"),
+    let Test::Started(first) = state.begin_connection_test("c") else {
+        panic!("nothing was running");
     };
     let Test::Joined(mut joined) = state.begin_connection_test("c") else {
         panic!("the second request starts its own test");
@@ -361,6 +368,327 @@ async fn a_request_joins_the_running_test_and_the_result_reaches_the_listing() {
     assert_eq!(state.connection_check("c"), Some(check));
     assert!(state.connection_check("other").is_none());
     assert!(matches!(state.begin_connection_test("c"), Test::Started(_)));
+}
+
+/// A test claimed before a change but not yet reading the server is still joined after it; once it
+/// reads the server, a request with no change since joins it, and one after a change waits for it
+/// to end. Those that joined before the change are answered with its result, but it is not kept
+/// over the earlier one, and the server is free for a test of its own.
+#[tokio::test]
+async fn a_change_outdates_only_the_test_that_read_the_server() {
+    let (state, _dir) = app_state("connection-test-outdated");
+    let Test::Started(earlier) = state.begin_connection_test("c") else {
+        panic!("nothing was running");
+    };
+    state.finish_connection_test(earlier, &connected(1, 5));
+
+    let Test::Started(running) = state.begin_connection_test("c") else {
+        panic!("nothing was running");
+    };
+    state.outdate_connection_test("c");
+    assert!(
+        matches!(state.begin_connection_test("c"), Test::Joined(_)),
+        "a test that has not read the server reads it as changed"
+    );
+    running.reads_now();
+    let Test::Joined(mut joined) = state.begin_connection_test("c") else {
+        panic!("with no change since it read the server, the test is joined");
+    };
+    state.outdate_connection_test("c");
+    let Test::Outdated(mut waiting) = state.begin_connection_test("c") else {
+        panic!("a request after the change does not join the outdated test");
+    };
+
+    state.finish_connection_test(running, &connected(3, 9));
+    assert_eq!(joined.recv().await.unwrap(), connected(3, 9));
+    assert!(
+        waiting.recv().await.is_ok(),
+        "the waiting request hears it end"
+    );
+    assert_eq!(state.connection_check("c"), Some(connected(1, 5)));
+    assert!(matches!(state.begin_connection_test("c"), Test::Started(_)));
+}
+
+/// A server forgotten (deleted) while a test of it runs keeps no result from that test.
+#[tokio::test]
+async fn a_server_forgotten_while_tested_keeps_no_result() {
+    let (state, _dir) = app_state("connection-test-forgotten");
+    let Test::Started(running) = state.begin_connection_test("c") else {
+        panic!("nothing was running");
+    };
+    state.forget_connection_check("c");
+    state.finish_connection_test(running, &connected(1, 5));
+    assert!(state.connection_check("c").is_none());
+}
+
+/// A test waiting for its turn has claimed the server but not read it: a change saved meanwhile is
+/// what it runs on once its turn comes.
+#[tokio::test]
+async fn a_waiting_test_reads_the_server_once_its_turn_comes() {
+    let (state, _dir) = app_state("connection-test-turn");
+    let (url, _keys) = serve().await;
+    let id = connector(
+        &state,
+        "turn",
+        remote(
+            &url,
+            ConnectorValueInput::Plain {
+                text: "nope".to_string(),
+            },
+        ),
+    )
+    .await;
+    let key = Subject::new(&id, None).key();
+
+    // Every turn taken, so the test claims the server and waits; held until the change is saved.
+    let turns = state.take_connection_test_turns().await;
+    let waiting = tokio::spawn({
+        let (state, id) = (state.clone(), id.clone());
+        async move { test(&state, &id, None).await }
+    });
+    let claimed = crate::test_support::within(crate::test_support::PATIENCE, {
+        let (state, key) = (state.clone(), key.clone());
+        move || state.connection_test_read(&key) == Some(false)
+    })
+    .await;
+    assert!(
+        claimed,
+        "the test claimed the server and waits for its turn"
+    );
+    update_key(&state, &id, &url).await;
+    // The queued test has read nothing yet, so a request after the change joins it.
+    let joiner = tokio::spawn({
+        let (state, id) = (state.clone(), id.clone());
+        async move { test(&state, &id, None).await }
+    });
+    assert!(
+        listening(&state, &key, 1).await,
+        "a request after the change joins the test still waiting for its turn"
+    );
+    drop(turns);
+
+    let check = waiting.await.unwrap().unwrap();
+    assert_eq!(check.result, ConnectionResult::Connected, "{check:?}");
+    assert_eq!(check.tools, Some(2));
+    assert_eq!(joiner.await.unwrap().unwrap(), check);
+    assert_eq!(state.connection_check(&key), Some(check));
+}
+
+/// Whether `listeners` requests wait on the test of the server `key` within [`PATIENCE`].
+async fn listening(state: &Arc<AppState>, key: &str, listeners: usize) -> bool {
+    let (state, key) = (state.clone(), key.to_string());
+    within(PATIENCE, move || {
+        state.connection_test_listeners(&key) == listeners
+    })
+    .await
+}
+
+/// A request that no test can run for (an unknown package, a package that is no connector, a
+/// plugin without that server) is refused with the same code a turn or no turn, so with every turn
+/// taken it is refused at once, not after the tests ahead of it.
+#[tokio::test]
+async fn a_request_that_cannot_be_tested_is_refused_without_waiting_for_a_turn() {
+    let (state, _dir) = app_state("connection-test-refused");
+    let id = connector(
+        &state,
+        "refused",
+        remote(
+            "http://127.0.0.1:9/mcp",
+            ConnectorValueInput::Plain {
+                text: "nope".to_string(),
+            },
+        ),
+    )
+    .await;
+    state
+        .store
+        .insert_extension_with_servers(
+            &listed("plugin", ExtensionKind::Plugin, true, &["docs"]),
+            &BTreeMap::new(),
+        )
+        .unwrap();
+
+    let _turns = state.take_connection_test_turns().await;
+    for (extension, server) in [
+        ("missing", None),
+        (id.as_str(), Some("docs")),
+        ("plugin", None),
+        ("plugin", Some("other")),
+    ] {
+        let refused = tokio::time::timeout(PATIENCE, test(&state, extension, server))
+            .await
+            .unwrap_or_else(|_| panic!("{extension} {server:?} waited for a turn"))
+            .expect_err("the request is refused");
+        assert_eq!(
+            code_of(&refused),
+            error_code::UNKNOWN_EXTENSION,
+            "{extension} {server:?}: {refused:#}"
+        );
+        let key = crate::extensions::oauth::target_key(extension, server);
+        assert_eq!(state.connection_test_read(&key), None, "{key} was claimed");
+    }
+}
+
+/// A server that takes a connection and never answers: tests of it hold their turns until they
+/// are ended. Once it drops, the connections it took are let go and the ones it takes after are
+/// not kept, so a test still reading from it ends at once.
+struct Stalling {
+    url: String,
+    held: Arc<Mutex<Option<Vec<std::net::TcpStream>>>>,
+}
+
+impl Drop for Stalling {
+    fn drop(&mut self) {
+        self.held.lock().unwrap().take();
+    }
+}
+
+fn stalling() -> Stalling {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!(
+        "http://127.0.0.1:{}/mcp",
+        listener.local_addr().unwrap().port()
+    );
+    let held = Arc::new(Mutex::new(Some(Vec::new())));
+    let keeping = held.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            if let Some(held) = keeping.lock().unwrap().as_mut() {
+                held.push(stream);
+            }
+        }
+    });
+    Stalling { url, held }
+}
+
+/// At most [`MAX_RUNNING`] servers are tested at once: the test of one more, with every other turn
+/// held by a test that has not ended, has claimed its server and waits without reading it.
+#[tokio::test]
+async fn at_most_the_running_limit_of_servers_are_tested_at_once() {
+    let (state, _dir) = app_state("connection-test-limit");
+    let server = stalling();
+    let mut keys = Vec::new();
+    let mut tests = Vec::new();
+    for index in 0..=MAX_RUNNING {
+        let id = connector(
+            &state,
+            &format!("limit-{index}"),
+            remote(
+                &server.url,
+                ConnectorValueInput::Plain {
+                    text: "sesame".to_string(),
+                },
+            ),
+        )
+        .await;
+        keys.push(Subject::new(&id, None).key());
+        tests.push(tokio::spawn({
+            let state = state.clone();
+            async move { test(&state, &id, None).await }
+        }));
+    }
+
+    // Four read their server and hold their turns (the server never answers), the fifth has
+    // claimed its server and waits for a turn, so it has read nothing.
+    let settled = |state: &AppState, keys: &[String]| {
+        let read = |expected| {
+            keys.iter()
+                .filter(|key| state.connection_test_read(key) == Some(expected))
+                .count()
+        };
+        read(true) == MAX_RUNNING
+            && read(false) == 1
+            && state.connection_tests_waiting_for_turn() == 1
+    };
+    let full = within(PATIENCE, {
+        let (state, keys) = (state.clone(), keys.clone());
+        move || settled(&state, &keys)
+    })
+    .await;
+    assert!(
+        full,
+        "{MAX_RUNNING} servers are read at once and one more waits for a turn"
+    );
+    for running in &tests {
+        running.abort();
+    }
+    drop(server);
+}
+
+/// A change saved while a test of the server runs, having read it, outdates that test: the test
+/// after the change does not take its result but runs on the changed server once it ends, and the
+/// outdated result is never kept.
+#[tokio::test]
+async fn a_test_after_a_change_runs_on_the_changed_server() {
+    let (state, _dir) = app_state("connection-test-after-change");
+    let (url, _keys) = serve().await;
+    let id = connector(
+        &state,
+        "after-change",
+        remote(
+            &url,
+            ConnectorValueInput::Plain {
+                text: "nope".to_string(),
+            },
+        ),
+    )
+    .await;
+    let key = Subject::new(&id, None).key();
+    let Test::Started(outdated) = state.begin_connection_test(&key) else {
+        panic!("nothing was running");
+    };
+    outdated.reads_now();
+
+    update_key(&state, &id, &url).await;
+    let after = tokio::spawn({
+        let (state, id) = (state.clone(), id.clone());
+        async move { test(&state, &id, None).await }
+    });
+    let waits = crate::test_support::within(crate::test_support::PATIENCE, {
+        let (state, key) = (state.clone(), key.clone());
+        move || state.connection_test_listeners(&key) == 1
+    })
+    .await;
+    assert!(waits, "the test after the change waits on the outdated one");
+    let refused = ConnectionCheck {
+        result: ConnectionResult::AuthRequired,
+        tools: None,
+        reason: None,
+        failure: Some(ConnectionFailure::HttpStatus),
+        status: Some(401),
+        exit_code: None,
+        message: None,
+        at: 3,
+    };
+    state.finish_connection_test(outdated, &refused);
+    assert_ne!(state.connection_check(&key), Some(refused));
+
+    let check = after.await.unwrap().unwrap();
+    assert_eq!(check.result, ConnectionResult::Connected, "{check:?}");
+    assert_eq!(check.tools, Some(2));
+    assert_eq!(state.connection_check(&key), Some(check));
+}
+
+/// Saves the connector `id`'s server as the stand-in at `url` with the key it takes.
+async fn update_key(state: &Arc<AppState>, id: &str, url: &str) {
+    handle(
+        state,
+        None,
+        RequestBody::UpdateConnector {
+            extension: id.to_string(),
+            name: None,
+            description: None,
+            server: Some(remote(
+                url,
+                ConnectorValueInput::Plain {
+                    text: "sesame".to_string(),
+                },
+            )),
+            base_revision: None,
+        },
+    )
+    .await
+    .unwrap();
 }
 
 fn listed(id: &str, kind: ExtensionKind, enabled: bool, servers: &[&str]) -> ExtensionPackage {

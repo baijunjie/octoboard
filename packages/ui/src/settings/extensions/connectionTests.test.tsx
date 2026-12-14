@@ -3,19 +3,22 @@ import { act } from "react";
 import { expect, it, vi } from "vitest";
 
 import { providerLabel } from "../../agents/providers";
+import { FIRST_WRITE_DELAY_MS } from "../../components/announce/StatusAnnouncer";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { accountOf, consoleOf, projectOf, snapshotState } from "../../fixtures/builders";
 import { t } from "../../i18n/language";
-import type { ClientRequestBody, ConnectionCheck, ServerOverriddenBy } from "../../protocol";
-import { DEFAULT_SETTINGS } from "../../store";
-import { fakeTimers } from "../../test/clock";
+import type { ClientRequestBody, ConnectionCheck, ExtensionPackage, ServerOverriddenBy } from "../../protocol";
+import { DEFAULT_SETTINGS, type Daemon, trackConnectionTest, useDaemonStore } from "../../store";
+import { fakeTimers, flushPromises } from "../../test/clock";
 import { click, withoutIsolates } from "../../test/dom";
 import { daemonError } from "../../test/daemonError";
 import { mountHost } from "../../test/mountHost";
 import { testDaemon } from "../../test/testDaemon";
 import { TEST_PROVIDERS } from "../../test/testProviders";
-import { ConnectionSection, useConnectionTests } from "./connectionTests";
+import { ConnectionSection, unconnectedServers, useConnectionTests, useRetestUnconnected } from "./connectionTests";
 import { OverriddenNote } from "./OverriddenNote";
+import { signInKey } from "./useConnectorSignIns";
+import type { KeptListing } from "./useExtensionLibrary";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -176,17 +179,54 @@ it("says a server not tested has not been, with no age, and reads a result this 
   expect(lineText(mountHost(<ConnectionSection connection={check({ result: "later_result" as never })} running={false} />))).toContain("Test failed");
 });
 
-it("says a test is running, announced and without a spinner of its own, in place of the last result", () => {
+const TESTING = "Testing the connection…";
+/** What the status regions in `container` say. */
+const announced = (container: HTMLElement) => [...container.querySelectorAll('[role="status"]')].map((region) => region.textContent).join("");
+const passDelay = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+it("says a test is running in plain readable text, with no spinner and no announcer, in place of the last result, where the section mounts on a test already running", async () => {
   fakeTimers({ now: NOW });
   const container = mountHost(<ConnectionSection connection={check({ result: "failed", message: "old" })} running />);
-  expect(lineText(container)).toContain("Testing the connection…");
+  expect(lineText(container)).toContain(TESTING);
   expect(lineText(container)).not.toContain("Test failed");
   expect(lineText(container)).not.toContain("old");
   expect(lineText(container)).not.toContain("Just now");
   expect(lineText(container)).not.toContain("Not tested yet.");
   expect(container.querySelector("h4")!.textContent).toBe("Connection test");
-  expect(container.querySelector('[role="status"], [aria-live]')).not.toBeNull();
+  expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
   expect(container.querySelector('[role="progressbar"], svg')).toBeNull();
+  await passDelay(FIRST_WRITE_DELAY_MS);
+  expect(container.querySelector('[role="status"], [aria-live]')).toBeNull();
+  expect(announced(container)).toBe("");
+});
+
+it("announces a test that starts while the section is shown: the visible line is hidden from assistive technology and the status region says it once its first-write delay has passed", async () => {
+  fakeTimers({ now: NOW });
+  const container = mountHost(<ConnectionSection connection={check({ result: "failed", message: "old" })} running={false} />);
+  await passDelay(FIRST_WRITE_DELAY_MS);
+  expect(announced(container)).toBe("");
+  container.render(<ConnectionSection connection={check({ result: "failed", message: "old" })} running />);
+  expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe(TESTING);
+  expect(announced(container)).toBe("");
+  await passDelay(FIRST_WRITE_DELAY_MS);
+  expect(announced(container)).toBe(TESTING);
+  expect(lineText(container)).not.toContain("old");
+  expect(container.querySelector('[role="progressbar"], svg')).toBeNull();
+});
+
+it("announces the next test that starts while the section is still shown once the test it mounted on has ended", async () => {
+  fakeTimers({ now: NOW });
+  const ended = check({ result: "unreachable", message: "refused" });
+  const container = mountHost(<ConnectionSection connection={undefined} running />);
+  await passDelay(FIRST_WRITE_DELAY_MS);
+  expect(announced(container)).toBe("");
+  container.render(<ConnectionSection connection={ended} running={false} />);
+  expect(lineText(container)).toContain("Unreachable");
+  container.render(<ConnectionSection connection={ended} running />);
+  expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe(TESTING);
+  expect(announced(container)).toBe("");
+  await passDelay(FIRST_WRITE_DELAY_MS);
+  expect(announced(container)).toBe(TESTING);
 });
 
 /** One connector's connection as the listing gives it, with the button that tests it and whether one runs. */
@@ -246,6 +286,164 @@ it("raises a refused test as an error alert, and stops saying it runs", async ()
   expect(report).toHaveBeenCalledWith(expect.objectContaining({ title: "Could not test the connection" }));
   expect(container.querySelector("[data-running]")!.textContent).toBe("false");
   expect(container.textContent).not.toContain("Testing the connection");
+  report.mockRestore();
+});
+
+/** A connector or plugin package as the listing gives it, enabled unless `fields` say otherwise. */
+function packageOf(id: string, kind: ExtensionPackage["kind"], fields: Partial<ExtensionPackage> = {}): ExtensionPackage {
+  return { id, kind, origin: "created", name: id, skills: [], auto_update: false, enabled: true, created_at: 1, current_version: "", versions: [], ...fields };
+}
+const connectorOf = (id: string, connection?: ConnectionCheck, fields: Partial<ExtensionPackage> = {}) =>
+  packageOf(id, "connector", { connector: { type: "local", command: "serve", args: [], env: {} }, ...(connection && { connection }), ...fields });
+const serverOf = (name: string, connection?: ConnectionCheck) => ({
+  name,
+  revision: 0,
+  definition: { type: "remote" as const, url: `https://${name}.example.com/mcp`, transport: "streamable_http" as const, headers: {} },
+  ...(connection && { connection }),
+});
+const pluginOf = (id: string, servers: ReturnType<typeof serverOf>[], fields: Partial<ExtensionPackage> = {}) => packageOf(id, "plugin", { plugin_servers: servers, servers: servers.map((server) => server.name), ...fields });
+const listing = (items: readonly ExtensionPackage[], status: KeptListing<ExtensionPackage>["status"] = "ready"): KeptListing<ExtensionPackage> => ({ items, status, failure: undefined, retry: () => {}, retrying: false });
+const byTarget = (targets: readonly { extension: string; server?: string }[]) => [...targets].sort((a, b) => signInKey(a.extension, a.server).localeCompare(signInKey(b.extension, b.server)));
+
+const NOT_CONNECTED = [
+  ["unreachable", check({ result: "unreachable", message: "refused" })],
+  ["auth_required", check({ result: "auth_required" })],
+  ["failed", check({ result: "failed", message: "x" })],
+  ["left_out", check({ result: "left_out", reason: "secret_not_set" })],
+  ["a result this build does not know", check({ result: "later_result" as never })],
+] as const;
+
+it.each(NOT_CONNECTED)("names a connector whose latest test found %s, by its id alone", (_, connection) => {
+  expect(unconnectedServers([connectorOf("ext-a", connection)])).toEqual([{ extension: "ext-a" }]);
+});
+
+it("names a connector that was never tested, and leaves out one that connected, however many tools it listed", () => {
+  expect(unconnectedServers([connectorOf("ext-new"), connectorOf("ext-ok", check({ result: "connected", tools: 0 })), connectorOf("ext-ok2", check({ result: "connected" }))])).toEqual([{ extension: "ext-new" }]);
+});
+
+it("names a plugin's servers that are not connected by the plugin's id and the server's name, and leaves out those that connected or are turned off", () => {
+  const plugin = pluginOf("ext-p", [serverOf("fresh"), serverOf("broken", check({ result: "failed", message: "x" })), serverOf("fine", check({ result: "connected", tools: 2 })), serverOf("off", check({ result: "unreachable" }))], { disabled_servers: ["off"] });
+  expect(byTarget(unconnectedServers([plugin]))).toEqual(byTarget([{ extension: "ext-p", server: "fresh" }, { extension: "ext-p", server: "broken" }]));
+});
+
+it("leaves out a disabled connector, a disabled plugin whatever its servers found, and a skill package", () => {
+  const broken = check({ result: "failed", message: "x" });
+  expect(
+    unconnectedServers([
+      connectorOf("ext-off", broken, { enabled: false }),
+      connectorOf("ext-off-untested", undefined, { enabled: false }),
+      pluginOf("ext-p-off", [serverOf("api", broken), serverOf("new")], { enabled: false }),
+      packageOf("ext-skill", "skill", { skills: [{ name: "s", dir: "" }] }),
+    ]),
+  ).toEqual([]);
+});
+
+it("names nothing for a plugin that lists no servers, or for no packages", () => {
+  expect(unconnectedServers([])).toEqual([]);
+  expect(unconnectedServers([packageOf("ext-bare", "plugin")])).toEqual([]);
+  expect(unconnectedServers([pluginOf("ext-empty", [])])).toEqual([]);
+});
+
+/** Mounts `useRetestUnconnected` over a daemon whose answers to `test_connector` come from `respond`, and shows what the
+ * store holds as running. `render` shows the hook again over another listing in the same mount; `away` unmounts it and
+ * `back` mounts it afresh. */
+function mountRetest(packages: KeptListing<ExtensionPackage>, respond: (body: ClientRequestBody) => unknown = () => ({ type: "connector_tested", id: null, extension: "x", connection: check({ result: "connected" }) }), prepare: (store: Daemon["store"]) => void = () => {}) {
+  const sent: ClientRequestBody[] = [];
+  const held = testDaemon({ request: async (body) => (sent.push(body), respond(body) as never) });
+  prepare(held.store);
+  function Retest({ listed }: { listed: KeptListing<ExtensionPackage> }) {
+    useRetestUnconnected(listed);
+    const running = useDaemonStore((s) => [...s.runningConnectionTests].sort().join("|"));
+    return <span data-running>{running}</span>;
+  }
+  const container = mountHost(<Retest listed={packages} />, { daemon: held });
+  return {
+    container,
+    sent,
+    daemon: held,
+    running: () => container.querySelector("[data-running]")?.textContent ?? "",
+    render: (listed: KeptListing<ExtensionPackage>) => container.render(<Retest listed={listed} />),
+    away: () => container.render(null),
+    back: (listed: KeptListing<ExtensionPackage>) => container.render(<Retest listed={listed} />),
+  };
+}
+const targetsSent = (sent: readonly ClientRequestBody[]) => byTarget(sent.map((body) => (body.type === "test_connector" ? { extension: body.extension, ...(body.server !== undefined && { server: body.server }) } : { extension: `unexpected ${body.type}` })));
+
+it("tests each server not connected once the listing is ready, as the daemon is asked: a plugin's server by the plugin's id and the server's name, a connector by its id alone", async () => {
+  const { sent } = mountRetest(listing([connectorOf("ext-a", check({ result: "unreachable" })), pluginOf("ext-p", [serverOf("api")])]));
+  await flushPromises();
+  expect(targetsSent(sent)).toEqual(byTarget([{ extension: "ext-a" }, { extension: "ext-p", server: "api" }]));
+  // A connector's request carries no server at all, not an undefined one.
+  expect(Object.keys(sent.find((body) => body.type === "test_connector" && body.extension === "ext-a")!)).toEqual(["type", "extension"]);
+});
+
+it("sends nothing while the first listing is still loading or failed, and tests once it is ready in the same mount", async () => {
+  const { sent, render } = mountRetest(listing([], "loading"));
+  await flushPromises();
+  expect(sent).toEqual([]);
+  render({ ...listing([], "failed"), failure: new Error("no") });
+  await flushPromises();
+  expect(sent).toEqual([]);
+  render(listing([connectorOf("ext-a")]));
+  await flushPromises();
+  expect(sent).toEqual([{ type: "test_connector", extension: "ext-a" }]);
+});
+
+it("tests once for each mount: a later listing, such as the broadcast after a test that still did not connect, starts no second round", async () => {
+  const { sent, render } = mountRetest(listing([connectorOf("ext-a", check({ result: "unreachable" }))]));
+  await flushPromises();
+  expect(sent).toHaveLength(1);
+  render(listing([connectorOf("ext-a", check({ result: "unreachable", at: NOW + 1 }))]));
+  await flushPromises();
+  render(listing([connectorOf("ext-a", check({ result: "unreachable", at: NOW + 1 })), connectorOf("ext-new")]));
+  await flushPromises();
+  expect(sent).toHaveLength(1);
+});
+
+it("tests again when the section is mounted again", async () => {
+  const first = mountRetest(listing([connectorOf("ext-a", check({ result: "failed", message: "x" }))]));
+  await flushPromises();
+  expect(first.sent).toHaveLength(1);
+  first.away();
+  await flushPromises();
+  first.back(listing([connectorOf("ext-a", check({ result: "failed", message: "x" }))]));
+  await flushPromises();
+  expect(first.sent).toEqual([{ type: "test_connector", extension: "ext-a" }, { type: "test_connector", extension: "ext-a" }]);
+});
+
+it("does not send a test of a server whose test already runs in this window, and leaves that run alone", async () => {
+  const { sent, daemon } = mountRetest(listing([connectorOf("ext-a"), connectorOf("ext-b"), pluginOf("ext-p", [serverOf("api"), serverOf("docs")])]), undefined, (store) => {
+    trackConnectionTest(store, signInKey("ext-a"), "started");
+    trackConnectionTest(store, signInKey("ext-p", "api"), "started");
+  });
+  await flushPromises();
+  expect(targetsSent(sent)).toEqual(byTarget([{ extension: "ext-b" }, { extension: "ext-p", server: "docs" }]));
+  // The runs this mount did not start are still the other test's.
+  expect(daemon.store.getState().runningConnectionTests.has(signInKey("ext-a"))).toBe(true);
+  expect(daemon.store.getState().runningConnectionTests.has(signInKey("ext-p", "api"))).toBe(true);
+});
+
+it("tracks each automatic test as running until its answer, as a manual test is", async () => {
+  const answers: ((reply: unknown) => void)[] = [];
+  const reply = { type: "connector_tested", id: null, extension: "x", connection: check({ result: "connected" }) };
+  const { running } = mountRetest(listing([connectorOf("ext-a"), pluginOf("ext-p", [serverOf("api")])]), () => new Promise((resolve) => void answers.push(resolve)));
+  await flushPromises();
+  expect(running().split("|").sort()).toEqual([signInKey("ext-a"), signInKey("ext-p", "api")].sort());
+  await act(async () => answers[0]!(reply));
+  expect(running().split("|")).toHaveLength(1);
+  await act(async () => answers[1]!(reply));
+  expect(running()).toBe("");
+});
+
+it("raises no error alert when an automatic test is refused, and stops saying it runs", async () => {
+  const report = vi.spyOn(errorAlerts, "report").mockImplementation(() => {});
+  const { sent, running } = mountRetest(listing([connectorOf("ext-a"), pluginOf("ext-p", [serverOf("api")])]), () => {
+    throw daemonError("unknown_extension", { extension: "ext-a" });
+  });
+  await flushPromises();
+  expect(sent).toHaveLength(2);
+  expect(report).not.toHaveBeenCalled();
+  expect(running()).toBe("");
   report.mockRestore();
 });
 

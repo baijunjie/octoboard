@@ -720,12 +720,12 @@ fn finish(callback: &Callback, code: &str) -> Result<(), NotFinished> {
     state
         .connector_auth
         .forget_sessions(&callback.subject.key());
-    announce(state);
     super::super::connection_test::test_in_background(
         &callback.state,
         &callback.subject.id,
         callback.subject.server.as_deref(),
     );
+    announce(state);
     Ok(())
 }
 

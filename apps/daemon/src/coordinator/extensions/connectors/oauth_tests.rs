@@ -599,6 +599,50 @@ async fn a_sign_in_the_server_refuses_ends_as_failed_after_the_library_is_announ
     );
 }
 
+/// A sign-in that finishes while a test of the connector runs, having read it, outdates that test:
+/// the sign-in changed what the server answers, so a request after it waits for that test to end
+/// and its result is not kept.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_finished_sign_in_outdates_the_connection_test_that_read_the_connector() {
+    use crate::state::connection_checks::Test;
+
+    let stand_in = test_server::serve().await;
+    let (state, _dir) = app_state("connector-oauth-outdates-test");
+    let created = create(
+        &state,
+        oauth_server(&stand_in.mcp_url(), ConnectorOAuthInput::default()),
+    )
+    .await;
+    let key = crate::extensions::oauth::target_key(&created.id, None);
+    let Test::Started(running) = state.begin_connection_test(&key) else {
+        panic!("no test is running");
+    };
+    running.reads_now();
+    assert!(matches!(state.begin_connection_test(&key), Test::Joined(_)));
+
+    sign_in(&state, &created.id).await;
+
+    assert!(matches!(
+        state.begin_connection_test(&key),
+        Test::Outdated(_)
+    ));
+    state.finish_connection_test(running, &signed_out_check());
+    assert!(state.connection_check(&key).is_none());
+}
+
+fn signed_out_check() -> crate::protocol::ConnectionCheck {
+    crate::protocol::ConnectionCheck {
+        result: crate::protocol::ConnectionResult::AuthRequired,
+        tools: None,
+        reason: None,
+        failure: None,
+        status: Some(401),
+        exit_code: None,
+        message: None,
+        at: 1,
+    }
+}
+
 /// The page the browser lands on is in the language the user chose for the interface.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_page_the_browser_comes_back_to_is_in_the_chosen_interface_language() {

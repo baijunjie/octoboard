@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import { StatusAnnouncer } from "../../components/announce/StatusAnnouncer";
 import { DiagnosticBlock } from "../../components/alerts/DiagnosticBlock";
@@ -7,11 +7,13 @@ import { DotStatusBadge } from "../../components/status/DotStatusBadge";
 import { StatusBadge } from "../../components/status/StatusBadge";
 import { UpdatedAge } from "../../components/text/UpdatedAge";
 import { useT } from "../../i18n/react";
-import type { ConnectionCheck, ConnectionLeftOut } from "../../protocol";
-import { trackConnectionTest, useDaemon, useDaemonStore } from "../../store";
+import type { ConnectionCheck, ConnectionLeftOut, ExtensionPackage } from "../../protocol";
+import { type Daemon, trackConnectionTest, useDaemon, useDaemonStore } from "../../store";
 import { knownValues } from "../../values/knownValue";
 import { connectionResult, failureWords, RESULT_COLOR, resultWords } from "./connectionResult";
+import { serverTurnedOff } from "./packageRow";
 import { signInKey } from "./useConnectorSignIns";
+import type { KeptListing } from "./useExtensionLibrary";
 
 const KNOWN_LEFT_OUT: Record<ConnectionLeftOut, "noServer" | "variableNotSet" | "secretNotSet" | "definitionUnreadable" | "givenUnreadable"> = {
   no_server: "noServer",
@@ -45,28 +47,61 @@ export interface ConnectionTests {
   test: (extension: string, server?: string) => void;
 }
 
+/** Starts the test of one server unless one of it already runs in this window; `refused` hears a refusal. The store is read
+ * at the call, never a render's copy, so a second call before the first re-renders is ignored too. */
+function startTest({ request, store }: Pick<Daemon, "request" | "store">, extension: string, server: string | undefined, refused: (error: unknown) => void): void {
+  const key = signInKey(extension, server);
+  if (store.getState().runningConnectionTests.has(key)) return;
+  trackConnectionTest(store, key, "started");
+  request({ type: "test_connector", extension, ...(server !== undefined && { server }) }).then(
+    () => trackConnectionTest(store, key, "ended"),
+    (error: unknown) => {
+      trackConnectionTest(store, key, "ended");
+      refused(error);
+    },
+  );
+}
+
 /** Runs the connection tests of connectors' and plugin servers' MCP servers, one per server at a time; a refusal is the
  * error alert. */
 export function useConnectionTests(): ConnectionTests {
   const t = useT();
-  const { request, store } = useDaemon();
+  const daemon = useDaemon();
   const running = useDaemonStore((s) => s.runningConnectionTests);
   return {
     running: (extension, server) => running.has(signInKey(extension, server)),
-    test: (extension, server) => {
-      const key = signInKey(extension, server);
-      // The store is read at the press, never the render's copy, so a second press before the first re-renders is ignored too.
-      if (store.getState().runningConnectionTests.has(key)) return;
-      trackConnectionTest(store, key, "started");
-      request({ type: "test_connector", extension, ...(server !== undefined && { server }) }).then(
-        () => trackConnectionTest(store, key, "ended"),
-        (error: unknown) => {
-          trackConnectionTest(store, key, "ended");
-          raiseError(error, { title: t("settings.extensions.connection.testFailedTitle") });
-        },
-      );
-    },
+    test: (extension, server) => startTest(daemon, extension, server, (error) => raiseError(error, { title: t("settings.extensions.connection.testFailedTitle") })),
   };
+}
+
+/** The servers to test again: each connector that is on and each MCP server of a plugin that is on, the server itself not
+ * turned off, whose latest test did not connect or that has none. As the package's id and, for a plugin's, the server's
+ * name. */
+export function unconnectedServers(packages: readonly ExtensionPackage[]): { extension: string; server?: string }[] {
+  const notConnected = (connection: ConnectionCheck | undefined) => connection === undefined || connectionResult(connection) !== "connected";
+  return packages
+    .filter((pkg) => pkg.enabled)
+    .flatMap((pkg) => {
+      if (pkg.kind === "connector") return notConnected(pkg.connection) ? [{ extension: pkg.id }] : [];
+      if (pkg.kind !== "plugin") return [];
+      return (pkg.plugin_servers ?? [])
+        .filter((server) => !serverTurnedOff(pkg, server.name) && notConnected(server.connection))
+        .map((server) => ({ extension: pkg.id, server: server.name }));
+    });
+}
+
+/** Tests again, once the first listing is in, every server `unconnectedServers` names: a result that did not connect is
+ * kept until a test replaces it, so the section opening is where a server that came back gets its chance. Once for each
+ * mount of the section; the daemon joins a test of a server already running and queues past its limit. These tests were
+ * not asked for, so a refusal raises no alert: the server keeps its latest result, and Test connection still reports one. */
+export function useRetestUnconnected(packages: KeptListing<ExtensionPackage>): void {
+  const daemon = useDaemon();
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || packages.status !== "ready") return;
+    done.current = true;
+    for (const { extension, server } of unconnectedServers(packages.items)) startTest(daemon, extension, server, () => undefined);
+  }, [daemon, packages.status, packages.items]);
 }
 
 /**
@@ -74,11 +109,16 @@ export function useConnectionTests(): ConnectionTests {
  * smaller type, then the result on one line: a badge with the result alone (connected, needs a sign-in or credentials,
  * unreachable, failed, or not tried because a launch would leave the server out), the number of tools it listed as a badge
  * of its own as the row shows it; the short account of why in the app's words, where there is one, on a line of its own
- * under it, and the server's or the system's own words under that as a diagnostic. While a test runs the line says so, announced, with
- * no spinner (the pending Test connection button shows the only one) and no time; where no test has run, it says so.
+ * under it, and the server's or the system's own words under that as a diagnostic. While a test runs the line says so, with
+ * no spinner (the pending Test connection button shows the only one) and no time; where no test has run, it says so. A test
+ * that starts while the section is shown is announced; one already running when it mounts (the details opened during a
+ * test, such as one the Extensions section started on opening) is plain text instead, since the details take focus as they
+ * open and VoiceOver would drop a status written then, and a screen reader reads the line in its place.
  */
 export function ConnectionSection({ connection, running }: { connection: ConnectionCheck | undefined; running: boolean }): React.ReactElement {
   const t = useT();
+  const [runningAtMount, setRunningAtMount] = useState(running);
+  if (runningAtMount && !running) setRunningAtMount(false);
   return (
     <section className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-3">
@@ -89,13 +129,14 @@ export function ConnectionSection({ connection, running }: { connection: Connect
           </span>
         )}
       </div>
-      {running ? <Testing /> : connection ? <ConnectionLine connection={connection} /> : <p>{t("settings.extensions.serverStatus.notTestedYet")}</p>}
+      {running ? <Testing announced={!runningAtMount} /> : connection ? <ConnectionLine connection={connection} /> : <p>{t("settings.extensions.serverStatus.notTestedYet")}</p>}
     </section>
   );
 }
 
-function Testing(): React.ReactElement {
+function Testing({ announced }: { announced: boolean }): React.ReactElement {
   const testing = useT()("settings.extensions.connection.testing");
+  if (!announced) return <span>{testing}</span>;
   return (
     <span>
       <span aria-hidden="true">{testing}</span>

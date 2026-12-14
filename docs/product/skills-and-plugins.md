@@ -406,15 +406,25 @@ A server a launch would leave out (a variable with no value, a secret not set) i
   where the system gave one; the server answered an error; the test failed inside the daemon). Beside the code, only
   words that are not the daemon's own come along: the server's account of why or the system's error text, short and
   never holding a secret's value.
-- One test of a server runs at a time: a request made meanwhile joins it. At most four tests run at once across the
-  daemon; one more waits its turn. The latest result is kept in the daemon's memory only: it describes the network
-  and the credentials a moment ago, which a restart makes stale, so the listing shows none for a server until a test
-  of it has run since the daemon started.
+- One test of a server runs at a time. At most four tests run at once across the daemon; one more waits its turn. A
+  request naming no such connector or plugin server is refused at once, without waiting; otherwise the test reads the
+  server's configuration only once it has its turn, so it runs on the server as it is then. A request made while a test
+  of the server runs joins it, unless the server changed after that test read it (a connector created or changed, a
+  plugin server's configuration changed, a sign-in finished, the package deleted; a sign-out does not count): that
+  test's result is then not kept as the latest (requests that joined it before the change still receive it), and the
+  request waits for it to end and runs a test of its own. The latest result is kept in the daemon's memory only: it
+  describes the network and the credentials a moment ago, which a restart makes stale, so the listing shows none for a
+  server until a test of it has run since the daemon started.
 - **At start**, the daemon tests in the background every connector that is on and every MCP server of a plugin that is
   on, the server itself not turned off, that has no result yet, within the same limit of four at once; a server that
   got a result meanwhile is skipped. A daemon started for a clean-up run tests none.
 - A test also runs by itself after a connector is created or changed, a plugin server's configuration changes, and a
   sign-in finishes. Whatever started it, the result reaches clients with the listing.
+- **When the Extensions section of Settings opens** (each time it is shown), the app, once the listing is in, tests
+  again, once, every connector that is on and every MCP server of a plugin that is on, the server itself not turned
+  off, whose latest test did not connect (auth required, unreachable, failed, left out) or that has no result. These
+  tests were not asked for, so a refusal of one shows no alert and the server keeps its earlier result; **Test
+  connection** still reports a refusal.
 
 ### MCP servers of one name
 

@@ -69,6 +69,9 @@ export interface ExtensionsFixture {
   connectionTests?: Readonly<Record<string, Omit<ConnectionCheck, "at">>>;
   /** `test_connector` is never answered, so a server whose Test connection is pressed stays testing. */
   testPending?: boolean;
+  /** `test_connector` is refused with this error, by connector id or `<plugin id>/<server name>`, so the server keeps the
+   * result it had, or none. */
+  testRefused?: Readonly<Record<string, FixtureError>>;
   /** Each package's files, by package id; a package left out holds its manifest and the `SKILL.md` of each skill, made from the package itself. */
   files?: Readonly<Record<string, readonly ExtensionFixtureFile[]>>;
   /** The marketplaces, oldest first. */
@@ -579,6 +582,8 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
       if (server === undefined ? held.kind !== "connector" : pluginServerOf(held, server) === undefined) unknownExtension(extension);
       if (staged?.testPending) return neverReplied();
       const key = server === undefined ? extension : `${extension}/${server}`;
+      const refused = staged?.testRefused?.[key];
+      if (refused) return fail(refused);
       const connection: ConnectionCheck = { ...(staged?.connectionTests?.[key] ?? { result: "connected", tools: 3 }), at: Date.now() };
       packages = packages.map((other) => {
         if (other.id !== extension) return other;

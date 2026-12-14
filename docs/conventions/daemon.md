@@ -84,7 +84,8 @@ in [`docs/structure/daemon.md`](../structure/daemon.md).
   "nothing".
 - **A remembered result is not noted if what clears it ran since the work began.** Read a generation counter before the
   work, advance it in the clearing, and drop the note when it changed (`coordinator::processes::list_all` with
-  `ProcessLedger::lists_generation`).
+  `ProcessLedger::lists_generation`); or, where the work holds a claim, mark the claim in the clearing under the claim's
+  lock and drop the note of a marked claim (`state::connection_checks`).
 - **A period of hours or days that the daemon schedules for itself is counted on the wall clock.** Wake hourly, compare
   wall time with the last run, treat a clock gone backwards as due and run once at start; a `tokio::time::interval`,
   `sleep` or `Instant` of that length does not advance while the machine sleeps and fires days late

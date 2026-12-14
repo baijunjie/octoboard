@@ -340,7 +340,7 @@ their cascade order does not depend on which screen opened first.
   with the entry and secret fields it shares with the connector editor in `connectorFields.tsx`; a server's one status is picked by
   `mainStatus.ts` and shown by `ServerStatusBadge.tsx` (a `StatusPill` with its details), with `ServerAttention.tsx` the notes on
   variables the environment does not set, `OverriddenNote.tsx` the section that says an agent kept its own server of the name, and the
-  connection test is `connectionTests.tsx` (the test run and `ConnectionSection`, the details' Connection test section) over `connectionResult.ts`, the one
+  connection test is `connectionTests.tsx` (the test run, `useRetestUnconnected`, which tests again each server not connected when the section opens, and `ConnectionSection`, the details' Connection test section) over `connectionResult.ts`, the one
   wording of a test's outcome;
   the dialogs are `ImportExtensionDialog.tsx` (a folder, a zip archive or a git source, with a pick of the skills a source holds), `AddMarketplaceDialog.tsx`,
   `MarketplaceCatalogueDialog.tsx`, `ExtensionFilesDialog.tsx`, `ExtensionVersionsDialog.tsx` (versions, automatic updates, Update),

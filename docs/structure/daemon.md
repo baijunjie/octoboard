@@ -482,7 +482,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   daemon restart (`background_store.rs`, `paths::background_tasks_path`), sharing status, git
   status, requests, availability, hooks to the automatic account switch, whether the host is held awake
   (`keep_awake.rs`), the latest connection test of each connector and plugin MCP server and the tests running now
-  (`connection_checks.rs`), the last MCP server check inputs for each agent, account and project and their latest
+  (`connection_checks.rs`, which also holds the turns that bound how many tests run at once and outdating a running test after a change to its server), the last MCP server check inputs for each agent, account and project and their latest
   results (`server_overrides.rs`), both in memory only, the standing notices of each session's running launch (`standing_notices.rs`: `AppState::raise_standing_notice` and `withdraw_standing_notice`, held in memory while their condition holds, served on the session's record, dropped with the launch's process, restored from the terminal's meta by a daemon that adopts the launch), forgetting a record (which also drops the session's followed conversation), the adoption gate a holder's relayed requests wait on, the sessions claimed
   for a holder that cannot be linked to (`unlinked.rs`), the per-session MCP tokens and whether the server holding a
   session's token has answered a listing of its tools (`mcp_tokens.rs`: `note_mcp_tools_listed`, and

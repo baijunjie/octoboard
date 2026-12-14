@@ -20,6 +20,7 @@ import { SettingsTabPanel } from "../SettingsTabPanel";
 import { useSectionRefocus } from "../useSectionRefocus";
 import { AddMarketplaceDialog } from "./AddMarketplaceDialog";
 import { AgentSupportDialog } from "./AgentSupportDialog";
+import { useRetestUnconnected } from "./connectionTests";
 import { ConnectorEditorDialog } from "./ConnectorEditorDialog";
 import { ExtensionFilesDialog } from "./ExtensionFilesDialog";
 import { ExtensionRulesDialog } from "./ExtensionRulesDialog";
@@ -69,6 +70,7 @@ const tabOf = (pkg: ExtensionPackage): Tab => (pkg.kind === "plugin" ? "plugins"
  * - Connectors: the connectors (`InstalledConnectors`), each edited in `ConnectorEditorDialog`, given rules and deleted
  *   as any package is; `ImportMcpJsonDialog` creates several from MCP JSON. Beside them, From plugins, the MCP servers of
  *   the installed plugins, each configured in `PluginServerEditorDialog`.
+ *   Opening the section tests again every enabled server whose latest test did not connect (`useRetestUnconnected`).
  * - Marketplace: the added marketplaces, to refresh or remove, each opening a dialog of all the plugins it offers, to
  *   install (`MarketplaceExtensions`, `MarketplaceCatalogueDialog`).
  *
@@ -82,6 +84,7 @@ export function ExtensionsSection(): React.ReactElement {
   const { request, showNotice } = useDaemon();
   const library = useExtensionLibrary();
   const { packages, marketplaces, catalogues } = library;
+  useRetestUnconnected(packages);
   const [tab, setTab] = useState<Tab>("connectors");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Open>();

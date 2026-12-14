@@ -5,11 +5,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { consoleOf, SAMPLE, snapshotState } from "../../fixtures/builders";
 import { createFixtureDaemon } from "../../fixtures/fixtureDaemon";
 import type { ExtensionsFixture } from "../../fixtures/fixtureExtensions";
-import type { ClientRequestBody, ExtensionPackage, PluginServer } from "../../protocol";
+import { errorAlerts } from "../../components/alerts/errorAlerts";
+import type { ClientRequestBody, ConnectionCheck, ExtensionPackage, PluginServer } from "../../protocol";
 import { DEFAULT_SETTINGS } from "../../store";
 import { accessibleName, framesAsTimers, settleFrames } from "../../components/dialog/dialogTestSupport";
 import { CONTROL_TOOLTIP_DELAY_MS, enter, leave, openTooltip, tooltipsCooledDown } from "../../components/hint/tooltipTestSupport";
 import { partSelector } from "../../primitives";
+import { daemonError } from "../../test/daemonError";
 import { fakeTimers } from "../../test/clock";
 import { click, type } from "../../test/dom";
 import { ThemeProvider } from "../../preferences/theme";
@@ -58,11 +60,12 @@ afterEach(() => void vi.unstubAllGlobals());
 
 /** The section mounted and, unless `opening` is `null` (the tab the section opens on), turned to the tab `opening`
  * names, as a user does; most tests here are about the Skills list. */
-async function mount(extensions: ExtensionsFixture = library, opening: string | null = "Skills") {
+async function mount(extensions: ExtensionsFixture = library, opening: string | null = "Skills", beforeMount: (daemon: ReturnType<typeof createFixtureDaemon>) => void = () => {}) {
   const daemon = createFixtureDaemon({
     state: { ...snapshotState({ consoles: [SAMPLE.console, clients] }), settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"] } },
     extensions,
   });
+  beforeMount(daemon);
   const container = mountHost(<ThemeProvider><ExtensionsSection /></ThemeProvider>, { daemon });
   await settle();
   if (opening !== null) {
@@ -985,4 +988,57 @@ it("tests a plugin server's connection from its status details with the plugin's
   expect(details).toContain("Unreachable");
   expect(details).toContain("connection refused");
   expect((await daemon.request({ type: "list_extensions" })).extensions.find((pkg) => pkg.id === kit.id)!.plugin_servers![0]!.connection?.result).toBe("unreachable");
+});
+
+/** A connector as the library lists it, with the latest test it has, if any. */
+const connectorOf = (name: string, connection?: ConnectionCheck): ExtensionPackage =>
+  packageOf(`ext-${name}`, name, { kind: "connector", origin: "created", skills: [], connector: { type: "local", command: "serve", args: [], env: {} }, ...(connection && { connection }) });
+/** A plugin with one remote MCP server per name, each with its latest test if `connections` has one. */
+const pluginOfServers = (id: string, names: readonly string[], connections: Readonly<Record<string, ConnectionCheck>> = {}, fields: Partial<ExtensionPackage> = {}): ExtensionPackage =>
+  packageOf(id, id, { kind: "plugin", skills: [], servers: [...names], plugin_servers: names.map((name) => ({ ...serverOf(name), ...(connections[name] && { connection: connections[name] }) })), ...fields });
+const connected: ConnectionCheck = { result: "connected", tools: 2, at: 1 };
+const unreachable: ConnectionCheck = { result: "unreachable", message: "connection refused", at: 1 };
+
+/** The `test_connector` requests the section sends while it opens, as `[extension, server]` pairs, sorted. */
+async function opening(extensions: ExtensionsFixture) {
+  const sent: ClientRequestBody[] = [];
+  const mounted = await mount(extensions, null, (daemon) => {
+    const request = daemon.request.bind(daemon);
+    vi.spyOn(daemon, "request").mockImplementation((async (body: ClientRequestBody) => (sent.push(body), request(body))) as never);
+  });
+  const tests = () => sent.filter((body) => body.type === "test_connector").map((body) => (body.type === "test_connector" ? `${body.extension}/${body.server ?? ""}` : "")).sort();
+  return { ...mounted, sent, tests };
+}
+
+it("tests again the servers that did not connect when the section opens, and no connected one", async () => {
+  const { tests } = await opening({ packages: [connectorOf("down", unreachable), connectorOf("fine", connected), pluginOfServers("ext-kit", ["api", "fine"], { fine: connected })] });
+  expect(tests()).toEqual(["ext-down/", "ext-kit/api"]);
+});
+
+it("shows a server as testing in its details while the automatic test runs, as plain readable text", async () => {
+  const { container } = await opening({ packages: [connectorOf("down", unreachable)], testPending: true });
+  await click(statusButton(container, "Unreachable"));
+  const popover = document.body.querySelector<HTMLElement>("[data-status-mark-popover]")!;
+  expect(strip(popover.textContent)).toContain("Testing the connection…");
+  expect(strip(popover.textContent)).not.toContain("connection refused");
+  // The details opened on a test already running, so the line is plain text for a screen reader to read, not announced.
+  const line = [...popover.querySelectorAll<HTMLElement>("section")].filter((section) => strip(section.textContent).includes("Testing the connection…")).at(-1)!;
+  expect(line.querySelector('[aria-hidden="true"], [role="status"]')).toBeNull();
+  expect(button(popover, "Test connection")?.getAttribute("aria-busy")).toBe("true");
+});
+
+it("still raises the error alert when the Test connection button is refused", async () => {
+  const report = vi.spyOn(errorAlerts, "report").mockImplementation(() => {});
+  const { container } = await mount({ packages: [connectorOf("fine", connected)] }, null, (daemon) => {
+    const request = daemon.request.bind(daemon);
+    vi.spyOn(daemon, "request").mockImplementation((async (body: ClientRequestBody) => {
+      if (body.type === "test_connector") throw daemonError("unknown_extension", { extension: body.extension });
+      return request(body);
+    }) as never);
+  });
+  await click(statusButton(container, "Connected"));
+  await click(button(document.body.querySelector<HTMLElement>("[data-status-mark-popover]")!, "Test connection"));
+  await settle();
+  expect(report).toHaveBeenCalledWith(expect.objectContaining({ title: "Could not test the connection" }));
+  report.mockRestore();
 });

@@ -482,6 +482,8 @@ pub struct AppState {
     connection_checks:
         std::sync::Mutex<std::collections::HashMap<String, crate::protocol::ConnectionCheck>>,
     connection_tests_running: connection_checks::Running,
+    /// The turns to test a server, [`connection_checks::MAX_RUNNING`] at once across the daemon.
+    connection_test_turns: connection_checks::Turns,
     /// The configuration and library MCP server names to check, per agent, account and project.
     server_overrides: server_overrides::ServerOverrides,
     /// The colours last reported by any client, which a terminal answers its program's colour
@@ -588,6 +590,7 @@ impl AppState {
             server_overrides: Default::default(),
             connection_checks: Default::default(),
             connection_tests_running: Default::default(),
+            connection_test_turns: Default::default(),
             browse_gate: Arc::new(crate::browse::lane::Gate::with_budget()),
             pasted_image_uploads: crate::session::upload::UploadBudget::images(),
             attachment_uploads: crate::session::upload::UploadBudget::attachments(),

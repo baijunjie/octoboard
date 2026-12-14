@@ -204,6 +204,15 @@ describe("the fixture daemon's plugin servers and connection tests", () => {
     await expect(daemon.request({ type: "test_connector", extension: "p1", server: "gone" })).rejects.toMatchObject({ code: "unknown_extension" });
   });
 
+  it("refuses the test of a server staged as refused, and leaves what it listed", async () => {
+    const refusal = { code: "internal_error", params: { detail: "the connection test did not finish" }, message: "the connection test did not finish" };
+    const { daemon, heard } = daemonOf([], { extensions: { packages: [connectorOf("c1", "files", local), connectorOf("c2", "other", local)], testRefused: { c1: refusal } } });
+    await expect(daemon.request({ type: "test_connector", extension: "c1" })).rejects.toMatchObject({ code: refusal.code, params: refusal.params });
+    expect(heard).toHaveLength(0);
+    await expect(daemon.request({ type: "test_connector", extension: "c2" })).resolves.toMatchObject({ type: "connector_tested", extension: "c2" });
+    expect(heard).toHaveLength(1);
+  });
+
   it("never answers a test while one is staged as pending", async () => {
     const { daemon } = daemonOf([], { extensions: { packages: [connectorOf("c1", "files", local)], testPending: true } });
     const outcome = await Promise.race([daemon.request({ type: "test_connector", extension: "c1" }).then(() => "answered"), new Promise((resolve) => setTimeout(() => resolve("pending"), 20))]);

@@ -163,11 +163,13 @@ neither a kind nor a target and no Configure; pressing its row opens its plugin'
   **Not tried** means a launch would leave the server out (a variable with no value, a secret not set, a definition or
   given values that cannot be read), and its reason is given in the app's language (a reason the app does not know is
   shown by its code). A test that did not connect is also the row's status where nothing more pressing is known (see
-  "The status badge"). The details have **Test connection**, which runs a test now; while one runs, the section says
-  so, announced (the row's menu has none). The editors carry neither the state of the latest result nor Test
-  connection: a server is tested from its row's details, and the app also tests by itself (see "Testing a connection"
-  in `docs/product/skills-and-plugins.md`). Where no test has run since the daemon started, the details say the server
-  has not been tested yet.
+  "The status badge"). The details have **Test connection**, which runs a test now (the row's menu has none); while a
+  test runs, the section says so in place of the result. A test that starts while the details are shown is announced;
+  one already running when the details open (such as one the app started on its own) is read as plain text, not
+  announced. The editors carry neither the state of the latest result nor Test connection: a server is tested from its
+  row's details, and the app also tests by itself, including each time the Extensions section opens (see "Testing a
+  connection" in `docs/product/skills-and-plugins.md`). Where no test has run since the daemon started, the details say
+  the server has not been tested yet.
 - **Overridden.** A server an agent's own configuration took the place of reads **Overridden** as the row's status
   where nothing more pressing is known, and its details hold a section headed **Overridden**: a sentence saying that
   these agents' own configurations (for one, this agent's own configuration) define an MCP server of this name, which

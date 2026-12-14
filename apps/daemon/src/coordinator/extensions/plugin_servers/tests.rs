@@ -321,6 +321,57 @@ async fn a_listing_marks_the_variables_a_connector_names_that_nothing_fills() {
     assert!(listed[0].connector_missing_variables.is_empty());
 }
 
+/// A change to a server's configuration outdates the connection test that already read it: a
+/// request made before the change joins that test, one made after waits for it to end instead, and
+/// its result is not kept as the server's latest.
+#[tokio::test]
+async fn a_change_to_a_server_outdates_the_connection_test_that_read_it() {
+    let (state, _dir) = app_state("plugin-server-outdates-test");
+    plugin(&state);
+    let key = crate::extensions::oauth::target_key("p", Some("tool"));
+    let Test::Started(running) = state.begin_connection_test(&key) else {
+        panic!("no test is running");
+    };
+    running.reads_now();
+    assert!(matches!(state.begin_connection_test(&key), Test::Joined(_)));
+
+    update(
+        &state,
+        "p".to_string(),
+        "tool".to_string(),
+        Some(Some(BTreeMap::from([("KEY".to_string(), plain("k"))]))),
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+
+    assert!(matches!(
+        state.begin_connection_test(&key),
+        Test::Outdated(_)
+    ));
+    state.finish_connection_test(
+        running,
+        &ConnectionCheck {
+            result: ConnectionResult::Failed,
+            tools: None,
+            reason: None,
+            failure: None,
+            status: None,
+            exit_code: None,
+            message: None,
+            at: 1,
+        },
+    );
+    assert!(state.connection_check(&key).is_none());
+    assert!(matches!(
+        state.begin_connection_test(&key),
+        Test::Started(_)
+    ));
+}
+
 /// Deleting a plugin takes what was given to its servers with it: the secrets from the credential
 /// store, the records and the connection test results kept for its servers.
 #[tokio::test]
@@ -377,6 +428,36 @@ async fn deleting_a_plugin_takes_its_servers_secrets_records_and_test_results_wi
         .plugins_with_stored_secrets()
         .unwrap()
         .is_empty());
+}
+
+/// Deleting a plugin while a test of one of its servers runs keeps no result of that test: the
+/// server is gone, so the result would stand for nothing.
+#[tokio::test]
+async fn deleting_a_plugin_while_its_server_is_tested_keeps_no_result_of_the_test() {
+    let (state, _dir) = app_state("plugin-server-delete-tested");
+    plugin(&state);
+    let key = crate::extensions::oauth::target_key("p", Some("tool"));
+    let Test::Started(running) = state.begin_connection_test(&key) else {
+        panic!("no test is running");
+    };
+
+    crate::coordinator::extensions::delete(&state, "p".to_string())
+        .await
+        .unwrap();
+    state.finish_connection_test(
+        running,
+        &ConnectionCheck {
+            result: ConnectionResult::Connected,
+            tools: Some(1),
+            reason: None,
+            failure: None,
+            status: None,
+            exit_code: None,
+            message: None,
+            at: 1,
+        },
+    );
+    assert!(state.connection_check(&key).is_none());
 }
 
 /// A listing says which agents kept their own server in place of a library server of the name; a

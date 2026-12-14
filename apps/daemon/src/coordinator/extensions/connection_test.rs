@@ -5,7 +5,8 @@
 //! (`state::connection_checks`). A server a launch would leave out (a variable nothing fills, a
 //! secret that is not set) is not tried. A daemon tests at start each server that is on, since no
 //! result outlives it. One test of a server runs at a time: a request made while one runs joins
-//! it; at most [`MAX_RUNNING`] servers are tested at once.
+//! it, unless the server changed since that test read it; at most [`MAX_RUNNING`] servers are
+//! tested at once, each read only once its turn comes.
 //!
 //! A test that does not connect says why in a code (`ConnectionFailure`, classified from the
 //! typed failure of the transport, never from the words of one), with the server's own words or
@@ -35,17 +36,12 @@ use crate::protocol::{
     ConnectionCheck, ConnectionFailure, ConnectionLeftOut, ConnectionResult, ConnectorSecretField,
     ConnectorServer, ConnectorTransport, ConnectorValue, Event, ExtensionKind, ExtensionPackage,
 };
-use crate::state::connection_checks::Test;
+use crate::state::connection_checks::{Test, MAX_RUNNING};
 use crate::state::AppState;
 use crate::time::now_millis;
 
 /// How long a test may take, from the start to the server let go.
 pub(crate) const TEST_TIMEOUT: Duration = Duration::from_secs(20);
-
-/// How many servers are tested at once; the tests beyond it wait their turn (a test that joins one
-/// running does not count).
-const MAX_RUNNING: usize = 4;
-static RUNNING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAX_RUNNING);
 
 /// The most of a local server's output a test reads.
 const STDOUT_LIMIT: usize = 1024 * 1024;
@@ -72,12 +68,67 @@ pub async fn test_connector(
 
 /// Tests the server, or joins the test running, and announces the listing. Refused with
 /// `unknown_extension` for a package that is no connector (without `server`) or no plugin
-/// declaring `server`.
+/// declaring `server`. A test running on the server as it was before a change is not joined: this
+/// one waits for it to end and runs its own.
 pub async fn test(
     state: &Arc<AppState>,
     extension: &str,
     server: Option<&str>,
 ) -> Result<ConnectionCheck> {
+    // Refused before it waits for anything; what the test runs on is read again once it has its
+    // turn.
+    tested_package(state, extension, server).await?;
+    let subject = Subject::new(extension, server.map(str::to_string));
+    let key = subject.key();
+    let started = loop {
+        match state.begin_connection_test(&key) {
+            // A test that ends without a result (its task was cancelled or panicked) releases its
+            // claim and closes the channel: the last result noted stands, and where none was, the
+            // request fails, never answers an empty result.
+            Test::Joined(mut joined) => {
+                return match joined.recv().await {
+                    Ok(check) => Ok(check),
+                    Err(_) => state
+                        .connection_check(&key)
+                        .ok_or_else(|| anyhow::anyhow!("the connection test did not finish")),
+                };
+            }
+            // Its end, with a result or without, frees the server for a test of its own.
+            Test::Outdated(mut outdated) => {
+                let _ = outdated.recv().await;
+            }
+            Test::Started(started) => break started,
+        }
+    };
+    // The wait for a turn is the claim's too, so a request meanwhile joins it; the server is read
+    // only once the turn is had, so what a test runs on is never older than its start.
+    let _turn = state.connection_test_turn().await;
+    started.reads_now();
+    let package = tested_package(state, extension, server).await?;
+    let env = {
+        let state = state.clone();
+        tokio::task::spawn_blocking(move || environment(&state))
+            .await
+            .unwrap_or_default()
+    };
+    let outcome = tokio::time::timeout(
+        TEST_TIMEOUT + Duration::from_secs(5),
+        run(state, &subject, package, env),
+    )
+    .await;
+    let check = outcome.unwrap_or_else(|_| check_of(Err(Fail::timed_out())));
+    state.finish_connection_test(started, &check);
+    announce_off_thread(state).await;
+    Ok(check)
+}
+
+/// The package whose server `test` tests, or the refusal: `unknown_extension` for a package that
+/// is no connector (without `server`) or no plugin declaring `server`.
+async fn tested_package(
+    state: &Arc<AppState>,
+    extension: &str,
+    server: Option<&str>,
+) -> Result<ExtensionPackage> {
     let package = {
         let (state, extension) = (state.clone(), extension.to_string());
         tokio::task::spawn_blocking(move || state.store.require_extension(&extension)).await??
@@ -91,43 +142,16 @@ pub async fn test(
         }
         None => {}
     }
-    let subject = Subject::new(extension, server.map(str::to_string));
-    let key = subject.key();
-    match state.begin_connection_test(&key) {
-        // A test that ends without a result (its task was cancelled or panicked) releases its
-        // claim and closes the channel: the last result noted stands, and where none was, the
-        // request fails, never answers an empty result.
-        Test::Joined(mut joined) => match joined.recv().await {
-            Ok(check) => Ok(check),
-            Err(_) => state
-                .connection_check(&key)
-                .ok_or_else(|| anyhow::anyhow!("the connection test did not finish")),
-        },
-        Test::Started(started) => {
-            // The wait for a turn is the claim's too, so a request meanwhile joins it.
-            let _turn = RUNNING.acquire().await.ok();
-            let env = {
-                let state = state.clone();
-                tokio::task::spawn_blocking(move || environment(&state))
-                    .await
-                    .unwrap_or_default()
-            };
-            let outcome = tokio::time::timeout(
-                TEST_TIMEOUT + Duration::from_secs(5),
-                run(state, &subject, package, env),
-            )
-            .await;
-            let check = outcome.unwrap_or_else(|_| check_of(Err(Fail::timed_out())));
-            state.finish_connection_test(started, &check);
-            announce_off_thread(state).await;
-            Ok(check)
-        }
-    }
+    Ok(package)
 }
 
 /// A test after a change that may have settled the server differently or a sign-in that completed,
-/// run in the background; its result reaches clients with the listing.
+/// run in the background; its result reaches clients with the listing. A test of the server that
+/// already read it is outdated first, so neither this test nor a request after the change takes
+/// its result. Called once the change is stored and before it is announced, so no client can see
+/// the change and still join a test of the server as it was.
 pub(crate) fn test_in_background(state: &Arc<AppState>, extension: &str, server: Option<&str>) {
+    state.outdate_connection_test(&crate::extensions::oauth::target_key(extension, server));
     // The unit tests of a request run the test themselves where they want it: one started behind
     // them would announce the listing and reach their stand-in servers at times they do not expect.
     #[cfg(test)]
@@ -153,9 +177,9 @@ pub(crate) fn test_in_background(state: &Arc<AppState>, extension: &str, server:
 /// Tests, in the background, every server that is on and has no result yet: results live only in
 /// memory (`state::connection_checks`), so a daemon that just started knows none, and the library
 /// would read Not tested and show no tool counts until each was tested by hand. At most
-/// [`MAX_RUNNING`] are in flight, each claiming its server only as it starts, so a save, a sign-in
-/// or the user's test meanwhile runs a test of its own rather than joining one that read the server
-/// before the change; a server that got a result while the pass waited is left out.
+/// [`MAX_RUNNING`] are in flight, each started only once one before it ends, so the pass holds no
+/// claim on a server it has not come to, and a server that got a result while the pass waited is
+/// left out.
 pub fn spawn_start_tests(state: &Arc<AppState>) {
     let state = state.clone();
     tokio::spawn(async move {
