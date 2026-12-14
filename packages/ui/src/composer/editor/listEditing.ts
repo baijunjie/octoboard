@@ -8,10 +8,34 @@ import { openingHeaderMarkEnd, quoteMarkEnd } from "./leadingMarks";
 import type { SyntaxNode } from "./syntaxNode";
 
 /** A new line that continues the Markdown list item or quote it breaks (the next bullet, number, task box or quote
- * mark, the items after it renumbered), or that ends one whose item is empty by taking its mark away; elsewhere a plain
+ * mark, the items after it renumbered), but for a line read into a quote lazily, which keeps only its own marks
+ * (`breakLazyQuoteLine`), or that ends one whose item is empty by taking its mark away; elsewhere a plain
  * new line, as in a text area: no indentation. An empty item in a tight list ends the list rather than loosening it. */
 const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false });
-export const newLine: Command = (view) => continueMarkup(view) || insertNewline(view);
+export const newLine: Command = (view) => breakLazyQuoteLine(view) || continueMarkup(view) || insertNewline(view);
+
+/** A new line from a line Markdown reads into a quote lazily, with fewer `>` than the quote is deep: drawn outside that
+ * quote (`liveMarkdown`), so the new line stays outside it too, keeping only the marks the line has, where continuing
+ * the quote would bring a mark back the line never showed. Only for an empty caret after the line's marks; elsewhere
+ * nothing. A code line in a quote is never lazy: it carries every `>` of its quote. */
+const breakLazyQuoteLine: Command = (view) => {
+  const { state } = view;
+  if (state.selection.ranges.length !== 1) return false;
+  const range = state.selection.main;
+  if (!range.empty) return false;
+  const line = state.doc.lineAt(range.head);
+  if (range.head < line.from + quotePrefix(line)) return false;
+  const tree = treeOf(state);
+  let depth = 0;
+  for (let node: SyntaxNode | null = tree.resolveInner(range.head, range.head === line.from ? 1 : -1); node; node = node.parent) {
+    if (node.name === "Blockquote") depth++;
+  }
+  const marks = lineMarks(tree, line).filter((mark) => mark.name === "QuoteMark").length;
+  if (depth === 0 || marks >= depth) return false;
+  const prefix = line.text.slice(0, quotePrefix(line));
+  view.dispatch(state.update(state.replaceSelection(`\n${prefix}`), { scrollIntoView: true, userEvent: "input" }));
+  return true;
+};
 
 /** A list item's or quote's marks with nothing after them, as a new line continues them: the indentation before them,
  * the marks, and the space after. */

@@ -73,6 +73,8 @@ included), never sends.
 
 **Lists and quotes continue on a new line**: the key that starts a new line, in a Markdown list item or quote, starts
 the next one: the same bullet, the next number (the items after it renumbered), `- [ ] ` after a task, `> ` in a quote.
+A line that Markdown reads into a quote lazily, with fewer `>` than the quote is deep, is shown outside the quote, and
+so is the new line after it: it keeps only the line's own `>`.
 On an empty item it takes the item's mark away instead, ending the list or quote there. A Backspace right after an
 empty item's marks takes them all away at once, leaving the line at the item's own indentation, except where the line's
 last mark is a quote's with other marks before it (a quote nested in another quote or in a list item, such as `>> ` or

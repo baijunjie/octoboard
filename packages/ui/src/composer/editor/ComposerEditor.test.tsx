@@ -385,6 +385,17 @@ describe("the composer's editor", () => {
     at("> quoted");
     key("Enter");
     expect(text()).toBe("> quoted\n> ");
+    // A line Markdown reads into the quote lazily, shown outside it, is not continued as the quote: the new line keeps
+    // only the marks the line has.
+    at("> quoted\nplain");
+    key("Enter");
+    expect(text()).toBe("> quoted\nplain\n");
+    at("> quoted\nplain text", "> quoted\nplain".length);
+    key("Enter");
+    expect(text()).toBe("> quoted\nplain\n text");
+    at("> > inner\n> outer");
+    key("Enter");
+    expect(text()).toBe("> > inner\n> outer\n> ");
     // A break inside an item continues it with the rest of its text.
     at("- one two", "- one".length);
     key("Enter");
