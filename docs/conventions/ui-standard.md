@@ -16,6 +16,10 @@ view shows and does is in `docs/product/`; a component's own design is in its do
 - **Contrast figures are a reference, not a requirement.** A ratio under a threshold is worth weighing but is not on
   its own a defect: a style that reads well and fits the design is kept, and HeroUI's colours, opacity, borders or other
   treatments are never overridden to meet a threshold.
+- **Nothing under a title says the title again.** A dialog, card or alert whose title already names its content drops
+  whatever only repeats it: a lone field's visible label (hidden with `hideLabel`, kept as the accessible name), a
+  heading, or an opening sentence (an error alert's body then starts with what the title leaves unexplained, or the
+  remedy, as `docs/product/error-alerts.md` describes).
 - **A kept exception is marked at its code and needs the user.** Each shortfall or override the user chose carries a
   comment saying so, with its figures; leave a marked one as it is, and add none without the user's say.
 
@@ -143,6 +147,13 @@ reduced motion.
 - **Every select is an `OptionSelect`**, which owns the option layout; a caller never sets an option's height or
   padding. A select whose options load shows it inside the control (the spinner for the chevron, `aria-busy`, a
   chosen value kept), never as a line below.
+- **A field that has a default is never required: left blank, it stands for the default**, which is what is used (and
+  how it is saved, as blank), and its placeholder is that default alone, with no example prefix (`common.example`):
+  the SSH port's `22`, a key file's `~/.ssh/id_ed25519`. Only a field with no default may be required, and only an
+  example of what to type takes the prefix.
+- **A field's description is a light hint of one short sentence**; the full explanation (how a blank field is
+  resolved, where a value comes from, what to do when it does not work) goes into a `HelpTip` beside the label or the
+  documentation site, never a paragraph under the field.
 - **A field's clear action is `FieldClearButton`**, beside a select's trigger, never inside it.
 - **A disclosure folding away a form's rarely set fields (a dialog's Advanced section) uses `QuietDisclosureTrigger`
   and `FlushDisclosureContent`**, never a copy of their classes. The welcome screen's tools not detected keeps them too.

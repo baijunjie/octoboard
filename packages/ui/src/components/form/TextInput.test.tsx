@@ -142,3 +142,10 @@ it("disables the toggle with the field, and keeps a trailing control after it", 
   expect(container.querySelector("input")!.type).toBe("password");
   act(() => root.unmount());
 });
+
+it("sets `dir` on the input as given, and none for `ltrValue`, whose direction is a style", () => {
+  mountHost(<><TextInput label="User" value="" onChange={() => {}} placeholder="Ex. me" ltrValue /><TextInput label="Port" value="" onChange={() => {}} dir="ltr" /></>);
+  const [user, port] = Array.from(document.body.querySelectorAll("input"));
+  expect(user.getAttribute("dir")).toBeNull();
+  expect(port.getAttribute("dir")).toBe("ltr");
+});

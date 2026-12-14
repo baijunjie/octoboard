@@ -157,7 +157,7 @@ QR code below it. The host is the name this computer announces on its network (o
 `<LocalHostName>.local`; on Linux its host name and on Windows its computer name, as the system reports them), the port
 the default SSH port, the fingerprint that of this computer's SSH host key where it can be read, and the path of
 `octoboardd` the application's own. Its description says that on the other computer **Add remote daemon** is chosen and
-the details pasted into its Connection details field (see "Saved remote daemons" in `docs/product/remote-daemons.md`);
+then **Fill in from connection details…**, and the details pasted (see "Saved remote daemons" in `docs/product/remote-daemons.md`);
 that the host is this computer's name on its local network, which at best works only from the same network; and that
 where it does not reach this computer, the host there, and the SSH port if needed, is changed to an address that does,
 such as one from a VPN or a port mapping. It names no particular product. Under the QR code is a link, **Connecting

@@ -34,6 +34,9 @@ relative to `apps/desktop/src-tauri/src/` unless they start with `apps/` or `pac
   selection of the platform half, a module that exists on one platform (`system_settings.rs`),
   `cfg_attr(..., allow(dead_code))`, `cfg(any(windows, test))` on a pure helper only the Windows half calls (so its
   tests run everywhere), the fact tables of `host_facts.rs`, and a test step for what a platform's file system lacks.
+- **Where the difference is Unix against Windows rather than AppKit against Win32** (a Unix socket against a named
+  pipe), the halves are inline `mod unix` / `mod windows` selected by `cfg(unix)` / `cfg(windows)`, so Linux takes the
+  Unix half instead of going through `windows.rs`.
 - **`windows.rs` serves every target but macOS, Linux included**: what needs a Windows API is compiled out, does
   nothing or has a development stand-in. A Linux checkout must still compile and test the shell's shared code.
   `pnpm check:windows` catches Windows compile breaks only; it does not test the code.

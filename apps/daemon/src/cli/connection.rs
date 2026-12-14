@@ -171,8 +171,8 @@ fn notes(details: &Details, source: HostSource, key_dir: &Path) -> Vec<String> {
         );
     }
     notes.push(
-        "paste the text into the Connection details field when adding a remote daemon in \
-         the app; the QR code holds the same text"
+        "when adding a remote daemon in the app, choose Fill in from connection details… and \
+         paste the text; the QR code holds the same text"
             .to_owned(),
     );
     notes

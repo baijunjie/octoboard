@@ -165,7 +165,7 @@ export function DirectoryPicker({
   return (
     <Dialog title={title} onClose={onClose} footer={footer} onSubmit={() => void load(path)}>
       <FieldRow>
-        <Input ref={pathRef} {...openingFocus(true)} fullWidth variant="secondary" dir="ltr" label={t("directoryPicker.path")} placeholder={t("directoryPicker.pathExample")} {...pathField} />
+        <Input ref={pathRef} {...openingFocus(true)} fullWidth variant="secondary" ltrValue label={t("directoryPicker.path")} placeholder={t("directoryPicker.pathExample")} {...pathField} />
         <Button type="submit" variant="secondary">
           {t("directoryPicker.go")}
         </Button>

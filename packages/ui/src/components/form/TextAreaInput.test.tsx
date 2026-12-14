@@ -46,3 +46,17 @@ it("marks the field invalid and shows the error only while there is one", () => 
   expect(clean.container.textContent).not.toContain("Enter a prompt.");
   clean.unmount();
 });
+
+it("seats a trailing control beside the area, level with its top, and keeps it out of the field's name", () => {
+  const { container, unmount } = mount(<TextAreaInput label="Key" value="" onChange={() => {}} trailing={<button type="button">Paste</button>} />);
+  const row = container.querySelector("textarea")!.closest(".items-start")!;
+  expect(row.querySelector("button")?.textContent).toBe("Paste");
+  expect(container.querySelector("textarea")!.labels?.[0].textContent).toBe("Key");
+  unmount();
+});
+
+it("asks password managers to leave the field alone", () => {
+  const { container, unmount } = mount(<TextAreaInput label="Key" value="" onChange={() => {}} />);
+  expect(container.querySelector("textarea")!.hasAttribute("data-1p-ignore")).toBe(true);
+  unmount();
+});

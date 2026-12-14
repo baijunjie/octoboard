@@ -1,5 +1,6 @@
 //! The remote daemons the owner has added, kept in `remote-daemons.json` under the application's
-//! config directory: for each, the name its window shows, the SSH host, port and user, how to
+//! config directory: for each, the name its window shows, the SSH host, port and user (the last
+//! two may be left blank for the user's SSH configuration, or the defaults, to fill in), how to
 //! authenticate, the host key fingerprint pinned for it and the path of `octoboardd` where it is
 //! not found by itself. No password or passphrase is ever written here: one is asked for at a
 //! connection and kept in memory for that connection's reconnections alone. Once this device's own
@@ -21,11 +22,20 @@ pub const FILE_NAME: &str = "remote-daemons.json";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Auth {
+    /// No secret asked: the SSH agent's keys, then the key files of the user's SSH configuration and
+    /// the default ones, as `ssh` tries them.
+    Auto,
     /// The remote user's password, asked for at every connection.
     Password,
-    /// A private key file on this computer, its passphrase asked for when it has one.
+    /// A private key file on this computer, for one `Auto` does not find, its passphrase asked for
+    /// when it has one; the default key where `key_path` is blank. This device's key is never
+    /// offered for it.
     Key,
-    /// This device's own key, installed on the host after a login with one of the others and kept
+    /// A private key the owner pastes at every connection, for one that exists only as text. The
+    /// text is never kept: not in these entries, not in the credential store, not on disk.
+    #[serde(rename = "keyText")]
+    KeyText,
+    /// This device's own key, installed on the host after a login with a password or a pasted private key and kept
     /// in the system's credential store. An entry that authenticates so has its key installed,
     /// whichever build installed it.
     Device,
@@ -52,7 +62,9 @@ pub struct Entry {
     pub id: String,
     pub name: String,
     pub host: String,
-    pub port: u16,
+    /// `None` leaves the port to the SSH configuration, then 22.
+    pub port: Option<u16>,
+    /// Blank leaves the user to the SSH configuration, then the local login name.
     pub user: String,
     pub auth: Auth,
     pub key_path: Option<String>,
@@ -74,7 +86,7 @@ pub struct EntryInput {
     pub id: Option<String>,
     pub name: String,
     pub host: String,
-    pub port: u16,
+    pub port: Option<u16>,
     pub user: String,
     pub auth: Auth,
     pub key_path: Option<String>,
@@ -89,10 +101,12 @@ struct Stored {
 
 impl Entry {
     /// What the window of this daemon remembers its frame and preferences under: the SSH
-    /// destination, which stays the same across connections and across entries naming the same
-    /// daemon.
+    /// destination as the entry gives it (a user or port left blank stays blank, so that the
+    /// identity does not change with the SSH configuration), which stays the same across
+    /// connections and across entries naming the same daemon.
     pub fn identity(&self) -> String {
-        format!("ssh:{}@{}:{}", self.user, self.host, self.port)
+        let port = self.port.map(|port| port.to_string()).unwrap_or_default();
+        format!("ssh:{}@{}:{port}", self.user, self.host)
     }
 
     /// Whether the device key installed for `previous` is of no use to this entry: it names another
@@ -161,16 +175,13 @@ fn validated(input: EntryInput) -> Result<EntryInput, String> {
     if host.is_empty() || host.chars().any(char::is_whitespace) {
         return Err("The host is missing or contains spaces.".into());
     }
-    if user.is_empty() || user.chars().any(char::is_whitespace) {
-        return Err("The user is missing or contains spaces.".into());
+    if user.chars().any(char::is_whitespace) {
+        return Err("The user contains spaces.".into());
     }
-    if input.port == 0 {
+    if input.port == Some(0) {
         return Err("The SSH port must be between 1 and 65535.".into());
     }
     let key_path = trimmed(input.key_path);
-    if input.auth == Auth::Key && key_path.is_none() {
-        return Err("A key file is needed to authenticate with a key.".into());
-    }
     Ok(EntryInput {
         id: input.id,
         name,
@@ -367,7 +378,7 @@ mod tests {
             id: id.map(str::to_owned),
             name: " ".into(),
             host: " server.example ".into(),
-            port: 22,
+            port: Some(22),
             user: "me".into(),
             auth: Auth::Password,
             key_path: Some("~/.ssh/id_ed25519".into()),
@@ -394,10 +405,10 @@ mod tests {
         let mut entries = Vec::new();
         upsert(&mut entries, input(None), || "a".into()).unwrap();
         let mut changed = input(Some("a"));
-        changed.port = 2222;
+        changed.port = Some(2222);
         upsert(&mut entries, changed, || unreachable!()).unwrap();
         assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].port, 2222);
+        assert_eq!(entries[0].port, Some(2222));
         assert!(upsert(&mut entries, input(Some("gone")), || unreachable!()).is_err());
     }
 
@@ -407,17 +418,77 @@ mod tests {
         let mut no_host = input(None);
         no_host.host = "  ".into();
         assert!(upsert(&mut entries, no_host, new_id).is_err());
-        let mut no_user = input(None);
-        no_user.user = "".into();
-        assert!(upsert(&mut entries, no_user, new_id).is_err());
+        let mut spaced_user = input(None);
+        spaced_user.user = "a b".into();
+        assert!(upsert(&mut entries, spaced_user, new_id).is_err());
         let mut no_port = input(None);
-        no_port.port = 0;
+        no_port.port = Some(0);
         assert!(upsert(&mut entries, no_port, new_id).is_err());
-        let mut no_key = input(None);
-        no_key.auth = Auth::Key;
-        no_key.key_path = Some(" ".into());
-        assert!(upsert(&mut entries, no_key, new_id).is_err());
         assert!(entries.is_empty());
+    }
+
+    #[test]
+    fn a_user_a_port_and_a_key_file_may_be_left_blank_for_the_configuration_and_the_defaults() {
+        let mut entries = Vec::new();
+        let mut blank = input(None);
+        blank.user = " ".into();
+        blank.port = None;
+        blank.auth = Auth::Key;
+        blank.key_path = Some("  ".into());
+        let saved = upsert(&mut entries, blank, || "a".into()).unwrap();
+        assert_eq!(
+            (saved.user.as_str(), saved.port, saved.key_path.clone()),
+            ("", None, None)
+        );
+        assert_eq!(saved.identity(), "ssh:@server.example:");
+        let mut auto = input(None);
+        auto.auth = Auth::Auto;
+        assert_eq!(
+            upsert(&mut entries, auto, || "b".into()).unwrap().auth,
+            Auth::Auto
+        );
+    }
+
+    #[test]
+    fn a_pasted_key_entry_keeps_no_key_text_and_is_named_key_text_for_the_ui() {
+        assert_eq!(serde_json::to_value(Auth::KeyText).unwrap(), "keyText");
+        let mut pasted = input(None);
+        pasted.auth = Auth::KeyText;
+        pasted.key_path = Some("~/.ssh/not_kept".into());
+        let mut entries = Vec::new();
+        let saved = upsert(&mut entries, pasted, || "a".into()).unwrap();
+        assert_eq!(saved.auth, Auth::KeyText);
+        assert_eq!(saved.key_path, None);
+        // The entry has no field a key's text could be in: what is written is the plain list of its fields.
+        let json = serde_json::to_value(&saved).unwrap();
+        let mut names: Vec<_> = json.as_object().unwrap().keys().cloned().collect();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                "auth",
+                "deviceKey",
+                "fingerprint",
+                "host",
+                "id",
+                "keyPath",
+                "name",
+                "octoboarddPath",
+                "port",
+                "user"
+            ]
+        );
+    }
+
+    #[test]
+    fn an_entry_saved_with_a_port_number_reads_back_and_a_blank_one_is_null() {
+        let saved = r#"{"id":"a","name":"n","host":"h","port":22,"user":"u","auth":"key","keyPath":null,"fingerprint":null,"octoboardd_path":null}"#;
+        let read: Entry =
+            serde_json::from_str(&saved.replace("octoboardd_path", "octoboarddPath")).unwrap();
+        assert_eq!(read.port, Some(22));
+        let written = serde_json::to_value(Entry { port: None, ..read }).unwrap();
+        assert_eq!(written["port"], serde_json::Value::Null);
+        assert_eq!(serde_json::to_value(Auth::Auto).unwrap(), "auto");
     }
 
     #[test]
@@ -627,7 +698,7 @@ mod tests {
         assert_eq!(saved.key_path.as_deref(), Some("~/.ssh/id_rsa"));
         let before = entries.clone();
         let mut bad = input(Some("a"));
-        bad.port = 0;
+        bad.port = Some(0);
         assert!(upsert(&mut entries, bad, || unreachable!()).is_err());
         assert_eq!(entries, before);
     }
@@ -712,5 +783,34 @@ mod tests {
         for forbidden in ["secret", "passphrase", "\"password\":", "private"] {
             assert!(!written.contains(forbidden), "{forbidden} in {written}");
         }
+    }
+
+    #[test]
+    fn an_automatic_entry_keeps_no_key_path_and_gives_up_an_installed_device_key() {
+        let mut entries = Vec::new();
+        let saved = upsert(&mut entries, input(None), || "a".into()).unwrap();
+        assert!(install(&mut entries, "a", &saved.identity()));
+        let installed = entries[0].clone();
+        let mut automatic = input(Some("a"));
+        automatic.auth = Auth::Auto;
+        let changed = upsert(&mut entries, automatic, || unreachable!()).unwrap();
+        assert_eq!(changed.auth, Auth::Auto);
+        assert_eq!(changed.key_path, None);
+        assert!(changed.gives_up_device_key_of(&installed));
+        assert_eq!(changed.device_key, DeviceKey::default());
+    }
+
+    #[test]
+    fn the_port_the_ui_sends_may_be_a_number_null_or_missing() {
+        let sent = |port: &str| -> EntryInput {
+            serde_json::from_str(&format!(
+                r#"{{"id":null,"name":"n","host":"h","user":"","auth":"auto"{port},"keyPath":null,"fingerprint":null,"octoboarddPath":null}}"#
+            ))
+            .unwrap()
+        };
+        assert_eq!(sent(r#","port":2222"#).port, Some(2222));
+        assert_eq!(sent(r#","port":null"#).port, None);
+        assert_eq!(sent("").port, None);
+        assert_eq!(sent("").auth, Auth::Auto);
     }
 }

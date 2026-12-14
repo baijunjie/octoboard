@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { LanguageProvider } from "../i18n/react";
-import type { PlatformAdapter, RemoteDaemonEntry, RemoteDaemonEntryInput } from "../platform";
+import type { FilePickerCapability, PlatformAdapter, RemoteDaemonEntry, RemoteDaemonEntryInput } from "../platform";
 import { BROWSER_HOST } from "../test/hosts";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
-import { buttons, inputLabelled, type } from "../test/dom";
+import { buttons, click, inputLabelled, type } from "../test/dom";
 import { mountHost } from "../test/mountHost";
 import { RemoteDaemonForm } from "./RemoteDaemonForm";
 
@@ -36,11 +36,11 @@ beforeEach(() => {
 
 /** The form for `entry` (a new device's blank one without), whose `render(entry)` shows it again with another entry, as
  * the page does when the shell changes what it holds. */
-function mount(entry?: RemoteDaemonEntry, { cancellable = entry === undefined, readText }: { cancellable?: boolean; readText?: () => Promise<string> } = {}) {
+function mount(entry?: RemoteDaemonEntry, { cancellable = entry === undefined, readText, filePicker }: { cancellable?: boolean; readText?: () => Promise<string>; filePicker?: FilePickerCapability["pick"] } = {}) {
   const view = (shown: RemoteDaemonEntry | undefined) => (
     <LanguageProvider><RemoteDaemonForm entry={shown} onSave={onSave} onCancel={cancellable ? onCancel : undefined} /></LanguageProvider>
   );
-  const platform: PlatformAdapter = { kind: "browser", host: BROWSER_HOST, clipboard: { writeText: async () => {}, readText } };
+  const platform: PlatformAdapter = { kind: "browser", host: BROWSER_HOST, clipboard: { writeText: async () => {}, readText }, filePicker: filePicker && { pick: filePicker } };
   const container = mountHost(view(entry), { platform });
   return { render: (shown: RemoteDaemonEntry | undefined) => container.render(view(shown)) };
 }
@@ -63,13 +63,18 @@ function fillNew() {
   type(field("User"), "me");
 }
 
-it("starts a new entry on password sign-in and port 22, with no pinned host key to show and nothing to save yet", () => {
+it("starts a new entry on automatic sign-in and no port or user, with no pinned host key to show and nothing to save yet", () => {
   mount();
-  expect(field("SSH port").value).toBe("22");
-  expect(radio("Password")!.checked).toBe(true);
+  expect(field("SSH port").value).toBe("");
+  expect(field("User").value).toBe("");
+  expect(radio("Automatic")!.checked).toBe(true);
+  expect(text()).toContain("Signs in like ssh, including through an SSH agent.");
+  // What a blank field stands for is its placeholder alone, with no "Ex." before it.
+  expect(field("SSH port").placeholder).toBe("22");
+  expect(field("User").placeholder).toBe("Same as ssh");
   expect(radio("This computer")).toBeUndefined();
   expect(text()).not.toContain("Pinned host key");
-  expect(inputLabelled("Key file path")).toBeUndefined();
+  expect(inputLabelled("Private key file path")).toBeUndefined();
   expect(isDisabled("Save")).toBe(true);
 });
 
@@ -82,13 +87,21 @@ it("saves a new entry named after its host when the name is blank", async () => 
     id: null,
     name: "box.example.com",
     host: "box.example.com",
-    port: 22,
+    port: null,
     user: "me",
-    auth: "password",
+    auth: "auto",
     keyPath: null,
     fingerprint: null,
     octoboarddPath: null,
   });
+});
+
+it("saves a host alone, the user and the port being left to the SSH config", async () => {
+  mount();
+  type(field("Host"), "myserver");
+  await press("Save");
+  expect(saved()).toMatchObject({ host: "myserver", user: "", port: null, auth: "auto" });
+  expect(text()).toContain("Can be a host name from ~/.ssh/config.");
 });
 
 it("saves a new entry under the name that was typed", async () => {
@@ -111,7 +124,7 @@ it("cancels a new entry through Cancel, and offers no Revert for it", async () =
 it("saves nothing while a field is wrong, says so and puts focus there, and a port is a number from 1 to 65535", async () => {
   mount();
   fillNew();
-  for (const wrong of ["", "0", "65536", "22a", "-1", "2 2"]) {
+  for (const wrong of ["0", "65536", "22a", "-1", "2 2"]) {
     type(field("SSH port"), wrong);
     await press("Save");
     expect(text(), wrong).toContain("Enter a port from 1 to 65535.");
@@ -122,6 +135,9 @@ it("saves nothing while a field is wrong, says so and puts focus there, and a po
   expect(isDisabled("Save")).toBe(false);
   await press("Save");
   expect(saved().port).toBe(65535);
+  type(field("SSH port"), "  ");
+  await press("Save");
+  expect(saved().port).toBeNull();
 });
 
 it("says nothing of a field until it was edited and left, and of every invalid one once Save is pressed", async () => {
@@ -134,41 +150,101 @@ it("says nothing of a field until it was edited and left, and of every invalid o
   expect(text()).not.toContain("Enter the host.");
   await leave("Host");
   expect(text()).toContain("Enter the host.");
-  type(field("User"), "");
+  type(field("SSH port"), "x");
   type(field("Name"), "Box");
-  expect(text()).not.toContain("Enter the user.");
+  expect(text()).not.toContain("Enter a port from 1 to 65535.");
   expect(isDisabled("Save")).toBe(false);
   await press("Save");
   expect(onSave).not.toHaveBeenCalled();
-  expect(text()).toContain("Enter the user.");
+  expect(text()).toContain("Enter a port from 1 to 65535.");
   // Focus goes to the first invalid field, in the order the address is written.
-  expect(document.activeElement).toBe(field("User"));
+  expect(document.activeElement).toBe(field("Host"));
 });
 
-it("asks for the key file's path when it signs in with one, only once Save finds it blank, and sends it only then", async () => {
+it("lets the key file's path stay blank for the default key, shown as its placeholder, and sends the path once one is typed", async () => {
   mount();
   fillNew();
-  await act(async () => radio("Key file")!.click());
-  // Choosing the way to sign in says nothing of the path it has not been asked for yet.
-  expect(text()).not.toContain("Enter the path of the key file.");
+  await act(async () => radio("Private key file")!.click());
+  expect(text()).toContain("Signs in with the private key file you specify.");
+  expect(field("Private key file path").placeholder).toBe("~/.ssh/id_ed25519");
   expect(isDisabled("Save")).toBe(false);
   await press("Save");
-  expect(onSave).not.toHaveBeenCalled();
-  expect(text()).toContain("Enter the path of the key file.");
-  expect(document.activeElement).toBe(field("Key file path"));
-  type(field("Key file path"), "~/.ssh/id_ed25519");
+  expect(saved()).toMatchObject({ auth: "key", keyPath: null });
+  type(field("Private key file path"), "  ~/.ssh/id_rsa ");
   await press("Save");
-  expect(saved()).toMatchObject({ auth: "key", keyPath: "~/.ssh/id_ed25519" });
+  expect(saved()).toMatchObject({ auth: "key", keyPath: "~/.ssh/id_rsa" });
 });
 
 it("drops the key file's path again when the entry goes back to a password", async () => {
   mount();
   fillNew();
-  await act(async () => radio("Key file")!.click());
-  type(field("Key file path"), "~/.ssh/id_ed25519");
+  await act(async () => radio("Private key file")!.click());
+  type(field("Private key file path"), "~/.ssh/id_ed25519");
   await act(async () => radio("Password")!.click());
   await press("Save");
   expect(saved()).toMatchObject({ auth: "password", keyPath: null });
+});
+
+it("offers Automatic, Password, Private key file and Private key text, in that order, each with a one-line description, and never this computer's key", () => {
+  mount();
+  const names = ["Automatic", "Password", "Private key file", "Private key text"];
+  const choices = [...document.body.querySelectorAll<HTMLInputElement>("input[type=radio]")];
+  expect(choices.map((choice) => names.find((name) => choice.labels?.[0]?.textContent?.startsWith(name)))).toEqual(names);
+  expect(text()).toContain("Entered when you connect, never saved.");
+  expect(text()).toContain("Signs in with the private key file you specify.");
+  expect(text()).toContain("Pasted when you connect, never saved.");
+});
+
+it.each([["auto", "Automatic"], ["password", "Password"], ["key", "Private key file"], ["keyText", "Private key text"]] as const)("keeps the way a saved entry signs in: %s stays on %s", (auth, name) => {
+  mount({ ...SAVED, auth, keyPath: auth === "key" ? "~/.ssh/id_rsa" : null });
+  expect(radio(name)!.checked).toBe(true);
+  expect(inputLabelled("Private key file path") !== undefined).toBe(auth === "key");
+});
+
+it("asks for no field of its own for a private key's text, which is pasted at each connection, and saves the entry with no path", async () => {
+  mount();
+  fillNew();
+  await act(async () => radio("Private key text")!.click());
+  expect(inputLabelled("Private key file path")).toBeUndefined();
+  expect(document.body.querySelector("textarea")).toBeNull();
+  await press("Save");
+  expect(saved()).toMatchObject({ auth: "keyText", keyPath: null });
+});
+
+it("leaves the key file's path out for an entry that signs in automatically, and saves it so", async () => {
+  mount({ ...SAVED, auth: "auto" });
+  expect(inputLabelled("Private key file path")).toBeUndefined();
+  expect(button("Browse")).toBeUndefined();
+  type(field("Name"), "Renamed");
+  await press("Save");
+  expect(saved()).toMatchObject({ auth: "auto", keyPath: null });
+});
+
+it("shows the user and the port a saved entry leaves blank as blank, and sends them back as they were", async () => {
+  mount({ ...SAVED, user: "", port: null, auth: "auto" });
+  expect(field("User").value).toBe("");
+  expect(field("SSH port").value).toBe("");
+  expect(isDisabled("Save")).toBe(true);
+  type(field("Name"), "Renamed");
+  await press("Save");
+  expect(saved()).toMatchObject({ user: "", port: null });
+});
+
+it("takes a blank key file path for the same as none, and a typed one for a change", () => {
+  mount({ ...SAVED, auth: "key", keyPath: null });
+  expect(field("Private key file path").value).toBe("");
+  type(field("Private key file path"), "   ");
+  expect(isDisabled("Save")).toBe(true);
+  type(field("Private key file path"), "~/.ssh/id_rsa");
+  expect(isDisabled("Save")).toBe(false);
+});
+
+it("names the destination of this computer's key by its host alone where the entry leaves the user blank", () => {
+  mount({ ...SAVED, auth: "device", user: "" });
+  type(field("Host"), "other.example.com");
+  const shown = text().replace(/[\u2068\u2069]/g, "");
+  expect(shown).toContain("Saving removes this computer’s key from staging.example.com.");
+  expect(shown).not.toContain("@staging.example.com");
 });
 
 it("offers no use of this computer's own key to an entry the shell has not switched to it", () => {
@@ -181,8 +257,8 @@ it("says an entry the shell has switched to this computer's own key signs in wit
   // The key is turned off at its own switch, not by choosing another way here.
   expect(radio("This computer")).toBeUndefined();
   expect(radio("Password")).toBeUndefined();
-  expect(radio("Key file")).toBeUndefined();
-  expect(text()).toContain("Connections sign in with this computer’s key. To use a password or a key file instead, turn the key off.");
+  expect(radio("Private key file")).toBeUndefined();
+  expect(text()).toContain("Connections sign in with this computer’s key. To use a password or a private key file instead, turn the key off.");
   type(field("User"), "ops");
   await press("Save");
   expect(saved()).toMatchObject({ id: "staging", auth: "device", keyPath: null, user: "ops" });
@@ -306,53 +382,123 @@ it("has nothing left to save once the shell hands back the entry that was saved"
   expect(isDisabled("Revert")).toBe(true);
 });
 
-it("fills the fields from pasted connection details, pinning the host key they carry, and keeps the typed name where they give none", async () => {
+/** The dialog's field, the only text area on the page. */
+const details = () => document.body.querySelector<HTMLTextAreaElement>("textarea");
+const OPEN_DETAILS = "Fill in from connection details…";
+/** Cancels the dialog, whose button comes after the form's own. */
+const cancelDialog = () => act(async () => buttons().filter((candidate) => candidate.textContent?.trim() === "Cancel").at(-1)!.click());
+/** Opens the dialog that takes connection details. */
+const openDetails = () => press(OPEN_DETAILS);
+/** Types `line` into the dialog and confirms it, as the user does. */
+async function fillIn(line: string) {
+  await openDetails();
+  type(details()!, line);
+  await press("Fill in");
+}
+
+it("puts the button that opens the dialog on the Connection card's heading row", () => {
+  mount();
+  const heading = [...document.body.querySelectorAll("h2")].find((candidate) => candidate.textContent === "Connection")!;
+  expect(heading.parentElement!.contains(button(OPEN_DETAILS)!)).toBe(true);
+});
+
+it("has no connection details field of its own, only a button that opens the dialog for it", async () => {
+  mount();
+  expect(details()).toBeNull();
+  await openDetails();
+  expect(details()).not.toBeNull();
+  expect(text()).toContain("Run octoboardd connection on the server and paste what it prints.");
+});
+
+it("names the dialog's one field by the dialog's title alone, as a monospace text area with an example of the format as its placeholder", async () => {
+  mount();
+  await openDetails();
+  const area = details()!;
+  expect(area.labels?.[0]?.textContent).toBe("Connection details");
+  expect(area.labels?.[0]?.className).toContain("sr-only");
+  expect(area.placeholder).toBe("Ex. octoboard+ssh://alex@server.example.com:22");
+  expect(area.getAttribute("spellcheck")).toBe("false");
+});
+
+it("fills the fields from connection details, pinning the host key they carry, and keeps the typed name where they give none", async () => {
   mount();
   type(field("Name"), "My box");
-  type(field("Connection details"), "octoboard+ssh://me@198.51.100.7:2200?fingerprint=SHA256:abc&octoboardd=/srv/octoboardd");
+  await fillIn("octoboard+ssh://me@198.51.100.7:2200?fingerprint=SHA256:abc&octoboardd=/srv/octoboardd");
   expect(field("Host").value).toBe("198.51.100.7");
   expect(field("SSH port").value).toBe("2200");
   expect(field("User").value).toBe("me");
   expect(field("Path of octoboardd").value).toBe("/srv/octoboardd");
   expect(text()).toContain("SHA256:abc");
+  // The dialog has closed, and the form holds no trace of the text.
+  expect(details()).toBeNull();
   await press("Save");
   expect(saved()).toMatchObject({ name: "My box", host: "198.51.100.7", port: 2200, user: "me", fingerprint: "SHA256:abc", octoboarddPath: "/srv/octoboardd" });
 });
 
-it("takes the machine's own name from pasted details as the entry's", async () => {
+it("takes the machine's own name from the details as the entry's", async () => {
   mount();
-  type(field("Connection details"), "octoboard+ssh://me@box:22?name=Build%20box");
+  await fillIn("octoboard+ssh://me@box:22?name=Build%20box");
   expect(field("Name").value).toBe("Build box");
   await press("Save");
   expect(saved().name).toBe("Build box");
 });
 
-it("keeps the pinned host key when pasted details carry none, removing a pin only through Clear", async () => {
+it("keeps the pinned host key when the details carry none, removing a pin only through Clear", async () => {
   mount(SAVED);
-  type(field("Connection details"), "octoboard+ssh://me@new-host:22");
+  await fillIn("octoboard+ssh://me@new-host:22");
   await press("Save");
   expect(saved()).toMatchObject({ host: "new-host", fingerprint: "SHA256:pinned", octoboarddPath: null });
 });
 
-it("never types a host key in: pasting details with none into a new entry leaves it unpinned", async () => {
+it("never types a host key in: details with none for a new entry leave it unpinned", async () => {
   mount();
-  type(field("Connection details"), "octoboard+ssh://me@new-host:22");
+  await fillIn("octoboard+ssh://me@new-host:22");
   await press("Save");
   expect(saved()).toMatchObject({ host: "new-host", fingerprint: null });
 });
 
-it("refuses text that is not connection details once it is left, and pasting nothing is fine", async () => {
+it("says text that is not connection details is not, from the first confirm on, and fills nothing from it", async () => {
   mount();
-  fillNew();
-  type(field("Connection details"), "ssh me@box");
-  await leave("Connection details");
-  expect(text()).toContain("These are not connection details.");
-  await press("Save");
-  expect(onSave).not.toHaveBeenCalled();
-  type(field("Connection details"), "   ");
+  await openDetails();
+  type(details()!, "ssh me@box");
   expect(text()).not.toContain("These are not connection details.");
-  await press("Save");
-  expect(saved()).toMatchObject({ host: "box.example.com", user: "me" });
+  await press("Fill in");
+  expect(text()).toContain("These are not connection details.");
+  // The dialog stays open, and nothing was filled.
+  expect(details()).not.toBeNull();
+  expect(field("Host").value).toBe("");
+  // Nothing at all is no details either.
+  type(details()!, "   ");
+  await press("Fill in");
+  expect(text()).toContain("These are not connection details.");
+  expect(field("Host").value).toBe("");
+});
+
+it("changes nothing when the dialog is cancelled, and the form stays clean", async () => {
+  mount();
+  await openDetails();
+  type(details()!, "octoboard+ssh://me@198.51.100.7:2200");
+  await cancelDialog();
+  expect(details()).toBeNull();
+  expect(field("Host").value).toBe("");
+  expect(field("User").value).toBe("");
+  expect(isDisabled("Save")).toBe(true);
+  // A dialog opened again starts empty.
+  await openDetails();
+  expect(details()!.value).toBe("");
+});
+
+it("makes the form dirty only through the fields the details filled", async () => {
+  mount(SAVED);
+  await openDetails();
+  await cancelDialog();
+  expect(isDisabled("Save")).toBe(true);
+  await fillIn("octoboard+ssh://deploy@staging.example.com:2222?octoboardd=/opt/octoboardd");
+  // The same as the entry holds: nothing to save.
+  expect(isDisabled("Save")).toBe(true);
+  await fillIn("octoboard+ssh://root@staging.example.com:2222?octoboardd=/opt/octoboardd");
+  expect(isDisabled("Save")).toBe(false);
+  expect(field("User").value).toBe("root");
 });
 
 it("shows why when the shell refuses the entry, and keeps what was typed", async () => {
@@ -386,8 +532,8 @@ it("enables Save for any change to save, and for nothing else: what saves the sa
 
 it("takes a key file's path that is no longer the way to sign in for no change", async () => {
   mount(SAVED);
-  await act(async () => radio("Key file")!.click());
-  type(field("Key file path"), "~/.ssh/id_ed25519");
+  await act(async () => radio("Private key file")!.click());
+  type(field("Private key file path"), "~/.ssh/id_ed25519");
   expect(isDisabled("Save")).toBe(false);
   await act(async () => radio("Password")!.click());
   expect(isDisabled("Save")).toBe(true);
@@ -411,41 +557,29 @@ it("enables Save as soon as something changed, even where the form is not valid,
   await press("Save");
   expect(onSave).not.toHaveBeenCalled();
   expect(text()).toContain("Enter the host.");
-  expect(text()).toContain("Enter the user.");
-  // The address is written user@host:port, so the user's field is the first.
-  expect(document.activeElement).toBe(field("User"));
+  // The address is written user@host:port, so the host's field is the first that can be invalid.
+  expect(document.activeElement).toBe(field("Host"));
 });
 
 it("says nothing of a field that was focused and left unchanged", async () => {
   mount();
   type(field("Name"), "Box");
   await leave("Host");
-  await leave("User");
+  await leave("SSH port");
   expect(text()).not.toContain("Enter the host.");
-  expect(text()).not.toContain("Enter the user.");
-});
-
-it("says what is wrong with the key file's path once it is edited and left, not when Key file is chosen", async () => {
-  mount();
-  fillNew();
-  await act(async () => radio("Key file")!.click());
-  expect(text()).not.toContain("Enter the path of the key file.");
-  type(field("Key file path"), "x");
-  type(field("Key file path"), "");
-  await leave("Key file path");
-  expect(text()).toContain("Enter the path of the key file.");
+  expect(text()).not.toContain("Enter a port from 1 to 65535.");
 });
 
 it("takes back what Save said once the fields are reverted", async () => {
   mount(SAVED);
-  type(field("User"), "");
+  type(field("SSH port"), "x");
   await press("Save");
-  expect(text()).toContain("Enter the user.");
+  expect(text()).toContain("Enter a port from 1 to 65535.");
   await press("Revert");
-  expect(text()).not.toContain("Enter the user.");
+  expect(text()).not.toContain("Enter a port from 1 to 65535.");
   // Nor does a change after it say anything before the field is left again.
-  type(field("User"), "");
-  expect(text()).not.toContain("Enter the user.");
+  type(field("SSH port"), "x");
+  expect(text()).not.toContain("Enter a port from 1 to 65535.");
 });
 
 it("follows the saved entry again for a field whose draft the entry came to equal, and for a field that was saved", () => {
@@ -472,18 +606,27 @@ it("shows the entry's own name again after a blank name was saved as the host an
 const pasteButton = () => buttons().find((candidate) => candidate.getAttribute("aria-label") === "Paste");
 const pressPaste = () => act(async () => pasteButton()!.click());
 
-it("offers Paste beside the connection details only where the clipboard can be read", () => {
-  mount();
-  expect(pasteButton()).toBeUndefined();
+it("offers Paste beside the dialog's field where the clipboard can be read", async () => {
   mount(undefined, { readText: async () => "" });
+  await openDetails();
   expect(pasteButton()).toBeDefined();
 });
 
-it("fills the fields from the clipboard as a manual paste does, replacing what the details field held", async () => {
+it("offers no Paste beside the dialog's field where the clipboard cannot be read", async () => {
+  mount();
+  await openDetails();
+  expect(pasteButton()).toBeUndefined();
+});
+
+it("puts the clipboard in the dialog's field, replacing what it held, and fills the fields once confirmed", async () => {
   mount(undefined, { readText: async () => "octoboard+ssh://me@198.51.100.7:2200?fingerprint=SHA256:abc&octoboardd=/srv/octoboardd&name=Build%20box" });
-  type(field("Connection details"), "old text");
+  await openDetails();
+  type(details()!, "old text");
   await pressPaste();
-  expect(field("Connection details").value).toBe("octoboard+ssh://me@198.51.100.7:2200?fingerprint=SHA256:abc&octoboardd=/srv/octoboardd&name=Build%20box");
+  expect(details()!.value).toBe("octoboard+ssh://me@198.51.100.7:2200?fingerprint=SHA256:abc&octoboardd=/srv/octoboardd&name=Build%20box");
+  // Nothing is filled before the dialog is confirmed.
+  expect(field("Host").value).toBe("");
+  await press("Fill in");
   expect(field("Host").value).toBe("198.51.100.7");
   expect(field("SSH port").value).toBe("2200");
   expect(field("User").value).toBe("me");
@@ -494,41 +637,27 @@ it("fills the fields from the clipboard as a manual paste does, replacing what t
   expect(saved()).toMatchObject({ name: "Build box", host: "198.51.100.7", port: 2200, user: "me", fingerprint: "SHA256:abc", octoboarddPath: "/srv/octoboardd" });
 });
 
-it("puts text that is not connection details into the field, and fills nothing from it", async () => {
-  mount(undefined, { readText: async () => "ssh me@box" });
+it("puts a pasted text with blanks around it into the field trimmed", async () => {
+  mount(undefined, { readText: async () => "\n  octoboard+ssh://me@198.51.100.7:2200  " });
+  await openDetails();
   await pressPaste();
-  expect(field("Connection details").value).toBe("ssh me@box");
-  expect(field("Host").value).toBe("");
-  expect(field("User").value).toBe("");
+  expect(details()!.value).toBe("octoboard+ssh://me@198.51.100.7:2200");
+  await press("Fill in");
+  expect(field("Host").value).toBe("198.51.100.7");
 });
 
-it("leaves the form as it was for an empty clipboard", async () => {
+it("leaves the field as it was for an empty clipboard", async () => {
   mount(undefined, { readText: async () => "" });
-  type(field("Name"), "Box");
+  await openDetails();
   await pressPaste();
-  expect(field("Connection details").value).toBe("");
-  expect(field("Name").value).toBe("Box");
+  expect(details()!.value).toBe("");
 });
 
 it("raises the alert titled for the connection details when the clipboard cannot be read", async () => {
   mount(undefined, { readText: async () => { throw new Error("denied"); } });
+  await openDetails();
   await pressPaste();
   expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not paste the connection details", message: "The clipboard could not be read." });
-});
-
-it("shows at once what a pasted text that is not connection details is, and puts the trimmed text in the field", async () => {
-  mount(undefined, { readText: async () => "  ssh me@box \n" });
-  await pressPaste();
-  expect(field("Connection details").value).toBe("ssh me@box");
-  expect(text()).toContain("These are not connection details.");
-});
-
-it("fills the fields from pasted connection details with blanks around them, and says nothing of them", async () => {
-  mount(undefined, { readText: async () => "\n  octoboard+ssh://me@198.51.100.7:2200  " });
-  await pressPaste();
-  expect(field("Connection details").value).toBe("octoboard+ssh://me@198.51.100.7:2200");
-  expect(field("Host").value).toBe("198.51.100.7");
-  expect(text()).not.toContain("These are not connection details.");
 });
 
 it("does not overwrite a field being edited because an unrelated reload gave the form a new entry object", () => {
@@ -547,9 +676,10 @@ it("does not overwrite a field being edited because an unrelated reload gave the
 
 it("takes back what Save said, and what was left, once a save has succeeded", async () => {
   mount(SAVED);
-  type(field("User"), "");
+  type(field("SSH port"), "x");
   await press("Save");
-  expect(text()).toContain("Enter the user.");
+  expect(text()).toContain("Enter a port from 1 to 65535.");
+  type(field("SSH port"), "22");
   type(field("User"), "ops");
   type(field("Host"), "");
   await leave("Host");
@@ -559,9 +689,9 @@ it("takes back what Save said, and what was left, once a save has succeeded", as
   expect(saved()).toMatchObject({ user: "ops", host: "box" });
   // Nothing of the earlier form is said of a field edited now, before it is left.
   type(field("Host"), "");
-  type(field("User"), "");
+  type(field("SSH port"), "x");
   expect(text()).not.toContain("Enter the host.");
-  expect(text()).not.toContain("Enter the user.");
+  expect(text()).not.toContain("Enter a port from 1 to 65535.");
 });
 
 it.each(["staging.example.com:22", "[fe80::1]:22", "192.0.2.7:3369", "box:"])("refuses the host %s, which carries a port, and says the port goes under SSH port", async (host) => {
@@ -609,9 +739,108 @@ it("accepts a bracketed IPv6 host and saves it without the brackets, which a nam
   expect(saved().host).toBe("fe80::1");
 });
 
-it("tells what to enter as the host from another network, with a link to the guide for it", () => {
+it("tells in the host's help tip what to enter from another network, with a link to the guide for it, and what a blank user or port stands for", async () => {
   mount();
+  expect(text()).not.toContain("port mapping");
+  await click(buttons().find((help) => help.getAttribute("aria-label") === "About the host"));
   expect(text()).toContain("Where it can’t, use an address from a VPN or a port mapping");
+  expect(text()).toContain("Leave User or SSH port blank to use the one in your ~/.ssh/config; where it sets none, this computer’s user name and port 22.");
+  expect(field("Host").labels?.[0].textContent).toBe("Host");
   const link = [...document.body.querySelectorAll("a")].find((anchor) => anchor.textContent?.includes("Connecting from another network"));
   expect(link?.getAttribute("href")).toBe("https://octoboard.dev/docs/remote-connections/#from-another-network");
+});
+
+describe("choosing the key file in the system's open dialog", () => {
+  const pick = vi.fn<FilePickerCapability["pick"]>();
+  beforeEach(() => pick.mockReset().mockResolvedValue(undefined));
+  const mountWithKey = (options: { picker?: boolean } = {}) => {
+    mount(undefined, { filePicker: options.picker === false ? undefined : pick });
+    return act(async () => radio("Private key file")!.click());
+  };
+  const isPending = () => button("Browse")!.hasAttribute("data-pending");
+
+  it("offers Browse beside the key file's path, and only for the key file sign-in", async () => {
+    mount(undefined, { filePicker: pick });
+    expect(button("Browse")).toBeUndefined();
+    await act(async () => radio("Private key file")!.click());
+    expect(button("Browse")).toBeDefined();
+    await act(async () => radio("Password")!.click());
+    expect(button("Browse")).toBeUndefined();
+  });
+
+  it("offers no Browse where the platform has no file picker", async () => {
+    await mountWithKey({ picker: false });
+    expect(field("Private key file path")).toBeDefined();
+    expect(button("Browse")).toBeUndefined();
+  });
+
+  it("opens the dialog titled for the key file at the field's trimmed value", async () => {
+    await mountWithKey();
+    type(field("Private key file path"), "  ~/keys/work_ed25519  ");
+    await press("Browse");
+    expect(pick).toHaveBeenCalledExactlyOnceWith({ title: "Choose a private key file", initialPath: "~/keys/work_ed25519" });
+  });
+
+  it.each(["", "   "])("opens the dialog at ~/.ssh while the field is blank (%j)", async (value) => {
+    await mountWithKey();
+    type(field("Private key file path"), value);
+    await press("Browse");
+    expect(pick).toHaveBeenCalledExactlyOnceWith({ title: "Choose a private key file", initialPath: "~/.ssh" });
+  });
+
+  it("puts the chosen path in the field, which makes the entry ready to save and is what Save sends", async () => {
+    await mountWithKey();
+    fillNew();
+    pick.mockResolvedValue("/Users/me/.ssh/id_rsa");
+    await press("Browse");
+    expect(field("Private key file path").value).toBe("/Users/me/.ssh/id_rsa");
+    await press("Save");
+    expect(saved()).toMatchObject({ auth: "key", keyPath: "/Users/me/.ssh/id_rsa" });
+  });
+
+  it("replaces a typed path with the chosen one and counts it as a change to a saved entry", async () => {
+    mount({ ...SAVED, auth: "key", keyPath: "~/.ssh/old" }, { filePicker: pick });
+    expect(isDisabled("Save")).toBe(true);
+    pick.mockResolvedValue("/keys/new");
+    await press("Browse");
+    expect(pick).toHaveBeenCalledWith({ title: "Choose a private key file", initialPath: "~/.ssh/old" });
+    expect(field("Private key file path").value).toBe("/keys/new");
+    expect(isDisabled("Save")).toBe(false);
+  });
+
+  it("changes nothing when the dialog is dismissed, and raises no alert", async () => {
+    await mountWithKey();
+    type(field("Private key file path"), "~/typed");
+    await press("Browse");
+    expect(field("Private key file path").value).toBe("~/typed");
+    expect(errorAlerts.getSnapshot()).toEqual([]);
+    expect(isPending()).toBe(false);
+  });
+
+  it("raises an alert titled for the file dialog when it cannot be opened, keeps the field, and frees the button", async () => {
+    // Not a `vi.fn` that rejects: its recorded result is an unhandled rejection of its own.
+    let opened = 0;
+    mount(undefined, { filePicker: async () => { opened += 1; throw new Error("no dialog"); } });
+    await act(async () => radio("Private key file")!.click());
+    type(field("Private key file path"), "~/typed");
+    await press("Browse");
+    expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not open the file dialog" });
+    expect(field("Private key file path").value).toBe("~/typed");
+    expect(isPending()).toBe(false);
+    await press("Browse");
+    expect(opened).toBe(2);
+  });
+
+  it("shows Browse pending while the dialog is open, ignores a second press meanwhile, and frees it once answered", async () => {
+    await mountWithKey();
+    let answer!: (path: string | undefined) => void;
+    pick.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    await press("Browse");
+    expect(isPending()).toBe(true);
+    await press("Browse");
+    expect(pick).toHaveBeenCalledTimes(1);
+    await act(async () => answer("/keys/chosen"));
+    expect(isPending()).toBe(false);
+    expect(field("Private key file path").value).toBe("/keys/chosen");
+  });
 });

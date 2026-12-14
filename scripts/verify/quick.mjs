@@ -53,6 +53,7 @@ export const UI_DISK_TESTS_COVERED = [
   "src/i18n/bundleLocalizations.test.ts",
   "src/lifecycle/useAppExit.test.ts",
   "src/scheduledTasks/blankPrompt.test.ts",
+  "src/remoteDaemons/sshDestination.test.ts",
   "src/sessions/order.test.ts",
   "src/settings/commandLineTool.test.ts",
   "src/settings/extensions/connectorFieldCases.test.ts",
@@ -76,6 +77,8 @@ export const UI_READERS = [
   { match: "apps/daemon/testdata/connector_field_cases.json", tests: ["src/settings/extensions/connectorFieldCases.test.ts"] },
   { match: "apps/desktop/src-tauri/Info.template.plist", tests: ["src/i18n/bundleLocalizations.test.ts"] },
   { match: "apps/desktop/src-tauri/src/command_line/macos.rs", tests: ["src/settings/commandLineTool.test.ts"] },
+  { match: "apps/desktop/src-tauri/src/remote/ssh.rs", tests: ["src/remoteDaemons/sshDestination.test.ts"] },
+  { match: "apps/desktop/src-tauri/src/remote/ssh_config.rs", tests: ["src/remoteDaemons/sshDestination.test.ts"] },
   { match: "LICENSE", tests: ["src/appConfig.test.ts"] },
 ];
 

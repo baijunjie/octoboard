@@ -440,7 +440,9 @@ export function ProjectDialog({
               label={source === "git" ? t("dialog.project.cloneInto") : t("dialog.project.directory")}
               value={path}
               onChange={setPath}
-              dir="ltr"
+              // The clone directory's placeholder is a value (the default location), the folder's an example.
+              dir={source === "git" ? "ltr" : undefined}
+              ltrValue={source !== "git"}
               // The first text field when adding; the source picker above it is not one, and the
               // repository URL only appears after a switch, which must not take focus off the picker.
               autoFocus

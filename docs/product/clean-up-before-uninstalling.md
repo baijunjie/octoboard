@@ -124,7 +124,7 @@ Where an item is and how it is undone alone are not on its line; they are stated
 
 | Item | Listed while | Its fact | Where it is | Undone alone by |
 |---|---|---|---|---|
-| **This computer's key**, one per saved remote daemon | the saved daemon has this computer's key installed | the key's user and host, as `user@host` | a line in the authorized keys of its user on its host, and its private key in this computer's credential store | turning the key off at Remote devices > the saved daemon's name > This computer's key (see "Taking the key back" in `docs/product/remote-daemons.md`) |
+| **This computer's key**, one per saved remote daemon | the saved daemon has this computer's key installed | the key's user and host, as `user@host` | a line in the authorized keys of its user on its host, and its private key in this computer's credential store | turning the key off at Remote devices > the saved daemon's name > This computer's key (see "Taking the key back" in `docs/product/this-computers-key-on-remote-hosts.md`) |
 | **This computer's key**, private key only, one per saved remote daemon | the saved daemon no longer signs in with this computer's key, but the credential store still holds the key's private half, which it did not remove when the key was taken back | `user@host`, with the qualifier **Private key only** | this computer's credential store, kept for the saved daemon's user on its host | nothing: it has no switch of its own |
 | **Launch at login** | the system holds the login entry: on, waiting for approval, or (Windows) turned off in Task Manager's Startup apps with its entry still there | none; the qualifier **Turned off, still there** where it is turned off in the system's own list | the system's list of apps opened at login | General > Launch at login (see `docs/product/launch-at-login.md`); an entry turned off in the system's own list by turning the switch on and then off |
 | **Command-line tool** | a link of the application's is there, whatever copy it leads to | the link's path | the link's path | Remove in General > Command-line tool (see "Command-line tool" in `docs/product/general-settings.md`) |
@@ -160,7 +160,7 @@ as follows:
 
 - **every installed key is taken back**, the hosts spoken to side by side, and each saved daemon's key is turned off,
   the saved daemon itself staying; **a private key left behind** is removed from the credential store (see "Taking every
-  key back at once" in `docs/product/remote-daemons.md`);
+  key back at once" in `docs/product/this-computers-key-on-remote-hosts.md`);
 - **Launch at login is turned off**, which removes the entry also where it was turned off in the system's own list;
 - **the command-line link is removed**, which may raise the system's administrator prompt;
 - **sharing is turned off for each listed account**, one after another, each as its switch turns it off: refused while
@@ -211,7 +211,7 @@ For an item not removed, the sentence and what its Details hold are:
 - **This computer's key**: one sentence for each part that stays, both shown where two parts stay: that the line could
   not be removed from the server and may still be there; that the server's authorized keys may be incomplete; that
   this computer's credential store did not remove the private key. Its Details hold each part that stays, as the remote
-  daemon's own alerts word it (see "Taking the key back" in `docs/product/remote-daemons.md`): a line that may be left
+  daemon's own alerts word it (see "Taking the key back" in `docs/product/this-computers-key-on-remote-hosts.md`): a line that may be left
   on the host, named with its mark and its file where the application knows it, for the owner to delete on the server,
   adding that the private key was removed where it was; the server's authorized keys possibly left incomplete, naming
   the copy of their earlier content the server kept, to restore them from; a private key the credential store kept,

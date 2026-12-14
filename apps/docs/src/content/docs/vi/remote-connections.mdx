@@ -21,7 +21,7 @@ Chưa chắc đây là cách phù hợp với bạn? [Chọn cách kết nối](
 - <strong>Terminal:</strong> cửa sổ để bạn gõ lệnh: Terminal trên macOS, PowerShell trên Windows.
 - <strong>Chuyển tiếp SSH:</strong> một lệnh SSH khiến thứ gì đó trên máy đích hiện ra trên máy tính của bạn, để trình duyệt mở được nó ở đó.
 - <strong>Dấu vân tay (khóa máy chủ):</strong> một mã ngắn nhận diện SSH của một máy. Kiểm tra nó một lần cho bạn biết mình đã tới đúng máy.
-- <strong>Tệp khóa:</strong> một tệp dùng để đăng nhập thay cho mật khẩu. Một số nhà cung cấp máy chủ có cấp cho bạn.
+- <strong>Tệp khóa riêng:</strong> một tệp dùng để đăng nhập thay cho mật khẩu. Một số nhà cung cấp máy chủ có cấp cho bạn.
 - <strong>Cổng:</strong> một con số chọn một cửa vào của máy tính, giống số cửa. SSH dùng cổng <code dir="ltr">{sshAccess.port}</code> nếu không đặt khác.
 - <strong>Khóa của máy tính này:</strong> một khóa do ứng dụng giữ, giúp nó đăng nhập vào máy đích mà không cần mật khẩu.
 
@@ -56,11 +56,17 @@ Chưa chắc đây là cách phù hợp với bạn? [Chọn cách kết nối](
 
    Mã QR được in kèm cũng chứa chính dòng đó. Hiện chưa có ứng dụng nào quét nó.
 2. Trong ứng dụng {productName} trên máy tính này, mở <strong>Thiết bị từ xa</strong> từ thanh bên trái hoặc, trên macOS, chọn <strong>Từ xa › Thiết bị từ xa</strong> từ thanh menu. Trên Windows, bạn cũng có thể chọn <strong>Thiết bị từ xa</strong> từ menu hệ thống của cửa sổ hoặc từ danh sách tác vụ nhanh của biểu tượng trên thanh tác vụ.
-3. Chọn <strong>Thêm daemon từ xa</strong>, rồi chọn <strong>Dán</strong> trong mục <strong>Thông tin kết nối</strong> để điền các trường.
-4. Trong mục <strong>Xác thực</strong>, chọn <strong>Mật khẩu</strong> nếu bạn đăng nhập bằng mật khẩu tài khoản. Chọn <strong>Tệp khóa</strong> nếu nhà cung cấp máy chủ đã đưa cho bạn một tệp khóa (thường có tên như <code dir="ltr">id_ed25519</code> hoặc kết thúc bằng <code dir="ltr">.pem</code>), rồi nhập vị trí của nó trên máy tính này.
+3. Chọn <strong>Thêm daemon từ xa</strong>, rồi chọn <strong>Điền từ thông tin kết nối…</strong>, dán dòng bạn đã sao chép và chọn <strong>Điền</strong>.
+4. Trong mục <strong>Đăng nhập</strong>, chọn <strong>Mật khẩu</strong> nếu bạn đăng nhập bằng mật khẩu tài khoản. Chọn <strong>Tệp khóa riêng</strong> nếu nhà cung cấp máy chủ đã đưa cho bạn một tệp khóa (thường có tên như <code dir="ltr">id_ed25519</code> hoặc kết thúc bằng <code dir="ltr">.pem</code>), rồi nhập vị trí của nó trên máy tính này.
+
+   Lựa chọn mặc định, <strong>Tự động</strong>, đăng nhập như lệnh <code dir="ltr">ssh</code> và không hỏi gì: nó thử các khóa của tác nhân SSH (kể cả của 1Password, qua <code dir="ltr">IdentityAgent</code> hoặc <code dir="ltr">SSH_AUTH_SOCK</code>), rồi các tệp khóa nêu trong <code dir="ltr">~/.ssh/config</code> hoặc, nếu không nêu tệp nào, <code dir="ltr">~/.ssh/id_rsa</code>, <code dir="ltr">~/.ssh/id_ecdsa</code> và <code dir="ltr">~/.ssh/id_ed25519</code>. Tệp khóa có cụm mật khẩu sẽ bị bỏ qua, trừ khi tác nhân của bạn giữ nó. <strong>Tệp khóa riêng</strong> dành cho khóa nằm ngoài những nơi đó: cụm mật khẩu của nó, nếu có, được hỏi ở mỗi lần kết nối, khóa của máy tính này không được đề nghị cho nó, và đường dẫn trống sẽ dùng <code dir="ltr">{sshAccess.keyFile}</code>.
+
+   Nếu khóa của bạn chỉ tồn tại dưới dạng văn bản, chẳng hạn trong ghi chú hoặc trình quản lý mật khẩu, hãy chọn <strong>Văn bản khóa riêng</strong>: bạn dán nó mỗi lần kết nối và nó không bao giờ được lưu.
+
+   <strong>Máy chủ</strong> cũng có thể là một tên trong <code dir="ltr">~/.ssh/config</code>: <code dir="ltr">HostName</code>, <code dir="ltr">User</code> và <code dir="ltr">Port</code> của nó áp dụng cho mọi cách đăng nhập, và <strong>Người dùng</strong> hoặc <strong>Cổng SSH</strong> để trống sẽ lấy giá trị đặt ở đó; nếu ở đó không đặt thì dùng tên người dùng của máy tính này và cổng <code dir="ltr">{sshAccess.port}</code>. <code dir="ltr">ProxyJump</code> và <code dir="ltr">ProxyCommand</code> không được hỗ trợ, các khối <code dir="ltr">Match</code> bị bỏ qua.
 5. Chọn <strong>Lưu</strong>, rồi chọn <strong>Kết nối</strong>. Nhập mật khẩu nếu được hỏi.
 
-   Sau lần đăng nhập đầu tiên, ứng dụng hỏi <strong>Thêm khóa của máy tính này</strong>. Chọn <strong>Thêm khóa</strong> để từ đó đăng nhập từ máy tính này mà không cần mật khẩu, hoặc <strong>Không thêm</strong> để tiếp tục đăng nhập như hiện nay.
+   Chỉ sau khi đăng nhập bằng <strong>Mật khẩu</strong> hoặc <strong>Văn bản khóa riêng</strong>, ứng dụng hỏi <strong>Thêm khóa của máy tính này</strong>. Chọn <strong>Thêm khóa</strong> để từ đó đăng nhập từ máy tính này mà không cần mật khẩu, hoặc <strong>Không thêm</strong> để tiếp tục đăng nhập như hiện nay.
 
    Nếu bạn đã dán thông tin kết nối, danh tính của máy chủ (dấu vân tay) đã đi kèm trong đó, và ứng dụng kiểm tra giúp bạn. Nếu bạn tự gõ địa chỉ, ứng dụng sẽ hiện dấu vân tay ở lần đầu. Để chắc chắn đã tới đúng máy, hãy so với dấu vân tay mà lệnh này in ra trên máy chủ, và chỉ kết nối nếu chúng khớp nhau:
 
@@ -103,7 +109,7 @@ Bạn cần:
 
 1. Trên máy đích, làm các bước 1 đến 4 của [Dùng máy tính khác làm máy đích](#dùng-máy-tính-khác-làm-máy-đích): bật đăng nhập SSH và <strong>Cho phép truy cập từ xa</strong>, rồi sao chép thông tin kết nối. Sau đó để máy đích thức với {productName} đang chạy.
 2. Trên máy tính bạn làm việc, mở máy đích trong [UU Remote](https://uuyc.163.com/) từ <strong>Thiết bị của tôi</strong> (我的设备), chọn <strong>Thêm</strong> (更多) rồi <strong>Ánh xạ cổng</strong> (端口映射), và thêm một ánh xạ: <strong>Cổng cục bộ</strong> (本地端口) <code dir="ltr">{sshAccess.mappedPort}</code>, <strong>Địa chỉ đích</strong> (目标地址) <code dir="ltr">{tunnel.loopback}</code>, <strong>Cổng đích</strong> (目标端口) <code dir="ltr">{sshAccess.port}</code>. Bật nó và chờ đến khi hiện đã kết nối. Ở đây <code dir="ltr">{tunnel.loopback}</code> là chính máy đích. Nếu <code dir="ltr">{sshAccess.mappedPort}</code> đã bị dùng trên máy này, chọn cổng khác và dùng nó cả ở bước 4. Tuyệt đối không dùng cổng trình duyệt, <code dir="ltr">{commands.defaultPort}</code>.
-3. Trên máy tính bạn làm việc, thêm máy đích như ở bước 2 và 3 của [Kết nối với máy chủ Linux](#kết-nối-với-máy-chủ-linux): mở <strong>Thiết bị từ xa</strong>, chọn <strong>Thêm daemon từ xa</strong> và dán thông tin kết nối.
+3. Trên máy tính bạn làm việc, thêm máy đích như ở bước 2 và 3 của [Kết nối với máy chủ Linux](#kết-nối-với-máy-chủ-linux): mở <strong>Thiết bị từ xa</strong>, chọn <strong>Thêm daemon từ xa</strong>, rồi chọn <strong>Điền từ thông tin kết nối…</strong> và dán thông tin kết nối.
 4. Trước khi lưu, đổi <strong>Máy chủ</strong> thành <code dir="ltr">{tunnel.loopback}</code> và <strong>Cổng SSH</strong> thành cổng cục bộ của ánh xạ (<code dir="ltr">{sshAccess.mappedPort}</code>). Ở đây <code dir="ltr">{tunnel.loopback}</code> là chính máy tính bạn làm việc, nơi UU Remote lắng nghe. Giữ nguyên tên người dùng, rồi lưu và kết nối như ở bước 5 của [Kết nối với máy chủ Linux](#kết-nối-với-máy-chủ-linux), bằng mật khẩu của tài khoản trên máy đích. Giữ ánh xạ ở trạng thái bật trong lúc bạn đang kết nối.
 
 </Steps>
@@ -134,11 +140,11 @@ Chỉ dùng khi bạn không thể dùng Tailscale hay UU Remote. Cách này m�
 
    Trên máy đích Windows, hãy tự thêm dòng trong tệp <code dir="ltr">.pub</code> (<code dir="ltr">ssh-copy-id</code> có thể không dùng được với Windows, kể cả từ máy Mac hay Linux): với tài khoản quản trị viên thì thêm vào <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, tệp mà chỉ Administrators và SYSTEM nên ghi được; với tài khoản khác thì thêm vào <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
 
-3. Vẫn trong cùng mạng, thêm máy đích làm daemon từ xa đã lưu trong <strong>Thiết bị từ xa</strong>, với <strong>Xác thực</strong> là <strong>Tệp khóa</strong> và khóa riêng <code dir="ltr">{sshAccess.keyFile}</code>. Kết nối và kiểm tra đăng nhập được mà không cần mật khẩu. Khi ứng dụng đề nghị thêm khóa của máy tính này, chọn <strong>Không thêm</strong>: ở đây tệp khóa chính là khóa.
+3. Vẫn trong cùng mạng, thêm máy đích làm daemon từ xa đã lưu trong <strong>Thiết bị từ xa</strong>, với <strong>Đăng nhập</strong> là <strong>Tệp khóa riêng</strong> và khóa riêng <code dir="ltr">{sshAccess.keyFile}</code>. Kết nối và kiểm tra đăng nhập được mà không cần mật khẩu.
 4. Tắt đăng nhập bằng mật khẩu trên máy đích và kiểm tra, như trong [Tắt đăng nhập bằng mật khẩu](#tắt-đăng-nhập-bằng-mật-khẩu).
 5. Đảm bảo bạn vẫn thao tác được ngay trên máy đích, phòng khi có sự cố.
 6. Đến lúc này mới cấu hình router để chuyển tiếp một cổng tới cổng <code dir="ltr">{sshAccess.port}</code> của máy đích.
-7. Trong daemon từ xa đã lưu đó, đổi <strong>Máy chủ</strong> thành địa chỉ công khai hoặc tên DNS động và <strong>Cổng SSH</strong> thành cổng đã chuyển tiếp, rồi lưu và kết nối. Ứng dụng không có khóa riêng trên daemon này, nên không có gì bị lấy lại. Nếu bạn vẫn chọn <strong>Thêm khóa</strong>, hãy tắt <strong>Khóa của máy tính này</strong> trên trang của daemon trước, khi bạn còn ở cùng mạng, và xác nhận bằng <strong>Tắt và xóa</strong>: <strong>Xác thực</strong> sẽ hiện lại. Chọn <strong>Tệp khóa</strong>, nhập lại đường dẫn tệp khóa (nó không được giữ), lưu, rồi mới đổi <strong>Máy chủ</strong>.
+7. Trong daemon từ xa đã lưu đó, đổi <strong>Máy chủ</strong> thành địa chỉ công khai hoặc tên DNS động và <strong>Cổng SSH</strong> thành cổng đã chuyển tiếp, rồi lưu và kết nối. Ứng dụng không có khóa riêng trên daemon này, nên không có gì bị lấy lại.
 
 </Steps>
 
@@ -288,7 +294,9 @@ Chỉ ai truy cập được {productName} qua chuyển tiếp SSH mới dùng �
 
 - <strong>“Không tới được máy chủ”, hoặc lệnh SSH báo “Connection refused” hay hết thời gian chờ:</strong> đăng nhập SSH đang tắt trên máy đích, hoặc địa chỉ hay cổng SSH sai. Kiểm tra xem <strong>Đăng nhập từ xa</strong> hoặc <strong>OpenSSH Server</strong> đã bật chưa, và bạn có đăng nhập được bằng lệnh <code dir="ltr">ssh</code> ở trên không.
 - <strong>“Không tìm thấy máy chủ”, với “failed to lookup address information” hoặc “nodename nor servname provided” hoặc “No such host is known. (os error 11001)” trong phần chi tiết:</strong> máy tính này không tìm thấy máy đích theo tên đó. Tên kết thúc bằng <code dir="ltr">.local</code> chỉ dùng được trong cùng một mạng. Chuẩn bị một đường như trong [Từ mạng khác](#từ-mạng-khác), rồi đổi <strong>Máy chủ</strong> và <strong>Cổng SSH</strong> cho khớp, hoặc thêm một daemon từ xa đã lưu riêng.
-- <strong>“Không đăng nhập được”, hoặc “Permission denied”:</strong> tên người dùng, mật khẩu hoặc tệp khóa sai; hoặc đăng nhập bằng mật khẩu đã tắt trên máy đích, hoặc khóa của máy tính này đã bị xóa khỏi máy đích.
+- <strong>“Không đăng nhập được”, hoặc “Permission denied”:</strong> tên người dùng, mật khẩu hoặc tệp khóa sai; với <strong>Tự động</strong>, máy chủ không chấp nhận khóa nào của tác nhân SSH hay tệp khóa của bạn; hoặc đăng nhập bằng mật khẩu đã tắt trên máy đích, hoặc khóa của máy tính này đã bị xóa khỏi máy đích.
+- <strong>“Không đọc được khóa riêng”:</strong> tệp khóa không có hoặc không mở được, không giải mã được khóa, hoặc cụm mật khẩu sai.
+- <strong>“Không có người dùng để đăng nhập”:</strong> <strong>Người dùng</strong> đang để trống, <code dir="ltr">~/.ssh/config</code> cũng không nêu và tên người dùng của máy tính này không rõ. Hãy điền <strong>Người dùng</strong>.
 - <strong>“Khóa máy chủ không khớp”:</strong> máy đang trả lời không phải máy bạn đã kết nối trước đó. Điều này xảy ra sau khi máy chủ được cài lại, nhưng cũng có thể là dấu hiệu có điều gì đó không ổn. Đừng tiếp tục cho đến khi bạn biết lý do.
 - <strong>Trang trên trình duyệt không tải:</strong> cửa sổ SSH đã bị đóng, hoặc lệnh của nó đã dừng. Chạy lại nó rồi tải lại trang.
 
@@ -296,7 +304,7 @@ Chỉ ai truy cập được {productName} qua chuyển tiếp SSH mới dùng �
 
 - <strong>Không mở thêm cổng công khai:</strong> {productName} chỉ nhận kết nối từ chính máy đích, nên để kết nối từ máy tính khác, trước hết bạn phải đăng nhập vào máy đích qua SSH. Đó là lý do bạn cần SSH, hoặc một trong các [dịch vụ chuyển tiếp](../choose-how-to-connect/).
 - <strong>Kiểm tra bạn đang tới máy nào:</strong> ứng dụng ghi nhớ khóa máy chủ, tức danh tính SSH của máy, ở lần kết nối thành công đầu tiên, và chặn kết nối kèm cảnh báo nếu danh tính đó sau này thay đổi.
-- <strong>Không lưu mật khẩu:</strong> ứng dụng không bao giờ lưu mật khẩu của bạn. Sau khi bạn đăng nhập lần đầu bằng mật khẩu hoặc tệp khóa của riêng mình, ứng dụng hỏi có thêm một khóa SSH riêng của máy tính này cho các lần đăng nhập sau hay không, và chỉ thêm khóa vào máy đích nếu bạn chọn <strong>Thêm khóa</strong>.
+- <strong>Không lưu mật khẩu:</strong> ứng dụng không bao giờ lưu mật khẩu của bạn. Sau khi bạn đăng nhập lần đầu bằng mật khẩu hoặc khóa riêng đã dán, ứng dụng hỏi có thêm một khóa SSH riêng của máy tính này cho các lần đăng nhập sau hay không, và chỉ thêm khóa vào máy đích nếu bạn chọn <strong>Thêm khóa</strong>.
 - <strong>Thu hồi quyền truy cập của một máy tính:</strong> trên máy tính đó, hãy tắt <strong>Khóa của máy tính này</strong> trên trang của daemon trong <strong>Thiết bị từ xa</strong>, hoặc gỡ bỏ daemon đã lưu; khi đó ứng dụng sẽ xóa khóa của nó khỏi danh sách khóa SSH được phép trên máy đích, và báo cho bạn nếu không kết nối được với máy đích, khi ấy mục đó có thể vẫn còn. Bạn cũng có thể tự xóa mục của máy tính đó khỏi danh sách trên máy đích (<code dir="ltr">{commands.authorizedKeys}</code> trên Linux và macOS). Khóa đó sẽ không đăng nhập lại được; kết nối đang mở vẫn còn cho đến khi kết thúc.
 - <strong>SSH truy cập được từ bên ngoài:</strong> nếu SSH truy cập được từ ngoài mạng cục bộ của bạn, hãy [tắt đăng nhập bằng mật khẩu](#tắt-đăng-nhập-bằng-mật-khẩu) để chỉ khóa mới đăng nhập được.
 

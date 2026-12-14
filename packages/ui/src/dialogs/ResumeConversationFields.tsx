@@ -122,7 +122,7 @@ export function ResumeConversationFields({
           errorMessage={shownProblem ? idProblems[shownProblem] : undefined}
           describedBy={nowhereShown ? notFoundWarningId : !shownProblem && problem ? lookupAlertId : undefined}
           endAdornment={looking ? <Spinner size="sm" /> : null}
-          dir="ltr"
+          ltrValue
         />
         {/* What the lookup the field makes on its own found against the ID is not a verdict on its text
             (that is the field's error, above) but the state of the lookup, so it is an Alert directly

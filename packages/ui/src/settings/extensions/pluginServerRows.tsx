@@ -265,7 +265,7 @@ export function PluginEntries({ local, cards, plugins, errors, onChange, onRemov
                   onChange={(name) => update({ ...card, entry: { ...entry, name } })}
                   placeholder={t("common.example", { example: copy.nameExample })}
                   errorMessage={errors[index]}
-                  dir="ltr"
+                  ltrValue
                   trailing={removeButton}
                 />
               )}

@@ -194,7 +194,7 @@ export function ImportExtensionDialog({ onImported, onAddMarketplace, onClose }:
                 />
               )}
               errorMessage={shown(sourceError)}
-              dir="ltr"
+              ltrValue
               autoFocus
             />
             {!(marketplaceOnly && !none?.truncated) && <FieldActions actions={actions} />}

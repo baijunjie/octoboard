@@ -51,7 +51,7 @@ export function AddMarketplaceDialog({ initialSource = "", onAdded, onClose }: {
               placeholder={t("settings.extensions.marketplace.add.sourcePlaceholder")}
               description={<Message id="settings.extensions.marketplace.add.sourceDescription" params={{ repoForm: <InlineReference monospace>owner/repo</InlineReference> }} />}
               errorMessage={shown(sourceError)}
-              dir="ltr"
+              ltrValue
               autoFocus
             />
             <FieldActions actions={[{ key: "folder", icon: Folder, label: t("settings.extensions.import.chooseFolder"), pending: browse.picking, onPress: browse.open }]} />

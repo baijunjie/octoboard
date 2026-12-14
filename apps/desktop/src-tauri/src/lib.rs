@@ -175,6 +175,7 @@ pub fn run() {
             configuration_file::open_configuration_file,
             directory_picker::pick_directory,
             directory_picker::pick_zip_archive,
+            directory_picker::pick_file,
             updater::check_for_update,
             updater::install_update,
             remote::remote_daemons_list,

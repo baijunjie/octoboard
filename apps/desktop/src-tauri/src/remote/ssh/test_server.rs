@@ -108,6 +108,9 @@ pub struct Behaviour {
     /// Whether a `direct-tcpip` channel to where nothing listens is confirmed and then closed, as
     /// Win32-OpenSSH does, rather than refused.
     pub confirms_then_closes: bool,
+    /// How many public keys a connection may offer before the host closes it, as OpenSSH does at
+    /// its `MaxAuthTries`; `None` never closes it.
+    pub key_attempts: Option<usize>,
 }
 
 /// When the host answers a `direct-tcpip` channel to where nothing listens. A host that takes its
@@ -229,6 +232,7 @@ impl TestServer {
                 let handler = Host {
                     shared: accepting.clone(),
                     direct: Default::default(),
+                    keys_offered: 0,
                 };
                 let config = config.clone();
                 // The host's side of the connection runs on one end of a pipe, the client's TCP
@@ -344,6 +348,8 @@ struct Host {
     shared: Arc<Mutex<Shared>>,
     /// The `direct-tcpip` channels, whose data goes to their own stream and is not echoed.
     direct: Arc<Mutex<std::collections::HashSet<ChannelId>>>,
+    /// The public keys this connection has offered.
+    keys_offered: usize,
 }
 
 impl Host {
@@ -492,7 +498,15 @@ impl server::Handler for Host {
         user: &str,
         key: VerifiedPublicKey<'_>,
     ) -> Result<Auth, Self::Error> {
-        self.shared.lock().unwrap().authentications += 1;
+        let most = {
+            let mut shared = self.shared.lock().unwrap();
+            shared.authentications += 1;
+            shared.behaviour.key_attempts
+        };
+        self.keys_offered += 1;
+        if most.is_some_and(|most| self.keys_offered > most) {
+            return Err(russh::Error::Disconnect);
+        }
         Ok(
             if user == "owner"
                 && (key.public_key.key_data() == user_key().public_key().key_data()

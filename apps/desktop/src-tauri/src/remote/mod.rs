@@ -17,7 +17,10 @@
 //! file and the private key out of the credential store, when the saved daemon is removed or
 //! pointed elsewhere, when its key is turned off, and for all of them at once before an uninstall
 //! (`key_removal`). The host's file is written from one place alone (`authorized_keys`), and the
-//! saved daemons are read and changed through one place too (`saved`).
+//! saved daemons are read and changed through one place too (`saved`). The user's OpenSSH
+//! configuration applies to every connection (`ssh_config`): a host alias is connected to as the
+//! configuration says, and an entry that signs in automatically uses the SSH agent's keys and the
+//! key files, as `ssh` does.
 //!
 //! The owner reaches a remote daemon from the Remote devices page the main window provides
 //! (`page::request_page`, from the Remote Devices item), which lists, adds and connects to the
@@ -48,6 +51,7 @@ pub mod page;
 mod restore;
 mod saved;
 mod ssh;
+mod ssh_config;
 mod tunnel;
 
 use std::collections::HashMap;
@@ -353,13 +357,33 @@ fn saved(app: &AppHandle) -> Result<saved::Saved<'_>, String> {
         connecting: &state.connecting,
         store: credentials::system(),
         service: credentials::service(&app.config().identifier),
+        home: ssh::home_dir(),
     })
+}
+
+/// A saved remote daemon as the list gives it to the UI.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Listed {
+    #[serde(flatten)]
+    entry: Entry,
+    /// The user the entry signs in as, where it leaves the user to the SSH configuration: the one
+    /// that resolves to (blank where none does), as the clean-up lists the entry's key.
+    signs_in_as: String,
 }
 
 /// The remote daemons the owner has added.
 #[tauri::command]
-pub fn remote_daemons_list(app: AppHandle) -> Result<Vec<Entry>, String> {
-    Ok(saved(&app)?.list())
+pub fn remote_daemons_list(app: AppHandle) -> Result<Vec<Listed>, String> {
+    let home = ssh::home_dir();
+    Ok(saved(&app)?
+        .list()
+        .into_iter()
+        .map(|entry| Listed {
+            signs_in_as: ssh_config::user_of(home.as_deref(), &entry),
+            entry,
+        })
+        .collect())
 }
 
 /// Saves a remote daemon, new or changed, as the dialog shows it: every field is taken as given,
@@ -434,7 +458,7 @@ fn key_change(entry: &Entry) -> Change {
         id: entry.id.clone(),
         name: entry.name.clone(),
         host: entry.host.clone(),
-        user: entry.user.clone(),
+        user: ssh_config::user_of(ssh::home_dir().as_deref(), entry),
         on_server: entry.has_device_key(),
     }
 }
@@ -725,7 +749,7 @@ mod tests {
             id: "e".into(),
             name: "n".into(),
             host: "h".into(),
-            port: 22,
+            port: Some(22),
             user: "u".into(),
             auth: entries::Auth::Device,
             key_path: None,

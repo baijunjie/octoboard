@@ -372,14 +372,20 @@ Where to start, by question:
   access's macOS socket and Windows owner pipe, Allow browser access's loopback browser port), other users of the
   machine and port takeover, and the origin and key checks.
 - [Remote daemons](product/remote-daemons.md) — the desktop app reaching daemons on other machines over SSH: the
-  Remote, Dock and Windows system menus and the jump list, the saved-daemon fields, connection details, every
-  connection outcome, device keys, the remote window, Disconnect and restoring remote windows at launch.
+  Remote, Dock and Windows system menus and the jump list, the saved-daemon fields, what a connection details line
+  fills, every connection outcome, the remote window, Disconnect and restoring remote windows at launch.
+- [Signing in to remote daemons](product/signing-in-to-remote-daemons.md) — how the desktop app signs in to a saved
+  remote daemon's host: Host, User and Port resolved from `~/.ssh/config` (proxies refused, no user), the user shown,
+  and the four methods: Automatic (SSH agent and key files), Password, Private key file and Private key text.
+- [This computer's key on remote hosts](product/this-computers-key-on-remote-hosts.md) — the app's own SSH key on a
+  remote host: offered only after a Password or Private key text sign-in, asking, installing, turning it off and on,
+  and taking one or every key back.
 - [Values a newer daemon sends](product/values-a-newer-daemon-sends.md) — what the window does with an enum value a
   newer daemon of the same protocol generation sends that it does not know: shown neutrally, left out or blank, and
   never acted on.
 - [The Remote devices page](product/remote-devices-page.md) — the main window's page for listing, adding, editing,
   removing and connecting saved remote daemons: opening and leaving it and its place in Back/Forward, the device list
-  in the sidebar, the settings form and its Paste button, the switch of this computer's key on a saved device,
+  in the sidebar, the settings form and its Fill in from connection details dialog, the switch of this computer's key on a saved device,
   questions and failures handed to it, and using it while the local daemon cannot be used.
 - [Scheduled tasks](product/scheduled-tasks.md) — having Octoboard start a session at a set time: what a task holds,
   the schedule kinds and the daemon machine's time zone, due runs, the per-task window within which one missed run is caught up, Run now, the

@@ -1,4 +1,4 @@
-//! Choosing a local directory, or a zip archive, in the system's dialog. The suggested path only
+//! Choosing a local directory, a zip archive or any file, in the system's dialog. The suggested path only
 //! sets where the dialog opens; the returned path is always one the user chose.
 
 use std::fs;
@@ -81,9 +81,9 @@ pub async fn pick_directory(
     .map_err(FileError::io)?
 }
 
-/// Where the archive dialog opens for `initial`: the directory it names, or the one holding the
-/// file it names (an archive picked before), or their nearest existing ancestor.
-fn archive_starting_directory(initial: &str, home: &Path) -> io::Result<PathBuf> {
+/// Where a file dialog opens for `initial`: the directory it names, or the one holding the file it
+/// names (an archive or a key file picked before), or their nearest existing ancestor.
+fn file_starting_directory(initial: &str, home: &Path) -> io::Result<PathBuf> {
     match starting_directory(initial, home) {
         Err(error) if error.kind() == io::ErrorKind::NotADirectory => {
             let parent = Path::new(initial.trim())
@@ -96,6 +96,38 @@ fn archive_starting_directory(initial: &str, home: &Path) -> io::Result<PathBuf>
     }
 }
 
+/// Asks for one file in the system's open dialog, opening where `initial_path` points (see
+/// `file_starting_directory`), listing only the files `filter` names (its name and extensions)
+/// when given. Resolves with the chosen absolute path, or `None` when the user dismissed it.
+async fn pick_one_file(
+    app: AppHandle,
+    window: tauri::Window,
+    title: String,
+    filter: Option<(String, &'static [&'static str])>,
+    initial_path: String,
+) -> Result<Option<String>, FileError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let home = app.path().home_dir().map_err(FileError::io)?;
+        let initial = file_starting_directory(&initial_path, &home).map_err(FileError::io)?;
+        let mut dialog = app
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_title(title)
+            .set_directory(initial);
+        if let Some((name, extensions)) = filter {
+            dialog = dialog.add_filter(name, extensions);
+        }
+        let Some(picked) = dialog.blocking_pick_file() else {
+            return Ok(None);
+        };
+        let path = picked.into_path().map_err(FileError::io)?;
+        Ok(Some(path.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(FileError::io)?
+}
+
 /// Asks for a zip archive in the system's open dialog, which lists only `.zip` files under
 /// `filter_name`. Resolves with the chosen absolute path, or `None` when the user dismissed it.
 #[tauri::command]
@@ -106,25 +138,26 @@ pub async fn pick_zip_archive(
     filter_name: String,
     initial_path: String,
 ) -> Result<Option<String>, FileError> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let home = app.path().home_dir().map_err(FileError::io)?;
-        let initial = archive_starting_directory(&initial_path, &home).map_err(FileError::io)?;
-        let Some(picked) = app
-            .dialog()
-            .file()
-            .set_parent(&window)
-            .set_title(title)
-            .set_directory(initial)
-            .add_filter(filter_name, &["zip"])
-            .blocking_pick_file()
-        else {
-            return Ok(None);
-        };
-        let path = picked.into_path().map_err(FileError::io)?;
-        Ok(Some(path.to_string_lossy().into_owned()))
-    })
+    pick_one_file(
+        app,
+        window,
+        title,
+        Some((filter_name, &["zip"])),
+        initial_path,
+    )
     .await
-    .map_err(FileError::io)?
+}
+
+/// Asks for any file in the system's open dialog, such as a private key, which has no extension to
+/// filter by. Resolves with the chosen absolute path, or `None` when the user dismissed it.
+#[tauri::command]
+pub async fn pick_file(
+    app: AppHandle,
+    window: tauri::Window,
+    title: String,
+    initial_path: String,
+) -> Result<Option<String>, FileError> {
+    pick_one_file(app, window, title, None, initial_path).await
 }
 
 #[cfg(test)]
@@ -184,7 +217,7 @@ mod tests {
             ("", home.clone()),
         ] {
             assert_eq!(
-                archive_starting_directory(initial, &home).unwrap(),
+                file_starting_directory(initial, &home).unwrap(),
                 expected,
                 "{initial}"
             );

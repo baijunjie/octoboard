@@ -47,3 +47,15 @@ it("keeps arrow keys pressed inside nested content from moving the group's choic
   await press(first, "ArrowDown");
   expect(onChange).toHaveBeenCalledWith("b");
 });
+
+it("keeps a hidden label as the group's accessible name", () => {
+  const { container } = mount(
+    <RadioGroup label="Route" hideLabel value="" onChange={() => {}}>
+      <Radio value="a">A</Radio>
+    </RadioGroup>,
+  );
+  const group = container.querySelector<HTMLElement>('[role="radiogroup"]')!;
+  const name = document.getElementById(group.getAttribute("aria-labelledby")!)!;
+  expect(name.textContent).toBe("Route");
+  expect(name.className).toContain("sr-only");
+});

@@ -7,6 +7,8 @@
 //! hold any of these up: the private key is removed all the same, and the owner is told which line
 //! stays on that host. A credential store that does not remove the private key is told too.
 
+use std::path::Path;
+
 use russh::keys::PrivateKey;
 use serde::Serialize;
 
@@ -17,6 +19,7 @@ use super::device_key;
 use super::entries::Entry;
 use super::octoboardd::Shell;
 use super::ssh::{self, Secret, Session, Target};
+use super::ssh_config;
 
 /// What became of the line a device key was installed as on its host.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -121,6 +124,7 @@ pub async fn remove_line(
 pub fn forget_private_key(
     store: &dyn Store,
     service: &str,
+    user: &str,
     entry: &Entry,
 ) -> Option<PrivateKeyLeft> {
     let detail = device_key::forget(store, service, &entry.id).err()?;
@@ -128,25 +132,32 @@ pub fn forget_private_key(
         service: service.to_owned(),
         account: entry.id.clone(),
         host: entry.host.clone(),
-        user: entry.user.clone(),
+        user: user.to_owned(),
         detail,
     })
 }
 
 /// Takes the device key of `entry` back: its line out of the host's authorized keys, then the
 /// private key out of `store`. The private key is removed whatever the host answered.
-pub async fn take_back(store: &dyn Store, service: &str, entry: &Entry) -> KeyRemoval {
+pub async fn take_back(
+    store: &dyn Store,
+    service: &str,
+    home: Option<&Path>,
+    entry: &Entry,
+) -> KeyRemoval {
+    // The user the owner is told of: the one signed in as, not the blank an entry leaves to the SSH config.
+    let user = ssh_config::user_of(home, entry);
     if !entry.has_device_key() {
         // A key kept for an entry that does not sign in with it is not kept either.
         return KeyRemoval {
             line: LineRemoval::NotInstalled,
-            private_key_left: forget_private_key(store, service, entry),
+            private_key_left: forget_private_key(store, service, &user, entry),
         };
     }
-    let removed = remove_from_host(store, service, entry).await;
-    let private_key_left = forget_private_key(store, service, entry);
+    let removed = remove_from_host(store, service, home, entry).await;
+    let private_key_left = forget_private_key(store, service, &user, entry);
     KeyRemoval {
-        line: line_of(entry, removed),
+        line: line_of(entry, &user, removed),
         private_key_left,
     }
 }
@@ -161,7 +172,7 @@ enum NotRemoved {
 }
 
 /// What became of the line of `entry`'s key, from how its removal ended.
-fn line_of(entry: &Entry, removed: Result<(), NotRemoved>) -> LineRemoval {
+fn line_of(entry: &Entry, user: &str, removed: Result<(), NotRemoved>) -> LineRemoval {
     match removed {
         Ok(()) => LineRemoval::Removed,
         Err(NotRemoved::Left(detail)) => LineRemoval::LeftOnHost {
@@ -172,12 +183,12 @@ fn line_of(entry: &Entry, removed: Result<(), NotRemoved>) -> LineRemoval {
                 .unwrap_or_else(|| device_key::comment(&device_key::device_name())),
             file: entry.device_key.file.clone(),
             host: entry.host.clone(),
-            user: entry.user.clone(),
+            user: user.to_owned(),
             detail,
         },
         Err(NotRemoved::Incomplete { copy, detail }) => LineRemoval::FileIncomplete {
             host: entry.host.clone(),
-            user: entry.user.clone(),
+            user: user.to_owned(),
             copy,
             detail,
         },
@@ -190,15 +201,17 @@ fn line_of(entry: &Entry, removed: Result<(), NotRemoved>) -> LineRemoval {
 async fn remove_from_host(
     store: &dyn Store,
     service: &str,
+    home: Option<&Path>,
     entry: &Entry,
 ) -> Result<(), NotRemoved> {
     let left = NotRemoved::Left;
     let key = device_key::load(store, service, &entry.id)
         .ok_or_else(|| left("this computer no longer holds the key to sign in with".into()))?;
+    let resolved = ssh_config::resolve_entry(home, entry).map_err(|err| left(err.to_string()))?;
     let session = ssh::connect(&Target {
-        host: entry.host.clone(),
-        port: entry.port,
-        user: entry.user.clone(),
+        host: resolved.hostname,
+        port: resolved.port,
+        user: resolved.user,
         secret: Secret::DeviceKey(key.clone()),
         pinned: entry.fingerprint.clone(),
     })
@@ -273,7 +286,7 @@ pub(super) mod test_support {
             id: id.into(),
             name: format!("server {id}"),
             host: "127.0.0.1".into(),
-            port,
+            port: Some(port),
             user: "owner".into(),
             auth: Auth::Device,
             key_path: None,
@@ -318,7 +331,7 @@ mod tests {
             id: "e".into(),
             name: "n".into(),
             host: "h".into(),
-            port: 22,
+            port: Some(22),
             user: "u".into(),
             auth: Auth::Device,
             key_path: None,
@@ -330,9 +343,9 @@ mod tests {
                 mark: Some("Octoboard on Desk".into()),
             },
         };
-        assert_eq!(line_of(&entry, Ok(())), LineRemoval::Removed);
+        assert_eq!(line_of(&entry, "u", Ok(())), LineRemoval::Removed);
         assert_eq!(
-            line_of(&entry, Err(NotRemoved::Left("refused".into()))),
+            line_of(&entry, "u", Err(NotRemoved::Left("refused".into()))),
             LineRemoval::LeftOnHost {
                 mark: "Octoboard on Desk".into(),
                 file: Some("~/.ssh/authorized_keys".into()),
@@ -343,6 +356,7 @@ mod tests {
         );
         let incomplete = line_of(
             &entry,
+            "u",
             Err(NotRemoved::Incomplete {
                 copy: "/tmp/tmp.x/before".into(),
                 detail: "full".into(),
@@ -434,7 +448,7 @@ mod host_tests {
         let store = Memory::default();
         let entry = installed(&store, "a", server.port, &server.fingerprint, Some(&home));
         assert_ne!(std::fs::read_to_string(keys_file(&home)).unwrap(), OTHERS);
-        assert_eq!(take_back(&store, SERVICE, &entry).await, REMOVED);
+        assert_eq!(take_back(&store, SERVICE, None, &entry).await, REMOVED);
         // Every other line, the comment and the blank one included, is as it was.
         assert_eq!(std::fs::read_to_string(keys_file(&home)).unwrap(), OTHERS);
         assert!(store.accounts().is_empty());
@@ -450,7 +464,7 @@ mod host_tests {
         std::fs::write(keys_file(&home), format!("{line}\n")).unwrap();
         std::fs::set_permissions(keys_file(&home), std::fs::Permissions::from_mode(0o640)).unwrap();
         let entry = installed(&store, "a", server.port, &server.fingerprint, None);
-        assert_eq!(take_back(&store, SERVICE, &entry).await, REMOVED);
+        assert_eq!(take_back(&store, SERVICE, None, &entry).await, REMOVED);
         assert_eq!(std::fs::read_to_string(keys_file(&home)).unwrap(), "");
         let mode = std::fs::metadata(keys_file(&home))
             .unwrap()
@@ -464,7 +478,7 @@ mod host_tests {
         let closed = ClosedPort::new();
         let store = Memory::default();
         let entry = installed(&store, "a", closed.port(), "SHA256:x", None);
-        let removal = take_back(&store, SERVICE, &entry).await;
+        let removal = take_back(&store, SERVICE, None, &entry).await;
         assert!(left(&entry, &removal.line).contains("Unreachable"));
         assert_eq!(removal.private_key_left, None);
         assert!(store.accounts().is_empty());
@@ -477,7 +491,7 @@ mod host_tests {
         let store = Memory::default();
         // The key was never added to the host's file, or was removed there.
         let entry = installed(&store, "a", server.port, &server.fingerprint, None);
-        let removal = take_back(&store, SERVICE, &entry).await;
+        let removal = take_back(&store, SERVICE, None, &entry).await;
         assert!(left(&entry, &removal.line).contains("AuthFailed"));
         assert_eq!(std::fs::read_to_string(keys_file(&home)).unwrap(), OTHERS);
         assert!(store.accounts().is_empty());
@@ -493,7 +507,7 @@ mod host_tests {
         let accepted = super::super::ssh::test_server::user_key_openssh();
         store.set(SERVICE, "a", accepted.as_bytes()).unwrap();
         let entry = installed(&store, "a", server.port, &server.fingerprint, None);
-        let removal = take_back(&store, SERVICE, &entry).await;
+        let removal = take_back(&store, SERVICE, None, &entry).await;
         assert_eq!(
             left(&entry, &removal.line),
             ChangeError::NotFound.to_string()
@@ -508,7 +522,7 @@ mod host_tests {
         let store = Memory::default();
         let entry = installed(&store, "a", server.port, &server.fingerprint, None);
         device_key::forget(&store, SERVICE, "a").unwrap();
-        let removal = take_back(&store, SERVICE, &entry).await;
+        let removal = take_back(&store, SERVICE, None, &entry).await;
         assert_eq!(
             left(&entry, &removal.line),
             "this computer no longer holds the key to sign in with"
@@ -532,13 +546,13 @@ mod host_tests {
             &server.fingerprint,
             Some(&home),
         ));
-        assert_eq!(take_back(&store, SERVICE, &entry).await, REMOVED);
+        assert_eq!(take_back(&store, SERVICE, None, &entry).await, REMOVED);
         assert_eq!(std::fs::read_to_string(keys_file(&home)).unwrap(), OTHERS);
         // On a host that cannot be reached, the line is named by the mark this computer gives its
         // keys, and the file is not known.
         let closed = ClosedPort::new();
         let entry = earlier(installed(&store, "b", closed.port(), "SHA256:x", None));
-        match take_back(&store, SERVICE, &entry).await.line {
+        match take_back(&store, SERVICE, None, &entry).await.line {
             LineRemoval::LeftOnHost { mark, file, .. } => {
                 assert_eq!(mark, device_key::comment(&device_key::device_name()));
                 assert_eq!(file, None);
@@ -557,7 +571,7 @@ mod host_tests {
             ..installed(&store, "a", server.port, &server.fingerprint, None)
         };
         assert_eq!(
-            take_back(&store, SERVICE, &entry).await,
+            take_back(&store, SERVICE, None, &entry).await,
             KeyRemoval::nothing()
         );
         assert_eq!(server.connections(), 0);
@@ -571,7 +585,7 @@ mod host_tests {
         let (server, home) = host("locked").await;
         let store = KeepingStore::default();
         let entry = installed(&store, "a", server.port, &server.fingerprint, Some(&home));
-        let removal = take_back(&store, SERVICE, &entry).await;
+        let removal = take_back(&store, SERVICE, None, &entry).await;
         // The line is gone from the host, and the owner is not told the private key went with it.
         assert_eq!(removal.line, LineRemoval::Removed);
         assert_eq!(std::fs::read_to_string(keys_file(&home)).unwrap(), OTHERS);
@@ -589,7 +603,7 @@ mod host_tests {
         // The same where the host could not be reached: both are told.
         let closed = ClosedPort::new();
         let gone = installed(&store, "b", closed.port(), "SHA256:x", None);
-        let removal = take_back(&store, SERVICE, &gone).await;
+        let removal = take_back(&store, SERVICE, None, &gone).await;
         left(&gone, &removal.line);
         assert_eq!(
             removal.private_key_left.map(|left| left.account),

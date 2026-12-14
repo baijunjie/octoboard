@@ -1129,7 +1129,7 @@ fn connection_prints_the_details_as_text_after_the_qr_code_and_touches_nothing()
         stderr
             .lines()
             .last()
-            .is_some_and(|note| note.contains("Connection details")),
+            .is_some_and(|note| note.contains("Fill in from connection details")),
         "the note on pasting is last: {stderr}"
     );
     assert!(

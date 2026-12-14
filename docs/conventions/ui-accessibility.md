@@ -275,8 +275,10 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
   installer's details) marks such a value with a left-to-right mark (U+200E) on each side instead, since a Win32 message
   box is not relied on to honour isolates; a bare ASCII number there needs none. Why: in a right-to-left line the bidi algorithm
   alone misplaces the spaces, parentheses and digits beside such a value.
-- **An LTR value field whose placeholder is prose lays the placeholder out in the interface's direction**, `dir="ltr"`
-  only once it holds a value.
+- **An LTR value field whose placeholder is prose lays the placeholder out in the interface's direction**, and its
+  value left to right once it holds one (`Input`'s and `TextInput`'s `ltrValue`; `TextAreaInput`'s `code` does it
+  itself). An example placeholder (`common.example`, "Ex. …") counts as prose, its prefix being interface text; `dir="ltr"` throughout is
+  only for a placeholder that is itself a value (a port, a default path).
 - **An icon mirrors only when its meaning is a direction** (`rtl:-scale-x-100`; Back and Forward, a disclosure or
   submenu chevron, a pane toggle, a leading-side layout glyph); an expand / collapse chevron switches between two glyphs
   (forward collapsed, down expanded), never one rotated, since a mirrored forward chevron turned a quarter points up

@@ -21,7 +21,7 @@ Not sure this is the way for you? [Choose how to connect](../choose-how-to-conne
 - <strong>Terminal:</strong> the window you type commands into: Terminal on macOS, PowerShell on Windows.
 - <strong>SSH forward:</strong> an SSH command that makes something on the host appear on your own computer, so your browser can open it there.
 - <strong>Fingerprint (host key):</strong> a short code that identifies a machine's SSH. Checking it once tells you that you reached the right machine.
-- <strong>Key file:</strong> a file that signs you in instead of a password. Some server providers give you one.
+- <strong>Private key file:</strong> a file that signs you in instead of a password. Some server providers give you one.
 - <strong>Port:</strong> a number that picks one entry point on a computer, like a door number. SSH uses port <code dir="ltr">{sshAccess.port}</code> unless set otherwise.
 - <strong>This computer's key:</strong> a key the app keeps, which lets it sign in to the host without a password.
 
@@ -56,11 +56,17 @@ Not sure this is the way for you? [Choose how to connect](../choose-how-to-conne
 
    The QR code it also prints holds the same line. No app scans it yet.
 2. In the {productName} app on this computer, open <strong>Remote devices</strong> from the rail on the left or, on macOS, choose <strong>Remote › Remote Devices</strong> from the menu bar. On Windows, you can also choose <strong>Remote devices</strong> from the window's system menu or from the taskbar icon's jump list.
-3. Select <strong>Add remote daemon</strong>, then <strong>Paste</strong> under <strong>Connection details</strong> to fill in the fields.
-4. Under <strong>Authentication</strong>, choose <strong>Password</strong> if you sign in with your account password. Choose <strong>Key file</strong> if your server provider gave you a key file instead (often named like <code dir="ltr">id_ed25519</code> or ending in <code dir="ltr">.pem</code>), and enter where it is on this computer.
+3. Select <strong>Add remote daemon</strong>, then <strong>Fill in from connection details…</strong>, paste the line you copied, and select <strong>Fill in</strong>.
+4. Under <strong>Sign-in</strong>, choose <strong>Password</strong> if you sign in with your account password. Choose <strong>Private key file</strong> if your server provider gave you a key file instead (often named like <code dir="ltr">id_ed25519</code> or ending in <code dir="ltr">.pem</code>), and enter where it is on this computer.
+
+   The default, <strong>Automatic</strong>, signs in the way the <code dir="ltr">ssh</code> command does and asks for nothing: it tries the keys of your SSH agent (1Password's included, through <code dir="ltr">IdentityAgent</code> or <code dir="ltr">SSH_AUTH_SOCK</code>), then the key files named in <code dir="ltr">~/.ssh/config</code> or, where it names none, <code dir="ltr">~/.ssh/id_rsa</code>, <code dir="ltr">~/.ssh/id_ecdsa</code> and <code dir="ltr">~/.ssh/id_ed25519</code>. A key file protected by a passphrase is skipped unless your agent holds it. <strong>Private key file</strong> is for a key outside those places: its passphrase, if it has one, is asked for at each connection, this computer's key is not offered for it, and a blank path uses <code dir="ltr">{sshAccess.keyFile}</code>.
+
+   If your key exists only as text, for example in a note or a password manager, choose <strong>Private key text</strong>: you paste it each time you connect, and it is never saved.
+
+   <strong>Host</strong> can also be a name from <code dir="ltr">~/.ssh/config</code>: its <code dir="ltr">HostName</code>, <code dir="ltr">User</code> and <code dir="ltr">Port</code> apply to every sign-in method, and a blank <strong>User</strong> or <strong>SSH port</strong> takes the value set there; where it sets none, this computer's user name and port <code dir="ltr">{sshAccess.port}</code>. <code dir="ltr">ProxyJump</code> and <code dir="ltr">ProxyCommand</code> are not supported, and <code dir="ltr">Match</code> blocks are ignored.
 5. Select <strong>Save</strong>, then <strong>Connect</strong>. Enter your password if it asks.
 
-   After the first sign-in, the app asks <strong>Add this computer's key</strong>. Select <strong>Add key</strong> to sign in from this computer without a password from then on, or <strong>Do not add</strong> to keep signing in as you do now.
+   Only after you sign in with <strong>Password</strong> or <strong>Private key text</strong>, the app asks <strong>Add this computer's key</strong>. Select <strong>Add key</strong> to sign in from this computer without a password from then on, or <strong>Do not add</strong> to keep signing in as you do now.
 
    If you pasted the connection details, the server's identity (its fingerprint) came with them, and the app checks it for you. If you typed the address by hand, the app shows a fingerprint the first time. To be sure you reached the right machine, compare it with the one this command prints on the server, and connect only if they match:
 
@@ -101,7 +107,7 @@ You need:
 
 1. On the host, do steps 1 to 4 of [Use another computer as the host](#use-another-computer-as-the-host): turn on SSH sign-in and <strong>Allow remote access</strong>, and copy the connection details. Then leave the host awake with {productName} running.
 2. On the computer you work from, open the host in [UU Remote](https://uuyc.163.com/) from <strong>My devices</strong> (我的设备), choose <strong>More</strong> (更多) and then <strong>Port mapping</strong> (端口映射), and add a mapping: <strong>Local port</strong> (本地端口) <code dir="ltr">{sshAccess.mappedPort}</code>, <strong>Target address</strong> (目标地址) <code dir="ltr">{tunnel.loopback}</code>, <strong>Target port</strong> (目标端口) <code dir="ltr">{sshAccess.port}</code>. Enable it and wait until it shows as connected. Here <code dir="ltr">{tunnel.loopback}</code> means the host itself. If <code dir="ltr">{sshAccess.mappedPort}</code> is taken on this computer, pick another port and use it in step 4 too. Never use the browser port, <code dir="ltr">{commands.defaultPort}</code>.
-3. On the computer you work from, add the host as in steps 2 and 3 of [Connect to a Linux server](#connect-to-a-linux-server): open <strong>Remote devices</strong>, select <strong>Add remote daemon</strong> and paste the connection details.
+3. On the computer you work from, add the host as in steps 2 and 3 of [Connect to a Linux server](#connect-to-a-linux-server): open <strong>Remote devices</strong>, select <strong>Add remote daemon</strong>, then <strong>Fill in from connection details…</strong>, and paste the connection details.
 4. Before you save, change <strong>Host</strong> to <code dir="ltr">{tunnel.loopback}</code> and <strong>SSH port</strong> to the mapping's local port (<code dir="ltr">{sshAccess.mappedPort}</code>). Here <code dir="ltr">{tunnel.loopback}</code> means the computer you work from, where UU Remote listens. Keep the user name, then save and connect as in step 5 of [Connect to a Linux server](#connect-to-a-linux-server), signing in with the host account's password. Keep the mapping enabled while you're connected.
 
 </Steps>
@@ -132,11 +138,11 @@ Use this only when you can't use Tailscale or UU Remote. It opens SSH to the who
 
    On a Windows host, add the line of the <code dir="ltr">.pub</code> file by hand instead (<code dir="ltr">ssh-copy-id</code> may not work against Windows, even from a Mac or Linux computer): for an administrator account, to <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, which only Administrators and SYSTEM should be able to write; for any other account, to <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
 
-3. Still on the same network, add the host as a saved remote daemon in <strong>Remote devices</strong> with <strong>Authentication</strong> set to <strong>Key file</strong> and the private key <code dir="ltr">{sshAccess.keyFile}</code>. Connect, and check that it signs in without a password. When the app offers to add this computer's key, choose <strong>Do not add</strong>: here the key file is the key.
+3. Still on the same network, add the host as a saved remote daemon in <strong>Remote devices</strong> with <strong>Private key file</strong> chosen under <strong>Sign-in</strong> and the private key <code dir="ltr">{sshAccess.keyFile}</code>. Connect, and check that it signs in without a password.
 4. Turn off password sign-in on the host and check it, as in [Turn off password sign-in](#turn-off-password-sign-in).
 5. Make sure you can still work at the host itself, in case something goes wrong.
 6. Only now set your router to forward a port to the host's port <code dir="ltr">{sshAccess.port}</code>.
-7. In that saved remote daemon, change <strong>Host</strong> to the public address or dynamic DNS name and <strong>SSH port</strong> to the forwarded port, then save and connect. The app has no key of its own on this daemon, so nothing is taken back. If you chose <strong>Add key</strong> anyway, first turn off <strong>This computer's key</strong> on the daemon's page while you are still on the same network, and confirm with <strong>Turn off and remove</strong>: <strong>Authentication</strong> comes back. Choose <strong>Key file</strong> and enter the key file path again (it is not kept), save, and only then change <strong>Host</strong>.
+7. In that saved remote daemon, change <strong>Host</strong> to the public address or dynamic DNS name and <strong>SSH port</strong> to the forwarded port, then save and connect. The app has no key of its own on this daemon, so nothing is taken back.
 
 </Steps>
 
@@ -284,7 +290,9 @@ Only someone who can reach {productName} through the SSH forward can use this ad
 
 - <strong>“Could not reach the server”, or the SSH command says “Connection refused” or times out:</strong> SSH sign-in is off on the host, or the address or SSH port is wrong. Check that <strong>Remote Login</strong> or <strong>OpenSSH Server</strong> is on, and that you can sign in with the <code dir="ltr">ssh</code> command above.
 - <strong>“Could not find the host”, with “failed to lookup address information” or “nodename nor servname provided” or “No such host is known. (os error 11001)” in the details:</strong> this computer can't find the host by that name. A name ending in <code dir="ltr">.local</code> works only on the same network. Set up a path as in [From another network](#from-another-network), then change <strong>Host</strong> and <strong>SSH port</strong> to match, or add a separate saved remote daemon.
-- <strong>“Could not sign in”, or “Permission denied”:</strong> the user name, password or key file is wrong; or password sign-in is off on the host, or this computer's key was removed from it.
+- <strong>“Could not sign in”, or “Permission denied”:</strong> the user name, password or key file is wrong; with <strong>Automatic</strong>, the server accepts none of the keys of your SSH agent or key files; or password sign-in is off on the host, or this computer's key was removed from it.
+- <strong>“Could not read the private key”:</strong> the key file is missing or cannot be opened, the key cannot be decoded, or the passphrase is wrong.
+- <strong>“No user to sign in as”:</strong> <strong>User</strong> is blank, <code dir="ltr">~/.ssh/config</code> sets none, and this computer's user name is unknown. Fill in <strong>User</strong>.
 - <strong>“The host key does not match”:</strong> the machine answering isn't the one you connected to before. This happens after a server is reinstalled, but it can also mean something is wrong. Don't continue until you know why.
 - <strong>The browser page doesn't load:</strong> the SSH window was closed, or its command stopped. Run it again and reload the page.
 
@@ -292,7 +300,7 @@ Only someone who can reach {productName} through the SSH forward can use this ad
 
 - <strong>No extra public ports:</strong> {productName} only accepts connections from the host itself, so to connect from another computer you first need to sign in to the host over SSH. This is why you need SSH, or one of the [relays](../choose-how-to-connect/).
 - <strong>Check which machine you reach:</strong> the app remembers the host key, the machine's SSH identity, on the first successful connection and blocks the connection with an alert if that identity later changes.
-- <strong>No password stored:</strong> the app never saves your password. After you first sign in with a password or your own key file, it asks whether to add a separate SSH key of this computer's for future sign-ins, and adds it to the host only if you select <strong>Add key</strong>.
+- <strong>No password stored:</strong> the app never saves your password. After you first sign in with a password or a pasted private key, it asks whether to add a separate SSH key of this computer's for future sign-ins, and adds it to the host only if you select <strong>Add key</strong>.
 - <strong>Take away a computer's access:</strong> on that computer, turn off <strong>This computer's key</strong> on the daemon's page in <strong>Remote devices</strong>, or remove the saved daemon; the app then takes its key out of the host's list of allowed SSH keys, and tells you if it could not reach the host, in which case the entry may still be there. You can also remove that computer's entry from the list on the host yourself (<code dir="ltr">{commands.authorizedKeys}</code> on Linux and macOS). That key then can't sign in again; a connection already open stays until it ends.
 - <strong>SSH reachable from outside:</strong> if SSH can be reached from outside your local network, [turn off password sign-in](#turn-off-password-sign-in), so that only keys can sign in.
 

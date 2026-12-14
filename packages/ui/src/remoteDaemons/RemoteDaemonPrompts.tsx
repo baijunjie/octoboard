@@ -2,17 +2,24 @@ import React, { useState } from "react";
 
 import { Dialog } from "../components/dialog/Dialog";
 import { useDialogAction, useSubmitValidation } from "../components/dialog/dialogHooks";
+import { PasteButton } from "../components/controls/PasteButton";
+import { TextAreaInput } from "../components/form/TextAreaInput";
 import { TextInput } from "../components/form/TextInput";
 import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
 
-/** Asks for the password of a server, or the passphrase of a key file, for one connection to the remote daemon `name`
- * as `user`: it is not stored, and the dialog only hands it to `onSubmit`. `message` says why it is asked for, where
- * that is not plain. */
+/** The beginning of a private key, the same in every language: a format, which the field's placeholder gives as an example. */
+const KEY_TEXT_EXAMPLE = "-----BEGIN OPENSSH PRIVATE KEY-----";
+
+/** Asks for the password of a server, the passphrase of a key, or the text of a private key, for one connection to the
+ * remote daemon `name` as `user` (none where the entry leaves the user to the SSH config): it is not stored, and the
+ * dialog only hands it to `onSubmit`, clearing it from its own state as it does. The key's text is shown in a
+ * monospace area that asks the browser for no spell check or autofill. `message` says why it is asked for, where that is
+ * not plain. */
 export function RemoteDaemonSecretDialog({ kind, name, user, message, onSubmit, onClose }: {
-  kind: "password" | "passphrase";
+  kind: "password" | "passphrase" | "keyText";
   name: string;
-  user: string;
+  user?: string;
   message?: string;
   onSubmit: (secret: string) => void;
   onClose: () => void;
@@ -20,27 +27,57 @@ export function RemoteDaemonSecretDialog({ kind, name, user, message, onSubmit, 
   const t = useT();
   const [secret, setSecret] = useState("");
   const { shown, attempt } = useSubmitValidation();
-  const error = secret ? undefined : t(kind === "password" ? "remoteDaemons.secret.password.required" : "remoteDaemons.secret.passphrase.required");
+  const error = (kind === "keyText" ? secret.trim() : secret) ? undefined : t(`remoteDaemons.secret.${kind}.required`);
   return (
     <Dialog
-      title={t(kind === "password" ? "remoteDaemons.secret.password.title" : "remoteDaemons.secret.passphrase.title")}
-      onClose={onClose}
+      title={t(`remoteDaemons.secret.${kind}.title`)}
+      onClose={() => {
+        setSecret("");
+        onClose();
+      }}
       submitLabel={t("remoteDaemons.connect")}
-      onSubmit={() => attempt(error) && onSubmit(secret)}
-      size="sm"
+      onSubmit={() => {
+        if (!attempt(error)) return;
+        const given = secret;
+        setSecret("");
+        onSubmit(given);
+      }}
+      size={kind === "keyText" ? "md" : "sm"}
     >
-      <p className="text-sm"><Message id="remoteDaemons.secret.subject" params={{ name: <InlineReference dir="auto" wrap>{name}</InlineReference>, user: <InlineReference monospace>{user}</InlineReference> }} /></p>
+      <p className="text-sm">
+        {user === undefined
+          ? <Message id="remoteDaemons.secret.subject.noUser" params={{ name: <InlineReference dir="auto" wrap>{name}</InlineReference> }} />
+          : <Message id="remoteDaemons.secret.subject" params={{ name: <InlineReference dir="auto" wrap>{name}</InlineReference>, user: <InlineReference monospace>{user}</InlineReference> }} />}
+      </p>
       {message && <p className="text-sm">{message}</p>}
-      <TextInput
-        type="password"
-        label={t(kind === "password" ? "remoteDaemons.secret.password.label" : "remoteDaemons.secret.passphrase.label")}
-        value={secret}
-        onChange={setSecret}
-        placeholder={t(kind === "password" ? "remoteDaemons.secret.password.placeholder" : "remoteDaemons.secret.passphrase.placeholder")}
-        description={t("remoteDaemons.secret.description")}
-        errorMessage={shown(error)}
-        autoFocus
-      />
+      {kind === "keyText" ? (
+        <TextAreaInput
+          label={t("remoteDaemons.secret.keyText.label")}
+          hideLabel
+          value={secret}
+          onChange={setSecret}
+          placeholder={t("common.example", { example: KEY_TEXT_EXAMPLE })}
+          description={t("remoteDaemons.secret.description")}
+          errorMessage={shown(error)}
+          rows={8}
+          code
+          noAssist
+          autoFocus
+          trailing={<PasteButton variant="secondary" failedText={t("remoteDaemons.secret.keyText.pasteFailedTitle")} onPaste={setSecret} />}
+        />
+      ) : (
+        <TextInput
+          type="password"
+          label={t(`remoteDaemons.secret.${kind}.label`)}
+          hideLabel
+          value={secret}
+          onChange={setSecret}
+          placeholder={t(`remoteDaemons.secret.${kind}.placeholder`)}
+          description={t("remoteDaemons.secret.description")}
+          errorMessage={shown(error)}
+          autoFocus
+        />
+      )}
     </Dialog>
   );
 }
@@ -88,7 +125,7 @@ export function RemoteDaemonPathDialog({ tried, onSave, onClose }: {
         value={path}
         onChange={setPath}
         placeholder={t("common.example", { example: OCTOBOARDD_EXAMPLE })}
-        dir="ltr"
+        ltrValue
         errorMessage={shown(error)}
         autoFocus
       />

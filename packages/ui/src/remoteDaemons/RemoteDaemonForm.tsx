@@ -4,7 +4,7 @@ import { useDocsUrl } from "../components/hooks/useDocsUrl";
 import { DOCS_LINKS } from "../format/docsLinks";
 import { ExternalLink } from "../components/text/ExternalLink";
 import { ChoiceWarning } from "../components/alerts/ChoiceWarning";
-import { PasteButton } from "../components/controls/PasteButton";
+import { raiseError } from "../components/alerts/raiseError";
 import { useDialogAction } from "../components/dialog/dialogHooks";
 import { useUnsavedChanges } from "../components/dialog/UnsavedChanges";
 import { TextInput } from "../components/form/TextInput";
@@ -12,22 +12,21 @@ import { useFocusFirstInvalid, useValidationMarks } from "../components/form/use
 import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
 import type { RemoteDaemonAuth, RemoteDaemonEntry, RemoteDaemonEntryInput } from "../platform";
+import { useOptionalPlatform } from "../platform/react";
 import { Button, Radio, RadioGroup } from "../primitives";
 import { FormCard } from "../components/card/FormCard";
-import { parseConnectionDetails } from "./connectionDetails";
-import { DEFAULT_SSH_PORT, hostCarriesPort, parsePort, savedHost } from "./port";
+import { HelpTip } from "../components/hint/HelpTip";
+import { ConnectionDetailsDialog } from "./ConnectionDetailsDialog";
+import type { ConnectionDetails } from "./connectionDetails";
+import { DEFAULT_KEY_FILE, DEFAULT_SSH_PORT, hostCarriesPort, parsePort, savedHost, SSH_CONFIG, SSH_FOLDER, userAtHost } from "./sshDestination";
 
-/** The examples the fields show, formats that are the same in every language. */
+/** What the fields show, formats that are the same in every language: examples of what to type, and, for the port and the
+ * key file, the value a blank field stands for, which takes no "Ex." (`docs/conventions/ui-standard.md`). */
 const EXAMPLES = {
-  details: "octoboard+ssh://alex@server.example.com:22",
   host: "server.example.com",
   port: String(DEFAULT_SSH_PORT),
-  user: "alex",
-  keyPath: "~/.ssh/id_ed25519",
+  keyPath: DEFAULT_KEY_FILE,
 } as const;
-
-/** The command that prints a server's connection details, the same in every language. */
-const CONNECTION_COMMAND = "octoboardd connection";
 
 /** What the form edits. The pinned host key is shown and cleared, never typed. */
 interface Fields {
@@ -46,9 +45,9 @@ function fieldsOf(entry: RemoteDaemonEntry | undefined): Fields {
   return {
     name: entry?.name ?? "",
     host: entry?.host ?? "",
-    port: String(entry?.port ?? DEFAULT_SSH_PORT),
+    port: entry?.port == null ? "" : String(entry.port),
     user: entry?.user ?? "",
-    auth: entry?.auth ?? "password",
+    auth: entry?.auth ?? "auto",
     keyPath: entry?.keyPath ?? "",
     octoboarddPath: entry?.octoboarddPath ?? "",
     fingerprint: entry?.fingerprint ?? null,
@@ -56,14 +55,14 @@ function fieldsOf(entry: RemoteDaemonEntry | undefined): Fields {
 }
 
 /** What each field comes to once saved, so that two inputs that save the same are the same: text trimmed, a blank name
- * the host, a bracketed IPv6 address without its brackets, the port a number, the key file only where it is the way to sign in, a blank path of `octoboardd` none. */
+ * the host, a bracketed IPv6 address without its brackets, the port a number or none where blank, the key file only where it is the way to sign in, a blank path of the key file or of `octoboardd` none. */
 const SAVED_AS: { [K in keyof Fields]: (fields: Fields) => unknown } = {
   name: (fields) => fields.name.trim() || savedHost(fields.host),
   host: (fields) => savedHost(fields.host),
-  port: (fields) => parsePort(fields.port) ?? fields.port,
+  port: (fields) => (fields.port.trim() ? parsePort(fields.port) ?? fields.port : null),
   user: (fields) => fields.user.trim(),
   auth: (fields) => fields.auth,
-  keyPath: (fields) => (fields.auth === "key" ? fields.keyPath.trim() : null),
+  keyPath: (fields) => (fields.auth === "key" ? fields.keyPath.trim() || null : null),
   octoboarddPath: (fields) => fields.octoboarddPath.trim() || null,
   fingerprint: (fields) => fields.fingerprint,
 };
@@ -83,15 +82,21 @@ function differs(key: keyof Fields, left: Fields, right: Fields): boolean {
  * (`useUnsavedChanges`), so leaving the page by any other way asks first. A field says what is
  * wrong with it once it was edited and left, never merely because another control changed; a Save pressed with
  * something invalid saves nothing, says it of every invalid field and moves focus to the first. A blank name is saved
- * as the host. Connection details `octoboardd connection` printed on the server, pasted into the first field, fill the
- * host, port, user, the path of `octoboardd`, the name where they carry one, and the host key to pin. The pinned host
+ * as the host. A small button at the trailing end of the first card's heading opens a dialog that takes the connection details `octoboardd
+ * connection` printed on the server and fills the host, port, user, the path of `octoboardd`, the name where they carry
+ * one, and the host key to pin; the details are not a field of the form, so only what they fill makes it dirty. A new entry signs in
+ * automatically, as the `ssh` command does and asking nothing; the user and the port, like the key file's path, may be
+ * left blank, the shell then taking them from the user's SSH config (the host may be an alias there), or the defaults:
+ * this computer's user name, port 22 and `~/.ssh/id_ed25519`. The pinned host
  * key is shown and can be cleared, so that a server whose key has really changed can be confirmed again on the next
- * connection. An entry the shell has switched to this device's own key says so in place of the choice between a
- * password and a key file, which comes back once the key is turned off (`RemoteDeviceKeyCard`): the shell installs the
- * key at a sign-in with one of the others, once the owner agrees, and takes it back where it is turned off. It takes
+ * connection. An entry the shell has switched to this device's own key says so in place of the choice between an
+ * automatic sign-in and the other choices, which comes back once the key is turned off (`RemoteDeviceKeyCard`): the shell installs the
+ * key at a sign-in with a password or a pasted private key, once the owner agrees, and takes it back where it is turned off. It takes
  * it back too when such an entry is saved for another host, port or user, where the key was never added: while the
  * draft holds such a change, a warning under the sign-in line says the save removes the key from where it is, and the
- * three fields are described by it. `onSave` sends the entry; a rejection is shown and the draft kept. A
+ * three fields are described by it. Where the shell offers the system's open dialog, the key file's field has a Browse
+ * button beside it that puts the chosen file's path in the field, the dialog opening where the field points, or at
+ * `~/.ssh` while it is blank. `onSave` sends the entry; a rejection is shown and the draft kept. A
  * caller that shows another entry gives the form another `key`, which drops the draft.
  */
 export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }: {
@@ -99,7 +104,7 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
   onSave: (entry: RemoteDaemonEntryInput) => Promise<void>;
   /** Given for a new entry, whose form has no saved state to revert to. */
   onCancel?: () => void;
-  /** Puts focus in the form's first field, for a new entry's. */
+  /** Puts focus in the form's first field (the name), for a new entry's. */
   autoFocus?: boolean;
 }): React.ReactElement {
   const t = useT();
@@ -108,13 +113,16 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
   const repointWarningId = useId();
   const saved = fieldsOf(entry);
   const [draft, setDraft] = useState<Partial<Fields>>({});
-  const [details, setDetails] = useState("");
+  const [fillingIn, setFillingIn] = useState(false);
   // The fields that were edited and then left, which say what is wrong with them; and a Save pressed on a form that was
   // not valid, which says it of every field. Nothing says it of a field merely because another control changed.
   const marks = useValidationMarks();
   const formRef = useRef<HTMLFormElement>(null);
   useFocusFirstInvalid(formRef, marks.attempts);
   const { busy, run } = useDialogAction(undefined, t("remoteDaemons.form.saveFailedTitle"));
+  const platform = useOptionalPlatform();
+  const filePicker = platform?.filePicker;
+  const [choosingKey, setChoosingKey] = useState(false);
   const fields: Fields = { ...saved, ...draft };
   const change = (patch: Partial<Fields>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -138,7 +146,7 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
   // The key was added for the saved destination alone: saving another one takes it back from there first.
   const repointed = entry?.auth === "device" && (["host", "port", "user"] as const).some((key) => differs(key, fields, saved)) ? entry : undefined;
   const repointDescribedBy = repointed ? repointWarningId : undefined;
-  const portNumber = parsePort(fields.port);
+  const portNumber = fields.port.trim() ? parsePort(fields.port) : null;
   const portReference = <InlineReference>{t("remoteDaemons.form.port")}</InlineReference>;
   const hostError = !fields.host.trim()
     ? t("remoteDaemons.form.host.required")
@@ -146,21 +154,21 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
       ? <Message id="remoteDaemons.form.host.withPort" params={{ port: portReference }} />
       : undefined;
   const portError = portNumber === undefined ? t("remoteDaemons.form.port.invalid") : undefined;
-  const userError = fields.user.trim() ? undefined : t("remoteDaemons.form.user.required");
-  const keyPathError = fields.auth === "key" && !fields.keyPath.trim() ? t("remoteDaemons.form.keyPath.required") : undefined;
-  const detailsInvalid = !!details.trim() && !parseConnectionDetails(details);
-  const detailsError = detailsInvalid ? t("remoteDaemons.form.details.invalid", { command: CONNECTION_COMMAND }) : undefined;
-  const valid = !detailsError && !hostError && !portError && !userError && !keyPathError;
-  const hostDescription = (
-    <Message id="remoteDaemons.form.host.description" params={{ port: portReference, guide: <ExternalLink href={fromAnotherNetworkUrl}>{t("docs.fromAnotherNetwork")}</ExternalLink> }} />
-  );
+  const valid = !hostError && !portError;
   const example = (value: string) => t("common.example", { example: value });
+  const sshConfig = <InlineReference monospace>{SSH_CONFIG}</InlineReference>;
+  const hostDescription = <Message id="remoteDaemons.form.host.description" params={{ config: sshConfig }} />;
+  // What the short hint under Host leaves out: reaching the host, and what a blank user or port stands for.
+  const hostHelp = (
+    <HelpTip label={t("remoteDaemons.form.host.helpLabel")}>
+      <div className="flex max-w-80 flex-col gap-2">
+        <p><Message id="remoteDaemons.form.host.help.reach" params={{ port: portReference, guide: <ExternalLink href={fromAnotherNetworkUrl}>{t("docs.fromAnotherNetwork")}</ExternalLink> }} /></p>
+        <p><Message id="remoteDaemons.form.host.help.blank" params={{ user: <InlineReference>{t("remoteDaemons.form.user")}</InlineReference>, port: portReference, config: sshConfig }} /></p>
+      </div>
+    </HelpTip>
+  );
 
-  const changeDetails = (text: string) => {
-    setDetails(text);
-    marks.edit(["details"]);
-    const parsed = parseConnectionDetails(text);
-    if (!parsed) return;
+  const fillIn = (parsed: ConnectionDetails) => {
     change({
       host: parsed.host,
       port: String(parsed.port),
@@ -173,18 +181,25 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
   };
 
   // What was edited and left, or attempted, belongs to the draft: it goes with it, and with what a save has made of it.
-  const forgetMarks = () => {
-    setDetails("");
-    marks.forget();
-  };
   const revert = () => {
     setDraft({});
-    forgetMarks();
+    marks.forget();
   };
-  // A pasted text is as good as an edited and left field: what is not connection details says so at once.
-  const pasteDetails = (text: string) => {
-    changeDetails(text.trim());
-    marks.markLeft("details");
+
+  const chooseKeyFile = () => {
+    if (!filePicker || choosingKey) return;
+    setChoosingKey(true);
+    filePicker
+      .pick({ title: t("remoteDaemons.form.keyPath.choose"), initialPath: fields.keyPath.trim() || SSH_FOLDER })
+      .then(
+        (picked) => {
+          if (picked === undefined) return;
+          change({ keyPath: picked });
+          marks.markLeft("keyPath");
+        },
+        (error: unknown) => raiseError(error, { title: t("remoteDaemons.form.keyPath.chooseFailedTitle") }),
+      )
+      .finally(() => setChoosingKey(false));
   };
 
   const submit = () => {
@@ -201,11 +216,11 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
         port: portNumber,
         user: fields.user.trim(),
         auth: fields.auth,
-        keyPath: fields.auth === "key" ? fields.keyPath.trim() : null,
+        keyPath: fields.auth === "key" ? fields.keyPath.trim() || null : null,
         fingerprint: fields.fingerprint,
         octoboarddPath: fields.octoboarddPath.trim() || null,
       });
-      forgetMarks();
+      marks.forget();
     });
   };
 
@@ -213,106 +228,109 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
   useUnsavedChanges({ unsaved: dirty, saving: busy, discard: revert });
 
   return (
-    <form
-      ref={formRef}
-      className="flex flex-col gap-6"
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
-    >
-      <FormCard title={t("remoteDaemons.form.section.connection")}>
-        <TextInput
-          label={t("remoteDaemons.form.details")}
-          value={details}
-          onChange={changeDetails}
-          placeholder={example(EXAMPLES.details)}
-          description={<Message id="remoteDaemons.form.details.description" params={{ command: <InlineReference monospace>{CONNECTION_COMMAND}</InlineReference> }} />}
-          dir="ltr"
-          errorMessage={marks.shown("details", detailsError) && <Message id="remoteDaemons.form.details.invalid" params={{ command: <InlineReference monospace>{CONNECTION_COMMAND}</InlineReference> }} />}
-          autoFocus={autoFocus}
-          onBlur={() => marks.leave("details")}
-          trailing={<PasteButton variant="secondary" focusOnPress={false} failedText={t("remoteDaemons.form.details.pasteFailedTitle")} onPaste={pasteDetails} />}
-        />
-        <TextInput label={t("remoteDaemons.form.name")} value={fields.name} onChange={(name) => change({ name })} placeholder={t("remoteDaemons.form.name.placeholder")} />
-        {/* The address in the order it is written, user, host, port, in one row where it fits, and stacked where it does
-            not; the row mirrors in right-to-left like any row of controls, the fields' own text staying left to right. */}
-        <div className="flex flex-col gap-5 @md:flex-row">
-          <div className="min-w-0 @md:w-40 @md:shrink-0">
-            <TextInput label={t("remoteDaemons.form.user")} value={fields.user} onChange={(user) => change({ user })} placeholder={example(EXAMPLES.user)} dir="ltr" describedBy={repointDescribedBy} errorMessage={marks.shown("user", userError)} onBlur={() => marks.leave("user")} />
+    <>
+      <form
+        ref={formRef}
+        className="flex flex-col gap-6"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <FormCard
+          title={t("remoteDaemons.form.section.connection")}
+          action={(
+            <Button type="button" size="sm" variant="ghost" focusOnPress={false} onPress={() => setFillingIn(true)}>
+              {t("remoteDaemons.form.details.fill")}
+            </Button>
+          )}
+        >
+          <TextInput label={t("remoteDaemons.form.name")} value={fields.name} onChange={(name) => change({ name })} placeholder={t("remoteDaemons.form.name.placeholder")} autoFocus={autoFocus} />
+          {/* The address in the order it is written, user, host, port, in one row where it fits, and stacked where it does
+              not; the row mirrors in right-to-left like any row of controls, the fields' own text staying left to right. */}
+          <div className="flex flex-col gap-5 @md:flex-row">
+            <div className="min-w-0 @md:w-40 @md:shrink-0">
+              <TextInput label={t("remoteDaemons.form.user")} value={fields.user} onChange={(user) => change({ user })} placeholder={t("remoteDaemons.form.user.placeholder")} ltrValue describedBy={repointDescribedBy} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <TextInput label={t("remoteDaemons.form.host")} value={fields.host} onChange={(host) => change({ host })} placeholder={example(EXAMPLES.host)} labelHelp={hostHelp} description={hostDescription} ltrValue describedBy={repointDescribedBy} errorMessage={marks.shown("host", hostError)} onBlur={() => marks.leave("host")} />
+            </div>
+            <div className="@md:w-28 @md:shrink-0">
+              <TextInput label={t("remoteDaemons.form.port")} value={fields.port} onChange={(port) => change({ port })} placeholder={EXAMPLES.port} dir="ltr" describedBy={repointDescribedBy} errorMessage={marks.shown("port", portError)} onBlur={() => marks.leave("port")} />
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <TextInput label={t("remoteDaemons.form.host")} value={fields.host} onChange={(host) => change({ host })} placeholder={example(EXAMPLES.host)} description={hostDescription} dir="ltr" describedBy={repointDescribedBy} errorMessage={marks.shown("host", hostError)} onBlur={() => marks.leave("host")} />
-          </div>
-          <div className="@md:w-28 @md:shrink-0">
-            <TextInput label={t("remoteDaemons.form.port")} value={fields.port} onChange={(port) => change({ port })} placeholder={example(EXAMPLES.port)} dir="ltr" describedBy={repointDescribedBy} errorMessage={marks.shown("port", portError)} onBlur={() => marks.leave("port")} />
-          </div>
-        </div>
-      </FormCard>
-      <FormCard title={t("remoteDaemons.form.section.signIn")}>
-        {entry?.auth === "device" ? (
-          <>
-            <p className="text-sm">{t("remoteDaemons.deviceKey.signsIn")}</p>
-            {repointed && (
-              <ChoiceWarning id={repointWarningId} title={t("remoteDaemons.deviceKey.repoint.title")} remedy={t("remoteDaemons.deviceKey.repoint.remedy")}>
-                <Message id="remoteDaemons.deviceKey.repoint.body" params={{ destination: <InlineReference monospace dir="ltr" wrap>{`${repointed.user}@${repointed.host}`}</InlineReference> }} />
-              </ChoiceWarning>
-            )}
-          </>
-        ) : (
-          <RadioGroup variant="secondary" label={t("remoteDaemons.form.auth")} value={fields.auth} onChange={(value) => change({ auth: value as RemoteDaemonAuth })}>
-            <Radio value="password">{t("remoteDaemons.form.auth.password")}</Radio>
-            <Radio value="key">{t("remoteDaemons.form.auth.key")}</Radio>
-          </RadioGroup>
-        )}
-        {fields.auth === "key" && (
+        </FormCard>
+        <FormCard title={t("remoteDaemons.form.section.signIn")}>
+          {entry?.auth === "device" ? (
+            <>
+              <p className="text-sm">{t("remoteDaemons.deviceKey.signsIn")}</p>
+              {repointed && (
+                <ChoiceWarning id={repointWarningId} title={t("remoteDaemons.deviceKey.repoint.title")} remedy={t("remoteDaemons.deviceKey.repoint.remedy")}>
+                  <Message id="remoteDaemons.deviceKey.repoint.body" params={{ destination: <InlineReference monospace dir="ltr" wrap>{userAtHost(repointed)}</InlineReference> }} />
+                </ChoiceWarning>
+              )}
+            </>
+          ) : (
+            <RadioGroup variant="secondary" hideLabel label={t("remoteDaemons.form.section.signIn")} value={fields.auth} onChange={(value) => change({ auth: value as RemoteDaemonAuth })}>
+              <Radio value="auto" description={<Message id="remoteDaemons.form.auth.auto.description" params={{ ssh: <InlineReference monospace>ssh</InlineReference> }} />}>{t("remoteDaemons.form.auth.auto")}</Radio>
+              <Radio value="password" description={t("remoteDaemons.form.auth.password.description")}>{t("remoteDaemons.form.auth.password")}</Radio>
+              <Radio value="key" description={t("remoteDaemons.form.auth.key.description")}>{t("remoteDaemons.form.auth.key")}</Radio>
+              <Radio value="keyText" description={t("remoteDaemons.form.auth.keyText.description")}>{t("remoteDaemons.form.auth.keyText")}</Radio>
+            </RadioGroup>
+          )}
+          {fields.auth === "key" && (
+            <TextInput
+              label={t("remoteDaemons.form.keyPath")}
+              value={fields.keyPath}
+              onChange={(keyPath) => change({ keyPath })}
+              placeholder={EXAMPLES.keyPath}
+              dir="ltr"
+              trailing={filePicker && (
+                <Button type="button" variant="secondary" focusOnPress={false} pending={choosingKey} onPress={chooseKeyFile}>
+                  {t("common.browse")}
+                </Button>
+              )}
+            />
+          )}
+        </FormCard>
+        <FormCard title={t("remoteDaemons.form.section.advanced")}>
           <TextInput
-            label={t("remoteDaemons.form.keyPath")}
-            value={fields.keyPath}
-            onChange={(keyPath) => change({ keyPath })}
-            placeholder={example(EXAMPLES.keyPath)}
-            description={<Message id="remoteDaemons.form.keyPath.description" params={{ tilde: <InlineReference monospace>~</InlineReference> }} />}
-            dir="ltr"
-            errorMessage={marks.shown("keyPath", keyPathError)} onBlur={() => marks.leave("keyPath")}
+            label={t("remoteDaemons.form.octoboardd")}
+            value={fields.octoboarddPath}
+            onChange={(octoboarddPath) => change({ octoboarddPath })}
+            placeholder={t("remoteDaemons.form.octoboardd.placeholder")}
+            description={<Message id="remoteDaemons.form.octoboardd.description" params={{ octoboardd: <InlineReference monospace>octoboardd</InlineReference> }} />}
+            ltrValue
           />
-        )}
-      </FormCard>
-      <FormCard title={t("remoteDaemons.form.section.advanced")}>
-        <TextInput
-          label={t("remoteDaemons.form.octoboardd")}
-          value={fields.octoboarddPath}
-          onChange={(octoboarddPath) => change({ octoboarddPath })}
-          placeholder={t("remoteDaemons.form.octoboardd.placeholder")}
-          description={<Message id="remoteDaemons.form.octoboardd.description" params={{ octoboardd: <InlineReference monospace>octoboardd</InlineReference> }} />}
-          dir="ltr"
-        />
-        {(entry || fields.fingerprint !== null) && (
-          <div role="group" aria-labelledby={fingerprintLabelId} className="flex flex-col gap-2 text-sm">
-            <span id={fingerprintLabelId} className="font-medium">{t("remoteDaemons.form.fingerprint")}</span>
-            {fields.fingerprint === null ? (
-              <p className="text-app-muted">{t("remoteDaemons.form.fingerprint.none")}</p>
-            ) : (
-              <>
-                <div className="flex items-center justify-between gap-3">
-                  <span dir="ltr" className="min-w-0 align-match-parent font-mono [overflow-wrap:anywhere]">{fields.fingerprint}</span>
-                  <Button type="button" size="sm" variant="secondary" onPress={() => change({ fingerprint: null })}>{t("common.clear")}</Button>
-                </div>
-                <p className="text-app-muted">{t("remoteDaemons.form.fingerprint.description")}</p>
-              </>
-            )}
-          </div>
-        )}
-      </FormCard>
-      <div className="flex items-center gap-2">
-        <Button type="submit" size="sm" variant="primary" focusOnPress={false} pending={busy} disabled={!dirty}>
-          {t("common.save")}
-        </Button>
-        {onCancel ? (
-          <Button type="button" size="sm" variant="secondary" focusOnPress={false} disabled={busy} onPress={onCancel}>{t("common.cancel")}</Button>
-        ) : (
-          <Button type="button" size="sm" variant="secondary" focusOnPress={false} disabled={!dirty || busy} onPress={revert}>{t("remoteDaemons.form.revert")}</Button>
-        )}
-      </div>
-    </form>
+          {(entry || fields.fingerprint !== null) && (
+            <div role="group" aria-labelledby={fingerprintLabelId} className="flex flex-col gap-2 text-sm">
+              <span id={fingerprintLabelId} className="font-medium">{t("remoteDaemons.form.fingerprint")}</span>
+              {fields.fingerprint === null ? (
+                <p className="text-app-muted">{t("remoteDaemons.form.fingerprint.none")}</p>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <span dir="ltr" className="min-w-0 align-match-parent font-mono [overflow-wrap:anywhere]">{fields.fingerprint}</span>
+                    <Button type="button" size="sm" variant="secondary" onPress={() => change({ fingerprint: null })}>{t("common.clear")}</Button>
+                  </div>
+                  <p className="text-app-muted">{t("remoteDaemons.form.fingerprint.description")}</p>
+                </>
+              )}
+            </div>
+          )}
+        </FormCard>
+        <div className="flex items-center gap-2">
+          <Button type="submit" size="sm" variant="primary" focusOnPress={false} pending={busy} disabled={!dirty}>
+            {t("common.save")}
+          </Button>
+          {onCancel ? (
+            <Button type="button" size="sm" variant="secondary" focusOnPress={false} disabled={busy} onPress={onCancel}>{t("common.cancel")}</Button>
+          ) : (
+            <Button type="button" size="sm" variant="secondary" focusOnPress={false} disabled={!dirty || busy} onPress={revert}>{t("remoteDaemons.form.revert")}</Button>
+          )}
+        </div>
+      </form>
+      {fillingIn && <ConnectionDetailsDialog onFill={fillIn} onClose={() => setFillingIn(false)} />}
+    </>
   );
 }

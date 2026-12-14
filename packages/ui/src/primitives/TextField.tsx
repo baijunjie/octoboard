@@ -79,7 +79,7 @@ export function TextField({ value, onChange, onBlur, label, describedBy, disable
  * The structure follows whether an adornment is given at all (`null` for "nothing at the moment"), so one that comes
  * and goes while the user types does not remount the input and drop its focus. */
 export function Input({
-  ref, value, onChange, onBlur, onKeyDown, label, describedBy, invalid, required, placeholder, dir, variant, fullWidth,
+  ref, value, onChange, onBlur, onKeyDown, label, describedBy, invalid, required, placeholder, dir, ltrValue, variant, fullWidth,
   autoComplete, autoCapitalize, autoCorrect, spellCheck, start, end, onHoverChange, className, inputClassName, ...data
 }: DataAttributes & {
   ref?: React.Ref<HTMLInputElement>;
@@ -95,6 +95,10 @@ export function Input({
   required?: boolean;
   placeholder?: string;
   dir?: "auto" | "ltr";
+  /** Draws the text left to right once the input holds a value, and in the interface's direction while it is blank, so a
+   * placeholder that reads as prose (an example, "Ex. …") sits at the interface's start. Needs a `placeholder`. The
+   * style goes on the input, or on the group with an adornment, so the adornment follows the value's side. */
+  ltrValue?: boolean;
   variant?: FieldVariant;
   fullWidth?: boolean;
   autoComplete?: "off";
@@ -112,6 +116,8 @@ export function Input({
   // Inside a field the field's own `disabled` reaches the input; a busy modal disables it there too.
   const disabled = useDisabled();
   const adorned = start !== undefined || end !== undefined;
+  const ltrClass = ltrValue ? "not-placeholder-shown:[direction:ltr]" : undefined;
+  const ltrGroupClass = ltrValue ? "has-[>input:not(:placeholder-shown)]:[direction:ltr]" : undefined;
   const inputProps = {
     ...data,
     ...openingFocus(fieldAutoFocus),
@@ -134,10 +140,10 @@ export function Input({
     }),
   };
   if (!adorned) {
-    return <HeroInput ref={ref} {...inputProps} {...definedProps({ dir, variant, fullWidth, className: locked ? `${className ?? ""} ${LOCKED_FIELD_CLASS}` : className })} />;
+    return <HeroInput ref={ref} {...inputProps} {...definedProps({ dir, variant, fullWidth, className: [className, locked && LOCKED_FIELD_CLASS, ltrClass].filter(Boolean).join(" ") || undefined })} />;
   }
   return (
-    <HeroInputGroup {...definedProps({ dir, variant, fullWidth, className, onHoverChange, isDisabled: disabled })}>
+    <HeroInputGroup {...definedProps({ dir, variant, fullWidth, className: [className, ltrGroupClass].filter(Boolean).join(" ") || undefined, onHoverChange, isDisabled: disabled })}>
       {start !== undefined && <HeroInputGroup.Prefix>{start}</HeroInputGroup.Prefix>}
       <HeroInputGroup.Input ref={ref} {...inputProps} {...definedProps({ className: inputClassName })} />
       {end !== undefined && <HeroInputGroup.Suffix>{end}</HeroInputGroup.Suffix>}
@@ -152,7 +158,7 @@ export const textAreaFrameClassName = textAreaVariants({ variant: "primary", ful
 /** HeroUI's text area, the multi-line input of a `TextField`; Enter adds a line rather than submitting. `ref` holds the
  * element, for a caller that handles its keys or pastes on the element itself; `resizable` false keeps the user from
  * dragging its size. */
-export function TextArea({ ref, rows, height, placeholder, dir, required, resizable = true, code, landing, suggestions }: {
+export function TextArea({ ref, rows, height, placeholder, dir, required, resizable = true, code, noAssist, landing, suggestions, ...data }: DataAttributes & {
   ref?: React.Ref<HTMLTextAreaElement>;
   rows?: number;
   /** The area's height in px, in place of `rows`, for an area whose size the caller sets. */
@@ -163,6 +169,8 @@ export function TextArea({ ref, rows, height, placeholder, dir, required, resiza
   resizable?: boolean;
   /** Sets the text in the monospace face, for code. */
   code?: boolean;
+  /** Asks the browser for no spell check, correction, capitalisation or autofill, for text that is none of prose (a key). */
+  noAssist?: boolean;
   /** Makes the area where F6 lands in its region (`data-region-landing`), which no other control of the region then is. */
   landing?: boolean;
   /** For an area that offers suggestions for what is being typed in a list of their own while it keeps focus: the area
@@ -178,12 +186,17 @@ export function TextArea({ ref, rows, height, placeholder, dir, required, resiza
     <HeroTextArea
       ref={ref}
       {...openingFocus(useFieldAutoFocus())}
+      {...data}
       {...definedProps({
         rows,
         style: height === undefined ? undefined : { height },
         placeholder,
         dir,
         "aria-required": required || undefined,
+        spellCheck: noAssist ? false : undefined,
+        autoComplete: noAssist ? "off" : undefined,
+        autoCorrect: noAssist ? "off" : undefined,
+        autoCapitalize: noAssist ? "off" : undefined,
         "data-region-landing": landing || undefined,
         "aria-autocomplete": suggestions === undefined ? undefined : ("list" as const),
         "aria-controls": suggestions?.expanded ? suggestions.list : undefined,

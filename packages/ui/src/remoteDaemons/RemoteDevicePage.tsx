@@ -18,6 +18,7 @@ import { SettingRow } from "../settings/SettingRow";
 import { CONNECTION_STATE_WORDS, connectionState } from "./connectionState";
 import { FormCard } from "../components/card/FormCard";
 import { RemoteDaemonForm } from "./RemoteDaemonForm";
+import { userAtHost } from "./sshDestination";
 import { RemoteDeviceKeyCard } from "./RemoteDeviceKeyCard";
 import { useRemoteDevices } from "./RemoteDevices";
 
@@ -99,10 +100,14 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
                 )}
               </div>
               <p dir="ltr" className="align-match-parent font-mono text-sm text-app-muted [overflow-wrap:anywhere]">
-                {`${entry.user}@${entry.host}`}
+                {userAtHost(entry)}
                 {/* A break opportunity before the port, which itself stays whole. */}
-                <wbr />
-                <span className="whitespace-nowrap">{`:${entry.port}`}</span>
+                {entry.port !== null && (
+                  <>
+                    <wbr />
+                    <span className="whitespace-nowrap">{`:${entry.port}`}</span>
+                  </>
+                )}
               </p>
             </div>
             <Button size="sm" variant="primary" focusOnPress={false} className="shrink-0" pending={connecting === entry.id} disabled={connecting !== undefined && connecting !== entry.id} describedBy="" label={t(state ? "remoteDaemons.openLabel" : "remoteDaemons.connectLabel", { name: isolate(entry.name) })} onPress={() => connect(entry)}>
@@ -111,7 +116,8 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
             </Button>
           </header>
           <RemoteDaemonForm key={entry.id} entry={entry} onSave={save} />
-          <RemoteDeviceKeyCard entry={entry} />
+          {/* An entry that signs in automatically, or with a key file the host already accepts, is never offered this computer's key. */}
+          {entry.auth !== "auto" && entry.auth !== "key" && <RemoteDeviceKeyCard entry={entry} />}
           <FormCard>
             {/* The row's own padding is the card's. */}
             <div className="-my-4">

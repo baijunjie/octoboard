@@ -14,7 +14,7 @@ const REMOVED_KEY: RemoteDeviceKeyRemoval = { line: { result: "removed" }, priva
 const trimmed = (value: string | null): string | null => value?.trim() || null;
 
 /** Where an entry signs in to, as the shell compares one entry's destination with another's (`Entry::identity`). */
-const destinationOf = ({ user, host, port }: Pick<RemoteDaemonEntry, "user" | "host" | "port">) => `${user}@${host}:${port}`;
+const destinationOf = ({ user, host, port }: Pick<RemoteDaemonEntry, "user" | "host" | "port">) => `${user}@${host}:${port ?? ""}`;
 
 /** The shell's list of remote daemons as a scenario describes it (`RemoteDaemonsFixture`), which the rail's button and
  * the Remote devices page then drive exactly as they drive the desktop app's. Saving and removing change the list kept

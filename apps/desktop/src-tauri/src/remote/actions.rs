@@ -104,7 +104,8 @@ pub fn handle_menu_item(app: &AppHandle, id: &str) -> bool {
 
 /// The saved remote daemons as the menus list them: each entry's id and name, in the order saved.
 pub fn menu_entries(app: &AppHandle) -> Vec<(String, String)> {
-    super::remote_daemons_list(app.clone())
+    super::saved(app)
+        .map(|saved| saved.list())
         .unwrap_or_default()
         .into_iter()
         .map(|entry| (entry.id, entry.name))

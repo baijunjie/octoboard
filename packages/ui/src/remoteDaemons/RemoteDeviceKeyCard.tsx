@@ -5,6 +5,7 @@ import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
 import type { RemoteDaemonEntry } from "../platform";
 import { SettingRow, SettingSwitch } from "../settings/SettingRow";
+import { signedInUser, userAtHost } from "./sshDestination";
 import { useRemoteDevices } from "./RemoteDevices";
 
 /**
@@ -26,7 +27,7 @@ export function RemoteDeviceKeyCard({ entry }: { entry: RemoteDaemonEntry }): Re
   const label = t("remoteDaemons.form.auth.device");
   let description: React.ReactNode = t("remoteDaemons.deviceKey.off");
   if (installed) {
-    description = <Message id="remoteDaemons.deviceKey.installed" params={{ destination: <InlineReference monospace dir="ltr" wrap>{`${entry.user}@${entry.host}`}</InlineReference> }} />;
+    description = <Message id="remoteDaemons.deviceKey.installed" params={{ destination: <InlineReference monospace dir="ltr" wrap>{userAtHost({ host: entry.host, user: signedInUser(entry) })}</InlineReference> }} />;
   } else if (on) {
     description = t("remoteDaemons.deviceKey.asks");
   }

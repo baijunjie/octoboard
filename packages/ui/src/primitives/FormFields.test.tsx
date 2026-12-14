@@ -366,3 +366,12 @@ it("disables a number field's input and buttons in a busy modal", () => {
   expect(container.querySelector("input")!.disabled).toBe(true);
   expect([...container.querySelectorAll("button")].every((button) => button.disabled)).toBe(true);
 });
+
+it("styles an `ltrValue` input to run left to right once it holds a value, on the input, or on the group with an adornment", () => {
+  const { container } = mount(<><Input placeholder="Ex. me" ltrValue /><Input placeholder="Ex. me" ltrValue end={null} /><Input placeholder="Ex. me" /></>);
+  const [plain, adorned, ordinary] = Array.from(container.querySelectorAll("input"));
+  expect(plain.className).toContain("not-placeholder-shown:[direction:ltr]");
+  expect(adorned.className).not.toContain("direction:ltr");
+  expect(adorned.parentElement!.className).toContain("has-[>input:not(:placeholder-shown)]:[direction:ltr]");
+  expect(ordinary.className).not.toContain("direction:ltr");
+});

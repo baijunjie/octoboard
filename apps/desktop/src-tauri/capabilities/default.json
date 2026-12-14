@@ -19,6 +19,7 @@
     "allow-configuration-file",
     "allow-directory-picker",
     "allow-archive-picker",
+    "allow-file-picker",
     "allow-tray",
     "allow-updater",
     "allow-appearance",

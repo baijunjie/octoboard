@@ -204,6 +204,20 @@ it("returns the zip archive chosen in the system's open dialog, sending its titl
   await expect(tauriPlatform().archivePicker!.pick(options)).resolves.toBeUndefined();
 });
 
+it("returns the file chosen in the system's open dialog, sending its title and starting path", async () => {
+  invoke.mockResolvedValue("/Users/me/.ssh/id_ed25519");
+  const options = { title: "Choose a key file", initialPath: "~/.ssh" };
+  await expect(tauriPlatform().filePicker!.pick(options)).resolves.toBe("/Users/me/.ssh/id_ed25519");
+  expect(invoke).toHaveBeenCalledWith("pick_file", options);
+  invoke.mockResolvedValue(null);
+  await expect(tauriPlatform().filePicker!.pick(options)).resolves.toBeUndefined();
+});
+
+it("rejects with the shell's own words when it cannot open the file dialog", async () => {
+  invoke.mockRejectedValue(new Error("no display"));
+  await expect(tauriPlatform().filePicker!.pick({ title: "Choose a key file", initialPath: "~/.ssh" })).rejects.toThrow("no display");
+});
+
 it("changes the settings the shell keeps one at a time, and reveals the window with no argument", async () => {
   invoke.mockResolvedValue(undefined);
   const platform = tauriPlatform();
@@ -503,6 +517,7 @@ describe("the window of a daemon elsewhere", () => {
     expect(platform.exit).toBeUndefined();
     expect(platform.directoryPicker).toBeUndefined();
     expect(platform.archivePicker).toBeUndefined();
+    expect(platform.filePicker).toBeUndefined();
     expect(platform.macosPermissions).toBeUndefined();
     expect(platform.appMenu).toBeDefined();
   });
@@ -513,6 +528,7 @@ describe("the window of a daemon elsewhere", () => {
     expect(platform.exit).toBeDefined();
     expect(platform.directoryPicker).toBeDefined();
     expect(platform.archivePicker).toBeDefined();
+    expect(platform.filePicker).toBeDefined();
     expect(platform.macosPermissions).toBeDefined();
     expect(platform.statusItem?.setVisible).toBeDefined();
   });
@@ -598,6 +614,7 @@ describe("what each kind of window of the application has", () => {
     expect(flyout.exit).toBeUndefined();
     expect(flyout.directoryPicker).toBeUndefined();
     expect(flyout.archivePicker).toBeUndefined();
+    expect(flyout.filePicker).toBeUndefined();
     expect(flyout.macosPermissions).toBeUndefined();
     expect(flyout.remoteLogin).toBeUndefined();
     openAs("");

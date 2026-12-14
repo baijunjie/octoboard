@@ -645,8 +645,8 @@ none, so a later field does not break an earlier client. On standard output the 
 line, with nothing added, then an empty line and the line itself; with `--text`, the line alone. The QR code is drawn
 with block characters, two rows of modules to a character, with a quiet zone of two modules; where standard output is a
 terminal each of its lines is set to black on bright white, so it reads the same on a dark terminal. Its error output
-ends with a note that the line is pasted into the Connection details field when adding a remote daemon in the
-application, and that the QR code holds the same line. No client scans the QR code yet: it is for a mobile client.
+ends with a note that, when adding a remote daemon in the application, **Fill in from connection details…** is chosen
+and the line pasted, and that the QR code holds the same line. No client scans the QR code yet: it is for a mobile client.
 
 The desktop application's daemon gives the same line, and its QR code, to its Access section while remote access
 is served (see "Connection details" in `docs/product/remote-access-settings.md`). What the application does

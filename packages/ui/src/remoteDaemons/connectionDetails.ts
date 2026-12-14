@@ -1,4 +1,4 @@
-import { DEFAULT_SSH_PORT, parsePort } from "./port";
+import { DEFAULT_SSH_PORT, parsePort } from "./sshDestination";
 
 /** The scheme of the connection details `octoboardd connection` prints. */
 const SCHEME = "octoboard+ssh://";

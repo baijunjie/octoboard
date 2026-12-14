@@ -140,9 +140,9 @@ const buttonNamed = (root: ParentNode, name: string) =>
   Array.from(root.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent?.trim() === name);
 const press = (root: ParentNode, name: string) => act(async () => buttonNamed(root, name)!.click());
 const firstInput = (root: ParentNode) => root.querySelector<HTMLInputElement>("input")!;
-function type(input: HTMLInputElement, value: string) {
+function type(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
   return act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
@@ -153,7 +153,7 @@ it("asks for the password first, sends it with the request, and refreshes the li
   const container = await mount();
   await pressTile(container);
   expect(connect).not.toHaveBeenCalled();
-  expect(modal()!.textContent).toContain("It is not stored");
+  expect(modal()!.textContent).toContain("never saved");
   await type(firstInput(modal()!), "hunter2");
   await press(modal()!, "Connect");
   expect(connect).toHaveBeenCalledTimes(1);
@@ -168,11 +168,12 @@ it("tries a key without a secret and asks for the passphrase when the shell does
   const container = await mount();
   await pressTile(container, "Keyed");
   expect(sentRequest()).toEqual({ id: "keyed", secret: null, confirmFingerprint: null, action: null, browser: false });
-  expect(modal()!.textContent).toContain("Enter key passphrase");
+  expect(modal()!.textContent).toContain("Enter private key passphrase");
   await type(firstInput(modal()!), "open sesame");
   await press(modal()!, "Connect");
   expect(connect).toHaveBeenCalledTimes(2);
-  expect(sentRequest()).toEqual({ id: "keyed", secret: "open sesame", confirmFingerprint: null, action: null, browser: false });
+  // The passphrase is its own field of the request: `secret` is a password or a pasted key's text.
+  expect(sentRequest()).toEqual({ id: "keyed", secret: null, passphrase: "open sesame", confirmFingerprint: null, action: null, browser: false });
 });
 
 it("connects with this computer's key without asking, and asks for the password once the server refuses the key", async () => {
@@ -187,6 +188,68 @@ it("connects with this computer's key without asking, and asks for the password 
   await press(modal()!, "Connect");
   expect(connect).toHaveBeenCalledTimes(2);
   expect(sentRequest()).toEqual({ id: "device", secret: "hunter2", confirmFingerprint: null, action: null, browser: false });
+});
+
+const PASTED: RemoteDaemonEntry = { ...STAGING, id: "pasted", name: "Pasted", auth: "keyText" };
+const KEY_TEXT = "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n";
+const textarea = (root: ParentNode) => root.querySelector<HTMLTextAreaElement>("textarea")!;
+
+it("asks for a pasted key's text before connecting, then for its passphrase when the shell asks, sending both and keeping neither", async () => {
+  list.mockResolvedValue([PASTED]);
+  connect.mockResolvedValueOnce({ outcome: "secret_needed", kind: "passphrase" });
+  const container = await mount();
+  await pressTile(container, "Pasted");
+  expect(connect).not.toHaveBeenCalled();
+  expect(modal()!.textContent).toContain("Paste private key");
+  await type(textarea(modal()!), KEY_TEXT);
+  await press(modal()!, "Connect");
+  expect(sentRequest()).toEqual({ id: "pasted", secret: KEY_TEXT, confirmFingerprint: null, action: null, browser: false });
+  expect(modal()!.textContent).toContain("Enter private key passphrase");
+  await type(firstInput(modal()!), "open sesame");
+  await press(modal()!, "Connect");
+  expect(connect).toHaveBeenCalledTimes(2);
+  expect(sentRequest()).toEqual({ id: "pasted", secret: KEY_TEXT, passphrase: "open sesame", confirmFingerprint: null, action: null, browser: false });
+  expect(modal()).toBeFalsy();
+});
+
+const AUTO: RemoteDaemonEntry = { ...STAGING, id: "auto", name: "Auto", host: "myserver", user: "", port: null, auth: "auto" };
+
+it("connects an automatic entry without asking for anything, and never offers it this computer's key", async () => {
+  list.mockResolvedValue([AUTO]);
+  const container = await mount();
+  expect(container.querySelector("main input[role=\"switch\"]")).toBeNull();
+  expect(container.querySelector("header")!.textContent).toContain("myserver");
+  expect(container.querySelector("header")!.textContent).not.toContain("@");
+  expect(container.querySelector("header")!.textContent).not.toContain("myserver:");
+  await pressTile(container, "Auto");
+  expect(sentRequest()).toEqual({ id: "auto", secret: null, confirmFingerprint: null, action: null, browser: false });
+  expect(modal()).toBeFalsy();
+});
+
+it("never offers this computer's key to a key file entry, which signs in with a key the server accepts already", async () => {
+  list.mockResolvedValue([KEYED]);
+  const container = await mount();
+  expect(container.querySelector("main input[role=\"switch\"]")).toBeNull();
+  expect(container.textContent).not.toContain("This computer’s key");
+});
+
+it("asks a password entry that leaves the user blank for the password without naming a user", async () => {
+  list.mockResolvedValue([{ ...STAGING, user: "" }]);
+  const container = await mount();
+  await pressTile(container);
+  const asked = modal()!.textContent!.replace(/[\u2066-\u2069]/g, "");
+  expect(asked).toContain("Sign in to Staging.");
+  expect(asked).not.toContain(" as ");
+});
+
+it.each([[null, "myserver"], [2200, "myserver:2200"]] as const)("names the address a refused connection could not reach as the host alone where the port is left blank (%s)", async (port, address) => {
+  list.mockResolvedValue([{ ...AUTO, port }]);
+  connect.mockResolvedValueOnce({ outcome: "unreachable", detail: "connection refused" });
+  const container = await mount();
+  await pressTile(container, "Auto");
+  const message = (alert().error as ActionableError).message.replace(/[\u2066-\u2069]/g, "");
+  expect(message).toContain(address);
+  if (port === null) expect(message).not.toContain("myserver:");
 });
 
 /** Signs in to Staging with the password, which the shell answers by asking about this computer's key. */
@@ -278,6 +341,23 @@ it("says where this computer's key is installed, with its switch on, and how a d
   expect(page()).toContain("Not added yet. The next connection asks before adding it to the server.");
   expect(keyDescription(container)).toBe("Not added yet. The next connection asks before adding it to the server.");
   expect([...container.querySelectorAll<HTMLInputElement>("main input[type=radio]")].find((radio) => radio.checked)!.labels![0].textContent).toBe("Password");
+});
+
+it("names the user the SSH config gives where the entry leaves it blank, as the clean-up does", async () => {
+  list.mockResolvedValue([{ ...INSTALLED, user: "", signsInAs: "deploy" }]);
+  const container = await mount();
+  expect(container.querySelector("main")!.textContent!.replace(/[\u2068\u2069]/g, "")).toContain("Added for deploy@staging.example.com.");
+});
+
+it("asks for the password as the user the SSH config gives, and offers the key for that user, where the entry leaves the user blank", async () => {
+  list.mockResolvedValue([{ ...STAGING, user: "", signsInAs: "deploy" }]);
+  const container = await mount();
+  connect.mockResolvedValueOnce({ outcome: "device_key_offered", mark: "Octoboard on Desk", file: "~/.ssh/authorized_keys" });
+  await pressTile(container);
+  expect(modal()!.textContent!.replace(/[\u2066-\u2069]/g, "")).toContain("Sign in to Staging as deploy.");
+  await type(firstInput(modal()!), "hunter2");
+  await press(modal()!, "Connect");
+  expect(modal()!.textContent!.replace(/[\u2066-\u2069]/g, "")).toContain("for deploy@staging.example.com");
 });
 
 it("counts a key an earlier version installed as installed, though nothing says where its line is", async () => {
@@ -481,7 +561,7 @@ it("says the application has to be running where the daemon is the desktop appli
   await pressTile(container);
   await type(firstInput(modal()!), "pw");
   await press(modal()!, "Connect");
-  expect(modal()!.textContent).toContain("is not running on");
+  expect(modal()!.textContent).toContain("runs only while the app does");
   expect(modal()!.textContent).toContain("Open the app on that computer");
   expect(buttonNamed(modal()!, "Start daemon")).toBeUndefined();
   connect.mockResolvedValueOnce({ outcome: "opened" });
@@ -598,7 +678,7 @@ it.each([
   [{ outcome: "unreachable", detail: "connection refused" }, "Could not reach the server"],
   [{ outcome: "host_not_found", detail: "failed to lookup address information" }, "Could not find the host"],
   [{ outcome: "auth_failed", detail: "denied" }, "Could not sign in"],
-  [{ outcome: "key_unreadable", detail: "bad key" }, "Could not read the key file"],
+  [{ outcome: "key_unreadable", detail: "bad key" }, "Could not read the private key"],
   [{ outcome: "no_owner_endpoint", detail: "no socket" }, "The daemon cannot be connected to"],
   [{ outcome: "endpoint_unreachable", detail: "timed out" }, "Could not reach the daemon"],
   [{ outcome: "action_failed", action: "start", detail: "exit 1" }, "Could not start the daemon"],
@@ -622,6 +702,73 @@ it("names the host a name lookup could not find, and says a .local name works on
   expect(message).toContain("staging.example.com");
   expect(message).toContain(".local");
   expect(message).not.toContain("SSH server");
+});
+
+it.each([
+  [STAGING, "Check the user and the password."],
+  [KEYED, "Check the user and the private key file."],
+  [PASTED, "Check the user and the pasted private key."],
+  [{ ...STAGING, id: "auto", name: "Auto", auth: "auto" as const }, "that the server accepts one of your SSH keys"],
+])("tells what to check by the way the entry signs in when the server refuses it", async (entry, advice) => {
+  list.mockResolvedValue([entry]);
+  connect.mockResolvedValueOnce({ outcome: "auth_failed", detail: "denied" });
+  const container = await mount();
+  await pressTile(container, entry.name);
+  if (entry.auth === "password") {
+    await type(firstInput(modal()!), "pw");
+    await press(modal()!, "Connect");
+  } else if (entry.auth === "keyText") {
+    await type(textarea(modal()!), KEY_TEXT);
+    await press(modal()!, "Connect");
+  }
+  expect((alert().error as ActionableError).message).toContain(advice);
+});
+
+it.each([
+  [KEYED, "The file is missing or cannot be opened, the key cannot be decoded, or the passphrase is wrong."],
+  [PASTED, "The pasted key cannot be decoded, or the passphrase is wrong."],
+])("tells why the private key could not be read by the way the entry holds it", async (entry, body) => {
+  list.mockResolvedValue([entry]);
+  connect.mockResolvedValueOnce({ outcome: "key_unreadable", detail: "bad key" });
+  const container = await mount();
+  await pressTile(container, entry.name);
+  if (entry.auth === "keyText") {
+    await type(textarea(modal()!), KEY_TEXT);
+    await press(modal()!, "Connect");
+  }
+  expect((alert().error as ActionableError).message).toBe(body);
+});
+
+it("names the folder of keys in the refusal of an automatic sign-in as a reference, and as text in the report", async () => {
+  list.mockResolvedValue([{ ...STAGING, id: "auto", name: "Auto", auth: "auto" }]);
+  connect.mockResolvedValueOnce({ outcome: "auth_failed", detail: "denied" });
+  const container = await mount();
+  await pressTile(container, "Auto");
+  expect((alert().error as ActionableError).message.replace(/[\u2066-\u2069]/g, "")).toContain("from the SSH agent or from ~/.ssh.");
+  expect(alert().content).toBeDefined();
+});
+
+it("says a host reached through a proxy in the SSH config is not supported, and what to do instead", async () => {
+  list.mockResolvedValue([{ ...STAGING, id: "auto", name: "Auto", auth: "auto" }]);
+  connect.mockResolvedValueOnce({ outcome: "config_unsupported", host: "box", keyword: "ProxyJump" });
+  const container = await mount();
+  await pressTile(container, "Auto");
+  expect(alert().title).toBe("Cannot connect through a proxy");
+  const message = (alert().error as ActionableError).message;
+  expect(message).toContain("box");
+  expect(message).toContain("ProxyJump");
+  expect(message.replace(/[\u2066-\u2069]/g, "")).toContain("in your ~/.ssh/config, which is not supported. Add an entry with the address box stands for");
+});
+
+it("asks for the user when neither the entry nor the SSH config gives one", async () => {
+  list.mockResolvedValue([{ ...STAGING, id: "auto", name: "Auto", auth: "auto" }]);
+  connect.mockResolvedValueOnce({ outcome: "user_unknown" });
+  const container = await mount();
+  await pressTile(container, "Auto");
+  expect(alert().title).toBe("No user to sign in as");
+  const message = (alert().error as ActionableError).message.replace(/[\u2066-\u2069]/g, "");
+  expect(message).toContain("User is blank and your ~/.ssh/config gives none");
+  expect(message).toContain("Fill in the field.");
 });
 
 it("raises a failure the app does not recognise as unexpected, with the shell's text as what failed", async () => {
@@ -652,7 +799,7 @@ it("never keeps the password beyond the connection it was typed for: a new conne
   expect(modal()).toBeUndefined();
   await pressTile(container);
   expect(connect).toHaveBeenCalledTimes(1);
-  expect(modal()!.textContent).toContain("It is not stored");
+  expect(modal()!.textContent).toContain("never saved");
   expect(firstInput(modal()!).value).toBe("");
 });
 
@@ -765,7 +912,7 @@ it("leaves the entry in place when removing it is cancelled, and raises an alert
 it("shows a question the shell handed over, and sends what the owner gives with the retry", async () => {
   await mount();
   await act(async () => handOver!([{ id: "staging", outcome: { outcome: "secret_needed", kind: "password" } }]));
-  expect(modal()!.textContent).toContain("It is not stored");
+  expect(modal()!.textContent).toContain("never saved");
   await type(firstInput(modal()!), "hunter2");
   await press(modal()!, "Connect");
   expect(sentRequest()).toEqual({ id: "staging", secret: "hunter2", confirmFingerprint: null, action: null, browser: false });
@@ -788,7 +935,7 @@ it("takes what was handed over only once the list has been read, and one questio
   ]));
   expect(modal()).toBeUndefined();
   await act(async () => answer([STAGING, KEYED]));
-  expect(modal()!.textContent).toContain("It is not stored");
+  expect(modal()!.textContent).toContain("never saved");
   await act(async () => buttonNamed(modal()!, "Cancel")!.click());
   expect(modal()!.textContent).toContain("Start");
 });
@@ -1088,7 +1235,7 @@ it("shows a blank form titled Add remote daemon, with no device selected, and Ca
   await addFromSidebar(container);
   expect(heading(container)).toBe("Add remote daemon");
   expect(field("Host").value).toBe("");
-  expect(field("SSH port").value).toBe("22");
+  expect(field("SSH port").value).toBe("");
   expect(deviceRows(container).some((row) => row.getAttribute("aria-current") === "true")).toBe(false);
   await press(container, "Cancel");
   expect(heading(container)).toBe("Staging");
@@ -1109,10 +1256,10 @@ it("saves a new device and shows it selected", async () => {
   await addFromSidebar(container);
   await type(field("Host"), "box.example.com");
   await type(field("User"), "me");
-  const created = { id: "new", name: "box.example.com", host: "box.example.com", port: 22, user: "me", auth: "password" as const, keyPath: null, fingerprint: null, octoboarddPath: null, deviceKey: { declined: false, file: null, mark: null } };
+  const created = { id: "new", name: "box.example.com", host: "box.example.com", port: null, user: "me", auth: "auto" as const, keyPath: null, fingerprint: null, octoboarddPath: null, deviceKey: { declined: false, file: null, mark: null } };
   list.mockResolvedValue([STAGING, created]);
   await press(container, "Save");
-  expect(save).toHaveBeenCalledExactlyOnceWith({ id: null, name: "box.example.com", host: "box.example.com", port: 22, user: "me", auth: "password", keyPath: null, fingerprint: null, octoboarddPath: null });
+  expect(save).toHaveBeenCalledExactlyOnceWith({ id: null, name: "box.example.com", host: "box.example.com", port: null, user: "me", auth: "auto", keyPath: null, fingerprint: null, octoboarddPath: null });
   expect(container.querySelector("form")!.parentElement!.querySelector("h1")!.textContent).toBe("box.example.com");
   expect(deviceRows(container).map((row) => row.textContent)).toEqual(["Staging", "box.example.com"]);
   expect(deviceRows(container).filter((row) => row.getAttribute("aria-current") === "true").map((row) => row.textContent)).toEqual(["box.example.com"]);

@@ -1,7 +1,8 @@
 //! The SSH connection the application makes to a remote host itself (russh): it verifies the host
 //! key against the pinned fingerprint, authenticates with a password (answering a
 //! keyboard-interactive login with it where the host asks for one, as hosts that sign in through
-//! PAM do), a key file or this device's own key (`device_key`), runs commands and opens the
+//! PAM do), a key file, this device's own key (`device_key`) or, as `ssh` does and asking nothing,
+//! the SSH agent's keys and the key files of the user's configuration (`Auto`), runs commands and opens the
 //! channels the remote window's connections (and the forwarded loopback ports') are carried on, each within a time limit, so a host
 //! that stops answering fails the connection rather than holding it forever. A failure comes back
 //! by kind, for the UI to say what went wrong and what to do about it.
@@ -18,6 +19,15 @@ use russh::{Channel, ChannelMsg, ChannelOpenFailure, Disconnect, MethodKind, Met
 
 /// How long reaching the host and agreeing on keys may take, and then signing in.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// How long one signing request to the SSH agent may take. The agent may ask the user to approve the use
+/// of a key (1Password's prompt, Touch ID), which takes far longer than the network does, so it is not under
+/// `CONNECT_TIMEOUT`.
+#[cfg(not(test))]
+const AGENT_SIGN_TIMEOUT: Duration = Duration::from_secs(120);
+/// Short in the tests.
+#[cfg(test)]
+const AGENT_SIGN_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// How long a command that reads or sets something up on the host (the shell probe, `address`,
 /// installing a key), or starting a proxy, may take before the host is taken as not answering.
@@ -41,6 +51,16 @@ const KEYBOARD_INTERACTIVE_ROUNDS: usize = 5;
 const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(15);
 const KEEPALIVE_MAX: usize = 3;
 
+/// The key a key file secret with no path uses; the Remote devices form's placeholder for a blank
+/// path is this too (`DEFAULT_KEY_FILE` of the UI, which a test there reads from here).
+pub const DEFAULT_KEY_FILE: &str = "~/.ssh/id_ed25519";
+
+/// The key files `ssh` tries when the configuration names none, in the order it tries them.
+pub const DEFAULT_KEY_FILES: [&str; 3] = ["~/.ssh/id_rsa", "~/.ssh/id_ecdsa", "~/.ssh/id_ed25519"];
+
+mod auto;
+pub use auto::{key_files, AgentSource, Auto};
+
 /// How the application proves who it is to the host.
 #[derive(Clone)]
 pub enum Secret {
@@ -51,6 +71,11 @@ pub enum Secret {
     },
     /// This device's own key, read from the credential store.
     DeviceKey(Arc<PrivateKey>),
+    /// A key the owner pasted as text, decoded at once so that the text itself is not kept: only
+    /// this connection holds the key.
+    Pasted(Arc<PrivateKey>),
+    /// The agent's keys and the key files, whichever the host accepts.
+    Auto(Auto),
 }
 
 /// What the connection is made with.
@@ -103,20 +128,26 @@ pub fn fingerprint(key: &PublicKeyOrCertificate) -> String {
     data.fingerprint(HashAlg::Sha256).to_string()
 }
 
+/// This user's home directory.
+pub fn home_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+}
+
 /// Expands a leading `~` in a key file's path to the home directory.
+#[cfg(test)]
 pub fn expand_home(path: &str) -> PathBuf {
-    let home = || {
-        std::env::var_os("HOME")
-            .or_else(|| std::env::var_os("USERPROFILE"))
-            .map(PathBuf::from)
-    };
-    if path == "~" {
-        if let Some(home) = home() {
-            return home;
+    expand_home_in(home_dir().as_deref(), path)
+}
+
+/// [`expand_home`] with the home directory given; a path stays as it is where there is none.
+pub fn expand_home_in(home: Option<&Path>, path: &str) -> PathBuf {
+    if let Some(home) = home {
+        if path == "~" {
+            return home.to_owned();
         }
-    }
-    if let Some(rest) = path.strip_prefix("~/").or_else(|| path.strip_prefix("~\\")) {
-        if let Some(home) = home() {
+        if let Some(rest) = path.strip_prefix("~/").or_else(|| path.strip_prefix("~\\")) {
             return home.join(rest);
         }
     }
@@ -135,6 +166,25 @@ pub fn load_key(path: &Path, passphrase: Option<&str>) -> Result<PrivateKey, Con
         Err(err) => Err(ConnectError::KeyUnreadable(format!(
             "{}: {err}",
             path.display()
+        ))),
+    }
+}
+
+/// Decodes a private key the owner pasted, with `passphrase` when it is encrypted. Whatever the
+/// text came through (a note, a password manager) may have indented its lines or ended them
+/// differently, so each line is trimmed. No failure carries any of the text.
+pub fn decode_pasted_key(text: &str, passphrase: Option<&str>) -> Result<PrivateKey, ConnectError> {
+    let mut normalized: String = text.lines().map(str::trim).collect::<Vec<_>>().join("\n");
+    normalized.push('\n');
+    let decoded = russh::keys::decode_secret_key(&normalized, passphrase);
+    normalized.clear();
+    match decoded {
+        Ok(key) => Ok(key),
+        Err(russh::keys::Error::KeyIsEncrypted) if passphrase.is_none() => {
+            Err(ConnectError::PassphraseNeeded)
+        }
+        Err(err) => Err(ConnectError::KeyUnreadable(format!(
+            "the pasted private key could not be read: {err}"
         ))),
     }
 }
@@ -264,8 +314,8 @@ where
     // The key is read first: a passphrase it needs is asked for before anything goes out.
     let key = match &target.secret {
         Secret::Key { path, passphrase } => Some(Arc::new(load_key(path, passphrase.as_deref())?)),
-        Secret::DeviceKey(key) => Some(key.clone()),
-        Secret::Password(_) => None,
+        Secret::DeviceKey(key) | Secret::Pasted(key) => Some(key.clone()),
+        Secret::Password(_) | Secret::Auto(_) => None,
     };
     let config = Arc::new(client::Config {
         keepalive_interval: Some(KEEPALIVE_INTERVAL),
@@ -336,28 +386,16 @@ where
         .unwrap_or_else(|e| e.into_inner())
         .clone()
         .unwrap_or_default();
-    let signed_in = tokio::time::timeout(CONNECT_TIMEOUT, authenticate(&mut handle, target, key))
-        .await
-        .map_err(|_| {
-            ConnectError::Unreachable(format!(
-                "{}:{} did not finish signing in within {} seconds",
-                target.host,
-                target.port,
-                CONNECT_TIMEOUT.as_secs()
-            ))
-        })?
-        .map_err(|err| ConnectError::Unreachable(err.to_string()))?;
-    if !signed_in {
+    let signed_in = match &target.secret {
+        // Bounded step by step, the agent's signing by its own limit.
+        Secret::Auto(auto) => auto::authenticate_auto(&mut handle, target, auto, limit).await?,
+        _ => bounded(target, limit, authenticate(&mut handle, target, key))
+            .await?
+            .map_err(|err| ConnectError::Unreachable(err.to_string()))?,
+    };
+    if let SignIn::Refused(detail) = signed_in {
         let _ = handle.disconnect(Disconnect::ByApplication, "", "").await;
-        let what = match target.secret {
-            Secret::Password(_) => "password",
-            Secret::Key { .. } => "key",
-            Secret::DeviceKey(_) => "device key",
-        };
-        return Err(ConnectError::AuthFailed(format!(
-            "{}@{} refused the {what}",
-            target.user, target.host
-        )));
+        return Err(ConnectError::AuthFailed(detail));
     }
     Ok(Session {
         handle,
@@ -367,33 +405,79 @@ where
     })
 }
 
-/// Signs in to `target` over `handle`, with `key` for a key secret; whether the host accepted it.
+/// `step`, or the connection not finishing signing in once `limit` has passed.
+async fn bounded<T, E>(
+    target: &Target,
+    limit: Duration,
+    step: impl Future<Output = Result<T, E>>,
+) -> Result<Result<T, E>, ConnectError> {
+    tokio::time::timeout(limit, step)
+        .await
+        .map_err(|_| did_not_finish(target, limit))
+}
+
+/// The connection to `target` not finishing signing in within `limit`.
+fn did_not_finish(target: &Target, limit: Duration) -> ConnectError {
+    ConnectError::Unreachable(format!(
+        "{}:{} did not finish signing in within {} seconds",
+        target.host,
+        target.port,
+        limit.as_secs()
+    ))
+}
+
+/// How signing in ended.
+enum SignIn {
+    Accepted,
+    /// The host accepted nothing offered; says what was offered, for the owner to read.
+    Refused(String),
+}
+
+/// Signs in to `target` over `handle`, with `key` for a key secret.
 async fn authenticate(
     handle: &mut Handle<HostCheck>,
     target: &Target,
     key: Option<Arc<PrivateKey>>,
-) -> Result<bool, russh::Error> {
+) -> Result<SignIn, russh::Error> {
+    let refused = |what: &str| {
+        SignIn::Refused(format!(
+            "{}@{} refused the {what}",
+            target.user, target.host
+        ))
+    };
     match (&target.secret, key) {
+        (Secret::Auto(_), _) => {
+            unreachable!("an automatic sign-in is made by `auto::authenticate_auto`")
+        }
         (Secret::Password(password), _) => {
             let result = handle.authenticate_password(&target.user, password).await?;
             match result {
-                AuthResult::Success => Ok(true),
+                AuthResult::Success => Ok(SignIn::Accepted),
                 AuthResult::Failure {
                     remaining_methods, ..
-                } if asks_through_keyboard_interactive(&remaining_methods) => {
-                    keyboard_interactive(handle, &target.user, password).await
-                }
-                AuthResult::Failure { .. } => Ok(false),
+                } if asks_through_keyboard_interactive(&remaining_methods) => Ok(
+                    if keyboard_interactive(handle, &target.user, password).await? {
+                        SignIn::Accepted
+                    } else {
+                        refused("password")
+                    },
+                ),
+                AuthResult::Failure { .. } => Ok(refused("password")),
             }
         }
-        (Secret::Key { .. } | Secret::DeviceKey(_), Some(key)) => {
+        (Secret::Key { .. } | Secret::DeviceKey(_) | Secret::Pasted(_), Some(key)) => {
             let hash = handle.best_supported_rsa_hash().await?.flatten();
-            Ok(handle
+            let accepted = handle
                 .authenticate_publickey(&target.user, PrivateKeyWithHashAlg::new(key, hash))
                 .await?
-                .success())
+                .success();
+            Ok(match (accepted, &target.secret) {
+                (true, _) => SignIn::Accepted,
+                (false, Secret::DeviceKey(_)) => refused("device key"),
+                (false, _) => refused("key"),
+            })
         }
-        (Secret::Key { .. } | Secret::DeviceKey(_), None) => {
+        (Secret::Key { .. } | Secret::DeviceKey(_) | Secret::Pasted(_), None) => {
             unreachable!("a key secret always has its key loaded")
         }
     }
@@ -591,6 +675,8 @@ impl Session {
     }
 }
 
+#[cfg(all(test, unix))]
+mod test_agent;
 #[cfg(test)]
 pub mod test_server;
 
@@ -601,7 +687,7 @@ mod tests {
     use crate::config_dir::test_support::Scratch;
     use crate::test_support::ClosedPort;
 
-    fn target(server: &TestServer, secret: Secret, pinned: Option<String>) -> Target {
+    pub(super) fn target(server: &TestServer, secret: Secret, pinned: Option<String>) -> Target {
         Target {
             host: "127.0.0.1".into(),
             port: server.port,
@@ -665,6 +751,24 @@ mod tests {
         ))
         .await;
         assert!(matches!(refused.err(), Some(ConnectError::AuthFailed(_))));
+    }
+
+    #[tokio::test]
+    async fn a_pasted_key_authenticates_and_a_text_that_is_no_key_is_refused_unrepeated() {
+        let server = TestServer::start(Behaviour::default()).await;
+        let pinned = Some(server.fingerprint.clone());
+        let key = decode_pasted_key(&test_server::user_key_openssh(), None).unwrap();
+        connect(&target(&server, Secret::Pasted(Arc::new(key)), pinned))
+            .await
+            .unwrap();
+        assert_eq!(
+            decode_pasted_key(ENCRYPTED_USER_KEY, None).err(),
+            Some(ConnectError::PassphraseNeeded)
+        );
+        match decode_pasted_key("hunter2 is no key", None) {
+            Err(ConnectError::KeyUnreadable(detail)) => assert!(!detail.contains("hunter2")),
+            other => panic!("expected KeyUnreadable, got {other:?}"),
+        }
     }
 
     #[tokio::test]

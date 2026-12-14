@@ -119,7 +119,7 @@ export function OtherComputersGroup({ remoteAccess, loginOn, announce }: { remot
           description={
             <Message
               id="settings.remoteAccess.connection.description"
-              params={{ addRemoteDaemon: <InlineReference>{t("remoteDaemons.add")}</InlineReference>, connectionDetails: <InlineReference>{t("remoteDaemons.form.details")}</InlineReference> }}
+              params={{ addRemoteDaemon: <InlineReference>{t("remoteDaemons.add")}</InlineReference>, fillIn: <InlineReference>{t("remoteDaemons.form.details.fill")}</InlineReference> }}
             />
           }
           below={

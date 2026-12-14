@@ -72,6 +72,9 @@ export interface PlatformAdapter {
   /** Choosing a zip archive on the machine running the shell, through the system's own open dialog; present only in
    * the local daemon's window, whose daemon reads the same files. */
   readonly archivePicker?: ArchivePickerCapability;
+  /** Choosing any file on the machine running the shell, through the system's own open dialog; present only in the
+   * local daemon's window, as `archivePicker` is. */
+  readonly filePicker?: FilePickerCapability;
   /** Opening an address in the user's own browser (or mail client), for a link the UI shows but
    * must not navigate its own window to. */
   readonly links?: LinkCapability;
@@ -671,6 +674,13 @@ export interface ArchivePickerCapability {
   pick(options: { title: string; filterName: string; initialPath: string }): Promise<string | undefined>;
 }
 
+export interface FilePickerCapability {
+  /** Opens at `initialPath` (a directory, or a file whose directory it opens at, absolute, `~` or beneath it), or its
+   * nearest existing ancestor, listing every file. Resolves with the chosen absolute path, or `undefined` when
+   * dismissed; rejects when the shell cannot open the dialog. */
+  pick(options: { title: string; initialPath: string }): Promise<string | undefined>;
+}
+
 export interface LinkCapability {
   /** Opens `url`, an `http:`, `https:` or `mailto:` address, outside the app. Only the desktop
    * platform reports a refusal, by rejecting: a browser cannot tell a blocked popup from an opened
@@ -758,11 +768,12 @@ export interface RemoteLoginCapability {
   openSystemSettings(): Promise<void>;
 }
 
-/** How the shell signs in to the server: the user's password, a key file on this computer, or this device's own key,
- * which the shell installs on the server after a sign-in with one of the others, once the owner has agreed to it
- * (`device_key_offered`), and keeps in the system's credential store. An entry is switched to "device" by the shell
- * alone, and one that is has its key installed. */
-export type RemoteDaemonAuth = "password" | "key" | "device";
+/** How the shell signs in to the server: automatically, as the `ssh` command does and asking nothing (the keys of the
+ * SSH agent, then the key files of the user's SSH config and the default ones); the user's password; a private key file on
+ * this computer; a private key the owner pastes at each connection ("keyText"); or this device's own key, which the shell installs on the server after a sign-in with the password or
+ * a pasted private key, once the owner has agreed to it (`device_key_offered`), and keeps in the system's credential store. An
+ * entry is switched to "device" by the shell alone, and one that is has its key installed. */
+export type RemoteDaemonAuth = "auto" | "password" | "key" | "keyText" | "device";
 
 /** What an entry keeps about this device's own key. */
 export interface RemoteDaemonDeviceKey {
@@ -783,18 +794,23 @@ export interface RemoteDaemonEntry {
   id: string;
   /** What the window of the connection is called. */
   name: string;
+  /** The host name or address, or an alias of the user's SSH config, which the shell resolves. */
   host: string;
-  /** The SSH port. */
-  port: number;
+  /** The SSH port; null leaves it to the user's SSH config, then 22. */
+  port: number | null;
+  /** The user to sign in as; blank leaves it to the user's SSH config, then this computer's user name. */
   user: string;
   auth: RemoteDaemonAuth;
-  /** The private key file on this computer, for `auth` "key". */
+  /** The private key file on this computer, for `auth` "key"; null is `~/.ssh/id_ed25519`. */
   keyPath: string | null;
   /** The pinned host key fingerprint (`SHA256:…`, as OpenSSH writes it); null until a first connection confirms one. */
   fingerprint: string | null;
   /** Where `octoboardd` is on the remote computer, when it is not found by itself. */
   octoboarddPath: string | null;
   deviceKey: RemoteDaemonDeviceKey;
+  /** The user the entry signs in as where `user` is blank: the one its SSH config gives, else this computer's user name
+   * (blank where none is known). Set on the list the shell gives, not on an entry it returns from a save. */
+  signsInAs?: string;
 }
 
 /** An entry to save: `id` is null for a new one. What it keeps about this device's key is not the form's to send. */
@@ -840,8 +856,10 @@ export interface RemoteDaemonSaved {
 export interface RemoteDaemonConnectRequest {
   id: string;
   /** The password (`auth` "password", or "device" to sign in again and reinstall the device key) or the key's
-   * passphrase (`auth` "key"); the shell never stores it. */
+   * passphrase (`auth` "key") or the text of the private key (`auth` "keyText"); the shell never stores it. */
   secret: string | null;
+  /** The passphrase of a pasted key that has one (`auth` "keyText", whose `secret` is the key's text). */
+  passphrase?: string;
   /** The fingerprint the owner has just confirmed for a host with none pinned. */
   confirmFingerprint: string | null;
   /** What to do on the server before connecting: start its daemon. Nothing here updates it, which is done on the
@@ -863,17 +881,22 @@ export type RemoteDaemonConnectOutcome =
    * address carries the owner's key, so it never reaches the page); a shell that cannot open it answers `failed`.
    * Pressing the entry again opens it again. */
   | { outcome: "opened_in_browser" }
-  | { outcome: "secret_needed"; kind: "password" | "passphrase" }
+  | { outcome: "secret_needed"; kind: "password" | "passphrase" | "keyText" }
   | { outcome: "host_key_unknown"; fingerprint: string }
   | { outcome: "host_key_mismatch"; expected: string; actual: string }
   | { outcome: "unreachable"; detail: string }
   /** The host name could not be looked up, so nothing was asked of any server; `detail` is the resolver's message. */
   | { outcome: "host_not_found"; detail: string }
+  /** The user's SSH config reaches the host through `keyword` ("ProxyJump" or "ProxyCommand"), which is not supported:
+   * the host is not connected to directly. */
+  | { outcome: "config_unsupported"; host: string; keyword: string }
+  /** No user is given by the entry or the SSH config, and this computer's user name is not known. */
+  | { outcome: "user_unknown" }
   | { outcome: "auth_failed"; detail: string }
   /** The server no longer accepts this device's key; the owner signs in with the password, and is then asked about the
    * key as at a first connection. */
   | { outcome: "device_key_refused" }
-  /** The owner signed in with a password or a key file, and is asked before this device's key is installed: a line
+  /** The owner signed in with a password or a pasted private key, and is asked before this device's key is installed: a line
    * marked `mark` would be added to `file` for the user on the server. Nothing was written there and the connection was
    * ended; it is made again with the answer (`deviceKey`). */
   | { outcome: "device_key_offered"; mark: string; file: string }

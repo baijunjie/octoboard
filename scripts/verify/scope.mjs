@@ -110,11 +110,11 @@ export const DAEMON_READS_MARKDOWN = [
 export const DAEMON_READS_UI = ["packages/ui/src/i18n/languages.ts", "packages/ui/src/i18n/platformTerms.ts", "packages/ui/src/styles/surfaces.css"];
 // A UI test (`bundleLocalizations.test.ts`) compares the bundle's languages with the shell's Info.plist template, and
 // another (`commandLineTool.test.ts`) holds the directories the command-line tool's row names to the ones the shell
-// links in.
+// links in. A third (`sshDestination.test.ts`) holds the remote form's default SSH port and key file to the shell's.
 // A desktop script test (`installer-hooks.test.mjs`) reads the UI's language list and the names of its message
 // catalogs, to hold the Windows installer's languages to the UI's.
 export const DESKTOP_READS_UI = ["packages/ui/src/i18n/languages.ts", "packages/ui/src/i18n/messages/"];
-export const UI_READS_NATIVE = ["apps/desktop/src-tauri/Info.template.plist", "apps/desktop/src-tauri/src/command_line/macos.rs"];
+export const UI_READS_NATIVE = ["apps/desktop/src-tauri/Info.template.plist", "apps/desktop/src-tauri/src/command_line/macos.rs", "apps/desktop/src-tauri/src/remote/ssh.rs", "apps/desktop/src-tauri/src/remote/ssh_config.rs"];
 // Desktop script tests read the native permission catalogs, the template and the macOS overlay's bundle resource
 // mappings (`native-localizations.test.mjs`), and the Windows installer hooks with the base and Windows configurations
 // whose shipped files the hooks list (`installer-hooks.test.mjs`), which also holds the registry key and the argument

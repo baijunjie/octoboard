@@ -59,6 +59,10 @@ export const homeLab = entryOf("home-lab", "Home lab", "lab.local", "key");
 export const workstation = entryOf("workstation", "Office workstation", "ws-12.corp.example.com", "password", { deviceKey: { declined: true, file: null, mark: null } });
 /** A host name with a typo in it, which cannot be looked up. */
 const misspelled = entryOf("misspelled", "Staging", "stagging.example.com", "device");
+/** Signs in automatically to a host name of the user's SSH config, which names the user and the port itself, so both are blank here. */
+export const gateway = entryOf("gateway", "Lab gateway", "lab-gw", "auto", { user: "", port: null });
+/** Signs in with a private key pasted at each connection, so there is no key path and nothing of the key is saved. */
+export const bastion = entryOf("bastion", "Bastion", "bastion.example.com", "keyText");
 export const relay = entryOf("relay", "Edge relay in the Frankfurt data centre", "relay-fra-02.edge.example.net", "key", { user: "octoboard" });
 
 /** What the Remote devices page lists: every state a saved daemon can be in. */
@@ -125,7 +129,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "normal",
     title: "Remote devices page with saved remote daemons",
     description:
-      "The Remote devices page, a page of the main window like a console's sessions: the rail's button is drawn as the current item, a filled circle (a console button shows the current one the same way, behind its avatar), and the top bar's breadcrumb reads Remote devices, then the selected device. The sidebar lists the saved remote daemons as session-style rows: the Server glyph, the name and, where one is connected, a status glyph with a tooltip (a green chain link for Connected, a green browser window for Opened in browser, and a grey spinner for Reconnecting); the long-named relay is cut off at the row's end. The first, Staging, is selected, with its settings form in the content area: the header with its name, badge, address in monospace and Open (it is connected), the form in cards, Connection (details, name, then user, host and SSH port on one row), Sign-in (a line saying connections sign in with this computer's key, in place of the Authentication choice, since this computer's key is added to Staging's server) and Advanced (the path of octoboardd, the pinned host key with Clear), then Save and Revert, which stay disabled until something is changed, and under them the cards of This computer's key (its switch on, with the line saying it is added for the user and host) and Remove. Choose a narrow width to see the sidebar become a drawer that the top bar's toggle opens.",
+      "The Remote devices page, a page of the main window like a console's sessions: the rail's button is drawn as the current item, a filled circle (a console button shows the current one the same way, behind its avatar), and the top bar's breadcrumb reads Remote devices, then the selected device. The sidebar lists the saved remote daemons as session-style rows: the Server glyph, the name and, where one is connected, a status glyph with a tooltip (a green chain link for Connected, a green browser window for Opened in browser, and a grey spinner for Reconnecting); the long-named relay is cut off at the row's end. The first, Staging, is selected, with its settings form in the content area: the header with its name, badge, address in monospace and Open (it is connected), the form in cards, Connection (details, name, then user, host and SSH port on one row), Sign-in (a line saying connections sign in with this computer's key, in place of the sign-in choice, since this computer's key is added to Staging's server) and Advanced (the path of octoboardd, the pinned host key with Clear), then Save and Revert, which stay disabled until something is changed, and under them the cards of This computer's key (its switch on, with the line saying it is added for the user and host) and Remove. Choose a narrow width to see the sidebar become a drawer that the top bar's toggle opens.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: SAVED, status: [...CONNECTED] },
@@ -163,11 +167,40 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "normal",
     title: "Remote device with this computer's key turned off",
     description:
-      "Office workstation, which has said no to this computer's key, selected: its Sign-in card still offers the Authentication choice (Password and Key file), and the This computer's key card under the form has its switch off, with the line saying what turning it on does. Staging, which has the key added, and Build server, which has not been asked yet, are in the list: selecting them shows the switch on, with the line saying it is added for the user and host (and the Sign-in card then only says connections sign in with the key), or on with the line saying it is not added yet and the next connection asks first.",
+      "Office workstation, which has said no to this computer's key, selected: its Sign-in card still offers the sign-in choice (Automatic, Password, Private key file and Private key text, each with a one-line description; choosing Private key file shows its path field with the Browse button), and the This computer's key card under the form has its switch off, with the line saying what turning it on does. Staging, which has the key added, and Build server, which has not been asked yet, are in the list: selecting them shows the switch on, with the line saying it is added for the user and host (and the Sign-in card then only says connections sign in with the key), or on with the line saying it is not added yet and the next connection asks first.",
     state,
     desktopApp: true,
+    systemPickers: true,
     remoteDaemons: { entries: [staging, workstation, buildServer] },
     steps: [showPage, (ui) => selectDevice(ui, workstation)],
+  },
+
+  {
+    id: "remote-devices-key-file",
+    group: GROUP,
+    category: "normal",
+    title: "Remote device signing in with a key file",
+    description:
+      "Home lab, which signs in with a key file, selected, in the desktop application's local window: the Private key file path field in the Sign-in card has the secondary Browse button as its trailing control, with no description of its own (the Private key file option says what it is) and the default key as its placeholder, with no “Ex.” prefix. Browse opens the system's open dialog and shows its pending state until the dialog answers. A browser, or a window of a remote daemon, has no Browse button. The page has no This computer's key card under the form, as for an automatic entry: a key file is a key the host already accepts, so this computer's key is never offered for it.",
+    state,
+    desktopApp: true,
+    systemPickers: true,
+    remoteDaemons: { entries: [staging, homeLab] },
+    steps: [showPage, (ui) => selectDevice(ui, homeLab)],
+  },
+
+  {
+    id: "remote-devices-auto",
+    group: GROUP,
+    category: "normal",
+    title: "Remote device signing in automatically, with no user or port",
+    description:
+      "Lab gateway, whose host is a name from the SSH config and whose user and port are left blank, selected: the page header shows only the host, with no user or port, and the form has the User and SSH port fields empty under their placeholders (the user's says it is the same as ssh, the port's is the default, 22, neither with an “Ex.” prefix), and the Host field's help tip says that a blank user or port is taken from the SSH config. The sign-in choice (its label is hidden, the card's title naming it) has Automatic selected, with its one-line description, and no Private key file path field (choosing Private key file shows it with the Browse button). Only the form, Remove and the header's Connect follow: an automatic entry has no This computer's key card.",
+    state,
+    desktopApp: true,
+    systemPickers: true,
+    remoteDaemons: { entries: [staging, gateway] },
+    steps: [showPage, (ui) => selectDevice(ui, gateway)],
   },
 
   {
@@ -214,26 +247,43 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "normal",
     title: "Add remote daemon form, blank",
     description:
-      "The blank form Add remote daemon opens in the content area, titled Add remote daemon, with none of the saved devices selected in the sidebar: the Connection details field has focus, with the icon-only Paste button as its trailing control (its tooltip reads Paste), then the cards for the name, address and sign-in (in the address card's User, Host and SSH port row, the Host field carries a short description under it, naming SSH port as a chip, closed by the Connecting from another network guide link inline in the text), Save and Cancel and no Remove card. Where the platform cannot read the clipboard the button is not drawn. A clipboard that cannot be read opens an error alert titled Could not paste the connection details, laid out as any other error alert.",
+      "The blank form Add remote daemon opens in the content area, titled Add remote daemon, with none of the saved devices selected in the sidebar: the Connection heading has the small Fill in from connection details… button at its trailing end, and the card holds the Name field, which has focus, and the User, Host and SSH port row, and then the cards for the sign-in and the advanced settings (in the Connection card's User, Host and SSH port row, the Host field carries a one-line description under it, saying that it may be a name from the SSH config, and a help tip beside its label whose popover holds how to reach the host (naming SSH port as a chip, closed by the Connecting from another network guide link) and what a blank user or port stands for; the Sign-in card has Automatic selected, with its one-line description, and no Private key file path field until Private key file is chosen, which shows it with the Browse button), Save and Cancel and no Remove card. The connection details are not a field of the form: the button opens a dialog for them (see the dialog's own scenario).",
     state,
     desktopApp: true,
+    systemPickers: true,
     clipboard: { text: CONNECTION_LINE },
     remoteDaemons: { entries: [buildServer, homeLab] },
     steps: [showPage, (ui) => ui.press(ui.t("remoteDaemons.add"))],
   },
 
   {
+    id: "remote-devices-add-details",
+    group: GROUP,
+    category: "normal",
+    title: "Connection details dialog after Paste",
+    description:
+      "Fill in from connection details… was pressed on the blank form, and Paste in the dialog it opens with the line `octoboardd connection` prints on the clipboard: the dialog, titled Connection details, says to run octoboardd connection on the server (the command as a monospace reference) and paste what it prints; its one field, a monospace text area whose label is hidden because the title names it, has focus, holds the line, and has the icon-only Paste button as its trailing control (its brief Pasted state is over by the time the view settles); the buttons are Cancel and Fill in. The form behind it is still blank. A clipboard that cannot be read opens an error alert titled Could not paste the connection details, laid out as any other error alert; where the platform cannot read the clipboard the Paste button is not drawn.",
+    state,
+    desktopApp: true,
+    systemPickers: true,
+    clipboard: { text: CONNECTION_LINE },
+    remoteDaemons: { entries: [buildServer, homeLab] },
+    steps: [showPage, (ui) => ui.press(ui.t("remoteDaemons.add")), (ui) => ui.press(ui.t("remoteDaemons.form.details.fill")), (ui) => ui.press(ui.t("common.paste"))],
+  },
+
+  {
     id: "remote-devices-add",
     group: GROUP,
     category: "normal",
-    title: "Add remote daemon form after Paste",
+    title: "Add remote daemon form after Fill in",
     description:
-      "Paste was pressed on the blank form with the line `octoboardd connection` prints on the clipboard: it fills Connection details and, from it, the name, user, host and port, and the host key to pin is kept for the first connection (shown as pinned, with Clear). The button's brief Pasted state (a check, and the tooltip reading Pasted) is over by the time the view settles.",
+      "Fill in was pressed in the connection details dialog holding the line `octoboardd connection` prints: the dialog has closed and the form shows the name, user, host and port the line carries, and the host key to pin kept for the first connection (shown as pinned, with Clear). The form holds no field for the details themselves, and the form is not saved yet.",
     state,
     desktopApp: true,
+    systemPickers: true,
     clipboard: { text: CONNECTION_LINE },
     remoteDaemons: { entries: [buildServer, homeLab] },
-    steps: [showPage, (ui) => ui.press(ui.t("remoteDaemons.add")), (ui) => ui.press(ui.t("common.paste"))],
+    steps: [showPage, (ui) => ui.press(ui.t("remoteDaemons.add")), (ui) => ui.press(ui.t("remoteDaemons.form.details.fill")), (ui) => ui.press(ui.t("common.paste")), (ui) => ui.press(ui.t("remoteDaemons.form.details.submit"))],
   },
 
   {
@@ -254,11 +304,23 @@ export const remoteDaemonsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Remote devices page asking for the password",
-    description: "Connect on an entry that signs in with a password asks for it first, in a dialog over the page: a sentence saying who is being signed in to (the entry's name and the user as chips), then the Password field with its placeholder; the password is used for this connection only and is not stored.",
+    description: "Connect on an entry that signs in with a password asks for it first, in a dialog over the page: a sentence saying who is being signed in to (the entry's name and the user as chips), then the Password field (its label hidden, the title naming it) with its placeholder; the password is used for this connection only and is not stored.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [buildServer, homeLab] },
     steps: [showPage, (ui) => ui.press(connectOf(ui, buildServer))],
+  },
+
+  {
+    id: "remote-devices-key-text",
+    group: GROUP,
+    category: "normal",
+    title: "Remote devices page asking for the private key",
+    description: "Connect on an entry that signs in with the private key text asks for the key first, in a dialog over the page: a sentence saying who is being signed in to (the entry's name and the user as chips), then the Private key text area, monospace and several lines tall, with an example of a key's first line as its placeholder (with the “Ex.” prefix, the label hidden because the title names the field) and the icon-only Paste button beside it as its own trailing control, level with the top of the area, in a dialog one size wider than the password's; the key is used for this connection only and is not stored.",
+    state,
+    desktopApp: true,
+    remoteDaemons: { entries: [bastion, homeLab] },
+    steps: [showPage, (ui) => ui.press(connectOf(ui, bastion))],
   },
 
   {
@@ -359,7 +421,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "exceptional",
     title: "Remote device form with invalid fields",
     description:
-      "Home lab's form after its host was given a port (lab.local:2222), its SSH port set out of range and its key file path emptied, and Save was pressed: every invalid field shows its own error under it (under Host, the line saying to put the port in the SSH port field, with SSH port as a chip, in place of its description with the guide link) and focus is on the first of them, the Host. Save stays enabled, since it is the press that reports what is wrong; Revert drops the changes. A field that is only edited shows its error when it is left.",
+      "Home lab's form after its host was given a port (lab.local:2222) and its SSH port set out of range, and Save was pressed: every invalid field shows its own error under it (under Host, the line saying to put the port in the SSH port field, with SSH port as a chip, in place of its description with the guide link) and focus is on the first of them, the Host. Save stays enabled, since it is the press that reports what is wrong; Revert drops the changes. A field that is only edited shows its error when it is left.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [staging, homeLab] },
@@ -370,8 +432,6 @@ export const remoteDaemonsScenarios: Scenario[] = [
       (ui) => ui.type("lab.local:2222"),
       (ui) => ui.focus(ui.t("remoteDaemons.form.port")),
       (ui) => ui.type("99999"),
-      (ui) => ui.focus(ui.t("remoteDaemons.form.keyPath")),
-      (ui) => ui.type(""),
       (ui) => ui.press(ui.t("common.save")),
     ],
   },
@@ -397,7 +457,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "exceptional",
     title: "Remote devices page after this computer's key could not be removed from a server",
     description:
-      "The key of Staging was turned off (the Turn off this computer's key confirmation was answered) but the server could not be reached to take its line out: the alert titled Could not remove this computer’s key from the server says the key could not be removed from the host, so the line marked with the mark (a monospace literal) may still be in the file for the user, and to delete it on the server if it is; the host and the user are chips and so is the file, and the sentence that the private key was removed from this computer ends the body; the shell's own words are behind Error details. Staging has gone back to the Authentication choice, with the key's switch off.",
+      "The key of Staging was turned off (the Turn off this computer's key confirmation was answered) but the server could not be reached to take its line out: the alert titled Could not remove this computer’s key from the server says the key could not be removed from the host, so the line marked with the mark (a monospace literal) may still be in the file for the user, and to delete it on the server if it is; the host and the user are chips and so is the file, and the sentence that the private key was removed from this computer ends the body; the shell's own words are behind Error details. Staging has gone back to the sign-in choice, with the key's switch off.",
     state,
     desktopApp: true,
     remoteDaemons: {
@@ -418,7 +478,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "exceptional",
     title: "Remote devices page after this computer's private key could not be removed",
     description:
-      "The key of Staging was turned off and its line was taken out of the server, but the system's credential store would not remove the private key: one alert, titled Could not remove this computer’s private key, says the store did not remove the key kept for the user on the host (both chips) and that the owner removes it there, naming the item and the account as chips; the store's own words are behind Error details. No alert about the server follows, since its line is gone. Staging has gone back to the Authentication choice, with the key's switch off.",
+      "The key of Staging was turned off and its line was taken out of the server, but the system's credential store would not remove the private key: one alert, titled Could not remove this computer’s private key, says the store did not remove the key kept for the user on the host (both chips) and that the owner removes it there, naming the item and the account as chips; the store's own words are behind Error details. No alert about the server follows, since its line is gone. Staging has gone back to the sign-in choice, with the key's switch off.",
     state,
     desktopApp: true,
     remoteDaemons: {
@@ -471,7 +531,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "exceptional",
     title: "Remote devices page, the application is not running on the server",
     description:
-      "The octoboardd on the server is the desktop application's, whose daemon runs only while the application does, and the application is closed there: a confirmation titled The app is not running on the server says so in a sentence naming the entry, tells to open the app on that computer, and offers Try again besides Cancel. The shell's own words are in a block behind an Error details disclosure, open here.",
+      "The octoboardd on the server is the desktop application's, whose daemon runs only while the application does, and the application is closed there: a confirmation titled The app is not running on the server explains in a sentence naming the entry that its daemon there runs only while the app does, tells to open the app on that computer, and offers Try again besides Cancel. The shell's own words are in a block behind an Error details disclosure, open here.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [staging], outcomes: { staging: { outcome: "application_not_running", detail: "octoboardd: the owner endpoint /Users/dev/.octoboard/browser.sock does not exist" } } },

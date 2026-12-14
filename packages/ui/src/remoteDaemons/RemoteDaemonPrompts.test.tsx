@@ -28,21 +28,52 @@ const text = () => document.body.textContent ?? "";
 const plain = (value: string) => value.replace(/[\u2066-\u2069]/g, "");
 const mount = (ui: React.ReactNode) => act(() => void mountHost(<LanguageProvider>{ui}</LanguageProvider>));
 
+it("asks only for the server, where the user is left to the SSH config", () => {
+  mount(<RemoteDaemonSecretDialog kind="password" name="Staging" onSubmit={onSubmit} onClose={onClose} />);
+  expect(plain(text())).toContain("Sign in to Staging.");
+  expect(plain(text())).not.toContain(" as ");
+});
+
 it("asks for a password in a masked field, saying it is used for this connection only, and hands it to onSubmit unstored", async () => {
   mount(<RemoteDaemonSecretDialog kind="password" name="Staging" user="dev" onSubmit={onSubmit} onClose={onClose} />);
   expect(text()).toContain("Enter password");
   expect(plain(text())).toContain("Sign in to Staging as dev.");
   expect(plain(input().placeholder)).toBe("Password on the server");
-  expect(text()).toContain("Used for this connection only. It is not stored.");
+  expect(text()).toContain("Used for this connection only, never saved.");
   expect(input().type).toBe("password");
   type(input(), "hunter2");
   await press("Connect");
   expect(onSubmit).toHaveBeenCalledExactlyOnceWith("hunter2");
 });
 
+const textarea = () => document.body.querySelector<HTMLTextAreaElement>("textarea")!;
+
+it("asks for a private key's text in a monospace area that takes no spell check or autofill, and hands it over and forgets it", async () => {
+  mount(<RemoteDaemonSecretDialog kind="keyText" name="Staging" user="dev" onSubmit={onSubmit} onClose={onClose} />);
+  expect(text()).toContain("Paste private key");
+  expect(plain(text())).toContain("Sign in to Staging as dev.");
+  expect(text()).toContain("Used for this connection only, never saved.");
+  expect(document.body.querySelector("input[type=password]")).toBeNull();
+  expect(textarea().getAttribute("spellcheck")).toBe("false");
+  expect(textarea().getAttribute("autocomplete")).toBe("off");
+  expect(textarea().className).toContain("font-mono");
+  // The placeholder is a format example, with the example prefix.
+  expect(textarea().placeholder).toBe("Ex. -----BEGIN OPENSSH PRIVATE KEY-----");
+  await press("Connect");
+  expect(text()).toContain("Paste the private key.");
+  expect(onSubmit).not.toHaveBeenCalled();
+  type(textarea(), "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n");
+  await press("Connect");
+  expect(onSubmit).toHaveBeenCalledExactlyOnceWith("-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n");
+  // The text is gone from the dialog's own state once handed over.
+  expect(textarea().value).toBe("");
+});
+
 it("asks for a key's passphrase in its own words", async () => {
   mount(<RemoteDaemonSecretDialog kind="passphrase" name="Staging" user="dev" onSubmit={onSubmit} onClose={onClose} />);
-  expect(text()).toContain("Enter key passphrase");
+  expect(text()).toContain("Enter private key passphrase");
+  // It fits a key file and a pasted key alike.
+  expect(plain(input().placeholder)).toBe("Passphrase of the private key");
   await press("Connect");
   expect(text()).toContain("Enter the passphrase.");
   expect(onSubmit).not.toHaveBeenCalled();

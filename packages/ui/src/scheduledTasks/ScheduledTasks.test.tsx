@@ -2196,7 +2196,7 @@ it("has a placeholder for a file script's empty arguments", async () => {
   await press(named(sidebar(container), "New scheduled task"));
   await choose("Source", "File");
   expect(fieldNamed(container, "Arguments").placeholder).toBe("No arguments");
+  // The path's direction follows whether it holds a value (`ltrValue`, held by the primitive's test), so its
+  // placeholder carries no fixed direction.
   expect(fieldNamed(container, "File path").getAttribute("dir")).toBeNull();
-  type(fieldNamed(container, "File path"), "/bin/x");
-  expect(fieldNamed(container, "File path").getAttribute("dir")).toBe("ltr");
 });

@@ -150,7 +150,9 @@ const writeDropIn = `printf '${noPassword}\\n${noKeyboardInteractive}\\n' | sudo
 const restartMac = "sudo launchctl kickstart -k system/com.openssh.sshd";
 const reloadLinux = "sudo systemctl reload ssh";
 // The key pair a public-address connection signs in with, and the command that adds its public half to the host while
-// both computers are on the same network (macOS and Linux ship `ssh-copy-id`; Windows has none).
+// both computers are on the same network (macOS and Linux ship `ssh-copy-id`; Windows has none). It is also the file a
+// blank key file path of the Remote devices form stands for, the same as `DEFAULT_KEY_FILE` in
+// `packages/ui/src/remoteDaemons/sshDestination.ts` and in the shell's `ssh.rs`.
 const keyFile = "~/.ssh/id_ed25519";
 
 export const sshAccess = {
@@ -187,7 +189,7 @@ export const sshAccess = {
   // The main sshd file, for a system that has no `sshd_config.d` folder.
   sshdConfig: "/etc/ssh/sshd_config",
   // Where a Windows host keeps the public keys that may sign in: an administrator account's file, and any other
-  // account's (`apps/desktop/src-tauri/src/remote/authorized_keys.rs`, `docs/product/remote-daemons.md`).
+  // account's (`apps/desktop/src-tauri/src/remote/authorized_keys.rs`, `docs/product/this-computers-key-on-remote-hosts.md`).
   authorizedKeysWindowsAdmin: "%ProgramData%\\ssh\\administrators_authorized_keys",
   authorizedKeysWindowsUser: "~\\.ssh\\authorized_keys",
   // What `sshd -t` says on Ubuntu 22.10 and later, where SSH starts on demand, until the folder exists; it is not a

@@ -65,8 +65,8 @@ own, each written whole:
 
 - `daemon-window-state.json`: the same for each remote daemon's window, one state per daemon, under its SSH
   destination (see `docs/product/remote-daemons.md`).
-- `remote-daemons.json`: the saved remote daemons — for each its name, SSH host, port and user, how it authenticates
-  (and a key file's path), its pinned host key fingerprint, the path of `octoboardd` where one was given, and what it
+- `remote-daemons.json`: the saved remote daemons — for each its name, SSH host, port and user (the last two where
+  given), how it signs in (and a private key file's path), its pinned host key fingerprint, the path of `octoboardd` where one was given, and what it
   knows of this computer's key there (whether the owner said no to it or turned it off, and the file and mark of the
   line it installed) — and never a password, a passphrase or a key (see "Saved remote daemons" in `docs/product/remote-daemons.md`). A file that cannot
   be read counts as none saved.
@@ -91,10 +91,10 @@ in `%APPDATA%`, which a roaming profile or a redirected folder carries to a serv
 Windows, as a generic credential — the application keeps the private half of each device key it installed on a remote
 machine, one item per saved remote daemon, named by the application's identifier and the saved daemon's id (service
 `dev.octoboard.desktop.remote-daemon-key` and the saved daemon's id as the account on macOS; the credential
-`dev.octoboard.desktop.remote-daemon-key:<saved daemon id>` on Windows), and nothing else (see "Device keys" in `docs/product/remote-daemons.md`). An item is removed whenever its key is taken
+`dev.octoboard.desktop.remote-daemon-key:<saved daemon id>` on Windows), and nothing else (see `docs/product/this-computers-key-on-remote-hosts.md`). An item is removed whenever its key is taken
 back — with its saved daemon, when the key is turned off, or when the daemon's host, port or user changes — even where
 the key's line could not be removed from the remote host (see "Taking the key back" in
-`docs/product/remote-daemons.md`), when the owner says no to a key it still holds, when an install that made the key
+`docs/product/this-computers-key-on-remote-hosts.md`), when the owner says no to a key it still holds, when an install that made the key
 fails, and when an installed key cannot be recorded for its saved daemon. Where the credential store does not remove
 the item of a key being taken back (a locked keychain, say), the owner is told its service and account, to remove it
 there.

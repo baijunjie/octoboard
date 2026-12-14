@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::octoboardd::GenerationMismatch;
 use super::ssh::ConnectError;
+use super::ssh_config::Unresolved;
 
 /// How a remote daemon with a window open is connected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -32,12 +33,16 @@ pub enum ViaName {
 }
 
 /// What the UI asks a connection to do.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectRequest {
     pub id: String,
-    /// The password, or the key's passphrase; kept for this connection's reconnections alone.
+    /// The password, or for a pasted key (`Auth::KeyText`) its text; kept for this connection's
+    /// reconnections alone.
     pub secret: Option<String>,
+    /// The passphrase of a key file or of a pasted key that has one.
+    #[serde(default)]
+    pub passphrase: Option<String>,
     /// The fingerprint the owner just confirmed, for an entry with none pinned.
     pub confirm_fingerprint: Option<String>,
     pub action: Option<Action>,
@@ -53,6 +58,23 @@ pub struct ConnectRequest {
     /// about it: one made at launch, which asks nothing. Never the UI's to set.
     #[serde(skip)]
     pub without_asking: bool,
+}
+
+/// Prints no secret: a request is never to put what the owner typed into a log or a panic message.
+impl std::fmt::Debug for ConnectRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let given = |secret: &Option<String>| secret.as_ref().map(|_| "<given>");
+        f.debug_struct("ConnectRequest")
+            .field("id", &self.id)
+            .field("secret", &given(&self.secret))
+            .field("passphrase", &given(&self.passphrase))
+            .field("confirm_fingerprint", &self.confirm_fingerprint)
+            .field("action", &self.action)
+            .field("browser", &self.browser)
+            .field("device_key", &self.device_key)
+            .field("without_asking", &self.without_asking)
+            .finish()
+    }
 }
 
 /// What is run on the remote machine before the daemon is reached.
@@ -90,6 +112,15 @@ pub enum ConnectOutcome {
     Unreachable {
         detail: String,
     },
+    /// The user's SSH configuration reaches the host through `keyword` (`ProxyJump` or
+    /// `ProxyCommand`), which is not supported: the host is not connected to directly.
+    ConfigUnsupported {
+        host: String,
+        keyword: &'static str,
+    },
+    /// The entry names no user, nor does the SSH configuration, and this computer's user name,
+    /// which `ssh` then uses, is not known.
+    UserUnknown,
     /// The host name could not be looked up, so nothing was asked of any server.
     HostNotFound {
         detail: String,
@@ -100,7 +131,7 @@ pub enum ConnectOutcome {
     /// The host no longer accepts this device's key (it was removed there): the owner signs in
     /// with the password, and is then asked about the key as at a first connection.
     DeviceKeyRefused,
-    /// The owner signed in with a password or a key file, and is asked before this device's key
+    /// The owner signed in with a password or a pasted private key, and is asked before this device's key
     /// is installed: a line marked `mark` would be added to `file` for the remote user. Nothing
     /// was written on the host, and the connection was ended; it is made again with the answer.
     DeviceKeyOffered {
@@ -144,6 +175,9 @@ pub enum ConnectOutcome {
 pub enum SecretKindName {
     Password,
     Passphrase,
+    /// The text of a private key, for an entry that signs in with a pasted one.
+    #[serde(rename = "keyText")]
+    KeyText,
 }
 
 impl From<ConnectError> for ConnectOutcome {
@@ -164,6 +198,15 @@ impl From<ConnectError> for ConnectOutcome {
     }
 }
 
+impl From<Unresolved> for ConnectOutcome {
+    fn from(err: Unresolved) -> Self {
+        match err {
+            Unresolved::Unsupported { host, keyword } => Self::ConfigUnsupported { host, keyword },
+            Unresolved::UserUnknown => Self::UserUnknown,
+        }
+    }
+}
+
 impl From<GenerationMismatch> for ConnectOutcome {
     fn from(mismatch: GenerationMismatch) -> Self {
         Self::GenerationMismatch {
@@ -178,6 +221,25 @@ impl From<GenerationMismatch> for ConnectOutcome {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_request_prints_no_secret_and_a_pasted_key_is_asked_for_by_its_own_name() {
+        let request: ConnectRequest = serde_json::from_value(serde_json::json!({
+            "id": "a", "secret": "KEY-TEXT-SECRET", "passphrase": "PHRASE-SECRET",
+            "confirmFingerprint": null, "action": null
+        }))
+        .unwrap();
+        assert_eq!(request.passphrase.as_deref(), Some("PHRASE-SECRET"));
+        let printed = format!("{request:?}");
+        assert!(!printed.contains("KEY-TEXT-SECRET") && !printed.contains("PHRASE-SECRET"));
+        assert_eq!(
+            serde_json::to_value(ConnectOutcome::SecretNeeded {
+                kind: SecretKindName::KeyText
+            })
+            .unwrap(),
+            serde_json::json!({"outcome": "secret_needed", "kind": "keyText"})
+        );
+    }
 
     #[test]
     fn the_outcome_is_tagged_for_the_ui() {
@@ -206,6 +268,17 @@ mod tests {
                 "remoteVersion": "a",
                 "localVersion": "b",
             })
+        );
+        assert_eq!(
+            json(ConnectOutcome::ConfigUnsupported {
+                host: "box".into(),
+                keyword: "ProxyJump"
+            }),
+            serde_json::json!({"outcome": "config_unsupported", "host": "box", "keyword": "ProxyJump"})
+        );
+        assert_eq!(
+            json(ConnectOutcome::UserUnknown),
+            serde_json::json!({"outcome": "user_unknown"})
         );
         assert_eq!(
             json(ConnectOutcome::ActionFailed {

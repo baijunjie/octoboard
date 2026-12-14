@@ -33,9 +33,9 @@ user can do everything too, through the keys and the holder secrets above.
 has no listener beyond loopback, no TLS and no credential of its own for a device. Whoever can log in over SSH as the
 daemon's Unix user can reach it, so that login is the credential: a device of the owner's is let in by its SSH key and
 revoked by removing that key — a connection already open lasts until it drops — and the login is to be kept like a
-password. After a login there with the password or a key file, the desktop application asks whether to add a key of
-this computer's own to the remote machine, adds it only where the owner agrees, and takes it back when the owner turns
-it off or removes the saved daemon (see "Device keys" in `docs/product/remote-daemons.md`).
+password. After a login there with the password or a pasted private key, the desktop application asks whether to add
+a key of this computer's own to the remote machine, adds it only where the owner agrees, and takes it back when the
+owner turns it off or removes the saved daemon (see `docs/product/this-computers-key-on-remote-hosts.md`).
 
 - **A browser** reaches the server form's daemon through the owner's own SSH forward of the daemon's browser socket to
   a port on their own machine, `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:<port>:<socket path> <user>@<server>`,

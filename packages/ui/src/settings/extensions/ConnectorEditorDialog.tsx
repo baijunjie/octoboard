@@ -144,7 +144,7 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
               placeholder={example("github")}
               description={t("settings.extensions.connector.nameDescription")}
               errorMessage={shown(nameError)}
-              dir="ltr"
+              ltrValue
               autoFocus
             />
             <OptionSelect<ConnectorDraft["type"]>
@@ -171,7 +171,7 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
                 onChange={(value) => change({ command: value })}
                 placeholder={example("npx")}
                 errorMessage={shown(commandError)}
-                dir="ltr"
+                ltrValue
               />
               <TextAreaInput
                 label={t("settings.extensions.connector.args")}
@@ -188,7 +188,7 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
                 onChange={(value) => change({ cwd: value })}
                 placeholder={t("settings.extensions.connector.cwdPlaceholder")}
                 description={<CwdNote />}
-                dir="ltr"
+                ltrValue
                 trailing={browse.browseButton()}
               />
             </>

@@ -182,6 +182,11 @@ mod tests {
             },
             ConnectOutcome::Unreachable { detail: "x".into() },
             ConnectOutcome::HostNotFound { detail: "x".into() },
+            ConnectOutcome::ConfigUnsupported {
+                host: "x".into(),
+                keyword: "x",
+            },
+            ConnectOutcome::UserUnknown,
             ConnectOutcome::AuthFailed { detail: "x".into() },
             ConnectOutcome::DeviceKeyRefused,
             ConnectOutcome::KeyUnreadable { detail: "x".into() },

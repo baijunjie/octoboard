@@ -187,7 +187,7 @@ export function DirectoryChoiceField({
         labelContent={t("configuration.import.directory.visibleLabel")}
         value={value}
         onChange={onChange}
-        dir="ltr"
+        ltrValue
         placeholder={placeholder}
         errorMessage={problem === "empty" ? requiredMessage : problem === "not_absolute" ? <Message id="configuration.import.directory.notAbsolute" params={TILDE_PARAMS} /> : undefined}
         trailing={directoryBrowse.browseButton()}

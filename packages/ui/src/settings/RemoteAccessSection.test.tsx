@@ -232,9 +232,9 @@ it("shows no connection details when the daemon gives none, or while off", async
   expect(rowsOf(off.container)).toEqual(["remote-access.remote-login", "remote-access.allow"]);
 });
 
-it("names the Add remote daemon button and the Connection details field as references", async () => {
+it("names the Add remote daemon and Fill in from connection details buttons as references", async () => {
   const { container } = await mount(WITH_DETAILS);
-  expect(chipsOf(container)).toEqual(expect.arrayContaining(["Add remote daemon", "Connection details"]));
+  expect(chipsOf(container)).toEqual(expect.arrayContaining(["Add remote daemon", "Fill in from connection details…"]));
   const description = [...container.querySelectorAll("[data-settings-search-id='remote-access.connection'] *")].find((node) => node.textContent?.startsWith("On the other computer"));
   expect(description?.querySelectorAll("[data-inline-reference]")).toHaveLength(2);
 });

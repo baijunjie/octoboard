@@ -21,7 +21,7 @@ import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 - <strong>ターミナル:</strong> コマンドを入力するウィンドウです。macOS ではターミナル、Windows では PowerShell を使います。
 - <strong>SSH フォワード:</strong> ホスト上にあるものを自分のコンピューター上に見せるための SSH コマンドです。これで、自分のブラウザからそれを開けるようになります。
 - <strong>フィンガープリント（ホスト鍵）:</strong> マシンの SSH を見分けるための短いコードです。一度確認しておけば、正しいマシンにつながったとわかります。
-- <strong>鍵ファイル:</strong> パスワードの代わりにサインインに使うファイルです。サーバーの提供元から渡されることがあります。
+- <strong>秘密鍵ファイル:</strong> パスワードの代わりにサインインに使うファイルです。サーバーの提供元から渡されることがあります。
 - <strong>ポート:</strong> コンピューターの入口を 1 つ選ぶ番号で、部屋番号のようなものです。SSH は、設定しなければポート <code dir="ltr">{sshAccess.port}</code> を使います。
 - <strong>このコンピューターの鍵:</strong> アプリが保管している鍵で、パスワードなしでホストにサインインするためのものです。
 
@@ -56,11 +56,17 @@ import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
    あわせて QR コードも表示されます。中身は同じ行ですが、読み取れるアプリはまだありません。
 2. このコンピューターの {productName} アプリで、左側のレールから<strong>リモートデバイス</strong>を開きます。macOS ではメニューバーから<strong>リモート › リモートデバイス</strong>を選んでも開けます。Windows では、ウィンドウのシステムメニューや、タスクバーアイコンのジャンプリストから<strong>リモートデバイス</strong>を選ぶこともできます。
-3. <strong>リモートデーモンを追加</strong>を選び、続けて<strong>接続情報</strong>の下の<strong>貼り付け</strong>を選んで、入力欄を埋めます。
-4. <strong>認証</strong>の下で、アカウントのパスワードでサインインするなら<strong>パスワード</strong>を選びます。サーバーの提供元から代わりに鍵ファイルを渡されている場合（<code dir="ltr">id_ed25519</code> のような名前や、<code dir="ltr">.pem</code> で終わる名前のことが多いです）は<strong>鍵ファイル</strong>を選び、このコンピューター上の場所を入力します。
+3. <strong>リモートデーモンを追加</strong>を選び、続けて<strong>接続情報から入力…</strong>を選び、コピーした行を貼り付けて<strong>入力</strong>を選びます。
+4. <strong>サインイン</strong>の下で、アカウントのパスワードでサインインするなら<strong>パスワード</strong>を選びます。サーバーの提供元から代わりに秘密鍵ファイルを渡されている場合（<code dir="ltr">id_ed25519</code> のような名前や、<code dir="ltr">.pem</code> で終わる名前のことが多いです）は<strong>秘密鍵ファイル</strong>を選び、このコンピューター上の場所を入力します。
+
+   既定の<strong>自動</strong>は、<code dir="ltr">ssh</code> コマンドと同じ方法でサインインし、何も尋ねません。SSH エージェントの鍵（<code dir="ltr">IdentityAgent</code> や <code dir="ltr">SSH_AUTH_SOCK</code> 経由の 1Password のものを含む）、<code dir="ltr">~/.ssh/config</code> に書かれた秘密鍵ファイル（何も書かれていなければ <code dir="ltr">~/.ssh/id_rsa</code>、<code dir="ltr">~/.ssh/id_ecdsa</code>、<code dir="ltr">~/.ssh/id_ed25519</code>）の順に試します。パスフレーズで保護された秘密鍵ファイルは、エージェントが持っていない限りスキップされます。<strong>秘密鍵ファイル</strong>は、これらの場所にない鍵のためのものです。パスフレーズがあれば接続のたびに尋ね、このコンピューターの鍵はこの鍵では提案されず、パスを空にすると <code dir="ltr">{sshAccess.keyFile}</code> が使われます。
+
+   鍵がメモやパスワードマネージャーなどにテキストとしてしかない場合は<strong>秘密鍵のテキスト</strong>を選びます。接続のたびに貼り付け、保存されません。
+
+   <strong>ホスト</strong>には <code dir="ltr">~/.ssh/config</code> にある名前も使えます。その <code dir="ltr">HostName</code>、<code dir="ltr">User</code>、<code dir="ltr">Port</code> はどのサインイン方法にも適用され、<strong>ユーザー</strong>または <strong>SSH ポート</strong>を空にするとそこで設定された値が使われ、そこに設定がない場合はこのコンピューターのユーザー名とポート <code dir="ltr">{sshAccess.port}</code> が使われます。<code dir="ltr">ProxyJump</code> と <code dir="ltr">ProxyCommand</code> には対応しておらず、<code dir="ltr">Match</code> ブロックは無視されます。
 5. <strong>保存</strong>を選び、続けて<strong>接続</strong>を選びます。聞かれたらパスワードを入力します。
 
-   最初のサインインのあと、アプリは<strong>このコンピューターの鍵を追加</strong>するかどうかを尋ねます。<strong>鍵を追加</strong>を選ぶと、以後このコンピューターからはパスワードなしでサインインできます。<strong>追加しない</strong>を選ぶと、これまでどおりの方法でサインインし続けます。
+   <strong>パスワード</strong>または<strong>秘密鍵のテキスト</strong>でサインインしたあとにだけ、アプリは<strong>このコンピューターの鍵を追加</strong>するかどうかを尋ねます。<strong>鍵を追加</strong>を選ぶと、以後このコンピューターからはパスワードなしでサインインできます。<strong>追加しない</strong>を選ぶと、これまでどおりの方法でサインインし続けます。
 
    接続情報を貼り付けた場合は、サーバーの身元（フィンガープリント）も一緒に入っているので、アプリが自動で確認します。アドレスを手で入力した場合は、初回にアプリがフィンガープリントを表示します。正しいマシンにつながったことを確かめるため、サーバー上で次のコマンドを実行して表示されるものと見比べ、一致したときだけ接続してください。
 
@@ -103,7 +109,7 @@ import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
 1. ホストで、[別のコンピューターをホストにする](#別のコンピューターをホストにする)の手順 1 から 4 を行います。SSH サインインと<strong>リモートアクセスを許可</strong>をオンにして、接続情報をコピーします。そのあと、ホストはスリープさせず、{productName} を起動したままにします。
 2. 作業するコンピューターで、[UU Remote](https://uuyc.163.com/) の「マイデバイス（我的设备）」からホストを開き、「その他（更多）」、続けて「ポートマッピング（端口映射）」を選んで、マッピングを追加します。「ローカルポート（本地端口）」は <code dir="ltr">{sshAccess.mappedPort}</code>、「ターゲットアドレス（目标地址）」は <code dir="ltr">{tunnel.loopback}</code>、「ターゲットポート（目标端口）」は <code dir="ltr">{sshAccess.port}</code> です。オンにして、接続済みと表示されるまで待ちます。ここでの <code dir="ltr">{tunnel.loopback}</code> はホスト自身のことです。このコンピューターで <code dir="ltr">{sshAccess.mappedPort}</code> が使われている場合は別のポートを選び、手順 4 でも同じポートを使います。ブラウザのポート <code dir="ltr">{commands.defaultPort}</code> は絶対に使わないでください。
-3. 作業するコンピューターで、[Linux サーバーに接続する](#linux-サーバーに接続する)の手順 2 と 3 のようにホストを追加します。<strong>リモートデバイス</strong>を開き、<strong>リモートデーモンを追加</strong>を選んで、接続情報を貼り付けます。
+3. 作業するコンピューターで、[Linux サーバーに接続する](#linux-サーバーに接続する)の手順 2 と 3 のようにホストを追加します。<strong>リモートデバイス</strong>を開き、<strong>リモートデーモンを追加</strong>を選び、続けて<strong>接続情報から入力…</strong>を選んで、接続情報を貼り付けます。
 4. 保存する前に、<strong>ホスト</strong>を <code dir="ltr">{tunnel.loopback}</code> に、<strong>SSH ポート</strong>をマッピングのローカルポート（<code dir="ltr">{sshAccess.mappedPort}</code>）に変えます。ここでの <code dir="ltr">{tunnel.loopback}</code> は、UU Remote が待ち受けている、作業するコンピューター自身のことです。ユーザー名はそのままにして、[Linux サーバーに接続する](#linux-サーバーに接続する)の手順 5 のように保存して接続し、ホストのアカウントのパスワードでサインインします。つないでいる間は、マッピングをオンのままにします。
 
 </Steps>
@@ -134,11 +140,11 @@ Tailscale も UU Remote も使えない場合にだけ使ってください。SS
 
    ホストが Windows の場合は、代わりに <code dir="ltr">.pub</code> ファイルの 1 行を手で追加します（<code dir="ltr">ssh-copy-id</code> は、Mac や Linux のコンピューターからでも Windows には使えないことがあります）。管理者アカウントなら <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>（書き込めるのは Administrators と SYSTEM だけにします）に、それ以外のアカウントなら <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code> に追加します。
 
-3. 同じネットワークのまま、<strong>リモートデバイス</strong>でホストを保存済みのリモートデーモンとして追加し、<strong>認証</strong>を<strong>鍵ファイル</strong>、秘密鍵を <code dir="ltr">{sshAccess.keyFile}</code> にします。接続して、パスワードなしでサインインできることを確かめます。アプリがこのコンピューターの鍵を追加するか尋ねたら、<strong>追加しない</strong>を選びます。ここでは鍵ファイルが鍵の代わりです。
+3. 同じネットワークのまま、<strong>リモートデバイス</strong>でホストを保存済みのリモートデーモンとして追加し、<strong>サインイン</strong>を<strong>秘密鍵ファイル</strong>、秘密鍵を <code dir="ltr">{sshAccess.keyFile}</code> にします。接続して、パスワードなしでサインインできることを確かめます。
 4. [パスワードでのサインインをオフにする](#パスワードでのサインインをオフにする)のとおり、ホストでパスワードでのサインインをオフにして、確かめます。
 5. 何かあったときのために、ホスト自体を操作できることを確かめておきます。
 6. ここで初めて、ルーターで、あるポートをホストのポート <code dir="ltr">{sshAccess.port}</code> に転送するよう設定します。
-7. その保存済みのリモートデーモンで、<strong>ホスト</strong>を公開アドレスまたは動的 DNS の名前に、<strong>SSH ポート</strong>を転送したポートに変えて、保存して接続します。このデーモンにはアプリ自身の鍵がないので、削除されるものはありません。それでも<strong>鍵を追加</strong>を選んだ場合は、まだ同じネットワークにいるうちに、デーモンのページで先に<strong>このコンピューターの鍵</strong>をオフにし、<strong>オフにして削除</strong>で確定します。<strong>認証</strong>が戻ってきます。<strong>鍵ファイル</strong>を選んで鍵ファイルのパスをもう一度入力し（保存されません）、保存してから、はじめて<strong>ホスト</strong>を変えます。
+7. その保存済みのリモートデーモンで、<strong>ホスト</strong>を公開アドレスまたは動的 DNS の名前に、<strong>SSH ポート</strong>を転送したポートに変えて、保存して接続します。このデーモンにはアプリ自身の鍵がないので、削除されるものはありません。
 
 </Steps>
 
@@ -288,7 +294,9 @@ SSH は各設定について最初に読んだ値を使います。ファイル�
 
 - <strong>「サーバーに接続できませんでした」と表示される、または SSH コマンドが「Connection refused」と表示されたりタイムアウトしたりする:</strong> ホストで SSH サインインがオフになっているか、アドレスまたは SSH ポートが違っています。<strong>リモートログイン</strong>または <strong>OpenSSH Server</strong> がオンになっているか、上の <code dir="ltr">ssh</code> コマンドでサインインできるかを確認してください。
 - <strong>「ホストが見つかりませんでした」と表示され、詳細に「failed to lookup address information」または「nodename nor servname provided」または「No such host is known. (os error 11001)」とある:</strong> このコンピューターが、その名前ではホストを見つけられません。<code dir="ltr">.local</code> で終わる名前は、同じネットワーク内でしか使えません。[別のネットワークから](#別のネットワークから)のように通り道を用意し、<strong>ホスト</strong>と<strong>SSH ポート</strong>をそれに合わせて変えるか、別の保存済みのリモートデーモンを追加してください。
-- <strong>「サインインできませんでした」と表示される、または「Permission denied」と表示される:</strong> ユーザー名、パスワード、鍵ファイルのどれかが違っています。または、ホストでパスワードでのサインインがオフになっているか、このコンピューターの鍵がホストから削除されています。
+- <strong>「サインインできませんでした」と表示される、または「Permission denied」と表示される:</strong> ユーザー名、パスワード、鍵ファイルのどれかが違っています。<strong>自動</strong>では、SSH エージェントの鍵にも鍵ファイルにも、サーバーが受け付けるものがありません。または、ホストでパスワードでのサインインがオフになっているか、このコンピューターの鍵がホストから削除されています。
+- <strong>「秘密鍵を読み込めませんでした」と表示される:</strong> 鍵ファイルがないか開けない、鍵を解析できない、またはパスフレーズが正しくありません。
+- <strong>「サインインするユーザーがありません」と表示される:</strong> <strong>ユーザー</strong>が空で、<code dir="ltr">~/.ssh/config</code> にも指定がなく、このコンピューターのユーザー名も不明です。<strong>ユーザー</strong>を入力してください。
 - <strong>「ホスト鍵が一致しません」と表示される:</strong> 応答しているマシンが、以前に接続したものと別のマシンです。サーバーを入れ直したあとに起きることがありますが、何か問題が起きている可能性もあります。理由がわかるまで、先へ進まないでください。
 - <strong>ブラウザのページが開かない:</strong> SSH のウィンドウが閉じられたか、コマンドが止まっています。もう一度実行して、ページを再読み込みしてください。
 
@@ -296,7 +304,7 @@ SSH は各設定について最初に読んだ値を使います。ファイル�
 
 - <strong>公開ポートを増やさない:</strong> {productName} はホスト自身からの接続しか受け付けません。そのため、別のコンピューターからつなぐには、まず SSH でホストにサインインする必要があります。SSH が必要なのも、[中継サービス](../choose-how-to-connect/)のどれかが必要なのも、このためです。
 - <strong>どのマシンにつながるかを確認する:</strong> アプリは初めて接続できたときに、ホスト鍵（マシンの SSH の身元）を記憶し、あとでその身元が変わると、警告を出して接続を止めます。
-- <strong>パスワードは保存しない:</strong> アプリがパスワードを保存することはありません。パスワードまたは自分の鍵ファイルで最初にサインインしたあと、以降のサインイン用に、このコンピューター専用の別の SSH 鍵を追加するかどうかを尋ね、<strong>鍵を追加</strong>を選んだ場合にだけホストに追加します。
+- <strong>パスワードは保存しない:</strong> アプリがパスワードを保存することはありません。パスワードまたは貼り付けた秘密鍵で最初にサインインしたあと、以降のサインイン用に、このコンピューター専用の別の SSH 鍵を追加するかどうかを尋ね、<strong>鍵を追加</strong>を選んだ場合にだけホストに追加します。
 - <strong>コンピューターのアクセスを取り消す:</strong> そのコンピューターで、<strong>リモートデバイス</strong>にあるそのデーモンのページの<strong>このコンピューターの鍵</strong>をオフにするか、保存済みのデーモンを取り除きます。すると、アプリがホストの許可する SSH 鍵の一覧からその鍵を削除します。ホストに接続できなかった場合はアプリがそれを知らせ、そのときはエントリが残っている可能性があります。ホスト上のその一覧（Linux と macOS では <code dir="ltr">{commands.authorizedKeys}</code>）から、そのコンピューターのエントリを自分で削除することもできます。その鍵では二度とサインインできなくなります。すでに開いている接続は、終了するまで残ります。
 - <strong>外から SSH に届く場合:</strong> ローカルネットワークの外から SSH に届く状態なら、[パスワードでのサインインをオフにして](#パスワードでのサインインをオフにする)、鍵でしかサインインできないようにしてください。
 

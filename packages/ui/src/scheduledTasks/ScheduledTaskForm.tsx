@@ -207,7 +207,7 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
               placeholder={t("common.example", { example: t("scheduledTasks.form.script.path.example") })}
               description={t("scheduledTasks.form.script.path.description")}
               errorMessage={shownError("scriptPath")}
-              dir={fields.scriptPath ? "ltr" : undefined}
+              ltrValue
             />
             <TextAreaInput
               label={t("scheduledTasks.form.script.args")}

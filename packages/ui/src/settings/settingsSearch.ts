@@ -304,7 +304,7 @@ const INDEX = {
     {
       id: "remote-access.connection",
       label: "settings.remoteAccess.connection.label",
-      description: [(t) => t("settings.remoteAccess.connection.description", { addRemoteDaemon: t("remoteDaemons.add"), connectionDetails: t("remoteDaemons.form.details") })],
+      description: [(t) => t("settings.remoteAccess.connection.description", { addRemoteDaemon: t("remoteDaemons.add"), fillIn: t("remoteDaemons.form.details.fill") })],
       group: OTHER_COMPUTERS,
       shown: ({ remoteAccess }) => servedConnection(remoteAccess) !== null,
     },

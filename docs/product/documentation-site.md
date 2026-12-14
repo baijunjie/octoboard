@@ -115,10 +115,10 @@ navigation" in `docs/product/website.md`). The pages cover:
     from a local port to the host's port 22, then the host added with Host `127.0.0.1` and the mapping's local port as
     SSH port. Tailscale follows as another way (the host's Tailscale name or address, port 22). Either is added as a
     separate saved remote daemon, since saving a different Host, SSH port or User on a saved daemon whose key was added
-    takes the key back from the old address first (see "Taking the key back" in `docs/product/remote-daemons.md`).
+    takes the key back from the old address first (see "Taking the key back" in `docs/product/this-computers-key-on-remote-hosts.md`).
   - **Advanced: a public address**, for when neither relay can be used, opens SSH to the internet only last: on the
-    same network, a key file is created and its public key added to the host, the host is saved with that key file
-    and This computer's key declined, password sign-in is turned off and checked, and only then is a router port
+    same network, a key file is created and its public key added to the host, the host is saved signing in with that
+    private key file, password sign-in is turned off and checked, and only then is a router port
     forwarded to port 22 and the saved daemon's Host and SSH port changed to the public address.
   - **Turn off password sign-in** lists what to have first (a way in at the host itself, the saved daemon signing in
     by a key file or by This computer's key without a password, a terminal's own key added where `ssh` is used in a

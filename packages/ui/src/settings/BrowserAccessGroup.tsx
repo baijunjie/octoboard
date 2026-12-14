@@ -8,7 +8,7 @@ import { useExternalLinkAction } from "../components/text/ExternalLink";
 import { ExternalLinkIcon } from "../components/text/ExternalLinkIcon";
 import { Message, useT } from "../i18n/react";
 import { Button } from "../primitives";
-import { parsePort } from "../remoteDaemons/port";
+import { parsePort } from "../remoteDaemons/sshDestination";
 import { useDaemon } from "../store";
 import { AccessFailureAlert } from "./AccessFailureAlert";
 import { AccessSwitchRow } from "./AccessSwitchRow";
@@ -127,7 +127,7 @@ function PortDialog({ initialPort, onClose }: { initialPort: number; onClose: ()
         onChange={setValue}
         placeholder={t("common.example", { example: String(initialPort) })}
         errorMessage={shown(valueError)}
-        dir="ltr"
+        ltrValue
         autoFocus
       />
     </Dialog>

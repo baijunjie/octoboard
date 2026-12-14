@@ -34,6 +34,7 @@ import { usePlatform } from "../platform/react";
 import { Button } from "../primitives";
 import type { ProviderInfo } from "../protocol";
 import { DeviceKeyFileIncomplete, DeviceKeyLineLeft, DevicePrivateKeyLeft } from "../remoteDaemons/deviceKeyRemoval";
+import { userAtHost } from "../remoteDaemons/sshDestination";
 import { useDaemonStore, useProviders } from "../store";
 import { commandLineFailureWords } from "./CommandLineSetting";
 import { COMMAND_LINE_TOOL } from "./commandLineTool";
@@ -284,7 +285,7 @@ interface Line {
 
 /** Whom a device key signs in as, the fact of its line. */
 function signsInAs(change: Extract<ShellSystemChange, { kind: "device_key" }>): string {
-  return `${change.user}@${change.host}`;
+  return userAtHost(change);
 }
 
 /** The items as their lines, in the order given. Two device keys that sign in as the same user on the same host (two

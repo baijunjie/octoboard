@@ -30,7 +30,7 @@ These items are each undone at their own feature's switch, before the applicatio
   `docs/product/general-settings.md`).
 - **This computer's key on a remote host**: turning a saved remote daemon's key off, or removing the saved daemon,
   takes the key's line off the host and its private half out of the credential store (see "Taking the key back" in
-  `docs/product/remote-daemons.md`).
+  `docs/product/this-computers-key-on-remote-hosts.md`).
 - **Sharing the default configuration**: turning an account's sharing off removes its links into the default directory
   and restores what the account held (see "Turning sharing off" in
   `docs/product/sharing-the-default-configuration.md`).
@@ -123,9 +123,9 @@ Nothing runs when it is deleted, so nothing else is removed. Quit Octoboard firs
   application still in the Trash and after a separate sign-in with the Trash emptied. Octoboard was not
   running after either sign-in. To remove the entry, select it and click the minus button.
 - **This computer's key on each remote host** whose key was not taken back: one line in that user's authorized keys,
-  marked `Octoboard on <this computer's name>` (see "Device keys" in `docs/product/remote-daemons.md`). It lets anyone
+  marked `Octoboard on <this computer's name>` (see `docs/product/this-computers-key-on-remote-hosts.md`). It lets anyone
   holding its private half sign in to that host as that user. To remove it, delete the line with that mark from the file
-  on the host (`~/.ssh/authorized_keys` on a Linux or macOS host; on a Windows host the file named in "Device keys").
+  on the host (`~/.ssh/authorized_keys` on a Linux or macOS host; on a Windows host the file named there).
 - **The private half of each such key**, in the login keychain: a generic password whose service is
   `dev.octoboard.desktop.remote-daemon-key` and whose account is the saved daemon's id, one per saved remote daemon
   whose key is installed. When taking a key back, Octoboard asks Keychain to delete the private half even if the

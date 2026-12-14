@@ -204,7 +204,7 @@ export function ConfirmDialog({
           </Label>
           {/* Capitals by styling rather than by rewriting the value: rewriting a controlled value
               mid-composition breaks an input method's composition. */}
-          <Input dir="ltr" placeholder={t("common.example", { example: word })} className="uppercase" autoComplete="off" spellCheck={false} />
+          <Input ltrValue placeholder={t("common.example", { example: word })} className="uppercase" autoComplete="off" spellCheck={false} />
         </TextField>
       )}
     </Dialog>

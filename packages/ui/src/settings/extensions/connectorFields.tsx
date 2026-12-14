@@ -212,7 +212,7 @@ export function EntryValue({ entry, valueExample, names, onChange }: {
       value={entry.text}
       onChange={(text) => onChange({ text })}
       placeholder={t("common.example", { example: entry.kind === "env" ? "${API_TOKEN}" : valueExample })}
-      dir="ltr"
+      ltrValue
     />
   );
 }
@@ -235,7 +235,7 @@ export function EntryCard({ title, removeId, removeLabel, nameExample, valueExam
   return (
     <EntryCardFrame title={title} remove={{ id: removeId, label: removeLabel, onPress: onRemove }}>
       <div className="grid gap-4 tablet:grid-cols-2">
-        <TextInput label={t("settings.extensions.connector.entry.name")} value={entry.name} onChange={(name) => onChange({ name })} placeholder={example(nameExample)} errorMessage={error} dir="ltr" />
+        <TextInput label={t("settings.extensions.connector.entry.name")} value={entry.name} onChange={(name) => onChange({ name })} placeholder={example(nameExample)} errorMessage={error} ltrValue />
         <OptionSelect<ValueKind>
           label={t("settings.extensions.connector.entry.kind")}
           value={entry.kind}
@@ -314,7 +314,7 @@ export function SecretField({ label, valueLabel, newValueLabel, compact = false,
         onChange={(text) => onChange({ text })}
         placeholder={t(held ? "settings.extensions.connector.secret.keepsCurrent" : "settings.extensions.connector.secret.notSet")}
         type="password"
-        dir="ltr"
+        ltrValue
         trailing={held ? (
           <Button
             id={keepId}
@@ -393,7 +393,7 @@ export function OAuthFields({ draft, unavailable, onDescription, help, notice, o
             value={draft.clientId}
             onChange={(clientId) => onChange({ clientId })}
             placeholder={t("settings.extensions.connector.oauth.clientIdPlaceholder")}
-            dir="ltr"
+            ltrValue
           />
           {draft.clientId !== "" && (
             <SecretField

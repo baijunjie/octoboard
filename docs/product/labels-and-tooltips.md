@@ -140,9 +140,9 @@ application buttons and the Keyboard shortcuts section's Cancel and Reset button
   viewer's Previous file and Next file buttons (see `docs/product/file-viewer.md`);
 - the copy buttons — the file viewer's Copy path, the Git mode's Copy branch name after the branch selector and Copy
   worktree path on the change list's line naming the worktree, and a diagnostic block's Copy — whose tooltip, and the
-  name announced with it, turns to the copied wording after a press (see "Copy buttons" below), and the Remote devices
-  page's Paste button, whose tooltip and name turn from "Paste" to "Pasted" the same way (see "Pasting connection
-  details" in `docs/product/remote-devices-page.md`);
+  name announced with it, turns to the copied wording after a press (see "Copy buttons" below), and the Paste buttons
+  of the remote daemons' connection details and private key dialogs, whose tooltip and name turn from "Paste" to
+  "Pasted" the same way (see "Filling in from connection details" in `docs/product/remote-devices-page.md`);
 - the file viewer's File manager and Default application buttons, whose tooltip is the short "File manager" or "Default
   application" that names the action in a project pane row's menu, while the name announced for each says what pressing
   it does, "Open in file manager" or "Open in default application" (see "The header" in `docs/product/file-viewer.md`),

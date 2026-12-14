@@ -153,7 +153,7 @@ function galleryPlatform(): ReturnType<typeof selectPlatform> {
       links: { open: async (url: string) => { throw new LinkForwardError(scenario.forwardFailure!, Number(new URL(url).port)); } },
     }),
     // The shell's system dialogs, opened and never answered.
-    ...(scenario?.systemPickers && { directoryPicker: { pick: () => new Promise<never>(() => {}) }, archivePicker: { pick: () => new Promise<never>(() => {}) } }),
+    ...(scenario?.systemPickers && { directoryPicker: { pick: () => new Promise<never>(() => {}) }, archivePicker: { pick: () => new Promise<never>(() => {}) }, filePicker: { pick: () => new Promise<never>(() => {}) } }),
     ...(scenario?.remoteDaemons && { remoteDaemons: fixtureRemoteDaemons(scenario.remoteDaemons) }),
     ...(scenario?.remoteForwards && { remoteForwards: fixtureRemoteForwards(scenario.remoteForwards) }),
     ...(scenario?.remoteFiles && { remoteFiles: fixtureRemoteFiles() }),

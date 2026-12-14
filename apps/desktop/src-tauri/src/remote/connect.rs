@@ -5,6 +5,7 @@
 //! and a second request for a daemon a connection is being made to waits for that one.
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -19,7 +20,8 @@ use super::key_removal;
 use super::octoboardd::{self, Address, Remote, Shell};
 use super::outcome::{Action, ConnectOutcome, ConnectRequest, SecretKindName};
 use super::saved::Saved;
-use super::ssh::{self, ConnectError, RunError, Secret, Session, Target};
+use super::ssh::{self, Auto, ConnectError, RunError, Secret, Session, Target};
+use super::ssh_config;
 use super::{
     browser, connections_changed, device_key, forward, next_order, tunnel, window_closed, Live,
     RemoteState, Via, BROWSER_LABEL_PREFIX, CONNECTION_UP_EVENT, FORWARDS_CHANGED_EVENT,
@@ -90,6 +92,7 @@ pub(super) fn quiet_request(id: &str) -> ConnectRequest {
     ConnectRequest {
         id: id.to_owned(),
         secret: None,
+        passphrase: None,
         confirm_fingerprint: None,
         action: None,
         browser: false,
@@ -120,16 +123,24 @@ fn run_failed(err: RunError) -> ConnectOutcome {
     }
 }
 
-/// The SSH target `entry` names, with the secret the owner gave, or for an entry using this
-/// device's key, `device_key` as it is kept. A device key entry is signed in to with the password
-/// the owner gives instead, which is how a key removed on the host, or lost here, is installed
-/// again.
+/// The SSH target `entry` names, as the user's SSH configuration resolves its host, with the secret
+/// the owner gave, or for an entry using this device's key, `device_key` as it is kept. A device
+/// key entry is signed in to with the password the owner gives instead, which is how a key removed
+/// on the host, or lost here, is installed again. An entry that signs in automatically asks for no
+/// secret. A pasted key is decoded here, and the text is not kept past it.
 fn target_for(
     entry: &Entry,
     request: &ConnectRequest,
     device_key: Option<Arc<PrivateKey>>,
+    home: Option<&Path>,
 ) -> Result<Target, ConnectOutcome> {
+    let resolved = ssh_config::resolve_entry(home, entry).map_err(ConnectOutcome::from)?;
     let secret = match entry.auth {
+        entries::Auth::Auto => Secret::Auto(Auto {
+            agent: ssh::AgentSource::from_config(home, resolved.identity_agent.as_deref()),
+            identity_files: ssh::key_files(home, &resolved.identity_files),
+            identities_only: resolved.identities_only,
+        }),
         entries::Auth::Device => match (&request.secret, device_key) {
             (Some(password), _) => Secret::Password(password.clone()),
             (None, Some(key)) => Secret::DeviceKey(key),
@@ -147,15 +158,29 @@ fn target_for(
                 })
             }
         },
+        entries::Auth::KeyText => match &request.secret {
+            Some(text) => Secret::Pasted(Arc::new(
+                ssh::decode_pasted_key(text, request.passphrase.as_deref())
+                    .map_err(ConnectOutcome::from)?,
+            )),
+            None => {
+                return Err(ConnectOutcome::SecretNeeded {
+                    kind: SecretKindName::KeyText,
+                })
+            }
+        },
         entries::Auth::Key => Secret::Key {
-            path: ssh::expand_home(entry.key_path.as_deref().unwrap_or_default()),
-            passphrase: request.secret.clone(),
+            path: ssh::expand_home_in(
+                home,
+                entry.key_path.as_deref().unwrap_or(ssh::DEFAULT_KEY_FILE),
+            ),
+            passphrase: request.passphrase.clone(),
         },
     };
     Ok(Target {
-        host: entry.host.clone(),
-        port: entry.port,
-        user: entry.user.clone(),
+        host: resolved.hostname,
+        port: resolved.port,
+        user: resolved.user,
         secret,
         // A pinned fingerprint always wins over one confirmed for an entry that had none.
         pinned: entry
@@ -242,8 +267,9 @@ async fn reach(
     entry: &Entry,
     request: &ConnectRequest,
     device_key: Option<Arc<PrivateKey>>,
+    home: Option<&Path>,
 ) -> Result<Reached, ConnectOutcome> {
-    let target = target_for(entry, request, device_key)?;
+    let target = target_for(entry, request, device_key, home)?;
     let session = match ssh::connect(&target).await {
         Ok(session) => session,
         Err(ConnectError::AuthFailed(_)) if matches!(target.secret, Secret::DeviceKey(_)) => {
@@ -325,9 +351,14 @@ enum KeyStep {
 
 /// What the connection `request` asks for does about this device's key, signed in with `secret`
 /// to the daemon `entry` names. The owner's answer is taken only for a connection made with their
-/// own password or key file; one made with the device key has it installed already.
+/// own password or a pasted key; one made with the device key has it installed already, and one that
+/// signs in automatically or with a key file is not offered it: the former asks nothing, and the key
+/// file is a key the host already accepts.
 fn key_step(entry: &Entry, request: &ConnectRequest, secret: &Secret) -> KeyStep {
-    if matches!(secret, Secret::DeviceKey(_)) {
+    if matches!(
+        secret,
+        Secret::DeviceKey(_) | Secret::Auto(_) | Secret::Key { .. }
+    ) {
         return KeyStep::Nothing;
     }
     match request.device_key {
@@ -668,7 +699,7 @@ async fn hold(
         entries::Auth::Device => device_key::load(saved.store, &saved.service, &entry.id),
         _ => None,
     };
-    let mut reached = reach(entry, request, device_key).await?;
+    let mut reached = reach(entry, request, device_key, saved.home.as_deref()).await?;
     if entry.fingerprint.is_none() {
         saved.pin(&entry.id, &reached.session.fingerprint);
     }
@@ -824,6 +855,34 @@ mod tests {
     use super::super::live;
     use super::super::ssh::test_server::{Behaviour, TestServer};
     use super::*;
+    use crate::config_dir::test_support::Scratch;
+    use std::path::PathBuf;
+
+    // The tests below have no home directory: no `~/.ssh/config` of the machine they run on is read,
+    // and a `~` in a path stays as it is. The ones about the configuration make a home of their own.
+    fn target_for(
+        entry: &Entry,
+        request: &ConnectRequest,
+        device_key: Option<Arc<PrivateKey>>,
+    ) -> Result<Target, ConnectOutcome> {
+        super::target_for(entry, request, device_key, None)
+    }
+
+    async fn reach(
+        entry: &Entry,
+        request: &ConnectRequest,
+        device_key: Option<Arc<PrivateKey>>,
+    ) -> Result<Reached, ConnectOutcome> {
+        super::reach(entry, request, device_key, None).await
+    }
+
+    /// A home directory whose `.ssh/config` holds `config`.
+    fn home_with_config(name: &str, config: &str) -> Scratch {
+        let home = Scratch::new("connect-config", name);
+        std::fs::create_dir_all(home.0.join(".ssh")).unwrap();
+        std::fs::write(home.0.join(".ssh/config"), config).unwrap();
+        home
+    }
 
     #[tokio::test]
     async fn a_link_coming_back_up_is_told_once_per_return_and_every_change_to_the_rail() {
@@ -854,7 +913,7 @@ mod tests {
             id: "e".into(),
             name: "server".into(),
             host: "127.0.0.1".into(),
-            port: server.port,
+            port: Some(server.port),
             user: "owner".into(),
             auth: entries::Auth::Password,
             key_path: None,
@@ -867,6 +926,7 @@ mod tests {
     fn request(action: Option<Action>) -> ConnectRequest {
         ConnectRequest {
             secret: Some("right".into()),
+            passphrase: None,
             action,
             ..quiet_request("e")
         }
@@ -1088,6 +1148,7 @@ mod tests {
     fn without_secret() -> ConnectRequest {
         ConnectRequest {
             secret: None,
+            passphrase: None,
             ..request(None)
         }
     }
@@ -1116,6 +1177,7 @@ mod tests {
             connecting: &kept.connecting,
             store: &kept.store,
             service: "svc".into(),
+            home: None,
         }
     }
 
@@ -1447,6 +1509,7 @@ mod tests {
         let saved = saved_in(&kept, &home, &asked);
         let wrong = ConnectRequest {
             secret: Some("wrong".into()),
+            passphrase: None,
             ..answering(false)
         };
         let entry = record_answer(&saved, asked, &wrong);
@@ -1500,6 +1563,7 @@ mod tests {
         assert_eq!(saved.list(), std::slice::from_ref(&device));
         let wrong = ConnectRequest {
             secret: Some("wrong".into()),
+            passphrase: None,
             ..answering(false)
         };
         assert!(matches!(
@@ -1666,7 +1730,7 @@ mod tests {
             id: "e2e".into(),
             name: parts[0].into(),
             host: parts[0].into(),
-            port: parts[1].parse().unwrap(),
+            port: Some(parts[1].parse().unwrap()),
             user: parts[2].into(),
             auth: entries::Auth::Password,
             key_path: None,
@@ -1676,6 +1740,7 @@ mod tests {
         };
         let mut asked = ConnectRequest {
             secret: Some(parts[3].into()),
+            passphrase: None,
             ..quiet_request("e2e")
         };
         // A first connection shows the fingerprint and connects only once it is confirmed.
@@ -1795,7 +1860,7 @@ mod tests {
             id: "e".into(),
             name: "n".into(),
             host: "h.example".into(),
-            port: 2222,
+            port: Some(2222),
             user: "u".into(),
             auth,
             key_path: Some("~/.ssh/id_rsa".into()),
@@ -1808,6 +1873,7 @@ mod tests {
     fn asking(secret: Option<&str>, confirm: Option<&str>) -> ConnectRequest {
         ConnectRequest {
             secret: secret.map(str::to_owned),
+            passphrase: None,
             confirm_fingerprint: confirm.map(str::to_owned),
             ..quiet_request("e")
         }
@@ -1833,15 +1899,27 @@ mod tests {
     #[test]
     fn a_key_file_entry_signs_in_with_the_file_and_the_passphrase_given() {
         let entry = plain_entry(entries::Auth::Key);
-        let target = target_for(&entry, &asking(Some("phrase"), None), None).unwrap();
+        let given = ConnectRequest {
+            passphrase: Some("phrase".into()),
+            ..asking(None, None)
+        };
+        let target = target_for(&entry, &given, None).unwrap();
         match &target.secret {
             Secret::Key { path, passphrase } => {
-                assert_eq!(path, &ssh::expand_home("~/.ssh/id_rsa"));
-                assert!(path.is_absolute());
+                assert_eq!(path, &PathBuf::from("~/.ssh/id_rsa"));
                 assert_eq!(passphrase.as_deref(), Some("phrase"));
             }
             _ => panic!("a key file entry signs in with its file"),
         }
+        // The secret is a password or a pasted key's text, never a key file's passphrase.
+        let target = target_for(&entry, &asking(Some("phrase"), None), None).unwrap();
+        assert!(matches!(
+            target.secret,
+            Secret::Key {
+                passphrase: None,
+                ..
+            }
+        ));
         // An unencrypted key asks for nothing.
         let target = target_for(&entry, &asking(None, None), None).unwrap();
         assert!(matches!(
@@ -1851,6 +1929,167 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn a_pasted_key_entry_asks_for_the_key_and_signs_in_with_what_was_pasted() {
+        let entry = plain_entry(entries::Auth::KeyText);
+        assert_eq!(
+            target_for(&entry, &asking(None, None), None).err(),
+            Some(ConnectOutcome::SecretNeeded {
+                kind: SecretKindName::KeyText
+            })
+        );
+        // The text the way a note may hold it: lines indented, ended as on Windows.
+        let text = super::super::ssh::test_server::user_key_openssh()
+            .lines()
+            .map(|line| format!("   {line}\r\n"))
+            .collect::<String>();
+        let target = target_for(&entry, &asking(Some(&text), None), None).unwrap();
+        assert!(matches!(target.secret, Secret::Pasted(_)));
+        // An unencrypted key asks for no passphrase, and a pasted key is offered this device's key.
+        assert_eq!(
+            key_step(&entry, &request(None), &target.secret),
+            KeyStep::Ask
+        );
+    }
+
+    #[test]
+    fn a_pasted_text_that_is_no_key_fails_without_repeating_it() {
+        let entry = plain_entry(entries::Auth::KeyText);
+        let text = "not a key AT ALL";
+        let outcome = target_for(&entry, &asking(Some(text), None), None).err();
+        match outcome {
+            Some(ConnectOutcome::KeyUnreadable { detail }) => {
+                assert!(!detail.contains("AT ALL"), "{detail}")
+            }
+            other => panic!("expected KeyUnreadable, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_pasted_key_that_has_a_passphrase_asks_for_it_and_a_wrong_one_is_unreadable() {
+        let entry = plain_entry(entries::Auth::KeyText);
+        assert_eq!(
+            target_for(
+                &entry,
+                &asking(
+                    Some(super::super::ssh::test_server::ENCRYPTED_USER_KEY),
+                    None
+                ),
+                None
+            )
+            .err(),
+            Some(ConnectOutcome::SecretNeeded {
+                kind: SecretKindName::Passphrase
+            })
+        );
+        let with = |phrase: &str| ConnectRequest {
+            passphrase: Some(phrase.into()),
+            ..asking(
+                Some(super::super::ssh::test_server::ENCRYPTED_USER_KEY),
+                None,
+            )
+        };
+        assert!(matches!(
+            target_for(&entry, &with("wrong"), None).err(),
+            Some(ConnectOutcome::KeyUnreadable { .. })
+        ));
+        assert!(matches!(
+            target_for(&entry, &with("secret phrase"), None)
+                .unwrap()
+                .secret,
+            Secret::Pasted(_)
+        ));
+    }
+
+    #[test]
+    fn a_key_file_entry_with_no_path_uses_the_default_key() {
+        let mut entry = plain_entry(entries::Auth::Key);
+        entry.key_path = None;
+        let target = target_for(&entry, &asking(None, None), None).unwrap();
+        assert!(
+            matches!(&target.secret, Secret::Key { path, .. } if path == &PathBuf::from("~/.ssh/id_ed25519"))
+        );
+    }
+
+    #[test]
+    fn an_automatic_entry_asks_for_nothing_and_offers_the_agent_and_the_key_files() {
+        let entry = plain_entry(entries::Auth::Auto);
+        let target = target_for(&entry, &asking(None, None), None).unwrap();
+        match &target.secret {
+            Secret::Auto(auto) => {
+                assert_eq!(
+                    auto.identity_files,
+                    ssh::DEFAULT_KEY_FILES.map(PathBuf::from)
+                );
+            }
+            _ => panic!("an automatic entry signs in with the agent and the key files"),
+        }
+        // It is not offered this device's key, which asks the owner for a password to install.
+        for answer in [None, Some(true), Some(false)] {
+            let request = ConnectRequest {
+                device_key: answer,
+                ..quiet_request("e")
+            };
+            assert_eq!(key_step(&entry, &request, &target.secret), KeyStep::Nothing);
+        }
+    }
+
+    #[test]
+    fn a_host_alias_is_connected_to_as_the_ssh_config_says_where_the_entry_leaves_it() {
+        let home = home_with_config(
+            "alias",
+            "Host myserver\n  HostName 10.1.2.3\n  User deploy\n  Port 2200\n  IdentityFile ~/.ssh/work\n  IdentityAgent none\n",
+        );
+        let mut entry = plain_entry(entries::Auth::Auto);
+        entry.host = "myserver".into();
+        entry.user = String::new();
+        entry.port = None;
+        let target = super::target_for(&entry, &asking(None, None), None, Some(&home.0)).unwrap();
+        assert_eq!(
+            (target.host.as_str(), target.port, target.user.as_str()),
+            ("10.1.2.3", 2200, "deploy")
+        );
+        match &target.secret {
+            Secret::Auto(auto) => {
+                assert_eq!(auto.agent, ssh::AgentSource::Off);
+                // The configuration names a key file, so the default ones are not tried.
+                assert_eq!(auto.identity_files, [home.0.join(".ssh/work")]);
+            }
+            _ => panic!("an automatic entry signs in with the agent and the key files"),
+        }
+        // What the entry gives wins, and the host name still is the alias's.
+        entry.user = "me".into();
+        entry.port = Some(22);
+        let own = super::target_for(&entry, &asking(None, None), None, Some(&home.0)).unwrap();
+        assert_eq!(
+            (own.host.as_str(), own.port, own.user.as_str()),
+            ("10.1.2.3", 22, "me")
+        );
+        // A key file entry with no path uses the default key of the home.
+        entry.auth = entries::Auth::Key;
+        entry.key_path = None;
+        let keyed = super::target_for(&entry, &asking(None, None), None, Some(&home.0)).unwrap();
+        assert!(
+            matches!(&keyed.secret, Secret::Key { path, .. } if path == &home.0.join(".ssh/id_ed25519"))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_host_reached_through_a_proxy_ends_the_connection_with_its_own_outcome() {
+        let home = home_with_config("proxy", "Host box\n  ProxyJump bastion\n");
+        let mut entry = plain_entry(entries::Auth::Auto);
+        entry.host = "box".into();
+        let outcome = super::reach(&entry, &asking(None, None), None, Some(&home.0))
+            .await
+            .err();
+        match outcome {
+            Some(ConnectOutcome::ConfigUnsupported { host, keyword }) => {
+                assert_eq!((host.as_str(), keyword), ("box", "ProxyJump"))
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]
@@ -2022,13 +2261,14 @@ mod tests {
             passphrase: None,
         };
         let device = Secret::DeviceKey(Arc::new(device_key::generate().unwrap()));
+        let pasted = Secret::Pasted(Arc::new(device_key::generate().unwrap()));
         let entry = plain_entry(entries::Auth::Password);
         let answered = |answer| ConnectRequest {
             device_key: answer,
             ..asking(Some("pw"), None)
         };
-        // A sign-in with the owner's own password or key file asks first.
-        for secret in [&password, &key_file] {
+        // A sign-in with the owner's own password or a pasted key asks first.
+        for secret in [&password, &pasted] {
             assert_eq!(key_step(&entry, &answered(None), secret), KeyStep::Ask);
             assert_eq!(
                 key_step(&entry, &answered(Some(true)), secret),
@@ -2048,9 +2288,17 @@ mod tests {
         );
         // A connection made at launch asks nothing, and installs nothing.
         assert_eq!(
-            key_step(&entry, &restoring_request("e"), &key_file),
+            key_step(&entry, &restoring_request("e"), &password),
             KeyStep::Nothing
         );
+        // A key file is a key the host already accepts: this device's key is never offered for it,
+        // whatever the answer and whether or not a passphrase was entered.
+        for answer in [None, Some(true), Some(false)] {
+            assert_eq!(
+                key_step(&entry, &answered(answer), &key_file),
+                KeyStep::Nothing
+            );
+        }
         // A connection signed in with the key has it installed already, whatever it was sent.
         for answer in [None, Some(true), Some(false)] {
             assert_eq!(
@@ -2089,7 +2337,7 @@ mod tests {
             id: "second".into(),
             name: "again".into(),
             host: "host".into(),
-            port: 22,
+            port: Some(22),
             user: "owner".into(),
             auth: entries::Auth::Password,
             key_path: None,

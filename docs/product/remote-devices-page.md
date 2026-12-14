@@ -74,28 +74,32 @@ dimmed area behind the drawer is named Close remote devices.
 ### A saved device
 
 The content area shows the selected device under a header holding its name, as the page's heading, the badge of its
-connection where it is connected, its SSH destination as `user@host:port`, read left to right in every language, and
+connection where it is connected, its SSH destination as saved, `user@host:port` with a blank user or port left out,
+read left to right in every language, and
 **Connect** (**Open** for one that is connected; see "Connecting from the page" below). The **Reconnecting** badge, a
-warning badge, pairs a spinner in the badge's text colour with its status text. Under the header is the device's form (see "The form" below), then
-the **This computer's key** card (see "This computer's key" below), and last, in a card of its own, the **Remove remote
-daemon** row with **Remove**.
+warning badge, pairs a spinner in the badge's text colour with its status text. Under the header is the device's form
+(see "The form" below), then the **This computer's key** card (see "This computer's key" below), and last, in a card of
+its own, the **Remove remote daemon** row with **Remove**. The This computer's key card is not shown for a device saved
+to sign in **Automatic**ally or with a **Private key file**, for which the key is never offered (see
+`docs/product/this-computers-key-on-remote-hosts.md`).
 
 **Remove**, from this row or from the row's menu in the sidebar, asks first, in a confirmation saying the daemon is
 removed from the remote daemons and the server and its daemon stay the same; where this computer's key is added for
 it, the confirmation says instead that the key is removed from the server and its private key from this computer, the
 server and its daemon otherwise staying the same. Confirmed, it takes the key back where one is added, which may
-take seconds, and removes the saved daemon (see "Taking the key back" in `docs/product/remote-daemons.md`). A window
-open on it stays until it is closed; where its key was taken back, it cannot reconnect once its connection drops (see
-"Turning the key off and on" in `docs/product/remote-daemons.md`). The page then shows the first saved device, or, with none left, the empty state.
+take seconds, and removes the saved daemon (see "Taking the key back" in
+`docs/product/this-computers-key-on-remote-hosts.md`). A window open on it stays until it is closed; where its key was
+taken back, it cannot reconnect once its connection drops (see "Turning the key off and on" there). The page then shows the first saved device, or, with none left, the empty state.
 
 ### This computer's key
 
 The card holds one switch row, **This computer's key**, which shows and changes the state of this computer's key for
-the device (see "Device keys" in `docs/product/remote-daemons.md`). The switch is on in two of the three states, so
+the device (see `docs/product/this-computers-key-on-remote-hosts.md`). The switch is on in two of the three states, so
 its line, which says which state it is, is also the switch's description to assistive technology:
 
-- **Added**: the switch is on, and its line says the key is added for the device's `user@host`, and that connections
-  from this computer sign in with it without asking for a password or passphrase.
+- **Added**: the switch is on, and its line says the key is added for the device's `user@host`, naming the user it
+  signs in as (see "Which user a saved daemon signs in as" in `docs/product/signing-in-to-remote-daemons.md`), and
+  that connections from this computer sign in with it without asking for a password or passphrase.
 - **Not added, asked for at the next connection**: the switch is on, and its line says the key is not added yet and
   that the next connection asks before adding it to the server.
 - **Off**: the switch is off, and its line says that once it is on, the next connection asks before adding this
@@ -103,12 +107,13 @@ its line, which says which state it is, is also the switch's description to assi
 
 **Turning it off where the key is added asks first**, in a destructive confirmation titled **Turn off this
 computer's key**, saying the key will be removed from the daemon, that its line is taken out of the server's authorized
-keys and the private key removed from this computer, and that later connections ask for the password or key file. Its
+keys and the private key removed from this computer, and that later connections ask for the password or private key
+file. Its
 confirm button is **Turn off and remove**. Confirmed, the key is taken back and the switch turns off; cancelled, nothing
 changes. Turning it off where nothing is added, and turning it on, ask nothing. A change that fails is an error
 alert titled that this computer's key could not be changed. One that left the key's line on the server, or its private
 key in the credential store, is done all the same and raises the alerts "Taking the key back" in
-`docs/product/remote-daemons.md` describes; so do a Remove and a save that take the key back.
+`docs/product/this-computers-key-on-remote-hosts.md` describes; so do a Remove and a save that take the key back.
 
 ### Adding a device
 
@@ -130,51 +135,74 @@ action, and a button-styled link, **SSH connection guide**, to the documentation
 The form holds the fields of a saved remote daemon, whose meaning and rules are in "Saved remote daemons" in
 `docs/product/remote-daemons.md`, in three cards:
 
-- **Connection**: Connection details, with its Paste button (see "Pasting connection details" below), then Name, then
-  User, Host and SSH port in one row, which stacks where the content area is too narrow for it. The row mirrors under a
-  right-to-left language, as any row of controls does; the fields' text stays left to right. Host's description says
-  that this computer must be able to reach it, and that where it cannot, an address from a VPN or a port mapping is
-  used, with the port under SSH port; it ends with a link, **Connecting from another network**, to the documentation
-  site's guide on it (see "Links from the application" in `docs/product/documentation-site.md`).
-- **Sign-in**: Authentication, a choice of Password or Key file, and the key file's path where Key file is chosen. For
-  a device whose host has this computer's key added, a line in place of the choice says connections sign in with this
-  computer's key, and that to use a password or a key file instead the key is turned off (see "This computer's key"
-  above). While the host, port or user of such a device differ from what is saved, a warning stands under that line,
-  titled **The key does not move to the new address**, saying that saving removes this computer's key from the saved
-  `user@host`, and that the next connection asks before adding it at the new address. It goes once the three fields are
-  back at the saved destination, and while it stands the three fields are described by it.
+- **Connection**: its heading row ends with **Fill in from connection details…** (see "Filling in from connection
+  details" below). Then Name, then User, Host and SSH port in one row, which stacks where the content area is too
+  narrow for it. The row mirrors under a right-to-left language, as any row of controls does; the fields' text stays
+  left to right. User's placeholder says it is the same as `ssh` would use, and SSH port's is 22, the value a blank one
+  stands for; neither is required. Host's description says it can be a host name from `~/.ssh/config`. A help tip
+  beside its label, **About the host**, says that this computer must be able to reach it, and that where it cannot, an
+  address from a VPN or a port mapping is used, with the port under SSH port, with a link, **Connecting from another
+  network**, to the documentation site's guide on it (see "Links from the application" in
+  `docs/product/documentation-site.md`); and that a blank User or SSH port takes the one in `~/.ssh/config`, and where
+  it sets none, this computer's user name and port 22.
+- **Sign-in**: the choice of how to sign in (see "Sign-in methods" in `docs/product/signing-in-to-remote-daemons.md`),
+  with no label of its own over it, the card's title naming it: **Automatic**, **Password**, **Private key file** and
+  **Private key text**, each with a line under it saying, in turn, that it signs in like `ssh`, through an SSH agent
+  too; that the password is entered when connecting and never saved; that it signs in with the private key file
+  given; and that the key is pasted when connecting and never saved. With Private key file chosen, the **Private key
+  file path** field follows, whose placeholder is `~/.ssh/id_ed25519`, the key a blank path stands for, with a
+  **Browse** button at its end: it opens the system's open dialog, titled to choose a private key file and listing
+  every file, where the field points (the folder it names, or the one holding the file it names, else their nearest
+  existing folder), or at `~/.ssh` while the field is blank; the chosen file's path takes the field's place, and
+  dismissing the dialog changes nothing. The button shows as busy while the dialog is open, and a dialog that cannot
+  be opened raises an error alert titled that the file dialog could not be opened. For a device whose host has this
+  computer's key added, a line in place of the choice says connections sign in with this computer's key, and that to
+  use a password or a private key file instead the key is turned off (see "This computer's key" above). While the
+  host, port or user of such a device differ from what is saved, a warning stands under that line, titled **The key
+  does not move to the new address**, saying that saving removes this computer's key from the saved `user@host` (the
+  host alone where the user is blank), and that the next connection asks before adding it at the new address. It goes
+  once the three fields are back at the saved destination, and while it stands the three fields are described by it.
 - **Advanced**: Path of octoboardd, then the pinned host key.
 
 Under the cards are **Save** and **Revert** for a saved device, and **Save** and **Cancel** for a new one.
 
 - **Save** is available whenever the form would save something other than what is saved, and is disabled only while
   nothing is changed or while a save is under way. Two inputs that save the same count as no change: text is saved
-  without the spaces around it, a host in brackets without them, a blank name as the host, the port as a number, and a key file's path only where Key
-  file is the way to sign in. A save that fails is an error alert titled that the remote daemon could not be saved, and
-  leaves the form as it was. A save that changes the host, port or user of a device whose key is added takes the
-  key back first, which may take seconds (see "Taking the key back" in `docs/product/remote-daemons.md`).
+  without the spaces around it, a host in brackets without them, a blank name as the host, the port as a number or, left
+  blank, none, and a private key file's path only where Private key file is the way to sign in. A save that fails is
+  an error alert titled that the remote daemon could not be saved, and leaves the form as it was. A save that changes
+  the host, port or user of a device whose key is added takes the key back first, which may take seconds (see "Taking
+  the key back" in `docs/product/this-computers-key-on-remote-hosts.md`).
 - **Revert** drops what was changed, and is disabled while nothing is or while a save is under way.
 - **A field that was not changed follows the saved device** when that changes elsewhere — the host key pinned at a
   connection, the path of `octoboardd` saved from a question — and a changed field the saved device comes to match
   follows it again from then on. A field being edited is never overwritten.
 
 **What is wrong with a field is said under it** (see "Errors under a field" in `docs/product/error-alerts.md`) once the
-field was edited and then left, never merely because another control changed: a missing host or user, a host that ends
-in a port (saying to enter only the host there, the port going under SSH port), a port outside 1 to 65535, a missing key file path while Key file is chosen, and text in Connection details that is not connection
-details. Pressing Save while anything is wrong saves nothing, says what is wrong under every such field, and moves focus
+field was edited and then left, never merely because another control changed: a missing host, a host that ends in a port
+(saying to enter only the host there, the port going under SSH port), and a port outside 1 to 65535. Pressing Save while anything is wrong saves nothing, says what is wrong under every such field, and moves focus
 to the first of them.
 
-### Pasting connection details
+### Filling in from connection details
 
-At the end of the Connection details field is a **Paste** button, an icon button there only where the application can
-read the clipboard. It reads the clipboard only when pressed, and puts the clipboard's text, without the spaces around
-it, in place of the field's text, which fills the other fields as text pasted into the field does; text that is not
-connection details says so under the field at once. Its tooltip and name, **Paste**, turn to **Pasted** after a paste,
-which is also announced, and its icon to a check, going back as a copy button's do (see "Copy buttons" in
-`docs/product/labels-and-tooltips.md`). A clipboard with no text — empty, or holding only an image — pastes nothing and
-says nothing. A clipboard that cannot be read raises an error alert titled that the connection details could not be
-pasted, saying the clipboard could not be read (see "Recovery and unexpected errors" in
-`docs/product/error-alerts.md`).
+**Fill in from connection details…**, a small button at the end of the Connection card's heading row, for a new device
+and a saved one alike, opens the **Connection details** dialog. It holds one monospace text area, whose placeholder is
+an example line and whose description says to run `octoboardd connection` on the server and paste what it prints, and
+a **Paste** button at its end. **Fill in** fills the form from the line (what it fills is in "Saved remote daemons" in
+`docs/product/remote-daemons.md`) and closes the dialog; the form then holds those changes, not saved yet. Text that
+is not connection details fills nothing: pressing Fill in says under the text area that these are not connection
+details and to paste the whole line the command printed, and the dialog stays. **Cancel**, and the close button,
+change nothing.
+
+The **Paste** button is an icon button there only where the application can read the clipboard. It reads the
+clipboard only when pressed, and puts the clipboard's text, without the spaces around it, in place of the text area's.
+Its tooltip and name, **Paste**, turn to **Pasted** after a paste, which is also announced, and its icon to a check,
+going back as a copy button's do (see "Copy buttons" in `docs/product/labels-and-tooltips.md`). A clipboard with no
+text — empty, or holding only an image — pastes nothing and says nothing. A clipboard that cannot be read raises an
+error alert titled that the connection details could not be pasted, saying the clipboard could not be read (see
+"Recovery and unexpected errors" in `docs/product/error-alerts.md`). The private key dialog's Paste button (see "What a
+connection asks or reports" in `docs/product/remote-daemons.md`) behaves the same, its failure titled that the private
+key could not be pasted, and puts the clipboard's text in as it is.
 
 ## Connecting from the page
 

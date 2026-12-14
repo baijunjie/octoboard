@@ -46,6 +46,8 @@ pub struct Saved<'a> {
     pub store: &'a dyn Store,
     /// The credential store service the device keys are kept under.
     pub service: String,
+    /// The home directory whose `.ssh/config` applies to the entries' hosts; none reads no configuration.
+    pub home: Option<PathBuf>,
 }
 
 impl<'a> Saved<'a> {
@@ -156,11 +158,11 @@ impl<'a> Saved<'a> {
         let planned = entries::upsert(&mut self.read()?, input.clone(), String::new)?;
         let key_removal = match &held {
             Some((previous, _)) if planned.gives_up_device_key_of(previous) => {
-                take_back(self.store, &self.service, previous).await
+                take_back(self.store, &self.service, self.home.as_deref(), previous).await
             }
             // Another destination has no use for a key kept for this one, installed or not.
             Some((previous, _)) if planned.outlives_device_key_of(previous) => {
-                take_back(self.store, &self.service, previous).await
+                take_back(self.store, &self.service, self.home.as_deref(), previous).await
             }
             _ => KeyRemoval::nothing(),
         };
@@ -172,7 +174,9 @@ impl<'a> Saved<'a> {
     pub async fn remove(&self, id: &str) -> Result<KeyRemoval, String> {
         let held = self.hold(id).await;
         let removal = match &held {
-            Some((entry, _)) => take_back(self.store, &self.service, entry).await,
+            Some((entry, _)) => {
+                take_back(self.store, &self.service, self.home.as_deref(), entry).await
+            }
             None => KeyRemoval::nothing(),
         };
         self.change(|all| {
@@ -196,7 +200,7 @@ impl<'a> Saved<'a> {
         // A file that cannot be read says so, rather than that the daemon has been removed.
         self.read()?;
         let (entry, _held) = self.hold(id).await.ok_or_else(|| REMOVED.to_owned())?;
-        let removal = take_back(self.store, &self.service, &entry).await;
+        let removal = take_back(self.store, &self.service, self.home.as_deref(), &entry).await;
         self.change(|all| {
             entries::decline_device_key(all, id);
             Ok(())
@@ -245,7 +249,9 @@ impl<'a> Saved<'a> {
                             return None;
                         }
                         let on_server = entry.has_device_key();
-                        let removal = take_back(self.store, &self.service, &entry).await;
+                        let removal =
+                            take_back(self.store, &self.service, self.home.as_deref(), &entry)
+                                .await;
                         if on_server {
                             self.decline_device_key(&entry.id);
                         }
@@ -330,6 +336,7 @@ mod tests {
             connecting: &kept.connecting,
             store,
             service: SERVICE.into(),
+            home: None,
         }
     }
 

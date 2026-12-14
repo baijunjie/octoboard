@@ -797,7 +797,7 @@ it("keeps what a connection asked of the owner when the daemon's state turns to 
   await showPage();
   await pressElement([...page()!.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.getAttribute("aria-label")?.replace(/[\u2068\u2069]/g, "") === "Connect to Keyed"));
   const dialog = modal();
-  expect(dialog!.textContent).toContain("Enter key passphrase");
+  expect(dialog!.textContent).toContain("Enter private key passphrase");
   await act(async () => daemon.store.setState({ connectionState: "incompatible" }));
   expect(modal()).toBe(dialog);
   expect(page()).not.toBeNull();
@@ -913,9 +913,9 @@ it("keeps the focus in the first field of a new device's form added from the nar
   await pressElement(remoteButton());
   await pressElement(addButton());
   expect(heading()).toBe("Add remote daemon");
-  // The drawer has closed, and the form's opening field, which the drawer kept its autofocus from, has the focus.
+  // The drawer has closed, and the form's opening field (its name), which the drawer kept its autofocus from, has the focus.
   expect(topBarButton("Show remote devices")).not.toBeNull();
-  expect(document.activeElement).toBe(field("Connection details"));
+  expect(document.activeElement).toBe(field("Name"));
 });
 
 it("makes the status a place Back returns to, and has no place before it", async () => {

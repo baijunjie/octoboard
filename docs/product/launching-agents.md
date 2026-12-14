@@ -170,8 +170,7 @@ Outside the agents' configuration, the desktop application and the server form p
   remote daemon's host, one line in the remote user's authorized keys, added after a password or key-file sign-in only
   once the owner answers **Add key** to the window's question, and taken back from the host, with its private half from
   the credential store, when it is turned off on the device's page, the saved daemon is removed, or its host, port or
-  user changes (see "Device keys" in
-  `docs/product/remote-daemons.md`);
+  user changes (see `docs/product/this-computers-key-on-remote-hosts.md`);
 - with the server form's updates: `octoboardd.previous` beside its executable (see
   `docs/product/files-octoboard-owns.md`);
 - by itself: the Windows taskbar's jump list of the remote daemons (see "Where remote daemons are reached from" in
