@@ -2,8 +2,8 @@
 //! authorization URL, `account/login/completed` says how it went, and `account/read` confirms. The
 //! config directory is created first, as Codex refuses a missing one; for the default account that
 //! is the home the agent resolved. Codex's browser flow listens on a fixed local port, which two
-//! logins cannot share. Measured in `docs/agent-cli-reference.md` ("Signing in a config directory
-//! without a terminal").
+//! logins cannot share; the URL's `redirect_uri` names it, and is given as the login's callback.
+//! Measured in `docs/agent-cli-reference.md` ("Signing in a config directory without a terminal").
 
 use std::future::Future;
 use std::pin::Pin;
@@ -17,6 +17,7 @@ use crate::accounts::background_cli::Process;
 use crate::accounts::login::flows::{Flow, LoginFlow, Outcome, Progress};
 use crate::agents::json_rpc;
 use crate::providers::ProviderCode;
+use crate::sign_in_callback::loopback_callback_in;
 
 /// How long Codex's app server is given to answer a cancel before it is killed anyway.
 const CANCEL_GRACE: Duration = Duration::from_secs(2);
@@ -80,7 +81,8 @@ async fn sign_in(flow: &Flow, progress: &Progress, cancel: &Notify) -> Outcome {
                 match codex_event(&message, login_id.as_deref()) {
                     CodexEvent::Started { login, url } => {
                         login_id = Some(login);
-                        progress.waiting(Some(url), None, false);
+                        let callback = loopback_callback_in(&url, "redirect_uri");
+                        progress.waiting(Some(url), None, false, callback);
                     }
                     CodexEvent::Completed => {
                         let read = json!({"jsonrpc": "2.0", "id": 3, "method": "account/read",

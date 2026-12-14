@@ -56,8 +56,9 @@ it off or removes the saved daemon (see "Device keys" in `docs/product/remote-da
   the application takes pasted and as a QR code of that line, carrying the host, SSH port, user, host key fingerprint
   and the path of `octoboardd`, and no secret (see "Printing the connection details" in
   `docs/product/daemon-command-line.md`). The same connection also carries, for a remote window, connections to the
-  loopback ports of the remote machine whose addresses the owner opens there (see "Loopback addresses of the remote
-  machine" in `docs/product/links-and-files-in-a-remote-window.md`).
+  loopback ports of the remote machine whose addresses the owner opens there, and to the callback port of a sign-in
+  whose page the window opens (see "Loopback addresses of the remote machine" in
+  `docs/product/links-and-files-in-a-remote-window.md`).
 
 The server form is the same user reaching their own daemon from another machine, not a daemon shared by several people.
 The daemon does not tell clients apart: whoever reaches it with its key is taken for the owner and can do everything the
@@ -114,7 +115,11 @@ key and token alone. The connector's OAuth tokens never leave the daemon: they a
 store and added to each forwarded request by the daemon, so no agent, environment, command line or file of the
 session's holds them. A connector's sign-in waits for the browser on a loopback port the daemon opens for that sign-in
 alone, which takes only the answer carrying the sign-in's own `state` and exchanges its code with the PKCE verifier only
-the daemon holds, so another user's process that reaches the port can end the sign-in but not take it over. A session taken over from an earlier build keeps the key where that build put it
+the daemon holds, so another user's process that reaches the port can end the sign-in but not take it over. A client
+can have the daemon deliver a callback address pasted on another computer, but only to the listener of a sign-in in
+progress, at that sign-in's own port and path, with nothing of the pasted address used but its query (see "How the
+daemon delivers a pasted address" in `docs/product/completing-sign-ins-from-another-computer.md`), so the daemon
+cannot be made to request anything else. A session taken over from an earlier build keeps the key where that build put it
 until it ends: on its helpers' command lines, or in its agent's environment.
 
 **Keeping a key from other users also means keeping it off a port they could take.** Any user of the machine can listen

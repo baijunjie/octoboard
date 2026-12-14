@@ -648,7 +648,7 @@ pub(crate) use connectors::create_imported as create_imported_connector;
 pub use connectors::forward::forward as forward_to_connector;
 pub use connectors::sign_in::{
     cancel as cancel_connector_sign_in, sign_in as sign_in_connector,
-    sign_out as sign_out_connector,
+    sign_out as sign_out_connector, submit_callback as submit_connector_sign_in_callback,
 };
 pub(crate) use connectors::{
     checked_description as checked_connector_description, checked_name as checked_connector_name,

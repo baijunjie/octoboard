@@ -26,6 +26,7 @@ use crate::adapter::{self, Unstartable};
 use crate::platform::shell::ResolvedBinary;
 use crate::protocol::{
     login_failure_code as code, AgentId, LoginAnswer, LoginFailure, LoginQuestion, LoginStatus,
+    LoopbackCallback,
 };
 use crate::providers::ProviderCode;
 use crate::state::AppState;
@@ -67,12 +68,18 @@ impl Progress {
     }
 
     /// The user has something to do: authorize on `url`, confirming `device_code` there if there
-    /// is one. `opened_by_agent` is the CLI having opened the page itself.
+    /// is one. `opened_by_agent` is the CLI having opened the page itself. `callback` is the
+    /// loopback address the page sends the browser back to, where the CLI waits for it, given by a
+    /// provider whose flow ends in such a redirect and that knows the address (often read from the
+    /// page with [`crate::sign_in_callback::loopback_callback_in`]); `None` for a flow that ends otherwise, or whose address
+    /// the provider cannot tell. Given in the same update as the page, so that a client knows it
+    /// before it opens the page.
     pub(crate) fn waiting(
         &self,
         url: Option<String>,
         device_code: Option<String>,
         opened_by_agent: bool,
+        callback: Option<LoopbackCallback>,
     ) {
         self.state
             .account_logins
@@ -81,6 +88,7 @@ impl Progress {
                 login.authorization_url = url.or(login.authorization_url.take());
                 login.device_code = device_code.or(login.device_code.take());
                 login.opened_by_agent = opened_by_agent;
+                login.callback = callback.or(login.callback.take());
             });
     }
 

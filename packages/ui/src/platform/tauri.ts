@@ -45,7 +45,7 @@ import type {
   WindowChromeCapability,
 } from "./index";
 import { tauriHost, type HostFacts } from "./host";
-import { ForwardedLinkOpenError, linkForwardError } from "./linkForwardError";
+import { callbackForwardError, ForwardedLinkOpenError, linkForwardError } from "./linkForwardError";
 import { remoteFileError } from "./remoteFileError";
 import { shellFailure } from "./shellFailure";
 import { UpdaterError } from "./updaterError";
@@ -576,6 +576,19 @@ function tauriRemoteForwards(): RemoteForwardsCapability {
       await invoke("remote_forward_stop", { remotePort });
     },
     onChange: (listener) => listenTo("remote-forwards-changed", listener),
+    async forwardCallback(url) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      try {
+        const lease = await invoke<number>("remote_callback_forward", { url });
+        return { lease };
+      } catch (failure) {
+        throw callbackForwardError(failure) ?? failure;
+      }
+    },
+    async releaseCallback(lease) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("remote_callback_forward_release", { lease }).catch(() => undefined);
+    },
   };
 }
 

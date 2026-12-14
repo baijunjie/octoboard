@@ -75,6 +75,7 @@ const LAYERS: &[(&str, &[&str])] = &[
             "owner_record",
             "paths",
             "processes",
+            "sign_in_callback",
         ],
     ),
     ("storage", &["git_workflow", "store"]),

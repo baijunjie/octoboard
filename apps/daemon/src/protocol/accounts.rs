@@ -107,6 +107,72 @@ pub struct AccountLogin {
     /// Why a `failed` login failed, as a coded message of the same shape as an `error`; codes in
     /// `login_failure_code`.
     pub failure: Option<LoginFailure>,
+    /// The loopback address on the daemon's host that the authorization page sends the browser
+    /// back to, for a login whose agent's CLI waits there for that redirect and makes the address
+    /// known; given with `authorization_url`. Absent for a login that ends otherwise (a device
+    /// code, a code to copy) and for one whose address the agent does not make known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub callback: Option<LoopbackCallback>,
+}
+
+/// The loopback address a sign-in's browser is sent back to on the daemon's host: the sign-in's
+/// `redirect_uri`, as the authorization request names it, taken apart. A browser on another
+/// computer reaches nothing there unless the port is brought to it.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LoopbackCallback {
+    /// `http` today.
+    pub scheme: String,
+    /// The loopback host as the `redirect_uri` writes it: `127.0.0.1`, `localhost` or `[::1]`.
+    pub host: String,
+    /// The port the sign-in's listener waits on: the `redirect_uri`'s, 80 where it names none.
+    pub port: u16,
+    /// The path, `/` at least, without a query or a fragment.
+    pub path: String,
+}
+
+impl LoopbackCallback {
+    /// The callback at `http://<host>:<port><path>`.
+    pub fn http(host: &str, port: u16, path: &str) -> Self {
+        Self {
+            scheme: "http".to_owned(),
+            host: host.to_owned(),
+            port,
+            path: path.to_owned(),
+        }
+    }
+
+    /// The callback a `redirect_uri` names: `None` unless it is an `http` address on a loopback
+    /// host (`127.0.0.1`, `localhost` or `[::1]`), with no user information. A missing port is
+    /// 80; a query or a fragment is not part of the callback's path.
+    pub fn from_redirect_uri(redirect_uri: &str) -> Option<Self> {
+        let (scheme, rest) = redirect_uri.split_once("://")?;
+        if !scheme.eq_ignore_ascii_case("http") {
+            return None;
+        }
+        let authority = rest.split(['/', '?', '#']).next()?;
+        let after = &rest[authority.len()..];
+        let path = after.split(['?', '#']).next().unwrap_or_default();
+        let (host, port) = match authority.rsplit_once(':') {
+            // A bracketed IPv6 host with no port has its last `:` inside the brackets.
+            Some((host, port)) if !port.contains(']') => (host, port.parse::<u16>().ok()?),
+            _ => (authority, 80),
+        };
+        let loopback = ["127.0.0.1", "localhost", "[::1]"]
+            .iter()
+            .any(|known| known.eq_ignore_ascii_case(host));
+        if !loopback || port == 0 || redirect_uri.chars().any(char::is_whitespace) {
+            return None;
+        }
+        let path = if path.is_empty() { "/" } else { path };
+        Some(Self::http(&host.to_ascii_lowercase(), port, path))
+    }
+
+    /// The callback written as a `redirect_uri`.
+    pub fn redirect_uri(&self) -> String {
+        format!("{}://{}:{}{}", self.scheme, self.host, self.port, self.path)
+    }
 }
 
 /// An owned account's sharing state as the daemon holds it now. Runtime state: never stored.
@@ -410,9 +476,9 @@ impl LoginFailure {
 mod tests {
     use crate::protocol::{
         AccountInUse, AccountLogin, AccountSharing, AccountTrashOutcome, AccountTrashSharing,
-        AgentId, Event, LoginAnswer, LoginQuestion, LoginStatus, McpServerAuthOutcome, Request,
-        RequestBody, ResetCreditOutcome, SharingCause, SharingFailure, SharingPhase,
-        SharingProgress,
+        AgentId, Event, LoginAnswer, LoginQuestion, LoginStatus, LoopbackCallback,
+        McpServerAuthOutcome, Request, RequestBody, ResetCreditOutcome, SharingCause,
+        SharingFailure, SharingPhase, SharingProgress,
     };
 
     #[test]
@@ -535,6 +601,36 @@ mod tests {
                 ..
             }
         ));
+        let request: Request = serde_json::from_str(
+            r#"{"type":"submit_account_login_callback","id":"r","agent":"codex","address":"http://localhost:1455/auth/callback?code=c"}"#,
+        )
+        .unwrap();
+        let RequestBody::SubmitAccountLoginCallback {
+            agent,
+            account,
+            address,
+        } = request.body
+        else {
+            panic!("expected a pasted login callback");
+        };
+        assert_eq!((agent, account), (AgentId::CODEX, None));
+        assert_eq!(address, "http://localhost:1455/auth/callback?code=c");
+        let request: Request = serde_json::from_str(
+            r#"{"type":"submit_connector_sign_in_callback","id":"r","extension":"docs","server":"s","address":"http://localhost:1/callback"}"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            request.body,
+            RequestBody::SubmitConnectorSignInCallback {
+                ref extension,
+                server: Some(ref server),
+                ref address,
+            } if extension == "docs" && server == "s" && address == "http://localhost:1/callback"
+        ));
+        assert!(serde_json::from_str::<Request>(
+            r#"{"type":"submit_connector_sign_in_callback","id":"r","extension":"docs"}"#
+        )
+        .is_err());
         assert!(
             serde_json::from_str::<Request>(r#"{"type":"use_reset_credit","id":"r"}"#).is_err()
         );
@@ -579,6 +675,7 @@ mod tests {
                 opened_by_agent: true,
                 question: None,
                 failure: None,
+                callback: None,
             },
         })
         .unwrap();
@@ -606,12 +703,90 @@ mod tests {
                 &[("path", "/tmp/t")],
             )),
             failure: None,
+            callback: None,
         })
         .unwrap();
         assert_eq!(
             asking["question"],
             serde_json::json!({"id": "keep_token", "params": {"path": "/tmp/t"},
                 "message": "Keep the token at /tmp/t?"})
+        );
+    }
+
+    /// A login that waits on a loopback redirect carries its callback taken apart; one that does
+    /// not leaves the field out (above).
+    #[test]
+    fn a_logins_loopback_callback_travels_taken_apart() {
+        let login = serde_json::to_value(AccountLogin {
+            agent: AgentId::CODEX,
+            account: None,
+            status: LoginStatus::Waiting,
+            authorization_url: Some("https://auth.openai.com/oauth/authorize".to_string()),
+            device_code: None,
+            opened_by_agent: false,
+            question: None,
+            failure: None,
+            callback: Some(LoopbackCallback::http("127.0.0.1", 1455, "/auth/callback")),
+        })
+        .unwrap();
+        assert_eq!(
+            login["callback"],
+            serde_json::json!({"scheme": "http", "host": "127.0.0.1", "port": 1455,
+                "path": "/auth/callback"})
+        );
+    }
+
+    /// Only an `http` address on a loopback host is a callback; its port defaults to 80 and its
+    /// path to `/`, and a query or a fragment is not part of the path.
+    #[test]
+    fn a_redirect_uri_is_a_callback_only_on_a_loopback_host() {
+        for (uri, host, port, path) in [
+            (
+                "http://localhost:53692/callback",
+                "localhost",
+                53692,
+                "/callback",
+            ),
+            (
+                "http://127.0.0.1:1455/auth/callback",
+                "127.0.0.1",
+                1455,
+                "/auth/callback",
+            ),
+            ("HTTP://LocalHost:8080/cb?x=1#f", "localhost", 8080, "/cb"),
+            ("http://[::1]:3000", "[::1]", 3000, "/"),
+            ("http://[::1]/cb", "[::1]", 80, "/cb"),
+            ("http://127.0.0.1/", "127.0.0.1", 80, "/"),
+        ] {
+            assert_eq!(
+                LoopbackCallback::from_redirect_uri(uri),
+                Some(LoopbackCallback::http(host, port, path)),
+                "{uri}"
+            );
+        }
+        for not_one in [
+            "https://localhost:53692/callback",
+            "https://platform.claude.com/oauth/code/callback",
+            "http://example.com:80/callback",
+            "http://127.0.0.2:80/callback",
+            "http://localhost.example.com:80/callback",
+            "http://user@localhost:80/callback",
+            "http://localhost:0/callback",
+            "http://localhost:99999/callback",
+            "http://localhost:x/callback",
+            "http://localhost:80/call back",
+            "localhost:80/callback",
+            "",
+        ] {
+            assert_eq!(
+                LoopbackCallback::from_redirect_uri(not_one),
+                None,
+                "{not_one}"
+            );
+        }
+        assert_eq!(
+            LoopbackCallback::http("localhost", 53692, "/callback").redirect_uri(),
+            "http://localhost:53692/callback"
         );
     }
 

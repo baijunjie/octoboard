@@ -476,6 +476,17 @@ pub mod error_code {
     pub const CONNECTOR_SIGN_IN_FAILED: Code = Code("connector_sign_in_failed");
     /// No sign-in to the connector's server waits for the browser: it ended, or never began.
     pub const CONNECTOR_SIGN_IN_NOT_RUNNING: Code = Code("connector_sign_in_not_running");
+    /// A pasted sign-in callback address that is not an `http` address on a loopback host
+    /// (`127.0.0.1`, `localhost` or `[::1]`), or not an address at all; nothing was requested.
+    pub const SIGN_IN_CALLBACK_NOT_LOOPBACK: Code = Code("sign_in_callback_not_loopback");
+    /// A pasted sign-in callback address whose port or path is not that of the sign-in's
+    /// `callback`, or a sign-in with no `callback`; nothing was requested. `params` names
+    /// `callback`, the sign-in's callback as a `redirect_uri`, where it has one.
+    pub const SIGN_IN_CALLBACK_MISMATCH: Code = Code("sign_in_callback_mismatch");
+    /// A pasted sign-in callback address was requested on the daemon's host, but nothing there
+    /// answered it: nothing listened at the sign-in's callback, or it did not answer in time.
+    /// `params` names `callback`, the sign-in's callback as a `redirect_uri`.
+    pub const SIGN_IN_CALLBACK_NOT_ANSWERED: Code = Code("sign_in_callback_not_answered");
     pub const BINARY_NOT_FOUND: Code = Code("binary_not_found");
     pub const SHELL_ENVIRONMENT_TIMEOUT: Code = Code("shell_environment_timeout");
     /// A session's resolved agent has been determined unavailable (its binary does not resolve on
@@ -580,8 +591,9 @@ pub mod error_code {
     /// An `update_daemon` for a daemon whose user may not replace its executable. Nothing was
     /// downloaded. `params` names the `path` of the executable.
     pub const DAEMON_UPDATE_NOT_WRITABLE: Code = Code("daemon_update_not_writable");
-    /// A `cancel_account_login` or an `answer_account_login_question` for an account that is not
-    /// being signed in. `params` names `agent`.
+    /// A `cancel_account_login`, an `answer_account_login_question` or a
+    /// `submit_account_login_callback` for an account that is not being signed in. `params` names
+    /// `agent`.
     pub const LOGIN_NOT_RUNNING: Code = Code("login_not_running");
     /// An `answer_account_login_question` for a login that is not waiting on the question it
     /// names: it was answered already, or the login has moved on. `params` names `agent`.

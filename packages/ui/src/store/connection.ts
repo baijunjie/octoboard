@@ -22,7 +22,8 @@ import { broadcastNotification, type NotifiedBroadcast, type WindowNotification,
  * can read and subscribe to it; components use `useDaemonStore`. */
 export interface Daemon {
   /** True only when the connection establishes that the daemon runs on this machine. Unknown counts as remote, and so
-   * does a window the desktop shell opened on a daemon elsewhere, which reaches it at a loopback address too. */
+   * does a window the desktop shell opened on a daemon elsewhere, which reaches it at a loopback address too. For a
+   * browser page it only means a loopback origin, which may be an SSH forward to a daemon elsewhere. */
   readonly isLocal?: boolean;
   store: StoreApi<State>;
   /** Sends a request and resolves with its correlated reply, of the type the request is answered with (`ReplyOf`), or

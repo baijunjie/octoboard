@@ -7,6 +7,9 @@ import { MAC_HOST, WINDOWS_HOST } from "../../test/hosts";
 import type { Scenario } from "../scenario";
 import { PATH_LINK_FIXTURE, PATH_LINKS, TEMP_IMAGE_PATH } from "./pathLinkFiles";
 import { buildServer, relay, staging } from "./remoteDaemons";
+import { callbackConnectorLibrary, openConnectors, signInToNotion, waitForPasteAddress } from "./extensions";
+import { CLAUDE_CALLBACK, CLAUDE_PAGE, loginOf, signedInState, withLogins } from "./settings";
+import { callbackSignInKey } from "../../remoteDaemons/callbackSignInKey";
 
 const { console: console_, web, api, sessions } = SAMPLE;
 
@@ -101,6 +104,42 @@ export const remoteWindowScenarios: Scenario[] = [
     state: remoteState,
     ...REMOTE_WINDOW,
     steps: [(ui) => ui.press(ui.t("rail.settings")), (ui) => ui.press(ui.t("settings.section.cleanup"))],
+  },
+  {
+    id: "settings-account-login-callback-forwarded",
+    group: "Settings",
+    category: "normal",
+    title: "Account login in a remote daemon's window, callback forwarded",
+    description:
+      "Work's login on Staging waits at a loopback address whose port this window forwards to this computer, so the browser's redirect is expected to come through: the modal shows no field, only the closed disclosure \"Page did not open after authorizing?\" under the waiting line, opened here, with the field and Send inside it and the line to paste the address if the page did not open.",
+    state: {
+      ...withLogins(signedInState, loginOf("claude", "a-work", { authorization_url: CLAUDE_PAGE, callback: CLAUDE_CALLBACK })),
+      ...LINUX_MACHINE,
+      callbackForwards: new Map([[
+        callbackSignInKey({ kind: "account_login", agent: "claude", account: "a-work" }),
+        { signIn: { kind: "account_login", agent: "claude", account: "a-work" }, port: CLAUDE_CALLBACK.port, status: "forwarded", lease: 1 },
+      ]]),
+    },
+    ...REMOTE_WINDOW,
+    remoteForwards: [],
+    steps: [
+      (ui) => ui.press(ui.t("rail.settings")),
+      (ui) => ui.press(ui.t("settings.section.accounts")),
+      (ui) => ui.press(ui.t("settings.signInCallback.disclosure")),
+    ],
+  },
+  {
+    id: "settings-extensions-connector-paste-address-forwarded",
+    group: "Settings",
+    category: "normal",
+    title: "Connector sign-in in a remote daemon's window, callback forwarded",
+    description:
+      "Sign in was pressed on notion in the window opened on Staging, and the sign-in's loopback port was forwarded to this computer, so the redirect is expected to come through: Paste address stands before Cancel as the quieter tertiary button, in place of the secondary one of a window where the callback is not forwarded.",
+    state: remoteState,
+    ...REMOTE_WINDOW,
+    remoteForwards: [],
+    extensions: callbackConnectorLibrary,
+    steps: [...openConnectors, signInToNotion, waitForPasteAddress],
   },
   {
     id: "remote-window-title-bar",

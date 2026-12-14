@@ -1,7 +1,8 @@
-import React, { useId, useRef } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 
 import { StatusAnnouncer } from "../../components/announce/StatusAnnouncer";
 import { useHandoffAfterRemoval } from "../../components/focus/HandoffOnUnmount";
+import { focusAfterModalCloses } from "../../components/focus/modalFocus";
 import { MarkLineBox } from "../../components/status/MarkLineBox";
 import { UpdatedAge } from "../../components/text/UpdatedAge";
 import { isolate } from "../../i18n/isolate";
@@ -9,6 +10,8 @@ import { useT } from "../../i18n/react";
 import { Button, Spinner } from "../../primitives";
 import type { AddressChangedThrough, ConnectorSignIn as ConnectorSignInRecord, SignInExpiry } from "../../protocol";
 import { knownValues } from "../../values/knownValue";
+import { useCallbackPaste } from "../CallbackAddressField";
+import { ConnectorCallbackDialog } from "./ConnectorCallbackDialog";
 import { type ConnectorSignIns, signInStateOf, signInWaits, type SignInTarget } from "./useConnectorSignIns";
 
 /** The line under a server that signs in with OAuth: while a sign-in waits, that it waits for the browser (announced);
@@ -40,14 +43,32 @@ export function ConnectorSignInLine({ target, signIns }: { target: SignInTarget;
 
 /** A server's Sign in (Sign in again while expired) or Sign out, with Cancel while a sign-in waits for the browser;
  * pending while its request is out. Sign in is unavailable, with `signInUnavailable` as the reason, where one is given.
- * When Cancel goes, focus on it moves to the other button. */
+ * A sign-in this window started whose browser is sent back to a loopback address of the daemon's machine, in any window
+ * but the desktop app's own window on the local daemon, also has Paste address before Cancel, which opens
+ * `ConnectorCallbackDialog`: a secondary button where that is the way to finish, a tertiary one where the redirect is
+ * expected to come through (the callback forwarded) or in a browser page at a loopback address (`useCallbackPaste`).
+ * When Cancel or Paste address goes, focus on it moves to the other button; when the sign-in ends while the dialog is
+ * open, focus that the closing dialog leaves on the page goes to Sign in or Sign out. */
 export function ConnectorSignInActions({ target, signIns, signInUnavailable }: { target: SignInTarget; signIns: ConnectorSignIns; signInUnavailable?: React.ReactNode }): React.ReactElement {
   const t = useT();
   const cancelId = useId();
+  const pasteId = useId();
   const authButton = useRef<HTMLButtonElement>(null);
   const handoffFrom = useHandoffAfterRemoval(() => authButton.current);
   const run = signIns.runs.get(target.key);
   const waiting = signInWaits(target.signIn, run);
+  const callback = waiting ? run?.callback : undefined;
+  const paste = useCallbackPaste({ kind: "connector_sign_in", key: target.key }, callback);
+  const [pasting, setPasting] = useState(false);
+  // A sign-in that ended takes its dialog with it, and the next one does not open it again.
+  if (pasting && (!callback || paste === "hidden")) setPasting(false);
+  const dialogOpen = Boolean(callback) && paste !== "hidden" && pasting;
+  // React Aria gives focus back to the dialog's opener, Paste address, which a sign-in ending takes away too: focus left
+  // on `<body>` then goes to the row's own Sign in or Sign out.
+  useEffect(() => {
+    if (!dialogOpen) return;
+    return () => focusAfterModalCloses(() => authButton.current);
+  }, [dialogOpen]);
   const state = signInStateOf(target.signIn);
   const signOut = run ? run.action === "sign_out" : state === "signed_in";
   const name = isolate(target.name);
@@ -55,7 +76,13 @@ export function ConnectorSignInActions({ target, signIns, signInUnavailable }: {
   const text = signOut ? "settings.extensions.connector.signIn.signOut" : state === "expired" ? "settings.extensions.connector.signIn.signInAgain" : "settings.extensions.connector.signIn.signIn";
   return (
     <span className="flex shrink-0 items-center gap-1">
-      {waiting && handoffFrom(`#${CSS.escape(cancelId)}`)}
+      {waiting && handoffFrom(`#${CSS.escape(cancelId)}, #${CSS.escape(pasteId)}`)}
+      {callback && paste !== "hidden" && (
+        <Button id={pasteId} size="xs" variant={paste === "prompt" ? "secondary" : "tertiary"} focusOnPress={false} label={t("settings.signInCallback.openLabel", { name })} onPress={() => setPasting(true)}>
+          {t("settings.signInCallback.open")}
+        </Button>
+      )}
+      {callback && dialogOpen && <ConnectorCallbackDialog target={target} signIns={signIns} callback={callback} paste={paste} onClose={() => setPasting(false)} />}
       {waiting && (
         <Button id={cancelId} size="xs" variant="tertiary" focusOnPress={false} pending={run?.cancelling === true} label={t("settings.extensions.connector.signIn.cancelLabel", { name })} onPress={() => signIns.cancel(target)}>
           {t("common.cancel")}

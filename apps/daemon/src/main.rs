@@ -57,6 +57,7 @@ mod session;
 mod session_git_hooks;
 mod session_request;
 mod session_tools;
+mod sign_in_callback;
 mod state;
 mod store;
 mod terminal;

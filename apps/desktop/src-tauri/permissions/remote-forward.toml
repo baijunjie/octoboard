@@ -5,5 +5,5 @@
 
 [[permission]]
 identifier = "allow-remote-forward"
-description = "Allows a remote window to have an address on its daemon machine's loopback forwarded to a port of this computer, to list the ports it forwards and to stop one."
-commands.allow = ["remote_link_address", "remote_forwards_list", "remote_forward_stop"]
+description = "Allows a remote window to have an address on its daemon machine's loopback forwarded to a port of this computer, to have a sign-in's callback forwarded to the same port number and let go when the sign-in ends, to list the ports it forwards and to stop one."
+commands.allow = ["remote_link_address", "remote_forwards_list", "remote_forward_stop", "remote_callback_forward", "remote_callback_forward_release"]

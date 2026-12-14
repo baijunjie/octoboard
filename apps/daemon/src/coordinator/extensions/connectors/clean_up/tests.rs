@@ -285,6 +285,7 @@ async fn a_waiting_sign_in_is_cancelled_by_the_clean_up() {
             generation,
             task: task.abort_handle(),
             address: None,
+            callback: crate::protocol::LoopbackCallback::http("127.0.0.1", 1, "/callback"),
         },
     );
     let mut events = state.subscribe();

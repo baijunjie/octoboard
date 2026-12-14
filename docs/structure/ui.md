@@ -83,8 +83,8 @@ their cascade order does not depend on which screen opened first.
   the local daemon's, a remote daemon's or the Windows tray flyout; every page
   outside the shell is a local one), with a remote window's daemon name and identity, read by everything that
   differs by window instead of the URL; `shellFailure.ts`, `linkForwardError.ts` and `remoteFileError.ts` the typed
-  failures of the shell's commands for forwarding a remote port and copying a remote file (`LinkForwardError`,
-  `RemoteFileError`), which callers word in their own language.
+  failures of the shell's commands for forwarding a remote port (`LinkForwardError`, and `CallbackForwardError` for a sign-in's callback, which adds a port taken on this computer) and copying a remote file
+  (`RemoteFileError`), which callers word in their own language.
 - `src/preferences/` — the `localStorage` key of every persisted preference (`PREFERENCE_KEYS`, `preferenceKeys.ts`), the
   guarded store behind them (`createPersistedPreference`, `persistedPreference.ts`), the theme (`theme.tsx`:
   `ThemeProvider`, and `themeChoice`, the appearance as a persisted preference). A daemon-scoped preference is kept
@@ -211,7 +211,7 @@ their cascade order does not depend on which screen opened first.
   saved entries and which are connected, read again as the shell says they changed), `useRemoteDaemonConnect.tsx` (one
   connection in progress and every question or failure of it: password, host key, version mismatch, in the window that asked),
   `RemoteDaemonPrompts.tsx` (the prompts), `RemoteDeviceKeyCard.tsx` (the card that says whether this computer's key is installed on a saved device's server and turns it on or off) and `deviceKeyRemoval.tsx` (telling the owner what taking the key back left behind, which the line stays on a host and which private key stays), `useRemoteForwards.ts` and
-  `ForwardedPorts.tsx` (a remote window's forwarded ports, read from the shell, and the list drawn with Stop),
+  `ForwardedPorts.tsx` (a remote window's forwarded ports, read from the shell, and the list drawn with Stop), `callbackForwards.ts` (forwarding the loopback callback of an account's login or a connector's sign-in in a remote window, to the same port number on this computer, when its page is opened: the state of each sign-in's forward is the store's `callbackForwards`, which `useCallbackForward` reads, and `CallbackForwardReleaser`, mounted in `App.tsx`, lets a forward go when its sign-in ends),
   `connectionDetails.ts` (reading the
   `octoboard+ssh://` line that fills the form), `connectionState.ts`, `port.ts`, and `remoteDaemonsOffered.ts` (the rail has
   the group only in the application's own window). No secret is held here: the shell never returns one to a page.
@@ -313,7 +313,7 @@ their cascade order does not depend on which screen opened first.
   `AppearanceSection.tsx` the Appearance section (`ThemeSetting.tsx`, `MarkdownStyleSetting.tsx` and `TerminalFontSizeSetting.tsx`,
   the terminals' font size, a `NumberField` from `src/primitives/`, and `TerminalScrollSpeedSetting.tsx`, their scroll speed, a `Slider`
   from `src/primitives/` shown as a percentage), `CleanupSection.tsx` the Cleanup section, whose second row is `UninstallCleanup.tsx` (the cleanup before uninstalling: one row that says whether anything Octoboard's features added outside its own directories is in effect, from `PlatformAdapter.systemChanges`, which answers the application's items and its own daemon's in one list, and the one action, offered only in the local window; its warning modal holds the list, read again as it opens, and the typed confirmation, and the result takes the modal's place);
-  `accounts/` the Agent accounts section, where `AccountLoginDialog.tsx` is the Log in dialog and the dialog of the question a sign-in asks (yes/no, masked text, or a choice among options, `ChoiceQuestionDialog`), `AccountSignInHelp.tsx` takes the Log in button's place for a provider with no login flow and `AgentProviderSettings.tsx` renders every setting the daemon serves for an agent
+  `accounts/` the Agent accounts section, where `AccountLoginDialog.tsx` is the Log in dialog (with the field for pasting the callback address, `settings/CallbackAddressField.tsx`: the field and its section, shared with the connector dialog) and the dialog of the question a sign-in asks (yes/no, masked text, or a choice among options, `ChoiceQuestionDialog`), `AccountSignInHelp.tsx` takes the Log in button's place for a provider with no login flow and `AgentProviderSettings.tsx` renders every setting the daemon serves for an agent
   and `providerSettingCopy.tsx` is the copy and help of any provider setting, shared with the dialogs that hold a setting's value,
   `MemorySection.tsx` the Memory section (the switch for Octoboard's memory, whose description `NativeMemoryNote.tsx`
   follows with the agents that keep a memory of their own, by `ProviderInfo.native_memory`; and the memory that removed
@@ -333,7 +333,7 @@ their cascade order does not depend on which screen opened first.
   (over the daemon's `parse_mcp_json`) or from an account's server (`settings/accounts/useServerCopy.tsx`, which opens the editor
   filled in), worded by `connectorWords.ts`; signing in to a connector's server is `ConnectorSignIn.tsx` (badge, line and actions) over
   `useConnectorSignIns.tsx`, with the runs this window asked for in the store's `connectorSignIns`, and their outcomes are worded
-  by `ConnectorSignInAlerts.tsx`, mounted in `App.tsx` for the window's life;
+  by `ConnectorSignInAlerts.tsx`, mounted in `App.tsx` for the window's life; a sign-in whose browser may not reach the daemon's loopback is finished by pasting the address the browser was sent back to, in `ConnectorCallbackDialog.tsx` over the same field;
   the MCP servers a plugin declares are listed under their plugin as `PluginServerRow.tsx` and configured in
   `PluginServerEditorDialog.tsx` (its edits held in `pluginServerDraft.ts`, which turns them into what `update_plugin_server` takes; the
   variable, environment and header cards in `pluginServerRows.tsx`, the definition as the plugin wrote it in `pluginServerDefinition.tsx`),
@@ -369,7 +369,7 @@ their cascade order does not depend on which screen opened first.
 
 ### Dev-only and website-facing
 
-- [`src/fixtures/`](../../packages/ui/src/fixtures/README.md) — the fixtures runtime (fixture daemon with its per-domain reply modules, among them `fixtureMemory.ts` for the memory requests and `fixtureComposer.ts` for the composer queue's and the skill listing's (its sample is `sampleSkills.ts`), fake terminal,
+- [`src/fixtures/`](../../packages/ui/src/fixtures/README.md) — the fixtures runtime (fixture daemon with its per-domain reply modules, among them `fixtureMemory.ts` for the memory requests, `fixtureCallbacks.ts` for the daemon's refusal of a pasted sign-in callback address and `fixtureComposer.ts` for the composer queue's and the skill listing's (its sample is `sampleSkills.ts`), fake terminal,
   builders, `memoryBuilders.ts` for memory entries and changes, step driver, sample data) shared by the gallery, the website preview and the application tests.
 - [`src/gallery/`](../../packages/ui/src/gallery/README.md) — the UI state gallery: pages, the `Scenario` type and the
   scenarios under `fixtures/` (the memory dialogs' are `consoleMemory.ts` and `projectMemory.ts`); its README also holds the conventions for writing scenarios, sweeping the gallery and
@@ -556,6 +556,7 @@ are the helper list; the rules that go beyond "use helper X" are in `docs/conven
 | An account's record, login or key among the daemon's lists | `accountRecordOf`, `accountLoginOf`, `loginIsActive` and `accountKey` (`src/accounts/accountRecords.ts`) |
 | Retry a focus move across frames until its target exists (with an optional `onGiveUp`), or run after a few frames | `tryEachFrame` and `afterFrames` (`src/components/focus/`) |
 | Hand focus back to the surface that opened a dialog once it has closed, where its restore found nothing (the opener gone, disabled or never focused) | `useFocusReturnAfterClose` (`src/components/focus/useFocusReturnAfterClose.ts`) |
+| Move focus after a modal closes when react-aria's restore left none, to a control of the modal's subject if one is still there (`target`), else the window's fallback | `focusAfterModalCloses` (`src/components/focus/modalFocus.ts`) |
 | A menu with a filter field that narrows its items by typing | `ActionMenu`'s `filter` prop (`src/components/menus/ActionMenu.tsx`), which draws the filtered presentation through `FilteredMenuItems` (`src/components/menus/FilteredMenuItems.tsx`: the field, the items and the no-match line) over the layer's `MenuFilter` (`src/primitives/MenuFilter.tsx`); `onOpened` tells a caller the menu opened. The console-session new-session menu (`src/sidebar/NewSessionMenu.tsx`) is the first user |
 | The placeholder of a search field | the shared catalog key `common.search` (`FileFilterField` has no `placeholder` prop) |
 | The Git workflow items a setting offers | `GIT_WORKFLOW_ITEMS` and `GIT_WORKFLOW_ITEM_KEYS` (`src/git/gitWorkflow.ts`) |

@@ -43,7 +43,7 @@ async function mount(initial: RemoteForward[], withCapability = true) {
     kind: "tauri",
     host: BROWSER_HOST,
     links: { open },
-    remoteForwards: withCapability ? { list: async () => state.forwards, stop, onChange: (listener) => ((state.listener = listener), () => {}) } : undefined,
+    remoteForwards: withCapability ? { list: async () => state.forwards, stop, onChange: (listener) => ((state.listener = listener), () => {}), forwardCallback: async () => ({ lease: 1 }), releaseCallback: async () => {} } : undefined,
   };
   const container = mountForTooltip(<PlatformProvider value={platform}><nav><RailForwardsEntry /><button id="next">Next</button></nav></PlatformProvider>);
   await act(async () => {});

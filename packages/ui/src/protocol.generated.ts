@@ -126,6 +126,13 @@ export type AccountLogin = {
    * `login_failure_code`.
    */
   failure: LoginFailure | null,
+  /**
+   * The loopback address on the daemon's host that the authorization page sends the browser
+   * back to, for a login whose agent's CLI waits there for that redirect and makes the address
+   * known; given with `authorization_url`. Absent for a login that ends otherwise (a device
+   * code, a code to copy) and for one whose address the agent does not make known.
+   */
+  callback?: LoopbackCallback,
 };
 
 /**
@@ -3058,6 +3065,11 @@ export type Event = {
    * `waiting_run` name again: what tells it from an earlier or a later run of the connector.
    */
   run: number,
+  /**
+   * The loopback address the sign-in page sends the browser back to, the `redirect_uri`
+   * this sign-in registered and waits on.
+   */
+  callback?: LoopbackCallback,
 }
 | {
   "type": "connector_sign_in_ended",
@@ -4650,6 +4662,30 @@ export type LoginQuestion = {
  * Where an account's login is.
  */
 export type LoginStatus = "starting" | "waiting" | "succeeded" | "failed" | "cancelled" | "timed_out";
+
+/**
+ * The loopback address a sign-in's browser is sent back to on the daemon's host: the sign-in's
+ * `redirect_uri`, as the authorization request names it, taken apart. A browser on another
+ * computer reaches nothing there unless the port is brought to it.
+ */
+export type LoopbackCallback = {
+  /**
+   * `http` today.
+   */
+  scheme: string,
+  /**
+   * The loopback host as the `redirect_uri` writes it: `127.0.0.1`, `localhost` or `[::1]`.
+   */
+  host: string,
+  /**
+   * The port the sign-in's listener waits on: the `redirect_uri`'s, 80 where it names none.
+   */
+  port: number,
+  /**
+   * The path, `/` at least, without a query or a fragment.
+   */
+  path: string,
+};
 
 /**
  * One plugin a marketplace's catalogue offers.
@@ -6882,6 +6918,15 @@ export type Request = {
   server?: string,
 }
   | {
+  "type": "submit_connector_sign_in_callback",
+  extension: string,
+  server?: string,
+  /**
+   * The address as pasted.
+   */
+  address: string,
+}
+  | {
   "type": "sign_out_connector",
   extension: string,
   server?: string,
@@ -7104,6 +7149,15 @@ export type Request = {
   account?: string | null,
   question: string,
   answer: LoginAnswer,
+}
+  | {
+  "type": "submit_account_login_callback",
+  agent: Agent,
+  account?: string | null,
+  /**
+   * The address as pasted.
+   */
+  address: string,
 }
   | {
   "type": "check_agent_clis",
@@ -8308,6 +8362,15 @@ export type RequestBody = {
   server?: string,
 }
 | {
+  "type": "submit_connector_sign_in_callback",
+  extension: string,
+  server?: string,
+  /**
+   * The address as pasted.
+   */
+  address: string,
+}
+| {
   "type": "sign_out_connector",
   extension: string,
   server?: string,
@@ -8530,6 +8593,15 @@ export type RequestBody = {
   account?: string | null,
   question: string,
   answer: LoginAnswer,
+}
+| {
+  "type": "submit_account_login_callback",
+  agent: Agent,
+  account?: string | null,
+  /**
+   * The address as pasted.
+   */
+  address: string,
 }
 | {
   "type": "check_agent_clis",

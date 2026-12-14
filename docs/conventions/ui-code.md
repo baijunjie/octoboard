@@ -24,8 +24,9 @@ dependency direction and the shared entry points are `docs/structure/ui.md`.
   (`snapshot.host`); a pure function takes the host as an argument. Two machines are involved and the user agent
   describes neither reliably. `platform/host.ts` builds the client's host; `i18n/language.ts` reads
   `navigator.languages` for the browser's language, which is not an OS question. Desktop versus browser is not a
-  local-versus-remote test either (a loopback address may be an SSH tunnel): copy that depends on where things run uses
-  the adapter's capabilities, never a hostname or user-agent heuristic.
+  local-versus-remote test either, nor is a browser's loopback origin (it may be an SSH tunnel): the desktop app's own
+  window on its local daemon is `PlatformAdapter.kind === "tauri"` with `Daemon.isLocal`; copy that otherwise depends
+  on where things run uses the adapter's capabilities, never a hostname or user-agent heuristic.
 - **A setting the desktop shell must know before the page loads is a `createShellPreference`; any other preference keeps its
   key in `PREFERENCE_KEYS`, and a setting the client keeps for itself is a `createPersistedPreference` with
   `CLIENT_SETTING_SCOPE` (a window's layout `LAYOUT_SCOPE`) unless the whole application shares it, as the update

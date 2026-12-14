@@ -2,7 +2,7 @@ import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
 import { FIXTURE_AGENTS, FIXTURE_PROVIDERS, NO_QUOTA_PROVIDER, UNPRESENTED_PROVIDER } from "../../fixtures/fixtureProviders";
 import { providerLabel } from "../../agents/providers";
 import { describing, type Matcher, type Ui, type Step } from "../../fixtures/interact";
-import { type AccountLogin, type AccountSharing, type Agent, type AgentAvailability, type LocalMcpServer, type McpInventoryFailure, type PlatformConnector } from "../../protocol";
+import { type AccountLogin, type AccountSharing, type Agent, type AgentAvailability, type LocalMcpServer, type LoopbackCallback, type McpInventoryFailure, type PlatformConnector } from "../../protocol";
 import type { AccountMcpAnswer } from "../../fixtures/fixture";
 import type { FixtureError } from "../../fixtures/sampleFiles";
 import type { Scenario } from "../scenario";
@@ -402,7 +402,7 @@ const inUseState: Scenario["state"] = {
 
 /** Every account of Claude Code read, Client included, so that behind a login's modal no row is still waiting for a
  * quota. */
-const signedInState: Scenario["state"] = {
+export const signedInState: Scenario["state"] = {
   ...quotaState,
   accountQuotas: [
     ...quotaState.accountQuotas!.filter((quota) => quota.account !== "a-work"),
@@ -412,14 +412,30 @@ const signedInState: Scenario["state"] = {
 };
 
 /** A login as the daemon last reported it; `patch` is what differs from one just begun. */
-function loginOf(agent: Agent, account: string | null, patch: Partial<AccountLogin>): AccountLogin {
+export function loginOf(agent: Agent, account: string | null, patch: Partial<AccountLogin>): AccountLogin {
   return { agent, account, status: "waiting", authorization_url: null, device_code: null, opened_by_agent: false, failure: null, ...patch };
 }
 
-const CLAUDE_PAGE = "https://claude.ai/oauth/authorize?client_id=octoboard&response_type=code";
+export const CLAUDE_PAGE = "https://claude.ai/oauth/authorize?client_id=octoboard&response_type=code";
+
+/** The loopback address Claude Code's login waits on, on the daemon's machine. */
+export const CLAUDE_CALLBACK: LoopbackCallback = { scheme: "http", host: "localhost", port: 54545, path: "/callback" };
+
+/** Work's login waiting at a loopback callback, as a CLI that listens for the browser's redirect reports it. */
+export const callbackLoginState: Scenario["state"] = {
+  ...signedInState,
+  accountLogins: [loginOf("claude", "a-work", { authorization_url: CLAUDE_PAGE, callback: CLAUDE_CALLBACK })],
+};
+
+/** Types an address into the callback field of the login dialog and sends it. */
+const sendCallbackAddress = (address: string): Step[] => [
+  (ui) => ui.focus(ui.t("settings.signInCallback.field")),
+  (ui) => ui.type(address),
+  (ui) => ui.press(ui.t("settings.signInCallback.send")),
+];
 
 /** The state with these logins held by the daemon, as a window opened mid-sign-in finds them. */
-function withLogins(base: Scenario["state"], ...logins: AccountLogin[]): Scenario["state"] {
+export function withLogins(base: Scenario["state"], ...logins: AccountLogin[]): Scenario["state"] {
   return { ...base, accountLogins: logins };
 }
 
@@ -2325,6 +2341,35 @@ export const settingsScenarios: Scenario[] = [
     ],
   },
   {
+    id: "settings-account-login-callback-paste",
+    group: GROUP,
+    category: "normal",
+    title: "Account login, paste the address from the browser",
+    description: "Settings finds Work's login already running at a loopback address, in a window that is not on the daemon's machine, so its modal carries a field under the waiting line: \"Address from the browser\", empty, with the example address as its placeholder and a line saying that the page the browser is sent to will not open and to paste the whole address from its address bar, and a Send button at the field's end. Open the page again and Cancel login stay in the footer.",
+    state: callbackLoginState,
+    steps: openAccounts,
+  },
+  {
+    id: "settings-account-login-callback-sent",
+    group: GROUP,
+    category: "normal",
+    title: "Account login, the pasted address was sent",
+    description: "The callback address was delivered from the field of Work's login modal: the field is empty again, with the line \"Address sent. Waiting for the result…\" under it in muted text, and Send ready to use. The login keeps waiting for the agent's answer, which is not shown here.",
+    state: callbackLoginState,
+    loginCallbackAnswer: "ack",
+    steps: [...openAccounts, ...sendCallbackAddress("http://localhost:54545/callback?code=abc&state=xyz")],
+  },
+  {
+    id: "settings-account-login-callback-sending",
+    group: GROUP,
+    category: "normal",
+    title: "Account login, the pasted address is being sent",
+    description: "An address was sent from the field of Work's login modal and the daemon has not answered yet: Send shows its pending state and cannot be pressed again, and the typed address stays in the field, with no line under it yet.",
+    state: callbackLoginState,
+    loginCallbackAnswer: "pending",
+    steps: [...openAccounts, ...sendCallbackAddress("http://localhost:54545/callback?code=abc&state=xyz")],
+  },
+  {
     id: "settings-accounts-not-signed-in",
     group: GROUP,
     category: "normal",
@@ -2386,6 +2431,15 @@ export const settingsScenarios: Scenario[] = [
       (ui) => ui.press(ui.t("settings.accounts.actionsLabel", { name: "Personal", agent: providerLabel(ui.t, FIXTURE_PROVIDERS, "codex") })),
       (ui) => ui.press(ui.t("settings.accounts.login")),
     ],
+  },
+  {
+    id: "settings-account-login-callback-refused",
+    group: GROUP,
+    category: "exceptional",
+    title: "Account login, the pasted address is refused",
+    description: "An address that is not that of the login's callback was sent from the field of Work's login modal: the field is outlined in the danger colour and the daemon's refusal stands under it in the same colour (the address belongs to another sign-in), and the typed address stays in the field to correct. Send is available again; the sign-in goes on waiting.",
+    state: callbackLoginState,
+    steps: [...openAccounts, ...sendCallbackAddress("http://localhost:54545/other?code=abc")],
   },
   {
     id: "settings-account-login-question-worded",

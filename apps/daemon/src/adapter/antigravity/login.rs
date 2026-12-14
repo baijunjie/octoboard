@@ -120,7 +120,7 @@ async fn exchange(
                 word.strip_prefix(GOOGLE_AUTH_URL)
                     .is_some_and(|path| path.starts_with("v2/auth?") || path.starts_with("auth?"))
             }) {
-                progress.waiting(Some(url.to_owned()), None, true);
+                progress.waiting(Some(url.to_owned()), None, true, None);
                 url_seen = true;
             }
         }
@@ -287,6 +287,7 @@ mod tests {
                     assert_eq!(question.id, CODE_QUESTION);
                     assert_eq!(question.answer_kind, Some(LoginAnswerKind::SecretText));
                     assert!(login.authorization_url.is_some());
+                    assert_eq!(login.callback, None, "Google's code is pasted, not redirected");
                     let request: Request = serde_json::from_str(
                         r#"{"type":"answer_account_login_question","agent":"antigravity","question":"google_authorization_code","answer":{"secret_text":"example-code"}}"#,
                     )

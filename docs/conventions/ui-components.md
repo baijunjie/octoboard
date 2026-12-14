@@ -135,7 +135,8 @@ The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; th
   alone: a free-text area and the tags input.
 - **A message about one field's value shows under that field as `TextInput`'s `errorMessage`, from the first submit
   on**, computed each render and passed through `useSubmitValidation` (`shown`, `attempt`); gate the submit on what
-  `attempt` answers. A failure after the submit passed, a daemon refusal included, opens the error alert instead. A
+  `attempt` answers. A failure after the submit passed, a daemon refusal included, is placed as `ui-standard.md`,
+  "Where an error is shown", says. A
   page form (Remote devices, Scheduled tasks) stays open while the user works through it, so its message also shows
   once its field was edited and left.
 - **A field marked invalid by hand keeps `validationBehavior="aria"` and renders its message through

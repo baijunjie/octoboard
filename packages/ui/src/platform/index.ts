@@ -723,6 +723,14 @@ export interface RemoteForwardsCapability {
   /** Calls `listener` when a forward was made, stopped or opened at another address, for the caller to list again.
    * Returns the unsubscribe. */
   onChange(listener: () => void): () => void;
+  /** Forwards the loopback callback address `url` a sign-in's browser is sent back to, to the same port number on this
+   * computer, and resolves with the lease to let it go with when the sign-in ends. Never another port: the address
+   * cannot be rewritten. Rejects with a `CallbackForwardError` where the port here is taken, the SSH server does not
+   * allow forwarding, nothing listens or the connection is down. A forward already held at that number is used. */
+  forwardCallback(url: string): Promise<{ lease: number }>;
+  /** Lets a sign-in's callback lease go: the forward is stopped once no sign-in holds it, unless an address opened from
+   * the window made it. Never rejects. */
+  releaseCallback(lease: number): Promise<void>;
 }
 
 /** A copy of a remote file, kept by the shell in a folder of its own and removed at the next launch, which the page

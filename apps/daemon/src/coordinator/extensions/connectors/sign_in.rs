@@ -1,5 +1,6 @@
 //! Signing Octoboard in to and out of a connector's remote server with OAuth, once for the whole
-//! application (`sign_in_connector`, `cancel_connector_sign_in`, `sign_out_connector`).
+//! application (`sign_in_connector`, `cancel_connector_sign_in`, `sign_out_connector`), and
+//! completing a waiting sign-in from a pasted callback address (`submit_connector_sign_in_callback`).
 //!
 //! A sign-in finds the server's authorization server and a client (the connector's own, or one
 //! registered for the sign-in), then waits on a loopback address of the daemon's host for the
@@ -32,7 +33,7 @@ use crate::extensions::secrets;
 use crate::protocol::{
     error_code, AddressChangedThrough, CodedError, ConnectorOAuth, ConnectorSecretField,
     ConnectorServer, ConnectorSignInOutcome, ConnectorSignInState, ConnectorTransport, Event,
-    ExtensionKind, ExtensionPackage, OAUTH_CLIENT_SECRET,
+    ExtensionKind, ExtensionPackage, LoopbackCallback, OAUTH_CLIENT_SECRET,
 };
 use crate::state::AppState;
 use crate::store::Store;
@@ -162,10 +163,9 @@ pub async fn sign_in(
         tokio::task::spawn_blocking(move || prepare(&state, &subject)).await??
     };
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
-    let redirect_uri = format!(
-        "http://127.0.0.1:{}{CALLBACK_PATH}",
-        listener.local_addr()?.port()
-    );
+    let callback =
+        LoopbackCallback::http("127.0.0.1", listener.local_addr()?.port(), CALLBACK_PATH);
+    let redirect_uri = callback.redirect_uri();
     let Prepared {
         name,
         endpoints,
@@ -204,6 +204,7 @@ pub async fn sign_in(
             generation,
             task: task.abort_handle(),
             address: waiting_address,
+            callback: callback.clone(),
         },
     );
     // The library as clients are served it says the sign-in waits.
@@ -217,6 +218,7 @@ pub async fn sign_in(
         server: subject.server,
         authorization_url,
         run: generation,
+        callback: Some(callback),
     }))
 }
 
@@ -225,19 +227,42 @@ pub async fn sign_in(
 pub async fn cancel(state: &Arc<AppState>, extension: &str, server: Option<String>) -> Result<()> {
     let subject = Subject::new(extension, server);
     let Some(run) = state.connector_auth.cancel_waiting(&subject.key()) else {
-        let mut params = vec![("extension", extension)];
-        if let Some(server) = subject.server.as_deref() {
-            params.push(("server", server));
-        }
-        return Err(CodedError::raised(
-            error_code::CONNECTOR_SIGN_IN_NOT_RUNNING,
-            format!("no sign-in to `{extension}`'s server waits for the browser"),
-            &params,
-        ));
+        return Err(not_waiting(&subject));
     };
     announce_off_thread(state).await;
     state.broadcast(subject.ended(run, ConnectorSignInOutcome::Cancelled, None));
     Ok(())
+}
+
+/// `submit_connector_sign_in_callback`: requests `address`, the callback address pasted for the
+/// connector `extension`'s waiting sign-in (or with `server`, that of the plugin's MCP server),
+/// once at the loopback callback the sign-in waits on; see [`crate::sign_in_callback`].
+/// The sign-in's outcome is announced by its own listener, as for a browser on this host.
+pub async fn submit_callback(
+    state: &Arc<AppState>,
+    extension: &str,
+    server: Option<String>,
+    address: &str,
+) -> Result<()> {
+    let subject = Subject::new(extension, server);
+    let Some(callback) = state.connector_auth.waiting_callback(&subject.key()) else {
+        return Err(not_waiting(&subject));
+    };
+    crate::sign_in_callback::submit(&callback, address).await
+}
+
+/// The refusal of a request for a sign-in of `subject` that does not wait.
+fn not_waiting(subject: &Subject) -> anyhow::Error {
+    let extension = subject.id.as_str();
+    let mut params = vec![("extension", extension)];
+    if let Some(server) = subject.server.as_deref() {
+        params.push(("server", server));
+    }
+    CodedError::raised(
+        error_code::CONNECTOR_SIGN_IN_NOT_RUNNING,
+        format!("no sign-in to `{extension}`'s server waits for the browser"),
+        &params,
+    )
 }
 
 /// `sign_out_connector`: signs the connector `extension` out, or with `server` that MCP server of

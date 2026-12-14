@@ -47,10 +47,14 @@ computer's browser at the port it listens on.
   remote machine, from every window and every program.
 - **Who can use a forward**: it listens on this computer's loopback alone, `127.0.0.1` and `::1`, never on another
   interface. Any program on this computer, another user's included, can connect to it while it is held, and reaches
-  what listens on the remote port, as with a forward made with `ssh -L`. Only a port whose address the owner opened is
-  forwarded, and only to the remote machine's own loopback: no address makes the application connect from there to
+  what listens on the remote port, as with a forward made with `ssh -L`. Only a port whose address the owner opened, or
+  the callback port of a sign-in whose page the window opened (below), is forwarded, and only to the remote machine's
+  own loopback: no address makes the application connect from there to
   another machine. A user name and password written in an address are passed to the browser with it but are not kept
   with the forward or listed.
+- **A sign-in's callback port** is forwarded the same way before the window opens the sign-in's page, but only ever at
+  the remote port's own number, and only for as long as the sign-in waits (see "Forwarding the callback port in a
+  remote window" in `docs/product/completing-sign-ins-from-another-computer.md`).
 
 ### Forwarded ports on the rail
 

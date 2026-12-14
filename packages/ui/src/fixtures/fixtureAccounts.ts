@@ -11,6 +11,7 @@ import { isLive } from "../sessions/sessionStatus";
 import { isNotLoggedIn } from "../accounts/quotaFormat";
 import { applyDaemonEvent } from "../store";
 import type { FixtureError } from "./sampleFiles";
+import { refusedCallbackAddress } from "./fixtureCallbacks";
 import { minutesAgo } from "./builders";
 import type { AccountMcpAnswer, McpServerAuthAnswer } from "./fixture";
 import { neverReplied, normalizedPath, type Ack, type FixtureContext, type Handlers } from "./fixtureContext";
@@ -339,7 +340,7 @@ export function createAccountReplies({ scenario, store, fail }: FixtureContext):
       // What the CLIs hand back: Claude Code and Codex a page to authorize on, Grok Build its device page and code.
       const grok = body.agent === "grok";
       const page = grok ? "https://accounts.x.ai/oauth2/device?user_code=ABCD-1234" : "https://auth.example.com/authorize";
-      const waiting = { status: "waiting" as const, authorization_url: page, device_code: grok ? "ABCD-1234" : null, opened_by_agent: grok };
+      const waiting = { status: "waiting" as const, authorization_url: page, device_code: grok ? "ABCD-1234" : null, opened_by_agent: grok, ...(scenario.loginCallback && { callback: scenario.loginCallback }) };
       setTimeout(() => {
         publish(waiting);
         if (!scenario.loginOutcome) return;
@@ -369,6 +370,26 @@ export function createAccountReplies({ scenario, store, fail }: FixtureContext):
           ? { ...answered, status, failure, authorization_url: null, device_code: null }
           : login),
       }));
+      return { type: "ack", id: null };
+    },
+    submit_account_login_callback: (body) => {
+      const account = body.account ?? null;
+      const agent = servedLabel(body.agent);
+      const running = store.getState().accountLogins.find((login) => login.agent === body.agent && login.account === account && (login.status === "starting" || login.status === "waiting"));
+      if (!running) return fail({ code: "login_not_running", params: { agent }, message: `${agent} is not being signed in for this account` });
+      const refused = refusedCallbackAddress(body.address, running.callback);
+      if (refused) return fail(refused);
+      const answer = scenario.loginCallbackAnswer;
+      if (answer === "pending") return neverReplied();
+      if (typeof answer === "object") return fail(answer);
+      // The CLI's listener took the callback: unless the scenario keeps it waiting, the login succeeds a moment later.
+      if (answer === undefined) {
+        setTimeout(() => store.setState((state) => ({
+          accountLogins: state.accountLogins.map((login) => login.agent === body.agent && login.account === account && login.status === "waiting"
+            ? { ...login, status: "succeeded", authorization_url: null, device_code: null }
+            : login),
+        })), LOGIN_ENDS_MS);
+      }
       return { type: "ack", id: null };
     },
     cancel_account_login: (body) => {

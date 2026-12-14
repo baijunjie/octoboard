@@ -69,6 +69,7 @@ import { RightPane } from "./panels/RightPane";
 import { panelId, panelRegion, shownPanelRegions } from "./panels/stackState";
 import type { PanelKind } from "./layout/panelKind";
 import { LoginPageOpener } from "./settings/accounts/AccountLogin";
+import { CallbackForwardReleaser } from "./remoteDaemons/callbackForwards";
 import { AgentCliUpdateAlerts } from "./settings/accounts/AgentCliUpdateAlerts";
 import { ConnectorSignInAlerts } from "./settings/extensions/ConnectorSignInAlerts";
 import { SettingsDialog } from "./settings/SettingsDialog";
@@ -1076,6 +1077,8 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
       {/* Without the daemon none of this has anything to work on. */}
       {/* A login started in Settings opens its authorization page for as long as the window lives, Settings open or not. */}
       {!offline && <LoginPageOpener />}
+      {/* A sign-in's callback forward in a remote window goes when the sign-in ends, Settings open or not. */}
+      {!offline && <CallbackForwardReleaser />}
       {/* An update of an agent's CLI asked for in Settings that fails is told whether or not Settings is still open. */}
       {!offline && <AgentCliUpdateAlerts />}
       {/* The end of a connector sign-in asked for in Settings is told whether or not Settings is still open. */}

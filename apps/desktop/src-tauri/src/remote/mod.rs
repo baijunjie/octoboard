@@ -270,6 +270,40 @@ pub async fn remote_link_address(
     }
 }
 
+/// Forwards the callback address `url` of a sign-in, a loopback address of the daemon's machine, to the same port
+/// number on this computer for the calling window, so that the browser's redirect to it reaches the daemon's machine;
+/// the lease to let it go with when the sign-in ends (`remote_callback_forward_release`). Where that number is taken
+/// here, the SSH server does not allow forwarding or the connection is down, it fails by kind and no other port is
+/// used: the address cannot be rewritten. Only a remote window that holds a connection forwards.
+#[tauri::command]
+pub async fn remote_callback_forward(
+    app: AppHandle,
+    webview_window: tauri::WebviewWindow,
+    url: String,
+) -> Result<u64, forward::Failure> {
+    let target = forward::target(&url).ok_or_else(|| forward::Failure {
+        kind: forward::FailureKind::Failed,
+        port: 0,
+        detail: Some("not an address on the daemon machine's loopback".into()),
+    })?;
+    match forwards_of(&app, webview_window.label()) {
+        Some(forwards) => forwards.forward_callback(&target).await,
+        None => Err(forward::Failure::disconnected(target.port)),
+    }
+}
+
+/// Lets go the calling window's callback forward lease `lease` (`remote_callback_forward`), whose sign-in ended.
+#[tauri::command]
+pub fn remote_callback_forward_release(
+    app: AppHandle,
+    webview_window: tauri::WebviewWindow,
+    lease: u64,
+) {
+    if let Some(forwards) = forwards_of(&app, webview_window.label()) {
+        forwards.release_callback(lease);
+    }
+}
+
 /// The calling window's forwarded ports, in the order they were made.
 #[tauri::command]
 pub fn remote_forwards_list(

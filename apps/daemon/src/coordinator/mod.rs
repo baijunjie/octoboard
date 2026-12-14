@@ -627,6 +627,18 @@ async fn handle_inner(
             Ok(None)
         }
 
+        RequestBody::SubmitAccountLoginCallback {
+            agent,
+            account,
+            address,
+        } => {
+            state
+                .account_logins
+                .submit_callback(agent, account, &address)
+                .await?;
+            Ok(None)
+        }
+
         RequestBody::AnswerAccountLoginQuestion {
             agent,
             account,
@@ -1321,6 +1333,16 @@ async fn handle_inner(
 
         RequestBody::CancelConnectorSignIn { extension, server } => {
             extensions::cancel_connector_sign_in(state, &extension, server).await?;
+            Ok(None)
+        }
+
+        RequestBody::SubmitConnectorSignInCallback {
+            extension,
+            server,
+            address,
+        } => {
+            extensions::submit_connector_sign_in_callback(state, &extension, server, &address)
+                .await?;
             Ok(None)
         }
 

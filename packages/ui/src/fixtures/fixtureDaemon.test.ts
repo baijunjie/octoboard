@@ -2445,6 +2445,66 @@ describe("the fixture daemon's account login and default account name", () => {
     expect(login(daemon, "claude", null)).toMatchObject({ status: "failed", failure: { code: "login_failed" } });
   });
 
+  describe("pasted callback addresses", () => {
+    const CALLBACK = { scheme: "http", host: "127.0.0.1", port: 1455, path: "/auth/callback" };
+    const PASTED = "http://localhost:1455/auth/callback?code=c&state=s";
+    const submit = (daemon: ReturnType<typeof daemonWith>, address: string) => daemon.request({ type: "submit_account_login_callback", agent: "claude", account: "work", address });
+    /** A daemon whose claude login of the work account waits, with the callback and the answer the scenario stages. */
+    const waiting = async (extra: Partial<Fixture> = {}) => {
+      const daemon = createFixtureDaemon({ state: snapshotState({ settings }), loginCallback: CALLBACK, ...extra });
+      await daemon.request({ type: "start_account_login", agent: "claude", account: "work" });
+      await vi.advanceTimersByTimeAsync(LOGIN_WAITING_MS);
+      return daemon;
+    };
+
+    it("gives a started login the staged callback with its page, and a login with none staged has none", async () => {
+      fakeTimers();
+      const daemon = await waiting();
+      expect(login(daemon, "claude", "work")).toMatchObject({ status: "waiting", callback: CALLBACK });
+      const plain = daemonWith();
+      await plain.request({ type: "start_account_login", agent: "claude", account: "work" });
+      await vi.advanceTimersByTimeAsync(LOGIN_WAITING_MS);
+      expect(login(plain, "claude", "work")?.callback).toBeUndefined();
+    });
+
+    it("refuses an address for a login that is not running, one that is not an http loopback address and one that is not the callback's, requesting nothing", async () => {
+      fakeTimers();
+      const idle = daemonWith();
+      await expect(submit(idle, PASTED)).rejects.toMatchObject({ code: "login_not_running" });
+      const daemon = await waiting();
+      await expect(submit(daemon, "http://example.com:1455/auth/callback")).rejects.toMatchObject({ code: "sign_in_callback_not_loopback" });
+      await expect(submit(daemon, "http://localhost:1455/elsewhere")).rejects.toMatchObject({ code: "sign_in_callback_mismatch" });
+      await vi.advanceTimersByTimeAsync(LOGIN_ENDS_MS);
+      expect(login(daemon, "claude", "work")?.status).toBe("waiting");
+    });
+
+    it("refuses any address for a login that waits at no callback as a mismatch", async () => {
+      fakeTimers();
+      const daemon = await waiting({ loginCallback: undefined });
+      await expect(submit(daemon, PASTED)).rejects.toMatchObject({ code: "sign_in_callback_mismatch" });
+    });
+
+    it("answers ack for an address of the callback, and the login succeeds shortly after", async () => {
+      fakeTimers();
+      const daemon = await waiting();
+      await expect(submit(daemon, `  ${PASTED}  `)).resolves.toMatchObject({ type: "ack" });
+      expect(login(daemon, "claude", "work")?.status).toBe("waiting");
+      await vi.advanceTimersByTimeAsync(LOGIN_ENDS_MS);
+      expect(login(daemon, "claude", "work")?.status).toBe("succeeded");
+    });
+
+    it("keeps the login waiting where the scenario stages an ack, and answers the failure it stages", async () => {
+      fakeTimers();
+      const kept = await waiting({ loginCallbackAnswer: "ack" });
+      await expect(submit(kept, PASTED)).resolves.toMatchObject({ type: "ack" });
+      await vi.advanceTimersByTimeAsync(LOGIN_ENDS_MS * 10);
+      expect(login(kept, "claude", "work")?.status).toBe("waiting");
+      const refused = await waiting({ loginCallbackAnswer: { code: "sign_in_callback_not_answered", params: {}, message: "nothing answered" } });
+      await expect(submit(refused, PASTED)).rejects.toMatchObject({ code: "sign_in_callback_not_answered" });
+      expect(login(refused, "claude", "work")?.status).toBe("waiting");
+    });
+  });
+
   it("names and unnames the default account, refusing a name an account of the agent has, both ways", async () => {
     const daemon = daemonWith();
     await expect(daemon.request({ type: "set_default_account_name", agent: "claude", name: " work " })).rejects.toMatchObject({ code: "account_name_taken" });

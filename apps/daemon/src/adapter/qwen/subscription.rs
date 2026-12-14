@@ -213,7 +213,7 @@ pub(super) async fn sign_in(
                     return flow
                         .failed("Qwen Code gave an authorization page that was not recognised");
                 };
-                progress.waiting(Some(page.to_owned()), code.map(str::to_owned), false);
+                progress.waiting(Some(page.to_owned()), code.map(str::to_owned), false, None);
                 announced = true;
             }
             Some(Standing::Waiting { .. }) => {}
@@ -707,6 +707,7 @@ mod tests {
                 .expect("the link was shown");
             assert_eq!(shown.authorization_url.as_deref(), Some(LINK));
             assert_eq!(shown.device_code.as_deref(), Some("GRNJ-DZZS"));
+            assert_eq!(shown.callback, None, "a device code ends in no redirect");
             assert!(!shown.opened_by_agent);
             assert!(!ended.token.is_empty());
             let requests = seen.lock().unwrap();
@@ -849,6 +850,8 @@ mod tests {
                 Some(format!("http://127.0.0.1:{port}/#token={}", ended.token).as_str())
             );
             assert_eq!(shown.device_code, None);
+            // The page is itself on the loopback address; it is no redirect back to one.
+            assert_eq!(shown.callback, None);
             crate::test_support::assert_only_probes_connected(&listener);
         }
     }

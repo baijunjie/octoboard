@@ -1,7 +1,7 @@
 import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
 import type { ExtensionsFixture } from "../../fixtures/fixtureExtensions";
 import { describing, type Step } from "../../fixtures/interact";
-import type { ConnectionCheck, ConnectorServer, ExtensionPackage, ExtensionSkill, InspectedSkill, PluginServer } from "../../protocol";
+import type { ConnectionCheck, ConnectorServer, LoopbackCallback, ExtensionPackage, ExtensionSkill, InspectedSkill, PluginServer } from "../../protocol";
 import { consoleOf, SAMPLE, snapshotState } from "../../fixtures/builders";
 import type { Scenario } from "../scenario";
 import { ORCHESTRATE_CHILD_SESSIONS_SKILL, PLUGIN_ICON_PNG, WRITE_PRODUCT_DOCS_SKILL } from "./extensionFiles";
@@ -373,7 +373,7 @@ const bridge = connectorOf("con-bridge", "legacy-bridge", { type: "websocket", u
 /** The library with its connectors: local and remote ones, one turned off with a secret that is not set, three that sign
  * in with OAuth (signed in, expired with a reason, signed out), one whose expired sign-in comes with a secret not set,
  * one of a kind of server this build does not know, their rules on some. */
-const connectorLibrary: ExtensionsFixture = {
+export const connectorLibrary: ExtensionsFixture = {
   ...library,
   packages: [...library.packages!, filesystem, linear, sentry, notion, postgres, datadog, internalDocs, bridge],
   // What the test that opening the section runs finds for each enabled connector that is not connected: the same as the
@@ -391,6 +391,17 @@ const connectorLibrary: ExtensionsFixture = {
   rules: { ...library.rules, [filesystem.id]: [{ session_kinds: "project" }], [linear.id]: [{ session_kinds: "both" }, { console_ids: [clients.id], session_kinds: "console", agents: ["claude"] }], [sentry.id]: [{ session_kinds: "both" }], [datadog.id]: [{ session_kinds: "project" }], [internalDocs.id]: [] },
 };
 
+/** The loopback address notion's sign-in waits on, on the daemon's machine, which the sign-in that is started answers with. */
+export const NOTION_CALLBACK: LoopbackCallback = { scheme: "http", host: "localhost", port: 33418, path: "/callback" };
+
+/** The library with notion's sign-in carrying that callback. */
+export const callbackConnectorLibrary: ExtensionsFixture = { ...connectorLibrary, signInCallback: NOTION_CALLBACK };
+
+/** Starts notion's sign-in from its row, which this window then waits on. */
+export const signInToNotion: Step = (ui) => ui.press(ui.t("settings.extensions.connector.signIn.signInLabel", { name: "notion" }));
+/** Waits for notion's Paste address button, which comes with the daemon's answer to the sign-in. */
+export const waitForPasteAddress: Step = (ui) => ui.waitForControl(ui.t("settings.signInCallback.openLabel", { name: "notion" }));
+
 /** The MCP JSON the import dialog's review is made from: two servers that can be created, one whose name the library has
  * (without regard to case) and one of a transport no connector has. */
 const MCP_JSON = JSON.stringify({
@@ -406,7 +417,7 @@ const openSection: Step[] = [(ui) => ui.press(ui.t("rail.settings")), (ui) => ui
 const openSkills: Step[] = [...openSection, (ui) => ui.pressTab(ui.t("settings.extensions.tab.skills"))];
 const openPlugins: Step[] = [...openSection, (ui) => ui.pressTab(ui.t("settings.extensions.tab.plugins"))];
 /** The section opens on its Connectors tab. */
-const openConnectors: Step[] = openSection;
+export const openConnectors: Step[] = openSection;
 const configureServer = (name: string): Step => (ui) => ui.press(ui.t("settings.extensions.pluginServer.configureLabel", { name }));
 /** Presses the status badge of the row of `name`, which opens the details popover; `status` words what the badge reads. */
 const openStatusOf = (name: string, status: (t: Parameters<Step>[0]["t"]) => string): Step => (ui) =>
@@ -495,6 +506,26 @@ export const extensionsScenarios: Scenario[] = [
     state,
     extensions: { ...connectorLibrary, packages: connectorLibrary.packages!.map((held) => (held.id === notion.id ? { ...held, connector_sign_in: { state: "signed_out" as const, waiting_run: 1 } } : held)) },
     steps: openConnectors,
+  },
+  {
+    id: "settings-extensions-connector-paste-address",
+    group: GROUP,
+    category: "normal",
+    title: "Connector sign-in, Paste address",
+    description: "Sign in was pressed on notion, in a window that is not on the daemon's machine, and its sign-in waits at a loopback address: the row's status reads Signing in…, and before Cancel stands the secondary Paste address button, as the way to finish when the browser cannot reach the page it is sent to. Sign in stays pending.",
+    state,
+    extensions: callbackConnectorLibrary,
+    steps: [...openConnectors, signInToNotion, waitForPasteAddress],
+  },
+  {
+    id: "settings-extensions-connector-paste-address-dialog",
+    group: GROUP,
+    category: "normal",
+    title: "Connector sign-in, the Finish signing in dialog",
+    description: "Paste address was pressed on notion's row: the Finish signing in dialog, with a sentence naming notion as a chip and saying its sign-in needs the address the browser is sent to, then the field \"Address from the browser\" focused, empty, with the example address as its placeholder and the line on what to paste. Cancel and Send are in the footer; Send stays available, and pressed with nothing typed it says under the field to paste the address from the browser.",
+    state,
+    extensions: callbackConnectorLibrary,
+    steps: [...openConnectors, signInToNotion, waitForPasteAddress, (ui) => ui.press(ui.t("settings.signInCallback.openLabel", { name: "notion" }))],
   },
   {
     id: "settings-extensions-connector-edit-local",

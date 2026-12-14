@@ -10,8 +10,15 @@
 //! a window, until it is stopped or the window closes; a dropped SSH connection leaves it in place,
 //! since a `direct-tcpip` channel has no state on the host to re-establish, and the connections made
 //! through it meanwhile fail until the connection is back.
+//!
+//! A sign-in's loopback callback is forwarded the same way (`forward_callback`), with two differences: the port on
+//! this computer must be the remote port's own number, since the callback address the browser is sent to cannot be
+//! rewritten, so a port taken here is a failure rather than a reason to take another; and the forward is held for
+//! the sign-ins that asked for it, each by a lease (`release_callback`), and stopped when the last is let go, unless
+//! it was there before them.
 
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -128,6 +135,10 @@ pub enum FailureKind {
     ForwardingRefused,
     /// The SSH connection is down.
     Disconnected,
+    /// The port of the remote port's own number on this computer is in use, and the forward must take that
+    /// number (a sign-in's callback): something here answers or listens at it, or this window already forwards the
+    /// remote port at another port.
+    PortTaken,
     /// Anything else: a port of this computer that could not be listened on, a remote port that did not
     /// answer in time.
     Failed,
@@ -219,6 +230,11 @@ struct Held {
     /// Where its connections go, shared with its listeners.
     route: Arc<Mutex<Route>>,
     stop: watch::Sender<bool>,
+    /// The leases of the sign-ins whose callback it carries (`Forwards::forward_callback`).
+    leases: Vec<u64>,
+    /// Whether it is held only for sign-ins' callbacks (made for one, with no address opened through it since), and
+    /// so goes when its last lease is let go; one an address opened from the window made or went through stays.
+    for_callback: bool,
 }
 
 /// The first of `hosts` found to have something on the remote machine listening on `port`: all are tried
@@ -266,6 +282,8 @@ pub struct Forwards {
     /// forward while another port's opening does not wait.
     opening: Mutex<std::collections::HashMap<u16, Arc<tokio::sync::Mutex<()>>>>,
     held: Mutex<Vec<Held>>,
+    /// The last callback lease given.
+    leases: AtomicU64,
 }
 
 impl Forwards {
@@ -280,6 +298,7 @@ impl Forwards {
             on_change: Box::new(on_change),
             opening: Mutex::default(),
             held: Mutex::new(Vec::new()),
+            leases: AtomicU64::new(0),
         }
     }
 
@@ -292,6 +311,48 @@ impl Forwards {
     /// forbids forwarding and a connection that is down are told apart before anything opens; the
     /// connection is not made again for it.
     pub async fn open(&self, address: &str, target: &Target) -> Result<String, Failure> {
+        let local = self.open_port(address, target, None).await?;
+        Ok(rewritten(target, local))
+    }
+
+    /// Forwards the callback a sign-in's browser is sent back to, `target` (an address `target` read), to the remote
+    /// port's own number on this computer, which the browser's redirect then reaches. The remote port is tried
+    /// first, as for `open`; where its number here is taken this fails (`FailureKind::PortTaken`) and no other port
+    /// is used. A forward this window already holds at that number is used, and held for this sign-in as well. The
+    /// lease answered, what the sign-in lets the forward go with, is let go when the sign-in ends
+    /// (`release_callback`). The port here is always the remote port's own number, so it is not answered.
+    pub async fn forward_callback(&self, target: &Target) -> Result<u64, Failure> {
+        let lease = self.leases.fetch_add(1, Ordering::Relaxed) + 1;
+        let address = target.url.to_string();
+        self.open_port(&address, target, Some(lease)).await?;
+        Ok(lease)
+    }
+
+    /// Lets a sign-in's callback lease go: the forward it was held on is stopped where it is held only for sign-ins'
+    /// callbacks (made for one, with no address opened through it since) and none is held on it any longer. A lease
+    /// of a forward already stopped is let go with it.
+    pub fn release_callback(&self, lease: u64) {
+        let unused = {
+            let mut held = self.held();
+            let Some(forward) = held.iter_mut().find(|held| held.leases.contains(&lease)) else {
+                return;
+            };
+            forward.leases.retain(|held| *held != lease);
+            (forward.for_callback && forward.leases.is_empty()).then_some(forward.info.remote_port)
+        };
+        if let Some(remote) = unused {
+            self.stop(remote);
+        }
+    }
+
+    /// The port of this computer `address` is forwarded at, opening it under the port's opening lock; with a
+    /// `lease`, for a sign-in's callback, at the remote port's own number or not at all.
+    async fn open_port(
+        &self,
+        address: &str,
+        target: &Target,
+        lease: Option<u64>,
+    ) -> Result<u16, Failure> {
         let remote = target.port;
         let lock = self
             .opening
@@ -302,7 +363,7 @@ impl Forwards {
             .clone();
         let opened = {
             let _opening = lock.lock().await;
-            self.open_locked(address, target).await
+            self.open_locked(address, target, lease).await
         };
         drop(lock);
         // A port that did not come to be forwarded keeps no lock of its own behind.
@@ -312,8 +373,13 @@ impl Forwards {
         opened
     }
 
-    /// `open` with the port's opening lock held.
-    async fn open_locked(&self, address: &str, target: &Target) -> Result<String, Failure> {
+    /// `open_port` with the port's opening lock held.
+    async fn open_locked(
+        &self,
+        address: &str,
+        target: &Target,
+        lease: Option<u64>,
+    ) -> Result<u16, Failure> {
         let remote = target.port;
         let session = self
             .link
@@ -334,10 +400,13 @@ impl Forwards {
                 .iter()
                 .find_map(|held| (held.info.remote_port == remote).then_some(held.info.local_port));
             let Some(local) = existing else {
-                let local = self.listen(remote, address, target, route).await?;
+                let local = self.listen(remote, address, target, route, lease).await?;
                 (self.on_change)();
-                return Ok(rewritten(target, local));
+                return Ok(local);
             };
+            if lease.is_some() && local != remote {
+                return Err(Failure::new(FailureKind::PortTaken, remote));
+            }
             let local_address = rewritten(target, local);
             let changed = {
                 let mut held = self.held();
@@ -345,6 +414,12 @@ impl Forwards {
                 else {
                     continue;
                 };
+                match lease {
+                    Some(lease) => held.leases.push(lease),
+                    // An address the user opened through a forward made for a sign-in's callback keeps it after the
+                    // sign-in ends.
+                    None => held.for_callback = false,
+                }
                 *held.route.lock().unwrap_or_else(|e| e.into_inner()) = route;
                 let shown_local = without_credentials(&local_address);
                 let changed = held.info.address != shown || held.info.local_address != shown_local;
@@ -355,7 +430,7 @@ impl Forwards {
             if changed {
                 (self.on_change)();
             }
-            return Ok(local_address);
+            return Ok(local);
         }
         Err(Failure::failed(
             remote,
@@ -364,16 +439,27 @@ impl Forwards {
     }
 
     /// Listens on this computer for `remote` and starts carrying what comes in, holding the forward with its
-    /// addresses complete; the port it listens on.
+    /// addresses complete; the port it listens on. With a `lease` (a sign-in's callback) only the remote port's own
+    /// number will do.
     async fn listen(
         &self,
         remote: u16,
         address: &str,
         target: &Target,
         route: Route,
+        lease: Option<u64>,
     ) -> Result<u16, Failure> {
-        let (listeners, local) = bind(remote).await.map_err(|err| {
-            Failure::failed(remote, format!("cannot listen on a loopback port: {err}"))
+        let port = if lease.is_some() {
+            Port::Same
+        } else {
+            Port::Any
+        };
+        let (listeners, local) = bind(remote, port).await.map_err(|err| {
+            if port == Port::Same && err.kind() == std::io::ErrorKind::AddrInUse {
+                Failure::new(FailureKind::PortTaken, remote)
+            } else {
+                Failure::failed(remote, format!("cannot listen on a loopback port: {err}"))
+            }
         })?;
         let (stop, stopped) = watch::channel(false);
         let route = Arc::new(Mutex::new(route));
@@ -396,6 +482,8 @@ impl Forwards {
             },
             route,
             stop,
+            leases: lease.into_iter().collect(),
+            for_callback: lease.is_some(),
         });
         Ok(local)
     }
@@ -466,17 +554,29 @@ fn bind_pair(port: u16) -> std::io::Result<(Vec<std::net::TcpListener>, u16)> {
     Ok((listeners, port))
 }
 
+/// Which port of this computer a forward may listen on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Port {
+    /// The remote port's own number where it can be had, else one the system gives.
+    Any,
+    /// The remote port's own number or none: an address the forward is reached by cannot be rewritten.
+    Same,
+}
+
 /// Listens on `127.0.0.1` and `::1` at the port of the remote machine's own number where nothing on this
 /// computer answers at it and both can be bound (a connection is tried first, because a bind alone does
 /// not show that nothing is there: a local server on `::1` alone always lets a `127.0.0.1` bind succeed,
-/// and on some systems so does one on every interface), else at a port the system gives.
-async fn bind(remote: u16) -> std::io::Result<(Vec<TcpListener>, u16)> {
+/// and on some systems so does one on every interface), else, for `Port::Any`, at a port the system gives. For
+/// `Port::Same` a number that is answered at here fails as `AddrInUse`, and one that cannot be bound with the
+/// system's error.
+async fn bind(remote: u16, port: Port) -> std::io::Result<(Vec<TcpListener>, u16)> {
     let answered = answers((Ipv4Addr::LOCALHOST, remote).into()).await
         || answers((Ipv6Addr::LOCALHOST, remote).into()).await;
-    let mut bound = if answered {
-        None
-    } else {
-        bind_pair(remote).ok()
+    let mut bound = match (answered, port) {
+        (true, Port::Same) => return Err(std::io::ErrorKind::AddrInUse.into()),
+        (true, Port::Any) => None,
+        (false, Port::Same) => Some(bind_pair(remote)?),
+        (false, Port::Any) => bind_pair(remote).ok(),
     };
     let mut last = None;
     for _ in 0..BIND_TRIES {
@@ -960,6 +1060,193 @@ mod tests {
         assert_eq!(list[0].local_address, second);
     }
 
+    async fn callback(running: &Running, url: &str) -> Result<u64, Failure> {
+        running
+            .forwards
+            .forward_callback(&target(url).unwrap())
+            .await
+    }
+
+    #[tokio::test]
+    async fn a_callback_is_forwarded_at_the_remote_port_s_own_number_until_its_lease_is_let_go() {
+        let echo = echo_server().await;
+        let running = run(Some(echo)).await;
+        let closed = ClosedPort::new();
+        let remote = closed.port();
+        let lease = callback(&running, &format!("http://127.0.0.1:{remote}/callback"))
+            .await
+            .unwrap();
+        assert_eq!(
+            through((Ipv4Addr::LOCALHOST, remote).into(), b"code").await,
+            b"code"
+        );
+        let list = running.forwards.list();
+        assert_eq!(list.len(), 1, "it is listed like any other");
+        assert_eq!(list[0].remote_port, remote);
+        assert_eq!(list[0].local_port, remote);
+        running.forwards.release_callback(lease);
+        assert!(running.forwards.list().is_empty());
+        assert!(port_freed(remote).await, "the port is let go");
+    }
+
+    #[tokio::test]
+    async fn a_callback_whose_number_is_taken_here_fails_and_takes_no_other_port() {
+        let echo = echo_server().await;
+        let running = run(Some(echo)).await;
+        // `echo` listens on `127.0.0.1` here, and is also the remote port asked for.
+        let failure = callback(&running, &format!("http://localhost:{echo}/cb"))
+            .await
+            .unwrap_err();
+        assert_eq!((failure.kind, failure.port), (FailureKind::PortTaken, echo));
+        assert!(running.forwards.list().is_empty(), "nothing is held");
+        assert_eq!(running.forwards.opening.lock().unwrap().len(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_callback_reuses_a_forward_held_at_its_number_and_leaves_one_made_from_the_window() {
+        let echo = echo_server().await;
+        let running = run(Some(echo)).await;
+        let closed = ClosedPort::new();
+        let remote = closed.port();
+        open(&running, &format!("http://localhost:{remote}/app"))
+            .await
+            .unwrap();
+        let lease = callback(&running, &format!("http://127.0.0.1:{remote}/cb"))
+            .await
+            .unwrap();
+        assert_eq!(running.forwards.list().len(), 1, "one forward for the port");
+        running.forwards.release_callback(lease);
+        assert_eq!(
+            running.forwards.list().len(),
+            1,
+            "the forward the window made stays"
+        );
+        assert_eq!(
+            through((Ipv4Addr::LOCALHOST, remote).into(), b"still").await,
+            b"still",
+            "and still carries"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_address_opened_through_a_callback_forward_keeps_it_after_the_sign_in_ends() {
+        let echo = echo_server().await;
+        let running = run(Some(echo)).await;
+        let closed = ClosedPort::new();
+        let remote = closed.port();
+        let lease = callback(&running, &format!("http://127.0.0.1:{remote}/cb"))
+            .await
+            .unwrap();
+        let opened = open(&running, &format!("http://localhost:{remote}/app"))
+            .await
+            .unwrap();
+        assert_eq!(port_of(&opened), remote);
+        running.forwards.release_callback(lease);
+        assert_eq!(
+            running.forwards.list().len(),
+            1,
+            "the user's address keeps it"
+        );
+        assert_eq!(
+            through((Ipv4Addr::LOCALHOST, remote).into(), b"app").await,
+            b"app"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_callback_forward_goes_with_the_last_of_its_sign_ins() {
+        let echo = echo_server().await;
+        let running = run(Some(echo)).await;
+        let closed = ClosedPort::new();
+        let remote = closed.port();
+        let url = format!("http://localhost:{remote}/cb");
+        let first = callback(&running, &url).await.unwrap();
+        let second = callback(&running, &url).await.unwrap();
+        assert_ne!(first, second);
+        running.forwards.release_callback(first);
+        assert_eq!(
+            running.forwards.list().len(),
+            1,
+            "the other sign-in holds it"
+        );
+        // Letting a lease go twice changes nothing.
+        running.forwards.release_callback(first);
+        assert_eq!(running.forwards.list().len(), 1);
+        running.forwards.release_callback(second);
+        assert!(running.forwards.list().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_callback_forward_stopped_from_the_list_lets_its_lease_go_with_it() {
+        let echo = echo_server().await;
+        let running = run(Some(echo)).await;
+        let closed = ClosedPort::new();
+        let remote = closed.port();
+        let lease = callback(&running, &format!("http://localhost:{remote}/cb"))
+            .await
+            .unwrap();
+        running.forwards.stop(remote);
+        assert!(port_freed(remote).await);
+        // An address opened from the window since then makes a forward the old lease does not reach.
+        open(&running, &format!("http://localhost:{remote}/"))
+            .await
+            .unwrap();
+        running.forwards.release_callback(lease);
+        assert_eq!(running.forwards.list().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_callback_of_a_port_this_window_forwards_at_another_number_fails_as_taken() {
+        let echo = echo_server().await;
+        let running = run(Some(echo)).await;
+        // Something here answers at `echo`, so the window's forward of it takes another port.
+        let opened = open(&running, &format!("http://localhost:{echo}/"))
+            .await
+            .unwrap();
+        assert_ne!(port_of(&opened), echo);
+        let failure = callback(&running, &format!("http://localhost:{echo}/cb"))
+            .await
+            .unwrap_err();
+        assert_eq!(failure.kind, FailureKind::PortTaken);
+        assert_eq!(running.forwards.list().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_callback_is_told_forwarding_refused_and_a_dropped_connection_as_any_address_is() {
+        let echo = echo_server().await;
+        let running = run(None).await;
+        let closed = ClosedPort::new();
+        let remote = closed.port();
+        let url = format!("http://127.0.0.1:{remote}/cb");
+        assert_eq!(
+            callback(&running, &url).await.unwrap_err().kind,
+            FailureKind::ForwardingRefused
+        );
+        running.server.set_forward_to(Some(echo));
+        let session = running.link.current().unwrap();
+        running.server.drop_connections();
+        session.closed().await;
+        assert_eq!(
+            callback(&running, &url).await.unwrap_err().kind,
+            FailureKind::Disconnected
+        );
+        assert!(running.forwards.list().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_callback_nothing_listens_for_on_the_remote_machine_is_told_so_and_holds_nothing() {
+        let closed = ClosedPort::new();
+        let running = run(Some(closed.port())).await;
+        let failure = callback(&running, "http://127.0.0.1:4321/cb")
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (failure.kind, failure.port),
+            (FailureKind::NothingListening, 4321)
+        );
+        assert!(running.forwards.list().is_empty());
+    }
+
     #[tokio::test]
     async fn nothing_listening_forwarding_refused_and_a_dropped_connection_are_told_apart() {
         let closed = ClosedPort::new();
@@ -1421,6 +1708,7 @@ mod tests {
         for (kind, name) in [
             (FailureKind::ForwardingRefused, "forwarding_refused"),
             (FailureKind::Disconnected, "disconnected"),
+            (FailureKind::PortTaken, "port_taken"),
         ] {
             let told = serde_json::to_value(Failure::new(kind, 80)).unwrap();
             assert_eq!(told, serde_json::json!({ "kind": name, "port": 80 }));
@@ -1461,6 +1749,8 @@ mod tests {
             "remote_link_address",
             "remote_forwards_list",
             "remote_forward_stop",
+            "remote_callback_forward",
+            "remote_callback_forward_release",
         ] {
             assert!(permission.contains(&format!("\"{command}\"")), "{command}");
         }

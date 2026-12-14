@@ -16,6 +16,8 @@ export function fixtureRemoteForwards(forwards: RemoteForward[]): RemoteForwards
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    forwardCallback: async () => ({ lease: 1 }),
+    releaseCallback: async () => {},
   };
 }
 

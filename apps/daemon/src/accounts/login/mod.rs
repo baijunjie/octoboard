@@ -438,6 +438,7 @@ impl AccountLogins {
             opened_by_agent: false,
             question: None,
             failure: None,
+            callback: None,
         };
         let cancel = Arc::new(Notify::new());
         let task = {
@@ -479,6 +480,30 @@ impl AccountLogins {
         };
         entry.cancel.notify_one();
         Ok(())
+    }
+
+    /// Requests `address`, the callback address pasted for the login of an account, once at the
+    /// loopback callback its CLI waits on (`AccountLogin`'s `callback`); see
+    /// [`crate::sign_in_callback`]. Refused, with nothing requested, when the account has
+    /// no login running or its login waits on no callback, or `address` is not one of it. The
+    /// login's outcome is reported as any other's.
+    pub async fn submit_callback(
+        &self,
+        agent: AgentId,
+        account: Option<String>,
+        address: &str,
+    ) -> Result<()> {
+        let callback = {
+            let running = self.lock();
+            let Some(entry) = running.get(&Key { agent, account }) else {
+                return Err(not_running(agent));
+            };
+            entry.login.callback.clone()
+        };
+        let Some(callback) = callback else {
+            return Err(crate::sign_in_callback::no_callback());
+        };
+        crate::sign_in_callback::submit(&callback, address).await
     }
 
     /// Ends the login of an account and waits, for at most `within`, until it is gone and the CLI

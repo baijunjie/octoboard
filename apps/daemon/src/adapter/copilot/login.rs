@@ -96,7 +96,7 @@ async fn sign_in(flow: &Flow, progress: &Progress, cancel: &Notify) -> Outcome {
         };
         if !announced {
             if let Some((page, code)) = page_and_code_in(&line.text) {
-                progress.waiting(Some(page), Some(code), false);
+                progress.waiting(Some(page), Some(code), false, None);
                 announced = true;
             }
         }
@@ -515,6 +515,7 @@ exit 1
             );
             assert_eq!(asked.status, LoginStatus::Waiting);
             assert_eq!(asked.device_code.as_deref(), Some("ABCD-1234"));
+            assert_eq!(asked.callback, None, "a device code ends in no redirect");
             assert_eq!(
                 asked.authorization_url.as_deref(),
                 Some("https://github.com/login/device")

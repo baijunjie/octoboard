@@ -3,13 +3,14 @@ import type { Translate } from "../i18n/catalog";
 import type { ReplyOf } from "../requests";
 import type { Imported } from "../configuration/ImportResult";
 import type { Inspection } from "../configuration/importPlan";
-import type { AccountMcpInventory, ConnectorServer, AccountTrashOutcome, McpServerAuthOutcome, Agent, AgentModel, ConversationLocation, DirEntry, GitStatus, HistoryMessage, MemoryEntry, ImportFailure, ImportItem, ModelsUnavailable, PathLinkKind, PathLinkView, ProcessTree, PullOutcome, QuotaUnavailable, ResetCreditOutcome, ScheduledTask, ScheduledTaskRun, SessionBranchItem, SessionRecordPresence, SessionSkill, UnstoppedReason } from "../protocol";
+import type { AccountMcpInventory, ConnectorServer, AccountTrashOutcome, McpServerAuthOutcome, Agent, AgentModel, ConversationLocation, DirEntry, GitStatus, HistoryMessage, MemoryEntry, ImportFailure, ImportItem, LoopbackCallback, ModelsUnavailable, PathLinkKind, PathLinkView, ProcessTree, PullOutcome, QuotaUnavailable, ResetCreditOutcome, ScheduledTask, ScheduledTaskRun, SessionBranchItem, SessionRecordPresence, SessionSkill, UnstoppedReason } from "../protocol";
 import type { MessageParams } from "../errors/codedError";
 import type { PathLinkRefusedCause } from "../errors/causes";
 import type { State } from "../store";
 import type { NotifiedBroadcast } from "../store/notifications";
 import type { FixtureGit } from "./changeFixtures";
 import type { TerminalBehaviour } from "./fakeTerminal";
+import type { CallbackAnswer } from "./fixtureCallbacks";
 import type { ContentSearchStaging } from "./fixtureContentSearch";
 import type { ExtensionsFixture } from "./fixtureExtensions";
 import type { FixtureError, FixtureFile, FixtureFiles } from "./sampleFiles";
@@ -387,6 +388,13 @@ export interface Fixture {
   loginOutcome?: "succeeded" | "failed" | "timed_out";
   /** The failure the agent reports after the user declines a login question. */
   loginQuestionDeclined?: FixtureError;
+  /** The loopback callback a login started from Settings carries with its page, as a CLI that waits for the browser's
+   * redirect makes it known. Left out, a started login has none. */
+  loginCallback?: LoopbackCallback;
+  /** What `submit_account_login_callback` answers for an address the daemon would request (`CallbackAnswer`). Left out, it
+   * is answered `ack` and the login succeeds a moment later. An address the daemon refuses as it stands (not an `http`
+   * loopback address, or not the login's `callback`) and a login that is not waiting are refused whatever this says. */
+  loginCallbackAnswer?: CallbackAnswer;
   /** How `use_reset_credit` ends for any Codex account: the outcome Codex answers with, a refusal as the daemon
    * words one, or `"pending"` for a use never answered, which keeps the confirmation busy. The quota is read again
    * after the answer and after a failure of Codex's run, but not after a refusal that comes before Codex runs

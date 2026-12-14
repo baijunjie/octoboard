@@ -33,6 +33,7 @@ import { accountLoginOf, loginIsActive } from "../../accounts/accountRecords";
 import { choiceLoginQuestionKeys, loginQuestionKeys, secretLoginQuestionKeys } from "../../agents/providers";
 import type { MessageKey } from "../../i18n/catalog";
 import { useAccountLoginActions } from "./AccountLogin";
+import { CallbackAddressSection, useCallbackPaste, useCallbackSubmission } from "../CallbackAddressField";
 import { raiseError } from "../../components/alerts/raiseError";
 import { Button, ModalStatusIcon, Radio, RadioGroup, Spinner } from "../../primitives";
 import { knownValues } from "../../values/knownValue";
@@ -128,23 +129,26 @@ function ChoiceQuestionDialog({ subject, question, words, send, close }: {
  * daemon to start the login on opening; without, it takes up one that is already running (after a reload, or started by
  * another window). Its title is the plain "Log in"; the body opens with the sentence naming the agent and the account,
  * then shows where the login is, with the device code and the link to open the authorization page again where there is
- * one, and Cancel login. Closing it by any means ends a login that is still running. While the login waits on a
- * question of the agent's own, a question dialog stands in its place. A yes/no choice opens with focus on the dialog
- * itself. A secret question opens on its masked field and can offer the authorization link again. A question that
- * takes one of several options lists them as radio buttons, none chosen, under the question, with the send button
- * disabled until one is. All three name the
- * agent and account, use the provider's wording, and hold their controls while sending the answer. Closing the
- * question ends the login unanswered. A question the window has no words for is not
- * offered for an answer and ends what the dialog is for: a failure alert of its own says that the login is waiting for
- * an answer, that the question cannot be shown, and how to log the account in instead, naming its configuration
- * directory; Cancel login, its only button, and its close button end the login. A login that succeeded closes it:
- * the account's badge and the row's hidden status region say so. One that failed or timed out, and a refusal to start
- * one, replace it with a failure alert dialog of its own, in the form of the error alert dialog (a close button that
- * does what Close does, but no Escape): the title says what failed in plain words, the body opens with the sentence
- * naming the agent and the account, which goes on with the cause where the agent named one, then the main remedy, the
- * further explanation, and the raw text behind an "Error details" disclosure; Close then Log in again, which takes
- * focus; where it is unexpected, Report issue takes Close's place in the footer (a footer holds at most two buttons)
- * and the close button stands for Close. Its mounting is what a screen reader announces. */
+ * one, and Cancel login. A login whose browser is sent back to a loopback address of the daemon's machine, in any
+ * window but the desktop app's own window on the local daemon, has the field for the address the browser was sent to
+ * under that (`CallbackAddressSection`, offered as `useCallbackPaste` says): Enter or its Send button hands it to the
+ * daemon. Closing it by any means ends a login that is still running. While the login waits on a question of the
+ * agent's own, a question dialog stands in its place.
+ * A yes/no choice opens with focus on the dialog itself. A secret question opens on its masked field and can offer the
+ * authorization link again. A question that takes one of several options lists them as radio buttons, none chosen,
+ * under the question, with the send button disabled until one is. All three name the agent and account, use the
+ * provider's wording, and hold their controls while sending the answer. Closing the question ends the login unanswered.
+ * A question the window has no words for is not offered for an answer and ends what the dialog is for: a failure alert
+ * of its own says that the login is waiting for an answer, that the question cannot be shown, and how to log the
+ * account in instead, naming its configuration directory; Cancel login, its only button, and its close button end the
+ * login. A login that succeeded closes it: the account's badge and the row's hidden status region say so. One that
+ * failed or timed out, and a refusal to start one, replace it with a failure alert dialog of its own, in the form of
+ * the error alert dialog (a close button that does what Close does, but no Escape): the title says what failed in plain
+ * words, the body opens with the sentence naming the agent and the account, which goes on with the cause where the
+ * agent named one, then the main remedy, the further explanation, and the raw text behind an "Error details"
+ * disclosure; Close then Log in again, which takes focus; where it is unexpected, Report issue takes Close's place in
+ * the footer (a footer holds at most two buttons) and the close button stands for Close. Its mounting is what a screen
+ * reader announces. */
 export function AccountLoginDialog({ agent, account, start, onClose }: {
   agent: Agent;
   account: string | null;
@@ -173,6 +177,11 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
   const [lastSeen, setLastSeen] = useState<AccountLogin>();
   const login = current ?? (lastSeen && !loginIsActive(lastSeen) ? lastSeen : undefined);
   const primaryRef = useRef<HTMLButtonElement>(null);
+  // The field for the address the browser was sent back to, for a login waiting at a loopback callback the window's
+  // browser may not reach.
+  const callback = login?.status === "waiting" ? login.callback : undefined;
+  const paste = useCallbackPaste({ kind: "account_login", agent, account }, callback);
+  const submission = useCallbackSubmission((address) => actions.submitCallback(agent, account, address));
   // The request to start the login while it is in flight: the daemon registers the login only once it has the
   // shell's environment, so a cancel sent meanwhile would find none.
   const pendingStart = useRef<Promise<void> | undefined>(undefined);
@@ -182,6 +191,8 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
   });
   const begin = () => {
     setRefusal(undefined);
+    // A login started again starts with an empty callback field.
+    submission.reset();
     setLastSeen(undefined);
     // The record of an earlier login that ended is dropped, for the new one's to stand in its place.
     const earlier = accountLoginOf(store.getState().accountLogins, agent, account);
@@ -366,6 +377,9 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
       key="running"
       title={t("settings.accounts.login.title")}
       onClose={close}
+      // Kept whether or not the callback field is shown, as dropping it remounts the dialog's content; with no address
+      // typed it asks for one under the field.
+      onSubmit={() => void submission.submit()}
       footer={(
         <>
           {login?.status === "waiting" && login.authorization_url && (
@@ -393,6 +407,7 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
           text={!active ? undefined : code ? t("settings.accounts.login.waitingCode", { code: isolate(code) }) : progress}
         />
       </div>
+      {callback && paste !== "hidden" && <CallbackAddressSection submission={submission} callback={callback} paste={paste} />}
     </Dialog>
   );
 }

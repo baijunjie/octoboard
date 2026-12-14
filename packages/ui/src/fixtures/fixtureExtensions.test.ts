@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { ConnectorServer, ExtensionPackage, PluginServer } from "../protocol";
 import type { ExtensionChangeEvent } from "../store";
+import { fakeTimers } from "../test/clock";
 import { createFixtureDaemon } from "./fixtureDaemon";
 import type { FixtureDaemon } from "./fixtureDaemon";
 import type { Fixture } from "./fixture";
@@ -255,5 +256,62 @@ describe("the fixture daemon's import sources", () => {
     await expect(daemon.request({ type: "import_extension_skills", source: "acme/agent-skills", skills: ["skills/pdf", "skills/gone"] })).rejects.toMatchObject({ code: "path_not_found", params: { path: "skills/gone" } });
     await expect(daemon.request({ type: "list_extensions" })).resolves.toMatchObject({ extensions: [] });
     await expect(daemon.request({ type: "import_extension_skills", source: "acme/elsewhere", skills: ["skills/pdf"] })).rejects.toMatchObject({ code: "path_not_found" });
+  });
+});
+
+describe("the fixture daemon's pasted connector sign-in callbacks", () => {
+  const CALLBACK = { scheme: "http", host: "127.0.0.1", port: 33418, path: "/oauth/callback" };
+  const PASTED = "http://localhost:33418/oauth/callback?code=c&state=s";
+  const linear = connectorOf("c1", "linear", remote, { connector_sign_in: { state: "signed_out" } });
+  const submit = (daemon: FixtureDaemon, address: string, server?: string) => daemon.request({ type: "submit_connector_sign_in_callback", extension: "c1", ...(server !== undefined && { server }), address });
+  /** A daemon with `extensions` staged as given, and the events it broadcast. */
+  const staged = (extensions: Partial<NonNullable<Fixture["extensions"]>> = { signInCallback: CALLBACK }) => {
+    const daemon = createFixtureDaemon({ extensions: { packages: [linear], ...extensions } });
+    const heard: ExtensionChangeEvent[] = [];
+    daemon.onExtensionChange?.((event) => heard.push(event));
+    return { daemon, heard };
+  };
+
+  it("answers a sign-in with the staged callback, or with none where none is staged", async () => {
+    expect(await staged().daemon.request({ type: "sign_in_connector", extension: "c1" })).toMatchObject({ type: "connector_sign_in_started", callback: CALLBACK });
+    const plain = await staged({}).daemon.request({ type: "sign_in_connector", extension: "c1" });
+    expect(plain).toMatchObject({ type: "connector_sign_in_started" });
+    expect("callback" in plain).toBe(false);
+  });
+
+  it("refuses an address for a sign-in that is not waiting, one that is not an http loopback address and one that is not the callback's", async () => {
+    const { daemon } = staged();
+    await expect(submit(daemon, PASTED)).rejects.toMatchObject({ code: "connector_sign_in_not_running" });
+    await daemon.request({ type: "sign_in_connector", extension: "c1" });
+    await expect(submit(daemon, "http://example.com:33418/oauth/callback")).rejects.toMatchObject({ code: "sign_in_callback_not_loopback" });
+    await expect(submit(daemon, "http://localhost:33418/elsewhere")).rejects.toMatchObject({ code: "sign_in_callback_mismatch" });
+    const unstaged = staged({});
+    await unstaged.daemon.request({ type: "sign_in_connector", extension: "c1" });
+    await expect(submit(unstaged.daemon, PASTED)).rejects.toMatchObject({ code: "sign_in_callback_mismatch" });
+  });
+
+  it("answers ack for an address of the callback, and the sign-in succeeds shortly after", async () => {
+    fakeTimers();
+    const { daemon, heard } = staged();
+    const started = (await daemon.request({ type: "sign_in_connector", extension: "c1" })) as { run: number };
+    await expect(submit(daemon, ` ${PASTED} `)).resolves.toMatchObject({ type: "ack" });
+    expect(heard.at(-1)).not.toMatchObject({ type: "connector_sign_in_ended" });
+    await vi.runOnlyPendingTimersAsync();
+    expect(heard.at(-1)).toEqual({ type: "connector_sign_in_ended", extension: "c1", run: started.run, outcome: "succeeded" });
+    expect(heard.at(-2)).toMatchObject({ type: "extension_list", extensions: [{ connector_sign_in: { state: "signed_in" } }] });
+    // Nothing waits any more.
+    await expect(submit(daemon, PASTED)).rejects.toMatchObject({ code: "connector_sign_in_not_running" });
+  });
+
+  it("keeps the sign-in waiting where the scenario stages an ack, and answers the failure it stages", async () => {
+    fakeTimers();
+    const kept = staged({ signInCallback: CALLBACK, signInCallbackAnswer: "ack" });
+    await kept.daemon.request({ type: "sign_in_connector", extension: "c1" });
+    await expect(submit(kept.daemon, PASTED)).resolves.toMatchObject({ type: "ack" });
+    await vi.runOnlyPendingTimersAsync();
+    expect(kept.heard.some((event) => event.type === "connector_sign_in_ended")).toBe(false);
+    const refused = staged({ signInCallback: CALLBACK, signInCallbackAnswer: { code: "sign_in_callback_not_answered", params: {}, message: "nothing answered" } });
+    await refused.daemon.request({ type: "sign_in_connector", extension: "c1" });
+    await expect(submit(refused.daemon, PASTED)).rejects.toMatchObject({ code: "sign_in_callback_not_answered" });
   });
 });

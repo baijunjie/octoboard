@@ -67,7 +67,11 @@ Once a submit has passed the form's own validation, anything that goes wrong aft
 and opens the error alert, with the form left open and its values intact. This includes a refusal by the daemon about
 a single field's value, such as an account directory another account of the agent already uses (see "Adding, editing
 and removing an account" in `docs/product/agent-accounts.md`) or a conversation the session dialog cannot resume (see
-`docs/product/resuming-a-conversation-by-its-session-id.md`). The one exception is a field that was changed elsewhere:
+`docs/product/resuming-a-conversation-by-its-session-id.md`). One daemon refusal of a field's value stands under the
+field instead, the value kept: that of a pasted callback address that is not
+on a loopback host or is not the sign-in's (see "Pasting the callback address" in
+`docs/product/completing-sign-ins-from-another-computer.md`); a refusal there saying the sign-in can no longer go on
+still opens the error alert. The other exception is a field that was changed elsewhere:
 it shows the current value instead, both while the form is open and after a save refused because of that change, the
 user's other edits staying (see "A form while its record changes elsewhere" in `docs/product/concurrent-edits.md`).
 

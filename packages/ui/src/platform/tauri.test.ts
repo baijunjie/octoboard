@@ -7,7 +7,7 @@ import { CommandLineError } from "./commandLineError";
 import { ConfigurationFileError } from "./configurationFileError";
 import { browserHost } from "./host";
 import { tauriPlatform } from "./tauri";
-import { ForwardedLinkOpenError, LinkForwardError } from "./linkForwardError";
+import { CallbackForwardError, ForwardedLinkOpenError, LinkForwardError } from "./linkForwardError";
 import { RemoteFileError } from "./remoteFileError";
 import { UpdaterError } from "./updaterError";
 
@@ -782,6 +782,21 @@ describe("the forwarded ports", () => {
     expect(listener).toHaveBeenCalledTimes(1);
     undo();
     expect(listeners.has("remote-forwards-changed")).toBe(false);
+  });
+
+  it("have a sign-in's callback forwarded and let go by the shell's commands, a refusal told by its reason", async () => {
+    openAs("&daemon=me%40host&remote=host");
+    const { remoteForwards } = tauriPlatform();
+    invoke.mockResolvedValueOnce(4);
+    expect(await remoteForwards!.forwardCallback("http://localhost:1455/cb")).toEqual({ lease: 4 });
+    expect(invoke).toHaveBeenLastCalledWith("remote_callback_forward", { url: "http://localhost:1455/cb" });
+    invoke.mockRejectedValueOnce({ kind: "port_taken", port: 1455 });
+    const refused = await remoteForwards!.forwardCallback("http://localhost:1455/cb").catch((failure: unknown) => failure);
+    expect(refused).toBeInstanceOf(CallbackForwardError);
+    expect(refused).toMatchObject({ reason: "port_taken", port: 1455 });
+    invoke.mockRejectedValueOnce(new Error("gone"));
+    await remoteForwards!.releaseCallback(4);
+    expect(invoke).toHaveBeenLastCalledWith("remote_callback_forward_release", { lease: 4 });
   });
 });
 

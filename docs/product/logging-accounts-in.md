@@ -35,7 +35,7 @@ in its own way:
 | GitHub Copilot CLI | Octoboard displays the GitHub device code and opens the authorization page. Where the CLI cannot save into the credential store and asks to save a token in plain text, the login dialog asks for the user’s choice. Copilot saves it in plaintext only on Yes and ends the login on No. |
 | OpenCode | The login first asks which account to sign in with: ChatGPT (Plus or Pro) or GitHub Copilot (see "A question from the agent" below). It then runs that device sign-in of `opencode auth login` — for GitHub Copilot, on github.com — and Octoboard displays the code and opens the authorization page. The login succeeds once OpenCode says the login succeeded and exits cleanly. A model provider key is not entered here: it is entered with `opencode auth login` in a terminal on the daemon host. |
 | Qwen Code | The login first asks how to sign in: with a Qwen subscription (Qwen Plus or Pro) or with a model provider key (see "A question from the agent" below). For a provider key, Octoboard opens Qwen Code's authenticated Web Shell in the browser; the account owner enters the key there, and Qwen Code saves it. For a subscription, Qwen Code runs a device sign-in and Octoboard displays the code and opens Qwen's authorization page; once it is authorized, Octoboard has Qwen Code switch the account to the subscription, which saves the login method and model in the account's settings. The subscription option's description says so, and choosing it is the user's consent. A subscription sign-in that is declined on the page, refused because the Qwen account has no Plus or Pro subscription or because a policy of the machine restricts how Qwen Code may sign in, fails with that reason; one whose code expires times out. |
-| Pi | The login first asks which model provider to log in to (see "A question from the agent" below): Anthropic, OpenAI Codex, OpenAI, GitHub Copilot, xAI, Kimi Code, Meta or OpenRouter, each described by the plans it signs in with where there is one to name. It then runs `pi auth login` for that provider. For OpenAI Codex, GitHub Copilot (on github.com), xAI, Kimi Code and Meta, Octoboard displays the device code and opens the authorization page. For OpenAI and OpenRouter, Octoboard opens the page; for Anthropic, Pi opens it itself on the daemon host and Octoboard does not open it again, only offers to. These three finish by redirecting the browser to Pi on the daemon host, so they complete only in a browser on that machine. The login succeeds when Pi exits cleanly after showing a page. API keys, Anthropic's sign-in by a copied code and Pi's other providers are not offered here; they are signed in to with Pi's terminal commands. |
+| Pi | The login first asks which model provider to log in to (see "A question from the agent" below): Anthropic, OpenAI Codex, OpenAI, GitHub Copilot, xAI, Kimi Code, Meta or OpenRouter, each described by the plans it signs in with where there is one to name. It then runs `pi auth login` for that provider. For OpenAI Codex, GitHub Copilot (on github.com), xAI, Kimi Code and Meta, Octoboard displays the device code and opens the authorization page. For OpenAI and OpenRouter, Octoboard opens the page; for Anthropic, Pi opens it itself on the daemon host and Octoboard does not open it again, only offers to. These three finish by redirecting the browser to Pi on the daemon host (for a browser on another computer, see the end of this section). The login succeeds when Pi exits cleanly after showing a page. API keys, Anthropic's sign-in by a copied code and Pi's other providers are not offered here; they are signed in to with Pi's terminal commands. |
 
 For OpenCode and Pi, a page that is not an `https` address on the host the chosen provider's sign-in uses is not shown
 or opened; Qwen Code's subscription login fails on a page that is not Qwen's authorization page. A Pi login whose
@@ -49,6 +49,12 @@ remain unverified.
 Octoboard opens the page once, as soon as the agent has given it, and only in the window where the login was started,
 whether or not Settings is still open there. Opening it in the browser failing is shown in an error alert with the
 address to open by hand.
+
+Claude Code's and Codex's logins, and Pi's Anthropic, OpenAI and OpenRouter logins, end by redirecting the browser to a
+loopback address of the daemon host where the CLI waits, which a browser on another computer cannot reach as written. In
+a remote window that port is forwarded to this computer before the page opens, and every window except the desktop app's
+own window on the local daemon offers a field for the address the browser was sent to; see
+`docs/product/completing-sign-ins-from-another-computer.md`.
 
 ## Agents Octoboard cannot log in
 
@@ -103,7 +109,10 @@ buttons are **Open the page again**, while the page's address is known, and **Ca
 where it is is announced to assistive technology as it changes. Its first announcement comes about 1.5 seconds after
 the dialog opens, or after **Log in again** (below) starts a new login, so that it follows the announcement of the
 dialog itself and of the button focus is on. While the login waits on a question of the agent's own, a question dialog
-stands in the login dialog's place (see "A question from the agent" below).
+stands in the login dialog's place (see "A question from the agent" below). For a login that redirects the browser to a
+loopback address of the daemon host, every window except the desktop app's own window on the local daemon also shows the
+field for the address the browser was sent to under the waiting line (see "In the login dialog" in
+`docs/product/completing-sign-ins-from-another-computer.md`).
 
 **Closing the dialog cancels the login**: while the login runs, Cancel login, Escape and the dialog's close button
 all end it. Only one login can be followed from Settings at a time, since the dialog is modal; the daemon itself

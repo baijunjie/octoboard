@@ -45,6 +45,8 @@ function capability() {
       listener = next;
       return unsubscribe;
     },
+    forwardCallback: async () => ({ lease: 1 }),
+    releaseCallback: async () => {},
   };
   return { forwards, calls, answers, change: () => act(async () => listener()), unsubscribe };
 }

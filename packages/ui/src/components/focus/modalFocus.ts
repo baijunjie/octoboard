@@ -65,14 +65,23 @@ export function setFocusAfterModalLoss(fallback: () => void): () => void {
  * before the modal came, or no focus at all, as when the modal came in the same task as a press without a pointer that
  * opened a dialog, whose own opening focus react-aria then dropped. Focus left on `<body>` once the modal's exit
  * transition and that restore are over, which would otherwise undo the move, goes to the registered fallback, which for
- * the window is `focusAfterLoss`. */
-export function focusAfterModalCloses(): void {
+ * the window is `focusAfterLoss`. `target`, read then, names a control to take it first, for a modal whose subject
+ * leaves a control of its own nearby (a connector row's Sign in, once its sign-in ended with the dialog open); with
+ * none still in the document, the fallback takes it. */
+export function focusAfterModalCloses(target?: () => HTMLElement | null | undefined): void {
   cancelFocusAfterModalCloses();
   const fallback = modalLossFallback;
-  if (!fallback) return;
+  if (!fallback && !target) return;
   modalLossTimer = setTimeout(() => {
     modalLossTimer = undefined;
-    if (!document.activeElement || document.activeElement === document.body) fallback();
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const element = target?.();
+    if (element?.isConnected) {
+      ringForAutomaticFocus();
+      element.focus();
+      if (document.activeElement === element) return;
+    }
+    fallback?.();
   }, MODAL_CLOSE_SETTLE_MS);
 }
 

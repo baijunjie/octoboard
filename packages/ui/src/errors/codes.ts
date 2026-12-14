@@ -240,8 +240,14 @@ const CORE_CODES = {
   account_mcp_server_unreadable: { origin: "daemon", recovery: "none", codeParams: ["server"] },
   // A sign-in to a connector's server could not begin: no authorization server found, or it gave no client.
   connector_sign_in_failed: { origin: "daemon", recovery: "none", codeParams: ["header"], uiParams: { header: "Authorization" } },
-  // Cancelling a connector's sign-in that has already ended.
+  // A request for a connector's sign-in that no longer waits.
   connector_sign_in_not_running: { origin: "daemon", recovery: "none" },
+  // A pasted callback address of a sign-in that is not on a loopback host, or not an address.
+  sign_in_callback_not_loopback: { origin: "daemon", recovery: "none" },
+  // A pasted callback address whose port or path is not that of the sign-in's callback.
+  sign_in_callback_mismatch: { origin: "daemon", recovery: "none" },
+  // A pasted callback address nothing on the daemon's host answered.
+  sign_in_callback_not_answered: { origin: "daemon", recovery: "none" },
   field_required: { origin: "daemon", unexpected: "the window always sends the fields a request needs", codeParams: ["field"] },
   field_too_long: { origin: "daemon", unexpected: "the forms that send a project's name and description hold them to the daemon's limits", codeParams: ["field"], variantOf: (params) => params.field === "name" || params.field === "description" ? params.field : undefined },
   file_not_found: { origin: "daemon", recovery: "path", hostPathGone: true, codeParams: ["path"] },

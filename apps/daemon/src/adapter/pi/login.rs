@@ -7,9 +7,10 @@
 //! - a device code (xAI, OpenAI Codex, GitHub Copilot, Kimi Code, Meta) is printed as `Open <page>
 //!   and enter code: <code>` followed by `Waiting for authentication...`;
 //! - a browser redirect (Anthropic, OpenAI, OpenRouter) is printed as `Open this URL to sign in:`
-//!   and the page on the next line; the CLI listens on a local port for the redirect, and also
-//!   asks for the redirect URL or code to be pasted, which the dialog never offers: the
-//!   redirect alone completes a login whose browser runs where the daemon does.
+//!   and the page on the next line; the CLI listens on a local port for the redirect, which the
+//!   page names (`redirect_uri`, or `callback_url` for OpenRouter) and the login gives as its
+//!   callback, and also asks for the redirect URL or code to be pasted, which the dialog never
+//!   offers: the redirect alone completes a login whose browser runs where the daemon does.
 //!
 //! GitHub Copilot first asks for a GitHub Enterprise domain, which is answered blank for
 //! github.com. Anthropic's "copy code" sign-in, which has no redirect and needs the code pasted
@@ -26,6 +27,7 @@ use crate::accounts::background_cli::{Line, TerminalProcess};
 use crate::accounts::login::flows::{Flow, LoginFlow, Outcome, Progress};
 use crate::platform::term::Size;
 use crate::protocol::{LoginAnswer, LoginQuestion};
+use crate::sign_in_callback::loopback_callback_in;
 
 pub(super) struct PiLogin;
 
@@ -65,6 +67,9 @@ struct Route {
     hosts: &'static [&'static str],
     /// Pi opens the page itself, which `flags` without `--no-browser` leaves it to do.
     opened_by_agent: bool,
+    /// For a route that ends in a redirect to the loopback port Pi listens on, the query parameter
+    /// of the page that names that address (from Pi's source); `None` for a device-code route.
+    callback_param: Option<&'static str>,
 }
 
 /// The routes, in the order they are offered.
@@ -79,6 +84,7 @@ const ROUTES: &[Route] = &[
         page: Page::Url,
         hosts: &["claude.ai"],
         opened_by_agent: true,
+        callback_param: Some("redirect_uri"),
     },
     Route {
         id: "openai-codex",
@@ -86,6 +92,7 @@ const ROUTES: &[Route] = &[
         page: Page::DeviceCode,
         hosts: &["auth.openai.com"],
         opened_by_agent: false,
+        callback_param: None,
     },
     Route {
         id: "openai",
@@ -93,6 +100,7 @@ const ROUTES: &[Route] = &[
         page: Page::Url,
         hosts: &["auth.openai.com"],
         opened_by_agent: false,
+        callback_param: Some("redirect_uri"),
     },
     Route {
         id: "github-copilot",
@@ -100,6 +108,7 @@ const ROUTES: &[Route] = &[
         page: Page::DeviceCode,
         hosts: &["github.com"],
         opened_by_agent: false,
+        callback_param: None,
     },
     Route {
         id: "xai",
@@ -107,6 +116,7 @@ const ROUTES: &[Route] = &[
         page: Page::DeviceCode,
         hosts: &["accounts.x.ai"],
         opened_by_agent: false,
+        callback_param: None,
     },
     Route {
         id: "kimi-coding",
@@ -114,6 +124,7 @@ const ROUTES: &[Route] = &[
         page: Page::DeviceCode,
         hosts: &["www.kimi.com"],
         opened_by_agent: false,
+        callback_param: None,
     },
     Route {
         id: "meta",
@@ -121,6 +132,7 @@ const ROUTES: &[Route] = &[
         page: Page::DeviceCode,
         hosts: &["auth.meta.com"],
         opened_by_agent: false,
+        callback_param: None,
     },
     Route {
         id: "openrouter",
@@ -128,6 +140,7 @@ const ROUTES: &[Route] = &[
         page: Page::Url,
         hosts: &["openrouter.ai"],
         opened_by_agent: false,
+        callback_param: Some("callback_url"),
     },
 ];
 
@@ -238,10 +251,14 @@ impl Heard {
     fn line(&mut self, route: &Route, progress: &Progress, line: Line) {
         if !self.announced {
             if let Some((page, code)) = page_and_code(route, &line.text) {
+                let callback = route
+                    .callback_param
+                    .and_then(|param| loopback_callback_in(page, param));
                 progress.waiting(
                     Some(page.to_owned()),
                     code.map(str::to_owned),
                     route.opened_by_agent,
+                    callback,
                 );
                 self.announced = true;
             }
@@ -290,7 +307,7 @@ fn is_page_of(route: &Route, page: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::LoginStatus;
+    use crate::protocol::{LoginStatus, LoopbackCallback};
 
     fn route(id: &str) -> &'static Route {
         ROUTES.iter().find(|route| route.id == id).unwrap()
@@ -636,8 +653,9 @@ mod tests {
         }
     }
 
-    /// A device-code route shows the page with the code, a redirect route the page alone; only
-    /// Anthropic's page is one Pi opens itself.
+    /// A device-code route shows the page with the code and no callback, a redirect route the page
+    /// alone with the loopback callback the page names; only Anthropic's page is one Pi opens
+    /// itself.
     #[cfg(unix)]
     #[tokio::test]
     async fn the_page_is_shown_with_the_code_where_the_route_has_one() {
@@ -660,18 +678,71 @@ mod tests {
         );
         assert_eq!(shown.device_code.as_deref(), Some("XXXX-XXXX"));
         assert!(!shown.opened_by_agent);
+        assert_eq!(shown.callback, None);
         assert_eq!(run.updates.last().unwrap().status, LoginStatus::Cancelled);
 
-        for (id, page, opened) in [
+        // No other device-code route ends in a redirect either, even where its page names an
+        // address in its query.
+        for (id, line) in [
+            (
+                "openai-codex",
+                "Open https://auth.openai.com/codex/device?redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback and enter code: B291-0NSCL",
+            ),
+            (
+                "github-copilot",
+                "Open https://github.com/login/device and enter code: F46F-E2AD",
+            ),
+            (
+                "kimi-coding",
+                "Open https://www.kimi.com/code/authorize_device?user_code=B1SO-YP8V and enter code: B1SO-YP8V",
+            ),
+            (
+                "meta",
+                "Open https://auth.meta.com/oauth/device/?code=DTBS-GNFJ and enter code: DTBS-GNFJ",
+            ),
+        ] {
+            let run = run_login(
+                id,
+                &format!("echo '{line}'\necho 'Waiting for authentication...'"),
+                None,
+                AtPage::Cancel,
+            )
+            .await;
+            let shown = run
+                .updates
+                .iter()
+                .find(|login| login.authorization_url.is_some())
+                .expect("the page was shown");
+            assert!(shown.device_code.is_some(), "{id}");
+            assert_eq!(shown.callback, None, "{id}");
+        }
+
+        // The pages as Pi 1.5.2's source writes them, trimmed of the parameters that do not matter.
+        for (id, page, opened, callback) in [
             (
                 "openrouter",
-                "https://openrouter.ai/auth?callback_url=http%3A%2F%2Flocalhost%3A3000",
+                "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A49818%2Foauth%2Fcallback&code_challenge=c",
                 false,
+                Some(LoopbackCallback::http("127.0.0.1", 49818, "/oauth/callback")),
             ),
+            (
+                "anthropic",
+                "https://claude.ai/oauth/authorize?code=true&redirect_uri=http%3A%2F%2Flocalhost%3A53692%2Fcallback",
+                true,
+                Some(LoopbackCallback::http("localhost", 53692, "/callback")),
+            ),
+            (
+                "openai",
+                "https://auth.openai.com/api/accounts/authorize?redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback",
+                false,
+                Some(LoopbackCallback::http("127.0.0.1", 1455, "/auth/callback")),
+            ),
+            // A page that names no loopback address gives no callback.
             (
                 "anthropic",
                 "https://claude.ai/oauth/authorize?code=true",
                 true,
+                None,
             ),
         ] {
             let run = run_login(
@@ -689,6 +760,7 @@ mod tests {
             assert_eq!(shown.authorization_url.as_deref(), Some(page), "{id}");
             assert_eq!(shown.device_code, None, "{id}");
             assert_eq!(shown.opened_by_agent, opened, "{id}");
+            assert_eq!(shown.callback, callback, "{id}");
         }
     }
 

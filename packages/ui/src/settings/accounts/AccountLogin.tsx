@@ -6,6 +6,7 @@ import { useWindowAttended } from "../../components/announce/useWindowAttended";
 import { isolate } from "../../i18n/isolate";
 import { useT } from "../../i18n/react";
 import { useOptionalPlatform } from "../../platform/react";
+import { openSignInPage } from "../../remoteDaemons/callbackForwards";
 import type { AccountLogin, Agent, LoginAnswer } from "../../protocol";
 import { accountKey, accountLoginOf } from "../../accounts/accountRecords";
 import { dismissAccountLogin, trackAccountLogin, useDaemon, useDaemonStore } from "../../store";
@@ -24,11 +25,13 @@ export function useSucceededAccountLogin(agent: Agent, account: string | null): 
 
 /** Starts and cancels an account's login (`null` for an agent's default account), and sends the user's answer to the
  * question it waits on; each rejects with the daemon's refusal, which the caller presents. Starting notes that this
- * window asked for the login, which is what has it open the authorization page (see `useOpenLoginPages`). */
+ * window asked for the login, which is what has it open the authorization page (see `useOpenLoginPages`). Submitting a
+ * callback address hands the daemon the address the login's browser was sent back to, pasted on another computer. */
 export function useAccountLoginActions(): {
   start: (agent: Agent, account: string | null) => Promise<void>;
   cancel: (agent: Agent, account: string | null) => Promise<void>;
   answer: (agent: Agent, account: string | null, question: string, answer: LoginAnswer) => Promise<void>;
+  submitCallback: (agent: Agent, account: string | null, address: string) => Promise<void>;
 } {
   const { request, store } = useDaemon();
   return {
@@ -47,14 +50,18 @@ export function useAccountLoginActions(): {
     answer: async (agent, account, question, answer) => {
       await request({ type: "answer_account_login_question", agent, account, question, answer });
     },
+    submitCallback: async (agent, account, address) => {
+      await request({ type: "submit_account_login_callback", agent, account, address });
+    },
   };
 }
 
-/** Opens the authorization page of a login this window started the moment the daemon has it, once, unless the
- * agent's own CLI opens it (Grok Build). A login another window started is left to that window, and one already
- * running when this window connected has had its page opened or is not this window's to open. Mounted for as long
- * as the window lives, not as long as Settings is open: the page opens whichever section is in view, and whether or
- * not Settings is still there. */
+/** Opens the authorization page of a login this window started the moment the daemon has it, once, unless the agent's
+ * own CLI opens it (Grok Build); in a remote window a login whose browser is sent back to a loopback address of the
+ * daemon's machine has that port forwarded first (`openSignInPage`). A login another window started is left to that
+ * window, and one already running when this window connected has had its page opened or is not this window's to open.
+ * Mounted for as long as the window lives, not as long as Settings is open: the page opens whichever section is in
+ * view, and whether or not Settings is still there. */
 export function useOpenLoginPages(): void {
   const t = useT();
   const { store } = useDaemon();
@@ -68,7 +75,8 @@ export function useOpenLoginPages(): void {
       if (!store.getState().loginsStartedHere.includes(accountKey(login.agent, login.account))) continue;
       trackAccountLogin(store, login.agent, login.account, false);
       if (login.opened_by_agent) continue;
-      void platform?.links?.open(url).catch((cause: unknown) => reportExternalLinkFailure(t, url, cause));
+      const signIn = { kind: "account_login" as const, agent: login.agent, account: login.account };
+      void openSignInPage(platform, store, signIn, url, login.callback).catch((cause: unknown) => reportExternalLinkFailure(t, url, cause));
     }
   }, [logins]);
 }

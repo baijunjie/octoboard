@@ -5,8 +5,9 @@ import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
-import { focusAfterLoss } from "./modalFocus";
+import { cancelFocusAfterModalCloses, focusAfterLoss, focusAfterModalCloses, MODAL_CLOSE_SETTLE_MS, setFocusAfterModalLoss } from "./modalFocus";
 import { useFocusVisibleProps } from "../../primitives";
+import { fakeTimers } from "../../test/clock";
 import { withModality } from "../dialog/dialogTestSupport";
 
 beforeEach(() => {
@@ -103,4 +104,99 @@ it("marks no focus ring on a fallback control after a tap", () => {
   const button = container.querySelector("button")!;
   expect(document.activeElement).toBe(button);
   expect(button.hasAttribute("data-focus-visible")).toBe(false);
+});
+
+it("puts focus a closing modal left on the body on the target it was given, else on the registered fallback", () => {
+  fakeTimers();
+  const fallback = vi.fn();
+  onTestFinished(setFocusAfterModalLoss(fallback));
+  const holder = addToBody('<button id="target">Sign in</button>');
+  const target = holder.querySelector<HTMLElement>("#target")!;
+  focusAfterModalCloses(() => target);
+  vi.advanceTimersByTime(MODAL_CLOSE_SETTLE_MS);
+  expect(document.activeElement).toBe(target);
+  expect(fallback).not.toHaveBeenCalled();
+  // A target gone from the document hands over to the fallback.
+  target.blur();
+  target.remove();
+  focusAfterModalCloses(() => target);
+  vi.advanceTimersByTime(MODAL_CLOSE_SETTLE_MS);
+  expect(fallback).toHaveBeenCalledTimes(1);
+});
+
+it("hands over to the registered fallback when it was given no target, or a target that names none", () => {
+  fakeTimers();
+  const fallback = vi.fn();
+  onTestFinished(setFocusAfterModalLoss(fallback));
+  focusAfterModalCloses();
+  vi.advanceTimersByTime(MODAL_CLOSE_SETTLE_MS);
+  expect(fallback).toHaveBeenCalledTimes(1);
+  focusAfterModalCloses(() => null);
+  vi.advanceTimersByTime(MODAL_CLOSE_SETTLE_MS);
+  expect(fallback).toHaveBeenCalledTimes(2);
+});
+
+it("waits out the settle time before moving focus, and reads the target only then", () => {
+  fakeTimers();
+  const fallback = vi.fn();
+  onTestFinished(setFocusAfterModalLoss(fallback));
+  const holder = addToBody('<button id="later">Sign out</button>');
+  const later = holder.querySelector<HTMLElement>("#later")!;
+  let target: HTMLElement | null = null;
+  focusAfterModalCloses(() => target);
+  // The control the target names is only there by the time the timer fires.
+  target = later;
+  vi.advanceTimersByTime(MODAL_CLOSE_SETTLE_MS - 1);
+  expect(document.activeElement).toBe(document.body);
+  expect(fallback).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(document.activeElement).toBe(later);
+  expect(fallback).not.toHaveBeenCalled();
+});
+
+it("leaves focus that the close handed back where it is, target or not", () => {
+  fakeTimers();
+  const fallback = vi.fn();
+  onTestFinished(setFocusAfterModalLoss(fallback));
+  const holder = addToBody('<button id="opener">Open</button><button id="target">Sign in</button>');
+  const opener = holder.querySelector<HTMLElement>("#opener")!;
+  focusAfterModalCloses(() => holder.querySelector<HTMLElement>("#target"));
+  opener.focus();
+  vi.advanceTimersByTime(MODAL_CLOSE_SETTLE_MS);
+  expect(document.activeElement).toBe(opener);
+  expect(fallback).not.toHaveBeenCalled();
+  // Nor does the fallback move it when no target was given.
+  focusAfterModalCloses();
+  vi.advanceTimersByTime(MODAL_CLOSE_SETTLE_MS);
+  expect(document.activeElement).toBe(opener);
+  expect(fallback).not.toHaveBeenCalled();
+});
+
+it("moves no focus once it was cancelled, and a later call starts it afresh", () => {
+  fakeTimers();
+  const fallback = vi.fn();
+  onTestFinished(setFocusAfterModalLoss(fallback));
+  const holder = addToBody('<button id="target">Sign in</button>');
+  const target = holder.querySelector<HTMLElement>("#target")!;
+  focusAfterModalCloses(() => target);
+  cancelFocusAfterModalCloses();
+  vi.advanceTimersByTime(MODAL_CLOSE_SETTLE_MS * 2);
+  expect(document.activeElement).toBe(document.body);
+  expect(fallback).not.toHaveBeenCalled();
+  focusAfterModalCloses(() => target);
+  vi.advanceTimersByTime(MODAL_CLOSE_SETTLE_MS);
+  expect(document.activeElement).toBe(target);
+});
+
+it("moves focus once for a call that replaces an earlier one still waiting", () => {
+  fakeTimers();
+  const fallback = vi.fn();
+  onTestFinished(setFocusAfterModalLoss(fallback));
+  focusAfterModalCloses();
+  vi.advanceTimersByTime(MODAL_CLOSE_SETTLE_MS - 1);
+  focusAfterModalCloses();
+  vi.advanceTimersByTime(MODAL_CLOSE_SETTLE_MS - 1);
+  expect(fallback).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(fallback).toHaveBeenCalledTimes(1);
 });

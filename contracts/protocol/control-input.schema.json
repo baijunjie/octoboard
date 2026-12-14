@@ -4216,6 +4216,31 @@
             "server": {
               "type": "string"
             },
+            "address": {
+              "type": "string",
+              "description": "The address as pasted."
+            },
+            "type": {
+              "type": "string",
+              "const": "submit_connector_sign_in_callback"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "address"
+          ],
+          "description": "Brings the address the browser was sent back to by the sign-in page of the connector\n`extension`'s waiting sign-in (or with `server`, of that MCP server of the plugin\n`extension`), pasted by a user whose browser runs on another computer, to the loopback\naddress the sign-in waits on: the daemon requests it once there, as a browser on its host\nwould have. Only an address on a loopback host whose port and path are the sign-in's\n`callback` is requested, at that callback, its query unchanged. Answered with `ack` once the\nsign-in's listener has answered; the sign-in's own outcome follows as\n`connector_sign_in_ended`. Refused, with no request made, with\n`connector_sign_in_not_running` where none waits, `sign_in_callback_not_loopback` and\n`sign_in_callback_mismatch`; with `sign_in_callback_not_answered` where the listener did not\nanswer."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "server": {
+              "type": "string"
+            },
             "type": {
               "type": "string",
               "const": "sign_out_connector"
@@ -4991,6 +5016,34 @@
             "answer"
           ],
           "description": "Brings the user's answer to the question an account's login waits on (`AccountLogin`'s\n`question`): `question` is that question's `id`, so an answer to one that is no longer asked\nis not taken for the next. Answered with `ack`; the login goes on, and its next\n`account_login_updated` no longer carries the question. The daemon never answers a question\nby itself: a login whose question nobody answers ends as any other does, cancelled or timed\nout. Refused with `login_not_running` when the account has no login running, and with\n`login_question_not_open` when its login is not waiting on that question."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "agent": {
+              "$ref": "#/$defs/Agent"
+            },
+            "account": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "address": {
+              "type": "string",
+              "description": "The address as pasted."
+            },
+            "type": {
+              "type": "string",
+              "const": "submit_account_login_callback"
+            }
+          },
+          "required": [
+            "type",
+            "agent",
+            "address"
+          ],
+          "description": "Brings the address the browser was sent back to by an account's login page, pasted by a\nuser whose browser runs on another computer, to the loopback address the login's CLI waits\non (`AccountLogin`'s `callback`): the daemon requests it once there, as a browser on its host\nwould have. Only an address on a loopback host whose port and path are the login's\n`callback` is requested, at that callback, its query unchanged. Answered with `ack` once the\nCLI's listener has answered; the login's own outcome follows as `account_login_updated`.\nRefused, with no request made, with `login_not_running` when the account has no login\nrunning, `sign_in_callback_not_loopback` and `sign_in_callback_mismatch` (also for a login\nwith no `callback`); with `sign_in_callback_not_answered` where the listener did not answer."
         },
         {
           "type": "object",

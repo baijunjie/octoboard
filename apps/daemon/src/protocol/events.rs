@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use super::accounts::{AccountLogin, AccountSharing, AccountTrashOutcome};
+use super::accounts::{AccountLogin, AccountSharing, AccountTrashOutcome, LoopbackCallback};
 use super::agent_cli::AgentCliStatus;
 use super::agents::AgentId;
 use super::attachments::AttachmentLimits;
@@ -822,6 +822,11 @@ pub enum Event {
         /// The run of this sign-in, which `connector_sign_in_ended` and the listing's
         /// `waiting_run` name again: what tells it from an earlier or a later run of the connector.
         run: u64,
+        /// The loopback address the sign-in page sends the browser back to, the `redirect_uri`
+        /// this sign-in registered and waits on.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        callback: Option<LoopbackCallback>,
     },
     /// Broadcast (with no `id`) when the sign-in of the connector `extension` that waited for the
     /// browser ends: `succeeded` (the connector's `connector_sign_in` in the `extension_list` sent
@@ -1602,5 +1607,32 @@ mod tests {
                 },
             })
         );
+    }
+
+    /// The reply to a connector sign-in names the loopback address it waits on, taken apart; a
+    /// reply with none leaves the field out.
+    #[test]
+    fn a_connector_sign_in_reply_carries_its_loopback_callback() {
+        let started = |callback| {
+            serde_json::to_value(Event::ConnectorSignInStarted {
+                id: Some("r".to_owned()),
+                extension: "docs".to_owned(),
+                server: None,
+                authorization_url: "https://auth.test/authorize".to_owned(),
+                run: 3,
+                callback,
+            })
+            .unwrap()
+        };
+        assert_eq!(
+            started(Some(crate::protocol::LoopbackCallback::http(
+                "127.0.0.1",
+                49818,
+                "/callback"
+            )))["callback"],
+            serde_json::json!({"scheme": "http", "host": "127.0.0.1", "port": 49818,
+                "path": "/callback"})
+        );
+        assert!(started(None).get("callback").is_none());
     }
 }

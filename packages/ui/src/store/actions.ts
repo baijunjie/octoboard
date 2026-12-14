@@ -3,7 +3,7 @@ import type { StoreApi } from "zustand";
 import type { AccountLogin, Agent, Event, ShellTerminal } from "../protocol";
 import { reducer } from "./reducer";
 import { accountKey } from "../accounts/accountRecords";
-import type { ConnectorSignInNote, State } from "./state";
+import type { CallbackForward, ConnectorSignInNote, State } from "./state";
 
 /** Notes that this window is starting the login of an account, so that it opens the authorization page when it
  * comes (`tracked`), or that it is not any more: the page has been opened, or the request was refused. */
@@ -29,6 +29,18 @@ export function trackAgentCliUpdate(store: StoreApi<State>, agent: Agent, from: 
  * (`run` undefined): it ended, was cancelled, or the request was refused. */
 export function trackConnectorSignIn(store: StoreApi<State>, extension: string, run: ConnectorSignInNote | undefined): void {
   store.setState((state) => reducer(state, { kind: "track_connector_sign_in", extension, run }));
+}
+
+/** Drops the callback forwards `entries` (key and entry) in one update, each only where the store still holds that
+ * very entry: a sign-in that ended, or a forward the shell no longer holds. */
+export function dropCallbackForwards(store: StoreApi<State>, entries: readonly (readonly [string, CallbackForward])[]): void {
+  if (entries.length === 0) return;
+  store.setState((state) => reducer(state, { kind: "drop_callback_forwards", entries }));
+}
+
+/** Notes where the forward of the loopback callback of the sign-in `key` (`callbackSignInKey`) stands. */
+export function trackCallbackForward(store: StoreApi<State>, key: string, forward: CallbackForward): void {
+  store.setState((state) => reducer(state, { kind: "track_callback_forward", key, forward }));
 }
 
 /** Notes that this window started the connection test of the server `key` (`signInKey`), or that it ended, answered or

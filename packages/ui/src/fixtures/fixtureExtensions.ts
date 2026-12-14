@@ -1,12 +1,13 @@
 // What the fixture daemon answers for the extension library: its packages, their files, their assignment rules and their
 // updates, and the plugin marketplaces packages are installed from. Every change is broadcast to the window (`extension_list`,
 // `extension_marketplace_list`, `extension_rules` with no `id`), as the daemon broadcasts it to every client.
-import type { Agent, ConnectionCheck, ConnectorOAuth, ConnectorOAuthInput, ConnectorServer, ConnectorSignIn, ConnectorServerInput, ConnectorValue, ConnectorValueInput, ExtensionFile, ExtensionKind, ExtensionMarketplace, ExtensionPackage, ExtensionRule, ExtensionSkill, ExtensionUpdate, InspectedSkill, MarketplacePlugin, PluginServer } from "../protocol";
+import type { Agent, ConnectionCheck, LoopbackCallback, ConnectorOAuth, ConnectorOAuthInput, ConnectorServer, ConnectorSignIn, ConnectorServerInput, ConnectorValue, ConnectorValueInput, ExtensionFile, ExtensionKind, ExtensionMarketplace, ExtensionPackage, ExtensionRule, ExtensionSkill, ExtensionUpdate, InspectedSkill, MarketplacePlugin, PluginServer } from "../protocol";
 import type { ExtensionChangeEvent } from "../store";
 import { neverReplied, normalizedPath, type FixtureContext, type Handlers } from "./fixtureContext";
 import { CONNECTOR_NAME, RESERVED_CONNECTOR_NAME } from "../values/connectorName";
 import { parsedMcpServers } from "./mcpJson";
 import type { FixtureError } from "./sampleFiles";
+import { refusedCallbackAddress, type CallbackAnswer } from "./fixtureCallbacks";
 
 /** One file of a package as the fixture holds it: its path below the package, and its text (none for a file that is not
  * text, whose `size` is then given, and for a recognised image its `mediaType` and base64 `data`). The directories above
@@ -67,6 +68,13 @@ export interface ExtensionsFixture {
   /** What `test_connector` finds, by connector id or `<plugin id>/<server name>`, without the time it ran; a server left out
    * connects, listing three tools. */
   connectionTests?: Readonly<Record<string, Omit<ConnectionCheck, "at">>>;
+  /** The loopback callback `sign_in_connector` answers with, the `redirect_uri` the sign-in waits on. Left out, the answer
+   * has none. */
+  signInCallback?: LoopbackCallback;
+  /** What `submit_connector_sign_in_callback` answers for an address the daemon would request (`CallbackAnswer`). Left
+   * out, it is answered `ack` and the sign-in succeeds a moment later. An address the daemon refuses as it stands (not an
+   * `http` loopback address, or not `signInCallback`) and a sign-in that is not waiting are refused whatever this says. */
+  signInCallbackAnswer?: CallbackAnswer;
   /** `test_connector` is never answered, so a server whose Test connection is pressed stays testing. */
   testPending?: boolean;
   /** `test_connector` is refused with this error, by connector id or `<plugin id>/<server name>`, so the server keeps the
@@ -158,6 +166,9 @@ const signsIn = (server: ConnectorServer): boolean => server.type === "remote" &
 /** The authorization page a sign-in to the connector's server sends the browser to. */
 const authorizationUrlOf = (server: ConnectorServer): string => `${server.type === "remote" ? new URL(server.url).origin : "https://auth.example.com"}/oauth/authorize?response_type=code&client_id=octoboard`;
 
+/** How long after its callback is delivered a staged connector sign-in succeeds. */
+const SIGN_IN_ENDS_MS = 300;
+
 /** The most rules a package can have, as the daemon answers it (`EXTENSION_MAX_RULES`). */
 const MAX_RULES = 32;
 
@@ -246,11 +257,13 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
     changeSignIn(extension, server, ({ waiting_run: _was, ...rest }) => ({ ...rest, ...(run !== undefined && { waiting_run: run }) }));
     announcePackages();
   };
-  /** Ends the server's waiting sign-in, if one waits: the listing without it, then its end as `outcome` for its run. */
-  const endWaiting = (extension: string, server: string | undefined, outcome: "cancelled"): boolean => {
+  /** Ends the server's waiting sign-in, if one waits: the listing without it (its sign-in changed by `change`, where
+   * given), then its end as `outcome` for its run. */
+  const endWaiting = (extension: string, server: string | undefined, outcome: "cancelled" | "succeeded", change?: (signIn: ConnectorSignIn) => ConnectorSignIn): boolean => {
     const run = signingIn.get(serverKey(extension, server));
     if (run === undefined) return false;
     signingIn.delete(serverKey(extension, server));
+    if (change) changeSignIn(extension, server, change);
     reportWaiting(extension, server, undefined);
     deliver({ type: "connector_sign_in_ended", extension, ...(server !== undefined && { server }), run, outcome });
     return true;
@@ -564,7 +577,27 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
       signingIn.set(serverKey(extension, server), lastRun);
       reportWaiting(extension, server, lastRun);
       if (replaced !== undefined) deliver({ type: "connector_sign_in_ended", extension, ...(server !== undefined && { server }), run: replaced, outcome: "cancelled" });
-      return { type: "connector_sign_in_started", id: null, extension, ...(server !== undefined && { server }), authorization_url: authorizationUrlOf(target), run: lastRun };
+      return { type: "connector_sign_in_started", id: null, extension, ...(server !== undefined && { server }), authorization_url: authorizationUrlOf(target), run: lastRun, ...(staged?.signInCallback && { callback: staged.signInCallback }) };
+    },
+    submit_connector_sign_in_callback: ({ extension, server, address }) => {
+      oauthTargetOf(extension, server);
+      const key = serverKey(extension, server);
+      const run = signingIn.get(key);
+      if (run === undefined) fail({ code: "connector_sign_in_not_running", params: {}, message: "no sign-in to the connector waits" });
+      const refused = refusedCallbackAddress(address, staged?.signInCallback);
+      if (refused) fail(refused);
+      const answer = staged?.signInCallbackAnswer;
+      if (answer === "pending") return neverReplied();
+      if (typeof answer === "object") fail(answer);
+      // The daemon's own listener took the callback: unless the scenario keeps it waiting, the sign-in succeeds a moment
+      // later, unless it ended meanwhile.
+      if (answer === undefined) {
+        setTimeout(() => {
+          if (signingIn.get(key) !== run) return;
+          endWaiting(extension, server, "succeeded", (signIn) => ({ ...signIn, state: "signed_in", signed_in_at: Date.now() }));
+        }, SIGN_IN_ENDS_MS);
+      }
+      return { type: "ack", id: null };
     },
     cancel_connector_sign_in: ({ extension, server }) => {
       packageOf(extension);

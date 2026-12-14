@@ -6,7 +6,7 @@ import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, 
 import { CODE } from "../errors/codes";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
 import { unsentSettingsOf } from "./settingsOffered";
-import type { ConnectorSignInNote, ConnectorSignInRun, PageSubmission, State, TrustPrompt } from "./state";
+import type { CallbackForward, ConnectorSignInNote, ConnectorSignInRun, PageSubmission, State, TrustPrompt } from "./state";
 import { sessionRequestOf, withRequest } from "./sessionRequests";
 import { trackRankEntries } from "../sessions/order";
 import { indexSessions } from "../sessions/sessionIndex";
@@ -21,6 +21,8 @@ export type Action =
   | { kind: "track_agent_cli_update"; agent: Agent; from: number | null | undefined }
   | { kind: "track_connector_sign_in"; extension: string; run: ConnectorSignInNote | undefined }
   | { kind: "track_connection_test"; key: string; test: "started" | "ended" }
+  | { kind: "track_callback_forward"; key: string; forward: CallbackForward }
+  | { kind: "drop_callback_forwards"; entries: readonly (readonly [string, CallbackForward])[] }
   | { kind: "reconcile_connector_sign_ins"; waitingRuns: ReadonlyMap<string, number>; epoch: number }
   | { kind: "track_pages_listing"; session: string; listing: boolean }
   | { kind: "dismiss_account_login"; login: AccountLogin }
@@ -244,6 +246,20 @@ function reduce(state: State, action: Action): State {
       if (run === undefined) connectorSignIns.delete(action.extension);
       else connectorSignIns.set(action.extension, run);
       return { ...state, connectorSignIns };
+    }
+    case "drop_callback_forwards": {
+      const gone = action.entries.filter(([key, forward]) => state.callbackForwards.get(key) === forward);
+      if (gone.length === 0) return state;
+      const callbackForwards = new Map(state.callbackForwards);
+      for (const [key] of gone) callbackForwards.delete(key);
+      return { ...state, callbackForwards };
+    }
+    case "track_callback_forward": {
+      const held = state.callbackForwards.get(action.key);
+      if (held === action.forward) return state;
+      const callbackForwards = new Map(state.callbackForwards);
+      callbackForwards.set(action.key, action.forward);
+      return { ...state, callbackForwards };
     }
     case "track_connection_test": {
       const runningConnectionTests = new Set(state.runningConnectionTests);

@@ -724,6 +724,7 @@ async fn a_waiting_sign_in_is_cancelled_when_the_server_changes_under_it() {
                 generation,
                 task: task.abort_handle(),
                 address: Some("https://a.test/mcp".to_string()),
+                callback: crate::protocol::LoopbackCallback::http("127.0.0.1", 1, "/callback"),
             },
         );
         generation
@@ -813,6 +814,7 @@ async fn a_recheck_cancels_the_waiting_sign_in_whose_address_moved() {
                 generation,
                 task: task.abort_handle(),
                 address: Some(address.to_string()),
+                callback: crate::protocol::LoopbackCallback::http("127.0.0.1", 1, "/callback"),
             },
         );
         generation

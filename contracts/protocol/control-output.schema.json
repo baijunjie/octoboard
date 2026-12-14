@@ -145,6 +145,10 @@
             }
           ],
           "description": "Why a `failed` login failed, as a coded message of the same shape as an `error`; codes in\n`login_failure_code`."
+        },
+        "callback": {
+          "description": "The loopback address on the daemon's host that the authorization page sends the browser\nback to, for a login whose agent's CLI waits there for that redirect and makes the address\nknown; given with `authorization_url`. Absent for a login that ends otherwise (a device\ncode, a code to copy) and for one whose address the agent does not make known.",
+          "$ref": "#/$defs/LoopbackCallback"
         }
       },
       "required": [
@@ -6694,6 +6698,10 @@
               "minimum": 0,
               "description": "The run of this sign-in, which `connector_sign_in_ended` and the listing's\n`waiting_run` name again: what tells it from an earlier or a later run of the connector."
             },
+            "callback": {
+              "description": "The loopback address the sign-in page sends the browser back to, the `redirect_uri`\nthis sign-in registered and waits on.",
+              "$ref": "#/$defs/LoopbackCallback"
+            },
             "type": {
               "type": "string",
               "const": "connector_sign_in_started"
@@ -10611,6 +10619,37 @@
         }
       ],
       "description": "Where an account's login is."
+    },
+    "LoopbackCallback": {
+      "type": "object",
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "description": "`http` today."
+        },
+        "host": {
+          "type": "string",
+          "description": "The loopback host as the `redirect_uri` writes it: `127.0.0.1`, `localhost` or `[::1]`."
+        },
+        "port": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "The port the sign-in's listener waits on: the `redirect_uri`'s, 80 where it names none."
+        },
+        "path": {
+          "type": "string",
+          "description": "The path, `/` at least, without a query or a fragment."
+        }
+      },
+      "required": [
+        "scheme",
+        "host",
+        "port",
+        "path"
+      ],
+      "description": "The loopback address a sign-in's browser is sent back to on the daemon's host: the sign-in's\n`redirect_uri`, as the authorization request names it, taken apart. A browser on another\ncomputer reaches nothing there unless the port is brought to it."
     },
     "MarketplacePlugin": {
       "type": "object",

@@ -2,7 +2,7 @@ import { createStore, type StoreApi } from "zustand";
 
 import type { ConnectionState } from "../daemon-client";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
-import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentAvailability, type AgentCliStatus, type AttachmentLimits, type Console, type DaemonUpdateStatus, type GitStatus, type Host, type HostInfo, type Page, type Project, type ProviderInfo, type QueuedMessage, type RemoteAccess, type ScheduledTask, type ScheduledTaskRun, type Session, type Settings, type ShellTerminal } from "../protocol";
+import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentAvailability, type AgentCliStatus, type AttachmentLimits, type Console, type DaemonUpdateStatus, type GitStatus, type Host, type HostInfo, type LoopbackCallback, type Page, type Project, type ProviderInfo, type QueuedMessage, type RemoteAccess, type ScheduledTask, type ScheduledTaskRun, type Session, type Settings, type ShellTerminal } from "../protocol";
 import { NO_RANK_ENTRIES, type RankEntries } from "../sessions/order";
 import type { SessionRequest } from "./sessionRequests";
 
@@ -30,6 +30,9 @@ export interface ConnectorSignInRun {
    * waits for the browser from then on, and `connector_sign_in_ended` names it again. Undefined for a sign-out and
    * before the answer. */
   daemonRun: number | undefined;
+  /** The loopback address the sign-in's page sends the browser back to (`callback` of `connector_sign_in_started`), once
+   * the daemon has answered with one: what a pasted callback address is checked against. */
+  callback?: LoopbackCallback;
   /** A cancel of the sign-in is out. */
   cancelling: boolean;
   /** The `snapshotEpoch` the run was first recorded in, set by the store: a listing read after a later snapshot tells
@@ -39,6 +42,23 @@ export interface ConnectorSignInRun {
 
 /** What the window notes of a run; the store stamps its `epoch`. */
 export type ConnectorSignInNote = Omit<ConnectorSignInRun, "epoch">;
+
+/** A sign-in this window opened the page of: an account's login, or a sign-in to a connector's or a plugin's MCP server
+ * (by `signInKey`). */
+export type CallbackSignIn = { kind: "account_login"; agent: Agent; account: string | null } | { kind: "connector_sign_in"; key: string };
+
+/** Why a sign-in's loopback callback is not forwarded: the same port number on this computer is in use (`port_taken`),
+ * the SSH server does not allow forwarding, nothing listens at the remote port, the connection is down, or another
+ * failure, whose text is `detail`. */
+export type CallbackForwardUnavailable = "port_taken" | "forwarding_refused" | "nothing_listening" | "disconnected" | "failed";
+
+/** Where the forward of a sign-in's loopback callback to the same port number on this computer stands, in a remote
+ * window (`remoteDaemons/callbackForwards.ts`): asked for, held by `lease` until the sign-in ends, or unavailable. */
+export type CallbackForward = { signIn: CallbackSignIn; port: number } & (
+  | { status: "forwarding" }
+  | { status: "forwarded"; lease: number }
+  | { status: "unavailable"; reason: CallbackForwardUnavailable; detail?: string }
+);
 
 export interface State {
   connectionState: ConnectionState;
@@ -148,6 +168,11 @@ export interface State {
    * listing drops, as it names the run that waits (`reconcileConnectorSignIns`). It drops the sign-outs, whose requests
    * were lost with the connection. Client state, which the daemon knows nothing of. */
   connectorSignIns: ReadonlyMap<string, ConnectorSignInRun>;
+  /** The forwards of the loopback callbacks of the sign-ins whose pages this remote window opened, by
+   * `callbackSignInKey`, from the page's opening until the sign-in ends (see `remoteDaemons/callbackForwards.ts`). Held
+   * in no other window: only a remote window forwards. A snapshot keeps them; each goes when its sign-in is seen to
+   * have ended. Client state, which the daemon knows nothing of. */
+  callbackForwards: ReadonlyMap<string, CallbackForward>;
   /** The connection tests of connectors' and plugin servers' MCP servers this window asked for that have not answered, by
    * `signInKey` of the server. Held here, not by one popover or row, so that a running test outlives the row's popover
    * closing and the row remounting (a tab switch, a filter). What a test found is not held: the daemon broadcasts
@@ -247,6 +272,7 @@ const initialState: State = {
   agentCliStatuses: new Map(),
   cliUpdatesStartedHere: new Map(),
   connectorSignIns: new Map(),
+  callbackForwards: new Map(),
   runningConnectionTests: new Set(),
   accountQuotas: [],
   accountLogins: [],

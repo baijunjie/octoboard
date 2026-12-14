@@ -120,6 +120,8 @@ async fn sign_in(flow: &Flow, progress: &Progress, cancel: &Notify) -> Outcome {
         Some(format!("http://127.0.0.1:{port}/#token={access}")),
         None,
         false,
+        // The page itself is on the loopback address, not a redirect back to one.
+        None,
     );
 
     let mut polls = tokio::time::interval(SETTINGS_POLL);

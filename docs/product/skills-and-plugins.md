@@ -273,8 +273,10 @@ every session the connector is given to, whatever its agent and account, and wha
   **Sign in** and **Sign out**.
 - **Signing in.** Octoboard finds the server's authorization server, as the MCP specification's authorization section
   has it, registers a client where the connector names none, and opens the server's sign-in page in the browser. The
-  page sends the browser back to a loopback address of the daemon's computer, so the browser has to run on that
-  computer: a window on another computer cannot finish a sign-in to its remote daemon's connector. A sign-in not
+  page sends the browser back to a loopback address of the daemon's computer, where the daemon waits on a port it
+  opens for that sign-in alone. A browser on another computer reaches it through a remote window's forward of that
+  port, or by the address pasted into **Paste address** (see
+  `docs/product/completing-sign-ins-from-another-computer.md`). A sign-in not
   finished within ten minutes ends; the user can cancel it before that, and starting another replaces it, the replaced
   one ending as cancelled. Each sign-in is a run with a number of its own, by which its end is told apart from an
   earlier run's; while one waits, the library's listing says so (`waiting_run`), so every window shows it.

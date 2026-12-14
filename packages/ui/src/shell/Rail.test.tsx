@@ -326,7 +326,7 @@ it("puts the Forwarded ports button of a remote window above the settings, only 
   fakeTimers();
   vi.stubGlobal("__TAURI_INTERNALS__", {});
   window.history.replaceState(null, "", "/?remote=build-server&daemon=me%40build-server");
-  const forwards = { list: async () => [{ remotePort: 3000, localPort: 3000, address: "http://localhost:3000/", localAddress: "http://localhost:3000/" }], stop: async () => {}, onChange: () => () => {} };
+  const forwards = { list: async () => [{ remotePort: 3000, localPort: 3000, address: "http://localhost:3000/", localAddress: "http://localhost:3000/" }], stop: async () => {}, onChange: () => () => {}, forwardCallback: async () => ({ lease: 1 }), releaseCallback: async () => {} };
   let container!: HTMLElement;
   await act(async () => {
     container = mountRail({ platform: { kind: "tauri", host: BROWSER_HOST, remoteForwards: forwards } });

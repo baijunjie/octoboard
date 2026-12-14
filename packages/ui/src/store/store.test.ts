@@ -10,7 +10,7 @@ import { TEST_PROVIDERS } from "../test/testProviders";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
 import { liveSessions } from "../sessions/order";
 import { fakeTimers } from "../test/clock";
-import { createDaemon, dismissAccountLogin, reconcileConnectorSignIns, setAccountSwitchesQueued, trackAccountLogin, trackAgentCliUpdate, trackConnectionTest, trackConnectorSignIn, trackPagesListing, sessionRankingOf } from ".";
+import { createDaemon, dismissAccountLogin, dropCallbackForwards, reconcileConnectorSignIns, setAccountSwitchesQueued, trackAccountLogin, trackAgentCliUpdate, trackCallbackForward, trackConnectionTest, trackConnectorSignIn, trackPagesListing, sessionRankingOf, type CallbackForward } from ".";
 
 const client = vi.hoisted(() => ({
   onEvent: undefined as ((event: Event) => void) | undefined,
@@ -434,6 +434,59 @@ describe("the connector sign-ins this window started", () => {
     // e-1 still waits as run 7; e-2 waits as another run now; e-4 and e-5 await the answer to their start, which settles them.
     reconcileConnectorSignIns(daemon.store, new Map([["e-1", 7], ["e-2", 8], ["e-5", 9]]), epoch);
     expect([...daemon.store.getState().connectorSignIns.keys()].sort()).toEqual(["e-1", "e-3", "e-4", "e-5"]);
+  });
+});
+
+describe("the callback forwards of the sign-ins", () => {
+  const forward = (port: number, status: "forwarding" | "forwarded" = "forwarding"): CallbackForward => {
+    const signIn = { kind: "connector_sign_in" as const, key: `e-${port}` };
+    return status === "forwarded" ? { signIn, port, status, lease: port } : { signIn, port, status };
+  };
+
+  it("are recorded by their sign-in, a later note of the same sign-in replacing the earlier", () => {
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    const asked = forward(1, "forwarding");
+    const held = forward(1, "forwarded");
+    trackCallbackForward(daemon.store, "k1", asked);
+    expect([...daemon.store.getState().callbackForwards]).toEqual([["k1", asked]]);
+    trackCallbackForward(daemon.store, "k1", held);
+    expect([...daemon.store.getState().callbackForwards]).toEqual([["k1", held]]);
+    trackCallbackForward(daemon.store, "k2", forward(2));
+    expect([...daemon.store.getState().callbackForwards.keys()]).toEqual(["k1", "k2"]);
+  });
+
+  it("leave the store as it was when the same forward is noted again", () => {
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    const asked = forward(1);
+    trackCallbackForward(daemon.store, "k1", asked);
+    const before = daemon.store.getState();
+    trackCallbackForward(daemon.store, "k1", asked);
+    expect(daemon.store.getState()).toBe(before);
+  });
+
+  it("are dropped together, each only where the store still holds that very entry", () => {
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    const first = forward(1);
+    const second = forward(2);
+    const third = forward(3);
+    trackCallbackForward(daemon.store, "k1", first);
+    trackCallbackForward(daemon.store, "k2", second);
+    trackCallbackForward(daemon.store, "k3", third);
+    // k2 was replaced by a newer note since it was read, so the stale entry does not take the newer one away.
+    const newer = forward(2, "forwarded");
+    trackCallbackForward(daemon.store, "k2", newer);
+    dropCallbackForwards(daemon.store, [["k1", first], ["k2", second]]);
+    expect([...daemon.store.getState().callbackForwards]).toEqual([["k2", newer], ["k3", third]]);
+  });
+
+  it("are left as they were when nothing is dropped or the entries named are not held", () => {
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    trackCallbackForward(daemon.store, "k1", forward(1));
+    const before = daemon.store.getState();
+    dropCallbackForwards(daemon.store, []);
+    expect(daemon.store.getState()).toBe(before);
+    dropCallbackForwards(daemon.store, [["k1", forward(1)], ["other", forward(9)]]);
+    expect(daemon.store.getState().callbackForwards).toBe(before.callbackForwards);
   });
 });
 

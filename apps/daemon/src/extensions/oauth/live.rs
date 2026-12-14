@@ -16,6 +16,8 @@ pub struct Waiting {
     /// For a plugin's server, the address its URL settled to as the sign-in began, which the
     /// sign-in is for.
     pub address: Option<String>,
+    /// The loopback address the sign-in page sends the browser back to, where the task waits.
+    pub callback: crate::protocol::LoopbackCallback,
 }
 
 /// The session a connector's server gave one launch, and the protocol version it answered with.
@@ -66,6 +68,14 @@ impl Live {
         locked(&self.waiting)
             .get(extension)
             .map(|waiting| waiting.generation)
+    }
+
+    /// The callback the sign-in to the connector `extension` that waits for the browser waits on,
+    /// if one waits.
+    pub fn waiting_callback(&self, extension: &str) -> Option<crate::protocol::LoopbackCallback> {
+        locked(&self.waiting)
+            .get(extension)
+            .map(|waiting| waiting.callback.clone())
     }
 
     /// The plugin `package`'s servers whose sign-in waits for the browser, each with the address

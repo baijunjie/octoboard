@@ -1441,6 +1441,25 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional))]
         server: Option<String>,
     },
+    /// Brings the address the browser was sent back to by the sign-in page of the connector
+    /// `extension`'s waiting sign-in (or with `server`, of that MCP server of the plugin
+    /// `extension`), pasted by a user whose browser runs on another computer, to the loopback
+    /// address the sign-in waits on: the daemon requests it once there, as a browser on its host
+    /// would have. Only an address on a loopback host whose port and path are the sign-in's
+    /// `callback` is requested, at that callback, its query unchanged. Answered with `ack` once the
+    /// sign-in's listener has answered; the sign-in's own outcome follows as
+    /// `connector_sign_in_ended`. Refused, with no request made, with
+    /// `connector_sign_in_not_running` where none waits, `sign_in_callback_not_loopback` and
+    /// `sign_in_callback_mismatch`; with `sign_in_callback_not_answered` where the listener did not
+    /// answer.
+    SubmitConnectorSignInCallback {
+        extension: String,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        server: Option<String>,
+        /// The address as pasted.
+        address: String,
+    },
     /// Signs Octoboard out of the server of the connector `extension`: its tokens are removed from
     /// the system's credential store, and the sessions' requests to it fail, saying to sign in, from
     /// then on. Signing out of a connector not signed in succeeds. Answered with `ack`; refused as
@@ -1903,6 +1922,23 @@ pub enum RequestBody {
         account: Option<String>,
         question: String,
         answer: LoginAnswer,
+    },
+    /// Brings the address the browser was sent back to by an account's login page, pasted by a
+    /// user whose browser runs on another computer, to the loopback address the login's CLI waits
+    /// on (`AccountLogin`'s `callback`): the daemon requests it once there, as a browser on its host
+    /// would have. Only an address on a loopback host whose port and path are the login's
+    /// `callback` is requested, at that callback, its query unchanged. Answered with `ack` once the
+    /// CLI's listener has answered; the login's own outcome follows as `account_login_updated`.
+    /// Refused, with no request made, with `login_not_running` when the account has no login
+    /// running, `sign_in_callback_not_loopback` and `sign_in_callback_mismatch` (also for a login
+    /// with no `callback`); with `sign_in_callback_not_answered` where the listener did not answer.
+    SubmitAccountLoginCallback {
+        agent: AgentId,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional = nullable), schemars(transform = super::schema::nullable))]
+        account: Option<String>,
+        /// The address as pasted.
+        address: String,
     },
     /// Checks the installed CLI of the agents it selects, in the background: its version, how it
     /// was installed (which decides what updates it) and the latest version published for that.
@@ -2424,6 +2460,7 @@ impl RequestBody {
             | Self::ParseMcpJson { .. }
             | Self::SignInConnector { .. }
             | Self::CancelConnectorSignIn { .. }
+            | Self::SubmitConnectorSignInCallback { .. }
             | Self::SignOutConnector { .. }
             | Self::ListMemories { .. }
             | Self::ReadMemory { .. }
@@ -2460,6 +2497,7 @@ impl RequestBody {
             | Self::CancelAccountMcpSignIn { .. }
             | Self::CancelAccountLogin { .. }
             | Self::AnswerAccountLoginQuestion { .. }
+            | Self::SubmitAccountLoginCallback { .. }
             | Self::CheckAgentClis { .. }
             | Self::UpdateAgentCli { .. }
             | Self::CheckDaemonUpdate

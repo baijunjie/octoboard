@@ -70,9 +70,80 @@ pub(crate) fn percent_encode(text: &str, keep: &str) -> String {
     out
 }
 
+/// `text` with only the bytes a request line cannot hold percent-encoded: every byte outside
+/// printable ASCII (controls, the space, and each byte of a character outside ASCII). Everything
+/// else, `%` and reserved characters included, is kept as written, so an address already encoded
+/// stays as it is.
+pub(crate) fn percent_encode_unprintable(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_graphic() {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+/// `text` with its percent-encoded bytes decoded, as UTF-8; `None` where an escape is malformed or
+/// the bytes are not UTF-8.
+pub(crate) fn percent_decode(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        if bytes[at] == b'%' {
+            let hex = std::str::from_utf8(bytes.get(at + 1..at + 3)?).ok()?;
+            if !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                return None;
+            }
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            at += 3;
+        } else {
+            out.push(bytes[at]);
+            at += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Only bytes outside printable ASCII are encoded; what is already encoded, and reserved
+    /// characters, are kept.
+    #[test]
+    fn only_bytes_a_request_line_cannot_hold_are_encoded() {
+        assert_eq!(
+            percent_encode_unprintable("code=a%2Fb+c&state=s?/:#"),
+            "code=a%2Fb+c&state=s?/:#"
+        );
+        assert_eq!(
+            percent_encode_unprintable("name=\u{e9} x\t\r\n"),
+            "name=%C3%A9%20x%09%0D%0A"
+        );
+        assert_eq!(percent_encode_unprintable(""), "");
+    }
+
+    /// Escapes decode byte by byte into UTF-8; a malformed escape, or bytes that are not UTF-8,
+    /// decode to nothing.
+    #[test]
+    fn a_percent_decoding_takes_escapes_back_or_refuses_them() {
+        assert_eq!(
+            percent_decode("http%3A%2F%2Flocalhost%3a1455%2Fcb").as_deref(),
+            Some("http://localhost:1455/cb")
+        );
+        assert_eq!(
+            percent_decode("%C3%A9-plain").as_deref(),
+            Some("\u{e9}-plain")
+        );
+        assert_eq!(percent_decode("").as_deref(), Some(""));
+        for malformed in ["%", "%2", "%2G", "%+1", "a%-1", "%C3"] {
+            assert_eq!(percent_decode(malformed), None, "{malformed}");
+        }
+    }
 
     /// The characters of `keep` stay as they are and nothing else reserved does; a character outside
     /// ASCII is always encoded byte by byte, even where `keep` holds the character a byte of it

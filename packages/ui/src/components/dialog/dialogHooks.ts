@@ -111,6 +111,8 @@ export function useSubmitValidation(): {
   shown: <T extends string>(message: T | undefined) => T | undefined;
   /** Records the attempt and answers whether the dialog may go ahead with it. */
   attempt: (...messages: (string | undefined)[]) => boolean;
+  /** Forgets the attempt, for a form that stays open and empties its fields once what it sent went through. */
+  clear: () => void;
 } {
   const [attempted, setAttempted] = useState(false);
   return {
@@ -119,6 +121,7 @@ export function useSubmitValidation(): {
       setAttempted(true);
       return messages.every((message) => message === undefined);
     },
+    clear: () => setAttempted(false),
   };
 }
 

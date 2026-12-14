@@ -190,6 +190,8 @@ pub fn run() {
             remote::remote_link_address,
             remote::remote_forwards_list,
             remote::remote_forward_stop,
+            remote::remote_callback_forward,
+            remote::remote_callback_forward_release,
             remote::files::remote_file_begin,
             remote::files::remote_file_write,
             remote::files::remote_file_open,

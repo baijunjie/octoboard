@@ -4,6 +4,7 @@ import { CodedError } from "../../errors/codedError";
 import { isolate } from "../../i18n/isolate";
 import { useT } from "../../i18n/react";
 import { useOptionalPlatform } from "../../platform/react";
+import { openSignInPage } from "../../remoteDaemons/callbackForwards";
 import type { ConnectorSignIn, ConnectorSignInState, ExtensionPackage, PluginServer } from "../../protocol";
 import { trackConnectorSignIn, useDaemon, useDaemonStore, type ConnectorSignInRun } from "../../store";
 import { knownValues } from "../../values/knownValue";
@@ -27,6 +28,9 @@ export interface ConnectorSignIns {
   signIn: (target: SignInTarget) => void;
   signOut: (target: SignInTarget) => void;
   cancel: (target: SignInTarget) => void;
+  /** Hands the daemon the address the browser of the target's waiting sign-in was sent back to, pasted on another
+   * computer; resolves once it was delivered and rejects with the daemon's refusal, which the caller presents. */
+  submitCallback: (target: SignInTarget, address: string) => Promise<void>;
 }
 
 /** The key a sign-in is kept under in the store: the extension's id, with the plugin server's name where it is one. */
@@ -92,9 +96,10 @@ export function useConnectorSignIns(): ConnectorSignIns {
       (reply) => {
         // An end that came before this reply was ignored, as it could not be told from an earlier run's end; in
         // practice the reply comes first, as the browser round trip takes far longer than the reply.
-        patch(key, { daemonRun: reply.run });
+        patch(key, { daemonRun: reply.run, ...(reply.callback && { callback: reply.callback }) });
         const url = reply.authorization_url;
-        void platform?.links?.open(url).catch((cause: unknown) => reportExternalLinkFailure(t, url, cause));
+        // In a remote window the sign-in's callback port is forwarded to this computer before the page opens.
+        void openSignInPage(platform, store, { kind: "connector_sign_in", key }, url, reply.callback).catch((cause: unknown) => reportExternalLinkFailure(t, url, cause));
       },
       (error: unknown) => {
         trackConnectorSignIn(store, key, undefined);
@@ -136,5 +141,9 @@ export function useConnectorSignIns(): ConnectorSignIns {
     });
   };
 
-  return { runs, signIn, signOut, cancel };
+  const submitCallback = async (target: SignInTarget, address: string) => {
+    await request({ type: "submit_connector_sign_in_callback", extension: target.extension, ...(target.server !== undefined && { server: target.server }), address });
+  };
+
+  return { runs, signIn, signOut, cancel, submitCallback };
 }

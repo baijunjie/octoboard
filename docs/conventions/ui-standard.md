@@ -267,8 +267,9 @@ Where an error or a warning is shown follows from how it arises, not from the sc
 
 1. **An error the user's own action directly causes** (a submit, a Save or a confirm, a switch, a menu or row action,
    copying, opening) opens the error alert dialog, over a dialog that keeps its input.
-2. **An error located at one input field** (validation at submit, or a lookup the form makes that finds the field's
-   value wrong or unusable) stands under its field as its `FieldError`, and no dialog opens.
+2. **An error located at one input field** (validation at submit, or a lookup the form makes or a refusal of the
+   submitted value that finds the field's value wrong or unusable) stands under its field as its `FieldError`, the
+   value kept, and no dialog opens; a refusal saying the operation itself can no longer go on is item 1.
 3. **An important error from automatic behaviour** (one that blocks what follows, or that a component cannot do its job
    without) is an Alert on the screen; in place of a whole page, pane or list, the danger empty state.
 4. **An error or a warning that is not important** is a mark at the point it concerns; one with no point is an Alert in

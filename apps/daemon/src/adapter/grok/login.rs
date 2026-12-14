@@ -52,7 +52,7 @@ async fn sign_in(flow: &Flow, progress: &Progress, cancel: &Notify) -> Outcome {
                     found = true;
                 }
                 if found {
-                    progress.waiting(url.clone(), device_code.clone(), true);
+                    progress.waiting(url.clone(), device_code.clone(), true, None);
                 }
                 if let Some(words) = line.into_words() {
                     last_words = words;

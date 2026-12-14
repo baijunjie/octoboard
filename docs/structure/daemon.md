@@ -216,8 +216,8 @@ a successor by its key where its record does not name its predecessor; `stop` on
 which ask over loopback; and the git hook modes' fallback; the `_in` reads take the data directory from their caller),
 `request_body.rs` (the layers that read a request's body before anything answers, the daemon's listener and the holders' alike: a refused request's is read and thrown away, only an admitted one's is held, up to a limit of 2 MiB), `request_guard.rs` (the Origin/Host rules, the key compare and the key generator that the daemon's guard and the
 holders' helper routes and secret share), `paths.rs` (where Octoboard keeps its files under the data directory; `registered_writes.json` beside it names the files that may write),
-`text.rs` (`trimmed_or_none`, free text as stored, `without_paste_wrapper`, a prompt with the wrapper an agent puts
-around a paste taken off, and `percent_encode`, the one percent-encoding of a value that goes into a URI), `time.rs` (the clock, `now_millis`, `now_micros` and `now_secs`, and the RFC 3339, compact
+`sign_in_callback.rs` (the loopback callback of a sign-in whose browser may run on another computer, shared by an account's login and a connector's OAuth sign-in and told which one by neither: `loopback_callback_in` reads the loopback address a sign-in page names in one of its query parameters into the `LoopbackCallback` of `protocol/accounts.rs`, and `submit`, with `no_callback` for a sign-in that waits on none, replays a pasted callback address once at that callback on the daemon's own loopback, only the query taken from the pasted address), `text.rs` (`trimmed_or_none`, free text as stored, `without_paste_wrapper`, a prompt with the wrapper an agent puts
+around a paste taken off, and `percent_encode`, `percent_encode_unprintable` and `percent_decode`, the percent-coding of a value that goes into or comes out of a URI), `time.rs` (the clock, `now_millis`, `now_micros` and `now_secs`, and the RFC 3339, compact
 and readable timestamps) and `wire_path.rs` (`RelPath`, the canonical wire form of a path or branch name, made and
 validated through `platform::names`, with no OS token of its own; whether this host can name it is asked only where it
 meets the disk, by `RelPath::host_path`, which gives `None` for a path it cannot). `build.rs` passes `repositoryUrl` and
@@ -386,7 +386,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   `connectors/` the connectors, the library's third kind of package, a standalone MCP server kept as a record with no files and no
   versions: create and update one (a secret's value is kept in the credential store under a fresh reference, the record holding
   only the reference), `parse.rs` the servers of an MCP JSON as the connectors that would be created, `sign_in.rs` signing
-  Octoboard in to and out of a connector's remote server with OAuth, `forward.rs` forwarding a session's MCP messages to such a
+  Octoboard in to and out of a connector's remote server with OAuth (and `submit_callback`, completing a waiting sign-in from a pasted callback address), `forward.rs` forwarding a session's MCP messages to such a
   server with the sign-in's token (`forward_to_connector`, behind `POST /connector/:token/:id`), and `clean_up.rs` the
   connectors' items of the clean-up before uninstalling; `source.rs` where a package or marketplace is read from, as it is written (a folder, a zip, a git URL, `owner/repo[/path]` or a GitHub tree URL: parsed, then prepared by a clone or an unpacking), shared by the import and marketplace requests; `skills.rs` `inspect_extension_source` and `import_extension_skills`, which list what a source holds and import the skills picked from it, each as a package of its own; `plugin_servers.rs` configuring the MCP servers a plugin declares
   (`update_plugin_server`, what a new version does to what the user gave) and the listing's marks that follow the login
@@ -560,7 +560,7 @@ and deadline in `adapter/copilot/models.rs`.
   (`timeout`; else `LOGIN_TIMEOUT` in `mod.rs`, which an MCP server's sign-in always takes), and `looks_like_device_code`, whether a piece of what a login prints is a device code; `Progress::ask`, how a flow puts a
   provider-defined `LoginQuestion` to the user and waits for a yes/no, secret-text or choice (one of the offered options) answer through
   `answer_account_login_question`. The login's `answer` in `mod.rs` checks the kind and passes the response to the
-  flow. The login timeout pauses while the question is open (`login_clock` in `mod.rs`)), `dirs.rs`, `relocate.rs` (copying a session's record into another account's
+  flow. A flow that waits on a loopback callback gives its address with the page (`Progress::waiting`, read with `sign_in_callback::loopback_callback_in` where the page names it), and `submit_callback` in `mod.rs` completes the login from a pasted address through `sign_in_callback::submit`. The login timeout pauses while the question is open (`login_clock` in `mod.rs`)), `dirs.rs`, `relocate.rs` (copying a session's record into another account's
   directory for a switch), `thread_registry.rs` (the `ThreadRegistry` interface of a provider's thread database, shared
   by the switch's copy and the shared configuration, with `RowError`, the failure of one row carrying a shared cause,
   and `relocation_code` for a provider's own relocation refusal; Codex's is `adapter/codex/threads.rs`), `trash.rs`,
@@ -1278,7 +1278,7 @@ same scan.
 | foundation | `blocking_pass`, `interface_language`, `loopback`, `platform`, `request_body`, `request_guard`, `text`, `time`, `wire_path` |
 | providers | `providers` |
 | wire | `protocol` |
-| host | `browser`, `connection_details`, `env_shell`, `git`, `holder`, `host_open`, `hostfs`, `http_client`, `instance_lock`, `key_file`, `log_file`, `owner_key`, `owner_record`, `paths`, `processes` |
+| host | `browser`, `connection_details`, `env_shell`, `git`, `holder`, `host_open`, `hostfs`, `http_client`, `instance_lock`, `key_file`, `log_file`, `owner_key`, `owner_record`, `paths`, `processes`, `sign_in_callback` |
 | storage | `git_workflow`, `store` |
 | state | `state` |
 | workspace | `branch_cleanup`, `branch_origin`, `browse`, `extensions`, `host_tools`, `path_links`, `project_git`, `removal_safety`, `revert_gate`, `self_update`, `terminal` |
@@ -1484,6 +1484,7 @@ helpers' doc comments.
 | Ask whether the host's credential store holds an item, never reading it | `accounts::credential_presence::item_present` (the host's query is `platform::credential_store`) |
 | Keep, read or remove a secret of the daemon's own in the host's credential store | `extensions::Secrets` (`src/extensions/secrets.rs`) for a connector's secrets, over `platform::secret_store` (`src/platform/secret_store.rs`), never `credential_store` or `credential_presence`, which only ask whether an agent's item is there; calls wait on the store, so they run off the async runtime; a test build's `Secrets` is a store in memory |
 | Read MCP servers written as MCP JSON as connector definitions | `extensions::mcp_json` (`src/extensions/mcp_json.rs`), the one reader: `parse_mcp_json`, the console tool `create_connector` and an account server's copy all go through it |
+| Complete a sign-in whose browser ran on another computer, from the callback address the user pasted; read the loopback callback a sign-in page names | `src/sign_in_callback.rs` (`submit`, `no_callback`, `loopback_callback_in`), the one place for it: an account's login (`accounts::login`) and a connector's sign-in (`coordinator::extensions`, `connectors/sign_in.rs`) both call it and never request the pasted address themselves |
 | Sign in to a connector's remote server, or send its messages on with the token | `extensions::oauth` (`src/extensions/oauth.rs`, `oauth/forward.rs`) for the protocol and `coordinator::extensions` (`connectors/sign_in.rs`, `connectors/forward.rs`) for the requests; a launch gives an agent the bridge `octoboardd connector` instead of the server, never the token |
 | Lead a session, signal a process or a group, sweep a session; wait for the host's request to end the daemon, watch the application's process; tell a launch's processes apart (`Containment`) and stop or kill a child (`ChildHandle`) | `platform::proc` |
 | Listen on a private channel for a child process, and connect to it | `platform::ipc` (`PrivateListen`, `Address`, `Connection`); the caller owns what travels over it (Codex's is `src/adapter/codex/transport/`); a provider's private server for a launch goes through `terminal::server_host`, which makes the `PrivateListen` where the daemon runs the server |

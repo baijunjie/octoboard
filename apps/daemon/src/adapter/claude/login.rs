@@ -1,8 +1,8 @@
 //! Signing a Claude Code account in: `claude auth login` with `BROWSER` pointed at a script that
 //! appends the URL it is given to a file the flow watches. That URL is the one whose loopback
-//! callback finishes the login with nothing pasted. Done is exit 0, confirmed by `claude auth
-//! status`. Measured in `docs/agent-cli-reference.md` ("Signing in a config directory without a
-//! terminal").
+//! callback finishes the login with nothing pasted; its `redirect_uri` is given as the login's
+//! callback. Done is exit 0, confirmed by `claude auth status`. Measured in
+//! `docs/agent-cli-reference.md` ("Signing in a config directory without a terminal").
 
 use std::future::Future;
 use std::path::PathBuf;
@@ -17,6 +17,7 @@ use crate::accounts::login::flows::{last_line_of, Flow, LoginFlow, Outcome, Prog
 use crate::adapter::account_cli;
 use crate::platform::fs as platform;
 use crate::platform::shell;
+use crate::sign_in_callback::loopback_callback_in;
 
 /// How often the file Claude Code's `BROWSER` script writes is looked at.
 const URL_POLL: Duration = Duration::from_millis(100);
@@ -63,7 +64,8 @@ async fn sign_in(flow: &Flow, progress: &Progress, cancel: &Notify) -> Outcome {
             _ = poll.tick() => {
                 let url = last_line_of(&urls);
                 if !url.is_empty() && url != reported {
-                    progress.waiting(Some(url.clone()), None, false);
+                    let callback = loopback_callback_in(&url, "redirect_uri");
+                    progress.waiting(Some(url.clone()), None, false, callback);
                     reported = url;
                 }
             }

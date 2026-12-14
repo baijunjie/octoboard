@@ -153,6 +153,9 @@ Where to start, by question:
   to move the account directory to the Trash.
 - [Logging an account in](product/logging-accounts-in.md) — the login dialog, how each agent signs in, and the
   agents Octoboard cannot log in.
+- [Completing sign-ins from another computer](product/completing-sign-ins-from-another-computer.md) — sign-ins that
+  redirect to a loopback address of the daemon's machine: the remote window forwarding the callback port, the
+  paste-address field and dialog, and how the daemon delivers a pasted address.
 - [Account MCP servers and connectors](product/account-mcp-servers-and-connectors.md) — reading an account's platform
   connectors and local MCP servers, the Connectors and MCP dialog opened from an
   account's actions menu, and signing a Codex account in to and out of an MCP server.

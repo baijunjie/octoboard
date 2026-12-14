@@ -1,4 +1,5 @@
 use super::*;
+use crate::protocol::LoopbackCallback;
 use crate::test_support::{fake_agent, is_running, read_pid_file, ScratchDir, PATIENCE, SHELL_PID};
 
 struct Setup {
@@ -190,6 +191,15 @@ async fn claude_hands_the_browser_url_to_the_daemon_and_signs_in() {
         Some("https://claude.test/authorize?redirect_uri=http%3A%2F%2Flocalhost%3A1%2Fcallback")
     );
     assert!(!updates[1].opened_by_agent);
+    // The loopback address the page sends the browser back to, from its `redirect_uri`.
+    assert_eq!(
+        updates[1].callback,
+        Some(crate::protocol::LoopbackCallback::http(
+            "localhost",
+            1,
+            "/callback"
+        ))
+    );
     assert_eq!(updates[2].account.as_deref(), Some("a"));
     // The account's directory reached the CLI under its own variable.
     let dir = std::fs::read_to_string(setup.dir.join("bin/claude.dir")).unwrap();
@@ -544,6 +554,8 @@ async fn grok_shows_the_device_code_and_leaves_opening_the_page_to_the_cli() {
     );
     assert_eq!(last.device_code.as_deref(), Some("ABCD-1234"));
     assert!(last.opened_by_agent);
+    // A device code ends in no redirect.
+    assert_eq!(last.callback, None);
     assert_eq!(updates.last().unwrap().status, LoginStatus::Succeeded);
     let args = std::fs::read_to_string(setup.dir.join("bin/args")).unwrap();
     assert_eq!(args.trim(), "login --device-auth");
@@ -575,7 +587,7 @@ fn codex_server(completes: bool) -> String {
         *'"initialize"'*) echo '{{"id":1,"result":{{"userAgent":"fake"}}}}';;
         *'account/login/start'*)
           echo "$line" > "$HOME/start"
-          echo '{{"id":2,"result":{{"type":"chatgpt","loginId":"L1","authUrl":"https://auth.test/authorize"}}}}'
+          echo '{{"id":2,"result":{{"type":"chatgpt","loginId":"L1","authUrl":"https://auth.test/authorize?redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback"}}}}'
           if {completes}; then
             sleep 0.3
             echo '{{"method":"account/login/completed","params":{{"loginId":"L1","success":true,"error":null}}}}'
@@ -605,9 +617,17 @@ async fn codex_logs_in_through_its_app_server_in_a_directory_created_first() {
         .expect("a waiting update");
     assert_eq!(
         waiting.authorization_url.as_deref(),
-        Some("https://auth.test/authorize")
+        Some("https://auth.test/authorize?redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback")
     );
     assert!(!waiting.opened_by_agent);
+    assert_eq!(
+        waiting.callback,
+        Some(crate::protocol::LoopbackCallback::http(
+            "127.0.0.1",
+            1455,
+            "/auth/callback"
+        ))
+    );
     assert_eq!(updates.last().unwrap().status, LoginStatus::Succeeded);
     let start = std::fs::read_to_string(setup.dir.join("bin/start")).unwrap();
     assert!(start.contains(r#""type":"chatgpt""#), "{start}");
@@ -794,6 +814,7 @@ impl flows::LoginFlow for AsksFirst {
                 Some("https://test.example/authorize".to_string()),
                 Some("ABCD-1234".to_string()),
                 false,
+                None,
             );
             tokio::select! {
                 answer = progress.ask(question()) => match answer {
@@ -1540,4 +1561,119 @@ exit 1
         );
         assert_eq!(updates.last().unwrap().status, LoginStatus::Succeeded);
     }
+}
+
+/// A flow that shows a page sending the browser back to `callback`, then waits to be cancelled.
+struct WaitsAtCallback(LoopbackCallback);
+
+impl flows::LoginFlow for WaitsAtCallback {
+    fn run<'a>(
+        &'a self,
+        _flow: &'a Flow,
+        progress: &'a flows::Progress,
+        cancel: &'a Notify,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Outcome> + Send + 'a>> {
+        Box::pin(async move {
+            progress.waiting(
+                Some("https://test.example/authorize".to_string()),
+                None,
+                false,
+                Some(self.0.clone()),
+            );
+            cancel.notified().await;
+            Outcome::Cancelled
+        })
+    }
+}
+
+/// A listener on a loopback port that answers one request with `200`, handing its request line to
+/// the test; a running daemon's port probe is answered and passed over.
+async fn callback_listener(path: &str) -> (LoopbackCallback, oneshot::Receiver<String>) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let socket = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
+    let callback = LoopbackCallback::http("127.0.0.1", socket.local_addr().unwrap().port(), path);
+    let (sender, request) = oneshot::channel();
+    tokio::spawn(async move {
+        let mut stream = crate::test_support::accepted_past_probes(&socket).await;
+        let mut head = Vec::new();
+        let mut buffer = [0u8; 256];
+        while !head.windows(4).any(|end| end == b"\r\n\r\n") {
+            match stream.read(&mut buffer).await {
+                Ok(0) | Err(_) => break,
+                Ok(read) => head.extend_from_slice(&buffer[..read]),
+            }
+        }
+        let head = String::from_utf8_lossy(&head).into_owned();
+        let _ = sender.send(head.lines().next().unwrap_or_default().to_string());
+        let _ = stream
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+            .await;
+    });
+    (callback, request)
+}
+
+/// A callback address pasted for a login reaches the listener its CLI waits on; one of another
+/// callback, one for a login that waits on none, and one for an account with no login running are
+/// refused.
+#[tokio::test]
+async fn a_pasted_callback_address_reaches_the_logins_listener() {
+    let (callback, request) = callback_listener("/auth/callback").await;
+    let port = callback.port;
+    let flow: &'static WaitsAtCallback = Box::leak(Box::new(WaitsAtCallback(callback)));
+    let (setup, mut events) = start_asking("login-pasted-callback", flow, LOGIN_TIMEOUT);
+    while next_update(&mut events).await.callback.is_none() {}
+    let logins = &setup.state.account_logins;
+
+    let refused = logins
+        .submit_callback(
+            AgentId::TEST,
+            None,
+            &format!("http://127.0.0.1:{port}/elsewhere?code=c"),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refusal(&refused).0, error_code::SIGN_IN_CALLBACK_MISMATCH);
+    logins
+        .submit_callback(
+            AgentId::TEST,
+            None,
+            &format!("http://localhost:{port}/auth/callback?code=c&state=s"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        tokio::time::timeout(PATIENCE, request)
+            .await
+            .unwrap()
+            .unwrap(),
+        "GET /auth/callback?code=c&state=s HTTP/1.1"
+    );
+
+    let refused = logins
+        .submit_callback(
+            AgentId::TEST,
+            Some("other".to_string()),
+            &format!("http://localhost:{port}/auth/callback?code=c"),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refusal(&refused).0, error_code::LOGIN_NOT_RUNNING);
+    logins.stop_all().await;
+
+    let flow: &'static WaitsForCancel = Box::leak(Box::new(WaitsForCancel(None)));
+    let (setup, _events) = start_asking("login-pasted-callback-none", flow, LOGIN_TIMEOUT);
+    let refused = setup
+        .state
+        .account_logins
+        .submit_callback(
+            AgentId::TEST,
+            None,
+            &format!("http://localhost:{port}/auth/callback?code=c"),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refusal(&refused).0, error_code::SIGN_IN_CALLBACK_MISMATCH);
+    setup.state.account_logins.stop_all().await;
 }

@@ -664,6 +664,59 @@ async fn the_page_the_browser_comes_back_to_is_in_the_chosen_interface_language(
     );
 }
 
+/// The reply to a sign-in names the loopback address it registered and waits on: the
+/// `redirect_uri` of its sign-in page, where the browser is sent back to.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_sign_in_names_the_loopback_address_it_waits_on() {
+    let stand_in = test_server::serve().await;
+    let (state, _dir) = app_state("connector-oauth-callback");
+    let created = create(
+        &state,
+        oauth_server(&stand_in.mcp_url(), ConnectorOAuthInput::default()),
+    )
+    .await;
+    let reply = handle(
+        &state,
+        None,
+        RequestBody::SignInConnector {
+            extension: created.id.clone(),
+            server: None,
+        },
+    )
+    .await
+    .unwrap();
+    let Some(Event::ConnectorSignInStarted {
+        authorization_url,
+        callback: Some(callback),
+        ..
+    }) = reply
+    else {
+        panic!("answered with connector_sign_in_started and a callback, not {reply:?}");
+    };
+    assert_eq!(
+        (
+            callback.scheme.as_str(),
+            callback.host.as_str(),
+            callback.path.as_str()
+        ),
+        ("http", "127.0.0.1", "/callback")
+    );
+    assert_ne!(callback.port, 0);
+    assert_eq!(
+        crate::sign_in_callback::loopback_callback_in(&authorization_url, "redirect_uri"),
+        Some(callback.clone())
+    );
+    let (status, location, _) = browse(authorization_url).await;
+    assert_eq!(status, 302);
+    let location = location.expect("sent back");
+    assert!(
+        location.starts_with(&format!("{}?", callback.redirect_uri())),
+        "{location}"
+    );
+    let (status, _, _) = browse(location).await;
+    assert_eq!(status, 200);
+}
+
 /// A connector gone from the store without the waiting sign-in being cancelled (as a delete does)
 /// is one `finish` ends the wait of but cannot record the sign-in for: the browser's answer then
 /// announces the library itself, since `finish` announces only a sign-in it recorded.
@@ -1449,4 +1502,71 @@ async fn an_address_is_settled_without_being_held_to_what_a_sign_in_may_start_at
         "http://example.test/mcp"
     );
     assert!(settled_url(&state, "p", "docs", &definition, &env).is_err());
+}
+
+/// Submits `address` as the callback pasted for the connector `id`'s waiting sign-in.
+async fn submit_callback(state: &Arc<AppState>, id: &str, address: &str) -> anyhow::Result<()> {
+    let reply = handle(
+        state,
+        None,
+        RequestBody::SubmitConnectorSignInCallback {
+            extension: id.to_string(),
+            server: None,
+            address: address.to_string(),
+        },
+    )
+    .await?;
+    assert!(reply.is_none(), "answered with ack, not {reply:?}");
+    Ok(())
+}
+
+/// The address a browser on another computer is sent back to, pasted, signs the connector in once
+/// requested on the daemon's loopback; one that is not of the sign-in's callback is refused and
+/// leaves it waiting, and once it has ended there is nothing left to submit to.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_pasted_callback_address_completes_a_waiting_sign_in() {
+    let stand_in = test_server::serve().await;
+    let (state, _dir) = app_state("connector-oauth-pasted-callback");
+    let created = create(
+        &state,
+        oauth_server(&stand_in.mcp_url(), ConnectorOAuthInput::default()),
+    )
+    .await;
+    let mut events = state.subscribe();
+    let (run, authorization_url) = start_sign_in(&state, &created.id).await;
+    let (status, location, _) = browse(authorization_url).await;
+    assert_eq!(status, 302);
+    // What the browser's address bar holds once it fails to reach this host's loopback.
+    let location = location.expect("sent back");
+    heard(&mut events);
+
+    let elsewhere = location.replacen("/callback?", "/other?", 1);
+    let refused = submit_callback(&state, &created.id, &elsewhere)
+        .await
+        .unwrap_err();
+    assert_eq!(code_of(&refused), error_code::SIGN_IN_CALLBACK_MISMATCH);
+    assert_eq!(
+        state.connector_auth.waiting_run(&created.id),
+        Some(run),
+        "still waits"
+    );
+
+    let as_localhost = location.replacen("127.0.0.1", "localhost", 1);
+    submit_callback(&state, &created.id, &as_localhost)
+        .await
+        .unwrap();
+    assert_eq!(
+        sign_in_state(&state, &created.id),
+        ConnectorSignInState::SignedIn
+    );
+    assert!(heard(&mut events).contains(&Heard::Ended(
+        run,
+        ConnectorSignInOutcome::Succeeded,
+        None
+    )));
+
+    let refused = submit_callback(&state, &created.id, &location)
+        .await
+        .unwrap_err();
+    assert_eq!(code_of(&refused), error_code::CONNECTOR_SIGN_IN_NOT_RUNNING);
 }

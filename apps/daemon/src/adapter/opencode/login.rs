@@ -150,7 +150,7 @@ impl Heard {
         }
         if !self.announced {
             if let (Some(page), Some(code)) = (&self.page, code_in(text)) {
-                progress.waiting(Some(page.clone()), Some(code.to_owned()), false);
+                progress.waiting(Some(page.clone()), Some(code.to_owned()), false, None);
                 self.announced = true;
             }
         }
@@ -403,6 +403,7 @@ test -z "$choice" || exit 4"#;
                 .expect("the login named the page to the user");
             assert_eq!(waiting.authorization_url.as_deref(), Some(page));
             assert_eq!(waiting.device_code.as_deref(), Some("ABCD-12345"));
+            assert_eq!(waiting.callback, None, "a device code ends in no redirect");
         }
 
         #[tokio::test]
