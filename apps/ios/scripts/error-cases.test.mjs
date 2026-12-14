@@ -47,8 +47,8 @@ test("every pinned cleaning pattern is the desktop's and the app's as they stand
   const app = readFileSync(cleaningSource, "utf8");
   assert.ok(table.patterns.length > 0);
   for (const pattern of table.patterns) {
+    assert.ok(pattern.desktop && pattern.ios, `a pinned pattern gives both spellings (\`desktop\`, \`ios\`): ${JSON.stringify(pattern)}`);
     const name = pattern.desktop.split("\n")[0];
-    assert.ok(pattern.desktop && pattern.ios, `${name}: a pinned pattern gives both spellings (\`desktop\`, \`ios\`)`);
     assert.ok(desktop.includes(pattern.desktop), `the desktop changed: ${name}; port the change and pin both again`);
     assert.ok(app.includes(pattern.ios), `the app changed: ${pattern.ios.split("\n")[0]}; hold it to the desktop and pin both again`);
     assert.notEqual(pattern.ios, pattern.desktop, `${name}: the app's spelling is the desktop's; pin the app's own declaration`);

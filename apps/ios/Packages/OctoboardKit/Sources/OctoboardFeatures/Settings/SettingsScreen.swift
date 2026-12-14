@@ -47,8 +47,10 @@ struct SettingsScreen: View {
   @State private var onTop: SettingsTarget?
   /// Settings' own navigation stack, to tell its pages from sheets over them (`SettingsSteering`).
   @State private var stack = NavigationStackReference()
-  /// Whether a section has a sheet open that the failures handed up to Settings wait for (`SettingsSteering`).
-  @State private var holdsAlerts = false
+  /// The holds on Settings' own alert (`SettingsAlertHold`): it says the failures handed up to it once none is held.
+  @State private var alertHolds: Set<UUID> = []
+  /// The steers begun (`SettingsSteering.steers`).
+  @State private var steers = SteerCount()
   @Environment(\.localizer) private var l
   @Environment(\.dismiss) private var dismiss
   @Environment(\.appInfo) private var info
@@ -108,10 +110,14 @@ struct SettingsScreen: View {
     // sheet or page its alert stands over; Settings' own alert has none to close.
     .environment(
       \.settingsSteering,
-      SettingsSteering(closesSheet: true, stack: stack, steer: steer, holdsAlerts: { holdsAlerts = $0 })
+      SettingsSteering(closesSheet: true, stack: stack, steers: steers, steer: steer)
     )
-    .heldFailures($heldFailures, presence: presence, showsHere: !holdsAlerts)
-    .environment(\.settingsSteering, SettingsSteering(closesSheet: false, stack: stack, steer: steer))
+    .environment(
+      \.settingsAlertHold,
+      SettingsAlertHold(take: { alertHolds.insert($0) }, release: { alertHolds.remove($0) })
+    )
+    .heldFailures($heldFailures, presence: presence, showsHere: alertHolds.isEmpty)
+    .environment(\.settingsSteering, SettingsSteering(closesSheet: false, stack: stack, steers: steers, steer: steer))
   }
 
   /// Shows Agent accounts, with the Add agent dialog in front where `request` asks for it, as the desktop's
@@ -122,7 +128,10 @@ struct SettingsScreen: View {
     query = ""
     if !request.addAgent, let onTop, onTop.section == .accounts, path.last == onTop, path.count == 1 { return }
     var target = SettingsTarget(section: .accounts, addAgent: request.addAgent)
-    target.nonce = UUID()
+    let nonce = UUID()
+    target.nonce = nonce
+    // What the page held goes up to Settings as it goes; Add agent opens first, and they follow once it closes.
+    if request.addAgent { alertHolds.insert(nonce) }
     path = [target]
   }
 
@@ -201,7 +210,8 @@ struct SettingsSectionContent: View {
     case .general: GeneralSettings(client: client)
     case .appearance: AppearanceSettings()
     case .agentBehavior: AgentBehaviorSettings(client: client)
-    case .accounts: AccountsSettings(client: client, addAgent: target.addAgent)
+    case .accounts:
+      AccountsSettings(client: client, addAgent: target.addAgent, steerHold: target.addAgent ? target.nonce : nil)
     case .memory: MemorySettings(client: client)
     // Shown as a form of its own by `SettingsSectionScreen`.
     case .extensions: EmptyView()

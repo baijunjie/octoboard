@@ -2,10 +2,6 @@ import OctoboardClient
 import OctoboardProtocol
 import SwiftUI
 
-#if canImport(UIKit)
-  import UIKit
-#endif
-
 /// A refusal or failure shown over a dialog, which stays open for another try unless the failure says it has nothing
 /// left to try (`closesDialog`). The sheet itself presents it (`dialogFailure`), since an alert of the device's root
 /// view would sit behind the sheet.
@@ -128,6 +124,9 @@ private struct DialogFailureAlert: ViewModifier {
         if let remedy = l.dialogRemedy(of: shown, device: client) {
           Button {
             acknowledge(shown)
+            // The steer begins in the same moment the failure is taken off, so the page on its way out does not say the
+            // next (`dialogFailures`).
+            if case .settings = remedy { steering?.steers.begin() }
             switch remedy {
             case .link(let link): openURL(link.url)
             case .settings(let request): openSettings(request, for: shown)
@@ -233,8 +232,9 @@ extension EnvironmentValues {
 extension View {
   /// Holds the failures sheets gone hand up to this view (`SheetPresence`), in `queue`: the first is an alert over the
   /// view while `showsHere`, the next once it is acknowledged; a copy of one waiting is not added again
-  /// (`DialogFailure.queued`). A view with a sheet open says them over the sheet instead (`dialogFailures` there), so
-  /// it passes `showsHere` false meanwhile. The views under it see `presence` as their parent.
+  /// (`DialogFailure.queued`). A view with a sheet open says them over the sheet instead (`dialogFailures` there), or
+  /// holds them until it closes, so it passes `showsHere` false meanwhile. The views under it see `presence` as their
+  /// parent.
   func heldFailures(_ queue: Binding<[DialogFailure]>, presence: SheetPresence, showsHere: Bool) -> some View {
     modifier(HeldFailures(queue: queue, presence: presence, showsHere: showsHere))
   }
@@ -264,13 +264,24 @@ private struct QueuedFailures: ViewModifier {
   @Binding var queue: [DialogFailure]
   var inSheet: Bool
   @Environment(\.isPresented) private var isPresented
+  @Environment(\.settingsSteering) private var steering
+  /// The steers begun when this view appeared, within Settings (`SettingsSteering.steers`).
+  @State private var appearedAt: Int?
 
   func body(content: Content) -> some View {
-    let shows = !inSheet || isPresented
-    content.dialogFailure(
-      Binding(
-        get: { shows ? queue.first : nil },
-        set: { if $0 == nil, shows, !queue.isEmpty { queue.removeFirst() } }))
+    let presented = !inSheet || isPresented
+    // Within Settings, a view shown before the last steer began says no more of its queue: it is on its way out, and
+    // what it still holds goes up to Settings with it (`heldFailures`). Read as SwiftUI asks, not as the body last ran:
+    // the steer begins in the same moment the remedy takes the first off.
+    let steering = steering?.closesSheet == true ? steering : nil
+    let appearedAt = appearedAt
+    let steered = { appearedAt.map { $0 != steering?.steers.value } == true && steering != nil }
+    content
+      .onAppear { self.appearedAt = steering?.steers.value }
+      .dialogFailure(
+        Binding(
+          get: { presented && !steered() ? queue.first : nil },
+          set: { if $0 == nil, presented, !queue.isEmpty { queue.removeFirst() } }))
   }
 }
 
@@ -356,80 +367,6 @@ extension DialogFailureAlert {
       settings = client.map { SettingsOver(client: $0, request: request) }
     }
   }
-}
-
-/// How a failure inside Settings opens Settings at Agent accounts: by steering the Settings it is in rather than
-/// opening another (the desktop's `openSettingsAt`). `closesSheet` says whether the failure's alert may stand over a
-/// sheet or page of Settings; Settings' own alert stands over neither. `stack` is Settings' own navigation stack, to tell
-/// a page of it, which the steer replaces, from a sheet, which has to close first; `holdsAlerts` asks Settings to keep
-/// the failures handed up to it for after a sheet a page opens (Add agent), which an alert would collide with.
-struct SettingsSteering {
-  var closesSheet: Bool
-  var stack: NavigationStackReference
-  var steer: @MainActor (SettingsRequest) -> Void
-  var holdsAlerts: @MainActor (Bool) -> Void = { _ in }
-}
-
-/// How a steer moves Settings: at once where the failure's alert stands over a page of Settings' own stack (or over
-/// nothing to close), which the new path replaces, or once the sheet it stands over has gone.
-enum SteerMove: Equatable {
-  case atOnce
-  case onceSheetGone
-
-  static func of(closesSheet: Bool, presented: Bool, onSettingsStack: Bool) -> SteerMove {
-    closesSheet && presented && !onSettingsStack ? .onceSheetGone : .atOnce
-  }
-}
-
-/// The navigation stack a view is shown in, read from UIKit by a `NavigationStackReader` in its background: the
-/// navigation controller of the view controller holding it (none for a sheet without a stack of its own).
-@MainActor
-final class NavigationStackReference {
-  #if canImport(UIKit)
-    weak var view: UIView?
-
-    var controller: UINavigationController? {
-      var responder: UIResponder? = view
-      while let next = responder?.next {
-        if let owner = next as? UIViewController { return owner.navigationController }
-        responder = next
-      }
-      return nil
-    }
-
-    func isSame(as other: NavigationStackReference) -> Bool {
-      guard let mine = controller, let theirs = other.controller else { return false }
-      return mine === theirs
-    }
-  #else
-    func isSame(as other: NavigationStackReference) -> Bool { false }
-  #endif
-}
-
-#if canImport(UIKit)
-  struct NavigationStackReader: UIViewRepresentable {
-    let reference: NavigationStackReference
-
-    func makeUIView(context: Context) -> UIView {
-      let view = UIView()
-      view.isUserInteractionEnabled = false
-      view.isAccessibilityElement = false
-      reference.view = view
-      return view
-    }
-
-    func updateUIView(_ view: UIView, context: Context) { reference.view = view }
-  }
-#else
-  struct NavigationStackReader: View {
-    let reference: NavigationStackReference
-    var body: some View { Color.clear }
-  }
-#endif
-
-extension EnvironmentValues {
-  /// Set by Settings for what is shown within it.
-  @Entry var settingsSteering: SettingsSteering? = nil
 }
 
 extension Localizer {

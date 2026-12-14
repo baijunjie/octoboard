@@ -13,7 +13,11 @@ struct AccountsSettings: View {
   @Environment(\.localizer) private var l
   @State private var sheet: AccountsRoute?
   @State private var opened = false
-  @Environment(\.settingsSteering) private var steering
+  /// The hold a steer took on Settings' alert as it asked for Add agent (`SettingsAlertHold`), released once that closes.
+  var steerHold: UUID?
+  @Environment(\.settingsAlertHold) private var alertHold
+  /// This page's own hold on Settings' alert while a sheet is open here.
+  @State private var holdID = UUID()
   #if DEBUG
     @State private var demoAgent = false
   #endif
@@ -41,10 +45,16 @@ struct AccountsSettings: View {
         #if DEBUG
           .navigationDestination(isPresented: $demoAgent) { AgentScreen(client: client, agent: "claude") }
         #endif
-        // A failure handed up to Settings as a steer opened Add agent waits for the sheet, which its alert would
-        // collide with.
-        .onChange(of: sheet != nil, initial: true) { _, open in steering?.holdsAlerts(open) }
-        .onDisappear { steering?.holdsAlerts(false) }
+        // A failure handed up to Settings waits while a sheet is open here, which its alert would collide with: this
+        // page's own hold, and, once the Add agent a steer asked for closes, the steer's.
+        .onChange(of: sheet != nil) { _, open in
+          if open {
+            alertHold?.take(holdID)
+          } else {
+            releaseHolds()
+          }
+        }
+        .onDisappear { releaseHolds() }
         .sheet(item: $sheet) { route in
           switch route {
           case .addAgent:
@@ -77,6 +87,11 @@ struct AccountsSettings: View {
       Text(verbatim: l.shared("settings.accounts.agents"))
     }
     .id("accounts.agents")
+  }
+
+  private func releaseHolds() {
+    alertHold?.release(holdID)
+    if let steerHold { alertHold?.release(steerHold) }
   }
 
   /// What opening the section does: the Add agent dialog when asked, a login found running taken up where it can be

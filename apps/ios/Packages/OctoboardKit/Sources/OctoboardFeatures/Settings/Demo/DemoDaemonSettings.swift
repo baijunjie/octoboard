@@ -13,12 +13,23 @@
 
     static func deliver(on connection: ScriptedConnection) {
       connection.deliver(updateEvent(UserDefaults.standard.string(forKey: "demoUpdate") ?? "available"))
+      // With `-demoRefuse <code>`, a trusted folder whose removal is refused with that code: a failure alert straight on
+      // a page of Settings, not on a sheet.
+      if refusal != nil {
+        connection.deliver(
+          F.frame(["type": "trusted_directories_updated", "trusted_directories": ["/Users/demo/Code/octoboard"]]))
+      }
     }
+
+    private static var refusal: String? { UserDefaults.standard.string(forKey: "demoRefuse") }
 
     /// Answers `request` when it is one of this area's; false leaves it to the others.
     static func reply(_ request: ControlInput.Request, on connection: ScriptedConnection) -> Bool {
       let id = request.id
       switch request.body {
+      case .removeTrustedDirectory:
+        guard let code = refusal else { return false }
+        connection.deliver(F.error(id: id, code: code, message: "Refused.", params: [:]))
       case .checkDaemonUpdate:
         connection.deliver(
           F.frame([

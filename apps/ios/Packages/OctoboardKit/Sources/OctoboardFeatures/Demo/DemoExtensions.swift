@@ -29,6 +29,23 @@
     /// typed and Import pressed, for screenshots of what it found; an empty source opens the sheet as it starts.
     static var importSource: String? { UserDefaults.standard.string(forKey: "demoImportSource") }
 
+    /// Where `-demoQueuedFailures page|sheet` queues two failures as the section opens: over the section, or over the
+    /// Import sheet opened for them. The first is refused with `agent_not_added`, whose remedy steers Settings to Add
+    /// agent; the second with a code of no remedy, to be said over Settings once Add agent closes.
+    static var queuedFailuresPlace: String? { UserDefaults.standard.string(forKey: "demoQueuedFailures") }
+
+    @MainActor
+    static func queuedFailures(_ l: Localizer) -> [DialogFailure] {
+      [
+        l.failure(
+          RequestError.daemon(DaemonError(code: "agent_not_added", params: ["agent": "codex"], message: "Refused.")),
+          title: l.shared("settings.extensions.update.failedTitle.plugin")),
+        l.failure(
+          RequestError.daemon(DaemonError(code: "demo_refused", message: "Refused.")),
+          title: l.shared("settings.extensions.connection.testFailedTitle")),
+      ]
+    }
+
     private static func package(
       _ id: String, kind: String, origin: String, name: String, description: String, skills: [Fields] = [],
       extra: Fields = [:]

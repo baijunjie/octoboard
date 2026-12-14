@@ -112,7 +112,8 @@ final class SettingsUITests: UITestCase {
 /// A failure whose remedy is Settings opens one Settings, as the desktop does: drawn over a dialog that stays open, so
 /// closing Settings returns to the dialog with what was typed in it; in the place of a dialog with nothing left to try
 /// (an account switch batch with failures); and, for a failure inside Settings, by steering that Settings to Agent
-/// accounts (with Add agent in front where the remedy asks for it).
+/// accounts (with Add agent in front where the remedy asks for it), from a sheet or straight from a page, with what the
+/// page still queued said once, over Settings, after Add agent closes.
 final class DialogRemedyUITests: UITestCase {
   @MainActor
   func testSettingsOpensOverTheDialogAndKeepsItsInput() {
@@ -160,6 +161,57 @@ final class DialogRemedyUITests: UITestCase {
     addAccountRefused("agent_not_added", remedy: "Add agent")
     app.navigationBars["Add agent"].waitOrFail().buttons["Close"].tap()
     app.navigationBars["Agent accounts"].waitOrFail()
+    closeSettingsToTheDevice()
+  }
+
+  /// A refusal straight on a page of Settings (a trusted folder's removal) replaces the page at once, and Add agent
+  /// opens over Agent accounts, not lost to the alert still closing.
+  @MainActor
+  func testAnAddAgentRemedyOnAPageOfSettingsOpensAddAgent() {
+    launch(["-demoDevice", "0", "-demoSheet", "settings:trustedFolders", "-demoRefuse", "agent_not_added"])
+    app.navigationBars["Trusted folders"].waitOrFail()
+    tap("Remove trusted folder \(isolated("/Users/demo/Code/octoboard"))")
+    tap("Remove")
+    tap("Add agent")
+    app.navigationBars["Add agent"].waitOrFail().buttons["Close"].tap()
+    app.navigationBars["Agent accounts"].waitOrFail()
+    XCTAssertFalse(app.navigationBars["Trusted folders"].exists)
+    closeSettingsToTheDevice()
+  }
+
+  /// Two failures queued over Extensions, the first steering to Add agent: the second is not said over the page on its
+  /// way out, nor over Settings before Add agent opens, but once, over Settings, after Add agent closes.
+  @MainActor
+  func testTheFailureAfterASteerIsSaidOnceOverSettings() {
+    queuedFailuresThenSteer("page")
+  }
+
+  @MainActor
+  func testTheFailureAfterASteerFromASheetIsSaidOnceOverSettings() {
+    queuedFailuresThenSteer("sheet")
+  }
+
+  @MainActor
+  private func queuedFailuresThenSteer(_ place: String) {
+    launch(["-demoDevice", "0", "-demoSheet", "settings:extensions", "-demoQueuedFailures", place])
+    let first = app.alerts["Could not update the plugin"]
+    first.waitOrFail(15)
+    tap("Add agent")
+    let second = app.alerts["Could not test the connection"]
+    let addAgent = app.navigationBars["Add agent"]
+    let deadline = Date().addingTimeInterval(15)
+    while !addAgent.exists, Date() < deadline {
+      XCTAssertFalse(second.exists, "the second failure was said before Add agent opened")
+    }
+    addAgent.waitOrFail()
+    XCTAssertFalse(second.exists, "the second failure was said over Add agent")
+    addAgent.buttons["Close"].tap()
+    second.waitOrFail()
+    XCTAssertTrue(app.navigationBars["Agent accounts"].exists)
+    second.buttons["OK"].tap()
+    second.waitGone()
+    XCTAssertFalse(second.waitForExistence(timeout: 3), "the second failure was said again")
+    XCTAssertFalse(first.exists, "the failure whose remedy was pressed was said again")
     closeSettingsToTheDevice()
   }
 

@@ -77,6 +77,14 @@ struct ExtensionsSettings: View {
           tab = .skills
           sheet = .importPackage
         }
+        if let place = DemoExtensions.queuedFailuresPlace, heldFailures.isEmpty {
+          if place == "sheet" {
+            tab = .skills
+            sheet = .importPackage
+            try? await Task.sleep(for: .seconds(1))
+          }
+          heldFailures = DemoExtensions.queuedFailures(l)
+        }
       #endif
       await library.follow(client)
     }
