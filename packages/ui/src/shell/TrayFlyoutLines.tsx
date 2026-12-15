@@ -6,6 +6,7 @@ import type { Language } from "../i18n/languages";
 import type { StatusItemIcon, StatusItemSubmenuItem, TrayFlyoutLine, TrayFlyoutQuota } from "../platform";
 import { StatusBadge } from "../components/status/StatusBadge";
 import { Meter, MenuItem, MenuSection, MenuSeparator } from "../primitives";
+import { TimeLeftTick } from "../quota/TimeLeftTick";
 
 /** What a rendering of lines needs from the page: the one line opened in place, and the language the phrases of a line
  * without its own label are joined in. */
@@ -51,7 +52,7 @@ const percentOf = (fraction: number) => Math.min(1, Math.max(0, fraction)) * 100
 function Bar({ name, fraction, timeLeft, colour, thin }: { name: string; fraction: number; timeLeft?: number; colour: readonly number[] | undefined; thin?: boolean }): React.ReactElement {
   return (
     <div aria-hidden="true">
-      <Meter label={name} value={Math.round(percentOf(fraction))} className="tray-flyout-bar gap-0" style={fillStyle(colour)} trackClassName={`tray-flyout-track ${thin ? "h-1" : "h-1.5"}`} marker={timeLeft === undefined ? undefined : percentOf(timeLeft)} />
+      <Meter label={name} value={Math.round(percentOf(fraction))} className="tray-flyout-bar gap-0" style={fillStyle(colour)} trackClassName={`tray-flyout-track ${thin ? "h-1" : "h-1.5"}`} trackOverlay={timeLeft !== undefined && <TimeLeftTick percent={percentOf(timeLeft)} />} />
     </div>
   );
 }

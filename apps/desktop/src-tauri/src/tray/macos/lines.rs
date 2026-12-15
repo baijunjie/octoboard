@@ -49,7 +49,8 @@ const BAR_HEIGHT: f64 = 6.0;
 const THIN_BAR_HEIGHT: f64 = 4.5;
 const THIN_BAR_GAP: f64 = 2.5;
 /// The tick across a bar where the window's time left stands: its width, and how far it stands
-/// proud of the bar above and below, as the app's own meters draw it.
+/// proud of the bar above and below, as the app's quota meters draw it
+/// (`TimeLeftTick`, `packages/ui/src/quota/TimeLeftTick.tsx`).
 const MARKER_WIDTH: f64 = 2.0;
 const MARKER_OVERHANG: f64 = 2.0;
 /// The space between a row text's frame and its text, left and right: the inset a text field's

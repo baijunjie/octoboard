@@ -3,28 +3,28 @@ import React from "react";
 
 /** HeroUI's meter: a bar of how much of a known amount is used, `value` per cent, named by `label`; `valueLabel` is
  * the value as it is read, where the bare percentage would say too little. `trackClassName` sizes its track.
- * `marker` draws a tick across the track at that per cent of its length from the reading direction's start, kept within
- * the track's ends and standing a little proud of it above and below; it is decorative, so whatever it means belongs in
- * `valueLabel`. Under forced colours it takes `CanvasText`: a meter that opts out of forcing to draw its own system
- * colours (the tray flyout's) passes the opt-out on to the tick, whose foreground token could vanish on the track. */
-export function Meter({ label, value, valueLabel, className, style, trackClassName, marker }: {
+ * `trackOverlay` is drawn over the track, in a box exactly the track's size that does not clip what stands proud of
+ * it (the track itself clips to its rounded ends), for a decoration of the caller's own, such as a tick; it is hidden
+ * from assistive technology, so whatever it shows belongs in `valueLabel`. The layer only places it: how the track is
+ * laid out is HeroUI's, and what is drawn there is the caller's. */
+export function Meter({ label, value, valueLabel, className, style, trackClassName, trackOverlay }: {
   label: string;
   value: number;
   valueLabel?: string;
   className?: string;
   style?: React.CSSProperties;
   trackClassName?: string;
-  marker?: number;
+  trackOverlay?: React.ReactElement | false | null;
 }): React.ReactElement {
   return (
     <HeroMeter aria-label={label} value={value} valueLabel={valueLabel} className={className} style={style}>
       <HeroMeter.Track className={trackClassName}>
         <HeroMeter.Fill />
       </HeroMeter.Track>
-      {marker !== undefined && (
-        // Over the track's own grid area rather than inside the track, whose overflow is clipped to its rounded ends.
+      {trackOverlay && (
+        // The track's own grid area, over the track.
         <span aria-hidden="true" className="pointer-events-none relative [grid-area:track]">
-          <span data-slot="meter-marker" className="absolute -inset-y-0.5 w-0.5 rounded-full bg-foreground forced-colors:bg-[CanvasText] forced-colors:forced-color-adjust-none" style={{ insetInlineStart: `clamp(0px, calc(${marker}% - 1px), calc(100% - 2px))` }} />
+          {trackOverlay}
         </span>
       )}
     </HeroMeter>

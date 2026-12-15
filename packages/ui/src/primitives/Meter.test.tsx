@@ -7,43 +7,33 @@ import { Meter } from "./Meter";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const meter = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-slot="meter"]')!;
-const markers = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>('[data-slot="meter-marker"]'));
+const overlay = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-testid="overlay"]');
 
-describe("the meter's marker", () => {
-  it("draws no marker element where none is given", () => {
-    const container = mountHost(<Meter label="Session" value={40} />);
-    expect(meter(container)).not.toBeNull();
-    expect(markers(container)).toHaveLength(0);
+describe("the meter's track overlay", () => {
+  it("renders nothing over the track where none is given or it is not drawn", () => {
+    for (const trackOverlay of [undefined, false, null] as const) {
+      const container = mountHost(<Meter label="Session" value={40} trackOverlay={trackOverlay} />);
+      expect(meter(container)).not.toBeNull();
+      expect(meter(container).querySelector('[aria-hidden="true"]')).toBeNull();
+    }
   });
 
-  it.each([0, 57.14, 100])("draws a marker at %s%% of the track's length from the reading direction's start, kept within the track's ends", (marker) => {
-    const container = mountHost(<Meter label="Session" value={40} marker={marker} />);
-    const [tick, ...rest] = markers(container);
-    expect(rest).toHaveLength(0);
-    // jsdom's serializer drops the `calc()` wrappers inside `clamp()`, so the position is matched without them.
-    const written = tick!.getAttribute("style")!.replace(/\s+/g, " ");
-    expect(written).toContain("inset-inline-start");
-    expect(written).toContain(`${marker}% - 1px`);
-    expect(written).toMatch(/clamp\(0px, /);
-    expect(written).toContain("100% - 2px");
-  });
-
-  it("hides the marker from assistive technology and keeps it out of the track, where it would be clipped", () => {
-    const container = mountHost(<Meter label="Session" value={40} marker={25} />);
-    const tick = markers(container)[0]!;
-    expect(tick.closest('[aria-hidden="true"]')).not.toBeNull();
-    expect(meter(container).contains(tick)).toBe(true);
+  it("renders what it is given over the track, hidden from assistive technology and outside the clipped track", () => {
+    const container = mountHost(<Meter label="Session" value={40} trackOverlay={<i data-testid="overlay" />} />);
+    const drawn = overlay(container)!;
+    expect(meter(container).contains(drawn)).toBe(true);
+    expect(drawn.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(container.querySelector('[data-slot="meter-track"]')).not.toBeNull();
-    expect(tick.closest('[data-slot="meter-track"]')).toBeNull();
+    expect(drawn.closest('[data-slot="meter-track"]')).toBeNull();
   });
 
   it("leaves the meter's name and value as they are", () => {
     const plain = meter(mountHost(<Meter label="Session" value={40} valueLabel="40% remaining" />));
-    const marked = meter(mountHost(<Meter label="Session" value={40} valueLabel="40% remaining" marker={25} />));
+    const overlaid = meter(mountHost(<Meter label="Session" value={40} valueLabel="40% remaining" trackOverlay={<i />} />));
     for (const attribute of ["aria-label", "aria-valuenow", "aria-valuetext", "role"]) {
-      expect(marked.getAttribute(attribute)).toBe(plain.getAttribute(attribute));
+      expect(overlaid.getAttribute(attribute)).toBe(plain.getAttribute(attribute));
     }
-    expect(marked.getAttribute("aria-label")).toBe("Session");
-    expect(marked.getAttribute("aria-valuenow")).toBe("40");
+    expect(overlaid.getAttribute("aria-label")).toBe("Session");
+    expect(overlaid.getAttribute("aria-valuenow")).toBe("40");
   });
 });

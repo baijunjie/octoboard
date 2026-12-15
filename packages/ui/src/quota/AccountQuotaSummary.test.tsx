@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { isolate } from "../i18n/isolate";
 import { currentLanguage, setLanguage } from "../i18n/language";
 import type { AccountQuota, QuotaWindow } from "../protocol";
-import { partSelector } from "../primitives";
 import { mountHost } from "../test/mountHost";
 import { AccountNameLine, AccountQuotaSummary, QuotaPlan } from "./AccountQuotaSummary";
 import { fakeTimers } from "../test/clock";
@@ -57,7 +56,7 @@ const dialog = () => document.querySelector('[role="dialog"]');
 
 /** The aria-hidden headline rows above and beneath the bars, not the meter's own aria-hidden wrapper of its tick. */
 const headlineRows = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll<HTMLElement>('[aria-hidden="true"]')).filter((row) => row.querySelector(partSelector.meterMarker) === null);
+  Array.from(container.querySelectorAll<HTMLElement>('[aria-hidden="true"]')).filter((row) => row.querySelector('[data-slot="time-left-tick"]') === null);
 
 const headlines = (container: HTMLElement) => headlineRows(container).map((row) => row.textContent);
 

@@ -7,6 +7,7 @@ import { PROVIDER_FILL_CLASS, providerFillVars } from "./providerFill";
 import { LinePiece, QuotaWindowName } from "./quotaCopy";
 import { quotaResetsIn, quotaWindowLabel, remainingPercentAt, remainingTimePercentAt, type QuotaNaming } from "../accounts/quotaFormat";
 import { Meter } from "../primitives";
+import { TimeLeftTick } from "./TimeLeftTick";
 
 /** The line above or beneath a quota bar: the window's headline ("5h 82% remaining") with the
  * countdown to its reset ("resets in 1h 57m") at its end. It is hidden from assistive technology,
@@ -54,6 +55,7 @@ function MeterBar({ agent, naming, window, now, resets, percent, thin, muted, cl
   className: string;
 }): React.ReactElement {
   const t = useT();
+  const timeLeft = remainingTimePercentAt(window, now);
   return (
     <Meter
       label={quotaWindowLabel(t, naming, window)}
@@ -62,7 +64,7 @@ function MeterBar({ agent, naming, window, now, resets, percent, thin, muted, cl
       className={`gap-0 ${muted ? "quota-meter--used-up" : PROVIDER_FILL_CLASS} ${className}`}
       style={muted ? undefined : providerFillVars(agent)}
       trackClassName={thin ? "h-1.5" : undefined}
-      marker={remainingTimePercentAt(window, now)}
+      trackOverlay={timeLeft !== undefined && <TimeLeftTick percent={timeLeft} />}
     />
   );
 }
