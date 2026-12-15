@@ -41,7 +41,7 @@ function FlatCardRoot({ children }: { children: React.ReactNode }): React.ReactE
  * `compact` takes the band down to its controls' height, for a header of small controls under a quiet heading.
  * `className` lays the content out in the row. */
 function Header({ className, compact = false, children }: { className?: string; compact?: boolean; children: React.ReactNode }): React.ReactElement {
-  return <div className={`flat-header-fills rounded-t-xl bg-(--control-fill) px-4 ${compact ? "py-1.5" : "py-3"} last:rounded-b-xl${className ? ` ${className}` : ""}`}>{children}</div>;
+  return <div className={`flat-header-fills rounded-t-xl last:rounded-b-xl bg-(--control-fill) px-4 ${compact ? "py-1.5" : "py-3"}${className ? ` ${className}` : ""}`}>{children}</div>;
 }
 
 /** The card's heading, the element that names the card. `className` sets what the caller needs of it (its own text
