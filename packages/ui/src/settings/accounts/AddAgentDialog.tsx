@@ -14,6 +14,13 @@ import { isolate } from "../../i18n/isolate";
 import { useDaemon, useDaemonStore, useProviders } from "../../store";
 import { Button } from "../../primitives";
 
+const STATUS_COLORS = {
+  added: "success",
+  installed: "accent",
+  notInstalled: "warning",
+  checking: "default",
+} as const;
+
 /** Every served agent with whether it is installed, to add the installed ones that are not added yet: the dialog stays
  * open for more, and an agent added shows as such in place. An agent that is not installed offers its provider's
  * install instructions instead of the button; one whose installation is not yet determined, or any while the daemon
@@ -64,7 +71,9 @@ export function AddAgentDialog({ onClose }: { onClose: () => void }): React.Reac
               <AgentIcon agent={agent} className={`size-5 shrink-0 ${dimmed ? "opacity-60" : ""}`} />
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <FadeOverflow as="span" dir="auto" className={`min-w-0 ${dimmed ? "text-app-muted" : ""}`} titleWhenClipped={label}>{label}</FadeOverflow>
-                <StatusBadge>{t(`settings.addAgent.${status}`)}</StatusBadge>
+                <StatusBadge variant="soft" color={STATUS_COLORS[status]}>
+                  {t(`settings.addAgent.${status}`)}
+                </StatusBadge>
               </div>
               {status === "notInstalled" && installUrl && (
                 <ExternalLink href={installUrl} aria-label={t("settings.addAgent.installLabel", { agent: isolate(label) })}>
