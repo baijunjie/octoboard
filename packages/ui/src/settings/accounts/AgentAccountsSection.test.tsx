@@ -583,7 +583,7 @@ it("opens the details of an account from the first entry of its actions menu, re
   expect(dialog.textContent).toContain("codex-work");
   expect(dialog.querySelector("h2")?.textContent).toBe("Account details");
   // The body leads with the account's name.
-  expect(dialog.querySelector("[data-slot=modal-body]")?.textContent).toMatch(/^codex-work/);
+  expect(dialog.querySelector(partSelector.dialogBody)?.textContent).toMatch(/^codex-work/);
   expect(dialog.textContent).not.toContain("Codex account");
   expect(dialog.textContent).toContain("/home/dev/.codex-work");
   // Nothing in it to change: no switch, and no button but the header's close.
@@ -609,7 +609,7 @@ it("opens the settings of an account from the second entry of its actions menu, 
   const dialog = await openSettingsOf(container, "codex-work");
   await trackMountRefocus()();
   expect(dialog.querySelector("h2")?.textContent).toBe("Account settings");
-  expect(dialog.querySelector("[data-slot=modal-body]")?.textContent).toMatch(/^codex-work/);
+  expect(dialog.querySelector(partSelector.dialogBody)?.textContent).toMatch(/^codex-work/);
   expect([...dialog.querySelectorAll('input[role="switch"]')].map((input) => input.getAttribute("aria-label")?.replace(/[\u2068\u2069]/g, ""))).toEqual([
     "Share default configuration for codex-work",
     "Disable account codex-work",
@@ -632,7 +632,7 @@ it("opens an account's connectors and MCP from its actions menu, gives focus bac
   const dialog = await openMcpOf(container, "codex-work");
   await trackMountRefocus()();
   expect(dialog.querySelector("h2")?.textContent).toBe("Connectors and MCP");
-  expect(dialog.querySelector("[data-slot=modal-body]")?.textContent).toMatch(/^codex-work/);
+  expect(dialog.querySelector(partSelector.dialogBody)?.textContent).toMatch(/^codex-work/);
   await act(async () => buttonNamed(dialog, "Close")!.click());
   await settleFrames();
   expect(document.querySelector('[role="dialog"]')).toBeNull();

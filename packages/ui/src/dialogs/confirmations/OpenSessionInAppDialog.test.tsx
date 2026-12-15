@@ -3,6 +3,7 @@ import { act } from "react";
 import { setInteractionModality } from "react-aria";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { mountForTooltip } from "../../components/hint/tooltipTestSupport";
 import { CodedError } from "../../errors/codedError";
@@ -66,8 +67,8 @@ const dialog = () => document.querySelector("[role=alertdialog]")!;
 /** The dialog's text as it reads, without the bidi isolates around substituted values. */
 const textOf = () => dialog().textContent!.replace(/[\u2066-\u2069]/g, "");
 const boxes = () => [...document.querySelectorAll<HTMLInputElement>('[role=alertdialog] input[type="checkbox"]')];
-const confirmButton = () => document.body.querySelector<HTMLButtonElement>("[data-slot=alert-dialog-footer] button:last-child")!;
-const cancelButton = () => document.body.querySelector<HTMLButtonElement>("[data-slot=alert-dialog-footer] button:first-child")!;
+const confirmButton = () => document.body.querySelector<HTMLButtonElement>(`${partSelector.dialogFooter} button:last-child`)!;
+const cancelButton = () => document.body.querySelector<HTMLButtonElement>(`${partSelector.dialogFooter} button:first-child`)!;
 
 async function submitDialog(): Promise<void> {
   await act(async () => {});

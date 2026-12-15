@@ -2,6 +2,7 @@
 import { act } from "react";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { LanguageProvider } from "../../i18n/react";
 import { errorAlerts } from "./errorAlerts";
 import { PlatformProvider } from "../../platform/react";
@@ -34,7 +35,7 @@ function mount({ text = TEXT, labelledBy, disclosure, dir, wrap }: { text?: stri
       </LanguageProvider>
     </PlatformProvider>,
   );
-  return { container, writeText, scroller: container.querySelector<HTMLElement>("[data-slot=scroll-shadow]")! };
+  return { container, writeText, scroller: container.querySelector<HTMLElement>(partSelector.scrollShadow)! };
 }
 
 it("keeps the original text without automatic wrapping inside a bounded two-way scroller", () => {

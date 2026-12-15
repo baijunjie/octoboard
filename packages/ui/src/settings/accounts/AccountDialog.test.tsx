@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { partSelector } from "../../primitives";
 import { TEST_AGENTS, TEST_PROVIDERS } from "../../test/testProviders";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
@@ -59,7 +60,7 @@ const availabilityOf = (unavailable: Agent) => new Map(
 
 it("lists every added agent that has accounts of its own as selectable when adding, naming the ones known to be missing", async () => {
   render(undefined, () => Promise.resolve(), availabilityOf("codex"));
-  await act(async () => document.body.querySelector<HTMLElement>('[data-slot="select-trigger"]')!.click());
+  await act(async () => document.body.querySelector<HTMLElement>(partSelector.selectTrigger)!.click());
   const options = Array.from(document.body.querySelectorAll('[role="option"]'));
   expect(options.map((o) => o.textContent)).toEqual(
     TEST_PROVIDERS.filter(({ capabilities }) => capabilities.owned_accounts).map(({ id, label }) => id === "codex" ? `${label}, Not installed` : label),
@@ -69,7 +70,7 @@ it("lists every added agent that has accounts of its own as selectable when addi
 
 it("lists only the added agents, in the list's order", async () => {
   render(undefined, () => Promise.resolve(), availabilityOf("codex"), ["grok", "codex"]);
-  await act(async () => document.body.querySelector<HTMLElement>('[data-slot="select-trigger"]')!.click());
+  await act(async () => document.body.querySelector<HTMLElement>(partSelector.selectTrigger)!.click());
   expect(Array.from(document.body.querySelectorAll('[role="option"]')).map((o) => o.textContent)).toEqual(["Grok Build", "Codex, Not installed"]);
 });
 
@@ -178,7 +179,7 @@ it("updates automatic directories on agent changes and preserves manually entere
   await act(async () => {});
   expect(input("Config directory").value).toBe("~/.claude-1");
   const select = async (label: string) => {
-    await act(async () => document.body.querySelector<HTMLElement>('[data-slot="select-trigger"]')!.click());
+    await act(async () => document.body.querySelector<HTMLElement>(partSelector.selectTrigger)!.click());
     await act(async () => Array.from(document.body.querySelectorAll<HTMLElement>('[role="option"]')).find((option) => option.textContent === label)!.click());
   };
   await select("Codex");

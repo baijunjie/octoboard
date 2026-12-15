@@ -6,7 +6,7 @@ import { getInteractionModality } from "react-aria/private/interactions/useFocus
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { InlineReference } from "../../i18n/InlineReference";
-import { Tooltip } from "../../primitives";
+import { Tooltip, partSelector } from "../../primitives";
 
 import { currentLanguage, setLanguage } from "../../i18n/language";
 import { fakeTimers, runOutTimers } from "../../test/clock";
@@ -72,7 +72,7 @@ it("does not focus the trigger when the mark that holds focus goes in the render
       mark={marked ? (markId) => <button type="button" data-status-mark-id={markId}>Why</button> : undefined} />,
   ));
   await render(true, false);
-  const trigger = container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
   const focusMark = () => act(() => container.querySelector<HTMLButtonElement>("[data-status-mark-id]")!.focus());
   focusMark();
   await render(false, true);
@@ -110,7 +110,7 @@ it("turns the focus ring on only when it hands focus to the trigger, not when th
   await render(true, true);
   focusMarkAfterPointer();
   await render(true, false);
-  expect(document.activeElement).toBe(container.querySelector("[data-slot=select-trigger]"));
+  expect(document.activeElement).toBe(container.querySelector(partSelector.selectTrigger));
   expect(getInteractionModality()).toBe("keyboard");
   // The field goes with it, as when its dialog closes: nothing is moved, and the modality is left as it was.
   await render(true, true);
@@ -129,8 +129,8 @@ it("puts a label mark beside the label, keeps it out of the field's name, and ha
       labelMark={marked ? (markId) => <button type="button" data-status-mark-id={markId}>Why</button> : undefined} />,
   ));
   await render(true);
-  const trigger = container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
-  const label = container.querySelector<HTMLElement>("[data-slot=label]")!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
+  const label = container.querySelector<HTMLElement>(partSelector.fieldLabel)!;
   const mark = container.querySelector<HTMLButtonElement>("[data-status-mark-id]")!;
   expect(label.contains(mark)).toBe(false);
   expect(label.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -148,13 +148,13 @@ it("marks the select invalid and describes it by its error, which stands under i
     <OptionSelect label="Account" value="a" onChange={() => {}} options={[{ value: "a", label: "Work" }]} errorMessage={errorMessage} />,
   ));
   render();
-  const trigger = () => container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!;
+  const trigger = () => container.querySelector<HTMLElement>(partSelector.selectTrigger)!;
   expect(trigger().getAttribute("aria-invalid")).not.toBe("true");
   expect(container.querySelector('[role="alert"]')).toBeNull();
   render("Account Work is disabled.");
   const alert = container.querySelector('[role="alert"]');
   expect(alert?.textContent).toBe("Account Work is disabled.");
-  expect(trigger().getAttribute("aria-describedby")?.split(" ")).toContain(alert!.closest('[data-slot="field-error"]')!.id);
+  expect(trigger().getAttribute("aria-describedby")?.split(" ")).toContain(alert!.closest(partSelector.fieldError)!.id);
   render();
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });
@@ -169,7 +169,7 @@ it("dims a disabled option's name by colour and its icon by fade, and announces 
     { value: "b", label: "Busy", icon, isDisabled: true },
     { value: "c", label: "Used up", icon, isDisabled: true, detail: "Limit reached", reason: { state: "Limit reached" } },
   ]} />));
-  await act(async () => container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!.click());
+  await act(async () => container.querySelector<HTMLElement>(partSelector.selectTrigger)!.click());
   const option = (name: string) => [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent?.startsWith(name))!;
   expect(option("Free").getAttribute("aria-disabled")).toBeNull();
   expect(option("Free").querySelector('[class*="text-app-muted"]')).toBeNull();
@@ -193,7 +193,7 @@ it("names an option by its label and badge alone, describes it by its detail, an
     { value: "a", label: "Opus", detail: "Opus 5.5", reason: { state: "Opus 5.5" } },
     { value: "b", label: "Fable", badge: "Unavailable", detail: "Fable 5.1", reason: { state: "Fable 5.1" } },
   ]} />));
-  await act(async () => container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!.click());
+  await act(async () => container.querySelector<HTMLElement>(partSelector.selectTrigger)!.click());
   const option = (name: string) => [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent?.startsWith(name))!;
   const text = (item: HTMLElement, attribute: string) =>
     (item.getAttribute(attribute) ?? "").split(" ").map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
@@ -219,7 +219,7 @@ it("keeps aria-disabled in step with an option that becomes disabled and enabled
     { value: "b", label: "Busy", isDisabled },
   ]} />));
   render(false);
-  await act(async () => container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!.click());
+  await act(async () => container.querySelector<HTMLElement>(partSelector.selectTrigger)!.click());
   const busy = () => [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent?.startsWith("Busy"))!;
   expect(busy().getAttribute("aria-disabled")).toBeNull();
   render(true);
@@ -248,7 +248,7 @@ it("closes only an option's tooltip on Escape, leaving the list open with focus 
     { value: "a", label: "Short" },
     { value: "b", label: "Long", labelContent: <Hovered /> },
   ]} />));
-  await act(async () => container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!.click());
+  await act(async () => container.querySelector<HTMLElement>(partSelector.selectTrigger)!.click());
   runOutTimers();
   const tooltip = () => document.querySelector('[role="tooltip"]');
   const escape = () => act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
@@ -276,20 +276,20 @@ it("replaces an empty select's placeholder and badge with localized loading text
     <OptionSelect label="Model" value={null} onChange={() => {}} options={[]} placeholder="Same as console" placeholderBadge="Inherited model" isLoading={isLoading} />,
   ));
   render(true);
-  const trigger = container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
   expect(trigger.textContent).toBe("加载中…");
   expect(trigger.disabled).toBe(true);
   expect(trigger.getAttribute("aria-busy")).toBe("true");
-  expect(trigger.querySelector("[data-slot=spinner]")).not.toBeNull();
-  expect(trigger.querySelector("[data-slot=select-default-indicator]")).toBeNull();
-  expect(container.querySelector("[data-slot=description]")).toBeNull();
+  expect(trigger.querySelector(partSelector.spinner)).not.toBeNull();
+  expect(trigger.querySelector(partSelector.selectIndicator)).toBeNull();
+  expect(container.querySelector(partSelector.fieldDescription)).toBeNull();
   render(false);
   expect(trigger.textContent).toContain("Same as console");
   expect(trigger.textContent).toContain("Inherited model");
   expect(trigger.disabled).toBe(false);
   expect(trigger.hasAttribute("aria-busy")).toBe(false);
-  expect(trigger.querySelector("[data-slot=spinner]")).toBeNull();
-  expect(trigger.querySelector("[data-slot=select-default-indicator]")).not.toBeNull();
+  expect(trigger.querySelector(partSelector.spinner)).toBeNull();
+  expect(trigger.querySelector(partSelector.selectIndicator)).not.toBeNull();
 });
 
 it("preserves a stored choice while loading and blocks the clear button and clearing keys", () => {
@@ -301,7 +301,7 @@ it("preserves a stored choice while loading and blocks the clear button and clea
     <OptionSelect label="Model" value="saved" onChange={changed} options={[{ value: "saved", label: "Saved model" }]} placeholder="Agent default" isLoading={isLoading} />,
   ));
   render(true);
-  const trigger = container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
   const clear = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button !== trigger)!;
   expect(trigger.textContent).toBe("Saved model");
   expect(trigger.disabled).toBe(true);
@@ -323,7 +323,7 @@ it.each([[undefined, "secondary"], ["secondary", "secondary"], ["primary", "prim
   const root = createRoot(container);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   act(() => root.render(<OptionSelect label="Owner" variant={variant} value="a" onChange={() => {}} options={[{ value: "a", label: "A" }]} />));
-  const select = container.querySelector("[data-slot=select]")!;
+  const select = container.querySelector(partSelector.select)!;
   expect(select.classList.contains(`select--${drawn}`)).toBe(true);
   expect(select.classList.contains(`select--${drawn === "primary" ? "secondary" : "primary"}`)).toBe(false);
 });
@@ -334,7 +334,7 @@ it("draws a locked, disabled select as a value to read, and an unlocked disabled
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   const render = (locked: boolean) => act(() => root.render(<OptionSelect label="Owner" isDisabled locked={locked} value="a" onChange={() => {}} options={[{ value: "a", label: "A" }]} />));
   render(false);
-  const trigger = container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
   expect(trigger.disabled).toBe(true);
   expect(trigger.classList.contains("bg-transparent")).toBe(false);
   render(true);
@@ -349,10 +349,10 @@ it("gives the label and the description of a select the direction of their text 
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   const render = (textDir?: "auto") => act(() => root.render(<OptionSelect label="Owner" description="Who" textDir={textDir} value="a" onChange={() => {}} options={[{ value: "a", label: "A" }]} />));
   render();
-  expect(container.querySelector("[data-slot=label]")!.hasAttribute("dir")).toBe(false);
+  expect(container.querySelector(partSelector.fieldLabel)!.hasAttribute("dir")).toBe(false);
   render("auto");
-  expect(container.querySelector("[data-slot=label]")!.getAttribute("dir")).toBe("auto");
-  expect(container.querySelector("[data-slot=description]")!.getAttribute("dir")).toBe("auto");
+  expect(container.querySelector(partSelector.fieldLabel)!.getAttribute("dir")).toBe("auto");
+  expect(container.querySelector(partSelector.fieldDescription)!.getAttribute("dir")).toBe("auto");
 });
 
 it.each([false, true])("keeps list metadata out of native option text and the selected value (virtualized: %s)", async (virtualized) => {
@@ -368,7 +368,7 @@ it.each([false, true])("keeps list metadata out of native option text and the se
     ]} />;
   }
   act(() => root.render(<Field />));
-  const trigger = container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
   expect(trigger.textContent).toBe("main");
   expect(container.querySelector('option[value="topic"]')?.textContent).toBe("مراجعة/topic");
   await act(async () => trigger.click());
@@ -391,7 +391,7 @@ it.each([false, true])("updates open options when their metadata changes (virtua
     ]} />,
   ));
   render("abc1234");
-  await act(async () => container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!.click());
+  await act(async () => container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!.click());
   expect(document.querySelector('[role="option"]')?.textContent).toContain("abc1234");
   render("def5678");
   expect(document.querySelector('[role="option"]')?.textContent).toContain("def5678");
@@ -406,8 +406,8 @@ it("shows a held value outside the choices and keeps the beside label associated
   act(() => root.render(<OptionSelect label="Branch" besideLabel value="gone" valueContent={<span>gone (no longer exists)</span>} onChange={changed} options={[
     { value: "main", label: "main" },
   ]} />));
-  const trigger = container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
-  const label = container.querySelector<HTMLElement>("[data-slot=label]")!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
+  const label = container.querySelector<HTMLElement>(partSelector.fieldLabel)!;
   expect(trigger.textContent).toBe("gone (no longer exists)");
   expect(trigger.getAttribute("aria-labelledby")?.split(" ")).toContain(label.id);
   expect(label.textContent).toBe("Branch");
@@ -432,7 +432,7 @@ it("keeps multiline reason options outside the fixed-height virtualized layout",
     { value: "unavailable", label: "Unavailable", detail: "Quota exhausted", reason: { state: "Quota exhausted" } },
   ];
   act(() => root.render(<OptionSelect label="Model" virtualized value="0" onChange={() => {}} options={options} />));
-  await act(async () => container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!.click());
+  await act(async () => container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!.click());
   const choices = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
   expect(choices).toHaveLength(options.length);
   expect(choices.at(-1)?.textContent).toContain("Quota exhausted");
@@ -446,7 +446,7 @@ it("keeps a technical option's plain-label tooltip left to right and in the labe
   const container = mountForTooltip(<OptionSelect label="Branch" value="topic" onChange={() => {}} options={[
     { value: "topic", label: name, labelDir: "ltr", labelClip: "start", endContent: <span>abc1234</span> },
   ]} />);
-  act(() => container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!.click());
+  act(() => container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!.click());
   runOutTimers();
   const label = document.querySelector<HTMLElement>('[role="option"] [dir="ltr"]')!;
   label.style.fontFamily = "monospace";
@@ -468,7 +468,7 @@ it("does not start a clipped option's marquee when hovering its metadata or surr
   act(() => root.render(<OptionSelect label="Branch" value="topic" onChange={() => {}} options={[
     { value: "topic", label: "feature/a-long-branch-name", labelDir: "ltr", labelClip: "start", endContent: <span data-testid="commit">abc1234</span> },
   ]} />));
-  act(() => container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!.click());
+  act(() => container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!.click());
   runOutTimers();
   const row = document.querySelector<HTMLElement>('[role="option"]')!;
   const label = row.querySelector<HTMLElement>('[dir="ltr"]')!;
@@ -481,7 +481,7 @@ it("draws a ghost select as a trigger with no fill at rest, only as wide as its 
   const root = createRoot(container);
   act(() => root.render(<OptionSelect ghost label="Mode" value="a" onChange={() => {}} options={[{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }]} />));
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
-  const trigger = container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!;
+  const trigger = container.querySelector<HTMLElement>(partSelector.selectTrigger)!;
   expect(trigger.className).toContain("bg-transparent");
   expect(trigger.className).toContain("w-auto");
   expect(trigger.className).not.toContain("w-full");
@@ -493,8 +493,8 @@ it("sizes a ghost select's popover to its options, never narrower than the trigg
   const root = createRoot(container);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   act(() => root.render(<OptionSelect ghost label="Mode" value="a" onChange={() => {}} options={[{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }]} />));
-  await act(async () => container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!.click());
-  const popover = document.querySelector('[role="listbox"]')!.closest<HTMLElement>('[data-slot="select-popover"]')!;
+  await act(async () => container.querySelector<HTMLElement>(partSelector.selectTrigger)!.click());
+  const popover = document.querySelector('[role="listbox"]')!.closest<HTMLElement>(partSelector.selectPopover)!;
   const classes = popover.className.split(" ");
   expect(classes).toContain("w-max");
   expect(classes).toContain("min-w-(--trigger-width)");
@@ -507,8 +507,8 @@ it("keeps a plain select's popover as wide as its trigger", async () => {
   const root = createRoot(container);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   act(() => root.render(<OptionSelect label="Mode" value="a" onChange={() => {}} options={[{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }]} />));
-  await act(async () => container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!.click());
-  const popover = document.querySelector('[role="listbox"]')!.closest<HTMLElement>('[data-slot="select-popover"]')!;
+  await act(async () => container.querySelector<HTMLElement>(partSelector.selectTrigger)!.click());
+  const popover = document.querySelector('[role="listbox"]')!.closest<HTMLElement>(partSelector.selectPopover)!;
   const classes = popover.className.split(" ");
   expect(classes).toContain("w-(--trigger-width)");
   expect(classes).not.toContain("w-max");
@@ -520,7 +520,7 @@ it("draws a ghost select without the fixed width of an inline one, and an inline
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   const options = [{ value: "a", label: "Alpha" }];
   act(() => root.render(<><OptionSelect ghost label="Ghost" value="a" onChange={() => {}} options={options} /><OptionSelect inline label="Inline" value="a" onChange={() => {}} options={options} /></>));
-  const [ghost, inline] = [...container.querySelectorAll<HTMLElement>('[data-slot="select"]')];
+  const [ghost, inline] = [...container.querySelectorAll<HTMLElement>(partSelector.select)];
   expect(ghost!.className).toContain("w-auto");
   expect(ghost!.className).not.toContain("w-48");
   expect(inline!.className).toContain("w-48");

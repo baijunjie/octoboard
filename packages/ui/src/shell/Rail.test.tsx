@@ -11,7 +11,7 @@ import type { Session, SessionStatus } from "../protocol";
 import { DaemonProvider } from "../store";
 import { testDaemon } from "../test/testDaemon";
 import { RemoteDevicesTestHost } from "../remoteDaemons/remoteDevicesTestSupport";
-import { FIXED_SMALL_ICON_BUTTONS_CLASS } from "../primitives";
+import { FIXED_SMALL_ICON_BUTTONS_CLASS, partSelector } from "../primitives";
 import { CHROME_BUTTON_FILLS, CHROME_CURRENT_FILLS } from "./ChromeButton";
 import { Rail } from "./Rail";
 import { enter, leave, mountForTooltip, openTooltip } from "../components/hint/tooltipTestSupport";
@@ -138,14 +138,14 @@ it.each([{ statuses: [] }, { statuses: ["archived"] }] as { statuses: Case[] }[]
   runOutTimers();
   expect(openTooltip()?.textContent).toBe("Main");
   expect(avatar.getAttribute("aria-label")).toBe("Main");
-  expect(avatar.closest('[data-slot="badge-anchor"]')!.children).toHaveLength(1);
+  expect(avatar.closest(partSelector.badgeAnchor)!.children).toHaveLength(1);
   leave(avatar);
   runOutTimers();
 });
 
 it.each(["working", "starting", "dormant", "background", "switching", "reconnecting", "interrupted", "paused", "done", "idle"] as Case[])("badges a console whose one session shows %s with the count 1", (status) => {
   const avatar = avatarOf([status]);
-  const badge = avatar.closest('[data-slot="badge-anchor"]')!.lastElementChild!;
+  const badge = avatar.closest(partSelector.badgeAnchor)!.lastElementChild!;
   expect(badge.classList.contains("badge--top-right")).toBe(true);
   expect(badge.classList.contains("badge--success")).toBe(true);
   expect(badge.textContent).toBe("1");
@@ -170,14 +170,14 @@ it("counts every unarchived session of the console on the avatar's badge", () =>
     sessionOf("project-work", main.id, "project-1", "Work", "working"),
     sessionOf("other-console", "c-2", "project-2", "Other", "working"),
   ]);
-  const badge = avatar.closest('[data-slot="badge-anchor"]')!.lastElementChild!;
+  const badge = avatar.closest(partSelector.badgeAnchor)!.lastElementChild!;
   expect(badge.getAttribute("aria-hidden")).toBe("true");
   expect(badge.textContent).toBe("3");
 });
 
 it("shows the waving hand instead of the count while a session waits for the user", () => {
   const avatar = avatarOf(["working", "waiting_user", "done"]);
-  const badge = avatar.closest('[data-slot="badge-anchor"]')!.lastElementChild!;
+  const badge = avatar.closest(partSelector.badgeAnchor)!.lastElementChild!;
   expect(badge.getAttribute("aria-hidden")).toBe("true");
   expect(badge.classList.contains("badge--top-right")).toBe(true);
   expect(badge.classList.contains("badge--warning")).toBe(true);
@@ -188,7 +188,7 @@ it("shows the waving hand instead of the count while a session waits for the use
 it("gives the badge no tooltip or name of its own", () => {
   fakeTimers();
   const avatar = avatarOf(["waiting_user"]);
-  const badge = avatar.closest('[data-slot="badge-anchor"]')!.lastElementChild!;
+  const badge = avatar.closest(partSelector.badgeAnchor)!.lastElementChild!;
 
   enter(avatar);
   runOutTimers();
@@ -350,7 +350,7 @@ it.each([true, false])("offers Memory in a console avatar's context menu only wh
   const container = mountRail({ daemon });
   const tile = container.querySelector<HTMLElement>("[data-sidebar-peek-keep]")!.closest<HTMLElement>("[data-list-motion]")!;
   act(() => void tile.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 4, clientY: 4 })));
-  const labels = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((el) => el.querySelector(".label")?.textContent ?? el.textContent);
+  const labels = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((el) => el.querySelector(partSelector.itemLabel)?.textContent ?? el.textContent);
   expect(labels).toContain("Console settings");
   expect(labels.includes("Memory")).toBe(on);
 });

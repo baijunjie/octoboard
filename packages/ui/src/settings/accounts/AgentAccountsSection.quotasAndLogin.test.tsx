@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import type { Account, AccountQuota, AgentAvailability } from "../../protocol";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../../components/announce/StatusAnnouncer";
 import { press } from "../../components/hint/tooltipTestSupport";
@@ -111,9 +112,9 @@ it("shows the full quota, the model windows and when it was read in the details,
   ] }));
   const { container } = mount();
   expect(rowOf(container, "claude-work").querySelectorAll(".quota-bar-track")).toHaveLength(2);
-  expect(rowOf(container, "claude-work").querySelector('[data-slot="meter"]')).toBeNull();
+  expect(rowOf(container, "claude-work").querySelector(partSelector.meter)).toBeNull();
   const dialog = await openDetailsOf(container, "claude-work");
-  expect(dialog.querySelectorAll('[data-slot="meter"]')).toHaveLength(3);
+  expect(dialog.querySelectorAll(partSelector.meter)).toHaveLength(3);
   expect(dialog.textContent).toContain("Updated just now");
   expect(dialog.textContent).toContain("resets in");
 });
@@ -215,7 +216,7 @@ it.each([
   set({ accountLogins: [{ agent: "claude", account: "claude-work", status: "starting", authorization_url: null, device_code: null, opened_by_agent: false, failure: null }] });
   const settled = trackMountRefocus();
   await settled();
-  expect(document.querySelector('[role="dialog"] [data-slot=spinner][aria-hidden="true"]')).not.toBeNull();
+  expect(document.querySelector(`[role="dialog"] ${partSelector.spinner}[aria-hidden="true"]`)).not.toBeNull();
   // The button stays disabled until the daemon reports the login cancelled, after the dialog has gone.
   await act(async () => buttonNamed(document.querySelector('[role="dialog"]')!, "Cancel login")!.click());
   await settleFrames();
@@ -395,7 +396,7 @@ it("waits for no reading of an account that is turned off unless a session with 
 it("leaves an account whose agent is not available without a quota block", () => {
   availability.set("codex", { agent: "codex", availability: "unavailable", default_account_dir: null });
   const { container } = mount("Codex");
-  expect(container.querySelector('[data-slot="meter"]')).toBeNull();
+  expect(container.querySelector(partSelector.meter)).toBeNull();
   expect(container.textContent).not.toContain("Reading usage");
 });
 

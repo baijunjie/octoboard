@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import type { AccountMcpInventory, LocalMcpServer, McpServerAuthOutcome } from "../../protocol";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { framesHeld, trackMountRefocus } from "../../components/dialog/dialogTestSupport";
@@ -90,7 +91,7 @@ function rowOf(table: HTMLElement, name: string) {
   const cells = [...row.querySelectorAll<HTMLElement>('[role="rowheader"], [role="gridcell"]')];
   return { row, cells, texts: cells.map(textOf) };
 }
-const spinners = (dialog: ParentNode) => dialog.querySelectorAll('[data-slot="spinner"]').length;
+const spinners = (dialog: ParentNode) => dialog.querySelectorAll(partSelector.spinner).length;
 
 const CONNECTION_CLOSED = () => new CodedError("The daemon control connection closed.", "connection_closed", {});
 
@@ -581,7 +582,7 @@ it("keeps Try again and its Alert mounted when a retry removes Details, then ann
   await reading.answer(inventoryOf({ unavailable: { reason: "failed", detail: "claude exited with status 1" } }));
   await act(async () => vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS));
 
-  const alert = alertRole(dialog)!.closest('[data-slot="alert-root"]');
+  const alert = alertRole(dialog)!.closest(partSelector.alert);
   const retry = buttonNamed(dialog, "Try again")!;
   const again = nextReading();
   act(() => retry.focus());
@@ -597,7 +598,7 @@ it("keeps Try again and its Alert mounted when a retry removes Details, then ann
   await act(async () => vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS));
   const announcement = alertRole(dialog)!;
   expect(announcement.textContent).toBe("Could not read connectors and MCP servers");
-  expect(announcement.closest('[data-slot="alert-root"]')).toBe(alert);
+  expect(announcement.closest(partSelector.alert)).toBe(alert);
   expect(document.activeElement).toBe(retry);
 });
 
@@ -994,7 +995,7 @@ it("shows the wait for the browser in the row's Details and Cancel beside Sign i
   press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
   const { cells } = rowOf(tableOf(dialog, "Local MCP servers"), "jira");
   expect(cells[3].textContent).toContain("Waiting for the sign-in in your browser…");
-  const spinner = cells[3].querySelector('[data-slot=spinner][aria-hidden="true"]')!;
+  const spinner = cells[3].querySelector(`${partSelector.spinner}[aria-hidden="true"]`)!;
   expect(spinner).not.toBeNull();
   // The spinner stands beside the first line of the text when it wraps, not centred on the whole block: a one-line-high box in a top-aligned row.
   expect(spinner.parentElement!.classList.contains("h-[1lh]")).toBe(true);

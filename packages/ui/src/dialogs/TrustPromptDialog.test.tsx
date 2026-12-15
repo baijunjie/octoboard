@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { CodedError } from "../errors/codedError";
 import { PlatformProvider } from "../platform/react";
@@ -132,7 +133,7 @@ it("says the caution as plain body text, in order, with no alert frame", () => {
   const paragraphs = [...document.body.querySelectorAll("[role=alertdialog] p")].map((p) => p.textContent);
   expect(paragraphs.at(-1)).toContain("pre-approve tool permissions");
   expect(paragraphs).not.toContain("The project's own configuration takes effect.");
-  expect(document.body.querySelector("[data-slot=alert-root]")).toBeNull();
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
   expect(document.body.textContent).not.toContain("Caution:");
 });
 
@@ -140,7 +141,7 @@ it("says the caution as plain body text, in order, with no alert frame", () => {
 // option while it is ticked, and the option's note follows its state rather than repeating it.
 it("warns under the folder option only while it is ticked", async () => {
   mount([prompt]);
-  const alert = () => document.body.querySelector<HTMLElement>("[data-slot=alert-root]");
+  const alert = () => document.body.querySelector<HTMLElement>(partSelector.alert);
   const note = () => document.getElementById(checkbox()!.getAttribute("aria-describedby")!.split(" ")[0]!)!;
   expect(alert()).toBeNull();
   expect(note().textContent).toBe("Once checked, the folder is trusted instead of this project alone.");
@@ -165,7 +166,7 @@ it("describes the folder option by its warning while ticked and speaks it once a
   expect(box.getAttribute("aria-describedby")!.split(" ")).toHaveLength(1);
   await tick();
   expect(checkbox()).toBe(box);
-  const alert = document.body.querySelector<HTMLElement>("[data-slot=alert-root]")!.parentElement!;
+  const alert = document.body.querySelector<HTMLElement>(partSelector.alert)!.parentElement!;
   const ids = box.getAttribute("aria-describedby")!.split(" ");
   expect(ids).toHaveLength(2);
   expect(ids).toContain(alert.id);

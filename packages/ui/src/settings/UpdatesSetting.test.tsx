@@ -17,6 +17,7 @@ import { UpdatesProvider, useUpdates } from "../updates/UpdatesProvider";
 import { UpdatesSetting } from "./UpdatesSetting";
 import { BROWSER_HOST, MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { fakeTimers } from "../test/clock";
+import { partSelector } from "../primitives";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -85,7 +86,7 @@ it("shows a check that did not finish as a warning mark before the button, its p
   const check = vi.fn(async () => { throw new Error("offline"); });
   const { container } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(check) });
   await act(async () => void button(container, "Check for updates")!.click());
-  expect(container.querySelector(".alert")).toBeNull();
+  expect(container.querySelector(partSelector.alert)).toBeNull();
   const mark = failedMark(container)!;
   expect(mark).not.toBeNull();
   // Before the Check for updates button, in the row's control area.

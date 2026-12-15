@@ -489,7 +489,7 @@ it("shows a plugin server's latest connection test and the agents using their ow
   const popover = document.body.querySelector("[data-status-mark-popover]")!;
   const heading = [...popover.querySelectorAll("h4")].find((h) => h.textContent === "Connection test")!;
   expect(heading.parentElement!.textContent).toContain("Just now");
-  const badges = [...popover.querySelectorAll('[data-slot="chip"]')].map((chip) => strip(chip.textContent));
+  const badges = [...popover.querySelectorAll(partSelector.chip)].map((chip) => strip(chip.textContent));
   expect(badges).toEqual(expect.arrayContaining(["Connected", "3 tools"]));
   expect(details).not.toContain("·");
   // The agents that keep their own server are under a heading of their own, in the title's words.

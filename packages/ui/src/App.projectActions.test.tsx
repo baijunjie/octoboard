@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import * as reactAria from "react-aria";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "./primitives";
 import { CodedError } from "./errors/codedError";
 import { ErrorAlerts } from "./shell/ErrorAlerts";
 import { errorAlerts } from "./components/alerts/errorAlerts";
@@ -86,7 +87,7 @@ function mountApp(narrow = false, clipboard?: { writeText: (text: string) => Pro
 
 const controlName = (element: Element) => element.getAttribute("aria-label")
   ?? element.getAttribute("aria-labelledby")?.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? "").join(" ")
-  ?? (element.matches("[role=menuitem], [role=menuitemradio]") ? element.querySelector('[data-slot="label"]')?.textContent : undefined)
+  ?? (element.matches("[role=menuitem], [role=menuitemradio]") ? element.querySelector(partSelector.itemLabel)?.textContent : undefined)
   ?? element.textContent;
 
 async function press(label: string) {

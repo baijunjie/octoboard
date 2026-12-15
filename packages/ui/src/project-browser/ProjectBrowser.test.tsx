@@ -3,6 +3,7 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { MIN_SPIN_MS } from "../components/controls/useMinimumSpin";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { press as pressMark } from "../components/alerts/detailsTestSupport";
@@ -501,14 +502,14 @@ it("announces a files failure that appears after the panel painted, but not one 
   const index = pending.findIndex((request) => request.body.type === "list_project_dir");
   const [request] = pending.splice(index, 1);
   await act(async () => request.reject(new CodedError("no access", "unexpected_error", {})));
-  expect(document.querySelector('[data-slot="empty-state"]')).not.toBeNull();
+  expect(document.querySelector(partSelector.emptyState)).not.toBeNull();
   expect(document.querySelector("[role=alert]")?.textContent).toContain("Something unexpected went wrong.");
   expect(document.querySelector("[role=alert]")?.textContent).not.toContain("no access");
 
   const tab = (key: string) => document.querySelector<HTMLElement>(`[role="tab"][data-key="${key}"]`)!;
   await act(async () => tab("changes").click());
   await act(async () => tab("files").click());
-  expect(document.querySelector('[data-slot="empty-state"]')?.textContent).toContain("Something unexpected went wrong.");
+  expect(document.querySelector(partSelector.emptyState)?.textContent).toContain("Something unexpected went wrong.");
   expect(document.querySelector("[role=alert]")).toBeNull();
 });
 

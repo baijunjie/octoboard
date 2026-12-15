@@ -33,7 +33,7 @@ it("shows the date and the time to the minute as segments, with no native picker
   expect(shown(host)).toBe("11 20 2026 5 05 PM");
   // The form's autofill input is out of sight, out of the tab order and not where the date is entered.
   expect(host.querySelector("input[tabindex='-1']")!.closest("[style*='clip']")).not.toBeNull();
-  expect(host.querySelector("[data-slot=label]")!.textContent).toBe("Run at");
+  expect(host.querySelector(partSelector.fieldLabel)!.textContent).toBe("Run at");
 });
 
 it("hands over the date and time as YYYY-MM-DDTHH:MM once every segment is filled, and nothing before", () => {

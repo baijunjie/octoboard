@@ -10,6 +10,7 @@ import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { READING_WAIT_MS, ResetCreditsLine, UseResetCreditDialog } from "./ResetCredits";
 import { fakeTimers, flushPromises } from "../test/clock";
+import { partSelector } from "../primitives";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -91,7 +92,7 @@ it("shows nothing for an account with no reset credit, a reading still to come, 
 
 const dialogText = () => document.body.querySelector("[role=alertdialog]")?.textContent ?? "";
 /** The confirm button, the last of the footer's; it is no `type=submit` while it is pending. */
-const submit = () => document.body.querySelector<HTMLButtonElement>("[role=alertdialog] footer > button:last-child, .alert-dialog__footer > button:last-child")!;
+const submit = () => document.body.querySelector<HTMLButtonElement>(`[role=alertdialog] footer > button:last-child, ${partSelector.dialogFooter} > button:last-child`)!;
 
 it("names the credit, its expiry and what using it does, and uses it on confirmation, then offers Done", async () => {
   const { daemon, request, showNotice } = fakeDaemon(quotaOf({ available_count: 1, credits: [credit()] }), used("reset"));
@@ -121,7 +122,7 @@ it("names the credit, its expiry and what using it does, and uses it on confirma
   expect(onClose).toHaveBeenCalledOnce();
 });
 
-const footerButtons = () => Array.from(document.body.querySelectorAll(".alert-dialog__footer > button"), (button) => button.textContent);
+const footerButtons = () => Array.from(document.body.querySelectorAll(`${partSelector.dialogFooter} > button`), (button) => button.textContent);
 const meterValues = () => Array.from(document.body.querySelectorAll("[role=alertdialog] [aria-valuenow]"), (meter) => meter.getAttribute("aria-valuenow"));
 
 it("keeps the meters as they were until the reading after the use arrives, then shows the new values", async () => {

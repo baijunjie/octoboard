@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { setGitModeWorktree } from "../../project-browser/gitModeWorktree";
 import { CodedError } from "../../errors/codedError";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
@@ -189,7 +190,7 @@ it("shows a start in flight instead of the empty state, which would offer a seco
     started = startShellTerminal(panel.daemon, "p", { ifNone: true });
   });
   expect(panel.container.textContent).toContain("Starting terminal");
-  expect(panel.container.querySelector("[data-slot=spinner]")).not.toBeNull();
+  expect(panel.container.querySelector(partSelector.spinner)).not.toBeNull();
   expect(panel.container.textContent).not.toContain("No terminals");
   await act(async () => {
     release();

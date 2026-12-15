@@ -5,6 +5,7 @@ import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { markdownContent, pageOf, sessionOf, snapshotState } from "../fixtures/builders";
 import { press } from "../components/alerts/detailsTestSupport";
@@ -166,7 +167,7 @@ it("shows a failed page listing in the panel with its reason and Try again, and 
       </DaemonProvider>
     </PlatformProvider>,
   ));
-  const panel = container.querySelector('[data-slot="empty-state"]')!;
+  const panel = container.querySelector(partSelector.emptyState)!;
   expect(panel.querySelector("h2")?.textContent).toBe("Could not load the pages of this session");
   expect(panel.textContent).toContain("Something unexpected went wrong.");
   expect(container.querySelector("[role=alert]")).not.toBeNull();
@@ -174,7 +175,7 @@ it("shows a failed page listing in the panel with its reason and Try again, and 
   const retry = [...panel.querySelectorAll("button")].find((button) => button.textContent === "Try again")!;
   await act(async () => retry.click());
   expect(request).toHaveBeenCalledTimes(2);
-  expect(container.querySelector('[data-slot="empty-state"]')).toBeNull();
+  expect(container.querySelector(partSelector.emptyState)).toBeNull();
 });
 
 const MARK = 'button[aria-label="Could not load the pages of this session"]';
@@ -214,7 +215,7 @@ it("marks a failed refresh of the listed pages at the panel title with its reaso
   const container = await renderListed(request);
   const mark = container.querySelector<HTMLButtonElement>(MARK)!;
   expect(mark).not.toBeNull();
-  expect(container.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(container.querySelector(partSelector.alert)).toBeNull();
   expect(container.querySelector("[role=alert]")).toBeNull();
   expect(container.textContent).not.toContain("Something unexpected went wrong.");
   const heading = container.querySelector("h2")!;
@@ -244,7 +245,7 @@ it("does not say the listing failure again when pages arrive after the whole car
   const request = vi.fn().mockRejectedValueOnce(new Error("Daemon busy")).mockRejectedValueOnce(new Error("Daemon busy"));
   const store = createStateStore({ connectionState: "open" });
   const container = await renderWith(request, store);
-  expect(container.querySelector('[data-slot="empty-state"]')).not.toBeNull();
+  expect(container.querySelector(partSelector.emptyState)).not.toBeNull();
   expect(container.querySelector(MARK)).toBeNull();
   await act(async () => store.setState({ pages: new Map([["console-session", [pageOf("page-0", "console-session", markdownContent("Page 0"), 0)]]]) }));
   expect(container.querySelector(MARK)).not.toBeNull();

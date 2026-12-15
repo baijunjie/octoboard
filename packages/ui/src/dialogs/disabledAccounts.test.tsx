@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { accountOf, sessionOf } from "../fixtures/builders";
 import type { Account, AccountQuota, Session, Settings } from "../protocol";
@@ -96,7 +97,7 @@ function openConsoleOptions(settings: Partial<Settings>, pinned: string | null) 
     { added_agents: ["claude"], ...settings },
     <ConsoleAccountsField label="Accounts" description="d" values={{ claude: pinned, codex: null, grok: null }} onChange={() => {}} onManageAccounts={() => {}} />,
   );
-  const trigger = container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!;
+  const trigger = container.querySelector<HTMLElement>(partSelector.selectTrigger)!;
   act(() => {
     trigger.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse", button: 0 }));
     trigger.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "mouse", button: 0 }));

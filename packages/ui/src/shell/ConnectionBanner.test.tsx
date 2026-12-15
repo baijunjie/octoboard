@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { fakeTimers } from "../test/clock";
 import type { ConnectionState } from "../daemon-client";
 import { Dialog } from "../components/dialog/Dialog";
@@ -109,12 +110,12 @@ it.each(["reconnecting", "closed"] as const)("defers an initial %s status in an 
 it("draws a spinner in the banner's own text colour while reconnecting and an unplugged cord when closed", () => {
   const { container, render } = announcementBanner("reconnecting");
   const strip = container.querySelector('[data-region="banner"]')!;
-  const spinner = strip.querySelector("[data-slot=spinner]")!;
+  const spinner = strip.querySelector(partSelector.spinner)!;
   expect(spinner.getAttribute("aria-hidden")).toBe("true");
   expect(spinner.classList.contains("size-3.5")).toBe(true);
   expect(spinner.classList.contains("text-app-muted")).toBe(false);
   render("closed");
-  expect(strip.querySelector("[data-slot=spinner]")).toBeNull();
+  expect(strip.querySelector(partSelector.spinner)).toBeNull();
   expect(strip.querySelector("svg.lucide-unplug")).not.toBeNull();
 });
 

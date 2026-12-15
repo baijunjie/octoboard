@@ -2,6 +2,7 @@
 import { act, useState } from "react";
 import { expect, it, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import type { BranchInfo } from "../../protocol";
 import { BranchSelect } from "./BranchSelect";
 import { mountRows } from "../browserTestSupport";
@@ -43,23 +44,23 @@ it("shows loading in place of an empty branch choice and returns to its normal p
     return <BranchSelect label="From" branches={[]} value={undefined} gone={false} isLoading={loading} selectedSessionId={undefined} onChange={() => {}} />;
   }
   const container = mountRows(<Field />);
-  const trigger = container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
   expect(trigger.textContent).toBe("Loading…");
   expect(trigger.disabled).toBe(true);
   expect(trigger.getAttribute("aria-busy")).toBe("true");
-  expect(trigger.querySelector("[data-slot=spinner]")).not.toBeNull();
-  expect(trigger.querySelector("[data-slot=select-default-indicator]")).toBeNull();
+  expect(trigger.querySelector(partSelector.spinner)).not.toBeNull();
+  expect(trigger.querySelector(partSelector.selectIndicator)).toBeNull();
   act(() => setLoading(false));
   expect(trigger.textContent).toBe("Choose a branch");
   expect(trigger.disabled).toBe(false);
-  expect(trigger.querySelector("[data-slot=spinner]")).toBeNull();
-  expect(trigger.querySelector("[data-slot=select-default-indicator]")).not.toBeNull();
+  expect(trigger.querySelector(partSelector.spinner)).toBeNull();
+  expect(trigger.querySelector(partSelector.selectIndicator)).not.toBeNull();
 });
 
 it("retains a branch name while its choices load and does not allow changing it", () => {
   const changed = vi.fn();
   const container = mountRows(<BranchSelect label="From" branches={branches} value={RTL_BRANCH} gone={false} isLoading selectedSessionId={undefined} onChange={changed} />);
-  const trigger = container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
   expect(trigger.textContent).toBe(RTL_BRANCH);
   expect(trigger.disabled).toBe(true);
   act(() => trigger.click());
@@ -71,7 +72,7 @@ it("draws the branch choice in HeroUI's default field variant, as a control on t
   const container = mountRows(
     <BranchSelect label="From" branches={branches} value="main" gone={false} selectedSessionId={undefined} onChange={() => {}} />,
   );
-  const select = container.querySelector("[data-slot=select]")!;
+  const select = container.querySelector(partSelector.select)!;
   expect(select.classList.contains("select--primary")).toBe(true);
   expect(select.classList.contains("select--secondary")).toBe(false);
 });
@@ -79,7 +80,7 @@ it("draws the branch choice in HeroUI's default field variant, as a control on t
 it("keeps a gone branch visible without offering it as a choice, and allows choosing an existing branch", async () => {
   const changed = vi.fn();
   const container = mountRows(<BranchSelect label="Branch" branches={branches} value="removed/topic" gone selectedSessionId={undefined} onChange={changed} />);
-  const trigger = container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
   expect(trigger.textContent).toContain("removed/topic");
   expect(trigger.textContent).toContain("No longer exists");
   expect(container.querySelectorAll("button")).toHaveLength(1);
@@ -94,7 +95,7 @@ it("keeps a gone branch visible without offering it as a choice, and allows choo
 it("cannot clear a chosen branch with Backspace or Delete", () => {
   const changed = vi.fn();
   const container = mountRows(<BranchSelect label="Branch" branches={branches} value="main" gone={false} selectedSessionId={undefined} onChange={changed} />);
-  const trigger = container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
   act(() => {
     for (const key of ["Backspace", "Delete"]) trigger.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
   });

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // Loaded first, as `main.tsx` loads it, so a guard that swallows the window's focus events fails this test.
+import { partSelector } from "../primitives";
 import "../input/focusGuard";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -90,7 +91,7 @@ it("says the grants could not be read when the shell refuses the read", async ()
   expect(container.textContent).toContain("Could not read the permissions");
   expect(container.textContent).not.toContain("only be managed in the macOS app");
   // Permissions that cannot be read are the state of the section: an Alert, not a muted line.
-  expect(container.querySelector('[data-slot="alert-root"]')?.textContent).toContain("Could not read the permissions");
+  expect(container.querySelector(partSelector.alert)?.textContent).toContain("Could not read the permissions");
   // Found so on the section's first read, it is what the section opened with, so it is not announced.
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });

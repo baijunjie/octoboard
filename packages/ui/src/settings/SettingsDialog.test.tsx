@@ -5,6 +5,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { AccountsNavigationContext } from "./accounts/AccountsNavigationContext";
 import { MAX_FRAMES_TO_WAIT_FOR_MODAL, SettingsDialog } from "./SettingsDialog";
 import type { SettingsNavigation } from "./sections";
@@ -129,11 +130,11 @@ it("keeps iPad portrait in horizontal navigation and switches above 768px withou
 
 const classes = (element: Element | null | undefined) => (element?.getAttribute("class") ?? "").split(/\s+/);
 const list = () => document.querySelector<HTMLElement>('[role="tablist"]')!;
-const container = () => list().closest<HTMLElement>(".tabs__list-container")!;
+const container = () => list().closest<HTMLElement>(partSelector.tabListContainer)!;
 /** The wide menu column's decorative ground, whose end edge is the divider: aria-hidden, one step below the dialog. */
 const grounds = () => [...document.querySelectorAll<HTMLElement>('[aria-hidden="true"].bg-surface-secondary')];
-const searchField = () => document.querySelector<HTMLElement>(".search-field")!;
-const indicators = () => document.querySelectorAll('[role="tablist"] [data-slot="tabs-indicator"]');
+const searchField = () => document.querySelector<HTMLElement>(partSelector.searchField)!;
+const indicators = () => document.querySelectorAll(`[role="tablist"] ${partSelector.tabIndicator}`);
 
 it("shows the wide sections as a menu column: no indicator in any tab, and a decorative ground behind it", async () => {
   mount({ nonce: 1, section: "git", addAgent: false }, 1440);
@@ -166,7 +167,7 @@ it("shows the narrow sections as the shared content-fit tab strip with HeroUI's 
   }
   // HeroUI keeps one indicator, in the selected tab, and slides it.
   expect(indicators()).toHaveLength(1);
-  expect(selected()!.querySelector('[data-slot="tabs-indicator"]')).not.toBeNull();
+  expect(selected()!.querySelector(partSelector.tabIndicator)).not.toBeNull();
   expect(selected()?.textContent).toContain("Git");
   expect(grounds()).toHaveLength(0);
   expect(classes(searchField())).toContain("search-field--secondary");

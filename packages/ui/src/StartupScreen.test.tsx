@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "./primitives";
 import { errorAlerts } from "./components/alerts/errorAlerts";
 import { t } from "./i18n/language";
 import type { ExitCapability, PlatformAdapter } from "./platform";
@@ -28,12 +29,12 @@ function mount(screen: React.ReactElement = <DaemonFailedScreen error={DIAGNOSTI
 
 it("says the daemon's failure to start in the application's words and keeps its own message on a surface under them", () => {
   const container = mount();
-  const panel = container.querySelector('[data-slot="empty-state"]')!;
+  const panel = container.querySelector(partSelector.emptyState)!;
   expect(container.querySelector("h1")?.textContent).toBe(t("startup.daemonFailed.title"));
   // What the daemon is comes first, then what to do; the remedy stands outside the announcement.
   const lines = [...panel.querySelectorAll("p")].map((line) => line.textContent);
   expect(lines.slice(0, 2)).toEqual([t("startup.daemonFailed.description"), t("startup.daemonFailed.remedy")]);
-  expect(panel.querySelector(':scope > [data-slot="surface"] pre')?.textContent).toBe(DIAGNOSTIC);
+  expect(panel.querySelector(`:scope > ${partSelector.surface} pre`)?.textContent).toBe(DIAGNOSTIC);
   // Report issue stands alone in the row, a link built from the daemon's own text under a neutral English title.
   const row = panel.lastElementChild!;
   expect([...row.children].map((child) => child.textContent)).toEqual([t("error.issue.report")]);
@@ -43,7 +44,7 @@ it("says the daemon's failure to start in the application's words and keeps its 
   expect(report.searchParams.get("body")).toContain("Kind: known");
   expect(report.searchParams.get("body")).not.toContain("Kind: unexpected");
   // The sentence about reporting heads the surface, ahead of the raw text, and does not call the failure a bug.
-  const [guidance, raw] = [...panel.querySelector(':scope > [data-slot="surface"]')!.children];
+  const [guidance, raw] = [...panel.querySelector(`:scope > ${partSelector.surface}`)!.children];
   expect(guidance.tagName).toBe("P");
   expect(guidance.textContent).toMatch(/^If the steps above do not resolve it, use Report issue to file an Issue/);
   expect(guidance.textContent).not.toContain("bug");
@@ -64,7 +65,7 @@ it.each([
 
 it("tells a held data folder apart from any other failed start by its own remedy, under the same heading and issue title", () => {
   const container = mount(<DaemonFailedScreen error={DIAGNOSTIC} cause="instanceLocked" />);
-  const panel = container.querySelector('[data-slot="empty-state"]')!;
+  const panel = container.querySelector(partSelector.emptyState)!;
   const lines = [...panel.querySelectorAll("p")].map((line) => line.textContent);
   expect(lines.slice(0, 2)).toEqual([t("startup.daemonFailed.description"), t("startup.daemonFailed.remedy.instanceLocked")]);
   expect(lines).not.toContain(t("startup.daemonFailed.remedy"));
@@ -73,7 +74,7 @@ it("tells a held data folder apart from any other failed start by its own remedy
   expect(container.querySelector("h1")?.textContent).toBe(t("startup.daemonFailed.title"));
   expect(report.searchParams.get("title")).toBe("The daemon failed to start");
   expect(report.searchParams.get("body")).toContain("EADDRINUSE");
-  expect(panel.querySelector(':scope > [data-slot="surface"] pre')?.textContent).toBe(DIAGNOSTIC);
+  expect(panel.querySelector(`:scope > ${partSelector.surface} pre`)?.textContent).toBe(DIAGNOSTIC);
 });
 
 describe("restarting from the daemon-failed page", () => {
@@ -89,7 +90,7 @@ describe("restarting from the daemon-failed page", () => {
       const { exit } = desktopExit();
       const container = mount(<DaemonFailedScreen error={DIAGNOSTIC} cause={cause} />, { kind: "tauri", host: BROWSER_HOST, exit, links: { open: async () => {} } });
       expect(restartButton(container)?.classList.contains("button--primary")).toBe(true);
-      const row = container.querySelector('[data-slot="empty-state"]')!.lastElementChild!;
+      const row = container.querySelector(partSelector.emptyState)!.lastElementChild!;
       expect([...row.children].map((child) => child.textContent)).toEqual([t("common.restart"), t("error.issue.report")]);
     }
   });
@@ -156,16 +157,16 @@ it("offers Report issue on the no-address screen, after the instructions and a s
 
 it("words the report guidance for a platform that cannot open links without calling the failure a bug", () => {
   const container = mount(<DaemonFailedScreen error={DIAGNOSTIC} />, { kind: "tauri", host: BROWSER_HOST });
-  const panel = container.querySelector('[data-slot="empty-state"]')!;
+  const panel = container.querySelector(partSelector.emptyState)!;
   expect(panel.querySelector("a[data-external-link]")).toBeNull();
-  const guidance = panel.querySelector(':scope > [data-slot="surface"] p')!;
+  const guidance = panel.querySelector(`:scope > ${partSelector.surface} p`)!;
   expect(guidance.textContent).toMatch(/^If the steps above do not resolve it, open /);
   expect(guidance.textContent).not.toContain("bug");
 });
 
 it("keeps no danger tone on the page outside a glyph or an Alert", () => {
   for (const container of [mount(), mount(<NoAddressMessage />)]) {
-    const tinted = [...container.querySelectorAll('[data-color="danger"]')].filter((element) => !element.closest('[role="alert"], [data-slot="alert"], .alert'));
+    const tinted = [...container.querySelectorAll('[data-color="danger"]')].filter((element) => !element.closest(`[role="alert"], ${partSelector.alert}`));
     expect(tinted).toEqual([]);
   }
 });

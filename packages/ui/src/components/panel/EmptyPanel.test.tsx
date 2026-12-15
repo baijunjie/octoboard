@@ -4,6 +4,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { EmptyPanel } from "./EmptyPanel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -109,8 +110,8 @@ it("holds a failure's details on a surface under the lines, outside the announce
       announce
     />,
   );
-  const panel = container.querySelector('[data-slot="empty-state"]')!;
-  const surface = panel.querySelector(':scope > [data-slot="surface"]')!;
+  const panel = container.querySelector(partSelector.emptyState)!;
+  const surface = panel.querySelector(`:scope > ${partSelector.surface}`)!;
   expect(surface.textContent).toBe("Why");
   expect(surface.previousElementSibling?.textContent).toBe("Restart it.");
   expect(container.querySelector("[role=alert]")?.textContent).toBe("Could not startGone.");

@@ -3,6 +3,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { AFTER_FOCUS_MOVE_DELAY_MS, READ_TIME_MS } from "../components/announce/StatusAnnouncer";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { QuoteTargetContext, type QuoteTarget } from "../components/host/quoteTarget";
@@ -146,7 +147,7 @@ it.each(["error", "conflict", "change"] as const)("does not repeat the header pa
   if (state === "conflict") {
     // The failure alone: the conflict's notice speaks of markers shown below, and there are none.
     expect(markNames(dialog)).toEqual([]);
-    expect(dialog.querySelector('[data-slot="alert-root"]')).toBeNull();
+    expect(dialog.querySelector(partSelector.alert)).toBeNull();
   }
   expect(dialog.textContent?.match(/src\/gone\.ts/g)).toHaveLength(1);
   // A screen state: shown on the screen and nowhere else.
@@ -328,8 +329,8 @@ it("shows an empty-state failure that announces itself when a raster image canno
   // The image was the whole subject, so its place on screen is the empty-state failure, not an
   // Alert; it fails long after the dialog was drawn, so it speaks, and its heading alone says what failed.
   expect(document.querySelector("img")).toBeNull();
-  const panel = document.querySelector('[data-slot="empty-state"]');
-  expect(document.querySelector('[data-slot="alert-root"]')).toBeNull();
+  const panel = document.querySelector(partSelector.emptyState);
+  expect(document.querySelector(partSelector.alert)).toBeNull();
   // The line under the heading says what is wrong and the remedy follows it, with no raw text and so no Details button.
   const [summary, remedy] = panel!.querySelectorAll("p");
   expect(summary?.textContent).toBe("The image file may be damaged, too large or in a format the viewer does not support.");
@@ -341,8 +342,8 @@ it("shows an empty-state failure that announces itself when a raster image canno
 it("shows a read failure the viewer opened with in the empty-state shape, without an error alert dialog or an announcement", () => {
   show(failed);
   expect(errorAlerts.getSnapshot()).toEqual([]);
-  expect(dialog()?.querySelector('[data-slot="alert-root"]')).toBeNull();
-  expect(dialog()?.querySelector('[data-slot="empty-state"] h2')?.textContent).toBe("Could not open this file");
+  expect(dialog()?.querySelector(partSelector.alert)).toBeNull();
+  expect(dialog()?.querySelector(`${partSelector.emptyState} h2`)?.textContent).toBe("Could not open this file");
   expect(dialog()?.textContent).toContain("src/a.ts is gone.");
   expect(document.querySelectorAll("[role=alert]")).toHaveLength(0);
 });
@@ -351,9 +352,9 @@ it("announces a read failure that arrives as the viewer opens after the dialog's
   fakeTimers();
   const loading: ViewerSubject = { ...failed, content: { state: "loading" } };
   show(loading);
-  expect(dialog()?.querySelector('[data-slot="empty-state"]')).toBeNull();
+  expect(dialog()?.querySelector(partSelector.emptyState)).toBeNull();
   show(failed);
-  expect(dialog()?.querySelector('[data-slot="empty-state"]')).not.toBeNull();
+  expect(dialog()?.querySelector(partSelector.emptyState)).not.toBeNull();
   expect(document.querySelectorAll("[role=alert]")).toHaveLength(0);
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   const announcement = document.querySelectorAll("[role=alert]");
@@ -655,7 +656,7 @@ it("says a rendering failure once, as a status, with a mark that holds the same 
     await settleLazyImport();
     const sentence = "Shown as a plain patch because the diff could not be rendered.";
     expect(markNames(dialog()!)).toEqual([sentence]);
-    expect(dialog()!.querySelector('[data-slot="alert-root"]')).toBeNull();
+    expect(dialog()!.querySelector(partSelector.alert)).toBeNull();
     expect(errorAlerts.getSnapshot()).toEqual([]);
   } finally {
     error.mockRestore();
@@ -677,7 +678,7 @@ it("announces a conflict's read failure once, as an alert on its pane, with the 
   expect(document.querySelectorAll("[role=alert]")).toHaveLength(0);
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   // The pane has the failure's placeholder and the header no mark; the pane speaks it.
-  expect(dialog()!.querySelector('[data-slot="empty-state"] h2')?.textContent).toBe("Could not open this file");
+  expect(dialog()!.querySelector(`${partSelector.emptyState} h2`)?.textContent).toBe("Could not open this file");
   expect(markNames(dialog()!)).toEqual([]);
   expect(statuses()).not.toContain("Could not open this file");
   expect(document.querySelectorAll("[role=alert]")).toHaveLength(1);
@@ -878,7 +879,7 @@ it("says a conflict's kind on the status badge's tooltip and after the heading's
   show({ key: "c", path: "src/m.ts", content: { state: "conflict", conflict: "Both sides modified this file.", body } });
   expect(markNames(dialog()!)).toEqual([]);
   expect(titleName()).toBe("m.ts: Conflicted. Both sides modified this file.");
-  const badge = dialog()!.querySelector('h2 [data-slot="chip"]')!;
+  const badge = dialog()!.querySelector(`h2 ${partSelector.chip}`)!;
   enter(badge);
   act(() => void vi.runOnlyPendingTimers());
   expect(openTooltip()?.textContent).toBe("Both sides modified this file.");

@@ -2,6 +2,7 @@
 import { act } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { booleanSetting } from "../configuration/booleanSettings";
 import { translatorFor } from "../i18n/catalog";
@@ -82,7 +83,7 @@ const status = () => document.querySelector('[role="status"]')?.textContent;
 const search = async (query: string) => { type(field(), query); await act(flushPromises); };
 const escape = (target: Element) => act(async () => void target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
 const clearButton = () => document.querySelector<HTMLElement>("[data-field-clear]")!;
-const indicators = () => document.querySelectorAll('[role="tablist"] [data-slot="tabs-indicator"]');
+const indicators = () => document.querySelectorAll(`[role="tablist"] ${partSelector.tabIndicator}`);
 /** The decorative ground behind the wide section column, whose end edge is the divider from the panel. */
 const grounds = () => [...document.querySelectorAll<HTMLElement>('[aria-hidden="true"].bg-surface-secondary')];
 
@@ -322,12 +323,12 @@ describe("the section strip while a query is entered", () => {
     expect(indicators()[0]!.className).not.toContain("opacity-0");
     await search("sorting");
     expect(indicators()).toHaveLength(1);
-    expect(selectedTab()!.querySelector('[data-slot="tabs-indicator"]')!.className).toContain("opacity-0");
+    expect(selectedTab()!.querySelector(partSelector.tabIndicator)!.className).toContain("opacity-0");
     expect(selectedTab()!.className).toContain("ui-selected:bg-segment");
     await click(clearButton());
     expect(indicators()).toHaveLength(1);
     expect(selectedTab()!.className).not.toContain("ui-selected:bg-segment");
-    expect(selectedTab()!.querySelector('[data-slot="tabs-indicator"]')!.className).not.toContain("opacity-0");
+    expect(selectedTab()!.querySelector(partSelector.tabIndicator)!.className).not.toContain("opacity-0");
   });
 
   it("gives the wide menu no indicator while searching, and its selected row keeps its own fill", async () => {
@@ -710,7 +711,7 @@ const GRANTED = { screenRecording: true, accessibility: true };
 const unreadable = () => Promise.reject(new Error("no such command"));
 const refocus = () => act(async () => void window.dispatchEvent(new Event("focus")));
 const settle = async () => { for (let turn = 0; turn < 3; turn += 1) await act(flushPromises); };
-const alertText = () => panel()?.querySelector('[data-slot="alert-root"]')?.textContent;
+const alertText = () => panel()?.querySelector(partSelector.alert)?.textContent;
 const tabLabelled = (name: string) => tabs().find((tab) => tab.textContent?.includes(name))!;
 
 /** A read that answers when `resolve` is called, which returns once the dialog has taken the answer. */

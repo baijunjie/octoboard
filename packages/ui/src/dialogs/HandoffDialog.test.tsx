@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { press } from "../components/alerts/detailsTestSupport";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { errorAlerts } from "../components/alerts/errorAlerts";
@@ -98,7 +99,7 @@ it("warns of the number of background tasks the session left running, lists none
   const { request } = mount(session);
   await settle();
 
-  const alert = document.body.querySelector('[data-slot="alert-root"]')?.textContent;
+  const alert = document.body.querySelector(partSelector.alert)?.textContent;
   expect(alert).toContain("Background tasks may stop");
   expect(alert).toContain("This session has 3 background tasks running");
   expect(document.body.textContent).not.toContain("npm run dev");
@@ -120,13 +121,13 @@ it("keeps the background warning as it was while the handoff runs, though the se
 
   act(() => daemon.store.setState((state) => ({ ...state, sessions: new Map([[session.id, { ...session, status: "archived" as const, background_tasks: undefined }]]) })));
   await settle();
-  expect(document.body.querySelector('[data-slot="alert-root"]')?.textContent).toContain("This session has 1 background task running");
+  expect(document.body.querySelector(partSelector.alert)?.textContent).toContain("This session has 1 background task running");
 });
 
 it("shows no background warning for a session with nothing running in the background", async () => {
   mount(sessionOf("s-1", parentConsole.id, project.id, "Fix search", "idle", { background_tasks: [] }));
   await settle();
-  expect(document.body.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
 });
 
 it.each([
@@ -169,7 +170,7 @@ it("says the branches could not be checked rather than that nothing moves, in a 
   const text = (document.body.textContent ?? "").replace(/[\u2066-\u2069]/g, "");
   expect(text).not.toContain("it is responsible for no branches");
   // A mark right after the heading, not an Alert and not a line of text beside it.
-  expect(document.body.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
   expect(text).not.toContain("Could not check which branches it is responsible for");
   const heading = document.body.querySelector("h3")!;
   expect(heading.textContent).toBe("Moves to the new session");
@@ -254,9 +255,9 @@ it("turns into an acknowledgement-only failure modal when no other agent can be 
   const dialog = document.body.querySelector('[role="alertdialog"]');
   expect(dialog?.textContent).toContain("No other agent is available to take this session over.");
   expect(dialog?.querySelector("form")).toBeNull();
-  expect(dialog?.querySelector('[data-slot="alert-dialog-icon"], [data-slot="modal-icon"]')).not.toBeNull();
+  expect(dialog?.querySelector(partSelector.dialogIcon)).not.toBeNull();
   // Only the acknowledgement is offered in the footer; it and the close button are what close the dialog.
-  expect(Array.from(dialog?.querySelectorAll("button") ?? []).filter((button) => !button.matches("[data-slot$=close-trigger]")).map((button) => button.textContent)).toEqual(["OK"]);
+  expect(Array.from(dialog?.querySelectorAll("button") ?? []).filter((button) => !button.matches(partSelector.dialogCloseButton)).map((button) => button.textContent)).toEqual(["OK"]);
   expect(onClose).not.toHaveBeenCalled();
   expect(errorAlerts.getSnapshot()).toEqual([]);
   expect(request.mock.calls.some(([body]) => body.type === "handoff_session")).toBe(false);
@@ -280,7 +281,7 @@ it("shows the receiving agent's only account in an account picker, its usage dra
   };
   mount(session, [], [], { claude: "available", codex: "available", grok: "unavailable" }, null, [quota]);
   await settle();
-  const triggers = [...document.body.querySelectorAll('[data-slot="select-trigger"]')];
+  const triggers = [...document.body.querySelectorAll(partSelector.selectTrigger)];
   const accountPicker = triggers.find((trigger) => withoutIsolates(trigger.getAttribute("aria-label"))?.includes("Codex account"));
   expect(accountPicker?.textContent).toContain("Default");
   expect(triggers[0].getAttribute("aria-describedby")).toBeNull();
@@ -296,7 +297,7 @@ it("offers a receiving account at its quota limit and hands off when picked", as
   };
   const { request, onHandedOff } = mount(session, [], [], { claude: "unavailable", codex: "available", grok: "unavailable" }, null, [quota], { accounts: [spent] });
   await settle();
-  const accountPicker = [...document.body.querySelectorAll<HTMLElement>('[data-slot="select-trigger"]')]
+  const accountPicker = [...document.body.querySelectorAll<HTMLElement>(partSelector.selectTrigger)]
     .find((trigger) => withoutIsolates(trigger.getAttribute("aria-label"))?.includes("Codex account"))!;
   expect(accountPicker.textContent).toContain("Default");
   await act(async () => accountPicker.click());
@@ -305,7 +306,7 @@ it("offers a receiving account at its quota limit and hands off when picked", as
   expect(option.textContent).toContain("Limit reached");
   expect(option.getAttribute("aria-disabled")).not.toBe("true");
   await act(async () => option.click());
-  expect(document.body.querySelector('[data-slot="field-error"] [role="alert"]')).toBeNull();
+  expect(document.body.querySelector(`${partSelector.fieldError} [role="alert"]`)).toBeNull();
   await act(async () => buttons().find((button) => button.textContent === "Hand off")!.click());
   expect(request.mock.calls.find(([body]) => body.type === "handoff_session")?.[0]).toMatchObject({ account: spent.id });
   expect(onHandedOff).toHaveBeenCalledExactlyOnceWith("s-new");
@@ -321,7 +322,7 @@ it("refuses a handoff onto the receiving agent's account last read as logged out
   };
   const { request, onHandedOff } = mount(session, [], [], { claude: "unavailable", codex: "available", grok: "unavailable" }, null, [quota]);
   await settle();
-  expect(document.body.querySelector('[data-slot="field-error"] [role="alert"]')?.textContent).toContain("is not logged in, so a session cannot use it");
+  expect(document.body.querySelector(`${partSelector.fieldError} [role="alert"]`)?.textContent).toContain("is not logged in, so a session cannot use it");
   expect(document.body.textContent).not.toContain("was last read as logged out");
   const handOff = buttons().find((button) => button.textContent === "Hand off")!;
   expect(handOff.hasAttribute("disabled") || handOff.getAttribute("aria-disabled") === "true").toBe(true);
@@ -342,7 +343,7 @@ it("falls back to a used-up receiving account when the inherited account is turn
     accounts: [accountOf("a-x", "codex", "Spare", "/tmp/codex-x")],
   });
   await settle();
-  expect(document.body.querySelector('[data-slot="field-error"] [role="alert"]')).toBeNull();
+  expect(document.body.querySelector(`${partSelector.fieldError} [role="alert"]`)).toBeNull();
   const handOff = buttons().find((button) => button.textContent === "Hand off")!;
   expect(handOff.hasAttribute("disabled") || handOff.getAttribute("aria-disabled") === "true").toBe(false);
   await act(async () => handOff.click());

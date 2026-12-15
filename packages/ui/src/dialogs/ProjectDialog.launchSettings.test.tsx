@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it } from "vitest";
 
+import { partSelector } from "../primitives";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { press } from "../components/alerts/detailsTestSupport";
 import { projectOf } from "../fixtures/builders";
@@ -15,7 +16,7 @@ const PLACEHOLDER = "Same as console, The agent's own setting";
 const choose = (option: string) =>
   click(Array.from(document.body.querySelectorAll('[role="option"]')).find((o) => o.textContent === option) as HTMLElement);
 
-const clearButton = (name: string) => pickerNamed(name).parentElement!.querySelector<HTMLElement>('[data-slot="select-clear-button"]');
+const clearButton = (name: string) => pickerNamed(name).parentElement!.querySelector<HTMLElement>(partSelector.selectClearButton);
 
 /** The labels the dialog's pickers show for the agents it is served, in served order, without the agents `leaving` names. */
 const servedLabels = (...leaving: Agent[]) => TEST_PROVIDERS.filter(({ id }) => !leaving.includes(id)).map(({ label }) => label);
@@ -423,16 +424,16 @@ it.each([0, FIRST_WRITE_DELAY_MS])("offers the stored model alone and the reason
     const trigger = pickerNamed(setting) as HTMLButtonElement;
     expect(trigger.disabled).toBe(true);
     expect(trigger.getAttribute("aria-busy")).toBe("true");
-    expect(trigger.querySelector("[data-slot=spinner]")).not.toBeNull();
-    expect(trigger.closest("[data-slot=select]")!.querySelector("[data-slot=description]")).toBeNull();
+    expect(trigger.querySelector(partSelector.spinner)).not.toBeNull();
+    expect(trigger.closest(partSelector.select)!.querySelector(partSelector.fieldDescription)).toBeNull();
   }
   expect(pickerNamed("Model").textContent).toBe("retired");
   expect(pickerNamed("Reasoning effort").textContent).toBe("Loading…");
   await settle(beforeAnswer);
   await answerModels(pending, { code: "models_timed_out", params: { agent: "claude" }, message: "" });
   // The reason is a mark inside the Model field, not text under it, and nothing describes the field by it.
-  expect(document.body.querySelector('[data-slot="alert-root"]')).toBeNull();
-  const mark = pickerNamed("Model").closest("[data-slot=select]")!.querySelector<HTMLElement>("button[data-status-mark]")!;
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
+  const mark = pickerNamed("Model").closest(partSelector.select)!.querySelector<HTMLElement>("button[data-status-mark]")!;
   expect(mark.getAttribute("aria-label")).toBe("Could not load the models");
   expect(pickerNamed("Model").getAttribute("aria-describedby")).toBeNull();
   await settle(FIRST_WRITE_DELAY_MS);

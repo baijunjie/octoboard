@@ -7,6 +7,7 @@ import { ChangeList } from "./git/ChangeList";
 import type { ChangeViewState } from "./git/changeView";
 import { change, changeViewFixture, mountRows } from "./browserTestSupport";
 import { changeItems } from "./git/changes";
+import { partSelector } from "../primitives";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -218,7 +219,7 @@ it("leaves focus on another mark in the window alone when its own mark goes", ()
 
 it("draws the filter field in HeroUI's default field variant, as a control on the pane's own background", () => {
   const { container } = render(true);
-  const search = container.querySelector(".search-field")!;
+  const search = container.querySelector(partSelector.searchField)!;
   expect(search.classList.contains("search-field--primary")).toBe(true);
   expect(search.classList.contains("search-field--secondary")).toBe(false);
 });

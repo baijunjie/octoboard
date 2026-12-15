@@ -16,12 +16,14 @@ entry points are `docs/structure/ui.md`.
 
 ## The wrapper layer
 
-- **Code outside the layer finds a library part in the DOM through `partSelector`**, never HeroUI's `data-slot` names
-  or classes, and **never listens for a react-aria event, sets its attributes or synthesises its key events**; the
-  layer offers that behaviour under a project name, so only the layer knows the libraries' internals. The application
-  stylesheet, which themes HeroUI's own sheet, is the exception. A wrapper element's state (pressed, hovered, selected,
-  disabled, keyboard focus) is styled through the layer's `ui-` variants (`ui-pressed:`, `ui-keyboard-focus:`, defined
-  in `style.css`), never the attribute that marks it.
+- **Code outside the layer finds a library part in the DOM through `partSelector`**, never HeroUI's `data-slot` names or
+  classes, and **never listens for a react-aria event, sets its attributes or synthesises its key events**; the layer
+  offers that behaviour under a project name, so only the layer knows the libraries' internals. Tests are bound too (a
+  lint rejects `data-slot` selectors there; classes are left to review), and an app component's own part is found
+  through the selector its module exports. The application stylesheet, which themes HeroUI's own sheet, is the
+  exception. A wrapper element's state (pressed, hovered, selected, disabled, keyboard focus) is styled through the
+  layer's `ui-` variants (`ui-pressed:`, `ui-keyboard-focus:`, defined in `style.css`), never the attribute that marks
+  it.
 
 ## HeroUI and React Aria
 

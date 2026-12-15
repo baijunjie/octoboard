@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import type { ShownStatusKind } from "../../sessions/sessionStatus";
 import { TopStatusMarker } from "./TopStatusMarker";
 import { enter, leave, mountForTooltip, openPopover, openTooltip, press, trigger } from "../hint/tooltipTestSupport";
@@ -50,7 +51,7 @@ it("draws every status its own glyph, with only the three waiting ones sharing t
 
 it.each(WAITING)("draws %s as the compact grey spinner, nothing amber", (status) => {
   const container = mountForTooltip(<TopStatusMarker status={status} />);
-  const spinner = container.querySelector("[data-slot=spinner]")!;
+  const spinner = container.querySelector(partSelector.spinner)!;
   expect([...spinner.classList]).toEqual(expect.arrayContaining(["size-3.5", "text-app-muted"]));
   expect(spinner.getAttribute("aria-hidden")).toBe("true");
   expect(container.innerHTML).not.toMatch(/animate-spin|tint-warning-fg/);

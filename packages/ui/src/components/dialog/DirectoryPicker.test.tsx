@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { setInteractionModality } from "react-aria";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { DaemonProvider, type Daemon } from "../../store";
 import { testDaemon } from "../../test/testDaemon";
 import { errorAlerts } from "../alerts/errorAlerts";
@@ -50,8 +51,8 @@ it("shows a listing failure in an Alert with its reason and Try again, and opens
   await act(async () => root.render(<DaemonProvider value={daemon}><DirectoryPicker title="Choose directory" onPick={() => {}} onClose={() => {}} /><ErrorAlerts daemon={daemon} /></DaemonProvider>));
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   expect(errorAlerts.getSnapshot()).toEqual([]);
-  const alert = document.querySelector('[data-slot="alert-root"]')!;
-  expect(alert.querySelector('[data-slot="alert-title"]')?.textContent).toBe("Could not list this directory");
+  const alert = document.querySelector(partSelector.alert)!;
+  expect(alert.querySelector(partSelector.alertTitle)?.textContent).toBe("Could not list this directory");
   expect(alert.textContent).toContain("Something unexpected went wrong.");
   expect(alert.textContent).not.toContain("Permission denied");
   // The first listing comes with the path field taking focus, so its announcement waits that out.
@@ -61,7 +62,7 @@ it("shows a listing failure in an Alert with its reason and Try again, and opens
   const retry = [...alert.querySelectorAll("button")].find((button) => button.textContent === "Try again")!;
   await act(async () => retry.click());
   expect(request).toHaveBeenCalledTimes(2);
-  expect(document.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(document.querySelector(partSelector.alert)).toBeNull();
 });
 
 it("reports a failed Try again in the error alert dialog and leaves the first-listing Alert as it was, focus on Try again", async () => {
@@ -80,7 +81,7 @@ it("reports a failed Try again in the error alert dialog and leaves the first-li
   await act(async () => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   expect(report).not.toHaveBeenCalled();
   const first = document.querySelector('[role="alert"]')!;
-  const retry = [...document.querySelectorAll('[data-slot="alert-root"] button')].find((button) => button.textContent === "Try again") as HTMLButtonElement;
+  const retry = [...document.querySelectorAll(`${partSelector.alert} button`)].find((button) => button.textContent === "Try again") as HTMLButtonElement;
   act(() => retry.focus());
   await act(async () => retry.click());
   expect(request).toHaveBeenCalledTimes(2);
@@ -109,7 +110,7 @@ it("reports a failed Go before any listing in the error alert dialog, and the fi
   expect(request).toHaveBeenCalledTimes(2);
   expect(report).toHaveBeenCalledOnce();
   expect(report.mock.calls[0]![0].title).toBe("Could not open the directory");
-  expect(document.querySelectorAll('[data-slot="alert-root"]')).toHaveLength(1);
+  expect(document.querySelectorAll(partSelector.alert)).toHaveLength(1);
 });
 
 it("keeps Try again where it is, pending and focused, while its listing is out", async () => {
@@ -128,11 +129,11 @@ it("keeps Try again where it is, pending and focused, while its listing is out",
   });
   await act(async () => root.render(<DaemonProvider value={daemon}><DirectoryPicker title="Choose directory" onPick={() => {}} onClose={() => {}} /></DaemonProvider>));
   await act(async () => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
-  const retry = [...document.querySelectorAll('[data-slot="alert-root"] button')].find((button) => button.textContent === "Try again") as HTMLButtonElement;
+  const retry = [...document.querySelectorAll(`${partSelector.alert} button`)].find((button) => button.textContent === "Try again") as HTMLButtonElement;
   act(() => retry.focus());
   await act(async () => retry.click());
   expect(request).toHaveBeenCalledTimes(2);
-  expect(document.querySelector('[data-slot="alert-root"]')).not.toBeNull();
+  expect(document.querySelector(partSelector.alert)).not.toBeNull();
   expect(retry.isConnected).toBe(true);
   expect(retry.getAttribute("aria-disabled")).toBe("true");
   expect(retry.hasAttribute("data-pending")).toBe(true);
@@ -167,7 +168,7 @@ async function failLaterNavigation(navigate: () => void | Promise<void>) {
   expect(report).toHaveBeenCalledOnce();
   expect(report.mock.calls[0]![0].title).toBe("Could not open the directory");
   // The failure is the error alert dialog's to show, not the picker's: no Alert, no mark, no loose text.
-  expect(document.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(document.querySelector(partSelector.alert)).toBeNull();
   expect(document.querySelector("[data-status-mark]")).toBeNull();
   expect(document.body.textContent).not.toContain("Could not list this directory");
   // The previous listing and its path stay.
@@ -206,7 +207,7 @@ it("shows an empty listing as the shared compact row in a disabled option, under
   const empty = options[1]!;
   expect(empty.getAttribute("aria-disabled")).toBe("true");
   // The shared compact empty row: a glyph and a message in a plain row, with no heading and no button.
-  expect(empty.querySelector('[data-slot="empty-state"] svg')).not.toBeNull();
+  expect(empty.querySelector(`${partSelector.emptyState} svg`)).not.toBeNull();
   expect(empty.querySelector("h2, h3, button")).toBeNull();
 });
 
@@ -216,7 +217,7 @@ it("shows an empty listing at the root as the only option, with no parent row", 
   expect(options).toHaveLength(1);
   expect(options[0]!.textContent).toBe("No subdirectories");
   expect(options[0]!.getAttribute("aria-disabled")).toBe("true");
-  expect(options[0]!.querySelector('[data-slot="empty-state"] svg')).not.toBeNull();
+  expect(options[0]!.querySelector(`${partSelector.emptyState} svg`)).not.toBeNull();
 });
 
 // A listing held up (a volume's file-access prompt left unanswered) can answer after one the user asked for later.

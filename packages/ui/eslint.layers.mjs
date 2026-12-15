@@ -110,7 +110,21 @@ const LAZY_PATHS = [{ name: "react", importNames: ["lazy"], message: LAZY_MESSAG
 const importBans = (patterns) => ["error", { paths: LAZY_PATHS, patterns }];
 const WRAPPED_MESSAGE = "Third-party UI components, hooks and utilities reach the application only through the wrapper layer: import them from primitives, adding a wrapper there if it lacks one.";
 
+// Match attribute selectors even when embedded in a compound selector or built in pieces with a template literal.
+const TEST_SLOT_SELECTOR = String.raw`/\x5b\s*data-slot(?![\w-])/i`;
+const TEST_PART_MESSAGE = "Find a wrapper's part through partSelector from primitives, and an app component's own part through the selector its module exports.";
+
 export default [
+  {
+    files: [...UI_TESTS.map((pattern) => `packages/ui/${pattern}`), `${UI_SRC}/test/**/*.{ts,tsx}`],
+    ignores: [`${UI_SRC}/primitives/**`],
+    rules: {
+      "no-restricted-syntax": ["error", {
+        selector: `Literal[value=${TEST_SLOT_SELECTOR}], TemplateElement[value.cooked=${TEST_SLOT_SELECTOR}]`,
+        message: TEST_PART_MESSAGE,
+      }],
+    },
+  },
   {
     files: ["packages/ui/**/*.{ts,tsx}"],
     // Every Alert has a title. ErrorAlert (exempted below, with AlertFrame) requires it in its types.

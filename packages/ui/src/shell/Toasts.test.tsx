@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { toast } from "@heroui/react";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { CodedError } from "../errors/codedError";
 import { daemonMessage } from "../errors/daemonMessage";
 import { noticeErrorPresentation, noticeKind } from "../errors/errorPresentation";
@@ -98,7 +99,7 @@ it("puts the toasts at the top through iPad portrait and at the bottom end above
       act(() => {
         toast("hello");
       });
-      expect(document.querySelector(".toast-region")?.className).toContain(expected);
+      expect(document.querySelector(partSelector.toastRegion)?.className).toContain(expected);
     } finally {
       // Clearing notifies the mounted region, so it is a React update; the exits it starts finish here
       // so that no toast is left queued or exiting for the next width.
@@ -131,7 +132,7 @@ it("renders a coded shell timeout with a separate title and command while plain 
     expect(alert?.querySelector("code")?.textContent).toBe("/bin/zsh -l -i -c 'env -0'");
     expect(alert?.textContent).toContain("10s");
     expect(alert?.textContent).not.toContain("plain fallback");
-    expect(document.querySelector('[data-slot="toast-title"]')).toBeNull();
+    expect(document.querySelector(partSelector.toastTitle)).toBeNull();
     act(() => deliver({ kind: "error", message: "a plain failure" }));
     expect(errorAlerts.getSnapshot()).toHaveLength(2);
     act(() => errorAlerts.acknowledge());
@@ -338,7 +339,7 @@ it("sets the path of a coded daemon error as code in its acknowledgement dialog"
     const alert = document.querySelector('[role="alertdialog"]');
     expect(alert?.querySelector("code")?.textContent).toBe("/Users/dev/missing");
     expect(alert?.textContent).toContain("/Users/dev/missing does not exist.");
-    expect(document.querySelector('[data-slot="toast-title"]')).toBeNull();
+    expect(document.querySelector(partSelector.toastTitle)).toBeNull();
   } finally {
     act(() => { toast.clear(); vi.runOnlyPendingTimers(); });
     act(() => root.unmount());
@@ -361,9 +362,9 @@ it("shows a coded notice under the session's location, the path as code in the d
     act(() => root.render(<DaemonProvider value={source}><Toasts focusTerminal={() => {}} /><ErrorAlerts daemon={source} /></DaemonProvider>));
     const error = new CodedError("plain fallback", "trust_not_carried_over", { agent: "Codex", path: "/Users/dev/code", reason: "why" });
     act(() => deliver({ kind: "notice", message: error.message, daemonError: error, session: "s1" }));
-    const description = document.querySelector('[data-slot="toast-description"]');
+    const description = document.querySelector(partSelector.toastDescription);
     expect(description?.querySelector("code")?.textContent).toBe("/Users/dev/code");
-    expect(document.querySelector('[data-slot="toast-title"]')?.querySelector("code")).toBeNull();
+    expect(document.querySelector(partSelector.toastTitle)?.querySelector("code")).toBeNull();
   } finally {
     act(() => { toast.clear(); vi.runOnlyPendingTimers(); });
     act(() => root.unmount());
@@ -391,7 +392,7 @@ it.each<{ code: string; params: Record<string, string>; title: string; sentence:
     const error = new CodedError("plain fallback", code, params);
     // As the store routes a session notice.
     act(() => deliver({ kind: noticeKind(code, params), message: error.message, daemonError: error, session: "s1" }));
-    expect(document.querySelector('[data-slot="toast-description"]')).toBeNull();
+    expect(document.querySelector(partSelector.toastDescription)).toBeNull();
     const alert = document.querySelector('[role="alertdialog"]')!;
     expect(alert.querySelector("h2")?.textContent).toBe(title);
     expect(alert.textContent).toContain("Hub");
@@ -421,9 +422,9 @@ it("shows a failed launch's shell timeout once: the title names the launch, the 
     const error = noticeErrorPresentation("launch_failed", params, "fallback");
     const message = daemonMessage("en", "launch_failed.title", params, "fallback", daemon.store.getState());
     act(() => deliver({ kind: "notice", message, daemonError: error, daemonTitle: new CodedError(message, "launch_failed.title", params) }));
-    expect(document.querySelector('[data-slot="toast-title"]')?.textContent).toBe("Could not start Draft the notes");
-    expect(document.querySelector('[data-slot="toast-title"] [data-inline-reference]')?.textContent).toBe("Draft the notes");
-    const description = document.querySelector('[data-slot="toast-description"]');
+    expect(document.querySelector(partSelector.toastTitle)?.textContent).toBe("Could not start Draft the notes");
+    expect(document.querySelector(`${partSelector.toastTitle} [data-inline-reference]`)?.textContent).toBe("Draft the notes");
+    const description = document.querySelector(partSelector.toastDescription);
     expect(description?.querySelector("h3")).toBeNull();
     expect(description?.querySelector("code")?.textContent).toBe("/bin/zsh -l -i -c 'env -0'");
     expect(document.body.textContent?.split("did not finish within").length).toBe(2);
@@ -564,8 +565,8 @@ it("titles the toast of an automatic account switch with the session's project a
     const error = new CodedError(message, "account_switched_automatically", params);
     act(() => deliver({ kind: "notice", message, daemonError: error, session: "s1" }));
     // The title says where the session is (its project); the sentence names the session itself.
-    expect(document.querySelector('[data-slot="toast-title"]')?.textContent).toBe("Hub");
-    expect(document.querySelector('[data-slot="toast-description"]')?.textContent).toContain("switched Fix login to");
+    expect(document.querySelector(partSelector.toastTitle)?.textContent).toBe("Hub");
+    expect(document.querySelector(partSelector.toastDescription)?.textContent).toContain("switched Fix login to");
   } finally {
     act(() => { toast.clear(); vi.runOnlyPendingTimers(); });
     act(() => root.unmount());
@@ -585,15 +586,15 @@ it("preserves a failed launch's name and nested path, and renders rich notices f
     const params = { title: "Draft", reason_code: "path_not_found", path: "/missing" };
     const message = daemonMessage("en", "launch_failed", params, "fallback", daemon.store.getState());
     act(() => deliver({ kind: "notice", message, daemonError: noticeErrorPresentation("launch_failed", params, message), daemonTitle: new CodedError(message, "launch_failed.title", params) }));
-    const title = document.querySelector('[data-slot="toast-title"]');
-    const description = document.querySelector('[data-slot="toast-description"]');
+    const title = document.querySelector(partSelector.toastTitle);
+    const description = document.querySelector(partSelector.toastDescription);
     expect(title?.querySelector("[data-inline-reference]")?.textContent).toBe("Draft");
     expect(title?.querySelector("code")).toBeNull();
     expect(description?.querySelector("code")?.textContent).toBe("/missing");
     expect(description?.textContent).toBe("/missing does not exist.");
     expect(message).toContain("does not exist.");
     act(() => deliver({ kind: "notice", message: "Saved export.json", content: <span>Saved <em>export.json</em></span> }));
-    expect(document.querySelector('[data-slot="toast-title"] em')?.textContent).toBe("export.json");
+    expect(document.querySelector(`${partSelector.toastTitle} em`)?.textContent).toBe("export.json");
   } finally {
     act(() => { toast.clear(); vi.runOnlyPendingTimers(); });
     act(() => root.unmount());
@@ -612,18 +613,18 @@ it("words a notice's failure from the catalog once it has every param its senten
     act(() => root.render(<DaemonProvider value={source}><Toasts focusTerminal={() => {}} /><ErrorAlerts daemon={source} /></DaemonProvider>));
     const worded = (code: string, params: Record<string, string>) => daemonMessage("en", code, params, "", source.store.getState());
     act(() => deliver({ kind: "notice", message: "the daemon's English text", daemonError: new CodedError("the daemon's English text", "push_in_progress", {}) }));
-    expect(document.querySelector('[data-slot="toast-title"]')?.textContent).toBe(worded("push_in_progress", {}));
+    expect(document.querySelector(partSelector.toastTitle)?.textContent).toBe(worded("push_in_progress", {}));
     act(() => toast.clear());
     // A failure the application has no words for keeps its own text as the toast, never the catalog's raw `{detail}`.
     act(() => deliver({ kind: "notice", message: "database is locked", daemonError: new CodedError("database is locked", "internal_error", { detail: "database is locked" }) }));
-    expect(document.querySelector('[data-slot="toast-title"]')?.textContent).toBe("database is locked");
+    expect(document.querySelector(partSelector.toastTitle)?.textContent).toBe("database is locked");
     act(() => toast.clear());
     act(() => deliver({ kind: "notice", message: "Memory is full (daemon)", daemonError: new CodedError("Memory is full (daemon)", "memory_full", {}) }));
-    expect(document.querySelector('[data-slot="toast-title"]')?.textContent).toBe("Memory is full (daemon)");
+    expect(document.querySelector(partSelector.toastTitle)?.textContent).toBe("Memory is full (daemon)");
     act(() => toast.clear());
     act(() => deliver({ kind: "notice", message: "Memory is full (daemon)", daemonError: new CodedError("Memory is full (daemon)", "memory_full", { limit: "50" }) }));
-    expect(document.querySelector('[data-slot="toast-title"]')?.textContent).toBe(worded("memory_full", { limit: "50" }));
-    expect(document.querySelector('[data-slot="toast-title"]')?.textContent).not.toBe("Memory is full (daemon)");
+    expect(document.querySelector(partSelector.toastTitle)?.textContent).toBe(worded("memory_full", { limit: "50" }));
+    expect(document.querySelector(partSelector.toastTitle)?.textContent).not.toBe("Memory is full (daemon)");
   } finally {
     act(() => { toast.clear(); vi.runOnlyPendingTimers(); });
     act(() => root.unmount());
@@ -711,5 +712,5 @@ it("ignores the withdrawal of a notice nothing shows, and of one already acknowl
   act(() => errorAlerts.acknowledge());
   withdraw("s1");
   expect(errorAlerts.getSnapshot()).toHaveLength(0);
-  expect(document.querySelector('[data-slot="toast-title"]')).toBeNull();
+  expect(document.querySelector(partSelector.toastTitle)).toBeNull();
 });

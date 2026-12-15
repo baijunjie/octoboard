@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { errorAlerts } from "./errorAlerts";
 import { CodedError } from "../../errors/codedError";
 import { detailsButton, openDetails } from "./detailsTestSupport";
@@ -33,14 +34,13 @@ it.each(["warning", "danger"] as const)("uses stock %s parts and only adds the s
     <ErrorAlert status={status} title="Unavailable">Quota used up.</ErrorAlert>
   </>);
   const [stock, outer] = Array.from(container.children);
-  const wrapped = outer.querySelector('[data-slot="alert-root"]')!;
-  for (const slot of ["indicator", "content", "title", "description"]) {
-    const selector = `[data-slot="alert-${slot}"]`;
+  const wrapped = outer.querySelector(partSelector.alert)!;
+  for (const selector of [partSelector.alertIndicator, partSelector.alertContent, partSelector.alertTitle, partSelector.alertDescription]) {
     expect(wrapped.querySelector(selector)?.tagName).toBe(stock.querySelector(selector)?.tagName);
-    if (slot === "content") continue;
+    if (selector === partSelector.alertContent) continue;
     expect(wrapped.querySelector(selector)?.className).toBe(stock.querySelector(selector)?.className);
   }
-  const content = (root: Element) => root.querySelector('[data-slot="alert-content"]')!;
+  const content = (root: Element) => root.querySelector(partSelector.alertContent)!;
   expect([...content(wrapped).classList].filter((name) => !content(stock).classList.contains(name))).toEqual(["min-w-40", "basis-0"]);
   expect([...wrapped.classList].filter((name) => !stock.classList.contains(name))).toEqual([`alert-fill-${status}`, "flex-wrap"]);
   expect(wrapped.querySelector("h1,h2,h3")).toBeNull();
@@ -54,10 +54,10 @@ it("announces the title and the description together, on a wrapper of its own an
     </ErrorAlert>,
   );
   const announcement = container.querySelector('[role="alert"]')!;
-  expect(announcement.getAttribute("data-slot")).toBeNull();
-  expect(announcement.parentElement?.getAttribute("data-slot")).toBe("alert-content");
-  expect(announcement.querySelector('[data-slot="alert-title"]')?.textContent).toBe("Work unavailable");
-  expect(announcement.querySelector('[data-slot="alert-description"]')?.textContent).toBe("Quota used up.");
+  expect([partSelector.alert, partSelector.alertIndicator, partSelector.alertContent, partSelector.alertTitle, partSelector.alertDescription].some((part) => announcement.matches(part))).toBe(false);
+  expect(announcement.parentElement?.matches(partSelector.alertContent)).toBe(true);
+  expect(announcement.querySelector(partSelector.alertTitle)?.textContent).toBe("Work unavailable");
+  expect(announcement.querySelector(partSelector.alertDescription)?.textContent).toBe("Quota used up.");
   // Never the details or the actions.
   expect(announcement.textContent).toBe("Work unavailableQuota used up.");
   expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
@@ -103,7 +103,7 @@ it("inside an alert dialog, hides the announcing part from assistive technology 
       Connection closed.
     </ErrorAlert>
   );
-  const message = (container: HTMLElement) => container.querySelector('[data-slot="alert-title"]')!.parentElement!;
+  const message = (container: HTMLElement) => container.querySelector(partSelector.alertTitle)!.parentElement!;
   const { container, render } = mount(alert(0));
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     // Shown, but out of the alert dialog's reach, which would read it as it is put in place.
@@ -162,16 +162,16 @@ it("keeps the original mount delay across attempts by default and announces late
 it("keeps the structured diagnostics of a failure behind the Alert's Details, and opens no error alert dialog for it", () => {
   const error = new CodedError("Environment unavailable", "shell_environment_timeout", { shell: "/bin/zsh", command: "env -0", timeout: "10s" });
   const { container } = mount(<FailureAlert title="Could not read the file" announce={false} message={error} />);
-  const alert = container.querySelector('[data-slot="alert-root"]');
-  expect(alert?.querySelector('[data-slot="alert-title"]')?.textContent).toBe("Could not read the file");
-  expect(alert?.querySelector('[data-slot="alert-description"]')?.querySelector("p,div,pre,ul")).toBeNull();
-  expect(alert?.querySelector('[data-slot="alert-description"]')?.textContent).toBeTruthy();
+  const alert = container.querySelector(partSelector.alert);
+  expect(alert?.querySelector(partSelector.alertTitle)?.textContent).toBe("Could not read the file");
+  expect(alert?.querySelector(partSelector.alertDescription)?.querySelector("p,div,pre,ul")).toBeNull();
+  expect(alert?.querySelector(partSelector.alertDescription)?.textContent).toBeTruthy();
   // The sentence of what happened is all that is in the Alert until Details is opened.
   expect(alert?.querySelector("code")).toBeNull();
   const dialog = openDetails(alert!);
   expect(dialog.querySelector("code")?.textContent).toBe("/bin/zsh -l -i -c 'env -0'");
   expect(dialog.textContent).toContain("10s");
-  expect(container.querySelector('[data-slot="alert-description"] [role="dialog"]')).toBeNull();
+  expect(container.querySelector(`${partSelector.alertDescription} [role="dialog"]`)).toBeNull();
   expect(errorAlerts.getSnapshot()).toEqual([]);
 });
 
@@ -181,12 +181,12 @@ it("ends with the recovery action and a Details button that opens the rest, outs
       Disk full.
     </ErrorAlert>,
   );
-  const root = container.querySelector('[data-slot="alert-root"]')!;
-  const content = root.querySelector('[data-slot="alert-content"]')!;
-  expect(content.querySelector('[data-slot="alert-description"]')?.textContent).toBe("Disk full.");
+  const root = container.querySelector(partSelector.alert)!;
+  const content = root.querySelector(partSelector.alertContent)!;
+  expect(content.querySelector(partSelector.alertDescription)?.textContent).toBe("Disk full.");
   expect(content.querySelector("button")).toBeNull();
   // The buttons are where HeroUI's own Alert puts its action: after the content, in the Alert's row.
-  expect([...root.children].map((child) => child.getAttribute("data-slot") ?? child.tagName)).toEqual(["alert-indicator", "alert-content", "DIV"]);
+  expect([...root.children].map((child) => (child.matches(partSelector.alertIndicator) ? "indicator" : child.matches(partSelector.alertContent) ? "content" : child.tagName))).toEqual(["indicator", "content", "DIV"]);
   expect([...root.lastElementChild!.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Details", "Try again"]);
   expect(root.textContent).not.toContain("Free some disk space.");
   expect(container.querySelector('[role="alert"]')?.textContent).toBe("Could not loadDisk full.");
@@ -222,7 +222,7 @@ it("has no Details button when there is nothing more to say", () => {
 
 it("names the wrapper by id for a field it describes", () => {
   const { container } = mount(<ErrorAlert id="models-alert" title="No models">No list.</ErrorAlert>);
-  expect(container.querySelector("#models-alert")?.querySelector('[data-slot="alert-root"]')).not.toBeNull();
+  expect(container.querySelector("#models-alert")?.querySelector(partSelector.alert)).not.toBeNull();
 });
 
 it("draws a danger Alert's recovery action solid and its Details soft, in the danger variants", () => {
@@ -249,14 +249,14 @@ it("draws a warning Alert's buttons from the warning tokens, solid for the actio
 it("shows the remedy under the description, outside the announcement, and gives an error with no raw text no Details", () => {
   const { container } = mount(<ErrorAlert title="Could not save" announce remedy="Free some disk space.">Nothing was written.</ErrorAlert>);
   expect(container.querySelector("[role=alert]")?.textContent).toBe("Could not saveNothing was written.");
-  expect([...container.querySelectorAll('[data-slot="alert-description"]')].map((node) => node.textContent)).toEqual(["Nothing was written.", "Free some disk space."]);
+  expect([...container.querySelectorAll(partSelector.alertDescription)].map((node) => node.textContent)).toEqual(["Nothing was written.", "Free some disk space."]);
   expect(detailsButton(container)).toBeUndefined();
 });
 
 it("puts the raw message of an error with no catalog message behind Details and says the generic sentence", () => {
   const { container } = mount(<FailureAlert announce={false} title="Could not read" message={new CodedError("database is locked", "internal_error", {})} />);
-  const alert = container.querySelector('[data-slot="alert-root"]')!;
-  expect(alert.querySelector('[data-slot="alert-description"]')?.textContent).toBe("Something unexpected went wrong.");
+  const alert = container.querySelector(partSelector.alert)!;
+  expect(alert.querySelector(partSelector.alertDescription)?.textContent).toBe("Something unexpected went wrong.");
   expect(alert.textContent).not.toContain("database is locked");
   expect(openDetails(container).textContent).toBe("database is locked");
 });

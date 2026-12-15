@@ -3,6 +3,7 @@ import { act, StrictMode } from "react";
 import { setInteractionModality } from "react-aria";
 import { describe, expect, it, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import type { RequestHandler } from "../requests";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { enter, leave, mountForTooltip, openTooltip } from "../components/hint/tooltipTestSupport";
@@ -251,7 +252,7 @@ it("moves the agents' records to the Trash only when the checkbox of deleting ar
 });
 
 /** The confirm button. */
-const confirmButton = () => document.body.querySelector("[data-slot=alert-dialog-footer] button:last-child");
+const confirmButton = () => document.body.querySelector(`${partSelector.dialogFooter} button:last-child`);
 /** The confirm button's text. */
 const confirmText = () => confirmButton()?.textContent;
 
@@ -921,7 +922,7 @@ it("says in a project's removal that its project processes could not be listed, 
   });
   await act(async () => {});
   const group = projectProcessesGroup()!;
-  expect(group.querySelector("[role=alert], [data-slot=alert-title]")).not.toBeNull();
+  expect(group.querySelector(`[role=alert], ${partSelector.alertTitle}`)).not.toBeNull();
   expect(group.textContent).toContain("Could not list the project processes");
   expect(group.textContent).not.toContain("will be stopped");
   expect(group.querySelector(".font-mono")).toBeNull();
@@ -1251,7 +1252,7 @@ it("marks that more may go along with a project beside the Trash option, outside
   // The checkbox is named by its label alone; the mark is no content of that label.
   expect(mark.closest("label")).toBeNull();
   expect(checkbox().labels?.[0]?.textContent).toBe("Also move the project folder to the Trash");
-  expect(document.querySelector("[role=alertdialog] [data-slot=alert-root]")).toBeNull();
+  expect(document.querySelector(`[role=alertdialog] ${partSelector.alert}`)).toBeNull();
   expect(dialogParagraph("deleted permanently")).toBeUndefined();
   // The mark's press leaves the option ticked.
   await act(async () => mark.click());
@@ -1269,7 +1270,7 @@ it("adds what a ticked option does as body text after the list, which holds no c
   });
   await act(async () => {});
   const dialog = document.querySelector("[role=alertdialog]")!;
-  expect(dialog.querySelector("[data-slot=alert-root]")).toBeNull();
+  expect(dialog.querySelector(partSelector.alert)).toBeNull();
   // The sentence that introduces the list, then the list itself, as plain body text.
   const list = sessionList("Child");
   expect(list.parentElement!.querySelector("input[type=checkbox]")).toBeNull();
@@ -1296,7 +1297,7 @@ it("shows consequence text only once an option is ticked where the confirmation 
   expect(dialogParagraph("Also permanently deletes")).toBeUndefined();
   checkAll();
   expect(dialogParagraph("Also permanently deletes")).toBeDefined();
-  expect(document.querySelector("[role=alertdialog] [data-slot=alert-root]")).toBeNull();
+  expect(document.querySelector(`[role=alertdialog] ${partSelector.alert}`)).toBeNull();
   expect(document.querySelector("[role=alertdialog]")!.textContent).not.toContain("Additional consequences");
   checkAll();
   expect(dialogParagraph("Also permanently deletes")).toBeUndefined();
@@ -1307,12 +1308,12 @@ it.each(CONFIRMATIONS)("is a warning modal when %s: the warning icon in the head
   act(() => setInteractionModality("pointer"));
   mount(dialog, [owner, listed]);
   const modal = document.querySelector("[role=alertdialog]")!;
-  expect(modal.querySelector("[data-slot=alert-dialog-header] [data-slot=alert-dialog-icon]")).not.toBeNull();
-  expect(modal.querySelector("[data-slot=alert-root]")).toBeNull();
-  expect(sessionList(listed.title ?? "")?.closest("[data-slot=alert-dialog-body]")).not.toBeNull();
+  expect(modal.querySelector(`${partSelector.alertDialogHeader} ${partSelector.dialogIcon}`)).not.toBeNull();
+  expect(modal.querySelector(partSelector.alert)).toBeNull();
+  expect(sessionList(listed.title ?? "")?.closest(partSelector.dialogBody)).not.toBeNull();
   // Destructive confirmations keep focus on the dialog, and the secondary comes before the primary.
   if (modal.querySelector("button[type=submit]")?.className.includes("danger")) expect(document.activeElement?.matches("[role=alertdialog]")).toBe(true);
-  const buttons = [...modal.querySelectorAll("[data-slot=alert-dialog-footer] button")];
+  const buttons = [...modal.querySelectorAll(`${partSelector.dialogFooter} button`)];
   expect(buttons.map((button) => button.textContent)).toEqual(["Cancel", confirmText()]);
   expect(buttons[1]).toBe(confirmButton());
 });
@@ -1440,7 +1441,7 @@ it("validates a project rename before requesting it, retaining excess Unicode te
 
 const unbindOwner = sessionOf("s-unbind-owner", console_.id, undefined, "Hub", "idle", { kind: "console" });
 const unbindable = sessionOf("s-unbindable", console_.id, project.id, "Worker", "idle", { bound_to: unbindOwner.id });
-const cancelButton = () => document.body.querySelector("[data-slot=alert-dialog-footer] button:first-child");
+const cancelButton = () => document.body.querySelector(`${partSelector.dialogFooter} button:first-child`);
 
 it("names the session and its owner in the unbind confirmation and releases only on confirm", async () => {
   const onClose = vi.fn();
@@ -1460,10 +1461,10 @@ it("names the session and its owner in the unbind confirmation and releases only
 it("is a warning confirmation when unbinding: the warning icon leads, the action is primary, the consequence is shown and each name appears once", () => {
   mount({ kind: "unbind-session", session: unbindable }, [unbindOwner, unbindable]);
   const modal = document.querySelector("[role=alertdialog]")!;
-  const header = modal.querySelector("[data-slot=alert-dialog-header]")!;
-  expect(header.firstElementChild?.matches("[data-slot=alert-dialog-icon]")).toBe(true);
+  const header = modal.querySelector(partSelector.alertDialogHeader)!;
+  expect(header.firstElementChild?.matches(partSelector.dialogIcon)).toBe(true);
   expect(confirmButton()!.className).not.toContain("danger");
-  const body = modal.querySelector("[data-slot=alert-dialog-body]")!.textContent!.replace(/[\u2066-\u2069]/g, "");
+  const body = modal.querySelector(partSelector.dialogBody)!.textContent!.replace(/[\u2066-\u2069]/g, "");
   expect(body).toContain("The owner will no longer be able to instruct it");
   expect(body.split("Worker")).toHaveLength(2);
   expect(body.split("Hub")).toHaveLength(2);

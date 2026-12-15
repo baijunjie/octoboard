@@ -8,6 +8,7 @@ import type { PlatformAdapter, TrayFlyoutModel } from "../platform";
 import { MAC_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
 import { TrayFlyout } from "./TrayFlyout";
+import { TIME_LEFT_TICK_SELECTOR } from "../quota/TimeLeftTick";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -282,7 +283,7 @@ it("marks how much of a window's time is left across its bar, at the share of th
   const container = await mount();
   await press(rowNamed(container, "Claude"));
   const ticks = Array.from(container.querySelectorAll<HTMLElement>(".tray-flyout-bar")).map((meter) => {
-    const marks = meter.querySelectorAll<HTMLElement>('[data-slot="time-left-tick"]');
+    const marks = meter.querySelectorAll<HTMLElement>(TIME_LEFT_TICK_SELECTOR);
     expect(marks.length).toBeLessThanOrEqual(1);
     // The position is the share of the track less the tick's half width, in a `clamp()` that jsdom writes without its inner `calc()`s.
     return marks[0] ? /(\d+)% - 1px/.exec(marks[0].getAttribute("style") ?? "")?.[1] ?? "unparsed" : null;

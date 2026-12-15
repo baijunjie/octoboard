@@ -2,6 +2,7 @@
 import { act, useState } from "react";
 import { expect, it } from "vitest";
 
+import { partSelector } from "../primitives";
 import { projectOf } from "../fixtures/builders";
 import type { Project } from "../protocol";
 import { NO_FILTER, type ProjectFilter } from "../sidebar/ProjectFilter";
@@ -102,7 +103,7 @@ it("shows the projects at once, a checkbox for each in the order given and all c
   expect(card()).not.toBeNull();
   expect(fraction()).toBe("3/3");
   expect(card()!.contains(list())).toBe(true);
-  expect(document.body.querySelector("[data-slot=disclosure]")).toBeNull();
+  expect(document.body.querySelector(partSelector.disclosure)).toBeNull();
 });
 
 it("lays its header out as Select all, the count, the filter in force and the filter button, over the list", () => {

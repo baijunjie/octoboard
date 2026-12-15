@@ -5,6 +5,7 @@ import { getInteractionModality } from "react-aria/private/interactions/useFocus
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import {
   archivedCoordinator,
   boundArchived,
@@ -129,7 +130,7 @@ it("leads a row's context badge with the ring of the share used where the agent 
   const sized: Session = { ...boundArchived[0], context: { tokens: 130000, window: 200000, used_percent: 65 } };
   const { container } = renderArchiveView(undefined, undefined, [sized]);
   const row = container.querySelector<HTMLElement>("ul > li:has(button)")!;
-  expect(row.querySelector("[data-variant] > .progress-circle")).not.toBeNull();
+  expect(row.querySelector(`[data-variant] > ${partSelector.progressCircle}`)).not.toBeNull();
   expect(row.textContent).toContain("130K");
 });
 
@@ -461,7 +462,7 @@ it("asks to probe the apps for the rows it lists as it opens, and again for only
   expect(onRefreshNativeApps).toHaveBeenCalledExactlyOnceWith([listed[0].id]);
   // Named where it stands for a reader who reaches the end of the list, and not a live region.
   const waiting = container.querySelector('[role="img"][aria-label="Loading more…"]');
-  expect(waiting?.querySelector('[data-slot=spinner][aria-hidden="true"]')).not.toBeNull();
+  expect(waiting?.querySelector(`${partSelector.spinner}[aria-hidden="true"]`)).not.toBeNull();
   expect(container.querySelector('[role="status"][aria-label="Loading more…"]')).toBeNull();
   expect(waiting?.closest("[role=status], [aria-live]")).toBeNull();
 

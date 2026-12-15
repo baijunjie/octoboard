@@ -3,6 +3,7 @@ import React, { act, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { ChromeButton } from "../shell/ChromeButton";
 import { Rail } from "../shell/Rail";
 import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
@@ -293,7 +294,7 @@ it("names a row whose process cannot be reached Reconnecting, ranked by the stat
     `${isolate("Watch the build")} session, ${isolate(`${isolate("Claude Code")} (${isolate("Default")})`)}, Reconnecting, Default model`,
     `${isolate("Tidy the changelog")} session, ${isolate(`${isolate("Claude Code")} (${isolate("Default")})`)}, Interrupted, Default model`,
   ]);
-  const spinner = rows[0].querySelector("[data-slot=spinner]")!;
+  const spinner = rows[0].querySelector(partSelector.spinner)!;
   expect(spinner.classList.contains("text-app-muted")).toBe(true);
   expect(spinner.closest("[aria-hidden=true]")).not.toBeNull();
   expect(rows[0].innerHTML).not.toMatch(/animate-spin|tint-warning-fg/);
@@ -736,7 +737,7 @@ it("says no agent is installed in the console's sessions with a neutral glyph, n
   const { container, daemon } = mountSidebar({});
   const none = new Map<Agent, AgentAvailability>(TEST_AGENTS.map((agent) => [agent as Agent, { agent, availability: "unavailable", default_account_dir: null } as AgentAvailability]));
   act(() => daemon.store.setState({ agentAvailability: none }));
-  const row = [...container.querySelectorAll('[data-slot="empty-state"]')].find((node) => node.textContent?.includes("No agent found on"))!;
+  const row = [...container.querySelectorAll(partSelector.emptyState)].find((node) => node.textContent?.includes("No agent found on"))!;
   expect(row).toBeDefined();
   expect(row.querySelector("svg")?.classList.contains("lucide-bot-off")).toBe(true);
   expect(row.querySelector("svg.lucide-triangle-alert")).toBeNull();
@@ -748,7 +749,7 @@ it.each(["list", "focus"] as const)("%s project emptiness explains unavailable a
   const { container, daemon, render, handlers } = mountSidebar({ sessions: [hub1] });
   if (view === "list") toggleProject(container, web.id);
   else render({ sessions: [hub1], focus: { project: web } });
-  const rows = () => [...container.querySelectorAll<HTMLElement>('[data-slot="empty-state"]')];
+  const rows = () => [...container.querySelectorAll<HTMLElement>(partSelector.emptyState)];
   const assertBlocked = (message: string, icon: string) => {
     const blocked = rows().filter((row) => row.textContent?.includes(message));
     expect(blocked).toHaveLength(view === "list" ? 2 : 1);
@@ -882,7 +883,7 @@ it.each([
   const { container, daemon } = mountSidebar({});
   act(() => daemon.store.setState((state) => ({ settings: { ...state.settings, memory_enabled: on } })));
   act(() => container.querySelector<HTMLElement>(trigger)!.click());
-  const labels = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((el) => el.querySelector(".label")?.textContent ?? el.textContent);
+  const labels = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((el) => el.querySelector(partSelector.itemLabel)?.textContent ?? el.textContent);
   expect(labels).toContain(sibling);
   expect(labels.includes("Memory")).toBe(on);
 });

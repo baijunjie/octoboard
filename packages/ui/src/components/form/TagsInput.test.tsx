@@ -3,6 +3,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { TagsInput } from "./TagsInput";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -94,7 +95,7 @@ it("matches suggestions case-insensitively and submits their raw spelling withou
 
 it("shows the suggestions tooltip on its own button's keyboard focus and leaves input focus undescribed", async () => {
   const { container, input } = mountTags(["Picked"], ["Picked", "مراجعة/中文"]);
-  const trigger = container.querySelector<HTMLButtonElement>('[data-slot="combo-box-trigger"]')!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.comboBoxTrigger)!;
   act(() => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
     trigger.focus();
@@ -112,8 +113,8 @@ it.each(["mouse", "virtual"] as const)(
   "brings a partly hidden field into view on a %s press of the suggestions trigger and keeps the list open",
   (pointer) => {
     const { container, input } = mountTags(["review"], ["review", "frontend", "backend"]);
-    const box = container.querySelector<HTMLElement>('[data-slot="combo-box-input-group"]')!;
-    const trigger = container.querySelector<HTMLButtonElement>('[data-slot="combo-box-trigger"]')!;
+    const box = container.querySelector<HTMLElement>(partSelector.comboBoxInputGroup)!;
+    const trigger = container.querySelector<HTMLButtonElement>(partSelector.comboBoxTrigger)!;
     // jsdom lays nothing out and never scrolls, so the field stands partly hidden until it is scrolled into view, and a
     // focus a browser would scroll for is recorded. Either scroll lands once the list is open, as a browser's does.
     let boxScrolled = false;

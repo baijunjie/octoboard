@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { consoleOf } from "../fixtures/builders";
 import { isolate } from "../i18n/isolate";
 import type { Event, ClientRequestBody } from "../protocol";
@@ -67,8 +68,8 @@ it("locks the pickers and says so while the list is out, with the stored value i
       const trigger = groupPicker(group, setting) as HTMLButtonElement;
       expect(trigger.disabled).toBe(true);
       expect(trigger.getAttribute("aria-busy")).toBe("true");
-      expect(trigger.querySelector("[data-slot=spinner]")).not.toBeNull();
-      expect(trigger.closest("[data-slot=select]")!.querySelector("[data-slot=description]")).toBeNull();
+      expect(trigger.querySelector(partSelector.spinner)).not.toBeNull();
+      expect(trigger.closest(partSelector.select)!.querySelector(partSelector.fieldDescription)).toBeNull();
     }
   }
   expect(groupPicker("Project sessions", "Model").textContent).toBe("Loading…");
@@ -97,12 +98,12 @@ it.each([
   await openAdvanced();
   // No Alert under the table: the failure is a warning mark after the Model setting's name, in the row header and,
   // stacked, above each picker (the layout shows one set), outside the pickers and their names.
-  expect(document.body.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
   const marks = Array.from(document.body.querySelectorAll<HTMLElement>("button[data-status-mark][aria-label='Could not load the models']"));
   expect(marks).toHaveLength(3);
   for (const mark of marks) {
     expect(mark.querySelector("svg")!.getAttribute("class")).toContain("text-warning-soft-foreground");
-    expect(mark.closest("[data-slot=select]")).toBeNull();
+    expect(mark.closest(partSelector.select)).toBeNull();
   }
   for (const group of ["Console sessions", "Project sessions"]) {
     expect(accessibleName(groupPicker(group, "Model"))).not.toContain("Could not load");

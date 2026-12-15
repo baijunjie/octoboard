@@ -2,6 +2,7 @@
 import { act } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import type { AccountSharing } from "../../protocol";
 import { CodedError } from "../../errors/codedError";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
@@ -444,7 +445,7 @@ describe("a change that did not finish", () => {
     accountSharing.set("codex-work", { account: "codex-work", failure: failure() });
     const { container } = await mountSettings("Codex");
     const [sharing] = sharingSwitches(container);
-    expect(container.querySelector('[data-slot="alert-root"]')).toBeNull();
+    expect(container.querySelector(partSelector.alert)).toBeNull();
     expect(mark(container)).not.toBeNull();
     expect(sharing!.compareDocumentPosition(mark(container)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Nothing of it is written beside the mark.
@@ -586,7 +587,7 @@ describe("a change that did not finish", () => {
   it("shows the same warning without a reason after a restart, with the guidance under the title", async () => {
     unfinished();
     const { container } = await mountSettings("Codex");
-    expect(container.querySelector('[data-slot="alert-root"]')).toBeNull();
+    expect(container.querySelector(partSelector.alert)).toBeNull();
     expect(paragraphs(openMark(container))).toEqual(["The last attempt to turn sharing on did not finish.", "Turn the switch on again to try once more."]);
     expect(buttonNamed(container, "Try again")).toBeUndefined();
     const [sharing] = sharingSwitches(container);

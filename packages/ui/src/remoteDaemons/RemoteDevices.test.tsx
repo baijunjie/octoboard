@@ -3,6 +3,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { UnsavedChangesProvider, useUnsavedChangesGuard } from "../components/dialog/UnsavedChanges";
 import { closeOpenTooltip, enter, openTooltip } from "../components/hint/tooltipTestSupport";
@@ -1347,7 +1348,7 @@ it.each([
     expect(icon.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(icon.classList.contains("text-success-soft-foreground")).toBe(true);
     expect(icon.classList.contains("size-4")).toBe(true);
-    expect(trigger.querySelector("[data-slot=spinner]")).toBeNull();
+    expect(trigger.querySelector(partSelector.spinner)).toBeNull();
   }
 
   fakeTimers({ beforeDrain: closeOpenTooltip });
@@ -1361,7 +1362,7 @@ it("draws a reconnecting device's row with the grey spinner, nothing amber", asy
   status.mockResolvedValue([{ id: "staging", state: "reconnecting", via: "window" }]);
   const container = await mount();
   const trigger = rowNamed(container, "Staging").querySelector("[role=presentation]")!;
-  const spinner = trigger.querySelector("[data-slot=spinner]")!;
+  const spinner = trigger.querySelector(partSelector.spinner)!;
   expect(spinner.closest('[aria-hidden="true"]')).not.toBeNull();
   expect(spinner.classList.contains("text-app-muted")).toBe(true);
   expect(trigger.innerHTML).not.toContain("text-warning-soft-foreground");
@@ -1384,7 +1385,7 @@ it("names where the shown device connects to and how it is connected in its head
   const header = container.querySelector("header")!;
   expect(header.querySelector("h1")!.textContent).toBe("Staging");
   expect(header.textContent).toContain("Connected");
-  expect(header.querySelector("[data-slot=spinner]")).toBeNull();
+  expect(header.querySelector(partSelector.spinner)).toBeNull();
   expect(header.textContent).toContain("deploy@staging.example.com:22");
   // A device that is not held has no state to name.
   list.mockResolvedValue([KEYED]);
@@ -1398,7 +1399,7 @@ it("keeps the reconnecting label in a warning badge beside a spinner that takes 
   const container = await mount();
   const badge = container.querySelector('header [data-color="warning"][data-variant="soft"]')!;
   expect(badge.textContent).toBe("Reconnecting");
-  const spinner = badge.querySelector("[data-slot=spinner]")!;
+  const spinner = badge.querySelector(partSelector.spinner)!;
   expect(spinner.getAttribute("aria-hidden")).toBe("true");
   expect(spinner.classList.contains("size-3.5")).toBe(true);
   expect(spinner.classList.contains("text-app-muted")).toBe(false);

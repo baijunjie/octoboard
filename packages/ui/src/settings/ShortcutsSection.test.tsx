@@ -17,6 +17,7 @@ import { ShortcutsSection } from "./ShortcutsSection";
 import { BROWSER_HOST, WINDOWS_HOST } from "../test/hosts";
 import { fakeTimers } from "../test/clock";
 import { withoutIsolates } from "../test/dom";
+import { partSelector } from "../primitives";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -72,7 +73,7 @@ it("edits through the displayed shortcut itself, which gives way to a prompt tha
   act(() => change.click());
   const prompt = [...container.querySelectorAll("span[id]")].find((node) => node.textContent === "Press the new keys…")!;
   expect(prompt).toBeDefined();
-  expect(prompt.closest("kbd, .kbd")).toBeNull();
+  expect(prompt.closest(`kbd, ${partSelector.kbd}`)).toBeNull();
   expect(prompt.closest("button")).toBeNull();
   expect(button(container, "Change the shortcut for Enter focus mode")).toBeNull();
   const cancel = button(container, "Cancel changing the shortcut for Enter focus mode")!;
@@ -98,12 +99,12 @@ it.each(Object.keys(CATALOGS) as Language[])("keeps the recording instruction ou
   const prompt = document.getElementById(cancel.getAttribute("aria-describedby")!.split(/\s+/)[0]!)!;
   expect(prompt).not.toBeNull();
   expect(prompt.textContent).toBe(t("settings.shortcuts.recording"));
-  expect(prompt.closest("kbd, .kbd, button")).toBeNull();
+  expect(prompt.closest(`kbd, ${partSelector.kbd}, button`)).toBeNull();
   press({ code: "Comma", primary: true });
   expect(withoutIsolates(describedBy(cancel))).toContain(withoutIsolates(t("settings.shortcuts.problem.conflict", { command: t("settings.shortcuts.command.openSettings") })));
   expect(prompt.isConnected).toBe(true);
   expect(describedBy(cancel)).toContain(t("settings.shortcuts.recording"));
-  expect(prompt.closest("kbd, .kbd")).toBeNull();
+  expect(prompt.closest(`kbd, ${partSelector.kbd}`)).toBeNull();
 });
 
 it("cancels recording with the separate Cancel button and returns focus to the shortcut", () => {

@@ -17,6 +17,7 @@ import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { UninstallCleanup } from "./UninstallCleanup";
 import { SettingsFocusContext } from "./useSectionRefocus";
+import { partSelector } from "../primitives";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -94,9 +95,9 @@ const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"], 
 const trigger = (root: ParentNode, text: string) => [...root.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].find((candidate) => candidate.textContent === text);
 /** The disclosure that folds a list away, by the count its trigger reads: its trigger and the content under it, which
  * stays in the document (hidden) while it is collapsed. */
-const fold = (text: string) => trigger(dialog()!, text)?.closest<HTMLElement>(".disclosure") ?? undefined;
+const fold = (text: string) => trigger(dialog()!, text)?.closest<HTMLElement>(partSelector.disclosure) ?? undefined;
 /** A text disclosure in `root`, if there is one. */
-const disclosureIn = (root: ParentNode) => root.querySelector<HTMLElement>(".disclosure");
+const disclosureIn = (root: ParentNode) => root.querySelector<HTMLElement>(partSelector.disclosure);
 /** Whether a disclosure is expanded, as its trigger says. */
 const isOpen = (disclosure: Element) => disclosure.querySelector("button[aria-expanded]")!.getAttribute("aria-expanded") === "true";
 /** The lines of the list a fold holds. */
@@ -1026,7 +1027,7 @@ it("keeps an account's name whole and in its own direction beside its agent, the
   await settle();
   await click(button(container, "إزالة الكل"));
   await settle();
-  const line = dialog()!.querySelector(".disclosure li")!;
+  const line = dialog()!.querySelector(`${partSelector.disclosure} li`)!;
   const values = [...line.querySelectorAll("bdi")].map((value) => value.textContent);
   expect(values).toEqual(["Claude Code", "Work"]);
   // The agent and the name are values of their own, not one composite run in one direction.

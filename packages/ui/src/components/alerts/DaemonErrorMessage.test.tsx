@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, onTestFinished } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { ErrorAlerts } from "../../shell/ErrorAlerts";
 import { errorAlerts } from "./errorAlerts";
 import { raiseError } from "./raiseError";
@@ -297,7 +298,7 @@ it.each([
     <ErrorAlert title="Could not finish"><DaemonErrorMessage error={error} part="summary" /></ErrorAlert>
     <section><DaemonErrorMessage error={error} part="details" /></section>
   </DaemonProvider>);
-  const description = container.querySelector('[data-slot="alert-description"]')!;
+  const description = container.querySelector(partSelector.alertDescription)!;
   const details = container.querySelector("section")!;
   expect(description.textContent).toContain(summary);
   expect(description.querySelector("div,p,ul,li,pre,h1,h2,h3")).toBeNull();
@@ -910,7 +911,7 @@ it.each(["account_sharing_failed", "account_sharing_repair_failed"])("says %s sh
   </DaemonProvider>);
   // The causes and their fixes are all further explanation: no main remedy of its own.
   expect(hasErrorRemedy(error)).toBe(false);
-  const summary = container.querySelector('[data-slot="alert-description"]')!;
+  const summary = container.querySelector(partSelector.alertDescription)!;
   const details = container.querySelector("section")!;
   for (const language of ["en", "zh-CN"] as const) {
     act(() => setLanguage(language));

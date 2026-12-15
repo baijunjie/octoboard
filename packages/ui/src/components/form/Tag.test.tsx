@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 
-import { TagGroup, TagList } from "../../primitives";
+import { TagGroup, TagList, partSelector } from "../../primitives";
 import { mountHost } from "../../test/mountHost";
 import { Tag } from "./Tag";
 
@@ -15,7 +15,7 @@ it("lets a read-only tooltip tag wrap an unbroken label without adding collectio
   const text = "分類".repeat(100);
   try {
     act(() => root.render(<Tag isReadOnly wrap tag={text} />));
-    const tag = host.querySelector<HTMLElement>('[data-slot="tag"]')!;
+    const tag = host.querySelector<HTMLElement>(partSelector.tag)!;
     expect(tag.textContent).toBe(text);
     expect(tag.classList.contains("whitespace-normal")).toBe(true);
     expect(tag.classList.contains("[overflow-wrap:anywhere]")).toBe(true);

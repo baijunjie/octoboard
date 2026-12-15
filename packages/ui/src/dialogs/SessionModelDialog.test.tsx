@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
 import type { Session } from "../protocol";
 import { createStateStore, DaemonProvider, type Daemon } from "../store";
@@ -119,7 +120,7 @@ it("clears a value to the agent's own default, and says an interrupted session t
   const { onChangeModel } = await mount(session);
 
   expect(document.body.textContent).toContain("It is not running. These settings take effect the next time it resumes.");
-  await act(async () => picker("Model").parentElement!.querySelector<HTMLElement>('[data-slot="select-clear-button"]')!.click());
+  await act(async () => picker("Model").parentElement!.querySelector<HTMLElement>(partSelector.selectClearButton)!.click());
   await act(async () => confirm().click());
 
   expect(onChangeModel).toHaveBeenCalledExactlyOnceWith("s-1", { model: null });
@@ -148,7 +149,7 @@ it("takes clearing the Model picker back to unset over a stored retired `best` f
   await act(async () => picker("Model").click());
   await act(async () => optionElements().find((option) => option.textContent?.startsWith("Opus"))!.click());
   expect(confirm().disabled).toBe(false);
-  await act(async () => picker("Model").parentElement!.querySelector<HTMLElement>('[data-slot="select-clear-button"]')!.click());
+  await act(async () => picker("Model").parentElement!.querySelector<HTMLElement>(partSelector.selectClearButton)!.click());
   expect(confirm().disabled).toBe(true);
   expect(onChangeModel).not.toHaveBeenCalled();
 });
@@ -157,7 +158,7 @@ it("does not offer Confirm while the session is starting", async () => {
   const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "starting", { model: "sonnet" });
   const { onChangeModel } = await mount(session);
 
-  await act(async () => picker("Model").parentElement!.querySelector<HTMLElement>('[data-slot="select-clear-button"]')!.click());
+  await act(async () => picker("Model").parentElement!.querySelector<HTMLElement>(partSelector.selectClearButton)!.click());
   expect(confirm().disabled).toBe(true);
   await act(async () => confirm().click());
   expect(onChangeModel).not.toHaveBeenCalled();
@@ -234,7 +235,7 @@ it.each([
   expect(confirm().disabled).toBe(false);
 
   await setSession(store, session, change);
-  expect(document.querySelector(".alert")?.textContent).toContain(explanation);
+  expect(document.querySelector(partSelector.alert)?.textContent).toContain(explanation);
   expect(document.body.textContent).toContain("Wait for it to finish before changing the model settings.");
   expect(confirm().disabled).toBe(true);
   await act(async () => confirm().click());

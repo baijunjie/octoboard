@@ -2,6 +2,7 @@
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { activate } from "../components/hint/tooltipTestSupport";
 import { text as fileText } from "../fixtures/builders";
@@ -75,11 +76,11 @@ it("falls back to the empty-state failure when a raster image cannot be decoded,
   const view = mount("a", png("a"));
   act(() => void view.querySelector("img")!.dispatchEvent(new Event("error")));
   expect(view.querySelector("img")).toBeNull();
-  expect(view.querySelector('[data-slot="empty-state"]')?.textContent).toContain("This image cannot be displayed");
+  expect(view.querySelector(partSelector.emptyState)?.textContent).toContain("This image cannot be displayed");
   expect(view.querySelector("[role=group]")).toBeNull();
 
   view.render("b", png("b"));
-  expect(view.querySelector('[data-slot="empty-state"]')).toBeNull();
+  expect(view.querySelector(partSelector.emptyState)).toBeNull();
   expect(view.querySelector("img")).not.toBeNull();
 });
 

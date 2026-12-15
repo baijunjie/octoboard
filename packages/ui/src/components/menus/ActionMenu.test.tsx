@@ -222,7 +222,7 @@ it("closes only the failed submenu, then reloads when its trigger is opened agai
   expect(descriptions(item)).toEqual([expect.stringContaining("could not read this")]);
   expect(document.querySelectorAll("[role=menu]")).toHaveLength(1);
   expect(document.querySelectorAll("[role=dialog]")).toHaveLength(1);
-  expect(document.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(document.querySelector(partSelector.alert)).toBeNull();
   expect(errorAlerts.getSnapshot()).toEqual([]);
   expect(document.activeElement).toBe(item);
   expect(openTooltip()?.textContent).toContain("Could not load the items");
@@ -258,11 +258,11 @@ it("fills a lazily loaded submenu with a disabled Loading entry beside the grey 
   const loading = menus[1].querySelector<HTMLElement>("[role=menuitem]")!;
   expect(loading.textContent).toBe("Loading…");
   expect(loading.getAttribute("aria-disabled")).toBe("true");
-  const spinner = loading.querySelector("[data-slot=spinner]")!;
+  const spinner = loading.querySelector(partSelector.spinner)!;
   expect(spinner.getAttribute("aria-hidden")).toBe("true");
   expect(spinner.classList.contains("text-app-muted")).toBe(true);
   await act(async () => resolve({ items: [{ label: "feature", icon: Trash2, onClick: () => {} }] }));
-  expect(menus[1].querySelector("[data-slot=spinner]")).toBeNull();
+  expect(menus[1].querySelector(partSelector.spinner)).toBeNull();
   expect(menus[1].textContent).toContain("feature");
   expect(menus[1].textContent).not.toContain("Loading");
 });
@@ -437,7 +437,7 @@ it("lets the pointer reach every item's label content, so a clipped label can op
   ]);
   const item = (name: string) => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((el) => el.textContent === name)!;
   // HeroUI's label ignores the pointer, and the class gives it back to the label's children (jsdom has no CSS to measure).
-  const label = (name: string) => item(name).querySelector('[data-slot="label"]')!.className;
+  const label = (name: string) => item(name).querySelector(partSelector.itemLabel)!.className;
   for (const name of ["Plain", "Own", "Sub", "Off"]) expect(label(name)).toContain("*:pointer-events-auto");
   // The cursor over it stays the row's: the hand where the item can be chosen, the arrow on a disabled row.
   for (const name of ["Plain", "Own", "Sub"]) expect(label(name)).toContain("cursor-[inherit]");
@@ -587,14 +587,14 @@ describe("a disabled item", () => {
     const item = (name: string) => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((el) => el.textContent?.startsWith(name))!;
     for (const name of ["Plain", "Reasoned"]) {
       expect(item(name).className).toContain("ui-disabled:opacity-100");
-      expect(item(name).querySelector('[data-slot="label"]')?.className).toContain("text-app-muted");
+      expect(item(name).querySelector(partSelector.itemLabel)?.className).toContain("text-app-muted");
       // HeroUI fades `[data-disabled=true] .label`; the class cancels it (jsdom has no CSS to measure).
-      expect(item(name).querySelector('[data-slot="label"]')?.className).toContain("opacity-100");
+      expect(item(name).querySelector(partSelector.itemLabel)?.className).toContain("opacity-100");
       expect(item(name).querySelector('span.flex.shrink-0[class*="opacity-(--disabled-opacity)"] svg')).not.toBeNull();
     }
     expect(item("On").className).not.toContain("opacity-100");
-    expect(item("On").querySelector('[data-slot="label"]')?.className).not.toContain("text-app-muted");
-    expect(item("On").querySelector('[data-slot="label"]')?.className).not.toContain("opacity-100");
+    expect(item("On").querySelector(partSelector.itemLabel)?.className).not.toContain("text-app-muted");
+    expect(item("On").querySelector(partSelector.itemLabel)?.className).not.toContain("opacity-100");
     expect(item("On").querySelector('[class*="opacity-(--disabled-opacity)"]')).toBeNull();
   });
 
@@ -662,7 +662,7 @@ describe("a menu item's description", () => {
 
     await rerender([{ label: "Open", icon: Trash2, description: "Late note", onClick: () => {} }]);
 
-    const description = item().querySelector<HTMLElement>('[data-slot="description"]')!;
+    const description = item().querySelector<HTMLElement>(partSelector.itemDescription)!;
     expect(description.textContent).toBe("Late note");
     expect(description.id).not.toBe("");
     expect(described(item())).toContain(description.id);
@@ -681,7 +681,7 @@ describe("a menu item's description", () => {
     ]);
 
     const [first, second] = [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
-    const ids = [first, second].map((el) => el.querySelector<HTMLElement>('[data-slot="description"]')!.id);
+    const ids = [first, second].map((el) => el.querySelector<HTMLElement>(partSelector.itemDescription)!.id);
     expect(ids[0]).not.toBe("");
     expect(ids[0]).not.toBe(ids[1]);
     expect(descriptionTexts(first)).toEqual(["First note"]);
@@ -694,7 +694,7 @@ describe("a menu item's description", () => {
 
     await rerender([{ label: "Open", icon: Trash2, shortcut: "W", description: "Late note", onClick: () => {} }]);
 
-    const description = item().querySelector<HTMLElement>('[data-slot="description"]')!;
+    const description = item().querySelector<HTMLElement>(partSelector.itemDescription)!;
     const after = described(item());
     for (const id of before) expect(after).toContain(id);
     expect(after).toContain(description.id);
@@ -703,14 +703,14 @@ describe("a menu item's description", () => {
 
   it("that react-aria linked already is left as it was, named once", async () => {
     const rerender = await openChanging([{ label: "Open", icon: Trash2, description: "Known note", onClick: () => {} }]);
-    const description = item().querySelector<HTMLElement>('[data-slot="description"]')!;
+    const description = item().querySelector<HTMLElement>(partSelector.itemDescription)!;
     const linked = item().getAttribute("aria-describedby");
     expect(linked).toContain(description.id);
     const id = description.id;
 
     await rerender([{ label: "Open it", icon: Trash2, description: "Known note", onClick: () => {} }]);
 
-    const again = item().querySelector<HTMLElement>('[data-slot="description"]')!;
+    const again = item().querySelector<HTMLElement>(partSelector.itemDescription)!;
     expect(again.id).toBe(id);
     expect(described(item()).filter((named) => named === id)).toHaveLength(1);
     expect(item().getAttribute("aria-describedby")).toBe(linked);

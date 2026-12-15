@@ -5,6 +5,7 @@ import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { describe, expect, it, onTestFinished } from "vitest";
 
+import { partSelector } from "../primitives";
 import { fakeTimers } from "../test/clock";
 import { mountHost } from "../test/mountHost";
 import { AgentAccountField } from "./AgentAccountField";
@@ -45,7 +46,7 @@ it("hands focus from the account's mark to the account picker, with its ring, wh
   });
   render(false);
   await act(async () => {});
-  const [, accountTrigger] = container.querySelectorAll<HTMLElement>("[data-slot=select-trigger]");
+  const [, accountTrigger] = container.querySelectorAll<HTMLElement>(partSelector.selectTrigger);
   expect(document.activeElement).toBe(accountTrigger);
   expect(getInteractionModality()).toBe("keyboard");
   expect(accountTrigger!.hasAttribute("data-focus-visible")).toBe(true);
@@ -66,8 +67,8 @@ describe("the warning under the pair", () => {
       />,
     );
   };
-  const triggers = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>("[data-slot=select-trigger]")];
-  const warningOf = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-slot="alert-root"]');
+  const triggers = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>(partSelector.selectTrigger)];
+  const warningOf = (container: HTMLElement) => container.querySelector<HTMLElement>(partSelector.alert);
 
   it("stands under the pickers, which it describes, without marking them invalid", () => {
     const container = mountField({ warning });

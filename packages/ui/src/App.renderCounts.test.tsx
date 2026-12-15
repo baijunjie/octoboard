@@ -3,6 +3,7 @@
 // `usePaneLayout` calls once per `App` render; a hook it shares with its own hooks, `useT` among them, would count
 // those hooks' calls too. Each child is counted through a stand-in for its module that calls the real component as a
 // function, so every execution of its body counts, whether `App` or its own state brought it about.
+import { partSelector } from "./primitives";
 import { defaultDaemonReply } from "./test/testDaemon";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -122,7 +123,7 @@ const found = (element: HTMLElement | null | undefined) => {
   expect(element).toBeTruthy();
   return element!;
 };
-const menuItem = (label: string) => found(Array.from(document.querySelectorAll<HTMLElement>("[role=menuitem]")).find((item) => (item.querySelector('[data-slot="label"]')?.textContent ?? item.textContent) === label));
+const menuItem = (label: string) => found(Array.from(document.querySelectorAll<HTMLElement>("[role=menuitem]")).find((item) => (item.querySelector(partSelector.itemLabel)?.textContent ?? item.textContent) === label));
 const openSubmenu = (item: HTMLElement) => {
   item.focus();
   item.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));

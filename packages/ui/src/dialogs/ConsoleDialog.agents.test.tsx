@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { accountOf, consoleOf } from "../fixtures/builders";
 import type { Account } from "../protocol";
 import { withoutIsolates } from "../test/dom";
@@ -161,7 +162,7 @@ it("restores Manage accounts after virtual activation followed by a pointer back
   expect(settings).not.toBeNull();
   await trackMountRefocus()();
   expect(settings.contains(document.activeElement)).toBe(true);
-  const backdrop = settings.closest<HTMLElement>('[data-slot="modal-backdrop"]')!;
+  const backdrop = settings.closest<HTMLElement>(partSelector.dialogBackdrop)!;
   act(() => {
     backdrop.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerType: "mouse" }));
     backdrop.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
@@ -268,7 +269,7 @@ it("keeps the Advanced tab of an agent that is not added while the console store
   await openAdvanced();
   expect(tabNames()).toEqual(["Claude Code", "Codex, Not added"]);
   await clickTab("Codex, Not added");
-  await click(groupPicker("Project sessions", "Model").parentElement!.querySelector<HTMLElement>('[data-slot="select-clear-button"]'));
+  await click(groupPicker("Project sessions", "Model").parentElement!.querySelector<HTMLElement>(partSelector.selectClearButton));
   expect(tabNames()).toEqual(["Claude Code"]);
 });
 

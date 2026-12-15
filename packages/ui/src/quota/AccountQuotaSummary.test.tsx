@@ -8,6 +8,8 @@ import type { AccountQuota, QuotaWindow } from "../protocol";
 import { mountHost } from "../test/mountHost";
 import { AccountNameLine, AccountQuotaSummary, QuotaPlan } from "./AccountQuotaSummary";
 import { fakeTimers } from "../test/clock";
+import { partSelector } from "../primitives";
+import { TIME_LEFT_TICK_SELECTOR } from "./TimeLeftTick";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -56,7 +58,7 @@ const dialog = () => document.querySelector('[role="dialog"]');
 
 /** The aria-hidden headline rows above and beneath the bars, not the meter's own aria-hidden wrapper of its tick. */
 const headlineRows = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll<HTMLElement>('[aria-hidden="true"]')).filter((row) => row.querySelector('[data-slot="time-left-tick"]') === null);
+  Array.from(container.querySelectorAll<HTMLElement>('[aria-hidden="true"]')).filter((row) => row.querySelector(TIME_LEFT_TICK_SELECTOR) === null);
 
 const headlines = (container: HTMLElement) => headlineRows(container).map((row) => row.textContent);
 
@@ -69,13 +71,13 @@ it("shows short and general weekly windows before model windows with their remai
     "Weekly · all models 95% remainingresets in 3d 0h",
     "Fable weekly 100% remaining",
   ]);
-  const meters = Array.from(container.querySelectorAll('[data-slot="meter"]'));
+  const meters = Array.from(container.querySelectorAll(partSelector.meter));
   expect(meters.map((meter) => meter.getAttribute("aria-valuenow"))).toEqual(["82", "95", "100"]);
   expect(meters.map((meter) => meter.getAttribute("aria-label"))).toEqual(["Session", "Weekly · all models", `${isolate("Fable")} weekly`]);
   expect(meters[0]!.getAttribute("aria-valuetext")).toBe("82% remaining, resets in 1h 57m");
   expect(meters[2]!.getAttribute("aria-valuetext")).toBe("100% remaining");
   expect(meters.every((meter) => meter.classList.contains("quota-meter--provider"))).toBe(true);
-  expect(container.querySelector('[data-slot="meter-fill"]')?.getAttribute("style")).toContain("width: 82%");
+  expect(container.querySelector(partSelector.meterFill)?.getAttribute("style")).toContain("width: 82%");
 });
 
 it("keeps every headline to one line, giving way in the model's name, then the countdown, then the window's name, never in the percentage", () => {
@@ -129,7 +131,7 @@ it("draws no meter for a window of a kind this build does not know, and none at 
   expect(headlines(mixed)).toHaveLength(3);
   expect(mixed.textContent).not.toContain("Future");
   const only = mount(<AccountQuotaSummary quota={quota({ windows: [future] })} />);
-  expect(only.querySelector('[data-slot="meter"]')).toBeNull();
+  expect(only.querySelector(partSelector.meter)).toBeNull();
   expect(only.textContent).not.toContain("Future");
 });
 
@@ -162,7 +164,7 @@ it("counts the reset down as time passes", () => {
 it("waits for the first reading of an account that has no entry yet", () => {
   const container = mount(<><AccountQuotaSummary quota="loading" /><QuotaPlan quota="loading" /></>);
   expect(container.textContent).toBe("Reading usage…");
-  expect(container.querySelector('[data-slot="meter"]')).toBeNull();
+  expect(container.querySelector(partSelector.meter)).toBeNull();
 });
 
 it("marks an account that was never read as unavailable on its name line and says why in the mark's popover", () => {
@@ -208,7 +210,7 @@ it("keeps the last good windows, and marks them out of date on the name line wit
   const unavailable = { code: "quota_command_failed", params: { agent: "Claude Code", detail: "exit 1" }, message: "failed" };
   const container = mount(<AccountQuotaSummary quota={quota({ unavailable })} />);
   expect(container.textContent).not.toContain("Out of date");
-  expect(container.querySelectorAll('[data-slot="meter"]')).toHaveLength(3);
+  expect(container.querySelectorAll(partSelector.meter)).toHaveLength(3);
   const nameLine = mount(<AccountNameLine name="Work" quota={quota({ unavailable })} />);
   // When the last good windows were read stays visible, with the warning mark right after it.
   expect(nameLine.textContent).toContain("Updated 5 minutes ago");
@@ -262,11 +264,11 @@ it("draws the session and weekly windows as one two-layer meter, each bar keepin
   const container = mount(<AccountQuotaSummary quota={quota()} />);
   const pairs = container.querySelectorAll(".grid > div");
   expect(pairs).toHaveLength(2);
-  expect(Array.from(pairs[0]!.querySelectorAll('[data-slot="meter"]'), (meter) => meter.getAttribute("aria-label"))).toEqual(["Session", "Weekly · all models"]);
+  expect(Array.from(pairs[0]!.querySelectorAll(partSelector.meter), (meter) => meter.getAttribute("aria-label"))).toEqual(["Session", "Weekly · all models"]);
 });
 
 it("keeps a single bar for an account without a 5-hour window", () => {
   const credits: QuotaWindow = { kind: "credit_period", label: null, used_percent: 10, resets_at: null, window_minutes: 10_080 };
   const container = mount(<AccountQuotaSummary quota={quota({ agent: "grok", windows: [credits] })} />);
-  expect(container.querySelectorAll('[data-slot="meter"]')).toHaveLength(1);
+  expect(container.querySelectorAll(partSelector.meter)).toHaveLength(1);
 });

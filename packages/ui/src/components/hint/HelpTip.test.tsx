@@ -6,6 +6,7 @@ import { HelpTip } from "./HelpTip";
 import { HOVER_CLOSE_DELAY_MS, HOVER_OPEN_DELAY_MS } from "./hintPopover";
 import { activate, enter, leave, mountForTooltip, openPopover, openTooltip, press, tap } from "./tooltipTestSupport";
 import { fakeTimers, runOutTimers } from "../../test/clock";
+import { partSelector } from "../../primitives";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -118,7 +119,7 @@ it("closes on a tap outside it", () => {
 // is drawn with the tooltip's own class.
 it("is drawn like a tooltip, with the control fills", () => {
   press(mount());
-  expect(openPopover()?.closest(".tooltip")).not.toBeNull();
+  expect(openPopover()?.closest(partSelector.tooltipSurface)).not.toBeNull();
   expect(openPopover()?.closest(".control-fills")).not.toBeNull();
 });
 

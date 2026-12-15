@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { toast } from "@heroui/react";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { CodedError } from "../errors/codedError";
 import { noticeKind } from "../errors/errorPresentation";
 import { classifyError } from "../errors/errorRecovery";
@@ -93,7 +94,7 @@ it("takes a marked notice as nothing to report, with its own remedy where it has
 it("shows a marked notice in the shared alert, under the title such notices share, naming its session, and keeps it past a toast's time", () => {
   const { deliver } = mountWindow();
   deliver(notice(SETTINGS_NOTICE, { path: SETTINGS }));
-  expect(document.querySelector('[data-slot="toast"]')).toBeNull();
+  expect(document.querySelector(partSelector.toast)).toBeNull();
   const alert = shownAlert()!;
   expect(alert.querySelector("h2")?.textContent).toBe("Session notice");
   expect(plain(alert)).toContain("Hub");
@@ -109,7 +110,7 @@ it("shows a marked notice in the shared alert, under the title such notices shar
 
 /** The status icon of an alert and the class of each of its footer's buttons. */
 const tone = (alert: Element) => ({
-  icon: [...alert.querySelector('[data-slot="alert-dialog-icon"]')!.classList].filter((name) => name.startsWith("alert-dialog__icon--")),
+  icon: [...alert.querySelector(partSelector.dialogIcon)!.classList].filter((name) => name.startsWith("alert-dialog__icon--")),
   danger: [...alert.querySelectorAll("button")].filter((button) => button.className.includes("button--danger")),
 });
 
@@ -161,7 +162,7 @@ it("leaves a notice that is not marked a toast, with no alert", () => {
   deliver(notice(PLAIN_NOTICE, {}));
   expect(shownAlert()).toBeNull();
   expect(errorAlerts.getSnapshot()).toHaveLength(0);
-  expect(plain(document.querySelector('[data-slot="toast"]'))).toContain("Test Agent runs with its hooks off.");
+  expect(plain(document.querySelector(partSelector.toast))).toContain("Test Agent runs with its hooks off.");
 });
 
 it("words the shared title in every language", () => {

@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { providerLabel } from "../../agents/providers";
 import { FIRST_WRITE_DELAY_MS } from "../../components/announce/StatusAnnouncer";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
@@ -55,7 +56,7 @@ const precedes = (first: Element, second: Element) => Boolean(first.compareDocum
 
 /** The badge (`StatusBadge`'s chip) whose words are `text`, as the row list draws its tool count. */
 const chipSaying = (container: HTMLElement, text: string) => {
-  const found = [...container.querySelectorAll('[data-slot="chip"]')].filter((chip) => withoutIsolates(chip.textContent) === text);
+  const found = [...container.querySelectorAll(partSelector.chip)].filter((chip) => withoutIsolates(chip.textContent) === text);
   expect(found, `a badge saying "${text}"`).toHaveLength(1);
   return found[0]!;
 };
@@ -108,7 +109,7 @@ it("keeps the result words alone in the badge and has no tool count where the te
   const withoutCount = mountHost(<ConnectionSection connection={check({ result: "connected" })} running={false} />);
   expect(lineText(withoutCount)).not.toMatch(/\d tools?\b/);
   expect(chipSaying(withoutCount, "Connected")).toBeDefined();
-  expect(withoutCount.querySelectorAll('[data-slot="chip"]')).toHaveLength(1);
+  expect(withoutCount.querySelectorAll(partSelector.chip)).toHaveLength(1);
 });
 
 it.each([

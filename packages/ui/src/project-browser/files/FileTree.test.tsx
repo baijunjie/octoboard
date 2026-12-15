@@ -2,6 +2,7 @@
 import { act, useState } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { CodedError } from "../../errors/codedError";
 import type { ErrorPresentation } from "../../errors/errorPresentation";
 import { isolate } from "../../i18n/isolate";
@@ -400,7 +401,7 @@ it("lists a failed folder again from Try again, opened with Right then Enter, an
   expect(retry).not.toBeUndefined();
   press(retry, "Enter");
   expect(retried).toHaveBeenCalledTimes(1);
-  expect(container.querySelector('[data-slot=spinner][aria-hidden="true"]')).not.toBeNull();
+  expect(container.querySelector(`${partSelector.spinner}[aria-hidden="true"]`)).not.toBeNull();
   await vi.waitFor(() => expect(document.activeElement).toBe(container.querySelector(`[role=row][data-key="${rowKey("src")}"]`)));
   expect(container.querySelector("button[aria-label='Could not list this folder']")).toBeNull();
 });

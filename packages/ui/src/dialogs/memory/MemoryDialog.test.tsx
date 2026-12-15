@@ -2,6 +2,7 @@
 import { act } from "react";
 import { beforeEach, expect, it } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { providerLabel } from "../../agents/providers";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { translatorFor } from "../../i18n/catalog";
@@ -69,7 +70,7 @@ it("lists each entry with its summary, the machine-only tag where it has one, an
   expect(row("About mine").textContent).not.toContain("This machine only");
   // The agent whose session wrote it is named as the app names it, as a reference within the sentence.
   expect(first).toContain(`Updated 3 hours ago by ${nameOf(named.id)}`);
-  expect([...row("Replies in Japanese").querySelectorAll('[data-slot="chip"]')].map((chip) => chip.textContent)).toContain(nameOf(named.id));
+  expect([...row("Replies in Japanese").querySelectorAll(partSelector.chip)].map((chip) => chip.textContent)).toContain(nameOf(named.id));
   expect(row("About mine").textContent).toContain("by you");
   // An agent's entry that names no agent, or one this client cannot name, says an agent wrote it.
   expect(row("About unnamed").textContent).toContain("Updated 3 hours ago by an agent");
@@ -91,12 +92,12 @@ it("shows an entry's content on pressing its row, reading it from the daemon", a
 it("counts the entries at the start of the footer, before its buttons", async () => {
   renderMemory({ entries: [entryOf("a")] });
   await settle();
-  const footer = document.querySelector<HTMLElement>('[role="dialog"] [data-slot="modal-footer"]')!;
+  const footer = document.querySelector<HTMLElement>(`[role="dialog"] ${partSelector.dialogFooter}`)!;
   const children = [...footer.children];
   expect(children[0]?.textContent).toBe("1 of 200 entries");
   expect(children.slice(1).map((child) => child.textContent)).toEqual(["Delete all", "Add entry"]);
   // The body no longer carries it.
-  expect(document.querySelector('[role="dialog"] [data-slot="modal-body"]')?.textContent).not.toContain("of 200");
+  expect(document.querySelector(`[role="dialog"] ${partSelector.dialogBody}`)?.textContent).not.toContain("of 200");
 });
 
 it("shows an entry a console session saves, and drops one it deletes, without reopening", async () => {

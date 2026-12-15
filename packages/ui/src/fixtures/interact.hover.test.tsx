@@ -415,10 +415,11 @@ it("hoverTooltip rests on the track of a locked switch and the box of a locked c
   const ui = createUi(document, "en");
   await settleInAct(ui.hoverTooltip("Share", "Sessions are running"));
   expect(openTooltip()?.textContent).toBe("Sessions are running");
-  release(document.querySelector(".switch__control")!);
+  const [switchBox, checkboxBox] = document.querySelectorAll(partSelector.toggleBox);
+  release(switchBox!);
   await settleInAct(ui.hoverTooltip("Command", "Cannot be kept"));
   expect(openTooltip()?.textContent).toBe("Cannot be kept");
-  release(document.querySelector(".checkbox__control")!);
+  release(checkboxBox!);
 });
 
 /** The rail's quota entry over a daemon with Claude Code available, the panel a resting pointer floats in. */
@@ -957,14 +958,14 @@ it("hoverMenuLabel puts up the tooltip of a menu item's label content", async ()
   mountForTooltip(<ItemWithLabelTip tip="feature/a-long-branch-name" />);
   await settleInAct(createUi(document, "en").hoverMenuLabel("feature/a-long-branch", "feature/a-long-branch-name"));
   expect(openTooltip()?.textContent).toBe("feature/a-long-branch-name");
-  release(document.querySelector("[data-slot=label] > *")!);
+  release(document.querySelector(`${partSelector.itemLabel} > *`)!);
 });
 
 it("hoverMenuLabel reaches the label of a disabled menu item too", async () => {
   mountForTooltip(<ItemWithLabelTip tip="feature/a-long-branch-name" disabled />);
   await settleInAct(createUi(document, "en").hoverMenuLabel("feature/a-long-branch", "feature/a-long-branch-name"));
   expect(openTooltip()?.textContent).toBe("feature/a-long-branch-name");
-  release(document.querySelector("[data-slot=label] > *")!);
+  release(document.querySelector(`${partSelector.itemLabel} > *`)!);
 });
 
 it("hoverMenuLabel fails where the tooltip that opens is not the one named", async () => {
@@ -973,7 +974,7 @@ it("hoverMenuLabel fails where the tooltip that opens is not the one named", asy
     /has no tooltip "main": its anchored tooltip is "feature\/a-long-branch-name"/,
   );
   await settleInAct(done);
-  release(document.querySelector("[data-slot=label] > *")!);
+  release(document.querySelector(`${partSelector.itemLabel} > *`)!);
 });
 
 /** A menu item whose label holds two lines, the second of which (an identifier) carries the anchored tooltip, as the
@@ -1000,7 +1001,7 @@ it("hoverMenuLabel with a line points at that line inside the label", async () =
   mountForTooltip(<ItemWithLineTip tip="bb1cf4cb-37e3-4ea1-9907" />);
   await settleInAct(createUi(document, "en").hoverMenuLabel((name) => name.startsWith("Copy session ID"), "bb1cf4cb-37e3-4ea1-9907", "bb1cf4cb-37e3-4ea1"));
   expect(openTooltip()?.textContent).toBe("bb1cf4cb-37e3-4ea1-9907");
-  release(document.querySelector("[data-slot=label] span span:last-child")!);
+  release(document.querySelector(`${partSelector.itemLabel} span span:last-child`)!);
 });
 
 it("hoverMenuLabel without a line leaves a tooltip on the second line shut", async () => {

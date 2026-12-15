@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished } from "vitest";
 
 import { AdvancedSection, AdvancedTabs } from "./AdvancedSection";
+import { partSelector } from "../../primitives";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -38,14 +39,14 @@ it("keeps the tab indicator of a collapsed section from sliding, and gives it it
   const style = document.head.appendChild(document.createElement("style"));
   onTestFinished(() => style.remove());
   // HeroUI's indicator transition (`tabs.css`), ahead of the app's rules as its layer puts it.
-  style.textContent = `.tabs__indicator { transition-property: translate; transition-duration: 250ms; }\n${styleRule('[hidden="until-found"] *')}`;
+  style.textContent = `${partSelector.tabIndicator} { transition-property: translate; transition-duration: 250ms; }\n${styleRule('[hidden="until-found"] *')}`;
   const section = (expanded: boolean) => (
     <AdvancedSection expanded={expanded} onExpandedChange={() => {}}>
       <AdvancedTabs tabs={[{ id: "a", label: "A", content: null }, { id: "b", label: "B", content: null }]} />
     </AdvancedSection>
   );
   const { container, render } = mount(section(false));
-  const indicator = () => container.querySelector<HTMLElement>(".tabs__indicator")!;
+  const indicator = () => container.querySelector<HTMLElement>(partSelector.tabIndicator)!;
   expect(indicator().closest('[hidden="until-found"]'), "the indicator is folded away").not.toBeNull();
   expect(getComputedStyle(indicator()).transitionProperty).toBe("none");
   render(section(true));

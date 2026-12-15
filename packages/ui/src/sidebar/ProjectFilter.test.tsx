@@ -3,6 +3,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 
+import { partSelector } from "../primitives";
 import { projectOf } from "../fixtures/builders";
 import { applyProjectFilter, NO_FILTER, ProjectFilterButton, ProjectFilterSummary } from "./ProjectFilter";
 
@@ -41,7 +42,7 @@ it("shows the keyword and categories as static tags without individual clipping 
     act(() => root.render(<ProjectFilterSummary filter={{ keyword: "site", tags: ["frontend", "مراجعة"] }} />));
     const keyword = host.querySelector('[aria-label="Filter keyword"]')!;
     const categories = host.querySelector('[aria-label="Selected tags"]')!;
-    const tags = [...host.querySelectorAll<HTMLElement>('[data-slot="tag"]')];
+    const tags = [...host.querySelectorAll<HTMLElement>(partSelector.tag)];
     expect(tags.map((tag) => tag.textContent)).toEqual(["site", "frontend", "مراجعة"]);
     expect(keyword.contains(tags[0])).toBe(true);
     expect(categories.contains(tags[1])).toBe(true);

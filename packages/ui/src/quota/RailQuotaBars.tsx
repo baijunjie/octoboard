@@ -3,6 +3,10 @@ import React, { useId } from "react";
 import { remainingPercentAt, type QuotaBar } from "../accounts/quotaFormat";
 import type { QuotaWindow } from "../protocol";
 
+const CAPSULE_SLOT = "quota-capsule";
+/** Finds the capsule `RailQuotaBars` draws for a quota window in the DOM. */
+export const QUOTA_CAPSULE_SELECTOR = `[data-slot=${CAPSULE_SLOT}]`;
+
 /** The rail button's compact indicator under its gauge: an outlined capsule 18 × 5 px filled by what
  * remains of the main window. With a weekly window too, the main capsule is 4 px tall and one 3 px tall
  * sits a pixel beneath it for that; the gauge rises 2 px further and the pair's bottom sits a pixel
@@ -37,7 +41,7 @@ function QuotaCapsule({ window, height, now }: { window: QuotaWindow; height: nu
   const clipId = useId();
   const fill = (CAPSULE_WIDTH * remainingPercentAt(window, now)) / 100;
   return (
-    <svg data-slot="quota-capsule" viewBox={`0 0 ${CAPSULE_WIDTH} ${height}`} className="mx-auto my-0 block rtl:-scale-x-100" style={{ width: CAPSULE_WIDTH, height }}>
+    <svg data-slot={CAPSULE_SLOT} viewBox={`0 0 ${CAPSULE_WIDTH} ${height}`} className="mx-auto my-0 block rtl:-scale-x-100" style={{ width: CAPSULE_WIDTH, height }}>
       <clipPath id={clipId}>
         <rect width={CAPSULE_WIDTH} height={height} rx={radius} />
       </clipPath>

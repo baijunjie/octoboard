@@ -5,6 +5,7 @@ import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { AFTER_FOCUS_MOVE_DELAY_MS, FIRST_WRITE_DELAY_MS, READ_TIME_MS } from "../components/announce/StatusAnnouncer";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { windowAttention } from "../components/announce/windowTestSupport";
@@ -194,7 +195,7 @@ const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 /** The terminal's own isolated layer, which a cover makes inert; announcers that must stay heard sit outside it. */
 const isolatedTerminal = (container: HTMLElement) => container.querySelector("[data-region=terminal] > .isolate")!;
 /** The cover's spoken text: its region is the first status region the pane renders. */
-const status = (container: HTMLElement) => container.querySelector("[role=status]:not([data-slot=spinner])")?.textContent;
+const status = (container: HTMLElement) => container.querySelector(`[role=status]:not(${partSelector.spinner})`)?.textContent;
 
 it("builds the agent terminal's controller to send Shift+Enter as a newline", () => {
   mount();
@@ -211,13 +212,13 @@ it("keeps the cover up past the loading limit while the connection is failing", 
   const { container } = mount();
   speak();
   expect(status(container)).toBe("Loading conversation view…");
-  expect(container.querySelector("[data-slot=spinner]")).not.toBeNull();
+  expect(container.querySelector(partSelector.spinner)).not.toBeNull();
   failAttempt();
   expect(status(container)).toBe("Reconnecting the terminal…");
   act(() => void vi.advanceTimersByTime(LOADING_LIMIT_MS + 1));
   expect(status(container)).toBe("Reconnecting the terminal…");
   // A wait on the terminal is the grey spinner.
-  const spinner = container.querySelector("[data-slot=spinner]")!;
+  const spinner = container.querySelector(partSelector.spinner)!;
   expect(spinner.closest('[aria-hidden="true"]')).not.toBeNull();
   expect(spinner.classList.contains("text-app-muted")).toBe(true);
 });
@@ -264,7 +265,7 @@ it("shows a static disconnected cover with a Reconnect button once the attempts 
   for (let i = 0; i < 5; i++) failAttempt();
   FakeController.last.settle("closed");
   expect(status(container)).toBe("Terminal disconnected");
-  expect(container.querySelector("[data-slot=spinner]")).toBeNull();
+  expect(container.querySelector(partSelector.spinner)).toBeNull();
   expect(container.querySelector<HTMLButtonElement>("button:not([hidden])")?.textContent).toBe("Reconnect");
 });
 
@@ -276,7 +277,7 @@ it("reconnects, with the attempts reset, when Reconnect is pressed", () => {
   act(() => container.querySelector<HTMLButtonElement>("button:not([hidden])")?.click());
   expect(FakeController.last.attaches).toBe(attaches + 1);
   expect(container.querySelector<HTMLButtonElement>("button:not([hidden])")).toBeNull();
-  expect(container.querySelector("[data-slot=spinner]")).not.toBeNull();
+  expect(container.querySelector(partSelector.spinner)).not.toBeNull();
 });
 
 it("offers no Reconnect button while the daemon connection is not open", () => {
@@ -687,7 +688,7 @@ it("shows the installation step without a creation control when no agent is avai
   const { container } = mountEmpty({ noAgents: "install" });
   expect(container.textContent).toContain("install at least one tool");
   // An ordinary absence, so its glyph is a neutral one rather than a warning.
-  expect(container.querySelector('[data-slot="empty-state"] svg.lucide-bot-off')).not.toBeNull();
+  expect(container.querySelector(`${partSelector.emptyState} svg.lucide-bot-off`)).not.toBeNull();
   expect(container.querySelector("svg.lucide-triangle-alert")).toBeNull();
   expect(container.textContent).not.toContain("Select a session");
   expect(container.querySelector<HTMLButtonElement>("button:not([hidden])")).toBeNull();
@@ -713,7 +714,7 @@ it("covers the terminal with the switching state, inert and ahead of a failing c
   speak();
   expect(status(container)).toBe("Switching account");
   expect(terminal().hasAttribute("inert")).toBe(true);
-  expect(container.querySelector("[data-slot=spinner]")).not.toBeNull();
+  expect(container.querySelector(partSelector.spinner)).not.toBeNull();
   FakeController.last.settle("closed");
   expect(status(container)).toBe("Switching account");
   render(root, session);
@@ -743,7 +744,7 @@ it("covers a starting session with its own message and attaches only once it is 
   expect(controller.attaches).toBe(0);
   speak();
   expect(status(container)).toBe("Starting session…");
-  expect(container.querySelector("[data-slot=spinner]")).not.toBeNull();
+  expect(container.querySelector(partSelector.spinner)).not.toBeNull();
   // No process to connect to, so no error cover, no Reconnect and no unavailable message.
   act(() => void vi.advanceTimersByTime(LOADING_LIMIT_MS + 1));
   expect(status(container)).toBe("Starting session…");
@@ -903,7 +904,7 @@ it("covers the history with the loading state while a reopen is under way", asyn
   expect(container.querySelector("[inert] section")).not.toBeNull();
   const statuses = [...container.querySelectorAll("[role=status]")].map((node) => node.textContent);
   expect(statuses).toContain("Resuming session…");
-  expect(container.querySelector("[data-slot=spinner]")).not.toBeNull();
+  expect(container.querySelector(partSelector.spinner)).not.toBeNull();
 });
 
 it("moves focus held inside the pane to the history when the session on screen becomes archived", async () => {
@@ -1229,7 +1230,7 @@ it("hands focus back to the history when a reopen ends with the session still ar
   expect(container.querySelector("section")?.contains(document.activeElement)).toBe(true);
 });
 
-const statusRegions = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>("[role=status]:not([data-slot=spinner])")];
+const statusRegions = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>(`[role=status]:not(${partSelector.spinner})`)];
 
 it("mounts the cover's status region empty and writes its first text after the first write delay", () => {
   const { container } = mount();
@@ -1525,7 +1526,7 @@ describe("a session whose process the daemon cannot reach", () => {
     expect(cover.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)!.textContent)).toEqual([TITLE, BODY]);
     expect(cover.querySelector("h2")!.textContent).toBe(TITLE);
     expect(terminal(container).hasAttribute("inert")).toBe(true);
-    const spinner = cover.querySelector("[data-slot=spinner]")!;
+    const spinner = cover.querySelector(partSelector.spinner)!;
     expect(spinner.getAttribute("aria-hidden")).toBe("true");
     expect(spinner.classList.contains("text-app-muted")).toBe(true);
     expect(buttons(container)).toEqual([]);
@@ -2640,7 +2641,7 @@ describe("the notice bar of dropped files uploading", () => {
     const { container } = mount();
     const drop = queueDrop("s-1", ["a.bin"]);
     speak();
-    const spoken = () => [...container.querySelectorAll("[role=status]:not([data-slot=spinner])")].map(plain).filter((text) => text?.startsWith("Uploading"));
+    const spoken = () => [...container.querySelectorAll(`[role=status]:not(${partSelector.spinner})`)].map(plain).filter((text) => text?.startsWith("Uploading"));
     act(() => drop.turn().advance(0, 10));
     expect(circle(container)?.getAttribute("aria-valuenow")).toBe("0");
     act(() => drop.turn().advance(4, 10));
@@ -2675,7 +2676,7 @@ describe("the notice bar of dropped files uploading", () => {
     const { container } = mount();
     queueDrop("s-1", ["a.bin", "b.bin"]);
     speak();
-    const spoken = [...container.querySelectorAll("[role=status]:not([data-slot=spinner])")].map(plain);
+    const spoken = [...container.querySelectorAll(`[role=status]:not(${partSelector.spinner})`)].map(plain);
     expect(spoken.filter((text) => text === "Uploading 1 of 2: a.bin")).toHaveLength(1);
   });
 });

@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import type { ShownStatusKind, StatusKind } from "../../sessions/sessionStatus";
 import { BUBBLE_SHIFT, HAND_SHIFT, shiftedViewBox } from "./opticalCentring";
 import { StatusIcon } from "./StatusIcon";
@@ -62,7 +63,7 @@ it.each([
     const slot = container.querySelector("[role=img]")!;
     expect(slot.getAttribute("aria-label")).toBe(name);
     expect(slot.className).toContain(size);
-    const spinner = slot.querySelector("[data-slot=spinner]")!;
+    const spinner = slot.querySelector(partSelector.spinner)!;
     expect(spinner).not.toBeNull();
     expect(spinner.getAttribute("aria-hidden")).toBe("true");
     expect(spinner.classList.contains("text-app-muted")).toBe(true);

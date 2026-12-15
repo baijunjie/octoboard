@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { CodedError } from "../../errors/codedError";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import type { Agent, AgentAvailability, ClientRequestBody } from "../../protocol";
@@ -85,7 +86,7 @@ it("moves focus to Close when the button that was pressed goes with the agent be
 
 it.each([
   ["Close", () => [...document.querySelectorAll("button")].find((b) => b.textContent === "Close")!],
-  ["the close button", () => document.querySelector<HTMLElement>("[data-slot$=close-trigger]")!],
+  ["the close button", () => document.querySelector<HTMLElement>(partSelector.dialogCloseButton)!],
 ])("hands focus to the pending Add button when it is on %s as the request starts", async (_name, control) => {
   let settle = () => {};
   render({ codex: "available" }, [], () => new Promise((resolve) => (settle = () => resolve({ type: "ack", id: null }))));

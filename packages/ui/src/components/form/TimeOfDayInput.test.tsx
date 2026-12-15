@@ -32,8 +32,8 @@ it("shows the time as segments with a day period under a 12-hour language, and w
 it("names the segments' group by its label and opens no native picker", () => {
   const host = mountHost(<Held initial="09:30" />);
   expect(host.querySelector("input:not([type=hidden])")).toBeNull();
-  expect(host.querySelector("[role=group]")!.getAttribute("aria-labelledby")).toContain(host.querySelector("[data-slot=label]")!.id);
-  expect(host.querySelector("[data-slot=label]")!.textContent).toBe("Time");
+  expect(host.querySelector("[role=group]")!.getAttribute("aria-labelledby")).toContain(host.querySelector(partSelector.fieldLabel)!.id);
+  expect(host.querySelector(partSelector.fieldLabel)!.textContent).toBe("Time");
 });
 
 it("hands over the time as HH:MM while every segment is filled, and nothing while a blank field is half filled", () => {
@@ -67,7 +67,7 @@ it("shows the error in place of the description and marks the segments invalid",
 
 it("shows the description while there is no error, and names it on the group", () => {
   const host = mountHost(<Held initial="09:30" description="Times are in UTC." />);
-  const description = host.querySelector("[data-slot=description]")!;
+  const description = host.querySelector(partSelector.fieldDescription)!;
   expect(description.textContent).toBe("Times are in UTC.");
   expect(segmentOf(host, "hour").getAttribute("aria-describedby")).toContain(description.id);
 });

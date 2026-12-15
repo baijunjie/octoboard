@@ -3,6 +3,7 @@ import { act } from "react";
 import { setInteractionModality } from "react-aria";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { isolate } from "../i18n/isolate";
 import { type Agent, type AgentAvailability, type Session } from "../protocol";
@@ -105,7 +106,7 @@ it.each(["archived", "removed"])("turns a fixed-owner form into a failure modal 
   const dialog = document.body.querySelector('[role="alertdialog"]');
   expect(dialog?.textContent).toContain("Hub is no longer available, so a session cannot be opened for it.");
   expect(dialog?.querySelector("form")).toBeNull();
-  expect(Array.from(dialog?.querySelectorAll("button") ?? []).filter((button) => !button.matches("[data-slot$=close-trigger]")).map((button) => button.textContent)).toEqual(["OK"]);
+  expect(Array.from(dialog?.querySelectorAll("button") ?? []).filter((button) => !button.matches(partSelector.dialogCloseButton)).map((button) => button.textContent)).toEqual(["OK"]);
   await act(async () => buttons().find((b) => b.textContent === "OK")?.click());
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(daemon.request).not.toHaveBeenCalled();
@@ -235,7 +236,7 @@ const codexSettings = {
     accountOf("a-2", "codex", "Spare", "/home/me/.codex-spare"),
   ],
 };
-const accountError = () => document.body.querySelector('[data-slot="field-error"] [role="alert"]');
+const accountError = () => document.body.querySelector(`${partSelector.fieldError} [role="alert"]`);
 
 it("moves off a used-up account to a usable one of the agent, and lets the used-up one be picked and opened on", async () => {
   const { container, root, daemon } = renderDialog([], { settings: codexSettings, accountQuotas: [usedUpSession(null), usedUpSession("a-1")] }, { default_agent: "codex", accounts: { codex: "a-1" } });

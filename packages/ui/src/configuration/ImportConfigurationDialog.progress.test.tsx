@@ -2,6 +2,7 @@
 import { act, useEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { CodedError } from "../errors/codedError";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { accessibleName, framesAsTimers, settleFrames } from "../components/dialog/dialogTestSupport";
@@ -56,7 +57,7 @@ function runningImport() {
 const configurationFile = () => ({ save: vi.fn(), open: vi.fn(async () => ({ name: "mine.json", text: JSON.stringify(DOCUMENT) })) });
 const text = () => document.body.textContent ?? "";
 const rowOf = (name: string) => Array.from(document.body.querySelectorAll("li")).find((li) => li.textContent?.startsWith(name))!;
-const spinnerIn = (element: Element) => element.querySelector("[data-slot=spinner]");
+const spinnerIn = (element: Element) => element.querySelector(partSelector.spinner);
 const buttonLabelled = (label: string) => Array.from(document.body.querySelectorAll("button")).find((button) => button.textContent === label);
 const progressBar = () => document.body.querySelector<HTMLElement>("[role=progressbar]")!;
 

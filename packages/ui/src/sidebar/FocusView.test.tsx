@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // Loaded first, as `main.tsx` loads it, so a guard that swallows the window's focus events fails this test.
+import { partSelector } from "../primitives";
 import "../input/focusGuard";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -88,7 +89,7 @@ it("a project's focus mode lists only its unbound sessions, its archived parent 
   expect(labels.some((l) => l.includes("An old bound spike"))).toBe(true);
   expect(text()).toContain("2 sessions in this project are under console sessions");
   expect(text().indexOf("2 sessions in this project")).toBeLessThan(text().indexOf("Archived (1)"));
-  expect(Array.from(container.querySelectorAll('button[aria-label^="Enter focus mode for "] [data-slot="chip"][aria-hidden="true"]')).map((badge) => badge.textContent)).toEqual(["1", "1"]);
+  expect(Array.from(container.querySelectorAll(`button[aria-label^="Enter focus mode for "] ${partSelector.chip}[aria-hidden="true"]`)).map((badge) => badge.textContent)).toEqual(["1", "1"]);
 
   const hub2Link = container.querySelector<HTMLElement>(`button[aria-label="Enter focus mode for ${isolate("Hub 2")}, 1 session under it"]`);
   act(() => hub2Link?.click());
@@ -329,7 +330,7 @@ it("a project's View archive in a console session's focus mode previews only tha
   act(() => container.querySelector<HTMLElement>(`button[aria-label="Actions for project ${isolate("Website")}"]`)?.click());
   const archive = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === "View archive")!;
   act(() => archive.click());
-  const labels = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).map((el) => el.querySelector(".label")?.textContent ?? el.textContent);
+  const labels = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).map((el) => el.querySelector(partSelector.itemLabel)?.textContent ?? el.textContent);
   expect(labels).toContain(mine.title);
   expect(labels).toContain(coordinator.title);
   for (const left of [other, loose, elsewhere, underCoordinator]) expect(labels).not.toContain(left.title);
@@ -344,7 +345,7 @@ it("the console session's card menu offers neither Pin nor Focus mode, and no pi
   ), sessions);
   expect(container.querySelector('[aria-label^="Unpin"]')).toBeNull();
   act(() => container.querySelector<HTMLElement>(`button[aria-label="Actions for session ${isolate("Hub")}"]`)?.click());
-  const items = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).map((el) => el.querySelector(".label")?.textContent ?? el.textContent);
+  const items = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).map((el) => el.querySelector(partSelector.itemLabel)?.textContent ?? el.textContent);
   expect(items).toContain("Rename");
   expect(items.some((label) => /^(Pin|Unpin)/.test(label ?? "") || label === "Focus mode")).toBe(false);
   unmount();
@@ -595,7 +596,7 @@ it("shows an archived preview's archive time instead of its context size", () =>
   const row = Array.from(container.querySelectorAll<HTMLElement>('div[role="button"]')).find((element) => element.getAttribute("aria-label")?.startsWith(isolate(archived.title)))!;
   expect(row.querySelector("time")?.dateTime).toBe(new Date(1000).toISOString());
   expect(row.querySelector("time")?.closest('[role="img"]')?.getAttribute("aria-label")).toContain("Archived");
-  expect(row.querySelector("[data-variant] > .progress-circle")).toBeNull();
+  expect(row.querySelector(`[data-variant] > ${partSelector.progressCircle}`)).toBeNull();
   expect(row.textContent).not.toContain("130K");
 });
 
@@ -672,7 +673,7 @@ it.each(focusPlacements)("offers Pull current branch in %s when the branch has a
 it.each(focusPlacements.flatMap(([placement, render]) => [[placement, true, render], [placement, false, render]] as const))("in %s the project menu offers Memory only while the memory setting is on (on: %s)", (_placement, on, render) => {
   const { container } = mount(render, sessions, undefined, [], { memory_enabled: on });
   act(() => container.querySelector<HTMLElement>('button[aria-label^="Actions for project"]')!.click());
-  const labels = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((el) => el.querySelector(".label")?.textContent ?? el.textContent);
+  const labels = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((el) => el.querySelector(partSelector.itemLabel)?.textContent ?? el.textContent);
   expect(labels).toContain("Rename");
   expect(labels.includes("Memory")).toBe(on);
 });

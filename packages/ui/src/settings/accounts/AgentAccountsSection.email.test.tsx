@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import type { Account, AccountQuota } from "../../protocol";
 import { accountQuotas } from "./agentAccountsSectionTestState";
 import { mount, openDetailsOf, openSettingsOf, rowOf } from "./agentAccountsSectionTestSupport";
@@ -50,7 +51,7 @@ it("names the account with its email in both the details and the settings dialog
   const { container } = mount("Codex");
   for (const open of [openDetailsOf, openSettingsOf]) {
     const dialog = await open(container, "codex-work");
-    const body = dialog.querySelector("[data-slot=modal-body]")!;
+    const body = dialog.querySelector(partSelector.dialogBody)!;
     const email = [...body.querySelectorAll("*")].find((node) => node.children.length === 0 && node.textContent === "me@example.com")!;
     expect(email.getAttribute("dir")).toBe("ltr");
     // The name line, with whatever follows the name, comes first and the email stands on a line of its own under it.

@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "./primitives";
 import { appConfig } from "./appConfig";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { errorAlerts } from "./components/alerts/errorAlerts";
@@ -60,14 +61,14 @@ async function mountCrashed(sizes: { scrollHeight: number; clientHeight: number 
 
 /** The scroller holding the stack of the crash, on the surface under the page's lines. */
 function stack(container: HTMLElement): HTMLElement {
-  const block = container.querySelector('[data-slot="empty-state"] > [data-slot="surface"] pre')?.closest<HTMLElement>("[data-slot=scroll-shadow]");
+  const block = container.querySelector(`${partSelector.emptyState} > ${partSelector.surface} pre`)?.closest<HTMLElement>(partSelector.scrollShadow);
   if (!block) throw new Error("the crash screen shows no stack");
   return block;
 }
 
 /** The screen's own content column. */
 function column(container: HTMLElement): HTMLElement {
-  const outer = container.querySelector<HTMLElement>("[data-slot=scroll-shadow]");
+  const outer = container.querySelector<HTMLElement>(partSelector.scrollShadow);
   if (!outer) throw new Error("the crash screen has no content column");
   return outer;
 }
@@ -117,7 +118,7 @@ it("opens no error dialog over the page and announces the failure from the page 
 
 it("offers Report issue after Try again, as a link to the prefilled Issue page, and leaves the guidance to the remedy line", async () => {
   const container = await mountCrashed({ scrollHeight: 100, clientHeight: 100 });
-  const row = [...container.querySelectorAll('[data-slot="empty-state"] > div')].at(-1)!;
+  const row = [...container.querySelectorAll(`${partSelector.emptyState} > div`)].at(-1)!;
   const [retry, report] = [...row.children];
   expect(retry.textContent).toBe("Try again");
   expect(report.textContent).toBe(t("error.issue.report"));
@@ -127,13 +128,13 @@ it("offers Report issue after Try again, as a link to the prefilled Issue page, 
   expect(prefilled.get("title")).toMatch(/^Unexpected error: /);
   expect(prefilled.get("body")).toContain("boom");
   // The remedy line asks for the report, so the surface holds the stack alone.
-  expect(container.querySelector('[data-slot="empty-state"] > [data-slot="surface"] p')).toBeNull();
+  expect(container.querySelector(`${partSelector.emptyState} > ${partSelector.surface} p`)).toBeNull();
 });
 
 it("keeps the report guidance, naming the address, where the platform cannot open links", async () => {
   const container = await mountCrashed({ scrollHeight: 100, clientHeight: 100 }, Crashing, { kind: "tauri", host: BROWSER_HOST });
   expect(container.querySelector("a[data-external-link]")).toBeNull();
-  const guidance = container.querySelector('[data-slot="empty-state"] > [data-slot="surface"] p')!;
+  const guidance = container.querySelector(`${partSelector.emptyState} > ${partSelector.surface} p`)!;
   expect(guidance.textContent).toContain("This may be a bug");
   expect(guidance.querySelector("[data-inline-reference]")?.textContent).toBe(appConfig.issueUrl);
 });

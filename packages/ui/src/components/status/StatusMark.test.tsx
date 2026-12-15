@@ -3,6 +3,7 @@ import { act } from "react";
 import { FocusScope } from "react-aria";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { StatusMark } from "./StatusMark";
 import { HOVER_CLOSE_DELAY_MS, HOVER_OPEN_DELAY_MS } from "../hint/hintPopover";
 import { enter, leave, mountForTooltip, openTooltip, pointer, press as pointerPress, tap } from "../hint/tooltipTestSupport";
@@ -560,7 +561,7 @@ it.each([[1000, true], [100, false]])("keeps the actions outside the faded scrol
   press(button);
   // HeroUI writes the fade's state on the next frame.
   runOutTimers();
-  const scroller = dialog()!.querySelector<HTMLElement>("[data-slot=scroll-shadow]")!;
+  const scroller = dialog()!.querySelector<HTMLElement>(partSelector.scrollShadow)!;
   expect(scroller.textContent).toBe("Path not found.");
   const again = [...dialog()!.querySelectorAll("button")].find((b) => b.textContent === "Try again")!;
   expect(scroller.contains(again)).toBe(false);

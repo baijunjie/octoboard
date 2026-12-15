@@ -3,6 +3,7 @@ import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { AFTER_FOCUS_MOVE_DELAY_MS, READ_TIME_MS } from "../../components/announce/StatusAnnouncer";
 import { windowAttention } from "../../components/announce/windowTestSupport";
 import { currentLanguage, setLanguage } from "../../i18n/language";
@@ -206,7 +207,7 @@ it("reports no focus when it did not land in the view", () => {
 });
 
 const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
-const regions = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>("[role=status]:not([data-slot=spinner])"));
+const regions = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>(`[role=status]:not(${partSelector.spinner})`));
 const spoken = (container: HTMLElement) => regions(container).map((region) => region.textContent).filter(Boolean);
 
 it("mounts an exited shell's status empty and writes the sentence after the focus-move delay, keeping Close reachable", () => {
@@ -225,7 +226,7 @@ it("mounts the trouble status empty and writes it after the focus-move delay, th
   expect(spoken(container)).toEqual([]);
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   expect(spoken(container)).toEqual(["Reconnecting the terminal…"]);
-  expect(container.querySelector("[data-slot=spinner]")).not.toBeNull();
+  expect(container.querySelector(partSelector.spinner)).not.toBeNull();
   expect(regions(container)).toEqual(before);
   FakeController.last.settle("open");
   expect(spoken(container)).toEqual([]);
@@ -452,7 +453,7 @@ it("covers a shell opened pending, attaches nothing, holds its input and keeps i
   expect(FakeController.last.held).toBe(true);
   expect(container.querySelectorAll("[role=region][aria-label]")).toHaveLength(1);
   expect(shellRegion(container)!.textContent).toBe(`${SHELL_TITLE}${SHELL_BODY}`);
-  expect(shellRegion(container)!.querySelector('[data-slot=spinner][aria-hidden="true"]')).not.toBeNull();
+  expect(shellRegion(container)!.querySelector(`${partSelector.spinner}[aria-hidden="true"]`)).not.toBeNull();
   // Named by the terminal, not by the title it holds, which VoiceOver would read twice.
   expect(shellRegion(container)!.getAttribute("aria-label")).toBe(SHELL_NAME);
   expect(shellRegion(container)!.hasAttribute("aria-labelledby")).toBe(false);

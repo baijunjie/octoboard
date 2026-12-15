@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import type { AccountQuota, AgentAvailability, QuotaWindow } from "../../protocol";
 import { LanguageProvider } from "../../i18n/react";
 import { fakeTimers } from "../../test/clock";
@@ -32,7 +33,7 @@ function mountDetails(windows: QuotaWindow[], unavailable: AccountQuota["unavail
   return document.querySelector<HTMLElement>('[role="dialog"]')!;
 }
 
-const meters = (dialog: HTMLElement) => dialog.querySelectorAll('[data-slot="meter"]');
+const meters = (dialog: HTMLElement) => dialog.querySelectorAll(partSelector.meter);
 
 it("draws the windows of a reading it knows, with when they were read", () => {
   const dialog = mountDetails([future, known]);

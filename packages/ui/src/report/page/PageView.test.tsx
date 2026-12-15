@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { fieldVariantSelector, partSelector } from "../../primitives";
 import { accessibleName, framesAsTimers, settleFrames } from "../../components/dialog/dialogTestSupport";
 import type { PageContent } from "../../protocol";
 import { fakeTimersKeepingFrames } from "../../test/clock";
@@ -324,7 +325,7 @@ it("refuses a submit with a required date, time or date and time left empty, or 
 it("shows a date and time field's description and label, and takes the day from the calendar its button opens", async () => {
   const { host, onSubmit } = await render({ body: [{ type: "datetime", name: "when", label: "When", description: "Local time", default: "2026-11-20T21:30" }, { type: "submit" }] });
   expect(host.textContent).toContain("Local time");
-  expect(slot(host, "when").querySelector("[data-slot=label]")?.textContent).toBe("When");
+  expect(slot(host, "when").querySelector(partSelector.fieldLabel)?.textContent).toBe("When");
   await click(slot(host, "when").querySelector("button"));
   const cell = [...document.body.querySelectorAll<HTMLElement>("[role=gridcell] [role=button]")].find((candidate) => candidate.textContent === "5")!;
   await click(cell);
@@ -350,7 +351,7 @@ it("submits nothing of a required time field with a segment cleared when Enter i
 it("draws a locked date, time and date and time field as a value to read, with no edit and no calendar", async () => {
   const { host, onSubmit } = await render({ body: WHEN }, { history: true });
   for (const name of ["day", "at", "when"]) {
-    const group = slot(host, name).querySelector("[data-slot=date-input-group], [role=group]")!;
+    const group = slot(host, name).querySelector(`${partSelector.dateInputGroup}, [role=group]`)!;
     expect(group.className).toContain("border-separator");
     expect(group.className).toContain("bg-transparent");
     expect(slot(host, name).querySelector("[role=spinbutton]")?.getAttribute("aria-readonly")).toBe("true");
@@ -501,8 +502,8 @@ it("draws its fields in HeroUI's default field variant, as controls on the pane'
       { type: "select", name: "d", label: "D", options: [{ value: "x" }] },
     ],
   });
-  for (const selector of [".input--primary", ".textarea--primary", ".select--primary"]) expect(host.querySelector(selector)).not.toBeNull();
-  expect(host.querySelector('[class*="--secondary"]')).toBeNull();
+  for (const selector of (["input", "textarea", "select"] as const).map((control) => fieldVariantSelector("primary", control))) expect(host.querySelector(selector)).not.toBeNull();
+  expect(host.querySelector(fieldVariantSelector("secondary"))).toBeNull();
 });
 
 it("marks a required text field, textarea and radio group as required for assistive technology, with no mark drawn", async () => {
@@ -524,7 +525,7 @@ it("marks a required text field, textarea and radio group as required for assist
   expect(host.querySelector('[role="radiogroup"]')?.getAttribute("aria-required")).toBe("true");
   expect(host.textContent).not.toContain("*");
   // HeroUI draws an asterisk after the label of a field marked `data-required`, which an `aria-required` alone avoids.
-  expect(host.querySelector('[data-slot="textfield"][data-required="true"]')).toBeNull();
+  expect(host.querySelector(`${partSelector.textField}[data-required="true"]`)).toBeNull();
 });
 
 it("gives what is drawn for a person's text the direction of that text", async () => {

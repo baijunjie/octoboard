@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import type { Account, AccountQuota, AgentAvailability } from "../../protocol";
 import { isolate } from "../../i18n/isolate";
 import { accountQuotas, availability } from "./agentAccountsSectionTestState";
@@ -51,7 +52,7 @@ describe("the accounts table", () => {
     accountQuotas.push(quotaOf("claude", null));
     const { container } = mount();
     const row = rowOf(container, "default:claude");
-    expect(row.querySelector('[data-slot="meter"]')).toBeNull();
+    expect(row.querySelector(partSelector.meter)).toBeNull();
     expect(row.querySelectorAll(".quota-bar-track")).toHaveLength(2);
     expect([...row.querySelectorAll(".sr-only")].map((note) => note.textContent)).toContain("Session 82% remaining, Weekly · all models 95% remaining");
     expect(row.textContent).not.toContain("resets in");

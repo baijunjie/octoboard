@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { CodedError } from "../errors/codedError";
 import { setLanguage } from "../i18n/language";
@@ -321,7 +322,7 @@ it.each([
   expect(mark.closest("p")?.textContent).toContain("Half");
   expect(mark.previousElementSibling).toBeNull();
   expectMarkAfterAccount(mark, "Half");
-  expect(document.body.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
   expect(dialogText()).not.toContain("The last sharing change");
   // The popover holds the sentence and the consequence.
   press(mark);
@@ -454,7 +455,7 @@ it("a handoff approves with the agent and account asked for", async () => {
 
 it("a handoff approves with the agent the user changed it to", async () => {
   const dialog = mountOwned({ ...request, action: "handoff", agent: "codex", target: "s-held", account: null });
-  const trigger = document.body.querySelector<HTMLElement>('[role=alertdialog] [data-slot="select-trigger"]');
+  const trigger = document.body.querySelector<HTMLElement>(`[role=alertdialog] ${partSelector.selectTrigger}`);
   await act(async () => trigger?.click());
   const grok = [...document.body.querySelectorAll<HTMLElement>("[role=option]")].find((option) => option.textContent?.includes("Grok"));
   await act(async () => grok?.click());
@@ -574,9 +575,9 @@ it.each([
   }, ack);
   expect(dialogText()).toContain("is disabled, so a session cannot use it");
   // The error of the account field, which is marked invalid.
-  expect(document.querySelector('[data-slot="field-error"] [role="alert"]')?.textContent).toContain("is disabled, so a session cannot use it");
+  expect(document.querySelector(`${partSelector.fieldError} [role="alert"]`)?.textContent).toContain("is disabled, so a session cannot use it");
   // The account's own error says it all: no second alert for the hold on the session sits outside the field.
-  expect([...document.querySelectorAll('[role="alert"]')].filter((alert) => !alert.closest('[data-slot="field-error"]'))).toEqual([]);
+  expect([...document.querySelectorAll('[role="alert"]')].filter((alert) => !alert.closest(partSelector.fieldError))).toEqual([]);
   expect(findButton("Switch account")?.disabled).toBe(true);
 });
 
@@ -591,9 +592,9 @@ it("a switch to an account that is not logged in cannot be confirmed", () => {
   }, ack);
   expect(dialogText()).toContain("is not logged in, so a session cannot use it");
   // The error of the account field, which is marked invalid.
-  expect(document.querySelector('[data-slot="field-error"] [role="alert"]')?.textContent).toContain("is not logged in, so a session cannot use it");
+  expect(document.querySelector(`${partSelector.fieldError} [role="alert"]`)?.textContent).toContain("is not logged in, so a session cannot use it");
   // The account's own error says it all: no second alert for the hold on the session sits outside the field.
-  expect([...document.querySelectorAll('[role="alert"]')].filter((alert) => !alert.closest('[data-slot="field-error"]'))).toEqual([]);
+  expect([...document.querySelectorAll('[role="alert"]')].filter((alert) => !alert.closest(partSelector.fieldError))).toEqual([]);
   expect(findButton("Switch account")?.disabled).toBe(true);
 });
 
@@ -607,7 +608,7 @@ it("a switch to an account that is not logged in says how to log in with the pro
     accountQuotas: [{ agent: "test_agent", account: "t-two", fetched_at: 0, plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: { agent: "Test Agent" }, message: "x" }, email: null }],
     sessionRequests: [{ ...switching, agent: "test_agent", account: "t-two" }],
   }, ack);
-  const error = document.querySelector('[data-slot="field-error"] [role="alert"]')!;
+  const error = document.querySelector(`${partSelector.fieldError} [role="alert"]`)!;
   expect(error.textContent).toContain("is not logged in, so a session cannot use it. To log in, run test-agent login in a terminal, with /t/two as its configuration directory.");
   expect(findButton("Switch account")?.disabled).toBe(true);
 });
@@ -635,7 +636,7 @@ const mountWith = (asked: SessionRequest, session = owned, accounts: typeof clau
   ...extra,
 }, reply);
 const pickOption = async (text: string, which = 0) => {
-  const trigger = document.body.querySelectorAll<HTMLElement>('[role=alertdialog] [data-slot="select-trigger"]')[which];
+  const trigger = document.body.querySelectorAll<HTMLElement>(`[role=alertdialog] ${partSelector.selectTrigger}`)[which];
   await act(async () => trigger.click());
   const option = [...document.body.querySelectorAll<HTMLElement>("[role=option]")].find((item) => item.textContent?.includes(text));
   await act(async () => option?.click());
@@ -644,7 +645,7 @@ const pickOption = async (text: string, which = 0) => {
 it("a switch leaves out a turned-off account that is neither the session's nor the one chosen", async () => {
   const three = accountOf("a-three", "claude", "Three", "/a/three", { disabled: true });
   mountWith(switching, owned, [...claudeAccounts, three] as never);
-  const trigger = document.body.querySelector<HTMLElement>('[role=alertdialog] [data-slot="select-trigger"]');
+  const trigger = document.body.querySelector<HTMLElement>(`[role=alertdialog] ${partSelector.selectTrigger}`);
   await act(async () => trigger?.click());
   const options = [...document.body.querySelectorAll<HTMLElement>("[role=option]")].map((option) => option.textContent ?? "");
   expect(options.some((text) => text.includes("Two"))).toBe(true);
@@ -655,7 +656,7 @@ it("a switch lists an account that is not logged in with why, in short under its
   mountWith({ ...switching, account: null }, owned, claudeAccounts, {
     accountQuotas: [{ agent: "claude", account: "a-two", fetched_at: 0, plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: { agent: "Claude Code" }, message: "x" }, email: null }],
   });
-  const trigger = document.body.querySelector<HTMLElement>('[role=alertdialog] [data-slot="select-trigger"]');
+  const trigger = document.body.querySelector<HTMLElement>(`[role=alertdialog] ${partSelector.selectTrigger}`);
   await act(async () => trigger?.click());
   const two = [...document.body.querySelectorAll<HTMLElement>("[role=option]")].find((option) => option.textContent?.includes("Two"));
   expect(two?.getAttribute("aria-disabled")).toBe("true");
@@ -668,8 +669,8 @@ it("a switch marks an unfinished sharing change of the account its form is on, i
   const mark = incompleteMark()!;
   expect(mark).not.toBeNull();
   // Inside the account picker's box, beside its trigger, not written under it.
-  expect(mark.closest(".relative")?.querySelector('[data-slot="select-trigger"]')).not.toBeNull();
-  expect(document.body.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(mark.closest(".relative")?.querySelector(partSelector.selectTrigger)).not.toBeNull();
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
   expect(dialogText()).not.toContain("The last sharing change");
   press(mark);
   expect(document.body.querySelector('[role="dialog"]')?.textContent?.replace(/[\u2066-\u2069]/g, "")).toContain("The last sharing change of Two did not finish");
@@ -696,9 +697,9 @@ it("a handoff marks an unfinished sharing change of the account its form is on, 
   mountWith(handoff, owned, [codexHalf] as never);
   const mark = incompleteMark()!;
   expect(mark).not.toBeNull();
-  const triggers = [...document.body.querySelectorAll('[role=alertdialog] [data-slot="select-trigger"]')];
-  expect(mark.closest(".relative")?.querySelector('[data-slot="select-trigger"]')).toBe(triggers[1]);
-  expect(document.body.querySelector('[data-slot="alert-root"]')).toBeNull();
+  const triggers = [...document.body.querySelectorAll(`[role=alertdialog] ${partSelector.selectTrigger}`)];
+  expect(mark.closest(".relative")?.querySelector(partSelector.selectTrigger)).toBe(triggers[1]);
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
 });
 
 const spentQuota = (agent: Agent, account: string): AccountQuota => ({
@@ -711,7 +712,7 @@ it("approves a handoff onto the requested account at its quota limit", async () 
   const dialog = mountWith({ ...request, action: "handoff", agent: "codex", target: "s-held", account: codexSpent.id }, owned, [codexSpent] as never, {
     accountQuotas: [spentQuota("codex", codexSpent.id)],
   });
-  expect(document.querySelector('[data-slot="field-error"] [role="alert"]')).toBeNull();
+  expect(document.querySelector(`${partSelector.fieldError} [role="alert"]`)).toBeNull();
   expect(findButton("Hand off session")?.disabled).toBe(false);
   await pressButton("Hand off session");
   expect(dialog.sent()).toEqual([{ type: "answer_session_request", request_id: "r-1", approve: true, agent: "codex", account: codexSpent.id }]);
@@ -721,13 +722,13 @@ it("offers and approves a switch onto the account the user picks at its quota li
   const dialog = mountWith({ ...switching, account: null }, owned, claudeAccounts, {
     accountQuotas: [spentQuota("claude", "a-two")],
   });
-  const trigger = document.body.querySelector<HTMLElement>('[role=alertdialog] [data-slot="select-trigger"]')!;
+  const trigger = document.body.querySelector<HTMLElement>(`[role=alertdialog] ${partSelector.selectTrigger}`)!;
   await act(async () => trigger.click());
   const option = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent?.includes("Two"))!;
   expect(option.textContent).toContain("Limit reached");
   expect(option.getAttribute("aria-disabled")).not.toBe("true");
   await act(async () => option.click());
-  expect(document.querySelector('[data-slot="field-error"] [role="alert"]')).toBeNull();
+  expect(document.querySelector(`${partSelector.fieldError} [role="alert"]`)).toBeNull();
   expect(findButton("Switch account")?.disabled).toBe(false);
   await pressButton("Switch account");
   expect(dialog.sent()).toEqual([{ type: "answer_session_request", request_id: "r-1", approve: true, account: "a-two" }]);
@@ -742,15 +743,15 @@ it("a switch approves with the account the user picked instead", async () => {
 
 it("a switch has no clear button on its account picker", () => {
   mountWith(switching);
-  const picker = document.body.querySelector('[role=alertdialog] [data-slot="select-trigger"]')?.closest('[data-slot="select"]');
+  const picker = document.body.querySelector(`[role=alertdialog] ${partSelector.selectTrigger}`)?.closest(partSelector.select);
   expect(picker).not.toBeNull();
-  expect(picker?.querySelector('[data-slot="select-clear-button"]')).toBeNull();
+  expect(picker?.querySelector(partSelector.selectClearButton)).toBeNull();
 });
 
 it("the form is locked while the approval is carried out", async () => {
   const dialog = mountWith(switching, owned, claudeAccounts, {}, () => new Promise(() => {}));
   await pressButton("Switch account");
-  const trigger = document.body.querySelector<HTMLElement>('[role=alertdialog] [data-slot="select-trigger"]');
+  const trigger = document.body.querySelector<HTMLElement>(`[role=alertdialog] ${partSelector.selectTrigger}`);
   expect(trigger?.hasAttribute("disabled") || trigger?.getAttribute("aria-disabled") === "true" || trigger?.hasAttribute("data-disabled")).toBe(true);
   expect(dialog.sent()).toHaveLength(1);
 });
@@ -802,7 +803,7 @@ it("a switch of a session that is still starting cannot be confirmed", () => {
 // The session being archived ends the dialog's purpose: the dialog is the failure, and acknowledging it refuses.
 it("a switch of a session that is archived turns the dialog into a failure modal, and acknowledging it refuses the request", async () => {
   const dialog = mountWith(switching, sessionOf("s-held", "c-1", "p-1", "Old work", "archived", { account_id: "a-one" }));
-  expect(document.querySelector('[role="alertdialog"] [data-slot$="icon"]')).not.toBeNull();
+  expect(document.querySelector(`[role="alertdialog"] ${partSelector.dialogIcon}`)).not.toBeNull();
   expect(dialogText()).toContain("Cannot switch the account");
   expect(dialogText()).toContain("The session is archived, so its account cannot be switched.");
   expect(findButton("Switch account")).toBeUndefined();

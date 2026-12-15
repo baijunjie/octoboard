@@ -3,6 +3,7 @@ import { act } from "react";
 import { setInteractionModality } from "react-aria";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { errorDetails, errorDetailsTrigger, withoutErrorDetails } from "../components/alerts/detailsTestSupport";
 import { consoleOf, MACOS_MACHINE, projectOf } from "../fixtures/builders";
@@ -61,7 +62,7 @@ it("leaves full project paths out by default, with no warning about them, before
   expect(pathsBox().labels?.[0]?.textContent).toBe("Include full project paths");
   expect(text()).toContain("Once checked, the file records each project's full directory path");
   expect(text()).not.toContain("The file contains project paths");
-  expect(document.body.querySelector("[data-slot=alert-root]")).toBeNull();
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
   expect(sent()).toEqual([]);
 });
 
@@ -70,7 +71,7 @@ const hint = () => document.getElementById(pathsBox().getAttribute("aria-describ
 it("warns under the option, while it is checked, that the file carries project paths and what they may reveal", async () => {
   mount();
   await act(async () => pathsBox().click());
-  const alert = document.body.querySelector<HTMLElement>("[data-slot=alert-root]")!;
+  const alert = document.body.querySelector<HTMLElement>(partSelector.alert)!;
   expect(alert).not.toBeNull();
   expect(alert.textContent).toContain("The file contains project paths");
   expect(alert.textContent).toContain("Project paths can reveal details such as your user name and folder names.");
@@ -82,7 +83,7 @@ it("warns under the option, while it is checked, that the file carries project p
   // Under the option: after its note.
   expect(hint().compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await act(async () => pathsBox().click());
-  expect(document.body.querySelector("[data-slot=alert-root]")).toBeNull();
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
 });
 
 it("reaches a screen-reader user: described by the checkbox while checked, and spoken once after the tick", async () => {
@@ -92,7 +93,7 @@ it("reaches a screen-reader user: described by the checkbox while checked, and s
   expect(box.getAttribute("aria-describedby")!.split(" ")).toHaveLength(1);
   await act(async () => box.click());
   expect(pathsBox()).toBe(box);
-  const alert = document.body.querySelector<HTMLElement>("[data-slot=alert-root]")!.parentElement!;
+  const alert = document.body.querySelector<HTMLElement>(partSelector.alert)!.parentElement!;
   expect(box.getAttribute("aria-describedby")!.split(" ")).toEqual([hint().id, alert.id]);
   // Held back while the checkbox's own new state is spoken.
   expect(alert.querySelector("[role=alert]")).toBeNull();
@@ -227,15 +228,15 @@ it("keeps the paths option about project paths alone, whatever the accounts choi
   expect(wording()).toBe(before);
   expect(wording()).not.toContain("account");
   await act(async () => pathsBox().click());
-  const alert = document.body.querySelector("[data-slot=alert-root]")!.textContent;
+  const alert = document.body.querySelector(partSelector.alert)!.textContent;
   expect(alert).toContain("The file contains project paths");
   await act(async () => box("Include agent accounts").click());
-  expect(document.body.querySelector("[data-slot=alert-root]")!.textContent).toBe(alert);
+  expect(document.body.querySelector(partSelector.alert)!.textContent).toBe(alert);
 
   // Not shown while no console is exported, with or without accounts, and then not sent.
   await act(async () => radio("Do not export consoles").click());
   expect(box("Include full project paths")).toBeUndefined();
-  expect(document.body.querySelector("[data-slot=alert-root]")).toBeNull();
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
   await act(async () => box("Include agent accounts").click());
   expect(box("Include full project paths")).toBeUndefined();
   await press("Export");

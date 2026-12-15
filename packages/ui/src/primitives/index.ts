@@ -35,7 +35,7 @@ export { containsText, MenuFilter, useMenuFiltered } from "./MenuFilter";
 export { Meter } from "./Meter";
 export { Modal, ModalBody, ModalCloseButton, ModalFooter, ModalHeader, ModalHeading, ModalStatusIcon } from "./Modal";
 export { NumberField } from "./NumberField";
-export { partSelector, segmentSelector, toastStateAttributes } from "./parts";
+export { fieldVariantSelector, partSelector, segmentSelector, toastStateAttributes } from "./parts";
 export { FloatingPopover, type OverlayPlacement, Popover, PopoverContent, PopoverDialog } from "./Popover";
 export { ProgressBar, ProgressBarOutput, ProgressBarTrack } from "./ProgressBar";
 export { ProgressCircle } from "./ProgressCircle";

@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { fakeTimers, runOutTimers } from "../test/clock";
 import { mountHost } from "../test/mountHost";
 import type { SessionRequestAction } from "../protocol";
@@ -51,7 +52,7 @@ it("keeps a long text in a block of bounded height that scrolls on its own, name
   await act(async () => trigger(container).click());
   await act(async () => {});
   runOutTimers();
-  const scroller = container.querySelector<HTMLElement>("[data-slot=scroll-shadow]")!;
+  const scroller = container.querySelector<HTMLElement>(partSelector.scrollShadow)!;
   expect(scroller.classList.contains("max-h-[40vh]")).toBe(true);
   expect(scroller.classList.contains("overflow-auto")).toBe(true);
   expect(scroller.getAttribute("role")).toBe("region");

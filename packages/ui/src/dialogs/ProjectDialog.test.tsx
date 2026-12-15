@@ -4,6 +4,7 @@ import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { expect, it, onTestFinished } from "vitest";
 
+import { partSelector } from "../primitives";
 import { CodedError } from "../errors/codedError";
 import { projectOf } from "../fixtures/builders";
 import type { Agent } from "../protocol";
@@ -114,11 +115,11 @@ it.each(["path_not_found", "path_not_a_directory"])("shows %s as the Directory f
   type(input("Directory"), "~/code/missing");
   await settle(PAST_LOCAL_DETECTION_MS);
   await act(async () => pending[0].reject(new CodedError("plain", code, { path: "/Users/dev/code/missing" })));
-  const error = document.body.querySelector('[data-slot="field-error"] [role="alert"]');
+  const error = document.body.querySelector(`${partSelector.fieldError} [role="alert"]`);
   expect(error?.querySelector("code")?.textContent).toBe("/Users/dev/code/missing");
   expect(error?.querySelector("code")?.getAttribute("data-color")).toBe("danger");
   expect(input("Directory").getAttribute("aria-invalid")).toBe("true");
-  expect(document.body.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
   expect(input("Name").disabled).toBe(true);
 });
 
@@ -127,11 +128,11 @@ it("keeps an Alert under the Directory field when the check could not run", asyn
   type(input("Directory"), "~/code/a");
   await settle(PAST_LOCAL_DETECTION_MS);
   await act(async () => pending[0].reject(new CodedError("plain", "directory_unreachable", { path: "/Users/dev/code/a" })));
-  const alert = document.body.querySelector('[data-slot="alert-root"]')!.parentElement!;
+  const alert = document.body.querySelector(partSelector.alert)!.parentElement!;
   const described = input("Directory").getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)!);
   // The text of the Alert, not the whole of it with its buttons.
   expect(described.some((node) => alert.contains(node) && node !== alert)).toBe(true);
-  expect(document.body.querySelector('[data-slot="field-error"] [role="alert"]')?.textContent ?? "").toBe("");
+  expect(document.body.querySelector(`${partSelector.fieldError} [role="alert"]`)?.textContent ?? "").toBe("");
   expect(input("Name").disabled).toBe(true);
 });
 
@@ -165,7 +166,7 @@ it("offers Download Git, then Try again, under the Repository URL when no Git is
   type(input("Repository URL"), "https://example.com/o/r.git");
   await settle(PAST_GIT_DETECTION_MS);
   await act(async () => pending[0].reject(new CodedError("plain", "binary_not_found", { binary: "git" })));
-  const alert = document.body.querySelector<HTMLElement>('[data-slot="alert-root"]')!;
+  const alert = document.body.querySelector<HTMLElement>(partSelector.alert)!;
   const controls = [...alert.querySelectorAll("a, button")].map((control) => control.textContent);
   expect(controls.slice(-2)).toEqual([expect.stringContaining("Download Git"), "Try again"]);
   expect(alert.querySelector("a")?.getAttribute("href")).toBe("https://git-scm.com/downloads");
@@ -174,14 +175,14 @@ it("offers Download Git, then Try again, under the Repository URL when no Git is
   await act(async () => retry.click());
   // At once, as a person's request; the failure stays shown, its button busy, until the answer.
   expect(pending[1].body).toEqual({ type: "probe_git_remote", remote_url: "https://example.com/o/r.git", asked_by_person: true });
-  expect(document.body.querySelector('[data-slot="alert-root"]')).not.toBeNull();
+  expect(document.body.querySelector(partSelector.alert)).not.toBeNull();
   expect(input("Clone into (parent directory)").disabled).toBe(true);
   await answer(pending[1], null);
-  expect(document.body.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
   expect(input("Clone into (parent directory)").disabled).toBe(false);
 });
 
-const urlAlert = () => document.body.querySelector<HTMLElement>('[data-slot="alert-root"]');
+const urlAlert = () => document.body.querySelector<HTMLElement>(partSelector.alert);
 const tryAgain = () => [...(urlAlert()?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "Try again")!;
 
 /** Opens the Git source with a repository URL whose first probe has failed with `error`. */
@@ -250,8 +251,8 @@ it("offers no Try again under the Directory field for a failed directory check",
   type(input("Directory"), "~/code/a");
   await settle(PAST_LOCAL_DETECTION_MS);
   await act(async () => pending[0].reject(new CodedError("plain", "directory_unreachable", { path: "/Users/dev/code/a" })));
-  expect(document.body.querySelector('[data-slot="alert-root"]')).not.toBeNull();
-  expect([...document.body.querySelectorAll('[data-slot="alert-root"] button')].some((button) => button.textContent === "Try again")).toBe(false);
+  expect(document.body.querySelector(partSelector.alert)).not.toBeNull();
+  expect([...document.body.querySelectorAll(`${partSelector.alert} button`)].some((button) => button.textContent === "Try again")).toBe(false);
 });
 
 it.each([
@@ -450,7 +451,7 @@ it("reports a stored whitespace-only project name at its field before saving", a
   expect(input("Name").value).toBe("   ");
   await click(buttonText("Save"));
   expect(input("Name").getAttribute("aria-invalid")).toBe("true");
-  expect(document.body.querySelector('[data-slot="field-error"] [role="alert"]')?.textContent).toBe("Name is required.");
+  expect(document.body.querySelector(`${partSelector.fieldError} [role="alert"]`)?.textContent).toBe("Name is required.");
   expect(sentOf(sent, "update_project")).toBeUndefined();
 });
 

@@ -5,6 +5,7 @@ import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { providerModelDisplay } from "../agents/providers";
 import { press } from "../components/alerts/detailsTestSupport";
 import { firstWriteDelayPassed } from "../components/announce/statusAnnouncerTestSupport";
@@ -93,15 +94,15 @@ it("shows why there is no list as a warning mark after the Model field's label, 
   await vi.waitFor(() => expect(modelMark(container)).not.toBeNull(), UNTIL_SHOWN);
   await firstWriteDelayPassed();
   // No Alert under the field, and no loose text: the failure is the mark and its popover.
-  expect(container.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(container.querySelector(partSelector.alert)).toBeNull();
   expect(container.querySelector("pre")).toBeNull();
-  expect(container.querySelector("[data-slot=select]")!.textContent).not.toContain("could not list its models");
+  expect(container.querySelector(partSelector.select)!.textContent).not.toContain("could not list its models");
   // The mark is about the whole field: a warning, right after the label, beside it rather than in it, and not
   // in the trigger or over its room, so the field is still named "Model" alone.
   const mark = modelMark(container)!;
-  const field = container.querySelector<HTMLElement>("[data-slot=select]")!;
-  const trigger = field.querySelector<HTMLElement>("[data-slot=select-trigger]")!;
-  const label = field.querySelector<HTMLElement>("[data-slot=label]")!;
+  const field = container.querySelector<HTMLElement>(partSelector.select)!;
+  const trigger = field.querySelector<HTMLElement>(partSelector.selectTrigger)!;
+  const label = field.querySelector<HTMLElement>(partSelector.fieldLabel)!;
   expect(mark.querySelector("svg")!.getAttribute("class")).toContain("text-warning-soft-foreground");
   expect(field.contains(mark)).toBe(true);
   expect(trigger.contains(mark)).toBe(false);
@@ -204,7 +205,7 @@ it("hands focus to the Model trigger when the mark that holds it goes, and leave
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   const render = (modelFailure?: string) => act(async () => root.render(<ModelPicker launch={launchOf(modelFailure)} model={null} onChange={() => {}} />));
   await render("Why");
-  const trigger = container.querySelector<HTMLElement>("[data-slot=select-trigger]")!;
+  const trigger = container.querySelector<HTMLElement>(partSelector.selectTrigger)!;
   act(() => modelMark(container)!.focus());
   expect(document.activeElement).toBe(modelMark(container));
   await render(undefined);
@@ -229,7 +230,7 @@ it("hands focus to the console's Model trigger when the console matrix's mark th
   await render("Why");
   const marks = container.querySelectorAll<HTMLElement>("button[data-status-mark][aria-label='Could not load the models']");
   expect(marks).toHaveLength(3);
-  const consoleTrigger = container.querySelectorAll<HTMLElement>("[data-slot=select-trigger]")[0]!;
+  const consoleTrigger = container.querySelectorAll<HTMLElement>(partSelector.selectTrigger)[0]!;
   // The stacked layout's mark above the project's picker, the last of the three places.
   act(() => marks[2]!.focus());
   await render(undefined);
@@ -262,7 +263,7 @@ it("turns the focus ring on only when the console matrix's mark hands focus on, 
   await render(true, "Why");
   focusMarkAfterPointer();
   await render(true, undefined);
-  expect(document.activeElement).toBe(container.querySelectorAll("[data-slot=select-trigger]")[0]);
+  expect(document.activeElement).toBe(container.querySelectorAll(partSelector.selectTrigger)[0]);
   expect(getInteractionModality()).toBe("keyboard");
   // The matrix goes with it, as when its dialog closes: nothing is moved, and the modality is left as it was.
   await render(true, "Why");
@@ -307,7 +308,7 @@ it.each([
   );
   await render(null);
   await act(async () => { await Promise.allSettled(request.mock.results.map((result) => result.value)); });
-  const trigger = container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
   const blurWhenDisabled = (name: string) => {
     if (name === "disabled" && document.activeElement === trigger) trigger.blur();
   };
@@ -387,7 +388,7 @@ function mountAsking(replies: Record<"claude" | "codex", Reply[]>) {
     ),
   );
   const settle = () => act(async () => { await Promise.allSettled(answered); });
-  const trigger = () => container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
+  const trigger = () => container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
   const options = () => [...container.querySelectorAll("option")].map((option) => option.value);
   return { render, settle, trigger, options, container, request, marks };
 }
@@ -466,7 +467,7 @@ it("keeps the mark clear of the Model field's own press: pressing it neither ope
   act(() => root.render(<ModelPicker launch={launch} model="alpha" onChange={changed} />));
   press(modelMark(container)!);
   expect(document.querySelector("[data-status-mark-popover]")).not.toBeNull();
-  expect(container.querySelector("[data-slot=select-trigger]")!.getAttribute("aria-expanded")).toBe("false");
+  expect(container.querySelector(partSelector.selectTrigger)!.getAttribute("aria-expanded")).toBe("false");
   expect(changed).not.toHaveBeenCalled();
 });
 
@@ -477,7 +478,7 @@ it("shows loading inside all four console launch selectors without a note below 
   const root = createRoot(container);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   act(() => root.render(<LaunchMatrix launch={launch} consoleSessions={{ model: null, effort: null, compatibility: {} }} projectSessions={{ model: null, effort: null, compatibility: {} }} onConsoleChange={() => {}} onProjectChange={() => {}} />));
-  const triggers = [...container.querySelectorAll<HTMLButtonElement>("[data-slot=select-trigger]")].filter((trigger) =>
+  const triggers = [...container.querySelectorAll<HTMLButtonElement>(partSelector.selectTrigger)].filter((trigger) =>
     trigger.getAttribute("aria-labelledby")?.split(" ").some((id) => {
       const label = document.getElementById(id)?.textContent;
       return label === "Model" || label === "Reasoning effort";
@@ -488,7 +489,7 @@ it("shows loading inside all four console launch selectors without a note below 
     expect(trigger.textContent).toBe("Loading…");
     expect(trigger.disabled).toBe(true);
     expect(trigger.getAttribute("aria-busy")).toBe("true");
-    expect(trigger.querySelector("[data-slot=spinner]")).not.toBeNull();
+    expect(trigger.querySelector(partSelector.spinner)).not.toBeNull();
   }
-  for (const field of container.querySelectorAll("[data-slot=select]")) expect(field.querySelector("[data-slot=description]")).toBeNull();
+  for (const field of container.querySelectorAll(partSelector.select)) expect(field.querySelector(partSelector.fieldDescription)).toBeNull();
 });

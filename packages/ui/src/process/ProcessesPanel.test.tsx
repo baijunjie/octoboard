@@ -3,6 +3,7 @@ import { act, useState } from "react";
 import { getInteractionModality, setInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { windowAttention } from "../components/announce/windowTestSupport";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { stickyScrollPaddingTop } from "../components/scroll/scrollFade";
@@ -143,7 +144,7 @@ it("filters a project's trees through a labelled session selector and shows all 
   expect(panel().querySelector('button[aria-haspopup="listbox"]')).toBeNull();
   act(() => panel().querySelector<HTMLButtonElement>('button[aria-label="Filter by session"]')!.click());
   const trigger = panel().querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')!;
-  const label = panel().querySelector<HTMLElement>('[data-slot="label"]')!;
+  const label = panel().querySelector<HTMLElement>(partSelector.fieldLabel)!;
   expect(document.activeElement).toBe(trigger);
   expect(trigger.textContent).toBe("All sessions");
   expect(label.textContent).toBe("Session");
@@ -158,7 +159,7 @@ it("filters a project's trees through a labelled session selector and shows all 
   expect(trigger.textContent).toBe("Add filters");
   expect(rows().map((row) => row.textContent)).toEqual([expect.stringContaining("vite")]);
   expect(panel().querySelectorAll("h3")).toHaveLength(0);
-  act(() => panel().querySelector<HTMLElement>('[data-slot="select-clear-button"]')!.click());
+  act(() => panel().querySelector<HTMLElement>(partSelector.selectClearButton)!.click());
   expect(trigger.textContent).toBe("All sessions");
   expect(rows()).toHaveLength(3);
   choose(second.id);
@@ -187,7 +188,7 @@ it("hides an empty session filter on blur but keeps a selected session visible, 
   act(() => panel().querySelector<HTMLElement>('button[aria-label^="Keep "]')!.focus());
   await act(async () => vi.advanceTimersByTime(20));
   expect(trigger()?.textContent).toBe("Fix search");
-  act(() => panel().querySelector<HTMLElement>('[data-slot="select-clear-button"]')!.click());
+  act(() => panel().querySelector<HTMLElement>(partSelector.selectClearButton)!.click());
   expect(trigger()?.textContent).toBe("All sessions");
   expect(document.activeElement).toBe(trigger());
   act(() => panel().querySelector<HTMLElement>('button[aria-label^="Keep "]')!.focus());
@@ -783,7 +784,7 @@ it("hands focus to the next row's first action when a refresh takes the tree out
 it("draws the session filter in HeroUI's default field variant, as a control on the pane's own background", async () => {
   await mount({ project }, async () => ({ type: "processes_listed", id: null, trees: [tree("1:1")] }));
   act(() => panel().querySelector<HTMLButtonElement>('button[aria-label="Filter by session"]')!.click());
-  const select = panel().querySelector('[data-slot="select"]')!;
+  const select = panel().querySelector(partSelector.select)!;
   expect(select.classList.contains("select--primary")).toBe(true);
   expect(select.classList.contains("select--secondary")).toBe(false);
 });

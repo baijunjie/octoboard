@@ -3,6 +3,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { fakeTimers } from "../test/clock";
 import { settingMessageKey } from "../agents/providers";
 import { translatorFor, type MessageKey } from "../i18n/catalog";
@@ -41,7 +42,7 @@ async function mount(provider: ProviderInfo, inherit?: Record<string, boolean>) 
 it.each(TEST_PROVIDERS)("renders $id's declared order, accessible provider copy and reachable help", async (provider) => {
   const { container } = await mount({ ...provider, settings: [...provider.settings].reverse() });
   const settings = [...provider.settings].reverse().filter((setting) => setting.compatibility_with !== null);
-  const actual = [...container.querySelectorAll('[data-slot="select-trigger"]')];
+  const actual = [...container.querySelectorAll(partSelector.selectTrigger)];
   expect(actual).toHaveLength(settings.length);
   for (const setting of settings) {
     const picker = pickerNamed(copy(provider, setting.id, "label"));

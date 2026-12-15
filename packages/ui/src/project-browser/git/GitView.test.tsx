@@ -2,6 +2,7 @@
 import { act, useState } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { CodedError } from "../../errors/codedError";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import type { ProjectSourceInfo } from "../../protocol";
@@ -107,7 +108,7 @@ it("retains source Git stderr as structured diagnostics in the pane, which opens
   const { container } = mountWorktreeNotice("/r", { ...source("/r", "/r"), git: null, git_error: detail });
   expect(report).not.toHaveBeenCalled();
   // The diagnostics are on the panel's details surface, not in its lines.
-  const details = container.querySelector('[data-slot="empty-state"] > [data-slot="surface"]')!;
+  const details = container.querySelector(`${partSelector.emptyState} > ${partSelector.surface}`)!;
   expect(details.querySelector("pre")?.textContent).toBe(detail);
   expect(details.querySelector("pre")?.getAttribute("dir")).toBe("ltr");
   expect(container.querySelectorAll("pre")).toHaveLength(1);
@@ -136,7 +137,7 @@ it("words a repository with no Git to read it as Git missing, with the install r
       selectedSessionId={undefined}
     />,
   );
-  const panel = container.querySelector('[data-slot="empty-state"]')!;
+  const panel = container.querySelector(partSelector.emptyState)!;
   expect(panel.textContent).toContain("Git review unavailable");
   expect(panel.textContent).toContain("Git is not installed, or it is not on PATH.");
   expect(panel.textContent).toContain("Install Git in the environment where sessions run and make sure it is on PATH, then try again.");
@@ -233,7 +234,7 @@ const committedHeading = (container: HTMLElement) => [...container.querySelector
 
 it("marks a part that could not be listed on the heading of its section, with no Alert and no standalone glyph", () => {
   const { container, onRetry } = mountPartFailure(COMMITTED_FAILED);
-  expect(container.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(container.querySelector(partSelector.alert)).toBeNull();
   const heading = committedHeading(container);
   const mark = heading.parentElement!.querySelector<HTMLButtonElement>("button[aria-label]:not([data-section-heading])")!;
   expect(mark.getAttribute("aria-label")).toBe("Could not compare this branch");
@@ -324,11 +325,11 @@ it("puts both failed parts into one empty-state failure with one Try again and e
     items: [],
     committed: { state: "compare", branch: "feature", base: "main", baseKind: "remote", comparison: { state: "error", message: "Unable to compare" }, commits: undefined },
   }, onRetry);
-  const panel = container.querySelector('[data-slot="empty-state"]')!;
+  const panel = container.querySelector(partSelector.emptyState)!;
   expect(panel.querySelector("h2")?.textContent).toBe("Could not list the changes");
   expect(container.querySelector("[data-section-heading-control]")).toBeNull();
   expect([...panel.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Try again"]);
-  const details = panel.querySelector(':scope > [data-slot="surface"]')!;
+  const details = panel.querySelector(`:scope > ${partSelector.surface}`)!;
   expect(details.textContent).toContain("The uncommitted changes could not be listed");
   expect(details.textContent).toContain("This branch's commits could not be compared");
   act(() => [...panel.querySelectorAll("button")].find((button) => button.textContent === "Try again")!.click());
@@ -337,7 +338,7 @@ it("puts both failed parts into one empty-state failure with one Try again and e
 
 it("keeps the heading of a section with no rows to carry the mark of its failure", () => {
   const { container } = mountPartFailure(COMMITTED_FAILED);
-  expect(container.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(container.querySelector(partSelector.alert)).toBeNull();
   const headings = [...container.querySelectorAll("[data-section-heading]")].map((heading) => heading.textContent);
   expect(headings).toEqual(["Staged1", "Committed0"]);
   const controls = container.querySelectorAll("[data-section-heading-control]");
@@ -347,7 +348,7 @@ it("keeps the heading of a section with no rows to carry the mark of its failure
 
 it("shows an uncommitted listing failure with other changes as an Alert above the sections, with no mark and no alert role", () => {
   const { container, onRetry } = mountPartFailure({});
-  const alert = [...container.querySelectorAll<HTMLElement>('[data-slot="alert-root"]')].find((element) => element.textContent?.includes("Could not list the changes in this worktree"))!;
+  const alert = [...container.querySelectorAll<HTMLElement>(partSelector.alert)].find((element) => element.textContent?.includes("Could not list the changes in this worktree"))!;
   expect(alert).toBeDefined();
   expect(alert.textContent).toContain("Unable to read the index");
   // Above the list, not inside it, and not announced by itself: the view's status region speaks it.
@@ -421,7 +422,7 @@ it("marks uncommitted changes cut short at the end of the worktree's line, namin
       own: true,
     },
   });
-  expect(container.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(container.querySelector(partSelector.alert)).toBeNull();
   const marks = container.querySelectorAll<HTMLButtonElement>('button[aria-label="Not every uncommitted change is listed"]');
   expect(marks).toHaveLength(1);
   const line = marks[0].closest("p")!;
@@ -516,7 +517,7 @@ it("marks a deleted base branch at its name in the Forked-from line, with no loo
   expect(baseName.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(baseCommit.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   expect(container.textContent).not.toContain("no longer exists");
-  expect(container.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(container.querySelector(partSelector.alert)).toBeNull();
   expect(container.querySelectorAll('[role="status"]:not(.sr-only)')).toHaveLength(0);
   press(mark);
   expect(document.querySelector('[role="dialog"]')!.textContent).toBe("main no longer exists. The comparison still uses the commits it was made at.");
@@ -647,7 +648,7 @@ it("copies the shown branch's name from a button beside the branch selector, whi
   expect(button).not.toBeNull();
   expect(button.textContent).toBe("");
   // Beside the selector, after it, in the selector row.
-  const selector = selectorsRef.current!.querySelector("[data-slot=select-trigger]")!;
+  const selector = selectorsRef.current!.querySelector(partSelector.selectTrigger)!;
   expect(selector.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await copied(button);
   expect(writeText).toHaveBeenCalledExactlyOnceWith("feat/sign-as-owner-auth");
@@ -737,8 +738,8 @@ it("puts a pending branch list's loading state inside its selector", () => {
       selectedSessionId={undefined}
     />,
   );
-  const trigger = container.querySelector<HTMLButtonElement>("[data-slot=select-trigger]")!;
+  const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
   expect(trigger.textContent).toBe("Loading…");
   expect(trigger.disabled).toBe(true);
-  expect(trigger.querySelector("[data-slot=spinner]")).not.toBeNull();
+  expect(trigger.querySelector(partSelector.spinner)).not.toBeNull();
 });

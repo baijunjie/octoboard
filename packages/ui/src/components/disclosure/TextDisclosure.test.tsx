@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { fakeTimers } from "../../test/clock";
 import { mountHost } from "../../test/mountHost";
 import { DisclosureTriangle, EXTENDED_TARGET, TextDisclosure } from "./TextDisclosure";
@@ -17,7 +18,7 @@ function mount(ui: React.ReactElement): ReturnType<typeof mountHost> {
 }
 
 const trigger = (container: HTMLElement) => container.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
-const bodyOf = (container: HTMLElement) => container.querySelector<HTMLElement>(".disclosure__body")!;
+const bodyOf = (container: HTMLElement) => container.querySelector<HTMLElement>(partSelector.disclosureBody)!;
 const press = (container: HTMLElement) => act(async () => trigger(container).click());
 
 it("is a button named by the label, its triangle drawn before the label and hidden from assistive technology", () => {
@@ -50,7 +51,7 @@ it("is collapsed to begin with, and opens and closes with the trigger", async ()
   expect(trigger(container).getAttribute("aria-expanded")).toBe("false");
 });
 
-const contentOf = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-slot=disclosure-content]")!;
+const contentOf = (container: HTMLElement) => container.querySelector<HTMLElement>(partSelector.disclosureContent)!;
 
 it("keeps its content hidden until it is opened, and shows it once it is", async () => {
   const container = mount(<TextDisclosure label="More"><p>folded away</p></TextDisclosure>);

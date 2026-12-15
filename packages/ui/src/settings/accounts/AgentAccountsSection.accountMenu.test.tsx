@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import type { AccountLogin, AccountTrashOutcome, Session } from "../../protocol";
 import { CodedError } from "../../errors/codedError";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
@@ -187,8 +188,8 @@ describe("an account's actions menu", () => {
     expect(document.querySelectorAll('[role="dialog"], [role="alertdialog"]')).toHaveLength(1);
     const dialog = document.querySelector('[role="alertdialog"]')!;
     const plain = (node: Element | null | undefined) => node?.textContent?.replace(/[\u2068\u2069]/g, "");
-    expect(plain(dialog.querySelector("h2, [data-slot='alert-dialog-heading']"))).toBe("Could not log in");
-    expect(dialog.querySelector('[data-slot="alert-root"]')).toBeNull();
+    expect(plain(dialog.querySelector(`h2, ${partSelector.dialogHeading}`))).toBe("Could not log in");
+    expect(dialog.querySelector(partSelector.alert)).toBeNull();
     // A login that failed with no cause named says it once: the summary that only restates it is left out.
     expect(plain(dialog.querySelector("p"))).toBe("Logging in to Claude Code account claude-work failed.");
     expect(plain(dialog)).not.toContain("could not log in.");

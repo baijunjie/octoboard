@@ -2,6 +2,7 @@
 import React, { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { expectIndependentMarquees, stubMarquee } from "../components/motion/marqueeTestSupport";
 import { closeOpenTooltip, enter, leave, mountForTooltip, openPopover, openTooltip, press, tap } from "../components/hint/tooltipTestSupport";
 import { consoleOf, gitStatusOf, projectOf, sessionOf } from "../fixtures/builders";
@@ -66,7 +67,7 @@ function mountOver(status: GitStatus, view: React.ReactElement): HTMLElement {
 
 /** The badge's trigger: the box around the state glyph that gives way when the row is squeezed. */
 /** The selector of a state glyph: a pull or push in flight is the grey spinner, `"spinner"`, every other state a Lucide icon. */
-const glyphSelector = (glyph: string): string => (glyph === "spinner" ? "[data-slot=spinner]" : `svg.lucide-${glyph}`);
+const glyphSelector = (glyph: string): string => (glyph === "spinner" ? partSelector.spinner : `svg.lucide-${glyph}`);
 const badgeOf = (container: HTMLElement, glyph: string): HTMLElement => container.querySelector(glyphSelector(glyph))!.closest<HTMLElement>(".grid")!;
 
 /** A failed check: the mark stands in for the idle glyph, so the badge's box is found by its branch. */
@@ -166,7 +167,7 @@ it.each([
   ["pushing", { activity: "pushing" }],
 ] as const)("draws a %s in flight as the grey 14px spinner, decorative", (_, extra) => {
   const container = PLACEMENTS[0].render(gitStatusOf(web.id, extra));
-  const spinner = container.querySelector("[data-slot=spinner]")!;
+  const spinner = container.querySelector(partSelector.spinner)!;
   expect(spinner.classList.contains("text-app-muted")).toBe(true);
   expect(spinner.classList.contains("size-3.5")).toBe(true);
   expect(spinner.closest("[aria-hidden=true]")).not.toBeNull();

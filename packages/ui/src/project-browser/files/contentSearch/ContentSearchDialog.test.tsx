@@ -3,6 +3,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../../primitives";
 import type { ContentMatch } from "../../../protocol";
 import { ThemeProvider } from "../../../preferences/theme";
 import { DaemonProvider, type Daemon } from "../../../store";
@@ -125,7 +126,7 @@ it("shows the daemon's refusal of the query under the query field, as an alert, 
   const fake = contentSearchDaemon({ refuse: () => refusal });
   mount(fake.daemon);
   await search("(");
-  const message = query().closest("[data-slot=search-field], .search-field")!.querySelector<HTMLElement>("[data-content-search-refusal]")!;
+  const message = query().closest(partSelector.searchField)!.querySelector<HTMLElement>("[data-content-search-refusal]")!;
   expect(message).not.toBeNull();
   expect(message.closest("[role=alert]")).not.toBeNull();
   const error = message.closest<HTMLElement>("[id]")!;

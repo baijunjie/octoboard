@@ -351,7 +351,7 @@ it("creates a monthly task on today's day of the month, the last-day note shown 
   await press(named(sidebar(container), "New scheduled task"));
   type(prompt(container), "Close the books");
   await choose("Runs", "Every month");
-  const day = () => page(container)!.querySelector<HTMLInputElement>("[data-slot=number-field-group] input")!;
+  const day = () => page(container)!.querySelector<HTMLInputElement>(`${partSelector.numberFieldGroup} input`)!;
   // The test's evening is Thursday, Nov 19.
   expect(day().value).toBe("19");
   expect(page(container)!.textContent).toContain("Day of month");
@@ -368,7 +368,7 @@ it("shows a saved monthly task's day and time, saves a changed day alone, and as
   held = [{ ...REPORT, schedule: { kind: "monthly", day: 15, time: { hour: 7, minute: 30 } } }];
   const { container } = await mount();
   expect(meta(rows(container)[0])).toBe("Monthly, day 15 7:30 AM · Main");
-  const day = page(container)!.querySelector<HTMLInputElement>("[data-slot=number-field-group] input")!;
+  const day = page(container)!.querySelector<HTMLInputElement>(`${partSelector.numberFieldGroup} input`)!;
   expect(day.value).toBe("15");
   await press(named(page(container)!, "Decrease day"));
   await press(buttonNamed(page(container)!, "Save"));
@@ -901,7 +901,7 @@ it("saves the agent picked, and Revert puts the pickers back to what the task ho
 
 /** The header card's figures: each one's label, value and note, without the bidi isolates. */
 const figureRows = (container: ParentNode) => [...page(container)!.querySelectorAll("header dl > div")].map((one) => [...one.querySelectorAll("dt, dd > *")].map((part) => withoutIsolates(part.textContent)));
-const minuteField = (container: ParentNode) => page(container)!.querySelector<HTMLInputElement>("[data-slot=number-field-group] input")!;
+const minuteField = (container: ParentNode) => page(container)!.querySelector<HTMLInputElement>(`${partSelector.numberFieldGroup} input`)!;
 const menuItems = () => [...document.body.querySelectorAll<HTMLElement>("[role=menuitem]")].map((item) => item.textContent?.trim());
 
 it("shows the exact time of the next run in the countdown's tooltip, and opens none on an Off task's mark", async () => {
@@ -1057,7 +1057,7 @@ it.each<[string, string[]]>([
   const everyField = ["Date and time", "Minute past the hour", "Time", "Days", "Day of month"];
   const shown = (name: string) => name === "Days"
     ? ["Monday", "Sunday"].every((day) => [...page(container)!.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].some((input) => input.closest("label")?.textContent?.trim() === day))
-    : [...page(container)!.querySelectorAll("[data-slot=label]")].some((label) => label.textContent === name);
+    : [...page(container)!.querySelectorAll(partSelector.fieldLabel)].some((label) => label.textContent === name);
   expect(everyField.filter(shown)).toEqual(everyField.filter((name) => offered.includes(name)));
 });
 
@@ -1215,7 +1215,7 @@ it("shows a task of a schedule kind this client does not know by its target alon
   expect(page(container)!.textContent).not.toContain("{");
   const picker = withoutIsolates(pickerNamed("Runs").textContent)!;
   for (const label of KIND_LABELS) expect(picker).not.toContain(label);
-  const labels = [...page(container)!.querySelectorAll("[data-slot=label]")].map((label) => label.textContent);
+  const labels = [...page(container)!.querySelectorAll(partSelector.fieldLabel)].map((label) => label.textContent);
   for (const field of ["Date and time", "Minute past the hour", "Time", "Days", "Day of month"]) expect(labels).not.toContain(field);
   expect(isDisabled(saveButton(container))).toBe(true);
 });
@@ -1665,7 +1665,7 @@ it("keeps the agent picked when the save of it is refused, with Save still avail
 
 const INLINE_SCRIPT = { source: { kind: "inline" as const, text: "git fetch\ngit status -sb" }, condition: "stdout_not_empty" as const, timeout_seconds: 600 };
 const scriptTextField = (container: ParentNode) => page(container)!.querySelectorAll("textarea")[1] as HTMLTextAreaElement;
-const timeoutField = (container: ParentNode) => [...page(container)!.querySelectorAll<HTMLInputElement>("[data-slot=number-field-group] input")].at(-1)!;
+const timeoutField = (container: ParentNode) => [...page(container)!.querySelectorAll<HTMLInputElement>(`${partSelector.numberFieldGroup} input`)].at(-1)!;
 const fieldNamed = (container: ParentNode, label: string) => [...page(container)!.querySelectorAll("label")].find((one) => one.textContent === label)!.control as HTMLInputElement | HTMLTextAreaElement;
 
 it("shows no script fields until a script is chosen, and asks for the text of an inline one before saving", async () => {
@@ -1964,8 +1964,8 @@ it("describes the automatic-archiving switch by its state", async () => {
 });
 
 /** The names of the labels the page's form shows. */
-const labelsOf = (container: ParentNode) => [...page(container)!.querySelectorAll("[data-slot=label]")].map((label) => label.textContent);
-const dayInput = (container: ParentNode) => page(container)!.querySelector<HTMLInputElement>("[data-slot=number-field-group] input")!;
+const labelsOf = (container: ParentNode) => [...page(container)!.querySelectorAll(partSelector.fieldLabel)].map((label) => label.textContent);
+const dayInput = (container: ParentNode) => page(container)!.querySelector<HTMLInputElement>(`${partSelector.numberFieldGroup} input`)!;
 
 it("offers Every year between Every month and Manual only", async () => {
   const { container } = await mount();

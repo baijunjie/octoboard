@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { setInteractionModality } from "react-aria";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { CodedError } from "../errors/codedError";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { ErrorAlerts } from "../shell/ErrorAlerts";
@@ -94,13 +95,13 @@ function renderForResume(projectOverride: ProjectExtra | null = {}, locate: Loca
 }
 
 /** What the lookup the Resume tab makes found wrong with the ID, as the Alert under the field says it. */
-const resumeAlert = () => document.body.querySelector<HTMLElement>('[data-slot="alert-root"]');
+const resumeAlert = () => document.body.querySelector<HTMLElement>(partSelector.alert);
 
 /** The error text of a field (its `FieldError`, an alert of its own). */
-const fieldError = () => document.body.querySelector<HTMLElement>('[data-slot="field-error"] [role="alert"]');
+const fieldError = () => document.body.querySelector<HTMLElement>(`${partSelector.fieldError} [role="alert"]`);
 
 /** The text of the line under the Session ID field. */
-const resumeStatusText = () => document.body.querySelector('[role="status"]:not([data-slot="spinner"])')?.textContent ?? "";
+const resumeStatusText = () => document.body.querySelector(`[role="status"]:not(${partSelector.spinner})`)?.textContent ?? "";
 
 const submit = async (label = "Open") => act(async () => buttons().find((button) => button.textContent === label)!.click());
 const sentOpenSession = (daemon: Daemon) =>
@@ -231,9 +232,9 @@ const typeName = (value: string) => act(() => {
 });
 const hasAdvanced = () => buttons().some((button) => button.textContent === "Advanced");
 /** Whether the Agent and Account pickers are shown, and all of them disabled. */
-const agentTriggers = () => Array.from(document.body.querySelectorAll<HTMLElement>('[data-slot="select-trigger"]'));
+const agentTriggers = () => Array.from(document.body.querySelectorAll<HTMLElement>(partSelector.selectTrigger));
 const allDisabled = (elements: HTMLElement[]) => elements.length > 0 && elements.every((element) => element.hasAttribute("disabled") || element.getAttribute("aria-disabled") === "true" || element.hasAttribute("data-disabled"));
-const lookupSpinner = () => resumeField()?.parentElement?.querySelector("[data-slot=spinner]") ?? null;
+const lookupSpinner = () => resumeField()?.parentElement?.querySelector(partSelector.spinner) ?? null;
 
 it("holds only the Session ID until the conversation is found, with a decorative spinner while it is looked up", async () => {
   const { daemon } = renderForResume({ default_agent: "codex" }, record("claude", "a-work"), claudeAccounts);
@@ -695,7 +696,7 @@ it("warns under the field of an ID found in no account, and opens on the agent a
   const field = resumeField()!;
   expect(fieldError()).toBeNull();
   expect(field.getAttribute("aria-invalid")).not.toBe("true");
-  const warning = (field.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)).find((element) => element?.querySelector('[data-slot="alert-root"]'));
+  const warning = (field.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)).find((element) => element?.querySelector(partSelector.alert));
   expect(warning?.textContent).toContain("Conversation not found");
   expect(warning?.textContent).toContain("No account has a record of this ID.");
   expect(warning?.textContent).toContain("Choose the agent and account it was started in, and the session asks that agent to resume it.");

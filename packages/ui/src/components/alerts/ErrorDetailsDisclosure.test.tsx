@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { fakeTimers, runOutTimers } from "../../test/clock";
 import { mountHost } from "../../test/mountHost";
 import { DiagnosticBlock } from "./DiagnosticBlock";
@@ -36,16 +37,16 @@ it("is a button named Error details, collapsed to begin with, that opens what th
   expect(triggers(container)).toHaveLength(1);
   expect(trigger.textContent).toBe("Error details");
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
-  expect(container.querySelector("[data-slot=disclosure-content]")!.hasAttribute("hidden")).toBe(true);
+  expect(container.querySelector(partSelector.disclosureContent)!.hasAttribute("hidden")).toBe(true);
   await act(async () => trigger.click());
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
   expect(container.querySelector("p")?.textContent).toBe("the system said so");
-  expect(container.querySelector("[data-slot=disclosure-content]")!.hasAttribute("hidden")).toBe(false);
+  expect(container.querySelector(partSelector.disclosureContent)!.hasAttribute("hidden")).toBe(false);
 });
 
 it("sets what it holds flush with what stands above, as a code block, and not indented past the triangle", () => {
   const container = mount(<DetailsDisclosure><p>the system said so</p></DetailsDisclosure>);
-  const body = container.querySelector(".disclosure__body")!;
+  const body = container.querySelector(partSelector.disclosureBody)!;
   expect(body.hasAttribute("data-indent")).toBe(false);
   expect(body.hasAttribute("data-flush")).toBe(true);
 });
@@ -56,7 +57,7 @@ it("names the region of a diagnostic block inside it by its own trigger, without
   const [trigger] = triggers(container);
   await act(async () => trigger.click());
   await settle();
-  const region = container.querySelector<HTMLElement>("[data-slot=scroll-shadow]")!;
+  const region = container.querySelector<HTMLElement>(partSelector.scrollShadow)!;
   expect(trigger.id).not.toBe("");
   expect(region.getAttribute("aria-labelledby")).toBe(trigger.id);
   expect(region.hasAttribute("aria-label")).toBe(false);
@@ -75,7 +76,7 @@ it("labels each of several diagnostic blocks inside it by the trigger, and leave
   const [trigger] = triggers(container);
   await act(async () => trigger.click());
   await settle();
-  const regions = [...container.querySelectorAll<HTMLElement>("[data-slot=scroll-shadow]")];
+  const regions = [...container.querySelectorAll<HTMLElement>(partSelector.scrollShadow)];
   expect(regions.map((region) => region.getAttribute("aria-labelledby"))).toEqual([trigger.id, "second-heading"]);
 });
 
@@ -94,6 +95,6 @@ it("gives each disclosure its own trigger id, so a block is named by the disclos
   expect(first.id).not.toBe("");
   expect(second.id).not.toBe("");
   expect(first.id).not.toBe(second.id);
-  const regions = [...container.querySelectorAll<HTMLElement>("[data-slot=scroll-shadow]")];
+  const regions = [...container.querySelectorAll<HTMLElement>(partSelector.scrollShadow)];
   expect(regions.map((region) => region.getAttribute("aria-labelledby"))).toEqual([first.id, second.id]);
 });

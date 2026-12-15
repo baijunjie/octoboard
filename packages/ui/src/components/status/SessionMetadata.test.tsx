@@ -9,6 +9,7 @@ import type { SessionContext } from "../../protocol";
 import { ArchivedSessionMetadata, SessionContextLabel, SessionRelativeTime } from "./SessionMetadata";
 import { enter, mountForTooltip, openTooltip, trigger } from "../hint/tooltipTestSupport";
 import { fakeTimers, runPendingTimers } from "../../test/clock";
+import { partSelector } from "../../primitives";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -28,7 +29,7 @@ it("leads the compact-size badge with a ring of the share used, and names the ex
   expect(container.textContent).toBe("190.1K");
   const badge = container.querySelector('[aria-hidden="true"] > span:not(.sr-only)')!;
   expect(badge.getAttribute("data-variant")).toBe("bordered");
-  expect(badge.firstElementChild?.matches(".progress-circle")).toBe(true);
+  expect(badge.firstElementChild?.matches(partSelector.progressCircle)).toBe(true);
   // The ring sits on the filled badge, where the default track would not show.
   expect(badge.firstElementChild?.classList.contains("app-progress-circle--contrast-track")).toBe(true);
   const indicator = container.querySelector<HTMLElement>('[role="img"]')!;
@@ -52,11 +53,11 @@ it("shows the compact size as a badge when the agent records no limit", () => {
 function hoverCard(used_percent: number, tokens = 1000, window = 2000) {
   fakeTimers();
   const container = mountForTooltip(<SessionContextLabel context={{ tokens, window, used_percent }} />);
-  const ring = container.querySelector<HTMLElement>(".progress-circle")!;
+  const ring = container.querySelector<HTMLElement>(partSelector.progressCircle)!;
   enter(trigger(container));
   runPendingTimers();
   const card = openTooltip()!;
-  const meter = card.querySelector<HTMLElement>(".meter")!;
+  const meter = card.querySelector<HTMLElement>(partSelector.meter)!;
   const tone = (element: Element) => Array.from(element.classList).find((name) => name.startsWith("context-tone--"));
   return { ringTone: tone(ring), meterTone: tone(meter), card };
 }
@@ -82,7 +83,7 @@ it("leaves nothing left, not a negative count, once the size passes the limit", 
 it("works the share out from the counts, as a whole percent, when the agent gives a limit without one", () => {
   const { container } = mount(<SessionContextLabel context={{ tokens: 100600, window: 200000 }} />);
   expect(container.querySelector('[role="img"]')?.getAttribute("aria-label")).toContain(`${isolate("50%")} used`);
-  expect(container.querySelector(".progress-circle")!.classList).toContain("context-tone--accent");
+  expect(container.querySelector(partSelector.progressCircle)!.classList).toContain("context-tone--accent");
 });
 
 it("draws the card of a size without a limit as its name and size alone", () => {
@@ -92,7 +93,7 @@ it("draws the card of a size without a limit as its name and size alone", () => 
   runPendingTimers();
   const card = openTooltip()!;
   expect(card.textContent).toBe(`Context window${isolate("190.1K")}`);
-  expect(card.querySelector(".meter")).toBeNull();
+  expect(card.querySelector(partSelector.meter)).toBeNull();
 });
 
 it("names the context size alone when the agent records no limit", () => {

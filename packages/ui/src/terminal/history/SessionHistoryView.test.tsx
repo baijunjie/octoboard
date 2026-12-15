@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { setInteractionModality } from "react-aria";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { AFTER_FOCUS_MOVE_DELAY_MS, FIRST_WRITE_DELAY_MS } from "../../components/announce/StatusAnnouncer";
 import { CodedError } from "../../errors/codedError";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
@@ -77,7 +78,7 @@ it("shows the context size beside the heading, before the dates", async () => {
   expect(header.querySelector("h2")!.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(badge.compareDocumentPosition(header.querySelector("time")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(badge.getAttribute("aria-label")).toContain(`${isolate("65%")} used`);
-  expect(badge.querySelector("[data-variant] > .progress-circle")).not.toBeNull();
+  expect(badge.querySelector(`[data-variant] > ${partSelector.progressCircle}`)).not.toBeNull();
 
 });
 
@@ -161,8 +162,8 @@ it("points at reopening when the record is unavailable", async () => {
   // The record's state, not a failed load, so it is a neutral empty panel rather than a failure or an
   // Alert: the heading says what is missing, the line why, and the remedy under it, with no Try again
   // and no Details button.
-  const panel = container.querySelector('[data-slot="empty-state"]')!;
-  expect(container.querySelector('[data-slot="alert-root"]')).toBeNull();
+  const panel = container.querySelector(partSelector.emptyState)!;
+  expect(container.querySelector(partSelector.alert)).toBeNull();
   expect(panel.querySelector(".bg-danger-soft")).toBeNull();
   expect(panel.querySelector("h2")?.textContent).toBe("History unavailable");
   expect(panel.querySelector("p")?.textContent).toBe("The agent's record of this session could not be read.");
@@ -181,8 +182,8 @@ it("shows a failed request as an error with Try again, and reads again when it i
   const announcement = container.querySelector("[role=alert]")!;
   expect(announcement.textContent).toBe("Could not load the history of this sessionSomething unexpected went wrong.");
   // The reason, its raw text and Try again are inside the one panel.
-  const panel = container.querySelector('[data-slot="empty-state"]')!;
-  expect(panel.querySelector(':scope > [data-slot="surface"]')?.textContent).toBe("gone");
+  const panel = container.querySelector(partSelector.emptyState)!;
+  expect(panel.querySelector(`:scope > ${partSelector.surface}`)?.textContent).toBe("gone");
   expect([...panel.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Copy", "Try again"]);
   expect(errorAlerts.report).not.toHaveBeenCalled();
   expect(container.textContent).not.toContain("History unavailable");

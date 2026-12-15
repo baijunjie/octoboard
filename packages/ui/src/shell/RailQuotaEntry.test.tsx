@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { accountOf } from "../fixtures/builders";
 import { presence, stubListMotion } from "../components/motion/listMotionTestSupport";
 import { HOVER_CLOSE_DELAY_MS, HOVER_OPEN_DELAY_MS } from "../components/hint/hintPopover";
@@ -18,6 +19,7 @@ import { RailQuotaEntry } from "./RailQuotaEntry";
 import { DEFAULT_GIT_WORKFLOW } from "../git/gitWorkflow";
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 import { fakeTimers, runOutTimers } from "../test/clock";
+import { QUOTA_CAPSULE_SELECTOR } from "../quota/RailQuotaBars";
 
 // jsdom has no layout, so a scroller never reports overflow. This one reports the way the library's
 // does, once when it mounts: overflowing when its list holds the marked account. Each scroller's report
@@ -135,9 +137,8 @@ function mount(
 
 const panel = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const tabs = () => Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
-/** The rail button's quota capsules, and the remaining percent each one's fill spans of its 18 px. */
-const CAPSULE = '[data-slot="quota-capsule"]';
-const remaining = (button: Element) => Array.from(button.querySelectorAll(CAPSULE), (capsule) =>
+/** The remaining percent each of the rail button's quota capsules' fill spans of its 18 px. */
+const remaining = (button: Element) => Array.from(button.querySelectorAll(QUOTA_CAPSULE_SELECTOR), (capsule) =>
   `${Math.round((Number(capsule.querySelector('rect[fill="currentColor"]')?.getAttribute("width") ?? 0) / 18) * 100)}%`);
 
 /** A press the way a mouse makes it. */
@@ -551,7 +552,7 @@ it("holds the panel's height across tabs, so that choosing a tab with fewer acco
   openPanel(button);
   // jsdom has no layout, so the guarantee is checked in its structure: every tab's panel stands in
   // one grid cell with the same classes (so the same padding), and the unselected ones are hidden.
-  const panels = () => Array.from(document.querySelectorAll<HTMLElement>('[data-slot="tabs-panel"]'));
+  const panels = () => Array.from(document.querySelectorAll<HTMLElement>(partSelector.tabPanel));
   const clean = (element: Element) => element.textContent!.replace(/[⁨⁩]/g, "");
   const check = (selected: number) => {
     expect(panels()).toHaveLength(2);
@@ -758,7 +759,7 @@ it("follows the selected session's actual agent and account, account switches an
     </DaemonProvider>,
   ));
   const button = () => host.querySelector("button")!;
-  const fill = () => button().querySelector(CAPSULE);
+  const fill = () => button().querySelector(QUOTA_CAPSULE_SELECTOR);
   select(session.id);
   expect(button().getAttribute("aria-label")).toContain(`${isolate("Claude Code")}, ${isolate("Work")}, Session 82% remaining`);
   expect(remaining(button())).toEqual(["82%"]);
@@ -913,7 +914,7 @@ it("hides the mini bar for unread, failed, stale or unavailable quota instead of
   act(() => root.render(<DaemonProvider value={testDaemon({ store, request })}>
     <RailQuotaEntry selectedSessionId={session.id} onOpenSettingsAt={onOpenSettingsAt} />
   </DaemonProvider>));
-  const fill = () => host.querySelector(CAPSULE);
+  const fill = () => host.querySelector(QUOTA_CAPSULE_SELECTOR);
   expect(fill()).toBeNull();
   const reading = quota("claude", "claude-work", "max");
   act(() => store.setState({ accountQuotas: [reading] }));
@@ -941,7 +942,7 @@ it("keeps the mini bar of a session whose agent was removed", () => {
   act(() => root.render(<DaemonProvider value={testDaemon({ store, request })}>
     <RailQuotaEntry selectedSessionId={session.id} onOpenSettingsAt={onOpenSettingsAt} />
   </DaemonProvider>));
-  const fill = () => host.querySelector(CAPSULE);
+  const fill = () => host.querySelector(QUOTA_CAPSULE_SELECTOR);
   expect(fill()).not.toBeNull();
   act(() => store.setState({ settings: { ...store.getState().settings, added_agents: ["codex"] } }));
   expect(fill()).not.toBeNull();
@@ -1191,12 +1192,12 @@ function mountOnTurnedOff(status: Session["status"] = "idle") {
 
 it("draws the rail button's bars for a turned-off account only while the selected session runs on it", () => {
   const { button, setStatus } = mountOnTurnedOff("idle");
-  expect(button.querySelector(CAPSULE)).not.toBeNull();
+  expect(button.querySelector(QUOTA_CAPSULE_SELECTOR)).not.toBeNull();
   setStatus("interrupted");
-  expect(button.querySelector(CAPSULE)).toBeNull();
+  expect(button.querySelector(QUOTA_CAPSULE_SELECTOR)).toBeNull();
   expect(button.getAttribute("aria-label")).toBe("Account usage");
   setStatus("archived");
-  expect(button.querySelector(CAPSULE)).toBeNull();
+  expect(button.querySelector(QUOTA_CAPSULE_SELECTOR)).toBeNull();
 });
 
 it("marks the row that a turned-off account keeps with a neutral Disabled badge, and no other row", () => {
@@ -1212,7 +1213,7 @@ it("stands no row out and dims none when the selected session's account is not l
   const { store, button } = mountOnTurnedOff("idle");
   // Claude Code is no longer added: the button keeps its bar, but the panel has no row for that account.
   act(() => store.setState({ settings: { ...store.getState().settings, added_agents: ["codex"] } }));
-  expect(button.querySelector(CAPSULE)).not.toBeNull();
+  expect(button.querySelector(QUOTA_CAPSULE_SELECTOR)).not.toBeNull();
   enter(button);
   advance(OPEN_DELAY);
   expect(tabs().map((tab) => tab.textContent)).toEqual(["Codex"]);
@@ -1271,9 +1272,9 @@ it("draws no bar on the rail button for a stopped session on a turned-off defaul
   const { store, button } = mountOnTurnedOff("idle");
   const session = Array.from(store.getState().sessions.values())[0]!;
   act(() => store.setState({ sessions: new Map([[session.id, { ...session, account_id: null, config_dir: null }]]) }));
-  expect(button.querySelector(CAPSULE)).not.toBeNull();
+  expect(button.querySelector(QUOTA_CAPSULE_SELECTOR)).not.toBeNull();
   act(() => store.setState({ sessions: new Map([[session.id, { ...session, status: "interrupted", account_id: null, config_dir: null }]]) }));
-  expect(button.querySelector(CAPSULE)).toBeNull();
+  expect(button.querySelector(QUOTA_CAPSULE_SELECTOR)).toBeNull();
 });
 
 const CREDIT_EXPIRES = NOW + 6 * 24 * 60 * MINUTE + 3 * 60 * MINUTE;

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react";
+import { partSelector } from "../primitives";
 import { isolate } from "../i18n/isolate";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -262,7 +263,7 @@ it("opens no error alert for partial import failures: the result screen already 
   // The reason is the application's own sentence; what the system said is behind Details.
   expect(container.textContent).toContain("Something unexpected went wrong.");
   expect(container.textContent).not.toContain("Settings unavailable");
-  expect(openDetails(container.querySelector('[data-slot="alert-root"]')!).textContent).toContain("Settings unavailable");
+  expect(openDetails(container.querySelector(partSelector.alert)!).textContent).toContain("Settings unavailable");
 });
 
 /** The lines of the settings cards, by setting name. */

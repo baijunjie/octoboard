@@ -17,7 +17,7 @@ import { useDialogAction } from "./dialogHooks";
 import { failureOf, framesAsTimers, settleFrames, trackMountRefocus, withModality } from "./dialogTestSupport";
 import { fakeTimers, runOutTimers } from "../../test/clock";
 import { TextInput } from "../form/TextInput";
-import { Button, Checkbox, Input, Switch } from "../../primitives";
+import { Button, Checkbox, Input, Switch, partSelector } from "../../primitives";
 import { ExternalLink } from "../text/ExternalLink";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -347,7 +347,7 @@ it.each([
     <Dialog title="Processes" onClose={() => {}} submitLabel="Save" onSubmit={() => {}}><span>body</span></Dialog>,
     () => ({ ...wide, top, bottom }),
     async () => {
-      const toast = document.querySelector<HTMLElement>('[data-slot="toast"]')!;
+      const toast = document.querySelector<HTMLElement>(partSelector.toast)!;
       toast.style.setProperty("--toast-height", `${height}px`);
       await settleFrames();
       expect(clearance()).toBe(lifted ? `${window.innerHeight - top}px` : "");
@@ -360,7 +360,7 @@ it("remeasures when a toast arrives, grows or disappears without changing the di
     <Dialog title="Processes" onClose={() => {}} submitLabel="Save" onSubmit={() => {}}><span>body</span></Dialog>,
     () => ({ ...wide, top: 600, bottom: 660 }),
     async () => {
-      const region = document.querySelector<HTMLElement>('[data-slot="toast-region"]')!;
+      const region = document.querySelector<HTMLElement>(partSelector.toastRegion)!;
       const toast = region.firstElementChild as HTMLElement;
       expect(clearance()).toBe("");
       toast.style.setProperty("--toast-height", "120px");
@@ -395,7 +395,7 @@ it("keeps the same clearance while a toast stack expands and collapses", async (
       <Dialog title="Processes" onClose={() => {}} submitLabel="Save" onSubmit={() => {}}><span>body</span></Dialog>,
       () => ({ ...wide, top: 530, bottom: 566 }),
       async () => {
-        const region = document.querySelector<HTMLElement>('[data-slot="toast-region"]')!;
+        const region = document.querySelector<HTMLElement>(partSelector.toastRegion)!;
         const front = region.firstElementChild as HTMLElement;
         front.style.setProperty("--toast-height", "48px");
         const older = front.cloneNode() as HTMLElement;
@@ -546,7 +546,7 @@ function escapeFrom(
   }
 }
 
-const closeTrigger = (dialog: Element) => dialog.querySelector<HTMLElement>("[data-slot$=close-trigger]");
+const closeTrigger = (dialog: Element) => dialog.querySelector<HTMLElement>(partSelector.dialogCloseButton);
 
 it.each([
   ["modal", {}, 1],
@@ -563,7 +563,7 @@ it.each([
     container.remove();
   });
   render(root, <Dialog title="Confirm" onClose={onClose} footer={null} {...props}><span>body</span></Dialog>);
-  const backdrop = document.querySelector<HTMLElement>("[data-slot$=-backdrop]");
+  const backdrop = document.querySelector<HTMLElement>(partSelector.dialogBackdrop);
   if (!backdrop) throw new Error("the dialog did not render a backdrop");
   act(() => {
     backdrop.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
@@ -655,7 +655,7 @@ async function withScroller(sizes: { scrollHeight: number; clientHeight: number 
     });
     // HeroUI writes the fade's state on the next frame.
     runOutTimers();
-    const scroller = document.querySelector<HTMLElement>("[role=dialog] [data-slot=scroll-shadow]");
+    const scroller = document.querySelector<HTMLElement>(`[role=dialog] ${partSelector.scrollShadow}`);
     if (!scroller) throw new Error("the dialog's body is not inside a scroll container with a fade");
     check(scroller);
   } finally {
@@ -840,14 +840,14 @@ it("turns into a failure modal in place: danger icon, title, explanation, detail
     expect(dialog).toBe(before);
     expect(dialog?.querySelector("form")).toBeNull();
     expect(dialog?.textContent).not.toContain("Rename");
-    expect(dialog?.querySelector("h2, h1, [data-slot$=heading]")?.textContent).toBe("Error");
-    expect(dialog?.querySelector('[data-slot$="icon"]')).not.toBeNull();
+    expect(dialog?.querySelector(`h2, h1, ${partSelector.dialogHeading}`)?.textContent).toBe("Error");
+    expect(dialog?.querySelector(partSelector.dialogIcon)).not.toBeNull();
     expect(dialog?.textContent).toContain("Gone.");
     expect(errorDetailsTrigger(dialog!)?.getAttribute("aria-expanded")).toBe("false");
-    const footer = [...(dialog?.querySelectorAll("button") ?? [])].filter((button) => button.closest("[data-slot$=footer]")).map((button) => button.textContent);
+    const footer = [...(dialog?.querySelectorAll("button") ?? [])].filter((button) => button.closest(partSelector.dialogFooter)).map((button) => button.textContent);
     expect(footer).toEqual(["OK"]);
     // Escape and a press outside are held; the close button does what OK does.
-    const backdrop = document.querySelector<HTMLElement>("[data-slot$=-backdrop]")!;
+    const backdrop = document.querySelector<HTMLElement>(partSelector.dialogBackdrop)!;
     act(() => {
       backdrop.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
       backdrop.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
@@ -1135,7 +1135,7 @@ it("sets the foreground colour on the body of every frame, so prose does not inh
           </DaemonProvider>,
         );
       });
-      const body = [...document.querySelectorAll("span")].find((span) => span.textContent === "body")?.closest('[data-slot$="body"]');
+      const body = [...document.querySelectorAll("span")].find((span) => span.textContent === "body")?.closest(partSelector.dialogBody);
       expect(body?.classList.contains("text-foreground"), JSON.stringify(props)).toBe(true);
     } finally {
       act(() => root.unmount());

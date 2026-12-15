@@ -2,6 +2,7 @@
 import { act } from "react";
 import { beforeEach, expect, it } from "vitest";
 
+import { partSelector } from "../primitives";
 import { setLanguage, t } from "../i18n/language";
 import { mountHost } from "../test/mountHost";
 import { KeyRefusedScreen } from "./KeyRefusedScreen";
@@ -13,7 +14,7 @@ beforeEach(() => act(() => setLanguage("en")));
 it("says the key changed, the way to a working address with the command as code, and offers only Report issue", async () => {
   const container = mountHost(<KeyRefusedScreen />);
   await act(async () => {});
-  const panel = container.querySelector('[data-slot="empty-state"]')!;
+  const panel = container.querySelector(partSelector.emptyState)!;
   expect(container.querySelector("h1")?.textContent).toBe("This address no longer opens the daemon");
   const lines = [...panel.querySelectorAll("p")].map((line) => line.textContent);
   expect(lines.slice(0, 2)).toEqual(["Its key has changed.", "On the server, run octoboardd address and open the address it prints."]);
@@ -31,10 +32,10 @@ it("says the address does not open the daemon and carries no key, instead of tha
   const container = mountHost(<KeyRefusedScreen keyless />);
   await act(async () => {});
   expect(container.querySelector("h1")?.textContent).toBe("This address does not open the daemon");
-  const lines = [...container.querySelectorAll('[data-slot="empty-state"] p')].map((line) => line.textContent);
+  const lines = [...container.querySelectorAll(`${partSelector.emptyState} p`)].map((line) => line.textContent);
   expect(lines.slice(0, 2)).toEqual(["It carries no key.", "On the server, run octoboardd address and open the address it prints."]);
   expect(container.textContent).not.toContain("key has changed");
-  const report = new URL((container.querySelector('[data-slot="empty-state"]')!.lastElementChild!.firstElementChild as HTMLAnchorElement).href);
+  const report = new URL((container.querySelector(partSelector.emptyState)!.lastElementChild!.firstElementChild as HTMLAnchorElement).href);
   expect(report.searchParams.get("title")).toBe("This address does not open the daemon");
   expect(report.searchParams.get("body")).toContain("The page was opened from the daemon's address with no key.");
 });

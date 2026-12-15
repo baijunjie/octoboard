@@ -18,6 +18,7 @@ import { UpdatesProvider, useUpdates } from "./UpdatesProvider";
 import { UpdaterError } from "../platform/updaterError";
 import { BROWSER_HOST, MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { fakeTimers } from "../test/clock";
+import { partSelector } from "../primitives";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -152,10 +153,10 @@ it("downloads only when the user presses Update, with progress, and then asks fo
   // Until the shell reports the size, the bar only says the download is under way.
   expect(container.querySelector("[role=progressbar]")!.hasAttribute("aria-valuenow")).toBe(false);
   // Without a size there is no percentage to draw.
-  expect(container.querySelector(".progress-bar__output")).toBeNull();
+  expect(container.querySelector(partSelector.progressBarOutput)).toBeNull();
   act(() => fake.progress({ downloaded: 50, total: 100 }));
   expect(container.querySelector("[role=progressbar]")!.getAttribute("aria-valuenow")).toBe("50");
-  expect(container.querySelector(".progress-bar__output")!.textContent).toBe("50%");
+  expect(container.querySelector(partSelector.progressBarOutput)!.textContent).toBe("50%");
   expect(button(container, "Update")).toBeUndefined();
   await act(async () => fake.finish());
   expect(textOf(container)).toContain("Version 0.2.0 is installed. It takes effect after the app restarts.");

@@ -18,9 +18,10 @@ The entry point is `primitives` (its `index.ts`). The rules for using the layer 
 `docs/standards/ui-components.md`, "The wrapper layer".
 
 `partSelector` (`parts.ts`) lists the parts of a component that code outside the layer needs to find in the DOM (a focus
-hand-off, a measurement, a test fixture's target); a part not listed there is added to it. Where the application writes
-such a part itself (a tag drawn outside a tag group, a group's error message), the layer draws it (`StaticTag`,
-`GroupFieldError`), marks and all.
+hand-off, a measurement, a test fixture's target); a part not listed there is added to it. `parts.ts` also exports
+`segmentSelector` and `fieldVariantSelector`, the route for a segment or a variant, which are not parts. Where the
+application writes such a part itself (a tag drawn outside a tag group, a group's error message), the layer draws it
+(`StaticTag`, `GroupFieldError`), marks and all.
 
 ## Writing a wrapper
 

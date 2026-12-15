@@ -7,6 +7,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished } from "vitest";
 
+import { partSelector } from "../../primitives";
 import { CodeBlock } from "./CodeBlock";
 import { CodeToneContext } from "../../i18n/codeTone";
 import { ErrorAlert } from "../alerts/ErrorAlert";
@@ -54,7 +55,7 @@ it("isolates code typography without consuming the field's description slot", ()
       <Description>Read <InlineReference monospace wrap size="xs">AGENTS.md</InlineReference> first.</Description>
     </TextField>,
   );
-  const description = container.querySelector('[data-slot="description"]')!;
+  const description = container.querySelector(partSelector.fieldDescription)!;
   expect(description.textContent).toBe("Read AGENTS.md first.");
   expect(container.querySelector("input")?.getAttribute("aria-describedby")?.split(" ")).toContain(description.id);
   for (const code of container.querySelectorAll("code")) {

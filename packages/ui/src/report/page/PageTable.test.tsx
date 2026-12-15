@@ -7,6 +7,7 @@ import { fakeTimers, runOutTimers } from "../../test/clock";
 import { click, type, withoutIsolates } from "../../test/dom";
 import { renderPage, type PageOptions } from "./pageTestSupport";
 import { sortedRows } from "./PageTable";
+import { fieldVariantSelector } from "../../primitives";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -267,8 +268,8 @@ describe("sortedRows", () => {
 describe("the table's own surface and filter", () => {
   it("draws the filter field in HeroUI's default field variant, as a control on the pane's own background", async () => {
     const { host } = await renderTable(NUMBERS);
-    expect(host.querySelector(".search-field--primary")).not.toBeNull();
-    expect(host.querySelector(".search-field--secondary")).toBeNull();
+    expect(host.querySelector(fieldVariantSelector("primary", "searchField"))).not.toBeNull();
+    expect(host.querySelector(fieldVariantSelector("secondary", "searchField"))).toBeNull();
   });
 
   it("shows the caption as the block's label above the table and keeps it as the table's visually hidden caption", async () => {

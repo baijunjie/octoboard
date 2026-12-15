@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { partSelector } from "../primitives";
 import { consoleOf } from "../fixtures/builders";
 import { type AgentAvailability } from "../protocol";
 import { BASELINE_AGENTS, BASELINE_PROVIDERS } from "../test/testProviders";
@@ -66,7 +67,7 @@ it("creates with the project session pair that was set", async () => {
 it("sends an explicit null when a project session value is cleared", async () => {
   const request = render(consoleOf("c-1", "Main", { project_session_launch: { claude: { model: "alpha" } } }));
   await openAdvanced();
-  await click(groupPicker("Project sessions", "Model").parentElement!.querySelector<HTMLElement>('[data-slot="select-clear-button"]'));
+  await click(groupPicker("Project sessions", "Model").parentElement!.querySelector<HTMLElement>(partSelector.selectClearButton));
   await clickButton("Save");
   expect(sent(request)).toEqual([{ type: "update_console", console: "c-1", project_session_launch: { claude: { model: null } }, base_versions: { "project_session_launch.claude.model": 1 } }]);
 });
@@ -76,7 +77,7 @@ it("leaves a missing agent without a tab unless the console stores a value for i
   await openAdvanced();
   expect(tabNames()).toEqual(["Claude Code", "Codex, Not installed"]);
   await clickTab("Codex, Not installed");
-  await click(groupPicker("Project sessions", "Model").parentElement!.querySelector<HTMLElement>('[data-slot="select-clear-button"]'));
+  await click(groupPicker("Project sessions", "Model").parentElement!.querySelector<HTMLElement>(partSelector.selectClearButton));
   expect(tabNames()).toEqual(["Claude Code"]);
   expect(selectedTab()).toBe("Claude Code");
 });
@@ -100,7 +101,7 @@ it("does not take the view back to an agent picked earlier that comes back", asy
   render(consoleOf("c-1", "Main", { project_session_launch: { codex: { model: "kept" } } }), [], undefined, { codex: "unavailable" });
   await openAdvanced();
   await clickTab("Codex, Not installed");
-  await click(groupPicker("Project sessions", "Model").parentElement!.querySelector<HTMLElement>('[data-slot="select-clear-button"]'));
+  await click(groupPicker("Project sessions", "Model").parentElement!.querySelector<HTMLElement>(partSelector.selectClearButton));
   expect(selectedTab()).toBe("Claude Code");
   await act(async () => lastStore.setState({ agentAvailability: new Map(BASELINE_AGENTS.map((agent) => [agent, { agent, availability: "available", default_account_dir: null }])) }));
   expect(tabNames()).toEqual(ALL_TABS);
@@ -122,7 +123,7 @@ it("names each Advanced picker by its sessions and its setting, and describes it
   expect(describedBy("Project sessions", "Reasoning effort")).toEqual(["For project sessions, settings on the project or session take precedence."]);
   // The model list's state is a mark inside each Model field, not an Alert, so it describes neither picker; the
   // project's Model picker is described by the note on its sessions alone.
-  expect(document.body.querySelector('[data-slot="alert-root"]')).toBeNull();
+  expect(document.body.querySelector(partSelector.alert)).toBeNull();
   expect(describedBy("Console sessions", "Model")).toEqual([]);
   expect(describedBy("Project sessions", "Model")).toEqual(["For project sessions, settings on the project or session take precedence."]);
   // The headers that name the pickers are hidden from assistive technology, so they are not read a
@@ -150,7 +151,7 @@ it("keeps the default agent, accounts and session instructions notes visible, an
   for (const group of ["Console sessions", "Project sessions"]) {
     for (const setting of ["Model", "Reasoning effort"]) {
       const trigger = groupPicker(group, setting);
-      const cell = trigger.closest('[data-slot="select"]')!.parentElement!;
+      const cell = trigger.closest(partSelector.select)!.parentElement!;
       const headingId = trigger.getAttribute("aria-labelledby")!.split(" ").find((id) => document.getElementById(id)?.textContent === setting)!;
       const rowHeading = document.getElementById(headingId)!.closest("div")!;
       expect(aboutButtons.some((button) => cell.contains(button) || rowHeading.contains(button))).toBe(false);

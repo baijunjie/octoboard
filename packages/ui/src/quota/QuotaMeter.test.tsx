@@ -7,6 +7,8 @@ import type { QuotaWindow } from "../protocol";
 import { fakeTimers } from "../test/clock";
 import { mountHost } from "../test/mountHost";
 import { QuotaMeter, QuotaMeterPair } from "./QuotaMeter";
+import { partSelector } from "../primitives";
+import { TIME_LEFT_TICK_SELECTOR } from "./TimeLeftTick";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -29,8 +31,8 @@ const window = (patch: Partial<QuotaWindow> = {}): QuotaWindow => ({
 });
 const weekly = (patch: Partial<QuotaWindow> = {}): QuotaWindow => window({ kind: "weekly", used_percent: 5, resets_at: NOW + 4 * 24 * 60 * MINUTE, window_minutes: 10_080, ...patch });
 
-const meters = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>('[data-slot="meter"]'));
-const tickOf = (meter: HTMLElement) => meter.querySelector<HTMLElement>('[data-slot="time-left-tick"]');
+const meters = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>(partSelector.meter));
+const tickOf = (meter: HTMLElement) => meter.querySelector<HTMLElement>(TIME_LEFT_TICK_SELECTOR);
 /** The percentage each bar's tick stands at (the `P% - 1px` of its position), or null for a bar with none. */
 const tickStarts = (container: HTMLElement) => meters(container).map((meter) => {
   const tick = tickOf(meter);
