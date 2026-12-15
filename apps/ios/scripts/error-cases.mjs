@@ -218,7 +218,7 @@ export function issueReportTable({ recovery, report, text, coded: { CodedError }
     manyParams: [{ code: "a_future_code", params: Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`p${String(i).padStart(2, "0")}`, "v"])), message: "many" }],
   };
   const urls = [];
-  for (const [failuresName, failures] of Object.entries(failureSets)) {
+  for (const failures of Object.values(failureSets)) {
     for (const [environmentName, environment] of Object.entries(environments)) {
       for (const contextName of ["records", "none"]) {
         const reportable = failures.map((failure) => ({ error: coded(failure) }));
