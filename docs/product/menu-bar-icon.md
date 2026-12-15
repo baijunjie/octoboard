@@ -173,6 +173,9 @@ the application's. From top to bottom:
      windows" in `docs/product/account-quotas.md` ("5h", "Session", "Weekly · All Models"), "N% Remaining · Resets in
      <countdown>" ("82% Remaining · Resets in 1h 57m", "Resets Now" once the time has passed, no countdown for a window
      with no reset time) right-aligned in the secondary text colour, and a bar of what remains directly below, on a translucent grey track.
+     Across the bar, in this row and on both bars of the meter row below, stands the window's time-left tick (see "How
+     an account's quota is shown" in `docs/product/account-quotas.md`), **2 pt** wide and **2 pt** proud of the bar
+     above and below, in the menu's text colour.
      The bar, in this row and in the meter row below, is in its agent's colour, the one the rail's quota panel draws
      that agent's bars in (see "How an account's quota is shown" in `docs/product/account-quotas.md`), for the menu's
      current appearance, light or dark (the menu's text colour when that colour cannot be read). The bars of an
@@ -223,12 +226,13 @@ the application's. From top to bottom:
    percent; the bars are not read separately. The row has no tooltip, which would float over the submenu it opens
    and repeat what that shows.
 
-   Countdowns, the ages of readings and whether a window's reset time has passed (so that it is drawn full; see "How
-   an account's quota is shown" in `docs/product/account-quotas.md`) are as of the last time the menu was updated. A
+   Countdowns, the ages of readings, where the time-left ticks stand and whether a window's reset time has passed (so
+   that it is drawn full, without a tick; see "How an account's quota is shown" in `docs/product/account-quotas.md`)
+   are as of the last time the menu was updated. A
    change of the selected session, current console, sessions, consoles, projects, accounts, added agents, agents'
    availability, quotas or the UI's language updates it, and so does the clock: at the earliest reset time still to
    come among the readings held, and each time a reading's age reaches another whole minute, so that while the menu
-   is closed the countdowns and ages keep up with the clock to the minute and a window goes full at its reset.
+   is closed the countdowns, ages and ticks keep up with the clock to the minute and a window goes full at its reset.
    Opening the menu asks the daemon for a fresh reading, as opening the rail's panel or Settings' section does (see
    "When quotas are read" in `docs/product/account-quota-readings.md`); since the menu never changes while open, what that
    brings shows from the next time it is opened. The menu does not wait for the reply.

@@ -6,7 +6,7 @@ import { translatorFor, type KeyOf, type Translate } from "../i18n/catalog";
 import type { QuotaWindow } from "../protocol";
 import type { AccountQuota } from "../protocol";
 import { TEST_PROVIDERS } from "../test/testProviders";
-import { nextResetCredit, expiryLine, exhaustedQuotaWindow, knownQuotaWindows, orderedQuotaWindows, loginStateOf, primaryQuotaWindow, planLabel, quotaHeadline, quotaNaming, quotaResetsIn, quotaUsedUpDetail, quotaUsedUpShort, quotaWindowLabel, quotaWindowPhrase, remainingPercentAt, resetCreditsSummary, twoLayerWindows, usageBarSummary, usageBarWindows } from "./quotaFormat";
+import { nextResetCredit, expiryLine, exhaustedQuotaWindow, knownQuotaWindows, orderedQuotaWindows, loginStateOf, primaryQuotaWindow, planLabel, quotaHeadline, quotaNaming, quotaResetsIn, quotaUsedUpDetail, quotaUsedUpShort, quotaWindowLabel, quotaWindowPhrase, remainingPercentAt, remainingTimePercentAt, resetCreditsSummary, twoLayerWindows, usageBarSummary, usageBarWindows } from "./quotaFormat";
 
 const t: Translate = translatorFor("en");
 const MINUTE = 60_000;
@@ -42,6 +42,35 @@ it("draws a window whose reset has passed as full until a new reading arrives", 
   expect(remainingPercentAt(window({ used_percent: 40, resets_at: NOW + MINUTE }), NOW)).toBe(60);
   expect(remainingPercentAt(window({ used_percent: 40, resets_at: null }), NOW)).toBe(60);
   expect(quotaHeadline(t, codex, used, NOW)).toBe("5h 100% remaining");
+});
+
+describe("remainingTimePercentAt", () => {
+  const WEEK_MINUTES = 7 * 24 * 60;
+  const DAY = 24 * 60 * MINUTE;
+
+  it("is the share of the window's length left until the reset", () => {
+    expect(remainingTimePercentAt(window({ resets_at: NOW + 4 * DAY, window_minutes: WEEK_MINUTES }), NOW)).toBeCloseTo(57.14, 2);
+    expect(remainingTimePercentAt(window({ resets_at: NOW + 150 * MINUTE, window_minutes: 300 }), NOW)).toBe(50);
+  });
+
+  it("is not rounded", () => {
+    expect(remainingTimePercentAt(window({ resets_at: NOW + 100 * MINUTE, window_minutes: 300 }), NOW)).toBeCloseTo(33.3333, 4);
+  });
+
+  it("is 100 for a reset further away than the window is long", () => {
+    expect(remainingTimePercentAt(window({ resets_at: NOW + 2 * WEEK_MINUTES * MINUTE, window_minutes: WEEK_MINUTES }), NOW)).toBe(100);
+  });
+
+  it.each([
+    ["the reset is unknown", { resets_at: null, window_minutes: 300 }],
+    ["the length is unknown", { resets_at: NOW + MINUTE, window_minutes: null }],
+    ["the length is zero", { resets_at: NOW + MINUTE, window_minutes: 0 }],
+    ["the length is negative", { resets_at: NOW + MINUTE, window_minutes: -300 }],
+    ["the reset has passed", { resets_at: NOW - MINUTE, window_minutes: 300 }],
+    ["the reset is this very moment", { resets_at: NOW, window_minutes: 300 }],
+  ])("is undefined where %s", (_case, patch) => {
+    expect(remainingTimePercentAt(window(patch), NOW)).toBeUndefined();
+  });
 });
 
 it.each([

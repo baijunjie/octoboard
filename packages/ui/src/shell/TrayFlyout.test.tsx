@@ -5,6 +5,7 @@ import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { setLanguage } from "../i18n/language";
 import { LanguageProvider } from "../i18n/react";
 import type { PlatformAdapter, TrayFlyoutModel } from "../platform";
+import { partSelector } from "../primitives";
 import { MAC_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
 import { TrayFlyout } from "./TrayFlyout";
@@ -258,6 +259,37 @@ it("opens a quota line in place to its rows, with their bars' colours, and Left 
   expect(container.textContent).not.toContain("me@example.com");
   await key(opener, "Escape");
   expect(close).toHaveBeenCalledTimes(1);
+});
+
+it("marks how much of a window's time is left across its bar, at the share of the track, kept inside it, and draws none where it is unknown", async () => {
+  const bar = { fraction: 0.5, detail: "d" };
+  model = {
+    ...SINGLE,
+    panels: [[{
+      kind: "quota",
+      submenu: {
+        title: "Claude usage",
+        items: [
+          { kind: "window", name: "Left", label: "Left", time_left: 0.4, ...bar },
+          { kind: "window", name: "Unknown", label: "Unknown", ...bar },
+          { kind: "window", name: "Over", label: "Over", time_left: 1.5, ...bar },
+          { kind: "window", name: "Under", label: "Under", time_left: -0.2, ...bar },
+          { kind: "meter", session: { name: "Session", time_left: 0.25, ...bar }, weekly: { name: "Weekly", ...bar }, label: "Session only" },
+          { kind: "meter", session: { name: "Session", ...bar }, weekly: { name: "Weekly", time_left: 0.75, ...bar }, label: "Weekly only" },
+        ],
+      },
+    }]],
+  };
+  const container = await mount();
+  await press(rowNamed(container, "Claude"));
+  const ticks = Array.from(container.querySelectorAll<HTMLElement>(".tray-flyout-bar")).map((meter) => {
+    const marks = meter.querySelectorAll<HTMLElement>(partSelector.meterMarker);
+    expect(marks.length).toBeLessThanOrEqual(1);
+    // The position is the share of the track less the tick's half width, in a `clamp()` that jsdom writes without its inner `calc()`s.
+    return marks[0] ? /(\d+)% - 1px/.exec(marks[0].getAttribute("style") ?? "")?.[1] ?? "unparsed" : null;
+  });
+  // One bar per window, then the session's and the weekly one's of each two-layer item.
+  expect(ticks).toEqual(["40", null, "100", "0", "25", null, null, "75"]);
 });
 
 it("closes an opened quota row with a divider only while it is open and another line follows without one", async () => {

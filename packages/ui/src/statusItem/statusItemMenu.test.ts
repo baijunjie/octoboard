@@ -356,6 +356,7 @@ describe("buildStatusItemMenu quota submenus", () => {
         detail: "82% Remaining · Resets in 1h 57m",
         label: "Session 82% remaining · resets in 1h 57m",
         fraction: 0.82,
+        time_left: expect.closeTo(117 / 300, 10),
         agent: "claude",
       },
       {
@@ -414,12 +415,46 @@ describe("buildStatusItemMenu quota submenus", () => {
       { kind: "header", title: "Default · Max", detail: "Updated 1 minute ago", label: "Default · Max · updated 1 minute ago" },
       {
         kind: "meter",
-        session: { name: "Session", detail: "82% Remaining · Resets in 1h 57m", fraction: 0.82 },
+        session: { name: "Session", detail: "82% Remaining · Resets in 1h 57m", fraction: 0.82, time_left: expect.closeTo(117 / 300, 10) },
         weekly: { name: "Weekly", detail: "95% Remaining", fraction: 0.95 },
         label: "Session 82% remaining · resets in 1h 57m, Weekly 95% remaining",
         agent: "claude",
       },
     ]);
+  });
+
+  describe("the time left until a window resets", () => {
+    const DAY = 24 * 60 * MINUTE;
+    const WEEK_MINUTES = 7 * 24 * 60;
+    const itemsOf = (windows: QuotaWindow[], now = NOW) =>
+      buildQuotaSubmenus(t, source({ now, agentAvailability: available("claude"), accountQuotas: [quotaOf("claude", null, { windows, fetched_at: now - MINUTE })] }))[0].items;
+
+    it("rides a window's row as the share of its length still ahead, from 0 to 1", () => {
+      const [, half, week] = itemsOf([window({ resets_at: NOW + 150 * MINUTE }), window({ kind: "weekly_model", label: "Fable", resets_at: NOW + 4 * DAY, window_minutes: WEEK_MINUTES })]);
+      expect(half).toMatchObject({ kind: "window", time_left: 0.5 });
+      expect(week).toMatchObject({ kind: "window", time_left: expect.closeTo(4 / 7, 10) });
+    });
+
+    it("moves with the clock", () => {
+      const window5h = window({ resets_at: NOW + 150 * MINUTE });
+      const at = (now: number) => (itemsOf([window5h, window({ kind: "weekly_model", label: "Fable" })], now)[1] as { time_left?: number }).time_left;
+      expect(at(NOW)).toBe(0.5);
+      expect(at(NOW + 75 * MINUTE)).toBe(0.25);
+    });
+
+    it("leaves the key off a window row where the time left is unknown", () => {
+      const [, , row] = itemsOf([window({}), window({ kind: "weekly_model", label: "Fable", resets_at: null })]);
+      expect(row).toMatchObject({ kind: "window" });
+      expect(row).not.toHaveProperty("time_left");
+    });
+
+    it("rides a layer of a two-layer item only where known, the layers carrying only name, detail, fraction and it", () => {
+      const [, meter] = itemsOf([window({ resets_at: NOW + 150 * MINUTE }), window({ kind: "weekly", used_percent: 5, resets_at: null })]);
+      expect(meter).toMatchObject({ kind: "meter" });
+      const { session, weekly } = meter as { session: object; weekly: object };
+      expect(session).toEqual({ name: "Session", detail: "82% Remaining · Resets in 2h 30m", fraction: 0.82, time_left: 0.5 });
+      expect(Object.keys(weekly).sort()).toEqual(["detail", "fraction", "name"]);
+    });
   });
 
   it("says a reading under a minute old was taken just now", () => {

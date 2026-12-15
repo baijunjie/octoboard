@@ -121,12 +121,16 @@ pub(super) struct TrayItem {
     pub(super) session: Option<String>,
 }
 
-/// One window of a two-layer meter: its name and detail, and how much of its bar is filled (0 to 1).
+/// One window of a two-layer meter: its name and detail, how much of its bar is filled (0 to 1),
+/// and where the tick across it stands (`time_left`, as a window's).
 #[derive(Clone, Deserialize, Serialize)]
 pub struct MeterLayer {
     pub name: String,
     pub detail: String,
     pub fraction: f64,
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_left: Option<f64>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -170,6 +174,11 @@ pub enum SubmenuItem {
         detail: String,
         label: String,
         fraction: f64,
+        /// How much of the window's time is left until it resets (0 to 1), where a tick is drawn
+        /// across the bar; absent when unknown.
+        #[serde(default)]
+        #[serde(skip_serializing_if = "Option::is_none")]
+        time_left: Option<f64>,
         /// The bar's colour, as sRGB bytes from the UI stylesheet.
         #[serde(default)]
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -435,6 +444,78 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn the_time_left_across_a_bar_is_optional_and_kept_as_sent() {
+        let window = |time_left: Option<f64>| {
+            let mut value = serde_json::json!({
+                "kind": "window", "name": "5h", "detail": "d", "label": "5h", "fraction": 0.5
+            });
+            if let Some(time_left) = time_left {
+                value["time_left"] = serde_json::json!(time_left);
+            }
+            serde_json::from_value::<SubmenuItem>(value).unwrap()
+        };
+        assert!(matches!(
+            window(None),
+            SubmenuItem::Window {
+                time_left: None,
+                ..
+            }
+        ));
+        for sent in [0.0, 0.25, 1.0] {
+            assert!(matches!(
+                window(Some(sent)),
+                SubmenuItem::Window { time_left: Some(left), .. } if left == sent
+            ));
+        }
+        let meter: SubmenuItem = serde_json::from_value(serde_json::json!({
+            "kind": "meter", "label": "x",
+            "session": {"name": "5h", "detail": "d", "fraction": 0.0, "time_left": 0.4},
+            "weekly": {"name": "Weekly", "detail": "d", "fraction": 0.5}
+        }))
+        .unwrap();
+        let SubmenuItem::Meter {
+            session, weekly, ..
+        } = meter
+        else {
+            panic!("a meter");
+        };
+        assert_eq!(session.time_left, Some(0.4));
+        assert_eq!(weekly.time_left, None);
+    }
+
+    #[test]
+    fn an_unknown_time_left_is_not_sent_on() {
+        let window: SubmenuItem = serde_json::from_value(serde_json::json!({
+            "kind": "window", "name": "5h", "detail": "d", "label": "5h", "fraction": 0.5
+        }))
+        .unwrap();
+        assert!(serde_json::to_value(&window)
+            .unwrap()
+            .get("time_left")
+            .is_none());
+        let known: SubmenuItem = serde_json::from_value(serde_json::json!({
+            "kind": "window", "name": "5h", "detail": "d", "label": "5h", "fraction": 0.5,
+            "time_left": 0.25
+        }))
+        .unwrap();
+        assert_eq!(serde_json::to_value(&known).unwrap()["time_left"], 0.25);
+
+        let layer: MeterLayer = serde_json::from_value(serde_json::json!({
+            "name": "5h", "detail": "d", "fraction": 0.5
+        }))
+        .unwrap();
+        assert!(serde_json::to_value(&layer)
+            .unwrap()
+            .get("time_left")
+            .is_none());
+        let known: MeterLayer = serde_json::from_value(serde_json::json!({
+            "name": "5h", "detail": "d", "fraction": 0.5, "time_left": 0.75
+        }))
+        .unwrap();
+        assert_eq!(serde_json::to_value(&known).unwrap()["time_left"], 0.75);
     }
 
     #[test]

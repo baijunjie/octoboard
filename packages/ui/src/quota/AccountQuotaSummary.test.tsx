@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { isolate } from "../i18n/isolate";
 import { currentLanguage, setLanguage } from "../i18n/language";
 import type { AccountQuota, QuotaWindow } from "../protocol";
+import { partSelector } from "../primitives";
 import { mountHost } from "../test/mountHost";
 import { AccountNameLine, AccountQuotaSummary, QuotaPlan } from "./AccountQuotaSummary";
 import { fakeTimers } from "../test/clock";
@@ -54,8 +55,11 @@ function press(element: HTMLElement) {
 
 const dialog = () => document.querySelector('[role="dialog"]');
 
-const headlines = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll('[aria-hidden="true"]'), (row) => row.textContent);
+/** The aria-hidden headline rows above and beneath the bars, not the meter's own aria-hidden wrapper of its tick. */
+const headlineRows = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll<HTMLElement>('[aria-hidden="true"]')).filter((row) => row.querySelector(partSelector.meterMarker) === null);
+
+const headlines = (container: HTMLElement) => headlineRows(container).map((row) => row.textContent);
 
 it("shows short and general weekly windows before model windows with their remaining bars", () => {
   const reversed = [...windows].reverse();
@@ -77,7 +81,7 @@ it("shows short and general weekly windows before model windows with their remai
 
 it("keeps every headline to one line, giving way in the model's name, then the countdown, then the window's name, never in the percentage", () => {
   const container = mount(<AccountQuotaSummary quota={quota()} />);
-  const rows = Array.from(container.querySelectorAll<HTMLElement>('[aria-hidden="true"]'));
+  const rows = headlineRows(container);
   // The shrink factor of a piece, by the class of the box around it, the flex item that gives way: what gives way first
   // has the largest.
   const shrink = (piece: Element) => {

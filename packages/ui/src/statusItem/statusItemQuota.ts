@@ -5,10 +5,10 @@ import type { Translate } from "../i18n/catalog";
 import { ellipsize } from "../i18n/displayColumns";
 import { isolate } from "../i18n/isolate";
 import type { Language } from "../i18n/languages";
-import type { HostFacts, StatusItemSubmenuDraft, StatusItemSubmenuDraftItem } from "../platform";
+import type { HostFacts, StatusItemMeterLayer, StatusItemSubmenuDraft, StatusItemSubmenuDraftItem } from "../platform";
 import { joinPhrases } from "../i18n/joinPhrases";
 import type { Account, AccountQuota, Agent, AgentAvailability, Console, ProviderInfo, QuotaWindow, Settings } from "../protocol";
-import { exhaustedQuotaWindow, isNotLoggedIn, knownQuotaWindows, orderedQuotaWindows, planLabel, quotaNaming, quotaResetsIn, quotaWindowLabel, remainingPercentAt, twoLayerWindows, usageBarWindows, type QuotaNaming } from "../accounts/quotaFormat";
+import { exhaustedQuotaWindow, isNotLoggedIn, knownQuotaWindows, orderedQuotaWindows, planLabel, quotaNaming, quotaResetsIn, quotaWindowLabel, remainingPercentAt, remainingTimePercentAt, twoLayerWindows, usageBarWindows, type QuotaNaming } from "../accounts/quotaFormat";
 import { formatRelativeTime, isJustNow } from "../format/relativeTime";
 import { listedQuotaAccounts, type QuotaRow } from "../quota/quotaListing";
 import { accountQuotaLabel } from "../quota/sessionQuota";
@@ -23,7 +23,8 @@ const MAX_ACCOUNT_TITLE_COLUMNS = 60;
 
 /** When the submenus next read differently for the clock alone, at or after `now`: the earliest reset time still
  * ahead among `quotas`' windows (the window is then drawn full) or the next whole minute of a reading's age, which
- * is the finest the ages and countdowns are worded in. `undefined` for no reading. */
+ * is the finest the ages and countdowns are worded in and the ticks across the bars are redrawn at. `undefined` for no
+ * reading. */
 export function nextQuotaTick(quotas: readonly AccountQuota[], now: number): number | undefined {
   const ahead = quotas.flatMap((quota) => [
     ...quota.windows.map((window) => window.resets_at).filter((reset): reset is number => reset != null && reset > now),
@@ -75,7 +76,20 @@ function windowParts(t: Translate, source: StatusItemQuotaSource, naming: QuotaN
     detail: resets ? t(menuKey(macos, "statusItem.quota.detail"), { percent, resets }) : t(menuKey(macos, "statusItem.quota.detailNoReset"), { percent }),
     label: plain.resets ? t("statusItem.quota.window", { window: plain.name, percent, resets: plain.resets }) : t("statusItem.quota.windowNoReset", { window: plain.name, percent }),
     fraction: percent / 100,
+    ...timeLeft(window, source.now),
   };
+}
+
+/** The tick across a window's bar: how much of its time is left until it resets, 0 to 1, as the app's own meters
+ * mark it (`remainingTimePercentAt`); nothing when that is unknown. */
+function timeLeft(window: QuotaWindow, now: number): { time_left?: number } {
+  const percent = remainingTimePercentAt(window, now);
+  return percent === undefined ? {} : { time_left: percent / 100 };
+}
+
+/** A window's parts as one layer of a two-layer meter, its label left to the meter's own. */
+function layer({ label: _label, ...parts }: ReturnType<typeof windowParts>): StatusItemMeterLayer {
+  return parts;
 }
 
 /** One account's lines: its header with the plan (and, with windows to show, how long ago they were read, at its right),
@@ -127,16 +141,15 @@ function accountLines(t: Translate, source: StatusItemQuotaSource, agent: Agent,
       const weekly = windowParts(t, source, naming, layers.weekly);
       lines.push({
         kind: "meter",
-        session: { name: session.name, detail: session.detail, fraction: session.fraction },
-        weekly: { name: weekly.name, detail: weekly.detail, fraction: weekly.fraction },
+        session: layer(session),
+        weekly: layer(weekly),
         label: joinPhrases(source.language, [session.label, weekly.label]),
         agent,
         ...usedUp,
       });
       continue;
     }
-    const { name: windowName, detail, label, fraction } = windowParts(t, source, naming, window);
-    lines.push({ kind: "window", name: windowName, detail, label, fraction, agent, ...usedUp });
+    lines.push({ kind: "window", ...windowParts(t, source, naming, window), agent, ...usedUp });
   }
   return lines;
 }

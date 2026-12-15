@@ -74,6 +74,15 @@ export function remainingPercentAt(window: QuotaWindow, now: number): number {
   return window.resets_at != null && window.resets_at <= now ? 100 : remainingPercent(window);
 }
 
+/** How much of `window`'s time is left until it resets, as a percent from 0 to 100 on the same scale as
+ * `remainingPercentAt`, so a bar of the remaining quota can mark where the remaining time stands: a fill that ends
+ * past the mark has quota to spare for the time left. Undefined when the window's length or reset time is unknown,
+ * or the reset has passed (the bar is then drawn full and the mark would say nothing). */
+export function remainingTimePercentAt(window: QuotaWindow, now: number): number | undefined {
+  if (window.resets_at == null || window.window_minutes == null || window.window_minutes <= 0 || window.resets_at <= now) return undefined;
+  return Math.min(100, Math.max(0, ((window.resets_at - now) / (window.window_minutes * MINUTE)) * 100));
+}
+
 /** What names a window besides its own kind: how the provider's own interface names its windows (`windowNaming`, as the
  * daemon serves it; `undefined` while it has not, or for a provider it does not serve), and the account's other windows. */
 export interface QuotaNaming {

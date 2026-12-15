@@ -335,7 +335,8 @@ export type StatusItemSubmenuItem =
    * there is one. `status` is a separate coloured tag after the title. `label`, when given, is the whole line as one
    * phrase, for assistive technology. */
   | { kind: "header"; title: string; detail?: string; label?: string; suffix?: string; status?: { label: string; foreground_colour?: [number, number, number]; background_colour?: [number, number, number, number] } }
-  /** A window's name and, right-aligned, its detail, with a bar of `fraction` (0 to 1) beneath, drawn in
+  /** A window's name and, right-aligned, its detail, with a bar of `fraction` (0 to 1) beneath, and across it a tick
+   * at `time_left` (0 to 1), how much of the window's time is left until it resets (none when that is unknown), drawn in
    * `fill_colour`, the agent's bar colour from the UI stylesheet as sRGB bytes (the text colour when absent).
    * `used_up` marks the window of an account whose quota is used up, whose bar is drawn in `used_up_colour`
    * instead, the stylesheet's used-up grey in the same form (the secondary text colour when absent). `label` is the
@@ -349,8 +350,10 @@ export type StatusItemSubmenuItem =
   | { kind: "note"; text: string }
   | { kind: "separator" };
 
-export type StatusItemWindow = { kind: "window"; name: string; detail: string; label: string; fraction: number; used_up?: boolean };
-export type StatusItemMeter = { kind: "meter"; session: { name: string; detail: string; fraction: number }; weekly: { name: string; detail: string; fraction: number }; label: string; used_up?: boolean };
+export type StatusItemWindow = { kind: "window"; name: string; detail: string; label: string; fraction: number; time_left?: number; used_up?: boolean };
+/** One window of a `StatusItemMeter`: its name, detail, bar and the tick across it, as a `StatusItemWindow`'s. */
+export type StatusItemMeterLayer = { name: string; detail: string; fraction: number; time_left?: number };
+export type StatusItemMeter = { kind: "meter"; session: StatusItemMeterLayer; weekly: StatusItemMeterLayer; label: string; used_up?: boolean };
 export interface StatusItemBarColours {
   fill_colour?: [number, number, number];
   used_up_colour?: [number, number, number];

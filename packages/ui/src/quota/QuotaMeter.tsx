@@ -5,7 +5,7 @@ import type { Agent, QuotaWindow } from "../protocol";
 import { useNow } from "../format/useNow";
 import { PROVIDER_FILL_CLASS, providerFillVars } from "./providerFill";
 import { LinePiece, QuotaWindowName } from "./quotaCopy";
-import { quotaResetsIn, quotaWindowLabel, remainingPercentAt, type QuotaNaming } from "../accounts/quotaFormat";
+import { quotaResetsIn, quotaWindowLabel, remainingPercentAt, remainingTimePercentAt, type QuotaNaming } from "../accounts/quotaFormat";
 import { Meter } from "../primitives";
 
 /** The line above or beneath a quota bar: the window's headline ("5h 82% remaining") with the
@@ -39,11 +39,14 @@ function QuotaHeadline({ naming, window, resets, percent, muted }: { naming: Quo
 
 /** The bar of what remains of a window, in the provider's colour, or in a neutral grey when `muted`, named by
  * the window and valued by the remaining percent and the countdown. `thin` is the slim bar of a window that
- * sits beneath another. */
-function MeterBar({ agent, naming, window, resets, percent, thin, muted, className }: {
+ * sits beneath another. A tick across it marks how much of the window's time is left (`remainingTimePercentAt`,
+ * as of `now`), so a fill that ends past the tick has quota to spare until the reset; a window whose length or reset
+ * is unknown has none. The tick is decorative: the countdown in the value says the same in words. */
+function MeterBar({ agent, naming, window, now, resets, percent, thin, muted, className }: {
   agent: Agent;
   naming: QuotaNaming;
   window: QuotaWindow;
+  now: number;
   resets: string | null;
   percent: number;
   thin?: boolean;
@@ -59,6 +62,7 @@ function MeterBar({ agent, naming, window, resets, percent, thin, muted, classNa
       className={`gap-0 ${muted ? "quota-meter--used-up" : PROVIDER_FILL_CLASS} ${className}`}
       style={muted ? undefined : providerFillVars(agent)}
       trackClassName={thin ? "h-1.5" : undefined}
+      marker={remainingTimePercentAt(window, now)}
     />
   );
 }
@@ -75,7 +79,7 @@ export function QuotaMeter({ agent, naming, window, usedUp }: { agent: Agent; na
   return (
     <div className="min-w-0">
       <QuotaHeadline naming={naming} window={window} resets={resets} percent={percent} muted={usedUp} />
-      <MeterBar agent={agent} naming={naming} window={window} resets={resets} percent={percent} muted={usedUp} className="mt-1.5" />
+      <MeterBar agent={agent} naming={naming} window={window} now={now} resets={resets} percent={percent} muted={usedUp} className="mt-1.5" />
     </div>
   );
 }
@@ -94,8 +98,8 @@ export function QuotaMeterPair({ agent, naming, session, weekly, usedUp }: { age
   return (
     <div className="min-w-0">
       <QuotaHeadline naming={naming} window={session} resets={sessionResets} percent={sessionPercent} muted={usedUp} />
-      <MeterBar agent={agent} naming={naming} window={session} resets={sessionResets} percent={sessionPercent} muted={usedUp} className="mt-1.5" />
-      <MeterBar agent={agent} naming={naming} window={weekly} resets={weeklyResets} percent={weeklyPercent} thin muted={usedUp} className="mt-1" />
+      <MeterBar agent={agent} naming={naming} window={session} now={now} resets={sessionResets} percent={sessionPercent} muted={usedUp} className="mt-1.5" />
+      <MeterBar agent={agent} naming={naming} window={weekly} now={now} resets={weeklyResets} percent={weeklyPercent} thin muted={usedUp} className="mt-1" />
       <div className="mt-1 text-app-muted">
         <QuotaHeadline naming={naming} window={weekly} resets={weeklyResets} percent={weeklyPercent} />
       </div>

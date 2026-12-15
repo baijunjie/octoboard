@@ -43,12 +43,15 @@ function Picture({ icon }: { icon: StatusItemIcon | undefined }): React.ReactEle
   return <img alt="" aria-hidden="true" src={src} width={18} height={18} className="size-[18px] shrink-0" />;
 }
 
-/** A bar of `fraction` (0 to 1) in `colour`, over the quota track, as wide as its row; `thin` is the slim one beneath
- * another. The row's own label carries its facts, so the bar is hidden from assistive technology. */
-function Bar({ name, fraction, colour, thin }: { name: string; fraction: number; colour: readonly number[] | undefined; thin?: boolean }): React.ReactElement {
+const percentOf = (fraction: number) => Math.min(1, Math.max(0, fraction)) * 100;
+
+/** A bar of `fraction` (0 to 1) in `colour`, over the quota track, as wide as its row, with a tick across it at
+ * `timeLeft` (0 to 1) when there is one; `thin` is the slim one beneath another. The row's own label carries its facts,
+ * so the bar is hidden from assistive technology. */
+function Bar({ name, fraction, timeLeft, colour, thin }: { name: string; fraction: number; timeLeft?: number; colour: readonly number[] | undefined; thin?: boolean }): React.ReactElement {
   return (
     <div aria-hidden="true">
-      <Meter label={name} value={Math.round(Math.min(1, Math.max(0, fraction)) * 100)} className="tray-flyout-bar gap-0" style={fillStyle(colour)} trackClassName={`tray-flyout-track ${thin ? "h-1" : "h-1.5"}`} />
+      <Meter label={name} value={Math.round(percentOf(fraction))} className="tray-flyout-bar gap-0" style={fillStyle(colour)} trackClassName={`tray-flyout-track ${thin ? "h-1" : "h-1.5"}`} marker={timeLeft === undefined ? undefined : percentOf(timeLeft)} />
     </div>
   );
 }
@@ -126,7 +129,7 @@ function detailRow(item: StatusItemSubmenuItem, id: string, owner: string, langu
               <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{item.name}</span>
               <span className="shrink-0 text-app-muted">{item.detail}</span>
             </span>
-            <Bar name={item.name} fraction={item.fraction} colour={bar} />
+            <Bar name={item.name} fraction={item.fraction} timeLeft={item.time_left} colour={bar} />
           </span>
         </MenuItem>
       );
@@ -140,8 +143,8 @@ function detailRow(item: StatusItemSubmenuItem, id: string, owner: string, langu
               <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{item.session.name}</span>
               <span className="shrink-0 text-app-muted">{item.session.detail}</span>
             </span>
-            <Bar name={item.session.name} fraction={item.session.fraction} colour={bar} />
-            <Bar name={item.weekly.name} fraction={item.weekly.fraction} colour={bar} thin />
+            <Bar name={item.session.name} fraction={item.session.fraction} timeLeft={item.session.time_left} colour={bar} />
+            <Bar name={item.weekly.name} fraction={item.weekly.fraction} timeLeft={item.weekly.time_left} colour={bar} thin />
             <span className="flex items-baseline justify-between gap-3 text-app-muted">
               <span className="min-w-0 [overflow-wrap:anywhere]">{item.weekly.name}</span>
               <span className="shrink-0">{item.weekly.detail}</span>

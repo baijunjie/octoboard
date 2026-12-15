@@ -48,6 +48,10 @@ const BAR_HEIGHT: f64 = 6.0;
 /// bar, and the space between the two, which brings the pair back to a whole point.
 const THIN_BAR_HEIGHT: f64 = 4.5;
 const THIN_BAR_GAP: f64 = 2.5;
+/// The tick across a bar where the window's time left stands: its width, and how far it stands
+/// proud of the bar above and below, as the app's own meters draw it.
+const MARKER_WIDTH: f64 = 2.0;
+const MARKER_OVERHANG: f64 = 2.0;
 /// The space between a row text's frame and its text, left and right: the inset a text field's
 /// cell has, so the texts sit where they did as fields.
 pub(super) const TEXT_INSET: f64 = 2.0;
@@ -67,6 +71,8 @@ pub(super) const PICTURE_GAP: f64 = 4.0;
 struct BarIvars {
     /// How much of the bar is filled, 0 to 1.
     fraction: f64,
+    /// Where the tick across the bar stands, 0 to 1, if anywhere.
+    marker: Option<f64>,
     fill: Retained<NSColor>,
 }
 
@@ -80,11 +86,17 @@ define_class!(
     struct QuotaBar;
 
     impl QuotaBar {
-        /// A rounded track with `fraction` of its width filled from the start. The colours are
-        /// dynamic, so they are resolved here, for the appearance the bar is drawn in.
+        /// A rounded track with `fraction` of its width filled from the start, and the tick at
+        /// `marker` across it, in the text colour. The view stands `MARKER_OVERHANG` proud of the
+        /// track above and below, room for the tick. The colours are dynamic, so they are resolved
+        /// here, for the appearance the bar is drawn in.
         #[unsafe(method(drawRect:))]
         fn draw_rect(&self, _dirty: NSRect) {
-            let bounds = self.bounds();
+            let view = self.bounds();
+            let bounds = NSRect::new(
+                NSPoint::new(view.origin.x, view.origin.y + MARKER_OVERHANG),
+                NSSize::new(view.size.width, view.size.height - MARKER_OVERHANG * 2.0),
+            );
             let radius = bounds.size.height / 2.0;
             NSColor::tertiaryLabelColor().set();
             NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(bounds, radius, radius).fill();
@@ -95,6 +107,21 @@ define_class!(
                 self.ivars().fill.set();
                 NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(filled, radius, radius)
                     .fill();
+            }
+            if let Some(marker) = self.ivars().marker {
+                let x = (view.size.width * marker - MARKER_WIDTH / 2.0)
+                    .clamp(0.0, view.size.width - MARKER_WIDTH);
+                let tick = NSRect::new(
+                    NSPoint::new(view.origin.x + x, view.origin.y),
+                    NSSize::new(MARKER_WIDTH, view.size.height),
+                );
+                NSColor::labelColor().set();
+                NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(
+                    tick,
+                    MARKER_WIDTH / 2.0,
+                    MARKER_WIDTH / 2.0,
+                )
+                .fill();
             }
         }
     }
@@ -107,10 +134,15 @@ impl QuotaBar {
     fn new(
         frame: NSRect,
         fraction: f64,
+        marker: Option<f64>,
         fill: Retained<NSColor>,
         mtm: MainThreadMarker,
     ) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(BarIvars { fraction, fill });
+        let this = Self::alloc(mtm).set_ivars(BarIvars {
+            fraction,
+            marker,
+            fill,
+        });
         // SAFETY: `initWithFrame:` is `NSView`'s designated initialiser.
         let bar: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
         bar.setAccessibilityElement(false);
@@ -315,12 +347,35 @@ impl TextLine {
     }
 }
 
-/// Adds to `row`, `width` wide, a bar `thickness` tall with its bottom at `y`, `fraction` of its
-/// width filled in `fill`; it grows with the row.
-fn add_bar(row: &NSView, width: f64, y: f64, thickness: f64, fraction: f64, fill: &NSColor) {
+/// What a bar shows: how much of it is filled, and where the tick across it stands, both 0 to 1.
+#[derive(Clone, Copy)]
+struct BarLevel {
+    fraction: f64,
+    marker: Option<f64>,
+}
+
+impl BarLevel {
+    /// A bar `fraction` filled, its tick at `time_left` (how much of its window's time is left).
+    fn new(fraction: f64, time_left: Option<f64>) -> Self {
+        Self {
+            fraction,
+            marker: time_left,
+        }
+    }
+}
+
+/// Adds to `row`, `width` wide, a bar `thickness` tall with its bottom at `y`, `level.fraction` of
+/// its width filled in `fill` and its tick at `level.marker`; it grows with the row.
+fn add_bar(row: &NSView, width: f64, y: f64, thickness: f64, level: BarLevel, fill: &NSColor) {
     let bar = QuotaBar::new(
-        rect(INSET, y, width - INSET * 2.0, thickness),
-        fraction.clamp(0.0, 1.0),
+        rect(
+            INSET,
+            y - MARKER_OVERHANG,
+            width - INSET * 2.0,
+            thickness + MARKER_OVERHANG * 2.0,
+        ),
+        level.fraction.clamp(0.0, 1.0),
+        level.marker.map(|marker| marker.clamp(0.0, 1.0)),
         fill.retain(),
         row.mtm(),
     );
@@ -328,12 +383,12 @@ fn add_bar(row: &NSView, width: f64, y: f64, thickness: f64, fraction: f64, fill
     row.addSubview(&bar);
 }
 
-/// A window's row: its name left and its detail right-aligned above a bar of `fraction` of its
-/// width, which grows with the row.
+/// A window's row: its name left and its detail right-aligned above a bar of `level`, which grows
+/// with the row.
 fn window_row(
     name: &str,
     detail: &str,
-    fraction: f64,
+    level: BarLevel,
     fill: &NSColor,
     mtm: MainThreadMarker,
 ) -> Retained<NSView> {
@@ -342,7 +397,7 @@ fn window_row(
     let height = TEXT_TOP + line.height + TEXT_TO_BAR + BAR_HEIGHT + BAR_BOTTOM;
     let row = row_view(width, height, mtm);
     line.place(&row, width, height - TEXT_TOP - line.height);
-    add_bar(&row, width, BAR_BOTTOM, BAR_HEIGHT, fraction, fill);
+    add_bar(&row, width, BAR_BOTTOM, BAR_HEIGHT, level, fill);
     row
 }
 
@@ -375,10 +430,22 @@ fn meter_row(
     let height = thick_y + BAR_HEIGHT + TEXT_TO_BAR + session_line.height + TEXT_TOP;
     let row = row_view(width, height, mtm);
     session_line.place(&row, width, height - TEXT_TOP - session_line.height);
-    add_bar(&row, width, thick_y, BAR_HEIGHT, session.fraction, fill);
-    add_bar(&row, width, thin_y, THIN_BAR_HEIGHT, weekly.fraction, fill);
+    add_bar(&row, width, thick_y, BAR_HEIGHT, layer_level(session), fill);
+    add_bar(
+        &row,
+        width,
+        thin_y,
+        THIN_BAR_HEIGHT,
+        layer_level(weekly),
+        fill,
+    );
     weekly_line.place(&row, width, BAR_BOTTOM);
     row
+}
+
+/// What a two-layer meter's bar shows for one of its windows.
+fn layer_level(layer: &MeterLayer) -> BarLevel {
+    BarLevel::new(layer.fraction, layer.time_left)
 }
 
 /// One line of secondary text: a note, or, `small`, an account's header.
@@ -516,6 +583,7 @@ pub fn dress_submenu(menu: &NSMenu, items: &[SubmenuItem], mtm: MainThreadMarker
                 name,
                 detail,
                 fraction,
+                time_left,
                 used_up,
                 used_up_colour,
                 fill_colour,
@@ -523,7 +591,7 @@ pub fn dress_submenu(menu: &NSMenu, items: &[SubmenuItem], mtm: MainThreadMarker
             } => item.setView(Some(&window_row(
                 name,
                 detail,
-                *fraction,
+                BarLevel::new(*fraction, *time_left),
                 &bar_fill(*used_up, *used_up_colour, *fill_colour),
                 mtm,
             ))),

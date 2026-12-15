@@ -119,7 +119,16 @@ account details dialog, says whether the account is logged in (see "The accounts
   blue for Codex, and the text colour for Grok Build, each set off against the bar's track in both light and dark
   appearance. In the rail's panel, in Settings' accounts table, in the account pickers and the Switch account submenu,
   and in the menu bar icon's quota submenus a used-up account's bars are a neutral grey instead (see "A used-up account"
-  below).
+  below);
+- across the bar, a thin **time-left tick** in the text colour, standing a little proud of the track above and below:
+  it marks how much of the window's time is left until it resets, on the same scale as the bar's fill, so a fill that
+  ends past the tick has quota to spare for the time left. It moves with the countdown. A window whose length or reset
+  time is unknown has no tick, and neither has one whose reset time has passed. The tick is not read by assistive
+  technology: the countdown in the bar's value says the same in words. It is drawn on the bars of the rail's panel and
+  the account details dialog, the thin weekly bar of a two-layer meter included, and on the rows of the menu bar icon's
+  quota submenus (see "The icon's menu" in `docs/product/menu-bar-icon.md`); the compact usage bars — the account
+  pickers', the Switch account submenu's, Settings' accounts table's, the selected session's quota indicator and the
+  menu bar icon's own bars and its submenus' opening lines — have none.
 
 Settings shows an account's quota in two places (see "The accounts table" and "The account details dialog" in
 `docs/product/agent-accounts.md`):
