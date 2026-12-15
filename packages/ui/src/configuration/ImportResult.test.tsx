@@ -173,6 +173,30 @@ it("says nothing failed for the consoles and the accounts beside a failure to ap
   expect(container.querySelector("ul[aria-label='Totals for accounts']")!.textContent).toContain("Nothing failed");
 });
 
+it("positions the result highlight at the selected tab within the strip", async () => {
+  const offsets = vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+    return this.textContent === "Settings" ? 182 : 4;
+  });
+  const widths = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return this.textContent === "Settings" ? 88 : 178;
+  });
+  onTestFinished(() => {
+    offsets.mockRestore();
+    widths.mockRestore();
+  });
+  const consoles = [{ name: "C", status: "created" as const, console: "c-1", error: null, account_fallbacks: [], projects: [project(1)] }];
+  const result = { type: "configuration_imported" as const, id: null, consoles, settings_applied: documentSettings({}), settings_error: null, accounts: null };
+  const container = mountHost(<ImportResult result={result} />);
+  const tabList = container.querySelector<HTMLElement>("[role=tablist]")!;
+  const indicator = () => [tabList.style.getPropertyValue("--tab-indicator-left"), tabList.style.getPropertyValue("--tab-indicator-width")];
+  expect(indicator()).toEqual(["4px", "178px"]);
+
+  await openTab("Settings");
+  expect(indicator()).toEqual(["182px", "88px"]);
+  expect(container.querySelector("[role=tab][aria-selected=true]")!.textContent).toBe("Settings");
+  expect(container.querySelector("[role=tabpanel]")!.textContent).toContain("General");
+});
+
 it("lists the totals as items of their own in every language, with the dot between them hidden from assistive technology", () => {
   setLanguage("zh-CN");
   onTestFinished(() => setLanguage("en"));
@@ -195,6 +219,26 @@ it("announces a failure to apply the settings once focus has settled, with its t
   expect(alerts).toHaveLength(1);
   expect(alerts[0].textContent).toContain("The settings could not be applied");
   expect(alerts[0].textContent).not.toContain("/Users/dev/missing is");
+});
+
+it("announces a retained settings failure after the delay each time its tab is selected", async () => {
+  fakeTimers();
+  const settings_error = { code: "path_not_found", params: { path: "/missing" }, message: "no" };
+  const consoles = [{ name: "C", status: "failed" as const, console: null, error: null, account_fallbacks: [], projects: [] }];
+  const container = mountHost(<ImportResult result={{ type: "configuration_imported", id: null, consoles, settings_error, settings_applied: null, accounts: null }} />);
+  const announcement = () => container.querySelector('[role="alert"]');
+  act(() => vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
+  expect(announcement()).toBeNull();
+
+  for (let visit = 0; visit < 2; visit += 1) {
+    await openTab("Settings");
+    act(() => vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS - 1));
+    expect(announcement()).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(announcement()?.textContent).toContain("The settings could not be applied");
+    await openTab("Consoles and projects");
+    expect(announcement()).toBeNull();
+  }
 });
 
 it("opens no error alert for partial import failures: the result screen already shows them", async () => {
@@ -336,17 +380,18 @@ it("marks a console and a project whose account fell back with a warning mark af
     { name: "Broken", status: "failed" as const, console: null, error: null, account_fallbacks: [{ agent: "claude" as const, name: "Gone" }], projects: [] },
   ];
   const container = mountHost(<ImportResult result={{ type: "configuration_imported", id: null, consoles, settings_applied: documentSettings({ auto_pull_repositories: true }), settings_error: null, accounts: null }} />);
-  expect([...container.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["C", "Broken"]);
-  const marks = [...container.querySelectorAll("section button[data-status-mark]")].filter((button) => button.getAttribute("aria-label")!.startsWith("Accounts not set up for"));
+  const panel = () => container.querySelector('[role="tabpanel"]:not([inert])')!;
+  expect([...panel().querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["C", "Broken"]);
+  const marks = [...panel().querySelectorAll("section button[data-status-mark]")].filter((button) => button.getAttribute("aria-label")!.startsWith("Accounts not set up for"));
   expect(marks.map((mark) => mark.getAttribute("aria-label"))).toEqual(["C", "P1", "P2", "Broken"].map((name) => `Accounts not set up for ${isolate(name)}`));
   // Each sits right after the name it qualifies.
   expect(marks[0].parentElement!.previousElementSibling?.textContent).toBe("C");
   expect(marks[2].parentElement!.previousElementSibling?.textContent).toBe("P2");
-  expect(container.querySelector("section")!.textContent).not.toContain("is not set up");
+  expect(panel().querySelector("section")!.textContent).not.toContain("is not set up");
   press(marks[1]);
   expect(document.querySelector("[data-status-mark-popover]")?.textContent).toBe("The Codex account Personal is not set up here, so the default account is used.");
   await openTab("Settings");
-  expect([...container.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["General", "Agent behavior", "Git", "Cleanup"]);
+  expect([...panel().querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["General", "Agent behavior", "Git", "Cleanup"]);
 });
 
 it("writes a failed line's reason under its row, with the raw text behind Details and not in the row", () => {
@@ -379,6 +424,26 @@ it("shows tabs only for the regions that were imported", () => {
   container.render(<ImportResult result={{ type: "configuration_imported", id: null, consoles: [], accounts, settings_applied: null, settings_error: null }} />);
   expect(tabs()).toEqual([]);
   expect(container.querySelector("section")).toBeNull();
+});
+
+it("keeps every result panel mounted while exposing only the selected one", async () => {
+  const consoles = [{ name: "C", status: "created" as const, console: "c-1", error: null, account_fallbacks: [], projects: [project(1)] }];
+  const result = { type: "configuration_imported" as const, id: null, consoles, settings_applied: documentSettings({}), settings_error: null, accounts: null };
+  const container = mountHost(<ImportResult result={result} />);
+  const consolesTotals = () => container.querySelector("ul[aria-label='Totals for consoles and projects']");
+  const settingsHeading = () => [...container.querySelectorAll("h3")].find((heading) => heading.textContent === "General");
+  const selectedPanel = () => container.querySelector('[role="tabpanel"]:not([inert])');
+  const consolesContent = consolesTotals()!;
+  const settingsContent = settingsHeading()!;
+  expect(selectedPanel()?.contains(consolesContent)).toBe(true);
+  expect(settingsContent.closest("[inert]")).not.toBeNull();
+
+  await openTab("Settings");
+  expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("Settings");
+  expect(selectedPanel()?.contains(settingsContent)).toBe(true);
+  expect(consolesContent.closest("[inert]")).not.toBeNull();
+  expect(consolesTotals()).toBe(consolesContent);
+  expect(settingsHeading()).toBe(settingsContent);
 });
 
 const conflict = { code: "write_conflict", message: "changed elsewhere", params: { fields: "auto_pull_repositories", versions: '{"auto_pull_repositories":9}' } };

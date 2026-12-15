@@ -165,10 +165,40 @@ export function ImportResult({
   const connectorsOutcome = connectors ? connectorsOutcomeOf(connectors) : undefined;
   const createdPlans = (connectors ?? []).filter((connector) => connector.status === "created").flatMap((connector) => plannedConnectors.filter((planned) => planned.name === connector.name));
   const [tab, setTab] = useState<Region>();
+  const consolesFailures = outcome.consolesFailed + outcome.projectsFailed;
+  const regions: Omit<RegionPanel, "content">[] = [];
+  if (result.consoles.length > 0) {
+    regions.push({
+      id: "consoles",
+      label: t("configuration.import.tab.consoles"),
+      attention: consolesFailures + outcome.projectsNotAttempted > 0,
+    });
+  }
+  if (applied || result.settings_error || result.clone_dir_applied) {
+    regions.push({ id: "settings", label: t("settings.title"), attention: !!result.settings_error });
+  }
+  if (accounts) {
+    regions.push({
+      id: "accounts",
+      label: t("settings.section.accounts"),
+      attention: (accountsOutcome?.failed ?? 0) > 0 || !!accounts.agent_settings_error,
+    });
+  }
+  if (connectors) {
+    regions.push({
+      id: "connectors",
+      label: t("configuration.import.tab.connectors"),
+      attention: (connectorsOutcome?.failed ?? 0) > 0,
+    });
+  }
+  const requested = tab ?? regions.find((region) => region.attention)?.id;
+  const selected = regions.find((region) => region.id === requested)?.id ?? regions[0]?.id;
+  // A hidden panel contributes to the dialog's height, but its failure is announced only when it is shown.
+  const announceAccountFailure = selected === "accounts";
+  const announceSettingsFailure = selected === "settings";
   // One item per thing that happened, so a count and what it counts stay together; a thing that did not happen has
   // none, and "nothing failed" is said once instead of by a zero. Each region's totals depend on that region's own
   // failures alone: the settings are told of on their own, and a failure there is not one of the consoles or accounts.
-  const consolesFailures = outcome.consolesFailed + outcome.projectsFailed;
   const consolesTotals = [
     outcome.consolesCreated > 0 && t("configuration.import.result.consolesCreated", { count: outcome.consolesCreated }),
     outcome.projectsCreated > 0 && t("configuration.import.result.projectsCreated", { count: outcome.projectsCreated }),
@@ -232,7 +262,9 @@ export function ImportResult({
       <RegionTotals label={t("configuration.import.result.totals.accounts")} items={accountsTotals} />
       {accounts.agent_settings_error && (
         <ErrorAlert
-          announce
+          announce={announceAccountFailure}
+          announceKey={announceAccountFailure ? 1 : 0}
+          delayEachAttempt
           announceDelayMs={AFTER_FOCUS_MOVE_DELAY_MS}
           title={t("configuration.import.result.agentSettings.failedTitle")}
           remedy={isConflict(accounts.agent_settings_error) ? <Message id="configuration.import.result.agentSettings.conflict.remedy" params={{ settingsDialog }} /> : failureNode(accounts.agent_settings_error, "remedy")}
@@ -274,7 +306,9 @@ export function ImportResult({
     <>
       {result.settings_error && (
         <ErrorAlert
-          announce
+          announce={announceSettingsFailure}
+          announceKey={announceSettingsFailure ? 1 : 0}
+          delayEachAttempt
           announceDelayMs={AFTER_FOCUS_MOVE_DELAY_MS}
           title={t("configuration.import.result.settings.failedTitle")}
           remedy={isConflict(result.settings_error) ? <Message id="configuration.import.result.settings.conflict.remedy" params={{ settingsDialog }} /> : failureNode(result.settings_error, "remedy")}
@@ -324,44 +358,14 @@ export function ImportResult({
       )}
     </>
   );
-  // A region is there when the document carried it: its consoles, the settings that came to something (applied or
-  // failed), the accounts asked for. An import of a document with no console at all has no consoles region.
-  const regions: RegionPanel[] = [];
-  if (result.consoles.length > 0) {
-    regions.push({
-      id: "consoles",
-      label: t("configuration.import.tab.consoles"),
-      attention: outcome.consolesFailed + outcome.projectsFailed + outcome.projectsNotAttempted > 0,
-      content: consolesContent,
-    });
-  }
-  if (applied || result.settings_error || result.clone_dir_applied) {
-    regions.push({ id: "settings", label: t("settings.title"), attention: !!result.settings_error, content: settingsContent });
-  }
-  if (accounts) {
-    regions.push({
-      id: "accounts",
-      label: t("settings.section.accounts"),
-      attention: (accountsOutcome?.failed ?? 0) > 0 || !!accounts.agent_settings_error,
-      content: accountsContent,
-    });
-  }
-
-  if (connectors) {
-    regions.push({
-      id: "connectors",
-      label: t("configuration.import.tab.connectors"),
-      attention: (connectorsOutcome?.failed ?? 0) > 0,
-      content: connectorsContent,
-    });
-  }
-
+  const content = { consoles: consolesContent, settings: settingsContent, accounts: accountsContent, connectors: connectorsContent };
   return (
     <RegionTabs
       label={t("configuration.import.tabs.result")}
-      regions={regions}
-      selected={tab ?? regions.find((region) => region.attention)?.id}
+      regions={regions.map((region) => ({ ...region, content: content[region.id] }))}
+      selected={selected}
       onSelect={setTab}
+      resultLayout
     />
   );
 }

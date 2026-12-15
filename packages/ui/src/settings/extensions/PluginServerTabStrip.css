@@ -4,9 +4,9 @@
   bottom: 0;
   /* offsetLeft measures from the physical left edge in either direction. */
   left: 0;
-  width: var(--tab-underline-width, 0px);
+  width: var(--tab-indicator-width, 0px);
   height: 0.125rem;
-  translate: var(--tab-underline-left, 0px);
+  translate: var(--tab-indicator-left, 0px);
   background: var(--accent);
   pointer-events: none;
 }

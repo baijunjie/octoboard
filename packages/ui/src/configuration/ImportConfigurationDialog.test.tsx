@@ -1561,7 +1561,8 @@ it("stops before any request when a project is to go to a directory that is miss
 it("tells each project's result in a row of its console's card, writes a failure's reason under the row, and marks the accounts that fell back after the names", async () => {
   await reviewing();
   await press("Import");
-  const cards = Array.from(document.body.querySelectorAll("section:not([data-slot=modal-dialog])")).filter((section) => section.querySelector("h3"));
+  const panel = document.body.querySelector('[role="tabpanel"]:not([inert])')!;
+  const cards = Array.from(panel.querySelectorAll("section")).filter((section) => section.querySelector("h3"));
   expect(cards.map((card) => card.querySelector("h3")!.textContent)).toEqual(["Work laptop", "Side projects", "Scratch"]);
   expect(document.body.querySelector("table")).toBeNull();
   // The console's own outcome is always in its header, and its name is said once.

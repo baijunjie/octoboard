@@ -1587,7 +1587,7 @@ export const configurationScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Import, result where the settings could not be applied",
-    description: "With Settings checked and only its Git section kept, the import's result has a Settings tab for it: it carries a warning glyph and is the one open, as the only tab with a failure: a danger Alert holds the title \"Could not import settings\" and the short reason (\"The settings could not be applied: …\"), with Details at its end for the raw text, and no settings cards follow. The other two tabs have no glyph (the next scenario shows what they say).",
+    description: "With Settings checked and only its Git section kept, the import's result has a Settings tab for it: it carries a warning glyph and is the one open, as the only tab with a failure: a danger Alert holds the title \"Could not import settings\" and the short reason (\"The settings could not be applied: …\"), with Details at its end for the raw text, and no settings cards follow. Switch to Consoles and projects and back to Settings. The dialog stays at the height needed by the tallest tab, up to the space available in the window.",
     state: autoPulling,
     configuration: { file: fileOf(WITH_ACCOUNTS_SETTING_OFF), inspection: WITH_ACCOUNTS_SETTING_OFF, imported: SETTINGS_FAILED_RESULT },
     steps: [

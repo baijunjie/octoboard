@@ -1,0 +1,13 @@
+.import-result-tabs[data-tab-indicator-ready]::before {
+  /* The measured offset starts at the physical left in either direction. */
+  @apply pointer-events-none absolute inset-y-1 left-0 rounded-3xl bg-segment shadow-surface;
+
+  content: "";
+  width: var(--tab-indicator-width);
+  translate: var(--tab-indicator-left);
+  transition: translate 250ms var(--ease-out-fluid), width 250ms var(--ease-out-fluid);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}

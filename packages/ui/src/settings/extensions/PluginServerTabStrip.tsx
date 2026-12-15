@@ -1,6 +1,7 @@
-import React, { useLayoutEffect, useState } from "react";
+import React from "react";
 
 import { AttentionTab } from "../../components/tabs/AttentionTab";
+import { useTabIndicatorPosition } from "../../components/tabs/useTabIndicatorPosition";
 import { TabList, TabListContainer } from "../../primitives";
 
 /** The dialog body can scroll as its tabs change. HeroUI's shared indicator uses viewport rectangles, so that scroll can
@@ -11,23 +12,7 @@ export function PluginServerTabStrip({ label, tabs, selectedKey, trailing }: {
   selectedKey: string;
   trailing?: React.ReactNode;
 }): React.ReactElement {
-  const [list, setList] = useState<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    if (!list) return;
-    const selector = `[data-plugin-server-tab="${CSS.escape(selectedKey)}"]`;
-    const update = () => {
-      const selected = list.querySelector<HTMLElement>(selector);
-      const left = selected ? `${selected.offsetLeft}px` : "";
-      const width = selected ? `${selected.offsetWidth}px` : "";
-      if (left !== list.style.getPropertyValue("--tab-underline-left")) list.style.setProperty("--tab-underline-left", left);
-      if (width !== list.style.getPropertyValue("--tab-underline-width")) list.style.setProperty("--tab-underline-width", width);
-    };
-    const resize = new ResizeObserver(update);
-    resize.observe(list);
-    for (const tab of list.querySelectorAll("[data-plugin-server-tab]")) resize.observe(tab);
-    update();
-    return () => resize.disconnect();
-  });
+  const indicatorRef = useTabIndicatorPosition(selectedKey);
 
   return (
     <TabListContainer
@@ -36,9 +21,9 @@ export function PluginServerTabStrip({ label, tabs, selectedKey, trailing }: {
       className="hairline-b h-10 w-full min-w-0 max-w-full"
       after={trailing ? <div className="absolute inset-y-0 end-0 z-3 flex items-center">{trailing}</div> : undefined}
     >
-      <TabList label={label} fit="content" ref={setList} className="relative plugin-server-tab-list">
+      <TabList label={label} fit="content" ref={indicatorRef} className="relative plugin-server-tab-list">
         {tabs.map(({ id, label, attention }) => (
-          <AttentionTab key={id} id={id} label={label} attention={attention} size="content" className="gap-1" data-plugin-server-tab={id} indicator={false} />
+          <AttentionTab key={id} id={id} label={label} attention={attention} size="content" className="gap-1" data-tab-indicator-key={id} indicator={false} />
         ))}
       </TabList>
     </TabListContainer>

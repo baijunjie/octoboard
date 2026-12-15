@@ -36,11 +36,12 @@ The progress shows no account fallback marks or totals: those are the result's.
 
 ## The import result
 
-The result has a tab for each region imported, in the review's order: **Consoles and projects** when the file had
-consoles and they were imported, **Settings** when the sections checked were applied or could not be, or when the
-file's default clone directory was written, **Agent accounts** when the accounts were imported, and **Connectors** when
-the connectors were. A single one has
-no tab bar, unlike the review's. A tab whose region holds a failure — on Consoles and projects, a console or project
+The result shows a single region directly. With several regions, tabs follow the review's order. **Consoles and
+projects** appears when the file's consoles were imported. **Settings** appears when the import attempted to apply the
+checked sections or wrote the file's default clone directory. **Agent accounts** and **Connectors** appear when those
+regions were imported. The tallest result panel sets the dialog's height across tab switches, up to the space
+available in the window. Content that exceeds the available space scrolls in the shared dialog body.
+A tab whose region holds a failure — on Consoles and projects, a console or project
 that failed or was not attempted; on Settings, settings that could not be applied; on Agent accounts, an account that
 failed or agent account settings that could not be applied; on Connectors, a connector that failed — has the warning glyph, as in the review (see "The import review" in
 `docs/product/configuration-export-and-import-dialogs.md`), and the first such tab is the one open; otherwise the
