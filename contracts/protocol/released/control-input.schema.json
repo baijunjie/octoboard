@@ -4176,6 +4176,10 @@
             "server": {
               "type": "string"
             },
+            "confirm_browser_open": {
+              "type": "boolean",
+              "description": "Whether to wait for the client to confirm that it opened the authorization page."
+            },
             "type": {
               "type": "string",
               "const": "sign_in_connector"
@@ -4195,6 +4199,38 @@
             },
             "server": {
               "type": "string"
+            },
+            "run": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "confirm_connector_sign_in_open"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "run"
+          ],
+          "description": "Confirms that the browser opened this connector sign-in's authorization page. Starts\nthe browser authorization wait once and answers with `ack`; refused with\n`connector_sign_in_not_running` if this run is no longer waiting."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "server": {
+              "type": "string"
+            },
+            "run": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0,
+              "description": "Where given, cancel only this sign-in run."
             },
             "type": {
               "type": "string",
@@ -4795,6 +4831,10 @@
                 "null"
               ]
             },
+            "confirm_browser_open": {
+              "type": "boolean",
+              "description": "The client can ask the user to confirm the authorization page is open, where the\nprovider's flow supports it."
+            },
             "type": {
               "type": "string",
               "const": "start_account_login"
@@ -5101,6 +5141,9 @@
         {
           "type": "object",
           "properties": {
+            "version": {
+              "type": "string"
+            },
             "type": {
               "type": "string",
               "const": "update_daemon"
@@ -5109,7 +5152,7 @@
           "required": [
             "type"
           ],
-          "description": "Downloads the daemon update the last check found, or a newer one its channel names by the\ntime the download starts, checks it and replaces the daemon's\nexecutable with it, in the background; the daemon keeps running the build it started as\nuntil `restart_daemon`. Answered with `daemon_update_started` once it has started; its\nprogress and outcome follow as `daemon_update_status_updated` (`progress`, `install`,\n`phase`), the install's `started_at` being the one the reply gives. Refused with\n`daemon_update_unavailable` where this daemon does not update itself,\n`daemon_update_running` while a download or an update from the command line runs,\n`daemon_update_installed` once one has been installed, `daemon_update_nothing_to_install`\nwhen the last check found none, `daemon_update_not_writable` (`path`) when the daemon may\nnot replace its executable, and `daemon_shutting_down` once the daemon is stopping. The\ndaemon never does this on its own."
+          "description": "Downloads the daemon update the last check found, or a newer one its channel names by the\ntime the download starts, checks it and replaces the daemon's\nexecutable with it, in the background; the daemon keeps running the build it started as\nuntil `restart_daemon`. Answered with `daemon_update_started` once it has started; its\nprogress and outcome follow as `daemon_update_status_updated` (`progress`, `install`,\n`phase`), the install's `started_at` being the one the reply gives. Refused with\n`daemon_update_unavailable` where this daemon does not update itself,\n`daemon_update_running` while a download or an update from the command line runs,\n`daemon_update_installed` once one has been installed, `daemon_update_nothing_to_install`\nwhen the last check found none, `daemon_update_not_writable` (`path`) when the daemon may\nnot replace its executable, and `daemon_shutting_down` once the daemon is stopping. The\ndaemon never does this on its own.\n\nWith `version` set, installs exactly that release as `octoboardd update --to` does, whatever\nthe last check found, with no look at a newer one: refused with `daemon_update_not_newer`\nfor a version that is not newer than the running build, `daemon_update_no_release` for one\nwith no archive for this machine, and `daemon_update_lookup_failed` when that could not be\nfound out; `daemon_update_nothing_to_install` does not apply. A daemon that does not send\n`installs_version` in `daemon_update` ignores the field and installs the newest\nrelease instead, so a client sets it only for one that does."
         },
         {
           "type": "object",

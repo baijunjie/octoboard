@@ -3596,6 +3596,10 @@
             "null"
           ],
           "description": "The version this daemon replaced when it started, as an update left it; null when it\nreplaced none. Held until the daemon stops, so a window that opens later is told too."
+        },
+        "installs_version": {
+          "type": "boolean",
+          "description": "Always true: this daemon installs the exact `version` an `update_daemon` names. A daemon\nthat lacks it ignores that field and installs the newest release, so a client offers a\ntargeted install only where this is present and true."
         }
       },
       "required": [
@@ -3606,7 +3610,8 @@
         "last_check",
         "install",
         "manual",
-        "updated_from"
+        "updated_from",
+        "installs_version"
       ],
       "description": "The daemon's own update as it stands. Runtime state: never stored, and `null` in the snapshot\nwhere the daemon does not update itself (a build without the feature, the desktop\napplication's daemon, a host it has no release for)."
     },
@@ -6702,6 +6707,10 @@
               "description": "The loopback address the sign-in page sends the browser back to, the `redirect_uri`\nthis sign-in registered and waits on.",
               "$ref": "#/$defs/LoopbackCallback"
             },
+            "confirm_browser_open": {
+              "type": "boolean",
+              "description": "Present and true when this run waits for the client to confirm the page opened."
+            },
             "type": {
               "type": "string",
               "const": "connector_sign_in_started"
@@ -6749,7 +6758,7 @@
             "run",
             "outcome"
           ],
-          "description": "Broadcast (with no `id`) when the sign-in of the connector `extension` that waited for the\nbrowser ends: `succeeded` (the connector's `connector_sign_in` in the `extension_list` sent\nbefore it is signed in), `failed` with what went wrong in `error`, `cancelled` by\n`cancel_connector_sign_in`, a later sign-in replacing it (the replaced run), a change of the\nconnector that signs it out, or the clean-up before uninstalling, or `timed_out` after ten\nminutes. Not sent for a sign-in whose connector was deleted."
+          "description": "Broadcast (with no `id`) when the sign-in of the connector `extension` that waited for the\nbrowser ends: `succeeded` (the connector's `connector_sign_in` in the `extension_list` sent\nbefore it is signed in), `failed` with what went wrong in `error`, `cancelled` by\n`cancel_connector_sign_in`, a later sign-in replacing it (the replaced run), a change of the\nconnector that signs it out, or the clean-up before uninstalling, or `timed_out` after the\ncurrent phase expires. Not sent for a sign-in whose connector was deleted."
         },
         {
           "type": "object",
