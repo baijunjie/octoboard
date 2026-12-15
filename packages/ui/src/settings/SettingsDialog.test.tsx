@@ -59,7 +59,7 @@ vi.mock("./NotificationsSection", () => ({ NotificationsSection: () => <p>Notifi
 vi.mock("./ConfigurationSection", () => ({ ConfigurationSection: () => <p>Configuration</p> }));
 vi.mock("./RemoteAccessSection", () => ({ RemoteAccessSection: () => <p>Remote access section</p> }));
 
-const IDLE_UPDATE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null };
+const IDLE_UPDATE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, installs_version: true };
 const UPDATER: UpdaterCapability = { currentVersion: async () => "0.1.0", check: async () => undefined, install: async () => {} };
 
 /** What makes something update: the desktop shell's updater, or a daemon that updates itself (`daemonUpdate`). */
@@ -346,7 +346,7 @@ it.each([
 
 it.each([
   ["the desktop application", { updater: { currentVersion: async () => "0.1.0", check: async () => undefined, install: async () => {} } }, true],
-  ["a daemon that updates itself", { daemonUpdate: { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null } }, true],
+  ["a daemon that updates itself", { daemonUpdate: { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, installs_version: true } }, true],
   ["nothing that updates", {}, false],
 ] as const)("lists the Updates section just above About only where something updates: %s", async (_name, updating, listed) => {
   mount({ nonce: 1, section: "general", addAgent: false }, 1440, MAC_HOST, updating as Updating);

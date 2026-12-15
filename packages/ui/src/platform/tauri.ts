@@ -101,6 +101,7 @@ export function tauriPlatform(): PlatformAdapter {
     // The clean-up before an uninstall is about the application on this computer, so the local window's alone.
     systemChanges: local ? tauriSystemChanges() : undefined,
     updater: host.updater === "none" ? undefined : tauriUpdater(),
+    appVersion: tauriAppVersion,
   };
 }
 
@@ -800,6 +801,12 @@ function tauriKeepAwake(): KeepAwakeCapability {
   };
 }
 
+/** The version of the running application, which the updater's `currentVersion` is too. */
+async function tauriAppVersion(): Promise<string> {
+  const { getVersion } = await import("@tauri-apps/api/app");
+  return getVersion();
+}
+
 /** Through the shell's own commands (`updater/`), which carry a channel's name in and a version and the
  * download's progress out. The shell rejects with `{ kind, detail? }`. */
 function tauriUpdater(): UpdaterCapability {
@@ -809,10 +816,7 @@ function tauriUpdater(): UpdaterCapability {
     return new UpdaterError("failed", detail ?? (err instanceof Error ? err.message : typeof err === "string" ? err : ""));
   };
   return {
-    async currentVersion() {
-      const { getVersion } = await import("@tauri-apps/api/app");
-      return getVersion();
-    },
+    currentVersion: tauriAppVersion,
     async check(channel) {
       const { invoke } = await import("@tauri-apps/api/core");
       const found = await invoke<{ version: string; holder_floor?: string | null } | null>("check_for_update", { channel }).catch((err) => {

@@ -119,6 +119,9 @@ struct Inner {
     /// Moved on whenever the channel changes: a check that began before it read the old channel's
     /// manifest, and its result is dropped.
     channel_generation: u64,
+    /// While a targeted install runs: what `status.available` was before it showed the target, put back if
+    /// the install fails.
+    offer_before_target: Option<Option<DaemonUpdateAvailable>>,
 }
 
 impl Default for Inner {
@@ -130,6 +133,7 @@ impl Default for Inner {
             last_ended: None,
             recheck: false,
             channel_generation: 0,
+            offer_before_target: None,
         }
     }
 }
@@ -168,6 +172,9 @@ impl Drop for Claim {
             (Work::Download, DaemonUpdatePhase::Downloading) => {
                 inner.status.phase = DaemonUpdatePhase::Idle;
                 inner.status.progress = None;
+                if let Some(before) = inner.offer_before_target.take() {
+                    inner.status.available = before;
+                }
                 let started_at = inner
                     .status
                     .install
@@ -320,12 +327,13 @@ impl DaemonUpdates {
 
     /// What stands in the way of an installation, if anything: an update installed already, work
     /// running, none found.
-    fn refusal_of(inner: &Inner) -> Option<InstallRefusal> {
+    /// A `targeted` install names its own release, so no found one is needed.
+    fn refusal_of(inner: &Inner, targeted: bool) -> Option<InstallRefusal> {
         if inner.status.phase == DaemonUpdatePhase::Installed {
             Some(InstallRefusal::Installed)
         } else if inner.working.is_some() {
             Some(InstallRefusal::Running)
-        } else if inner.release.is_none() {
+        } else if inner.release.is_none() && !targeted {
             Some(InstallRefusal::NothingToInstall)
         } else {
             None
@@ -333,8 +341,8 @@ impl DaemonUpdates {
     }
 
     /// [`Self::refusal_of`], as the refusal of the request before anything is taken.
-    pub(crate) fn refusal_to_install(&self) -> Option<InstallRefusal> {
-        Self::refusal_of(&self.lock())
+    pub(crate) fn refusal_to_install(&self, targeted: bool) -> Option<InstallRefusal> {
+        Self::refusal_of(&self.lock(), targeted)
     }
 
     /// Whether a download and installation runs now.
@@ -342,20 +350,31 @@ impl DaemonUpdates {
         self.lock().working == Some(Work::Download)
     }
 
-    /// The claim to download and install the release the last check found, and that release, or
-    /// the refusal. Marks the installation as started.
+    /// The claim to download and install `target`, or the release the last check found where
+    /// there is none, and that release, or the refusal. Marks the installation as started.
     pub(crate) fn begin_install(
         &self,
         state: &Arc<AppState>,
+        target: Option<Release>,
     ) -> Result<(Claim, Release), InstallRefusal> {
         let mut inner = self.lock();
-        if let Some(refusal) = Self::refusal_of(&inner) {
+        if let Some(refusal) = Self::refusal_of(&inner, target.is_some()) {
             return Err(refusal);
         }
-        let release = inner
-            .release
-            .clone()
+        let targeted = target.is_some();
+        let release = target
+            .or_else(|| inner.release.clone())
             .ok_or(InstallRefusal::NothingToInstall)?;
+        if targeted {
+            // Other clients see the version that is downloaded; the offer the last check found comes
+            // back if the install fails.
+            inner.offer_before_target = Some(inner.status.available.take());
+            inner.status.available = Some(DaemonUpdateAvailable {
+                version: release.version.clone(),
+                holder_floor: release.holder_floor.clone(),
+                channel: release.channel,
+            });
+        }
         inner.working = Some(Work::Download);
         inner.status.phase = DaemonUpdatePhase::Downloading;
         inner.status.progress = Some(DaemonUpdateProgress {
@@ -437,6 +456,7 @@ impl DaemonUpdates {
             .map_or_else(now_millis, |install| install.started_at);
         let finished_at = Some(now_millis());
         inner.status.progress = None;
+        let offer_before = inner.offer_before_target.take();
         match outcome {
             Ok(replaced) => {
                 inner.status.phase = DaemonUpdatePhase::Installed;
@@ -464,6 +484,9 @@ impl DaemonUpdates {
             }
             Err(failure) => {
                 inner.status.phase = DaemonUpdatePhase::Idle;
+                if let Some(before) = offer_before {
+                    inner.status.available = before;
+                }
                 inner.status.install = Some(DaemonUpdateInstall {
                     state: DaemonUpdateInstallState::Failed,
                     started_at,
@@ -545,6 +568,11 @@ impl DaemonUpdates {
     /// from.
     pub(crate) fn last_check_at(&self) -> Option<i64> {
         self.lock().status.last_check.as_ref().map(|check| check.at)
+    }
+
+    /// Whether the last check found an update on offer.
+    pub(crate) fn has_offer(&self) -> bool {
+        self.lock().status.available.is_some()
     }
 
     /// Whether an update has been installed, after which nothing is checked until the restart.

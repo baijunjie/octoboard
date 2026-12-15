@@ -3,10 +3,11 @@
 The server form (the daemon `octoboardd` alone on a Linux server; see `docs/product/server-form.md`) updates itself the
 way the desktop application does (see `docs/product/in-app-updates.md`): the daemon looks for a newer release by itself
 and the browser says when it finds one, but **nothing is downloaded and nothing is restarted on the daemon's own**. The
-new executable is downloaded, checked and put in place only when the user asks — **Download and install** in a browser,
-or `octoboardd update` on the server, which the desktop application on another device also runs, over SSH, for a
-daemon of an older protocol generation than its own (see `docs/product/updating-a-remote-daemon.md`). A successful
-installation, from any of them, also requests a planned restart, checking
+new executable is downloaded, checked and put in place only when the user asks — **Update** in a browser,
+`octoboardd update` on the server, or the desktop application on another device bringing the daemon to its own version:
+**Update to** in the daemon's remote window, or, for a daemon of an older protocol generation than its own, the
+version mismatch dialog, which runs `octoboardd update` over SSH (see `docs/product/updating-a-remote-daemon.md`). A
+successful installation, from any of them, also requests a planned restart, checking
 first whether sessions can be handed over: one that interrupts nothing goes ahead, one that would or may interrupt work
 is asked about first (see "Restarting into the update" below and "The `octoboardd update` command"). An update the
 command line installed and did not restart waits for **Restart now** in a browser or `octoboardd restart` on the server.
@@ -89,7 +90,7 @@ ended.
 The update notice is the desktop application's strip along the bottom of the window (see "The update notice" in
 `docs/product/in-app-updates.md`), with these differences:
 
-- **A newer version is available**: as on the desktop, with **What is new**, **Download and install** and **Later**.
+- **A newer version is available**: as on the desktop, with **What is new**, **Update** and **Later**.
 - **A newer version the daemon cannot install itself** — the user the daemon runs as may not write to the directory of
   its executable (see "Downloading and replacing the executable" below, which gives the install command): the notice
   names the version, says that Octoboard cannot replace its own file, so the owner of that file's folder has to run the
@@ -128,7 +129,7 @@ Settings' Updates section holds the version, the update's controls, the automati
 
 ## Downloading and replacing the executable
 
-**Download and install**, on the rail, in the notice or in Settings, starts the download of the update offered, in the
+**Update**, on the rail, in the notice or in Settings, starts the download of the update offered, in the
 daemon; the download goes on whether or not the page stays open, and every browser shows its progress, a bar with the
 percentage when the archive's size is known. The page where it was pressed shows the download under way from the
 press, with an indeterminate bar until the daemon reports its progress, and a second press there does nothing; a
@@ -144,6 +145,14 @@ refusal (see below) ends it. `octoboardd update` does the same in its own proces
   failure of its own. Unlike the desktop application's look (see "Downloading and installing" in
   `docs/product/in-app-updates.md`), this one never withdraws the update: finding nothing newer than the release
   offered, or than the running daemon, never stops the installation.
+- **A version named by the desktop application**: **Update to** in a remote window installs exactly the version it
+  names, and no newer release takes its place; while it runs, the daemon offers that version, so every browser shows it
+  downloading, and if it fails the update the last check found, if any, is offered again. It is refused, before
+  anything is downloaded, where the version is not newer than the running daemon's, by semantic-version precedence,
+  is not a version or has no archive for the machine, or its release could not be looked up; the other refusals below
+  hold too, except the one for no update found. Where the executable's directory is not writable, the update the last
+  check found, if any, is offered for installing by hand. When it is offered, and what the window shows, is in "From a
+  remote window" in `docs/product/updating-a-remote-daemon.md`.
 - **What is replaced** is the executable at the path a planned restart starts the next daemon from (see "Who starts the
   next daemon" in `docs/product/planned-restart-and-planned-stop.md`), its links followed to the file itself.
 - **Not writable**: when the user the daemon runs as may not write to that file's directory, nothing is downloaded; the
@@ -197,7 +206,7 @@ refusal (see below) ends it. `octoboardd update` does the same in its own proces
   `--no-restart`), and otherwise at its next check or download request, and then shows it as installed: every browser
   offers **Restart now** at once where the command left the restart for later.
 
-**Download and install** is refused, saying why in an error alert (see "When something fails" below), while a download is
+**Update** is refused, saying why in an error alert (see "When something fails" below), while a download is
 already under way, once an update is installed, when no update has been found, when the executable's directory is not
 writable, and while the daemon is stopping or restarting.
 
@@ -307,7 +316,7 @@ something opens an error alert for it; each holds the daemon's own text behind *
 report:
 
 - **Check for updates** pressed in that page whose check fails: titled "Could not check for updates", as on the desktop.
-- **Download and install** whose download fails: titled "Could not install the update", saying that the update could not
+- **Update** whose download fails: titled "Could not install the update", saying that the update could not
   be downloaded and nothing was changed, and to check the internet connection and the free disk space of the computer
   Octoboard is installed on, then try again.
 - One whose archive is not what the release published: the same title, saying that the downloaded update is not what was

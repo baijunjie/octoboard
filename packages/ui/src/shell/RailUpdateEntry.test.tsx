@@ -39,7 +39,7 @@ function mount(change: Partial<UpdateState> = {}) {
 it.each([0, CONTROL_TOOLTIP_DELAY_MS])("offers download despite a dismissed notice and names its version after an extra clock advance of %s", async (extraDelay) => {
   const { container, store } = mount({ noticeDismissed: true });
   const button = container.querySelector("button")!;
-  expect(button.getAttribute("aria-label")).toBe("Download and install");
+  expect(button.getAttribute("aria-label")).toBe("Update");
   enter(button);
   await act(async () => vi.advanceTimersByTimeAsync(CONTROL_TOOLTIP_DELAY_MS));
   await act(async () => vi.advanceTimersByTimeAsync(extraDelay));

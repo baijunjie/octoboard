@@ -26,7 +26,7 @@ import type { ClientRequestBody } from "../protocol";
 import { LIVE_CHANGE_EVENT } from "./scenario";
 import { fixtureRemoteDaemons } from "./remoteDaemonsFixture";
 import { fixtureRemoteFiles, fixtureRemoteForwards } from "./remoteShellFixture";
-import { fixtureUpdater } from "./updaterFixture";
+import { FIXTURE_APP_VERSION, fixtureUpdater } from "./updaterFixture";
 
 const lazyReadiness = observeLazyReadiness();
 const params = new URLSearchParams(window.location.search);
@@ -183,6 +183,8 @@ function galleryPlatform(): ReturnType<typeof selectPlatform> {
         close: async () => {},
       },
     }),
+    // The one source of the version, where the scenario's updater names it too.
+    ...((scenario?.appVersion !== undefined || scenario?.updater) && { appVersion: async () => scenario.appVersion ?? scenario.updater?.currentVersion ?? FIXTURE_APP_VERSION }),
     ...(scenario?.updater && { updater: fixtureUpdater(scenario.updater) }),
     ...((scenario?.desktopApp || scenario?.quitRequested || scenario?.updater || scenario?.daemonExited !== undefined || scenario?.exitFailure !== undefined) && {
       exit: {

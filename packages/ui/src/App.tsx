@@ -79,7 +79,7 @@ import { registerSessionModelLauncher } from "./dialogs/sessionModelLauncher";
 import { useSettingsDialog } from "./settings/useSettingsDialog";
 import { updateNoticeKind } from "./updates/noticeKind";
 import { UpdateNotice } from "./updates/UpdateNotice";
-import { useUpdateSelector, useUpdateStore } from "./updates/UpdatesProvider";
+import { useRemoteDaemonUpdateStore, useUpdateSelector, useUpdateStore } from "./updates/UpdatesProvider";
 import { useReloadAfterRestart } from "./updates/useReloadAfterRestart";
 import { useUpdatedNotice } from "./updates/useUpdatedNotice";
 import { useUpdateMenuLabel } from "./updates/useUpdateMenuLabel";
@@ -347,6 +347,8 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   const emptyHasAction = emptyState !== undefined && !(emptyState.kind === "no-agents" && emptyState.reason === "install");
   // Only the store and whether the notice is shown: the whole state changes with every tick of a download.
   const updateStore = useUpdateStore();
+  // Only in a window of a daemon elsewhere: the daemon's update, installed from this window's Settings, is restarted from here.
+  const remoteDaemonStore = useRemoteDaemonUpdateStore();
   const updateNoticeShown = useUpdateSelector((state) => updateNoticeKind(state) !== undefined) ?? false;
   // F6 includes only regions currently on screen, including a revealed floating group.
   // The top bar is always available.
@@ -448,7 +450,8 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   const reloadAfterRestart = useReloadAfterRestart();
   useUpdatedNotice();
   const exit = useAppExit({
-    // A browser tab has no shell to relaunch, so a restart (into an update the daemon installed) is the daemon's own.
+    // A browser tab has no shell to relaunch, so a restart (into an update the daemon installed) is the daemon's own; so is
+    // that of a window of a daemon elsewhere, asked for as `daemonOnly`.
     restartDaemon: async (targetVersion) => {
       // Nothing is sent on a connection that is not open, and no reload is waited for: say so as any request would.
       if (store.getState().connectionState !== "open") {
@@ -478,6 +481,9 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   // and Settings ask for it here, and hold their button pending until the confirmation opens or the relaunch starts.
   const answerRestart = useStableHandler((holderFloor: string | null, targetVersion: string | null) => exit.requestRestart(holderFloor, targetVersion));
   useEffect(() => updateStore?.onRestartRequested(answerRestart), [updateStore, answerRestart]);
+  // What a daemon elsewhere installed restarts that daemon only: relaunching this application would run nothing of it.
+  const answerDaemonRestart = useStableHandler((holderFloor: string | null, targetVersion: string | null) => exit.requestRestart(holderFloor, targetVersion, { daemonOnly: true }));
+  useEffect(() => remoteDaemonStore?.onRestartRequested(answerDaemonRestart), [remoteDaemonStore, answerDaemonRestart]);
 
   // The question before a launch on an account whose sharing change did not finish; this window's
   // own launches (a resume, a quick create) go through it and render it at this level.

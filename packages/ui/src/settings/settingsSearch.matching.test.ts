@@ -331,10 +331,11 @@ describe("the Updates section in a remote daemon's window", () => {
     });
   };
 
-  it("finds no version row, which that window does not draw", () => {
+  it("finds the version row there as in the application's own window, since that window draws it for the daemon's version", () => {
     expect(find("updates", "updates").ids.has("updates.version")).toBe(true);
     inRemoteWindow();
-    expect(find("updates", "updates").ids.has("updates.version")).toBe(false);
+    expect(find("updates", "updates").ids.has("updates.version")).toBe(true);
+    expect(find("updates", "version").ids.has("updates.version")).toBe(true);
   });
 
   it("finds the automatic check only by the wording the window shows", () => {

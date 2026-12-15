@@ -313,15 +313,17 @@ differences:
   of Open settings, whatever this window binds it to (see "Where the shortcuts show" in
   `docs/product/keyboard-shortcuts.md`).
 
-### No updates in a remote window
+### Updates in a remote window
 
-The application is updated only on its own machine, and a remote daemon only on its machine, except from the version
-mismatch dialog before a window opens (see `docs/product/updating-a-remote-daemon.md`). A remote window shows no
-update notice, no update strip, no "updated" notice, and no Version row, and makes no update check. Its Settings has an
-Updates section only where its daemon updates itself (see "Which daemons update themselves" in
-`docs/product/server-form-updates.md`), and it then holds only that daemon's **Check for updates automatically** and
-**Update channel** rows, the first worded for the daemon, which checks in the background and is updated on the
-computer it runs on (see `docs/product/update-settings.md`). A browser open on a daemon keeps its update features.
+The application is updated only on its own machine, never from a remote window. A remote window shows no update notice,
+no update strip, no rail upgrade entry and no "updated" notice, and starts no update check. Its Settings has an Updates
+section only where its daemon updates itself (see "Which daemons update themselves" in
+`docs/product/server-form-updates.md`), and it is then about that daemon alone: the version it runs, with **Update
+to** where it can be brought to this application's own version, and its **Check for updates automatically** and
+**Update channel** rows (see "In a remote window" in `docs/product/update-settings.md`). The remote daemon is updated
+from here only to this application's version, there or from the version mismatch dialog before a window opens (see
+`docs/product/updating-a-remote-daemon.md`); its own checks on request, and installing the newest release of its
+channel, are done on the computer it runs on. A browser open on a daemon keeps its update features.
 
 ## A dropped connection
 

@@ -1538,7 +1538,11 @@ mod requests {
             unavailable
         );
         assert_eq!(
-            code_of(&super::super::update_requested(&state).await.unwrap_err()),
+            code_of(
+                &super::super::update_requested(&state, None)
+                    .await
+                    .unwrap_err()
+            ),
             unavailable
         );
         assert_eq!(
@@ -1699,7 +1703,7 @@ mod requests {
         let reply = crate::coordinator::handle(
             &state,
             Some("install-1".to_owned()),
-            RequestBody::UpdateDaemon,
+            RequestBody::UpdateDaemon { version: None },
         )
         .await
         .unwrap();
@@ -1734,7 +1738,7 @@ mod requests {
             updates.status().unwrap().available.is_some()
         })
         .await;
-        let started_at = super::super::update_requested(&state).await.unwrap();
+        let started_at = super::super::update_requested(&state, None).await.unwrap();
         until(&state, |updates| {
             phase(updates) == DaemonUpdatePhase::Installed
         })
@@ -1774,7 +1778,9 @@ mod requests {
         }));
 
         // Once installed, nothing is checked and nothing installed again.
-        let err = super::super::update_requested(&state).await.unwrap_err();
+        let err = super::super::update_requested(&state, None)
+            .await
+            .unwrap_err();
         assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_INSTALLED);
         super::super::check_requested(&state).await.unwrap();
         assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Installed);
@@ -1790,7 +1796,9 @@ mod requests {
     #[tokio::test]
     async fn an_update_is_refused_when_none_was_found_or_one_is_running() {
         let (state, installation, _dir) = enabled("update-refused", newer_host());
-        let err = super::super::update_requested(&state).await.unwrap_err();
+        let err = super::super::update_requested(&state, None)
+            .await
+            .unwrap_err();
         assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_NOTHING_TO_INSTALL);
 
         super::super::check_requested(&state).await.unwrap();
@@ -1800,15 +1808,19 @@ mod requests {
         .await;
         // Another update, from the command line, holds the lock.
         let lock = crate::platform::fs::try_lock_file(&installation.files.lock()).unwrap();
-        let err = super::super::update_requested(&state).await.unwrap_err();
+        let err = super::super::update_requested(&state, None)
+            .await
+            .unwrap_err();
         assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_RUNNING);
         drop(lock);
         assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Idle);
 
         // One of the daemon's own, begun and not ended.
-        let (claim, _release) = state.daemon_update.begin_install(&state).unwrap();
+        let (claim, _release) = state.daemon_update.begin_install(&state, None).unwrap();
         assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Downloading);
-        let err = super::super::update_requested(&state).await.unwrap_err();
+        let err = super::super::update_requested(&state, None)
+            .await
+            .unwrap_err();
         assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_RUNNING);
         assert!(state.daemon_update.begin_check(&state, true).is_none());
         drop(claim);
@@ -1826,7 +1838,9 @@ mod requests {
     async fn an_update_is_refused_once_the_daemon_is_stopping() {
         let (state, _installation, _dir) = enabled("update-stopping", newer_host());
         state.stop_all_sessions().await;
-        let err = super::super::update_requested(&state).await.unwrap_err();
+        let err = super::super::update_requested(&state, None)
+            .await
+            .unwrap_err();
         assert_eq!(code_of(&err), error_code::DAEMON_SHUTTING_DOWN);
     }
 
@@ -1840,7 +1854,7 @@ mod requests {
         })
         .await;
         host.answer(ARCHIVE_URL, Answer::Error(FetchError::Status(502)));
-        super::super::update_requested(&state).await.unwrap();
+        super::super::update_requested(&state, None).await.unwrap();
         until(&state, |updates| {
             updates
                 .status()
@@ -1859,7 +1873,7 @@ mod requests {
         assert_eq!(std::fs::read(&installation.exe).unwrap(), OLD_DAEMON);
 
         host.answer(ARCHIVE_URL, Answer::Body(ARCHIVE.to_vec()));
-        super::super::update_requested(&state).await.unwrap();
+        super::super::update_requested(&state, None).await.unwrap();
         until(&state, |updates| {
             phase(updates) == DaemonUpdatePhase::Installed
         })
@@ -1899,7 +1913,9 @@ mod requests {
         assert!(!manual.command.contains("--beta"));
         assert!(status.available.is_some());
 
-        let err = super::super::update_requested(&state).await.unwrap_err();
+        let err = super::super::update_requested(&state, None)
+            .await
+            .unwrap_err();
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_NOT_WRITABLE);
         assert_eq!(param_of(&err, "path"), manual.path);
@@ -1940,7 +1956,9 @@ mod requests {
             .store
             .set_daemon_update_channel(DaemonUpdateChannel::Stable)
             .unwrap();
-        let err = super::super::update_requested(&state).await.unwrap_err();
+        let err = super::super::update_requested(&state, None)
+            .await
+            .unwrap_err();
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_NOT_WRITABLE);
         let refused = state.daemon_update.status().unwrap().manual.unwrap();
@@ -1970,7 +1988,9 @@ mod requests {
                     .into_owned(),
             })
             .unwrap();
-        let err = super::super::update_requested(&state).await.unwrap_err();
+        let err = super::super::update_requested(&state, None)
+            .await
+            .unwrap_err();
         assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_INSTALLED);
         let status = state.daemon_update.status().unwrap();
         assert_eq!(status.phase, DaemonUpdatePhase::Installed);
@@ -2144,7 +2164,7 @@ mod requests {
             Answer::Body(manifest_text(VERSION, "99.0.0", &sha256_of(ARCHIVE)).into()),
         );
         let mut events = state.subscribe();
-        super::super::update_requested(&state).await.unwrap();
+        super::super::update_requested(&state, None).await.unwrap();
         until(&state, |updates| {
             phase(updates) == DaemonUpdatePhase::Installed
         })
@@ -2183,7 +2203,7 @@ mod requests {
     async fn an_update_installs_the_offered_release_when_the_manifest_still_names_it() {
         let (state, installation, host, _dir) =
             offered_release("update-same-published", VERSION).await;
-        super::super::update_requested(&state).await.unwrap();
+        super::super::update_requested(&state, None).await.unwrap();
         until(&state, |updates| {
             phase(updates) == DaemonUpdatePhase::Installed
         })
@@ -2201,7 +2221,7 @@ mod requests {
             &manifest_url(DaemonUpdateChannel::Stable),
             Answer::Body(manifest_text("9.9.7", "10.0.0", &sha256_of(ARCHIVE)).into()),
         );
-        super::super::update_requested(&state).await.unwrap();
+        super::super::update_requested(&state, None).await.unwrap();
         until(&state, |updates| {
             phase(updates) == DaemonUpdatePhase::Installed
         })
@@ -2227,7 +2247,7 @@ mod requests {
             let (state, installation, host, _dir) =
                 offered_release(&format!("update-look-fails-{name}"), VERSION).await;
             host.answer(&manifest_url(DaemonUpdateChannel::Stable), failure);
-            super::super::update_requested(&state).await.unwrap();
+            super::super::update_requested(&state, None).await.unwrap();
             until(&state, |updates| {
                 phase(updates) == DaemonUpdatePhase::Installed
             })
@@ -2254,7 +2274,7 @@ mod requests {
             updates.status().unwrap().available.is_some()
         })
         .await;
-        let (claim, _release) = state.daemon_update.begin_install(&state).unwrap();
+        let (claim, _release) = state.daemon_update.begin_install(&state, None).unwrap();
         assert_eq!(
             state.restart_refusal(),
             Some(RestartRefusal::DaemonUpdateRunning)
@@ -2294,7 +2314,9 @@ mod requests {
                     path,
                 })
                 .unwrap();
-            let err = super::super::update_requested(&state).await.unwrap_err();
+            let err = super::super::update_requested(&state, None)
+                .await
+                .unwrap_err();
             assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_NOTHING_TO_INSTALL);
             assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Idle);
         }
@@ -2321,7 +2343,7 @@ mod requests {
             updates.status().unwrap().available.is_some()
         })
         .await;
-        super::super::update_requested(&state).await.unwrap();
+        super::super::update_requested(&state, None).await.unwrap();
         until(&state, |updates| {
             phase(updates) == DaemonUpdatePhase::Installed
         })
@@ -2455,7 +2477,7 @@ mod scheduled {
                 updates.status().unwrap().available.is_some()
             })
             .await;
-            state.daemon_update.begin_install(&state).unwrap()
+            state.daemon_update.begin_install(&state, None).unwrap()
         };
         state
             .daemon_update
@@ -2656,7 +2678,7 @@ mod hardening {
             updates.status().unwrap().available.is_some()
         })
         .await;
-        let (claim, _) = state.daemon_update.begin_install(&state).unwrap();
+        let (claim, _) = state.daemon_update.begin_install(&state, None).unwrap();
         let err = super::super::restart_requested(&state).unwrap_err();
         assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_RUNNING);
         assert!(!state.planned_stop_asked());
@@ -2717,7 +2739,9 @@ mod hardening {
         let status = state.daemon_update.status().unwrap();
         assert_eq!(status.available, None);
         assert_eq!(status.manual, None);
-        let err = super::super::update_requested(&state).await.unwrap_err();
+        let err = super::super::update_requested(&state, None)
+            .await
+            .unwrap_err();
         assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_NOTHING_TO_INSTALL);
         let announced = std::iter::from_fn(|| events.try_recv().ok()).any(|event| {
             matches!(event, crate::protocol::Event::DaemonUpdateStatusUpdated { status } if status.available.is_none())
@@ -2750,7 +2774,9 @@ mod hardening {
             .unwrap();
         // The command line holds the lock, so its record may be half made: not read.
         let lock = crate::platform::fs::try_lock_file(&installation.files.lock()).unwrap();
-        let err = super::super::update_requested(&state).await.unwrap_err();
+        let err = super::super::update_requested(&state, None)
+            .await
+            .unwrap_err();
         assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_RUNNING);
         assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Idle);
         drop(lock);
@@ -2763,7 +2789,7 @@ mod hardening {
                 .daemon_update
                 .record_check(&found, Ok(Some(release)), None);
             drop(found);
-            state.daemon_update.begin_install(&state).unwrap()
+            state.daemon_update.begin_install(&state, None).unwrap()
         };
         assert!(!state
             .daemon_update
@@ -2793,7 +2819,7 @@ mod hardening {
                     .into_owned(),
             })
             .unwrap();
-        let _ = super::super::update_requested(&state).await;
+        let _ = super::super::update_requested(&state, None).await;
         assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Installed);
         super::super::check_requested(&state).await.unwrap();
         assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Installed);
@@ -2907,7 +2933,7 @@ mod hardening {
                 updates.status().unwrap().available.is_some()
             })
             .await;
-            super::super::update_requested(&state).await.unwrap();
+            super::super::update_requested(&state, None).await.unwrap();
         });
         let deadline = std::time::Instant::now() + PATIENCE;
         while !reached.load(Ordering::SeqCst) {
@@ -3958,19 +3984,19 @@ mod claims {
     #[tokio::test]
     async fn a_claim_dropped_while_downloading_ends_the_install_as_failed_and_frees_the_update() {
         let (state, _installation, _dir) = found("claim-drop-download");
-        let (claim, _) = state.daemon_update.begin_install(&state).unwrap();
+        let (claim, _) = state.daemon_update.begin_install(&state, None).unwrap();
         assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Downloading);
         drop(claim);
         assert_failed_as_an_internal_error(&state);
         // Nothing is held: the user may check, and install again.
-        assert!(state.daemon_update.begin_install(&state).is_ok());
+        assert!(state.daemon_update.begin_install(&state, None).is_ok());
     }
 
     /// The download runs on a thread that can panic: its claim goes with it.
     #[tokio::test]
     async fn a_download_that_panics_ends_the_install_as_failed() {
         let (state, _installation, _dir) = found("claim-panic-download");
-        let (claim, _) = state.daemon_update.begin_install(&state).unwrap();
+        let (claim, _) = state.daemon_update.begin_install(&state, None).unwrap();
         let ended = std::thread::spawn(move || {
             let _claim = claim;
             panic!("the download went wrong");
@@ -3995,7 +4021,7 @@ mod claims {
     #[tokio::test]
     async fn a_claim_dropped_after_the_install_ended_does_not_undo_it() {
         let (state, installation, _dir) = found("claim-drop-after-end");
-        let (claim, release) = state.daemon_update.begin_install(&state).unwrap();
+        let (claim, release) = state.daemon_update.begin_install(&state, None).unwrap();
         assert_eq!(release.version, installation.release().version);
         state
             .daemon_update
@@ -4728,5 +4754,431 @@ mod finding_a_version {
         );
         let err = find_version(&host, GIVEN, ARCH).unwrap_err();
         assert!(err.contains("empty"), "{err}");
+    }
+}
+
+/// `update_daemon` with a `version`: the release of exactly that version is installed
+/// (`octoboardd update --to`), whatever the last check found.
+mod targeted_install {
+    use super::super::{update_requested, RUNNING};
+    use super::*;
+
+    fn archive_address(version: &str) -> String {
+        release_asset_url(version, &archive_name(version, ARCH))
+    }
+
+    /// A host that serves the versioned release of `version`: its archive, and the checksum and
+    /// signature beside it, with no channel manifest.
+    fn releasing(version: &str) -> Arc<Host> {
+        let host = Arc::new(Host::default());
+        let address = archive_address(version);
+        host.answer(&address, Answer::Body(ARCHIVE.to_vec()));
+        host.answer(
+            &format!("{address}.sha256"),
+            Answer::Body(
+                format!("{}  {}\n", sha256_of(ARCHIVE), archive_name(version, ARCH)).into(),
+            ),
+        );
+        host.answer(
+            &format!("{address}.sig"),
+            Answer::Body(format!("{}\n", SIGNATURE.trim()).into()),
+        );
+        host
+    }
+
+    async fn requested(state: &Arc<AppState>, version: &str) -> anyhow::Result<i64> {
+        update_requested(state, Some(version.to_owned())).await
+    }
+
+    #[tokio::test]
+    async fn installs_exactly_the_version_named_with_no_check_made() {
+        let host = releasing(VERSION);
+        let (state, installation, _dir) = enabled("targeted-no-check", host.clone());
+        assert_eq!(state.daemon_update.status().unwrap().available, None);
+
+        requested(&state, VERSION).await.unwrap();
+        until(&state, |updates| {
+            phase(updates) == DaemonUpdatePhase::Installed
+        })
+        .await;
+
+        let status = state.daemon_update.status().unwrap();
+        assert_eq!(status.installed.unwrap().version.as_deref(), Some(VERSION));
+        let install = status.install.unwrap();
+        assert_eq!(install.state, DaemonUpdateInstallState::Succeeded);
+        assert_eq!(install.error, None);
+        assert_eq!(
+            installation.files.read_installed().unwrap().version,
+            VERSION
+        );
+        assert_eq!(std::fs::read(&installation.exe).unwrap(), NEW_DAEMON);
+        assert!(host.asked().contains(&archive_address(VERSION)));
+
+        // Once installed, nothing is installed again, a version named or not.
+        let err = requested(&state, VERSION).await.unwrap_err();
+        assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_INSTALLED);
+    }
+
+    /// Where the archive of the release a check found is served, apart from the versioned one.
+    const OFFERED_URL: &str = "https://downloads.example/offered/octoboardd_linux_x86_64.tar.gz";
+
+    /// A host that serves the versioned release of [`VERSION`] and a channel manifest that offers
+    /// a newer release at [`OFFERED_URL`], and an enabled daemon whose check has found that offer.
+    async fn offered_newer(
+        label: &str,
+    ) -> (
+        Arc<AppState>,
+        Installation,
+        Arc<Host>,
+        ScratchDir,
+        Option<crate::protocol::DaemonUpdateAvailable>,
+    ) {
+        let host = releasing(VERSION);
+        let manifest = manifest_text_at("10.0.0", "50.0.0", &sha256_of(ARCHIVE), OFFERED_URL);
+        host.answer(
+            &manifest_url(DaemonUpdateChannel::Stable),
+            Answer::Body(manifest.into_bytes()),
+        );
+        host.answer(OFFERED_URL, Answer::Body(ARCHIVE.to_vec()));
+        let (state, installation, dir) = enabled(label, host.clone());
+        super::super::check_requested(&state).await.unwrap();
+        until(&state, |updates| {
+            updates.status().unwrap().available.is_some()
+        })
+        .await;
+        let offered = state.daemon_update.status().unwrap().available;
+        assert_eq!(offered.as_ref().unwrap().version, "10.0.0");
+        (state, installation, host, dir, offered)
+    }
+
+    #[tokio::test]
+    async fn installs_the_version_named_and_not_the_release_the_check_found() {
+        let (state, installation, host, _dir, _offered) = offered_newer("targeted-offered").await;
+
+        requested(&state, VERSION).await.unwrap();
+        until(&state, |updates| {
+            phase(updates) == DaemonUpdatePhase::Installed
+        })
+        .await;
+
+        let status = state.daemon_update.status().unwrap();
+        assert_eq!(status.installed.unwrap().version.as_deref(), Some(VERSION));
+        assert_eq!(
+            installation.files.read_installed().unwrap().version,
+            VERSION
+        );
+        // No newer release stood in for the one named.
+        let asked = host.asked();
+        assert!(asked.contains(&archive_address(VERSION)), "{asked:?}");
+        assert!(!asked.iter().any(|url| url == OFFERED_URL), "{asked:?}");
+    }
+
+    #[tokio::test]
+    async fn leaves_the_release_the_check_found_offered_after_a_failed_install() {
+        let (state, _installation, host, _dir, offered) =
+            offered_newer("targeted-keeps-offer").await;
+        // An archive that does not match its checksum: the install ends as failed.
+        host.answer(
+            &format!("{}.sha256", archive_address(VERSION)),
+            Answer::Body(
+                format!(
+                    "{}  {}\n",
+                    sha256_of(b"another archive"),
+                    archive_name(VERSION, ARCH)
+                )
+                .into(),
+            ),
+        );
+        requested(&state, VERSION).await.unwrap();
+        until(&state, |updates| {
+            updates
+                .status()
+                .unwrap()
+                .install
+                .is_some_and(|install| install.state == DaemonUpdateInstallState::Failed)
+        })
+        .await;
+        let status = state.daemon_update.status().unwrap();
+        assert_eq!(status.phase, DaemonUpdatePhase::Idle);
+        assert_eq!(status.available, offered);
+    }
+
+    #[tokio::test]
+    async fn names_the_version_downloaded_as_available_for_the_install_and_puts_the_offer_back_when_it_fails(
+    ) {
+        let (state, _installation, host, _dir, offered) = offered_newer("targeted-shows").await;
+        let target = parse(
+            &manifest_text(VERSION, "0.1.0", &sha256_of(ARCHIVE)),
+            &platform_key(),
+            DaemonUpdateChannel::Stable,
+        )
+        .unwrap();
+        let (claim, release) = state
+            .daemon_update
+            .begin_install(&state, Some(target))
+            .unwrap();
+        let shown = state.daemon_update.status().unwrap().available.unwrap();
+        assert_eq!(shown.version, VERSION);
+        assert_eq!(release.version, VERSION);
+        state.daemon_update.record_installed(
+            &claim,
+            &release,
+            Err(InstallError::Download("offline".to_owned())),
+        );
+        assert_eq!(state.daemon_update.status().unwrap().available, offered);
+        drop(claim);
+        drop(host);
+    }
+
+    #[tokio::test]
+    async fn shows_the_target_as_available_without_a_check_and_leaves_none_after_a_failed_install()
+    {
+        let (state, _installation, _dir) = enabled("targeted-shows-no-offer", releasing(VERSION));
+        assert_eq!(state.daemon_update.status().unwrap().available, None);
+        let target = parse(
+            &manifest_text(VERSION, "0.1.0", &sha256_of(ARCHIVE)),
+            &platform_key(),
+            DaemonUpdateChannel::Stable,
+        )
+        .unwrap();
+        let (claim, release) = state
+            .daemon_update
+            .begin_install(&state, Some(target))
+            .unwrap();
+        assert_eq!(
+            state
+                .daemon_update
+                .status()
+                .unwrap()
+                .available
+                .unwrap()
+                .version,
+            VERSION
+        );
+        state.daemon_update.record_installed(
+            &claim,
+            &release,
+            Err(InstallError::Download("offline".to_owned())),
+        );
+        assert_eq!(state.daemon_update.status().unwrap().available, None);
+        drop(claim);
+    }
+
+    #[tokio::test]
+    async fn puts_the_offer_back_when_the_claim_of_a_targeted_install_is_dropped_while_downloading()
+    {
+        let (state, _installation, _host, _dir, offered) =
+            offered_newer("targeted-claim-drop").await;
+        let target = parse(
+            &manifest_text(VERSION, "0.1.0", &sha256_of(ARCHIVE)),
+            &platform_key(),
+            DaemonUpdateChannel::Stable,
+        )
+        .unwrap();
+        let (claim, _release) = state
+            .daemon_update
+            .begin_install(&state, Some(target))
+            .unwrap();
+        assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Downloading);
+        assert_ne!(state.daemon_update.status().unwrap().available, offered);
+        drop(claim);
+        let status = state.daemon_update.status().unwrap();
+        assert_eq!(status.phase, DaemonUpdatePhase::Idle);
+        assert_eq!(status.available, offered);
+    }
+
+    #[tokio::test]
+    async fn does_not_change_the_offer_of_an_install_that_names_no_version() {
+        let (state, _installation, _host, _dir, offered) = offered_newer("untargeted-offer").await;
+        let (claim, release) = state.daemon_update.begin_install(&state, None).unwrap();
+        assert_eq!(release.version, "10.0.0");
+        assert_eq!(state.daemon_update.status().unwrap().available, offered);
+        drop(claim);
+        assert_eq!(state.daemon_update.status().unwrap().available, offered);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn records_manual_for_an_executable_the_user_may_not_replace_when_an_update_is_on_offer()
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if ignores_modes() {
+            return;
+        }
+        let (state, installation, _host, _dir, offered) =
+            offered_newer("targeted-not-writable-offer").await;
+        let dir = installation.exe.parent().unwrap().to_path_buf();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let err = requested(&state, VERSION).await.unwrap_err();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_NOT_WRITABLE);
+        let status = state.daemon_update.status().unwrap();
+        assert_eq!(status.available, offered);
+        assert_eq!(status.manual.unwrap().path, param_of(&err, "path"),);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn leaves_manual_unset_for_an_executable_the_user_may_not_replace_when_nothing_is_available(
+    ) {
+        use std::os::unix::fs::PermissionsExt;
+        if ignores_modes() {
+            return;
+        }
+        let host = releasing(VERSION);
+        let (state, installation, _dir) = enabled("targeted-not-writable", host);
+        let dir = installation.exe.parent().unwrap().to_path_buf();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let err = requested(&state, VERSION).await.unwrap_err();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_NOT_WRITABLE);
+        assert_eq!(state.daemon_update.status().unwrap().manual, None);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_version_that_is_not_newer_than_the_running_build_before_asking_the_host() {
+        let host = releasing(VERSION);
+        let (state, installation, _dir) = enabled("targeted-not-newer", host.clone());
+        for version in [
+            RUNNING.to_owned(),
+            "0.0.1".to_owned(),
+            // Before the running release, by precedence.
+            format!("{RUNNING}-beta.1"),
+        ] {
+            let err = requested(&state, &version).await.unwrap_err();
+            assert_eq!(
+                code_of(&err),
+                error_code::DAEMON_UPDATE_NOT_NEWER,
+                "{version}"
+            );
+        }
+        assert_eq!(host.asked(), Vec::<String>::new());
+        assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Idle);
+        assert_eq!(std::fs::read(&installation.exe).unwrap(), OLD_DAEMON);
+    }
+
+    #[tokio::test]
+    async fn refuses_what_is_not_a_version_as_having_no_release_before_asking_the_host() {
+        let host = releasing(VERSION);
+        let (state, installation, _dir) = enabled("targeted-not-a-version", host.clone());
+        for version in ["latest", "", "9.9", "not a version"] {
+            let err = requested(&state, version).await.unwrap_err();
+            assert_eq!(
+                code_of(&err),
+                error_code::DAEMON_UPDATE_NO_RELEASE,
+                "{version:?}"
+            );
+        }
+        assert_eq!(host.asked(), Vec::<String>::new());
+        assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Idle);
+        assert_eq!(std::fs::read(&installation.exe).unwrap(), OLD_DAEMON);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_version_with_no_archive_for_this_machine_and_changes_nothing() {
+        let host = Arc::new(Host::default());
+        let (state, installation, _dir) = enabled("targeted-no-release", host.clone());
+        let err = requested(&state, VERSION).await.unwrap_err();
+        assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_NO_RELEASE);
+        assert!(host
+            .asked()
+            .contains(&format!("{}.sha256", archive_address(VERSION))));
+        let status = state.daemon_update.status().unwrap();
+        assert_eq!(status.phase, DaemonUpdatePhase::Idle);
+        assert_eq!(status.install, None);
+        assert_eq!(status.available, None);
+        assert_eq!(std::fs::read(&installation.exe).unwrap(), OLD_DAEMON);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_version_that_could_not_be_looked_up_and_can_be_asked_again() {
+        let host = releasing(VERSION);
+        let (state, installation, _dir) = enabled("targeted-lookup-failed", host.clone());
+        let checksum = format!("{}.sha256", archive_address(VERSION));
+        let good = format!("{}  {}\n", sha256_of(ARCHIVE), archive_name(VERSION, ARCH));
+        for failure in [
+            FetchError::Status(500),
+            FetchError::Failed("offline".to_owned()),
+        ] {
+            host.answer(&checksum, Answer::Error(failure));
+            let err = requested(&state, VERSION).await.unwrap_err();
+            assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_LOOKUP_FAILED);
+            let status = state.daemon_update.status().unwrap();
+            assert_eq!(status.phase, DaemonUpdatePhase::Idle);
+            assert_eq!(status.install, None);
+            assert_eq!(std::fs::read(&installation.exe).unwrap(), OLD_DAEMON);
+        }
+        host.answer(&checksum, Answer::Body(good.into_bytes()));
+        requested(&state, VERSION).await.unwrap();
+        until(&state, |updates| {
+            phase(updates) == DaemonUpdatePhase::Installed
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn is_refused_as_any_install_is_while_another_update_runs_or_the_daemon_is_stopping() {
+        let host = releasing(VERSION);
+        let (state, installation, _dir) = enabled("targeted-busy", host.clone());
+        // The command line's update holds the lock.
+        let lock = crate::platform::fs::try_lock_file(&installation.files.lock()).unwrap();
+        let err = requested(&state, VERSION).await.unwrap_err();
+        assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_RUNNING);
+        drop(lock);
+        assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Idle);
+
+        // One of the daemon's own, begun and not ended.
+        let (state_found, _installation_found, _dir_found) =
+            enabled("targeted-busy-found", newer_host());
+        super::super::check_requested(&state_found).await.unwrap();
+        until(&state_found, |updates| {
+            updates.status().unwrap().available.is_some()
+        })
+        .await;
+        let (claim, _release) = state_found
+            .daemon_update
+            .begin_install(&state_found, None)
+            .unwrap();
+        let err = requested(&state_found, VERSION).await.unwrap_err();
+        assert_eq!(code_of(&err), error_code::DAEMON_UPDATE_RUNNING);
+        drop(claim);
+
+        state.stop_all_sessions().await;
+        let before = host.asked().len();
+        let err = requested(&state, VERSION).await.unwrap_err();
+        assert_eq!(code_of(&err), error_code::DAEMON_SHUTTING_DOWN);
+        assert_eq!(host.asked().len(), before);
+    }
+
+    #[tokio::test]
+    async fn the_status_says_in_every_phase_that_this_daemon_installs_the_version_it_is_asked_for()
+    {
+        let (state, _installation, _dir) = enabled("targeted-says", newer_host());
+        let says = |state: &AppState| state.daemon_update.status().unwrap().installs_version;
+        assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Idle);
+        assert!(says(&state));
+        super::super::check_requested(&state).await.unwrap();
+        until(&state, |updates| {
+            updates.status().unwrap().available.is_some()
+        })
+        .await;
+        assert!(says(&state));
+        let (claim, _release) = state.daemon_update.begin_install(&state, None).unwrap();
+        assert_eq!(phase(&state.daemon_update), DaemonUpdatePhase::Downloading);
+        assert!(says(&state));
+        drop(claim);
+
+        let (state, _installation, _dir) = enabled("targeted-says-installed", newer_host());
+        super::super::check_requested(&state).await.unwrap();
+        until(&state, |updates| {
+            updates.status().unwrap().available.is_some()
+        })
+        .await;
+        update_requested(&state, None).await.unwrap();
+        until(&state, |updates| {
+            phase(updates) == DaemonUpdatePhase::Installed
+        })
+        .await;
+        assert!(says(&state));
     }
 }

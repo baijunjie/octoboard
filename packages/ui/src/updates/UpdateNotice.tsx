@@ -36,7 +36,7 @@ const BUTTON_CLASS = "rounded-lg border-accent-foreground/30 [--button-fg:var(--
 /**
  * The strip along the bottom edge, above the connection banner, that tells the user about the application's
  * updates without taking the window: a newer version is available (with a link to its release page, and
- * a Download and install that is the user's to press, never done automatically), the download is under way, or the
+ * an Update that is the user's to press, never done automatically), the download is under way, or the
  * update is installed and takes effect after a restart (Restart now, or Later, which only hides the strip). While an
  * agent's CLI is being updated a daemon would refuse the restart, so the strip says the restart waits for it and
  * Restart now is unavailable with that reason (`UpdateState.restartBlocked`, `restartBlockedReason`). Where an installer

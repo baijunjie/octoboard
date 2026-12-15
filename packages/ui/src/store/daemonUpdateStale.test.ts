@@ -4,7 +4,7 @@ import type { DaemonUpdateStatus, Event } from "../protocol";
 import { applyDaemonEvent } from "./actions";
 import { createStateStore } from "./state";
 
-const IDLE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null };
+const IDLE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, installs_version: true };
 const hello = { type: "hello", daemon_version: "0.2.0", generation: 1 } as unknown as Event;
 const status = (next: DaemonUpdateStatus): Event => ({ type: "daemon_update_status_updated", status: next });
 

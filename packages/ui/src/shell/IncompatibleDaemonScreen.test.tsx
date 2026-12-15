@@ -19,7 +19,7 @@ beforeEach(() => {
   act(() => setLanguage("en"));
 });
 
-const desktop = { kind: "tauri", host: BROWSER_HOST, exit: {}, updater: { currentVersion: () => Promise.resolve("1.3.0") } } as unknown as PlatformAdapter;
+const desktop = { kind: "tauri", host: BROWSER_HOST, exit: {}, updater: { currentVersion: () => Promise.resolve("1.3.0") }, appVersion: () => Promise.resolve("1.3.0") } as unknown as PlatformAdapter;
 const button = (container: HTMLElement, name: string) => Array.from(container.querySelectorAll("button")).find((b) => b.textContent === name);
 
 it("names both versions and restarts on the desktop", async () => {

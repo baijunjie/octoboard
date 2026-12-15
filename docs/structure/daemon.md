@@ -652,7 +652,7 @@ and deadline in `adapter/copilot/models.rs`.
   `forget_inherited_session` applies it to the daemon's own process environment at start, in the daemon only.
 - `src/self_update/` — the server form's self-update (see "Daemon updates" in `PROTOCOL.md`): `mod.rs` holds the status on
   `AppState::daemon_update`, `task.rs` the scheduled check and the work each request starts (`check_daemon_update`,
-  `update_daemon`, `restart_daemon`), `check.rs` and `manifest.rs` the release manifest and, for `update --to`, the release of one version
+  `update_daemon`, `restart_daemon`), `check.rs` and `manifest.rs` the release manifest and, for `update --to` and `update_daemon { version }`, the release of one version
   (`find_version`: a channel manifest naming it, else the versioned release's archive with its `.sha256` and `.sig`),
   `fetch.rs` the HTTP behind the
   `Fetcher` seam, `verify.rs` (SHA-256, minisign signature, the file the signature names), `unpack.rs`, `replace.rs`

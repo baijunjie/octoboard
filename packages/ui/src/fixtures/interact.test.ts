@@ -136,18 +136,18 @@ it.each([
   ["rail", "rail"],
   [undefined, "rail"],
 ] as const)("press disambiguates the duplicated update action in %s, leaving an unscoped press unchanged", async (region, expected) => {
-  document.body.innerHTML = '<nav data-region="rail"><button id="rail">Download and install</button></nav><div data-region="update"><button id="notice">Download and install</button></div>';
+  document.body.innerHTML = '<nav data-region="rail"><button id="rail">Update</button></nav><div data-region="update"><button id="notice">Update</button></div>';
   const pressed: string[] = [];
   for (const button of document.querySelectorAll("button")) button.addEventListener("click", () => pressed.push(button.id));
-  await settle(createUi(document, "en").press("Download and install", region));
+  await settle(createUi(document, "en").press("Update", region));
   expect(pressed).toEqual([expected]);
 });
 
 it("a scoped press never falls back to an identically named action outside its region", async () => {
-  document.body.innerHTML = '<nav data-region="rail"><button>Download and install</button></nav><div data-region="update"></div>';
+  document.body.innerHTML = '<nav data-region="rail"><button>Update</button></nav><div data-region="update"></div>';
   const pressed = vi.fn();
   document.querySelector("button")!.addEventListener("click", pressed);
-  const rejected = expect(createUi(document, "en").press("Download and install", "update")).rejects.toThrow(/Nothing to press matching Download and install in update/);
+  const rejected = expect(createUi(document, "en").press("Update", "update")).rejects.toThrow(/Nothing to press matching Update in update/);
   await settle(rejected);
   expect(pressed).not.toHaveBeenCalled();
 });
@@ -385,13 +385,13 @@ it("press opens the sidebar's drawer first for a control that is only inside it,
 it.each([false, true])("a rail-scoped press opens its closed drawer despite a visible notice, with delayed settling: %s", async (delaySettling) => {
   windowOfWidth(420);
   const { toggle, drawer } = drawerWithToggle();
-  document.body.insertAdjacentHTML("beforeend", '<nav data-region="rail" inert><button id="rail-update">Download and install</button></nav><div data-region="update"><button id="notice-update">Download and install</button></div>');
+  document.body.insertAdjacentHTML("beforeend", '<nav data-region="rail" inert><button id="rail-update">Update</button></nav><div data-region="update"><button id="notice-update">Update</button></div>');
   const rail = document.querySelector<HTMLElement>('[data-region="rail"]')!;
   toggle.addEventListener("click", () => rail.toggleAttribute("inert", drawer.hasAttribute("inert")));
   const pressed: string[] = [];
   document.getElementById("rail-update")!.addEventListener("click", () => pressed.push("rail"));
   document.getElementById("notice-update")!.addEventListener("click", () => pressed.push("notice"));
-  const pressedInRail = createUi(document, "en").press("Download and install", "rail");
+  const pressedInRail = createUi(document, "en").press("Update", "rail");
   if (delaySettling) await vi.advanceTimersToNextTimerAsync();
   await settle(pressedInRail);
   expect(drawer.hasAttribute("inert")).toBe(false);
@@ -402,10 +402,10 @@ it.each([false, true])("a rail-scoped press opens its closed drawer despite a vi
 it("an update-scoped press leaves the closed rail drawer alone when the notice already offers the action", async () => {
   windowOfWidth(420);
   const { toggle, drawer } = drawerWithToggle();
-  document.body.insertAdjacentHTML("beforeend", '<nav data-region="rail" inert><button id="rail-update">Download and install</button></nav><div data-region="update"><button id="notice-update">Download and install</button></div>');
+  document.body.insertAdjacentHTML("beforeend", '<nav data-region="rail" inert><button id="rail-update">Update</button></nav><div data-region="update"><button id="notice-update">Update</button></div>');
   const pressed = vi.fn();
   document.getElementById("notice-update")!.addEventListener("click", pressed);
-  await settle(createUi(document, "en").press("Download and install", "update"));
+  await settle(createUi(document, "en").press("Update", "update"));
   expect(pressed).toHaveBeenCalledOnce();
   expect(toggle.getAttribute("aria-label")).toBe(SHOW_SESSIONS);
   expect(drawer.hasAttribute("inert")).toBe(true);

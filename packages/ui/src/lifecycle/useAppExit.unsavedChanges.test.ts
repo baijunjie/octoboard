@@ -242,3 +242,44 @@ describe("a browser tab closed or reloaded", () => {
     expect(warns()).toBe(false);
   });
 });
+
+describe("a restart of the daemon alone", () => {
+  function mount(unsaved: UnsavedChangesGuard) {
+    const exit: ExitCapability = { register: () => () => {}, heartbeat: vi.fn(async () => {}), beginQuit: vi.fn(async () => {}), confirmQuit: vi.fn(async () => {}) };
+    const restartDaemon = vi.fn(async () => {});
+    let current!: ReturnType<typeof useAppExit>;
+    const Host = () => {
+      current = useAppExit({ unsaved, getSessions: () => [], getShellTerminals: () => [], requestShutdown: async () => {}, requestPlannedStop: async () => {}, restartDaemon, checkHandover: async () => ({ known: true, sessions: [], shellTerminals: [], unreachedShellTerminals: [] }) });
+      return null;
+    };
+    const container = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(container);
+    onTestFinished(() => {
+      act(() => root.unmount());
+      container.remove();
+    });
+    act(() => root.render(createElement(PlatformProvider, { value: { kind: "tauri", host: BROWSER_HOST, exit } }, createElement(Host))));
+    return { exit, restartDaemon, hook: () => current };
+  }
+
+  it("does not ask about changes not saved, which it neither relaunches nor reloads anything to lose, and sends the daemon's restart", async () => {
+    const discard = vi.fn();
+    const guard = dirtyGuard(discard);
+    const { exit, restartDaemon, hook } = mount(guard);
+    await act(async () => hook().requestRestart(null, "0.3.0", { daemonOnly: true }));
+    await flushPromises();
+    expect(guard.getSnapshot().asking).toBe(false);
+    expect(discard).not.toHaveBeenCalled();
+    expect(restartDaemon).toHaveBeenCalledExactlyOnceWith("0.3.0");
+    expect(exit.confirmQuit).not.toHaveBeenCalled();
+  });
+
+  it("still asks about them before a restart of the application", async () => {
+    const guard = dirtyGuard();
+    const { exit, restartDaemon, hook } = mount(guard);
+    await act(async () => hook().requestRestart(null, "0.3.0"));
+    expect(guard.getSnapshot().asking).toBe(true);
+    expect(exit.confirmQuit).not.toHaveBeenCalled();
+    expect(restartDaemon).not.toHaveBeenCalled();
+  });
+});

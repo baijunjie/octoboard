@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { CodedError } from "../errors/codedError";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { agentCliStatusesOf, agentCliStatusOf, agentCliUpdateOf } from "../fixtures/builders";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { accessibleName } from "../components/dialog/dialogTestSupport";
+import { releaseUrl } from "../components/text/releaseUrl";
 import { LanguageProvider } from "../i18n/react";
 import type { UpdaterCapability } from "../platform";
 import { PlatformProvider } from "../platform/react";
@@ -19,7 +21,7 @@ import { fakeTimers } from "../test/clock";
 import { testDaemon } from "../test/testDaemon";
 import { UpdateNotice } from "../updates/UpdateNotice";
 import { answerDaemonUpdateRequest } from "../updates/daemonUpdateTestSupport";
-import { UpdatesProvider } from "../updates/UpdatesProvider";
+import { UpdatesProvider, useRemoteDaemonUpdateStore } from "../updates/UpdatesProvider";
 import { reloadPage } from "../platform/reloadPage";
 import { UpdatesSetting } from "./UpdatesSetting";
 
@@ -45,7 +47,7 @@ afterEach(() => {
 
 /** The command the daemon hands over for an upgrade by hand: its own, not one the application makes up. */
 const MANUAL_COMMAND = "curl -fsSL https://example.test/install.sh | sh -s -- --bin-dir /opt/octoboard --beta";
-const IDLE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null };
+const IDLE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, installs_version: true };
 const AVAILABLE = { version: "99.0.0", holder_floor: null, channel: "stable" } as const;
 
 function mount(status: DaemonUpdateStatus | null, request = vi.fn(answerDaemonUpdateRequest), { agentCliStatuses, notice = true }: { agentCliStatuses?: State["agentCliStatuses"]; notice?: boolean } = {}) {
@@ -95,7 +97,7 @@ it("shows the section's rows from the daemon's status, and checks by asking the 
 it("offers the download of an update found, and asks the daemon for it", async () => {
   const { container, request } = mount({ ...IDLE, available: AVAILABLE });
   expect(textOf(container)).toContain("Version 99.0.0 is available.");
-  await act(async () => void button(container, "Download and install")!.click());
+  await act(async () => void button(container, "Update")!.click());
   expect(request).toHaveBeenCalledExactlyOnceWith({ type: "update_daemon" });
 });
 
@@ -116,7 +118,7 @@ it("rechecks an available update through the daemon and announces the newer offe
   await act(async () => button(container, "Check for updates")!.click());
   expect(request).toHaveBeenCalledExactlyOnceWith({ type: "check_daemon_update" });
   expect(button(container, "Check for updates")!.getAttribute("aria-busy")).toBe("true");
-  expect(button(container, "Download and install")!.getAttribute("aria-disabled")).toBe("true");
+  expect(button(container, "Update")!.getAttribute("aria-disabled")).toBe("true");
   expect(spoken()).toBe("");
 
   act(() => daemon.store.setState({
@@ -125,7 +127,7 @@ it("rechecks an available update through the daemon and announces the newer offe
   expect(textOf(container)).toContain("Version 0.3.0 is available.");
   expect(spoken()).toContain("Version 0.3.0 is available.");
   expect(button(container, "Check for updates")!.hasAttribute("aria-busy")).toBe(false);
-  expect(button(container, "Download and install")!.hasAttribute("aria-disabled")).toBe(false);
+  expect(button(container, "Update")!.hasAttribute("aria-disabled")).toBe(false);
 });
 
 it("offers the restart of an installed update through the exit flow", async () => {
@@ -139,7 +141,7 @@ it("says the executable cannot be replaced, gives the install command to copy, a
   const text = textOf(container);
   expect(text).toContain("cannot replace /opt/octoboard/octoboardd");
   expect(text).toContain(MANUAL_COMMAND);
-  expect(button(container, "Download and install")).toBeUndefined();
+  expect(button(container, "Update")).toBeUndefined();
   expect(button(container, "Copy install command")).toBeDefined();
 });
 
@@ -261,14 +263,21 @@ function inRemoteWindow() {
   onTestFinished(() => window.history.replaceState({}, "", "/"));
 }
 
+/** What the window's exit flow is to the remote daemon's store: the one that answers a restart asked of it. */
+function RestartHandler({ onRestart }: { onRestart: (holderFloor: string | null, targetVersion: string | null) => Promise<void> }): null {
+  const store = useRemoteDaemonUpdateStore();
+  useEffect(() => store?.onRestartRequested(onRestart), [store, onRestart]);
+  return null;
+}
+
 /** The section in the application's window, with an updater of its own (which a remote window must not use), over a
  * daemon that updates itself or not. */
-function mountDesktop(status: DaemonUpdateStatus | null, settings: Partial<State["settings"]> = {}) {
+function mountDesktop(status: DaemonUpdateStatus | null, settings: Partial<State["settings"]> = {}, { daemonVersion = __OCTOBOARD_VERSION__, stale = false, appVersion, agentCliStatuses, onRestart }: { daemonVersion?: string | null; stale?: boolean; appVersion?: string; agentCliStatuses?: State["agentCliStatuses"]; onRestart?: (holderFloor: string | null, targetVersion: string | null) => Promise<void> } = {}) {
   const request = vi.fn(answerDaemonUpdateRequest);
   const check = vi.fn(async () => undefined);
   const updater: UpdaterCapability = { currentVersion: async () => "7.7.7", check, install: async () => {} };
   const daemon = testDaemon({
-    state: { daemon: { version: __OCTOBOARD_VERSION__, generation: 1 }, daemonUpdate: status, settings: { ...DEFAULT_SETTINGS, versions: { daemon_update_check: 1, daemon_update_channel: 2 }, ...settings } },
+    state: { daemon: daemonVersion === null ? null : { version: daemonVersion, generation: 1 }, daemonUpdate: status, ...(stale && { daemonUpdateStale: true }), ...(agentCliStatuses && { agentCliStatuses }), settings: { ...DEFAULT_SETTINGS, versions: { daemon_update_check: 1, daemon_update_channel: 2 }, ...settings } },
     request,
   });
   const container = document.body.appendChild(document.createElement("div"));
@@ -279,10 +288,11 @@ function mountDesktop(status: DaemonUpdateStatus | null, settings: Partial<State
   });
   act(() =>
     root.render(
-      <PlatformProvider value={{ kind: "tauri", host: MAC_HOST, updater }}>
+      <PlatformProvider value={{ kind: "tauri", host: MAC_HOST, updater, ...(appVersion && { appVersion: async () => appVersion }) }}>
         <LanguageProvider>
           <DaemonProvider value={daemon}>
             <UpdatesProvider firstCheckDelayMs={null}>
+              {onRestart && <RestartHandler onRestart={onRestart} />}
               <UpdatesSetting />
             </UpdatesProvider>
           </DaemonProvider>
@@ -290,20 +300,350 @@ function mountDesktop(status: DaemonUpdateStatus | null, settings: Partial<State
       </PlatformProvider>,
     ),
   );
-  return { container, request, check };
+  return { container, request, check, daemon };
 }
 
 const rowLabels = (container: HTMLElement) => ["Version", "Check for updates automatically", "Update channel"].filter((label) => textOf(container).includes(label));
 const channelButton = (container: HTMLElement) => container.querySelector<HTMLElement>("button[aria-label='Update channel'], [aria-label='Update channel'] button")!;
 
-it("holds only the automatic check and the update channel in the window of a daemon elsewhere that updates itself, with no version, check, download or restart", () => {
+const releaseNotesLink = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll<HTMLAnchorElement>("a[data-external-link]")).find((candidate) => candidate.textContent === "What is new");
+
+it("holds the daemon's version, then the automatic check and the update channel, in the window of a daemon elsewhere that updates itself, with no check, download or restart", () => {
   inRemoteWindow();
-  const { container } = mountDesktop(IDLE);
-  expect(rowLabels(container)).toEqual(["Check for updates automatically", "Update channel"]);
+  const { container } = mountDesktop(IDLE, {}, { daemonVersion: "3.4.5" });
+  expect(rowLabels(container)).toEqual(["Version", "Check for updates automatically", "Update channel"]);
   expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(1);
-  expect(textOf(container)).not.toContain("version");
-  for (const name of ["Check for updates", "Download and install", "Restart now", "Reload", "What is new"]) expect(button(container, name)).toBeUndefined();
-  expect(container.querySelector("[role=status]")).toBeNull();
+  const version = container.querySelector("[data-settings-search-id='updates.version']")!;
+  expect(textOf(version)).toContain("The daemon is running version 3.4.5.");
+  // First of the section's rows.
+  expect(container.querySelector("[data-settings-search-id]")).toBe(version);
+  // Nothing of the application's own version or update state.
+  expect(textOf(container)).not.toContain("You are using version");
+  for (const name of ["Check for updates", "Update", "Restart now", "Reload"]) expect(button(container, name)).toBeUndefined();
+  expect(container.querySelector("[role=status]")?.textContent ?? "").toBe("");
+});
+
+it("links What is new to the release of the version the daemon runs, in the window of a daemon elsewhere", () => {
+  inRemoteWindow();
+  const { container } = mountDesktop(IDLE, {}, { daemonVersion: "3.4.5" });
+  expect(releaseNotesLink(container)!.getAttribute("href")).toBe(releaseUrl("3.4.5"));
+});
+
+it("leaves the version row and its link out in the window of a daemon elsewhere while the daemon's version is not known", () => {
+  inRemoteWindow();
+  const { container } = mountDesktop(IDLE, {}, { daemonVersion: null });
+  expect(rowLabels(container)).toEqual(["Check for updates automatically", "Update channel"]);
+  expect(container.querySelector("[data-settings-search-id='updates.version']")).toBeNull();
+  expect(releaseNotesLink(container)).toBeUndefined();
+});
+
+const remoteVersionRow = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-settings-search-id='updates.version']")!;
+const remoteGroup = (container: HTMLElement) => container.querySelector<HTMLElement>("[role=group]");
+const FOUND = { ...IDLE, available: { ...AVAILABLE, version: "4.0.0" } };
+const REMOTE_AVAILABLE = "Version 4.0.0 is available. The daemon is running version 3.4.5. To install the new version, run the update command on the daemon’s computer.";
+
+it.each([
+  ["idle", "idle"],
+  ["checking", "checking"],
+] as const)("tells how to install a newer version found by a daemon elsewhere that is %s, with the update command to copy, and links to the newer version's notes", (_name, phase) => {
+  inRemoteWindow();
+  const { container } = mountDesktop({ ...FOUND, phase }, {}, { daemonVersion: "3.4.5" });
+  expect(textOf(remoteVersionRow(container))).toContain(REMOTE_AVAILABLE);
+  const group = remoteGroup(container)!;
+  expect(accessibleName(group)).toBe("Update command");
+  expect(textOf(group)).toContain("octoboardd update");
+  expect(group.querySelector("button[aria-label='Copy update command']")).not.toBeNull();
+  expect(remoteVersionRow(container).contains(group)).toBe(true);
+  expect(releaseNotesLink(container)!.getAttribute("href")).toBe(releaseUrl("4.0.0"));
+  // Nothing is done from this window: the choice named is in the daemon's own page.
+  for (const name of ["Update", "Restart now", "Check for updates"]) expect(button(container, name)).toBeUndefined();
+});
+
+it("gives the install command the status names, and says who has to run it, when a daemon elsewhere cannot replace its executable", () => {
+  inRemoteWindow();
+  const manual = { reason: "not_writable", path: "/opt/octoboard/octoboardd", command: MANUAL_COMMAND } as const;
+  const { container } = mountDesktop({ ...FOUND, manual }, {}, { daemonVersion: "3.4.5" });
+  const text = textOf(remoteVersionRow(container));
+  expect(text).toContain("Version 4.0.0 is available. The daemon is running version 3.4.5.");
+  expect(text).toContain("It cannot replace /opt/octoboard/octoboardd");
+  expect(text).not.toContain("open the daemon in a browser");
+  const group = remoteGroup(container)!;
+  expect(accessibleName(group)).toBe("Install command");
+  expect(textOf(group)).toContain(MANUAL_COMMAND);
+  expect(textOf(group)).not.toContain("octoboardd update");
+  expect(group.querySelector("button[aria-label='Copy install command']")).not.toBeNull();
+  expect(releaseNotesLink(container)!.getAttribute("href")).toBe(releaseUrl("4.0.0"));
+});
+
+it.each([
+  ["idle with nothing available", IDLE],
+] as const)("says only the version the daemon runs, with no command, while a daemon elsewhere is %s", (_name, status) => {
+  inRemoteWindow();
+  const { container } = mountDesktop(status as unknown as DaemonUpdateStatus, {}, { daemonVersion: "3.4.5" });
+  expect(textOf(remoteVersionRow(container))).toContain("The daemon is running version 3.4.5.");
+  expect(textOf(remoteVersionRow(container))).not.toContain("is available");
+  expect(remoteGroup(container)).toBeNull();
+  expect(textOf(container)).not.toContain("octoboardd update");
+  expect(releaseNotesLink(container)!.getAttribute("href")).toBe(releaseUrl("3.4.5"));
+});
+
+it("ignores a status held from the daemon before this one greeted, saying only the version the daemon runs", () => {
+  inRemoteWindow();
+  const { container } = mountDesktop(FOUND, {}, { daemonVersion: "3.4.5", stale: true });
+  expect(textOf(remoteVersionRow(container))).toContain("The daemon is running version 3.4.5.");
+  expect(textOf(remoteVersionRow(container))).not.toContain("is available");
+  expect(remoteGroup(container)).toBeNull();
+  expect(releaseNotesLink(container)!.getAttribute("href")).toBe(releaseUrl("3.4.5"));
+});
+
+it("follows the status as it changes in the window of a daemon elsewhere: the way to update appears when a newer version is found and goes when it is installing", () => {
+  inRemoteWindow();
+  const { container, daemon } = mountDesktop(IDLE, {}, { daemonVersion: "3.4.5" });
+  expect(remoteGroup(container)).toBeNull();
+  act(() => daemon.store.setState({ daemonUpdate: FOUND }));
+  expect(remoteGroup(container)).not.toBeNull();
+  act(() => daemon.store.setState({ daemonUpdate: { ...FOUND, phase: "downloading" } }));
+  expect(remoteGroup(container)).toBeNull();
+});
+
+/** The button that brings the daemon to the application's version: its label names that version. */
+const syncButton = (container: HTMLElement) => Array.from(container.querySelectorAll("button")).find((candidate) => /Update to \d/.test(textOf(candidate)));
+const settled = () => act(async () => {});
+
+/** The window of a daemon elsewhere at the daemon's `3.4.5` and the application's `appVersion`, once the application's
+ * version has been asked of the shell. */
+async function mountSync(status: DaemonUpdateStatus | null, appVersion: string, extra: Parameters<typeof mountDesktop>[2] = {}, settings: Partial<State["settings"]> = {}) {
+  inRemoteWindow();
+  const mounted = mountDesktop(status, settings, { daemonVersion: "3.4.5", appVersion, ...extra });
+  await settled();
+  return mounted;
+}
+
+it("says the command is the other way to install while Update to is offered beside it", async () => {
+  const { container } = await mountSync({ ...IDLE, available: { ...AVAILABLE, version: "4.0.0" } }, "4.0.0");
+  expect(syncButton(container)).toBeDefined();
+  expect(textOf(remoteVersionRow(container))).toContain("You can also install it by running the update command on the daemon’s computer.");
+  expect(remoteGroup(container)).not.toBeNull();
+});
+
+it("offers Update to the application's version, named, when the daemon runs an older one and nothing of its update is under way, and asks the daemon to install exactly that version", async () => {
+  const { container, request } = await mountSync(IDLE, "4.0.0");
+  const update = syncButton(container)!;
+  expect(textOf(update)).toBe("Update to 4.0.0");
+  expect(remoteVersionRow(container).contains(update)).toBe(true);
+  expect(request).not.toHaveBeenCalled();
+  await act(async () => void update.click());
+  expect(request).toHaveBeenCalledExactlyOnceWith({ type: "update_daemon", version: "4.0.0" });
+  // The row shows the download at once, before the daemon's own status says so.
+  expect(textOf(remoteVersionRow(container))).toContain("The daemon is downloading version 4.0.0…");
+  expect(progressBar(container)).not.toBeNull();
+});
+
+it.each([
+  ["idle", "idle"],
+  ["checking", "checking"],
+] as const)("offers the update while the daemon's own status is %s", async (_name, phase) => {
+  const { container } = await mountSync({ ...IDLE, phase }, "4.0.0");
+  expect(syncButton(container)).toBeDefined();
+});
+
+it.each([
+  ["the application runs the daemon's version", "3.4.5", {}, "stable"],
+  ["the application is older than the daemon", "3.4.4", {}, "stable"],
+  ["the application is older by its minor number", "3.3.9", {}, "stable"],
+  ["the application is the daemon's version before its release, which a daemon of the beta channel must not go back to", "3.4.5-beta.1", {}, "beta"],
+  ["the application is an older prerelease than the daemon's", "4.0.0-beta.1", { daemonVersion: "4.0.0-beta.2" }, "beta"],
+  ["the daemon does not say it installs the version it is asked for", "4.0.0", { installs_version: false }, "stable"],
+  ["the daemon has installed an update", "4.0.0", { phase: "installed", installed: { version: "3.9.0", holder_floor: null } }, "stable"],
+  ["the application is a prerelease and the daemon follows the stable channel", "4.0.0-beta.1", {}, "stable"],
+] as const)("offers no update where %s", async (_name, appVersion, change, channel) => {
+  const { daemonVersion, ...status } = change as { daemonVersion?: string } & Partial<DaemonUpdateStatus>;
+  const { container } = await mountSync({ ...IDLE, ...status }, appVersion, daemonVersion ? { daemonVersion } : {}, { daemon_update_channel: channel });
+  expect(syncButton(container)).toBeUndefined();
+});
+
+it.each([
+  ["a prerelease and the daemon follows the beta channel", "4.0.0-beta.1", "3.4.5", "beta"],
+  ["a release and the daemon follows the stable channel", "4.0.0", "3.4.5", "stable"],
+  ["a release and the daemon follows the beta channel", "4.0.0", "3.4.5", "beta"],
+  ["the release of the prerelease the daemon runs", "4.0.0", "4.0.0-rc.1", "stable"],
+  ["a later prerelease of the one the daemon runs", "4.0.0-beta.11", "4.0.0-beta.2", "beta"],
+] as const)("offers the update where the application is %s", async (_name, appVersion, daemonVersion, channel) => {
+  const { container } = await mountSync(IDLE, appVersion, { daemonVersion }, { daemon_update_channel: channel });
+  expect(textOf(syncButton(container)!)).toBe(`Update to ${appVersion}`);
+});
+
+it("shows Update to, unavailable and pressing nothing, while the daemon is checking", async () => {
+  const { container, request } = await mountSync({ ...IDLE, phase: "checking" }, "4.0.0");
+  const update = syncButton(container)!;
+  expect(update.getAttribute("aria-disabled")).toBe("true");
+  await act(async () => void update.click());
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("says why Update to is unavailable while the daemon is checking", async () => {
+  const { container } = await mountSync({ ...IDLE, phase: "checking" }, "4.0.0");
+  const update = syncButton(container)!;
+  expect(document.getElementById(update.getAttribute("aria-describedby")!)!.textContent).toBe("Checking for updates…");
+});
+
+it.each([
+  ["the version on offer is the one Update to installs", "4.0.0", "You can also install it by running the update command on the daemon’s computer."],
+  ["another version is on offer", "3.9.0", "To install the new version, run the update command on the daemon’s computer."],
+])("words the command as the other way to install only where %s", async (_name, offered, sentence) => {
+  const { container } = await mountSync({ ...IDLE, available: { ...AVAILABLE, version: offered } }, "4.0.0");
+  expect(textOf(remoteVersionRow(container))).toContain(sentence);
+});
+
+it("shows Update to available while the daemon is idle", async () => {
+  const { container } = await mountSync(IDLE, "4.0.0");
+  expect(syncButton(container)!.hasAttribute("aria-disabled")).toBe(false);
+});
+
+it.each([
+  ["with an update on offer that it cannot install itself", { available: { ...AVAILABLE, version: "3.9.0" }, manual: { reason: "not_writable", path: "/opt/octoboard/octoboardd", command: MANUAL_COMMAND } }],
+  ["with nothing on offer", { manual: { reason: "not_writable", path: "/opt/octoboard/octoboardd", command: MANUAL_COMMAND } }],
+] as const)("offers no Update to where the daemon says an update has to be installed by hand, %s", async (_name, change) => {
+  const { container } = await mountSync({ ...IDLE, ...change }, "4.0.0");
+  expect(syncButton(container)).toBeUndefined();
+});
+
+it("links What is new to the version being downloaded for this window, over the one on offer and the one running", async () => {
+  const { container } = await mountSync({ ...IDLE, available: { ...AVAILABLE, version: "3.9.0" } }, "4.0.0");
+  expect(releaseNotesLink(container)!.getAttribute("href")).toBe(releaseUrl("3.9.0"));
+  await act(async () => void syncButton(container)!.click());
+  expect(textOf(remoteVersionRow(container))).toContain("The daemon is downloading version 4.0.0…");
+  expect(releaseNotesLink(container)!.getAttribute("href")).toBe(releaseUrl("4.0.0"));
+});
+
+it("links What is new to the version installed, over the one on offer and the one running", async () => {
+  const { container } = await mountSync({ ...IDLE, phase: "installed", available: { ...AVAILABLE, version: "5.0.0" }, installed: { version: "4.0.0", holder_floor: null } }, "4.0.0");
+  expect(releaseNotesLink(container)!.getAttribute("href")).toBe(releaseUrl("4.0.0"));
+});
+
+it("links What is new to the version on offer over the one running, and to the one running where nothing is on offer", async () => {
+  const offered = await mountSync({ ...IDLE, available: { ...AVAILABLE, version: "3.9.0" } }, "3.4.5");
+  expect(releaseNotesLink(offered.container)!.getAttribute("href")).toBe(releaseUrl("3.9.0"));
+  const none = await mountSync(IDLE, "3.4.5");
+  expect(releaseNotesLink(none.container)!.getAttribute("href")).toBe(releaseUrl("3.4.5"));
+});
+
+it("hands focus to What is new when the button that held it goes and no action remains", async () => {
+  const { container, daemon } = await mountSync(IDLE, "4.0.0");
+  act(() => syncButton(container)!.focus());
+  expect(document.activeElement).toBe(syncButton(container));
+  // The daemon greets with the application's version, and Update to is gone.
+  act(() => daemon.store.setState({ daemon: { version: "4.0.0", generation: 2 } }));
+  expect(syncButton(container)).toBeUndefined();
+  expect(document.activeElement).toBe(releaseNotesLink(container));
+});
+
+it("leaves focus alone when the button goes while it is elsewhere", async () => {
+  const { container, daemon } = await mountSync(IDLE, "4.0.0");
+  const outside = document.body.appendChild(document.createElement("button"));
+  onTestFinished(() => outside.remove());
+  act(() => outside.focus());
+  act(() => daemon.store.setState({ daemon: { version: "4.0.0", generation: 2 } }));
+  expect(syncButton(container)).toBeUndefined();
+  expect(document.activeElement).toBe(outside);
+});
+
+it("leaves the update out while the daemon's status is one held from the daemon before this one greeted", async () => {
+  const { container } = await mountSync(IDLE, "4.0.0", { stale: true });
+  expect(syncButton(container)).toBeUndefined();
+});
+
+it("leaves the update out in the application's local window, whatever the versions", async () => {
+  const { container } = mountDesktop(IDLE, {}, { daemonVersion: "3.4.5", appVersion: "4.0.0" });
+  await settled();
+  expect(syncButton(container)).toBeUndefined();
+});
+
+it("takes the update back out once the daemon greets with the application's version", async () => {
+  const { container, daemon } = await mountSync(IDLE, "4.0.0");
+  expect(syncButton(container)).toBeDefined();
+  act(() => daemon.store.setState({ daemon: { version: "4.0.0", generation: 2 } }));
+  expect(syncButton(container)).toBeUndefined();
+  expect(textOf(remoteVersionRow(container))).toContain("The daemon is running version 4.0.0.");
+});
+
+it("raises the failure to install, and leaves the update to be pressed again, when the daemon refuses the version", async () => {
+  onTestFinished(() => acknowledgeAllAlerts());
+  const { container, request } = await mountSync(IDLE, "4.0.0");
+  request.mockRejectedValueOnce(new CodedError("not newer", "daemon_update_not_newer", {}));
+  await act(async () => void syncButton(container)!.click());
+  expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual(["Could not install the update"]);
+  expect(syncButton(container)).toBeDefined();
+  await act(async () => void syncButton(container)!.click());
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it("shows the daemon's download in the row of a window of a daemon elsewhere: its own sentence, a progress bar named by it, no update to press for a download another client started, and no restart", async () => {
+  const { container, daemon } = await mountSync({ ...IDLE, phase: "downloading", available: AVAILABLE, progress: { downloaded: 25, total: 100 } }, "4.0.0");
+  const row = remoteVersionRow(container);
+  expect(textOf(row)).toContain("The daemon is downloading an update…");
+  expect(textOf(row)).not.toContain("is running version");
+  const bar = progressBar(container)!;
+  expect(accessibleName(bar)).toBe("The daemon is downloading an update…");
+  expect(bar.getAttribute("aria-valuenow")).toBe("25");
+  expect(bar.getAttribute("aria-valuetext")).toBe("25%");
+  expect(syncButton(container)).toBeUndefined();
+  expect(button(container, "Restart now")).toBeUndefined();
+  expect(remoteGroup(container)).toBeNull();
+  // Without a size the bar is indeterminate.
+  act(() => daemon.store.setState({ daemonUpdate: { ...IDLE, phase: "downloading", available: AVAILABLE, progress: { downloaded: 25, total: null } } }));
+  expect(progressBar(container)!.hasAttribute("aria-valuenow")).toBe(false);
+  // And gone once the download is.
+  act(() => daemon.store.setState({ daemonUpdate: IDLE }));
+  expect(progressBar(container)).toBeNull();
+  expect(textOf(row)).toContain("The daemon is running version 3.4.5.");
+});
+
+it("follows what the daemon does after the update was pressed: the download, then the installed version with Restart now", async () => {
+  const { container, daemon } = await mountSync(IDLE, "4.0.0");
+  await act(async () => void syncButton(container)!.click());
+  act(() => daemon.store.setState({ daemonUpdate: { ...IDLE, phase: "downloading", progress: { downloaded: 1, total: 4 } } }));
+  expect(progressBar(container)!.getAttribute("aria-valuenow")).toBe("25");
+  expect(syncButton(container)!.getAttribute("aria-busy")).toBe("true");
+  act(() => daemon.store.setState({ daemonUpdate: { ...IDLE, phase: "installed", installed: { version: "4.0.0", holder_floor: null } } }));
+  expect(progressBar(container)).toBeNull();
+  expect(textOf(remoteVersionRow(container))).toContain("Version 4.0.0 is installed on the daemon. It takes effect after the daemon restarts.");
+  expect(button(container, "Restart now")).toBeDefined();
+  expect(syncButton(container)).toBeUndefined();
+});
+
+it("says the installed version on the daemon, links to its notes and offers Restart now, which asks the window's exit flow with the update's floor and version and sends nothing itself", async () => {
+  const onRestart = vi.fn(async () => {});
+  const { container, request } = await mountSync({ ...IDLE, phase: "installed", installed: { version: "4.0.0", holder_floor: "3.0.0" } }, "4.0.0", { onRestart });
+  expect(textOf(remoteVersionRow(container))).toContain("Version 4.0.0 is installed on the daemon. It takes effect after the daemon restarts.");
+  expect(releaseNotesLink(container)!.getAttribute("href")).toBe(releaseUrl("4.0.0"));
+  const restart = button(container, "Restart now")!;
+  expect(restart.hasAttribute("aria-disabled")).toBe(false);
+  await act(async () => void restart.click());
+  expect(onRestart).toHaveBeenCalledExactlyOnceWith("3.0.0", "4.0.0");
+  expect(request.mock.calls.some(([body]) => body.type === "restart_daemon")).toBe(false);
+});
+
+it("says an update is installed on the daemon when the version installed is not known", async () => {
+  const { container } = await mountSync({ ...IDLE, phase: "installed", installed: null }, "4.0.0");
+  expect(textOf(remoteVersionRow(container))).toContain("An update is installed on the daemon. It takes effect after the daemon restarts.");
+  expect(button(container, "Restart now")).toBeDefined();
+});
+
+it("leaves Restart now unavailable, with the reason, while an agent's update runs on the daemon, and a press asks nothing of the exit flow", async () => {
+  const onRestart = vi.fn(async () => {});
+  const { container, daemon } = await mountSync({ ...IDLE, phase: "installed", installed: { version: "4.0.0", holder_floor: null } }, "4.0.0", { onRestart, agentCliStatuses: UPDATING_AGENT });
+  expect(textOf(remoteVersionRow(container))).toContain("Version 4.0.0 is installed. Restart when the agent update finishes.");
+  const restart = rowRestart(container);
+  expect(restart.getAttribute("aria-disabled")).toBe("true");
+  expect(document.getElementById(restart.getAttribute("aria-describedby")!)!.textContent).toBe("An agent is being updated. Restart when the update finishes.");
+  await act(async () => void restart.click());
+  expect(onRestart).not.toHaveBeenCalled();
+  // Available again once that update has ended.
+  act(() => daemon.store.setState({ agentCliStatuses: agentCliStatusesOf([agentCliStatusOf("claude")]) }));
+  expect(rowRestart(container).hasAttribute("aria-disabled")).toBe(false);
+  expect(textOf(remoteVersionRow(container))).toContain("It takes effect after the daemon restarts.");
 });
 
 it("shows the daemon's own values in the window of a daemon elsewhere", () => {
@@ -324,7 +664,7 @@ it("shows an update channel this build does not know as an empty choice, and rep
 
 it("offers no download, restart or manual command for a status of a phase this build does not know", () => {
   const { container } = mount({ ...IDLE, phase: "from_a_newer_daemon", available: AVAILABLE, installed: { version: "99.0.0", holder_floor: null }, manual: { reason: "not_writable", path: "/x", command: MANUAL_COMMAND } });
-  for (const name of ["Download and install", "Restart now", "Copy install command"]) expect(button(container, name)).toBeUndefined();
+  for (const name of ["Update", "Restart now", "Copy install command"]) expect(button(container, name)).toBeUndefined();
   expect(button(container, "Check for updates")).toBeDefined();
 });
 

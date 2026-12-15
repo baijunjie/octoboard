@@ -358,7 +358,7 @@ it("keeps each agent's CLI status from the snapshot and the agent_cli_status_upd
 it("keeps the daemon's own update from the snapshot and from daemon_update_status_updated, null where the daemon has none", () => {
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   expect(daemon.store.getState().daemonUpdate).toBeNull();
-  const idle = { phase: "idle" as const, available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null };
+  const idle = { phase: "idle" as const, available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, installs_version: true };
   const snapshotOf = (daemon_update: object | null) => ({
     type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
     agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], daemon_update, home_dir: null, host: { os: "linux", path_style: "unix", file_links: false, trash: "none", settings: "none", keep_awake: false }, keep_awake_held: false, shell_terminals: [],

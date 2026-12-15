@@ -1922,6 +1922,12 @@ export type DaemonUpdateStatus = {
    * replaced none. Held until the daemon stops, so a window that opens later is told too.
    */
   updated_from: string | null,
+  /**
+   * Always true: this daemon installs the exact `version` an `update_daemon` names. A daemon
+   * that lacks it ignores that field and installs the newest release, so a client offers a
+   * targeted install only where this is present and true.
+   */
+  installs_version: boolean,
 };
 
 /**
@@ -7171,7 +7177,8 @@ export type Request = {
   "type": "check_daemon_update"
 }
   | {
-  "type": "update_daemon"
+  "type": "update_daemon",
+  version?: string,
 }
   | {
   "type": "restart_daemon"
@@ -8615,7 +8622,8 @@ export type RequestBody = {
   "type": "check_daemon_update"
 }
 | {
-  "type": "update_daemon"
+  "type": "update_daemon",
+  version?: string,
 }
 | {
   "type": "restart_daemon"

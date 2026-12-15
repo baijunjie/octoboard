@@ -7,27 +7,23 @@ import { InlineReference } from "../i18n/InlineReference";
 import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
 import { StatusMark } from "../components/status/StatusMark";
 import { ExternalLink } from "../components/text/ExternalLink";
-import { OptionSelect } from "../components/form/OptionSelect";
 import { isolate } from "../i18n/isolate";
 import { formatRelativeTime, isJustNow } from "../format/relativeTime";
 import { useNow } from "../format/useNow";
 import { Message, useCurrentLanguage, useT } from "../i18n/react";
-import type { UpdateChannel } from "../platform";
 import type { HostFacts } from "../platform/host";
-import type { Received } from "../protocol";
 import { releaseUrl } from "../components/text/releaseUrl";
 import { useHost } from "../platform/react";
-import { isUpdateChannel } from "../updates/updateChannel";
-import { downloadFraction } from "../updates/downloadFraction";
 import { installedMessageKey } from "../updates/installedMessageKey";
 import { reloadPage } from "../platform/reloadPage";
 import { restartBlockedReason } from "../updates/restartBlockedReason";
 import type { UpdateState } from "../updates/updateStore";
-import { useRemoteUpdatePreferences, useUpdates, useUpdateStore } from "../updates/UpdatesProvider";
-import { useDaemonStore } from "../store";
-import { useSettingsWrite } from "./useSettingsWrite";
-import { SettingRow, SwitchSettingRow } from "./SettingRow";
-import { Button, ProgressBar, ProgressBarTrack } from "../primitives";
+import { useRemoteDaemonUpdatesSection, useUpdates, useUpdateStore } from "../updates/UpdatesProvider";
+import { UpdateDownloadProgress } from "../updates/UpdateDownloadProgress";
+import { RemoteDaemonUpdatesSetting } from "./RemoteDaemonUpdatesSetting";
+import { UpdatePreferenceRows } from "./UpdatePreferenceRows";
+import { SettingRow } from "./SettingRow";
+import { Button } from "../primitives";
 
 /** The sentence under the row's name: what the application's update is up to, in the order of what the user most needs
  * to know — a restart waiting (or held back by an agent's update, `UpdateState.restartBlocked`), a download under way, a
@@ -68,7 +64,7 @@ function checkFailed(state: UpdateState): boolean {
   return state.phase === "idle" && !state.update && state.lastCheck?.outcome === "failed";
 }
 
-/** What the Updates section holds: the running version with Check for updates and, when offered, Download and install.
+/** What the Updates section holds: the running version with Check for updates and, when offered, Update.
  * An installed update offers Restart now, unavailable while an agent's update would block the restart. What is new
  * links to the release notes for the version in the row's status, and the other rows carry the automatic-check and
  * channel preferences. Under the Version row's sentence there is always a second line, which holds when the last
@@ -81,70 +77,18 @@ function checkFailed(state: UpdateState): boolean {
  *
  * The sentence is spoken from here, since the update notice's own announcer sits under the Settings modal and is not
  * heard. Once the update's phase has changed while Settings is open, or the restart of an installed update has been
- * held back by an agent's update or let go, whoever caused it (a press of Check for updates or Download and install
+ * held back by an agent's update or let go, whoever caused it (a press of Check for updates or Update
  * here, a check that was already running at open ending, a download started from the notice finishing, an automatic
  * check, an agent's update starting or ending), every change of the sentence is spoken; what was there when Settings
  * opened is not. The sentence of a check under way is left unspoken, as the button's pending state says it.
  *
- * In the window of a daemon elsewhere, which shows nothing of updates (`UpdatesProvider` gives it no store), the
- * section holds that daemon's two settings of its updates alone (`RemoteUpdatePreferences`). */
+ * In the window of a daemon elsewhere, which updates nothing of its own (`UpdatesProvider` gives it no store of the
+ * application's), the section holds the version that daemon runs, with what brings it to the application's version,
+ * and its two settings of its updates (`RemoteDaemonUpdatesSetting`). */
 export function UpdatesSetting(): React.ReactElement {
   const store = useUpdateStore();
-  const remotePreferences = useRemoteUpdatePreferences();
-  return store ? <OwnUpdatesSetting /> : remotePreferences ? <RemoteUpdatePreferences /> : <></>;
-}
-
-/** The switch for the automatic checks and the channel followed, the two rows every form of the section has. In the
- * window of a daemon elsewhere (`remote`) the checks are the daemon's own, so the switch's description names the daemon
- * instead of the app. A channel this build does not know is shown as an empty choice, and choosing one of the two
- * replaces it. */
-function UpdatePreferenceRows({ autoCheck, channel, remote, onAutoCheck, onChannel }: { autoCheck: boolean; channel: Received<UpdateChannel>; remote?: boolean; onAutoCheck: (value: boolean) => void; onChannel: (channel: UpdateChannel) => void }): React.ReactElement {
-  const t = useT();
-  const channels: { value: Received<UpdateChannel>; label: string }[] = [
-    { value: "stable", label: t("settings.updates.channel.stable") },
-    { value: "beta", label: t("settings.updates.channel.beta") },
-  ];
-  return (
-    <>
-      <SwitchSettingRow
-        searchId="updates.autoCheck"
-        label={t("settings.updates.autoCheck.label")}
-        description={
-          remote
-            ? autoCheck ? <Message id="settings.updates.autoCheck.description.remote.on" /> : <Message id="settings.updates.autoCheck.description.remote.off" />
-            : autoCheck ? <Message id="settings.updates.autoCheck.description.on" /> : <Message id="settings.updates.autoCheck.description.off" />
-        }
-        isSelected={autoCheck}
-        onChange={onAutoCheck}
-      />
-      <SettingRow fill searchId="updates.channel" label={t("settings.updates.channel.label")} description={t("settings.updates.channel.description")}>
-        <OptionSelect<Received<UpdateChannel>>
-          inline
-          label={t("settings.updates.channel.label")}
-          options={channels}
-          value={channel}
-          onChange={(value) => { if (isUpdateChannel(value)) onChannel(value); }}
-        />
-      </SettingRow>
-    </>
-  );
-}
-
-/** The daemon's own settings of its updates, written as any of its settings is: no version, no check, no download and
- * no restart, which are done on the machine the daemon runs on. Listed only where `useRemoteUpdatePreferences` says. */
-function RemoteUpdatePreferences(): React.ReactElement {
-  const autoCheck = useDaemonStore((state) => state.settings.daemon_update_check);
-  const channel = useDaemonStore((state) => state.settings.daemon_update_channel);
-  const write = useSettingsWrite();
-  return (
-    <UpdatePreferenceRows
-      autoCheck={autoCheck}
-      channel={channel}
-      remote
-      onAutoCheck={(value) => write({ daemon_update_check: value }, ["daemon_update_check"])}
-      onChannel={(value) => write({ daemon_update_channel: value }, ["daemon_update_channel"])}
-    />
-  );
+  const remoteSection = useRemoteDaemonUpdatesSection();
+  return store ? <OwnUpdatesSetting /> : remoteSection ? <RemoteDaemonUpdatesSetting /> : <></>;
 }
 
 /** The section where this window updates something: the desktop application, or the daemon it shows (see
@@ -240,8 +184,6 @@ function OwnUpdatesSetting(): React.ReactElement {
       </Button>
     ) : null;
   const manual = state.manual && state.update && !state.reloadNeeded;
-  const fraction = downloadFraction(state.progress);
-  const percentText = fraction === undefined ? undefined : new Intl.NumberFormat(language, { style: "percent" }).format(fraction);
   // A check the daemon let pass (it looks again at most every 30 seconds) changes nothing on the row, so the press is
   // answered by saying that the last check stands.
   const lastCheckSentence = state.lastCheck && (isJustNow(state.lastCheck.at, now) ? t("settings.updates.lastCheckNow") : t("settings.updates.lastCheck", { age: formatRelativeTime(language, state.lastCheck.at, now) }));
@@ -253,19 +195,16 @@ function OwnUpdatesSetting(): React.ReactElement {
         wrapControls
         label={t("settings.updates.status.label")}
         description={
-          <>
-            <span id={sentenceId} className="block">{shownStatus}</span>
-            {downloading ? (
-              // The bar is named by the row's sentence, and takes the line the last check's time otherwise has.
-              <ProgressBar className="flex h-[1lh] w-64 max-w-full items-center gap-2" labelledBy={sentenceId} value={fraction === undefined ? undefined : fraction * 100} indeterminate={fraction === undefined} valueLabel={percentText}>
-                <ProgressBarTrack className="min-w-8 flex-1" />
-                {percentText && <span className="shrink-0 tabular-nums">{percentText}</span>}
-              </ProgressBar>
-            ) : (
-              // Reserve this line even before the first check ends.
+          downloading ? (
+            // The bar is named by the row's sentence, and takes the line the last check's time otherwise has.
+            <UpdateDownloadProgress sentenceId={sentenceId} sentence={shownStatus} progress={state.progress} />
+          ) : (
+            <>
+              <span id={sentenceId} className="block">{shownStatus}</span>
+              {/* Reserve this line even before the first check ends. */}
               <span className="block min-h-[1lh]">{state.lastCheck && <UpdatedAge at={state.lastCheck.at} copy={{ now: "settings.updates.lastCheckNow", age: "settings.updates.lastCheck" }} />}</span>
-            )}
-          </>
+            </>
+          )
         }
         below={
           <>

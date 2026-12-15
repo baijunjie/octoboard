@@ -41,7 +41,7 @@ afterEach(() => {
 
 /** The command the daemon hands over for an upgrade by hand: its own, not one the application makes up. */
 const MANUAL_COMMAND = "curl -fsSL https://example.test/install.sh | sh -s -- --bin-dir /opt/octoboard --beta";
-const IDLE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null };
+const IDLE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, installs_version: true };
 const AVAILABLE = { version: "99.0.0", holder_floor: null, channel: "stable" } as const;
 
 function mount(status: DaemonUpdateStatus, clipboard?: PlatformAdapter["clipboard"], agentCliStatuses?: State["agentCliStatuses"]) {
@@ -76,7 +76,7 @@ it("offers an update the daemon found, and asks the daemon to install it on the 
   const { container, request } = mount({ ...IDLE, available: AVAILABLE });
   expect(textOf(container)).toContain("Version 99.0.0 is available.");
   expect(request).not.toHaveBeenCalled();
-  await act(async () => void button(container, "Download and install")!.click());
+  await act(async () => void button(container, "Update")!.click());
   expect(request).toHaveBeenCalledExactlyOnceWith({ type: "update_daemon" });
 });
 
@@ -86,7 +86,7 @@ it("says which file the daemon cannot replace, offers the install command to cop
   expect(textOf(container)).toContain("Version 99.0.0 is available.");
   expect(textOf(container)).toContain("cannot replace its own file");
   expect(textOf(container)).not.toContain("/opt/octoboard/octoboardd");
-  expect(button(container, "Download and install")).toBeUndefined();
+  expect(button(container, "Update")).toBeUndefined();
   expect(container.textContent).toContain("What is new");
   await act(async () => void button(container, "Copy install command")!.click());
   expect(writeText).toHaveBeenCalledExactlyOnceWith(MANUAL_COMMAND);
@@ -99,7 +99,7 @@ it("asks for a reload once the daemon runs another version than the page was loa
   act(() => daemon.store.setState({ daemon: { version: "99.0.0", generation: 1 } }));
   expect(textOf(container)).toContain("now runs version 99.0.0. Reload this page to use it.");
   expect(container.querySelector("button[aria-label=Later]")).toBeNull();
-  expect(button(container, "Download and install")).toBeUndefined();
+  expect(button(container, "Update")).toBeUndefined();
   expect(reloadPage).not.toHaveBeenCalled();
   await act(async () => void button(container, "Reload")!.click());
   expect(reloadPage).toHaveBeenCalledOnce();
@@ -188,4 +188,39 @@ it("drops the hover and press fills of Restart now while it is unavailable, and 
   expect(later().className).toContain("var(--accent-hover)");
   act(() => daemon.store.setState({ agentCliStatuses: agentCliStatusesOf([agentCliStatusOf("codex")]) }));
   expect(restartNow(container).className).toContain("var(--accent-hover)");
+});
+
+it.each([
+  ["an update the daemon found", { ...IDLE, available: AVAILABLE }, __OCTOBOARD_VERSION__],
+  ["an update the daemon found that it cannot install by itself", { ...IDLE, available: AVAILABLE, manual: { reason: "not_writable", path: "/opt/octoboard/octoboardd", command: MANUAL_COMMAND } }, __OCTOBOARD_VERSION__],
+  ["an update the daemon installed", { ...IDLE, phase: "installed", installed: { version: "99.0.0", holder_floor: null } }, __OCTOBOARD_VERSION__],
+  ["a download under way", { ...IDLE, phase: "downloading", available: AVAILABLE, progress: { downloaded: 1, total: 2 } }, __OCTOBOARD_VERSION__],
+  ["a daemon that runs another version than the page's build", IDLE, "99.0.0"],
+] as const)("shows no notice, and asks for no reload, in the window of a daemon elsewhere over %s", (_name, status, daemonVersion) => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  window.history.replaceState({}, "", "/?remote=server&daemon=me%40server");
+  onTestFinished(() => window.history.replaceState({}, "", "/"));
+  const daemon = testDaemon({ state: { daemon: { version: daemonVersion, generation: 1 }, daemonUpdate: status as DaemonUpdateStatus }, request: vi.fn(answerDaemonUpdateRequest) });
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  onTestFinished(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+  act(() =>
+    root.render(
+      <PlatformProvider value={{ kind: "tauri", host: BROWSER_HOST }}>
+        <LanguageProvider>
+          <DaemonProvider value={daemon}>
+            <UpdatesProvider firstCheckDelayMs={null}>
+              <UpdateNotice focusTerminal={() => {}} />
+            </UpdatesProvider>
+          </DaemonProvider>
+        </LanguageProvider>
+      </PlatformProvider>,
+    ),
+  );
+  expect(container.textContent).toBe("");
+  expect(container.querySelector("button")).toBeNull();
+  expect(reloadPage).not.toHaveBeenCalled();
 });

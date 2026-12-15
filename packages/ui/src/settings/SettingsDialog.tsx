@@ -46,7 +46,7 @@ import { useSettingsQuery } from "./useSettingsQuery";
 import { TrustedFoldersSection } from "./TrustedFoldersSection";
 import { UpdatesSetting } from "./UpdatesSetting";
 import { useDaemonStoreOrEmpty } from "../store";
-import { useRemoteUpdatePreferences, useUpdateStore } from "../updates/UpdatesProvider";
+import { useRemoteDaemonUpdatesSection, useUpdateStore } from "../updates/UpdatesProvider";
 
 interface Section {
   label: PlainMessageKey;
@@ -188,9 +188,10 @@ function SettingsDialogContent({ initialSection = SETTINGS_SECTION_IDS[0], navig
   // browser on a Mac the section says they are managed in the app. Not in the window of a daemon elsewhere: the grants
   // are this machine's.
   // The Updates section is there where something updates: the desktop application, or a daemon that updates itself; in
-  // the window of a daemon elsewhere that updates itself, with that daemon's two settings of its updates alone.
-  const remoteUpdatePreferences = useRemoteUpdatePreferences();
-  const updates = useUpdateStore() !== undefined || remoteUpdatePreferences;
+  // the window of a daemon elsewhere that updates itself, the daemon's version, what brings it to this app's, and its two
+  // settings of its updates.
+  const remoteUpdatesSection = useRemoteDaemonUpdatesSection();
+  const updates = useUpdateStore() !== undefined || remoteUpdatesSection;
   const permissions = (host.permissionsPane || host.os === "macos") && windowKind() !== "remote";
   // Access is the application's own: in the local daemon's window, for a daemon that offers it.
   const remoteAccess = remoteAccessOffered(platform, useDaemonStoreOrEmpty((s) => s.remoteAccess));

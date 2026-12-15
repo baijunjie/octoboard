@@ -16,12 +16,22 @@ const CHECK_UNCHANGED_HOLD_MS = 1200;
 const isPhase = knownValues<DaemonUpdatePhase>({ idle: true, checking: true, downloading: true, installed: true });
 const isOutcome = knownValues<DaemonUpdateCheckOutcome>({ up_to_date: true, available: true, failed: true });
 
+/** The store of a daemon's update, which can also install a version that it names (`sync`), as the window of a daemon
+ * elsewhere does to bring it to the application's own. */
+export type DaemonUpdateStore = UpdateStore & {
+  /** Has the daemon install exactly `version`, with what `install` does besides: nothing where something else is under
+   * way or an update is installed, and its end reported. The daemon must send `installs_version`, or it would install
+   * the newest release instead. */
+  sync(version: string): Promise<void>;
+};
+
 /**
  * The update store of a daemon that updates itself (`snapshot.daemon_update` is not null), kept in step with the daemon's
  * status as the store of the connection holds it. It is the same interface as the desktop application's (`createUpdateStore`),
  * so the notice and the Settings section serve both: a check and a download are requests, whose end arrives as the
  * status; a restart goes through the window's exit flow, which asks about the sessions it would interrupt and sends
- * `restart_daemon`. A successful install this page requested also asks for that restart.
+ * `restart_daemon`. A successful install this page requested also asks for that restart, in the window of a daemon elsewhere
+ * (`remote`) as in any other: the page is the application's own, so no reload follows it, and the window reconnects by itself.
  *
  * What only this window knows stays here: whether its notice was dismissed or its restart notice hidden (for the
  * version installed), whether its restart is pending (until the daemon that follows greets, `restartAwaited`), and the
@@ -41,6 +51,7 @@ export function createDaemonUpdateStore({
   reportRequestFailure,
   reportSaveFailure,
   uiVersion = __OCTOBOARD_VERSION__,
+  remote = false,
 }: {
   daemon: { store: StoreApi<State>; request: RequestSender };
   /** An end of a check or an install this window asked for that went wrong. */
@@ -51,7 +62,10 @@ export function createDaemonUpdateStore({
   reportSaveFailure: (error: unknown) => void;
   /** The release version of the page's own build. */
   uiVersion?: string;
-}): UpdateStore {
+  /** The window is the desktop application's on a daemon elsewhere: its page is not served by that daemon, so a daemon of
+   * another version asks for no reload. */
+  remote?: boolean;
+}): DaemonUpdateStore {
   const { store, request } = daemon;
 
   // Client state: what this window has done about the daemon's update.
@@ -64,7 +78,10 @@ export function createDaemonUpdateStore({
    * does (a check the daemon gave up on records nothing). */
   let askedCheck: { after: number | null; seenChecking: boolean } | undefined;
   /** An install this window asked for: `startedAt` once the daemon's reply has named it. */
-  let askedInstall: { startedAt?: number } | undefined;
+  let askedInstall: { startedAt?: number; target?: string } | undefined;
+  /** The `state.daemon` held when a targeted install was refused for want of a writable executable; no other daemon is the
+   * one that refused. */
+  let syncRefusedFor: State["daemon"] | undefined;
   /** Only a successful install this page started asks for a restart; an installed status alone is not consent. */
   let restartAfterInstall = false;
   let checkAsked: UpdateState["checkAsked"];
@@ -90,6 +107,8 @@ export function createDaemonUpdateStore({
       phase: installing ? "downloading" : knownPhase ?? "idle",
       update: available && { version: available.version, holderFloor: available.holder_floor },
       updateChannel: isUpdateChannel(available?.channel) ? available.channel : undefined,
+      installTarget: askedInstall?.target,
+      syncRefused: syncRefusedFor !== undefined && syncRefusedFor === held.daemon,
       progress: progress ? { downloaded: progress.downloaded, total: progress.total ?? undefined } : installing ? { downloaded: 0 } : undefined,
       installedVersion: installed?.version ?? undefined,
       installedHolderFloor: installed ? installed.holder_floor : undefined,
@@ -104,7 +123,7 @@ export function createDaemonUpdateStore({
       autoCheck: held.settings.daemon_update_check,
       manual: offered?.manual ? { path: offered.manual.path, command: offered.manual.command } : undefined,
       checkAsked,
-      reloadNeeded: version !== undefined && version !== uiVersion,
+      reloadNeeded: !remote && version !== undefined && version !== uiVersion,
       noticeDismissed: available !== undefined && dismissedVersion === available.version,
       restartNoticeHidden: status?.phase === "installed" && restartNoticeHiddenFor === installedVersion,
       restarting: restarting || held.restartAwaited,
@@ -161,6 +180,31 @@ export function createDaemonUpdateStore({
     }
   };
 
+  /** `target` is the version to install, or none for the release the last check found. */
+  async function install(target: string | undefined) {
+    if (state.phase !== "idle" || askedInstall) return;
+    if (target === undefined && (!state.update || state.manual)) return;
+    const asked: { startedAt?: number; target?: string } = { target };
+    askedInstall = asked;
+    refresh();
+    try {
+      asked.startedAt = (await request({ type: "update_daemon", version: target })).started_at;
+    } catch (error) {
+      const syncNotWritable = target !== undefined && error instanceof CodedError && error.code === "daemon_update_not_writable";
+      if (syncNotWritable) syncRefusedFor = store.getState().daemon ?? undefined;
+      if (askedInstall === asked) askedInstall = undefined;
+      refresh();
+      // An update the daemon holds none of any more is withdrawn at its next status; the others are said as they are.
+      if (syncNotWritable) reportFailure({ action: "install", reason: "notWritable", detail: "", path: error instanceof CodedError ? error.params.path : undefined });
+      else if (error instanceof CodedError && error.code === "daemon_update_nothing_to_install") reportFailure({ action: "install", reason: "gone", detail: "" });
+      else reportRequestFailure(error, "install");
+      return;
+    }
+    // Its end may have arrived ahead of the reply.
+    settle(store.getState(), false);
+    refresh();
+  }
+
   return {
     getState: () => state,
     subscribe: base.subscribe,
@@ -195,25 +239,8 @@ export function createDaemonUpdateStore({
       if (checkAsked === "unchanged") checkAsked = undefined;
       refresh();
     },
-    async install() {
-      if (state.phase !== "idle" || !state.update || state.manual || askedInstall) return;
-      const asked: { startedAt?: number } = {};
-      askedInstall = asked;
-      refresh();
-      try {
-        asked.startedAt = (await request({ type: "update_daemon" })).started_at;
-      } catch (error) {
-        if (askedInstall === asked) askedInstall = undefined;
-        refresh();
-        // An update the daemon holds none of any more is withdrawn at its next status; the others are said as they are.
-        if (error instanceof CodedError && error.code === "daemon_update_nothing_to_install") reportFailure({ action: "install", reason: "gone", detail: "" });
-        else reportRequestFailure(error, "install");
-        return;
-      }
-      // Its end may have arrived ahead of the reply.
-      settle(store.getState(), false);
-      refresh();
-    },
+    install: () => install(undefined),
+    sync: (version) => install(version),
     setChannel: (channel: UpdateChannel) => save({ daemon_update_channel: channel }, ["daemon_update_channel"]),
     setAutoCheck: (value) => save({ daemon_update_check: value }, ["daemon_update_check"]),
     dismissNotice() {

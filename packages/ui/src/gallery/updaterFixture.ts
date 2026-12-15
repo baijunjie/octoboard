@@ -6,9 +6,12 @@ import type { UpdaterFixture } from "./scenario";
 
 const NEVER = new Promise<never>(() => {});
 
+/** The version of the application a scenario that gives none runs. */
+export const FIXTURE_APP_VERSION = "0.1.0";
+
 /** The shell's updater as a scenario describes it (`UpdaterFixture`), which the real `UpdatesProvider` then
  * drives exactly as it drives the desktop app's. */
-export function fixtureUpdater({ currentVersion = "0.1.0", check = "upToDate", install = {} }: UpdaterFixture): UpdaterCapability {
+export function fixtureUpdater({ currentVersion = FIXTURE_APP_VERSION, check = "upToDate", install = {} }: UpdaterFixture): UpdaterCapability {
   return {
     currentVersion: async () => currentVersion,
     check: async () => {

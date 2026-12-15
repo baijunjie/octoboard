@@ -232,10 +232,11 @@ without the command, exits with status 2. The daemon's own options (`--port` and
 A newer version is installed in any of three ways, each followed by a restart, which each makes by itself where it
 interrupts no session:
 
-- **From the browser**: **Download and install** in the update notice or in Settings' Updates section, which restarts
+- **From the browser**: **Update** in the update notice or in Settings' Updates section, which restarts
   into the update once installed, asking first where that would interrupt work (see
   `docs/product/server-form-updates.md`). This needs the official release build, which the install script installs,
-  and an install directory the daemon's user may write to.
+  and an install directory the daemon's user may write to. The desktop application on another device installs its
+  own version the same way, from the daemon's remote window (see `docs/product/updating-a-remote-daemon.md`).
 - **With `octoboardd update`** on the server, which restarts the same way, asking in a terminal and otherwise leaving
   the restart to `octoboardd restart` where it would interrupt work (see "The `octoboardd update` command" in
   `docs/product/server-form-updates.md`). Both of these first run the new build with `--version`, and replace nothing

@@ -690,6 +690,66 @@ describe("restarting the daemon a browser tab is served by", () => {
     expect(restartDaemon).not.toHaveBeenCalled();
   });
 
+  describe("asked as the daemon's alone, under a shell", () => {
+    function mountUnderShell(restartDaemon: (target: string | null) => Promise<unknown>, handover: HandoverCheck) {
+      const exit: ExitCapability = { register: () => () => {}, heartbeat: async () => {}, beginQuit: vi.fn(async () => {}), confirmQuit: vi.fn(async () => {}) };
+      const requestPlannedStop = vi.fn(async () => {});
+      const checkHandover = vi.fn(async () => handover);
+      let current!: ReturnType<typeof useAppExit>;
+      const Host = () => {
+        current = useAppExit({ getSessions: () => [sessionOf("s", "c", "p", "S", "working")], requestShutdown: async () => {}, requestPlannedStop, restartDaemon, checkHandover });
+        return null;
+      };
+      const container = document.body.appendChild(document.createElement("div"));
+      const root = createRoot(container);
+      onTestFinished(() => {
+        act(() => root.unmount());
+        container.remove();
+      });
+      act(() => root.render(createElement(PlatformProvider, { value: { kind: "tauri", host: BROWSER_HOST, exit } }, createElement(Host))));
+      return { exit, requestPlannedStop, checkHandover, hook: () => current };
+    }
+    const clear: HandoverCheck = { known: true, sessions: [], shellTerminals: [], unreachedShellTerminals: [] };
+
+    it("sends the daemon's restart, with the version it goes to, and neither relaunches the application nor stops the daemon", async () => {
+      const restartDaemon = vi.fn(async () => {});
+      const { exit, requestPlannedStop, checkHandover, hook } = mountUnderShell(restartDaemon, clear);
+      await act(async () => hook().requestRestart("0.2.0", "0.3.0", { daemonOnly: true }));
+      expect(checkHandover).toHaveBeenCalledExactlyOnceWith("0.2.0", "0.3.0");
+      expect(restartDaemon).toHaveBeenCalledExactlyOnceWith("0.3.0");
+      expect(exit.confirmQuit).not.toHaveBeenCalled();
+      expect(requestPlannedStop).not.toHaveBeenCalled();
+    });
+
+    it("asks first when sessions would be interrupted, and sends the daemon's restart only once confirmed", async () => {
+      const restartDaemon = vi.fn(async () => {});
+      const { exit, hook } = mountUnderShell(restartDaemon, { ...clear, sessions: ["s"] });
+      await act(async () => hook().requestRestart("0.2.0", "0.3.0", { daemonOnly: true }));
+      expect(hook().exitConfirmOpen).toBe(true);
+      expect(restartDaemon).not.toHaveBeenCalled();
+      await act(async () => hook().confirmExit());
+      expect(restartDaemon).toHaveBeenCalledExactlyOnceWith("0.3.0");
+      expect(exit.confirmQuit).not.toHaveBeenCalled();
+    });
+
+    it("reports a refusal of the daemon's restart in the restart's words", async () => {
+      const { hook, exit } = mountUnderShell(async () => { throw new CodedError("Shutting down.", "daemon_shutting_down", {}); }, clear);
+      await act(async () => hook().requestRestart(null, "0.3.0", { daemonOnly: true }));
+      onTestFinished(() => act(() => errorAlerts.acknowledge()));
+      expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual(["Cannot restart"]);
+      expect(exit.confirmQuit).not.toHaveBeenCalled();
+    });
+
+    it("leaves a later restart that is not asked as the daemon's alone to the shell", async () => {
+      const restartDaemon = vi.fn(async () => {});
+      const { exit, hook } = mountUnderShell(restartDaemon, clear);
+      await act(async () => hook().requestRestart(null, "0.3.0", { daemonOnly: true }));
+      await act(async () => hook().requestRestart(null, "0.3.0"));
+      expect(restartDaemon).toHaveBeenCalledOnce();
+      expect(exit.confirmQuit).toHaveBeenCalledExactlyOnceWith({ restart: true });
+    });
+  });
+
   it("takes a request cut short by the exiting daemon, or timed out, as the restart under way, and says nothing", async () => {
     for (const code of ["connection_closed", "request_timed_out"]) {
       const { hook } = mount({ restartDaemon: async () => { throw new CodedError("gone", code, {}); }, handover: proven });

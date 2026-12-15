@@ -116,7 +116,7 @@ it("tells the user a newer version is available and offers it without taking it"
   const notice = container.querySelector<HTMLElement>("[data-region=update]")!;
   expect(notice.getAttribute("role")).toBe("region");
   expect(textOf(notice)).toContain("Version 0.2.0 is available.");
-  expect(button(container, "Download and install")).toBeDefined();
+  expect(button(container, "Update")).toBeDefined();
   expect(updater.check).toHaveBeenCalledExactlyOnceWith("beta");
 });
 
@@ -142,12 +142,12 @@ it("hides the notice on Later", async () => {
   expect(container.querySelector("[data-region=update]")).toBeNull();
 });
 
-it("downloads only when the user presses Download and install, with progress, and then asks for a restart", async () => {
+it("downloads only when the user presses Update, with progress, and then asks for a restart", async () => {
   const fake = fakeUpdater();
   const { container, store } = mount({ kind: "tauri", host: BROWSER_HOST, updater: fake.updater });
   await find(store());
   expect(fake.install).not.toHaveBeenCalled();
-  await act(async () => button(container, "Download and install")!.click());
+  await act(async () => button(container, "Update")!.click());
   expect(fake.install).toHaveBeenCalledOnce();
   // Until the shell reports the size, the bar only says the download is under way.
   expect(container.querySelector("[role=progressbar]")!.hasAttribute("aria-valuenow")).toBe(false);
@@ -156,7 +156,7 @@ it("downloads only when the user presses Download and install, with progress, an
   act(() => fake.progress({ downloaded: 50, total: 100 }));
   expect(container.querySelector("[role=progressbar]")!.getAttribute("aria-valuenow")).toBe("50");
   expect(container.querySelector(".progress-bar__output")!.textContent).toBe("50%");
-  expect(button(container, "Download and install")).toBeUndefined();
+  expect(button(container, "Update")).toBeUndefined();
   await act(async () => fake.finish());
   expect(textOf(container)).toContain("Version 0.2.0 is installed. It takes effect after the app restarts.");
   expect(button(container, "Restart now")).toBeDefined();
@@ -167,7 +167,7 @@ async function installed(focusTerminal?: () => void) {
   const fake = fakeUpdater();
   const mounted = mount({ kind: "tauri", host: BROWSER_HOST, updater: fake.updater }, focusTerminal);
   await find(mounted.store());
-  await act(async () => button(mounted.container, "Download and install")!.click());
+  await act(async () => button(mounted.container, "Update")!.click());
   await act(async () => fake.finish());
   return mounted;
 }
@@ -179,7 +179,7 @@ it.each([
   const fake = fakeUpdater();
   const withVersion = mount({ kind: "tauri", host, updater: fake.updater });
   await find(withVersion.store());
-  await act(async () => button(withVersion.container, "Download and install")!.click());
+  await act(async () => button(withVersion.container, "Update")!.click());
   await act(async () => fake.finish());
   expect(textOf(withVersion.container)).toContain(known);
   const { updater } = fakeUpdater();
@@ -223,9 +223,9 @@ it("hands focus on when the button that held it takes the notice's buttons away"
   const { container, store } = mount({ kind: "tauri", host: BROWSER_HOST, updater: fakeUpdater().updater }, focusTerminal);
   await find(store());
   // The Download button stays in the strip, which turns into the progress bar around it.
-  act(() => button(container, "Download and install")!.focus());
-  await act(async () => button(container, "Download and install")!.click());
-  expect(button(container, "Download and install")).toBeUndefined();
+  act(() => button(container, "Update")!.focus());
+  await act(async () => button(container, "Update")!.click());
+  expect(button(container, "Update")).toBeUndefined();
   expect(focusTerminal).toHaveBeenCalledOnce();
 });
 

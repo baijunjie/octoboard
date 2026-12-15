@@ -23,6 +23,7 @@ function restartOf(titles: string[], change: Partial<UseAppExitResult> = {}): Us
     exitKeepsRest: true,
     exitRestartDetail: DETAIL,
     exitRestarts: true,
+    exitRestartsDaemon: false,
     closeExitConfirm: () => {},
     confirmExit: async () => {},
     requestRestart: async () => {},

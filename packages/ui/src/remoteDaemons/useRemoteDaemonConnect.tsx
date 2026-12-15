@@ -94,8 +94,8 @@ const LOCAL_SUFFIX = ".local";
  * when the version is installed and waits for a restart, raises an alert over itself for a failure (one that installed
  * the version and only failed to restart into it saying so), and closes as the daemon's window opens. An update's
  * question or failure the shell hands back (the page loaded again while it ran) is asked or told the same way, the
- * restart question on its own. Nothing else updates a remote daemon, and nothing here updates this app. One
- * entry is connected at a time. `connecting` is the id of the entry being connected, to show its row pending and the
+ * restart question on its own. The window opened on a daemon can also bring it to this app's version, from its Settings,
+ * and nothing here updates this app. One entry is connected at a time. `connecting` is the id of the entry being connected, to show its row pending and the
  * others' Connect disabled, and `dialogs` is what the flow has in front, to render beside the list; `onChanged` runs
  * when the shell may have changed the list (it pins the host key itself), and `onAttention` when a connection ended in
  * something to tell or ask the owner, so that the page showing it can be brought up. A connection asked for elsewhere

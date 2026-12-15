@@ -8,11 +8,12 @@ Settings' Updates section, where its update is followed and its checks and chann
 `docs/product/update-settings.md`. A browser updates nothing itself: a browser open on a daemon of the server form that
 updates itself shows that daemon's update instead, in the same notice and Settings section (see
 `docs/product/server-form-updates.md`), and one open on any other daemon shows none. Everything below happens in the
-main window: a remote window of the application shows no update notice, no update strip and no Version row, and makes
-no check, whichever daemon it shows (see "No updates in a remote window" in `docs/product/remote-daemons.md`), and a
-remote daemon of another version is refused before its window loads, pointing to this application's Updates where the
-application is behind, and offering to update the daemon where it is behind and updates itself (see "A version
-mismatch" in the same doc).
+main window: a remote window of the application shows no update notice, no update strip and no rail upgrade entry,
+and updates nothing of the application; its Settings shows the remote daemon's version instead, and can bring a daemon
+that updates itself to this application's version (see "Updates in a remote window" in
+`docs/product/remote-daemons.md`). A remote daemon of another protocol generation is refused before its window loads,
+pointing to this application's Updates where the application is behind, and offering to update the daemon where it is
+behind and updates itself (see "A version mismatch" in the same doc).
 
 ## Update channels
 
@@ -125,7 +126,7 @@ Once a release is published, the website is published again, so that its downloa
   the first look with nothing to do. A check the application refuses because it is already busy with one, or that does
   nothing because a download is under way, counts as none, and the next look tries again. With the switch off no check
   is made but on request.
-- **Before a download**: **Download and install** looks once more on the update's channel first (see "Downloading and
+- **Before a download**: **Update** looks once more on the update's channel first (see "Downloading and
   installing" below).
 - **On request**: **Check for updates** in Settings' Updates section, or the menu bar icon's update entry while it
   offers to check (see "The menu bar update entry" below).
@@ -179,7 +180,7 @@ Settings. The entry itself starts no download, installation or restart.
 
 An upgrade button appears directly above Settings on the rail when a newer version is available, independently of
 whether the bottom update notice was hidden. Its icon is an upward arrow in a circle, in the accent colour. Its
-tooltip names the available version, and pressing it starts **Download and install**, including the restart flow
+tooltip names the available version, and pressing it does what **Update** does, including the restart flow
 below.
 
 During the download the icon becomes a 16px circular progress indicator: a filled ring when the total size is known,
@@ -209,7 +210,7 @@ The notice names the version, with:
 
 - **What is new**, a link drawn as a button with an external-link icon, which opens the offered version's GitHub
   release page in the browser (see "Where updates come from" above);
-- **Download and install**, which starts the download (see "Downloading and installing" below);
+- **Update**, which starts the download (see "Downloading and installing" below);
 - **Later**, an icon button, which hides the notice. The update is still offered on the rail and in Settings. The notice
   comes back when a later check finds a different version, or when an update is found after the channel was switched; the same
   version found again leaves it hidden.
@@ -246,7 +247,7 @@ it was announced is never announced.
 
 ## Downloading and installing
 
-**Download and install**, on the rail, in the notice or in Settings, first looks once more on the channel the offered
+**Update**, on the rail, in the notice or in Settings, first looks once more on the channel the offered
 update was found on, since a newer release may have been published after the last check. The download shows as
 started from the press — the notice, the rail, the menu bar icon's update entry and Settings show it downloading, its
 size not yet known — while that look runs, and what the look finds decides what follows:
@@ -314,7 +315,7 @@ deleted as soon as nothing holds it: right after the install; otherwise at the d
 executable, `conpty.dll` and the `OpenConsole.exe` files only), at the next install, or at uninstall. An update never
 asks for a reboot.
 
-An update is never installed twice: Download and install does nothing while a check or a download is under way, or once
+An update is never installed twice: **Update** does nothing while a check or a download is under way, or once
 an update is installed.
 
 ## Restarting to apply an update
@@ -347,10 +348,10 @@ behind **Error details**:
 - **Check for updates** pressed in Settings or the menu bar icon's menu that fails: titled "Could not check for
   updates"; Octoboard keeps running the current version and whether a newer one is available is not known; check
   the internet connection of the computer Octoboard is installed on, then try again.
-- **Download and install** that fails: titled "Could not install the update"; the update could not be downloaded and
+- **Update** that fails: titled "Could not install the update"; the update could not be downloaded and
   installed; check the internet connection and the free disk space of the computer Octoboard is installed on, then try
   again. The update stays offered, so it can be tried again.
-- **Download and install** when the application no longer holds the update the window offers, or when the look before
+- **Update** when the application no longer holds the update the window offers, or when the look before
   the download finds the channel offering nothing newer any more (see "Downloading and installing" above): titled
   "Could not install the update"; the update is no longer available to install; check for updates to look for it
   again. The offer and its notice are withdrawn, and the alert has no Error details.

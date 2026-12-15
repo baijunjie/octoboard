@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import { isDaemonRefusal } from "../errors/codes";
 import { setRestartAwaited, useDaemon, useDaemonStore } from "../store";
+import { windowKind } from "../platform";
 import { reloadPage } from "../platform/reloadPage";
 
 /** How long after it sent the restart the page keeps reconnecting by itself. The planned stop waits up to about 15
@@ -22,7 +23,9 @@ export const RESTART_RECONNECT_BUDGET_MS = 60_000;
  * While it waits, a connection whose own reconnect attempts are spent is retried until `RESTART_RECONNECT_BUDGET_MS`
  * after the restart was sent, since a planned restart can take longer than those attempts last. A daemon that comes back
  * speaking another protocol generation reloads the page too: it serves the page of its own build, which speaks its
- * generation, and the reloaded page waits for nothing, so it cannot reload again.
+ * generation, and the reloaded page waits for nothing, so it cannot reload again. A window of the desktop application on a
+ * daemon elsewhere reloads nothing, since its page is the application's own and not the daemon's: it only keeps the
+ * restart pending until the daemon that follows greets, and keeps reconnecting meanwhile.
  */
 export function useReloadAfterRestart(): { restart: <T>(targetVersion: string | null, send: () => Promise<T>) => Promise<T> } {
   const { store, reconnect } = useDaemon();
@@ -37,14 +40,14 @@ export function useReloadAfterRestart(): { restart: <T>(targetVersion: string | 
     // Back on another version than the target: the restart this page waited for is over, and what follows (another
     // tab's restart included) is the notice's to tell.
     if (asked.target !== null && version !== asked.target) return;
-    reloadPage();
+    if (windowKind() !== "remote") reloadPage();
   }, [version]);
   useEffect(() => {
     const asked = awaited.current;
     if (!asked) return;
     if (connectionState === "incompatible") {
       awaited.current = undefined;
-      reloadPage();
+      if (windowKind() !== "remote") reloadPage();
     } else if (connectionState === "closed" && Date.now() < asked.until) {
       reconnect();
     }

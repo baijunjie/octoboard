@@ -29,7 +29,7 @@ afterEach(() => {
   vi.mocked(reloadPage).mockClear();
 });
 
-const IDLE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null };
+const IDLE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, installs_version: true };
 
 function mount(status: DaemonUpdateStatus, version: string) {
   const showNotice = vi.fn();

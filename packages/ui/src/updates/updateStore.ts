@@ -23,6 +23,12 @@ export interface UpdateState {
   update?: AvailableUpdate;
   /** The channel `update` was found on. */
   updateChannel?: UpdateChannel;
+  /** The version this window asked the daemon to install (`DaemonUpdateStore.sync`), from the press until that install ends;
+   * absent for any other install, which the window did not ask for or which is of the release the last check found. */
+  installTarget?: string;
+  /** The daemon refused this window's `sync` because it cannot replace its executable (`daemon_update_not_writable`), which
+   * no press changes: no further one is offered for this connection, until the daemon greets again. */
+  syncRefused?: boolean;
   /** The download's progress, while `phase` is `downloading`. */
   progress?: UpdateProgress;
   /** The version installed and waiting for a restart, once `phase` is `installed`; it is the version of the daemon the
@@ -68,10 +74,14 @@ export interface UpdateState {
  * reported, only recorded in `lastCheck`. */
 export interface UpdateFailure {
   action: "check" | "install";
-  /** `gone` is an install the shell (or the daemon) had nothing to install for: the update it offered is no longer there. */
-  reason: "failed" | "gone";
+  /** `gone` is an install the shell (or the daemon) had nothing to install for: the update it offered is no longer there.
+   * `notWritable` is the daemon of another computer refusing this window's install of the application's version, because
+   * it may not replace its own executable. */
+  reason: "failed" | "gone" | "notWritable";
   /** The updater's own text. */
   detail: string;
+  /** The executable a `notWritable` refusal names, where the daemon says. */
+  path?: string;
   /** The daemon's code of the failure, where it names one (`daemon_update_unverified`): its copy words the alert. */
   code?: string;
 }

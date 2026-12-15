@@ -272,8 +272,8 @@ export interface Scenario extends Fixture {
    * change the list. */
   remoteDaemons?: RemoteDaemonsFixture;
   /** The window is a remote daemon's, as the shell opens one (`?remote=<name>`): the title bar names the daemon, and
-   * what is the application's own rather than a daemon's is absent (the rail's Remote devices button, the Access,
-   * Permissions and Updates sections), as in the shell's window of that kind. Give the `host` the shell gives such a
+   * what is the application's own rather than a daemon's is absent (the rail's Remote devices button, the Access
+   * and Permissions sections, and Updates unless its daemon updates itself), as in the shell's window of that kind. Give the `host` the shell gives such a
    * window (`REMOTE_WINDOW_HOST` of `fixtures/remoteWindow.ts`) and leave out the capabilities a remote window is not
    * given (`backgroundRun`, `menuBarIcon`, `launchAtLogin`, `commandLine`, `shellSystemChanges`, `updater`). The daemon's host is its own, as `state.host`
    * says. */
@@ -302,6 +302,10 @@ export interface Scenario extends Fixture {
    * address: nothing listens on it, the SSH server refuses forwarding, or the connection is down. Only for a
    * `remoteWindow`. */
   forwardFailure?: Exclude<LinkForwardError["kind"], "failed">;
+  /** The version of the application the window runs, which the shell reports (`PlatformAdapter.appVersion`). A remote
+   * window offers to bring its daemon to it where it is newer than the daemon's. Without it the window does not know
+   * its own version. */
+  appVersion?: string;
   /** The platform can update the application, as the desktop app does: the Settings rows for the version and
    * channel, and the update notice once a check finds a version. It also has the exit capability that a restart
    * goes through, whose confirmation ends nothing. */

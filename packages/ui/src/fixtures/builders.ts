@@ -345,7 +345,7 @@ export const FIXTURE_DAEMON_INSTALL_STARTED_AT = NOW;
 /** The status of a daemon that updates itself, idle with nothing checked, found or installed, over which `parts` lay what a
  * scenario differs in. */
 export function daemonUpdateOf(parts: Partial<DaemonUpdateStatus> = {}): DaemonUpdateStatus {
-  return { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, ...parts };
+  return { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, installs_version: true, ...parts };
 }
 
 /** Remote access and browser access switched off, over which `parts` lay what a scenario differs in. */

@@ -485,8 +485,8 @@ async fn handle_inner(
             }))
         }
 
-        RequestBody::UpdateDaemon => {
-            let started_at = crate::self_update::update_requested(state).await?;
+        RequestBody::UpdateDaemon { version } => {
+            let started_at = crate::self_update::update_requested(state, version).await?;
             Ok(Some(Event::DaemonUpdateStarted {
                 id: request_id,
                 started_at,

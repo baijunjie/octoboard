@@ -11,13 +11,9 @@ Settings' **Updates** section, directly above About, holds everything about upda
 Anywhere else, a browser on any other daemon included, the section is absent. The rows are the same in both; where they
 differ, it is said below.
 
-**In a remote window of the desktop application** (see `docs/product/remote-daemons.md`), nothing is updated: the
-section is there only where the remote daemon updates itself, and then holds that daemon's **Check for updates
-automatically** and **Update channel** alone, with no Version row and nothing that checks, downloads or restarts. They
-are the daemon's settings `daemon_update_check` and `daemon_update_channel`, as in a browser below; the switch's line
-says, while on, that the daemon checks for updates in the background, and while off, that turning it on lets it, and
-either way that the daemon is updated on the computer it runs on (see "No updates in a remote window" in
-`docs/product/remote-daemons.md`).
+**In a remote window of the desktop application** (see `docs/product/remote-daemons.md`), the section is there only
+where the remote daemon updates itself, and is about that daemon: its Version row is the one in "In a remote window"
+below, and its other two rows are the daemon's, as in a browser.
 
 ## The Version row
 
@@ -50,8 +46,8 @@ In a browser it starts spinning on press. If the daemon declines to check again 
 check or download, or because a check or download is still running, the spinner stays for a moment and the row
 announces when the last check ended. See "When the daemon checks" in `docs/product/server-form-updates.md`.
 
-**Download and install** appears beside **Check for updates** when the offered version can be installed from here.
-The install button is unavailable while a check is in progress. During a download, **Download and install** shows
+**Update** appears beside **Check for updates** when the offered version can be installed from here.
+The install button is unavailable while a check is in progress. During a download, **Update** shows
 the spinner and **Check for updates** is unavailable. In a browser the install spinner begins on press. A
 successful installation also starts the restart flow described in "Restarting to apply an update" in
 `docs/product/in-app-updates.md` and "Restarting into the update" in `docs/product/server-form-updates.md`.
@@ -76,8 +72,10 @@ away while it holds keyboard focus — the row turning to an installed update of
 row's action.
 
 The row shows **What is new** first, then the warning mark when present, **Check for updates** when present, and
-**Download and install**, **Restart now** or **Reload** when offered. In a narrow panel the controls can wrap below
-the description.
+**Update**, **Restart now** or **Reload** when offered. In a window wider than 768 px the row's text wraps beside its
+controls, which move under it, to its end, only when keeping them beside it would leave the text narrower than 18 rem;
+at 768 px and below they are under it, as in every row (see "In a narrow window" in `docs/product/settings.md`). The
+Version row of a remote window (below) is laid out the same way.
 
 **After a check that did not finish**, pressed here or automatic, while no newer version is known and nothing is under
 way, an amber warning mark stands in the row before **Check for updates**, named for the last update check; the row's
@@ -96,6 +94,39 @@ except when the check that did not finish was the one **Check for updates** star
 alert says. A failed automatic check is announced even after an earlier check was pressed. A completed check can be
 announced even when the browser did not show it in progress. What the row said when Settings opened is not announced.
 
+## In a remote window
+
+In a remote window of the desktop application whose daemon updates itself, the Version row is about that daemon, and
+holds no **Check for updates**, no line saying when the last check ended and no warning mark: the daemon's checks are
+its own (see "When the daemon checks" in `docs/product/server-form-updates.md`). There is no row until the daemon's
+version is known. Its sentence is the first that applies of:
+
+1. an update installed on the daemon, which takes effect after the daemon restarts, naming its version where it is
+   known; while an update of any agent's CLI runs, it says instead that the update is installed and to restart when the
+   agent update finishes;
+2. a download under way in the daemon: naming the version where this window asked for it with **Update to**, and as
+   an update otherwise, the progress bar under it as above;
+3. a newer version the daemon's own check found, while it is neither downloading nor holding an installed update:
+   - where the daemon cannot replace its executable, naming that version, the version running and the file the daemon
+     cannot replace, and saying that the owner of its folder has to run the install command on that computer; a block
+     under the row, labelled **Install command**, shows the command the daemon gives, with a button that copies it,
+     as in a browser;
+   - otherwise, naming that version and the version running, and saying that running the update command on the
+     daemon's computer installs it — "also" where **Update to** offers that same version, as the other way to install
+     it; a block under the row, labelled **Update command**, shows `octoboardd update` with a button that copies it;
+4. otherwise, that the daemon runs its version.
+
+**What is new** opens the release page of the version installed, else of the version this window is downloading, else
+of the version the daemon's check found, else of the version running.
+
+The row's action, after **What is new**, is **Update to <the application's version>**, a primary button that brings
+the daemon to exactly this application's version, where that is offered, or, once an update is installed on the daemon,
+whoever installed it, **Restart now**, which restarts the daemon into it. When each is offered, available and pending,
+and what it does, is in "From a remote window" in `docs/product/updating-a-remote-daemon.md`.
+
+Once the state of the daemon's update changes while Settings is open, the sentence of a download under way or of an
+installed update is announced; what the row said when Settings opened is not.
+
 ## Check for updates automatically
 
 A switch, **on to begin with**: whether Octoboard looks for updates by itself. Its line says, while on, that Octoboard
@@ -113,6 +144,8 @@ succeeds, on the terms above. Turning the switch on checks at once.
   settings tools (see "Application settings: `get_settings` and `update_settings`" in
   `docs/product/agent-settings-tools.md`). When the daemon checks is in "When the daemon checks" in
   `docs/product/server-form-updates.md`.
+- **In a remote window** it is the remote daemon's `daemon_update_check`, as in a browser. Its line names the daemon
+  alone: while on, that the daemon checks for updates in the background; while off, that turning it on lets it.
 
 Neither is part of a configuration export (see "Which settings travel" in
 `docs/product/settings-in-a-configuration.md`).
@@ -130,3 +163,5 @@ and Beta every release, stable ones included. Neither form's choice is part of a
 - **In a browser** it is the daemon's setting `daemon_update_channel`, Stable unless changed, shared by every page, and
   saves as the daemon's other settings do (see "How switches save" in `docs/product/settings.md`); what a switch does is
   in "Channels" in `docs/product/server-form-updates.md`.
+- **In a remote window** it is the remote daemon's `daemon_update_channel`, as in a browser. It also decides whether a
+  prerelease application offers **Update to** (see "From a remote window" in `docs/product/updating-a-remote-daemon.md`).

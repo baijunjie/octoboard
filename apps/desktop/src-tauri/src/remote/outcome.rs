@@ -89,7 +89,9 @@ pub enum Action {
     /// `octoboardd update --to <the application's version>`, for a daemon of an older protocol
     /// generation that updates itself, and only for one (`Answer::update_offered`): it installs
     /// that version and restarts into it, unless the restart would interrupt work
-    /// (`RestartWouldInterrupt`). Nothing else updates a remote daemon.
+    /// (`RestartWouldInterrupt`). The shell updates a remote daemon only here: the window opened
+    /// on one can also have the daemon install this application's version itself, from its
+    /// Settings.
     Update,
     /// The same, restarting into the version even where that interrupts work (`--yes`): the
     /// owner's answer to `RestartWouldInterrupt`.

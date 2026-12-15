@@ -39,6 +39,6 @@ describe("snapshotState", () => {
     expect(snapshotState({}).daemonUpdate).toBeNull();
     const status = daemonUpdateOf({ phase: "installed", installed: { version: "0.2.0", holder_floor: null } });
     expect(snapshotState({ daemonUpdate: status }).daemonUpdate).toBe(status);
-    expect(daemonUpdateOf()).toEqual({ phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null });
+    expect(daemonUpdateOf()).toEqual({ phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, installs_version: true });
   });
 });

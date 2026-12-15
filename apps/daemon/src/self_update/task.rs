@@ -12,10 +12,10 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 
-use super::check::{check, Checked};
+use super::check::{check, find_version, Checked, Found};
 use super::fetch::UreqFetcher;
 use super::install::{self, InstallError, Progress, Sources};
-use super::manifest::is_newer;
+use super::manifest::{is_newer, is_version, Release};
 use super::record::Files;
 use super::verify::release_key;
 use super::{Claim, InstallRefusal, Setup, RUNNING};
@@ -131,10 +131,28 @@ fn spawn_check(check: impl FnOnce() + Send + 'static) {
 
 /// `update_daemon`: starts the download and replacement of the release the last check found, or of
 /// a newer one its channel names by the time the download starts (`newest`), and returns once it
-/// has started, with the `install.started_at` the status gives it.
-pub(crate) async fn update_requested(state: &Arc<AppState>) -> Result<i64> {
+/// has started, with the `install.started_at` the status gives it. With `version` it installs
+/// exactly that release instead (`octoboardd update --to`): refused before anything is taken when
+/// it is not newer than this build or has no archive for this machine, and with no look at a
+/// newer release.
+pub(crate) async fn update_requested(
+    state: &Arc<AppState>,
+    version: Option<String>,
+) -> Result<i64> {
     let setup = setup_of(state)?;
     state.refuse_while_shutting_down()?;
+    if let Some(version) = &version {
+        if !is_version(version) {
+            return Err(no_release(version));
+        }
+        if !is_newer(version, RUNNING) {
+            return Err(CodedError::raised(
+                error_code::DAEMON_UPDATE_NOT_NEWER,
+                format!("{version} is not newer than {RUNNING}, the running build"),
+                &[],
+            ));
+        }
+    }
     let looking = {
         let (state, setup) = (state.clone(), setup.clone());
         // Blocking: it reads files, and the lock is a file.
@@ -152,7 +170,7 @@ pub(crate) async fn update_requested(state: &Arc<AppState>) -> Result<i64> {
         })
         .await?
     };
-    if let Some(refusal) = state.daemon_update.refusal_to_install() {
+    if let Some(refusal) = state.daemon_update.refusal_to_install(version.is_some()) {
         return Err(refused(refusal));
     }
     let lock = match looking.0 {
@@ -164,9 +182,13 @@ pub(crate) async fn update_requested(state: &Arc<AppState>) -> Result<i64> {
     };
     if let Err(InstallError::NotWritable(exe)) = looking.1 {
         let channel = state.store.daemon_update_channel().unwrap_or_default();
-        state
-            .daemon_update
-            .record_manual(state, super::not_writable(&exe, channel));
+        // `manual` is an available update the daemon cannot install itself: a targeted install with
+        // nothing on offer leaves it unset.
+        if version.is_none() || state.daemon_update.has_offer() {
+            state
+                .daemon_update
+                .record_manual(state, super::not_writable(&exe, channel));
+        }
         let path = exe.to_string_lossy().into_owned();
         return Err(CodedError::raised(
             error_code::DAEMON_UPDATE_NOT_WRITABLE,
@@ -174,9 +196,16 @@ pub(crate) async fn update_requested(state: &Arc<AppState>) -> Result<i64> {
             &[("path", &path)],
         ));
     }
+    let target = match &version {
+        Some(version) => Some(release_of(&setup, version).await?),
+        None => None,
+    };
     // Looked at again: the stop may have begun while the lock and the executable were looked at.
     state.refuse_while_shutting_down()?;
-    let (claim, release) = state.daemon_update.begin_install(state).map_err(refused)?;
+    let (claim, release) = state
+        .daemon_update
+        .begin_install(state, target)
+        .map_err(refused)?;
     // Read under the claim, before the work starts: the install in the status is this one.
     let started_at = state
         .daemon_update
@@ -188,8 +217,42 @@ pub(crate) async fn update_requested(state: &Arc<AppState>) -> Result<i64> {
     // A thread of its own, not the runtime's blocking pool, whose end the runtime waits for: a
     // download that stalls must not hold the daemon's exit. A stop that begins meanwhile keeps the
     // executable from being replaced (`Sources::stopping`).
-    std::thread::spawn(move || run_install(&state, &setup, claim, &release, lock));
+    std::thread::spawn(move || {
+        run_install(&state, &setup, claim, &release, version.is_some(), lock)
+    });
     Ok(started_at)
+}
+
+fn no_release(version: &str) -> anyhow::Error {
+    CodedError::raised(
+        error_code::DAEMON_UPDATE_NO_RELEASE,
+        format!("{version} has no release for this machine"),
+        &[],
+    )
+}
+
+/// The release of exactly `version` for this machine, looked up on a thread of its own (see the
+/// module), or the refusal of `update_daemon` for one that has none or could not be looked up.
+async fn release_of(setup: &Arc<Setup>, version: &str) -> Result<Release> {
+    let (told, found) = tokio::sync::oneshot::channel();
+    let (setup, asked) = (setup.clone(), version.to_owned());
+    spawn_check(move || {
+        let _ = told.send(find_version(&*setup.fetcher, &asked, &setup.arch));
+    });
+    match found.await {
+        Ok(Ok(Found::Release(release))) => Ok(release),
+        Ok(Ok(Found::NotPublished)) => Err(no_release(version)),
+        Ok(Err(detail)) => Err(CodedError::raised(
+            error_code::DAEMON_UPDATE_LOOKUP_FAILED,
+            format!("could not look up {version}: {detail}"),
+            &[],
+        )),
+        Err(_) => Err(CodedError::raised(
+            error_code::DAEMON_UPDATE_LOOKUP_FAILED,
+            format!("could not look up {version}"),
+            &[],
+        )),
+    }
 }
 
 /// `restart_daemon`: asks for the planned restart `octoboardd restart` makes, which hands every
@@ -282,9 +345,15 @@ fn run_install(
     setup: &Setup,
     claim: Claim,
     release: &super::manifest::Release,
+    targeted: bool,
     lock: std::fs::File,
 ) {
-    let release = &newest(state, setup, &claim, release);
+    // A given version is installed as it is: no newer release stands in for it.
+    let release = &if targeted {
+        release.clone()
+    } else {
+        newest(state, setup, &claim, release)
+    };
     let stopping = || state.stop_asked();
     let sources = Sources {
         fetcher: &*setup.fetcher,

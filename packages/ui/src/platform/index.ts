@@ -120,6 +120,10 @@ export interface PlatformAdapter {
   /** Looking for, downloading and installing a new version of the application: present only where a shell
    * can replace itself, so the update notices and Settings rows exist only there. */
   readonly updater?: UpdaterCapability;
+  /** The version of the running application, the one source of it: present wherever there is an application to name, a
+   * window of a daemon elsewhere included, which has no `updater`, whose `currentVersion` is this same reading. A browser
+   * has none. */
+  readonly appVersion?: () => Promise<string>;
 }
 
 export interface ExitHandlers {
@@ -500,7 +504,7 @@ export interface UpdateProgress {
 }
 
 export interface UpdaterCapability {
-  /** The version of the running application. */
+  /** The version of the running application: `PlatformAdapter.appVersion`, which is where the window reads it. */
   currentVersion(): Promise<string>;
   /** Looks for a newer version on `channel`: resolves with it, or `undefined` when the running version is the
    * newest or the channel has no release yet; rejects with an `UpdaterError`. Never replaces the running

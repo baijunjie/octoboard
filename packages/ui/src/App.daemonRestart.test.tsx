@@ -43,7 +43,7 @@ const console_ = consoleOf("c-main", "Main");
 const project = projectOf("p-site", console_.id, "Website");
 /** The version of the page's own build, which the daemon runs until it restarts into the installed one. */
 const OLD_VERSION = __OCTOBOARD_VERSION__;
-const INSTALLED: DaemonUpdateStatus = { phase: "installed", available: null, progress: null, installed: { version: "99.0.0", holder_floor: null }, last_check: null, install: null, manual: null, updated_from: null };
+const INSTALLED: DaemonUpdateStatus = { phase: "installed", available: null, progress: null, installed: { version: "99.0.0", holder_floor: null }, last_check: null, install: null, manual: null, updated_from: null, installs_version: true };
 
 const HANDOVER_NOTHING = { type: "handover_check", id: null, known: true, sessions: [], shell_terminals: [], unreached_shell_terminals: [] };
 

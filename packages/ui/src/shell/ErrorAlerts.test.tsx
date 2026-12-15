@@ -216,7 +216,7 @@ it("leaves the alert's own words, session and body out of the report", () => {
 });
 
 it("puts the application's version, from the platform, in the report", async () => {
-  mount(undefined, { kind: "tauri", host: BROWSER_HOST, links: { open: vi.fn() }, updater: { currentVersion: async () => "9.8.7" } as PlatformAdapter["updater"] });
+  mount(undefined, { kind: "tauri", host: BROWSER_HOST, links: { open: vi.fn() }, updater: { currentVersion: async () => "9.8.7" } as PlatformAdapter["updater"], appVersion: async () => "9.8.7" });
   await act(async () => errorAlerts.report({ message: "x", error: new Error("boom") }));
   expect(reportOf().get("body")).toContain(`- ${appConfig.name}: 9.8.7`);
 });

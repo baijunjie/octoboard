@@ -1,10 +1,11 @@
 import type { HostFacts } from "../../platform";
-import type { HostInfo } from "../../protocol";
+import { PROTOCOL_GENERATION, type HostInfo } from "../../protocol";
 import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
-import { daemonUpdateOf, minutesAgo, processTreeOf, SAMPLE, snapshotState } from "../../fixtures/builders";
+import { daemonUpdateOf, FIXTURE_DAEMON_INSTALL_STARTED_AT, minutesAgo, processTreeOf, SAMPLE, snapshotState } from "../../fixtures/builders";
 import type { Step } from "../../fixtures/interact";
 import { MAC_HOST, WINDOWS_HOST } from "../../test/hosts";
 import type { Scenario } from "../scenario";
+import { daemonUpdateStatusUpdated } from "./liveChanges";
 import { PATH_LINK_FIXTURE, PATH_LINKS, TEMP_IMAGE_PATH } from "./pathLinkFiles";
 import { buildServer, relay, staging } from "./remoteDaemons";
 import { callbackConnectorLibrary, openConnectors, signInToNotion, waitForPasteAddress } from "./extensions";
@@ -77,6 +78,40 @@ const pickSession: Step = async (ui) => {
 
 /** A dev server on the daemon's machine, whose port the window forwards. */
 const devServer = processTreeOf("700:1", SAMPLE.sessions[1], "node server.js --port 3000", 8, { ports: [3000], memory_bytes: 96_000_000 });
+
+/** The window of a remote daemon that is older than this application, which can bring it to its own version. */
+const DAEMON_VERSION = "2.0.0";
+const APP_VERSION = "2.1.0";
+const DAEMON_OFFER = { version: APP_VERSION, channel: "beta", holder_floor: "2.0.0" } as const;
+const REMOTE_UPDATES_WINDOW = { ...REMOTE_WINDOW, appVersion: APP_VERSION } as const satisfies Partial<Scenario>;
+
+/** The daemon's status with the application's own version on offer, and the same once it is downloading it. */
+const OFFERED = daemonUpdateOf({ available: DAEMON_OFFER, last_check: { outcome: "available", at: minutesAgo(5), error: null, detail: null } });
+const DOWNLOADING = daemonUpdateOf({
+  phase: "downloading",
+  available: DAEMON_OFFER,
+  progress: { downloaded: 18_555_000, total: 41_234_567 },
+  install: { state: "running", started_at: FIXTURE_DAEMON_INSTALL_STARTED_AT, finished_at: null, error: null, detail: null },
+});
+/** Presses the button that has the daemon install this application's own version, which the fixture daemon answers by
+ * starting the download; the status of its progress comes after. */
+const pressUpdateTo: Step = (ui) => ui.press(ui.t("settings.updates.remote.sync", { version: APP_VERSION }));
+
+/** Staging's daemon at `DAEMON_VERSION`, following the beta channel, over the update status `daemonUpdate`. */
+function remoteUpdatesState(daemonUpdate: ReturnType<typeof daemonUpdateOf>) {
+  return snapshotState({
+    consoles: [console_],
+    projects: [web, api],
+    sessions,
+    ...LINUX_MACHINE,
+    daemon: { version: DAEMON_VERSION, generation: PROTOCOL_GENERATION },
+    settings: { ...DEFAULT_SETTINGS, daemon_update_channel: "beta" },
+    daemonUpdate,
+  });
+}
+
+/** Settings on its Updates section. */
+const openUpdates: Step[] = [(ui) => ui.press(ui.t("rail.settings")), (ui) => ui.press(ui.t("settings.section.updates"))];
 
 const claudeCallbackAddress = `${CLAUDE_CALLBACK.scheme}://${CLAUDE_CALLBACK.host}:${CLAUDE_CALLBACK.port}${CLAUDE_CALLBACK.path}`;
 
@@ -179,20 +214,32 @@ export const remoteWindowScenarios: Scenario[] = [
     category: "normal",
     title: "Updates settings in a remote daemon's window",
     description:
-      "Settings of the window opened on Staging, whose daemon updates itself and has found a newer version. The Updates section holds only the daemon's two settings of its updates, Check for updates automatically and Update channel, which stay editable here; there is no version row, no Check for updates, download or restart button, and the window shows no update notice: updating is done on the server itself.",
-    state: snapshotState({
-      consoles: [console_],
-      projects: [web, api],
-      sessions,
-      ...LINUX_MACHINE,
-      settings: { ...DEFAULT_SETTINGS, daemon_update_channel: "beta" },
-      daemonUpdate: daemonUpdateOf({ available: { version: "2.1.0", channel: "beta", holder_floor: "2.0.0" }, last_check: { outcome: "available", at: minutesAgo(5), error: null, detail: null } }),
-    }),
-    host: REMOTE_WINDOW_HOST,
-    desktopApp: true,
-    remoteWindow: { name: staging.name },
-    remoteDaemons: REMOTE_DAEMONS,
-    steps: [(ui) => ui.press(ui.t("rail.settings")), (ui) => ui.press(ui.t("settings.section.updates"))],
+      "Settings of the window opened on Staging, whose daemon updates itself, runs an older version than this application and has found the application's own version. The Updates section has three rows. Version says that the version is available and which the daemon is running, and that it can also be installed by running the update command on the daemon's computer, since the button beside it installs the same version. Under the sentence is a group labelled Update command holding a copy box with octoboardd update. At the row's end are the What is new link button, pointing to that version, and the primary Update to button, which has the daemon install this application's own version. Then come the daemon's two settings of its updates, Check for updates automatically (described as the daemon checking in the background) and Update channel, which stay editable here. There is no Check for updates button, and the window shows no update notice: checking is done on the server itself.",
+    state: remoteUpdatesState(OFFERED),
+    ...REMOTE_UPDATES_WINDOW,
+    steps: openUpdates,
+  },
+  {
+    id: "remote-window-settings-updates-downloading",
+    group: "Settings",
+    category: "normal",
+    title: "Updates settings in a remote daemon's window while the daemon downloads",
+    description:
+      "Update to 2.1.0 was pressed and the daemon began downloading: the Version row's sentence says the daemon is downloading version 2.1.0, and under it a progress bar named by the sentence is filled to 45% with the percentage at its end. What is new stays, and the Update to button stays beside it, showing its pending spinner; the command group is gone, and the preference rows below stay editable.",
+    state: remoteUpdatesState(OFFERED),
+    ...REMOTE_UPDATES_WINDOW,
+    steps: [...openUpdates, pressUpdateTo, daemonUpdateStatusUpdated(() => DOWNLOADING)],
+  },
+  {
+    id: "remote-window-settings-updates-installed",
+    group: "Settings",
+    category: "normal",
+    title: "Updates settings in a remote daemon's window after the daemon installed the version",
+    description:
+      "The daemon installed the version and waits for a restart: the Version row says the version takes effect after the daemon restarts, and has What is new, for the installed version, and the primary Restart now at its end. After an install this window asked for, the daemon restarts by itself, asking first in the restart confirmation titled Restart the remote daemon when it would interrupt sessions or terminals; choosing Later there leaves the row as here.",
+    state: remoteUpdatesState(daemonUpdateOf({ phase: "installed", installed: { version: APP_VERSION, holder_floor: "2.0.0" } })),
+    ...REMOTE_UPDATES_WINDOW,
+    steps: openUpdates,
   },
   {
     id: "remote-window-terminal-path-links",

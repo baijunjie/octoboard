@@ -69,12 +69,12 @@ function RestartInterruptions({ sessions, detail, keepsRest, unreachedInMessage 
  * what it is about, and what the user's answer does. Nothing while it is closed. */
 export function ExitConfirmDialog({ exit }: { exit: UseAppExitResult }): React.ReactElement | null {
   const t = useT();
-  const { exitConfirmOpen, exitHolders, exitInterrupted, exitKeepsRest, exitRestartDetail, exitRestarts, closeExitConfirm, confirmExit } = exit;
+  const { exitConfirmOpen, exitHolders, exitInterrupted, exitKeepsRest, exitRestartDetail, exitRestarts, exitRestartsDaemon, closeExitConfirm, confirmExit } = exit;
   if (!exitConfirmOpen) return null;
   const message = exitMessage(exitRestarts, exitHolders, exitInterrupted.length, exitRestartDetail);
   return (
     <ConfirmDialog
-      title={t(exitRestarts ? "app.restart.title" : "app.quit.title")}
+      title={t(exitRestarts ? (exitRestartsDaemon ? "remoteDaemons.update.restart.title" : "app.restart.title") : "app.quit.title")}
       message={"count" in message ? t(message.key, { count: message.count }) : t(message.key)}
       consequences={
         exitRestarts ? (

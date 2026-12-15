@@ -181,6 +181,10 @@ pub struct DaemonUpdateStatus {
     /// The version this daemon replaced when it started, as an update left it; null when it
     /// replaced none. Held until the daemon stops, so a window that opens later is told too.
     pub updated_from: Option<String>,
+    /// Always true: this daemon installs the exact `version` an `update_daemon` names. A daemon
+    /// that lacks it ignores that field and installs the newest release, so a client offers a
+    /// targeted install only where this is present and true.
+    pub installs_version: bool,
 }
 
 impl DaemonUpdateStatus {
@@ -195,6 +199,7 @@ impl DaemonUpdateStatus {
             install: None,
             manual: None,
             updated_from: None,
+            installs_version: true,
         }
     }
 }

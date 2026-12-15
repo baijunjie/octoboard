@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { ConnectionState } from "../daemon-client";
 import { CodedError } from "../errors/codedError";
@@ -19,7 +19,7 @@ const { reloadPage } = await import("../platform/reloadPage");
 
 afterEach(() => vi.mocked(reloadPage).mockClear());
 
-const IDLE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null };
+const IDLE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, installs_version: true };
 
 function mount(version: string) {
   const reconnect = vi.fn();
@@ -204,4 +204,48 @@ it("does not reload for an incompatible generation when no restart is awaited", 
   const { connection } = mount("0.1.0");
   connection("incompatible");
   expect(reloadPage).not.toHaveBeenCalled();
+});
+
+describe("in the window of a daemon elsewhere, whose page is the application's own and not the daemon's", () => {
+  function inRemoteWindow() {
+    vi.stubGlobal("__TAURI_INTERNALS__", {});
+    window.history.replaceState({}, "", "/?remote=server&daemon=me%40server");
+    onTestFinished(() => {
+      window.history.replaceState({}, "", "/");
+      vi.unstubAllGlobals();
+    });
+  }
+
+  it("does not reload the page once the daemon is back on the target version, and ends the wait", async () => {
+    inRemoteWindow();
+    const { hook, comesBack, daemon } = mount("0.1.0");
+    await act(async () => void (await hook().restart("0.3.0", async () => {})));
+    expect(daemon.store.getState().restartAwaited).toBe(true);
+    comesBack("0.3.0");
+    expect(reloadPage).not.toHaveBeenCalled();
+    expect(daemon.store.getState().restartAwaited).toBe(false);
+  });
+
+  it("does not reload the page for a daemon that comes back speaking another protocol generation", async () => {
+    inRemoteWindow();
+    const { hook, connection } = mount("0.1.0");
+    await act(async () => void (await hook().restart("0.3.0", async () => {})));
+    connection("incompatible");
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it("keeps reconnecting while the restart is awaited, as anywhere else", async () => {
+    inRemoteWindow();
+    const { hook, reconnect, connection } = mount("0.1.0");
+    await act(async () => void (await hook().restart("0.3.0", async () => {})));
+    connection("closed");
+    expect(reconnect).toHaveBeenCalledOnce();
+  });
+
+  it("reloads again in a window that is not remote", async () => {
+    const { hook, comesBack } = mount("0.1.0");
+    await act(async () => void (await hook().restart("0.3.0", async () => {})));
+    comesBack("0.3.0");
+    expect(reloadPage).toHaveBeenCalledOnce();
+  });
 });

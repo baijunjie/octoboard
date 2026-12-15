@@ -1992,7 +1992,19 @@ pub enum RequestBody {
     /// when the last check found none, `daemon_update_not_writable` (`path`) when the daemon may
     /// not replace its executable, and `daemon_shutting_down` once the daemon is stopping. The
     /// daemon never does this on its own.
-    UpdateDaemon,
+    ///
+    /// With `version` set, installs exactly that release as `octoboardd update --to` does, whatever
+    /// the last check found, with no look at a newer one: refused with `daemon_update_not_newer`
+    /// for a version that is not newer than the running build, `daemon_update_no_release` for one
+    /// with no archive for this machine, and `daemon_update_lookup_failed` when that could not be
+    /// found out; `daemon_update_nothing_to_install` does not apply. A daemon that does not send
+    /// `installs_version` in `daemon_update` ignores the field and installs the newest
+    /// release instead, so a client sets it only for one that does.
+    UpdateDaemon {
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        version: Option<String>,
+    },
     /// Restarts the daemon in place, the planned restart `octoboardd restart` makes: every session
     /// keeps running under the daemon that takes over, on the same address. Answered with `ack`;
     /// the connection then closes and comes back to the new daemon. Refused with
@@ -2504,7 +2516,7 @@ impl RequestBody {
             | Self::CheckAgentClis { .. }
             | Self::UpdateAgentCli { .. }
             | Self::CheckDaemonUpdate
-            | Self::UpdateDaemon
+            | Self::UpdateDaemon { .. }
             | Self::RestartDaemon
             | Self::RefreshGitStatus { .. }
             | Self::PullProjectBranch { .. }

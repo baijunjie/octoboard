@@ -167,7 +167,7 @@ it("offers the download alongside another check once a newer version is found", 
   await act(async () => {});
   await act(async () => button(container, "Check for updates")!.click());
   expect(textOf(container)).toContain("Version 0.2.0 is available. You are using version 0.1.0.");
-  expect(button(container, "Download and install")).toBeDefined();
+  expect(button(container, "Update")).toBeDefined();
   expect(button(container, "Check for updates")).toBeDefined();
 });
 
@@ -177,7 +177,7 @@ it("downloads from Settings, then offers the restart, which asks the window's ex
   const { container, store } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(async () => FOUND, install) });
   await act(async () => {});
   await act(async () => button(container, "Check for updates")!.click());
-  await act(async () => button(container, "Download and install")!.click());
+  await act(async () => button(container, "Update")!.click());
   expect(install).toHaveBeenCalledOnce();
   expect(textOf(container)).toContain("Downloading version 0.2.0…");
   await act(async () => finish());
@@ -192,7 +192,7 @@ it("holds Restart now pending from the press until the window's exit flow has an
   const { container, store } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(async () => FOUND, async () => {}) });
   await act(async () => {});
   await act(async () => button(container, "Check for updates")!.click());
-  await act(async () => button(container, "Download and install")!.click());
+  await act(async () => button(container, "Update")!.click());
   let answer: () => void = () => {};
   store().onRestartRequested(() => new Promise<void>((resolve) => (answer = resolve)));
   await act(async () => button(container, "Restart now")!.click());
@@ -208,7 +208,7 @@ it("keeps the install button enabled while a check runs, so focus on it is not d
   await act(async () => {});
   await act(async () => store().check("automatic"));
   act(() => void store().check("automatic"));
-  const install = button(container, "Download and install")!;
+  const install = button(container, "Update")!;
   expect(install.disabled).toBe(false);
   expect(install.getAttribute("aria-disabled")).toBe("true");
   await act(async () => settle(FOUND));
@@ -231,7 +231,7 @@ it("says nothing of an update found before Settings opened, until the user acts 
   await act(async () => store().check("automatic"));
   open();
   expect(await spoken(container)).toBe("");
-  await act(async () => button(container, "Download and install")!.click());
+  await act(async () => button(container, "Update")!.click());
   expect(await spoken(container)).toContain("Downloading version 0.2.0…");
   await act(async () => finish());
   expect(await spoken(container)).toContain("Version 0.2.0 is installed.");
@@ -315,7 +315,7 @@ it("keeps the focused check button after finding an update and lets it find a ne
   const check = button(container, "Check for updates")!;
   act(() => check.focus());
   await act(async () => check.click());
-  const install = button(container, "Download and install")!;
+  const install = button(container, "Update")!;
   expect(install).toBeDefined();
   expect(notesLink(container)?.href).toBe(releaseOf(FOUND.version));
   expect(button(container, "Check for updates")).toBe(check);
@@ -386,7 +386,7 @@ it("links What is new to the GitHub release of the version the row is about, bef
   expect(mark.compareDocumentPosition(button(container, "Check for updates")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await act(async () => button(container, "Check for updates")!.click());
   expect(notesLink(container)!.href).toBe(releaseOf("0.2.0"));
-  await act(async () => button(container, "Download and install")!.click());
+  await act(async () => button(container, "Update")!.click());
   expect(notesLink(container)!.href).toBe(releaseOf("0.2.0"));
   await act(async () => finish());
   expect(textOf(container)).toContain("Version 0.2.0 is installed.");
@@ -433,7 +433,7 @@ it.each([
   const found = mount({ kind: "tauri", host, updater: updaterOf(async () => FOUND) });
   await act(async () => {});
   await act(async () => button(found.container, "Check for updates")!.click());
-  await act(async () => button(found.container, "Download and install")!.click());
+  await act(async () => button(found.container, "Update")!.click());
   expect(textOf(found.container)).toContain(known);
   const blind = mount({ kind: "tauri", host, updater: updaterOf(async () => { throw new UpdaterError("installed"); }) });
   await act(async () => {});
@@ -487,7 +487,7 @@ it("shows a download's progress bar in place of the last check's line, named by 
   await act(async () => {});
   await act(async () => button(container, "Check for updates")!.click());
   expect(textOf(secondLine(container)!)).toBe("Last checked just now");
-  await act(async () => button(container, "Download and install")!.click());
+  await act(async () => button(container, "Update")!.click());
   act(() => progress({ downloaded: 25, total: 100 }));
   const bar = progressBar(container)!;
   expect(bar).not.toBeNull();
@@ -508,7 +508,7 @@ it("shows an indeterminate progress bar without a percentage while the download'
   const { container } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(async () => FOUND, () => new Promise<void>(() => {})) });
   await act(async () => {});
   await act(async () => button(container, "Check for updates")!.click());
-  await act(async () => button(container, "Download and install")!.click());
+  await act(async () => button(container, "Update")!.click());
   const bar = progressBar(container)!;
   expect(bar).not.toBeNull();
   expect(accessibleName(bar)).toBe("Downloading version \u{2068}0.2.0\u{2069}…");
@@ -523,7 +523,7 @@ it("takes the progress bar away when the download ends, and puts the last check'
   const { container } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(async () => FOUND, () => new Promise<void>((resolve) => (finish = resolve))) });
   await act(async () => {});
   await act(async () => button(container, "Check for updates")!.click());
-  await act(async () => button(container, "Download and install")!.click());
+  await act(async () => button(container, "Update")!.click());
   expect(progressBar(container)).not.toBeNull();
   await act(async () => finish());
   expect(progressBar(container)).toBeNull();

@@ -22,7 +22,7 @@ out. **Access** is there only in the main window of the macOS and Windows applic
 `docs/product/remote-access-settings.md`); its browser rows only where the daemon serves the browser at a port of its
 own. **Updates** is there only where something updates itself: the desktop
 application's main window, a browser open on a daemon that updates itself, and a remote window whose daemon updates
-itself, there with that daemon's two settings alone (see `docs/product/update-settings.md`).
+itself, there about that daemon (see `docs/product/update-settings.md`).
 
 In a remote window of the desktop application, every setting a daemon keeps is the remote daemon's, every setting the
 client keeps for itself is that window's own (see `docs/product/settings-the-client-keeps.md`), and what is the
@@ -376,8 +376,9 @@ cannot the section holds a line saying that exporting and importing configuratio
 The **Version** row shows where Octoboard's updates stand and offers the applicable controls.
 **Check for updates automatically** sets whether Octoboard checks by itself, and **Update channel** sets the release
 channel it follows. In the desktop application's main window these rows are for the application. In a browser they
-are for a daemon that updates itself. A remote window whose daemon updates itself offers the last two rows for that
-daemon. See `docs/product/update-settings.md` for the rows and where each choice is kept.
+are for a daemon that updates itself. In a remote window whose daemon updates itself they are for that daemon, the
+Version row showing the version it runs and bringing it to the application's own. See
+`docs/product/update-settings.md` for the rows and where each choice is kept.
 
 ## About
 

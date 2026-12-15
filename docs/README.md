@@ -380,9 +380,10 @@ Where to start, by question:
 - [This computer's key on remote hosts](product/this-computers-key-on-remote-hosts.md) — the app's own SSH key on a
   remote host: offered only after a Password or Private key text sign-in, asking, installing, turning it off and on,
   and taking one or every key back.
-- [Updating a remote daemon](product/updating-a-remote-daemon.md) — updating a remote daemon that is behind from the
-  version mismatch dialog: when it is offered, the exact target version, running `octoboardd update --to` over SSH,
-  the restart question, the failures and reconnecting afterwards.
+- [Updating a remote daemon](product/updating-a-remote-daemon.md) — updating a remote daemon to the application's own
+  version, from the version mismatch dialog (`octoboardd update --to` over SSH) or with Update to in a remote window's
+  Settings (the daemon installs it itself): when each is offered, the restart question, the failures and reconnecting
+  afterwards.
 - [Values a newer daemon sends](product/values-a-newer-daemon-sends.md) — what the window does with an enum value a
   newer daemon of the same protocol generation sends that it does not know: shown neutrally, left out or blank, and
   never acted on.
@@ -425,8 +426,8 @@ Where to start, by question:
 - [Server form updates](product/server-form-updates.md) — how the Linux server form's daemon updates itself: which
   daemons do, checking, the browser's notices, downloading and replacing the executable, restarting, failures and the
   `octoboardd update` command.
-- [Update settings](product/update-settings.md) — Settings' Updates section in both forms: the Version row, Check for
-  updates automatically and the update channel.
+- [Update settings](product/update-settings.md) — Settings' Updates section in both forms and in a remote window: the
+  Version row and its layout, Check for updates automatically and the update channel.
 - [Menu bar icon](product/menu-bar-icon.md) — the macOS menu bar icon, its dot, its red eyes while the computer is kept
   awake, its menu and hiding it.
 - [Website](product/website.md) — the official site: publishing, pages and languages, the homepage and navigation,

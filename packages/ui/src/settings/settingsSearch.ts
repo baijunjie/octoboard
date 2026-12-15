@@ -408,11 +408,12 @@ const INDEX = {
       shown: ({ platform }) => platform.configurationFile !== undefined,
     },
   ],
-  // Listed only where something updates (`SettingsDialog`). A remote window's section has only the daemon's own two
-  // settings of its updates, the automatic check worded for the daemon.
+  // Listed only where something updates (`SettingsDialog`). A remote window's section has the daemon's version, with
+  // what brings it to this app's version, and its own two settings of its updates, the automatic check worded for the
+  // daemon.
   updates: [
     // Its description is where updates stand, not what the row does, so it is not searched.
-    { id: "updates.version", label: "settings.updates.status.label", shown: () => windowKind() !== "remote" },
+    { id: "updates.version", label: "settings.updates.status.label" },
     {
       id: "updates.autoCheck",
       label: "settings.updates.autoCheck.label",

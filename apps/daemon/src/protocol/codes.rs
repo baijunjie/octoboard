@@ -599,6 +599,15 @@ pub mod error_code {
     /// An `update_daemon` when the last check found no newer release, or none was made. Nothing
     /// was started.
     pub const DAEMON_UPDATE_NOTHING_TO_INSTALL: Code = Code("daemon_update_nothing_to_install");
+    /// An `update_daemon` for a `version` that is not newer than the running build. Nothing was
+    /// started.
+    pub const DAEMON_UPDATE_NOT_NEWER: Code = Code("daemon_update_not_newer");
+    /// An `update_daemon` for a `version` that is not a version, or has no archive for this
+    /// machine: the release does not exist, or leaves this platform out. Nothing was started.
+    pub const DAEMON_UPDATE_NO_RELEASE: Code = Code("daemon_update_no_release");
+    /// An `update_daemon` for a `version` whose release could not be looked up (the release host
+    /// could not be reached or answered with something unreadable). Nothing was started.
+    pub const DAEMON_UPDATE_LOOKUP_FAILED: Code = Code("daemon_update_lookup_failed");
     /// An `update_daemon` for a daemon whose user may not replace its executable. Nothing was
     /// downloaded. `params` names the `path` of the executable.
     pub const DAEMON_UPDATE_NOT_WRITABLE: Code = Code("daemon_update_not_writable");

@@ -14,12 +14,12 @@ import type { UpdateFailure } from "./updateStore";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const IDLE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null };
+const IDLE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null, installs_version: true };
 const AVAILABLE = { version: "0.2.0", holder_floor: "0.1.0", channel: "stable" } as const;
 
 const UI_VERSION = "0.1.0";
 
-function setup(status: DaemonUpdateStatus | null = IDLE, version = UI_VERSION, broadcasts = true, uiVersion = UI_VERSION) {
+function setup(status: DaemonUpdateStatus | null = IDLE, version = UI_VERSION, broadcasts = true, uiVersion = UI_VERSION, remote = false) {
   const store = createStateStore({ daemon: { version, generation: 1 }, daemonUpdate: status, settings: { ...DEFAULT_SETTINGS, versions: { daemon_update_check: 3, daemon_update_channel: 4 } } });
   const requests: { type: string; [key: string]: unknown }[] = [];
   /** What the daemon answers: a refusal, the reply to a check and to an install, a promise the reply waits for, and
@@ -50,6 +50,7 @@ function setup(status: DaemonUpdateStatus | null = IDLE, version = UI_VERSION, b
     reportRequestFailure: (error, action) => refusals.push({ error, action }),
     reportSaveFailure: (error) => refusals.push({ error }),
     uiVersion,
+    remote,
   });
   const stop = updates.start();
   onTestFinished(stop);
@@ -715,5 +716,123 @@ describe("automatic restart after this page's install", () => {
     store.setState({ daemon: { version: "0.1.1", generation: 1 } });
     send(INSTALLED);
     expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe("an install of the version the application is at (a window of a daemon elsewhere)", () => {
+  it("asks the daemon to install exactly the version named, with nothing found by a check, and shows the download begun at once", async () => {
+    const { updates, requests } = setup(IDLE, "0.1.0", true, "0.1.0", true);
+    expect(updates.getState().update).toBeUndefined();
+    await updates.sync("0.5.0");
+    expect(requests).toEqual([{ type: "update_daemon", version: "0.5.0" }]);
+    expect(updates.getState()).toMatchObject({ phase: "downloading", progress: { downloaded: 0 } });
+  });
+
+  it("asks for the newest release, naming no version, from an install of the offered update", async () => {
+    const { updates, requests } = setup({ ...IDLE, available: AVAILABLE }, "0.1.0", true, "0.1.0", true);
+    await updates.install();
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.type).toBe("update_daemon");
+    expect(requests[0]!.version).toBeUndefined();
+  });
+
+  it("sends one request for a double press, and none while something else is under way or an update is installed", async () => {
+    let release!: () => void;
+    const first = setup(IDLE);
+    first.answers.hold = new Promise<void>((resolve) => (release = resolve));
+    const pending = first.updates.sync("0.5.0");
+    await first.updates.sync("0.5.0");
+    release();
+    await pending;
+    expect(first.requests.filter((request) => request.type === "update_daemon")).toHaveLength(1);
+
+    for (const status of [{ ...IDLE, phase: "downloading", install: INSTALL("running", 3) }, { ...IDLE, phase: "checking" }, { ...IDLE, phase: "installed", installed: { version: "0.2.0", holder_floor: null } }] as const) {
+      const busy = setup(status);
+      await busy.updates.sync("0.5.0");
+      expect(busy.requests.filter((request) => request.type === "update_daemon")).toEqual([]);
+    }
+  });
+
+  it("reports a refusal of the version as an install's failure, ends the pending phase, and asks again at the next press", async () => {
+    const { updates, answers, refusals, requests } = setup(IDLE);
+    for (const code of ["daemon_update_not_newer", "daemon_update_no_release", "daemon_update_lookup_failed"]) {
+      answers.fail = new CodedError("refused", code, {});
+      await updates.sync("0.5.0");
+      expect(refusals.at(-1)).toEqual({ error: answers.fail, action: "install" });
+      expect(updates.getState().phase).toBe("idle");
+    }
+    expect(refusals).toHaveLength(3);
+    delete answers.fail;
+    await updates.sync("0.5.0");
+    expect(updates.getState().phase).toBe("downloading");
+    expect(requests.filter((request) => request.type === "update_daemon")).toHaveLength(4);
+  });
+
+  it("reports the failure of the targeted install the daemon ends with, once", async () => {
+    const { updates, send, failures } = setup(IDLE);
+    await updates.sync("0.5.0");
+    send({ ...IDLE, phase: "downloading", install: INSTALL("running", 3) });
+    send({ ...IDLE, install: INSTALL("failed", 3) });
+    expect(failures).toEqual([{ action: "install", reason: "failed", detail: "bad", code: "daemon_update_unverified" }]);
+  });
+
+  it("reads a targeted install that leaves the offer untouched as a download that ends where it began", async () => {
+    const { updates, send } = setup({ ...IDLE, available: AVAILABLE });
+    await updates.sync("0.1.5");
+    send({ ...IDLE, phase: "downloading", available: AVAILABLE, install: INSTALL("running", 3) });
+    expect(updates.getState().phase).toBe("downloading");
+    send({ ...IDLE, phase: "installed", available: AVAILABLE, installed: { version: "0.1.5", holder_floor: null }, install: INSTALL("succeeded", 3) });
+    expect(updates.getState()).toMatchObject({ phase: "installed", installedVersion: "0.1.5" });
+  });
+});
+
+describe("in the window of a daemon elsewhere", () => {
+  it("never asks for a reload when the daemon runs another version than the page's own build, which is the application's and not the daemon's", () => {
+    expect(setup(IDLE, "0.9.0", true, "0.1.0", false).updates.getState().reloadNeeded).toBe(true);
+    expect(setup(IDLE, "0.9.0", true, "0.1.0", true).updates.getState().reloadNeeded).toBe(false);
+  });
+
+  it("asks for the restart by itself once the install this window asked for is done, as any window does, and keeps Restart now for a Later", async () => {
+    const { updates, send } = setup(IDLE, "0.1.0", true, "0.1.0", true);
+    const handler = vi.fn(async () => {});
+    updates.onRestartRequested(handler);
+    await updates.sync("0.5.0");
+    send({ ...IDLE, phase: "installed", installed: { version: "0.5.0", holder_floor: "0.1.0" }, install: INSTALL("succeeded", 3) });
+    expect(handler).toHaveBeenCalledExactlyOnceWith("0.1.0", "0.5.0");
+    await Promise.resolve();
+    expect(updates.getState().phase).toBe("installed");
+    await updates.restart();
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops offering Update to for the connection once the daemon refuses it for want of a writable executable, until it greets again", async () => {
+    const { updates, answers, store, failures, refusals } = setup(IDLE, "0.1.0", true, "0.1.0", true);
+    expect(updates.getState().syncRefused).toBe(false);
+    answers.fail = new CodedError("none", "daemon_update_not_writable", { path: "/opt/octoboardd" });
+    await updates.sync("0.5.0");
+    // Worded for the daemon on its own computer, not as the application's install command, and not as a refusal of the request.
+    expect(failures).toEqual([{ action: "install", reason: "notWritable", detail: "", path: "/opt/octoboardd" }]);
+    expect(refusals).toHaveLength(0);
+    expect(updates.getState().syncRefused).toBe(true);
+    store.setState({ daemon: { version: "0.1.0", generation: 1 } });
+    expect(updates.getState().syncRefused).toBe(false);
+  });
+
+  it("restarts nothing by itself for an install this window did not ask for", () => {
+    const { updates, send } = setup(IDLE, "0.1.0", true, "0.1.0", true);
+    const handler = vi.fn(async () => {});
+    updates.onRestartRequested(handler);
+    send({ ...IDLE, phase: "installed", installed: { version: "0.5.0", holder_floor: "0.1.0" }, install: INSTALL("succeeded", 3) });
+    expect(updates.getState().phase).toBe("installed");
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("still restarts by itself after an install this page asked for, in a window that is not remote", async () => {
+    const { updates, send } = setup({ ...IDLE, available: AVAILABLE });
+    const handler = vi.fn(async () => {});
+    updates.onRestartRequested(handler);
+    await updates.install();
+    send({ ...IDLE, phase: "installed", installed: { version: "0.2.0", holder_floor: "0.1.0" }, install: INSTALL("succeeded", 3) });
+    expect(handler).toHaveBeenCalledOnce();
   });
 });

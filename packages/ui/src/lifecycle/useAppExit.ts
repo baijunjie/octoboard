@@ -189,6 +189,8 @@ export interface UseAppExitResult {
   exitRestartDetail: RestartDetail;
   /** Whether the open confirmation is about a restart rather than a quit. */
   exitRestarts: boolean;
+  /** Whether the open restart confirmation is of the daemon alone (`requestRestart`'s `daemonOnly`), not of the app. */
+  exitRestartsDaemon: boolean;
   /** Call when the user cancels the dialog above. */
   closeExitConfirm: () => void;
   /** Call when the user confirms the dialog above. */
@@ -198,8 +200,10 @@ export interface UseAppExitResult {
    * is how an installed update takes effect. `holderFloor` and `targetVersion` are the update's (see
    * `AvailableUpdate`). The restart hands the sessions over to the new daemon rather than ending them, so it asks, and
    * the user can cancel there, only when the daemon says some session, busy shell terminal or unreachable shell
-   * terminal would be interrupted, or cannot say and something running may be (see `checkHandover`). */
-  requestRestart: (holderFloor: string | null, targetVersion: string | null) => Promise<void>;
+   * terminal would be interrupted, or cannot say and something running may be (see `checkHandover`). With
+   * `daemonOnly` it is the daemon alone that restarts (`restartDaemon`), under a shell too: for a window whose daemon
+   * elsewhere installed an update, which relaunching this application would not run. */
+  requestRestart: (holderFloor: string | null, targetVersion: string | null, options?: { daemonOnly?: boolean }) => Promise<void>;
   /** Asks for a quit from a control of the window's own, as the shell's quit gestures do, confirmation included. */
   requestQuit: () => Promise<void>;
   /** Restarts the application at once, asking nothing about what it would interrupt (changes not saved are asked about, as
@@ -233,6 +237,7 @@ export function useAppExit(options: UseAppExitOptions = {}): UseAppExitResult {
   const [exitKeepsRest, setExitKeepsRest] = useState(false);
   const [exitRestartDetail, setExitRestartDetail] = useState<RestartDetail>(NO_RESTART_DETAIL);
   const [exitRestarts, setExitRestarts] = useState(false);
+  const [exitRestartsDaemon, setExitRestartsDaemon] = useState(false);
   // Read through a ref rather than closed over directly: the listener-registration effect below
   // runs once (mount/unmount only), so `request`/`doQuit` must look up the latest sessions and
   // callbacks at call time instead of capturing whatever they were when the effect first ran.
@@ -249,12 +254,15 @@ export function useAppExit(options: UseAppExitOptions = {}): UseAppExitResult {
 
   // The version of the update a restart that is being confirmed goes to, for the restart that follows the confirmation.
   const restartTarget = useRef<string | null>(null);
+  // Whether the restart that is being confirmed restarts the daemon alone (see `requestRestart`).
+  const restartDaemonOnly = useRef(false);
 
   const doQuit = async (restart: boolean): Promise<void> => {
     const { restartDaemon } = optionsRef.current;
-    if (!exit) {
+    if (!exit || (restart && restartDaemonOnly.current)) {
       // Without a shell that owns the process there is no quit, and a daemon this page merely connects to must not be
-      // shut down by it; a restart of a daemon that updated itself is the one thing a page may ask for.
+      // shut down by it; a restart of a daemon that updated itself is the one thing a page may ask for. A restart of the
+      // daemon alone is that too, whatever shell there is.
       if (!restart || !restartDaemon) return;
       const refusal = await sendDaemonRestart(() => restartDaemon(restartTarget.current));
       if (refusal !== undefined) reportDaemonRestartFailure(refusal);
@@ -287,9 +295,10 @@ export function useAppExit(options: UseAppExitOptions = {}): UseAppExitResult {
 
   /** What a gesture does once nothing it would lose is unasked: asks about the sessions and shell terminals the quit or
    * restart would end, or goes ahead. */
-  const confirmOrGoAhead = async (restart: boolean, holderFloor: string | null, targetVersion: string | null): Promise<void> => {
+  const confirmOrGoAhead = async (restart: boolean, holderFloor: string | null, targetVersion: string | null, daemonOnly: boolean): Promise<void> => {
     const requestId = ++requestCount.current;
     restartTarget.current = targetVersion;
+    restartDaemonOnly.current = daemonOnly;
     // A restart always asks the daemon what it would interrupt, whatever a quit would ask about: an incompatible
     // holder ends an idle session as much as a busy one.
     const { holders, sessions, detail, keepsRest } = restart && optionsRef.current.getSessions
@@ -309,6 +318,7 @@ export function useAppExit(options: UseAppExitOptions = {}): UseAppExitResult {
       // The latest gesture decides what the open confirmation is about: a quit asked for while a restart is
       // being confirmed turns it into a quit.
       setExitRestarts(restart);
+      setExitRestartsDaemon(restart && daemonOnly);
       setExitConfirmOpen(true);
       // A quit from outside the window (the Dock icon's own Quit, the menu bar icon's) leaves it
       // wherever it was, hidden in the background or behind another app, where the dialog would go
@@ -319,7 +329,7 @@ export function useAppExit(options: UseAppExitOptions = {}): UseAppExitResult {
     await doQuit(restart);
   };
 
-  const request = async (restart: boolean, holderFloor: string | null = null, targetVersion: string | null = null): Promise<void> => {
+  const request = async (restart: boolean, holderFloor: string | null = null, targetVersion: string | null = null, daemonOnly = false): Promise<void> => {
     if (!exit && !(restart && optionsRef.current.restartDaemon)) return;
     // Re-invoking `frontend_exit_heartbeat` here, on every quit gesture this webview actually
     // receives (not only when the user cancels the dialog), is what clears the Rust side's
@@ -332,17 +342,18 @@ export function useAppExit(options: UseAppExitOptions = {}): UseAppExitResult {
     // gesture goes on at all. The gesture's promise settles when it has gone on (or, asked, once the question is up),
     // since what goes on after Discard has nobody left to report to.
     const { unsaved } = optionsRef.current;
-    if (!unsaved) return confirmOrGoAhead(restart, holderFloor, targetVersion);
+    // A restart of the daemon alone reloads no page and relaunches nothing, so what this window holds unsaved is kept.
+    if (!unsaved || (restart && daemonOnly)) return confirmOrGoAhead(restart, holderFloor, targetVersion, daemonOnly);
     let going: Promise<void> | undefined;
     const outcome = unsaved.run(() => {
-      going = confirmOrGoAhead(restart, holderFloor, targetVersion);
+      going = confirmOrGoAhead(restart, holderFloor, targetVersion, daemonOnly);
     });
     // A quit from outside the window leaves it wherever it was, where the question would go unseen.
     if (outcome === "asked") await nativeWindow?.bringToFront().catch(() => {});
     await going;
   };
 
-  const requestRestart = (holderFloor: string | null, targetVersion: string | null) => request(true, holderFloor, targetVersion);
+  const requestRestart = (holderFloor: string | null, targetVersion: string | null, options?: { daemonOnly?: boolean }) => request(true, holderFloor, targetVersion, options?.daemonOnly ?? false);
   const requestQuit = () => request(false);
   // No planned stop from the page: its daemon is gone or not talked to, and the shell makes the planned stop itself.
   const restartWithoutAsking = async (): Promise<boolean> => {
@@ -439,6 +450,7 @@ export function useAppExit(options: UseAppExitOptions = {}): UseAppExitResult {
     exitKeepsRest,
     exitRestartDetail,
     exitRestarts,
+    exitRestartsDaemon,
     closeExitConfirm,
     confirmExit,
     requestRestart,
