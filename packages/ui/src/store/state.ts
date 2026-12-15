@@ -33,6 +33,12 @@ export interface ConnectorSignInRun {
   /** The loopback address the sign-in's page sends the browser back to (`callback` of `connector_sign_in_started`), once
    * the daemon has answered with one: what a pasted callback address is checked against. */
   callback?: LoopbackCallback;
+  /** Tracks the start request across a retry and while an authorization page is being opened. */
+  preparation?: symbol;
+  /** The URL to open manually in a browser that needs the user to confirm it is visible. */
+  browserPage?: string;
+  /** The window reported a failure and requested cleanup; the library may still list this run. */
+  abandoned?: boolean;
   /** A cancel of the sign-in is out. */
   cancelling: boolean;
   /** The `snapshotEpoch` the run was first recorded in, set by the store: a listing read after a later snapshot tells

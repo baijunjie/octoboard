@@ -450,7 +450,14 @@ async fn current_grant(
     let refreshed = {
         let env = target.env.clone();
         tokio::task::spawn_blocking(move || {
-            oauth::refresh(&Net { env: &env }, &now_grant, now_millis())
+            oauth::refresh(
+                &Net {
+                    env: &env,
+                    deadline: None,
+                },
+                &now_grant,
+                now_millis(),
+            )
         })
         .await
         .map_err(Failed::joined)?

@@ -1,10 +1,11 @@
 import { raiseError } from "../../components/alerts/raiseError";
 import { reportExternalLinkFailure } from "../../components/text/ExternalLink";
+import { ActionableError } from "../../errors/actionableError";
 import { CodedError } from "../../errors/codedError";
 import { isolate } from "../../i18n/isolate";
 import { useT } from "../../i18n/react";
 import { useOptionalPlatform } from "../../platform/react";
-import { openSignInPage } from "../../remoteDaemons/callbackForwards";
+import { openAuthorizationPage, openSignInPage } from "../../remoteDaemons/callbackForwards";
 import type { ConnectorSignIn, ConnectorSignInState, ExtensionPackage, PluginServer } from "../../protocol";
 import { trackConnectorSignIn, useDaemon, useDaemonStore, type ConnectorSignInRun } from "../../store";
 import { knownValues } from "../../values/knownValue";
@@ -27,7 +28,10 @@ export interface ConnectorSignIns {
   runs: ReadonlyMap<string, ConnectorSignInRun>;
   signIn: (target: SignInTarget) => void;
   signOut: (target: SignInTarget) => void;
-  cancel: (target: SignInTarget) => void;
+  cancel: (target: SignInTarget, expectedRun?: number) => void;
+  openPage: (target: SignInTarget, daemonRun: number) => Promise<void>;
+  confirmPage: (target: SignInTarget, daemonRun: number) => Promise<void>;
+  failPage: (target: SignInTarget, daemonRun: number, cause: unknown) => void;
   /** Hands the daemon the address the browser of the target's waiting sign-in was sent back to, pasted on another
    * computer; resolves once it was delivered and rejects with the daemon's refusal, which the caller presents. */
   submitCallback: (target: SignInTarget, address: string) => Promise<void>;
@@ -54,6 +58,7 @@ const isKnownState = knownValues<ConnectorSignInState>({ signed_out: true, signe
  * this window knows from its own run (which is ahead of the listing between the answer to the request and the
  * broadcast). */
 export function signInWaits(signIn: ConnectorSignIn | undefined, run: ConnectorSignInRun | undefined): boolean {
+  if (run?.abandoned && (signIn?.waiting_run === undefined || signIn.waiting_run === run.daemonRun)) return false;
   return signIn?.waiting_run !== undefined || (run?.action === "sign_in" && run.daemonRun !== undefined);
 }
 
@@ -88,29 +93,107 @@ export function useConnectorSignIns(): ConnectorSignIns {
     if (run) trackConnectorSignIn(store, id, { ...run, ...changed });
   };
 
+  const subject = (target: SignInTarget) => ({
+    extension: target.extension,
+    ...(target.server !== undefined && { server: target.server }),
+  });
+  const failedTitle = (target: SignInTarget) => t(target.server === undefined
+    ? "settings.extensions.connector.signIn.failedTitle"
+    : "settings.extensions.pluginServer.signIn.failedTitle");
+  const cancelRun = (target: SignInTarget, run: number) => {
+    // The matching end or a refreshed listing removes the abandoned run. A stale cleanup cannot cancel a retry.
+    void request({ type: "cancel_connector_sign_in", ...subject(target), run }).catch(() => undefined);
+  };
+  const failPreparation = (target: SignInTarget, preparation: symbol, error: unknown) => {
+    const run = held(target.key);
+    if (run?.preparation !== preparation) return;
+    if (run.daemonRun === undefined) {
+      trackConnectorSignIn(store, target.key, undefined);
+    } else {
+      patch(target.key, { abandoned: true, browserPage: undefined, preparation: undefined });
+      cancelRun(target, run.daemonRun);
+    }
+    raiseError(error, { title: failedTitle(target) });
+  };
+
+  const confirm = async (target: SignInTarget, preparation: symbol, run: number) => {
+    try {
+      await request({ type: "confirm_connector_sign_in_open", ...subject(target), run });
+      if (held(target.key)?.preparation === preparation) patch(target.key, { preparation: undefined, browserPage: undefined });
+    } catch (error: unknown) {
+      if (error instanceof CodedError && error.code === "connector_sign_in_not_running") {
+        // The callback or timeout may have removed the listener already. Its ended event still owns the outcome.
+        return;
+      }
+      failPreparation(target, preparation, error);
+    }
+  };
+  const isPreparing = (key: string, preparation: symbol | undefined) => {
+    const run = held(key);
+    return preparation !== undefined && run?.preparation === preparation && !run.cancelling;
+  };
+  const open = (target: SignInTarget, url: string, run: ConnectorSignInRun) =>
+    openAuthorizationPage(platform, store, { kind: "connector_sign_in", key: target.key }, url, run.callback,
+      () => isPreparing(target.key, run.preparation));
+  const pageFailure = (cause: unknown) => new ActionableError(t("settings.signInPage.openFailed"), "none", { cause });
+
   const signIn = (target: SignInTarget) => {
     const { key } = target;
-    if (held(key)) return;
-    trackConnectorSignIn(store, key, { action: "sign_in", name: target.name, daemonRun: undefined, cancelling: false });
-    request({ type: "sign_in_connector", extension: target.extension, ...(target.server !== undefined && { server: target.server }) }).then(
+    const existing = held(key);
+    if (existing && !existing.abandoned) return;
+    const preparation = Symbol();
+    const preparationTimer = window.setTimeout(() => {
+      failPreparation(target, preparation, new ActionableError(t("settings.signInPage.preparationTimedOut"), "none"));
+    }, 30_000);
+    trackConnectorSignIn(store, key, { action: "sign_in", name: target.name, daemonRun: undefined, cancelling: false, preparation });
+    request({ type: "sign_in_connector", ...subject(target), confirm_browser_open: true }).then(
       (reply) => {
-        // An end that came before this reply was ignored, as it could not be told from an earlier run's end; in
-        // practice the reply comes first, as the browser round trip takes far longer than the reply.
-        patch(key, { daemonRun: reply.run, ...(reply.callback && { callback: reply.callback }) });
+        window.clearTimeout(preparationTimer);
+        if (held(key)?.preparation !== preparation) {
+          if (reply.confirm_browser_open) cancelRun(target, reply.run);
+          return;
+        }
         const url = reply.authorization_url;
-        // In a remote window the sign-in's callback port is forwarded to this computer before the page opens.
-        void openSignInPage(platform, store, { kind: "connector_sign_in", key }, url, reply.callback).catch((cause: unknown) => reportExternalLinkFailure(t, url, cause));
+        patch(key, { daemonRun: reply.run, ...(reply.callback && { callback: reply.callback }) });
+        if (!reply.confirm_browser_open) {
+          patch(key, { preparation: undefined });
+          // An older daemon has already started waiting for the browser.
+          void openSignInPage(platform, store, { kind: "connector_sign_in", key }, url, reply.callback)
+            .catch((cause: unknown) => reportExternalLinkFailure(t, url, cause));
+        } else if (platform?.kind === "browser") {
+          patch(key, { browserPage: url });
+        } else {
+          const run = held(key);
+          if (!run) return;
+          void open(target, url, run)
+            .then(() => isPreparing(key, preparation) ? confirm(target, preparation, reply.run) : undefined)
+            .catch((cause: unknown) => {
+              if (isPreparing(key, preparation)) failPreparation(target, preparation, pageFailure(cause));
+            });
+        }
       },
       (error: unknown) => {
-        trackConnectorSignIn(store, key, undefined);
-        raiseError(error, { title: t(target.server === undefined ? "settings.extensions.connector.signIn.failedTitle" : "settings.extensions.pluginServer.signIn.failedTitle") });
+        window.clearTimeout(preparationTimer);
+        failPreparation(target, preparation, error);
       },
     );
+  };
+  const openPage = async (target: SignInTarget, daemonRun: number) => {
+    const run = held(target.key);
+    if (run?.daemonRun === daemonRun && run.browserPage) await open(target, run.browserPage, run);
+  };
+  const confirmPage = async (target: SignInTarget, daemonRun: number) => {
+    const run = held(target.key);
+    if (run?.daemonRun === daemonRun && run.preparation && !run.cancelling) await confirm(target, run.preparation, daemonRun);
+  };
+  const failPage = (target: SignInTarget, daemonRun: number, cause: unknown) => {
+    const run = held(target.key);
+    if (run?.daemonRun === daemonRun && run.preparation && !run.cancelling) failPreparation(target, run.preparation, pageFailure(cause));
   };
 
   const signOut = (target: SignInTarget) => {
     const { key } = target;
-    if (held(key)) return;
+    if (held(key) && !held(key)?.abandoned) return;
     trackConnectorSignIn(store, key, { action: "sign_out", name: target.name, daemonRun: undefined, cancelling: false });
     request({ type: "sign_out_connector", extension: target.extension, ...(target.server !== undefined && { server: target.server }) }).then(
       () => {
@@ -124,13 +207,21 @@ export function useConnectorSignIns(): ConnectorSignIns {
     );
   };
 
-  const cancel = (target: SignInTarget) => {
+  const cancel = (target: SignInTarget, expectedRun?: number) => {
     const { key } = target;
     // A sign-in this window did not start (another window's, or one from before the window reloaded) has no run here, and
     // is cancelled all the same; a second press while a cancel is out is ignored.
-    if (held(key)?.cancelling) return;
+    const run = held(key);
+    if (run?.cancelling || (expectedRun !== undefined && run?.daemonRun !== expectedRun)) return;
+    if (run?.preparation && run.daemonRun === undefined) {
+      trackConnectorSignIn(store, key, undefined);
+      return;
+    }
     patch(key, { cancelling: true });
-    request({ type: "cancel_connector_sign_in", extension: target.extension, ...(target.server !== undefined && { server: target.server }) }).catch((error: unknown) => {
+    const cancelling = held(key);
+    const daemonRun = run?.daemonRun ?? target.signIn?.waiting_run;
+    request({ type: "cancel_connector_sign_in", ...subject(target), ...(daemonRun !== undefined && { run: daemonRun }) }).catch((error: unknown) => {
+      if (held(key) !== cancelling) return;
       // The sign-in ended as the cancel went out; its end clears the run.
       if (error instanceof CodedError && error.code === "connector_sign_in_not_running") {
         trackConnectorSignIn(store, key, undefined);
@@ -145,5 +236,5 @@ export function useConnectorSignIns(): ConnectorSignIns {
     await request({ type: "submit_connector_sign_in_callback", extension: target.extension, ...(target.server !== undefined && { server: target.server }), address });
   };
 
-  return { runs, signIn, signOut, cancel, submitCallback };
+  return { runs, signIn, signOut, cancel, openPage, confirmPage, failPage, submitCallback };
 }

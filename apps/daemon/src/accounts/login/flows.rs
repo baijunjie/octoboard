@@ -19,8 +19,9 @@ use std::time::Duration;
 
 use serde_json::Value;
 use tokio::sync::{oneshot, watch, Notify};
+use tokio::time::Instant;
 
-use super::Key;
+use super::{Key, Start};
 use crate::accounts::background_cli::{Process, SigningIn};
 use crate::adapter::{self, Unstartable};
 use crate::platform::shell::ResolvedBinary;
@@ -100,9 +101,37 @@ impl Progress {
     /// as [`AlreadyAsking`], the first staying open. Dropping the future (a flow that is
     /// cancelled, or whose CLI has gone) takes its own question back.
     pub(crate) async fn ask(&self, question: LoginQuestion) -> Result<LoginAnswer, AlreadyAsking> {
+        self.ask_question(question, None).await
+    }
+
+    /// Puts the browser confirmation and its page in one update. The provider's CLI may have
+    /// opened the browser itself, so a client should open the link only at the user's request.
+    pub(crate) async fn confirm_browser_open(
+        &self,
+        url: String,
+    ) -> Result<LoginAnswer, AlreadyAsking> {
+        let question = LoginQuestion::new(
+            "confirm_authorization_page_open",
+            "Did the authorization page open?",
+            &[],
+        );
+        self.ask_question(question, Some(url)).await
+    }
+
+    async fn ask_question(
+        &self,
+        question: LoginQuestion,
+        page_opened_by_agent: Option<String>,
+    ) -> Result<LoginAnswer, AlreadyAsking> {
         let (answer, answered) = oneshot::channel();
         let logins = &self.state.account_logins;
-        let serial = match logins.ask(&self.state, &self.key, question, answer) {
+        let serial = match logins.ask(
+            &self.state,
+            &self.key,
+            question,
+            page_opened_by_agent,
+            answer,
+        ) {
             super::Asked::Open(serial) => serial,
             super::Asked::AlreadyAsking => return Err(AlreadyAsking),
             // The flow is about to be dropped with its login: nothing is ever answered.
@@ -191,6 +220,19 @@ pub(crate) trait LoginFlow: Send + Sync {
     fn timeout(&self) -> Option<Duration> {
         None
     }
+
+    /// The two budgets when a client can confirm the browser opened. A provider that opts in
+    /// enforces its phase deadlines even while it has a question open.
+    fn browser_confirmation(&self) -> Option<BrowserConfirmation> {
+        None
+    }
+}
+
+/// A provider's login budgets on either side of the browser-open confirmation.
+#[derive(Clone, Copy)]
+pub(crate) struct BrowserConfirmation {
+    pub(crate) preparation: Duration,
+    pub(crate) authorization: Duration,
 }
 
 /// One agent's login, ready to run.
@@ -205,6 +247,8 @@ pub(crate) struct Flow {
     pub(crate) config_dir: Option<PathBuf>,
     /// Where the credential ends up, if known: the pinned directory or the agent's own default.
     pub(crate) resolved_dir: Option<PathBuf>,
+    /// The deadline for the provider to obtain browser-open confirmation, where offered.
+    pub(crate) browser_confirmation_deadline: Option<Instant>,
     /// This login's own scratch directory, removed when the flow is dropped.
     scratch: Scratch,
 }
@@ -223,21 +267,21 @@ impl Drop for Scratch {
 impl Flow {
     /// `Err` is why the agent's binary cannot start its CLI in `shell_env`.
     pub(super) fn new(
-        agent: AgentId,
+        start: &Start,
         login: &'static dyn LoginFlow,
         shell_env: HashMap<String, String>,
-        config_dir: Option<PathBuf>,
-        resolved_dir: Option<PathBuf>,
         scratch: PathBuf,
+        browser_confirmation_deadline: Option<Instant>,
     ) -> Result<Self, Unstartable> {
-        let binary = adapter::resolve_account_binary(agent, &shell_env)?;
+        let binary = adapter::resolve_account_binary(start.agent, &shell_env)?;
         Ok(Self {
-            agent,
+            agent: start.agent,
             login,
             binary,
             shell_env,
-            config_dir,
-            resolved_dir,
+            config_dir: start.config_dir.as_ref().map(PathBuf::from),
+            resolved_dir: start.resolved_dir.as_ref().map(PathBuf::from),
+            browser_confirmation_deadline,
             scratch: Scratch(scratch),
         })
     }
@@ -249,7 +293,14 @@ impl Flow {
         let waiting = tokio::task::spawn_blocking(move || {
             crate::accounts::shared_config::running_long(dir.as_deref())
         });
+        let deadline = async {
+            match self.browser_confirmation_deadline {
+                Some(deadline) => tokio::time::sleep_until(deadline).await,
+                None => std::future::pending().await,
+            }
+        };
         let running = tokio::select! {
+            () = deadline => return Outcome::TimedOut,
             running = waiting => running.ok().flatten(),
             () = cancel.notified() => return Outcome::Cancelled,
         };
@@ -270,6 +321,7 @@ impl Flow {
             shell_env: HashMap::new(),
             config_dir: None,
             resolved_dir: None,
+            browser_confirmation_deadline: None,
             scratch: Scratch(scratch),
         }
     }

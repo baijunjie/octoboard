@@ -27,6 +27,7 @@ impl Setup {
                 account: account.map(str::to_string),
                 config_dir: Some(config_dir.to_string_lossy().into_owned()),
                 resolved_dir: Some(config_dir.to_string_lossy().into_owned()),
+                browser_confirmation_started_at: None,
             },
             self.env.clone(),
             self.dir.join("run"),
@@ -72,6 +73,7 @@ impl Setup {
                 account: None,
                 config_dir: None,
                 resolved_dir: None,
+                browser_confirmation_started_at: None,
             },
             login,
             self.env.clone(),
@@ -427,6 +429,7 @@ async fn the_default_accounts_codex_home_is_created_when_it_is_missing() {
             account: None,
             config_dir: None,
             resolved_dir: Some(home.to_string_lossy().into_owned()),
+            browser_confirmation_started_at: None,
         },
         setup.env.clone(),
         setup.dir.join("run"),
@@ -722,6 +725,7 @@ async fn a_missing_binary_refuses_the_login_before_anything_is_announced() {
             account: None,
             config_dir: None,
             resolved_dir: None,
+            browser_confirmation_started_at: None,
         },
         HashMap::from([(
             "PATH".to_string(),
@@ -753,6 +757,7 @@ async fn a_provider_without_a_login_flow_is_refused_a_login_request() {
             account: Some("a".to_string()),
             config_dir: Some("/tmp/a".to_string()),
             resolved_dir: None,
+            browser_confirmation_started_at: None,
         },
     )
     .await
@@ -1267,7 +1272,7 @@ async fn an_asker_takes_back_only_its_own_question() {
     let logins = &setup.state.account_logins;
     let ask = |question: LoginQuestion| {
         let (answer, answered) = oneshot::channel();
-        match logins.ask(&setup.state, &test_key(), question, answer) {
+        match logins.ask(&setup.state, &test_key(), question, None, answer) {
             Asked::Open(serial) => (serial, answered),
             _ => panic!("the question was not opened"),
         }
@@ -1294,7 +1299,7 @@ async fn an_answer_nobody_waits_for_is_refused() {
     let logins = &setup.state.account_logins;
     let (answer_to, answered) = oneshot::channel();
     assert!(matches!(
-        logins.ask(&setup.state, &test_key(), question(), answer_to),
+        logins.ask(&setup.state, &test_key(), question(), None, answer_to),
         Asked::Open(_)
     ));
     drop(answered);

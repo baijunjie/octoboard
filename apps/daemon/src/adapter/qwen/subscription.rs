@@ -567,6 +567,7 @@ mod tests {
                     account: Some("qwen-a".to_owned()),
                     config_dir: Some(account_text.clone()),
                     resolved_dir: Some(account_text),
+                    browser_confirmation_started_at: None,
                 },
                 env,
                 dir.join("run"),

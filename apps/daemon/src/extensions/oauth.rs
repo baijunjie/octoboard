@@ -122,6 +122,8 @@ pub fn forwarding_env() -> HashMap<String, String> {
 /// The environment the sign-in's requests go through a proxy by.
 pub struct Net<'a> {
     pub env: &'a HashMap<String, String>,
+    /// The whole preparation budget, where a login is waiting for the browser to open.
+    pub deadline: Option<tokio::time::Instant>,
 }
 
 impl Net<'_> {
@@ -133,7 +135,21 @@ impl Net<'_> {
     ) -> Result<T, String> {
         check_endpoint(url)?;
         let proxy = crate::env_shell::proxy_for_url(self.env, url)?;
-        exchange(url, proxy, request, ANSWER_LIMIT, |head, body| {
+        let timeout = match self.deadline {
+            Some(deadline) => {
+                let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+                if remaining.is_zero() {
+                    return Err("preparing the sign-in timed out".to_string());
+                }
+                remaining.min(request.timeout)
+            }
+            None => request.timeout,
+        };
+        let request = Request {
+            timeout,
+            ..*request
+        };
+        exchange(url, proxy, &request, ANSWER_LIMIT, |head, body| {
             let mut bytes = Vec::new();
             body.read_to_end(&mut bytes)
                 .map_err(|err| format!("{url} could not be read: {err}"))?;

@@ -3076,6 +3076,10 @@ export type Event = {
    * this sign-in registered and waits on.
    */
   callback?: LoopbackCallback,
+  /**
+   * Present and true when this run waits for the client to confirm the page opened.
+   */
+  confirm_browser_open?: boolean,
 }
 | {
   "type": "connector_sign_in_ended",
@@ -6917,11 +6921,25 @@ export type Request = {
   "type": "sign_in_connector",
   extension: string,
   server?: string,
+  /**
+   * Whether to wait for the client to confirm that it opened the authorization page.
+   */
+  confirm_browser_open?: boolean,
+}
+  | {
+  "type": "confirm_connector_sign_in_open",
+  extension: string,
+  server?: string,
+  run: number,
 }
   | {
   "type": "cancel_connector_sign_in",
   extension: string,
   server?: string,
+  /**
+   * Where given, cancel only this sign-in run.
+   */
+  run?: number,
 }
   | {
   "type": "submit_connector_sign_in_callback",
@@ -7108,6 +7126,11 @@ export type Request = {
   "type": "start_account_login",
   agent: Agent,
   account?: string | null,
+  /**
+   * The client can ask the user to confirm the authorization page is open, where the
+   * provider's flow supports it.
+   */
+  confirm_browser_open?: boolean,
 }
   | {
   "type": "use_reset_credit",
@@ -8362,11 +8385,25 @@ export type RequestBody = {
   "type": "sign_in_connector",
   extension: string,
   server?: string,
+  /**
+   * Whether to wait for the client to confirm that it opened the authorization page.
+   */
+  confirm_browser_open?: boolean,
+}
+| {
+  "type": "confirm_connector_sign_in_open",
+  extension: string,
+  server?: string,
+  run: number,
 }
 | {
   "type": "cancel_connector_sign_in",
   extension: string,
   server?: string,
+  /**
+   * Where given, cancel only this sign-in run.
+   */
+  run?: number,
 }
 | {
   "type": "submit_connector_sign_in_callback",
@@ -8553,6 +8590,11 @@ export type RequestBody = {
   "type": "start_account_login",
   agent: Agent,
   account?: string | null,
+  /**
+   * The client can ask the user to confirm the authorization page is open, where the
+   * provider's flow supports it.
+   */
+  confirm_browser_open?: boolean,
 }
 | {
   "type": "use_reset_credit",

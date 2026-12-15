@@ -250,6 +250,7 @@ const LINE_BACKLOG: usize = 256;
 /// One line of a CLI's output.
 pub(crate) struct Line {
     pub(crate) text: String,
+    pub(crate) hyperlinks: Vec<String>,
     /// Whether the CLI wrote it to its stderr.
     pub(crate) stderr: bool,
     /// Whether the CLI's line was longer than [`LINE_LIMIT`] and `text` is only its start.
@@ -318,6 +319,7 @@ fn forward_lines(
             let line = String::from_utf8_lossy(&bytes);
             let line = Line {
                 text: strip_escapes(&line).trim().to_string(),
+                hyperlinks: Vec::new(),
                 stderr,
                 cut,
                 unfinished: false,
@@ -393,6 +395,7 @@ mod tests {
     fn a_cut_or_empty_line_is_not_a_cli_s_last_words() {
         let line = |text: &str, cut| Line {
             text: text.to_string(),
+            hyperlinks: Vec::new(),
             stderr: false,
             cut,
             unfinished: false,

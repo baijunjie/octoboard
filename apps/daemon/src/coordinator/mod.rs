@@ -524,8 +524,12 @@ async fn handle_inner(
             Ok(None)
         }
 
-        RequestBody::StartAccountLogin { agent, account } => {
-            start_account_login(state, agent, account).await?;
+        RequestBody::StartAccountLogin {
+            agent,
+            account,
+            confirm_browser_open,
+        } => {
+            start_account_login(state, agent, account, confirm_browser_open).await?;
             Ok(None)
         }
 
@@ -1327,12 +1331,36 @@ async fn handle_inner(
             extensions::parse_mcp_json(state, request_id, text, path).await
         }
 
-        RequestBody::SignInConnector { extension, server } => {
-            extensions::sign_in_connector(state, request_id, extension, server).await
+        RequestBody::SignInConnector {
+            extension,
+            server,
+            confirm_browser_open,
+        } => {
+            extensions::sign_in_connector(
+                state,
+                request_id,
+                extension,
+                server,
+                confirm_browser_open.unwrap_or(false),
+            )
+            .await
         }
 
-        RequestBody::CancelConnectorSignIn { extension, server } => {
-            extensions::cancel_connector_sign_in(state, &extension, server).await?;
+        RequestBody::ConfirmConnectorSignInOpen {
+            extension,
+            server,
+            run,
+        } => {
+            extensions::confirm_connector_sign_in_open(state, &extension, server, run)?;
+            Ok(None)
+        }
+
+        RequestBody::CancelConnectorSignIn {
+            extension,
+            server,
+            run,
+        } => {
+            extensions::cancel_connector_sign_in(state, &extension, server, run).await?;
             Ok(None)
         }
 

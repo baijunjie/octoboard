@@ -649,7 +649,9 @@ pub(super) async fn start_account_login(
     state: &Arc<AppState>,
     agent: AgentId,
     account: Option<String>,
+    confirm_browser_open: bool,
 ) -> Result<()> {
+    let browser_confirmation_started_at = confirm_browser_open.then(tokio::time::Instant::now);
     refuse_if_agent_unavailable(state, agent)?;
     // Read once: the id and the directory the login runs against are the same row's.
     let stored = match &account {
@@ -673,6 +675,7 @@ pub(super) async fn start_account_login(
             account: account.clone(),
             config_dir: config_dir.clone(),
             resolved_dir,
+            browser_confirmation_started_at,
         },
     )
     .await?;

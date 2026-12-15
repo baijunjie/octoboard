@@ -6,11 +6,13 @@ import { focusAfterModalCloses } from "../../components/focus/modalFocus";
 import { MarkLineBox } from "../../components/status/MarkLineBox";
 import { UpdatedAge } from "../../components/text/UpdatedAge";
 import { isolate } from "../../i18n/isolate";
-import { useT } from "../../i18n/react";
+import { Message, useT } from "../../i18n/react";
+import { InlineReference } from "../../i18n/InlineReference";
 import { Button, Spinner } from "../../primitives";
 import type { AddressChangedThrough, ConnectorSignIn as ConnectorSignInRecord, SignInExpiry } from "../../protocol";
 import { knownValues } from "../../values/knownValue";
 import { useCallbackPaste } from "../CallbackAddressField";
+import { AuthorizationPageDialog } from "../AuthorizationPageDialog";
 import { ConnectorCallbackDialog } from "./ConnectorCallbackDialog";
 import { type ConnectorSignIns, signInStateOf, signInWaits, type SignInTarget } from "./useConnectorSignIns";
 
@@ -20,8 +22,8 @@ import { type ConnectorSignIns, signInStateOf, signInWaits, type SignInTarget } 
 export function ConnectorSignInLine({ target, signIns }: { target: SignInTarget; signIns: ConnectorSignIns }): React.ReactElement | null {
   const t = useT();
   const run = signIns.runs.get(target.key);
-  if (signInWaits(target.signIn, run)) {
-    const waiting = t("settings.extensions.connector.signIn.waiting");
+  if (run?.preparation || signInWaits(target.signIn, run)) {
+    const waiting = t(run?.preparation ? "settings.signInPage.preparing" : "settings.extensions.connector.signIn.waiting");
     return (
       <span className="flex items-start gap-2">
         <MarkLineBox size="text-xs"><Spinner size="sm" /></MarkLineBox>
@@ -57,7 +59,9 @@ export function ConnectorSignInActions({ target, signIns, signInUnavailable }: {
   const handoffFrom = useHandoffAfterRemoval(() => authButton.current);
   const run = signIns.runs.get(target.key);
   const waiting = signInWaits(target.signIn, run);
-  const callback = waiting ? run?.callback : undefined;
+  const preparing = run?.preparation !== undefined;
+  const browserRun = run?.browserPage && !run.cancelling ? run.daemonRun : undefined;
+  const callback = waiting && !preparing ? run?.callback : undefined;
   const paste = useCallbackPaste({ kind: "connector_sign_in", key: target.key }, callback);
   const [pasting, setPasting] = useState(false);
   // A sign-in that ended takes its dialog with it, and the next one does not open it again.
@@ -70,20 +74,30 @@ export function ConnectorSignInActions({ target, signIns, signInUnavailable }: {
     return () => focusAfterModalCloses(() => authButton.current);
   }, [dialogOpen]);
   const state = signInStateOf(target.signIn);
-  const signOut = run ? run.action === "sign_out" : state === "signed_in";
+  const signOut = run && !run.abandoned ? run.action === "sign_out" : state === "signed_in";
   const name = isolate(target.name);
   const label = signOut ? "settings.extensions.connector.signIn.signOutLabel" : state === "expired" ? "settings.extensions.connector.signIn.signInAgainLabel" : "settings.extensions.connector.signIn.signInLabel";
   const text = signOut ? "settings.extensions.connector.signIn.signOut" : state === "expired" ? "settings.extensions.connector.signIn.signInAgain" : "settings.extensions.connector.signIn.signIn";
   return (
     <span className="flex shrink-0 items-center gap-1">
-      {waiting && handoffFrom(`#${CSS.escape(cancelId)}, #${CSS.escape(pasteId)}`)}
+      {(waiting || preparing) && handoffFrom(`#${CSS.escape(cancelId)}, #${CSS.escape(pasteId)}`)}
       {callback && paste !== "hidden" && (
         <Button id={pasteId} size="xs" variant={paste === "prompt" ? "secondary" : "tertiary"} focusOnPress={false} label={t("settings.signInCallback.openLabel", { name })} onPress={() => setPasting(true)}>
           {t("settings.signInCallback.open")}
         </Button>
       )}
       {callback && dialogOpen && <ConnectorCallbackDialog target={target} signIns={signIns} callback={callback} paste={paste} onClose={() => setPasting(false)} />}
-      {waiting && (
+      {browserRun !== undefined && (
+        <AuthorizationPageDialog
+          key={browserRun}
+          subject={<Message id="settings.extensions.connector.signIn.signInLabel" params={{ name: <InlineReference dir="auto" wrap>{target.name}</InlineReference> }} />}
+          onOpen={() => signIns.openPage(target, browserRun)}
+          onConfirm={() => signIns.confirmPage(target, browserRun)}
+          onFailure={(cause) => signIns.failPage(target, browserRun, cause)}
+          onClose={() => signIns.cancel(target, browserRun)}
+        />
+      )}
+      {(waiting || preparing) && (
         <Button id={cancelId} size="xs" variant="tertiary" focusOnPress={false} pending={run?.cancelling === true} label={t("settings.extensions.connector.signIn.cancelLabel", { name })} onPress={() => signIns.cancel(target)}>
           {t("common.cancel")}
         </Button>
@@ -93,7 +107,7 @@ export function ConnectorSignInActions({ target, signIns, signInUnavailable }: {
         size="xs"
         variant="secondary"
         focusOnPress={false}
-        pending={run !== undefined || waiting}
+        pending={Boolean(run && !run.abandoned) || waiting}
         unavailable={signOut ? undefined : signInUnavailable}
         label={t(label, { name })}
         onPress={() => (signOut ? signIns.signOut(target) : signIns.signIn(target))}

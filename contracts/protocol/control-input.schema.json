@@ -4176,6 +4176,10 @@
             "server": {
               "type": "string"
             },
+            "confirm_browser_open": {
+              "type": "boolean",
+              "description": "Whether to wait for the client to confirm that it opened the authorization page."
+            },
             "type": {
               "type": "string",
               "const": "sign_in_connector"
@@ -4195,6 +4199,38 @@
             },
             "server": {
               "type": "string"
+            },
+            "run": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "confirm_connector_sign_in_open"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "run"
+          ],
+          "description": "Confirms that the browser opened this connector sign-in's authorization page. Starts\nthe browser authorization wait once and answers with `ack`; refused with\n`connector_sign_in_not_running` if this run is no longer waiting."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "server": {
+              "type": "string"
+            },
+            "run": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0,
+              "description": "Where given, cancel only this sign-in run."
             },
             "type": {
               "type": "string",
@@ -4794,6 +4830,10 @@
                 "string",
                 "null"
               ]
+            },
+            "confirm_browser_open": {
+              "type": "boolean",
+              "description": "The client can ask the user to confirm the authorization page is open, where the\nprovider's flow supports it."
             },
             "type": {
               "type": "string",

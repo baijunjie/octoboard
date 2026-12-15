@@ -414,6 +414,7 @@ exit 1
                     account: None,
                     config_dir: Some(pinned.clone()),
                     resolved_dir: Some(pinned),
+                    browser_confirmation_started_at: None,
                 },
                 env,
                 dir.join("run"),

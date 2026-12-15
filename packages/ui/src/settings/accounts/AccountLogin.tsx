@@ -38,7 +38,7 @@ export function useAccountLoginActions(): {
     start: async (agent, account) => {
       trackAccountLogin(store, agent, account, true);
       try {
-        await request({ type: "start_account_login", agent, account });
+        await request({ type: "start_account_login", agent, account, confirm_browser_open: true });
       } catch (err) {
         trackAccountLogin(store, agent, account, false);
         throw err;

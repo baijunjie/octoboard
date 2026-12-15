@@ -2317,7 +2317,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Account login, starting",
-    description: "The login's modal while the daemon is still starting it, before any page or code exists: the same \"Log in\" modal over Claude Code account Work, with a spinner on its own row (the status is spoken, not shown). Cancel login alone is in the footer and has the focus; there is no Open the page again, since there is no page yet.",
+    description: "The Log in modal for Claude Code account Work while the sign-in program prepares the next step. The spinner appears beside \"Waiting for the sign-in program to respond…\", and assistive technology announces the same status. Cancel login is the only footer action and has focus.",
     state: withLogins(signedInState, loginOf("claude", "a-work", { status: "starting" })),
     steps: [
       (ui) => ui.press(ui.t("rail.settings")),
@@ -2459,6 +2459,23 @@ export const settingsScenarios: Scenario[] = [
       params: { agent: "GitHub Copilot CLI" },
       message: "GitHub Copilot CLI kept no token: storing it in plain text was declined",
     },
+    steps: openAccounts,
+  },
+  {
+    id: "settings-account-login-authorize-in-browser",
+    group: GROUP,
+    category: "normal",
+    title: "Account login, confirm the authorization page is open",
+    description: "The Authorize in browser dialog names Antigravity CLI and the default account. The instructions explain when to confirm that the browser shows the authorization page. Open authorization page has focus. Page is open is also enabled because the CLI can open its own page.",
+    state: withLogins(signedInState, loginOf("antigravity", null, {
+      authorization_url: "https://accounts.example.invalid/o/oauth2/v2/auth?client_id=octoboard&response_type=code",
+      opened_by_agent: true,
+      question: {
+        id: "confirm_authorization_page_open",
+        params: {},
+        message: "Did the authorization page open?",
+      },
+    })),
     steps: openAccounts,
   },
   {

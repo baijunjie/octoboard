@@ -266,13 +266,13 @@ it("signs in to a plugin's server by naming the plugin and the server, and tells
     body.type === "sign_in_connector" ? { type: "connector_sign_in_started", id: null, extension: "ext-tools", server: "api", authorization_url: "https://auth.example.com/authorize", run: 7 } : { type: "ack", id: null });
   await click(buttonLabelled(container, "Sign in to api"));
   await settle();
-  expect(sent).toEqual([{ type: "sign_in_connector", extension: "ext-tools", server: "api" }]);
+  expect(sent).toEqual([{ type: "sign_in_connector", extension: "ext-tools", server: "api", confirm_browser_open: true }]);
   expect(opened).toEqual(["https://auth.example.com/authorize"]);
   expect(container.textContent).toContain("Signing in…");
 
   await click(buttonLabelled(container, "Cancel signing in to api"));
   await settle();
-  expect(sent.at(-1)).toEqual({ type: "cancel_connector_sign_in", extension: "ext-tools", server: "api" });
+  expect(sent.at(-1)).toEqual({ type: "cancel_connector_sign_in", extension: "ext-tools", server: "api", run: 7 });
 
   await broadcast({ type: "connector_sign_in_ended", extension: "ext-tools", server: "api", run: 7, outcome: "succeeded" });
   await settle();
@@ -311,7 +311,7 @@ it("raises a refused sign-in or sign-out of a plugin's server under the MCP serv
   await settle();
   await click(buttonLabelled(container, "Sign out of in"));
   await settle();
-  expect(sent).toEqual([{ type: "sign_in_connector", extension: "ext-tools", server: "out" }, { type: "sign_out_connector", extension: "ext-tools", server: "in" }]);
+  expect(sent).toEqual([{ type: "sign_in_connector", extension: "ext-tools", server: "out", confirm_browser_open: true }, { type: "sign_out_connector", extension: "ext-tools", server: "in" }]);
   expect(report.mock.calls.map(([alert]) => alert.title)).toEqual(["Could not sign in to the MCP server", "Could not sign out of the MCP server"]);
   expect(notices).toEqual([]);
   report.mockRestore();

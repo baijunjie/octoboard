@@ -274,15 +274,17 @@ every session the connector is given to, whatever its agent and account, and wha
   secrets are; a client secret needs a client id. A server over SSE, or at an `http` address other
   than a loopback one, cannot sign in with OAuth. The connector's row shows whether Octoboard is signed in, signed out or its sign-in expired, with
   **Sign in** and **Sign out**.
-- **Signing in.** Octoboard finds the server's authorization server, as the MCP specification's authorization section
-  has it, registers a client where the connector names none, and opens the server's sign-in page in the browser. The
-  page sends the browser back to a loopback address of the daemon's computer, where the daemon waits on a port it
-  opens for that sign-in alone. A browser on another computer reaches it through a remote window's forward of that
-  port, or by the address pasted into **Paste address** (see
-  `docs/product/completing-sign-ins-from-another-computer.md`). A sign-in not
-  finished within ten minutes ends; the user can cancel it before that, and starting another replaces it, the replaced
-  one ending as cancelled. Each sign-in is a run with a number of its own, by which its end is told apart from an
-  earlier run's; while one waits, the library's listing says so (`waiting_run`), so every window shows it.
+- **Signing in.** Octoboard has 30 seconds to prepare the authorization page and confirm that it opened. Preparation
+  finds the authorization server as specified by MCP and registers a client where the connector names none. In the
+  desktop app, confirmation comes when the system accepts the request to open the page. In the browser interface,
+  the user opens the page and confirms that it is visible. A valid OAuth callback also confirms that the page
+  opened. If opening the page fails, Octoboard cancels the sign-in and shows an error.
+  Once the page opening is confirmed, the sign-in has 10 minutes for the browser to return and for the authorization
+  code to be exchanged for a token. The browser returns to a loopback address on the daemon's computer. A browser
+  on another computer can use a remote window's forward of that port or the address pasted into **Paste address**
+  (see `docs/product/completing-sign-ins-from-another-computer.md`). The sign-in times out if either period
+  elapses. The user can cancel a pending sign-in. Starting another sign-in cancels the one it replaces. Each
+  sign-in has its own run number and appears in the library's listing (`waiting_run`) while it waits.
 - **The token** is kept as a connector's secret is (see "Connectors" above), never in `octoboard.db`, and refreshed by Octoboard as it runs
   out. Signing out, deleting the connector, or changing its server's URL or client id, or turning OAuth off, removes it;
   changing its URL or client id, or turning OAuth off, also ends a sign-in that is waiting.

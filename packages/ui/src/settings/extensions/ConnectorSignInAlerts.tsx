@@ -31,7 +31,7 @@ export function ConnectorSignInAlerts(): null {
         // and neither is any end before the daemon has answered with this run's name.
         if (event.run !== run.daemonRun) return;
         trackConnectorSignIn(store, key, undefined);
-        if (event.outcome === "cancelled") return;
+        if (event.outcome === "cancelled" || (run.abandoned && event.outcome !== "succeeded")) return;
         const { t } = wording.current;
         const name = run.name;
         if (event.outcome === "succeeded") {

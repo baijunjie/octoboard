@@ -27,7 +27,8 @@ export function useCallbackForward(signIn: CallbackSignIn): CallbackForward | un
  * this window started that it has not seen end. */
 function signInIsRunning(state: State, signIn: CallbackSignIn): boolean {
   if (signIn.kind === "account_login") return loginIsActive(accountLoginOf(state.accountLogins, signIn.agent, signIn.account));
-  return state.connectorSignIns.get(signIn.key)?.action === "sign_in";
+  const run = state.connectorSignIns.get(signIn.key);
+  return run?.action === "sign_in" && !run.abandoned;
 }
 
 /** Forwards `callback` of `signIn` to the same port number on this computer, noting in the store where it stands. A
@@ -65,11 +66,39 @@ async function forwardCallback(store: StoreApi<State>, forwards: RemoteForwardsC
  * loopback address of the daemon's machine (`callback`) has that port forwarded to the same number on this computer
  * first, so that the redirect reaches the daemon's machine; the page opens whether or not that worked, the store noting
  * which (`useCallbackForward`). A page that is itself on the daemon machine's loopback opens through the window's
- * forwarding of such addresses, as any link does (`LinkCapability.open`). Rejects as `LinkCapability.open` does. */
-export async function openSignInPage(platform: PlatformAdapter | undefined, store: StoreApi<State>, signIn: CallbackSignIn, url: string, callback: LoopbackCallback | undefined): Promise<void> {
+ * forwarding of such addresses, as any link does (`LinkCapability.open`). A caller can stop the open after forwarding
+ * with `isCurrent`. Rejects as `LinkCapability.open` does. */
+export async function openSignInPage(platform: PlatformAdapter | undefined, store: StoreApi<State>, signIn: CallbackSignIn, url: string, callback: LoopbackCallback | undefined, isCurrent?: () => boolean): Promise<void> {
   const forwards = platform?.remoteForwards;
   if (callback && forwards) await forwardCallback(store, forwards, signIn, callback);
-  await platform?.links?.open(url);
+  if (isCurrent?.() !== false) await platform?.links?.open(url);
+}
+
+/** Opens an authorization page from the user's press, reporting a refused open without exposing its address. */
+export async function openAuthorizationPage(platform: PlatformAdapter | undefined, store: StoreApi<State>, signIn: CallbackSignIn, url: string, callback: LoopbackCallback | undefined, isCurrent?: () => boolean): Promise<void> {
+  if (isCurrent?.() === false) return;
+  let address: URL;
+  try {
+    address = new URL(url);
+  } catch {
+    throw new Error("The authorization page address is invalid.");
+  }
+  if (!/^https?:\/\//i.test(url) || address.username || address.password) {
+    throw new Error("The authorization page address is invalid.");
+  }
+  if (!platform?.links) throw new Error("The authorization page opener is unavailable.");
+  if (platform.kind === "browser") {
+    const links = platform.links;
+    if (!links.openAuthorizationPage) throw new Error("The authorization page opener is unavailable.");
+    await links.openAuthorizationPage(address.href);
+    return;
+  }
+
+  try {
+    await openSignInPage(platform, store, signIn, address.href, callback, isCurrent);
+  } catch {
+    throw new Error("The authorization page could not be opened.");
+  }
 }
 
 /** Lets the callback forward of each sign-in go once the sign-in is seen to have ended (succeeded, failed, cancelled or

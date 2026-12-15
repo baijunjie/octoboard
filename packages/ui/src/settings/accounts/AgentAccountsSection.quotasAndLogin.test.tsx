@@ -101,7 +101,7 @@ it("keeps the Log in icon for a signed-out account only, in its Status cell and 
   expect(dialog.textContent).toContain("Not logged in");
   expect(rowLogin(dialog)).toBeUndefined();
   await act(async () => rowLogin(rowOf(container, "claude-work"))!.click());
-  expect(request).toHaveBeenLastCalledWith({ type: "start_account_login", agent: "claude", account: "claude-work" });
+  expect(request).toHaveBeenLastCalledWith({ type: "start_account_login", agent: "claude", account: "claude-work", confirm_browser_open: true });
 });
 
 it("shows the full quota, the model windows and when it was read in the details, and the compact bars only in the row", async () => {
@@ -142,7 +142,7 @@ it("logs in a signed-out account from the icon button after its badge in the Sta
   expect(login.closest("td")).toBe(rowOf(container, "claude-work").querySelectorAll("td")[2]);
   expect(login.previousElementSibling?.textContent).toBe("Not logged in");
   await act(async () => login.click());
-  expect(request).toHaveBeenLastCalledWith({ type: "start_account_login", agent: "claude", account: "claude-work" });
+  expect(request).toHaveBeenLastCalledWith({ type: "start_account_login", agent: "claude", account: "claude-work", confirm_browser_open: true });
 });
 
 it.each([

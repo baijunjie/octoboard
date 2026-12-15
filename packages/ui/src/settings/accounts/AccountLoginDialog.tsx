@@ -8,6 +8,7 @@ import { ExternalLink } from "../../components/text/ExternalLink";
 import { MarkLineBox } from "../../components/status/MarkLineBox";
 import { InlineReference } from "../../i18n/InlineReference";
 import { AFTER_FOCUS_MOVE_DELAY_MS, StatusAnnouncer } from "../../components/announce/StatusAnnouncer";
+import { ActionableError } from "../../errors/actionableError";
 import { CodedError, type CodedMessage } from "../../errors/codedError";
 import { daemonMessage, NO_RECORDS } from "../../errors/daemonMessage";
 import { RecoveryGuidance } from "../../components/alerts/ErrorGuidance";
@@ -35,6 +36,9 @@ import type { MessageKey } from "../../i18n/catalog";
 import { useAccountLoginActions } from "./AccountLogin";
 import { CallbackAddressSection, useCallbackPaste, useCallbackSubmission } from "../CallbackAddressField";
 import { raiseError } from "../../components/alerts/raiseError";
+import { useOptionalPlatform } from "../../platform/react";
+import { openAuthorizationPage } from "../../remoteDaemons/callbackForwards";
+import { AuthorizationPageDialog } from "../AuthorizationPageDialog";
 import { Button, ModalStatusIcon, Radio, RadioGroup, Spinner } from "../../primitives";
 import { knownValues } from "../../values/knownValue";
 
@@ -160,6 +164,7 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
   const t = useT();
   const language = useCurrentLanguage();
   const { store } = useDaemon();
+  const platform = useOptionalPlatform();
   const actions = useAccountLoginActions();
   const providers = useProviders();
   const paths = useHostPathsOrEmpty();
@@ -197,12 +202,21 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
     // The record of an earlier login that ended is dropped, for the new one's to stand in its place.
     const earlier = accountLoginOf(store.getState().accountLogins, agent, account);
     if (earlier && !loginIsActive(earlier)) dismissAccountLogin(store, earlier);
+    const timer = setTimeout(() => {
+      if (pendingStart.current !== pending) return;
+      const started = accountLoginOf(store.getState().accountLogins, agent, account);
+      if (started !== undefined && started !== earlier) return;
+      trackAccountLogin(store, agent, account, false);
+      setRefusal({ code: "request_timed_out", params: {}, message: t("settings.signInPage.preparationTimedOut") });
+    }, 30_000);
     const pending: Promise<void> = actions.start(agent, account).catch((err: unknown) => {
+      if (pendingStart.current !== pending) return;
       const refused = err as Partial<CodedError>;
       // A login of this account is already running: take it up, as the daemon's events bring it in.
       if (refused.code === "login_already_running") return;
       setRefusal({ code: refused.code ?? "", params: refused.params ?? {}, message: refused.message ?? String(err) });
     }).finally(() => {
+      clearTimeout(timer);
       if (pendingStart.current === pending) pendingStart.current = undefined;
     });
     pendingStart.current = pending;
@@ -233,10 +247,11 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
   // The question dialog takes focus for itself; the running dialog that comes back once it is answered is a form
   // changed in the same way.
   const question = !ended && login?.status === "waiting" ? login.question : undefined;
+  const browserPage = question?.id === "confirm_authorization_page_open" ? login?.authorization_url : undefined;
   const words = question && question.answer_kind === undefined ? loginQuestionKeys(agent, question.id) : undefined;
   const secretWords = question?.answer_kind === "secret_text" ? secretLoginQuestionKeys(agent, question.id) : undefined;
   const choiceWords = question?.answer_kind === "choice" ? choiceLoginQuestionKeys(agent, question.id, question.options ?? []) : undefined;
-  const asking = words !== undefined || secretWords !== undefined || choiceWords !== undefined;
+  const asking = Boolean(browserPage) || words !== undefined || secretWords !== undefined || choiceWords !== undefined;
   // A question with no words here cannot be answered here: the failure form says so.
   const unworded = question !== undefined && !asking;
   const wasEnded = useRef(ended);
@@ -269,7 +284,7 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
   const failure: CodedMessage | undefined = refusal ?? (login?.failure ?? undefined);
   const reason = failure && daemonMessage(language, failure.code, failure.params, failure.message, NO_RECORDS);
   const code = login?.status === "waiting" ? login.device_code : null;
-  const progress = t(login?.status === "waiting" ? "settings.accounts.login.waiting" : "settings.accounts.login.starting");
+  const progress = t(login?.status === "waiting" ? "settings.accounts.login.waiting" : "settings.accounts.login.waitingForCli");
   const timedOut = login?.status === "timed_out" && !refusal;
   const agentChip = <ProviderName agent={agent} />;
 
@@ -320,6 +335,34 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
         {presentation && <DaemonErrorMessage error={presentation} part="further" />}
         {raw ? <DetailsDisclosure>{raw}</DetailsDisclosure> : null}
       </Dialog>
+    );
+  }
+  if (browserPage && question) {
+    return (
+      <AuthorizationPageDialog
+        subject={<Message id="settings.accounts.login.intro" params={{ agent: agentChip, name: who }} />}
+        initiallyOpened
+        onOpen={() => openAuthorizationPage(platform, store, { kind: "account_login", agent, account }, browserPage, undefined,
+          () => accountLoginOf(store.getState().accountLogins, agent, account)?.question === question)}
+        onConfirm={async () => {
+          try {
+            await actions.answer(agent, account, question.id, "yes");
+          } catch (error: unknown) {
+            const code = (error as Partial<CodedError>).code;
+            if (code !== "login_question_not_open" && code !== "login_not_running") throw error;
+          }
+        }}
+        onFailure={(cause, action) => {
+          if (accountLoginOf(store.getState().accountLogins, agent, account)?.question !== question) return;
+          close();
+          if (action === "open") {
+            raiseError(new ActionableError(t("settings.signInPage.openFailed"), "none", { cause }), { title: t("settings.accounts.login.failedTitle") });
+          } else {
+            raiseError(cause, { title: t("settings.accounts.login.answerFailedTitle") });
+          }
+        }}
+        onClose={close}
+      />
     );
   }
   if (question && (words || secretWords || choiceWords)) {
@@ -392,8 +435,7 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
       <p><Message id="settings.accounts.login.intro" params={{ agent: agentChip, name: who }} /></p>
       <div className="mt-2 flex items-start gap-2 text-sm">
         <MarkLineBox size="text-sm"><Spinner size="sm" /></MarkLineBox>
-        {/* While the login starts, the intro line above already says "Logging in…", so the spinner stands alone. */}
-        {login?.status === "waiting" && (
+        {active && (
           <span aria-hidden>
             {code
               ? <Message id="settings.accounts.login.waitingCode" params={{ code: <InlineReference monospace>{code}</InlineReference> }} />

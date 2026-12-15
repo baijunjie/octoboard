@@ -716,17 +716,18 @@ async fn a_waiting_sign_in_is_cancelled_when_the_server_changes_under_it() {
     .unwrap();
     let key = crate::extensions::oauth::target_key("p", Some("docs"));
     let wait = |state: &AppState| {
-        let generation = state.connector_auth.next_generation();
+        let preparation = state.connector_auth.reserve_preparation(key.clone());
+        let generation = preparation.generation;
         let task = tokio::spawn(std::future::pending::<()>());
-        state.connector_auth.start_waiting(
-            &key,
-            Waiting {
+        preparation
+            .start_waiting(Waiting {
                 generation,
                 task: task.abort_handle(),
                 address: Some("https://a.test/mcp".to_string()),
                 callback: crate::protocol::LoopbackCallback::http("127.0.0.1", 1, "/callback"),
-            },
-        );
+                browser_clock: None,
+            })
+            .unwrap();
         generation
     };
     let mut events = state.subscribe();
@@ -806,17 +807,18 @@ async fn a_recheck_cancels_the_waiting_sign_in_whose_address_moved() {
     .unwrap();
     let key = crate::extensions::oauth::target_key("p", Some("docs"));
     let wait = |address: &str| {
-        let generation = state.connector_auth.next_generation();
+        let preparation = state.connector_auth.reserve_preparation(key.clone());
+        let generation = preparation.generation;
         let task = tokio::spawn(std::future::pending::<()>());
-        state.connector_auth.start_waiting(
-            &key,
-            Waiting {
+        preparation
+            .start_waiting(Waiting {
                 generation,
                 task: task.abort_handle(),
                 address: Some(address.to_string()),
                 callback: crate::protocol::LoopbackCallback::http("127.0.0.1", 1, "/callback"),
-            },
-        );
+                browser_clock: None,
+            })
+            .unwrap();
         generation
     };
     let ended = |events: &mut tokio::sync::broadcast::Receiver<Event>| {

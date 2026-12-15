@@ -562,6 +562,7 @@ mod tests {
                 account: None,
                 config_dir: None,
                 resolved_dir: None,
+                browser_confirmation_started_at: None,
             },
             env,
             dir.join("run"),

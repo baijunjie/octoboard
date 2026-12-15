@@ -74,6 +74,27 @@ function webLinks(): NonNullable<PlatformAdapter["links"]> {
     async open(url) {
       window.open(url, "_blank", "noopener,noreferrer");
     },
+    async openAuthorizationPage(url) {
+      if (!/^https?:\/\//i.test(url)) throw new Error("The authorization page address is invalid.");
+      // The blank tab is the only synchronous way to detect a blocked popup when the opener must be severed before
+      // loading the external page. The link then keeps this window's connection details out of the referrer.
+      const tab = window.open("about:blank", "_blank");
+      if (!tab || tab.closed) throw new Error("The browser blocked the authorization tab.");
+      try {
+        tab.opener = null;
+        if (tab.opener !== null) throw new Error("The authorization tab could not be isolated.");
+        const link = tab.document.createElement("a");
+        link.href = url;
+        link.rel = "noreferrer";
+        link.target = "_self";
+        tab.document.body.append(link);
+        link.click();
+        link.remove();
+      } catch {
+        tab.close();
+        throw new Error("The browser could not open the authorization page.");
+      }
+    },
   };
 }
 

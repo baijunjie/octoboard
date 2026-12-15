@@ -6,6 +6,7 @@ import { errorAlerts } from "../../components/alerts/errorAlerts";
 import type { PlatformAdapter } from "../../platform";
 import type { ClientRequestBody, ExtensionPackage } from "../../protocol";
 import type { ExtensionChangeEvent } from "../../store";
+import { fakeTimers } from "../../test/clock";
 import { click, withoutIsolates } from "../../test/dom";
 import { daemonError } from "../../test/daemonError";
 import { BROWSER_HOST } from "../../test/hosts";
@@ -29,7 +30,12 @@ function listing<T>(items: readonly T[]) {
   return { items, status: "ready" as const, failure: undefined, retry: () => {}, retrying: false };
 }
 
-function mount(connectors: ExtensionPackage[], respond: (body: ClientRequestBody) => unknown = () => ({ type: "ack", id: null })) {
+function mount(
+  connectors: ExtensionPackage[],
+  respond: (body: ClientRequestBody) => unknown = () => ({ type: "ack", id: null }),
+  platformKind: PlatformAdapter["kind"] = "browser",
+  openLink?: (url: string) => Promise<void>,
+) {
   const sent: ClientRequestBody[] = [];
   const listeners = new Set<(event: ExtensionChangeEvent) => void>();
   const opened: string[] = [];
@@ -45,7 +51,8 @@ function mount(connectors: ExtensionPackage[], respond: (body: ClientRequestBody
       return () => void listeners.delete(listener);
     },
   });
-  const platform: PlatformAdapter = { kind: "browser", host: BROWSER_HOST, links: { open: async (url: string) => void opened.push(url) } } as PlatformAdapter;
+  const open = openLink ?? (async (url: string) => void opened.push(url));
+  const platform: PlatformAdapter = { kind: platformKind, host: BROWSER_HOST, links: { open, openAuthorizationPage: open } } as PlatformAdapter;
   const library = { packages: listing(connectors), marketplaces: listing([]), catalogues: {} as never, rules: new Map() } satisfies ExtensionLibrary;
   const actions: ConnectorActions = { onEdit: vi.fn(), onConfigure: vi.fn(), onRules: vi.fn(), onDelete: vi.fn(), onNew: vi.fn(), onImportJson: vi.fn() };
   const container = mountHost(
@@ -96,17 +103,137 @@ it("signs in by opening the page the daemon answers with, waits with Cancel, and
     body.type === "sign_in_connector" ? { type: "connector_sign_in_started", id: null, extension: "ext-a", authorization_url: "https://auth.example.com/authorize?x=1", run: 1 } : { type: "ack", id: null });
   await click(buttonLabelled(container, "Sign in to atlas"));
   await settle();
-  expect(sent).toEqual([{ type: "sign_in_connector", extension: "ext-a" }]);
+  expect(sent).toEqual([{ type: "sign_in_connector", extension: "ext-a", confirm_browser_open: true }]);
   expect(opened).toEqual(["https://auth.example.com/authorize?x=1"]);
   expect(container.textContent).toContain("Signing in…");
   await click(buttonLabelled(container, "Cancel signing in to atlas"));
   await settle();
-  expect(sent.at(-1)).toEqual({ type: "cancel_connector_sign_in", extension: "ext-a" });
+  expect(sent.at(-1)).toEqual({ type: "cancel_connector_sign_in", extension: "ext-a", run: 1 });
   await broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 1, outcome: "succeeded" });
   await settle();
   expect(container.textContent).not.toContain("Signing in…");
   expect(buttonLabelled(container, "Cancel signing in to atlas")).toBeUndefined();
   expect(notices.map(withoutIsolates)).toEqual(["Signed in to atlas."]);
+});
+
+const CONFIRMABLE_URL = "https://auth.example.com/authorize?state=private";
+const confirmationReply = (run: number) => ({
+  type: "connector_sign_in_started", id: null, extension: "ext-a", authorization_url: CONFIRMABLE_URL, run, confirm_browser_open: true,
+});
+const dialogButton = (label: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((button) => button.textContent === label);
+
+it("lets a browser user open and confirm the authorization page before the connector waits for a callback", async () => {
+  const { container, sent, opened, broadcast } = mount([connectorOf("ext-a", "atlas")], (body) =>
+    body.type === "sign_in_connector" ? confirmationReply(42) : { type: "ack", id: null });
+  await click(buttonLabelled(container, "Sign in to atlas"));
+  await settle();
+  expect(sent).toEqual([{ type: "sign_in_connector", extension: "ext-a", confirm_browser_open: true }]);
+  expect(opened).toEqual([]);
+  expect(dialogButton("Page is open")?.disabled).toBe(true);
+  await click(dialogButton("Open authorization page"));
+  await settle();
+  expect(opened).toEqual([CONFIRMABLE_URL]);
+  expect(dialogButton("Page is open")?.disabled).toBe(false);
+  expect(sent).toHaveLength(1);
+  await click(dialogButton("Page is open"));
+  await settle();
+  expect(sent.at(-1)).toEqual({ type: "confirm_connector_sign_in_open", extension: "ext-a", run: 42 });
+  expect(dialogButton("Page is open")).toBeUndefined();
+  expect(container.textContent).toContain("Signing in…");
+  await broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 42, outcome: "succeeded" });
+  expect(container.textContent).not.toContain("Signing in…");
+});
+
+it("takes the callback's outcome when confirmation finds the connector listener has already ended", async () => {
+  const report = vi.spyOn(errorAlerts, "report").mockImplementation(() => {});
+  try {
+    const { container, sent, notices, broadcast } = mount([connectorOf("ext-a", "atlas")], (body) => {
+      if (body.type === "sign_in_connector") return confirmationReply(42);
+      if (body.type === "confirm_connector_sign_in_open") throw daemonError("connector_sign_in_not_running", {});
+      return { type: "ack", id: null };
+    });
+    await click(buttonLabelled(container, "Sign in to atlas"));
+    await click(dialogButton("Open authorization page"));
+    await click(dialogButton("Page is open"));
+    await settle();
+    expect(sent.at(-1)).toEqual({ type: "confirm_connector_sign_in_open", extension: "ext-a", run: 42 });
+    expect(report).not.toHaveBeenCalled();
+    broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 42, outcome: "succeeded" });
+    expect(dialogButton("Page is open")).toBeUndefined();
+    expect(notices.map(withoutIsolates)).toEqual(["Signed in to atlas."]);
+  } finally {
+    report.mockRestore();
+  }
+});
+
+it("ends the exact connector attempt and reports an error when the desktop authorization page will not open", async () => {
+  const report = vi.spyOn(errorAlerts, "report").mockImplementation(() => {});
+  const open = vi.fn(async () => { throw new Error(CONFIRMABLE_URL); });
+  try {
+    const { container, sent } = mount([connectorOf("ext-a", "atlas")], (body) =>
+      body.type === "sign_in_connector" ? confirmationReply(42) : { type: "ack", id: null }, "tauri", open);
+    await click(buttonLabelled(container, "Sign in to atlas"));
+    await settle();
+    expect(open).toHaveBeenCalledExactlyOnceWith(CONFIRMABLE_URL);
+    expect(sent).toEqual([
+      { type: "sign_in_connector", extension: "ext-a", confirm_browser_open: true },
+      { type: "cancel_connector_sign_in", extension: "ext-a", run: 42 },
+    ]);
+    expect(container.textContent).not.toContain("Signing in…");
+    expect(buttonLabelled(container, "Cancel signing in to atlas")).toBeUndefined();
+    expect(buttonLabelled(container, "Sign in to atlas")?.getAttribute("aria-busy")).not.toBe("true");
+    expect(report).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      title: "Could not sign in to the connector",
+      message: "Could not open the authorization page",
+    }));
+    expect(JSON.stringify(report.mock.calls)).not.toContain(CONFIRMABLE_URL);
+  } finally {
+    report.mockRestore();
+  }
+});
+
+it("stops a connector waiting on its first reply after 30 seconds and cancels a late run without touching the retry", async () => {
+  fakeTimers();
+  const report = vi.spyOn(errorAlerts, "report").mockImplementation(() => {});
+  const answers: ((event: ReturnType<typeof confirmationReply>) => void)[] = [];
+  try {
+    const { container, sent, opened, broadcast } = mount([connectorOf("ext-a", "atlas")], (body) =>
+      body.type === "sign_in_connector"
+        ? new Promise<ReturnType<typeof confirmationReply>>((resolve) => answers.push(resolve))
+        : { type: "ack", id: null });
+    await click(buttonLabelled(container, "Sign in to atlas"));
+    expect(buttonLabelled(container, "Sign in to atlas")?.getAttribute("aria-busy")).toBe("true");
+    act(() => vi.advanceTimersByTime(29_999));
+    expect(buttonLabelled(container, "Sign in to atlas")?.getAttribute("aria-busy")).toBe("true");
+    expect(report).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(buttonLabelled(container, "Sign in to atlas")?.getAttribute("aria-busy")).not.toBe("true");
+    expect(buttonLabelled(container, "Cancel signing in to atlas")).toBeUndefined();
+    expect(report).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      title: "Could not sign in to the connector",
+      message: "Preparing the authorization page timed out.",
+    }));
+
+    await click(buttonLabelled(container, "Sign in to atlas"));
+    await act(async () => answers[0]!(confirmationReply(42)));
+    expect(opened).toEqual([]);
+    expect(sent).toEqual([
+      { type: "sign_in_connector", extension: "ext-a", confirm_browser_open: true },
+      { type: "sign_in_connector", extension: "ext-a", confirm_browser_open: true },
+      { type: "cancel_connector_sign_in", extension: "ext-a", run: 42 },
+    ]);
+    expect(buttonLabelled(container, "Sign in to atlas")?.getAttribute("aria-busy")).toBe("true");
+    await act(async () => answers[1]!(confirmationReply(43)));
+    // Once the listener has a run, the daemon owns its deadline and can still report a fast callback's success.
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(dialogButton("Open authorization page")).toBeDefined();
+    expect(sent).toHaveLength(3);
+    expect(report).toHaveBeenCalledOnce();
+    broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 43, outcome: "succeeded" });
+  } finally {
+    report.mockRestore();
+  }
 });
 
 it("raises a failed, timed-out or unknown end of a sign-in as an error alert, and says nothing of a cancelled one", async () => {
@@ -166,7 +293,7 @@ it("shows a sign-in the listing says waits, with Cancel, though this window did 
   expect(container.textContent).toContain("Signing in…");
   await click(buttonLabelled(container, "Cancel signing in to atlas"));
   await settle();
-  expect(sent).toEqual([{ type: "cancel_connector_sign_in", extension: "ext-a" }]);
+  expect(sent).toEqual([{ type: "cancel_connector_sign_in", extension: "ext-a", run: 1 }]);
 });
 
 it("sends one cancel for a sign-in however often Cancel is pressed before the daemon answers", async () => {

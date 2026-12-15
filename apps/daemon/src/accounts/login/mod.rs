@@ -29,6 +29,7 @@ use std::time::Duration;
 use anyhow::Result;
 use tokio::sync::{oneshot, Notify};
 use tokio::task::JoinHandle;
+use tokio::time::Instant;
 
 use crate::accounts::quotas;
 use crate::adapter::{provider, Unstartable};
@@ -135,6 +136,8 @@ pub struct Start {
     /// Where the account's credential ends up: the pinned directory, else the one the agent
     /// resolves on its own, if known.
     pub resolved_dir: Option<String>,
+    /// When the request arrived, for a client that can confirm a browser page opened.
+    pub browser_confirmation_started_at: Option<Instant>,
 }
 
 impl AccountLogins {
@@ -182,6 +185,7 @@ impl AccountLogins {
         state: &AppState,
         key: &Key,
         question: LoginQuestion,
+        page_opened_by_agent: Option<String>,
         answer: oneshot::Sender<LoginAnswer>,
     ) -> Asked {
         let mut running = self.lock();
@@ -193,6 +197,10 @@ impl AccountLogins {
         }
         entry.asked += 1;
         entry.login.status = LoginStatus::Waiting;
+        if let Some(url) = page_opened_by_agent {
+            entry.login.authorization_url = Some(url);
+            entry.login.opened_by_agent = true;
+        }
         entry.login.question = Some(question);
         entry.asker = Some(Asker {
             serial: entry.asked,
@@ -382,7 +390,13 @@ impl AccountLogins {
             agent: start.agent,
             account: start.account.clone(),
         };
-        let timeout = login.timeout().unwrap_or(undeclared_timeout);
+        let confirmation = start
+            .browser_confirmation_started_at
+            .zip(login.browser_confirmation());
+        let timeout = confirmation
+            .map(|(_, phase)| phase.preparation + phase.authorization)
+            .or_else(|| login.timeout())
+            .unwrap_or(undeclared_timeout);
         let logins = &state.account_logins;
         let mut running = logins.lock();
         // Judged under the logins' lock, which `end` takes as well: an account whose removal is
@@ -420,12 +434,11 @@ impl AccountLogins {
             ));
         }
         let flow = Flow::new(
-            start.agent,
+            &start,
             login,
             shell_env,
-            start.config_dir.map(PathBuf::from),
-            start.resolved_dir.map(PathBuf::from),
             scratch_root.join(format!("login-{}", uuid::Uuid::new_v4())),
+            confirmation.map(|(started_at, phase)| started_at + phase.preparation),
         )
         .map_err(Unstartable::into_error)?;
 

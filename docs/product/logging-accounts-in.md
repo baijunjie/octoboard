@@ -31,7 +31,7 @@ in its own way:
 | Claude Code | Octoboard opens the authorization page in the browser. Authorizing there completes the login. |
 | Codex | Octoboard creates the account's config directory first if it does not exist, then opens the authorization page in the browser. Only one Codex login runs at a time, across all accounts. |
 | Grok Build | Grok Build opens the authorization page in the browser itself, and Octoboard does not open it again. The login dialog shows the code to confirm on that page. |
-| Antigravity CLI | The CLI opens the Google authorization page. The login dialog offers the link and asks for the resulting authorization code in a masked field. |
+| Antigravity CLI | The login dialog asks the user to confirm that the Google authorization page is open and lets them open it if needed. After they confirm, the dialog asks for the resulting authorization code in a masked field. |
 | GitHub Copilot CLI | Octoboard displays the GitHub device code and opens the authorization page. Where the CLI cannot save into the credential store and asks to save a token in plain text, the login dialog asks for the user’s choice. Copilot saves it in plaintext only on Yes and ends the login on No. |
 | OpenCode | The login first asks which account to sign in with: ChatGPT (Plus or Pro) or GitHub Copilot (see "A question from the agent" below). It then runs that device sign-in of `opencode auth login` — for GitHub Copilot, on github.com — and Octoboard displays the code and opens the authorization page. The login succeeds once OpenCode says the login succeeded and exits cleanly. A model provider key is not entered here: it is entered with `opencode auth login` in a terminal on the daemon host. |
 | Qwen Code | The login first asks how to sign in: with a Qwen subscription (Qwen Plus or Pro) or with a model provider key (see "A question from the agent" below). For a provider key, Octoboard opens Qwen Code's authenticated Web Shell in the browser; the account owner enters the key there, and Qwen Code saves it. For a subscription, Qwen Code runs a device sign-in and Octoboard displays the code and opens Qwen's authorization page; once it is authorized, Octoboard has Qwen Code switch the account to the subscription, which saves the login method and model in the account's settings. The subscription option's description says so, and choosing it is the user's consent. A subscription sign-in that is declined on the page, refused because the Qwen account has no Plus or Pro subscription or because a policy of the machine restricts how Qwen Code may sign in, fails with that reason; one whose code expires times out. |
@@ -46,9 +46,10 @@ and have not yet been completed with a real account; OpenCode 2 is signed in the
 unmeasured. Antigravity CLI’s supported dialog route is Google OAuth. The Google Cloud project and API-key routes
 remain unverified.
 
-Octoboard opens the page once, as soon as the agent has given it, and only in the window where the login was started,
-whether or not Settings is still open there. Opening it in the browser failing is shown in an error alert with the
-address to open by hand.
+When Octoboard opens a page automatically, it does so once, as soon as the agent provides it, in the window where the
+login started. A failure to open it is shown in an error alert with the address to open by hand. For Antigravity CLI,
+the user confirms the page is open even if the CLI opened it. If the user opens the page from the confirmation
+dialog and the attempt fails, Octoboard cancels the login and shows an error.
 
 Claude Code's and Codex's logins, and Pi's Anthropic, OpenAI and OpenRouter logins, end by redirecting the browser to a
 loopback address of the daemon host where the CLI waits, which a browser on another computer cannot reach as written. In
@@ -103,12 +104,12 @@ The hint stands in these places:
 ## The login dialog
 
 Log in opens a modal dialog titled "Log in" and starts the login at once. Its first line names the agent and the
-account ("Logging in to Codex account Work…"). Under it is the grey spinner, alone while the login starts, then beside it
-that the dialog is waiting for the user to authorize in the browser — for Grok Build, the code to confirm instead. Its
-buttons are **Open the page again**, while the page's address is known, and **Cancel login**. While the login runs,
-where it is is announced to assistive technology as it changes. Its first announcement comes about 1.5 seconds after
-the dialog opens, or after **Log in again** (below) starts a new login, so that it follows the announcement of the
-dialog itself and of the button focus is on. While the login waits on a question of the agent's own, a question dialog
+account ("Logging in to Codex account Work…"). Below that, a spinner and a caption show that Octoboard is waiting
+for the sign-in program to respond. Once the login is ready for browser authorization, the caption asks the user
+to authorize in their browser or, for Grok Build, shows the code to confirm there. The dialog offers **Open the
+page again** once the address is known and **Cancel login** throughout. Assistive technology announces changes in
+login progress. The first announcement comes about 1.5 seconds after the dialog opens or **Log in again** (below)
+starts a new login, so that it follows the announcement of the dialog itself and of the button focus is on. While the login waits on a question of the agent's own, a question dialog
 stands in the login dialog's place (see "A question from the agent" below). For a login that redirects the browser to a
 loopback address of the daemon host, every window except the desktop app's own window on the local daemon also shows the
 field for the address the browser was sent to under the waiting line (see "In the login dialog" in
@@ -171,9 +172,8 @@ be closed until the daemon has replied. **Cancel**, the close button and Escape 
 **Only the user answers it.** The login waits until the user chooses an answer, submits the text or sends an
 option. Closing the question dialog without answering — the close button or Escape —
 cancels the login, as closing the login dialog always does (see "The login dialog" above), and keyboard focus then goes
-where it goes when the login dialog closes. The login's timeout (10 minutes, or the time the agent's sign-in declares)
-stands still while the question is open, however long the user takes, and goes on with what was left once it is
-answered or taken back; a login never times out with its question open (see "How a login ends" below).
+where it goes when the login dialog closes. Where a question pauses the login's timeout, it resumes with the time
+remaining once the question is answered or taken back (see "How a login ends" below).
 
 **After an answer** the agent's login goes on: usually the running login dialog comes back, with **Cancel login**
 taking keyboard focus, and the login then ends as any login does; or the agent ends the login on that answer with a
@@ -218,9 +218,10 @@ A login ends in one of these:
 - **Could not log in**: the dialog becomes a failure alert (see "When a login fails" below). When the CLI said it
   succeeded but the agent still reports the account not signed in, its cause says so; when the agent ended the login
   on an answer to its question, its cause is the agent's own reason.
-- **Timed out**, 10 minutes after the login started, or the time the agent's sign-in declares in their place, not
-  counting the time a question of the agent's stayed open: the dialog becomes a failure alert saying the login timed
-  out.
+- **Timed out.** The login budget defaults to 10 minutes and pauses while a question is open. An agent's sign-in
+  can set its own duration. When Octoboard asks for browser confirmation for Antigravity CLI, it allows 30 seconds
+  from the login request to prepare the authorization page and confirm that it is open. Confirmation starts a
+  separate 10-minute window to finish the login, which includes the time spent entering the authorization code.
 - **Cancelled**, including from another window: the dialog closes.
 - **Lost**, when the daemon restarts or the connection is re-established while the login runs: the dialog closes.
 

@@ -827,13 +827,17 @@ pub enum Event {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         callback: Option<LoopbackCallback>,
+        /// Present and true when this run waits for the client to confirm the page opened.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        confirm_browser_open: Option<bool>,
     },
     /// Broadcast (with no `id`) when the sign-in of the connector `extension` that waited for the
     /// browser ends: `succeeded` (the connector's `connector_sign_in` in the `extension_list` sent
     /// before it is signed in), `failed` with what went wrong in `error`, `cancelled` by
     /// `cancel_connector_sign_in`, a later sign-in replacing it (the replaced run), a change of the
-    /// connector that signs it out, or the clean-up before uninstalling, or `timed_out` after ten
-    /// minutes. Not sent for a sign-in whose connector was deleted.
+    /// connector that signs it out, or the clean-up before uninstalling, or `timed_out` after the
+    /// current phase expires. Not sent for a sign-in whose connector was deleted.
     ConnectorSignInEnded {
         extension: String,
         /// As `connector_sign_in_started` has it.
@@ -1621,6 +1625,7 @@ mod tests {
                 authorization_url: "https://auth.test/authorize".to_owned(),
                 run: 3,
                 callback,
+                confirm_browser_open: None,
             })
             .unwrap()
         };

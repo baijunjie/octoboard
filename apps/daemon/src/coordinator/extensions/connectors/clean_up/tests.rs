@@ -277,17 +277,18 @@ async fn a_waiting_sign_in_is_cancelled_by_the_clean_up() {
 
     let (state, _dir) = app_state("connector-clean-up-waiting");
     let created = signed_in_connector(&state).await;
-    let generation = state.connector_auth.next_generation();
+    let preparation = state.connector_auth.reserve_preparation(created.id.clone());
+    let generation = preparation.generation;
     let task = tokio::spawn(std::future::pending::<()>());
-    state.connector_auth.start_waiting(
-        &created.id,
-        Waiting {
+    preparation
+        .start_waiting(Waiting {
             generation,
             task: task.abort_handle(),
             address: None,
             callback: crate::protocol::LoopbackCallback::http("127.0.0.1", 1, "/callback"),
-        },
-    );
+            browser_clock: None,
+        })
+        .unwrap();
     let mut events = state.subscribe();
 
     clear_all(&state).await.unwrap();

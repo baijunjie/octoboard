@@ -1433,6 +1433,20 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         server: Option<String>,
+        /// Whether to wait for the client to confirm that it opened the authorization page.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        confirm_browser_open: Option<bool>,
+    },
+    /// Confirms that the browser opened this connector sign-in's authorization page. Starts
+    /// the browser authorization wait once and answers with `ack`; refused with
+    /// `connector_sign_in_not_running` if this run is no longer waiting.
+    ConfirmConnectorSignInOpen {
+        extension: String,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        server: Option<String>,
+        run: u64,
     },
     /// Ends the sign-in waiting for the connector `extension`'s browser sign-in. Answered with
     /// `ack`; refused with `connector_sign_in_not_running` where none waits.
@@ -1443,6 +1457,10 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         server: Option<String>,
+        /// Where given, cancel only this sign-in run.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        run: Option<u64>,
     },
     /// Brings the address the browser was sent back to by the sign-in page of the connector
     /// `extension`'s waiting sign-in (or with `server`, of that MCP server of the plugin
@@ -1807,6 +1825,11 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional = nullable), schemars(transform = super::schema::nullable))]
         account: Option<String>,
+        /// The client can ask the user to confirm the authorization page is open, where the
+        /// provider's flow supports it.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional = nullable))]
+        confirm_browser_open: bool,
     },
     /// Uses one of an account's rate limit reset credits, after the user confirmed it: the credit
     /// of the held reading that expires first (one with no expiry last), or the one the backend
@@ -2474,6 +2497,7 @@ impl RequestBody {
             | Self::UpdatePluginServer { .. }
             | Self::ParseMcpJson { .. }
             | Self::SignInConnector { .. }
+            | Self::ConfirmConnectorSignInOpen { .. }
             | Self::CancelConnectorSignIn { .. }
             | Self::SubmitConnectorSignInCallback { .. }
             | Self::SignOutConnector { .. }

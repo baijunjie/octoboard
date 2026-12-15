@@ -574,7 +574,8 @@ mod tests {
             request.body,
             RequestBody::StartAccountLogin {
                 agent: AgentId::GROK,
-                account: None
+                account: None,
+                confirm_browser_open: false,
             }
         ));
         let request: Request = serde_json::from_str(

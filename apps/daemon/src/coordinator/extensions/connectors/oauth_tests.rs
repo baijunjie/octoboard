@@ -364,6 +364,7 @@ async fn a_waiting_sign_in_is_served_as_waiting_and_a_replaced_one_ends_as_cance
             RequestBody::SignInConnector {
                 extension: id,
                 server: None,
+                confirm_browser_open: None,
             },
         )
         .await
@@ -405,6 +406,7 @@ async fn a_waiting_sign_in_is_served_as_waiting_and_a_replaced_one_ends_as_cance
         RequestBody::CancelConnectorSignIn {
             extension: created.id.clone(),
             server: None,
+            run: None,
         },
     )
     .await
@@ -469,12 +471,21 @@ pub(super) fn heard(events: &mut tokio::sync::broadcast::Receiver<Event>) -> Vec
 
 /// Starts a sign-in to the connector `id`: its run and the address of its sign-in page.
 async fn start_sign_in(state: &Arc<AppState>, id: &str) -> (u64, String) {
+    start_sign_in_with_browser_confirmation(state, id, None).await
+}
+
+async fn start_sign_in_with_browser_confirmation(
+    state: &Arc<AppState>,
+    id: &str,
+    confirm_browser_open: Option<bool>,
+) -> (u64, String) {
     match handle(
         state,
         None,
         RequestBody::SignInConnector {
             extension: id.to_string(),
             server: None,
+            confirm_browser_open,
         },
     )
     .await
@@ -483,8 +494,12 @@ async fn start_sign_in(state: &Arc<AppState>, id: &str) -> (u64, String) {
         Some(Event::ConnectorSignInStarted {
             run,
             authorization_url,
+            confirm_browser_open: asks_confirmation,
             ..
-        }) => (run, authorization_url),
+        }) => {
+            assert_eq!(asks_confirmation, confirm_browser_open);
+            (run, authorization_url)
+        }
         other => panic!("answered with connector_sign_in_started, not {other:?}"),
     }
 }
@@ -516,7 +531,9 @@ async fn a_sign_in_the_browser_never_comes_back_to_ends_as_timed_out() {
     assert_eq!(state.connector_auth.waiting_run(&created.id), Some(run));
     heard(&mut events);
 
-    crate::test_support::runtime_advanced(super::sign_in::SIGN_IN_WAIT).await;
+    let deadline = super::sign_in::SIGN_IN_WAIT;
+    assert_eq!(deadline, std::time::Duration::from_secs(10 * 60));
+    crate::test_support::runtime_advanced(deadline).await;
 
     // Waited for the end itself: the announcement of the library runs off the async threads.
     let mut told = Vec::new();
@@ -558,6 +575,128 @@ async fn a_sign_in_the_browser_never_comes_back_to_ends_as_timed_out() {
     assert_eq!(
         sign_in_state(&state, &created.id),
         ConnectorSignInState::SignedOut
+    );
+}
+
+async fn wait_for_sign_in_end(
+    events: &mut tokio::sync::broadcast::Receiver<Event>,
+    run: u64,
+) -> ConnectorSignInOutcome {
+    tokio::time::timeout(crate::test_support::PATIENCE, async {
+        loop {
+            if let Event::ConnectorSignInEnded {
+                run: ended,
+                outcome,
+                ..
+            } = events.recv().await.unwrap()
+            {
+                if ended == run {
+                    return outcome;
+                }
+            }
+        }
+    })
+    .await
+    .expect("the sign-in ended")
+}
+
+#[tokio::test]
+async fn a_browser_that_has_not_opened_holds_the_sign_in_only_for_the_preparation_budget() {
+    let stand_in = test_server::serve().await;
+    let (state, _dir) = app_state("connector-open-timeout");
+    let created = create(
+        &state,
+        oauth_server(&stand_in.mcp_url(), ConnectorOAuthInput::default()),
+    )
+    .await;
+    let mut events = state.subscribe();
+    let (run, _) = start_sign_in_with_browser_confirmation(&state, &created.id, Some(true)).await;
+
+    let opening = super::sign_in::OPEN_BROWSER_WAIT;
+    assert_eq!(opening, std::time::Duration::from_secs(30));
+    crate::test_support::runtime_advanced(opening).await;
+    assert_eq!(
+        wait_for_sign_in_end(&mut events, run).await,
+        ConnectorSignInOutcome::TimedOut
+    );
+    assert_eq!(state.connector_auth.waiting_run(&created.id), None);
+}
+
+#[tokio::test]
+async fn confirming_the_open_browser_starts_one_authorization_budget() {
+    let stand_in = test_server::serve().await;
+    let (state, _dir) = app_state("connector-confirm-browser");
+    let created = create(
+        &state,
+        oauth_server(&stand_in.mcp_url(), ConnectorOAuthInput::default()),
+    )
+    .await;
+    let mut events = state.subscribe();
+    let (run, _) = start_sign_in_with_browser_confirmation(&state, &created.id, Some(true)).await;
+    let confirm = || RequestBody::ConfirmConnectorSignInOpen {
+        extension: created.id.clone(),
+        server: None,
+        run,
+    };
+    handle(&state, None, confirm()).await.unwrap();
+
+    let half = super::sign_in::SIGN_IN_WAIT / 2;
+    crate::test_support::runtime_advanced(half).await;
+    assert_eq!(state.connector_auth.waiting_run(&created.id), Some(run));
+    handle(&state, None, confirm()).await.unwrap();
+
+    crate::test_support::runtime_advanced(half).await;
+    assert_eq!(
+        wait_for_sign_in_end(&mut events, run).await,
+        ConnectorSignInOutcome::TimedOut
+    );
+    assert_eq!(state.connector_auth.waiting_run(&created.id), None);
+}
+
+#[tokio::test]
+async fn a_stale_cancel_or_confirmation_does_not_touch_the_replacement_sign_in() {
+    let stand_in = test_server::serve().await;
+    let (state, _dir) = app_state("connector-stale-browser-operation");
+    let created = create(
+        &state,
+        oauth_server(&stand_in.mcp_url(), ConnectorOAuthInput::default()),
+    )
+    .await;
+    let mut events = state.subscribe();
+    let (first, _) = start_sign_in_with_browser_confirmation(&state, &created.id, Some(true)).await;
+    let (second, url) =
+        start_sign_in_with_browser_confirmation(&state, &created.id, Some(true)).await;
+    assert_ne!(first, second);
+    assert_eq!(
+        wait_for_sign_in_end(&mut events, first).await,
+        ConnectorSignInOutcome::Cancelled
+    );
+    for stale in [
+        RequestBody::CancelConnectorSignIn {
+            extension: created.id.clone(),
+            server: None,
+            run: Some(first),
+        },
+        RequestBody::ConfirmConnectorSignInOpen {
+            extension: created.id.clone(),
+            server: None,
+            run: first,
+        },
+    ] {
+        let refused = handle(&state, None, stale).await.unwrap_err();
+        assert_eq!(
+            code_of(&refused),
+            crate::protocol::error_code::CONNECTOR_SIGN_IN_NOT_RUNNING
+        );
+        assert_eq!(state.connector_auth.waiting_run(&created.id), Some(second));
+    }
+
+    // A callback can arrive before the window has sent its confirmation.
+    let shown = come_back_with(url, "code=the-code").await;
+    assert!(shown.contains("glyph success"), "{shown}");
+    assert_eq!(
+        wait_for_sign_in_end(&mut events, second).await,
+        ConnectorSignInOutcome::Succeeded
     );
 }
 
@@ -681,6 +820,7 @@ async fn a_sign_in_names_the_loopback_address_it_waits_on() {
         RequestBody::SignInConnector {
             extension: created.id.clone(),
             server: None,
+            confirm_browser_open: None,
         },
     )
     .await
@@ -772,6 +912,7 @@ async fn a_sign_in_is_cancelled_and_a_connector_without_oauth_or_registration_is
         RequestBody::SignInConnector {
             extension: created.id.clone(),
             server: None,
+            confirm_browser_open: None,
         },
     )
     .await
@@ -782,6 +923,7 @@ async fn a_sign_in_is_cancelled_and_a_connector_without_oauth_or_registration_is
         RequestBody::CancelConnectorSignIn {
             extension: created.id.clone(),
             server: None,
+            run: None,
         },
     )
     .await
@@ -799,6 +941,7 @@ async fn a_sign_in_is_cancelled_and_a_connector_without_oauth_or_registration_is
         RequestBody::CancelConnectorSignIn {
             extension: created.id.clone(),
             server: None,
+            run: None,
         },
     )
     .await
@@ -813,6 +956,7 @@ async fn a_sign_in_is_cancelled_and_a_connector_without_oauth_or_registration_is
         RequestBody::SignInConnector {
             extension: created.id.clone(),
             server: None,
+            confirm_browser_open: None,
         },
     )
     .await
@@ -865,6 +1009,7 @@ async fn a_sign_in_is_cancelled_and_a_connector_without_oauth_or_registration_is
         RequestBody::SignInConnector {
             extension: created.id.clone(),
             server: None,
+            confirm_browser_open: None,
         },
     )
     .await
@@ -1206,6 +1351,7 @@ async fn a_plugins_server_is_signed_in_forwarded_to_and_expired_when_its_address
         RequestBody::SignInConnector {
             extension: "p".to_string(),
             server: Some("docs".to_string()),
+            confirm_browser_open: None,
         },
     )
     .await
@@ -1404,6 +1550,7 @@ async fn a_sign_in_that_comes_back_after_the_address_moved_is_not_kept() {
         RequestBody::SignInConnector {
             extension: "p".to_string(),
             server: Some("docs".to_string()),
+            confirm_browser_open: None,
         },
     )
     .await

@@ -15,8 +15,9 @@
 //! - A line ends at a line feed, a carriage return, and a sequence that puts the cursor somewhere
 //!   else (a position, a row, a column, up or down); a cursor-forward sequence reads as one space;
 //!   every other escape sequence is dropped and the text on either side of it joined
-//!   ([`LineCutter`]). On a host whose terminal backend repaints the screen
-//!   (`TermFacts::host_renders`) the lines are that repaint's: rows it reaches by moving the
+//!   ([`LineCutter`]). Hyperlink destinations are carried separately from the text. On a host
+//!   whose terminal backend repaints the screen (`TermFacts::host_renders`) the lines are that
+//!   repaint's: rows it reaches by moving the
 //!   cursor are lines of their own, but a row can arrive in pieces or again, so a flow tells a
 //!   prompt by a phrase it holds, never by the whole line, and asks once for it.
 //! - Nobody answers the CLI's terminal queries (device attributes, cursor position, status). A
@@ -38,7 +39,7 @@ use super::{
 };
 use crate::platform::proc::{ChildHandle, REAP_GRACE};
 use crate::platform::term::{self, Input, Pty, PtyReader, Size};
-use crate::terminal::plain_text::strip_escapes;
+use crate::terminal::plain_text::strip_escapes_with_links;
 
 /// How long the terminal's output has to stay silent for a line the CLI has not ended to be
 /// handed over as it stands: the prompt of a CLI that waits for an answer. Longer than the pause
@@ -307,17 +308,18 @@ async fn cut_into_lines(mut chunks: mpsc::Receiver<Vec<u8>>, tx: mpsc::Sender<Li
     let mut lines = Vec::new();
     loop {
         // `None` is the output having been silent for long enough with a line under way.
-        let next = if cutter.is_empty() {
-            Some(chunks.recv().await)
-        } else {
+        let next = if cutter.can_flush_prompt() {
             tokio::time::timeout(PROMPT_SETTLE, chunks.recv())
                 .await
                 .ok()
+        } else {
+            Some(chunks.recv().await)
         };
         let ended = matches!(next, Some(None));
         match next {
             Some(Some(chunk)) => cutter.feed(&chunk, &mut lines),
-            Some(None) | None => lines.extend(cutter.take_unfinished()),
+            Some(None) => lines.extend(cutter.take(true)),
+            None => lines.extend(cutter.take_unfinished()),
         }
         for line in lines.drain(..) {
             if let Err(mpsc::error::TrySendError::Closed(_)) = tx.try_send(line) {
@@ -349,12 +351,15 @@ enum Sequence {
     Escape,
     /// In a control sequence (`ESC [`), before its final byte.
     Control,
+    /// In an OSC or another string sequence, before BEL or ST.
+    String,
+    /// After ESC inside a string sequence, where a backslash completes ST.
+    StringEscape,
 }
 
 impl LineCutter {
-    /// Whether no line is under way.
-    fn is_empty(&self) -> bool {
-        self.line.is_empty()
+    fn can_flush_prompt(&self) -> bool {
+        !self.line.is_empty() && !matches!(self.sequence, Sequence::String | Sequence::StringEscape)
     }
 
     /// Takes `bytes` of the terminal's output, pushing every line they end onto `lines`. A line
@@ -363,7 +368,7 @@ impl LineCutter {
     /// the cursor somewhere else, which is how a host that repaints the screen goes from one row
     /// to the next. A cursor-forward sequence, which such a host writes for a run of spaces, is
     /// one space. Every other control sequence is dropped here; the escapes that are not control
-    /// sequences (a title, a charset) are left for [`strip_escapes`].
+    /// sequences (a title, a charset) are left for [`strip_escapes_with_links`].
     fn feed(&mut self, bytes: &[u8], lines: &mut Vec<Line>) {
         for &byte in bytes {
             match (self.sequence, byte) {
@@ -371,6 +376,11 @@ impl LineCutter {
                 (Sequence::None, b'\n' | b'\r') => lines.extend(self.take(false)),
                 (Sequence::None, _) => self.push(byte),
                 (Sequence::Escape, b'[') => self.sequence = Sequence::Control,
+                (Sequence::Escape, b']' | b'P' | b'X' | b'^' | b'_') => {
+                    self.push(0x1b);
+                    self.push(byte);
+                    self.sequence = Sequence::String;
+                }
                 (Sequence::Escape, _) => {
                     self.sequence = Sequence::None;
                     self.push(0x1b);
@@ -389,6 +399,19 @@ impl LineCutter {
                         _ => {}
                     }
                 }
+                (Sequence::String | Sequence::StringEscape, b'\n' | b'\r') => {
+                    self.sequence = Sequence::None;
+                    lines.extend(self.take(false));
+                }
+                (sequence @ (Sequence::String | Sequence::StringEscape), _) => {
+                    self.push(byte);
+                    self.sequence = match byte {
+                        0x07 => Sequence::None,
+                        b'\\' if sequence == Sequence::StringEscape => Sequence::None,
+                        0x1b => Sequence::StringEscape,
+                        _ => Sequence::String,
+                    };
+                }
             }
         }
     }
@@ -405,7 +428,7 @@ impl LineCutter {
     /// A sequence the output stopped in the middle of is taken up where it stands by what comes
     /// next.
     fn take_unfinished(&mut self) -> Option<Line> {
-        self.take(true)
+        self.can_flush_prompt().then(|| self.take(true)).flatten()
     }
 
     /// The line under way, with the cutter ready for the next; `None` for one that says nothing.
@@ -413,11 +436,14 @@ impl LineCutter {
         let bytes = std::mem::take(&mut self.line);
         let cut = std::mem::take(&mut self.cut);
         // Decoded lossily, as a CLI's lines on pipes are.
-        let text = strip_escapes(&String::from_utf8_lossy(&bytes))
-            .trim()
-            .to_string();
-        (!text.is_empty()).then_some(Line {
-            text,
+        let mut hyperlinks = Vec::new();
+        let text = strip_escapes_with_links(&String::from_utf8_lossy(&bytes), |link| {
+            hyperlinks.push(link.to_owned());
+        });
+        let text = text.trim();
+        (!text.is_empty() || !hyperlinks.is_empty()).then(|| Line {
+            text: text.to_owned(),
+            hyperlinks,
             stderr: false,
             cut,
             unfinished,
@@ -695,6 +721,23 @@ mod tests {
         for (name, chunks, expected) in cases {
             assert_eq!(cut(chunks), expected, "{name}");
         }
+    }
+
+    #[test]
+    fn a_hyperlink_can_arrive_in_several_terminal_chunks() {
+        let mut cutter = LineCutter::default();
+        let mut lines = Vec::new();
+        cutter.feed(b"\x1b]8;id=link;https://example.invalid/", &mut lines);
+        assert!(cutter.take_unfinished().is_none());
+        cutter.feed(b"authorize\x1b", &mut lines);
+        assert!(cutter.take_unfinished().is_none());
+        cutter.feed(b"\\Open in browser\x1b]8;;\x1b\\\r\n", &mut lines);
+
+        let [line] = lines.as_slice() else {
+            panic!("expected one line, got {}", lines.len());
+        };
+        assert_eq!(line.text, "Open in browser");
+        assert_eq!(line.hyperlinks, ["https://example.invalid/authorize"]);
     }
 
     #[test]

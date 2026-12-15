@@ -6707,6 +6707,10 @@
               "description": "The loopback address the sign-in page sends the browser back to, the `redirect_uri`\nthis sign-in registered and waits on.",
               "$ref": "#/$defs/LoopbackCallback"
             },
+            "confirm_browser_open": {
+              "type": "boolean",
+              "description": "Present and true when this run waits for the client to confirm the page opened."
+            },
             "type": {
               "type": "string",
               "const": "connector_sign_in_started"
@@ -6754,7 +6758,7 @@
             "run",
             "outcome"
           ],
-          "description": "Broadcast (with no `id`) when the sign-in of the connector `extension` that waited for the\nbrowser ends: `succeeded` (the connector's `connector_sign_in` in the `extension_list` sent\nbefore it is signed in), `failed` with what went wrong in `error`, `cancelled` by\n`cancel_connector_sign_in`, a later sign-in replacing it (the replaced run), a change of the\nconnector that signs it out, or the clean-up before uninstalling, or `timed_out` after ten\nminutes. Not sent for a sign-in whose connector was deleted."
+          "description": "Broadcast (with no `id`) when the sign-in of the connector `extension` that waited for the\nbrowser ends: `succeeded` (the connector's `connector_sign_in` in the `extension_list` sent\nbefore it is signed in), `failed` with what went wrong in `error`, `cancelled` by\n`cancel_connector_sign_in`, a later sign-in replacing it (the replaced run), a change of the\nconnector that signs it out, or the clean-up before uninstalling, or `timed_out` after the\ncurrent phase expires. Not sent for a sign-in whose connector was deleted."
         },
         {
           "type": "object",

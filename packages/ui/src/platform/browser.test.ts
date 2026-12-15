@@ -26,6 +26,26 @@ it("resolves even when the browser gives no window back", async () => {
   await expect(browserPlatform().links!.open("https://example.com/")).resolves.toBeUndefined();
 });
 
+it("rejects an authorization tab blocked by the browser", async () => {
+  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  await expect(browserPlatform().links!.openAuthorizationPage!("https://example.com/authorize")).rejects.toThrow("The browser blocked the authorization tab.");
+  expect(open).toHaveBeenCalledExactlyOnceWith("about:blank", "_blank");
+});
+
+it("isolates the authorization tab from its opener and referrer before navigating", async () => {
+  const tab = { closed: false, opener: window as Window | null, document: document.implementation.createHTMLDocument() };
+  const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+  const navigate = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    expect(tab.opener).toBeNull();
+    expect(this.relList.contains("noreferrer")).toBe(true);
+    expect(this.target).toBe("_self");
+    expect(this.href).toBe("https://example.com/authorize");
+  });
+  await browserPlatform().links!.openAuthorizationPage!("https://example.com/authorize");
+  expect(open).toHaveBeenCalledExactlyOnceWith("about:blank", "_blank");
+  expect(navigate).toHaveBeenCalledOnce();
+});
+
 describe("the configuration file capability", () => {
   it("saves as a download under the suggested name, and says only that the file was handed over", async () => {
     const created = vi.fn(() => "blob:fixture");

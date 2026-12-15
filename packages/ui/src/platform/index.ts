@@ -694,6 +694,9 @@ export interface LinkCapability {
    * one, and resolves either way. In a remote window an address on the daemon machine's own loopback is opened at
    * a port of this computer forwarded to it, and one that could not be forwarded rejects with a `LinkForwardError`. */
   open(url: string): Promise<void>;
+  /** From the user's press, opens an HTTP(S) authorization page and reports a blocked popup. Only the browser needs
+   * this gesture-only route. The desktop's regular link opener already reports failure. */
+  openAuthorizationPage?(url: string): Promise<void>;
 }
 
 export type MacosPermissionKind = "screenRecording" | "accessibility";

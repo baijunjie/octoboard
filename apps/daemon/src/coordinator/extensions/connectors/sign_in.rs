@@ -16,6 +16,7 @@
 //! signs in, kept with the tokens, and the tokens go to that address alone.
 
 use std::collections::HashMap;
+use std::future::IntoFuture;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -24,10 +25,12 @@ use axum::extract::{Query, State};
 use axum::response::Html;
 use axum::routing::get;
 use axum::Router;
+use tokio::sync::{oneshot, watch};
+use tokio::time::{sleep_until, timeout_at, Instant};
 
 use super::callback_page::{outcome_page, Outcome};
 use super::{announce, announce_off_thread, invalid, not_a_connector};
-use crate::extensions::oauth::live::Waiting;
+use crate::extensions::oauth::live::{BrowserClock, Preparation, Waiting};
 use crate::extensions::oauth::{self, Grant, Net, SignIn};
 use crate::extensions::plugin_servers as pure;
 use crate::extensions::secrets;
@@ -41,8 +44,10 @@ use crate::store::Store;
 
 use crate::time::now_millis;
 
+/// How long preparation and opening the authorization page may take.
+pub const OPEN_BROWSER_WAIT: Duration = Duration::from_secs(30);
 /// How long a sign-in waits for the browser to come back.
-pub const SIGN_IN_WAIT: Duration = Duration::from_secs(600);
+pub const SIGN_IN_WAIT: Duration = Duration::from_secs(10 * 60);
 /// The path of the loopback address the browser comes back to.
 const CALLBACK_PATH: &str = "/callback";
 
@@ -156,62 +161,69 @@ pub async fn sign_in(
     request_id: Option<String>,
     extension: String,
     server: Option<String>,
+    confirm_browser_open: bool,
 ) -> Result<Option<Event>> {
+    let deadline = confirm_browser_open.then(|| Instant::now() + OPEN_BROWSER_WAIT);
     let subject = Subject::new(extension, server);
-    let prepared = {
+    let preparation = state.connector_auth.reserve_preparation(subject.key());
+    let preparing = prepare_browser(state, &subject, deadline, &preparation);
+    let browser = match deadline {
+        Some(deadline) => timeout_at(deadline, preparing)
+            .await
+            .map_err(|_| preparation_timed_out())??,
+        None => preparing.await?,
+    };
+    check_preparation_deadline(deadline)?;
+
+    let generation = preparation.generation;
+    let authorization_url = browser.sign_in.authorization_url();
+    let callback = browser.callback.clone();
+    let address = browser.address.clone();
+    let (browser_clock, clock) = watch::channel(BrowserClock {
+        deadline: deadline.unwrap_or_else(|| Instant::now() + SIGN_IN_WAIT),
+        opening: confirm_browser_open,
+    });
+    let (registered, ready) = oneshot::channel();
+    let task = tokio::spawn({
         let state = state.clone();
         let subject = subject.clone();
-        tokio::task::spawn_blocking(move || prepare(&state, &subject)).await??
-    };
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
-    let callback =
-        LoopbackCallback::http("127.0.0.1", listener.local_addr()?.port(), CALLBACK_PATH);
-    let redirect_uri = callback.redirect_uri();
-    let Prepared {
-        name,
-        endpoints,
-        client,
-        env,
-        address,
-    } = prepared;
-    let exchange_env = env.clone();
-    let sign_in = tokio::task::spawn_blocking(move || -> Result<SignIn> {
-        let net = Net { env: &env };
-        let client = match client {
-            Some(client) => client,
-            None => oauth::register(&net, &endpoints, &redirect_uri).map_err(sign_in_failed)?,
-        };
-        Ok(SignIn::new(endpoints, client, redirect_uri))
-    })
-    .await??;
-    let authorization_url = sign_in.authorization_url();
-    let generation = state.connector_auth.next_generation();
-    let waiting_address = address.clone();
-    let task = tokio::spawn(wait_for_browser(
-        state.clone(),
-        subject.clone(),
-        name,
-        address,
-        exchange_env,
-        listener,
-        sign_in,
-        generation,
-    ));
-    // A sign-in replaced here is ended as a cancelled one, so that the client that started it stops
-    // waiting; the client that started this one hears of it from the answer.
-    let replaced = state.connector_auth.start_waiting(
-        &subject.key(),
-        Waiting {
+        async move {
+            if ready.await.is_ok() {
+                wait_for_browser(state, subject, browser, generation, clock).await;
+            }
+        }
+    });
+    // Register before serving any callback. The previous run is cancelled without affecting its replacement.
+    let replaced = preparation
+        .start_waiting(Waiting {
             generation,
             task: task.abort_handle(),
-            address: waiting_address,
+            address,
             callback: callback.clone(),
-        },
-    );
+            browser_clock: Some(browser_clock),
+        })
+        .map_err(|_| superseded_preparation())?;
+    let _ = registered.send(());
+
     // The library as clients are served it says the sign-in waits.
-    announce_off_thread(state).await;
+    let announce = announce_off_thread(state);
+    let in_time = match deadline {
+        Some(deadline) => timeout_at(deadline, announce).await.is_ok(),
+        None => {
+            announce.await;
+            true
+        }
+    };
     if let Some(earlier) = replaced {
         state.broadcast(subject.ended(earlier, ConnectorSignInOutcome::Cancelled, None));
+    }
+    if !in_time {
+        return Err(preparation_timed_out());
+    }
+    check_preparation_deadline(deadline)?;
+    if confirm_browser_open && state.connector_auth.waiting_run(&subject.key()) != Some(generation)
+    {
+        return Err(not_waiting(&subject));
     }
     Ok(Some(Event::ConnectorSignInStarted {
         id: request_id,
@@ -220,14 +232,113 @@ pub async fn sign_in(
         authorization_url,
         run: generation,
         callback: Some(callback),
+        confirm_browser_open: confirm_browser_open.then_some(true),
     }))
+}
+
+struct BrowserSignIn {
+    name: String,
+    address: Option<String>,
+    env: HashMap<String, String>,
+    listener: tokio::net::TcpListener,
+    callback: LoopbackCallback,
+    sign_in: SignIn,
+}
+
+async fn prepare_browser(
+    state: &Arc<AppState>,
+    subject: &Subject,
+    deadline: Option<Instant>,
+    preparation: &Preparation<'_>,
+) -> Result<BrowserSignIn> {
+    let Prepared {
+        name,
+        endpoints,
+        client,
+        env,
+        address,
+    } = {
+        let state = state.clone();
+        let subject = subject.clone();
+        tokio::task::spawn_blocking(move || prepare(&state, &subject, deadline)).await??
+    };
+    check_preparation_deadline(deadline)?;
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
+    let callback =
+        LoopbackCallback::http("127.0.0.1", listener.local_addr()?.port(), CALLBACK_PATH);
+    let redirect_uri = callback.redirect_uri();
+    if !preparation.is_current() {
+        return Err(superseded_preparation());
+    }
+    let exchange_env = env.clone();
+    let sign_in = tokio::task::spawn_blocking(move || -> Result<SignIn> {
+        // A detached blocking task can start late after its async caller timed out.
+        check_preparation_deadline(deadline)?;
+        let net = Net {
+            env: &env,
+            deadline,
+        };
+        let client = match client {
+            Some(client) => client,
+            None => oauth::register(&net, &endpoints, &redirect_uri).map_err(sign_in_failed)?,
+        };
+        Ok(SignIn::new(endpoints, client, redirect_uri))
+    })
+    .await??;
+    Ok(BrowserSignIn {
+        name,
+        address,
+        env: exchange_env,
+        listener,
+        callback,
+        sign_in,
+    })
+}
+
+fn superseded_preparation() -> anyhow::Error {
+    sign_in_failed("a later sign-in replaced this one".to_string())
+}
+
+fn preparation_timed_out() -> anyhow::Error {
+    sign_in_failed("preparing the sign-in timed out".to_string())
+}
+
+fn check_preparation_deadline(deadline: Option<Instant>) -> Result<()> {
+    if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+        Err(preparation_timed_out())
+    } else {
+        Ok(())
+    }
+}
+
+/// Starts the browser authorization wait for `run` once, where the run is still active.
+pub fn confirm_browser_open(
+    state: &AppState,
+    extension: &str,
+    server: Option<String>,
+    run: u64,
+) -> Result<()> {
+    let subject = Subject::new(extension, server);
+    if state
+        .connector_auth
+        .confirm_browser_open(&subject.key(), run, SIGN_IN_WAIT)
+    {
+        Ok(())
+    } else {
+        Err(not_waiting(&subject))
+    }
 }
 
 /// `cancel_connector_sign_in`: ends the connector `extension`'s waiting sign-in, or with `server`
 /// that of the plugin's MCP server.
-pub async fn cancel(state: &Arc<AppState>, extension: &str, server: Option<String>) -> Result<()> {
+pub async fn cancel(
+    state: &Arc<AppState>,
+    extension: &str,
+    server: Option<String>,
+    run: Option<u64>,
+) -> Result<()> {
     let subject = Subject::new(extension, server);
-    let Some(run) = state.connector_auth.cancel_waiting(&subject.key()) else {
+    let Some(run) = state.connector_auth.cancel_waiting_run(&subject.key(), run) else {
         return Err(not_waiting(&subject));
     };
     announce_off_thread(state).await;
@@ -396,7 +507,8 @@ pub(super) fn oauth_connector(
     }
 }
 
-fn prepare(state: &AppState, subject: &Subject) -> Result<Prepared> {
+fn prepare(state: &AppState, subject: &Subject, deadline: Option<Instant>) -> Result<Prepared> {
+    check_preparation_deadline(deadline)?;
     let env = oauth::network_env();
     let (name, url, settings, address) = match &subject.server {
         None => {
@@ -414,8 +526,14 @@ fn prepare(state: &AppState, subject: &Subject) -> Result<Prepared> {
             )
         }
     };
-    let net = Net { env: &env };
-    let endpoints = oauth::discover(&net, &url).map_err(sign_in_failed)?;
+    check_preparation_deadline(deadline)?;
+    let net = Net {
+        env: &env,
+        deadline,
+    };
+    let endpoints = oauth::discover(&net, &url);
+    check_preparation_deadline(deadline)?;
+    let endpoints = endpoints.map_err(sign_in_failed)?;
     let client = match settings.client_id {
         Some(id) => {
             let secret = match settings.client_secret {
@@ -542,7 +660,7 @@ struct Callback {
     /// the library itself where `finish` ended the wait but failed to record the sign-in.
     ended_by_finish: std::sync::atomic::AtomicBool,
     /// Taken by the answer that ends the sign-in, which stops the server.
-    done: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+    done: Mutex<Option<oneshot::Sender<()>>>,
 }
 
 #[derive(serde::Deserialize)]
@@ -553,27 +671,22 @@ struct Answer {
     error_description: Option<String>,
 }
 
-/// Serves the loopback address until the browser comes back with this sign-in's answer, or
-/// [`SIGN_IN_WAIT`] runs out; the task is aborted where the sign-in is cancelled or replaced.
-#[allow(clippy::too_many_arguments)]
+/// Serves the loopback address until its answer or the current phase deadline.
 async fn wait_for_browser(
     state: Arc<AppState>,
     subject: Subject,
-    name: String,
-    address: Option<String>,
-    env: HashMap<String, String>,
-    listener: tokio::net::TcpListener,
-    sign_in: SignIn,
+    browser: BrowserSignIn,
     generation: u64,
+    mut clock: watch::Receiver<BrowserClock>,
 ) {
-    let (done, ended) = tokio::sync::oneshot::channel();
+    let (done, ended) = oneshot::channel();
     let callback = Arc::new(Callback {
         state: state.clone(),
         subject: subject.clone(),
-        name,
-        address,
-        env,
-        sign_in: Arc::new(sign_in),
+        name: browser.name,
+        address: browser.address,
+        env: browser.env,
+        sign_in: Arc::new(browser.sign_in),
         generation,
         ended_by_finish: std::sync::atomic::AtomicBool::new(false),
         done: Mutex::new(Some(done)),
@@ -581,18 +694,45 @@ async fn wait_for_browser(
     let router = Router::new()
         .route(CALLBACK_PATH, get(come_back))
         .with_state(callback);
-    let serving = axum::serve(listener, router).with_graceful_shutdown(async move {
-        let _ = ended.await;
-    });
-    match tokio::time::timeout(SIGN_IN_WAIT, serving).await {
-        Ok(_) => {}
-        Err(_) => {
-            if state.connector_auth.end_waiting(&subject.key(), generation) {
-                announce_off_thread(&state).await;
-                state.broadcast(subject.ended(generation, ConnectorSignInOutcome::TimedOut, None));
+    let (outcome, error) = {
+        let serving = axum::serve(browser.listener, router).with_graceful_shutdown(async move {
+            let _ = ended.await;
+        });
+        let serving = serving.into_future();
+        tokio::pin!(serving);
+        let key = subject.key();
+        let mut clock_open = true;
+        loop {
+            let deadline = clock.borrow_and_update().deadline;
+            tokio::select! {
+                served = &mut serving => {
+                    let Some(waiting) = state.connector_auth.close_waiting_listener(&key, generation) else {
+                        return;
+                    };
+                    if waiting.has_expired() {
+                        break (ConnectorSignInOutcome::TimedOut, None);
+                    }
+                    let error = match served {
+                        Ok(()) => "the sign-in listener closed without an answer".to_string(),
+                        Err(error) => format!("the sign-in listener failed: {error}"),
+                    };
+                    break (ConnectorSignInOutcome::Failed, Some(error));
+                }
+                change = clock.changed(), if clock_open => clock_open = change.is_ok(),
+                () = sleep_until(deadline) => {
+                    if state.connector_auth.expire_waiting(&key, generation) {
+                        break (ConnectorSignInOutcome::TimedOut, None);
+                    }
+                    if !matches!(clock.has_changed(), Ok(true)) {
+                        return;
+                    }
+                }
             }
         }
-    }
+    };
+    // The listener is dropped before publishing the outcome, even if publishing must wait.
+    announce_off_thread(&state).await;
+    state.broadcast(subject.ended(generation, outcome, error));
 }
 
 /// The browser coming back to the loopback address: an answer of another `state` is turned away
@@ -601,8 +741,8 @@ async fn come_back(
     State(callback): State<Arc<Callback>>,
     Query(answer): Query<Answer>,
 ) -> Html<String> {
-    let language = interface_language(&callback.state).await;
     if answer.state.as_deref() != Some(callback.sign_in.state.as_str()) {
+        let language = interface_language(&callback.state).await;
         return outcome_page(
             language.as_deref(),
             Outcome::NotThisSignIn,
@@ -610,7 +750,16 @@ async fn come_back(
             None,
         );
     }
-    let Some(done) = callback.done.lock().ok().and_then(|mut done| done.take()) else {
+    let browser_opened = callback.state.connector_auth.confirm_browser_open(
+        &callback.subject.key(),
+        callback.generation,
+        SIGN_IN_WAIT,
+    );
+    let done = browser_opened
+        .then(|| callback.done.lock().ok()?.take())
+        .flatten();
+    let language = interface_language(&callback.state).await;
+    let Some(done) = done else {
         return outcome_page(
             language.as_deref(),
             Outcome::AlreadyEnded,
@@ -696,7 +845,10 @@ enum NotFinished {
 /// Exchanges `code` for the tokens, keeps them and records the connector as signed in.
 fn finish(callback: &Callback, code: &str) -> Result<(), NotFinished> {
     let state = &callback.state;
-    let net = Net { env: &callback.env };
+    let net = Net {
+        env: &callback.env,
+        deadline: None,
+    };
     let mut grant = oauth::exchange_code(&net, &callback.sign_in, code, now_millis())
         .map_err(NotFinished::Failed)?;
     grant.address = callback.address.clone();

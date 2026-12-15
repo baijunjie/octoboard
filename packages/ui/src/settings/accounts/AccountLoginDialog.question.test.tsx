@@ -3,11 +3,14 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { settleFrames } from "../../components/dialog/dialogTestSupport";
 import { CodedError } from "../../errors/codedError";
+import type { PlatformAdapter } from "../../platform";
 import type { AccountLogin } from "../../protocol";
 import { click, typeInto, withoutIsolates } from "../../test/dom";
 import { KEEP_TOKEN, SHARE_USAGE } from "../../test/loginQuestionProvider";
+import { BROWSER_HOST } from "../../test/hosts";
 import { TestHost } from "../../test/TestHost";
 import { testDaemon } from "../../test/testDaemon";
 import { AccountLoginDialog } from "./AccountLoginDialog";
@@ -27,7 +30,7 @@ const asking = (patch: Partial<AccountLogin> = {}): AccountLogin => ({
 
 const ACK = { type: "ack", id: null };
 
-function setup(login: AccountLogin = asking(), reply: () => Promise<unknown> = () => Promise.resolve(ACK)) {
+function setup(login: AccountLogin = asking(), reply: () => Promise<unknown> = () => Promise.resolve(ACK), platform?: PlatformAdapter) {
   const request = vi.fn(reply);
   const onClose = vi.fn();
   const daemon = testDaemon({ state: { accountLogins: [login] }, request: request as never });
@@ -37,7 +40,7 @@ function setup(login: AccountLogin = asking(), reply: () => Promise<unknown> = (
     act(() => root.unmount());
     container.remove();
   });
-  act(() => root.render(<TestHost daemon={daemon}><AccountLoginDialog agent={login.agent} account={null} start={false} onClose={onClose} /></TestHost>));
+  act(() => root.render(<TestHost daemon={daemon} platform={platform}><AccountLoginDialog agent={login.agent} account={null} start={false} onClose={onClose} /></TestHost>));
   const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"], [role="dialog"]')!;
   const button = (name: string) => Array.from(dialog().querySelectorAll("button")).find((found) => found.textContent === name);
   const title = () => document.getElementById(dialog().getAttribute("aria-labelledby") ?? "")?.textContent;
@@ -77,6 +80,45 @@ it("sends a no for the question that is open, and nothing else", async () => {
   const { request, button } = setup();
   await click(button("Do not keep"));
   expect(request.mock.calls).toEqual([[{ type: "answer_account_login_question", agent: "test_agent", account: null, question: KEEP_TOKEN, answer: "no" }]]);
+});
+
+const AUTHORIZATION_CONFIRMATION = {
+  id: "confirm_authorization_page_open",
+  params: {},
+  message: "Confirm the authorization page is open.",
+};
+
+it("confirms the browser page before showing the masked authorization code", async () => {
+  const login = asking({ agent: "antigravity", device_code: null, question: AUTHORIZATION_CONFIRMATION });
+  const { request, dialog, title, button, set } = setup(login);
+  expect(title()).toBe("Authorize in browser");
+  expect(dialog().querySelector('input[type="password"]')).toBeNull();
+  expect(button("Page is open")?.disabled).toBe(false);
+  await click(button("Page is open"));
+  expect(request).toHaveBeenCalledExactlyOnceWith({
+    type: "answer_account_login_question", agent: "antigravity", account: null, question: AUTHORIZATION_CONFIRMATION.id, answer: "yes",
+  });
+
+  set([{ ...login, question: { id: "google_authorization_code", params: {}, message: "Paste the code.", answer_kind: "secret_text" } }]);
+  expect(dialog().querySelector('input[type="password"]')).not.toBeNull();
+  expect(button("Page is open")).toBeUndefined();
+});
+
+it("ends the account login as soon as reopening its authorization page fails", async () => {
+  const report = vi.spyOn(errorAlerts, "report").mockImplementation(() => {});
+  const login = asking({ agent: "antigravity", device_code: null, question: AUTHORIZATION_CONFIRMATION });
+  const open = vi.fn(async () => { throw new Error("the browser blocked the popup"); });
+  const platform: PlatformAdapter = { kind: "browser", host: BROWSER_HOST, links: { open, openAuthorizationPage: open } } as PlatformAdapter;
+  try {
+    const { request, onClose, button } = setup(login, () => Promise.resolve(ACK), platform);
+    await click(button("Open authorization page"));
+    expect(open).toHaveBeenCalledExactlyOnceWith(login.authorization_url);
+    expect(request).toHaveBeenCalledExactlyOnceWith({ type: "cancel_account_login", agent: "antigravity", account: null });
+    expect(onClose).toHaveBeenCalledExactlyOnceWith(false, expect.any(Promise));
+    expect(report).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: "Could not log in", message: "Could not open the authorization page" }));
+  } finally {
+    report.mockRestore();
+  }
 });
 
 it("masks the authorization code, sends it to the waiting login and clears the field", async () => {

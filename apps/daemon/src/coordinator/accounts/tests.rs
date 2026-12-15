@@ -835,6 +835,7 @@ async fn a_login_is_refused_for_a_foreign_account_and_a_cancel_for_a_login_that_
         RequestBody::StartAccountLogin {
             agent: AgentId::CLAUDE,
             account: Some(codex_account.clone()),
+            confirm_browser_open: false,
         },
     )
     .await
@@ -904,6 +905,7 @@ async fn a_sign_in_is_refused_for_a_provider_with_no_login_flow() {
             RequestBody::StartAccountLogin {
                 agent: AgentId::TEST,
                 account,
+                confirm_browser_open: false,
             },
         )
         .await
@@ -1099,6 +1101,7 @@ async fn deleting_or_repointing_an_account_ends_its_running_login_as_cancelled()
                 account: Some(account.clone()),
                 config_dir: Some(home.to_string_lossy().into_owned()),
                 resolved_dir: Some(home.to_string_lossy().into_owned()),
+                browser_confirmation_started_at: None,
             },
             env.clone(),
             dir.join("run"),

@@ -106,11 +106,11 @@ announcement short.
 
 ### For a connector or a plugin's MCP server
 
-While a sign-in waits, the row of the connector, or of the plugin's MCP server, has **Paste address** before Cancel, in
-the window that started the sign-in: a secondary button where the field is the main prompt, a tertiary one while the
-callback is forwarded or in a browser page at a loopback address. Its name for assistive technology names the server. It
-opens a dialog titled "Finish signing in": a sentence saying that the sign-in to the named server needs the address the
-browser is sent to, then the field, which has keyboard focus, with Cancel and Send. A delivered address closes the
+Once the authorization page has opened and the sign-in is waiting for its callback, the window that started it shows
+**Paste address** before Cancel in the row of the connector or plugin's MCP server. It is a secondary button where
+the field is the main prompt and a tertiary one while the callback is forwarded or in a browser page at a loopback
+address. Its accessible name includes the server name. It opens a dialog titled "Finish signing in" that asks for the
+address the browser was sent to. The field has keyboard focus and the dialog offers Cancel and Send. A delivered address closes the
 dialog and is confirmed in a toast (see `docs/product/toasts.md`); a refused one stays under the field. A sign-in that
 ends while the dialog is open takes it away, keyboard focus then going to the row's Sign in or Sign out.
 

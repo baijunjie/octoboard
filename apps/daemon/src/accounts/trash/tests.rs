@@ -427,6 +427,7 @@ async fn the_move_waits_for_the_accounts_sign_in_to_end() {
             account: Some("claude-a".to_string()),
             config_dir: Some(directory.to_string_lossy().into_owned()),
             resolved_dir: Some(directory.to_string_lossy().into_owned()),
+            browser_confirmation_started_at: None,
         },
         env,
         dir.join("run"),
@@ -454,6 +455,7 @@ async fn a_sign_in_that_does_not_end_in_time_refuses_the_move() {
             account: Some("claude-a".to_string()),
             config_dir: Some(directory.to_string_lossy().into_owned()),
             resolved_dir: Some(directory.to_string_lossy().into_owned()),
+            browser_confirmation_started_at: None,
         },
         env,
         dir.join("run"),
@@ -487,6 +489,7 @@ fn sign_in_start(
         account: Some("claude-a".to_string()),
         config_dir: Some(directory.to_string_lossy().into_owned()),
         resolved_dir: Some(directory.to_string_lossy().into_owned()),
+        browser_confirmation_started_at: None,
     };
     (start, env)
 }

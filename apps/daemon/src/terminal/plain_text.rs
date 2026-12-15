@@ -5,31 +5,47 @@
 /// byte) and the shorter escapes (`ESC =`, `ESC ( B`). Everything else is kept, control characters
 /// included.
 pub(crate) fn strip_escapes(text: &str) -> String {
+    strip_escapes_with_links(text, |_| {})
+}
+
+/// Also reports the destinations of complete OSC 8 hyperlinks.
+pub(crate) fn strip_escapes_with_links(text: &str, mut link: impl FnMut(&str)) -> String {
     let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(ch) = chars.next() {
+    let mut chars = text.char_indices().peekable();
+    while let Some((_, ch)) = chars.next() {
         if ch != '\x1b' {
             out.push(ch);
             continue;
         }
-        match chars.peek() {
+        match chars.peek().map(|&(_, ch)| ch) {
             // CSI: parameters and intermediates, then one final byte in `@`..`~`.
             Some('[') => {
                 chars.next();
-                for next in chars.by_ref() {
+                for (_, next) in chars.by_ref() {
                     if ('@'..='~').contains(&next) {
                         break;
                     }
                 }
             }
-            Some(']') | Some('P') | Some('X') | Some('^') | Some('_') => {
-                chars.next();
-                while let Some(next) = chars.next() {
-                    if next == '\x07' {
-                        break;
-                    }
-                    if next == '\x1b' && chars.peek() == Some(&'\\') {
+            Some(']' | 'P' | 'X' | '^' | '_') => {
+                let Some((start, kind)) = chars.next() else {
+                    break;
+                };
+                while let Some((end, next)) = chars.next() {
+                    let st = next == '\x1b' && chars.peek().is_some_and(|&(_, ch)| ch == '\\');
+                    if st {
                         chars.next();
+                    }
+                    if st || next == '\x07' {
+                        if kind == ']' {
+                            if let Some((_, url)) = text[start + 1..end]
+                                .strip_prefix("8;")
+                                .and_then(|payload| payload.split_once(';'))
+                                .filter(|(_, url)| !url.is_empty())
+                            {
+                                link(url);
+                            }
+                        }
                         break;
                     }
                 }
@@ -38,7 +54,7 @@ pub(crate) fn strip_escapes(text: &str) -> String {
             // `ESC ( B`), then one final byte.
             Some(_) => {
                 while chars
-                    .next_if(|next| ('\x20'..='\x2f').contains(next))
+                    .next_if(|(_, next)| ('\x20'..='\x2f').contains(next))
                     .is_some()
                 {}
                 chars.next();
@@ -52,6 +68,28 @@ pub(crate) fn strip_escapes(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terminal_hyperlink_destinations_are_separate_from_visible_text() {
+        let mut links = Vec::new();
+        let text = strip_escapes_with_links(
+            concat!(
+                "\x1b]0;https://example.invalid/title\x07",
+                "\x1b]8;id=first;https://example.invalid/one?a=x;y\x07one\x1b]8;;\x07 ",
+                "\x1b]8;;https://example.invalid/two\x1b\\two\x1b]8;;\x1b\\",
+                "\x1b]8;;https://example.invalid/unfinished",
+            ),
+            |destination| links.push(destination.to_owned()),
+        );
+        assert_eq!(text, "one two");
+        assert_eq!(
+            links,
+            [
+                "https://example.invalid/one?a=x;y",
+                "https://example.invalid/two",
+            ]
+        );
+    }
 
     /// Colour and cursor sequences, string sequences ending in BEL or ST, and shorter escapes go;
     /// the text between them stays.

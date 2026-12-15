@@ -100,6 +100,7 @@ async fn discovery_follows_the_401_to_the_resource_and_authorization_server_meta
         discover(
             &Net {
                 env: &HashMap::new(),
+                deadline: None,
             },
             &url,
         )
@@ -131,6 +132,7 @@ async fn a_server_with_no_metadata_is_its_own_authorization_server_at_the_defaul
         discover(
             &Net {
                 env: &HashMap::new(),
+                deadline: None,
             },
             &url,
         )

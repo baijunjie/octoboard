@@ -117,6 +117,7 @@ export const REPLY_TYPES = {
   update_plugin_server: "ack",
   test_connector: "connector_tested",
   sign_in_connector: "connector_sign_in_started",
+  confirm_connector_sign_in_open: "ack",
   cancel_connector_sign_in: "ack",
   submit_connector_sign_in_callback: "ack",
   sign_out_connector: "ack",

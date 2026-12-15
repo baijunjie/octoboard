@@ -80,7 +80,7 @@ describe("an account's actions menu", () => {
     const { container } = mount();
     await openAccountMenu(container, 1);
     await chooseItem("Log in");
-    expect(request).toHaveBeenLastCalledWith({ type: "start_account_login", agent: "claude", account: "claude-work" });
+    expect(request).toHaveBeenLastCalledWith({ type: "start_account_login", agent: "claude", account: "claude-work", confirm_browser_open: true });
     const dialog = document.querySelector('[role="dialog"]')!;
     const plain = (node: Element | null | undefined) => node?.textContent?.replace(/[\u2068\u2069]/g, "");
     expect(plain(dialog.querySelector("h2"))).toBe("Log in");
@@ -90,7 +90,7 @@ describe("an account's actions menu", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     await openAccountMenu(container, 0);
     await chooseItem("Log in");
-    expect(request).toHaveBeenLastCalledWith({ type: "start_account_login", agent: "claude", account: null });
+    expect(request).toHaveBeenLastCalledWith({ type: "start_account_login", agent: "claude", account: null, confirm_browser_open: true });
   });
 
   it("shows the default account under the name the user gave it, and renames it from its menu", async () => {
@@ -161,7 +161,7 @@ describe("an account's actions menu", () => {
     act(() => vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS - 1));
     expect(said()).toBe("");
     act(() => vi.advanceTimersByTime(1));
-    expect(said()).toBe("Logging in…");
+    expect(said()).toBe("Waiting for the sign-in program to respond…");
     set({ accountLogins: [{ agent: "claude", account: "claude-work", status: "waiting", authorization_url: null, device_code: null, opened_by_agent: false, failure: null }] });
     expect(said()).toBe("Waiting for you to authorize in your browser…");
     set({ accountLogins: [{ agent: "claude", account: "claude-work", status: "waiting", authorization_url: null, device_code: "ABCD-1234", opened_by_agent: false, failure: null }] });
@@ -209,7 +209,7 @@ describe("an account's actions menu", () => {
     expect(document.activeElement).toBe(buttonNamed(dialog, "Log in again"));
     await act(async () => buttonNamed(dialog, "Log in again")!.click());
     expect(store.getState().accountLogins).toEqual([]);
-    expect(request).toHaveBeenLastCalledWith({ type: "start_account_login", agent: "claude", account: "claude-work" });
+    expect(request).toHaveBeenLastCalledWith({ type: "start_account_login", agent: "claude", account: "claude-work", confirm_browser_open: true });
     // Starting again brings back the running form of the dialog.
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Logging in to Claude Code account claude-work…");

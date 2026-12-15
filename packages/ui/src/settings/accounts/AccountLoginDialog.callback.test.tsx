@@ -4,12 +4,14 @@ import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { errorAlerts } from "../../components/alerts/errorAlerts";
+import { AFTER_FOCUS_MOVE_DELAY_MS } from "../../components/announce/StatusAnnouncer";
 import { firstWriteDelayPassed } from "../../components/announce/statusAnnouncerTestSupport";
 import { settleFrames } from "../../components/dialog/dialogTestSupport";
 import type { PlatformAdapter } from "../../platform";
 import type { AccountLogin, LoopbackCallback } from "../../protocol";
 import { callbackSignInKey } from "../../remoteDaemons/callbackSignInKey";
 import type { CallbackForward } from "../../store";
+import { fakeTimers } from "../../test/clock";
 import { click, type, withoutIsolates } from "../../test/dom";
 import { daemonError } from "../../test/daemonError";
 import { BROWSER_HOST } from "../../test/hosts";
@@ -36,8 +38,9 @@ const forwardOf = (status: "forwarding" | "forwarded" | "unavailable"): Callback
   return { signIn, port: CALLBACK.port, status };
 };
 
-function setup({ login = waiting(), isLocal = false, desktop = false, forward, reply = () => Promise.resolve(ACK) }: {
+function setup({ login = waiting(), start = false, isLocal = false, desktop = false, forward, reply = () => Promise.resolve(ACK) }: {
   login?: AccountLogin;
+  start?: boolean;
   /** Whether the connection counts the window on the daemon's machine; `"unknown"` for a window that cannot tell. */
   isLocal?: boolean | "unknown";
   /** Whether the window is the desktop app's rather than a browser page. */
@@ -47,7 +50,7 @@ function setup({ login = waiting(), isLocal = false, desktop = false, forward, r
 } = {}) {
   const request = vi.fn(reply);
   const callbackForwards = new Map(forward ? [[callbackSignInKey(forward.signIn), forward]] : []);
-  const daemon = testDaemon({ isLocal: isLocal === "unknown" ? undefined : isLocal, state: { accountLogins: [login], callbackForwards }, request: request as never });
+  const daemon = testDaemon({ isLocal: isLocal === "unknown" ? undefined : isLocal, state: { accountLogins: start ? [] : [login], callbackForwards }, request: request as never });
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   onTestFinished(() => {
@@ -55,7 +58,7 @@ function setup({ login = waiting(), isLocal = false, desktop = false, forward, r
     container.remove();
   });
   const platform: PlatformAdapter = { kind: desktop ? "tauri" : "browser", host: BROWSER_HOST } as PlatformAdapter;
-  act(() => root.render(<TestHost daemon={daemon} platform={platform}><AccountLoginDialog agent="claude" account="work" start={false} onClose={() => {}} /></TestHost>));
+  act(() => root.render(<TestHost daemon={daemon} platform={platform}><AccountLoginDialog agent="claude" account="work" start={start} onClose={() => {}} /></TestHost>));
   const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"], [role="dialog"]')!;
   const field = () => Array.from(dialog().querySelectorAll("input")).find((input) => input.labels?.[0]?.textContent === "Address from the browser");
   const button = (name: string) => Array.from(dialog().querySelectorAll("button")).find((found) => found.textContent === name);
@@ -69,6 +72,38 @@ function setup({ login = waiting(), isLocal = false, desktop = false, forward, r
   const setForward = (next: CallbackForward) => act(() => daemon.store.setState({ callbackForwards: new Map([[callbackSignInKey(next.signIn), next]]) }));
   return { request, dialog, field, button, text, send, set, setForward };
 }
+
+it("shows what the login is waiting for and delays the first progress announcement", async () => {
+  fakeTimers();
+  let acknowledge!: (reply: typeof ACK) => void;
+  const reply = new Promise<typeof ACK>((resolve) => (acknowledge = resolve));
+  const { request, dialog, set } = setup({ start: true, reply: () => reply });
+  const progress = (message: string) =>
+    [...dialog().querySelectorAll('[aria-hidden="true"]')].find((line) => line.textContent === message);
+  const announcement = () => dialog().querySelector('[role="status"]');
+  const starting = "Waiting for the sign-in program to respond…";
+  const browser = "Waiting for you to authorize in your browser…";
+
+  expect(request).toHaveBeenCalledExactlyOnceWith({ type: "start_account_login", agent: "claude", account: "work", confirm_browser_open: true });
+  expect(progress(starting)).toBeDefined();
+  expect(announcement()?.textContent).toBe("");
+
+  const beforeAcknowledgement = AFTER_FOCUS_MOVE_DELAY_MS / 2;
+  act(() => vi.advanceTimersByTime(beforeAcknowledgement));
+  set([waiting({ status: "starting", authorization_url: null, callback: undefined })]);
+  await act(async () => acknowledge(ACK));
+  expect(progress(starting)).toBeDefined();
+  act(() => vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS - beforeAcknowledgement - 1));
+  expect(announcement()?.textContent).toBe("");
+  act(() => vi.advanceTimersByTime(1));
+  expect(announcement()?.textContent).toBe(starting);
+  expect(progress(starting)).toBeDefined();
+
+  set([waiting({ callback: undefined })]);
+  expect(progress(browser)).toBeDefined();
+  expect(progress(starting)).toBeUndefined();
+  expect(announcement()?.textContent).toBe(browser);
+});
 
 it("offers no field in the desktop app's own window on the daemon's machine", async () => {
   const local = setup({ isLocal: true, desktop: true });
