@@ -21,6 +21,7 @@ export function openSessionRequest(t: Translate, { console: parentConsole, proje
   /** The window's resolved appearance, sent as `terminal_appearance`. */
   appearance: "light" | "dark";
 }): OpenSessionRequest {
+  const defaultTitle = t("session.defaultName", { name: project?.name ?? parentConsole.name });
   return {
     type: "open_session",
     console_id: parentConsole.id,
@@ -28,7 +29,8 @@ export function openSessionRequest(t: Translate, { console: parentConsole, proje
     ...(resumeId !== undefined ? { resume_agent_session_id: resumeId } : {}),
     agent: choice.agent,
     account: choice.account,
-    title: title?.trim() || t("session.defaultName", { name: project?.name ?? parentConsole.name }),
+    title: title?.trim() || defaultTitle,
+    default_title: defaultTitle,
     terminal_appearance: appearance,
     ...overrides,
   };

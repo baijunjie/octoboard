@@ -479,6 +479,9 @@ pub enum RequestBody {
         task: Option<String>,
         #[cfg_attr(test, ts(optional))]
         title: Option<String>,
+        /// Localized default name to keep even when the session is named or renamed.
+        #[cfg_attr(test, ts(optional))]
+        default_title: Option<String>,
         /// The session this (project) session should report to. Absent means none: a session the
         /// user opens by hand stays outside the orchestration unless they choose one. Ignored for
         /// the console session itself, which is never bound. Must name a console session of

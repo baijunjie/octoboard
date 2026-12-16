@@ -37,6 +37,7 @@ it("opens untouched on the parent's agent and account, with the localized defaul
     agent: "codex",
     account: null,
     title: "Search API session",
+    default_title: "Search API session",
     terminal_appearance: "light",
   });
 });
@@ -63,7 +64,7 @@ it("localizes default project and console names and preserves custom names", () 
   const zh: Translate = translatorFor("zh-CN");
   expect(opened(zh, parent, project, { kind: "unbound" }, accounts, available(), null).title).toBe("Search API 会话");
   expect(opened(zh, parent, undefined, { kind: "unbound" }, accounts, available(), null).title).toBe("Main 会话");
-  expect(openSessionRequest(zh, { console: parent, project, choice: { agent: "codex", account: null }, title: "  Custom  ", appearance: "dark" }).title).toBe("Custom");
+  expect(openSessionRequest(zh, { console: parent, project, choice: { agent: "codex", account: null }, title: "  Custom  ", appearance: "dark" })).toMatchObject({ title: "Custom", default_title: "Search API 会话" });
   expect(openSessionRequest(zh, { console: parent, project, choice: { agent: "codex", account: null }, title: "   ", appearance: "dark" }).title).toBe("Search API 会话");
 });
 

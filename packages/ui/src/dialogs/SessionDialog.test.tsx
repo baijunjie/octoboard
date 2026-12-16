@@ -56,14 +56,14 @@ async function openWith(
   return { request, options, text };
 }
 
-it("opens with focus in the Name field, so Enter submits at once", () => {
+it("opens with focus in the Name prefix field, so Enter submits at once", () => {
   act(() => setInteractionModality("pointer"));
   const { container, root } = renderDialog([]);
   onTestFinished(() => {
     act(() => root.unmount());
     container.remove();
   });
-  expect((document.activeElement as HTMLInputElement).labels?.[0]?.textContent).toBe("Name");
+  expect((document.activeElement as HTMLInputElement).labels?.[0]?.textContent).toBe("Name prefix");
 });
 
 it.each([

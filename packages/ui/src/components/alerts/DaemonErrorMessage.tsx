@@ -12,7 +12,7 @@ import { errorText, unexpectedFailureDiagnostic } from "../../errors/errorText";
 import { isMessageKey, type MessageKey } from "../../i18n/catalog";
 import { joinNodes } from "../../i18n/joinPhrases";
 import { Message, useCurrentLanguage, useT } from "../../i18n/react";
-import { sessionTask } from "../../sessions/sessionLabel";
+import { sessionTitleParts } from "../../sessions/sessionLabel";
 import { useDaemonStoreOrEmpty } from "../../store";
 import { useHostPathsOrEmpty } from "../hooks/useHostPaths";
 import { BranchGroups } from "./BranchGroups";
@@ -155,11 +155,10 @@ function CodedDaemonMessage({ error, part, ownTextApart }: { error: CodedError; 
   const params = daemonParams<React.ReactNode>(language, error.code, error.params, { consoles, projects, sessions, shellTerminals, accounts, providers }, (value, monospace, plain) => plain ? <bdi dir="auto">{value}</bdi> : <InlineReference dir={monospace ? "ltr" : "auto"} monospace={monospace} wrap>{value}</InlineReference>);
   if (error.code === "conversation_held_in_project" || error.code === "conversation_held_in_console") {
     const holder = sessions.get(error.params.session);
-    const task = holder && sessionTask(holder);
-    if (holder && task) {
-      // One chip around the joined title; each name is isolated so mixed directions cannot reorder
-      // across the separator.
-      params.session = <InlineReference dir="auto" wrap><Message id="session.displayTitle" params={{ title: <bdi>{task}</bdi>, name: <bdi>{holder.title}</bdi> }} /></InlineReference>;
+    const names = holder && sessionTitleParts(holder);
+    if (names && names.length > 1) {
+      const title = names.map((name) => <bdi key={name}>{name}</bdi>).reduce((title, name) => <Message id="session.displayTitle" params={{ title, name }} />);
+      params.session = <InlineReference dir="auto" wrap>{title}</InlineReference>;
     }
   }
   if (error.code === "account_quota_exhausted" && error.params.window && !hasRefusedQuotaWindow(error.params, providers)) {

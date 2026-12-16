@@ -81,16 +81,27 @@ impl AppState {
         )
     }
 
-    /// The name the session list shows for the session: its task title and created name joined by
-    /// a fullwidth bar, or the created name alone when there is no task title or it repeats the
-    /// name. Clients compose the same from the record they receive; see "Displayed names" in
-    /// docs/product/session-titles.md.
+    /// The part before the fixed default, also carried to a handoff without repeating the suffix.
+    pub(crate) fn title_prefix(&self, session: &Session) -> Option<String> {
+        let suffix = session.default_title.as_ref().unwrap_or(&session.title);
+        let custom = (&session.title != suffix).then_some(session.title.as_str());
+        let resolved = self.resolved_title(session, &std::cell::OnceCell::new());
+        let task = resolved.as_deref().map(str::trim).filter(|task| {
+            !task.is_empty() && *task != session.title.trim() && *task != suffix.trim()
+        });
+        match (custom, task) {
+            (Some(name), Some(task)) => Some(format!("{name}｜{task}")),
+            (name, task) => name.or(task).map(str::to_owned),
+        }
+    }
+
+    /// Shares its cases with `sessionTitleParts` in packages/ui/src/sessions/sessionLabel.ts
+    /// through apps/daemon/testdata/session_title_cases.json.
     pub(crate) fn display_title(&self, session: &Session) -> String {
-        match self.resolved_title(session, &std::cell::OnceCell::new()) {
-            Some(task) if !task.trim().is_empty() && task.trim() != session.title.trim() => {
-                format!("{}｜{}", task.trim(), session.title)
-            }
-            _ => session.title.clone(),
+        let suffix = session.default_title.as_ref().unwrap_or(&session.title);
+        match self.title_prefix(session) {
+            Some(prefix) => format!("{prefix}｜{suffix}"),
+            None => suffix.clone(),
         }
     }
 }
@@ -100,6 +111,30 @@ mod tests {
     use crate::protocol::{AgentId, Event, SessionStatus};
     use crate::state::test_support::insert_record;
     use crate::test_support::{app_state, fake_live_session};
+
+    /// Shared with the UI's sessionDisplayTitle test in packages/ui/src/sessions/sessionLabel.test.ts.
+    #[test]
+    fn session_titles_match_the_client() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            title: String,
+            default_title: Option<String>,
+            task: Option<String>,
+            expected: String,
+        }
+        let cases: Vec<Case> =
+            serde_json::from_str(include_str!("../../testdata/session_title_cases.json")).unwrap();
+        assert!(!cases.is_empty());
+        let (state, _dir) = app_state("session-title-cases");
+        for case in cases {
+            let mut session =
+                crate::test_support::sessions::console_session("s", SessionStatus::Idle);
+            session.title = case.title;
+            session.default_title = case.default_title;
+            session.record_titles.named = case.task;
+            assert_eq!(state.display_title(&session), case.expected);
+        }
+    }
 
     #[test]
     fn terminal_titles_reach_unattached_sessions_without_stale_processes_or_records_winning() {

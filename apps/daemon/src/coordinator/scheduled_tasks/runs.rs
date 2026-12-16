@@ -275,6 +275,7 @@ async fn start_session(
 fn open_request(task: &ScheduledTask) -> OpenRequest {
     let launch = &task.launch;
     OpenRequest {
+        default_title: None,
         console_id: task.console_id.clone(),
         project_id: task.project_id.clone(),
         agent: launch.agent,

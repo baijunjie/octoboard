@@ -487,6 +487,10 @@ pub struct Session {
     pub role: Role,
     pub origin: Origin,
     pub title: String,
+    /// Fixed name at the end of the displayed title. Absent on older sessions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub default_title: Option<String>,
     /// Last title emitted by the terminal, retained when its process ends. The store keeps it as
     /// the agent sent it; the record a client receives carries the session's resolved title
     /// instead, which may come from the agent's records and so be set while no terminal title is.

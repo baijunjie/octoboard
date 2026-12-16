@@ -5,7 +5,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { partSelector } from "../primitives";
 import { accountOf } from "../fixtures/builders";
 import type { Daemon } from "../store";
-import { parentConsole, renderDialog, hub1, buttons, optionElements, pickerNamed } from "./sessionDialogTestSupport";
+import { renderDialog, hub1, buttons, optionElements, pickerNamed } from "./sessionDialogTestSupport";
 import { DEFAULT_GIT_WORKFLOW } from "../git/gitWorkflow";
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 
@@ -122,7 +122,7 @@ it.each(["inherit", "pick", "clear"] as const)("opens console sessions with cons
   expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("The session will be opened in the console Main.");
   expect(document.body.textContent).not.toContain("Report to");
   const name = document.body.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-  expect(name.placeholder).toBe(`${parentConsole.name} session`);
+  expect(name.placeholder).toBe("No prefix");
   expect(pickerNamed("Agent").textContent).toContain("Claude Code");
   expect(pickerNamed("Claude Code account").textContent).toContain("Console account");
   expect(vi.mocked(daemon.request).mock.calls.some(([body]) => body.type === "list_agent_models")).toBe(false);
@@ -161,7 +161,7 @@ it.each(["inherit", "pick", "clear"] as const)("opens console sessions with cons
     expect(sent).not.toHaveProperty("effort");
     expect(sent).toHaveProperty("title", "Main session");
   } else if (mode === "pick") {
-    expect(sent).toMatchObject({ title: "Release coordination", agent: "codex", account: null, model: "sonnet", effort: "low" });
+    expect(sent).toMatchObject({ title: "Release coordination", default_title: "Main session", agent: "codex", account: null, model: "sonnet", effort: "low" });
   } else {
     expect(sent).toMatchObject({ model: null, effort: null });
   }
@@ -181,14 +181,14 @@ it("opens console sessions on the console's default agent and its account", asyn
   expect(daemon.request).toHaveBeenCalledWith(expect.objectContaining({ agent: "codex", account: "a-codex" }));
 });
 
-it("uses the localized default name as its placeholder and submitted title", async () => {
+it("keeps the default name out of the prefix field and sends it on open", async () => {
   const { container, root, daemon } = renderDialog([], {}, {}, undefined, null);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   const name = document.body.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-  expect(name.placeholder).toBe(`${parentConsole.name} session`);
+  expect(name.placeholder).toBe("No prefix");
   expect(name.value).toBe("");
   await act(async () => buttons().find((button) => button.textContent === "Open")!.click());
-  expect(daemon.request).toHaveBeenCalledWith(expect.objectContaining({ type: "open_session", title: "Main session" }));
+  expect(daemon.request).toHaveBeenCalledWith(expect.objectContaining({ type: "open_session", title: "Main session", default_title: "Main session" }));
 });
 
 it.each(["Backspace", "Delete"])("clears a launch choice with %s only while its list is closed", async (key) => {
@@ -231,10 +231,10 @@ it("opens a console session on the console session value, not the project sessio
   expect(pickerNamed("Model").textContent).toContain("Opus");
 });
 
-it("keeps the Name hint visible", () => {
+it("leaves out the hint about replacing the default session name", () => {
   const { container, root } = renderDialog([], {}, {}, undefined, null);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
-  expect(document.body.textContent).toContain("Leave this empty to use the default session name.");
+  expect(document.body.textContent).not.toContain("Leave this empty to use the default session name.");
 });
 
 it("lists an account whose sharing change runs as unavailable, without a reason, in the account picker", async () => {

@@ -1,3 +1,4 @@
+import { sessionChoiceTitle } from "../../sessions/sessionLabel";
 import type { Scenario } from "../scenario";
 import { describing } from "../../fixtures/interact";
 import { consoleOf, minutesAgo, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
@@ -13,7 +14,7 @@ const billing = projectOf("p-billing", console_.id, "Billing");
 const admin = projectOf("p-admin", console_.id, "Admin console");
 
 // Five console sessions, each its own colour, including an older background session ahead of newer work.
-const hub1 = sessionOf("s-hub-1", console_.id, undefined, "Hub", "idle", { colour: "yellow", terminal_title: "Review the release plan" });
+const hub1 = sessionOf("s-hub-1", console_.id, undefined, "Hub", "idle", { colour: "yellow", terminal_title: "Review", default_title: "Main session" });
 const hub2 = sessionOf("s-hub-2", console_.id, undefined, "Hub 2", "working", { colour: "lime", started_at: minutesAgo(5) });
 const hub3 = sessionOf("s-hub-3", console_.id, undefined, "Hub 3", "waiting_user", { colour: "teal", started_at: minutesAgo(20) });
 const hub5 = sessionOf("s-hub-5", console_.id, undefined, "Preview server", "idle", { colour: "pink", started_at: minutesAgo(180), background_tasks: [{ id: "task-console-preview", type: "shell", description: "pnpm dev" }] });
@@ -56,7 +57,7 @@ export const consoleSessionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Console sessions, and project sessions bound, unbound and nested",
-    description: "The headings show Console sessions (5) and Projects (4), each counting only its own rows. Agent task titles come before the original session names. Hub 3, the release-plan task under Hub, Preview server, Hub 2 and Hub 4 show Waiting for you, Child sessions working, Working in background, Working and Interrupted in that order, Hub being the one whose sessions are working. The older Preview server stays ahead of the newer Hub 2. Website follows the same order: Update the dependencies, with a watcher still running, precedes the newer Explain the differences. Its pinging hollow green ring differs from the filled accent Working dot, and its hovered glyph says Working in background. Bound sessions carry their owner's colour; unbound ones carry none. Nested sessions stay under their coordinator without a badge, with Measure the first paint first, then the older Watch the gallery build ahead of the newer Chase the flaky test. The pinned, interrupted Old layout draft stays on top of Website. Projects are ranked by their most pressing session too: Search API and Website, both with a session waiting, come before Billing, whose only session is Done, though Billing comes first by name, and the dimmed Admin console, with only an archived session, ends the list. Collapse and reopen Website to watch its sessions fade and move toward or away from the project heading as one block, while the following projects slide into place.",
+    description: "The headings show Console sessions (5) and Projects (4), each counting only its own rows. The Hub row shows its custom name, the agent task Review and the fixed default Main session in that order. Hub 3, Hub, Preview server, Hub 2 and Hub 4 show Waiting for you, Child sessions working, Working in background, Working and Interrupted in that order, Hub being the one whose sessions are working. The older Preview server stays ahead of the newer Hub 2. Website follows the same order: Update the dependencies, with a watcher still running, precedes the newer Explain the differences. Its pinging hollow green ring differs from the filled accent Working dot, and its hovered glyph says Working in background. Bound sessions carry their owner's colour; unbound ones carry none. Nested sessions stay under their coordinator without a badge, with Measure the first paint first, then the older Watch the gallery build ahead of the newer Chase the flaky test. The pinned, interrupted Old layout draft stays on top of Website. Projects are ranked by their most pressing session too: Search API and Website, both with a session waiting, come before Billing, whose only session is Done, though Billing comes first by name, and the dimmed Admin console, with only an archived session, ends the list. Collapse and reopen Website to watch its sessions fade and move toward or away from the project heading as one block, while the following projects slide into place.",
     state,
     steps: [(ui) => ui.hoverRowStatus(ui.session("Update the dependencies"))],
   },
@@ -89,10 +90,10 @@ export const consoleSessionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Rename a session with an agent task title",
-    description: "The sidebar keeps the agent task beside the session name. Rename edits only the original session name.",
+    description: "Name prefix contains only Hub. Clear it and save to keep Review and Main session in the sidebar without a prefix.",
     state,
     steps: [
-      (ui) => ui.press(ui.t("sidebar.session.actions", { title: ui.t("session.displayTitle", { title: "Explain the differences between the three galleries", name: "Fix the summary layout" }) })),
+      (ui) => ui.press(ui.t("sidebar.session.actions", { title: sessionChoiceTitle(ui.t, hub1) })),
       (ui) => ui.press(ui.t("sidebar.session.rename")),
     ],
   },

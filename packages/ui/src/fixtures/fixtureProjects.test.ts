@@ -93,9 +93,9 @@ describe("fixture project writes", () => {
     const session = sessionOf("s", "c", "p", "Old name", "idle", { terminal_title: "Agent task" });
     const daemon = make({ state: snapshotState({ sessions: [session] }) });
     await daemon.request({ type: "rename_session", session: "s", title: "  New مرحبا  " });
-    expect(daemon.store.getState().sessions.get("s")).toEqual({ ...session, title: "New مرحبا" });
+    expect(daemon.store.getState().sessions.get("s")).toEqual({ ...session, title: "New مرحبا", default_title: "Old name" });
     await expect(daemon.request({ type: "rename_session", session: "s", title: " " })).rejects.toMatchObject({ code: "field_required" });
     await expect(daemon.request({ type: "rename_session", session: "missing", title: "New" })).rejects.toMatchObject({ code: "unknown_session" });
-    expect(daemon.store.getState().sessions.get("s")).toEqual({ ...session, title: "New مرحبا" });
+    expect(daemon.store.getState().sessions.get("s")).toEqual({ ...session, title: "New مرحبا", default_title: "Old name" });
   });
 });

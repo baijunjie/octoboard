@@ -1,0 +1,9 @@
+[
+  { "title": "API session", "default_title": "API session", "expected": "API session" },
+  { "title": "API session", "default_title": "API session", "task": "Investigate", "expected": "Investigate｜API session" },
+  { "title": "Release", "default_title": "API session", "task": "  Investigate  ", "expected": "Release｜Investigate｜API session" },
+  { "title": "Release", "default_title": "API session", "task": "   ", "expected": "Release｜API session" },
+  { "title": "Release", "default_title": "API session", "task": " Release ", "expected": "Release｜API session" },
+  { "title": "Release", "default_title": "API session", "task": " API session ", "expected": "Release｜API session" },
+  { "title": "Legacy name", "task": "Investigate", "expected": "Investigate｜Legacy name" }
+]

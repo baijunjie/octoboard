@@ -63,6 +63,7 @@ it("opens the session on the dialog's defaults without asking anything, and sele
     agent: "claude",
     account: null,
     title: "Search API session",
+    default_title: "Search API session",
     terminal_appearance: "light",
   });
   expect(onOpened).toHaveBeenCalledWith("s-new");

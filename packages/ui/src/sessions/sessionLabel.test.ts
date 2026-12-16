@@ -82,6 +82,17 @@ describe("statusLabel", () => {
 });
 
 describe("sessionDisplayTitle", () => {
+  // Shared with AppState::display_title in apps/daemon/src/state/titles.rs.
+  const cases: { title: string; default_title?: string; task?: string; expected: string }[] = JSON.parse(
+    readFileSync(new URL("../../../../apps/daemon/testdata/session_title_cases.json", pathToFileURL(`${import.meta.dirname}/`)), "utf8"),
+  );
+  it.each(cases)("shows $expected for task $task", ({ title, default_title, task, expected }) => {
+    const session = sessionOf("s", "c", "p", title, "idle", { default_title, terminal_title: task });
+    expect(sessionChoiceTitle(t, session)).toBe(expected);
+    const parts = expected.split("｜");
+    expect(sessionDisplayTitle(t, session)).toBe(parts.length === 1 ? expected : parts.map(isolate).join("｜"));
+  });
+
   it.each([undefined, "", " \n ", "octoboard", " octoboard "])("keeps the created name for an absent or identical title: %s", (terminal_title) => {
     const session = sessionOf("s", "c", "p", "octoboard", "idle", { terminal_title });
     expect(sessionDisplayTitle(t, session)).toBe("octoboard");
@@ -101,6 +112,14 @@ describe("sessionDisplayTitle", () => {
 
 describe("sessionWithLocation with a length cap", () => {
   const projectMap = new Map([["p", projectOf("p", "c", "Alpha")]]);
+
+  it("adds a project location only after its name differs from the fixed suffix", () => {
+    const session = sessionOf("s", "c", "p", "Release", "working", { default_title: "Alpha", terminal_title: "Review" });
+    const title = ["Release", "Review", "Alpha"].map(isolate).join("｜");
+    expect(sessionWithLocation(t, session, new Map(), projectMap, 60)).toBe(title);
+    const renamed = new Map([["p", projectOf("p", "c", "Beta")]]);
+    expect(sessionWithLocation(t, session, new Map(), renamed, 60)).toBe(`${isolate(title)} — ${isolate("Beta")}`);
+  });
 
   it("shortens a long title with an ellipsis and keeps the location", () => {
     const session = sessionOf("s", "c", "p", "word ".repeat(40), "idle");

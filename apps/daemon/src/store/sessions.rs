@@ -90,7 +90,7 @@ pub(super) const SESSION_COLUMNS: &str =
                                role, terminal_title, model, effort, model_override,
                                effort_override, context, record_title, record_prompt, locked,
                                observed_model, observed_effort, last_turn_abnormal, compatibility,
-                               record_roots, send_mode, status_changed_at";
+                               record_roots, send_mode, status_changed_at, default_title";
 
 impl Store {
     pub(crate) fn session_working_directory(&self, session: &Session) -> Result<PathBuf> {
@@ -136,7 +136,7 @@ impl Store {
     }
 
     /// Inserts a freshly-opened console session, assigning its colour and ordinal under the same
-    /// lock as the row insert. With no explicit title, it uses the console's current name.
+    /// lock as the row insert. The console's current name supplies any missing default.
     ///
     /// The lock prevents concurrent opens from choosing the same available colour or ordinal.
     /// Ordinals are consumed before launch and are not given back if the agent fails to start.
@@ -181,7 +181,8 @@ impl Store {
             .ok_or_else(|| CodedError::unknown_console(&session.console_id))?;
         session.colour = Some(colour);
         session.ordinal = Some(ordinal);
-        session.title = title.unwrap_or(console_name);
+        let default = session.default_title.get_or_insert(console_name);
+        session.title = title.unwrap_or_else(|| default.clone());
         insert_session_row(&conn, &session)?;
         Ok(session)
     }
@@ -245,12 +246,13 @@ impl Store {
             .flatten())
     }
 
-    /// Writes the session's title and nothing else. Returns the record as it now stands, or `None`
+    /// Keeps the previous name as the suffix on the first rename of a legacy session.
+    /// Returns the record as it now stands, or `None`
     /// when the session is gone.
     pub fn set_session_title(&self, id: &str, title: &str) -> Result<Option<Session>> {
         self.update_session_row(
             id,
-            "UPDATE sessions SET title = ?2 WHERE id = ?1",
+            "UPDATE sessions SET default_title = COALESCE(default_title, title), title = ?2 WHERE id = ?1",
             params![id, title],
         )
     }
@@ -1109,10 +1111,10 @@ fn insert_session_row(conn: &Connection, session: &Session) -> Result<()> {
              status, has_conversation, bound_to, colour, ordinal, account_id, config_dir, pinned,
              started_at, ended_at, role, terminal_title, model, effort, model_override,
              effort_override, context, record_title, record_prompt, locked, observed_model, observed_effort,
-             last_turn_abnormal, compatibility, record_roots, send_mode, status_changed_at)
+             last_turn_abnormal, compatibility, record_roots, send_mode, status_changed_at, default_title)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
                  ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34,
-                 ?35, ?36)",
+                 ?35, ?36, ?37)",
         params![
             session.id,
             enum_to_text(&session.agent),
@@ -1150,6 +1152,7 @@ fn insert_session_row(conn: &Connection, session: &Session) -> Result<()> {
             record_roots_to_text(&session.record_roots),
             enum_to_text(&session.send_mode),
             session.status_changed_at,
+            session.default_title,
         ],
     )?;
     Ok(())
@@ -1171,6 +1174,7 @@ pub(super) fn read_session(row: &Row<'_>) -> rusqlite::Result<Option<Session>> {
         kind: enum_from_row::<SessionKind>(row, 6)?,
         origin: enum_from_row::<Origin>(row, 7)?,
         title: row.get(8)?,
+        default_title: row.get(36)?,
         status: enum_from_row::<SessionStatus>(row, 9)?,
         background_tasks: Vec::new(),
         switching_account: false,
@@ -2141,6 +2145,34 @@ mod tests {
             )
             .expect("inserted");
         assert_eq!(named.title, "Investigate the outage");
+        assert_eq!(named.default_title.as_deref(), Some("Renamed console"));
+        let changed = store
+            .set_session_title(&defaulted.id, "Custom")
+            .unwrap()
+            .unwrap();
+        assert_eq!(changed.default_title.as_deref(), Some("Console"));
+    }
+
+    #[test]
+    fn the_first_rename_of_a_legacy_session_preserves_its_only_name() {
+        let path = temp_db("legacy-session-title");
+        let store = Store::open(&path).unwrap();
+        store.insert_console(&console(None, None, None)).unwrap();
+        let legacy = session(None);
+        assert!(legacy.default_title.is_none());
+        store.insert_session(&legacy).unwrap();
+        store.set_session_title(&legacy.id, "First").unwrap();
+        store.set_session_title(&legacy.id, "Second").unwrap();
+        drop(store);
+        let restored = Store::open(&path)
+            .unwrap()
+            .require_session(&legacy.id)
+            .unwrap();
+        assert_eq!(restored.title, "Second");
+        assert_eq!(
+            restored.default_title.as_deref(),
+            Some(legacy.title.as_str())
+        );
     }
 
     #[test]

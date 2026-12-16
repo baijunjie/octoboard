@@ -19,13 +19,12 @@ neither has the dialog opened from a console session's focus mode, whose session
 
 A dialog without tabs, and the **New conversation** tab, offer these fields in this order:
 
-- **Name** (optional) — the empty field previews the default name: the project's name for a project session, or the
-  console's name for a console session, followed by the session label in the UI's current language. Leaving it empty
-  uses that default when the session is created, with no numeric suffix; multiple sessions can have the same name. The
-  field stays empty until the user enters a custom name. The dialog removes surrounding whitespace from an entered name
-  and uses the default when nothing remains; a custom name gets no session label added. Renaming the parent or changing
-  the UI's language affects future defaults; existing sessions keep their created names. A task title can still appear
-  before either kind of created name, as described in "Displayed names" in `docs/product/session-titles.md`.
+- **Name prefix** (optional) — the field starts empty. Its placeholder indicates that there is no prefix, with
+  no hint below the field. The dialog trims surrounding whitespace and omits the prefix if nothing remains.
+  Every session keeps a default name formed from the project or console name and the session label in the UI's
+  current language. It appears at the end of the displayed name (see "Displayed names" in
+  `docs/product/session-titles.md`). Multiple sessions can share a name, with no number added. Renaming the
+  parent or changing the UI language affects only future defaults.
 - **Agent** — an agent picker joined to an account picker, as in the project dialog. The agent picker lists the agents
   that can be picked, in the order of the added agents, with their icons and names, and otherwise only the one it holds
   (see "Which agents the agent pickers list" in `docs/product/consoles.md`). An agent whose default account and every
@@ -114,10 +113,9 @@ when resumed. The choices, clearing and account-specific lists are described in 
 `docs/product/compatibility-switches-in-launch-settings.md`.
 
 A console session has no project or Report to field and is never bound to another session. Opening it with the daemon
-protocol's `open_session` accepts an explicit agent and account as the dialog does. Its `title` is stored trimmed, and
-one that is absent, `null` or blank uses the parent's current name alone: the console's name for a console session, or
-the project's name for a project session. The daemon words no default name in the UI's language; the UI supplies its
-localized default explicitly when no custom name was entered.
+protocol's `open_session` accepts an explicit agent and account as the dialog does. The UI supplies the localized
+`default_title` whether or not the user enters a name. An absent or blank `default_title` uses the current project
+or console name alone. The daemon trims `title` and uses the default when `title` is absent, `null` or blank.
 
 ## Starting the session
 
@@ -295,7 +293,7 @@ is picked up once the pointer moves or a key is pressed.
 
 The session opened is the one the dialog would open if submitted untouched:
 
-- the localized default name (see **Name** above);
+- the localized default name (see **Name prefix** above);
 - the agent and account the dialog opens on (see "Which agent a session uses" and "Which account a session uses" below),
   sent as the session's own choice;
 - no model, reasoning effort or compatibility switch of its own, so all follow the parent;

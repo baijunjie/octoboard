@@ -72,6 +72,7 @@ export function recordNames(state: Pick<RecordNames, "consoles" | "projects" | "
   }
   for (const record of state.sessions.values()) {
     names.add(record.title);
+    if (record.default_title) names.add(record.default_title);
     if (record.terminal_title) names.add(record.terminal_title);
   }
   for (const record of state.shellTerminals.values()) names.add(record.title);

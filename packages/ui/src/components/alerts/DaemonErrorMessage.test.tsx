@@ -783,6 +783,10 @@ it.each(["project", "console"])("preserves the held %s session's task and name a
     const plain = daemonMessage(language, error.code, params, error.message, store.getState());
     expect(plain).toContain("\u2068Task / 任务\u2069｜\u2068مراجعة name\u2069");
   }
+  act(() => store.setState({ ...store.getState(), sessions: new Map([[session.id, { ...session, default_title: "Owner session" }]]) }));
+  const joined = container.querySelector("[data-inline-reference]")!;
+  expect(joined.textContent).toBe("مراجعة name｜Task / 任务｜Owner session");
+  expect([...joined.querySelectorAll("bdi")].map((name) => name.textContent)).toEqual([session.title, "Task / 任务", "Owner session"]);
   act(() => store.setState({ ...store.getState(), sessions: new Map([[session.id, { ...session, terminal_title: session.title }]]) }));
   expect([...container.querySelectorAll("[data-inline-reference]")].map((chip) => chip.textContent)).toEqual([session.title, "Owner"]);
 });

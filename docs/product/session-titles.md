@@ -1,16 +1,21 @@
 # Session titles
 
-A session has a **created name**, chosen when it opens or supplied by its default (see "The session dialog" in
-`docs/product/opening-sessions.md`), and an optional **task title** that says what the agent is working on. Octoboard
-does not generate the task title: it takes it from what the agent itself records or sends to its terminal, and falls
-back to the user's first prompt when neither names the task.
+A session keeps its **default name** from when it opened (see "The session dialog" in
+`docs/product/opening-sessions.md`). Its editable **created name** is the custom name supplied at opening or the
+default if none was supplied. An optional **task title** says what the agent is working on. Octoboard takes it
+from what the agent records or sends to its terminal, falling back to the user's first prompt when neither names
+the task.
 
 ## Displayed names
 
-With a task title, session navigation shows **task title｜created name**, separated by a fullwidth vertical
-bar with no spaces. With no title, or one equal to the created name after surrounding whitespace is removed, it
-shows the created name alone. The task title's surrounding whitespace is removed before display. Each part
-keeps its own reading direction when the names contain different writing systems.
+Session navigation shows **name prefix｜task title｜default name**, with a fullwidth vertical bar and no spaces
+between consecutive parts. The default name always comes last. The created name appears as a prefix only when
+it differs from the default. The task title loses surrounding whitespace and is omitted if empty or equal to either
+name after trimming. Each part keeps its own reading direction when the names contain different writing systems.
+
+For example, a session named **Release** with the default **API session** first appears as **Release｜API session**.
+When the agent titles its task **Check logs**, the row reads **Release｜Check logs｜API session**. Without a custom
+name it would read **Check logs｜API session**.
 
 This displayed name is used in sidebar rows, archived-session menus, focus-mode cards, archive rows and switch
 chips, the archive view and the selected session's breadcrumb. Session-owner labels, session action labels,
@@ -21,8 +26,9 @@ and so does the responsible-session badge in the Git mode's branch selector whil
 archived session's history (see "The owner the session reports to" in `docs/product/session-history.md`).
 Names in these surfaces' accessible labels and full-name tooltips follow the visible name.
 
-**Rename** edits the created name alone; it does not replace the task title. Its availability is described
-in "Renaming a session" in `docs/product/sessions.md`.
+**Rename** edits only the name prefix. The default name and the agent's task title stay in place. For a session
+with no separately saved default, its existing name serves as the default and stays at the end after a rename.
+See "Renaming a session" in `docs/product/sessions.md` for availability.
 
 ## Where the task title comes from
 
@@ -40,9 +46,8 @@ records give are read from the conversation's current branch only: a title named
 not count.
 
 The instructions that open a handoff do not count as a prompt title, including one already saved with the session.
-Until the receiving agent names the conversation or puts a task in its terminal title, the receiving session shows
-its created name alone: the original's displayed name, unless the owner supplied another (see "What the receiving
-session takes over" in `docs/product/handing-off-sessions.md`).
+The receiving agent's own task title appears only once it names the conversation or puts a task in its terminal
+title. See "What the receiving session takes over" in `docs/product/handing-off-sessions.md` for the name it starts with.
 
 For Claude Code the first prompt is the first message in the conversation's transcript that the user sent: plain text
 as typed, or a slash command sent as a prompt, which reads as typed, `/name args`. Lines Claude Code adds itself are not
@@ -67,7 +72,7 @@ archiving, interruption, reconnecting and restarting Octoboard. A record title i
 while the session runs and once more after it ends, so a session that has ended, or whose agent clears its terminal
 title on exit, keeps the title the records gave it. Resuming or reopening keeps the title until the agent sends
 another; an empty terminal title, or one containing only whitespace without control characters, no longer counts as
-one, and the session shows what the records give, or the created name alone when they give nothing.
+one. The session then shows the title from its records or omits the task title when the records give none.
 
 The terminal title comes from OSC 0 or OSC 2 with a BEL or ST terminator. Octoboard accepts valid UTF-8 titles of at
 most 4096 bytes without control characters. Other terminal strings and malformed or oversized titles leave the

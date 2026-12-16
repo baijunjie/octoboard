@@ -174,7 +174,7 @@ owner's handoff" below), unless **Automatically approve handoffs** is on, in whi
 | `session` | yes | The session to hand off: one of the caller's (`yours: true`). |
 | `agent` | yes | The receiving agent, `claude`, `codex` or `grok`; not the session's own. |
 | `account` | no | The receiving session's account: an account's id or name, or `default` for the agent's default account. It must belong to `agent`. `default` chooses that account outright and does not fall through to a project pin. Left out or blank, while **Automatically select an account** is on, it is chosen as for a session of `agent` the caller starts in the session's project (or, for a console session, its console), among `agent`'s accounts only, as "The agent and account of a session a session starts" in `docs/product/hub-orchestration.md` describes. When the switch is off, it is the caller's own account when `agent` is the caller's own agent and that account can still open a session; otherwise the project's account for that agent, else the console's. A left-out account is settled when the call is made; where the user is asked, that is the account their form starts on. |
-| `title` | no | The receiving session's created name, stored trimmed. Left out or blank, it takes the original's displayed name (see "What the receiving session takes over" below). It is to be written in the user's language (see "Naming the sessions a session starts" in `docs/product/hub-orchestration.md`). |
+| `title` | no | The receiving session's custom name, stored trimmed. See "What the receiving session takes over" below for the default when omitted or blank. It is to be written in the user's language (see "Naming the sessions a session starts" in `docs/product/hub-orchestration.md`). |
 | `model`, `effort` | no | The receiving session's model and reasoning effort. Left out, each comes from the project or console, as for any handoff; blank, it is the agent's own default; any other must be one the agent offers. |
 | `compatibility` | no | The receiving session's own compatibility switches, an object of `agent`'s switches by setting id, each `true` or `false` to hold that value or `null` to follow (see "Accounts and launch settings in arguments and results" in `docs/product/agent-settings-tools.md`). A switch left out follows the project or console, then the agent-level value; one `agent` does not declare is refused. |
 | `note` | no | What the caller tells the receiving session beyond the package, such as where the work stands and what to do first. It is added to the receiving session's opening prompt after what the prompt says of the package and before the responsibilities it lists, introduced as a note from the session that handed the work off, every line quoted. Blank is the same as left out. |
@@ -336,11 +336,11 @@ below). No separate message announcing handoff completion is sent to the receivi
 Once it is running, it takes the original's whole place:
 
 - **the same kind, project or console** as the original;
-- **the original's displayed name as its created name**, unless the owner's `handoff_session` supplied another:
-  **task title｜created name**, or the created name alone under "Displayed names" in
-  `docs/product/session-titles.md`. This is saved as the receiving session's created name; its own task title is
-  independent and, when present, prefixes that name under the same display rules. A later handoff takes the name
-  displayed at that time;
+- **the original's fixed default name**. Unless the owner's `handoff_session` supplies a custom name, the
+  receiving session starts with the original's displayed name. Everything before the default, including any
+  visible task title, becomes its editable name. If there is nothing before the default, it uses the default
+  alone. The receiving agent's own task title appears before the same default, which is carried over only once
+  on each handoff (see "Displayed names" in `docs/product/session-titles.md`);
 - **the same role and parent**: a worker reports to the original's parent from its first launch; a coordinator
   reporting to a console session launches with the independent coordinator description, then has that same console
   parent set, retaining the coordinator role (see "Coordinators with a parent session" in

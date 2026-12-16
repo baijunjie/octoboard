@@ -64,7 +64,7 @@ macro_rules! session_record_fields {
          responsible for; `transfer_branches`, and the `branches` of `open_session` and \
          `request_session`, need the caller to be responsible for each, and \
          `list_session_branches` gives each one's worktree. `display_title` is the name the user's \
-         session list shows (the agent's current task before `title`), `agent_session_id` the \
+         session list shows (custom name, current task and fixed default when present), `agent_session_id` the \
          agent's own id of the conversation (null until reported), which `request_resume_session` \
          takes as its `conversation`, and only when the user asked for that conversation, `origin` \
          is `console` for a session started with `open_session`, `user` for the user's own and for \

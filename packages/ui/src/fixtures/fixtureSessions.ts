@@ -7,6 +7,7 @@ import { isAgentAdded, isAgentUnavailable, projectSessionAgent } from "../agents
 import { servedLabel } from "./fixtureProviders";
 import { type Agent, type ConsoleSessionColour, type Session, type SessionRecordPresence, type StandingNotice, type SubmittedValue } from "../protocol";
 import { CONSOLE_SESSION_COLOURS } from "../sessions/sessionColours";
+import { sessionTitleParts } from "../sessions/sessionLabel";
 import { sessionIsBusy, sessionStopsAHandoff } from "../sessions/sessionStatus";
 import { applyDaemonEvent } from "../store";
 import type { AccountGuards } from "./fixtureAccounts";
@@ -208,6 +209,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       if (!project) nextConsoleOrdinals.set(owner.id, ordinal + 1);
       // The receiving session takes the original's place; the original is archived and what it
       // owned is bound to the new one.
+      const defaultTitle = session.default_title ?? session.title;
       const received: Session = {
         id: `s-gallery-opened-${++openedSessionCount}`,
         agent: body.agent,
@@ -216,7 +218,8 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
         host_id: session.host_id,
         kind: session.kind,
         origin: session.origin,
-        title: session.title,
+        title: sessionTitleParts(session).slice(0, -1).join("｜") || defaultTitle,
+        default_title: defaultTitle,
         status: "working",
         has_conversation: false,
         role: session.role,
@@ -394,6 +397,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       const standing = [unconfirmed, notFound].filter((notice): notice is StandingNotice => notice !== undefined);
       const ordinal = nextConsoleOrdinals.get(owner.id) ?? 1;
       if (!project) nextConsoleOrdinals.set(owner.id, ordinal + 1);
+      const defaultTitle = (body.default_title?.trim() || undefined) ?? project?.name ?? owner.name;
       const session: Session = {
         id: `s-gallery-opened-${++openedSessionCount}`,
         agent,
@@ -403,7 +407,8 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
         kind: project ? "project" : "console",
         role: project && body.bound_to ? "worker" : "coordinator",
         origin: "user",
-        title: (body.title?.trim() || undefined) ?? project?.name ?? owner.name,
+        title: body.title?.trim() || defaultTitle,
+        default_title: defaultTitle,
         status: body.task == null ? "idle" : "working",
         has_conversation: resumeId !== undefined,
         pinned: false,
@@ -431,7 +436,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       if (!current) return fail({ code: "unknown_session", params: { session: body.session }, message: `unknown session ${body.session}` });
       const title = body.title.trim();
       if (!title) return fail({ code: "field_required", params: { field: "title" }, message: "title is required" });
-      store.setState((state) => ({ sessions: new Map(state.sessions).set(current.id, { ...current, title }) }));
+      store.setState((state) => ({ sessions: new Map(state.sessions).set(current.id, { ...current, title, default_title: current.default_title ?? current.title }) }));
       return { type: "ack", id: null };
     },
     read_session_history: (body) => {

@@ -104,8 +104,7 @@ pub(super) fn describe_session_shown(
     let mut description = json!({
         "session": session.id,
         "title": session.title,
-        // What the session list shows for it: the agent's current task before the title, as the
-        // user reads it, so that "the session called X" can be matched to a record.
+        // Keep the full name so "the session called X" can be matched to a record.
         "display_title": state.display_title(session),
         "agent": session.agent,
         // The agent's own id of the conversation, `request_resume_session`'s `conversation`.

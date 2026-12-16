@@ -22,9 +22,8 @@ has a responsible session — the **responsible-session badge** (see "The branch
   the words around it. The badge is no tab stop, so the tooltip shows on pointer hover only, and only while the
   pointer is on the ring itself rather than anywhere on the row; it opens after the same wait as every other tooltip
   in the window (see "Tooltips on indicators" and "How a tooltip behaves" in `docs/product/labels-and-tooltips.md`).
-- **A session that still exists is named by its displayed name as it is now** — the one the sidebar shows, task title
-  and created name together where it has a task title (see "Displayed names" in `docs/product/session-titles.md`) — so
-  that the session named can be found there. An archived session still exists and is named the same way.
+- **A session that still exists is named by its current displayed name** (see "Displayed names" in
+  `docs/product/session-titles.md`), so the session can be found in the sidebar. This includes archived sessions.
 - **A session that no longer exists** is named instead by the created name recorded when it became responsible (see
   "The responsible session" below), without a task title, and the wording says that it was working on the branch and
   no longer exists. Deleting an archived session, or removing a project that shares its repository with another

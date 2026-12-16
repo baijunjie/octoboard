@@ -1902,6 +1902,7 @@ async fn nothing_of_the_account_starts_while_its_change_runs() {
     let opened = crate::coordinator::open::open_session_with(
         &fixture.state,
         crate::coordinator::open::OpenRequest {
+            default_title: None,
             compatibility: Default::default(),
             console_id: "console-1".to_string(),
             project_id: Some("project-1".to_string()),

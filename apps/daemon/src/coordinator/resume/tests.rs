@@ -117,6 +117,7 @@ async fn a_conversation_to_resume_is_checked_before_a_session_is_opened() {
     let err = open_session(
         &state,
         OpenRequest {
+            default_title: None,
             compatibility: Default::default(),
             console_id: "console-1".to_string(),
             project_id: Some("project-1".to_string()),

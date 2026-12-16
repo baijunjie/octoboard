@@ -742,6 +742,7 @@ async fn handle_inner(
             compatibility,
             task,
             title,
+            default_title,
             bound_to,
             resume_agent_session_id,
             terminal_appearance,
@@ -749,6 +750,7 @@ async fn handle_inner(
             let (session, launch) = open_session_detached(
                 state,
                 OpenRequest {
+                    default_title,
                     console_id,
                     project_id,
                     agent,

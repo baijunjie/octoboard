@@ -13699,6 +13699,10 @@
         "title": {
           "type": "string"
         },
+        "default_title": {
+          "type": "string",
+          "description": "Fixed name at the end of the displayed title. Absent on older sessions."
+        },
         "terminal_title": {
           "type": "string",
           "description": "Last title emitted by the terminal, retained when its process ends. The store keeps it as\nthe agent sent it; the record a client receives carries the session's resolved title\ninstead, which may come from the agent's records and so be set while no terminal title is."

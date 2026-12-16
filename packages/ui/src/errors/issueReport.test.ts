@@ -190,12 +190,12 @@ it("collects the names of the user's records, leaving out those too short", () =
   const state = {
     consoles: new Map([["c", { name: "Main console" }]]),
     projects: new Map([["p", { name: "Octo", path: "/work/octo", remote_url: "git@host:me/octo.git" }]]),
-    sessions: new Map([["s", { title: "Fix login", terminal_title: "zsh - fix" }]]),
+    sessions: new Map([["s", { title: "Fix login", default_title: "Previous workspace session", terminal_title: "zsh - fix" }]]),
     shellTerminals: new Map([["t", { title: "x" }]]),
     gitStatuses: new Map([["p", { branch: "feat/login" }]]),
     settings: { accounts: [{ name: "Work", config_dir: "/cfg/work" }] },
   };
-  expect(recordNames(state as unknown as Parameters<typeof recordNames>[0]).sort()).toEqual(["/cfg/work", "/work/octo", "Fix login", "Main console", "Octo", "Work", "feat/login", "git@host:me/octo.git", "zsh - fix"]);
+  expect(recordNames(state as unknown as Parameters<typeof recordNames>[0]).sort()).toEqual(["/cfg/work", "/work/octo", "Fix login", "Main console", "Octo", "Previous workspace session", "Work", "feat/login", "git@host:me/octo.git", "zsh - fix"]);
 });
 
 const environment = { version: "1.2.3", daemonVersion: "1.2.4", platform: "tauri" as const, userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", language: "en" };

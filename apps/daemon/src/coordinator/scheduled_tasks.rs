@@ -443,6 +443,7 @@ async fn checked_definition(
     let checked = check_saved_open(
         state,
         &OpenRequest {
+            default_title: None,
             console_id: console_id.clone(),
             project_id: project_id.clone(),
             agent: launch.agent,

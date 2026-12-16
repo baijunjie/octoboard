@@ -518,8 +518,9 @@ CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
     // known to have changed; any other by its start.
     "ALTER TABLE sessions ADD COLUMN status_changed_at INTEGER NOT NULL DEFAULT 0;
      UPDATE sessions SET status_changed_at = COALESCE(ended_at, started_at);",
-    // 12 to 13: a form submission names the version of the page the user filled in.
-    "ALTER TABLE pages ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 0;",
+    // 12 to 13: form revisions and a session's immutable default name.
+    "ALTER TABLE pages ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE sessions ADD COLUMN default_title TEXT;",
 ];
 
 /// Every table, index and trigger of the current schema.
@@ -716,7 +717,7 @@ CREATE TABLE sessions (
     locked           INTEGER NOT NULL DEFAULT 0,
     started_at       INTEGER NOT NULL,
     ended_at         INTEGER ,
-    owner_notice_former_owner TEXT, compatibility TEXT, record_roots TEXT, send_mode TEXT NOT NULL DEFAULT 'now', status_changed_at INTEGER NOT NULL DEFAULT 0);
+    owner_notice_former_owner TEXT, compatibility TEXT, record_roots TEXT, send_mode TEXT NOT NULL DEFAULT 'now', status_changed_at INTEGER NOT NULL DEFAULT 0, default_title TEXT);
 -- `owner_notice_former_owner` is the id of the owner that released the session while it was
 -- not running, named in the notice with the parting note; NULL for none. Written and cleared
 -- with `owner_notice_note`. `compatibility` is a JSON object of the compatibility switches the

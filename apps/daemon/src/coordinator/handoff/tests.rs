@@ -524,6 +524,7 @@ async fn an_unbound_project_session_hands_its_branches_and_sessions_to_the_recei
     let fixture = Fixture::new("unbound");
     let mut pinned = session("original", true, "idle", None, false);
     pinned.pinned = true;
+    pinned.default_title = Some("API session".to_string());
     pinned.terminal_title = Some("Fix the build".to_string());
     let original = fixture.run(pinned);
     let owned = fixture.run(session("owned", true, "idle", Some("original"), false));
@@ -550,9 +551,12 @@ async fn an_unbound_project_session_hands_its_branches_and_sessions_to_the_recei
     assert_eq!(stored.agent, AgentId::CODEX);
     assert_eq!(stored.status, SessionStatus::Idle);
     assert!(stored.pinned, "the original's pinned mark is carried over");
+    assert_eq!(stored.title, "Session original｜Fix the build");
+    assert_eq!(stored.default_title.as_deref(), Some("API session"));
     assert_eq!(
-        stored.title, "Fix the build｜Session original",
-        "named as the original is shown, task title included"
+        fixture.state.display_title(&stored),
+        "Session original｜Fix the build｜API session",
+        "the original task carries over with just one fixed suffix"
     );
     assert!(fixture.state.has_process(&receiving.id));
     assert_eq!(

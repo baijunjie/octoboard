@@ -10,7 +10,7 @@ import type { MessageKey } from "../i18n/catalog";
 import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
 import type { Console, Project, Session } from "../protocol";
-import { sessionChoiceTitle, sessionDisplayTitle } from "../sessions/sessionLabel";
+import { sessionChoiceTitle, sessionDisplayTitle, sessionNamePrefix, sessionTitleForPrefix } from "../sessions/sessionLabel";
 import { BindingBadge } from "../components/status/BindingBadge";
 import { liveConsoleSessions } from "../sessions/order";
 import { useDaemon, useDaemonStore } from "../store";
@@ -125,11 +125,11 @@ export function SessionDialog({
   const [title, setTitle] = useState("");
   const [pickedOwner, setPickedOwner] = useState(NO_OWNER);
   const [conversation, setConversation] = useState<Conversation>("new");
-  // The Name field takes focus as the dialog opens, so Enter submits at once; a field mounted by
+  // The prefix field takes focus as the dialog opens, so Enter submits at once; a field mounted by
   // a tab switch must not, or it would take focus off the tab the user is on.
   const [switched, setSwitched] = useState(false);
   const [resumeId, setResumeId] = useState("");
-  // The name typed over an archived session's own, for that session only; unedited, the field shows its title.
+  // Keep an edited prefix only for the archived session it belongs to.
   const [heldName, setHeldName] = useState<{ session: string; value: string }>();
   const { busy, run } = useDialogAction(undefined, t("dialog.session.failedTitle"));
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -195,7 +195,7 @@ export function SessionDialog({
   // The name of a found session: an archived one's may be edited, and only while it is archived;
   // any other state shows the session's own.
   const foundSession = target && target.kind !== "record" ? target.session : undefined;
-  const foundName = target?.kind === "archived" && heldName?.session === target.session.id ? heldName.value : foundSession?.title ?? "";
+  const foundName = target?.kind === "archived" && heldName?.session === target.session.id ? heldName.value : foundSession ? sessionNamePrefix(foundSession) : "";
 
   const submit = () => {
     if (!attempt(resume.idProblem)) {
@@ -210,8 +210,10 @@ export function SessionDialog({
         // one is applied: a rename that fails after the resume is reported, not allowed to hold
         // the dialog open.
         if (target.kind !== "running") await onResume(target.session.id);
-        const name = foundName.trim();
-        if (target.kind === "archived" && name && name !== target.session.title) await request({ type: "rename_session", session: target.session.id, title: name }).catch(alertFailure({ title: t("dialog.rename.failedTitle"), session: target.session.id }));
+        if (target.kind === "archived") {
+          const name = sessionTitleForPrefix(target.session, foundName);
+          if (name !== target.session.title) await request({ type: "rename_session", session: target.session.id, title: name }).catch(alertFailure({ title: t("dialog.rename.failedTitle"), session: target.session.id }));
+        }
         onOpened(target.session.id);
         onClose();
         return;
@@ -244,12 +246,11 @@ export function SessionDialog({
   // agent's record is found and, where there are no tabs, on its own.
   const nameField = (
     <TextInput
-      label={t("common.name")}
+      label={t("dialog.session.namePrefix")}
       value={title}
       onChange={setTitle}
-      placeholder={t("session.defaultName", { name: project?.name ?? parentConsole.name })}
+      placeholder={t("dialog.session.noPrefix")}
       autoFocus={!switched}
-      description={t("dialog.session.defaultNameHint")}
     />
   );
   // The agent and account the session opens on, as the user picks them.

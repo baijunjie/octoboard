@@ -20,6 +20,7 @@ import { DEFAULT_GIT_WORKFLOW } from "../git/gitWorkflow";
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 import { fakeTimers, runOutTimers } from "../test/clock";
 import { withModality } from "../components/dialog/dialogTestSupport";
+import { inputLabelled, type } from "../test/dom";
 import { mountHost } from "../test/mountHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -141,13 +142,32 @@ it.each([
 });
 
 
-it("edits the created session name while the agent has a dynamic terminal title", () => {
-  const session = { ...owner, terminal_title: "Explain the gallery" };
-  mount({ kind: "rename-session", session }, [session]);
-  const input = document.body.querySelector<HTMLInputElement>('[role="dialog"] input');
-  expect(input?.value).toBe(owner.title);
+it.each([
+  [undefined, ""],
+  [owner.title, ""],
+  ["Search API session", owner.title],
+] as const)("edits only the session prefix for default %s and skips an unchanged save", async (default_title, prefix) => {
+  const session = { ...owner, default_title, terminal_title: "Explain the gallery" };
+  const onClose = vi.fn();
+  const { daemon } = mount({ kind: "rename-session", session }, [session], [], { onClose });
+  const field = inputLabelled("Name prefix");
+  expect(field.value).toBe(prefix);
+  expect(field.placeholder).toBe("No prefix");
+  await act(async () => document.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+  expect(daemon.request).not.toHaveBeenCalled();
+  expect(onClose).toHaveBeenCalledOnce();
 });
 
+it.each([
+  ["  ", "Search API session"],
+  ["  Release  ", "Release"],
+])("renames just the prefix with %j", async (value, title) => {
+  const session = { ...owner, default_title: "Search API session", terminal_title: "Explain the gallery" };
+  const { daemon } = mount({ kind: "rename-session", session }, [session]);
+  type(inputLabelled("Name prefix"), value);
+  await act(async () => document.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+  expect(daemon.request).toHaveBeenCalledExactlyOnceWith({ type: "rename_session", session: owner.id, title });
+});
 
 it.each([
   ["archive-session", "Archive session"],

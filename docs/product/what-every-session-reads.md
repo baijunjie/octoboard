@@ -450,9 +450,8 @@ Each record also carries the facts the tools that act on a session depend on, so
 
 And each record carries what tells sessions apart and what an owner decides on:
 
-- `display_title`, the session's displayed name as the user's session list shows it, the agent's task title before
-  `title` (see "Displayed names" in `docs/product/session-titles.md`), so that a session the user calls by that name
-  can be matched to a record.
+- `display_title`, the full name the user's session list shows (see "Displayed names" in
+  `docs/product/session-titles.md`), so a session the user calls by that name can be matched to a record.
 - `agent_session_id`, the agent's own id of the conversation, `null` until the agent has reported one. It is what
   `request_resume_session` takes as its `conversation` (see `docs/product/requests-to-resume-a-conversation.md`), which
   the tool's description still says to use only when the user asked for that conversation.

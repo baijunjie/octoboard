@@ -8,9 +8,9 @@ import type { Language } from "../i18n/languages";
 import type { Account, Console, Project, ProviderInfo, Session, Settings } from "../protocol";
 import type { ShownStatusKind } from "./sessionStatus";
 
-/** Keeps the agent's current task beside the session name the user created. Each name is
+/** Keeps the current task between the custom name and the fixed default. Each name is
  * isolated separately so mixed reading directions cannot reorder them across the separator.
- * The result is for display only: a field that edits the name starts from `session.title`. */
+ * The result is for display only: a field edits only the prefix. */
 export function sessionDisplayTitle(t: Translate, session: Session): string {
   return titleText(t, session, isolate);
 }
@@ -20,19 +20,33 @@ export function sessionChoiceTitle(t: Translate, session: Session): string {
   return titleText(t, session, (value) => value);
 }
 
-/** The agent's current task, when the session shows one beside the name the user gave it: the terminal title, unless it
- * is empty or the same as that name. The daemon strips an agent's leading activity glyph before it stores the title, so
- * nothing here matches spinner glyphs; one that slips through is added to the daemon's list in
- * `apps/daemon/src/terminal/title.rs`. */
-export function sessionTask(session: Pick<Session, "title" | "terminal_title">): string | undefined {
+export function sessionNamePrefix(session: Session): string {
+  return session.default_title && session.title !== session.default_title ? session.title : "";
+}
+
+/** The wire title stays nonempty even when the user removes the prefix. */
+export function sessionTitleForPrefix(session: Session, prefix: string): string {
+  return prefix.trim() || (session.default_title ?? session.title);
+}
+
+/** Older sessions have only one stored name. Keep it as the suffix until a rename records it.
+ * Shares apps/daemon/testdata/session_title_cases.json with `AppState::display_title` in
+ * apps/daemon/src/state/titles.rs. */
+export function sessionTitleParts(session: Session): string[] {
+  const suffix = session.default_title ?? session.title;
   const task = session.terminal_title?.trim();
-  return task && task !== session.title.trim() ? task : undefined;
+  const parts = [];
+  const prefix = sessionNamePrefix(session);
+  if (prefix) parts.push(prefix);
+  if (task && task !== session.title.trim() && task !== suffix.trim()) parts.push(task);
+  parts.push(suffix);
+  return parts;
 }
 
 function titleText(t: Translate, session: Session, mark: (value: string) => string): string {
-  const task = sessionTask(session);
-  if (!task) return session.title;
-  return t("session.displayTitle", { title: mark(task), name: mark(session.title) });
+  const parts = sessionTitleParts(session);
+  if (parts.length === 1) return session.title;
+  return parts.map(mark).reduce((title, name) => t("session.displayTitle", { title, name }));
 }
 
 /** Where a session is, as `sessionLocation` and `sessionLocationContent` word it: the name of its project, which is
@@ -87,7 +101,7 @@ export function sessionWithLocation(
   // Compared before either is isolated: the marks would only get in the way of the comparison.
   const project = session.project_id ? projects.get(session.project_id) : undefined;
   const title = sessionDisplayTitle(t, session);
-  if (project?.name === session.title) return maxColumns === undefined ? title : ellipsize(title, maxColumns);
+  if (project && (project.name === session.title || project.name === session.default_title)) return maxColumns === undefined ? title : ellipsize(title, maxColumns);
   const location = sessionLocation(t, session, consoles, projects);
   if (maxColumns === undefined) return t("session.withLocation", { session: isolate(title), location });
   const shortLocation = ellipsize(location, MAX_LOCATION_COLUMNS);

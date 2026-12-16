@@ -156,10 +156,10 @@ export function ResumeConversationFields({
         {target && target.kind !== "record" && (
           <>
             <TextInput
-              label={t("common.name")}
+              label={t("dialog.session.namePrefix")}
               value={name}
               onChange={onNameChange}
-              placeholder={target.session.title}
+              placeholder={t("dialog.session.noPrefix")}
               isDisabled={target.kind !== "archived"}
             />
             <HeldAgentAccount agent={target.session.agent} accountName={sessionAccountName(t, target.session, accounts, defaultNames)} />

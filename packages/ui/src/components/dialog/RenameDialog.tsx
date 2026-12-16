@@ -27,7 +27,7 @@ export function RenameDialog({
   label: string;
   initialValue: string;
   placeholder: string;
-  requiredMessage: string;
+  requiredMessage?: string;
   /** Sends the new value; the dialog closes when it resolves and shows its rejection otherwise. */
   onSubmit: (value: string) => Promise<void>;
   onClose: () => void;

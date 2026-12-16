@@ -201,7 +201,12 @@ pub(crate) fn receiving_request(
     request: &Handoff,
     session_id: Option<String>,
 ) -> OpenRequest {
+    let default_title = original
+        .default_title
+        .clone()
+        .unwrap_or_else(|| original.title.clone());
     OpenRequest {
+        default_title: Some(default_title),
         console_id: original.console_id.clone(),
         project_id: original.project_id.clone(),
         agent: Some(request.agent),
@@ -210,12 +215,10 @@ pub(crate) fn receiving_request(
         effort: request.effort.clone(),
         compatibility: request.compatibility.clone(),
         task: None,
-        title: Some(
-            request
-                .title
-                .clone()
-                .unwrap_or_else(|| state.display_title(original)),
-        ),
+        title: request
+            .title
+            .clone()
+            .or_else(|| state.title_prefix(original)),
         origin: original.origin,
         // A worker's owner is reported to from the first launch. A coordinator under a console
         // session is bound after the launch instead, by `transfer_binding`, which binds it and

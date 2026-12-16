@@ -2318,6 +2318,10 @@
             "title": {
               "type": "string"
             },
+            "default_title": {
+              "type": "string",
+              "description": "Localized default name to keep even when the session is named or renamed."
+            },
             "bound_to": {
               "type": "string",
               "description": "The session this (project) session should report to. Absent means none: a session the\nuser opens by hand stays outside the orchestration unless they choose one. Ignored for\nthe console session itself, which is never bound. Must name a console session of\n`console_id`, or an unbound project session of `project_id`, or the request is refused\nwith `unknown_session`."

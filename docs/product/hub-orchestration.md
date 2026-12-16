@@ -337,10 +337,10 @@ repository's own configuration — for Claude Code, the permission rules and hoo
 
 ## Naming the sessions a session starts
 
-`open_session` and `request_session` take an optional `title`, the started session's name in the session list (its
-created name; see `docs/product/session-titles.md`), stored trimmed. Left out or blank, the session is **titled from
-its goal** rather than from its project — the goal's first non-blank line, shortened to roughly 48 characters on a word
-boundary with an ellipsis — so several sessions dispatched into one project can be told apart in the menu.
+`open_session` and `request_session` take an optional `title`, the started session's custom name, stored trimmed
+(see "Displayed names" in `docs/product/session-titles.md`). Left out or blank, it defaults to the goal's first
+non-blank line, shortened to roughly 48 characters on a word boundary with an ellipsis. The project name remains
+the fixed suffix.
 `handoff_session`'s `title` names the receiving session the same way; its default is described in "What the receiving
 session takes over" in `docs/product/handing-off-sessions.md`. `rename_session`'s `title` is a session's new name, and
 `request_resume_session`'s names the session it opens or renames the archived session it reopens (see "The call" in

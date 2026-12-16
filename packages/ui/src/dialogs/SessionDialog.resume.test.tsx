@@ -224,7 +224,7 @@ it("returns focus to the field after a refusal that asks again leaves Open disab
   expect(document.activeElement).toBe(field);
 });
 
-const nameInput = () => Array.from(document.body.querySelectorAll<HTMLInputElement>("input")).find((input) => input.labels?.[0]?.textContent === "Name");
+const nameInput = () => Array.from(document.body.querySelectorAll<HTMLInputElement>("input")).find((input) => input.labels?.[0]?.textContent === "Name prefix");
 const typeName = (value: string) => act(() => {
   const name = nameInput()!;
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, value);
@@ -316,9 +316,9 @@ it("keeps a resumed record's account when automatic selection would pick another
   expect(sentOpenSession(daemon)).toMatchObject({ agent: "claude", account: "a-work", resume_agent_session_id: UUID });
 });
 
-const archived = sessionOf("s-old", parentConsole.id, project.id, "Old work", "archived", { account_id: "a-work" });
+const archived = sessionOf("s-old", parentConsole.id, project.id, "Old work", "archived", { default_title: "Search session", account_id: "a-work" });
 const running = sessionOf("s-run", parentConsole.id, project.id, "Busy", "working");
-const interrupted = sessionOf("s-int", parentConsole.id, project.id, "Paused", "interrupted", { account_id: "a-work" });
+const interrupted = sessionOf("s-int", parentConsole.id, project.id, "Paused", "interrupted", { default_title: "Search session", account_id: "a-work" });
 
 const usedUpReadings = () => [null, "a-work"].map((account) => ({
   agent: "claude" as const, account, fetched_at: Date.now(), plan: null, unavailable: null,
@@ -398,17 +398,15 @@ it("keeps focus in the Session ID field while the lookup comes and goes", async 
   expect(document.activeElement).toBe(field);
 });
 
-it("prefills an archived session's own name, not its terminal title, and shows it as the placeholder when cleared", async () => {
-  const titled = sessionOf("s-old", parentConsole.id, project.id, "Old work", "archived", { terminal_title: "Fixing tests" });
+it("keeps an archived session’s default and task out of the prefix field", async () => {
+  const titled = sessionOf("s-old", parentConsole.id, project.id, "Old work", "archived", { default_title: "Old work", terminal_title: "Fixing tests" });
   const { daemon } = renderForResume({}, heldBy("archived_session", titled.id), { sessions: new Map([[titled.id, titled]]) });
   await chooseResume();
   typeResumeId(UUID);
   await settle();
   expect(resumeStatusText()).toContain("Fixing tests");
-  expect(nameInput()!.value).toBe("Old work");
-  expect(nameInput()!.placeholder).toBe("Old work");
-  typeName("");
-  expect(nameInput()!.placeholder).toBe("Old work");
+  expect(nameInput()!.value).toBe("");
+  expect(nameInput()!.placeholder).toBe("No prefix");
   await submit("Reopen");
   expect(requestsOf(daemon, "rename_session")).toEqual([]);
 });
@@ -441,7 +439,7 @@ it.each(["conversation_in_session", "conversation_outside_project"])("asks the l
   expect(resumeField()!.getAttribute("aria-invalid")).not.toBe("true");
 });
 
-it("moves focus to the Session ID field when the focused Name field turns disabled", async () => {
+it("moves focus to the Session ID field when the focused Name prefix field turns disabled", async () => {
   act(() => setInteractionModality("pointer"));
   const { daemon } = renderForResume({}, heldBy("archived_session", archived.id), { sessions: new Map([[archived.id, archived]]) });
   await chooseResume();
@@ -453,7 +451,7 @@ it("moves focus to the Session ID field when the focused Name field turns disabl
   expect(document.activeElement).toBe(resumeField());
 });
 
-it("moves focus to the Session ID field when the focused Name field is disabled and blurs before the state catches up", async () => {
+it("moves focus to the Session ID field when the focused Name prefix field is disabled and blurs before the state catches up", async () => {
   act(() => setInteractionModality("pointer"));
   const { daemon } = renderForResume({}, heldBy("archived_session", archived.id), { sessions: new Map([[archived.id, archived]]) });
   await chooseResume();
@@ -537,14 +535,14 @@ it("renames the reopened session when the name is changed", async () => {
   expect(requestsOf(daemon, "rename_session")).toEqual([{ type: "rename_session", session: "s-old", title: "Renamed" }]);
 });
 
-it("does not rename the reopened session to an empty name", async () => {
+it("restores the fixed default when the archived prefix is cleared", async () => {
   const { daemon } = renderForResume({}, heldBy("archived_session", archived.id), { sessions: new Map([[archived.id, archived]]) });
   await chooseResume();
   typeResumeId(UUID);
   await settle();
   typeName("  ");
   await submit("Reopen");
-  expect(requestsOf(daemon, "rename_session")).toEqual([]);
+  expect(requestsOf(daemon, "rename_session")).toEqual([{ type: "rename_session", session: "s-old", title: "Search session" }]);
 });
 
 it("raises a notification for a rename that fails after the reopen, and still selects the session and closes", async () => {
@@ -597,7 +595,8 @@ it("goes to a running session from the footer, with its fields disabled", async 
   typeResumeId(UUID);
   await settle();
   expect(resumeStatusText()).toContain("Found running session");
-  expect(nameInput()!.value).toBe("Busy");
+  expect(nameInput()!.value).toBe("");
+  expect(nameInput()!.placeholder).toBe("No prefix");
   expect(nameInput()!.disabled).toBe(true);
   expect(allDisabled(agentTriggers())).toBe(true);
   expect(hasAdvanced()).toBe(false);

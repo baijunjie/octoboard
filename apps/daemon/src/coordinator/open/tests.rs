@@ -49,6 +49,39 @@ async fn open_started(
     Ok(session)
 }
 
+#[tokio::test]
+async fn a_custom_name_keeps_the_localized_default_through_rename() {
+    let (state, _dir) = state_for_opening("coordinator-open-custom-name");
+    let request = OpenRequest {
+        title: Some(" Release ".to_string()),
+        default_title: Some("Workspace session".to_string()),
+        ..open_request()
+    };
+    let starting = begin_open(&state, request, AccountGate::OwnOpen)
+        .await
+        .unwrap();
+    let session = &starting.session;
+    assert_eq!(state.display_title(session), "Release｜Workspace session");
+    let renamed = state.set_session_title(&session.id, "Next").unwrap();
+    assert_eq!(renamed.title, "Next");
+    assert_eq!(renamed.default_title.as_deref(), Some("Workspace session"));
+    assert_eq!(state.display_title(&renamed), "Next｜Workspace session");
+}
+
+#[tokio::test]
+async fn a_project_opened_without_a_localized_default_keeps_the_project_name() {
+    let (state, _dir) = console_with_project_and_accounts("coordinator-open-project-title");
+    let request = OpenRequest {
+        project_id: Some("project-1".to_string()),
+        title: Some("Review".to_string()),
+        ..open_request()
+    };
+    let starting = begin_open(&state, request, AccountGate::OwnOpen)
+        .await
+        .unwrap();
+    assert_eq!(state.display_title(&starting.session), "Review｜Project");
+}
+
 /// The reply, and the broadcast, come while the agent is still being launched, with the session
 /// `starting`; the launch settling then moves it to the status a fresh session has.
 #[tokio::test]

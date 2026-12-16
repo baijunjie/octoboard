@@ -6326,6 +6326,10 @@ export type Request = {
   task?: string,
   title?: string,
   /**
+   * Localized default name to keep even when the session is named or renamed.
+   */
+  default_title?: string,
+  /**
    * The session this (project) session should report to. Absent means none: a session the
    * user opens by hand stays outside the orchestration unless they choose one. Ignored for
    * the console session itself, which is never bound. Must name a console session of
@@ -7793,6 +7797,10 @@ export type RequestBody = {
   },
   task?: string,
   title?: string,
+  /**
+   * Localized default name to keep even when the session is named or renamed.
+   */
+  default_title?: string,
   /**
    * The session this (project) session should report to. Absent means none: a session the
    * user opens by hand stays outside the orchestration unless they choose one. Ignored for
@@ -9346,6 +9354,10 @@ export type Session = {
   role: Received<Role>,
   origin: Received<Origin>,
   title: string,
+  /**
+   * Fixed name at the end of the displayed title. Absent on older sessions.
+   */
+  default_title?: string,
   /**
    * Last title emitted by the terminal, retained when its process ends. The store keeps it as
    * the agent sent it; the record a client receives carries the session's resolved title

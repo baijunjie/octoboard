@@ -23,7 +23,7 @@ action menu is a session row's (see "Session rows" in `docs/product/sidebar-sess
 (see "The binding badge" in `docs/product/sidebar-session-rows.md`). **Delete** takes the place of **Archive** while
 the console session has never been used (see "Deleting an unused session" in `docs/product/deleting-sessions.md`);
 there is no Resume item, for the same reason. A console session's title is
-renameable, like a project session's; its default is under **Name** in "The session dialog" in
+renameable, like a project session's; its default is under **Name prefix** in "The session dialog" in
 `docs/product/opening-sessions.md`.
 
 The user archives a console session from its own row's menu, as any session is archived; the console session can also
@@ -114,10 +114,14 @@ resumed, and how long archived sessions are kept are described in `docs/product/
 
 ## Renaming a session
 
-A session that is not archived offers **Rename** in its action menu; an archived session's menu has no Rename item. The
-rename field contains the created name alone; an empty name is rejected. The daemon's `rename_session` request and an
-owner's `rename_session` tool still accept archived sessions. An agent's terminal title remains separate (see "Displayed
-names" in `docs/product/session-titles.md`).
+A session that is not archived offers **Rename** in its action menu. An archived session's menu has no Rename
+item. The optional **Name prefix** field contains only the custom prefix. When there is none, the field is empty
+with the same placeholder as in "The session dialog" in `docs/product/opening-sessions.md`. This includes a
+session with no separately saved default name (see "Displayed names" in `docs/product/session-titles.md`).
+
+Clearing the prefix or entering only whitespace removes it. The window sends the fixed default name in that
+case, so the daemon's `rename_session` request still requires a nonempty title. That request and an owner's
+`rename_session` tool also accept archived sessions.
 
 ## The conversation view
 

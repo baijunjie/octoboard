@@ -36,14 +36,17 @@ answer on its own; only when no session records it are the agents' own records s
 its state at that moment in the window, and the tab follows it while the dialog is open: one archived meanwhile is
 reopened, one interrupted meanwhile is resumed, and one whose process starts meanwhile is gone to.
 
+An empty **Name prefix** field uses the same placeholder as in "The session dialog" in
+`docs/product/opening-sessions.md`. The default name and the agent's task title stay outside the field.
+
 | Where the conversation is | Fields after the Session ID | Submit button |
 |---|---|---|
-| No session; an agent's own record | **Name**, editable, as on the **New conversation** tab; the agent and account that hold the record, locked; the Advanced section for that agent and account | **Open** — opens a new session resuming it (see "Opening a new session on a found conversation" below) |
-| An archived session of this project | **Name**, filled in with the session's name and editable; its agent and account, locked | **Reopen** — reopens that session (see "Reopening an archived session from the tab" below) |
-| An interrupted session of this project | **Name**, showing the session's name, and its agent and account, all locked | **Resume** — resumes that session (see "Resuming or going to a session of this project from the tab" below) |
-| A session of this project that is starting or whose process is running | **Name**, showing the session's name, and its agent and account, all locked | **Go to session** — selects that session (see "Resuming or going to a session of this project from the tab" below) |
+| No session; an agent's own record | **Name prefix**, editable, as on the **New conversation** tab; the agent and account that hold the record, locked; the Advanced section for that agent and account | **Open** — opens a new session resuming it (see "Opening a new session on a found conversation" below) |
+| An archived session of this project | **Name prefix**, editable and showing only the current prefix; its agent and account, locked | **Reopen** — reopens that session (see "Reopening an archived session from the tab" below) |
+| An interrupted session of this project | **Name prefix**, showing only the current prefix, and its agent and account, all locked | **Resume** — resumes that session (see "Resuming or going to a session of this project from the tab" below) |
+| A session of this project that is starting or whose process is running | **Name prefix**, showing only the current prefix, and its agent and account, all locked | **Go to session** — selects that session (see "Resuming or going to a session of this project from the tab" below) |
 | A session of another project, or a console session, in any state | none; an alert directly under the field names that session and where it is (see "Naming a session outside the project" in this section) | disabled |
-| Nowhere | a warning directly under the field; then **Name**, the **Agent** field with its agent and account pickers, and the Advanced section, as on the **New conversation** tab | **Open** — opens a new session resuming it on the agent and account picked (see "Opening a new session on a found conversation" below) |
+| Nowhere | a warning directly under the field; then **Name prefix**, the **Agent** field with its agent and account pickers, and the Advanced section, as on the **New conversation** tab | **Open** — opens a new session resuming it on the agent and account picked (see "Opening a new session on a found conversation" below) |
 
 A conversation found nowhere is no verdict on the ID: an agent release may keep its records where Octoboard does not
 look, and the agent's own resume is what says whether it has the conversation. So it is a warning, not the field's
@@ -89,16 +92,16 @@ session, or its project or console, the error says only that the conversation be
 resuming" in `docs/product/archiving-and-resuming-sessions.md`): with its own agent, account, model and reasoning
 effort, its conversation view saying it is being resumed. The conversation is never opened in a second session. The session is
 then selected and the dialog closes. There is no Advanced section, since the session keeps its own launch settings. The
-**Name** field opens on the session's current name; the session is renamed once it is reopened only when the field
-holds, after surrounding whitespace is removed, a name that is not empty and differs from it (see "Renaming a session"
-in `docs/product/sessions.md`), and an emptied field keeps the session's name. A refusal of the reopen, such as a
+**Name prefix** field shows only the current prefix and is empty when there is none. After reopening, the
+window renames the session only if the trimmed edit changes its name. Clearing a prefix restores the fixed default
+as in "Renaming a session" in `docs/product/sessions.md`. A refusal of the reopen, such as a
 conversation that can no longer be resumed, is shown in an error alert and the dialog stays open; a reopen that finds
 the session already running counts as done. A rename that fails after the reopen is reported in an error alert, and the
 session stays reopened.
 
 ## Resuming or going to a session of this project from the tab
 
-A session of this project that is not archived keeps its own name, agent, account and launch settings: the **Name**
+A session of this project that is not archived keeps its own name, agent, account and launch settings: the **Name prefix**
 field and the agent and account are locked, there is no Advanced section, and no new session is opened.
 
 - **An interrupted session** — **Resume** resumes that same session exactly as its conversation view's "Resume" does (see
@@ -110,7 +113,7 @@ field and the agent and account are locked, there is no Advanced section, and no
 ## Opening a new session on a found conversation
 
 Open starts a new project session that resumes the conversation, on the agent and account that hold its record, or,
-for an ID found nowhere, on the agent and account picked, with the name typed and the model, reasoning effort and compatibility switches of the Advanced section, which are applied to the
+for an ID found nowhere, on the agent and account picked, with the optional name prefix and the model, reasoning effort and compatibility switches of the Advanced section, which are applied to the
 launch that resumes the conversation (see "Where the switches are set in the window" in
 `docs/product/compatibility-switches-in-launch-settings.md`). In the daemon protocol, `open_session` takes the ID as `resume_agent_session_id`, trimmed, blank read as
 absent, together with the session's `agent` and `account`; the dialog sends the account it found or the one picked, `null` for

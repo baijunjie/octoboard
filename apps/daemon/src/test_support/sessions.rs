@@ -33,6 +33,7 @@ pub(crate) fn bare_session(id: &str, kind: SessionKind) -> Session {
         title: "Session".to_string(),
         status: SessionStatus::Idle,
         terminal_title: None,
+        default_title: None,
         record_titles: Default::default(),
         record_roots: Vec::new(),
         background_tasks: Vec::new(),

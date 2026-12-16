@@ -103,6 +103,7 @@ async fn plan(
         ConversationLocation::Record { agent, account } => {
             return Ok(Action::ResumeRecord {
                 open: OpenRequest {
+                    default_title: None,
                     console_id: project.console_id.clone(),
                     project_id: Some(project.id.clone()),
                     agent: Some(agent),

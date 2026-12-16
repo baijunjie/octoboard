@@ -158,6 +158,7 @@ fn session_in(
         },
     )?;
     Ok(OpenRequest {
+        default_title: None,
         console_id: console.id.clone(),
         project_id: project.map(|project| project.id),
         agent,

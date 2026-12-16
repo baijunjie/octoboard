@@ -433,6 +433,14 @@ describe("the fixture daemon's session handoff", () => {
     expect(sessions.get(archivedChild.id)?.bound_to).toBe(reply.session.id);
   });
 
+  it("keeps the task with the custom name and the fixed suffix separate across a handoff", async () => {
+    const named = { ...coordinator, title: "Review", terminal_title: "Check links", default_title: "Website session" };
+    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [consoleOf("c", "Main")], projects: [projectOf("p", "c", "Website")], sessions: [hub, named] }) });
+    await expect(daemon.request({ type: "handoff_session", session: named.id, agent: "codex" })).resolves.toMatchObject({
+      type: "session_opened", session: { title: "Review｜Check links", default_title: "Website session" },
+    });
+  });
+
   it("gives a console session's receiving session the next ordinal and a colour no live session wears", async () => {
     const daemon = createFixtureDaemon(scenario);
     const reply = await daemon.request({ type: "handoff_session", session: hub.id, agent: "grok" });
@@ -879,12 +887,22 @@ describe("the fixture daemon's session creation", () => {
     expect(daemon.store.getState().consoles.get(owner.id)).toEqual(owner);
   });
 
+  it("retains the supplied default while renaming a custom session", async () => {
+    const owner = consoleOf("c", "Release");
+    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [owner] }) });
+    const reply = await daemon.request({ type: "open_session", console_id: owner.id, title: "Plan", default_title: "Release session" });
+    if (reply.type !== "session_opened") throw new Error("expected session_opened");
+    expect(reply.session).toMatchObject({ title: "Plan", default_title: "Release session" });
+    await daemon.request({ type: "rename_session", session: reply.session.id, title: "Ship" });
+    expect(daemon.store.getState().sessions.get(reply.session.id)).toMatchObject({ title: "Ship", default_title: "Release session" });
+  });
+
   it("trims explicit names and falls back to owner names for whitespace-only names", async () => {
     const owner = consoleOf("c", "Release");
     const project = projectOf("p", owner.id, "Website");
     const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [owner], projects: [project] }) });
     for (const projectId of [undefined, project.id]) {
-      await expect(daemon.request({ type: "open_session", console_id: owner.id, project_id: projectId, title: " \t " })).resolves.toMatchObject({ type: "session_opened", session: { title: projectId ? project.name : owner.name } });
+      await expect(daemon.request({ type: "open_session", console_id: owner.id, project_id: projectId, title: " \t " })).resolves.toMatchObject({ type: "session_opened", session: { title: projectId ? project.name : owner.name, default_title: projectId ? project.name : owner.name } });
       await expect(daemon.request({ type: "open_session", console_id: owner.id, project_id: projectId, title: "  Coordinate release  " })).resolves.toMatchObject({ type: "session_opened", session: { title: "Coordinate release" } });
     }
   });

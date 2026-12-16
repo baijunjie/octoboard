@@ -53,6 +53,7 @@ pub struct OpenRequest {
     pub compatibility: BTreeMap<String, Option<bool>>,
     pub task: Option<String>,
     pub title: Option<String>,
+    pub default_title: Option<String>,
     pub origin: Origin,
     /// The session this (project) session should report to — a console session, or an unbound
     /// project session of the same project — or `None` for one outside the orchestration. Ignored
@@ -386,6 +387,8 @@ async fn begin_open(
     )
     .await?;
     let title = trimmed_or_none(title.as_deref());
+    let default_title = trimmed_or_none(request.default_title.as_deref())
+        .or_else(|| (kind == SessionKind::Project).then_some(default_title));
     let started_at = now_millis();
 
     let session = Session {
@@ -399,7 +402,11 @@ async fn begin_open(
         host_id: LOCAL_HOST_ID.to_string(),
         kind,
         origin,
-        title: title.clone().unwrap_or_else(|| default_title.clone()),
+        title: title
+            .clone()
+            .or_else(|| default_title.clone())
+            .unwrap_or_default(),
+        default_title,
         // Until the process is up; `finish_open` moves it to what the launch implies.
         status: SessionStatus::Starting,
         terminal_title: None,

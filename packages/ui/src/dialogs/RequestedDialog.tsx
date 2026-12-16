@@ -5,6 +5,7 @@ import { PROJECT_NAME_LIMIT } from "../components/form/textLength";
 import { ImportConfigurationDialog } from "../configuration/ImportConfigurationDialog";
 import { useT } from "../i18n/react";
 import type { Session } from "../protocol";
+import { sessionNamePrefix, sessionTitleForPrefix } from "../sessions/sessionLabel";
 import { useDaemon, useOwnerSessions, useSession } from "../store";
 import { ArchiveSessionDialog } from "./confirmations/ArchiveSessionDialog";
 import { DeleteArchivedDialog } from "./confirmations/DeleteArchivedDialog";
@@ -122,12 +123,12 @@ export function RequestedDialog({
         <RenameDialog
           title={t("dialog.rename.title")}
           errorTitle={t("dialog.rename.failedTitle")}
-          label={t("dialog.rename.field")}
-          initialValue={dialog.session.title}
-          placeholder={t("dialog.rename.nameExample")}
-          requiredMessage={t("dialog.rename.titleRequired")}
-          onSubmit={async (title) => {
-            await request({ type: "rename_session", session: dialog.session.id, title });
+          label={t("dialog.session.namePrefix")}
+          initialValue={sessionNamePrefix(dialog.session)}
+          placeholder={t("dialog.session.noPrefix")}
+          onSubmit={async (prefix) => {
+            const title = sessionTitleForPrefix(dialog.session, prefix);
+            if (title !== dialog.session.title) await request({ type: "rename_session", session: dialog.session.id, title });
           }}
           onClose={onClose}
         />

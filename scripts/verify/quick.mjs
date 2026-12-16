@@ -77,6 +77,7 @@ export const UI_READERS = [
   { match: "apps/daemon/testdata/blank_prompt_cases.json", tests: ["src/scheduledTasks/blankPrompt.test.ts"] },
   { match: "apps/daemon/testdata/connector_field_cases.json", tests: ["src/settings/extensions/connectorFieldCases.test.ts"] },
   { match: "apps/daemon/testdata/session_account_cases.json", tests: ["src/sessions/sessionLabel.test.ts"] },
+  { match: "apps/daemon/testdata/session_title_cases.json", tests: ["src/sessions/sessionLabel.test.ts"] },
   { match: "apps/desktop/src-tauri/Info.template.plist", tests: ["src/i18n/bundleLocalizations.test.ts"] },
   { match: "apps/desktop/src-tauri/src/command_line/macos.rs", tests: ["src/settings/commandLineTool.test.ts"] },
   { match: "apps/desktop/src-tauri/src/remote/ssh.rs", tests: ["src/remoteDaemons/sshDestination.test.ts"] },

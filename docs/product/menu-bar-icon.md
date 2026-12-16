@@ -129,8 +129,8 @@ the application's. From top to bottom:
      console is included, not only the one the sidebar shows.
    - Each session reads as its title and where it is — the project it runs in, or the console whose console session it
      is — worded as its system notification names it (see "The raised hand" in `docs/product/session-statuses.md`). A
-     session titled after its project reads as the title alone rather than naming it twice. Like every other place, it
-     reads the terminal title without the glyphs an agent animates at its start (see "Leading activity glyphs" in
+     session whose editable name or fixed default matches the current project name omits the separate project
+     label. The terminal title omits the glyphs an agent animates at its start (see "Leading activity glyphs" in
      `docs/product/session-titles.md`).
    - A session's line is kept to at most **60** display columns, East Asian wide characters and emoji counting as two
      and every other character as one. The place it names is cut first to at most **24** columns, then the title to
