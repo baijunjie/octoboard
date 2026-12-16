@@ -2,7 +2,7 @@ import type { ConsoleSessionColour, PageContent } from "../../protocol";
 import type { Scenario } from "../scenario";
 import type { Ui } from "../../fixtures/interact";
 import { consoleOf, pageOf, projectOf, processTreeOf, sessionOf, shellTerminalOf, snapshotState } from "../../fixtures/builders";
-import { allPagesDeleted, latestPageDeleted, pagePushed } from "./liveChanges";
+import { allPagesDeleted, latestPageDeleted, pagePushed, pageUpdated } from "./liveChanges";
 
 const GROUP = "Report panel";
 
@@ -241,6 +241,36 @@ const formPages = snapshotState({
   },
 });
 
+const questionsHub = formHub("s-form-questions", "Backup policy", "teal");
+const backupQuestions = (time: string): PageContent => ({
+  title: "Backup policy",
+  body: [
+    { type: "markdown", text: `Nightly backups start at **${time}**.` },
+    {
+      type: "radio", name: "schedule", label: "When should backups run?", required: true,
+      options: [
+        { value: "nightly", label: "Every night", description: "Avoid peak traffic and limit data loss to one day.", recommended: true },
+        { value: "manual", label: "On demand", description: "Save storage space, but remember to start each backup yourself." },
+        { value: "__other__", other: true },
+      ],
+    },
+    { type: "textarea", name: "schedule_note", label: "Schedule notes (optional)", rows: 2 },
+    { type: "textarea", name: "schedule_answer", label: "When should backups run?", required: true, rows: 2, visible_when: { field: "schedule", equals: "__other__" } },
+    {
+      type: "checkboxes", name: "copies", label: "Where should we keep copies?", required: true,
+      options: [
+        { value: "local", label: "Local disk", description: "Restore quickly while the server is available." },
+        { value: "remote", label: "Offsite storage", description: "Recover even if the server fails, at an extra monthly cost.", recommended: true },
+        { value: "__other__", other: true },
+      ],
+    },
+    { type: "textarea", name: "copies_note", label: "Storage notes (optional)", rows: 2 },
+    { type: "textarea", name: "copies_answer", label: "Where should we keep copies?", required: true, rows: 2, visible_when: { field: "copies", equals: "__other__" } },
+    { type: "submit", label: "Send answers" },
+  ],
+});
+const questionsPage = pageOf("pf-questions", questionsHub.id, backupQuestions("2 am"), 10);
+
 const deliveryHub = formHub("s-form-delivery", "Delivery day", "pink");
 const deliveryPage = snapshotState({
   consoles: [console_],
@@ -352,6 +382,19 @@ export const reportScenarios: Scenario[] = [
     steps: [openForm(everyHub.title)],
   },
   {
+    id: "report-questions",
+    group: GROUP,
+    category: "normal",
+    title: "Questions with recommendations and custom answers",
+    description: "Choose one schedule and one or more storage locations. You can add an optional note to preset choices. Choosing Other clears those choices, even for multiple selections, and requires a written answer in place of the note. Change the backup time under Live changes to update the schedule above the questions while your answers stay in place. Send both answers together.",
+    state: snapshotState({ consoles: [console_], sessions: [questionsHub], pages: { [questionsHub.id]: [questionsPage] } }),
+    steps: [openForm(questionsHub.title)],
+    liveChanges: [
+      pageUpdated("later", "Move backups to 4 am", questionsPage, backupQuestions("4 am")),
+      pageUpdated("earlier", "Restore the original time", questionsPage, questionsPage.content),
+    ],
+  },
+  {
     id: "report-date-calendar",
     group: GROUP,
     category: "normal",
@@ -438,11 +481,18 @@ export const reportScenarios: Scenario[] = [
     id: "report-project-closed",
     group: GROUP,
     category: "normal",
-    title: "Project session with its report closed",
-    description: "The session has pages but its Report is closed: the pane holds only Files, and the Report toggle in the top bar, still offered ahead of Terminal and Files, is not pressed and reads \"Show report panel\". Whether the Report is open belongs to the session: the project's other session, selected next, still has its own open.",
+    title: "New pages while the project report is closed",
+    description: "The Report toggle shows a yellow badge for the two new pages. The two earlier pages do not count. Switch sessions and back to see that the count stays with this session. Delete the newest page under Live changes to reduce the count, or open Report to clear it.",
     state: projectSessions,
     preferences: { closedReportPanels: [withReport.id] },
-    steps: [openProjectSession(withReport.title)],
+    steps: [
+      openProjectSession(withReport.title),
+      (ui) => ui.daemonEvents(
+        { type: "page_created", page: pageOf("pr-3", withReport.id, summary("Idempotency keys, review notes"), 1) },
+        { type: "page_created", page: pageOf("pr-4", withReport.id, summary("Idempotency keys, final checks"), 0) },
+      ),
+    ],
+    liveChanges: [latestPageDeleted("delete-latest", "The newest page is deleted", withReport.id)],
   },
   {
     id: "report-project-no-pages",

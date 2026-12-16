@@ -5,7 +5,7 @@ use rusqlite::{params, OptionalExtension, Row};
 
 use super::rows::enum_to_text;
 use super::Store;
-use crate::protocol::{Page, Role, Submission};
+use crate::protocol::{Page, PageContent, Role, Submission};
 
 /// What [`Store::mark_page_submitted`] came to.
 #[derive(Debug, PartialEq, Eq)]
@@ -14,7 +14,7 @@ pub enum PageMark {
     Marked(i64),
     /// There is no such page.
     Unknown,
-    /// A newer page of its session has taken its place.
+    /// A newer page or a newer version of this one has taken its place.
     NotCurrent,
     /// Its form was submitted already.
     AlreadySubmitted,
@@ -25,7 +25,7 @@ impl Store {
         let conn = self.lock();
         let page = conn
             .query_row(
-                "SELECT id, session_id, content, submission, submission_revision, created_at
+                "SELECT id, session_id, content, submission, submission_revision, created_at, content_revision
                  FROM pages WHERE id = ?1",
                 params![id],
                 read_page,
@@ -42,10 +42,10 @@ impl Store {
     pub fn insert_page_unless_worker(&self, page: &Page) -> Result<bool> {
         let inserted = self.lock().execute(
             "INSERT INTO pages (id, session_id, content, submission, submission_revision,
-                                created_at)
-             SELECT ?1, ?2, ?3, ?4, ?5, ?6
+                                created_at, content_revision)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
              WHERE NOT EXISTS (SELECT 1 FROM sessions
-                               WHERE id = ?2 AND role = ?7)",
+                               WHERE id = ?2 AND role = ?8)",
             params![
                 page.id,
                 page.session_id,
@@ -56,6 +56,7 @@ impl Store {
                     .transpose()?,
                 page.submission_revision,
                 page.created_at,
+                page.content_revision,
                 enum_to_text(&Role::Worker),
             ],
         )?;
@@ -66,8 +67,8 @@ impl Store {
     pub fn insert_page(&self, page: &Page) -> Result<()> {
         self.lock().execute(
             "INSERT INTO pages (id, session_id, content, submission, submission_revision,
-                                created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                                created_at, content_revision)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 page.id,
                 page.session_id,
@@ -78,9 +79,43 @@ impl Store {
                     .transpose()?,
                 page.submission_revision,
                 page.created_at,
+                page.content_revision,
             ],
         )?;
         Ok(())
+    }
+
+    /// The role, ownership and submission checks run at the write, after any image reads.
+    /// Returning the row from this statement ties the announcement to the revision we wrote.
+    pub fn update_page(
+        &self,
+        session_id: &str,
+        id: &str,
+        content: PageContent,
+    ) -> Result<Option<Page>> {
+        let encoded = serde_json::to_string(&content)?;
+        let updated = self
+            .lock()
+            .query_row(
+                "UPDATE pages SET content = ?3, content_revision = content_revision + 1
+             WHERE id = ?1 AND session_id = ?2 AND submission IS NULL
+               AND EXISTS (SELECT 1 FROM sessions WHERE id = ?2 AND role = ?4)
+             RETURNING created_at, submission_revision, content_revision",
+                params![id, session_id, encoded, enum_to_text(&Role::Coordinator)],
+                |row| {
+                    Ok(Page {
+                        id: id.to_owned(),
+                        session_id: session_id.to_owned(),
+                        content,
+                        submission: None,
+                        created_at: row.get(0)?,
+                        submission_revision: row.get(1)?,
+                        content_revision: row.get(2)?,
+                    })
+                },
+            )
+            .optional()?;
+        Ok(updated)
     }
 
     /// Oldest first: `created_at` alone can tie at millisecond resolution, so `id` breaks the tie
@@ -88,7 +123,7 @@ impl Store {
     pub fn list_pages(&self, session_id: &str) -> Result<Vec<Page>> {
         let conn = self.lock();
         let mut stmt = conn.prepare(
-            "SELECT id, session_id, content, submission, submission_revision, created_at
+            "SELECT id, session_id, content, submission, submission_revision, created_at, content_revision
              FROM pages WHERE session_id = ?1 ORDER BY created_at, id",
         )?;
         let rows = stmt
@@ -166,21 +201,25 @@ impl Store {
         Ok(ids)
     }
 
-    /// Marks the page as submitted with `submission`, in one statement that also requires it to be
-    /// the newest page of its session and not to be submitted yet, so that of several submissions
-    /// racing for it exactly one is marked, and that raises its submission revision. Says why a
-    /// submission was not marked.
-    pub fn mark_page_submitted(&self, id: &str, submission: &Submission) -> Result<PageMark> {
+    /// Only the current content of the newest page accepts a submission. Check both in the
+    /// write so that an edit after validation invalidates the submission, and a submission that
+    /// wins the race prevents the edit.
+    pub fn mark_page_submitted(
+        &self,
+        id: &str,
+        content_revision: usize,
+        submission: &Submission,
+    ) -> Result<PageMark> {
         let conn = self.lock();
         let marked: Option<i64> = conn
             .query_row(
                 "UPDATE pages SET submission = ?2, submission_revision = submission_revision + 1
-                 WHERE id = ?1 AND submission IS NULL
+                 WHERE id = ?1 AND submission IS NULL AND content_revision = ?3
                    AND id = (SELECT id FROM pages AS newest
                              WHERE newest.session_id = pages.session_id
                              ORDER BY created_at DESC, id DESC LIMIT 1)
                  RETURNING submission_revision",
-                params![id, serde_json::to_string(submission)?],
+                params![id, serde_json::to_string(submission)?, content_revision],
                 |row| row.get(0),
             )
             .optional()?;
@@ -188,20 +227,19 @@ impl Store {
             return Ok(PageMark::Marked(revision));
         }
         // Read under the same hold of the connection, so that the reason is the state that refused.
-        let state: Option<(bool, bool)> = conn
+        let current: Option<bool> = conn
             .query_row(
-                "SELECT submission IS NOT NULL,
-                        id = (SELECT id FROM pages AS newest
+                "SELECT content_revision = ?2 AND id = (SELECT id FROM pages AS newest
                               WHERE newest.session_id = pages.session_id
                               ORDER BY created_at DESC, id DESC LIMIT 1)
                  FROM pages WHERE id = ?1",
-                params![id],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                params![id, content_revision],
+                |row| row.get(0),
             )
             .optional()?;
-        Ok(match state {
+        Ok(match current {
             None => PageMark::Unknown,
-            Some((_, false)) => PageMark::NotCurrent,
+            Some(false) => PageMark::NotCurrent,
             Some(_) => PageMark::AlreadySubmitted,
         })
     }
@@ -256,6 +294,7 @@ fn read_page(row: &Row<'_>) -> rusqlite::Result<Page> {
             .map_err(|err| unreadable(3, err))?,
         submission_revision: row.get(4)?,
         created_at: row.get(5)?,
+        content_revision: row.get(6)?,
     })
 }
 
@@ -388,7 +427,7 @@ mod tests {
         let submission = serde_json::json!({ "z": "last", "a": ["x", "y"], "n": 2 });
         let submission = submission.as_object().unwrap();
         assert_eq!(
-            store.mark_page_submitted("a-1", submission).unwrap(),
+            store.mark_page_submitted("a-1", 0, submission).unwrap(),
             PageMark::Marked(1)
         );
         let read = store.get_page("a-1").unwrap().unwrap();
@@ -428,25 +467,25 @@ mod tests {
         let sent = sent.as_object().unwrap();
 
         assert_eq!(
-            store.mark_page_submitted("old", sent).unwrap(),
+            store.mark_page_submitted("old", 0, sent).unwrap(),
             PageMark::NotCurrent
         );
         assert_eq!(
-            store.mark_page_submitted("nope", sent).unwrap(),
+            store.mark_page_submitted("nope", 0, sent).unwrap(),
             PageMark::Unknown
         );
         assert!(store.get_page("old").unwrap().unwrap().submission.is_none());
         // Another session's newer page does not make this one stale.
         assert_eq!(
-            store.mark_page_submitted("other", sent).unwrap(),
+            store.mark_page_submitted("other", 0, sent).unwrap(),
             PageMark::Marked(1)
         );
         assert_eq!(
-            store.mark_page_submitted("new", sent).unwrap(),
+            store.mark_page_submitted("new", 0, sent).unwrap(),
             PageMark::Marked(1)
         );
         assert_eq!(
-            store.mark_page_submitted("new", sent).unwrap(),
+            store.mark_page_submitted("new", 0, sent).unwrap(),
             PageMark::AlreadySubmitted
         );
         // A page that is both superseded and submitted reads as superseded.
@@ -454,14 +493,14 @@ mod tests {
             .insert_page(&crate::test_support::test_page("newer", "session-a", 3))
             .unwrap();
         assert_eq!(
-            store.mark_page_submitted("new", sent).unwrap(),
+            store.mark_page_submitted("new", 0, sent).unwrap(),
             PageMark::NotCurrent
         );
 
         assert_eq!(store.clear_page_submission("other", 1).unwrap(), Some(2));
         assert_eq!(store.clear_page_submission("other", 1).unwrap(), None);
         assert_eq!(
-            store.mark_page_submitted("other", sent).unwrap(),
+            store.mark_page_submitted("other", 0, sent).unwrap(),
             PageMark::Marked(3)
         );
         assert_eq!(
@@ -490,14 +529,14 @@ mod tests {
 
         assert_eq!(
             store
-                .mark_page_submitted("form", first.as_object().unwrap())
+                .mark_page_submitted("form", 0, first.as_object().unwrap())
                 .unwrap(),
             PageMark::Marked(1)
         );
         assert_eq!(store.clear_page_submission("form", 1).unwrap(), Some(2));
         assert_eq!(
             store
-                .mark_page_submitted("form", second.as_object().unwrap())
+                .mark_page_submitted("form", 0, second.as_object().unwrap())
                 .unwrap(),
             PageMark::Marked(3)
         );

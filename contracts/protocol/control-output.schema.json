@@ -1631,7 +1631,7 @@
             "options": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/ChoiceOption"
+                "$ref": "#/$defs/FieldOption"
               }
             },
             "description": {
@@ -1714,7 +1714,7 @@
             "options": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/ChoiceOption"
+                "$ref": "#/$defs/FieldOption"
               }
             },
             "description": {
@@ -6334,6 +6334,23 @@
         {
           "type": "object",
           "properties": {
+            "page": {
+              "$ref": "#/$defs/Page"
+            },
+            "type": {
+              "type": "string",
+              "const": "page_updated"
+            }
+          },
+          "required": [
+            "type",
+            "page"
+          ],
+          "description": "A replacement for an existing page, in the same position. Keep the highest\n`content_revision` and `submission_revision` independently when events arrive out of order."
+        },
+        {
+          "type": "object",
+          "properties": {
             "session_id": {
               "type": "string"
             },
@@ -8780,6 +8797,30 @@
         "installed_at"
       ],
       "description": "One stored version of a package: a directory of the library, never edited."
+    },
+    "FieldOption": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "recommended": {
+          "type": "boolean"
+        },
+        "other": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "description": "A radio button or checkbox. The recommendation is a label only and never selects the option."
     },
     "FileContent": {
       "type": "object",
@@ -11303,6 +11344,12 @@
         },
         "content": {
           "$ref": "#/$defs/PageContent"
+        },
+        "content_revision": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0,
+          "description": "Raised with each replacement of the content. Absent for the original version (zero)."
         },
         "submission": {
           "type": [

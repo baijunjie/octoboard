@@ -11,6 +11,7 @@ import { isolate } from "../../i18n/isolate";
 import { useCurrentLanguage, useT } from "../../i18n/react";
 import { BareButton, SearchField } from "../../primitives";
 import type { CellValue, Component } from "../../protocol";
+import { sameValue } from "../../values/sameValue";
 import { useCellText } from "./cells";
 import { BlockLabel } from "./copyable";
 import { walkComponents } from "./formModel";
@@ -79,7 +80,15 @@ export function TableView({ component }: ComponentProps<"table">): React.ReactEl
   const sortable = component.sortable !== false;
   const filterable = component.filterable !== false;
 
-  const needle = query.trim().toLocaleLowerCase(language);
+  // Keep the user's view across row updates. A different table in this slot starts afresh, and a control that
+  // disappears takes its setting with it, even if the next revision brings the control back.
+  const [layout, setLayout] = useState({ columns: component.columns, caption: component.caption });
+  const replaced = layout.caption !== component.caption || !sameValue(layout.columns, component.columns);
+  if (replaced) setLayout({ columns: component.columns, caption: component.caption });
+  if ((replaced || !sortable) && sorting !== undefined) setSorting(undefined);
+  if ((replaced || !filterable) && query !== "") setQuery("");
+
+  const needle = filterable ? query.trim().toLocaleLowerCase(language) : "";
   const shown = useMemo(() => {
     const sorted = sortedRows(component.rows, sortable ? sorting : undefined, collator);
     return needle === "" ? sorted : sorted.filter((row) => row.some((cell) => cell !== null && [cellText(cell), String(cell)].some((text) => text.toLocaleLowerCase(language).includes(needle))));

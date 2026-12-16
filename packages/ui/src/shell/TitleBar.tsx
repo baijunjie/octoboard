@@ -10,6 +10,7 @@ import type { Session } from "../protocol";
 import { sessionDisplayTitle } from "../sessions/sessionLabel";
 import { useDaemonStore, useSessionShownStatus } from "../store";
 import { ChromeButton } from "./ChromeButton";
+import { RailCountBadge } from "./RailCountBadge";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { HandoffOnUnmount } from "../components/focus/HandoffOnUnmount";
 import { focusFellToPage } from "../components/focus/regionFocus";
@@ -204,6 +205,7 @@ interface TitleBarProps {
     kind: string;
     label: string;
     Icon: LucideIcon;
+    count?: number;
     open: boolean;
     regionId?: string;
     onPress: () => void;
@@ -331,12 +333,13 @@ export function TitleBar({
                 </ChromeButton>
               </>
             )}
-            {panelToggles.map(({ kind, label, Icon, open, regionId, onPress, onHoverChange }) => (
+            {panelToggles.map(({ kind, label, Icon, count, open, regionId, onPress, onHoverChange }) => (
               <React.Fragment key={kind}>
                 {/* First among what goes away with the toggle, so focus on it is still found. */}
                 <HandoffOnUnmount from={`#${toggleId(kind)}`} to={focusTerminal} />
                 <ChromeButton
                   id={toggleId(kind)}
+                  badge={kind === "report" ? <RailCountBadge count={count ?? 0} color="warning" overflowLabel={t("rail.countBadgeOverflow")} /> : undefined}
                   label={label}
                   onPress={onPress}
                   expanded={open}

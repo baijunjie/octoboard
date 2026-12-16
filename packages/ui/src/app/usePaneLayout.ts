@@ -274,6 +274,7 @@ export function usePaneLayout({
     floatingShown,
     ownerStack,
     openPanels,
+    panelsOnScreen,
     paneShown,
     covered,
     stackedPanels,

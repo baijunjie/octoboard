@@ -21,6 +21,7 @@ mod submission;
 mod tests;
 
 pub use chart::Chart;
+pub(crate) use check::check_node as check_page_node;
 pub use check::PageContentError;
 #[cfg(test)]
 pub use kinds::kind_names;
@@ -398,9 +399,18 @@ input_struct! {
     TemporalField { ; default: String, min: String, max: String }
 }
 
+/// Reserved for the free-text answer of a question. Ordinary options may use the same
+/// value without the `other` marker.
+pub(crate) const QUESTION_OTHER: &str = "__other__";
+
+component_struct! {
+    /// A radio button or checkbox. The recommendation is a label only and never selects the option.
+    FieldOption { value: String; label: String, description: String, recommended: bool, other: bool }
+}
+
 input_struct! {
     /// A single choice shown as radio buttons, one option selected.
-    ChoiceField { options: Vec<ChoiceOption>; default: String }
+    ChoiceField { options: Vec<FieldOption>; default: String }
 }
 
 input_struct! {
@@ -412,7 +422,7 @@ input_struct! {
     /// A multiple choice; the submitted array keeps the options' order. `required` means at least
     /// one is selected.
     CheckboxesField {
-        options: Vec<ChoiceOption>; default: Vec<String>, min_selected: u32, max_selected: u32,
+        options: Vec<FieldOption>; default: Vec<String>, min_selected: u32, max_selected: u32,
     }
 }
 

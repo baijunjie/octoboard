@@ -685,6 +685,10 @@ pub struct Page {
     pub id: String,
     pub session_id: String,
     pub content: PageContent,
+    /// Raised with each replacement of the content. Absent for the original version (zero).
+    #[serde(default, skip_serializing_if = "super::fields::is_zero")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub content_revision: usize,
     /// What the page's form was submitted with, or `null` while it has not been: set when the
     /// submission is accepted for delivery, before the message is written, and cleared again only
     /// when the delivery certainly failed (`page_submission`).

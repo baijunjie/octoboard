@@ -154,6 +154,7 @@ Besides the reads in `docs/product/what-every-session-reads.md`:
 | `create_scheduled_task`, `update_scheduled_task`, `set_scheduled_task_enabled`, `delete_scheduled_task`, `run_scheduled_task` | see "Changing tasks from a session" in `docs/product/scheduled-tasks.md` | Create, change, turn on or off, delete or run one of the console's scheduled tasks, once the user approves, unless they have chosen to have scheduled task changes approved without asking. See "Changing tasks from a session" and "The user's approval of a session's task change" in `docs/product/scheduled-tasks.md`. |
 | `inform_session` | see `docs/product/information-between-sessions.md` | As for every session. |
 | `show_page` | `title?`, `body` | Pushes a page — a tree of components Octoboard draws — to the caller's report panel, beside its own terminal. Markdown and callout blocks can attach local image files. A page that fails the checks is refused, naming where and why, and stores nothing. Answers with the new page's id. See "Pushing a page" in `docs/product/report-panel.md`. |
+| `update_page` | `page`, `title?`, `body` | Replaces one of the caller's unsubmitted pages in place and returns its id. See "Updating a page" in `docs/product/report-panel.md`. |
 | `page_guide` | `topic` | The catalogue of a page's components, by topic, with each kind's JSON Schema; to be read before the first page. See "The page guide" in `docs/product/report-page-components.md`. |
 | `list_pages` | `page?` | Lists the pages the caller pushed, or reads one of them back in full. See "Reading back the pages pushed" in `docs/product/report-panel.md`. |
 | `delete_pages` | `pages?`, `all?` | Withdraws pages the caller pushed, for good: the ids named, or every one. Answers with the ids deleted. See "Withdrawing pages" in `docs/product/report-panel.md`. |
@@ -216,7 +217,7 @@ a console session. Besides the reads in `docs/product/what-every-session-reads.m
 | `report` | as in `docs/product/reporting-to-owners.md` | Offered, but refused while the session is independent: it has nobody to report to. A coordinator with a parent can report to that console session (see "Coordinators with a parent session" below). |
 | `inform_session` | see `docs/product/information-between-sessions.md` | As for every session. |
 | `get_project` | `refresh?` | Its own project's settings, read-only, as for every project session (see "A project's settings" in `docs/product/agent-settings-tools.md`), optionally with its git status checked first (see "Reading the status from a session" in `docs/product/project-git-status.md`). |
-| `show_page`, `page_guide`, `list_pages`, `delete_pages` | as the console session's | As the console session's: it is the project session that faces the user, and its pages show in its own report panel in its project's right pane (see `docs/product/report-panel.md`). |
+| `show_page`, `update_page`, `page_guide`, `list_pages`, `delete_pages` | as the console session's | As the console session's: it is the project session that faces the user, and its pages show in its own report panel in its project's right pane (see `docs/product/report-panel.md`). |
 | `save_memory`, `list_memories`, `read_memory`, `delete_memory` | see `docs/product/memory.md` | As the console session's, but on the memory of its project's place, without `local` (see "Project memory" in `docs/product/memory.md`). |
 | `session_moves_guide`, `scheduled_tasks_guide` | — | As the console session's, for what the coordinator is offered. See "The guides of the tool families" below. |
 
@@ -258,10 +259,9 @@ family's tools the caller is offered:
 - `scheduled_tasks_guide` says that tasks belong to the user, which tasks the caller reaches, whose the sessions a task
   starts are, and that the writes ask the user first unless they chose to approve them without asking.
 
-The role descriptions and the console session's instruction file name only these guides, and `page_guide` for the
-report panel's tools, with the situations that call for each, and leave the families' tools to them, which keeps that
-always-present text short (see "What is injected on every launch" in `docs/product/launching-agents.md`). A worker is
-offered only `extensions_guide`.
+The role descriptions and the console session's instruction file point to these guides when the corresponding
+tools are available. A worker gets only `extensions_guide`. For reports, console sessions and coordinators also
+get the page tools and the topic-based `page_guide` (see "The page guide" in `docs/product/report-page-components.md`).
 
 ## Coordinators with a parent session
 

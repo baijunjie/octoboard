@@ -10,8 +10,8 @@ in "What a page may contain, and what it cannot do" there.
 ## The page object
 
 A page is a JSON object with an optional `title` and a `body`, the components shown top to bottom; `show_page` takes
-those two properties as its arguments. `title`, when given, is not blank, and is drawn as the page's heading above the
-body; `body` holds at least one component. Every component is an object whose `type` names its kind, with that kind's
+those two properties as its arguments, and `update_page` also takes the `page` id. A `title` must be nonblank and
+appears above the body. The `body` holds at least one component. Every component has a `type` naming its kind, with that kind's
 properties beside it. Any component may also carry `visible_when` (see "Conditional display" below).
 
 ```json
@@ -31,6 +31,7 @@ The kinds, by what they do:
 - **layout**: `section`, `columns`, `tabs`, `divider` (see "Layout" below);
 - **content**: `markdown`, `callout`, `key_values`, `stat`, `code`, `diff`, `copyable` (see "Content" below), `table`
   (see "Tables" below) and `chart` (see "Charts" below);
+- **decision questions**: top-level `question` shorthand for three fields (see "Decision questions" below).
 - **input fields**: `text`, `textarea`, `number`, `date`, `time`, `datetime`, `radio`, `select`, `checkboxes`, `toggle`
   and `slider` (see "Input fields" below);
 - **submitters**: `submit` and `choices` (see "Submitters" below).
@@ -44,8 +45,8 @@ console session's tools" and "Project coordinators' tools" in `docs/product/hub-
 
 | Topic | Covers |
 |---|---|
-| `pages` | the page object, `section`, `markdown`, conditional display, local image attachments, and what is drawn how |
-| `forms` | the input fields and their checks, `submit` and `choices`, the one-submission rule and what a submission message looks like |
+| `pages` | the page object, `section`, `markdown`, conditional display, local image attachments, reading, updating and withdrawing pages |
+| `forms` | `question`, the input fields and their checks, `submit` and `choices`, the one-submission rule and what a submission message looks like |
 | `report-components` | `columns`, `tabs`, `divider`, `callout`, `key_values`, `stat`, `code`, `diff`, `copyable` and `table` |
 | `charts` | `chart` and the part of an ECharts option it takes |
 
@@ -53,12 +54,9 @@ It answers `{ topic, guide, schemas }`: the topic's prose and, by name, the JSON
 for the page object). Every kind is covered by exactly one topic. A topic it does not have is refused, naming the
 topics it has. Like every text aimed at the agents, the guide is English whatever the UI's language.
 
-`show_page`'s own description stays short — what a page is for, that every page is kept until a binding withdraws them,
-that only the newest page takes a submission and only once, and to read `page_guide` before the first page — so an
-ordinary task carries only the two short descriptions and the catalogue is read when a page is wanted. The console
-session's instructions and a coordinator's role description only say what a page is for and to read `page_guide`
-first, which also covers `list_pages` and `delete_pages`. The guide is a tool of Octoboard's own MCP server, so every agent a session can run reads the same
-catalogue.
+Console sessions and project coordinators are told to read the guide before their first page. The same catalogue
+applies to `show_page` and `update_page` across agents. For the guidance on when to use a form, see
+"The guidance on asking the user" in `docs/product/launching-agents.md`.
 
 ## Checking a page when it is pushed
 
@@ -178,8 +176,8 @@ down to it, belongs to the user the daemon runs as and is closed to writes by ot
 not a folder. The supported formats are PNG, JPEG, GIF, WebP, BMP, ICO, AVIF and SVG, identified from their contents.
 SVG requires a root element in the SVG namespace and excludes documents with a DOCTYPE.
 
-A push accepts up to 30 file bindings across all blocks. The complete MCP request with images embedded must fit in
-2 MiB. The daemon stores the images as Markdown reference definitions with typed data URLs. The historical page
+A push or update accepts up to 30 file bindings across all blocks. The page must fit the **2 MiB** request limit
+with questions expanded and images embedded. The daemon stores the images as Markdown reference definitions with typed data URLs. The historical page
 continues to show the same image after the file changes or is deleted. A failed attachment refuses the whole page.
 
 ## Tables
@@ -207,6 +205,54 @@ drawn above it.
 
 Sorting and filtering change only what is shown, never the page, so they work on a read-only page too.
 
+A table in the same position keeps its sort and filter across row updates. Changing the caption or columns clears
+both. Disabling sorting or filtering clears that setting even if a later update restores the control.
+
+## Decision questions
+
+`show_page` and `update_page` accept `question` directly in `body`. A nested question is refused. For several
+decisions, the guide recommends one question per decision followed by a single `submit`.
+
+```json
+{
+  "body": [
+    {
+      "type": "question", "name": "backup", "label": "When should backups run?",
+      "options": [
+        { "value": "nightly", "label": "Every night", "recommended": true,
+          "description": "Runs outside working hours and limits data loss to one day." },
+        { "value": "manual", "label": "On demand",
+          "description": "Saves storage, but you have to remember to run each backup." }
+      ],
+      "note_label": "Anything else about the schedule? (optional)"
+    },
+    { "type": "submit" }
+  ]
+}
+```
+
+Supply a nonblank `name`, `label` and `note_label`, and at least two presets. Each preset needs a distinct
+nonblank `value`, a nonblank `label` and a nonblank `description`. Mark exactly one with `recommended: true`.
+The question may have its own `description`. Neither `default` nor `required` is accepted. Octoboard adds
+**Other** last. Its value `__other__` and the `other` flag are reserved.
+
+`list_pages` returns three fields in order. Reserve all three names on the page.
+
+- **Choice** (`<name>`) is a required `radio`, or `checkboxes` with `multiple: true`. Nothing is preselected.
+  Choosing Other clears all presets. Choosing a preset clears Other, even with multiple selection.
+- **Optional note** (`<name>_note`) is a two-row `textarea` labelled with `note_label`, shown only when at least
+  one preset is selected.
+- **Written answer** (`<name>_answer`) is a two-row `textarea` shown only for Other. It requires nonblank text.
+  The Other option and answer label use the UI language. The answer's accessible name also includes the question.
+
+Switching between presets and Other preserves the two text drafts separately. Only the visible one is sent,
+and a blank note is omitted. A question hidden by `visible_when` sends none of its fields. In the example, Other
+sends `backup: "__other__"` and `backup_answer`. With multiple selection the choice is `["__other__"]`.
+
+The daemon checks the selection and its accompanying text before accepting the form. It refuses missing,
+unknown, repeated or incompatible choices, a missing or blank written answer for Other, a non-text note or
+fields from the inactive choice or a hidden question with `unreadable_request`.
+
 ## Input fields
 
 Every input field has `name`, the key its value is submitted under, unique among the page's input fields, and `label`,
@@ -225,6 +271,10 @@ the page gives one, except the drop-down's, which has a default of its own.
 | `checkboxes` | `options`, `default` (a list of values), `min_selected`, `max_selected`; `required` means at least one | a group of checkboxes | an array of the chosen values, in the options' order |
 | `toggle` | `default` (false when left out) | a switch | a boolean |
 | `slider` | `min` and `max` (both required, `min` below `max`), `step`, `default` (`min` when left out) | a slider | a number |
+
+On `radio` and `checkboxes` only, options can also carry a `description` shown below the label and a boolean
+`recommended`. A true value adds a localized badge without selecting the option or changing what is submitted.
+The one-recommendation rule applies only to `question`.
 
 What is left out of a submission — an empty optional field, a hidden field — is in "Submitting a form back to the
 session" in `docs/product/report-panel.md`.

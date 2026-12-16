@@ -1062,7 +1062,7 @@ export type Component = {
   "type": "radio",
   name: string,
   label: string,
-  options: Array<ChoiceOption>,
+  options: Array<FieldOption>,
   description?: string,
   required?: boolean,
   visible_when?: VisibleWhen,
@@ -1083,7 +1083,7 @@ export type Component = {
   "type": "checkboxes",
   name: string,
   label: string,
-  options: Array<ChoiceOption>,
+  options: Array<FieldOption>,
   description?: string,
   required?: boolean,
   visible_when?: VisibleWhen,
@@ -2981,6 +2981,10 @@ export type Event = {
   page: Page,
 }
 | {
+  "type": "page_updated",
+  page: Page,
+}
+| {
   "type": "page_submission",
   session_id: string,
   page: string,
@@ -3870,6 +3874,17 @@ export type ExtensionVersion = {
    * Milliseconds since the epoch.
    */
   installed_at: number,
+};
+
+/**
+ * A radio button or checkbox. The recommendation is a label only and never selects the option.
+ */
+export type FieldOption = {
+  value: string,
+  label?: string,
+  description?: string,
+  recommended?: boolean,
+  other?: boolean,
 };
 
 /**
@@ -4989,6 +5004,10 @@ export type Page = {
   id: string,
   session_id: string,
   content: PageContent,
+  /**
+   * Raised with each replacement of the content. Absent for the original version (zero).
+   */
+  content_revision?: number,
   /**
    * What the page's form was submitted with, or `null` while it has not been: set when the
    * submission is accepted for delivery, before the message is written, and cleared again only
@@ -6962,6 +6981,10 @@ export type Request = {
   | {
   "type": "submit_page",
   page: string,
+  /**
+   * The version the user filled in. Omission names the original version (zero).
+   */
+  content_revision?: number,
   data: unknown,
 }
   | {
@@ -8426,6 +8449,10 @@ export type RequestBody = {
 | {
   "type": "submit_page",
   page: string,
+  /**
+   * The version the user filled in. Omission names the original version (zero).
+   */
+  content_revision?: number,
   data: unknown,
 }
 | {

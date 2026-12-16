@@ -249,8 +249,8 @@ the launch environment described below:
   which another session may be working in, while in its own worktree it runs `git` as usual (see "Reading a project's
   changes" in `docs/product/what-every-session-reads.md`). It names `scheduled_tasks_guide`, where it has it, to read
   before working with scheduled tasks, `page_guide`, where it has the report panel tools, to read before its first page
-  (the guide also covers `list_pages` and `delete_pages`), and `extensions_guide`, to read before looking at the
-  library of skills, plugins and connectors: the tools of those families are named in their guides, not in the role description
+  (the role description also names `show_page`, `update_page`, `list_pages` and `delete_pages`), and
+  `extensions_guide`, to read before looking at the library of skills, plugins and connectors
   (see "The guides of the tool families" in `docs/product/hub-orchestration.md`). While Octoboard's memory is on at the launch, it next carries
   a section on its project's memory, with that memory's index as it stands at the launch (see "The index a session
   starts with" in `docs/product/memory.md`). Where its agent takes skills through the fallback and the session's rules
@@ -349,9 +349,7 @@ and a
 separate one on work that touches no project, which it carries out itself. The file also holds how to use the
 orchestration tools, naming for settings, moves of sessions, scheduled tasks and skills and plugins only each family's
 guide tool (see "The guides of the tool families" in `docs/product/hub-orchestration.md`), and, when **Ask questions as choices** is on as the file is written, the guidance on
-asking the user (see "The guidance on asking the user" below) after the rest of the built-in part, with one sentence
-more: a decision among a few options goes through that question tool rather than a page pushed with `show_page`, which
-is for a choice that needs a page — a rich comparison, many items, a form. When the language the daemon holds is not
+asking the user (see "The guidance on asking the user" below). When the language the daemon holds is not
 English as the file is written, the guidance on the user's language (see "The guidance on the user's language" below)
 follows. When Octoboard's memory is on as the file is written, a section on the console's memory, holding its index as it
 stands then, follows as the built-in part's last section, and the file's list of tools names the memory tools; while it
@@ -388,20 +386,25 @@ kept within 28 KiB, so at least 4 KiB of the user's text always fits under that 
 
 ### The guidance on asking the user
 
-A section headed "Asking the user", in a project session's role description and in the console session's instruction
-file while **Ask questions as choices** is on (see that section in `docs/product/agent-behavior-settings.md`), telling the session:
+While **Ask questions as choices** is on (see that section in `docs/product/agent-behavior-settings.md`), a project
+session's role description and the console session's instruction file include an "Asking the user" section. It gives
+the following order of preference.
 
-- when the user has to decide something, to ask through its agent's tool for putting a question to the user with
-  options to pick from, so the user picks an option directly, rather than listing the options in its reply. A Claude
-  Code session is told the tool's name, `AskUserQuestion`, and a Grok Build session `ask_user_question`; a Codex
-  session is told of the tool without a name; the console's instruction file, one text for every agent, names both
-  tools with the agent each belongs to;
-- only where it has no such tool, or cannot use it, to put the questions on their own at the end of its reply,
-  numbered, with lettered options;
-- to say what is to be decided and give options with clear boundaries, marking as recommended the one it is confident
-  in and saying why, and where it is not confident, saying what keeps it undecided and what would settle it;
-- that a question that only lacks information and has no options to offer is not forced into the tool with invented
-  options, but goes into the numbered list at the end of its reply, for the user to answer directly.
+1. **Prefer the Report panel for decisions with options**, even simple ones. Console sessions and project
+   coordinators are told to read `page_guide` on `forms` and use `show_page` with one `question` per decision and
+   a single `submit`. Explain the context and trade-offs, recommend one preset with a reason and label the
+   optional note for presets. Leave the exclusive Other option and its required written answer to Octoboard
+   (see "Decision questions" in `docs/product/report-page-components.md`). Briefly tell the user where to answer.
+   The tool returns the page id. Wait for the answers as a message, without asking again or pushing another page.
+   Make corrections with `update_page` and the same id.
+2. **When the panel is unavailable**, use the agent's own question tool. Workers start here. The instructions
+   name `AskUserQuestion` for Claude Code and `ask_user_question` for Grok Build, and describe the tool generically
+   for Codex. The shared console file names both tools with their agents.
+3. **If neither is available**, number the questions at the end of the reply and letter their options. Explain the
+   context, trade-offs and recommendation.
+
+Ask directly for missing information with no meaningful choices. Permission requests always use the native
+approval flow.
 
 A project session is given the section only when the switch is on at that launch. As with the development rule, a change
 to the switch is sure to reach only project sessions begun after it: Claude Code and Grok Build keep the role text a

@@ -86,6 +86,8 @@ export interface State {
    * session the window's own, to know whether its Report panel has anything to show
    * (`report/useProjectReportSession.ts`). */
   pages: Map<string, Page[]>;
+  /** Pages pushed or revised in this window since it last showed each session's report. */
+  unseenPages: Map<string, ReadonlySet<string>>;
   /** The ids of the pages each session has had deleted, kept so that a `page_list` reply computed
    * before a deletion but applied after it does not bring them back. Cleared on a `snapshot`,
    * which clears `pages` too, and with the session. */
@@ -98,6 +100,8 @@ export interface State {
    * `page_submission` for a page of one is remembered (`earlySubmissions`) while one for a session this window never
    * lists is not. Cleared on a `snapshot`, which re-lists, and with the session. */
   pagesListing: ReadonlySet<string>;
+  /** A push or edit alone only fills a partial history until the first listing after a snapshot. */
+  listedPages: ReadonlySet<string>;
   /** The daemon's scheduled tasks, keyed by id, oldest first as `scheduled_tasks_listed` names them and then as created;
    * `undefined` until this window has listed them. They are left out of `snapshot` (see `list_scheduled_tasks` in
    * apps/daemon/PROTOCOL.md), so a window lists them once connected and again after every snapshot
@@ -260,9 +264,11 @@ const initialState: State = {
   projects: new Map(),
   sessions: new Map(),
   pages: new Map(),
+  unseenPages: new Map(),
   deletedPages: new Map(),
   earlySubmissions: new Map(),
   pagesListing: new Set(),
+  listedPages: new Set(),
   scheduledTaskRuns: new Map(),
   snapshotEpoch: 0,
   trustPrompts: [],

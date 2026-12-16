@@ -1199,6 +1199,7 @@ mod tests {
                 session_id: "session-2".to_string(),
                 content: crate::test_support::test_page_content("Distinctive page body"),
                 submission: None,
+                content_revision: 0,
                 submission_revision: 0,
                 created_at: 0,
             })

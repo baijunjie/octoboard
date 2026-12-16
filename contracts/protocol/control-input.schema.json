@@ -4294,6 +4294,12 @@
             "page": {
               "type": "string"
             },
+            "content_revision": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0,
+              "description": "The version the user filled in. Omission names the original version (zero)."
+            },
             "data": true,
             "type": {
               "type": "string",
@@ -4305,7 +4311,7 @@
             "page",
             "data"
           ],
-          "description": "What a report panel form was submitted with. The page it came from is named rather than the\nconsole session, because that is what the panel knows and it is also what decides whether the\nsubmission is allowed at all: only its console session's newest page is live. The page also\nnames the console session the submission is delivered to."
+          "description": "What a report panel form was submitted with. Only the current content of the session's\nnewest page accepts a submission, delivered to the session that pushed it."
         },
         {
           "type": "object",

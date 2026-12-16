@@ -33,6 +33,8 @@ export interface PageFormState {
   /** What the page was submitted with, if it was, for the submitter pressed to show as the one. */
   submission: Readonly<Record<string, unknown>> | null;
   isShown: (component: Component) => boolean;
+  /** Textareas for written answers to the Other choice of a question. */
+  answerNames: ReadonlySet<string>;
   /** Submits the form, with the pressed button's `name: value` added where it has one. */
   press: (pressed: Pressed) => void;
   /** Checks the field's value against its `pattern`, which is tested when the user leaves the field and when the form is

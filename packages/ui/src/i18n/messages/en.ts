@@ -1246,6 +1246,7 @@ export const en = {
   "titleBar.devices.show": "Show remote devices",
   "titleBar.report.hide": "Hide report panel",
   "titleBar.report.show": "Show report panel",
+  "titleBar.report.showNew": { one: "Show report panel ({count} unseen page)", other: "Show report panel ({count} unseen pages)" },
   "titleBar.files.hide": "Hide files panel",
   "titleBar.files.show": "Show files panel",
   "titleBar.terminal.hide": "Hide terminal panel",
@@ -1630,6 +1631,10 @@ export const en = {
   "report.submitting": "Submitting…",
   "report.chart.name": "Chart",
   "report.chart.failed": "Could not draw this chart.",
+  "report.pageUpdated": "The report page was updated.",
+  "report.recommended": "Recommended",
+  "report.otherOption": "Other",
+  "report.yourAnswer": "Your answer (required)",
   "report.selectPlaceholder": "Choose an option",
   "report.invalid.required": "Enter a value.",
   "report.invalid.requiredChoice": "Choose an option.",
@@ -3597,9 +3602,9 @@ export const en = {
   "settings.autoApproveScheduledTaskChanges.description.on": "A session can create, change, enable or disable, delete or run scheduled tasks without asking you first.",
   "settings.askQuestionsAsChoices.label": "Ask questions as choices",
   "settings.askQuestionsAsChoices.description.off":
-    "Once this is on, sessions are asked to present decisions as options you can pick, rather than listing them in their replies. The change applies to sessions started afterwards.",
+    "Once this is on, sessions are asked to present decisions as options you can pick, preferably in the Report panel. Changes apply to new sessions.",
   "settings.askQuestionsAsChoices.description.on":
-    "Sessions are asked to present decisions as options you can pick, rather than listing them in their replies. The change applies to sessions started afterwards.",
+    "Sessions are asked to present decisions as options you can pick, preferably in the Report panel. Changes apply to new sessions.",
   "settings.keepSessionsInOwnProject.label": "Keep sessions to their own project",
   "settings.keepSessionsInOwnProject.description.off":
     "Once on, a project session that edits or commits in another project is stopped and asked to hand the work to a session of that project.",

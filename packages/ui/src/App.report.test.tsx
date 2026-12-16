@@ -12,6 +12,7 @@ import { visibility } from "./layout/panelVisibility";
 import { PANE_INSET_MS } from "./layout/paneDockMotion";
 import { consoleOf, markdownContent, pageOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
 import { PlatformProvider } from "./platform/react";
+import { partSelector } from "./primitives";
 import type { ClientRequestBody, Event, Project } from "./protocol";
 import { applyDaemonEvent, DaemonProvider, type Daemon } from "./store";
 import { defaultDaemonReply, testDaemon } from "./test/testDaemon";
@@ -154,6 +155,69 @@ it("keeps Files and Terminal shared across a project's sessions and the Report p
   expect(reportSession()).toBe("s-one");
 });
 
+it("counts only unseen pages while Report is closed, keeping focus and clearing the badge on open", async () => {
+  const { push, receive } = mountApp();
+  await pressElement(row("First work"));
+  await push("s-one", "first");
+  await pressElement(toggle("Hide report panel"));
+  const button = toggle("Show report panel")!;
+  act(() => button.focus());
+  expect(document.activeElement).toBe(button);
+
+  await receive({ type: "page_list", id: null, session_id: "s-one", pages: [pageOf("older", "s-one", markdownContent("Old"), 1)] });
+  await receive({ type: "page_submission", session_id: "s-one", page: "older", submission: { note: "x" }, submission_revision: 1 });
+  expect(toggle("Show report panel")).toBe(button);
+  const edit = (id: string, revision: number) => receive({
+    type: "page_updated", page: { ...pageOf(id, "s-one", markdownContent(`Edit ${revision}`), 0), content_revision: revision },
+  });
+  await edit("first", 1);
+  await edit("first", 2);
+  expect(toggle("Show report panel (1 unseen page)")).toBe(button);
+  await push("s-one", "second");
+  await edit("second", 1);
+  expect(reportCard()).toBeNull();
+  expect(toggle("Show report panel (2 unseen pages)")).toBe(button);
+  expect(document.activeElement).toBe(button);
+  const badge = button.closest(partSelector.badgeAnchor)!.lastElementChild!;
+  expect(badge.getAttribute("aria-hidden")).toBe("true");
+  expect(badge.textContent).toBe("2");
+
+  await pressElement(button);
+  expect(reportSession()).toBe("s-one");
+  await edit("second", 2);
+  await push("s-one", "third");
+  await pressElement(toggle("Hide report panel"));
+  expect(toggle("Show report panel")!.closest(partSelector.badgeAnchor)!.textContent).toBe("");
+});
+
+it("keeps unseen pages per session and drops only the pages deleted before opening Report", async () => {
+  const { push, receive } = mountApp();
+  for (const [session, title] of [["s-one", "First work"], ["s-two", "Second work"]] as const) {
+    await push(session, session);
+    await pressElement(row(title));
+    await pressElement(toggle("Hide report panel"));
+  }
+  await push("s-one", "a");
+  await push("s-one", "b");
+  await push("s-two", "c");
+  expect(toggle("Show report panel (1 unseen page)")).not.toBeNull();
+  await pressElement(toggle("Show report panel (1 unseen page)"));
+  await pressElement(row("First work"));
+  expect(toggle("Show report panel (2 unseen pages)")).not.toBeNull();
+  await receive({ type: "pages_deleted", session_id: "s-one", pages: ["a"] });
+  expect(toggle("Show report panel (1 unseen page)")).not.toBeNull();
+  await receive({ type: "pages_deleted", session_id: "s-one", pages: ["b"] });
+  expect(toggle("Show report panel")).not.toBeNull();
+});
+
+it("caps the visible Report badge while keeping the full count in the button name", async () => {
+  const { push } = mountApp(true);
+  for (let i = 0; i < 100; i++) await push("s-one", `page-${i}`);
+  await pressElement(row("First work"));
+  const button = toggle("Show report panel (100 unseen pages)")!;
+  expect(button.closest(partSelector.badgeAnchor)!.textContent).toBe("99+");
+});
+
 it("follows a deletion live: the pager's pages go, and the panel and its toggle go with the last one", async () => {
   const { push, receive } = mountApp();
   await push("s-one", "page-1");
@@ -174,6 +238,31 @@ it("follows a deletion live: the pager's pages go, and the panel and its toggle 
   // A page pushed afterwards brings it back, still open as it was.
   await push("s-one", "page-3");
   expect(reportSession()).toBe("s-one");
+});
+
+it("rechecks unseen pages of a closed console Report after a snapshot without counting history", async () => {
+  const { push, receive, resnapshot, request } = mountApp();
+  const session = sessionOf("s-console", "c-rep", undefined, "Plan release", "idle");
+  await receive({ type: "session_upserted", session });
+  await pressElement(row(session.title));
+  expect(reportSession()).toBe(session.id);
+  await pressElement(toggle("Hide report panel"));
+  await push(session.id, "kept");
+  await push(session.id, "withdrawn");
+  expect(toggle("Show report panel (2 unseen pages)")).not.toBeNull();
+
+  request.mockClear();
+  await resnapshot();
+  expect(request).toHaveBeenCalledWith({ type: "list_pages", session: session.id });
+  expect(toggle("Show report panel (2 unseen pages)")).not.toBeNull();
+  await receive({
+    type: "page_list", id: "r", session_id: session.id,
+    pages: [pageOf("history", session.id, markdownContent("Old"), 1), pageOf("kept", session.id, markdownContent("New"), 0)],
+  });
+  expect(reportCard()).toBeNull();
+  expect(toggle("Show report panel (1 unseen page)")).not.toBeNull();
+  await receive({ type: "pages_deleted", session_id: session.id, pages: ["kept"] });
+  expect(toggle("Show report panel")).not.toBeNull();
 });
 
 it("keeps a project session's Report panel and its toggle through a snapshot, until the re-list answers", async () => {
@@ -271,7 +360,7 @@ it("takes back a floating Report panel at once when its last page is deleted, ha
   const { push, receive } = mountApp(true);
   await push("s-one", "page-1");
   await pressElement(row("First work"));
-  await pressElement(toggle("Show report panel"));
+  await pressElement(toggle("Show report panel (1 unseen page)"));
   expect(reportCard()).not.toBeNull();
   act(() => reportCard()!.querySelector<HTMLElement>("[data-in-report]")!.focus());
   // The last input was a hardware key, so the ring follows the handoff; a press would leave it off.

@@ -664,6 +664,48 @@ it("drops the pages a pages_deleted event names from that session's list only, k
   expect(daemon.store.getState().pages.has("session-c")).toBe(false);
 });
 
+it("updates a page in place and merges content and submission revisions independently of delivery order", () => {
+  const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+  const first = pageOf("a", "s", markdownContent("Original"), 2);
+  const second = pageOf("b", "s", markdownContent("Second"), 1);
+  const edited = { ...first, content: markdownContent("Correction"), content_revision: 2 };
+  const list: Event = { type: "page_list", id: "r", session_id: "s", pages: [first, second] };
+  const pages = () => daemon.store.getState().pages.get("s");
+  client.onEvents!([list, { type: "page_updated", page: edited }]);
+  expect(pages()).toEqual([edited, second]);
+
+  const submitted = { submission: { note: "Ada" }, submission_revision: 1 };
+  client.onEvents!([
+    { type: "page_submission", session_id: "s", page: "a", ...submitted },
+    { type: "page_updated", page: { ...first, content_revision: 1 } },
+    list,
+  ]);
+  expect(pages()).toEqual([{ ...edited, ...submitted }, second]);
+
+  const cleared = { submission: null, submission_revision: 2 };
+  client.onEvents!([{ ...list, pages: [{ ...edited, ...cleared }, second] }]);
+  expect(pages()).toEqual([{ ...edited, ...cleared }, second]);
+});
+
+it("keeps an edit heard before creation in chronological order and ignores a late update after deletion", () => {
+  const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+  const first = pageOf("a", "s", markdownContent("Original"), 2);
+  const second = pageOf("b", "s", markdownContent("Second"), 1);
+  const edited = { ...first, content: markdownContent("Correction"), content_revision: 1 };
+  client.onEvents!([
+    { type: "page_created", page: second },
+    { type: "page_updated", page: edited },
+    { type: "page_created", page: first },
+  ]);
+  expect(daemon.store.getState().pages.get("s")).toEqual([edited, second]);
+  client.onEvents!([
+    { type: "pages_deleted", session_id: "s", pages: ["a"] },
+    { type: "page_updated", page: { ...edited, content_revision: 2 } },
+  ]);
+  expect(daemon.store.getState().pages.get("s")).toEqual([second]);
+  expect(daemon.store.getState().unseenPages.get("s")).toEqual(new Set(["b"]));
+});
+
 it("sets and clears a page's submission from page_submission in every window's store, for the page it names only", () => {
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   client.onEvents!([

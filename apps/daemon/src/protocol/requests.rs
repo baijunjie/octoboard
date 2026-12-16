@@ -1493,12 +1493,14 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional))]
         server: Option<String>,
     },
-    /// What a report panel form was submitted with. The page it came from is named rather than the
-    /// console session, because that is what the panel knows and it is also what decides whether the
-    /// submission is allowed at all: only its console session's newest page is live. The page also
-    /// names the console session the submission is delivered to.
+    /// What a report panel form was submitted with. Only the current content of the session's
+    /// newest page accepts a submission, delivered to the session that pushed it.
     SubmitPage {
         page: String,
+        /// The version the user filled in. Omission names the original version (zero).
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional = nullable))]
+        content_revision: usize,
         #[cfg_attr(test, ts(type = "unknown"))]
         data: serde_json::Value,
     },

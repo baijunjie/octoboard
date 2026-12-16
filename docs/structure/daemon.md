@@ -291,12 +291,14 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   schema node as the values it accepts, `compare.rs` compares two of them by direction, and `release:version` refreshes
   the snapshot ([`apps/desktop/scripts/`](../../apps/desktop/scripts/README.md)). `attachments.rs` `AttachmentLimits`, the snapshot's `attachments` field whose presence says the daemon takes attached files. `conversation.rs` the wire types of the live conversation feed (its entries, tool calls with the changes they make to files, and
   page limits, and `CONVERSATION_REQUEST_TYPES`, the requests a connection serves itself), `interaction.rs` (the wire types of a session's pending prompt, `PendingInteraction` in `Session.interaction`: a permission prompt's choices or an ask-the-user tool's questions, and the `QuestionAnswer` an `answer_interaction` carries). `page_content/` is a report page's
-  content: the `Component` tree a session pushes with `show_page` and the `Submission` a form on it comes back with.
-  `kinds.rs` holds every kind with the JSON Schema `show_page` enforces and `page_guide` hands out, `check.rs` is the
+  content: the `Component` tree a session sends with `show_page` or `update_page` and the `Submission` a form returns.
+  `kinds.rs` holds each stored kind with the JSON Schema both tools enforce and `page_guide` hands out, `check.rs` is the
   validator that reads those schemas and names the failing path (and kind), `rules.rs` the cross-checks a schema cannot
   state (names, defaults and ranges, `visible_when`, a form's submitters, the `pattern` of a text field compiled with
-  `regress`), `chart.rs` the chart kind's allow-listed ECharts subset, and `submission.rs` what a submission may carry;
-  `PageContent::parse` and `PageContent::check_submission` in `mod.rs` are the entry points. `memory.rs` is the wire
+  `regress`), `chart.rs` the chart kind's allow-listed ECharts subset, and `submission.rs` what a submission may carry.
+  For an expanded question, `rules.rs` identifies and checks the group of fields (`Question`), and
+  `submission.rs` checks the selection, the exclusivity of Other and the corresponding note or written answer
+  (`check_question`). `PageContent::parse` and `PageContent::check_submission` in `mod.rs` are the entry points. `memory.rs` is the wire
   types of Octoboard's memory (`MemoryScope`, `MemoryEntry`, `MemoryDraft`, `MemoryIndexEntry`, `OrphanedMemory`) and its
   size limits. `composer.rs` the wire types of the session composer's queue (`SendMode`, `QueuedMode`, `QueuedMessage`,
   `QueuedMessageState`, `QueuedMessageFailure`, `SessionMessageQueue`) and of a message's content, its ordered
@@ -349,7 +351,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   conversation in its agent's desktop application, `open_session_in_app`, which archives a session that is not archived
   first, and the `probe_native_apps` answer: which
   agents' applications are installed and which sessions' conversations they can see), `account_switch`, `model_change`,
-  `account_sharing`, `accounts`, `settings`, `pages` (a session's page list and a form's submission), `memory` (Octoboard's
+  `account_sharing`, `accounts`, `settings`, `pages` (a session's page list, withdrawal and form submission, with `store/pages.rs` checking the content revision when it marks a submission and advancing it on `Store::update_page`), `memory` (Octoboard's
   memory, the one place its entry rules and operations live for every caller: the sessions' memory tools, the clients'
   requests of the same names (its `requests` submodule), a project's removal and the configuration import; a write goes
   through the `*_and_announce` functions, which tell every client), `processes`
@@ -1227,14 +1229,16 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   instruction file and the role descriptions name instead of listing the tools, held to the catalogue by tests, `console_instructions.rs` the console session's instruction text (written to the
   console's directory by `coordinator/console_workdir.rs`; with its memory section), `memory_index.rs` the index of a
   memory as a session is given it at launch, which both of those embed, `page_guide.rs` the
-  topics of the `page_guide` tool (the component schemas from `protocol/page_content/` and the image file bindings
-  accepted when pushing a page), and `Owner` and `CALL_TIMEOUT` in `mod.rs`.
+  topics of the `page_guide` tool (the component schemas from `protocol/page_content/`, the tool-only
+  `question_schema` and image file bindings), and `Owner` and `CALL_TIMEOUT` in `mod.rs`.
 - `src/mcp/` — the Octoboard MCP server a session drives Octoboard with, over the catalogue in `src/session_tools/`:
   - `dispatch.rs` checks and runs one call through the same coordinator and reporting functions the control socket uses.
   - `tools/` has one file per tool or small group of related tools, named for it — for example `sessions.rs`,
     `messaging.rs`, `archive.rs`, `bindings.rs`, `handoff.rs`, `transfer/` (branches and process trees), `settings.rs`,
     `claim_branches.rs` (a project session claiming branches no session is responsible for, through `session_request`
-    unless `auto_approve_branch_claims` is on), `pages.rs` (report pages, with `pages/images.rs` resolving block-local
+    unless `auto_approve_branch_claims` is on), `pages.rs` (report pages, with `show_page` and `update_page` both calling
+    `images::content`. `pages/questions.rs` expands the `question` shorthand into a choice field with an Other option,
+    a note and a written answer. It maps validation and attachment errors back to the original body. `pages/images.rs` resolves block-local
     file bindings into self-contained Markdown before storage, reading each file through `ImageSource`: `path_links::joined_to` starts a relative path at the session's working directory, `path_links::locate` finds it by the terminal path-link rules and `browse::live::read_resolved` reads it), `memory.rs` (the memory tools, over `coordinator::memory`; the memory is resolved from the calling session), `extensions.rs` with `extensions/connectors.rs` and `extensions/plugin_servers.rs` (the extension library's tools: reads for every session, writes for console sessions, through `session_request` unless `auto_approve_extension_changes` is on; `connectors.rs` the connector tools `create_connector` and `update_connector` and `plugin_servers.rs` `update_plugin_server`, which never take a secret's value),
     `account_switch.rs`, `session_model.rs`, `history.rs`, `agents.rs`, `models.rs` and `scheduled_tasks.rs` (the seven
     scheduled task tools of a console session and a project coordinator, whose five writes go through

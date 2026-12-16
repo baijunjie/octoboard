@@ -156,7 +156,8 @@ toggles while a console session does, and none while nothing owns it (see "The t
 | Files | a closed folder | Show files panel | Hide files panel |
 | Processes | a square with a pulse line across it | Show processes panel | Hide processes panel |
 
-- **The label says what pressing it will do**, and is also its tooltip.
+- **The label says what pressing it will do**, and is also its tooltip. When the Report toggle carries a badge,
+  its label includes the unseen page count (see "Unseen pages on the Report toggle" in `docs/product/report-panel.md`).
 - **The icon stays the same whatever the state.** A toggle whose panel is on screen is drawn with the pressed fill, the
   same fill the rail's Scheduled tasks or Remote devices button has while its page shows, which it keeps under the
   pointer and while pressed.

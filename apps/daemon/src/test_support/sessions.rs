@@ -184,6 +184,7 @@ pub(crate) fn test_page(id: &str, session_id: &str, created_at: i64) -> Page {
         session_id: session_id.to_string(),
         content: test_page_content("page"),
         submission: None,
+        content_revision: 0,
         submission_revision: 0,
         created_at,
     }

@@ -72,12 +72,11 @@ on, it says that a session can do so without asking first. The daemon stores it 
 
 ## Ask questions as choices
 
-A switch, **on to begin with**: whether the instructions Octoboard gives a session ask it to put a question that needs
-the user's decision as options the user picks from, through the agent's own tool for asking, rather than listing the
-options in its reply (what a session is told is in "The guidance on asking the user" in
-`docs/product/launching-agents.md`). While the switch is on the row's description says so, and while it is off, that
-once it is on sessions are asked to do so; either way it says that a change reaches sessions started afterwards. The
-daemon stores it as `ask_questions_as_choices`. A session already running keeps what it was told when it launched; when
+This switch is **on by default**. It asks sessions to present decisions as options the user can pick, preferably
+in the Report panel (see "The guidance on asking the user" in `docs/product/launching-agents.md`). Turning it off
+omits that guidance. The available tools and permission prompts stay the same. The row explains the preference
+and that changes apply to new sessions.
+The daemon stores it as `ask_questions_as_choices`. A session already running keeps what it was told when it launched; when
 a change reaches a console session is in "The console session's instruction file" in
 `docs/product/launching-agents.md`. An agent can neither read nor change the switch through the settings tools (see
 "Who reads and changes what" in `docs/product/agent-settings-tools.md`).

@@ -1520,9 +1520,10 @@ async fn handle_inner(
 
         RequestBody::SubmitPage {
             page: page_id,
+            content_revision,
             data,
         } => {
-            submit_page(state, &page_id, data).await?;
+            submit_page(state, &page_id, content_revision, data).await?;
             Ok(None)
         }
 

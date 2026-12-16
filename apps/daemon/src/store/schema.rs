@@ -19,7 +19,7 @@ use rusqlite::Connection;
 /// result with a fresh one. A version is released once a `desktop-v*` tag is on a commit that carries
 /// it; prerelease tags count. The number is also stated in docs/product/files-octoboard-owns.md's
 /// "The database's schema version" section.
-pub(super) const SCHEMA_VERSION: i64 = 12;
+pub(super) const SCHEMA_VERSION: i64 = 13;
 
 /// The `application_id` of an Octoboard database, "OCTB" in ASCII, written into the file's header
 /// when it is created, so that a SQLite file of another program is told apart from one of ours.
@@ -518,6 +518,8 @@ CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
     // known to have changed; any other by its start.
     "ALTER TABLE sessions ADD COLUMN status_changed_at INTEGER NOT NULL DEFAULT 0;
      UPDATE sessions SET status_changed_at = COALESCE(ended_at, started_at);",
+    // 12 to 13: a form submission names the version of the page the user filled in.
+    "ALTER TABLE pages ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// Every table, index and trigger of the current schema.
@@ -755,7 +757,7 @@ CREATE TABLE pages (
     submission TEXT,
     submission_revision INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL
-);
+    , content_revision INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX pages_session_id ON pages (session_id);
 -- Messages for a session that was interrupted (shared information, and the reports and
 -- notices for an owner), held to be written into it once it is resumed
@@ -1589,6 +1591,7 @@ mod tests {
         include_str!("schema/v9.sql"),
         include_str!("schema/v10.sql"),
         include_str!("schema/v11.sql"),
+        include_str!("schema/v12.sql"),
     ];
 
     /// The files next to `path` that are backups from before a migration.
@@ -1710,7 +1713,8 @@ mod tests {
                 "content",
                 "submission",
                 "submission_revision",
-                "created_at"
+                "created_at",
+                "content_revision"
             ]
         );
     }

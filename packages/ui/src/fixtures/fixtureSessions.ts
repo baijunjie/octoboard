@@ -544,7 +544,9 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       if (!found) return fail({ code: "unknown_page", params: { page: body.page }, message: `unknown page ${body.page}` });
       const [sessionId, pages] = found;
       const page = pages[pages.length - 1];
-      if (page.id !== body.page) return fail({ code: "page_not_current", params: {}, message: "This page is no longer current" });
+      if (page.id !== body.page || (page.content_revision ?? 0) !== (body.content_revision ?? 0)) {
+        return fail({ code: "page_not_current", params: {}, message: "this page is no longer current; its form can no longer be submitted" });
+      }
       if (page.submission !== null) return fail({ code: "page_already_submitted", params: {}, message: "This page was already submitted" });
       if (![...walkComponents(page.content.body)].some(({ type }) => type === "submit" || type === "choices")) {
         return fail({ code: "unreadable_request", params: {}, message: "this page has no form: it has no `submit` or `choices`" });

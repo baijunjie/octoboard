@@ -8,8 +8,9 @@ use std::collections::BTreeMap;
 use super::check::{index, join, PageContentError};
 use super::kinds::MOST_COLUMNS;
 use super::{
-    CheckboxesField, ChoiceButtons, ChoiceOption, Component, DataTable, NumberField, PageContent,
-    PageNumber, SliderField, SubmitButton, TemporalField, VisibleEquals, VisibleWhen,
+    CheckboxesField, ChoiceButtons, ChoiceOption, Component, DataTable, FieldOption, NumberField,
+    PageContent, PageNumber, SliderField, SubmitButton, TemporalField, VisibleEquals, VisibleWhen,
+    QUESTION_OTHER,
 };
 
 /// What an input field's value is, for what `visible_when` may compare it with.
@@ -30,10 +31,90 @@ impl Holds {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Options<'a> {
+    Plain(&'a [ChoiceOption]),
+    Field(&'a [FieldOption]),
+}
+
+impl Options<'_> {
+    fn contains(self, value: &str) -> bool {
+        match self {
+            Self::Plain(options) => options.iter().any(|option| option.value == value),
+            Self::Field(options) => options.iter().any(|option| option.value == value),
+        }
+    }
+}
+
 pub(super) struct Input<'a> {
     holds: Holds,
     /// The options of a choice, whose values `visible_when` may name.
-    options: Option<&'a [ChoiceOption]>,
+    options: Option<Options<'a>>,
+}
+
+/// A question is stored as ordinary inputs. Only the generated option distinguishes one
+/// from an unrelated choice and text fields that happen to have the same names.
+pub(super) struct Question<'a> {
+    pub name: &'a str,
+    pub options: &'a [FieldOption],
+    pub multiple: bool,
+    pub condition: Option<&'a VisibleWhen>,
+}
+
+impl<'a> Question<'a> {
+    fn from_component(item: &'a Component) -> Option<Self> {
+        let (name, options, multiple) = match item {
+            Component::Radio { component } => (&component.name, &component.options, false),
+            Component::Checkboxes { component } => (&component.name, &component.options, true),
+            _ => return None,
+        };
+        options
+            .iter()
+            .any(|option| option.other == Some(true))
+            .then(|| Self {
+                name,
+                options,
+                multiple,
+                condition: item.visible_when(),
+            })
+    }
+
+    /// A stored page may be sent back as input. Accept its generated fields together, never
+    /// a lone marker that would require an answer the user cannot enter.
+    fn has_fields(&self, item: &Component, following: &[Component]) -> bool {
+        let unrestricted = match item {
+            Component::Radio { component } => {
+                component.required == Some(true) && component.default.is_none()
+            }
+            Component::Checkboxes { component } => {
+                component.required == Some(true)
+                    && component.default.is_none()
+                    && component.min_selected.is_none()
+                    && component.max_selected.is_none()
+            }
+            _ => false,
+        };
+        let [Component::Textarea { component: note }, Component::Textarea { component: answer }, ..] =
+            following
+        else {
+            return false;
+        };
+        let Some((other, presets)) = self.options.split_last() else {
+            return false;
+        };
+        unrestricted
+            && other.other == Some(true)
+            && other.recommended != Some(true)
+            && other.value == QUESTION_OTHER
+            && presets.iter().all(|option| option.other != Some(true))
+            && note.name == format!("{}_note", self.name)
+            && note.visible_when.as_ref() == self.condition
+            && note.required != Some(true)
+            && answer.name == format!("{}_answer", self.name)
+            && answer.required == Some(true)
+            && matches!(&answer.visible_when, Some(VisibleWhen { field, equals: VisibleEquals::Text(value) })
+                if field == self.name && value == QUESTION_OTHER)
+    }
 }
 
 /// The input fields and the submitters of a page, by name, with the path of each first holder.
@@ -44,6 +125,7 @@ pub(super) struct Names<'a> {
     /// A submitter's path, and whether it is a `choices` group, whose name is its own.
     pub(super) submitters: BTreeMap<&'a str, (String, bool)>,
     pub(super) has_submitter: bool,
+    pub(super) questions: Vec<Question<'a>>,
 }
 
 /// What a component is to the page's form.
@@ -51,7 +133,7 @@ enum FormPart<'a> {
     Input {
         name: &'a str,
         holds: Holds,
-        options: Option<&'a [ChoiceOption]>,
+        options: Option<Options<'a>>,
     },
     Submit(&'a SubmitButton),
     Choices(&'a ChoiceButtons),
@@ -73,15 +155,21 @@ impl<'a> FormPart<'a> {
             Component::Date { component }
             | Component::Time { component }
             | Component::Datetime { component } => input(&component.name, Holds::Text, None),
-            Component::Radio { component } => {
-                input(&component.name, Holds::Text, Some(&component.options))
-            }
-            Component::Select { component } => {
-                input(&component.name, Holds::Text, Some(&component.options))
-            }
-            Component::Checkboxes { component } => {
-                input(&component.name, Holds::Text, Some(&component.options))
-            }
+            Component::Radio { component } => input(
+                &component.name,
+                Holds::Text,
+                Some(Options::Field(&component.options)),
+            ),
+            Component::Select { component } => input(
+                &component.name,
+                Holds::Text,
+                Some(Options::Plain(&component.options)),
+            ),
+            Component::Checkboxes { component } => input(
+                &component.name,
+                Holds::Text,
+                Some(Options::Field(&component.options)),
+            ),
             Component::Toggle { component } => input(&component.name, Holds::Flag, None),
             Component::Slider { component } => input(&component.name, Holds::Number, None),
             Component::Submit { component } => FormPart::Submit(component),
@@ -147,6 +235,16 @@ fn gather_from<'a>(
 ) -> Result<(), PageContentError> {
     for (at, component) in components.iter().enumerate() {
         let here = index(path, at);
+        if let Some(question) = Question::from_component(component) {
+            if path != "body" || !question.has_fields(component, &components[at + 1..]) {
+                return Err(fail(
+                    join(&here, "options"),
+                    "`other` is reserved for a question with its note and written answer",
+                    component.kind(),
+                ));
+            }
+            names.questions.push(question);
+        }
         match FormPart::of(component) {
             FormPart::Input {
                 name,
@@ -261,16 +359,20 @@ fn check_one(component: &Component, path: &str, names: &Names<'_>) -> Result<(),
         Component::Datetime { component: field } => {
             temporal(field, path, kind, "YYYY-MM-DDTHH:MM", valid_datetime)?
         }
-        Component::Radio { component: field } => {
-            unique_values(&field.options, path, kind)?;
-            default_option(field.default.as_deref(), &field.options, path, kind)?
-        }
-        Component::Select { component: field } => {
-            unique_values(&field.options, path, kind)?;
-            default_option(field.default.as_deref(), &field.options, path, kind)?
-        }
+        Component::Radio { component: field } => check_options(
+            Options::Field(&field.options),
+            field.default.as_deref(),
+            path,
+            kind,
+        )?,
+        Component::Select { component: field } => check_options(
+            Options::Plain(&field.options),
+            field.default.as_deref(),
+            path,
+            kind,
+        )?,
         Component::Checkboxes { component: field } => {
-            unique_values(&field.options, path, kind)?;
+            check_options(Options::Field(&field.options), None, path, kind)?;
             selection(field, path)?
         }
         Component::Slider { component: field } => slider_range(field, path)?,
@@ -283,7 +385,9 @@ fn check_one(component: &Component, path: &str, names: &Names<'_>) -> Result<(),
                 ));
             }
         }
-        Component::Choices { component: group } => unique_values(&group.options, path, kind)?,
+        Component::Choices { component: group } => {
+            check_options(Options::Plain(&group.options), None, path, kind)?
+        }
         Component::Columns { component: layout } => {
             if layout.children.len() > MOST_COLUMNS {
                 return Err(fail(
@@ -423,7 +527,7 @@ fn visible(
         ));
     }
     if let (VisibleEquals::Text(wanted), Some(options)) = (&when.equals, input.options) {
-        if !options.iter().any(|option| &option.value == wanted) {
+        if !options.contains(wanted) {
             return Err(fail(
                 equals_at,
                 format!(
@@ -648,19 +752,17 @@ fn valid_datetime(text: &str) -> bool {
         .is_some_and(|(date, time)| valid_date(date) && valid_time(time))
 }
 
-fn unique_values(
-    options: &[ChoiceOption],
+fn unique_values<'a>(
+    values: impl Iterator<Item = &'a str>,
     path: &str,
     kind: &'static str,
 ) -> Result<(), PageContentError> {
-    for (at, option) in options.iter().enumerate() {
-        if options[..at]
-            .iter()
-            .any(|earlier| earlier.value == option.value)
-        {
+    let mut seen = std::collections::BTreeSet::new();
+    for (at, value) in values.enumerate() {
+        if !seen.insert(value) {
             return Err(fail(
                 join(&index(&join(path, "options"), at), "value"),
-                format!("the value `{}` is used by an earlier option", option.value),
+                format!("the value `{value}` is used by an earlier option"),
                 kind,
             ));
         }
@@ -668,14 +770,22 @@ fn unique_values(
     Ok(())
 }
 
-fn default_option(
+fn check_options(
+    options: Options<'_>,
     default: Option<&str>,
-    options: &[ChoiceOption],
     path: &str,
     kind: &'static str,
 ) -> Result<(), PageContentError> {
+    match options {
+        Options::Plain(items) => {
+            unique_values(items.iter().map(|item| item.value.as_str()), path, kind)?
+        }
+        Options::Field(items) => {
+            unique_values(items.iter().map(|item| item.value.as_str()), path, kind)?
+        }
+    }
     match default {
-        Some(default) if !options.iter().any(|option| option.value == default) => Err(fail(
+        Some(default) if !options.contains(default) => Err(fail(
             join(path, "default"),
             format!("`{default}` is not the value of any option"),
             kind,
@@ -708,7 +818,7 @@ fn selection(field: &CheckboxesField, path: &str) -> Result<(), PageContentError
     if let Some(defaults) = &field.default {
         for (at, value) in defaults.iter().enumerate() {
             let here = index(&join(path, "default"), at);
-            if !field.options.iter().any(|option| &option.value == value) {
+            if !Options::Field(&field.options).contains(value) {
                 return Err(fail(
                     here,
                     format!("`{value}` is not the value of any option"),

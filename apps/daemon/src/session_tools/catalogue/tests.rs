@@ -169,6 +169,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "list_agents",
             "list_pages",
             "show_page",
+            "update_page",
             "page_guide",
             "delete_pages",
             "save_memory",
@@ -238,6 +239,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "list_agents",
             "list_pages",
             "show_page",
+            "update_page",
             "page_guide",
             "delete_pages",
             "extensions_guide",
@@ -366,7 +368,7 @@ fn every_title_says_which_language_to_write_the_name_in() {
     ] {
         for tool in tools_for(kind, bound) {
             // A page's title names a page, not a session.
-            if tool.name == "show_page" {
+            if matches!(tool.name, "show_page" | "update_page") {
                 continue;
             }
             let schema = (tool.schema)();

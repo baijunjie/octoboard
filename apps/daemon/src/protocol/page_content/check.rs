@@ -118,7 +118,7 @@ fn list(values: &[Value]) -> String {
         .join(", ")
 }
 
-fn check_node(
+pub(crate) fn check_node(
     value: &Value,
     schema: &Value,
     path: &str,

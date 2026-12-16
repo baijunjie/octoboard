@@ -50,9 +50,38 @@ stored — a binding made while the call was under way. A page withdrawn while i
 or by a `delete_pages` of the same session's — is refused too, rather than its id handed out, and every window is told
 it is deleted, so no panel keeps it.
 
-Pushing a page keeps it and moves the panel to it. Nothing else in Octoboard shows a page and nothing announces one: a
-page pushed while the user was looking at another session is simply there in the panel when they come back to the
-session that pushed it.
+The panel follows a new page unless the user is reading history (see "Paging through the history" below).
+
+## Updating a page
+
+A session can revise any of its own **unsubmitted** pages with `update_page`. It supplies the `page` id, the
+complete replacement `body` and an optional `title`. Omitting the title removes it. The same checks and attachment
+rules apply as for `show_page`. An invalid replacement leaves the page intact. A missing page, another session's
+page and a submitted page all give the same refusal.
+
+The call returns the same `page` id. Every window sees the revision in place, with the original time and history
+position. The pager stays on the page the user was reading. Updating a history page leaves its form read-only.
+A new decision after submission needs a new page.
+
+- An edit survives a revision when the field keeps its name and its entire definition, even if it moves.
+  A new or changed field starts at its default. Removing a field discards its draft even if a later revision
+  restores it. This applies while the panel is closed too. A question's choice, note and written answer
+  each follow this rule independently (see "Decision questions" in `docs/product/report-page-components.md`).
+- A live update to the page in view is announced to assistive technology. If it replaces edits in fields still
+  shown, the announcement names those fields. If the focused control disappears, focus moves to the start of
+  the Report panel.
+
+## Unseen pages on the Report toggle
+
+Each window counts distinct pages pushed or updated while their session's Report panel is off screen, including
+while another session is selected or the floating group is hidden. Repeated updates to one page count once.
+The **Report toggle** shows the selected session's count in an amber badge. Above 99 the badge reads **99+**,
+and the tooltip and accessible name give the full count. At zero there is no badge.
+
+Showing the panel clears that session's whole count in this window, even if the user is reading an older page.
+Withdrawing a counted page removes it from the count. Form submissions and pages loaded from history add nothing.
+On reconnect, the window keeps its counts and drops withdrawn pages as it refreshes each session's page list.
+Reloading the window clears all counts.
 
 ## Reading back the pages pushed
 
@@ -99,7 +128,7 @@ project session's Report panel goes, its toggle with it (see "A project session'
 A session that pushed pages can come to have the worker role in three ways: an independent project session binding
 itself to a project session with `bind_to_session`, the user binding one to a project session from the window, and a
 coordinator with a parent handed to a project session with `transfer_session` (see
-`docs/product/changing-session-owners.md`). Each takes `show_page`, `page_guide`,
+`docs/product/changing-session-owners.md`). Each takes `show_page`, `update_page`, `page_guide`,
 `list_pages` and `delete_pages` away from it, and **every page it pushed is withdrawn at once**, as `delete_pages` with `all: true`
 withdraws them: the panel follows in every window as in "Withdrawing pages" above, so no form is left offered that the
 session could no longer read the submission of. Nothing brings the pages back, a later release included.
@@ -235,15 +264,20 @@ and a page without a submitter has no form and takes no submission. The press fi
 while any is wrong nothing is sent (see "Checking a form before it is sent" in
 `docs/product/report-page-components.md`).
 
+**Only the revision the user filled in can be submitted.** Each page starts at `content_revision` 0 and each
+update increments it. A `submit_page` request carries the displayed revision (0 if omitted). The daemon refuses
+an older revision or a page that is no longer the newest with `page_not_current`. If a revision arrives during
+form validation, the window discards those checks and sends nothing.
+
 **A page takes one submission, and it is never sent twice.**
 
 - Pressing a submitter **locks the page's form** at once: the pressed button shows the submission is under way, the
   other submitters are unavailable, the fields are locked (see "Input fields" in
   `docs/product/report-page-components.md`), and assistive technology is told the form is being submitted.
 - The daemon **marks the page submitted before it delivers the message**, in one step that also checks that the page
-  is its session's newest and not submitted yet, and tells every window. So however often the user presses, and from
-  however many windows, the session gets exactly one message; every other attempt is refused as one whose page was
-  already submitted (`page_already_submitted`). Every window ends up showing the same state of the page, whatever
+  is its session's newest, still at that revision and not submitted yet, and tells every window. If submissions
+  race across windows, only one goes through. The others are refused with `page_already_submitted`.
+  Every window ends up showing the same state of the page, whatever
   order the news of its changes reaches it in.
 - **A submitted page is read-only**, in every window and after any reload: its fields show the values it was submitted
   with, which are stored with the page, the button that sent it stays highlighted, and the header shows the

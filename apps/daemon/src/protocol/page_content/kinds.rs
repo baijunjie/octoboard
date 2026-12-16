@@ -233,6 +233,15 @@ fn options() -> Value {
     })
 }
 
+fn field_options() -> Value {
+    let mut schema = options();
+    let properties = &mut schema["items"]["properties"];
+    properties["description"] = string("Help text shown below this option.");
+    properties["recommended"] = flag("Mark this option as recommended without selecting it.");
+    properties["other"] = flag("Reserved for a question's generated Other option. Use a question to offer a free-text answer.");
+    schema
+}
+
 /// The schema of one kind: the properties every kind has (`type`, `visible_when`) and its own.
 pub(super) fn kind_schema(name: &str, description: &str, own: Value, required: &[&str]) -> Value {
     let mut properties = Map::new();
@@ -402,7 +411,7 @@ fn radio() -> Value {
         "radio",
         "A single choice shown as radio buttons. Submitted as the chosen option's value.",
         json!({
-            "options": options(),
+            "options": field_options(),
             "default": string("The value of the option chosen at the start."),
         }),
         &["options"],
@@ -430,7 +439,7 @@ fn checkboxes() -> Value {
         "A multiple choice. Submitted as an array of the chosen values, in the options' order; \
          `required` means at least one.",
         json!({
-            "options": options(),
+            "options": field_options(),
             "default": {
                 "type": "array",
                 "items": { "type": "string" },

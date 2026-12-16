@@ -7,12 +7,13 @@ import React, { useId } from "react";
 import { FieldErrorMessage } from "../../components/form/FieldErrorMessage";
 import { LabelledGroup } from "../../components/form/LabelledGroup";
 import { OptionSelect } from "../../components/form/OptionSelect";
+import { StatusBadge } from "../../components/status/StatusBadge";
 import { useCurrentLanguage, useT } from "../../i18n/react";
 import { Checkbox, DatePicker, DatePickerInput, Description, Input, Label, Radio, RadioGroup, Slider, Switch, TextArea, TextField, TimeField, TimeInput } from "../../primitives";
-import type { Component } from "../../protocol";
+import type { Component, FieldOption } from "../../protocol";
 import { usePageForm } from "./PageFormContext";
 import { issueText } from "./issueText";
-import type { InputComponent } from "./formModel";
+import { changeSelection, type InputComponent } from "./formModel";
 
 type Of<K extends InputComponent["type"]> = Extract<Component, { type: K }>;
 
@@ -118,6 +119,7 @@ export function DatetimeFieldView({ component }: { component: Of<"datetime"> }):
 }
 
 export function TextareaFieldView({ component }: { component: Of<"textarea"> }): React.ReactElement {
+  const t = useT();
   const form = usePageForm();
   const error = useIssueText(component);
   return (
@@ -131,13 +133,34 @@ export function TextareaFieldView({ component }: { component: Of<"textarea"> }):
         invalid={error !== undefined}
         onBlur={() => form.checkPattern(component.name)}
       >
-        <Label dir="auto" className={ALIGN}>{component.label}</Label>
+        <Label dir="auto" className={ALIGN}>
+          {form.answerNames.has(component.name)
+            ? <>{t("report.yourAnswer")}<span className="sr-only" dir="auto"> {component.label}</span></>
+            : component.label}
+        </Label>
         <TextArea rows={component.rows ?? 4} required={component.required} dir="auto" placeholder={component.placeholder} />
         {component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
         <FieldErrorMessage>{error}</FieldErrorMessage>
       </TextField>
     </Field>
   );
+}
+
+function OptionLabel({ option }: { option: FieldOption }): React.ReactElement {
+  const t = useT();
+  if (option.other) return <span className="[overflow-wrap:anywhere]">{t("report.otherOption")}</span>;
+  const label = <span dir="auto" className="align-match-parent [overflow-wrap:anywhere]">{option.label ?? option.value}</span>;
+  if (!option.recommended) return label;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {label}
+      <StatusBadge color="accent" overflow="wrap">{t("report.recommended")}</StatusBadge>
+    </span>
+  );
+}
+
+function optionDescription(option: FieldOption): React.ReactNode {
+  return option.description ? <span dir="auto" className="block align-match-parent [overflow-wrap:anywhere]">{option.description}</span> : undefined;
 }
 
 export function RadioFieldView({ component }: { component: Of<"radio"> }): React.ReactElement {
@@ -156,7 +179,9 @@ export function RadioFieldView({ component }: { component: Of<"radio"> }): React
         required={component.required}
       >
         {component.options.map((option) => (
-          <Radio key={option.value} value={option.value} dir="auto">{option.label ?? option.value}</Radio>
+          <Radio key={option.value} value={option.value} description={optionDescription(option)}>
+            <OptionLabel option={option} />
+          </Radio>
         ))}
         {component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
         <FieldErrorMessage>{error}</FieldErrorMessage>
@@ -202,13 +227,12 @@ export function CheckboxesFieldView({ component }: { component: Of<"checkboxes">
           <Checkbox
             key={option.value}
             selected={chosen.includes(option.value)}
-            dir="auto"
-            labelClassName={ALIGN}
+            description={optionDescription(option)}
             readOnly={form.locked}
             describedBy={error ? errorId : undefined}
-            onSelectedChange={(selected) => form.setValue(component.name, selected ? [...chosen, option.value] : chosen.filter((value) => value !== option.value))}
+            onSelectedChange={(selected) => form.setValue(component.name, changeSelection(component.options, chosen, option, selected))}
           >
-            {option.label ?? option.value}
+            <OptionLabel option={option} />
           </Checkbox>
         ))}
       </LabelledGroup>

@@ -1139,6 +1139,7 @@ export const zhCN: Translation<"other"> = {
   "titleBar.devices.show": "显示远程设备列表",
   "titleBar.report.hide": "隐藏报告面板",
   "titleBar.report.show": "显示报告面板",
+  "titleBar.report.showNew": { other: "显示报告面板（有 {count} 页更新）" },
   "titleBar.files.hide": "隐藏文件面板",
   "titleBar.files.show": "显示文件面板",
   "titleBar.terminal.hide": "隐藏终端面板",
@@ -1502,6 +1503,10 @@ export const zhCN: Translation<"other"> = {
   "report.submitting": "正在提交…",
   "report.chart.name": "图表",
   "report.chart.failed": "无法绘制此图表。",
+  "report.pageUpdated": "报告页已更新。",
+  "report.recommended": "推荐",
+  "report.otherOption": "其他",
+  "report.yourAnswer": "你的回答（必填）",
   "report.selectPlaceholder": "选择一项",
   "report.invalid.required": "请输入内容。",
   "report.invalid.requiredChoice": "请选择一项。",
@@ -3400,9 +3405,9 @@ export const zhCN: Translation<"other"> = {
   "settings.autoApproveScheduledTaskChanges.description.on": "会话无需你确认，即可创建、修改、启用或停用、删除或运行定时任务。",
   "settings.askQuestionsAsChoices.label": "以选项形式提问",
   "settings.askQuestionsAsChoices.description.off":
-    "开启后，会要求会话在需要你决定时提供可点选的选项，而非在回复中罗列选项。更改对之后启动的会话生效。",
+    "开启后，新会话会收到指示，在需要你做决定时优先在报告面板中提供可选项。",
   "settings.askQuestionsAsChoices.description.on":
-    "会要求会话在需要你决定时提供可点选的选项，而非在回复中罗列选项。更改对之后启动的会话生效。",
+    "新会话会收到指示，在需要你做决定时优先在报告面板中提供可选项。",
   "settings.keepSessionsInOwnProject.label": "会话只改自己的项目",
   "settings.keepSessionsInOwnProject.description.off":
     "打开后，项目会话在其他项目里修改或提交时会被拦下，并被要求把工作交给那个项目的会话。",

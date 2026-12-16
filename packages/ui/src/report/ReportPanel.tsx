@@ -5,6 +5,8 @@ import React, { useEffect, useId, useMemo, useState } from "react";
 import { PagerButton } from "../components/controls/PagerButton";
 import { PaneFailure } from "../components/alerts/PaneFailure";
 import { raiseError } from "../components/alerts/raiseError";
+import { ChangeAnnouncer } from "../components/announce/ChangeAnnouncer";
+import { ChangedElsewhereAnnouncer } from "../components/announce/ChangedElsewhereAnnouncer";
 import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
 import { RetryStatusMark } from "../components/status/RetryStatusMark";
 import { StatusBadge } from "../components/status/StatusBadge";
@@ -15,14 +17,16 @@ import { CenteredEmptyPanel } from "../components/panel/EmptyPanel";
 import { FadedScroller, useFadeRegion } from "../components/scroll/scrollFade";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { CodedError } from "../errors/codedError";
+import { isolate } from "../i18n/isolate";
 import { useCurrentLanguage, useT } from "../i18n/react";
 import type { Page, SubmittedValue } from "../protocol";
 import { useDaemon, useDaemonStore } from "../store";
+import { sameValue } from "../values/sameValue";
 import { listPages } from "./listPages";
 import { formatPageTime } from "./pageTime";
 import type { Pressed } from "./page/PageFormContext";
-import { defaultValues, type FormValues } from "./page/formModel";
-import { heldDrafts, holdDrafts, type SessionDrafts } from "./pageDrafts";
+import { defaultValue, defaultValues, inputsOf, pageVisibility, type FormValues } from "./page/formModel";
+import { updatePageDraft, usePageDrafts } from "./pageDrafts";
 import { PageView } from "./page/PageView";
 
 /**
@@ -39,6 +43,8 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
   const { request, store } = useDaemon();
   const language = useCurrentLanguage();
   const sessionPages = useDaemonStore((s) => s.pages.get(sessionId));
+  const listed = useDaemonStore((s) => s.listedPages.has(sessionId));
+  const deleted = useDaemonStore((s) => s.deletedPages.get(sessionId));
   const connectionState = useDaemonStore((s) => s.connectionState);
   const snapshotEpoch = useDaemonStore((s) => s.snapshotEpoch);
 
@@ -100,25 +106,14 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
   // them.
   const [acceptedById, setAcceptedById] = useState<Readonly<Record<string, Record<string, SubmittedValue>>>>({});
 
-  // What the user has entered into each page's form, by page id, so that it outlives the page's view: paging away
-  // unmounts it, and a failed submission unlocks the form on a page the user may not be looking at. It is held outside
-  // the panel too (`pageDrafts.ts`), so that closing the panel, or switching to another session, and coming back finds
-  // it as it was left. A page that has left the list loses its draft and what was accepted for it.
-  const [drafts, setDrafts] = useState<SessionDrafts>(() => heldDrafts(store, sessionId));
+  const drafts = usePageDrafts(store, sessionId);
   useEffect(() => {
-    holdDrafts(store, sessionId, drafts);
-  }, [store, sessionId, drafts]);
-  useEffect(() => {
-    if (sessionPages === undefined) return;
-    function listed<T>(held: Readonly<Record<string, T>>): Readonly<Record<string, T>> {
-      const kept = Object.keys(held).filter((id) => sessionPages!.some((p) => p.id === id));
-      return kept.length === Object.keys(held).length ? held : Object.fromEntries(kept.map((id) => [id, held[id]]));
-    }
-    setDrafts(listed);
-    setAcceptedById(listed);
-  }, [sessionPages]);
+    const ids = Object.keys(acceptedById);
+    const kept = ids.filter((id) => !deleted?.has(id) && (!listed || sessionPages?.some((p) => p.id === id)));
+    if (kept.length !== ids.length) setAcceptedById(Object.fromEntries(kept.map((id) => [id, acceptedById[id]])));
+  }, [acceptedById, sessionPages, listed, deleted]);
 
-  const submit = (id: string, data: Record<string, SubmittedValue>, pressed: Pressed) => {
+  const submit = ({ id, content_revision = 0 }: Page, data: Record<string, SubmittedValue>, pressed: Pressed) => {
     const done = () => setPending((current) => (current?.page === id ? undefined : current));
     const accept = () => setAcceptedById((held) => ({ ...held, [id]: data }));
     setPending({ page: id, pressed: pressed.key });
@@ -130,7 +125,7 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
     // A submission is delivered to the session that pushed the page, which is this panel's, so that is what the daemon's
     // refusals are about ("This session is not running.", "This session is waiting for you."): naming it keeps the user
     // from reading the message as being about whatever session they are looking at.
-    request({ type: "submit_page", page: id, data }).then(
+    request({ type: "submit_page", page: id, data, ...(content_revision > 0 ? { content_revision } : {}) }).then(
       () => {
         accept();
         done();
@@ -259,8 +254,8 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
           pending={submitting}
           pressed={submitting ? pending.pressed : undefined}
           draft={drafts[page.id]}
-          onDraft={(update) => setDrafts((held) => ({ ...held, [page.id]: update(held[page.id] ?? defaultValues(page.content)) }))}
-          onSubmit={(data, pressed) => submit(page.id, data, pressed)}
+          onDraft={(update) => updatePageDraft(store, page, update)}
+          onSubmit={(data, pressed) => submit(page, data, pressed)}
         />
       </>
     );
@@ -315,15 +310,47 @@ function PageSection({ page, submission, isHistory, pending, pressed, draft, onD
 }): React.ReactElement {
   const t = useT();
   const pageId = useId();
+  const epoch = useDaemonStore((s) => s.snapshotEpoch);
   const values = useMemo(() => draft ?? defaultValues(page.content), [draft, page.content]);
   const region = useFadeRegion({ label: page.content.title ?? t("panel.report.name") });
 
   return (
     <>
       <HandoffOnUnmount from={`[id="${pageId}"]`} to={() => handFocusToRegionStart("panel-report")} />
+      <PageChange key={epoch} page={page} values={values} />
       <FadedScroller id={pageId} region={region} className="min-h-0 flex-1 px-(--pane-inset) pt-2 pb-3">
-        <PageView content={page.content} submission={submission} history={isHistory} pending={pending} pressed={pressed} draft={values} onDraft={onDraft} onSubmit={onSubmit} />
+        <PageView content={page.content} revision={page.content_revision} submission={submission} history={isHistory} pending={pending} pressed={pressed} draft={values} onDraft={onDraft} onSubmit={onSubmit} />
       </FadedScroller>
     </>
   );
+}
+
+/** A new view and a snapshot both establish a baseline. Only a revision of the page still in view is announced.
+ * Name the edits replaced by values the user can now see; a removed or hidden field has no such value to point to. */
+function PageChange({ page, values }: { page: Page; values: FormValues }): React.ReactElement {
+  const t = useT();
+  const [before, setBefore] = useState({ page, values });
+  const [change, setChange] = useState<{ count: number; fields: string[]; said: boolean }>({ count: 0, fields: [], said: true });
+  if (before.page !== page || before.values !== values) {
+    setBefore({ page, values });
+    if ((page.content_revision ?? 0) > (before.page.content_revision ?? 0)) {
+      const edited = new Map(inputsOf(before.page.content)
+        .filter((input) => !sameValue(before.values[input.name], defaultValue(input)))
+        .map((input) => [input.name, input]));
+      const waiting = new Set(change.said ? [] : change.fields);
+      const shown = pageVisibility(page.content, values);
+      const fields = inputsOf(page.content)
+        .filter((input) => {
+          const { name } = input;
+          const previous = edited.get(name);
+          return waiting.has(name) || (previous !== undefined && !sameValue(previous, input) && !sameValue(before.values[name], values[name]));
+        })
+        .filter(shown)
+        .map((input) => input.name);
+      setChange({ count: change.count + 1, fields, said: false });
+    }
+  }
+  if (change.fields.length === 0) return <ChangeAnnouncer count={change.count} text={t("report.pageUpdated")} />;
+  const labels = inputsOf(page.content).filter((input) => change.fields.includes(input.name)).map((input) => isolate(input.label));
+  return <ChangedElsewhereAnnouncer count={change.count} labels={labels} onSaid={() => setChange({ ...change, said: true })} />;
 }

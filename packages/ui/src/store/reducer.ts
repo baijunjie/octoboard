@@ -24,6 +24,7 @@ export type Action =
   | { kind: "track_callback_forward"; key: string; forward: CallbackForward }
   | { kind: "drop_callback_forwards"; entries: readonly (readonly [string, CallbackForward])[] }
   | { kind: "reconcile_connector_sign_ins"; waitingRuns: ReadonlyMap<string, number>; epoch: number }
+  | { kind: "report_seen"; session: string }
   | { kind: "track_pages_listing"; session: string; listing: boolean }
   | { kind: "dismiss_account_login"; login: AccountLogin }
   | { kind: "queue_account_switches"; ids: readonly string[]; queued: boolean }
@@ -150,6 +151,25 @@ function withLaterSubmission(page: Page, heard: PageSubmission | undefined): Pag
   return { ...page, submission: heard.submission, submission_revision: heard.submission_revision };
 }
 
+/** Content edits and submission changes have independent revisions. A list can predate either broadcast. */
+function mergePage(incoming: Page, held: Page | undefined, early: PageSubmission | undefined): Page {
+  const latest = held && (held.content_revision ?? 0) > (incoming.content_revision ?? 0)
+    ? withLaterSubmission(held, incoming)
+    : withLaterSubmission(incoming, held);
+  return withLaterSubmission(latest, early);
+}
+
+function remainingUnseen(state: State, session: string, keep: (id: string) => boolean): State["unseenPages"] {
+  const unseen = state.unseenPages.get(session);
+  if (!unseen) return state.unseenPages;
+  const left = Array.from(unseen).filter(keep);
+  if (left.length === unseen.size) return state.unseenPages;
+  const next = new Map(state.unseenPages);
+  if (left.length) next.set(session, new Set(left));
+  else next.delete(session);
+  return next;
+}
+
 /** `early` without the entries for the pages in `ids`; `early` itself when it has none of them. */
 function withoutEarlySubmissions(early: ReadonlyMap<string, PageSubmission> | undefined, ids: Iterable<string>): ReadonlyMap<string, PageSubmission> | undefined {
   if (!early) return early;
@@ -178,8 +198,10 @@ function withoutSessions(state: State, ids: ReadonlySet<string>): State {
     ...state,
     sessions: new Map(Array.from(state.sessions).filter(kept)),
     pages: new Map(Array.from(state.pages).filter(kept)),
+    unseenPages: new Map(Array.from(state.unseenPages).filter(kept)),
     deletedPages: new Map(Array.from(state.deletedPages).filter(kept)),
     earlySubmissions: new Map(Array.from(state.earlySubmissions).filter(kept)),
+    listedPages: new Set(Array.from(state.listedPages).filter((id) => !ids.has(id))),
     pagesListing: new Set(Array.from(state.pagesListing).filter((id) => !ids.has(id))),
     trustPrompts: state.trustPrompts.filter((p) => !ids.has(p.session)),
     sessionRequests: state.sessionRequests.filter((r) => !ids.has(r.session)),
@@ -226,6 +248,12 @@ function reduce(state: State, action: Action): State {
       const held = state.loginsStartedHere.includes(action.key);
       if (held === action.tracked) return state;
       return { ...state, loginsStartedHere: action.tracked ? [...state.loginsStartedHere, action.key] : state.loginsStartedHere.filter((key) => key !== action.key) };
+    }
+    case "report_seen": {
+      if (!state.unseenPages.has(action.session)) return state;
+      const unseenPages = new Map(state.unseenPages);
+      unseenPages.delete(action.session);
+      return { ...state, unseenPages };
     }
     case "track_pages_listing": {
       const pagesListing = withMember(state.pagesListing, action.session, action.listing);
@@ -315,9 +343,14 @@ function reduce(state: State, action: Action): State {
             // pages forever — nothing else ever removes an entry for a session the snapshot no
             // longer lists.
             pages: new Map(),
+            unseenPages: new Map(event.sessions.flatMap(({ id }) => {
+              const unseen = state.unseenPages.get(id);
+              return unseen ? [[id, unseen] as const] : [];
+            })),
             deletedPages: new Map(),
             earlySubmissions: new Map(),
             pagesListing: new Set(),
+            listedPages: new Set(),
             snapshotEpoch: state.snapshotEpoch + 1,
             trustPrompts: [],
             trustedDirectories: event.trusted_directories,
@@ -537,28 +570,40 @@ function reduce(state: State, action: Action): State {
           const early = state.earlySubmissions.get(event.session_id);
           const held = new Map(existing.map((p) => [p.id, p]));
           const listed = (deleted ? event.pages.filter((p) => !deleted.has(p.id)) : event.pages).map((p) =>
-            withLaterSubmission(withLaterSubmission(p, held.get(p.id)), early?.get(p.id)),
+            mergePage(p, held.get(p.id), early?.get(p.id)),
           );
           const seen = new Set(listed.map((p) => p.id));
           const pages = new Map(state.pages);
           pages.set(event.session_id, [...listed, ...existing.filter((p) => !seen.has(p.id))]);
           const earlySubmissions = withEarlySubmissionsOf(state, event.session_id, withoutEarlySubmissions(early, seen));
-          return { ...state, pages, earlySubmissions, pagesListing: withMember(state.pagesListing, event.session_id, false) };
+          const unseenPages = remainingUnseen(state, event.session_id, (id) => seen.has(id) || held.has(id));
+          return {
+            ...state, pages, unseenPages, earlySubmissions,
+            pagesListing: withMember(state.pagesListing, event.session_id, false),
+            listedPages: withMember(state.listedPages, event.session_id, true),
+          };
         }
-        case "page_created": {
-          // Appended even with no baseline yet: that window is exactly the first `list_pages`
-          // being in flight, and dropping the event here would mean waiting for a second push to
-          // ever see it. The transient "1 / 1" this produces is corrected once that reply's merge
-          // (above) lands.
-          // A `page_submission` for the page can come before it, from a window that listed the page as soon as it
-          // was stored.
-          const session = event.page.session_id;
+        case "page_created":
+        case "page_updated": {
+          const { session_id: session, id } = event.page;
+          if (state.deletedPages.get(session)?.has(id)) return state;
           const existing = state.pages.get(session) ?? [];
+          const held = existing.find((page) => page.id === id);
+          if (held && (held.content_revision ?? 0) >= (event.page.content_revision ?? 0)) return state;
           const early = state.earlySubmissions.get(session);
+          const page = mergePage(event.page, held, early?.get(id));
           const pages = new Map(state.pages);
-          pages.set(session, [...existing, withLaterSubmission(event.page, early?.get(event.page.id))]);
-          const earlySubmissions = withEarlySubmissionsOf(state, session, withoutEarlySubmissions(early, [event.page.id]));
-          return { ...state, pages, earlySubmissions };
+          // An edit can arrive before the first listing or even before the original push.
+          // Match the store's (created_at, id) order without moving a page we already hold.
+          if (held) pages.set(session, existing.map((p) => p.id === id ? page : p));
+          else {
+            const at = existing.findIndex((p) => p.created_at > page.created_at || (p.created_at === page.created_at && p.id > id));
+            pages.set(session, at < 0 ? [...existing, page] : [...existing.slice(0, at), page, ...existing.slice(at)]);
+          }
+          const earlySubmissions = withEarlySubmissionsOf(state, session, withoutEarlySubmissions(early, [id]));
+          const unseenPages = new Map(state.unseenPages);
+          unseenPages.set(session, new Set(unseenPages.get(session)).add(id));
+          return { ...state, pages, unseenPages, earlySubmissions };
         }
         case "page_submission": {
           // Applied only when it is a later revision than the page's: a late announcement of an earlier change
@@ -592,10 +637,11 @@ function reduce(state: State, action: Action): State {
           deletedPages.set(event.session_id, gone);
           const earlySubmissions = withEarlySubmissionsOf(state, event.session_id, withoutEarlySubmissions(state.earlySubmissions.get(event.session_id), event.pages));
           const existing = state.pages.get(event.session_id);
-          if (!existing) return { ...state, deletedPages, earlySubmissions };
+          const unseenPages = remainingUnseen(state, event.session_id, (id) => !gone.has(id));
+          if (!existing) return { ...state, deletedPages, unseenPages, earlySubmissions };
           const pages = new Map(state.pages);
           pages.set(event.session_id, existing.filter((page) => !gone.has(page.id)));
-          return { ...state, pages, deletedPages, earlySubmissions };
+          return { ...state, pages, deletedPages, unseenPages, earlySubmissions };
         }
         case "project_git_status": {
           if (sameValue(state.gitStatuses.get(event.status.project), event.status)) return state;

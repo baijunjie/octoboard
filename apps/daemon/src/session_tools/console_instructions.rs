@@ -145,7 +145,7 @@ const CONSOLE_SESSION_INSTRUCTIONS_AFTER_MEMORY_TOOLS: &str =
            both), and telling one of them something.\n\
          - `show_page` — push a page to the report panel beside you, for anything better \
            shown than typed (a table, a comparison, a form); read `page_guide` first; it also \
-           covers `list_pages` and `delete_pages`.\n\
+           covers `update_page` to revise an existing page, `list_pages` and `delete_pages`.\n\
          \n\
          ## Working with sessions\n\
          \n\
@@ -303,11 +303,7 @@ pub fn console_session_instructions(user_prompt: Option<&str>, options: &RoleOpt
     );
     if options.ask_as_choices {
         builtin.push_str("\n\n");
-        builtin.push_str(&super::role::asking_guidance(None));
-        builtin.push_str(
-            " A decision among a few options goes through that tool rather than a `show_page` \
-             page; use a page when the choice needs one: a rich comparison, many items, a form.",
-        );
+        builtin.push_str(&super::role::asking_guidance(None, true));
     }
     if let Some(guidance) = options
         .user_language
@@ -505,7 +501,7 @@ mod tests {
         let close = text.find("</console_memory>").unwrap();
         let user = text.find("## The user's instructions").unwrap();
         assert!(
-            text.find(&super::super::role::asking_guidance(None))
+            text.find(&super::super::role::asking_guidance(None, true))
                 .unwrap()
                 < memory
         );
@@ -884,7 +880,7 @@ mod tests {
         let off = console_session_instructions(None, &memory_on());
         assert!(!off.contains("## Asking the user"));
         assert!(!off.contains("AskUserQuestion"));
-        assert!(!off.contains("rather than a `show_page` page"));
+        assert!(!off.contains("prefer the report panel"));
 
         let on = console_session_instructions(
             None,
@@ -918,7 +914,7 @@ mod tests {
             }
         }
         assert!(on.contains("numbering the questions and lettering their options"));
-        assert!(on.contains("rather than a `show_page` page"));
+        assert!(on.contains("prefer the report panel"));
 
         let custom = console_session_instructions(
             Some("Be brief."),

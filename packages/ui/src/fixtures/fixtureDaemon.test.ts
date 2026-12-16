@@ -254,6 +254,17 @@ describe("the fixture daemon's page submissions", () => {
     expect(held(daemon)).toEqual([null, { note: "Ada" }]);
   });
 
+  it("accepts only the revision of the form currently on the page", async () => {
+    const page = { ...pageOf("updated", hub.id, survey, 1), content_revision: 2 };
+    const daemon = createFixtureDaemon({ state: snapshotState({ sessions: [hub], pages: { [hub.id]: [page] } }) });
+    const request = { type: "submit_page", page: page.id, data: {} } as const;
+    await expect(daemon.request(request)).rejects.toMatchObject({ code: "page_not_current" });
+    await expect(daemon.request({ ...request, content_revision: 1 })).rejects.toMatchObject({ code: "page_not_current" });
+    expect(held(daemon)).toEqual([null]);
+    await expect(daemon.request({ ...request, content_revision: 2 })).resolves.toMatchObject({ type: "ack" });
+    expect(held(daemon)).toEqual([{}]);
+  });
+
   it("raises the page's revision on the mark and again on a clear, as the daemon does", async () => {
     const refusal = { code: "session_not_running", params: { session: hub.id }, message: "This session is not running." };
     const daemon = daemonWith({ pageSubmit: { error: refusal, delivered: false } });

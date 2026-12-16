@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { StatusAnnouncer } from "../../components/announce/StatusAnnouncer";
+import { useFocusHandoff } from "../../components/focus/useFocusHandoff";
+import { focusFirstIn } from "../../components/focus/regionFocus";
 import { useLatest } from "../../components/hooks/useLatest";
 import { useT } from "../../i18n/react";
 import type { Page, PageContent, SubmittedValue } from "../../protocol";
@@ -11,7 +13,7 @@ import { PageFormContext, type PageFormState, type Pressed } from "./PageFormCon
 import { PageTablesContext, tableNumbers } from "./PageTable";
 import { Components } from "./registry";
 import {
-  issuesOf, pageVisibility, patternTargets, submissionOf, submitterKeys, valuesOfSubmission, walkComponents,
+  issuesOf, pageVisibility, patternTargets, questionFields, submissionOf, submitterKeys, valuesOfSubmission, walkComponents,
   type FieldValue, type FormValues, type PatternFinding,
 } from "./formModel";
 
@@ -34,14 +36,15 @@ const CONTROLS = "input:not([type=hidden]), textarea, button, [role=spinbutton]"
  * the form is submitted, not on every keystroke, and in a Web Worker (`patternCheck.ts`): a press waits for the tests
  * that are out, with the form locked and the pressed button pending as for a submission that is out, and a value that
  * could not be tested in time counts as not matching. When the tests settle the page is read as it is then: a form that
- * was locked meanwhile (by another window's submission) or a view that is gone submits nothing.
+ * was updated or locked meanwhile, or a view that is gone, submits nothing.
  *
  * The page does not remember that a submission is out: `pending`, the `pressed` submitter (its `key`, which
  * `submitterKeys` gives a button and which names it the same after the page is listed anew) whose submission it is, and
  * `submission` come from the owner, which knows what became of the request.
  */
-export function PageView({ content, submission, history, pending, pressed, draft, onDraft, onSubmit }: {
+export function PageView({ content, revision = 0, submission, history, pending, pressed, draft, onDraft, onSubmit }: {
   content: PageContent;
+  revision?: number;
   submission: Page["submission"];
   history: boolean;
   pending: boolean;
@@ -51,6 +54,7 @@ export function PageView({ content, submission, history, pending, pressed, draft
   onSubmit: (data: Record<string, SubmittedValue>, pressed: Pressed) => void;
 }): React.ReactElement {
   const t = useT();
+  const handoff = useFocusHandoff(() => focusFirstIn("panel-report"));
   const formRef = useRef<HTMLFormElement>(null);
   const [attempted, setAttempted] = useState(false);
   // What testing each text field's `pattern` came to, for the value it held when the user left it or the form was
@@ -59,9 +63,16 @@ export function PageView({ content, submission, history, pending, pressed, draft
   // The submitter whose press is waiting for the tests of the patterns, which locks the form as a submission out does; the
   // ref keeps a second press in the same tick from starting another.
   const [checkingKey, setCheckingKey] = useState<string>();
-  const checking = useRef(false);
+  const [checkedRevision, setCheckedRevision] = useState(revision);
+  if (checkedRevision !== revision) {
+    setCheckedRevision(revision);
+    setAttempted(false);
+    setFindings(new Map());
+    setCheckingKey(undefined);
+  }
+  const checking = useRef<number | undefined>(undefined);
   const alive = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
@@ -71,7 +82,8 @@ export function PageView({ content, submission, history, pending, pressed, draft
   const locked = frozen || checkingKey !== undefined;
   const values = useMemo(() => (submission ? valuesOfSubmission(content, submission) : draft), [content, submission, draft]);
   const tables = useMemo(() => tableNumbers(content.body), [content]);
-  const isShown = useMemo(() => pageVisibility(content, values), [content, values]);
+  const questions = useMemo(() => questionFields(content), [content]);
+  const isShown = useMemo(() => pageVisibility(content, values, questions), [content, values, questions]);
   const issues = useMemo(() => {
     if (frozen) return new Map();
     const found = issuesOf(content, values, isShown, findings);
@@ -81,11 +93,11 @@ export function PageView({ content, submission, history, pending, pressed, draft
   const submitKeys = useMemo(() => submitterKeys(content), [content]);
 
   // What a press that has waited reads when its tests settle, not what the render that pressed held.
-  const latest = useLatest({ content, values, isShown, frozen, findings, onSubmit });
+  const latest = useLatest({ revision, content, values, isShown, frozen, findings, onSubmit });
 
   const settle = (pressed: Pressed, tested: ReadonlyMap<string, PatternFinding>) => {
     const now = latest.current;
-    if (now.frozen) return;
+    if (now.frozen || now.revision !== revision) return;
     const tests = new Map([...now.findings, ...tested]);
     if (tested.size > 0) setFindings(tests);
     const wrong = issuesOf(now.content, now.values, now.isShown, tests);
@@ -100,17 +112,17 @@ export function PageView({ content, submission, history, pending, pressed, draft
   };
 
   const press: PageFormState["press"] = (pressed) => {
-    if (locked || checking.current) return;
+    if (locked || checking.current === revision) return;
     const targets = patternTargets(content, values, isShown);
     if (targets.size === 0) {
       settle(pressed, new Map());
       return;
     }
-    checking.current = true;
+    checking.current = revision;
     setCheckingKey(pressed.key);
     void Promise.all([...targets].map(async ([name, { pattern, text }]): Promise<[string, PatternFinding]> => [name, { value: text, result: await checkPattern(pattern, text) }])).then((tested) => {
-      checking.current = false;
-      if (!alive.current) return;
+      if (!alive.current || latest.current.revision !== revision) return;
+      checking.current = undefined;
       // Unlocked before the first wrong field is focused, so that a disabled control can take focus.
       flushSync(() => setCheckingKey(undefined));
       settle(pressed, new Map(tested));
@@ -129,11 +141,14 @@ export function PageView({ content, submission, history, pending, pressed, draft
     checkPattern: (name) => {
       const target = patternTargets(content, values, isShown).get(name);
       if (target === undefined) return;
-      void checkPattern(target.pattern, target.text).then((result) => setFindings((held) => new Map(held).set(name, { value: target.text, result })));
+      void checkPattern(target.pattern, target.text).then((result) => {
+        if (alive.current && latest.current.revision === revision) setFindings((held) => new Map(held).set(name, { value: target.text, result }));
+      });
     },
     submitKeys,
     submission,
     isShown,
+    answerNames: questions.answers,
     press,
   };
 
@@ -142,6 +157,7 @@ export function PageView({ content, submission, history, pending, pressed, draft
       <StatusAnnouncer text={pending || checkingKey !== undefined ? t("report.submitting") : undefined} />
       <form
         ref={formRef}
+        {...handoff}
         noValidate
         onSubmit={(event) => event.preventDefault()}
         // In the capture phase, which a date or time segment's own Enter handling (it stops the key) never reaches past.

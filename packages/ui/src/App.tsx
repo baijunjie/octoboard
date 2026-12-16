@@ -90,7 +90,7 @@ import { indexSessions, NO_SESSIONS, sessionsOf } from "./sessions/sessionIndex"
 import { isKnownSessionStatus } from "./sessions/sessionStatus";
 import { Sidebar } from "./sidebar/Sidebar";
 import { useSidebarView } from "./sidebar/sidebarView";
-import { useDaemon, useDaemonStore, useDaemonStoreEqual, useNativeAppsRefresh, useProviders } from "./store";
+import { markReportSeen, useDaemon, useDaemonStore, useDaemonStoreEqual, useNativeAppsRefresh, useProviders } from "./store";
 import { useOpenSessionInApp } from "./components/host/useOpenSessionInApp";
 import { useDaemonHostIsThisMachine } from "./components/host/useDaemonHostIsThisMachine";
 import { terminalEmptyState } from "./app/emptyState";
@@ -248,7 +248,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     floating,
     floatingShown,
     ownerStack,
-    openPanels,
+    panelsOnScreen,
     paneShown,
     covered,
     stackedPanels,
@@ -284,6 +284,12 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     focusTerminal,
     sidebarWithoutConsole: pageShown,
   });
+  const unseenPages = useDaemonStore((s) => reportSessionId === undefined ? undefined : s.unseenPages.get(reportSessionId));
+  const reportShown = !pageShown && panelsOnScreen.includes("report");
+  useLayoutEffect(() => {
+    if (reportShown && reportSessionId !== undefined && unseenPages) markReportSeen(store, reportSessionId);
+  }, [store, reportSessionId, reportShown, unseenPages]);
+
   // A session chosen with a page shown (`openSessionFromElsewhere`), and the terminal a quote brings back (`uncoverTerminal`, once
   // its leave of the page has run), are given the focus once the page is gone: `focusTerminal` would otherwise find it
   // still mounted.
@@ -860,10 +866,12 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
         onAsideHoverChange={stableHoverAside}
         panelToggles={ownerKind && !pageShown ? availableKinds.map((kind) => {
           const entry = PANEL_ENTRIES[kind];
-          const open = openPanels.includes(kind) && (!asideOverlay || panes.asidePeek.active);
+          const open = panelsOnScreen.includes(kind);
+          const count = kind === "report" && !open ? unseenPages?.size : undefined;
           return {
             kind,
-            label: t(open ? entry.toggle.hide : entry.toggle.show),
+            label: count ? t("titleBar.report.showNew", { count }) : t(open ? entry.toggle.hide : entry.toggle.show),
+            count,
             Icon: entry.icon,
             open,
             regionId: open ? panelId(kind) : undefined,

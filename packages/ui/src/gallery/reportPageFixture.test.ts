@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
+import { markdownContent, pageOf } from "../fixtures/builders";
 import { createFixtureDaemon } from "../fixtures/fixtureDaemon";
 import { reportScenarios } from "./fixtures/report";
 import { installReportPageFixture } from "./reportPageFixture";
@@ -10,7 +11,7 @@ it("appends a page through the daemon reducer only for known report fixtures, wi
   const daemon = createFixtureDaemon(scenario);
   const before = daemon.store.getState().pages;
   const remove = installReportPageFixture(document, daemon, scenario.id);
-  const page = { id: "probe", session_id: "s-hub-2", content: { body: [{ type: "markdown", text: "New" }] }, submission: null, created_at: 1 };
+  const page = pageOf("probe", "s-hub-2", markdownContent("New"), 0);
   const send = (detail: unknown) => document.dispatchEvent(new CustomEvent("gallery:report-page-created", { detail }));
   send(null);
   send({ ...page, created_at: NaN });

@@ -1,4 +1,4 @@
-//! A session's pages on the report panel, apart from the tools with which it pushes, lists and
+//! A session's pages on the report panel, apart from the tools with which it pushes, updates, lists and
 //! deletes them: the panel's list of a session's pages and its form submission, which marks the
 //! page submitted before it delivers and takes the mark back only when the delivery certainly
 //! failed, withdrawing every page of a session that has become a worker, the sweep at daemon start
@@ -67,6 +67,7 @@ pub(crate) fn announce_deleted(state: &Arc<AppState>, session_id: &str, deleted:
 pub(super) async fn submit_page(
     state: &Arc<AppState>,
     page_id: &str,
+    content_revision: usize,
     data: serde_json::Value,
 ) -> Result<()> {
     let page = state.store.get_page(page_id)?.ok_or_else(|| {
@@ -77,7 +78,7 @@ pub(super) async fn submit_page(
         )
     })?;
     let newest = state.store.newest_page_id(&page.session_id)?;
-    if newest.as_deref() != Some(page.id.as_str()) {
+    if page.content_revision != content_revision || newest.as_deref() != Some(page.id.as_str()) {
         return Err(not_current());
     }
     // A worker has no tool to read what the page sent; its pages are withdrawn when it
@@ -101,7 +102,10 @@ pub(super) async fn submit_page(
             &[],
         )
     })?;
-    let revision = match state.store.mark_page_submitted(&page.id, &submission)? {
+    let revision = match state
+        .store
+        .mark_page_submitted(&page.id, content_revision, &submission)?
+    {
         PageMark::Marked(revision) => revision,
         PageMark::Unknown => {
             return Err(CodedError::raised(

@@ -23,6 +23,15 @@ export function useProjectReportSession(owner: AsideOwner | undefined, selected:
   const connectionState = useDaemonStore((s) => s.connectionState);
   const snapshotEpoch = useDaemonStore((s) => s.snapshotEpoch);
   const session = owner?.kind === "project" && selected?.kind === "project" && selected.project_id === owner.project ? selected.id : undefined;
+  // A closed console report has no panel to list its pages after a snapshot. Reconcile pushes
+  // still counted from before it, in case pages were withdrawn while this window was disconnected.
+  const pendingConsole = useDaemonStore((s) => {
+    if (owner?.kind !== "report") return undefined;
+    const id = owner.consoleSession;
+    if (s.listedPages.has(id) || !s.unseenPages.has(id)) return undefined;
+    return id;
+  });
+  const listing = session ?? pendingConsole;
   // How many pages the store holds for the session; `undefined` while it holds no list.
   const count = useDaemonStore((s) => (session === undefined ? undefined : s.pages.get(session)?.length));
   // The last answer for a session, and the session whose listing failed, kept while the store has no list.
@@ -36,9 +45,9 @@ export function useProjectReportSession(owner: AsideOwner | undefined, selected:
 
   useEffect(() => {
     // Before the first snapshot the panel cannot be asked for yet, and the snapshot is what lists.
-    if (session === undefined || connectionState !== "open" || snapshotEpoch === 0) return;
+    if (listing === undefined || connectionState !== "open" || snapshotEpoch === 0) return;
     let stale = false;
-    listPages({ request, store }, session, snapshotEpoch).then(
+    listPages({ request, store }, listing, snapshotEpoch).then(
       () => {
         if (!stale) setFailed(undefined);
       },
@@ -49,7 +58,7 @@ export function useProjectReportSession(owner: AsideOwner | undefined, selected:
     return () => {
       stale = true;
     };
-  }, [session, connectionState, snapshotEpoch, request, store]);
+  }, [listing, session, connectionState, snapshotEpoch, request, store]);
 
   if (session === undefined) return undefined;
   const hasPages = count !== undefined ? count > 0 : failed === session || (answer?.session === session && answer.has);

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "../input/focusGuard";
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { setInteractionModality } from "react-aria";
@@ -6,8 +7,9 @@ import { getInteractionModality } from "react-aria/private/interactions/useFocus
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { partSelector } from "../primitives";
-import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
-import { markdownContent, pageOf, sessionOf, snapshotState } from "../fixtures/builders";
+import { windowAttention } from "../components/announce/windowTestSupport";
+import { AFTER_FOCUS_MOVE_DELAY_MS, FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
+import { MACOS_MACHINE, markdownContent, pageOf, sessionOf, snapshotState } from "../fixtures/builders";
 import { press } from "../components/alerts/detailsTestSupport";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { PanelFrameProvider } from "../components/panel/PanelHeader";
@@ -16,11 +18,12 @@ import { PlatformProvider } from "../platform/react";
 import { createFixtureDaemon } from "../fixtures/fixtureDaemon";
 import type { Fixture } from "../fixtures/fixture";
 import { CodedError } from "../errors/codedError";
-import type { Page, PageContent, SubmittedValue } from "../protocol";
+import type { ClientRequestBody, Page, PageContent, SubmittedValue } from "../protocol";
 import { applyDaemonEvent, createStateStore, DaemonProvider, type Daemon } from "../store";
-import { click, type } from "../test/dom";
-import { testDaemon } from "../test/testDaemon";
+import { click, type, withoutIsolates } from "../test/dom";
+import { defaultDaemonReply, testDaemon } from "../test/testDaemon";
 import { ReportPanel } from "./ReportPanel";
+import * as patterns from "./page/patternCheck";
 import { heldDrafts } from "./pageDrafts";
 import { BROWSER_HOST } from "../test/hosts";
 import { fakeTimers } from "../test/clock";
@@ -73,7 +76,7 @@ function mountPanel(daemon: Daemon, sessionId: string) {
 }
 
 function renderReport(pageCount = 2) {
-  const pages = Array.from({ length: pageCount }, (_, i) => pageOf(`page-${i}`, "console-session", formContent(`Page ${i}`), i));
+  const pages = Array.from({ length: pageCount }, (_, i) => pageOf(`page-${i}`, "console-session", formContent(`Page ${i}`), pageCount - i));
   const store = createStateStore({ pages: new Map([["console-session", pages]]) });
   const daemon = testDaemon({ store, request: vi.fn(), showNotice: vi.fn() });
   const { container } = mountPanel(daemon, "console-session");
@@ -81,7 +84,7 @@ function renderReport(pageCount = 2) {
     container,
     append: (session = "console-session") => act(async () => {
       applyDaemonEvent(store, {
-        type: "page_created", page: pageOf("new-page", session, formContent("New page"), 10),
+        type: "page_created", page: pageOf("new-page", session, formContent("New page"), 0),
       });
     }),
     remove: (...ids: string[]) => act(async () => {
@@ -657,6 +660,124 @@ function heldDaemon(request: Daemon["request"] = vi.fn()) {
   });
   return testDaemon({ store, request, showNotice: vi.fn() });
 }
+
+it("shows all rows when an update disables filtering and leaves the query empty when filtering returns", async () => {
+  const table = (filterable: boolean, rows: string[][]): PageContent => ({
+    body: [{ type: "table", columns: [{ label: "Name" }], rows, filterable }],
+  });
+  const page = pageOf("table", "s", table(true, [["Ada"], ["Grace"]]), 0);
+  const daemon = testDaemon({ state: { pages: new Map([["s", [page]]]) } });
+  const { container } = mountPanel(daemon, "s");
+  const filter = () => container.querySelector<HTMLInputElement>('input[aria-label="Filter rows"]')!;
+  const rows = () => [...container.querySelectorAll("tbody tr")].map((row) => row.textContent);
+  const update = (revision: number, filterable: boolean) => act(async () => applyDaemonEvent(daemon.store, {
+    type: "page_updated", page: { ...page, content: table(filterable, [["Ada"], ["Grace"], ["Alan"]]), content_revision: revision },
+  }));
+  type(filter(), "Ada");
+  expect(rows()).toEqual(["Ada"]);
+  await update(1, true);
+  expect(rows()).toEqual(["Ada"]);
+  await update(2, false);
+  expect(filter()).toBeNull();
+  expect(rows()).toEqual(["Ada", "Grace", "Alan"]);
+  await update(3, true);
+  expect(filter().value).toBe("");
+  expect(rows()).toEqual(["Ada", "Grace", "Alan"]);
+});
+
+it("announces edits of the page in view, naming replaced answers, and stays silent for a new page", async () => {
+  fakeTimers();
+  windowAttention();
+  const daemon = heldDaemon();
+  const { container } = mountPanel(daemon, "console-session");
+  const spoken = async () => {
+    await act(() => vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS));
+    return [...container.querySelectorAll('[role="status"]')].map((region) => withoutIsolates(region.textContent)).filter(Boolean);
+  };
+  expect(await spoken()).toEqual([]);
+  const page = pageOf("page-2", "console-session", SURVEY, 0);
+  await act(async () => applyDaemonEvent(daemon.store, { type: "page_created", page }));
+  expect(position(container)).toBe("3 / 3");
+  expect(await spoken()).toEqual([]);
+  const revised = { ...page, content: { ...SURVEY, title: "Correction" }, content_revision: 1 };
+  await act(async () => applyDaemonEvent(daemon.store, { type: "page_updated", page: revised }));
+  expect(await spoken()).toEqual(["The report page was updated."]);
+  type(noteField(container), "Draft");
+  const changed: PageContent = { body: [{ type: "text", name: "note", label: "Note", default: "Replacement" }, { type: "submit" }] };
+  await act(async () => applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...page, content: changed, content_revision: 2 } }));
+  expect(noteField(container).value).toBe("Replacement");
+  expect(await spoken()).toEqual(["Changed elsewhere: Note. The current value is shown."]);
+});
+
+it.each(["open", "closed"])("keeps only unchanged fields when a page is edited with Report %s, and submits the current revision", async (panel) => {
+  const content: PageContent = { body: [{ type: "text", name: "branch", label: "Branch" }, ...SURVEY.body] };
+  const page = pageOf("form", "s", content, 0);
+  const request = vi.fn(async (body: ClientRequestBody) => defaultDaemonReply(body));
+  const daemon = testDaemon({ state: { pages: new Map([["s", [page]]]) }, request });
+  const branch = (host: HTMLElement) => host.querySelector<HTMLInputElement>('[data-page-field="branch"] input')!;
+  const first = mountPanel(daemon, "s");
+  type(noteField(first.container), "Keep this");
+  type(branch(first.container), "Old answer");
+  if (panel === "closed") first.close();
+
+  const updated: PageContent = { body: [
+    { type: "text", name: "note", label: "Note" },
+    { type: "text", name: "branch", label: "Target branch", default: "main" },
+    { type: "submit", label: "Send" },
+  ] };
+  await act(async () => applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...page, content: updated, content_revision: 3 } }));
+  const { container } = panel === "closed" ? mountPanel(daemon, "s") : first;
+  expect(noteField(container).value).toBe("Keep this");
+  expect(branch(container).value).toBe("main");
+  await click([...container.querySelectorAll("button")].find((button) => button.textContent === "Send")!);
+  expect(request).toHaveBeenCalledWith({ type: "submit_page", page: "form", content_revision: 3, data: { note: "Keep this", branch: "main" } });
+});
+
+it("does not restore a field removed and then added back while Report was closed", () => {
+  const daemon = heldDaemon();
+  const panel = mountPanel(daemon, "console-session");
+  type(noteField(panel.container), "Discard this");
+  panel.close();
+  const page = daemon.store.getState().pages.get("console-session")![1]!;
+  applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...page, content: markdownContent("Review"), content_revision: 1 } });
+  applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...page, content_revision: 2 } });
+  expect(noteField(mountPanel(daemon, "console-session").container).value).toBe("");
+});
+
+it("keeps a draft when another page's update arrives between a snapshot and its list", () => {
+  const daemon = heldDaemon();
+  const panel = mountPanel(daemon, "console-session");
+  type(noteField(panel.container), "Keep through reconnect");
+  panel.close();
+  const state = daemon.store.getState();
+  const pages = state.pages.get("console-session")!;
+  applyDaemonEvent(daemon.store, {
+    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [...state.sessions.values()],
+    trusted_directories: [], settings: state.settings, git_statuses: [], providers: state.providers,
+    agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [],
+    daemon_update: null, home_dir: null, host: MACOS_MACHINE.host, keep_awake_held: false, shell_terminals: [], remote_access: null,
+    attachments: snapshotState({}).attachmentLimits!,
+  });
+  applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...pages[0]!, content: markdownContent("Updated"), content_revision: 1 } });
+  applyDaemonEvent(daemon.store, { type: "page_list", id: "r", session_id: "console-session", pages });
+  expect(noteField(mountPanel(daemon, "console-session").container).value).toBe("Keep through reconnect");
+});
+
+it("ignores the previous revision's pattern result when a page changes during submission", async () => {
+  let finish!: (result: patterns.PatternResult) => void;
+  const check = vi.spyOn(patterns, "checkPattern").mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+  onTestFinished(() => check.mockRestore());
+  const content: PageContent = { body: [{ type: "text", name: "note", label: "Note", pattern: "[a-z]+" }, { type: "submit", label: "Send" }] };
+  const page = pageOf("page-0", "console-session", content, 0);
+  const { container, daemon, send, submits } = renderSubmittable({}, [page]);
+  type(noteField(container), "valid");
+  await click(send());
+  expect(check).toHaveBeenCalledWith("[a-z]+", "valid");
+  await act(async () => applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...page, content: SURVEY, content_revision: 1 } }));
+  await act(async () => finish("match"));
+  expect(submits()).toHaveLength(0);
+  expect(send().disabled).toBe(false);
+});
 
 it("keeps what was entered into the newest page's form when the panel is closed and opened again", () => {
   const daemon = heldDaemon();

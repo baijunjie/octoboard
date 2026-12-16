@@ -1,7 +1,7 @@
 // The form a page's components make: the values its input fields hold, which components are shown, what is wrong with
 // a value, and the submission the values come to. Pure, so every rule is testable without a rendered page; the
 // components that draw the fields are in `fields.tsx`.
-import type { Component, PageContent, SubmittedValue, VisibleEquals } from "../../protocol";
+import type { Component, FieldOption, PageContent, SubmittedValue, VisibleEquals } from "../../protocol";
 import type { PatternResult } from "./patternCheck";
 
 /** The kinds of component that are an input field: each has a `name`, holds a value and is submitted with it. */
@@ -111,10 +111,34 @@ function holds(input: InputComponent, value: FieldValue | undefined, equals: Vis
   }
 }
 
+type Question = Extract<InputComponent, { type: "radio" | "checkboxes" }>;
+
+/** Only expanded questions carry the marker. Ordinary forms may use the same names and option values. */
+export function questionFields(content: PageContent): { notes: ReadonlyMap<string, Question>; answers: ReadonlySet<string> } {
+  const notes = new Map<string, Question>();
+  const answers = new Set<string>();
+  for (const field of content.body) {
+    if (field.type !== "radio" && field.type !== "checkboxes") continue;
+    if (!field.options.some((option) => option.other)) continue;
+    notes.set(`${field.name}_note`, field);
+    answers.add(`${field.name}_answer`);
+  }
+  return { notes, answers };
+}
+
+/** Other replaces all presets, and the first preset chosen after it replaces Other. */
+export function changeSelection(options: readonly FieldOption[], chosen: readonly string[], option: FieldOption, selected: boolean): string[] {
+  if (!selected) return chosen.filter((value) => value !== option.value);
+  if (option.other) return [option.value];
+  const other = options.find((item) => item.other);
+  return [...chosen.filter((value) => value !== other?.value), option.value];
+}
+
 /** Whether a component is shown: every container around it is, and so is its own `visible_when`, which holds while the
  * field it names is shown and has the value it names. A field that is hidden holds no value, so what depends on it is
- * hidden too, and a condition that depends on itself through others is never met. */
-export function pageVisibility(content: PageContent, values: FormValues): (component: Component) => boolean {
+ * hidden too, and a condition that depends on itself through others is never met. A question's optional note also
+ * needs a selected preset. The written answer carries its own condition for Other. */
+export function pageVisibility(content: PageContent, values: FormValues, questions = questionFields(content)): (component: Component) => boolean {
   const parents = new Map<Component, Component | undefined>();
   const fields = new Map<string, InputComponent>();
   const index = (list: readonly Component[], parent: Component | undefined) => {
@@ -136,6 +160,12 @@ export function pageVisibility(content: PageContent, values: FormValues): (compo
     if (visible && component.visible_when) {
       const field = fields.get(component.visible_when.field);
       visible = field !== undefined && shown(field) && holds(field, values[field.name], component.visible_when.equals);
+    }
+    if (visible && component.type === "textarea") {
+      const question = questions.notes.get(component.name);
+      if (question) {
+        visible = shown(question) && question.options.some((option) => !option.other && holds(question, values[question.name], option.value));
+      }
     }
     known.set(component, visible);
     return visible;

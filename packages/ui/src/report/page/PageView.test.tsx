@@ -100,6 +100,138 @@ it("draws every kind of component with the application's own controls and no lig
   expect(host.querySelector(".bg-white, [style*=background]")).toBeNull();
 });
 
+it("describes recommended radio and checkbox options without preselecting them and submits the optional note with the answers", async () => {
+  const options = [
+    { value: "night", label: "Nightly", description: "Runs outside working hours.", recommended: true },
+    { value: "manual", label: "Manual", description: "Start each backup yourself." },
+  ];
+  const { host, onSubmit } = await render({
+    body: [
+      { type: "radio", name: "schedule", label: "Backup", required: true, options },
+      { type: "textarea", name: "schedule_note", label: "Extra instructions" },
+      { type: "checkboxes", name: "checks", label: "Verify", required: true, options },
+      { type: "textarea", name: "checks_note", label: "Verification notes" },
+      { type: "submit" },
+    ],
+  });
+  for (const name of ["schedule", "checks"]) {
+    const inputs = slot(host, name).querySelectorAll<HTMLInputElement>("input[type=radio], input[type=checkbox]");
+    expect([...inputs].map((input) => input.checked)).toEqual([false, false]);
+    const recommended = inputs[0]!.closest("label")!;
+    expect(recommended.textContent).toContain("Nightly");
+    expect(document.getElementById(inputs[0]!.getAttribute("aria-describedby")!)?.textContent).toBe("Runs outside working hours.");
+    expect(recommended.querySelector(partSelector.chip)?.textContent).toBe("Recommended");
+    const manual = inputs[1]!.closest("label")!;
+    expect(document.getElementById(inputs[1]!.getAttribute("aria-describedby")!)?.textContent).toBe("Start each backup yourself.");
+    expect(manual.querySelector(partSelector.chip)).toBeNull();
+    await click(name === "schedule" ? inputs[1]! : inputs[0]!);
+  }
+  type(field(host, "Extra instructions"), "After the release");
+  await click(button(host, "Submit"));
+  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ schedule: "manual", schedule_note: "After the release", checks: ["night"] });
+});
+
+function questionFields(kind: "radio" | "checkboxes", name: string, label: string): PageContent["body"] {
+  return [
+    {
+      type: kind, name, label, required: true,
+      options: [
+        { value: "night", label: "Nightly", description: "Runs outside working hours.", recommended: true },
+        { value: "manual", label: "Manual", description: "Start each backup yourself." },
+        { value: "__other__", other: true },
+      ],
+    },
+    { type: "textarea", name: `${name}_note`, label: "Optional note", rows: 2 },
+    {
+      type: "textarea", name: `${name}_answer`, label, rows: 2, required: true,
+      visible_when: { field: name, equals: "__other__" },
+    },
+  ];
+}
+
+async function renderQuestion(kind: "radio" | "checkboxes") {
+  const { host, onSubmit } = await render({
+    body: [...questionFields(kind, "backup", "When should backups run?"), { type: "submit" }],
+  });
+  const options = slot(host, "backup").querySelectorAll<HTMLInputElement>("input[type=radio], input[type=checkbox]");
+  expect(options).toHaveLength(3);
+  return {
+    host, onSubmit, night: options[0]!, manual: options[1]!, other: options[2]!,
+    note: () => field(host, "Optional note"),
+    answer: () => field(host, "Your answer (required) When should backups run?"),
+    submit: () => click(button(host, "Submit")),
+  };
+}
+
+it("names each written answer with its question when several questions have Other selected", async () => {
+  const { host } = await render({
+    body: [
+      ...questionFields("radio", "backup", "When should backups run?"),
+      ...questionFields("checkboxes", "verify", "When should verification run?"),
+      { type: "submit" },
+    ],
+  });
+  await click(slot(host, "backup").querySelector('input[value="__other__"]'));
+  await click(checkbox(slot(host, "verify"), "Other"));
+  const names = [...host.querySelectorAll("textarea")].map((input) =>
+    input.hasAttribute("aria-labelledby") ? accessibleName(input) : input.labels[0]?.textContent,
+  );
+  expect(names).toEqual([
+    "Your answer (required) When should backups run?",
+    "Your answer (required) When should verification run?",
+  ]);
+});
+
+it.each(["radio", "checkboxes"] as const)("requires a written answer for Other in a %s question and submits only the active draft", async (kind) => {
+  const { host, onSubmit, manual, other, note, answer, submit } = await renderQuestion(kind);
+  expect(other.closest("label")!.textContent).toBe("Other");
+  expect(host.querySelector("textarea")).toBeNull();
+  await click(manual);
+  type(note(), "Keep this note");
+  expect(answer()).toBeUndefined();
+
+  await click(other);
+  expect(note()).toBeUndefined();
+  expect(manual.checked).toBe(false);
+  type(answer(), "   ");
+  await submit();
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(field_error(host, "backup_answer")).toBe("Enter a value.");
+  expect(document.activeElement).toBe(answer());
+  type(answer(), "Every Friday");
+  await click(manual);
+  expect(note().value).toBe("Keep this note");
+  expect(answer()).toBeUndefined();
+  await click(other);
+  expect(answer().value).toBe("Every Friday");
+  await submit();
+  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ backup: kind === "radio" ? "__other__" : ["__other__"], backup_answer: "Every Friday" });
+});
+
+it("replaces all checked presets with Other and replaces Other with the next preset, submitting only its note", async () => {
+  const { night, manual, other, answer, note, submit, onSubmit } = await renderQuestion("checkboxes");
+  const selected = () => [night.checked, manual.checked, other.checked];
+  await click(night);
+  await click(manual);
+  expect(selected()).toEqual([true, true, false]);
+  await click(other);
+  expect(selected()).toEqual([false, false, true]);
+  type(answer(), "Every Friday");
+  await click(night);
+  expect(selected()).toEqual([true, false, false]);
+  type(note(), "After midnight");
+  await submit();
+  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ backup: ["night"], backup_note: "After midnight" });
+});
+
+it("accepts a preset with no note and no written answer", async () => {
+  const { manual, note, submit, onSubmit } = await renderQuestion("radio");
+  await click(manual);
+  expect(note().value).toBe("");
+  await submit();
+  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ backup: "manual" });
+});
+
 it("shows a component only while its visible_when holds, and sends nothing of a hidden field", async () => {
   const { host, onSubmit } = await render({
     body: [

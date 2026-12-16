@@ -700,6 +700,11 @@ pub enum Event {
     PageCreated {
         page: Page,
     },
+    /// A replacement for an existing page, in the same position. Keep the highest
+    /// `content_revision` and `submission_revision` independently when events arrive out of order.
+    PageUpdated {
+        page: Page,
+    },
     /// A page's form was submitted, or the submission was taken back. `submission` is what it was
     /// submitted with, sent when the daemon accepts it for delivery to the session, before the
     /// message is written; `null` when the delivery certainly failed and the page can be submitted

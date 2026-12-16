@@ -122,7 +122,10 @@ pub fn role_description(
     }
     if options.ask_as_choices {
         text.push_str("\n\n");
-        text.push_str(&asking_guidance(Some(agent)));
+        text.push_str(&asking_guidance(
+            Some(agent),
+            !owner.is_some_and(Owner::of_worker),
+        ));
     }
     if let Some(guidance) = options.user_language.and_then(user_language_guidance) {
         text.push_str("\n\n");
@@ -324,14 +327,9 @@ fn console_session_pointer(agent: AgentId) -> String {
     )
 }
 
-/// How a session puts a question that needs the user's decision or answer to them: through the
-/// agent's tool for asking with options to pick from, or, where it has none, as numbered questions
-/// at the end of its reply. The tool is named for an agent whose descriptor names it
-/// (`ProviderDescriptor::ask_question_tool`), and told of generically to one whose descriptor
-/// names none. `agent` is `None` in the console instruction file, which serves every agent and
-/// names the tool of each agent whose descriptor names one, by the agent's short name, with the
-/// agents that share a tool under one mention.
-pub(super) fn asking_guidance(agent: Option<AgentId>) -> String {
+/// Project sessions get qualified names. The console file is shared by all providers, so it
+/// lists each provider's native fallback and uses unqualified names for the report tools.
+pub(super) fn asking_guidance(agent: Option<AgentId>, reports: bool) -> String {
     let tool = match agent {
         Some(agent) => agent
             .descriptor()
@@ -361,18 +359,34 @@ pub(super) fn asking_guidance(agent: Option<AgentId>) -> String {
             }
         }
     };
+    let report = if reports {
+        let name =
+            |tool: &str| agent.map_or_else(|| tool.to_string(), |a| qualified_tool_name(a, tool));
+        format!(
+            "For decisions with options, even a simple choice, prefer the report panel. Read \
+             `{guide}` (topic `forms`), then use `{show}` with one `question` per decision and a \
+             single `submit`. Explain the context, consequences and trade-offs of each option. \
+             Set `recommended: true` on exactly one and explain why. The app adds the badge. \
+             Supply `note_label` for the optional note after a preset choice. The app adds an \
+             exclusive Other option that requires a written answer. Do not add it yourself. \
+             Tell the user briefly in the conversation that the questions are in the report panel. \
+             The tool returns a page id. Wait for the user's answers as a message before acting \
+             on them. Do not ask twice or push another page while waiting. To correct the form \
+             use `{update}` with the same page id.\n\n",
+            guide = name("page_guide"),
+            show = name("show_page"),
+            update = name("update_page"),
+        )
+    } else {
+        String::new()
+    };
     format!(
         "## Asking the user\n\n\
-         When the user has to decide something, ask it through your tool for putting a question \
-         to the user with options to pick from{tool}, so they pick an option directly, rather \
-         than listing the options in the prose of your reply. Only where you have no such tool, \
-         or cannot use it, put the questions on their own at the end of your reply, numbering the \
-         questions and lettering their options. Say what is to be decided and give options with \
-         clear boundaries; mark the one you are confident in as recommended and say why, and \
-         where you are not confident, say what keeps it undecided and what would settle it. A \
-         question that only lacks information and has no options to offer is not forced into \
-         the tool with invented options; put it in the numbered list at the end of your reply, \
-         for the user to answer directly."
+         {report}When the report panel is unavailable, use your tool for asking the user to pick \
+         from options{tool}. If that is unavailable too, ask at the end of your reply, numbering \
+         the questions and lettering their options. Give the context and trade-offs and explain \
+         your recommendation. For missing information with no meaningful choices, ask directly. \
+         Always leave permission requests to the native approval flow."
     )
 }
 
@@ -874,7 +888,7 @@ fn coordinator_project_session_description(agent: AgentId, parent: bool) -> Stri
          {quota}\
          - `{show_page}` pushes a page to a report panel the user sees beside you, for \
            anything better shown than typed (a table, a comparison, a form); read `{page_guide}` \
-           first; it also covers `{list_pages}` and `{delete_pages}`.\n\
+           first; use `{update_page}` to revise the same page. It also covers `{list_pages}` and `{delete_pages}`.\n\
          \n\
          How you relate to other sessions:\n\
          \n\
@@ -889,6 +903,7 @@ fn coordinator_project_session_description(agent: AgentId, parent: bool) -> Stri
         set_session_pinned = tool("set_session_pinned"),
         get_project = tool("get_project"),
         show_page = tool("show_page"),
+        update_page = tool("update_page"),
         page_guide = tool("page_guide"),
         list_pages = tool("list_pages"),
         delete_pages = tool("delete_pages"),
@@ -1726,7 +1741,10 @@ mod tests {
     fn a_project_session_is_told_to_ask_with_options_only_with_the_setting_on() {
         let worktrees = GitWorkflowSettings::default();
         for agent in AgentId::ALL {
-            for owner in every_owner() {
+            for owner in every_owner()
+                .into_iter()
+                .chain([Some(Owner::ConsoleOfCoordinator)])
+            {
                 let off = role_description(
                     SessionKind::Project,
                     owner.as_ref(),
@@ -1747,6 +1765,7 @@ mod tests {
                     },
                 );
                 assert!(!off.contains("## Asking the user"));
+                assert!(!off.contains("prefer the report panel"));
                 assert!(!off.contains("AskUserQuestion"));
                 assert!(!off.contains("ask_user_question"));
                 for tool in crate::providers::descriptors().filter_map(|d| d.ask_question_tool) {
@@ -1759,12 +1778,32 @@ mod tests {
                     })
                     .expect("the section goes in just before the closing sentence");
                 assert!(section.starts_with("## Asking the user\n\n"));
+                let reports = matches!(owner, None | Some(Owner::ConsoleOfCoordinator));
+                assert_eq!(section.contains("prefer the report panel"), reports);
+                for tool in ["page_guide", "show_page", "update_page"] {
+                    assert_eq!(section.contains(&qualified_tool_name(agent, tool)), reports);
+                }
+                for rule in [
+                    "one `question` per decision",
+                    "`note_label`",
+                    "`recommended: true`",
+                    "single `submit`",
+                    "exclusive Other",
+                ] {
+                    assert_eq!(section.contains(rule), reports, "{rule}");
+                }
+                assert!(section.contains("native approval flow"));
                 // The section names the agent's own tool, and no other agent's tool unless that
                 // agent declares the same one.
+                // One provider calls its tool `question`, also the report component's name.
+                let fallback = section
+                    .split_once("When the report panel is unavailable")
+                    .unwrap()
+                    .1;
                 let own_tool = agent.descriptor().ask_question_tool;
                 for tool in crate::providers::descriptors().filter_map(|d| d.ask_question_tool) {
                     assert_eq!(
-                        section.contains(&format!("`{tool}`")),
+                        fallback.contains(&format!("`{tool}`")),
                         own_tool == Some(tool),
                         "{agent:?} {tool}"
                     );

@@ -67,7 +67,7 @@ async fn a_page_submission_reaches_the_console_session_that_pushed_it() {
     let refused = listing("nobody").await.expect_err("no such session");
     assert_eq!(code_of(&refused), error_code::UNKNOWN_SESSION);
 
-    let refused = submit_page(&state, "a-old", serde_json::json!({}))
+    let refused = submit_page(&state, "a-old", 0, serde_json::json!({}))
         .await
         .expect_err("a history page of its console session");
     assert_eq!(code_of(&refused), error_code::PAGE_NOT_CURRENT);
@@ -82,12 +82,12 @@ async fn a_page_submission_reaches_the_console_session_that_pushed_it() {
         .store
         .insert_page(&form_page("bw-1", "bound-worker", 6))
         .unwrap();
-    let refused = submit_page(&state, "bw-1", serde_json::json!({}))
+    let refused = submit_page(&state, "bw-1", 0, serde_json::json!({}))
         .await
         .expect_err("a page of a session that has no page tools");
     assert_eq!(code_of(&refused), error_code::UNKNOWN_PAGE);
 
-    submit_page(&state, "a-new", serde_json::json!({}))
+    submit_page(&state, "a-new", 0, serde_json::json!({}))
         .await
         .expect("owner-a's newest page, though owner-b has a later one");
 
@@ -185,7 +185,7 @@ async fn a_page_takes_one_submission() {
     let (state, _dir, live) = submitting_state("submit-once", AgentId::CLAUDE, true);
     let mut events = state.subscribe();
 
-    submit_page(&state, "form", answer()).await.unwrap();
+    submit_page(&state, "form", 0, answer()).await.unwrap();
 
     let stored = state.store.get_page("form").unwrap().unwrap();
     assert_eq!(
@@ -204,7 +204,7 @@ async fn a_page_takes_one_submission() {
     let writes = live.input_writes();
 
     for data in [answer(), serde_json::json!({ "who": "Grace" })] {
-        let refused = submit_page(&state, "form", data)
+        let refused = submit_page(&state, "form", 0, data)
             .await
             .expect_err("already submitted");
         assert_eq!(code_of(&refused), error_code::PAGE_ALREADY_SUBMITTED);
@@ -241,6 +241,7 @@ async fn concurrent_submissions_deliver_one_message() {
                 submit_page(
                     &state,
                     "form",
+                    0,
                     serde_json::json!({ "who": format!("racer{n}") }),
                 )
                 .await
@@ -286,7 +287,7 @@ async fn a_certain_delivery_failure_unlocks_the_form_for_a_retry() {
     let (state, _dir, live) = submitting_state("submit-retry", AgentId::CLAUDE, false);
     let mut events = state.subscribe();
 
-    let refused = submit_page(&state, "form", answer())
+    let refused = submit_page(&state, "form", 0, answer())
         .await
         .expect_err("the session is not running");
     assert_eq!(code_of(&refused), error_code::SESSION_NOT_RUNNING);
@@ -304,7 +305,7 @@ async fn a_certain_delivery_failure_unlocks_the_form_for_a_retry() {
 
     state.register_live(live.clone());
     crate::session::spawn_reader_thread(live.clone(), 8 * 1024);
-    submit_page(&state, "form", answer())
+    submit_page(&state, "form", 0, answer())
         .await
         .expect("a retry");
     assert!(state
@@ -330,7 +331,7 @@ async fn an_unconfirmed_acceptance_keeps_the_page_submitted() {
     state.register_live(live.clone());
     let mut events = state.subscribe();
 
-    let unconfirmed = submit_page(&state, "form", answer())
+    let unconfirmed = submit_page(&state, "form", 0, answer())
         .await
         .expect_err("the queue did not confirm");
     assert_eq!(
@@ -349,7 +350,7 @@ async fn an_unconfirmed_acceptance_keeps_the_page_submitted() {
     );
     assert_eq!(submission_events(&mut events), [(Some(answer()), 1)]);
 
-    let again = submit_page(&state, "form", answer())
+    let again = submit_page(&state, "form", 0, answer())
         .await
         .expect_err("already submitted");
     assert_eq!(code_of(&again), error_code::PAGE_ALREADY_SUBMITTED);
@@ -365,7 +366,7 @@ async fn a_page_without_a_form_takes_no_submission() {
         .insert_page(&crate::test_support::test_page("report", "owner", 2))
         .unwrap();
     let mut events = state.subscribe();
-    let refused = submit_page(&state, "report", serde_json::json!({}))
+    let refused = submit_page(&state, "report", 0, serde_json::json!({}))
         .await
         .expect_err("a report has no form");
     assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
@@ -394,7 +395,7 @@ async fn invalid_submission_data_is_refused_before_the_page_is_marked() {
         serde_json::json!(["Ada"]),
         serde_json::json!("Ada"),
     ] {
-        let refused = submit_page(&state, "form", data.clone())
+        let refused = submit_page(&state, "form", 0, data.clone())
             .await
             .expect_err(&data.to_string());
         assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST, "{data}");
@@ -408,7 +409,7 @@ async fn invalid_submission_data_is_refused_before_the_page_is_marked() {
         .is_none());
     assert!(submission_events(&mut events).is_empty());
     assert_eq!(live.input_writes(), 0);
-    submit_page(&state, "form", answer())
+    submit_page(&state, "form", 0, answer())
         .await
         .expect("a valid one still goes");
 }

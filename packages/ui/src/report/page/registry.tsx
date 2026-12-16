@@ -2,6 +2,7 @@
 import React from "react";
 
 import type { Component } from "../../protocol";
+import { isInput } from "./formModel";
 import { ChartView } from "./ChartView";
 import { HeadingLevelContext, useChildHeadingLevel } from "./headingLevel";
 import { usePageForm } from "./PageFormContext";
@@ -25,7 +26,7 @@ export interface ComponentProps<K extends ComponentType> {
 
 /** Draws the components of `list` that are shown, one after the other. */
 export function Components({ list }: { list: readonly Component[] }): React.ReactElement {
-  return <>{list.map((component, index) => <ComponentView key={index} component={component} />)}</>;
+  return <>{list.map((component, index) => <ComponentView key={isInput(component) ? JSON.stringify(component) : index} component={component} />)}</>;
 }
 
 function SectionView({ component }: ComponentProps<"section">): React.ReactElement {
