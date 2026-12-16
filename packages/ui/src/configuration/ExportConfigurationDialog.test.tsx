@@ -13,6 +13,7 @@ import { setLanguage } from "../i18n/language";
 import { runInBackground } from "../lifecycle/runInBackground";
 import { showMenuBarIcon } from "../lifecycle/showMenuBarIcon";
 import type { SavedConfigurationFile } from "../platform";
+import { accentColor } from "../preferences/accentColor";
 import { themeChoice } from "../preferences/theme";
 import type { ConfigurationDocument, Event, ClientRequestBody } from "../protocol";
 import { shortcutOverrides } from "../shortcuts/store";
@@ -164,7 +165,7 @@ it("offers a checkbox for each Settings section that carries something, named as
 it("notes under each section what it includes", () => {
   mount();
   const note = (label: string) => document.getElementById(box(label).getAttribute("aria-describedby")!)!.textContent;
-  expect(note("Appearance")).toBe("Includes the theme, Markdown style, conversation view font size and scroll speed.");
+  expect(note("Appearance")).toBe("Includes the theme, accent colour, Markdown style, conversation view font size and scroll speed.");
   expect(note("Git")).toContain("default clone directory");
   expect(note("Agent behavior")).toBe(
     "Includes which requests are approved automatically, whether questions are asked as choices, and whether sessions are kept to their own project.",
@@ -278,12 +279,14 @@ it("adds this client's changed keyboard shortcuts to a full export, and to nothi
 function holdClientSettings() {
   shortcutOverrides.set({ enterFocusMode: FOCUS });
   runInBackground.set(true);
+  accentColor.set("red");
   markdownStyle.set("github");
   terminalFontSize.set(18);
   terminalScrollSpeed.set(2);
   onTestFinished(() => {
     shortcutOverrides.set({});
     runInBackground.set(false);
+    accentColor.set("blue");
     markdownStyle.set("tailwind");
     resetTerminalFontSize();
     terminalScrollSpeed.set(DEFAULT_TERMINAL_SCROLL_SPEED);
@@ -299,13 +302,14 @@ it("adds the client's session order and background run with General only, not it
   expect(general).not.toHaveProperty("terminal_font_size");
   expect(general).not.toHaveProperty("terminal_scroll_speed");
   expect(general).not.toHaveProperty("appearance");
+  expect(general).not.toHaveProperty("accent_color");
   expect(general).not.toHaveProperty("keyboard_shortcuts");
 });
 
 it("adds the client's appearance, Markdown style, terminal font size and scroll speed with Appearance only, and no other section's keys", async () => {
   const capabilities = holdClientSettings();
   const appearance = (await savedSettings("de", capabilities, ["Appearance"])).saved;
-  expect(appearance).toMatchObject({ appearance: expect.any(String), markdown_style: "github", terminal_font_size: 18, terminal_scroll_speed: 2 });
+  expect(appearance).toMatchObject({ appearance: expect.any(String), accent_color: "red", markdown_style: "github", terminal_font_size: 18, terminal_scroll_speed: 2 });
   expect(appearance).not.toHaveProperty("session_order");
   expect(appearance).not.toHaveProperty("run_in_background");
   expect(appearance).not.toHaveProperty("keyboard_shortcuts");

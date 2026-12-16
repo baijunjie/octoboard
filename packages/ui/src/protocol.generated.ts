@@ -2303,6 +2303,10 @@ export type DocumentSettings = {
    */
   appearance?: string,
   /**
+   * The window's accent colour preset, carried like `appearance`.
+   */
+  accent_color?: string,
+  /**
    * How a rendered Markdown document is styled (the style's id), carried like `appearance`.
    */
   markdown_style?: string,

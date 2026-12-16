@@ -5,6 +5,7 @@ export const PREFERENCE_KEYS = {
   // The key HeroUI's own `useTheme` kept the appearance under, which the app's own theme preference took over, so a
   // choice made then still applies.
   theme: "heroui-theme",
+  accentColor: "octoboard.accentColor",
   language: "octoboard.language",
   sidebarVisible: "octoboard.sidebarVisible",
   asideDocked: "octoboard.asideDocked",

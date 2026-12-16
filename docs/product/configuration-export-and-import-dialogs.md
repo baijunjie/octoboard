@@ -67,8 +67,8 @@ sentence.
   and **Cleanup** (see "Which settings travel" in `docs/product/settings-in-a-configuration.md`). Each has a
   one-sentence note under it saying what it includes: General the language, resuming sessions on start, preventing
   sleep, the message composer and its send key, closing idle terminals and the sorting and, only where this client's platform has both,
-  running in the background and the menu bar icon (named as the system names it); Appearance the theme, the Markdown style, the
-  conversation view font size and the scroll speed; Agent behavior which requests are approved automatically and whether questions are asked
+  running in the background and the menu bar icon (named as the system names it); Appearance the theme, accent colour,
+  Markdown style, conversation view font size and scroll speed; Agent behavior which requests are approved automatically and whether questions are asked
   as choices and whether sessions are kept to their own project; Git the default clone directory, pulling repositories
   automatically and the Git workflow; Keyboard shortcuts the shortcuts the user has changed; Cleanup deleting archived
   sessions whose conversation is gone. Trusted folders, Permissions and Notifications have no checkbox, since nothing of
@@ -89,11 +89,9 @@ Every checkbox of the three groups starts unchecked, and no note changes with th
 
 **Export** is unavailable while nothing is chosen — Do not export consoles with no checkbox checked, Include
 connectors included — and nothing says
-why, since the boxes that left it so are in view; a console with none of its projects checked still counts as chosen. It asks the daemon for the document with the sections checked, adds
-the settings this client holds of those sections to it — in the desktop application, this window's own — for General its sorting, whether the message composer shows
-and its send key and, in the desktop application, keeping running in the background and showing the menu bar icon; for Appearance its theme, Markdown style, conversation
-view font size and scroll speed; for Keyboard shortcuts its changed shortcuts (see "The settings a client holds" in
-`docs/product/settings-in-a-configuration.md`) — and opens the save dialog. In the desktop app a
+why, since the boxes that left it so are in view; a console with none of its projects checked still counts as chosen. The client asks the daemon
+for the document with the checked sections, adds its own settings for those sections (see "The settings a client holds"
+in `docs/product/settings-in-a-configuration.md`) and opens the save dialog. In the desktop app a
 toast names the file it was saved as. A browser files a download itself, under its own name and wherever its settings
 say, and does not report one that was blocked or cancelled, so there the toast says only that the configuration was
 downloaded and names no file. The save dialog is part of the export's request, so until it is answered the export
@@ -339,7 +337,7 @@ the order of that section's rows:
 - **General**: Language, then the switch Resume sessions on start, then Keep running in the background and Show menu
   bar icon, then the switch Prevent sleep and When to prevent sleep, then Message composer and Send key, then the switch Close idle
   terminals when closing the panel, then **Sorting**.
-- **Appearance**: Theme, Markdown style, Conversation view font size, then Scroll speed.
+- **Appearance**: Theme, Accent colour, Markdown style, Conversation view font size, then Scroll speed.
 - **Agent behavior**: its seven switches.
 - **Git**: the default clone directory, Automatically pull repositories, then one line for the git workflow.
 - **Keyboard shortcuts**: one line, **Changed shortcuts**.
@@ -358,8 +356,9 @@ with what then follows in that setting's own words (see "The application setting
 **When to prevent sleep**, which the daemon holds, is badged **Set to the file's**, with the file's choice and, in
 brackets, the one set now, each by its name as Settings words it; or **No change** when they are the same.
 
-A **setting only a client holds** — Theme, Markdown style, Conversation view font size, Scroll speed, Keep running in the background,
-Show menu bar icon, Message composer, Send key — is badged **Set to the file's**, with the file's value and, in brackets, the
+A **setting only a client holds** — Theme, Accent colour, Markdown style, Conversation view font size, Scroll speed,
+Keep running in the background, Show menu bar icon, Message composer, Send key — is badged **Set to the file's**,
+with the file's value and, in brackets, the
 value this client has now, worded as Settings words them (a Markdown style by its name, a switch as **On** or **Off**, a
 send key by the key's name on this client's keyboard, a font size in pixels,
 as "18 px (now 15 px)", a scroll speed as a percentage in the window's language, as "150% (now 100%)"); or **No change**

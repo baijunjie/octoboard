@@ -1387,15 +1387,15 @@ async fn a_version_3_document_keeps_its_language_and_settings_through_import() {
     assert!(target.store.auto_pull_repositories().unwrap());
 }
 
-/// The values only a client holds (appearance, Markdown style, running in the background, the menu
-/// bar icon) are not built by the daemon and pass through an import's reply as they
-/// came.
+/// The daemon omits settings held only by the client from its exports and returns them
+/// unchanged in the import reply.
 #[tokio::test]
 async fn the_clients_own_values_pass_through_an_import_untouched() {
     let (source, _dir) = app_state("import-client-values-source");
     let full = export_everything(&source);
     for client_held in [
         "appearance",
+        "accent_color",
         "markdown_style",
         "terminal_font_size",
         "terminal_scroll_speed",
@@ -1409,6 +1409,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
 
     let mut carried = full.clone();
     carried["settings"]["appearance"] = json!("dark");
+    carried["settings"]["accent_color"] = json!("future");
     carried["settings"]["markdown_style"] = json!("github");
     carried["settings"]["terminal_font_size"] = json!(18);
     carried["settings"]["terminal_scroll_speed"] = json!(1.5);
@@ -1434,6 +1435,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
     .unwrap();
     let echoed = imported.settings_applied.unwrap();
     assert_eq!(echoed.appearance.as_deref(), Some("dark"));
+    assert_eq!(echoed.accent_color.as_deref(), Some("future"));
     assert_eq!(echoed.markdown_style.as_deref(), Some("github"));
     assert_eq!(echoed.terminal_font_size, Some(18));
     assert_eq!(echoed.terminal_scroll_speed, Some(1.5));
@@ -1462,6 +1464,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
     assert_eq!(
         (
             echoed.appearance,
+            echoed.accent_color,
             echoed.markdown_style,
             echoed.terminal_font_size,
             echoed.terminal_scroll_speed,
@@ -1470,7 +1473,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
             echoed.session_composer,
             echoed.composer_send_key
         ),
-        (None, None, None, None, None, None, None, None)
+        (None, None, None, None, None, None, None, None, None)
     );
 }
 

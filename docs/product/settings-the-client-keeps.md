@@ -10,7 +10,7 @@ each keep their own, and in the desktop application each window keeps its own (s
 
 In Settings:
 
-- **Theme**, **Markdown style**, **Conversation view font size** and **Scroll speed**, in Appearance (see
+- **Theme**, **Accent colour**, **Markdown style**, **Conversation view font size** and **Scroll speed**, in Appearance (see
   `docs/product/appearance.md`, `docs/product/markdown-documents.md`, `docs/product/terminal-font-size.md` and
   `docs/product/terminal-scroll-speed.md`);
 - **Sorting** — Sessions, Active projects and Inactive projects — in General (see "Choosing the sort" in

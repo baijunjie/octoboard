@@ -415,6 +415,7 @@ export function importProgressDisagreement(handled: ImportItem[], progress: Impo
 const PASSED_THROUGH = {
   keyboard_shortcuts: "keyboard_shortcuts",
   appearance: "appearance",
+  accent_color: "appearance",
   markdown_style: "appearance",
   terminal_font_size: "appearance",
   terminal_scroll_speed: "appearance",

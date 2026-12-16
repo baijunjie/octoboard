@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { loadInRemoteWindow } from "../test/remoteWindow";
+import { ACCENT_COLORS, accentColor } from "./accentColor";
 import { OWN_DEFAULT } from "./persistedPreference";
 import { ThemeProvider, themeChoice, useOctoboardTheme } from "./theme";
 
@@ -66,6 +67,9 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => themeChoice.set("system"));
+  act(() => accentColor.set("blue"));
+  delete document.documentElement.dataset.accent;
+  document.documentElement.style.removeProperty("--accent-preset");
   localStorage.clear();
   vi.unstubAllGlobals();
   document.documentElement.className = "";
@@ -108,6 +112,27 @@ describe("the theme choice", () => {
 });
 
 describe("ThemeProvider", () => {
+  it("applies accent changes immediately and keeps them across system and explicit theme changes", () => {
+    const system = stubSystemTheme("light");
+    const { theme } = mountTheme();
+    const root = document.documentElement;
+    expect(root.dataset.accent).toBe("blue");
+    act(() => accentColor.set("orange"));
+    expect(root.dataset.accent).toBe("orange");
+    expect(root.style.getPropertyValue("--accent-preset")).toBe(ACCENT_COLORS.orange);
+    expect(theme()).toMatchObject({ choice: "system", resolved: "light" });
+    system.set("dark");
+    expect(root.dataset.theme).toBe("dark");
+    expect(root.dataset.accent).toBe("orange");
+    expect(root.style.getPropertyValue("--accent-preset")).toBe(ACCENT_COLORS.orange);
+    act(() => theme().setChoice("light"));
+    expect(root.dataset.accent).toBe("orange");
+    act(() => accentColor.set("blue"));
+    expect(root.dataset.accent).toBe("blue");
+    expect(root.style.getPropertyValue("--accent-preset")).toBe(ACCENT_COLORS.blue);
+    expect(theme().choice).toBe("light");
+  });
+
   it("resolves to the choice when it is light or dark, whatever the system is", () => {
     stubSystemTheme("dark");
     const { theme } = mountTheme();

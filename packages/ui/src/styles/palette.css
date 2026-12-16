@@ -1,3 +1,19 @@
+/* Keep HeroUI's blue and its derived colours intact. Only the monochrome preset reverses
+   its solid fill and ink in dark mode. */
+html[data-accent]:not([data-accent="blue"]) {
+  --accent: var(--accent-preset);
+}
+
+/* A ring borders the control fill as well as the surface behind it. */
+html.dark[data-accent]:not([data-accent="blue"]) {
+  --focus: var(--accent-soft-foreground);
+}
+
+html.dark[data-accent="black"] {
+  --accent: var(--snow);
+  --accent-foreground: var(--eclipse);
+}
+
 /* The one colour configuration of a tag: a `StatusBadge` and an `InlineReference` both draw their fill
    (`--tint-{colour}-bg`) and text (`--tint-{colour}-fg`) from it, and the badge's hairline (`--tint-{colour}-edge`) is
    the badge's alone. The neutral fill is the foreground at 8% in light and 10% in dark, translucent like the coloured
@@ -48,7 +64,7 @@
    `text-`, `border-` and `bg-{colour}-soft-foreground` utilities: this file defines nothing for them. They
    need 3:1 on every surface they sit on. At the worst of the content surfaces (field, dialog, popover,
    tooltip, the control fills with their hovers, the sidebar resting, hovered and selected, the panel with
-   its hover and selected fills, `--background`, `--chrome`) they are, in light, 4.36:1 accent, 3.93:1
+   its hover and selected fills, `--background`, `--chrome`) they are, in light, 4.36:1 default blue accent, 3.93:1
    success, 4.10:1 warning and 4.83:1 danger, all on a hovered control fill; in dark 4.32:1, 6.08:1, 7.05:1
    and 3.78:1, on a floating surface's hovered control fill. Focus mode's switch chip, a tertiary button on
    the sidebar, takes them lower when hovered or pressed: accent about 4.15:1 and success 3.74:1 in light,
@@ -61,7 +77,7 @@
    `--accent`) and the accent fills are HeroUI's too, and are in light 3.68:1 on a dialog, 3.53:1 on the
    panel, 3.01:1 on a selected panel row and 2.82:1 on a selected sidebar row, 2.90:1 on a control fill and
    2.64:1 on a hovered one, in dark 4.03:1, 4.48:1, 3.58:1, 3.27:1, 3.26:1 and 2.89:1; the user accepted the
-   shortfalls for one accent colour. */
+   shortfalls for the default blue accent. */
 
 @theme inline {
   --color-app-muted: var(--app-muted);

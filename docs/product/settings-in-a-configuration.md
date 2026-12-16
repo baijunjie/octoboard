@@ -80,6 +80,9 @@ language only when the daemon holds one; every other one is in every document wh
 **Appearance**
 
 - **Theme**, under `appearance`: `light`, `dark` or `system` (see `docs/product/appearance.md`).
+- **Accent colour**, under `accent_color`, takes `red`, `orange`, `green`, `blue`, `purple` or `black` (see
+  "Accent colour" in `docs/product/appearance.md`). A missing key or an unknown colour name leaves the importing
+  client's colour unchanged.
 - **Markdown style**, under `markdown_style`: `tailwind`, `github`, `newsprint` or `latex` (see
   `docs/product/markdown-documents.md`).
 - **Conversation view font size**, under `terminal_font_size`: the conversation views' font size in whole pixels (see
@@ -191,16 +194,11 @@ holds:
 
 ## The settings a client holds
 
-The theme, the Markdown style, the conversation view font size, the scroll speed, the sorting, the message composer and its send key, keeping running in the
-background, showing the menu bar icon and the keyboard shortcuts are each client's own, kept in that client rather than
-by the daemon, and in the desktop application all but keeping running in the background and showing the menu bar icon
-are each window's own (see `docs/product/settings-the-client-keeps.md`). So the client — the window or tab the export
-is made from — adds them to the document it saves, for the sections chosen alone — for General the
-sorting, whether the message composer shows, its send key and, where it has those settings, keeping running in the background and
-showing the menu bar icon; for Appearance the theme, the Markdown
-style, the conversation view font size and the scroll speed; for Keyboard shortcuts its changed shortcuts — and the daemon builds none of
-them and applies none of them. A document with application settings asked of the daemon by any other program therefore
-has none of them. A remote window of the desktop application has neither keeping running in the background nor showing
+The exporting window or tab adds its own settings to the document for the sections chosen (see "Which settings" in
+`docs/product/settings-the-client-keeps.md`). These include all of Appearance and Keyboard shortcuts, and General's
+sorting, message composer and send key. Where available, it also adds the desktop application's choices for keeping
+running in the background and showing the menu bar icon to General. The daemon neither builds nor applies these settings.
+A document requested directly from the daemon therefore has none of them. A remote window of the desktop application has neither keeping running in the background nor showing
 the menu bar icon, which are the main window's (see "The remote window" in `docs/product/remote-daemons.md`). The
 language and Prevent sleep with When to prevent sleep are not among them: they are the daemon's, which builds them into
 the document and applies them on import.

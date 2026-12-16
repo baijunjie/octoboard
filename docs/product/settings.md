@@ -211,14 +211,21 @@ the desktop application. Which rows each group holds, where each is shown and wh
 
 ## Appearance
 
-How the window looks: four rows, **Theme**, **Markdown style**, **Conversation view font size** and **Scroll speed**,
-under no group heading.
+The five rows are **Theme**, **Accent colour**, **Markdown style**, **Conversation view font size** and **Scroll speed**,
+in that order, with no group heading.
 
 ### Theme
 
 The Light / Dark / System choice for the window's appearance, as a three-way segmented control showing each option as
 an icon — a sun for Light, a moon for Dark, a monitor for System — named by its word. What each option means,
 which one is the default and where the choice is kept are in `docs/product/appearance.md`.
+
+### Accent colour
+
+One row of six swatches in order — **Red**, **Orange**, **Green**, **Blue**, **Purple** and **Black**. Each has an
+accessible name, and a mark identifies the selected swatch. Tab reaches the picker as one stop. The arrow keys move
+focus without changing the colour, and Enter chooses the focused swatch. What changes and which colour is the default
+are in "Accent colour" in `docs/product/appearance.md`.
 
 ### Markdown style
 

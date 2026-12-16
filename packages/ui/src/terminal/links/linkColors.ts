@@ -2,6 +2,7 @@ import type { IDecoration, IDisposable, IMarker, Terminal } from "@xterm/xterm";
 
 import { segmentKey } from "./terminalLines";
 import { type ExtraLinkSegments, visibleLinkSegments } from "./terminalLinks";
+import { accentColor } from "../../preferences/accentColor";
 import { resolveCssColour } from "../../preferences/cssColour";
 
 let nextFixedMarkerId = -1;
@@ -51,6 +52,7 @@ export class TerminalLinkColors {
     private readonly extra?: ExtraLinkSegments,
   ) {
     this.listeners = [
+      { dispose: accentColor.subscribe(() => this.reset()) },
       term.onWriteParsed(() => this.schedule()),
       term.onScroll(() => this.schedule()),
       term.onResize(() => this.schedule()),
@@ -107,7 +109,7 @@ export class TerminalLinkColors {
       else this.drop(decoration);
     }
     const { baseY, cursorY } = term.buffer.active;
-    // The accent text token every other link takes, read where the page is now: 7.02:1 on the light
+    // The accent text token every other link takes, read where the page is now: the default blue is 7.02:1 on the light
     // terminal's background and 7.73:1 on the dark one, above the 4.5:1 xterm's `minimumContrastRatio` asks.
     const foregroundColor = resolveCssColour("var(--tint-accent-fg)");
     for (const { y, col, width } of wanted.values()) {

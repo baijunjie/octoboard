@@ -3,6 +3,7 @@ import { sendKeyName } from "../composer/sendKeyNames";
 import type { PlainMessageKey, Translate } from "../i18n/catalog";
 import { formatPercent } from "../format/percent";
 import { isolate } from "../i18n/isolate";
+import { accentColor, isAccentColor, type AccentColor } from "../preferences/accentColor";
 import type { ThemeChoice } from "../preferences/theme";
 import type { HostFacts } from "../platform";
 import { runInBackground } from "../lifecycle/runInBackground";
@@ -20,6 +21,7 @@ import { MARKDOWN_STYLE_NAMES, MARKDOWN_STYLES, markdownStyle, type MarkdownStyl
  * which leaves this client's own as it is. */
 export interface ClientSettings {
   appearance?: ThemeChoice;
+  accent_color?: AccentColor;
   markdown_style?: MarkdownStyle;
   terminal_font_size?: number;
   terminal_scroll_speed?: number;
@@ -60,9 +62,8 @@ const THEME_LABEL: Record<ThemeChoice, PlainMessageKey> = {
   system: "settings.theme.system",
 };
 
-/** The values this client adds to a document it saves, for the Settings `sections` the document carries: for General
- * the session order (all three parts), whether the message composer shows, the key that sends from it, whether it runs in the background and whether it
- * shows its menu bar icon (each of the last two only where the platform has that); for Appearance the theme, the Markdown style, the terminal font size and scroll speed. */
+/** Only the chosen sections get this client's values. Platform-dependent settings travel only
+ * where this client supports them. */
 export function heldClientSettings(
   current: { appearance: ThemeChoice },
   platform: ClientSettingsPlatform,
@@ -79,6 +80,7 @@ export function heldClientSettings(
     }),
     ...(sections.includes("appearance") && {
       appearance: current.appearance,
+      accent_color: accentColor.get(),
       markdown_style: markdownStyle.get(),
       terminal_font_size: terminalFontSize.get(),
       terminal_scroll_speed: terminalScrollSpeed.get(),
@@ -94,11 +96,12 @@ export function documentClientSettings(document: unknown, platform: ClientSettin
 /** The client settings `settings` (a document's, or an import's reply) carries that this client can stand behind. */
 export function clientSettingsOf(settings: unknown, platform: ClientSettingsPlatform): ClientSettings {
   if (typeof settings !== "object" || settings === null) return {};
-  const { appearance, markdown_style, terminal_font_size, terminal_scroll_speed, run_in_background, show_menu_bar_icon, session_composer, composer_send_key, session_order } = settings as Record<string, unknown>;
+  const { appearance, accent_color, markdown_style, terminal_font_size, terminal_scroll_speed, run_in_background, show_menu_bar_icon, session_composer, composer_send_key, session_order } = settings as Record<string, unknown>;
   const order = sessionOrderOf(session_order);
   const pixelSize = pixelSizeOf(terminal_font_size);
   return {
     ...(APPEARANCES.includes(appearance as ThemeChoice) && { appearance: appearance as ThemeChoice }),
+    ...(isAccentColor(accent_color) && { accent_color }),
     ...(MARKDOWN_STYLES.includes(markdown_style as MarkdownStyle) && { markdown_style: markdown_style as MarkdownStyle }),
     ...(pixelSize !== undefined && { terminal_font_size: clampTerminalFontSize(pixelSize) }),
     ...(isScrollSpeed(terminal_scroll_speed) && { terminal_scroll_speed: clampTerminalScrollSpeed(terminal_scroll_speed) }),
@@ -144,6 +147,7 @@ function sessionOrderOf(value: unknown): Partial<SessionOrder> {
  * order it did not carry. */
 export function applyClientSettings(values: ClientSettings, setAppearance: (choice: ThemeChoice) => void): void {
   if (values.appearance !== undefined) setAppearance(values.appearance);
+  if (values.accent_color !== undefined) accentColor.set(values.accent_color);
   if (values.markdown_style !== undefined) markdownStyle.set(values.markdown_style);
   if (values.terminal_font_size !== undefined) terminalFontSize.set(values.terminal_font_size);
   if (values.terminal_scroll_speed !== undefined) terminalScrollSpeed.set(values.terminal_scroll_speed);
@@ -183,6 +187,7 @@ export function clientSettingValues(
   const onOff = (value: boolean) => t(value ? "configuration.import.value.on" : "configuration.import.value.off");
   const words: { [F in ScalarClientField]-?: [PlainMessageKey, (value: NonNullable<ClientSettings[F]>) => string, ((value: NonNullable<ClientSettings[F]>) => string)?] } = {
     appearance: ["settings.theme.label", (value) => t(THEME_LABEL[value])],
+    accent_color: ["settings.accentColor.label", (value) => t(`settings.accentColor.${value}`)],
     markdown_style: ["settings.markdownStyle.label", (value) => MARKDOWN_STYLE_NAMES[value], () => "en"],
     terminal_font_size: ["settings.terminalFontSize.label", (value) => t("configuration.import.value.pixels", { size: value })],
     terminal_scroll_speed: ["settings.terminalScrollSpeed.label", (value) => formatPercent(language, value)],

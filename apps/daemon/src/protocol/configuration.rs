@@ -326,6 +326,10 @@ pub struct DocumentSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub appearance: Option<String>,
+    /// The window's accent colour preset, carried like `appearance`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub accent_color: Option<String>,
     /// How a rendered Markdown document is styled (the style's id), carried like `appearance`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
@@ -417,6 +421,7 @@ impl DocumentSettings {
         let Self {
             appearance,
             interface_language,
+            accent_color,
             markdown_style,
             terminal_font_size,
             terminal_scroll_speed,
@@ -459,6 +464,7 @@ impl DocumentSettings {
             }
             SettingsSection::Appearance => {
                 appearance.is_some()
+                    || accent_color.is_some()
                     || markdown_style.is_some()
                     || terminal_font_size.is_some()
                     || terminal_scroll_speed.is_some()
@@ -505,6 +511,7 @@ impl DocumentSettings {
         let Self {
             appearance,
             interface_language,
+            accent_color,
             markdown_style,
             terminal_font_size,
             terminal_scroll_speed,
@@ -535,6 +542,7 @@ impl DocumentSettings {
         Self {
             appearance: appearance.filter(|_| appearance_section),
             interface_language: interface_language.filter(|_| general),
+            accent_color: accent_color.filter(|_| appearance_section),
             markdown_style: markdown_style.filter(|_| appearance_section),
             terminal_font_size: terminal_font_size.filter(|_| appearance_section),
             terminal_scroll_speed: terminal_scroll_speed.filter(|_| appearance_section),
@@ -1216,6 +1224,7 @@ mod tests {
         DocumentSettings {
             interface_language: Some("de".to_string()),
             appearance: Some("dark".to_string()),
+            accent_color: Some("purple".to_string()),
             markdown_style: Some("github".to_string()),
             terminal_font_size: Some(18),
             terminal_scroll_speed: Some(1.5),
@@ -1287,7 +1296,7 @@ mod tests {
     }
 
     #[test]
-    fn general_carries_its_keys_and_appearance_only_the_theme_markdown_style_and_terminal_keys() {
+    fn general_and_appearance_carry_only_their_own_keys() {
         assert_eq!(
             keys_of(&full().only(&[SettingsSection::General])),
             [
@@ -1306,12 +1315,25 @@ mod tests {
         assert_eq!(
             keys_of(&full().only(&[SettingsSection::Appearance])),
             [
+                "accent_color",
                 "appearance",
                 "markdown_style",
                 "terminal_font_size",
                 "terminal_scroll_speed"
             ]
         );
+    }
+
+    #[test]
+    fn an_unknown_accent_alone_round_trips_only_with_appearance() {
+        let wire = serde_json::json!({ "accent_color": "future" });
+        let settings: DocumentSettings = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(settings.carried_sections(), [SettingsSection::Appearance]);
+        assert_eq!(
+            serde_json::to_value(settings.clone().only(&[SettingsSection::Appearance])).unwrap(),
+            wire
+        );
+        assert!(keys_of(&settings.only(&[SettingsSection::General])).is_empty());
     }
 
     #[test]

@@ -15,13 +15,13 @@ const UNRESOLVED = "rgb(1, 2, 4)";
  * native menu is drawn in the system's appearance on macOS and the local window's elsewhere, which the shell reports, while `prefers-color-scheme` reports the window's).
  * `appearance` holds for a token declared per appearance, HeroUI's (`--accent-soft-foreground`) and the app's own
  * (`--tint-*` in `styles/palette.css`, `--app-muted` and `--meter-used-up-fill`, declared on `.light` and `.dark` as well
- * as `:root`), which the probe resolves on its own. The answer is kept per theme,
+ * as `:root`), which the probe resolves on its own. The answer is kept per theme, accent,
  * appearance and expression, so a caller may ask on every frame. `undefined` where the page cannot
  * resolve it: an expression that does not parse or names a variable that is not defined, no
  * stylesheet, no canvas. */
 export function resolveCssColour(expression: string, appearance?: Appearance, alpha = false): string | undefined {
   const root = document.documentElement;
-  const key = `${root.className}|${root.dataset.theme ?? ""}|${appearance ?? ""}|${alpha}|${expression}`;
+  const key = `${root.className}|${root.dataset.theme ?? ""}|${root.dataset.accent ?? ""}|${appearance ?? ""}|${alpha}|${expression}`;
   if (resolved.has(key)) return resolved.get(key);
   // A colour that does not resolve falls back to the inherited one, so the host's is one nothing resolves to.
   const host = document.createElement("div");

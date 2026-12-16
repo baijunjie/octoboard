@@ -69,6 +69,7 @@ describe("queryWords", () => {
 describe("sectionMatches", () => {
   it("finds an entry by its name, whatever the case of either side", () => {
     // "Markdown style" is worded with a capital in the catalog; the query is folded by `queryWords`.
+    expect([...find("appearance", "accent colour").ids]).toEqual(["accent-color"]);
     expect([...find("appearance", "markdown style").ids]).toEqual(["markdown-style"]);
     expect([...find("appearance", "MARKDOWN STYLE").ids]).toEqual(["markdown-style"]);
   });
@@ -350,8 +351,8 @@ describe("the Updates section in a remote daemon's window", () => {
 describe("which section each row is indexed under", () => {
   const ids = (section: SettingsSectionId) => SETTINGS_SEARCH_INDEX[section].map((entry) => entry.id);
 
-  it("lists the theme, the Markdown style, the terminal font size and the terminal scroll speed under Appearance, in no group, and nothing else", () => {
-    expect(ids("appearance")).toEqual(["theme", "markdown-style", "terminal-font-size", "terminal-scroll-speed"]);
+  it("lists the theme, accent colour, the Markdown style, the terminal font size and the terminal scroll speed under Appearance, in no group, and nothing else", () => {
+    expect(ids("appearance")).toEqual(["theme", "accent-color", "markdown-style", "terminal-font-size", "terminal-scroll-speed"]);
     expect(SETTINGS_SEARCH_INDEX.appearance.every((entry) => entry.group === undefined)).toBe(true);
   });
 

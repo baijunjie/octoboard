@@ -7,6 +7,7 @@ import { useCurrentLanguage, useT } from "../i18n/react";
 import { runInBackground } from "../lifecycle/runInBackground";
 import { showMenuBarIcon } from "../lifecycle/showMenuBarIcon";
 import { usePlatform } from "../platform/react";
+import { accentColor } from "../preferences/accentColor";
 import { useOctoboardTheme } from "../preferences/theme";
 import { sessionOrderPreference, useDaemonStore } from "../store";
 import { terminalFontSize } from "../terminal/terminalFontSize";
@@ -26,6 +27,7 @@ export function useClientSettingsReview(document: unknown) {
   const { choice: appearance, setChoice: setAppearance } = useOctoboardTheme();
   const language = useCurrentLanguage();
   const heldLanguage = useDaemonStore((s) => s.settings.interface_language);
+  const accent = accentColor.useValue();
   const markdown = markdownStyle.useValue();
   const fontSize = terminalFontSize.useValue();
   const scrollSpeed = terminalScrollSpeed.useValue();
@@ -41,6 +43,7 @@ export function useClientSettingsReview(document: unknown) {
     ? []
     : [...clientSettingValues(t, documentSettings, {
       appearance,
+      accent_color: accent,
       markdown_style: markdown,
       terminal_font_size: fontSize,
       terminal_scroll_speed: scrollSpeed,

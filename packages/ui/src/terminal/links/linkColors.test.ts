@@ -2,6 +2,8 @@
 import type { Terminal } from "@xterm/xterm";
 import { expect, it, vi } from "vitest";
 
+import { accentColor } from "../../preferences/accentColor";
+import * as cssColour from "../../preferences/cssColour";
 import { fakeTimers, FAKE_FRAME_MS } from "../../test/clock";
 import { TerminalLinkColors } from "./linkColors";
 
@@ -9,7 +11,7 @@ import { TerminalLinkColors } from "./linkColors";
 function fakeTerminal(lines: string[]) {
   const writeListeners: (() => void)[] = [];
   const markers: { line: number; isDisposed: boolean; dispose(): void }[] = [];
-  const decorations: { marker: (typeof markers)[number]; isDisposed: boolean; dispose(): void }[] = [];
+  const decorations: { foregroundColor?: string; marker: (typeof markers)[number]; isDisposed: boolean; dispose(): void }[] = [];
   const bufferListeners: (() => void)[] = [];
   const listeners = (list: (() => void)[]) => (listener: () => void) => {
     list.push(listener);
@@ -43,8 +45,8 @@ function fakeTerminal(lines: string[]) {
       markers.push(marker);
       return marker;
     },
-    registerDecoration: ({ marker }: { marker: (typeof markers)[number] }) => {
-      const decoration = { marker, isDisposed: false, dispose: () => (decoration.isDisposed = true) };
+    registerDecoration: ({ marker, foregroundColor }: { foregroundColor?: string; marker: (typeof markers)[number] }) => {
+      const decoration = { marker, foregroundColor, isDisposed: false, dispose: () => (decoration.isDisposed = true) };
       decorations.push(decoration);
       return decoration;
     },
@@ -72,6 +74,24 @@ it("keeps a decoration for a link whose line moved, instead of placing it again"
   expect(decorations[0].isDisposed).toBe(false);
 });
 
+it("recolours an existing link after an accent change without any new terminal output", (context) => {
+  fakeTimers();
+  const colour = vi.spyOn(cssColour, "resolveCssColour").mockReturnValue("#1133cc");
+  const { term, decorations, update } = fakeTerminal(["http://a.dev/x"]);
+  const colors = new TerminalLinkColors(term);
+  context.onTestFinished(() => {
+    colors.dispose();
+    colour.mockRestore();
+    accentColor.set("blue");
+  });
+  update();
+  expect(decorations[0].foregroundColor).toBe("#1133cc");
+  colour.mockReturnValue("#228844");
+  accentColor.set("green");
+  vi.advanceTimersByTime(FAKE_FRAME_MS);
+  expect(decorations[0].isDisposed).toBe(true);
+  expect(decorations.filter((decoration) => !decoration.isDisposed).map((decoration) => decoration.foregroundColor)).toEqual(["#228844"]);
+});
 
 it("rebuilds decorations on buffer switches and removes them after repaint or disposal", (context) => {
   fakeTimers();

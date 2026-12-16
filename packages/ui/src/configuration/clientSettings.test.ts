@@ -5,6 +5,7 @@ import { format, type Translate } from "../i18n/catalog";
 import { composerSendKey, sessionComposerEnabled } from "../composer/composerSetting";
 import { runInBackground } from "../lifecycle/runInBackground";
 import { showMenuBarIcon } from "../lifecycle/showMenuBarIcon";
+import { accentColor } from "../preferences/accentColor";
 import type { SettingsSection } from "../protocol";
 import { sessionOrderPreference } from "../store";
 import { terminalFontSize } from "../terminal/terminalFontSize";
@@ -20,6 +21,7 @@ const FILE = { appearance: "dark", markdown_style: "github", terminal_font_size:
 
 it("holds the session order, composer switch and send key of the General section and, only where its platform has them, the background running and menu bar icon, and the appearance, Markdown style, terminal font size and scroll speed of the Appearance section", () => {
   onTestFinished(() => {
+    accentColor.set("blue");
     markdownStyle.set("tailwind");
     terminalFontSize.set(15);
     terminalScrollSpeed.set(1);
@@ -31,13 +33,14 @@ it("holds the session order, composer switch and send key of the General section
   });
   sessionComposerEnabled.set(true);
   composerSendKey.set("primary_enter");
+  accentColor.set("green");
   markdownStyle.set("latex");
   terminalFontSize.set(20);
   terminalScrollSpeed.set(2);
   runInBackground.set(true);
   showMenuBarIcon.set(false);
   sessionOrderPreference.set({ sessions: "started", activeProjects: "used", inactiveProjects: "used" });
-  const appearance = { appearance: "light", markdown_style: "latex", terminal_font_size: 20, terminal_scroll_speed: 2 };
+  const appearance = { appearance: "light", accent_color: "green", markdown_style: "latex", terminal_font_size: 20, terminal_scroll_speed: 2 };
   const order = { session_order: { sessions: "started", active_projects: "used", inactive_projects: "used" }, session_composer: true, composer_send_key: "primary_enter" };
   const window = { run_in_background: true, show_menu_bar_icon: false };
   expect(heldClientSettings({ appearance: "light" }, DESKTOP, ALL)).toEqual({ ...appearance, ...order, ...window });
@@ -56,6 +59,19 @@ it("takes from a document the values this client can stand behind and nothing el
   expect(documentClientSettings({ settings: FILE }, BROWSER)).toEqual({ appearance: "dark", markdown_style: "github", terminal_font_size: 18, terminal_scroll_speed: 1.5, session_composer: true });
   expect(documentClientSettings({ settings: null }, BROWSER)).toEqual({});
   expect(documentClientSettings(undefined, BROWSER)).toEqual({});
+});
+
+it("applies a known accent on its own and keeps it when the next import has none this client knows", () => {
+  onTestFinished(() => accentColor.set("blue"));
+  const setAppearance = vi.fn();
+  applyClientSettings(clientSettingsOf({ accent_color: "black" }, BROWSER), setAppearance);
+  expect(accentColor.get()).toBe("black");
+  for (const settings of [{}, { accent_color: "rose" }, { accent_color: "future" }, { accent_color: null }, { accent_color: 1 }]) {
+    expect(documentClientSettings({ settings }, BROWSER)).toEqual({});
+    applyClientSettings(clientSettingsOf(settings, BROWSER), setAppearance);
+    expect(accentColor.get()).toBe("black");
+  }
+  expect(setAppearance).not.toHaveBeenCalled();
 });
 
 it("takes the composer's send key from a document only when it is one this client knows", () => {

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useLayoutEffect, useSyncExternalStore } from "react";
 
+import { ACCENT_COLORS, accentColor } from "./accentColor";
 import { CLIENT_SETTING_SCOPE, createPersistedPreference } from "./persistedPreference";
 import { PREFERENCE_KEYS } from "./preferenceKeys";
 
@@ -48,12 +49,18 @@ function systemTheme(): "light" | "dark" {
  * Applies the theme's class and `data-theme` attribute to `<html>` for whichever screen is mounted — `StartupScreen`
  * included, since `main.tsx` renders it in place of `App` until a daemon address is known, and the theme has to read
  * right there too. It writes them in a layout effect, before paint; `index.html`'s bootstrap script already put the
- * same ones there before any of this ran.
+ * same ones there before any of this ran. The accent is needed only once there are controls to paint.
  *
  * Must wrap everything that reads `useOctoboardTheme`.
  */
 export function ThemeProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const choice = themeChoice.useValue();
+  const accent = accentColor.useValue();
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.accent = accent;
+    root.style.setProperty("--accent-preset", ACCENT_COLORS[accent]);
+  }, [accent]);
   const system = useSyncExternalStore(subscribeSystemTheme, systemTheme);
   const resolved = choice === "system" ? system : choice;
   useLayoutEffect(() => {

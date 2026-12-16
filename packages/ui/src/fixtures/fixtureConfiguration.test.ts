@@ -183,7 +183,7 @@ describe("withClientValuesEcho", () => {
 
   it("hands back the session order, and only the values of the sections that were asked for", () => {
     const order = { sessions: "started", active_projects: "name", inactive_projects: "used" };
-    const document = { session_order: order, appearance: "dark", keyboard_shortcuts: {} };
+    const document = { session_order: order, appearance: "dark", accent_color: "future", keyboard_shortcuts: {} };
     expect(withClientValuesEcho({ ...asked(document), apply_settings: ["general"] }, applied).settings_applied).toEqual({
       ...documentSettings({ auto_pull_repositories: true }),
       session_order: order,
@@ -191,6 +191,7 @@ describe("withClientValuesEcho", () => {
     expect(withClientValuesEcho({ ...asked(document), apply_settings: ["appearance"] }, applied).settings_applied).toEqual({
       ...documentSettings({ auto_pull_repositories: true }),
       appearance: "dark",
+      accent_color: "future",
     });
     expect(withClientValuesEcho({ ...asked(document), apply_settings: ["git"] }, applied)).toBe(applied);
   });

@@ -252,7 +252,7 @@ Where to start, by question:
 - [Settings the client keeps](product/settings-the-client-keeps.md) — which settings the client keeps for itself rather
   than the daemon, the one copy each window keeps under its daemon, a remote window starting from the main window's,
   and where they are stored.
-- [Appearance](product/appearance.md) — light, dark and follow-the-system, and what follows the choice.
+- [Appearance](product/appearance.md) — light, dark and follow-the-system, the accent colour and what follows each choice.
 - [Language](product/language.md) — the offered languages, the one language each daemon holds and every window of it
   follows, how it is chosen and stored, and the windows that show no daemon.
 - [Right-to-left layout](product/right-to-left-layout.md) — what is mirrored under a right-to-left language.

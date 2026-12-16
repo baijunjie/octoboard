@@ -19,6 +19,7 @@ import { composerSendKey, sessionComposerEnabled } from "../composer/composerSet
 import { runInBackground } from "../lifecycle/runInBackground";
 import { showMenuBarIcon } from "../lifecycle/showMenuBarIcon";
 import { ConfigurationFileError } from "../platform";
+import { accentColor } from "../preferences/accentColor";
 import { themeChoice } from "../preferences/theme";
 import type { Event, GitWorkflowSettings, ClientRequestBody } from "../protocol";
 import { bindingFor, shortcutOverrides } from "../shortcuts/store";
@@ -633,7 +634,7 @@ const FOCUS = { code: "KeyK", primary: true, shift: true };
 const echoing = (settings: Record<string, unknown> = {}) => (body: ClientRequestBody): Promise<Event> => {
   if (body.type !== "import_configuration") return reply(body);
   const document = (body.document as { settings?: Record<string, unknown> }).settings ?? {};
-  const passedThrough = Object.fromEntries(["keyboard_shortcuts", "appearance", "markdown_style", "terminal_font_size", "terminal_scroll_speed", "run_in_background", "show_menu_bar_icon", "session_composer", "composer_send_key", "interface_language", "session_order"].flatMap((field) => (document[field] === undefined || document[field] === null ? [] : [[field, document[field]]])));
+  const passedThrough = Object.fromEntries(["keyboard_shortcuts", "appearance", "accent_color", "markdown_style", "terminal_font_size", "terminal_scroll_speed", "run_in_background", "show_menu_bar_icon", "session_composer", "composer_send_key", "interface_language", "session_order"].flatMap((field) => (document[field] === undefined || document[field] === null ? [] : [[field, document[field]]])));
   const applied = { ...MIXED_RESULT.settings_applied!, ...passedThrough, ...settings };
   return Promise.resolve({ type: "configuration_imported", ...MIXED_RESULT, settings_applied: body.apply_settings?.length ? applied : null });
 };
@@ -783,7 +784,7 @@ it("leaves this device's keyboard shortcuts alone when the document carries none
 
 describe("the settings only this client holds, and the language", () => {
   const carrying = (settings: Record<string, unknown>) => JSON.stringify({ ...DOCUMENT, settings: { ...DOCUMENT.settings, ...settings } });
-  const FILE = { appearance: "dark", markdown_style: "github", interface_language: "ja", run_in_background: true, show_menu_bar_icon: false };
+  const FILE = { appearance: "dark", accent_color: "purple", markdown_style: "github", interface_language: "ja", run_in_background: true, show_menu_bar_icon: false };
   const restoreOnFinish = () =>
     onTestFinished(() => {
       markdownStyle.set("tailwind");
@@ -795,12 +796,17 @@ describe("the settings only this client holds, and the language", () => {
       sessionComposerEnabled.set(false);
       composerSendKey.set("enter");
       themeChoice.set("system");
+      accentColor.set("blue");
     });
 
   it("are reviewed against what this client has, and the one its platform lacks is left out", async () => {
     restoreOnFinish();
     await reviewingSettings({ text: carrying(FILE) });
     const lines = settingLines();
+    expect(lines["Accent colour"]).toEqual({ badge: "Set to the file's", note: "Purple (now Blue)" });
+    expect(accentColor.get()).toBe("blue");
+    act(() => accentColor.set("purple"));
+    expect(settingLines()["Accent colour"]).toEqual({ badge: "No change" });
     expect(lines["Theme"]).toEqual({ badge: "Set to the file's", note: "Dark (now System)" });
     expect(lines["Markdown style"]).toEqual({ badge: "Set to the file's", note: "GitHub (now Tailwind)" });
     expect(lines["Language"]).toEqual({ badge: "Set to the file's", note: "日本語 (now English)" });
@@ -813,10 +819,10 @@ describe("the settings only this client holds, and the language", () => {
 
   it("say they change nothing where they are what this client has, and are not listed where the file has none, or one this client does not know", async () => {
     restoreOnFinish();
-    await reviewingSettings({ text: carrying({ markdown_style: "tailwind", appearance: "sepia", interface_language: "tlh" }) });
+    await reviewingSettings({ text: carrying({ markdown_style: "tailwind", appearance: "sepia", accent_color: "future", interface_language: "tlh" }) });
     const lines = settingLines();
     expect(lines["Markdown style"]).toEqual({ badge: "No change" });
-    for (const unlisted of ["Theme", "Language", "Keep running in the background when the window is closed"]) expect(lines[unlisted]).toBeUndefined();
+    for (const unlisted of ["Theme", "Accent colour", "Language", "Keep running in the background when the window is closed"]) expect(lines[unlisted]).toBeUndefined();
     expect(Object.keys(lines).filter((label) => /^Show .* icon$/.test(label))).toEqual([]);
   });
 
@@ -825,6 +831,7 @@ describe("the settings only this client holds, and the language", () => {
     await reviewingSettings({ text: carrying(FILE), reply: echoing() });
     await press("Import");
     expect(themeChoice.get()).toBe("dark");
+    expect(accentColor.get()).toBe("purple");
     expect(markdownStyle.get()).toBe("github");
     // The language is the daemon's to apply, which the window then follows (see `useInterfaceLanguage`): this client
     // leaves its own as it is.
@@ -834,6 +841,7 @@ describe("the settings only this client holds, and the language", () => {
     expect(runInBackground.get()).toBe(false);
     const lines = resultSettingLines();
     expect(lines["Theme"]).toEqual({ badge: "Dark" });
+    expect(lines["Accent colour"]).toEqual({ badge: "Purple" });
     expect(lines["Markdown style"]).toEqual({ badge: "GitHub" });
     expect(lines["Language"]).toEqual({ badge: "日本語" });
     expect(Object.keys(lines)).not.toContain("Keep running in the background when the window is closed");
@@ -1054,6 +1062,7 @@ describe("the settings only this client holds, and the language", () => {
     restoreOnFinish();
     await reviewing({ text: carrying(FILE), reply: echoing() });
     await press("Import");
+    expect(accentColor.get()).toBe("blue");
     expect(markdownStyle.get()).toBe("tailwind");
     expect(currentLanguage()).toBe("en");
   });
@@ -1066,6 +1075,7 @@ describe("the settings only this client holds, and the language", () => {
         : reply(body);
     await reviewingSettings({ text: carrying(FILE), reply: failing });
     await press("Import");
+    expect(accentColor.get()).toBe("blue");
     expect(markdownStyle.get()).toBe("tailwind");
     expect(currentLanguage()).toBe("en");
   });

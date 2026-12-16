@@ -27,9 +27,9 @@ function mount(): HTMLElement {
   );
 }
 
-it("shows the theme row, the Markdown style row, the terminal font size row, then the terminal scroll speed row, and no group", () => {
+it("shows the theme row, the accent colour row, the Markdown style row, the terminal font size row, then the terminal scroll speed row, and no group", () => {
   const container = mount();
-  expect([...container.querySelectorAll<HTMLElement>("[data-settings-search-id]")].map((row) => row.dataset.settingsSearchId)).toEqual(["theme", "markdown-style", "terminal-font-size", "terminal-scroll-speed"]);
+  expect([...container.querySelectorAll<HTMLElement>("[data-settings-search-id]")].map((row) => row.dataset.settingsSearchId)).toEqual(["theme", "accent-color", "markdown-style", "terminal-font-size", "terminal-scroll-speed"]);
   expect(container.querySelector("[data-settings-search-group]")).toBeNull();
 });
 

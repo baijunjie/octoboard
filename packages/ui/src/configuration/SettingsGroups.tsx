@@ -41,9 +41,8 @@ export function SettingsGroupCard({ title, lines, choice }: { title: string; lin
  * review's: each line says what applying `settings` would change, and the git workflow lists the items that would
  * change with what each is now. Without it, it is the result's: each line says what `settings` were applied as, the git
  * workflow listing its values. The daemon holds the switches, when Prevent sleep holds and the git workflow; the lines
- * of what only the client holds or carries are the caller's: `clientLine` words one of `clientSettings` (appearance,
- * language, which the daemon holds but is worded the same way, Markdown style, terminal font size, run in background,
- * menu bar icon, message composer, send key),
+ * for client-held settings come from the caller. `clientLine` renders a scalar value from `clientSettings`,
+ * including the language, which the daemon holds but the client displays the same way.
  * `sorting` is the session order's line, `cloneDir` is the default clone directory's line and `shortcuts` the keyboard
  * shortcuts', each absent when the document carries none. Only the `sections` given are drawn (all of them when
  * absent), and a group with no line is not drawn: what `settings` lacks has no line. With `choices` (the review's)
@@ -113,7 +112,7 @@ export function SettingsGroups({
         ]}
       />
     ),
-    appearance: <SettingsGroupCard choice={choices?.appearance} title={t("settings.section.appearance")} lines={clientLines("appearance", "markdown_style", "terminal_font_size", "terminal_scroll_speed")} />,
+    appearance: <SettingsGroupCard choice={choices?.appearance} title={t("settings.section.appearance")} lines={clientLines("appearance", "accent_color", "markdown_style", "terminal_font_size", "terminal_scroll_speed")} />,
     git: (
       <SettingsGroupCard
         choice={choices?.git}

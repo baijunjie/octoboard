@@ -75,6 +75,17 @@ Everything the window shows follows the chosen appearance, including:
   and copyable blocks on the code highlighting scheme's own surface, and its charts in a palette stepped for each
   appearance (see `docs/product/report-page-components.md`). A page carries no colours of its own.
 
+## Accent colour
+
+The window's accent colour is independent of its light or dark appearance. Choosing a swatch (see "Accent colour" in
+`docs/product/settings.md`) immediately updates primary buttons, selected items and links, including links already
+visible in a terminal. The terminal's ANSI colours stay the same.
+
+The swatches keep the same shades in both appearances. Solid accent fills match the swatches except for **Black** in
+the dark appearance, where a primary button has a light fill and dark text. **Blue** is the default, including when
+the stored colour is missing or unrecognised. Each window remembers its choice alongside the theme (see "One copy per
+window" in `docs/product/settings-the-client-keeps.md`).
+
 ## The link colour
 
 Every link Octoboard draws is in one **link colour**: a link in the interface itself, a link in a rendered Markdown
@@ -114,5 +125,5 @@ reads" in `docs/product/terminal-queries.md`).
 
 So the choice itself does not travel between clients, nor between the desktop application's windows; a client whose
 storage has been cleared is back to System. A configuration export that includes the Appearance section carries the
-choice of the window or tab it is made from, and an import asked to apply that section sets it on the window or tab that
-runs the import alone (see "The settings a client holds" in `docs/product/settings-in-a-configuration.md`).
+theme and accent colour of the window or tab it is made from. An import asked to apply that section sets them in the
+window or tab that runs the import (see "The settings a client holds" in `docs/product/settings-in-a-configuration.md`).

@@ -17,6 +17,7 @@ import { remoteDevicePreference } from "./remoteDaemons/remoteDevicePreference";
 import { scheduledTaskPreference } from "./scheduledTasks/scheduledTaskPreference";
 import type { Event, ClientRequestBody } from "./protocol";
 import { applyDaemonEvent, DaemonHostAnnouncement, DaemonProvider, type Daemon, type State } from "./store";
+import { accentColor } from "./preferences/accentColor";
 import { ThemeProvider, themeChoice } from "./preferences/theme";
 import { defaultDaemonReply, testDaemon } from "./test/testDaemon";
 import { matchesWidthQuery } from "./test/viewport";
@@ -37,6 +38,7 @@ export function resetAppPreferences(): void {
     visibility.aside.set(true);
     sessionComposerEnabled.set(false);
     themeChoice.set("system");
+    accentColor.set("blue");
     composerSendKey.set("enter");
     resetComposerHeight();
   });
