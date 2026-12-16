@@ -3340,9 +3340,9 @@ export const zhTW: Translation<"other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "自動批准排程工作變更",
   "settings.autoApproveScheduledTaskChanges.description.off": "開啟後，工作階段可以直接建立、修改、啟用或停用、刪除或執行排程工作，無需先徵得你的同意。",
   "settings.autoApproveScheduledTaskChanges.description.on": "工作階段可以直接建立、修改、啟用或停用、刪除或執行排程工作，無需先徵得你的同意。",
-  "settings.askQuestionsAsChoices.label": "以選項形式提問",
-  "settings.askQuestionsAsChoices.description.off": "開啟後，新工作階段會收到指示，在需要你做決定時優先在報告面板中提供選項。",
-  "settings.askQuestionsAsChoices.description.on": "新工作階段會收到指示，在需要你做決定時優先在報告面板中提供選項。",
+  "settings.askQuestionsAsChoices.label": "在報告面板中提問",
+  "settings.askQuestionsAsChoices.description.off": "開啟後，新工作階段需要你做決定時，會優先在報告面板中列出選項，讓你直接選擇。",
+  "settings.askQuestionsAsChoices.description.on": "新工作階段需要你做決定時，會優先在報告面板中列出選項，讓你直接選擇。",
   "settings.keepSessionsInOwnProject.label": "工作階段只改自己的專案",
   "settings.keepSessionsInOwnProject.description.off":
     "開啟後，專案工作階段在其他專案中修改或提交時會被攔下，並被要求把工作交給那個專案的工作階段。",

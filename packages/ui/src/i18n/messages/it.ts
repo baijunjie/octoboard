@@ -3188,9 +3188,9 @@ export const it: Translation<"one" | "many" | "other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "Approva automaticamente le modifiche alle attività pianificate",
   "settings.autoApproveScheduledTaskChanges.description.off": "Se attivi questa opzione, una sessione può creare, modificare, attivare o disattivare, eliminare o eseguire attività pianificate senza chiedertelo prima.",
   "settings.autoApproveScheduledTaskChanges.description.on": "Una sessione può creare, modificare, attivare o disattivare, eliminare o eseguire attività pianificate senza chiedertelo prima.",
-  "settings.askQuestionsAsChoices.label": "Poni domande con opzioni",
-  "settings.askQuestionsAsChoices.description.off": "Se attivi questa opzione, alle nuove sessioni viene chiesto di proporti opzioni per le decisioni, preferibilmente nel pannello dei report.",
-  "settings.askQuestionsAsChoices.description.on": "Alle nuove sessioni viene chiesto di proporti opzioni per le decisioni, preferibilmente nel pannello dei report.",
+  "settings.askQuestionsAsChoices.label": "Fai domande nel pannello dei report",
+  "settings.askQuestionsAsChoices.description.off": "Se attivi questa opzione, le nuove sessioni ti propongono opzioni preferibilmente nel pannello dei report quando devi prendere una decisione.",
+  "settings.askQuestionsAsChoices.description.on": "Le nuove sessioni ti propongono opzioni preferibilmente nel pannello dei report quando devi prendere una decisione.",
   "settings.keepSessionsInOwnProject.label": "Limita le sessioni al proprio progetto",
   "settings.keepSessionsInOwnProject.description.off":
     "Se attivi questa opzione, una sessione di progetto che modifica o fa commit in un altro progetto viene fermata e invitata ad affidare il lavoro a una sessione di quel progetto.",

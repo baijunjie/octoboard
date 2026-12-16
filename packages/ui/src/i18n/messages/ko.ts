@@ -3340,9 +3340,9 @@ export const ko: Translation<"other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "예약 작업 변경 자동 승인",
   "settings.autoApproveScheduledTaskChanges.description.off": "켜면 세션이 사전 확인 없이 예약 작업을 만들고, 변경하고, 사용 또는 사용 안 함으로 바꾸고, 삭제하고, 실행할 수 있습니다.",
   "settings.autoApproveScheduledTaskChanges.description.on": "세션이 사전 확인 없이 예약 작업을 만들고, 변경하고, 사용 또는 사용 안 함으로 바꾸고, 삭제하고, 실행할 수 있습니다.",
-  "settings.askQuestionsAsChoices.label": "선택지로 질문",
-  "settings.askQuestionsAsChoices.description.off": "켜면 새 세션에 결정이 필요할 때 보고서 패널에서 우선적으로 선택지를 제시하도록 안내합니다.",
-  "settings.askQuestionsAsChoices.description.on": "새 세션에 결정이 필요할 때 보고서 패널에서 우선적으로 선택지를 제시하도록 안내합니다.",
+  "settings.askQuestionsAsChoices.label": "보고서 패널에서 질문",
+  "settings.askQuestionsAsChoices.description.off": "이 설정을 켜면 새 세션에서 결정이 필요할 때 보고서 패널에 선택지를 우선 표시합니다.",
+  "settings.askQuestionsAsChoices.description.on": "새 세션에서 결정이 필요할 때 보고서 패널에 선택지를 우선 표시합니다.",
   "settings.keepSessionsInOwnProject.label": "세션을 자기 프로젝트로 한정",
   "settings.keepSessionsInOwnProject.description.off":
     "켜면 다른 프로젝트에서 수정하거나 커밋하는 프로젝트 세션이 중단되고, 그 프로젝트의 세션에 작업을 넘기도록 요청받습니다.",

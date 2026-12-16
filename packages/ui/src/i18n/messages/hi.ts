@@ -3187,9 +3187,9 @@ export const hi: Translation<"one" | "other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "शेड्यूल किए गए कार्यों में बदलाव अपने आप मंज़ूर करें",
   "settings.autoApproveScheduledTaskChanges.description.off": "चालू होने पर कोई सेशन आपसे पूछे बिना शेड्यूल किए गए कार्य बना सकता है, बदल सकता है, चालू या बंद कर सकता है, डिलीट कर सकता है या चला सकता है।",
   "settings.autoApproveScheduledTaskChanges.description.on": "कोई सेशन आपसे पूछे बिना शेड्यूल किए गए कार्य बना सकता है, बदल सकता है, चालू या बंद कर सकता है, डिलीट कर सकता है या चला सकता है।",
-  "settings.askQuestionsAsChoices.label": "सवाल विकल्पों के रूप में पूछें",
-  "settings.askQuestionsAsChoices.description.off": "इसे चालू करने पर नए सत्रों को निर्देश दिया जाता है कि जब आपको कोई फ़ैसला लेना हो, तो विकल्प दिखाने के लिए रिपोर्ट पैनल को प्राथमिकता दें।",
-  "settings.askQuestionsAsChoices.description.on": "नए सत्रों को निर्देश दिया जाता है कि जब आपको कोई फ़ैसला लेना हो, तो विकल्प दिखाने के लिए रिपोर्ट पैनल को प्राथमिकता दें।",
+  "settings.askQuestionsAsChoices.label": "रिपोर्ट पैनल में सवाल पूछें",
+  "settings.askQuestionsAsChoices.description.off": "इसे चालू करने पर, जब आपको कोई फ़ैसला लेना हो, तो नए सत्र पहले रिपोर्ट पैनल में विकल्प देने की कोशिश करेंगे।",
+  "settings.askQuestionsAsChoices.description.on": "जब आपको कोई फ़ैसला लेना हो, तो नए सत्र पहले रिपोर्ट पैनल में विकल्प देने की कोशिश करेंगे।",
   "settings.keepSessionsInOwnProject.label": "सेशन को उनके अपने प्रोजेक्ट तक सीमित रखें",
   "settings.keepSessionsInOwnProject.description.off":
     "चालू करने पर, किसी दूसरे प्रोजेक्ट में बदलाव या कमिट करने वाले प्रोजेक्ट सेशन को रोक दिया जाता है और उससे कहा जाता है कि वह काम उस प्रोजेक्ट के किसी सेशन को दे दे।",

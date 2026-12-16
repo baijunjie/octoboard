@@ -42,10 +42,10 @@ it("shows the session-request, resume-request, branch-claim, skill-and-plugin-ch
     container.textContent!.indexOf("Automatically approve scheduled task changes"),
   );
   expect(container.textContent!.indexOf("Automatically approve scheduled task changes")).toBeLessThan(
-    container.textContent!.indexOf("Ask questions as choices"),
+    container.textContent!.indexOf("Ask in the Report panel"),
   );
   // The own-project row comes after every existing one.
-  expect(container.textContent!.indexOf("Ask questions as choices")).toBeLessThan(
+  expect(container.textContent!.indexOf("Ask in the Report panel")).toBeLessThan(
     container.textContent!.indexOf("Keep sessions to their own project"),
   );
   expect([...container.querySelectorAll("input[type=checkbox]")]).toHaveLength(9);

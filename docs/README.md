@@ -237,8 +237,7 @@ Where to start, by question:
   sessions, background run, menu bar icon, Prevent sleep, closing idle terminals, sorting.
 - [Git settings](product/git-settings.md) — the Git section's rows: default clone directory, automatic pull,
   Development and Protection.
-- [Agent behavior settings](product/agent-behavior-settings.md) — the auto-approval switches and Ask questions as
-  choices.
+- [Agent behavior settings](product/agent-behavior-settings.md) — the auto-approval switches and Ask in the Report panel.
 - [Extensions settings](product/skills-and-plugins-settings.md) — the Extensions section: its tabs (Connectors ·
   Skills · Plugins · Marketplace) and actions, the rows and their status badges, Update all, and its dialogs (connector
   and plugin server editors, Import MCP JSON, Import, Add marketplace, Files, Rules, Versions, Support by agent, the

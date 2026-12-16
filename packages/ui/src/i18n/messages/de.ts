@@ -3218,9 +3218,9 @@ export const de: Translation<"one" | "other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "Änderungen an geplanten Aufgaben automatisch genehmigen",
   "settings.autoApproveScheduledTaskChanges.description.off": "Wenn du diese Option aktivierst, kann eine Sitzung ohne vorherige Rückfrage geplante Aufgaben erstellen, ändern, aktivieren oder deaktivieren, löschen oder ausführen.",
   "settings.autoApproveScheduledTaskChanges.description.on": "Eine Sitzung kann ohne vorherige Rückfrage geplante Aufgaben erstellen, ändern, aktivieren oder deaktivieren, löschen oder ausführen.",
-  "settings.askQuestionsAsChoices.label": "Fragen als Auswahl stellen",
-  "settings.askQuestionsAsChoices.description.off": "Wenn du diese Option aktivierst, werden neue Sitzungen gebeten, dir bei Entscheidungen möglichst im Berichtsbereich Optionen zur Auswahl anzubieten.",
-  "settings.askQuestionsAsChoices.description.on": "Neue Sitzungen werden gebeten, dir bei Entscheidungen möglichst im Berichtsbereich Optionen zur Auswahl anzubieten.",
+  "settings.askQuestionsAsChoices.label": "Im Berichtsbereich fragen",
+  "settings.askQuestionsAsChoices.description.off": "Wenn du das einschaltest, bieten dir neue Sitzungen bei Entscheidungen bevorzugt Optionen im Berichtsbereich an.",
+  "settings.askQuestionsAsChoices.description.on": "Neue Sitzungen bieten dir bei Entscheidungen bevorzugt Optionen im Berichtsbereich an.",
   "settings.keepSessionsInOwnProject.label": "Sitzungen auf ihr eigenes Projekt beschränken",
   "settings.keepSessionsInOwnProject.description.off":
     "Wenn du diese Option aktivierst, wird eine Projektsitzung, die in einem anderen Projekt etwas ändert oder committet, gestoppt und gebeten, die Arbeit an eine Sitzung dieses Projekts abzugeben.",

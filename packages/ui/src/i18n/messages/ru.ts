@@ -3188,9 +3188,9 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "Автоматически одобрять изменения запланированных задач",
   "settings.autoApproveScheduledTaskChanges.description.off": "Если включить, сеанс сможет создавать, изменять, включать или отключать, удалять и запускать запланированные задачи без предварительного запроса.",
   "settings.autoApproveScheduledTaskChanges.description.on": "Сеанс может создавать, изменять, включать или отключать, удалять и запускать запланированные задачи без предварительного запроса.",
-  "settings.askQuestionsAsChoices.label": "Задавать вопросы с выбором вариантов",
-  "settings.askQuestionsAsChoices.description.off": "При включении этой настройки новые сеансы получают указание предлагать варианты для принятия решений, желательно на панели отчётов.",
-  "settings.askQuestionsAsChoices.description.on": "Новые сеансы получают указание предлагать варианты для принятия решений, желательно на панели отчётов.",
+  "settings.askQuestionsAsChoices.label": "Задавать вопросы в панели отчётов",
+  "settings.askQuestionsAsChoices.description.off": "Если включить эту настройку, новые сеансы предлагают варианты в первую очередь в панели отчётов, когда вам нужно принять решение.",
+  "settings.askQuestionsAsChoices.description.on": "Когда вам нужно принять решение, новые сеансы предлагают варианты в первую очередь в панели отчётов.",
   "settings.keepSessionsInOwnProject.label": "Ограничивать сеансы их собственным проектом",
   "settings.keepSessionsInOwnProject.description.off":
     "Если включить, сеанс проекта, который изменяет файлы или делает коммиты в другом проекте, будет остановлен, и ему предложат передать работу сеансу того проекта.",

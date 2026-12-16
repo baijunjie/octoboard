@@ -248,6 +248,7 @@ const backupQuestions = (time: string): PageContent => ({
     { type: "markdown", text: `Nightly backups start at **${time}**.` },
     {
       type: "radio", name: "schedule", label: "When should backups run?", required: true,
+      description: "The database is busiest during business hours.",
       options: [
         { value: "nightly", label: "Every night", description: "Avoid peak traffic and limit data loss to one day.", recommended: true },
         { value: "manual", label: "On demand", description: "Save storage space, but remember to start each backup yourself." },
@@ -258,6 +259,7 @@ const backupQuestions = (time: string): PageContent => ({
     { type: "textarea", name: "schedule_answer", label: "When should backups run?", required: true, rows: 2, visible_when: { field: "schedule", equals: "__other__" } },
     {
       type: "checkboxes", name: "copies", label: "Where should we keep copies?", required: true,
+      description: "The server has room for one local copy.",
       options: [
         { value: "local", label: "Local disk", description: "Restore quickly while the server is available." },
         { value: "remote", label: "Offsite storage", description: "Recover even if the server fails, at an extra monthly cost.", recommended: true },
@@ -386,7 +388,7 @@ export const reportScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Questions with recommendations and custom answers",
-    description: "Choose one schedule and one or more storage locations. You can add an optional note to preset choices. Choosing Other clears those choices, even for multiple selections, and requires a written answer in place of the note. Change the backup time under Live changes to update the schedule above the questions while your answers stay in place. Send both answers together.",
+    description: "Each question has a short explanation between its title and its choices. Choose one schedule and one or more storage locations. You can add an optional note to preset choices. Choosing Other clears those choices, even for multiple selections, and requires a written answer in place of the note. Change the backup time under Live changes to update the schedule above the questions while your answers stay in place. Send both answers together.",
     state: snapshotState({ consoles: [console_], sessions: [questionsHub], pages: { [questionsHub.id]: [questionsPage] } }),
     steps: [openForm(questionsHub.title)],
     liveChanges: [

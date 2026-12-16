@@ -131,10 +131,10 @@ it("describes recommended radio and checkbox options without preselecting them a
   expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ schedule: "manual", schedule_note: "After the release", checks: ["night"] });
 });
 
-function questionFields(kind: "radio" | "checkboxes", name: string, label: string): PageContent["body"] {
+function questionFields(kind: "radio" | "checkboxes", name: string, label: string, description?: string): PageContent["body"] {
   return [
     {
-      type: kind, name, label, required: true,
+      type: kind, name, label, description, required: true,
       options: [
         { value: "night", label: "Nightly", description: "Runs outside working hours.", recommended: true },
         { value: "manual", label: "Manual", description: "Start each backup yourself." },
@@ -149,9 +149,9 @@ function questionFields(kind: "radio" | "checkboxes", name: string, label: strin
   ];
 }
 
-async function renderQuestion(kind: "radio" | "checkboxes") {
+async function renderQuestion(kind: "radio" | "checkboxes", description?: string) {
   const { host, onSubmit } = await render({
-    body: [...questionFields(kind, "backup", "When should backups run?"), { type: "submit" }],
+    body: [...questionFields(kind, "backup", "When should backups run?", description), { type: "submit" }],
   });
   const options = slot(host, "backup").querySelectorAll<HTMLInputElement>("input[type=radio], input[type=checkbox]");
   expect(options).toHaveLength(3);
@@ -162,6 +162,26 @@ async function renderQuestion(kind: "radio" | "checkboxes") {
     submit: () => click(button(host, "Submit")),
   };
 }
+
+it.each([
+  ["radio", "radiogroup"],
+  ["checkboxes", "group"],
+] as const)("places the %s question description between its title and options", async (kind, role) => {
+  const questionDescription = "Choose when backups should start.";
+  const { host, night, other } = await renderQuestion(kind, questionDescription);
+  const group = slot(host, "backup").querySelector(`[role="${role}"]`)!;
+  const title = document.getElementById(group.getAttribute("aria-labelledby")!)!;
+  const description = document.getElementById(group.getAttribute("aria-describedby")!)!;
+  const firstOption = night.closest("label")!;
+  const optionDescriptions = night.getAttribute("aria-describedby")!.split(/\s+/).map((id) => document.getElementById(id)?.textContent);
+
+  expect(title.textContent).toBe("When should backups run?");
+  expect(description.textContent).toBe(questionDescription);
+  expect(title.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(description.compareDocumentPosition(firstOption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(optionDescriptions).toContain("Runs outside working hours.");
+  expect(other.closest("label")!.textContent).toBe("Other");
+});
 
 it("names each written answer with its question when several questions have Other selected", async () => {
   const { host } = await render({

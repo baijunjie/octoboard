@@ -256,7 +256,7 @@ fields from the inactive choice or a hidden question with `unreadable_request`.
 ## Input fields
 
 Every input field has `name`, the key its value is submitted under, unique among the page's input fields, and `label`,
-and optionally `description`, help text under it, and `required` (every kind but `toggle` and `slider`). A required
+and optionally `description` for help text and `required` (every kind but `toggle` and `slider`). A required
 field carries no visible mark; it is announced as required to assistive technology. A placeholder is shown only where
 the page gives one, except the drop-down's, which has a default of its own.
 
@@ -272,8 +272,9 @@ the page gives one, except the drop-down's, which has a default of its own.
 | `toggle` | `default` (false when left out) | a switch | a boolean |
 | `slider` | `min` and `max` (both required, `min` below `max`), `step`, `default` (`min` when left out) | a slider | a number |
 
-On `radio` and `checkboxes` only, options can also carry a `description` shown below the label and a boolean
-`recommended`. A true value adds a localized badge without selecting the option or changing what is submitted.
+In `radio` and `checkboxes`, the group's `description` appears between the group label and the options. Each option
+can also carry a `description` shown below its own label and a boolean `recommended`. A true value adds a localized
+badge without selecting the option or changing what is submitted.
 The one-recommendation rule applies only to `question`.
 
 What is left out of a submission — an empty optional field, a hidden field — is in "Submitting a form back to the

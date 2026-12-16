@@ -178,12 +178,12 @@ export function RadioFieldView({ component }: { component: Of<"radio"> }): React
         invalid={error !== undefined}
         required={component.required}
       >
+        {component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
         {component.options.map((option) => (
           <Radio key={option.value} value={option.value} description={optionDescription(option)}>
             <OptionLabel option={option} />
           </Radio>
         ))}
-        {component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
         <FieldErrorMessage>{error}</FieldErrorMessage>
       </RadioGroup>
     </Field>
@@ -222,7 +222,7 @@ export function CheckboxesFieldView({ component }: { component: Of<"checkboxes">
   const chosen = Array.isArray(held) ? held : [];
   return (
     <Field component={component}>
-      <LabelledGroup label={component.label} description={component.description} dir="auto" errorMessage={error} errorId={errorId}>
+      <LabelledGroup label={component.label} description={component.description} descriptionPlacement="before" dir="auto" errorMessage={error} errorId={errorId}>
         {component.options.map((option) => (
           <Checkbox
             key={option.value}

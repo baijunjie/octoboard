@@ -4,7 +4,7 @@ import { CodeToneContext } from "../../i18n/codeTone";
 import { Description, disabledGroupProps, GroupFieldError, Label } from "../../primitives";
 
 /** A label over a group of controls that read as one field, visible unless `hideLabel`, named for assistive technology
- * as the group, with an optional `description` under them that the group is described by and an optional `help` tip at
+ * as the group, with an optional `description` that the group is described by and an optional `help` tip at
  * the end of the label's line, beside the label rather than inside it so it is not part of the group's accessible name.
  * HeroUI's `Fieldset` is not used: its legend is drawn a size up from `Label` and flush against what follows it, and a
  * native `<fieldset>` lays its legend out by rules of its own rather than as a flex item, so matching the labels of the
@@ -19,6 +19,7 @@ export function LabelledGroup({
   hideLabel,
   help,
   description,
+  descriptionPlacement = "after",
   dir,
   isDisabled,
   errorMessage,
@@ -31,6 +32,7 @@ export function LabelledGroup({
   hideLabel?: boolean;
   help?: React.ReactNode;
   description?: React.ReactNode;
+  descriptionPlacement?: "before" | "after";
   /** `auto` where the label and the description are a page's or a user's text, so that they take the direction of
    * their own text and align with the interface. */
   dir?: "auto";
@@ -43,6 +45,9 @@ export function LabelledGroup({
   const labelId = useId();
   const descriptionId = useId();
   const textClass = dir === undefined ? undefined : "align-match-parent";
+  const descriptionNode = description && !errorMessage
+    ? <Description id={descriptionId} dir={dir} className={textClass}>{description}</Description>
+    : null;
   return (
     <div
       role="group"
@@ -59,8 +64,9 @@ export function LabelledGroup({
       ) : (
         <Label id={labelId} dir={dir} className={hideLabel ? "sr-only" : textClass}>{label}</Label>
       )}
+      {descriptionPlacement === "before" && descriptionNode}
       {children}
-      {description && !errorMessage && <Description id={descriptionId} dir={dir} className={textClass}>{description}</Description>}
+      {descriptionPlacement === "after" && descriptionNode}
       {errorMessage && (
         // A group is no field to hold a `FieldError`; announced as a field's is.
         <GroupFieldError id={errorId}>

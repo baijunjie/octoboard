@@ -3187,9 +3187,9 @@ export const vi: Translation<"other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "Tự động chấp thuận thay đổi tác vụ đã lên lịch",
   "settings.autoApproveScheduledTaskChanges.description.off": "Khi bật, một phiên có thể tạo, thay đổi, bật hoặc tắt, xóa hoặc chạy tác vụ đã lên lịch mà không hỏi trước.",
   "settings.autoApproveScheduledTaskChanges.description.on": "Một phiên có thể tạo, thay đổi, bật hoặc tắt, xóa hoặc chạy tác vụ đã lên lịch mà không hỏi trước.",
-  "settings.askQuestionsAsChoices.label": "Đặt câu hỏi bằng các lựa chọn",
-  "settings.askQuestionsAsChoices.description.off": "Khi bật, các phiên mới được yêu cầu đưa ra lựa chọn khi bạn cần quyết định, ưu tiên dùng bảng báo cáo.",
-  "settings.askQuestionsAsChoices.description.on": "Các phiên mới được yêu cầu đưa ra lựa chọn khi bạn cần quyết định, ưu tiên dùng bảng báo cáo.",
+  "settings.askQuestionsAsChoices.label": "Đặt câu hỏi trong bảng báo cáo",
+  "settings.askQuestionsAsChoices.description.off": "Khi bật tùy chọn này, phiên mới ưu tiên đưa ra các lựa chọn trong bảng báo cáo khi bạn cần quyết định.",
+  "settings.askQuestionsAsChoices.description.on": "Phiên mới ưu tiên đưa ra các lựa chọn trong bảng báo cáo khi bạn cần quyết định.",
   "settings.keepSessionsInOwnProject.label": "Giữ phiên trong dự án của chính nó",
   "settings.keepSessionsInOwnProject.description.off":
     "Khi bật, một phiên dự án chỉnh sửa hoặc commit trong dự án khác sẽ bị chặn lại và được yêu cầu giao công việc cho một phiên của dự án đó.",

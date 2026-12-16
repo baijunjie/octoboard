@@ -3413,9 +3413,9 @@ export const tr: Translation<"one" | "other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "Zamanlanmış görev değişikliklerini otomatik onayla",
   "settings.autoApproveScheduledTaskChanges.description.off": "Açıldığında bir oturum, önce size sormadan zamanlanmış görev oluşturabilir, değiştirebilir, etkinleştirebilir veya devre dışı bırakabilir, silebilir ya da çalıştırabilir.",
   "settings.autoApproveScheduledTaskChanges.description.on": "Bir oturum, önce size sormadan zamanlanmış görev oluşturabilir, değiştirebilir, etkinleştirebilir veya devre dışı bırakabilir, silebilir ya da çalıştırabilir.",
-  "settings.askQuestionsAsChoices.label": "Soruları seçenek olarak sor",
-  "settings.askQuestionsAsChoices.description.off": "Açıldığında yeni oturumlardan karar vermeniz gerektiğinde seçenekleri tercihen rapor panelinde sunmaları istenir.",
-  "settings.askQuestionsAsChoices.description.on": "Yeni oturumlardan karar vermeniz gerektiğinde seçenekleri tercihen rapor panelinde sunmaları istenir.",
+  "settings.askQuestionsAsChoices.label": "Rapor panelinde soru sor",
+  "settings.askQuestionsAsChoices.description.off": "Bu ayarı açarsanız yeni oturumlar, karar vermeniz gerektiğinde seçenekleri öncelikle rapor panelinde sunar.",
+  "settings.askQuestionsAsChoices.description.on": "Yeni oturumlar, karar vermeniz gerektiğinde seçenekleri öncelikle rapor panelinde sunar.",
   "settings.keepSessionsInOwnProject.label": "Oturumları kendi projesiyle sınırla",
   "settings.keepSessionsInOwnProject.description.off":
     "Açıldığında, başka bir projede değişiklik yapan veya değişiklikleri işleyen bir proje oturumu durdurulur ve işi o projenin bir oturumuna vermesi istenir.",

@@ -3188,9 +3188,9 @@ export const id: Translation<"other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "Setujui otomatis perubahan tugas terjadwal",
   "settings.autoApproveScheduledTaskChanges.description.off": "Jika diaktifkan, sesi dapat membuat, mengubah, mengaktifkan atau menonaktifkan, menghapus, atau menjalankan tugas terjadwal tanpa bertanya terlebih dahulu.",
   "settings.autoApproveScheduledTaskChanges.description.on": "Sesi dapat membuat, mengubah, mengaktifkan atau menonaktifkan, menghapus, atau menjalankan tugas terjadwal tanpa bertanya terlebih dahulu.",
-  "settings.askQuestionsAsChoices.label": "Ajukan pertanyaan sebagai pilihan",
-  "settings.askQuestionsAsChoices.description.off": "Jika diaktifkan, sesi baru diminta untuk menawarkan pilihan saat Anda perlu mengambil keputusan, terutama di panel laporan.",
-  "settings.askQuestionsAsChoices.description.on": "Sesi baru diminta untuk menawarkan pilihan saat Anda perlu mengambil keputusan, terutama di panel laporan.",
+  "settings.askQuestionsAsChoices.label": "Ajukan pertanyaan di panel laporan",
+  "settings.askQuestionsAsChoices.description.off": "Jika pengaturan ini diaktifkan, sesi baru mengutamakan panel laporan untuk menawarkan pilihan saat Anda perlu mengambil keputusan.",
+  "settings.askQuestionsAsChoices.description.on": "Sesi baru mengutamakan panel laporan untuk menawarkan pilihan saat Anda perlu mengambil keputusan.",
   "settings.keepSessionsInOwnProject.label": "Batasi sesi pada proyeknya sendiri",
   "settings.keepSessionsInOwnProject.description.off":
     "Jika diaktifkan, sesi proyek yang mengedit atau melakukan commit di proyek lain akan dihentikan dan diminta memberikan pekerjaan kepada salah satu sesi di proyek tersebut.",

@@ -3401,11 +3401,11 @@ export const zhCN: Translation<"other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "自动批准定时任务变更",
   "settings.autoApproveScheduledTaskChanges.description.off": "开启后，会话无需你确认，即可创建、修改、启用或停用、删除或运行定时任务。",
   "settings.autoApproveScheduledTaskChanges.description.on": "会话无需你确认，即可创建、修改、启用或停用、删除或运行定时任务。",
-  "settings.askQuestionsAsChoices.label": "以选项形式提问",
+  "settings.askQuestionsAsChoices.label": "在报告面板中提问",
   "settings.askQuestionsAsChoices.description.off":
-    "开启后，新会话会收到指示，在需要你做决定时优先在报告面板中提供可选项。",
+    "开启后，新会话需要你做决定时，会优先在报告面板中列出选项，供你直接选择。",
   "settings.askQuestionsAsChoices.description.on":
-    "新会话会收到指示，在需要你做决定时优先在报告面板中提供可选项。",
+    "新会话需要你做决定时，会优先在报告面板中列出选项，供你直接选择。",
   "settings.keepSessionsInOwnProject.label": "会话只改自己的项目",
   "settings.keepSessionsInOwnProject.description.off":
     "打开后，项目会话在其他项目里修改或提交时会被拦下，并被要求把工作交给那个项目的会话。",

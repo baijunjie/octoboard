@@ -3187,9 +3187,9 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "Aprovar automaticamente alterações em tarefas agendadas",
   "settings.autoApproveScheduledTaskChanges.description.off": "Ao ativar, uma sessão poderá criar, alterar, ativar ou desativar, apagar ou executar tarefas agendadas sem perguntar antes.",
   "settings.autoApproveScheduledTaskChanges.description.on": "Uma sessão pode criar, alterar, ativar ou desativar, apagar ou executar tarefas agendadas sem perguntar antes.",
-  "settings.askQuestionsAsChoices.label": "Fazer perguntas como opções",
-  "settings.askQuestionsAsChoices.description.off": "Ao ativar esta opção, as novas sessões são orientadas a oferecer opções para você decidir, de preferência no painel de relatórios.",
-  "settings.askQuestionsAsChoices.description.on": "As novas sessões são orientadas a oferecer opções para você decidir, de preferência no painel de relatórios.",
+  "settings.askQuestionsAsChoices.label": "Perguntar no painel de relatórios",
+  "settings.askQuestionsAsChoices.description.off": "Se você ativar esta opção, as novas sessões apresentam opções de preferência no painel de relatórios quando você precisar tomar uma decisão.",
+  "settings.askQuestionsAsChoices.description.on": "Quando você precisar tomar uma decisão, as novas sessões apresentam opções de preferência no painel de relatórios.",
   "settings.keepSessionsInOwnProject.label": "Manter as sessões no próprio projeto",
   "settings.keepSessionsInOwnProject.description.off":
     "Ao ativar, uma sessão de projeto que edita ou faz commits em outro projeto é interrompida e instruída a entregar o trabalho a uma sessão desse projeto.",

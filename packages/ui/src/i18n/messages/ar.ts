@@ -3188,9 +3188,9 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "settings.autoApproveScheduledTaskChanges.label": "الموافقة تلقائياً على تغييرات المهام المجدولة",
   "settings.autoApproveScheduledTaskChanges.description.off": "عند تفعيله، يمكن لجلسة إنشاء مهام مجدولة أو تغييرها أو تفعيلها أو تعطيلها أو حذفها أو تشغيلها دون سؤالك أولاً.",
   "settings.autoApproveScheduledTaskChanges.description.on": "يمكن لجلسة إنشاء مهام مجدولة أو تغييرها أو تفعيلها أو تعطيلها أو حذفها أو تشغيلها دون سؤالك أولاً.",
-  "settings.askQuestionsAsChoices.label": "طرح الأسئلة كخيارات",
-  "settings.askQuestionsAsChoices.description.off": "عند التفعيل، يُطلب من الجلسات الجديدة عرض خيارات عند الحاجة إلى اتخاذ قرار، مع تفضيل لوحة التقارير.",
-  "settings.askQuestionsAsChoices.description.on": "يُطلب من الجلسات الجديدة عرض خيارات عند الحاجة إلى اتخاذ قرار، مع تفضيل لوحة التقارير.",
+  "settings.askQuestionsAsChoices.label": "طرح الأسئلة في لوحة التقارير",
+  "settings.askQuestionsAsChoices.description.off": "عند تفعيل هذا الإعداد، تعرض الجلسات الجديدة خيارات في لوحة التقارير بالدرجة الأولى عندما تحتاج إلى اتخاذ قرار.",
+  "settings.askQuestionsAsChoices.description.on": "تعرض الجلسات الجديدة خيارات في لوحة التقارير بالدرجة الأولى عندما تحتاج إلى اتخاذ قرار.",
   "settings.keepSessionsInOwnProject.label": "إبقاء الجلسات ضمن مشروعها",
   "settings.keepSessionsInOwnProject.description.off":
     "عند تفعيله، تُوقَف جلسة المشروع التي تعدّل أو تُجري إيداعاً في مشروع آخر، ويُطلب منها إحالة العمل إلى جلسة من ذلك المشروع.",

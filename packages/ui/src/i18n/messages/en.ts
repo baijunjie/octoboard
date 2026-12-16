@@ -3598,11 +3598,11 @@ export const en = {
   "settings.autoApproveScheduledTaskChanges.label": "Automatically approve scheduled task changes",
   "settings.autoApproveScheduledTaskChanges.description.off": "Once this is on, a session can create, change, enable or disable, delete or run scheduled tasks without asking you first.",
   "settings.autoApproveScheduledTaskChanges.description.on": "A session can create, change, enable or disable, delete or run scheduled tasks without asking you first.",
-  "settings.askQuestionsAsChoices.label": "Ask questions as choices",
+  "settings.askQuestionsAsChoices.label": "Ask in the Report panel",
   "settings.askQuestionsAsChoices.description.off":
-    "Once this is on, sessions are asked to present decisions as options you can pick, preferably in the Report panel. Changes apply to new sessions.",
+    "When enabled, new sessions will prefer to offer choices in the Report panel when you need to make a decision.",
   "settings.askQuestionsAsChoices.description.on":
-    "Sessions are asked to present decisions as options you can pick, preferably in the Report panel. Changes apply to new sessions.",
+    "New sessions will prefer to offer choices in the Report panel when you need to make a decision.",
   "settings.keepSessionsInOwnProject.label": "Keep sessions to their own project",
   "settings.keepSessionsInOwnProject.description.off":
     "Once on, a project session that edits or commits in another project is stopped and asked to hand the work to a session of that project.",

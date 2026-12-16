@@ -4,7 +4,7 @@ Settings' **Agent behavior** section (see "Agent behavior" in `docs/product/sett
 without asking the user first, and how it asks the user. A paragraph under the heading says as much, above nine rows:
 **Automatically approve session requests**, **Automatically approve resume requests**, **Automatically approve branch
 claims**, **Automatically approve skill, plugin and connector changes**, **Automatically approve account switches**, **Automatically approve handoffs**, **Automatically approve
-scheduled task changes**, **Ask questions as choices**, then **Keep sessions to their own project**. The section is the same in every
+scheduled task changes**, **Ask in the Report panel**, then **Keep sessions to their own project**. The section is the same in every
 client. Each switch is kept by the daemon, so every window shows the same, and besides its row only an import asked to
 apply a configuration document's Agent behavior section changes it (see "The application settings an export carries"
 in `docs/product/settings-in-a-configuration.md`); turning one on or off leaves the others as they are. How the
@@ -70,7 +70,7 @@ switch is off the row's description says that, once it is on, a session can do s
 on, it says that a session can do so without asking first. The daemon stores it as
 `auto_approve_scheduled_task_changes`. What the user does on the Scheduled tasks page is not affected.
 
-## Ask questions as choices
+## Ask in the Report panel
 
 This switch is **on by default**. It asks sessions to present decisions as options the user can pick, preferably
 in the Report panel (see "The guidance on asking the user" in `docs/product/launching-agents.md`). Turning it off

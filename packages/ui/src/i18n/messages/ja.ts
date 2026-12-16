@@ -3339,9 +3339,9 @@ export const ja: Translation<"other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "スケジュールタスクの変更を自動で承認",
   "settings.autoApproveScheduledTaskChanges.description.off": "オンにすると、セッションは事前の確認なしで、スケジュールタスクの作成、変更、有効化と無効化、削除、実行ができます。",
   "settings.autoApproveScheduledTaskChanges.description.on": "セッションは事前の確認なしで、スケジュールタスクの作成、変更、有効化と無効化、削除、実行ができます。",
-  "settings.askQuestionsAsChoices.label": "選択肢で質問",
-  "settings.askQuestionsAsChoices.description.off": "オンにすると、新しいセッションには、判断が必要なときにレポートパネルを優先して選択肢を提示するよう指示します。",
-  "settings.askQuestionsAsChoices.description.on": "新しいセッションには、判断が必要なときにレポートパネルを優先して選択肢を提示するよう指示します。",
+  "settings.askQuestionsAsChoices.label": "レポートパネルで質問",
+  "settings.askQuestionsAsChoices.description.off": "オンにすると、新しいセッションで判断が必要なときは、優先的にレポートパネルに選択肢を表示します。",
+  "settings.askQuestionsAsChoices.description.on": "新しいセッションで判断が必要なときは、優先的にレポートパネルに選択肢を表示します。",
   "settings.keepSessionsInOwnProject.label": "セッションを自分のプロジェクトに限定",
   "settings.keepSessionsInOwnProject.description.off":
     "オンにすると、他のプロジェクトで編集やコミットをしようとしたプロジェクトのセッションは止められ、そのプロジェクトのセッションに作業を渡すよう求められます。",

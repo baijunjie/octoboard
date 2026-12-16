@@ -257,7 +257,7 @@ the launch environment described below:
   give it skills of Octoboard's library, it next carries the skill index (see "The skill index" in
   `docs/product/skills-and-plugins.md`), as a console session's short description does too. Where its project's effective git workflow settings have
   sessions develop on a branch or in a worktree of their own at the launch, it also carries the development rule (see
-  "The development rule" in `docs/product/git-workflow-settings.md`), where **Ask questions as choices** is on at the
+  "The development rule" in `docs/product/git-workflow-settings.md`), where **Ask in the Report panel** is on at the
   launch, the guidance on asking the user after it (see "The guidance on asking the user" below), and where the language
   the daemon holds is not English, the guidance on the user's language after that (see "The guidance on the user's
   language" below). Every project session's text then says that everything else is the ordinary work of the project,
@@ -348,7 +348,7 @@ projects, and make no change to a project itself, reading one being how it check
 and a
 separate one on work that touches no project, which it carries out itself. The file also holds how to use the
 orchestration tools, naming for settings, moves of sessions, scheduled tasks and skills and plugins only each family's
-guide tool (see "The guides of the tool families" in `docs/product/hub-orchestration.md`), and, when **Ask questions as choices** is on as the file is written, the guidance on
+guide tool (see "The guides of the tool families" in `docs/product/hub-orchestration.md`), and, when **Ask in the Report panel** is on as the file is written, the guidance on
 asking the user (see "The guidance on asking the user" below). When the language the daemon holds is not
 English as the file is written, the guidance on the user's language (see "The guidance on the user's language" below)
 follows. When Octoboard's memory is on as the file is written, a section on the console's memory, holding its index as it
@@ -376,7 +376,7 @@ Edits made to the file by hand therefore do not survive the next write. None of 
 console working directory: a console session launch into one is refused instead.
 
 An edit to the console's console session instructions reaches every agent's console sessions begun after it, and so does
-a change to **Ask questions as choices** or to the language the daemon holds, neither of which writes a file of its own:
+a change to **Ask in the Report panel** or to the language the daemon holds, neither of which writes a file of its own:
 each is read at the next write. A Claude Code or Codex console session resumed after it reads it too (on Codex 0.142.5,
 only after a compaction), while a Grok Build console session never does within its life, resumed or not: only a new one
 does. Codex reads at most 32 KiB of a project's instruction files by default (its own `project_doc_max_bytes` setting),
@@ -386,7 +386,7 @@ kept within 28 KiB, so at least 4 KiB of the user's text always fits under that 
 
 ### The guidance on asking the user
 
-While **Ask questions as choices** is on (see that section in `docs/product/agent-behavior-settings.md`), a project
+While **Ask in the Report panel** is on (see that section in `docs/product/agent-behavior-settings.md`), a project
 session's role description and the console session's instruction file include an "Asking the user" section. It gives
 the following order of preference.
 

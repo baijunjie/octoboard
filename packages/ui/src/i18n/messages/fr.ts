@@ -3188,9 +3188,9 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "Approuver automatiquement les modifications des tâches planifiées",
   "settings.autoApproveScheduledTaskChanges.description.off": "Une fois cette option activée, une session peut créer, modifier, activer ou désactiver, supprimer ou exécuter des tâches planifiées sans vous demander d’abord.",
   "settings.autoApproveScheduledTaskChanges.description.on": "Une session peut créer, modifier, activer ou désactiver, supprimer ou exécuter des tâches planifiées sans vous demander d’abord.",
-  "settings.askQuestionsAsChoices.label": "Poser les questions sous forme de choix",
-  "settings.askQuestionsAsChoices.description.off": "Une fois cette option activée, les nouvelles sessions sont invitées à vous proposer des choix pour vos décisions, de préférence dans le panneau des rapports.",
-  "settings.askQuestionsAsChoices.description.on": "Les nouvelles sessions sont invitées à vous proposer des choix pour vos décisions, de préférence dans le panneau des rapports.",
+  "settings.askQuestionsAsChoices.label": "Poser les questions dans le panneau des rapports",
+  "settings.askQuestionsAsChoices.description.off": "Si vous activez cette option, les nouvelles sessions vous proposent en priorité des choix dans le panneau des rapports lorsque vous devez prendre une décision.",
+  "settings.askQuestionsAsChoices.description.on": "Les nouvelles sessions vous proposent en priorité des choix dans le panneau des rapports lorsque vous devez prendre une décision.",
   "settings.keepSessionsInOwnProject.label": "Limiter les sessions à leur propre projet",
   "settings.keepSessionsInOwnProject.description.off":
     "Une fois cette option activée, une session de projet qui modifie des fichiers ou fait des commits dans un autre projet est arrêtée et priée de confier le travail à une session de ce projet.",

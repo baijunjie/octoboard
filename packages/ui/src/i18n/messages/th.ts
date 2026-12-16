@@ -3338,9 +3338,9 @@ export const th: Translation<"other"> = {
   "settings.autoApproveScheduledTaskChanges.label": "อนุมัติการเปลี่ยนแปลงงานที่ตั้งเวลาอัตโนมัติ",
   "settings.autoApproveScheduledTaskChanges.description.off": "เมื่อเปิด เซสชันสร้าง แก้ไข เปิดใช้หรือปิดใช้ ลบ หรือเรียกใช้งานที่ตั้งเวลาได้โดยไม่ถามก่อน",
   "settings.autoApproveScheduledTaskChanges.description.on": "เซสชันสร้าง แก้ไข เปิดใช้หรือปิดใช้ ลบ หรือเรียกใช้งานที่ตั้งเวลาได้โดยไม่ถามก่อน",
-  "settings.askQuestionsAsChoices.label": "ถามด้วยตัวเลือก",
-  "settings.askQuestionsAsChoices.description.off": "เมื่อเปิดใช้ ระบบจะขอให้เซสชันใหม่เสนอตัวเลือกเมื่อคุณต้องตัดสินใจ โดยให้ใช้แผงรายงานเป็นอันดับแรก",
-  "settings.askQuestionsAsChoices.description.on": "ระบบจะขอให้เซสชันใหม่เสนอตัวเลือกเมื่อคุณต้องตัดสินใจ โดยให้ใช้แผงรายงานเป็นอันดับแรก",
+  "settings.askQuestionsAsChoices.label": "ถามในแผงรายงาน",
+  "settings.askQuestionsAsChoices.description.off": "หากเปิดการตั้งค่านี้ เซสชันใหม่จะให้ความสำคัญกับการแสดงตัวเลือกในแผงรายงานเมื่อมีเรื่องที่ต้องตัดสินใจ",
+  "settings.askQuestionsAsChoices.description.on": "เมื่อมีเรื่องที่ต้องตัดสินใจ เซสชันใหม่จะให้ความสำคัญกับการแสดงตัวเลือกในแผงรายงาน",
   "settings.keepSessionsInOwnProject.label": "จำกัดเซสชันให้อยู่ในโปรเจ็กต์ของตัวเอง",
   "settings.keepSessionsInOwnProject.description.off":
     "เมื่อเปิด เซสชันโปรเจ็กต์ที่แก้ไขหรือคอมมิตในโปรเจ็กต์อื่นจะถูกหยุดและถูกขอให้มอบงานให้เซสชันของโปรเจ็กต์นั้น",
