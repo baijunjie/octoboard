@@ -3,7 +3,9 @@ import { BROWSE_SLOTS, droppedImageLane } from "../browse/budget";
 import { ActionableError } from "../errors/actionableError";
 import { CodedError } from "../errors/codedError";
 import { CODE } from "../errors/codes";
-import { basename, type PathStyle } from "../format/hostPath";
+import { droppedFilesParams } from "../errors/droppedFileEntries";
+import { basename, join, split, type PathStyle } from "../format/hostPath";
+import { isolate } from "../i18n/isolate";
 import type { Translate } from "../i18n/catalog";
 import type { MessageSegment, QueuedMessage, QueuedMode, SendMode } from "../protocol";
 import type { RequestSender } from "../requests";
@@ -235,10 +237,11 @@ export async function saveEdit(context: ComposerContext, session: string, slashC
   return true;
 }
 
-/** The image at `path` on this computer as a file the page can send, read through the daemon, which runs on this computer
+/** The image at `path` on the daemon host as a file the page can send, read through the daemon
  * (`read_file_range`, in parts as the daemon answers, one read at a time in the window's lane for it); `undefined` where it is not one the daemon saves as an image
  * (by its extension and size) or could not be read. */
-async function readLocalImage(path: string, style: PathStyle, request: RequestSender): Promise<File | undefined> {
+async function readHostImage(path: string | undefined, style: PathStyle, request: RequestSender): Promise<File | undefined> {
+  if (!path) return undefined;
   const name = basename(path, style);
   const type = savedImageTypeOfName(name);
   if (type === undefined) return undefined;
@@ -269,39 +272,70 @@ async function readLocalImage(path: string, style: PathStyle, request: RequestSe
  * own path. Any other file is attached by its own path as a file the message names, with nothing uploaded. */
 export function attachLocalPaths(store: Daemon["store"], session: string, paths: readonly string[], style: PathStyle, latest: UploadContext): void {
   if (paths.length === 0) return;
-  const { request, takesImages } = latest();
+  attachHostPaths(store, session, paths.map((path) => ({ path, kind: savedImageTypeOfName(basename(path, style)) ? "image" : "file" })), style, latest, "drop");
+}
+
+/** The editor inserts the tokens itself, interleaved with the copied text and mentions. Each pasted image needs its
+ * own saved path even within one session: queuing a message moves the file and refuses duplicate paths. */
+export function attachCopiedPaths(store: Daemon["store"], session: string, paths: readonly PlacedPath[], style: PathStyle, latest: UploadContext): ComposerAttachment[] {
+  return attachHostPaths(store, session, paths, style, latest, "paste");
+}
+
+/** Clipboard data can come from outside the editor. Only read paths shaped like the daemon's saved images. */
+function savedImagePath(path: string, style: PathStyle, home: string | null | undefined): boolean {
+  if (!home) return false;
+  const { names } = split(path, style);
+  const directory = names.at(-4);
+  const session = names.at(-3);
+  const name = names.at(-1);
+  if (directory !== "run" && directory !== "composer") return false;
+  if (!session || !/^[\w-]+$/.test(session) || !name || !/^paste-\d+(?:-\d+)*\.[a-z]+$/i.test(name)) return false;
+  return path === join(home, `.octoboard/${directory}/${session}/pasted/${name}`, style);
+}
+
+function reportUnreadableImages(t: Translate, session: string, attachments: ComposerAttachment[]): void {
+  const entries = attachments.map(({ name }) => ({ name, code: CODE.dropped_file_unreadable, params: { name }, message: t("daemon.dropped_file_unreadable", { name: isolate(name) }) }));
+  if (entries.length === 1) {
+    const entry = entries[0]!;
+    raiseError(new ActionableError(entry.message, "fileRead", { code: entry.code, params: entry.params }), { title: t("terminal.pasteImageFailedTitle"), session });
+  } else {
+    raiseError(new ActionableError(t("daemon.dropped_files_refused"), "none", { code: CODE.dropped_files_refused, params: droppedFilesParams(entries) }), { title: t("terminal.dropFilesFailedTitle"), session });
+  }
+}
+
+function attachHostPaths(store: Daemon["store"], session: string, paths: readonly PlacedPath[], style: PathStyle, latest: UploadContext, source: "drop" | "paste"): ComposerAttachment[] {
+  const { request, takesImages, t } = latest();
   const takes = takesImages(session);
   const reading: Array<{ path: string; attachment: ComposerAttachment }> = [];
-  const attachments = paths.map((path): ComposerAttachment => {
+  const attachments = paths.map(({ path, kind }): ComposerAttachment => {
     const name = basename(path, style);
-    if (takes && savedImageTypeOfName(name) !== undefined) {
+    if (takes && kind === "image") {
       const attachment = { id: nextAttachmentId(), name, image: true };
       reading.push({ path, attachment });
       return attachment;
     }
     return { id: nextAttachmentId(), name, image: false, path };
   });
-  place(store, session, attachments);
-  if (reading.length === 0) return;
+  if (source === "drop") place(store, session, attachments);
+  else updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: [...draft.attachments, ...attachments] }));
+  if (reading.length === 0) return attachments;
   void (async () => {
-    // Every image is read before any is sent, so those the daemon refuses are told in one alert, as a picked set's are.
     const placed = new Map<DroppedFile, ComposerAttachment>();
+    const failed = new Set<string>();
     for (const { path, attachment } of reading) {
-      const image = await readLocalImage(path, style, request);
+      const allowed = source === "drop" || savedImagePath(path, style, store.getState().homeDir);
+      const image = await readHostImage(allowed ? path : undefined, style, request);
       if (!holdsAttachment(composerDraft(store, session), attachment.id)) continue;
       if (image) placed.set({ file: image, folder: false }, attachment);
+      else if (source === "paste") failed.add(attachment.id);
       else updateComposerDraft(store, session, (draft) => mapAttachments(draft, (list) => list.map((one) => (one.id === attachment.id ? { ...one, image: false, path } : one))));
+    }
+    if (failed.size > 0) {
+      updateComposerDraft(store, session, (draft) => withoutAttachments(draft, failed));
+      reportUnreadableImages(t, session, attachments.filter((one) => failed.has(one.id)));
     }
     if (placed.size > 0) sendPlaced(store, session, [...placed.keys()], latest, placed);
   })();
-}
-
-/** Adds the images and files a paste of chips copied out of a composer brings, by their paths on the daemon's host, to
- * `session`'s composer, and answers with them in order for the editor to place: an image as an image only for a session
- * whose agent takes images, else as a file the message names. */
-export function attachCopiedPaths(store: Daemon["store"], session: string, paths: readonly PlacedPath[], style: PathStyle, takesImages: boolean): ComposerAttachment[] {
-  const attachments = paths.map((placed): ComposerAttachment => ({ id: nextAttachmentId(), name: basename(placed.path, style), image: takesImages && placed.kind === "image", path: placed.path }));
-  updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: [...draft.attachments, ...attachments] }));
   return attachments;
 }
 

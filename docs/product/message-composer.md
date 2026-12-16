@@ -201,14 +201,19 @@ name alone (a session's current title). Where the caret reached the chip as focu
 the editor's own focus reading has had its time, about 1.5 seconds later; a later caret move is said at once, a newer
 chip replaces one still waiting, and nothing is said twice for one caret move.
 
-**Copying and pasting chips.** A copy or cut of a selection holding chips puts its plain text on the clipboard with each
-chip as what it sends (an image or file by its path; one still being sent by its name), and the chips besides. A paste
-into the composer of a window on the same daemon, at the same address, for a session on the same host, brings the same
-chips back, in any session there and after a reload: mentions as they were, images and files as chips of the same files
-(an image as a file chip for a session whose agent takes no images); an image or file still being sent when it was
-copied is left out. Anywhere else — another application, a session on another host, or a window that reaches the
-daemon at another address, such as the desktop application's window and a browser tab — the paste takes the plain
-text.
+**Copying and pasting chips.** Copying or cutting a selection with chips puts both the chips and plain text on the
+clipboard. The text expands each chip to what it sends, using the path of an image or file or its name while it is
+still being attached. Pasting into any session's composer on the same host and daemon at the same address restores
+the chips in place, even after a reload. Mentions stay as they were and file chips keep their paths. An image or file
+still being attached when copied is left out.
+
+If the receiving agent takes images, each paste saves a separate copy of each image for that session, even when
+pasting the same image twice. Sending waits for the copies to finish. If an image cannot be read, the composer
+removes its chip, keeps the rest of the paste and reports all unreadable images in one alert. If the agent takes no
+images, each image becomes a file chip with its original path.
+
+Anywhere else — another application, a session on another host, or a window that reaches the daemon at another
+address, such as the desktop application's window and a browser tab — the paste takes the plain text.
 
 Queued messages and the message history show the same chips, display only: there a chip opens nothing (see "The queue
 line" in `docs/product/composer-queue.md` and "What the history lists" in `docs/product/session-history.md`).

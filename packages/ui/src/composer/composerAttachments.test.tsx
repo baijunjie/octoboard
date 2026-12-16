@@ -45,6 +45,7 @@ const chips = (container: HTMLElement) => [...container.querySelectorAll<HTMLEle
 
 function setUp({ platform, takesImages = true, refuseSend = false, refuseSave = false, saveGate, onViewFile, localFiles = {}, readGate, refuseImages = false, queue = [] }: { refuseSend?: boolean; saveGate?: Promise<void>; queue?: ReturnType<typeof queuedMessage>[]; refuseImages?: boolean; readGate?: Promise<void>; localFiles?: Record<string, Uint8Array>; platform?: PlatformAdapter; takesImages?: boolean; refuseSave?: boolean; onViewFile?: (file: ViewedFile, returnFocus?: () => boolean) => void } = {}) {
   const sent: ClientRequestBody[] = [];
+  let savedImages = 0;
   const session = sessionOf("s", "c", "p", "Work", "idle");
   const state = snapshotState({ sessions: [session], messageQueues: { s: queue } });
   const providers = state.providers!.map((provider) => (provider.id === session.agent ? { ...provider, capabilities: { ...provider.capabilities, message_images: takesImages } } : provider));
@@ -61,7 +62,7 @@ function setUp({ platform, takesImages = true, refuseSend = false, refuseSave = 
         }
         case "save_pasted_image":
           if (refuseImages) throw daemonError("limit_exceeded", { limit: "pasted_image_bytes", max: "1" });
-          return { type: "pasted_image_saved", id: null, path: "/home/u/.octoboard/run/s/pasted/paste-1.png" };
+          return { type: "pasted_image_saved", id: null, path: `/home/u/.octoboard/run/s/pasted/paste-${++savedImages}.png` };
         case "create_attachment_upload": return { type: "attachment_upload_created", id: null, upload: "up-1" };
         case "save_attachment":
           await saveGate;
@@ -112,6 +113,89 @@ describe("SessionComposer attachments", () => {
       session: "s",
       segments: [{ kind: "image", path: "/home/u/.octoboard/run/s/pasted/paste-1.png" }, { kind: "file", path: "/home/u/.octoboard/run/s/attachments/notes.txt" }],
       mode: "now",
+    });
+  });
+
+  describe("pasting chips copied from another session", () => {
+    const image = "/Users/dev/.octoboard/run/other/pasted/paste-123-1.png";
+    const file = "/home/u/notes.txt";
+    const bytes = new Uint8Array([137, 80, 78, 71]);
+
+    function copyInto(target: HTMLElement, paths = [image], imageOnly = false) {
+      const session = sessionOf("other", "c", "p", "Source", "idle");
+      const daemon = testDaemon({ state: snapshotState({ sessions: [session] }) });
+      const images = paths.map((path, i) => ({ id: `shot-${i}`, image: true, name: `shot-${i}.png`, path }));
+      const attachments = [...images, { id: "notes", image: false, name: "notes.txt", path: file }];
+      const shot = images.map(({ id }) => tokenMarker({ kind: "attachment", id })).join("");
+      const text = imageOnly ? shot : `see ${shot} and ${tokenMarker({ kind: "attachment", id: "notes" })}`;
+      setComposerDraft(daemon.store, session.id, { text, attachments });
+      const source = editorField(mountHost(<SessionComposer session={session} />, { daemon }));
+      setEditorSelection(source, 0, text.length);
+      const data = new Map<string, string>();
+      const clipboardData = { files: [], getData: (kind: string) => data.get(kind) ?? "", setData: (kind: string, value: string) => data.set(kind, value) };
+      for (const [element, type] of [[source, "copy"], [target, "paste"]] as const) {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, "clipboardData", { value: clipboardData });
+        act(() => { element.dispatchEvent(event); });
+      }
+    }
+
+    it("waits for a copy saved for the destination and sends it in place among the text and file", async () => {
+      let release!: () => void;
+      const readGate = new Promise<void>((resolve) => (release = resolve));
+      const { daemon, sent, field, container } = setUp({ localFiles: { [image]: bytes }, readGate });
+      copyInto(field());
+      const send = [...container.querySelectorAll("button")].find((button) => button.textContent === "Send")!;
+      expect(send.disabled || send.getAttribute("aria-disabled") === "true").toBe(true);
+      release();
+      await attached(daemon.store, 2);
+      expect(sent).toContainEqual({ type: "save_pasted_image", session: "s", data: encodeBase64(bytes) });
+      await click(send);
+      expect(sent.at(-1)).toMatchObject({
+        type: "create_queued_message", session: "s",
+        segments: [{ kind: "text", text: "see " }, { kind: "image", path: "/home/u/.octoboard/run/s/pasted/paste-1.png" }, { kind: "text", text: " and " }, { kind: "file", path: file }],
+      });
+    });
+
+    it("saves an independent image for each paste from a queued message", async () => {
+      const queued = "/Users/dev/.octoboard/composer/other/pasted/paste-123-1.png";
+      const { daemon, field } = setUp({ localFiles: { [queued]: bytes } });
+      copyInto(field(), [queued], true);
+      copyInto(field(), [queued], true);
+      await attached(daemon.store, 2);
+      expect(composerDraft(daemon.store, "s").attachments.map((one) => one.path).sort()).toEqual(["/home/u/.octoboard/run/s/pasted/paste-1.png", "/home/u/.octoboard/run/s/pasted/paste-2.png"]);
+    });
+
+    it("reports several unreadable images in one alert", async () => {
+      const { field, daemon } = setUp();
+      copyInto(field(), [image, "/Users/dev/.octoboard/run/other/pasted/paste-123-2.png"], true);
+      await act(async () => {
+        await vi.waitFor(() => expect(errorAlerts.getSnapshot()).toHaveLength(1));
+      });
+      expect(errorAlerts.getSnapshot()[0]?.title).toBe(t("terminal.dropFilesFailedTitle"));
+      expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
+      expect(editorValue(field())).toBe("");
+    });
+
+    it.each([image, "/Users/dev/private.png", "/tmp/.octoboard/run/other/pasted/paste-123-1.png"])("reports an unavailable image at %s and leaves the rest of the pasted message sendable", async (path) => {
+      const { field, container, sent } = setUp();
+      copyInto(field(), [path]);
+      await act(async () => {
+        await vi.waitFor(() => expect(errorAlerts.getSnapshot()).toHaveLength(1));
+      });
+      expect(errorAlerts.getSnapshot()[0]?.title).toBe(t("terminal.pasteImageFailedTitle"));
+      if (path !== image) expect(sent).toEqual([]);
+      acknowledgeAllAlerts();
+      await click([...container.querySelectorAll("button")].find((button) => button.textContent === "Send"));
+      expect(sent.at(-1)).toMatchObject({ type: "create_queued_message", segments: [{ kind: "text", text: "see  and " }, { kind: "file", path: file }] });
+    });
+
+    it("keeps the image as a file without uploading it where the target takes no images", async () => {
+      const { field, sent, container } = setUp({ takesImages: false });
+      copyInto(field());
+      expect(sent).toEqual([]);
+      await click([...container.querySelectorAll("button")].find((button) => button.textContent === "Send"));
+      expect(sent.at(-1)).toMatchObject({ type: "create_queued_message", segments: expect.arrayContaining([{ kind: "file", path: image }]) });
     });
   });
 

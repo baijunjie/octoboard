@@ -386,7 +386,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
             historyKey={`${editing ? `${sessionId} ${editing.message}` : sessionId} ${finished}`}
             attachments={draft.attachments}
             {...(onViewFile && { onOpenAttachment: (attachment: { path: string }) => viewAttachment(attachment.path) })}
-            onAttachPaths={(paths) => attachCopiedPaths(store, sessionId, paths, style, takesImages)}
+            onAttachPaths={(paths) => attachCopiedPaths(store, sessionId, paths, style, uploads)}
             clipboardOrigin={clipboardOrigin(session)}
             onChange={(text) => updateComposerDraft(store, sessionId, (current) => ({ ...current, text }))}
             onSelectionChange={() => {
