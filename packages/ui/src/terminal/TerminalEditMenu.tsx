@@ -1,13 +1,15 @@
 import { ClipboardPaste, Copy, FolderOpen, SquareArrowOutUpRight, TextQuote, TextSelect } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 
+import { afterFrames } from "../components/focus/afterFrames";
+import { isActionMenuOpen, takeHandedFocus } from "../components/focus/menuFocus";
 import { ActionMenu } from "../components/menus/ActionMenu";
 import type { ActionMenuEntry } from "../components/menus/menuEntries";
 import { copyText } from "../components/host/copyText";
 import type { QuoteBlock } from "../components/host/quoteTarget";
 import { raiseQuoteRefused } from "../components/host/raiseQuoteRefused";
 import { useDaemonHostIsThisMachine } from "../components/host/useDaemonHostIsThisMachine";
-import { quoteIntoComposer } from "../composer/composerDrafts";
+import { focusComposer, quoteIntoComposer } from "../composer/composerDrafts";
 import { composerTakesInput } from "../composer/composerInput";
 import { useLatest, useStableHandler } from "../components/hooks/useLatest";
 import { ActionableError } from "../errors/actionableError";
@@ -35,10 +37,15 @@ export function TerminalEditMenu({ controllerRef, contextTargetRef, sessionId, q
   // The host's file manager and applications are in front of the user only in the desktop app's own local window.
   const onDaemonHost = useDaemonHostIsThisMachine();
   const currentSession = useLatest(sessionId);
+  const quoted = useRef(false);
+  const cancelFocus = useRef<(() => void) | undefined>(undefined);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+      cancelFocus.current?.();
+    };
   }, []);
   const [selection, setSelection] = useState("");
   const [mouseReporting, setMouseReporting] = useState(false);
@@ -81,6 +88,8 @@ export function TerminalEditMenu({ controllerRef, contextTargetRef, sessionId, q
       contextOnly
       contextTargetRef={contextTargetRef}
       onContextOpen={({ clientX, clientY, byKey }) => {
+        quoted.current = false;
+        cancelFocus.current?.();
         const controller = controllerRef.current;
         // The terminal's own selection first; failing that, what a program that selects for itself
         // (under mouse reporting) last copied.
@@ -94,6 +103,18 @@ export function TerminalEditMenu({ controllerRef, contextTargetRef, sessionId, q
         // Only a pointer-opened menu has a link under it: a key-opened one is anchored to the focused element.
         setPathLink(byKey ? undefined : controller?.pathLinkAt(clientX, clientY));
         controller?.focus();
+      }}
+      onClosed={() => {
+        if (!quoted.current) return;
+        quoted.current = false;
+        // With reduced motion the menu may still have a return to the terminal pending.
+        if (isActionMenuOpen()) return;
+        takeHandedFocus();
+        cancelFocus.current = afterFrames(1, () => {
+          const active = document.activeElement;
+          if (isActionMenuOpen() || (active !== document.body && !contextTargetRef.current?.contains(active))) return;
+          focusComposer(store, sessionId);
+        });
       }}
       items={[
         ...(openIn.length > 0 ? [{ label: t("common.openIn"), icon: SquareArrowOutUpRight, items: openIn }, "separator" as const] : []),
@@ -115,9 +136,9 @@ export function TerminalEditMenu({ controllerRef, contextTargetRef, sessionId, q
             // the quote line by line shows nothing of it.
             reason: selection && quoteBlock === "program" ? { state: t("common.quoteProgramBlocked") } : undefined,
             onClick: () => {
-              // Into the composer while it takes the input, at the end of its text: focus stays where the menu leaves it.
               if (composerTakesInput(store, sessionId)) {
                 quoteIntoComposer(store, sessionId, selection);
+                quoted.current = selection.trim() !== "";
                 return;
               }
               const controller = controllerRef.current;

@@ -10,6 +10,11 @@ import { errorAlerts } from "../components/alerts/errorAlerts";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { BROWSER_HOST } from "../test/hosts";
 import { testDaemon } from "../test/testDaemon";
+import { settleFrames } from "../components/dialog/dialogTestSupport";
+import { fakeTimers } from "../test/clock";
+import { editorField, insertInEditor } from "../test/composerEditor";
+import { mountHost } from "../test/mountHost";
+import { SessionComposer } from "../composer/SessionComposer";
 import { composerDraft } from "../composer/composerDrafts";
 import { sessionComposerEnabled } from "../composer/composerSetting";
 import { sessionOf, snapshotState } from "../fixtures/builders";
@@ -437,11 +442,12 @@ describe("Quote", () => {
 });
 
 describe("Quote with the message composer on", () => {
+  const session = sessionOf("s-1", "c", "p", "Work", "idle");
   beforeEach(() => {
     sessionComposerEnabled.set(true);
     quoting = true;
     controller.selectedText = "first line\nsecond line";
-    daemon = testDaemon({ isLocal, state: snapshotState({ sessions: [sessionOf("s-1", "c", "p", "Work", "idle")], messageQueues: {} }) });
+    daemon = testDaemon({ isLocal, state: snapshotState({ sessions: [session], messageQueues: {} }) });
     render();
   });
   afterEach(() => sessionComposerEnabled.set(false));
@@ -451,6 +457,18 @@ describe("Quote with the message composer on", () => {
     await choose("Quote");
     expect(composerDraft(daemon.store, "s-1").text).toBe("> first line\n> second line\n");
     expect(controller.quote).not.toHaveBeenCalled();
+  });
+
+  it("puts focus in the composer after the menu closes so typing continues below the quote", async () => {
+    fakeTimers();
+    const field = editorField(mountHost(<SessionComposer session={session} />, { daemon }));
+    await open();
+    await choose("Quote");
+    await settleFrames();
+    expect(document.querySelector("[role=menu]")).toBeNull();
+    expect(document.activeElement).toBe(field);
+    insertInEditor(field, "My reply");
+    expect(composerDraft(daemon.store, sessionId).text).toBe("> first line\n> second line\nMy reply");
   });
 
   it("stays offered where the terminal could not take the quote, since the composer takes it", async () => {
@@ -463,7 +481,7 @@ describe("Quote with the message composer on", () => {
   });
 
   it("writes into the terminal's input as before where the daemon keeps no composer queue", async () => {
-    daemon = testDaemon({ isLocal, state: snapshotState({ sessions: [sessionOf("s-1", "c", "p", "Work", "idle")], messageQueues: null }) });
+    daemon = testDaemon({ isLocal, state: snapshotState({ sessions: [session], messageQueues: null }) });
     render();
     await open();
     await choose("Quote");

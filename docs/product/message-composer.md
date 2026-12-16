@@ -337,8 +337,9 @@ While the composer shows for the session the window shows, the actions that writ
 the composer instead of the conversation view, without sending anything:
 
 - **Quote** in the conversation view's editing menu (see "The editing menu" in
-  `docs/product/terminal-copy-paste-and-selection.md`) writes its block quote into the composer, keyboard focus staying
-  where the menu leaves it. It is offered whenever there is text to quote, whatever the conversation view could take.
+  `docs/product/terminal-copy-paste-and-selection.md`) writes its block quote into the composer. When the menu closes,
+  keyboard focus moves to the composer's editor unless the user has already moved focus elsewhere or opened another
+  menu. Quote is offered whenever there is text to quote, whatever the conversation view could take.
 - **Quote** in the file viewer's text menu and the Find in files preview (see "Selecting and copying" in
   `docs/product/file-viewer.md`) writes its block quote into the composer of the session the window shows; once the
   dialog has closed and the conversation view is uncovered, keyboard focus goes to the composer's editor. It is offered

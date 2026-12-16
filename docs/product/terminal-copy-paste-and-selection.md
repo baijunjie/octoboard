@@ -8,8 +8,8 @@ and the text a program running in it copies.
 With a session selected that is not archived, right-clicking its conversation view opens an editing menu in both the desktop app
 and a browser. On macOS, Control-click opens it too. With keyboard focus in the conversation view, the context-menu key or
 `Shift+F10` opens the same menu; neither key is sent to the agent. Opening it preserves the conversation view's selection, and
-closing it returns keyboard focus to the conversation view. There is no separate menu button. Copy, Paste, Quote and Select all
-form one group, in that order, with no divider between them.
+closing it returns keyboard focus to the conversation view unless Quote wrote to the message composer (see Quote below).
+There is no separate menu button. Copy, Paste, Quote and Select all form one group, in that order, with no divider between them.
 
 - **Open in** is a submenu for the file path link under the pointer: **File manager**, then, for a file, **Default
   application**, named, drawn and ordered as in the Open in of a project pane row (see "A row's actions" in
