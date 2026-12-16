@@ -131,7 +131,7 @@ export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACH
   const viewRef = useRef<EditorView | null>(null);
   const [chipHost] = useState(() => new ChipHost());
   const t = useT();
-  const [compartments] = useState(() => ({ readOnly: new Compartment(), placeholder: new Compartment(), attributes: new Compartment(), history: new Compartment(), labels: new Compartment() }));
+  const [compartments] = useState(() => ({ readOnly: new Compartment(), placeholder: new Compartment(), attributes: new Compartment(), history: new Compartment(), labels: new Compartment(), selection: new Compartment() }));
   const labels = () => taskLabels.of({ task: t("composer.task.open"), done: t("composer.task.done") });
   const [focused, setFocused] = useState(false);
   // CodeMirror's scroller, which scrolls once the text passes the editor's height, given the fade that says so.
@@ -194,7 +194,7 @@ export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACH
           // The caret and selection drawn by the editor, not the browser: WebKit draws a caret beside an inline box (a
           // chip, or the image CodeMirror puts beside it) as tall as the whole line, where the editor's is as tall as
           // the text, wherever it stands.
-          drawSelection(),
+          compartments.selection.of(drawSelection()),
           EditorView.lineWrapping,
           fadeCoveredMargins,
           EditorView.perLineTextDirection.of(true),
@@ -242,6 +242,13 @@ export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACH
       annotations: [fromValue.of(true), Transaction.addToHistory.of(false)],
     });
   }, [value]);
+
+  // A portal can widen a chip without an editor update, as when the saved path replaces a pasted image's temporary
+  // name. Reconfigure the drawing layer after React commits so CodeMirror measures the caret and selection again.
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (view && shown.length > 0) view.dispatch({ effects: compartments.selection.reconfigure(drawSelection()) });
+  }, [attachments, shown, compartments.selection]);
 
   // Another text to write (another session's draft, a queued message's edit begun or ended, the text left once a
   // message is sent or saved) starts with a history of its own, so an undo never brings back what was written in the

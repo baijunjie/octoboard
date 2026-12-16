@@ -4,7 +4,8 @@
 // stands off its text (inline code's padded tint) gives a caret of its own height or in the wrong place unless it says
 // where its edges are; each new widget has brought that back. Every case puts the caret beside a widget, after and
 // before it, at a line's start, middle and end and on a line holding nothing else, with the caret's association to
-// either side, and compares the drawn caret with one beside plain text.
+// either side, and compares the drawn caret with one beside plain text. A paste also checks that the caret follows an
+// image chip's right edge as the saved path replaces its temporary name.
 //
 //   pnpm gallery:caret [--url <origin>]
 //
@@ -22,7 +23,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { acquireSlot, describeWait } from "../../../scripts/verify/lock.mjs";
-import { createRun, firstLine, launchWebkit, loadFrame, SetupError, startGalleryServer } from "./gallery-browser.mjs";
+import { createRun, firstLine, launchWebkit, loadFrame, READ_TIMEOUT_MS, SetupError, startGalleryServer, within } from "./gallery-browser.mjs";
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCENARIO = "composer-attachments-overflow";
@@ -101,7 +102,7 @@ const CASES = [
 const USAGE = `Usage: pnpm gallery:caret [--url <origin>]
 
 Checks in WebKit that the composer's caret beside every widget the editor draws is as tall as, and level with, the
-caret beside plain text.
+caret beside plain text, and follows a pasted image chip as it widens.
 
   --url <origin>  Use the gallery served at this origin (a running \`pnpm gallery\`) instead of starting a dev
                   server of this checkout.
@@ -137,6 +138,53 @@ async function measure({ cases, tolerance }) {
     return { top: rect.top - (line.top + view.documentTop), height: rect.height, inTint: tint ? rect.left > tint.left && rect.left < tint.right : null };
   };
 
+  const pastedImageProblem = async () => {
+    const prefix = "See ";
+    await caretAt(prefix, prefix.length, -1);
+    const { IMAGES } = await import("/src/fixtures/viewerImages.ts");
+    const { mediaType, data } = IMAGES.before_png;
+    const image = new File([Uint8Array.from(atob(data), (byte) => byte.charCodeAt(0))], "image.png", { type: mediaType });
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(image);
+
+    // Hold the file read until the pending chip and its caret have been painted. The fixture daemon then saves it
+    // through the normal paste path and gives it a longer name.
+    const read = FileReader.prototype.readAsDataURL;
+    const reading = new Promise((resolve) => {
+      FileReader.prototype.readAsDataURL = function (blob) {
+        if (blob.name !== image.name || blob.size !== image.size) return read.call(this, blob);
+        FileReader.prototype.readAsDataURL = read;
+        resolve(() => read.call(this, blob));
+      };
+    });
+    content.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+    const resumeRead = await reading;
+    await frames();
+    const chip = () => content.querySelector('[data-attachment-chip="image"]');
+    const pending = chip()?.getBoundingClientRect();
+    const end = view.state.doc.length;
+    const atEnd = () => view.state.selection.main.empty && view.state.selection.main.head === end;
+    const initiallyAtEnd = atEnd();
+    const saved = new Promise((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (!chip()?.textContent?.includes("paste-")) return;
+        observer.disconnect();
+        resolve();
+      });
+      observer.observe(content, { subtree: true, childList: true, characterData: true });
+    });
+    resumeRead();
+    await saved;
+    await frames();
+    const savedChip = chip()?.getBoundingClientRect();
+    const cursor = document.querySelector(".cm-cursor-primary")?.getBoundingClientRect();
+    if (!pending || !savedChip || savedChip.width <= pending.width + tolerance) return "the pasted image chip did not widen after being saved";
+    if (!initiallyAtEnd || !atEnd()) return "the selection was not collapsed after the pasted image";
+    if (!cursor) return "no caret was drawn";
+    const x = (cursor.left + cursor.right) / 2;
+    return Math.abs(x - savedChip.right) > tolerance ? `caret at ${x.toFixed(1)}px, chip's right edge at ${savedChip.right.toFixed(1)}px` : null;
+  };
+
   const references = { text: await caretAt("plain text", 5, 1), code: await caretAt("`code`", 3, 1) };
   if (references.text.height === undefined || references.code.height === undefined) return { setup: "no caret beside plain text or code" };
   const results = [];
@@ -156,6 +204,7 @@ async function measure({ cases, tolerance }) {
       results.push({ name: `${name} (associated ${assoc < 0 ? "before" : "after"})`, problem });
     }
   }
+  results.push({ name: "pasted image chip widens after saving", problem: await pastedImageProblem() });
   return { results };
 }
 
@@ -188,11 +237,11 @@ async function main() {
     const url = `${origin}/gallery-frame.html?${new URLSearchParams({ scenario: SCENARIO, lang: "en", theme: "light" })}`;
     const problems = await loadFrame(page, url, { readyTimeoutMs: 60_000, settleMs: 150 });
     if (problems.length > 0) throw new SetupError(`The ${SCENARIO} scenario did not load cleanly:\n  ${problems.join("\n  ")}`);
-    const outcome = await page.evaluate(measure, { cases: CASES, tolerance: TOLERANCE });
+    const outcome = await within(READ_TIMEOUT_MS, page.evaluate(measure, { cases: CASES, tolerance: TOLERANCE }), "Measuring caret geometry");
     if (outcome.setup) throw new SetupError(`Could not measure: ${outcome.setup}`);
     const failed = outcome.results.filter((result) => result.problem);
     for (const result of failed) console.log(`FAIL  ${result.name}\n      ${result.problem}`);
-    console.log(`${outcome.results.length} carets measured: ${outcome.results.length - failed.length} match the caret beside text, ${failed.length} do not`);
+    console.log(`${outcome.results.length} caret measurements: ${outcome.results.length - failed.length} passed, ${failed.length} failed`);
     return failed.length > 0 ? 1 : 0;
   } finally {
     await run.close();
