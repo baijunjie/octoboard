@@ -287,9 +287,9 @@ pub(crate) enum Command {
     },
     /// Print the connection details another device sets itself up from: the SSH host, port and
     /// user, the SSH server's host key fingerprint and this octoboardd's path, with no secret, as
-    /// a QR code and as one line of text the application takes pasted. The host is the address
-    /// this SSH session reached the machine at, else the machine's own name; on stderr, where it
-    /// came from and how to correct it.
+    /// a QR code and as one line of text the application takes pasted. In a terminal, choose among
+    /// multiple IP addresses. With --text or redirected input or output, use the current SSH
+    /// session's address, else the first available IP, else the machine's name.
     Connection {
         /// The host other devices reach this machine at, instead of the one chosen.
         #[arg(long)]

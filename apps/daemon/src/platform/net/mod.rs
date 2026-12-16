@@ -43,6 +43,17 @@ pub(crate) fn server_addresses() -> Vec<String> {
 /// every computer to itself and no other computer to this one, then the addresses that [`reachable`] keeps, IPv4
 /// before IPv6, each once, in the order the system listed them.
 fn candidates(name: Option<String>, addresses: Vec<IpAddr>) -> Vec<String> {
+    name.into_iter()
+        .filter(|name| !name.is_empty() && !is_localhost(name))
+        .chain(usable_ips(addresses).into_iter().map(|ip| ip.to_string()))
+        .collect()
+}
+
+pub(crate) fn server_ips() -> Vec<IpAddr> {
+    usable_ips(interface_addresses())
+}
+
+fn usable_ips(addresses: Vec<IpAddr>) -> Vec<IpAddr> {
     let mut kept: Vec<IpAddr> = Vec::new();
     for address in addresses {
         if reachable(address) && !kept.contains(&address) {
@@ -50,16 +61,13 @@ fn candidates(name: Option<String>, addresses: Vec<IpAddr>) -> Vec<String> {
         }
     }
     kept.sort_by_key(IpAddr::is_ipv6);
-    name.into_iter()
-        .filter(|name| !name.is_empty() && !is_localhost(name))
-        .chain(kept.iter().map(IpAddr::to_string))
-        .collect()
+    kept
 }
 
 /// Whether another computer could use `address` to reach this one: not loopback, unspecified,
 /// multicast or link-local (`169.254.0.0/16`, `fe80::/10`, which are good on one link only and
 /// need a scope in ssh).
-fn reachable(address: IpAddr) -> bool {
+pub(crate) fn reachable(address: IpAddr) -> bool {
     match address {
         IpAddr::V4(v4) => {
             !(v4.is_loopback() || v4.is_unspecified() || v4.is_multicast() || v4.is_link_local())
@@ -70,7 +78,7 @@ fn reachable(address: IpAddr) -> bool {
     }
 }
 
-fn is_localhost(name: &str) -> bool {
+pub(crate) fn is_localhost(name: &str) -> bool {
     let name = name.trim_end_matches('.').to_ascii_lowercase();
     name == "localhost" || name.ends_with(".localhost")
 }
@@ -229,6 +237,18 @@ mod tests {
         let first_v6 = addresses.iter().position(IpAddr::is_ipv6);
         if let Some(at) = first_v6 {
             assert!(addresses[at..].iter().all(IpAddr::is_ipv6), "{listed:?}");
+        }
+    }
+
+    #[test]
+    fn server_ips_are_usable_and_unique_with_ipv4_before_ipv6() {
+        let ips = server_ips();
+        for (index, &address) in ips.iter().enumerate() {
+            assert!(reachable(address), "{address}");
+            assert!(!ips[..index].contains(&address), "{ips:?}");
+            if address.is_ipv4() {
+                assert!(ips[..index].iter().all(IpAddr::is_ipv4), "{ips:?}");
+            }
         }
     }
 

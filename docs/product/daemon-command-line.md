@@ -684,20 +684,32 @@ a failed update, that always prints its report.
 
 ## Printing the connection details
 
-**`octoboardd connection [--host <host>] [--ssh-port <port>] [--text]`** prints what another device of the owner's sets
-itself up from to reach this machine's daemon over SSH (see "The macOS and Windows applications" in
-`docs/product/who-can-reach-the-daemon.md`), and exits with status 0. It touches nothing: it asks no daemon, takes no
-lock and creates no data directory, so it prints the same whether a daemon runs or not. The details carry no secret:
+**`octoboardd connection [--host <host>] [--ssh-port <port>] [--text]`** prints the details another device needs to
+reach this machine's daemon over SSH (see "The macOS and Windows applications" in
+`docs/product/who-can-reach-the-daemon.md`). It exits with status 0 on success. It asks no daemon, takes no lock and
+creates no data directory.
 
-- **The host and SSH port**: those given with `--host` and `--ssh-port`; else the server address and port of the SSH
-  session the command runs in, read from `SSH_CONNECTION`, which is what that session's client reached the machine at;
-  else the name the machine announces on its network, at port 22 (on macOS its Bonjour name, `<LocalHostName>.local`; on
-  Linux its host name and on Windows its computer name, each as the system reports it: the same name the Access
-  section's SSH forward offers first). `--host` with no `--ssh-port` keeps the session's port where there is one. On its
-  error output it says where the host came from — the SSH session, or the machine's own name, which other devices may
-  not know — and that `--host` and `--ssh-port` correct it; with a host given it says nothing of it. Where neither a
-  host is given, nor a session nor the machine's name can be read, it says to give one with `--host` and exits with
-  status 1.
+Use **`--host`** to give the name or address the other device can reach and skip the address prompt. Without it,
+the command considers the current SSH session's server IP from `SSH_CONNECTION` first, then the active network
+interfaces' IPv4 addresses, then their IPv6 addresses, in system order within each group. Each address appears once.
+Loopback, unspecified, multicast and link-local addresses are excluded.
+
+With multiple addresses, the command shows a numbered list on standard error if standard input, standard output and
+standard error are all terminals and the command is printing a QR code. The list marks the current SSH session and
+identifies private IPv4 addresses, shared IPv4 addresses (`100.64.0.0/10`, possibly Tailscale) and the Tailscale IPv6
+range (`fd7a:115c:a1e0::/48`). These labels describe address ranges. The command cannot verify which addresses the
+other device can reach. Enter a number to choose an address or press Enter to accept the first. Invalid input prompts
+again. End of input cancels with an error and prints no connection details. With `--text`, any redirected stream or
+only one address, the command uses the first address without asking.
+
+If no IP is available, the command falls back to the machine's network name, excluding `localhost` and names ending in
+`.localhost`. If that also fails, it asks for `--host` and exits with status 1. Unless the owner supplied the host,
+standard error explains where it came from and how to override it.
+
+The details carry no secret. They include the following fields.
+
+- **The host and SSH port** use the chosen host and the port given with `--ssh-port`. The port defaults to the current
+  SSH session's server port, even when the owner chooses another address or supplies `--host`, and otherwise to 22.
 - **The user**: the login name the system records for the user it runs as. Where it records none the command says so
   and exits with status 1.
 - **The host key fingerprint**, `SHA256:<base64>` without padding, as `ssh-keygen -l` prints it, of the first of the SSH
@@ -708,8 +720,9 @@ lock and creates no data directory, so it prints the same whether a daemon runs 
 - **The path of `octoboardd`**: the path it was invoked by, found through `PATH` for a bare name, its final symlink
   unresolved (the path `start` launches the daemon from). Where it cannot be told it is left out, and the error output
   says that the application looks in the places Octoboard installs to.
-- **A name**: the name the machine announces on its network, the same name as the default host (on macOS its Bonjour
-  name, `<LocalHostName>.local`), for the entry's name, left out where it is the host.
+- **The entry's display name** comes from the machine's network name (the Bonjour name `<LocalHostName>.local` on
+  macOS, the host name on Linux and the computer name on Windows). It is omitted when unavailable or identical to
+  the chosen host.
 
 They are one line of text, a URI, with the fields left out that are missing:
 `octoboard+ssh://<user>@<host>:<port>?fingerprint=<fingerprint>&octoboardd=<path>&name=<name>`. The user, host and values are percent-encoded as UTF-8, except for the
@@ -722,10 +735,9 @@ terminal each of its lines is set to black on bright white, so it reads the same
 ends with a note that, when adding a remote daemon in the application, **Fill in from connection details…** is chosen
 and the line pasted, and that the QR code holds the same line. No client scans the QR code yet: it is for a mobile client.
 
-The desktop application's daemon gives the same line, and its QR code, to its Access section while remote access
-is served (see "Connection details" in `docs/product/remote-access-settings.md`). What the application does
-with a line pasted into the form that adds or edits a remote daemon is in "Saved remote daemons" in
-`docs/product/remote-daemons.md`.
+The desktop application's Access section uses the same format with the machine's network name and the default SSH
+port while remote access is served (see "Connection details" in `docs/product/remote-access-settings.md`). For how the
+application fills the form from a pasted line, see "Saved remote daemons" in `docs/product/remote-daemons.md`.
 
 ## One-letter options
 

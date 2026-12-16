@@ -1158,7 +1158,7 @@ fn connection_with(
     ssh_connection: Option<&str>,
 ) -> (i32, String, String) {
     let mut command = in_home(home, "cli::background_tests::command_child");
-    command.env(ARGUMENTS, format!("connection {arguments}"));
+    command.env(ARGUMENTS, format!("connection {arguments}").trim_end());
     match ssh_connection {
         Some(session) => command.env("SSH_CONNECTION", session),
         None => command.env_remove("SSH_CONNECTION"),
@@ -1241,6 +1241,23 @@ fn connection_prints_the_details_as_text_after_the_qr_code_and_touches_nothing()
         !home.join(".octoboard").exists(),
         "creates no data directory"
     );
+}
+
+#[test]
+fn connection_redirected_to_a_pipe_uses_the_ssh_ipv6_address_without_asking() {
+    let home = ScratchDir::for_sockets("connection-ipv6");
+    for arguments in ["", "--text"] {
+        let (code, stdout, stderr) =
+            connection_with(&home, arguments, Some("2001:db8::1 51000 2001:db8::2 2200"));
+        assert_eq!(code, 0, "{stdout}{stderr}");
+        let text = details_line(&stdout);
+        assert!(text.contains("@[2001:db8::2]:2200"), "{text}");
+        assert!(!stderr.contains("Address [1]"), "{stderr}");
+        assert_eq!(stdout.contains('█'), arguments.is_empty());
+        if crate::platform::net::host_name().is_some_and(|name| name != "2001:db8::2") {
+            assert!(text.contains("name="), "{text}");
+        }
+    }
 }
 
 /// The entry's name in the details is the name the machine gives itself, left out where that is
