@@ -105,7 +105,7 @@ describe("SessionComposer attachments", () => {
       { name: "shot.png", image: true, path: "/home/u/.octoboard/run/s/pasted/paste-1.png" },
       { name: "notes.txt", image: false, path: "/home/u/.octoboard/run/s/attachments/notes.txt" },
     ]);
-    expect(chips(container).map((chip) => [chip.getAttribute("data-attachment-chip"), chip.textContent])).toEqual([["image", "shot.png"], ["file", "notes.txt"]]);
+    expect(chips(container).map((chip) => [chip.getAttribute("data-attachment-chip"), chip.textContent])).toEqual([["image", "/home/u/.octoboard/run/s/pasted/paste-1.png"], ["file", "/home/u/.octoboard/run/s/attachments/notes.txt"]]);
     const send = [...container.querySelectorAll("button")].find((b) => b.textContent === "Send")!;
     await click(send);
     expect(sent[sent.length - 1]).toEqual({

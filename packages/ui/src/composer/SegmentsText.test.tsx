@@ -21,7 +21,7 @@ describe("a message's segments shown read-only", () => {
     ];
     const daemon = testDaemon({ state: snapshotState({ sessions: [sessionOf("s2", "c", "p", "Fix the build", "idle")] }) });
     const container = mountHost(<p><SegmentsText segments={segments} /></p>, { daemon });
-    expect(container.textContent).toBe("see app.ts and shot.png then notes.md by Fix the build");
+    expect(container.textContent).toBe("see app.ts and /run/s/pasted/shot.png then /run/s/attachments/notes.md by Fix the build");
     const chips = [...container.querySelectorAll<HTMLElement>("[data-mention], [data-attachment-chip]")];
     expect(chips.map((chip) => chip.dataset.mention ?? `attachment:${chip.dataset.attachmentChip}`)).toEqual(["file", "attachment:image", "attachment:file", "session"]);
   });

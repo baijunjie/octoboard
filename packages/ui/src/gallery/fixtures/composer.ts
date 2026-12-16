@@ -134,7 +134,7 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-editing",
     title: "Message composer editing a queued message",
-    description: "Edit, in a queued message's menu in the queue popover, moved its text into the editor and closed the popover. The reopened popover shows an Editing badge on the row and disables Edit and Send now. In the editor the field is named Queued message. The image and the file stand in the middle of the text as chips where the message had them, the toolbar listing no attachments. Beside Cancel and Save, the When to send selector offers When idle and Manual, the modes the message can wait in once the edit ends (the row's own mode menu shows the same choices). Pressing a chip opens the attachment in the file viewer (upgrade-notes.md as a rendered Markdown document, the image as a picture), and closing the viewer returns focus to the editor. Cancel brings back what was being written before.",
+    description: "Edit, in a queued message's menu in the queue popover, moved its text into the editor and closed the popover. The reopened popover shows an Editing badge on the row and disables Edit and Send now. In the editor the field is named Queued message. The image and file chips show the same paths in the editor and the queue, with the file names visible at the right. The toolbar lists no attachments. Beside Cancel and Save, the When to send selector offers When idle and Manual, the modes the message can wait in once the edit ends (the row's own mode menu shows the same choices). Pressing a chip opens the attachment in the file viewer (upgrade-notes.md as a rendered Markdown document, the image as a picture), and closing the viewer returns focus to the editor. Cancel brings back what was being written before.",
     state: stateWith([QUEUE[1]!]),
     // The editor is dragged tall enough that the reopened popover leaves the text's first lines in view.
     preferences: { ...preferences, composerHeight: 170 },
@@ -188,7 +188,7 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-attachments-overflow",
     title: "Message composer with many attachments placed in the text",
-    description: "Fifteen files were dropped one after another: their chips run on in the editor's text and wrap onto further lines while the toolbar stays one row with the selector and Send at the right; the longest name is cut short at the chip's maximum width, its full name on hover. Pressing a chip opens the file in the viewer.",
+    description: "The fifteen attachment chips wrap onto further lines while the toolbar stays on one row with the selector and Send at the right. Long paths fade at the left edge of each chip, keeping the file extension visible. Hover over a path to see it in full. Pressing a chip opens the file in the viewer.",
     state: stateWith([]),
     steps: [
       openIdle,

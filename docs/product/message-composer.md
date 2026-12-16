@@ -177,19 +177,22 @@ and the message sent are the Markdown source, and nothing inside a chip is style
 ## Chips
 
 A mention, and an image or a file placed in the message, stand in the editor's text as **chips**: each is one unit for
-the caret, selection, deletion, copying and undo. A chip is at most about 192 px wide, its glyph and its name in the
-accent tint, the name faded where it is clipped, and its tooltip gives what it stands for in full:
+the caret, selection, deletion, copying and undo. A chip is at most about 192 px wide. Its glyph and text use the
+accent tint. The text fades where it is clipped.
 
 | Chip | Shows | Tooltip | Sent to the agent as |
 |---|---|---|---|
 | A file mention | the file's type icon and its name | its path relative to the project's root | that path, bare, or in single quotes as a POSIX shell quotes it where it holds whitespace, so a session working in a worktree reads the same file on its own branch |
 | A directory mention | a folder and the directory's name | its path relative to the project's root | that path, quoted as a file's is |
 | A session mention | a message glyph and the session's title as it now reads (the title it had when picked, for a session the window no longer knows) | the full title | the session's id alone, which an agent can pass to Octoboard's session tools |
-| An image | an image glyph and its name | its path on the daemon's host | an attached image, at its place among the text where the agent can take it there, otherwise before the text (see "Sending images with a message" in `docs/product/slash-commands-and-image-messages.md`) |
-| A file | the file's type icon and its name | its path on the daemon's host | its path, bare or quoted as a mention's is, where it stands |
+| An image | an image glyph and its path on the daemon's host | the path in full | an attached image, at its place among the text where the agent can take it there, otherwise before the text (see "Sending images with a message" in `docs/product/slash-commands-and-image-messages.md`) |
+| A file | the file's type icon and its path on the daemon's host | the path in full | its path, bare or quoted as a mention's is, where it stands |
 
-An image or file chip shows a spinner in place of its glyph while its file is still being sent to the daemon. **A press
-on an image or file chip opens it in the file viewer** (see `docs/product/file-viewer.md`), read from the daemon's host
+While an image or file is being attached, its chip shows a spinner and the file name. Once the path is available,
+the chip and its tooltip show that path, with the home directory shown as `~` on macOS and Linux. A long path
+fades at the left edge of the chip, keeping the end of the file name and its extension visible.
+
+**A press on an image or file chip opens it in the file viewer** (see `docs/product/file-viewer.md`), read from the daemon's host
 by its path as a path link in a terminal is, keyboard focus going back to the editor as the viewer closes; with the caret
 beside the chip, **⌘⇧O** on macOS (**Ctrl+Shift+O** elsewhere) does the same. A chip whose file is still on its way
 opens nothing. A press on a mention's chip places the caret beside it.

@@ -9,17 +9,11 @@ import { isolate } from "../i18n/isolate";
 import { useT } from "../i18n/react";
 import { Chip, Spinner } from "../primitives";
 
-/**
- * An image or a file placed in a message, shown as a chip where it stands among the text, in the composer's editor, a
- * queued message and the history: its glyph (a spinner while it is still being sent to the daemon) and its name, at a
- * capped width, clipped by `FadeOverflow`, whose tooltip gives its path as the window shows the daemon's paths
- * (`display`). In the accent, as a mention's chip is
- * (`MentionChipView`), its glyph and spinner in the chip's text colour. With `onOpen`, a press opens it in the file
- * viewer.
- */
+/** The editor, queue and history show the host path once saved, keeping the file name in view when clipped. */
 export function AttachmentChipView({ name, image, path, onOpen }: { name: string; image: boolean; path?: string; onOpen?: () => void }): React.ReactElement {
   const t = useT();
   const hostPaths = useHostPathsOrEmpty();
+  const label = path === undefined ? name : display(path, hostPaths);
   const opens = onOpen !== undefined && path !== undefined;
   return (
     <Chip
@@ -39,9 +33,7 @@ export function AttachmentChipView({ name, image, path, onOpen }: { name: string
       ) : (
         <FileTypeIcon path={name} className="size-3.5 shrink-0" />
       )}
-      {/* A file name and its path read left to right once it is held, as a mention of a file does (`MentionChipView`), so
-          the path tooltip is laid out left to right in a right-to-left window too. */}
-      <FadeOverflow as="span" dir={path === undefined ? "auto" : "ltr"} title={path === undefined ? name : display(path, hostPaths)} className="block min-w-0">{name}</FadeOverflow>
+      <FadeOverflow as="span" dir={path === undefined ? "auto" : "ltr"} clip={path === undefined ? "end" : "start"} title={label} className="block min-w-0">{label}</FadeOverflow>
     </Chip>
   );
 }

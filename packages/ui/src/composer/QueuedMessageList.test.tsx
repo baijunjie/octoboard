@@ -105,7 +105,7 @@ describe("a queued message's row", () => {
     );
     const chips = [...row("m1").querySelectorAll<HTMLElement>("[data-mention], [data-attachment-chip]")];
     expect(chips.map((chip) => chip.dataset.mention ?? `attachment:${chip.dataset.attachmentChip}`)).toEqual(["file", "session", "attachment:image", "attachment:file"]);
-    expect(chips.map((chip) => chip.textContent)).toEqual(["app.ts", "Fix the build", "shot.png", "notes.md"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["app.ts", "Fix the build", "/run/s/pasted/shot.png", "/run/s/attachments/notes.md"]);
   });
 
   it("reads a mode this client does not know as manual", () => {

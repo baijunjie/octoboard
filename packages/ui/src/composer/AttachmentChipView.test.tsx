@@ -11,7 +11,7 @@ import { AttachmentChipView } from "./AttachmentChipView";
 
 // What the chip hands the clipped-text rule is what is asserted: the rule's own look is tested with it.
 vi.mock("../components/text/FadeOverflow", () => ({
-  FadeOverflow: ({ title, dir, children }: { title?: string; dir?: string; children: React.ReactNode }) => <span data-clip="" data-title={title} data-dir={dir}>{children}</span>,
+  FadeOverflow: ({ title, dir, clip = "end", children }: { clip?: string; title?: string; dir?: string; children: React.ReactNode }) => <span data-clip={clip} data-title={title} data-dir={dir}>{children}</span>,
 }));
 
 function show(props: Parameters<typeof AttachmentChipView>[0]) {
@@ -24,21 +24,26 @@ describe("an attachment's chip", () => {
     const { container, clipped } = show({ name: "shot.png", image: true });
     expect(container.querySelector(`[aria-label="${t("composer.attaching", { name: isolate("shot.png") })}"]`)).not.toBeNull();
     expect(clipped().textContent).toBe("shot.png");
+    expect(clipped().dataset.clip).toBe("end");
     expect(clipped().dataset.title).toBe("shot.png");
   });
 
-  it("shows its glyph, not the spinner, once it has its path, the path in the tooltip", () => {
-    const { container, chip, clipped } = show({ name: "shot.png", image: true, path: "/run/s/pasted/shot.png" });
+  it("replaces the upload name and spinner with the saved image path and glyph, keeping the filename visible", () => {
+    const { container, chip, clipped } = show({ name: "shot.png", image: true, path: "/run/s/pasted/paste-1.png" });
     expect(chip().dataset.attachmentChip).toBe("image");
     expect(container.querySelector(`[aria-label="${t("composer.attaching", { name: isolate("shot.png") })}"]`)).toBeNull();
     expect(container.querySelector("svg")).not.toBeNull();
-    expect(clipped().dataset.title).toBe("/run/s/pasted/shot.png");
+    expect(clipped().textContent).toBe("/run/s/pasted/paste-1.png");
+    expect(clipped().dataset.clip).toBe("start");
+    expect(clipped().dataset.title).toBe("/run/s/pasted/paste-1.png");
   });
 
-  it("gives its path in the tooltip as the window shows the daemon's paths, the home directory as ~", () => {
+  it("shows the home directory as ~ in both the path and the tooltip", () => {
     const daemon = testDaemon({ state: snapshotState({ homeDir: "/Users/dev" }) });
-    const container = mountHost(<AttachmentChipView name="shot.png" image path="/Users/dev/.octoboard/run/s/pasted/shot.png" />, { daemon });
-    expect(container.querySelector<HTMLElement>("[data-clip]")!.dataset.title).toBe("~/.octoboard/run/s/pasted/shot.png");
+    const container = mountHost(<AttachmentChipView name="shot.png" image path="/Users/dev/.octoboard/run/s/pasted/paste-1.png" />, { daemon });
+    const label = container.querySelector<HTMLElement>("[data-clip]")!;
+    expect(label.textContent).toBe("~/.octoboard/run/s/pasted/paste-1.png");
+    expect(label.dataset.title).toBe("~/.octoboard/run/s/pasted/paste-1.png");
   });
 
   it("takes a mention chip's accent look and margin, its glyph and spinner in the chip's text colour", () => {
@@ -60,7 +65,10 @@ describe("an attachment's chip", () => {
   });
 
   it("marks a file apart from an image", () => {
-    expect(show({ name: "notes.md", image: false, path: "/run/notes.md" }).chip().dataset.attachmentChip).toBe("file");
+    const { chip, clipped } = show({ name: "notes.md", image: false, path: "/run/notes.md" });
+    expect(chip().dataset.attachmentChip).toBe("file");
+    expect(clipped().textContent).toBe("/run/notes.md");
+    expect(clipped().dataset.clip).toBe("start");
   });
 
   it("opens when pressed, once it has its path and is given a way to open", async () => {
