@@ -1631,7 +1631,7 @@
             "options": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/ChoiceOption"
+                "$ref": "#/$defs/FieldOption"
               }
             },
             "description": {
@@ -1714,7 +1714,7 @@
             "options": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/ChoiceOption"
+                "$ref": "#/$defs/FieldOption"
               }
             },
             "description": {
@@ -4201,6 +4201,10 @@
           "type": "string",
           "description": "The window's appearance (`light`, `dark` or `system`), which only the client holds (in its\n`localStorage`), carried like `run_in_background`. A value the importing client does not\nknow is ignored."
         },
+        "accent_color": {
+          "type": "string",
+          "description": "The window's accent colour preset, carried like `appearance`."
+        },
         "markdown_style": {
           "type": "string",
           "description": "How a rendered Markdown document is styled (the style's id), carried like `appearance`."
@@ -6326,6 +6330,23 @@
             "page"
           ],
           "description": "A page a session just pushed. The panel showing that session refreshes to it."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "page": {
+              "$ref": "#/$defs/Page"
+            },
+            "type": {
+              "type": "string",
+              "const": "page_updated"
+            }
+          },
+          "required": [
+            "type",
+            "page"
+          ],
+          "description": "A replacement for an existing page, in the same position. Keep the highest\n`content_revision` and `submission_revision` independently when events arrive out of order."
         },
         {
           "type": "object",
@@ -8776,6 +8797,30 @@
         "installed_at"
       ],
       "description": "One stored version of a package: a directory of the library, never edited."
+    },
+    "FieldOption": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "recommended": {
+          "type": "boolean"
+        },
+        "other": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "description": "A radio button or checkbox. The recommendation is a label only and never selects the option."
     },
     "FileContent": {
       "type": "object",
@@ -11300,6 +11345,12 @@
         "content": {
           "$ref": "#/$defs/PageContent"
         },
+        "content_revision": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0,
+          "description": "Raised with each replacement of the content. Absent for the original version (zero)."
+        },
         "submission": {
           "type": [
             "object",
@@ -13647,6 +13698,10 @@
         },
         "title": {
           "type": "string"
+        },
+        "default_title": {
+          "type": "string",
+          "description": "Fixed name at the end of the displayed title. Absent on older sessions."
         },
         "terminal_title": {
           "type": "string",

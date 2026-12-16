@@ -2318,6 +2318,10 @@
             "title": {
               "type": "string"
             },
+            "default_title": {
+              "type": "string",
+              "description": "Localized default name to keep even when the session is named or renamed."
+            },
             "bound_to": {
               "type": "string",
               "description": "The session this (project) session should report to. Absent means none: a session the\nuser opens by hand stays outside the orchestration unless they choose one. Ignored for\nthe console session itself, which is never bound. Must name a console session of\n`console_id`, or an unbound project session of `project_id`, or the request is refused\nwith `unknown_session`."
@@ -4294,6 +4298,12 @@
             "page": {
               "type": "string"
             },
+            "content_revision": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0,
+              "description": "The version the user filled in. Omission names the original version (zero)."
+            },
             "data": true,
             "type": {
               "type": "string",
@@ -4305,7 +4315,7 @@
             "page",
             "data"
           ],
-          "description": "What a report panel form was submitted with. The page it came from is named rather than the\nconsole session, because that is what the panel knows and it is also what decides whether the\nsubmission is allowed at all: only its console session's newest page is live. The page also\nnames the console session the submission is delivered to."
+          "description": "What a report panel form was submitted with. Only the current content of the session's\nnewest page accepts a submission, delivered to the session that pushed it."
         },
         {
           "type": "object",
