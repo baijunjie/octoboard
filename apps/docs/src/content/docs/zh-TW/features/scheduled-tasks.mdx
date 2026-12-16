@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName, scheduledTasks } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-有些工作按固定時程進行，例如每晚檢查、每週一彙整或月底結帳。排程工作會讓 {productName} 在你指定的時間開啟工作階段，執行一次或定期執行，並送入要處理的提示詞。工作階段一啟動就會開始工作，無須你親自開啟。
+例如，你可以請代理程式每週一上午彙整上週的專案變更。到了設定時間，{productName} 會自動開啟工作階段並傳送你寫好的提示詞。
+
+[建立並試執行排程任務](#使用方式)
 
 <Screenshot id="scheduled-tasks-page" alt="「排程工作」頁面的側邊欄列出各項工作，旁邊顯示選取工作的設定，上方有下次與上次執行時間。" />
 
@@ -43,20 +45,32 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 ## 使用方式
 
+第一次可以試著每週一上午產生一份專案週報。請讓執行任務的電腦在預定時間保持喚醒，並開著 {productName}。
+
 <Steps>
 
-1. 選擇側邊工具列的時鐘按鈕<strong>排程工作</strong>，再選擇<strong>新增排程工作</strong>（側邊欄標頭上的 <strong>+</strong>）。至少需要一個主控台才能啟動工作階段。
-2. 在<strong>工作階段</strong>卡片選擇<strong>主控台</strong>，若要建立專案工作，則再選擇<strong>專案</strong>（選擇<strong>無（主控台工作階段）</strong>會建立主控台工作）。視需要輸入<strong>名稱</strong>，選擇<strong>代理程式</strong>和帳號。專案工作還可以在<strong>彙報給</strong>選擇主控台工作階段。
-3. 撰寫<strong>提示詞</strong>，它會交給每個工作階段當作起始任務。如果不想手動整理工作階段，請開啟<strong>自動封存工作階段</strong>。
-4. 若要先執行指令碼，請在<strong>指令碼</strong>卡片選擇<strong>來源</strong>（預設為<strong>無</strong>），輸入指令碼或檔案路徑，再選擇<strong>啟動工作階段的時機</strong>並設定<strong>逾時時間</strong>。選擇<strong>永不，只執行指令碼</strong>時，提示詞可以留空。
-5. 在<strong>排程</strong>卡片設定<strong>執行</strong>，並填寫排程需要的欄位，包括<strong>日期和時間</strong>、<strong>每小時的第幾分鐘</strong>、<strong>時間</strong>、<strong>星期</strong>、<strong>每月幾日</strong>，或<strong>月份</strong>和<strong>日期</strong>。若要補跑錯過的執行，請在<strong>補跑錯過的執行</strong>選擇時限。保持<strong>啟用</strong>開啟。
-6. 選擇<strong>儲存</strong>。
+1. 點選左側欄的<strong>排程工作</strong>（時鐘圖示），再選擇<strong>新增排程工作</strong>。
+2. 在<strong>工作階段</strong>中選擇<strong>主控台</strong>和<strong>專案</strong>，確認代理程式與帳號。你可以將任務命名為「專案週報」。
+3. 在<strong>提示詞</strong>中輸入「請根據上週一到週日的 Git 提交，依功能彙整變更，並列出相關的提交紀錄。僅讀取檔案。」
+4. <strong>指令碼</strong>的<strong>來源</strong>維持<strong>無</strong>。
+5. 在<strong>排程</strong>將<strong>執行</strong>設為<strong>每週</strong>，選取週一並設定上午的執行時間。
+6. 確認已<strong>啟用</strong>，再點選<strong>儲存</strong>。
 
 </Steps>
 
 <Screenshot id="scheduled-task-new" alt="新增排程工作的表單，顯示「工作階段」、「指令碼」和「排程」卡片，底部固定顯示「儲存」和「取消」按鈕。" />
 
-工作會出現在側邊欄，並顯示排程和下次執行的倒數。若要馬上試跑，請選擇<strong>立即執行</strong>。這會執行一次，無論排程如何設定或工作是否啟用，也不會更改排程。工作所在列的選單（按 ⋮ 按鈕或按滑鼠右鍵）還提供<strong>啟用</strong>或<strong>停用</strong>，以及<strong>刪除</strong>。刪除會停止工作，但保留已經啟動的工作階段。
+側邊欄會顯示距離下次執行的時間。點選<strong>立即執行</strong>可以提前試一次，即使任務停用也能試跑，且原排程會保留。
+
+<details>
+<summary>其他排程、指令稿和封存選項</summary>
+
+- 需要跨專案工作時，在<strong>專案</strong>選擇<strong>無（主控台工作階段）</strong>。專案任務也可以在<strong>彙報給</strong>指定主控台工作階段。
+- 若只執行一次，請在<strong>排程</strong>指定日期和時間。需要補跑時，在<strong>補跑錯過的執行</strong>中選擇時限。
+- 若要先執行指令稿，選擇<strong>來源</strong>，填入指令稿或檔案路徑，再設定<strong>啟動工作階段的時機</strong>及<strong>逾時時間</strong>。選擇<strong>永不，只執行指令碼</strong>時，提示詞可以留空。
+- 若要在任務結束時自動收起工作階段，可以開啟<strong>自動封存工作階段</strong>。你可以從任務的選單停用或刪除任務。刪除後任務不再執行，已開啟的工作階段予以保留。
+
+</details>
 
 若要查看工作做了什麼，請開啟其<strong>執行記錄</strong>分頁。若這次執行啟動了工作階段，記錄會附上工作階段的連結，失敗的執行會顯示<strong>無法啟動工作階段</strong>，可按<strong>詳細資訊</strong>查看原因。對於含有指令碼的工作，<strong>指令碼輸出</strong>會顯示它的標準輸出和標準錯誤。
 

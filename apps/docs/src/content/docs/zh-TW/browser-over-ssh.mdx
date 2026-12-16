@@ -1,0 +1,48 @@
+---
+title: "透過 SSH 存取"
+description: "透過 SSH 轉送，在本機瀏覽器開啟遠端主機上的 Octoboard。"
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, tunnel } from "../../../commands.ts";
+
+如果能從手邊的電腦用 SSH 登入主機，就能在瀏覽器使用 {productName}。你需要在本機執行指令，並開啟一個網址。
+
+> 本機瀏覽器 → SSH 加密連線 → 主機的 {productName}
+
+## 在主機上取得指令和網址
+
+<Tabs>
+<TabItem label="Linux">
+
+在伺服器上執行這個指令。它會先輸出瀏覽器位址，再輸出要執行的 SSH 指令。
+
+<Code code={commands.address} lang="sh" />
+
+把指令中的 <code dir="ltr">{commands.server}</code> 換成伺服器位址。
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+如果主機已開啟 SSH 登入，請前往下一步。否則，請用管理員帳號設定。
+
+- 在 Mac 上，從系統設定開啟<strong>遠端登入</strong>。
+- 在 Windows 上，如果尚未安裝 <strong>OpenSSH Server</strong>，請在<strong>設定 › 系統 › 選用性功能</strong>中新增。接著開啟<strong>服務</strong>，將 <strong>OpenSSH SSH Server</strong> 的啟動類型設為<strong>自動</strong>，再啟動服務。
+
+開啟 <strong>設定 › 存取</strong>，開啟<strong>允許瀏覽器存取</strong>並點選<strong>允許</strong>確認。在<strong>瀏覽器</strong>分頁中找到<strong>步驟 1：SSH 轉送</strong>。點選指令中的位址，選擇另一台電腦連到這台電腦時所用的位址（或選擇<strong>自行輸入位址</strong>，稍後自己取代 <code dir="ltr">{commands.server}</code>），然後點選<strong>複製轉送指令</strong>。再在<strong>這台電腦的瀏覽器</strong>下點選<strong>複製本機位址</strong>。
+
+</TabItem>
+</Tabs>
+
+只有能透過 SSH 轉送連到 {productName} 的人才能使用這個位址。請妥善保管它：位址裡的金鑰可以完全控制 {productName}，它會留在瀏覽器的瀏覽紀錄和書籤裡，開啟同步後還會同步到你的其他裝置。
+
+## 在本機開啟網頁
+
+1. 在用來瀏覽的電腦上，開啟「終端機」（macOS）或 PowerShell（Windows），執行這個 SSH 指令。視窗可能會要求輸入密碼，之後就不再顯示任何內容，這是正常的。使用期間請不要關閉它，關閉後瀏覽器的連線就會中斷。
+2. 在瀏覽器中開啟以 <code dir="ltr">http://{tunnel.loopback}:</code> 開頭的瀏覽器位址。
+
+看到 {productName} 在瀏覽器分頁中開啟，而且沒有要求你登入，就表示成功了。
+
+## 停止存取
+
+關閉執行 SSH 指令的終端機視窗即可中斷連線。如果 Mac 或 Windows 主機已開啟<strong>允許瀏覽器存取</strong>，不需要時可以關閉。

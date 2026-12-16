@@ -7,13 +7,15 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName} mengoordinasikan agen di berbagai proyek dan sesi. Claude, Codex, dan aplikasi sejenis menyediakan fitur canggih dan antarmuka lengkap untuk bekerja lebih mendalam dengan satu agen. {productName} berfokus pada koordinasi dan menyerahkan pekerjaan mendalam itu kepada aplikasi agen. Jika tugas berikutnya membutuhkan aplikasi dengan kemampuan lebih lengkap, lanjutkan pekerjaan sesi di aplikasi agen itu sendiri. Percakapan berlanjut di sana, sehingga pekerjaan tidak perlu diulang.
+Anda dapat melanjutkan percakapan di aplikasi desktop Claude atau Codex. Aplikasi terbuka di komputer yang menjalankan sesi. Jika terhubung dari jarak jauh, instal dan gunakan aplikasi tersebut di host.
+
+[Lanjutkan percakapan di aplikasi](#cara-menggunakan)
 
 <Screenshot id="open-in-app-menu" alt="Menu sesi yang terinterupsi dengan “Buka di aplikasi Claude” setelah “Serahkan” dan catatan bahwa aplikasi agen mungkin tidak dapat melihat percakapan tersebut." />
 
 ## Cara kerja
 
-- <strong>Aplikasi agen membuka percakapan yang sudah ada.</strong> {productName} hanya meminta aplikasi menampilkan percakapan sesi tanpa menyalin apa pun.
+- <strong>Percakapan tetap berada di lokasi semula.</strong> {productName} hanya meminta aplikasi menampilkan percakapan sesi tanpa menyalin apa pun.
 - <strong>Sesi yang belum diarsipkan akan diarsipkan terlebih dahulu setelah konfirmasi.</strong> Sesi di bawahnya ikut diarsipkan. Cabang dan worktree dipertahankan karena aplikasi bekerja di folder sesi. Anda memilih proses latar belakang mana yang tetap berjalan. Setelah selesai di aplikasi agen, buka kembali sesi dari arsip untuk melanjutkan di sini.
 - <strong>Opsi tersedia jika aplikasi agen terpasang.</strong> Tindakan ini mendukung Claude Code dan Codex pada Mac atau PC Windows yang sudah memasang aplikasi terkait.
 - <strong>Sesi yang sedang bekerja tidak dapat dibuka.</strong> Saat sesi bekerja atau menunggu Anda, tindakan dinonaktifkan dengan keterangan <strong>Sesi sibuk</strong>. Tunggu sampai sesi menunggu instruksi. Sesi yang terkunci menampilkan <strong>Sesi terkunci</strong>. Jika sesi belum memiliki percakapan untuk dibuka, keterangannya <strong>Belum ada percakapan</strong>.

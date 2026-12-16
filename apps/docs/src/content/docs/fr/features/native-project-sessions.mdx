@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName} ne crée pas d’environnement d’exécution propre aux agents. Chaque session de projet exécute le programme en ligne de commande natif de l’agent, qui charge les instructions, les skills, les hooks et la configuration MCP du projet. Une fois le dossier approuvé, la configuration existante du projet s’applique telle quelle, sans avoir à la recréer pour {productName}.
+Une session de projet vous permet de dialoguer avec l’agent dans le dossier du projet. L’agent lit comme d’habitude les instructions, les compétences et la configuration des projets que vous approuvez.
+
+[Ajouter un projet et ouvrir une session](#utilisation)
 
 <Screenshot id="native-session-terminal" alt="Une session du projet « Website » dans la barre latérale. L’interface en ligne de commande de Claude Code montre que l’agent a lu le fichier CLAUDE.md du projet et résumé sa configuration." />
 
@@ -28,17 +30,22 @@ La protection est désactivée par défaut et s’applique uniquement aux sessio
 
 <Steps>
 
-1. Sous une console, choisissez <strong>Ajouter un projet</strong> et sélectionnez son dossier, un dossier parent ou une adresse Git à cloner. {productName} détermine quel agent a été utilisé dans ce dossier et le propose comme agent par défaut du projet.
-2. Pour affiner la configuration, ouvrez le menu du projet et choisissez <strong>Réglages du projet</strong>. Définissez l’agent par défaut et, pour chaque agent, le compte, le modèle et l’effort de raisonnement de ses sessions.
-
-   <Screenshot id="project-launch-settings" alt="La boîte de dialogue « Réglages du projet » affiche l’agent par défaut et les réglages de lancement hérités de la console." />
-3. Choisissez <strong>Nouvelle session</strong> sous le projet. Dans <strong>Ouvrir une session</strong>, l’agent provient de votre choix ou, à défaut, du projet, puis des valeurs par défaut de la console. Ouvrez la session.
-4. Vérifiez que la configuration du projet s’applique en utilisant les commandes propres à l’agent pour lister ses skills, ses hooks ou ses serveurs MCP. Elles affichent la configuration du projet, puisque la session s’exécute dans son dossier.
-5. Pour activer la protection, ouvrez <strong>Réglages › Comportement des agents</strong> et activez <strong>Limiter les sessions à leur propre projet</strong>. Le contrôle des commits et des mises à jour de branches s’applique immédiatement. Celui des modifications de fichiers s’applique aux sessions que vous lancez ensuite.
+1. Choisissez <strong>Nouvelle console</strong>, nommez-la, par exemple « Projets personnels », choisissez un agent par défaut et créez-la. Une console contient des projets et des sessions. Si vous en avez déjà une, passez à l’étape suivante.
+2. Sélectionnez <strong>Ajouter un projet</strong> et choisissez un dossier de projet que vous connaissez.
+3. Sélectionnez <strong>Nouvelle session</strong> sous le projet. Vérifiez l’agent et le compte, puis sélectionnez <strong>Ouvrir</strong>. Si l’agent vous demande de faire confiance au dossier, vérifiez le chemin avant de décider.
+4. Saisissez « Indique-moi le répertoire de travail et les principaux dossiers de ce projet », puis vérifiez les chemins de la réponse.
 
 </Steps>
 
-L’agent de la session affiche les instructions, les skills et les hooks du projet. Si la protection est active, toute session de projet qui essaie de modifier un autre projet est stoppée et invitée à demander une session dans le projet concerné.
+## Ajuster les réglages par défaut du projet
+
+Dans le menu du projet, sélectionnez <strong>Réglages du projet</strong>. Définissez l’agent par défaut, le compte, le modèle et l’effort de raisonnement. Pour ouvrir une session, le choix manuel de l’agent prime sur les réglages du projet, puis ceux de la console.
+
+<Screenshot id="project-launch-settings" alt="La boîte de dialogue « Réglages du projet » affiche l’agent par défaut et les réglages de lancement hérités de la console." />
+
+## Limiter les modifications au projet de la session
+
+Activez <strong>Limiter les sessions à leur propre projet</strong> dans <strong>Réglages › Comportement des agents</strong>. Les commits et les mises à jour de branches sont vérifiés immédiatement. Ouvrez une nouvelle session pour activer la vérification des modifications de fichiers.
 
 <Screenshot id="keep-to-own-project-setting" alt="La page « Comportement des agents » des réglages affiche l’option « Limiter les sessions à leur propre projet »." />
 

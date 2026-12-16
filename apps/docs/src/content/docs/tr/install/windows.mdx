@@ -4,10 +4,11 @@ description: "Intel veya AMD işlemcili bilgisayarlar için (neredeyse tüm Wind
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/tr/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/tr/windows-uninstaller.mdx";
 
-Intel veya AMD işlemcili bilgisayarlar için (x64; neredeyse tüm Windows bilgisayarları), Windows 10 sürüm 21H2 veya sonrasında. Arm tabanlı Windows 11’de, sürüm sunuyorsa yerel arm64 yükleyicisini kullanın; sunmuyorsa bu x64 uygulaması orada öykünme altında çalışır.
+Windows 10 21H2 veya üzeri gerekir. Çoğu bilgisayarda ilk düğmeyi seçin. Emin değilseniz Windows ayarlarında “Sistem türü”nü arayın. Intel ve AMD için x64, Arm işlemci için Arm sürümünü seçin.
 
 <LinkButton href={downloads.windows}>Windows için indir</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Arm tabanlı Windows için indir</LinkButton>
@@ -18,33 +19,34 @@ Intel veya AMD işlemcili bilgisayarlar için (x64; neredeyse tüm Windows bilgi
 
 <Steps>
 
-1. Yükleyiciyi yukarıdaki düğmeyle indirin. Adı <code dir="ltr">x64-setup.exe</code> ile biten bir dosyadır. Arm tabanlı Windows’ta ikinci düğmeyi deneyin: sürüm bir arm64 yükleyicisi sunuyorsa adı <code dir="ltr">arm64-setup.exe</code> ile biten o dosyayı indirir; sunmuyorsa sürümlerin listesini açar ve x64 yükleyicisi öykünme altında çalışır.
+1. İşlemcinize uygun yükleyiciyi indirin. Arm düğmesi sürüm listesini açarsa o sürümün Arm yükleyicisi yoktur. Arm için Windows 11’de x64 sürümü kullanılabilir.
 2. Yükleyiciyi çalıştırmak için indirilen dosyayı açın. {productName} yalnızca kullanıcı hesabınız için kurulur, bu yüzden yönetici yetkisi istemez.
 
    Uygulama henüz kod imzalı olmadığından Microsoft Defender SmartScreen “Windows bilgisayarınızı korudu” iletisini gösterebilir. “Daha fazla bilgi”yi, ardından “Yine de çalıştır”ı seçin.
 
    Bilgisayarınızda uygulamanın penceresini çizen Microsoft Edge WebView2 yoksa yükleyici onu indirir, bu yüzden internete bağlı kalın.
 3. {productName} uygulamasını Başlat menüsünden açın.
-4. En az bir kodlama ajanı kurun (aşağıya bakın), ardından bir proje klasörü açmak için {productName} içinde <strong>Proje ekle</strong> düğmesini seçin.
 
 </Steps>
 
-Ana pencere açıldığında işiniz tamamdır.
+<span id="kodlama-ajanı-kurma"></span>
 
-## Kodlama ajanı kurma
+## İlk oturumu açma
 
-{productName} bir yapay zekâ ajanı içermez. Kullanmak istediklerinizi kendi yönergelerine göre kurun ve oturum açın. {productName} onları otomatik olarak bulur. Şunlarla çalışır:
+Bu bilgisayarı yalnızca uzaktaki ana makineye bağlanmak için kullanıyorsanız [bağlantı yöntemini seçin](../../choose-how-to-connect/). Aracıları projelerin olduğu bilgisayara yükleyin.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+Yerel çalışmak için en az bir aracının komut satırı aracını yükleyip giriş yapın. Karşılama ekranında bir araç <strong>Yüklü</strong> görünüyorsa [ilk oturumu açın](../../#i̇lk-oturumu-açma).
 
-Claude Code veya Codex kullanıyorsanız önce [Git for Windows](https://git-scm.com/download/win) kurun; çalışmak için ona ihtiyaç duyarlar.
+Claude Code veya Codex’i kullanmadan önce [Git for Windows](https://git-scm.com/download/win) yükleyin.
+
+<details>
+<summary>Aracıların resmî kurulum talimatlarını görün</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+{productName} uygulamasında <strong>Yeni konsol</strong> ve ardından <strong>Proje ekle</strong> öğesini seçin. [İlk oturumun adımlarını](../../#i̇lk-oturumu-açma) izleyip proje oturumuna bir istem gönderin.
 
 ## Kaldırma
 

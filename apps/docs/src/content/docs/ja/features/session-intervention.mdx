@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-多数のセッションが動いているとき、一番困るのはどのセッションが応答を待っているかわからないことです。{productName}では各セッションの状態をひと目で確認でき、応答が必要になると通知が届きます。セッションを開けば、会話ビューから直接回答したり、指示を変えたりできます。エージェントの作業を調整している間も、いつでも任意のセッションに介入できます。
+複数のセッションを動かしているときは、サイドバーで回答や承認を待っているセッションを確認できます。開けば、その場で返答したり依頼を調整したりできます。
+
+[状態を確認して応答する](#使い方)
 
 <Screenshot id="session-status-glyphs" alt="セッションの各状態を表すアイコン。状態名を付けたセッションの行に一つずつ表示されています。" />
 

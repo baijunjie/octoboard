@@ -7,7 +7,9 @@ import { Steps } from "@astrojs/starlight/components";
 import { handoff, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-不同的智能体各有所长，用量额度也各自独立。任务做到一半，想换一个智能体接着做（换个视角、当前智能体的用量用完、另一个模型更擅长下一步），{productName} 会把记录了任务、进度和剩余工作的移交记录交给新的智能体，你不必从头讲起。新会话接手原会话的位置，原会话被归档。
+想换一个智能体接着做？移交时，新会话会收到原任务的对话和进度记录，原会话会归档。只想换同一智能体的登录账户，可以[切换账户](../account-continuity/)。
+
+[移交当前会话](#如何使用)
 
 <Screenshot id="handoff-dialog" alt="“移交会话”对话框：“将转移给新会话”的内容、“移交给”的智能体和账户选择器，以及包含模型、推理强度和兼容性的“高级选项”。" />
 

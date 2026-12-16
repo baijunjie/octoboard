@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../commands.ts";
 import Screenshot from "../../../components/Screenshot.astro";
 
-Agents start dev servers and watchers, and when the session ends they are often forgotten, quietly holding memory and ports. {productName} lists these processes live, with their memory, ports and local web links, and tries to clean them up when the session ends. The ones you want to leave running, you can keep.
+Want to know which session started a development server or what is using a port? Open the <strong>Processes</strong> panel to check and choose which processes to keep after the session ends.
+
+[View and manage processes](#how-to-use-it)
 
 <Screenshot id="processes-of-session" alt="A session's “Processes” panel with four cards, each showing a command, its folder and its memory, and a web link on the two servers." />
 

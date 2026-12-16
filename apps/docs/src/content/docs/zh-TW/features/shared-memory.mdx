@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-代理程式如果有內建記憶，記憶會歸在該代理程式和帳號下。{productName} 提供所有代理程式都能共用的記憶。工作階段可以保存值得留存的資訊，後續的工作階段一啟動就能取得這些資訊，無論使用哪個代理程式或帳號。你隨時可以查看和修正內容。
+啟用共用記憶後，同一專案中新的工作階段可以查閱先前儲存的筆記，換了代理程式或帳號也能使用。主控台工作階段有自己的記憶。
+
+[啟用及管理共用記憶](#使用方式)
 
 <Screenshot id="memory-dialog" alt="「主控台記憶」對話框列出各項目的一行摘要、更新時間和更新者，並顯示「新增項目」及「全部刪除」按鈕。" />
 

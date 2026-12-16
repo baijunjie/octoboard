@@ -8,7 +8,11 @@ import { commands, productName, system } from "../../commands.ts";
 import LinuxUninstall from "../../snippets/en/linux-uninstall.mdx";
 import WindowsUninstaller from "../../snippets/en/windows-uninstaller.mdx";
 
-{productName} leaves your system as it found it: your agents' configuration, and everything else outside {productName}'s own folders. A few features do add something outside those folders. This page lists every one of them, with what it adds, where, and how it is undone, and says what is left after you uninstall.
+{productName} passes its settings to the agent each time it starts a session. Those settings do not apply when you run the agent on its own. Some features add files or system settings outside the app's folder when enabled, such as a key for remote sign-in.
+
+- Turning off a feature? See [what it adds and how to undo it](#what-a-feature-adds-and-how-to-undo-it).
+- Ready to uninstall? See [how to clean up first](#before-you-uninstall).
+- Already uninstalled? See [what data stays](#after-you-uninstall).
 
 ## The rule
 
@@ -28,17 +32,46 @@ Each of these is added only by a feature you use or turn on.
 - <strong>The command-line tool</strong> (macOS). <strong>Install</strong> under <strong>Settings › General › Command-line tool</strong> adds a link named <code dir="ltr">{system.cliName}</code> to <code dir="ltr">{system.cliDir}</code>, or to <code dir="ltr">{system.cliFallbackDir}</code> if the system does not allow that; the row says so before you install. <strong>Remove</strong> deletes the link.
 - <strong>Sharing the default configuration.</strong> <strong>Share default configuration</strong>, in an account's settings under <strong>Settings › Agent accounts</strong>, replaces the shareable parts of that account's folder with links into the default account's folder, keeps the account's own configuration as backups beside them, and moves its conversation history into the default account's folder. The row says this before you turn it on. Turning it off removes the links, restores the backups and moves the conversations of the account's own sessions back. <strong>One thing stays:</strong> the rest of the conversation history that was moved stays in the default account's folder, because removing it would lose your conversations. See [Shared configuration](../features/shared-configuration/).
 
-### Kept as yours or the agent's
+<span id="kept-as-yours-or-the-agents"></span>
 
-These write something that is yours or the agent's from then on, so {productName} has nothing of its own to undo. Where an entry can be removed by hand, the item says where.
+### Which records are kept?
 
-- <strong>Switching a session's account.</strong> <strong>Switch account</strong> asks you to confirm. A switch an agent asks for waits for your approval unless you have turned on <strong>Automatically approve account switches</strong>, and the switch at the usage limit happens only while <strong>Automatically switch accounts at the usage limit</strong> is on. A switch copies that one session's conversation into the target account's folder; for Codex, it also points that account's own record of the conversation at the copy. The original stays where it was, and the copy stays as that account's own. See [Account continuity](../features/account-continuity/).
-- <strong>Settings and plugins you change inside a Grok Build session.</strong> Where your <code dir="ltr">config.toml</code> is a link to a file, a theme, plugin switch or default model you change in a session is written to that file when the session ends, as Grok would have saved it. A plugin you install in a session is recorded in your Grok folder's own plugin registry, where it has one.
-- <strong>Grok Build's trust in a project's folder.</strong> Once you have agreed to trust a project's folder (<strong>Trust and continue</strong>, or your own answer in the terminal), the one entry Grok wrote is carried, unchanged, into the trust list in your Grok folder.
-- <strong>Records of a session that never had a conversation.</strong> Deleting a session you never sent anything to moves the agent's own records of it to the Trash (the Recycle Bin on Windows) with it, without asking: they hold no conversation of yours. The records of a session you used are moved only if you tick that option in the confirmation. They can be recovered from the Trash.
-- <strong>Claude Code's first-run set-up.</strong> In a configuration folder Claude Code has not run in before, or after an update of Claude Code, a background reading by {productName} (an account's usage, its MCP servers or its agents) makes Claude Code carry out its own first-run set-up and pending migrations there, as its next launch by you would have. {productName} leaves those changes as they are.
-- <strong>An empty folder for a new Codex account.</strong> Before a Codex account's first launch or sign-in, {productName} creates the account's folder, empty, if it does not exist yet: Codex refuses to start without it.
-- <strong>Trust in a console's own folder.</strong> A console session runs in a folder of {productName}'s own, so {productName} answers the agent's trust question there without asking you. Claude Code then keeps an entry in its own trust list that names only that folder, and has no effect anywhere else. Codex asks only where that folder lies inside a Git repository, and then records its trust for that repository's root, which covers the whole repository: if your home folder is kept in Git, that is your whole home folder. Grok Build records nothing in your trust list. {productName} does not remove these entries, since that would be another edit of your file. You can remove them yourself: Codex's is the <code dir="ltr">[projects."&lt;repository root&gt;"]</code> table in the <code dir="ltr">config.toml</code> of its folder, and Claude Code's is the folder's entry under <code dir="ltr">projects</code> in its <code dir="ltr">.claude.json</code>.
+Conversations, settings and trust records that agents save in their own accounts usually stay after you uninstall {productName}. What remains depends on what you did and, in some cases, on which [supported agent](../#supported-agents) you used.
+
+#### Conversations
+
+- <strong>When you switch accounts,</strong> the original conversation stays in the original account, and the destination account receives a copy. Codex also updates the destination account's conversation index to point to the copy. A manual switch asks for confirmation. A switch requested by the agent also needs your approval unless you enable <strong>Automatically approve account switches</strong>. An account that runs out of usage switches automatically only if <strong>Automatically switch accounts at the usage limit</strong> is on. See [Account continuity](../features/account-continuity/).
+- <strong>When you delete a session,</strong> if you have never sent a message to it, the agent's empty record goes straight to the Trash (the Recycle Bin on Windows). If you have sent a message, the record is moved only if you select the option in the confirmation. You can recover the record from the Trash or Recycle Bin.
+
+#### First launch and changes to settings
+
+- <strong>Claude Code</strong> may initialize or migrate its configuration the first time it uses a folder or after an update. A background check of usage, MCP servers or agents by {productName} can trigger this earlier.
+- <strong>Codex</strong> needs an account folder to start. For a new account, {productName} creates the folder if it does not exist before the first launch or sign-in.
+- <strong>Antigravity CLI</strong> may create the <code dir="ltr">antigravity-cli</code> and <code dir="ltr">config/projects</code> directories under <code dir="ltr">~/.gemini</code> at session startup.
+- If <strong>Grok Build</strong>'s <code dir="ltr">config.toml</code> is a link, changes to the theme, plugin switches and default model are written to its target when the session ends. Installed plugins are recorded in the existing plugin registry. Project folders you confirm as trusted are added to Grok's trust list.
+
+#### Trust records for console folders
+
+Console sessions use a working folder belonging to {productName}. The app answers its trust prompt automatically. You decide whether to trust each project folder you add.
+
+| Agent | What stays after the console session ends? |
+| --- | --- |
+| Claude Code | The console folder keeps its entry in the trust list. |
+| Codex | Usually there is no entry. If the console folder is inside a Git repository, trust covers the whole repository. If you keep your entire home folder in Git, trust covers it all. |
+| Grok Build, Antigravity CLI, Qwen Code | The session uses a dedicated configuration or temporary files. Nothing is added to your personal trust list. |
+| GitHub Copilot CLI, Pi | The folder is trusted for the current session only. |
+| OpenCode | The agent does not ask whether to trust the folder. |
+
+<details>
+<summary>Where can I see or remove existing trust records?</summary>
+
+Trust records remain after deleting the console or uninstalling {productName}. Look in the account's configuration file to find and remove any relevant entries.
+
+- For Claude Code, look in <code dir="ltr">.claude.json</code>, under <code dir="ltr">projects</code>, for an entry for the console folder.
+- For Codex, look in <code dir="ltr">config.toml</code> for <code dir="ltr">[projects."&lt;repository root&gt;"]</code>. The path here is the root of the repository.
+- Earlier versions may have left a <code dir="ltr">[folders."&lt;path&gt;"]</code> entry for the console folder in Grok Build's <code dir="ltr">trusted_folders.toml</code>.
+
+</details>
 
 ### Undone by the uninstall command
 

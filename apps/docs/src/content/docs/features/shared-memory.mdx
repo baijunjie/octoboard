@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../commands.ts";
 import Screenshot from "../../../components/Screenshot.astro";
 
-An agent’s own memory, when it has one, belongs to that agent and account. {productName} keeps a memory that every agent shares: a session saves what is worth keeping, and later sessions start knowing it, whatever their agent or account. You can read it and correct it any time.
+With shared memory enabled, new sessions in a project can read previously saved project notes, even if you switch agents or accounts. Console sessions have their own memory.
+
+[Enable and manage shared memory](#how-to-use-it)
 
 <Screenshot id="memory-dialog" alt="The “Console memory” dialog, listing entries with a one-line summary each, when and by whom each was updated, and “Add entry” and “Delete all” buttons." />
 

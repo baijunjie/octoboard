@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Avec plusieurs comptes, il faut normalement réinstaller les mêmes skills et plugins et configurer les mêmes serveurs MCP pour chacun. Les comptes d’un même agent peuvent partager cette configuration. Il suffit de la préparer une fois pour que chaque compte puisse l’utiliser. Codex, Grok Build et GitHub Copilot CLI partagent les serveurs MCP. Chez Claude Code, les serveurs MCP de niveau utilisateur restent propres à chaque compte. Chaque compte conserve toujours sa propre connexion.
+Partagez la configuration par défaut pour retrouver les mêmes compétences, plug-ins et réglages dans plusieurs comptes d’un agent. Chaque compte garde sa propre connexion. Les éléments partageables varient selon l’agent.
+
+[Choisir les éléments à partager](#utilisation)
 
 <Screenshot id="account-sharing-switch" alt="Les réglages d’un compte affichent les options « Partager la configuration par défaut » et « Désactiver le compte »." />
 

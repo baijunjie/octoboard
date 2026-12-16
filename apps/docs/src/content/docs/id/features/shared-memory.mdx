@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Jika agen memiliki memori sendiri, memori itu menjadi milik agen dan akun tersebut. {productName} menyimpan memori yang dibagikan kepada semua agen. Sesi menyimpan hal yang perlu diingat, dan sesi berikutnya dapat membacanya sejak awal, apa pun agen atau akunnya. Anda dapat membaca dan memperbaikinya kapan saja.
+Dengan memori bersama aktif, sesi baru di proyek yang sama dapat membaca catatan proyek tersimpan, meskipun agen atau akun berganti. Sesi konsol punya memorinya sendiri.
+
+[Aktifkan dan kelola memori bersama](#cara-menggunakan)
 
 <Screenshot id="memory-dialog" alt="Dialog “Memori konsol” menampilkan entri dengan ringkasan satu baris, waktu dan pihak yang terakhir memperbaruinya, serta tombol “Tambah entri” dan “Hapus semua”." />
 

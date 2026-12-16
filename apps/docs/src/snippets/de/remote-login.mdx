@@ -1,0 +1,49 @@
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+1. Öffne in der {productName}-App auf diesem Computer <strong>Remote-Geräte</strong> in der Leiste links oder wähle unter macOS <strong>Fernverbindung › Remote-Geräte</strong> in der Menüleiste. Unter Windows kannst du <strong>Remote-Geräte</strong> auch im Systemmenü des Fensters oder in der Sprungliste des Taskleistensymbols wählen.
+2. Wähle <strong>Hintergrunddienst hinzufügen</strong>, dann <strong>Aus Verbindungsdaten ausfüllen…</strong>, füge die kopierte Zeile ein und wähle <strong>Ausfüllen</strong>.
+3. Prüfe <strong>Host</strong> und <strong>SSH-Port</strong>. {props.address}
+4. Gib unter <strong>Benutzer</strong> das Konto an, das {productName} auf dem Host ausführt. Wähle die Anmeldemethode, die du dort normalerweise verwendest.
+   - Für das Kontopasswort wähle <strong>Passwort</strong>.
+   - Bei einer Schlüsseldatei wähle <strong>Datei des privaten Schlüssels</strong> und gib den Speicherort auf deinem Computer an.
+   - Liegt der Schlüssel als Text vor, wähle <strong>Text des privaten Schlüssels</strong> und füge ihn beim Verbinden ein.
+   - Wenn du dich im Terminal bereits mit einem SSH-Schlüssel ohne Passwort anmeldest, wähle <strong>Automatisch</strong>.
+5. Wähle <strong>Sichern</strong> und dann <strong>Verbinden</strong>. Gib dein Passwort ein, falls danach gefragt wird. Wenn du den Fingerabdruck prüfen sollst, vergleiche ihn wie unten beschrieben.
+
+Es hat geklappt, wenn sich ein eigenes {productName}-Fenster öffnet, das die Projekte und Sitzungen des Servers zeigt.
+
+<details>
+<summary>Wie prüfe ich den Fingerabdruck bei der ersten Verbindung?</summary>
+
+Vergleiche den Fingerabdruck des SSH-Hostschlüssels mit dem in der App. Die Befehle gelten für einen ED25519-Schlüssel.
+
+Führe den Befehl auf einem Mac- oder Linux-Host im Terminal aus.
+
+<Code code={commands.fingerprintCommand} lang="sh" />
+
+Führe den Befehl auf einem Windows-Host in PowerShell aus.
+
+<Code code={commands.fingerprintCommandWindows} lang="powershell" />
+
+Wenn sich die Fingerabdrücke unterscheiden oder die Schlüsseldatei fehlt, kläre das mit der Administration des Hosts, bevor du dich verbindest.
+
+</details>
+
+<details>
+<summary>Muss ich das Passwort beim nächsten Mal eingeben?</summary>
+
+Erst nach der Anmeldung mit <strong>Passwort</strong> oder <strong>Text des privaten Schlüssels</strong> fragt die App <strong>Schlüssel dieses Computers hinzufügen</strong>. Wähle <strong>Schlüssel hinzufügen</strong>, um dich von diesem Computer aus künftig ohne Passwort anzumelden, oder <strong>Nicht hinzufügen</strong>, um dich weiter so anzumelden wie bisher.
+
+</details>
+
+<details>
+<summary>Erweitert: Automatische Schlüsselsuche und SSH-Konfiguration</summary>
+
+Die Vorgabe <strong>Automatisch</strong> meldet sich wie der Befehl <code dir="ltr">ssh</code> an und fragt nichts ab: Sie probiert die Schlüssel deines SSH-Agenten (auch von 1Password, über <code dir="ltr">IdentityAgent</code> oder <code dir="ltr">SSH_AUTH_SOCK</code>), dann die in <code dir="ltr">&#126;/.ssh/config</code> genannten Schlüsseldateien oder, wo sie keine nennt, <code dir="ltr">&#126;/.ssh/id_rsa</code>, <code dir="ltr">&#126;/.ssh/id_ecdsa</code> und <code dir="ltr">&#126;/.ssh/id_ed25519</code>. Eine Schlüsseldatei mit Passphrase wird übersprungen, außer dein Agent hält sie. <strong>Datei des privaten Schlüssels</strong> ist für einen Schlüssel außerhalb dieser Orte: Seine Passphrase, falls er eine hat, wird bei jeder Verbindung abgefragt, der Schlüssel dieses Computers wird dafür nicht angeboten, und ein leerer Pfad nutzt <code dir="ltr">{sshAccess.keyFile}</code>.
+
+<strong>Host</strong> kann auch ein Name aus <code dir="ltr">&#126;/.ssh/config</code> sein: Dessen <code dir="ltr">HostName</code>, <code dir="ltr">User</code> und <code dir="ltr">Port</code> gelten für jede Anmeldeart, und ein leerer <strong>Benutzer</strong> oder <strong>SSH-Port</strong> übernimmt den dort gesetzten Wert; wo dort keiner steht, den Benutzernamen dieses Computers und Port <code dir="ltr">{sshAccess.port}</code>. <code dir="ltr">ProxyJump</code> und <code dir="ltr">ProxyCommand</code> werden nicht unterstützt, <code dir="ltr">Match</code>-Blöcke werden ignoriert.
+
+</details>
+
+[Häufig gestellte Fragen](../remote-faq/) · [SSH-Schlüssel der Desktop-App verwalten](../remote-security/#ssh-schlüssel-der-desktop-app-verwalten)

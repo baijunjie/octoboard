@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Mehrere Konten bedeuten normalerweise, dieselben Skills und Plugins für jedes Konto zu installieren und dieselben MCP-Server erneut einzurichten. Konten desselben Agenten können die Konfiguration teilen. Du richtest sie einmal ein und jedes Konto kann sie nutzen. Codex, Grok Build und GitHub Copilot CLI teilen auch MCP-Server. MCP-Server auf Benutzerebene bleiben bei Claude Code pro Konto getrennt. Jedes Konto behält seine eigene Anmeldung.
+Teile die Standardkonfiguration, damit mehrere Konten desselben Agenten dieselben Skills, Plug-ins und Einstellungen verwenden können. Jedes Konto hat seine eigene Anmeldung. Was sich teilen lässt, hängt vom Agenten ab.
+
+[Umfang der Freigabe festlegen](#so-gehts)
 
 <Screenshot id="account-sharing-switch" alt="Der Einstellungsdialog eines Kontos mit den Schaltern „Standardkonfiguration teilen“ und „Konto deaktivieren“." />
 

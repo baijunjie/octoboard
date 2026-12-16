@@ -1,0 +1,48 @@
+---
+title: "Acessar pelo navegador via SSH"
+description: "Abra o Octoboard no navegador local com encaminhamento SSH."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, tunnel } from "../../../commands.ts";
+
+Se conseguir entrar no host por SSH, você pode usar o {productName} no navegador. Você vai precisar de um comando e um endereço para usar em seu computador.
+
+> Navegador local → Conexão SSH criptografada → {productName} no host
+
+## Obter o comando e o endereço no host
+
+<Tabs>
+<TabItem label="Linux">
+
+execute isto no servidor. Ele imprime o endereço do navegador e depois o comando SSH a executar.
+
+<Code code={commands.address} lang="sh" />
+
+Substitua <code dir="ltr">{commands.server}</code> no comando pelo endereço do servidor.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+Se o login por SSH já estiver ativo no host, siga para a próxima etapa. Caso contrário, configure-o com uma conta de administrador.
+
+- No Mac, ative <strong>Login remoto</strong> nos Ajustes do Sistema.
+- No Windows, se <strong>OpenSSH Server</strong> não estiver instalado, adicione-o em <strong>Configurações › Sistema › Recursos opcionais</strong>. Em seguida, abra <strong>Serviços</strong>, defina o tipo de inicialização de <strong>OpenSSH SSH Server</strong> como <strong>Automático</strong> e inicie o serviço.
+
+Abra <strong>Ajustes › Acesso</strong>, ative <strong>Permitir acesso pelo navegador</strong> e selecione <strong>Permitir</strong> para confirmar. Na guia <strong>Navegador</strong>, veja <strong>Etapa 1: encaminhamento SSH</strong>. Clique no endereço no comando para escolher como o seu outro computador alcança este (ou escolha <strong>Inserir o endereço manualmente</strong> e substitua <code dir="ltr">{commands.server}</code> depois) e selecione <strong>Copiar comando de encaminhamento</strong>. Selecione também <strong>Copiar endereço local</strong> em <strong>Navegador deste computador</strong>.
+
+</TabItem>
+</Tabs>
+
+Só quem consegue alcançar o {productName} pelo encaminhamento SSH pode usar este endereço. Mantenha-o privado: a chave dá controle total, fica no histórico e nos favoritos do navegador e é sincronizada com os seus outros dispositivos se a sincronização do navegador estiver ativada.
+
+## Abrir a página no computador local
+
+1. No computador de onde você vai navegar, execute o comando SSH no Terminal (macOS) ou no PowerShell (Windows). A janela pode pedir a sua senha e depois não mostra mais nada; isso é normal. Deixe-a aberta enquanto trabalha: fechá-la desconecta o navegador.
+2. Abra no navegador o endereço do navegador, que começa com <code dir="ltr">http://{tunnel.loopback}:</code>.
+
+Você saberá que funcionou quando o {productName} abrir na aba do navegador sem pedir que você faça login.
+
+## Interromper o acesso
+
+Feche o terminal que executa o comando SSH. Se ativou <strong>Permitir acesso pelo navegador</strong> num host Mac ou Windows, desligue a opção quando não precisar mais dela.

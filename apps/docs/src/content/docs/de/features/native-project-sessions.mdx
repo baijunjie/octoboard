@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName} verwendet für Projektsitzungen das native Befehlszeilenprogramm des Agenten. Es lädt die Anweisungen, Skills, Hooks und die MCP-Konfiguration des jeweiligen Projekts. Sobald der Agent dem Ordner vertraut, greift die vorhandene Projektkonfiguration direkt. Du brauchst sie für {productName} nicht erneut einzurichten.
+In einer Projektsitzung sprichst du direkt im Projektordner mit dem Agenten. Wie gewohnt liest er die Anweisungen, Skills und Einstellungen des Projekts, dem du vertraust.
+
+[Projekt hinzufügen und Sitzung öffnen](#so-gehts)
 
 <Screenshot id="native-session-terminal" alt="Eine Projektsitzung unter „Website“ in der Seitenleiste. Die Gesprächsansicht zeigt die eigene Befehlszeilenoberfläche von Claude Code. Der Agent hat die CLAUDE.md des Projekts gelesen und den Projektaufbau zusammengefasst." />
 
@@ -28,17 +30,22 @@ Standardmäßig ist sie ausgeschaltet und sie gilt ausschließlich für Projekts
 
 <Steps>
 
-1. Wähle unter einer Konsole <strong>Projekt hinzufügen</strong>. Wähle den Projektordner, einen übergeordneten Ordner oder eine Git-Adresse zum Klonen. {productName} ermittelt, mit welchem Agenten der Ordner verwendet wurde, und schlägt ihn als Standard für das Projekt vor.
-2. Öffne für genauere Vorgaben das Projektmenü und wähle <strong>Projekteinstellungen</strong>. Lege den Standardagenten sowie für jeden Agenten das Konto, das Modell und die Denkintensität seiner Sitzungen fest.
-
-   <Screenshot id="project-launch-settings" alt="Der Dialog „Projekteinstellungen“. Standardagent und Starteinstellungen folgen den Vorgaben der Konsole." />
-3. Wähle unter dem Projekt <strong>Neue Sitzung</strong>. Im Dialog <strong>Sitzung öffnen</strong> gilt deine Auswahl des Agenten. Ohne eigene Auswahl gilt die Projektvorgabe und, falls diese fehlt, die Konsolenvorgabe. Öffne die Sitzung.
-4. Prüfe mit den eigenen Befehlen des Agenten zum Auflisten von Skills, Hooks oder MCP-Servern, ob die Projektkonfiguration greift. Sie zeigen die Projektkonfiguration, weil die Sitzung im Projektordner läuft.
-5. Öffne zum Einschalten der Schutzfunktion <strong>Einstellungen › Agentenverhalten</strong> und aktiviere <strong>Sitzungen auf ihr eigenes Projekt beschränken</strong>. Die Prüfung von Commits und Branch-Aktualisierungen greift sofort, die Prüfung der Dateibearbeitung bei danach gestarteten Sitzungen.
+1. Wähle <strong>Neue Konsole</strong>, vergib einen Namen wie „Private Projekte“, wähle einen Standardagenten und erstelle die Konsole. In einer Konsole liegen Projekte und Sitzungen. Hast du schon eine, überspringe den Schritt.
+2. Wähle <strong>Projekt hinzufügen</strong> und suche einen Projektordner aus, den du kennst.
+3. Wähle unter dem Projekt <strong>Neue Sitzung</strong>, prüfe Agent und Konto und wähle <strong>Öffnen</strong>. Wenn der Agent nach Vertrauen für den Ordner fragt, prüfe zuerst den Pfad.
+4. Gib „Nenne mir das Arbeitsverzeichnis und die wichtigsten Ordner dieses Projekts“ ein und prüfe die Antwort.
 
 </Steps>
 
-Wenn alles funktioniert, zeigt der Agent die projektspezifischen Anweisungen, Skills und Hooks an. Versucht eine Projektsitzung bei eingeschalteter Schutzfunktion, ein anderes Projekt zu bearbeiten, wird die Aktion gestoppt und die Sitzung soll eine Sitzung dieses Projekts anfragen.
+## Projekteinstellungen anpassen
+
+Öffne im Projektmenü <strong>Projekteinstellungen</strong>. Dort kannst du Standardagent, Konto, Modell und Denkaufwand festlegen. Beim Öffnen einer Sitzung hat der manuell gewählte Agent Vorrang, dann kommen die Projekt- und zuletzt die Konsoleneinstellungen.
+
+<Screenshot id="project-launch-settings" alt="Der Dialog „Projekteinstellungen“. Standardagent und Starteinstellungen folgen den Vorgaben der Konsole." />
+
+## Änderungen an anderen Projekten einschränken
+
+Aktiviere <strong>Sitzungen auf ihr eigenes Projekt beschränken</strong> unter <strong>Einstellungen › Agentenverhalten</strong>. Commits und Branch-Updates werden sofort geprüft. Öffne eine neue Sitzung, damit auch Dateiänderungen geprüft werden.
 
 <Screenshot id="keep-to-own-project-setting" alt="Die Einstellungsseite „Agentenverhalten“ mit dem Schalter „Sitzungen auf ihr eigenes Projekt beschränken“." />
 

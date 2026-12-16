@@ -4,6 +4,7 @@ description: "Apple Silicon ve Intel işlemcili Mac’ler için, macOS 11 veya s
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/tr/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 
 Apple Silicon ve Intel işlemcili Mac’ler için, macOS 11 veya sonrasında.
@@ -19,28 +20,30 @@ Apple Silicon ve Intel işlemcili Mac’ler için, macOS 11 veya sonrasında.
 1. Uygulamayı yukarıdaki düğmeyle indirin. Bir disk görüntüsü, yani adı <code dir="ltr">.dmg</code> ile biten bir dosya elde edersiniz.
 2. İndirilen dosyayı açın. Açılan pencerede {productName} simgesini Applications klasörüne sürükleyin.
 3. {productName} uygulamasını Applications klasöründen veya Launchpad’den açın.
-4. En az bir kodlama ajanı kurun (aşağıya bakın), ardından bir proje klasörü açmak için {productName} içinde <strong>Proje ekle</strong> düğmesini seçin.
 
 </Steps>
 
-Ana pencere açıldığında işiniz tamamdır.
+<span id="kodlama-ajanı-kurma"></span>
 
-## Kodlama ajanı kurma
+## İlk oturumu açma
 
-{productName} bir yapay zekâ ajanı içermez. Kullanmak istediklerinizi kendi yönergelerine göre kurun ve oturum açın. {productName} onları otomatik olarak bulur. Şunlarla çalışır:
+Bu bilgisayarı yalnızca uzaktaki ana makineye bağlanmak için kullanıyorsanız [bağlantı yöntemini seçin](../../choose-how-to-connect/). Aracıları projelerin olduğu bilgisayara yükleyin.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+Yerel çalışmak için en az bir aracının komut satırı aracını yükleyip giriş yapın. Karşılama ekranında bir araç <strong>Yüklü</strong> görünüyorsa [ilk oturumu açın](../../#i̇lk-oturumu-açma).
+
+<details>
+<summary>Aracıların resmî kurulum talimatlarını görün</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+{productName} uygulamasında <strong>Yeni konsol</strong> ve ardından <strong>Proje ekle</strong> öğesini seçin. [İlk oturumun adımlarını](../../#i̇lk-oturumu-açma) izleyip proje oturumuna bir istem gönderin.
 
 ## Kaldırma
 
-Kaldırmadan önce <strong>Ayarlar › Temizlik › Uygulamayı kaldırmadan önce temizle</strong> bölümünü açın ve <strong>Tümünü kaldır</strong> öğesini seçin. Bu, açtığınız özelliklerin {productName} uygulamasının kendi klasörleri dışına eklediği ve uygulamayı silmenin kaldırmadığı şeyleri kaldırır: uygulama silinirken hiçbir şey çalışmaz. Ardından {productName} uygulamasından çıkın ve onu Uygulamalar klasörünüzden silin.
+1. <strong>Ayarlar › Temizlik › Uygulamayı kaldırmadan önce temizle</strong> bölümünden <strong>Tümünü kaldır</strong> düğmesini seçin, öğeleri gözden geçirip onaylayın. Uygulamayı doğrudan silerseniz bu adım atlanır.
+2. {productName} uygulamasından çıkın ve Uygulamalar klasöründen kaldırın.
 
 [Sisteminiz olduğu gibi kalır](../../your-system/) sayfası, sonrasında geriye ne kaldığını ve bunun nasıl kaldırılacağını anlatır.
 

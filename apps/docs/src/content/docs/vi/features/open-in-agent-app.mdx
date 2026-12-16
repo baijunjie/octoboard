@@ -7,13 +7,15 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName} được thiết kế để điều phối các tác tử trên nhiều dự án và phiên. Ứng dụng chuyên dùng như Claude và Codex mang đến nhiều tính năng mạnh và trải nghiệm phong phú khi làm việc với một tác tử. {productName} không lặp lại các tính năng đó. Nếu việc tiếp theo cần một ứng dụng nhiều tính năng hơn, bạn có thể tiếp tục công việc của phiên trong ứng dụng riêng của tác tử. Cuộc trò chuyện tiếp tục ở đó, nên bạn không phải làm lại.
+Bạn có thể tiếp tục trò chuyện trong ứng dụng Claude hoặc Codex dành cho máy tính. Ứng dụng mở trên máy chạy phiên. Khi kết nối từ xa, hãy cài và dùng ứng dụng tương ứng trên máy chủ.
+
+[Tiếp tục trò chuyện trong ứng dụng](#cách-sử-dụng)
 
 <Screenshot id="open-in-app-menu" alt="Menu của phiên bị gián đoạn, với “Mở trong ứng dụng Claude” ngay sau “Bàn giao” và ghi chú rằng ứng dụng của tác tử có thể không thấy cuộc trò chuyện này." />
 
 ## Cách hoạt động
 
-- <strong>Ứng dụng mở cùng một cuộc trò chuyện.</strong> {productName} chỉ yêu cầu ứng dụng kia hiển thị cuộc trò chuyện của phiên. Không có dữ liệu nào được sao chép.
+- <strong>Cuộc trò chuyện vẫn ở vị trí ban đầu.</strong> {productName} chỉ yêu cầu ứng dụng kia hiển thị cuộc trò chuyện của phiên. Không có dữ liệu nào được sao chép.
 - <strong>Phiên chưa lưu trữ sẽ được lưu trữ trước, sau khi bạn xác nhận.</strong> Các phiên trực thuộc cũng được lưu trữ cùng. Nhánh và cây làm việc của phiên được giữ lại vì ứng dụng làm việc trong thư mục của phiên. Bạn chọn tiến trình nền nào được tiếp tục chạy. Khi làm xong trong ứng dụng kia, mở lại phiên từ kho lưu trữ để tiếp tục ở đây.
 - <strong>Thao tác chỉ xuất hiện khi ứng dụng của tác tử đã được cài đặt.</strong> Tính năng hỗ trợ Claude Code và Codex trên máy Mac hoặc PC Windows đã cài ứng dụng tương ứng.
 - <strong>Chưa thể mở khi phiên đang làm việc.</strong> Khi phiên đang làm việc hoặc đang chờ bạn, thao tác bị vô hiệu hóa và có dòng <strong>Phiên đang bận</strong> bên dưới. Chờ đến khi phiên đợi chỉ dẫn. Phiên bị khóa hiển thị <strong>Phiên đang khóa</strong>. Phiên chưa có gì để mở hiển thị <strong>Chưa có cuộc trò chuyện</strong>.

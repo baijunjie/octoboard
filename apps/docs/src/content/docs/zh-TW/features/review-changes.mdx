@@ -1,13 +1,14 @@
 ---
 title: "審閱更改"
-description: "在工作階段旁瀏覽專案檔案和任一本機分支的 Git 更改，直接依程式碼評估代理程式的成果。"
+description: "在工作階段旁瀏覽專案檔案，逐行查看任意本機分支的 Git 變更。"
 ---
 
 import { Aside, Steps } from "@astrojs/starlight/components";
-import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-要判斷代理程式做得如何，最後還是得檢查程式碼的更改。{productName} 讓你直接在工作階段旁瀏覽專案檔案和 Git 差異，無須切換到其他工具，也無須只依賴代理程式的摘要。
+在工作階段旁開啟檔案面板，即可瀏覽專案檔案，並對照 Git 紀錄查看代理程式修改了哪些行。
+
+[查看檔案和程式碼差異](#使用方式)
 
 <Screenshot id="git-changes-list" alt="feature/ranking-experiments 分支的「更改」分頁，顯示一項未暫存的更改，以及「已提交」下的四筆提交，各自附有檔案清單。" />
 

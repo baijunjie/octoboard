@@ -1,0 +1,169 @@
+---
+title: "Pengaturan keamanan"
+description: "Verifikasi identitas host, kelola kunci SSH, matikan login dengan kata sandi, atau cabut akses."
+---
+
+import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
+
+Verifikasi identitas host ketika pertama kali terhubung. Pastikan login kunci berfungsi sebelum [mematikan login dengan kata sandi](#matikan-login-dengan-kata-sandi). Untuk memulai, baca [cara memilih koneksi](../choose-how-to-connect/).
+
+## Lindungi kunci browser
+
+Hanya orang yang dapat menjangkau {productName} melalui penerusan SSH yang dapat memakai alamat ini. Rahasiakan alamat ini: kuncinya memberi kendali penuh, dan alamat ini tersimpan di riwayat dan bookmark browser, serta tersinkron ke perangkat Anda yang lain jika sinkronisasi browser aktif.
+
+## Kelola kunci SSH aplikasi desktop
+
+- <strong>Periksa mesin mana yang Anda jangkau:</strong> aplikasi mengingat kunci host, identitas SSH mesin itu, pada koneksi pertama yang berhasil dan memblokir koneksi dengan peringatan jika identitas itu kemudian berubah.
+- <strong>Tanpa kata sandi tersimpan:</strong> aplikasi tidak pernah menyimpan kata sandi Anda. Setelah Anda pertama kali masuk dengan kata sandi atau kunci privat yang ditempel, aplikasi bertanya apakah akan menambahkan kunci SSH terpisah milik komputer ini untuk login berikutnya, dan hanya menambahkannya ke host jika Anda memilih <strong>Tambahkan kunci</strong>.
+- <strong>Cabut akses sebuah komputer:</strong> di komputer itu, matikan <strong>Kunci komputer ini</strong> di halaman daemon dalam <strong>Perangkat jarak jauh</strong>, atau lepas daemon tersimpan itu; aplikasi lalu menghapus kuncinya dari daftar kunci SSH yang diizinkan di host, dan memberi tahu Anda jika host tidak dapat dijangkau, yang berarti entri itu mungkin masih ada. Anda juga dapat menghapus sendiri entri komputer itu dari daftar di host (<code dir="ltr">{commands.authorizedKeys}</code> di Linux dan macOS). Kunci itu lalu tidak dapat masuk lagi; koneksi yang sudah terbuka tetap berjalan sampai berakhir.
+- <strong>SSH bisa dijangkau dari luar:</strong> jika SSH bisa dijangkau dari luar jaringan lokal Anda, [matikan login dengan kata sandi](#matikan-login-dengan-kata-sandi) agar hanya kunci yang bisa masuk.
+
+## Matikan login dengan kata sandi
+
+Siapa pun yang bisa menjangkau SSH dapat mencoba kata sandi akun Anda, dan kata sandi pendek cepat tertebak. Hanya alamat publik yang menaruh SSH di hadapan seluruh internet, tetapi kunci lebih aman dalam semua kasus, jadi matikan kata sandi.
+
+Sebelum mulai:
+
+- Pastikan Anda bisa bekerja langsung di host (keyboard dan layarnya) atau punya jalan masuk lain, kalau ada yang salah. Biarkan satu sesi yang berfungsi tetap terbuka sampai selesai.
+- Ini mematikan login dengan kata sandi untuk setiap koneksi SSH ke host, bukan hanya milik {productName}.
+- Jika koneksi tersimpan menggunakan <strong>Otomatis</strong> atau <strong>File kunci privat</strong>, opsi <strong>Kunci komputer ini</strong> tidak ditampilkan. Putuskan koneksi dan sambungkan kembali untuk memastikan Anda bisa masuk dengan kunci.
+- Jika koneksi menggunakan <strong>Kata sandi</strong> atau <strong>Teks kunci privat</strong>, buka koneksi tersimpan di <strong>Perangkat jarak jauh</strong> dan aktifkan <strong>Kunci komputer ini</strong>. Putuskan koneksi dan sambungkan kembali. Pastikan Anda bisa terhubung tanpa memasukkan kata sandi akun di host.
+- Jika Anda juga memakai <code dir="ltr">ssh</code> di terminal, tambahkan dulu kunci publik milik komputer itu di host, ke <code dir="ltr">{commands.authorizedKeys}</code> (di host Windows, lihat dua lokasi berkas di [Lanjutan: alamat publik](#lanjutan-alamat-publik)): kunci aplikasi disimpan di penyimpanan kredensial sistem, dan terminal tidak memakainya.
+
+<Steps>
+
+1. Matikan kata sandi di host, jalankan satu perintah setiap kali:
+
+   <Tabs syncKey="host">
+   <TabItem label="macOS">
+   Buka Terminal di host.
+
+   1. Tulis berkas yang mematikan kata sandi:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      Perintah mencetak dua baris yang ditulisnya: itu wajar. Jika dikatakan <code dir="ltr">No such file or directory</code>, sistem Anda tidak memakai folder itu: berhenti, dan taruh dua baris yang sama di bagian atas <code dir="ltr">{sshAccess.sshdConfig}</code>, lalu lanjutkan pemeriksaan.
+   2. Periksa pengaturan. Seharusnya tidak mencetak apa pun. Jika mencetak galat, berhenti: hapus berkas seperti di [Cara membatalkan](#cara-membatalkan) dan jangan lanjut. Jika Anda menaruh baris itu di <code dir="ltr">{sshAccess.sshdConfig}</code>, hapus dari sana, lalu mulai ulang atau muat ulang SSH seperti di atas.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+   3. Mulai ulang SSH:
+
+      <Code code={sshAccess.restartMac} lang="sh" />
+   </TabItem>
+   <TabItem label="Windows">
+   Buka jendela PowerShell sebagai administrator di host.
+
+   1. Buka <code dir="ltr">{sshAccess.windowsConfig}</code> di editor yang dibuka sebagai administrator, lalu tambahkan baris <code dir="ltr">{sshAccess.noPassword}</code> di atas baris mana pun yang diawali <code dir="ltr">Match</code> (berkas bawaan diakhiri blok <code dir="ltr">Match Group administrators</code>, dan baris di bawahnya hanya berlaku untuk grup itu). Simpan.
+   2. Periksa pengaturan. Seharusnya tidak mencetak apa pun. Jika mencetak galat, berhenti: hapus baris yang Anda tambahkan dan jangan lanjut.
+
+      <Code code={sshAccess.checkConfigWindows} lang="powershell" />
+   3. Mulai ulang server SSH:
+
+      <Code code={sshAccess.restartWindows} lang="powershell" />
+   </TabItem>
+   <TabItem label="Linux">
+   Buka Terminal di host.
+
+   1. Tulis berkas yang mematikan kata sandi:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      Perintah mencetak dua baris yang ditulisnya: itu wajar. Jika dikatakan <code dir="ltr">No such file or directory</code>, sistem Anda tidak memakai folder itu: berhenti, dan taruh dua baris yang sama di bagian atas <code dir="ltr">{sshAccess.sshdConfig}</code>, lalu lanjutkan pemeriksaan.
+   2. Periksa pengaturan. Seharusnya tidak mencetak apa pun. Jika mencetak galat, berhenti: hapus berkas seperti di [Cara membatalkan](#cara-membatalkan) dan jangan lanjut. Jika Anda menaruh baris itu di <code dir="ltr">{sshAccess.sshdConfig}</code>, hapus dari sana, lalu mulai ulang atau muat ulang SSH seperti di atas.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      Jika hanya dikatakan <code dir="ltr">{sshAccess.privilegeSeparation}</code> (Ubuntu 22.10 ke atas), itu bukan galat pengaturan: jalankan dulu <code dir="ltr">{sshAccess.mkdirRunSshd}</code> lalu periksa lagi.
+   3. Muat ulang SSH. Jika dikatakan layanan tidak ditemukan, distribusi Anda menamainya <code dir="ltr">sshd</code>: jalankan <code dir="ltr">{sshAccess.reloadLinuxAlt}</code>. Jika dikatakan layanan tidak aktif dan tidak bisa dimuat ulang (di Ubuntu 22.10 ke atas SSH dimulai sesuai permintaan), tidak ada yang perlu dilakukan lagi: koneksi berikutnya membaca pengaturan baru.
+
+      <Code code={sshAccess.reloadLinux} lang="sh" />
+   </TabItem>
+   </Tabs>
+
+2. Pastikan kata sandi ditolak. Di komputer tempat Anda bekerja (dengan pemetaan UU Remote aktif, jika dipakai), jalankan ini dengan nama pendek akun host sebagai ganti <code dir="ltr">{sshAccess.userPlaceholder}</code> dan port SSH yang tampil di aplikasi sebagai ganti <code dir="ltr">{sshAccess.portPlaceholder}</code>:
+
+   <Code code={sshAccess.checkPasswordOff} lang="sh" />
+
+   Ganti <code dir="ltr">{sshAccess.serverPlaceholder}</code> dengan alamat host: yang ada di <strong>Host</strong> pada aplikasi, yaitu <code dir="ltr">{tunnel.loopback}</code> untuk langkah UU Remote.
+
+   Untuk langkah UU Remote di atas, bentuknya:
+
+   <Code code={sshAccess.checkPasswordOffMapped} lang="sh" />
+
+   Yang dicetak:
+
+   - <code dir="ltr">{sshAccess.permissionDenied}</code>, tanpa meminta kata sandi: lulus. Di beberapa sistem teksnya berlanjut, misalnya <code dir="ltr">{sshAccess.permissionDeniedLong}</code>: itu juga lulus.
+   - Meminta kata sandi: kata sandi masih aktif. Periksa berkas dan mulai ulangnya.
+   - Pertanyaan apakah akan melanjutkan koneksi: ini pertama kalinya untuk alamat ini. Jawab <code dir="ltr">yes</code> hanya jika itu host Anda, lalu baca hasilnya lagi. Ini belum lulus.
+   - Waktu habis atau <code dir="ltr">Connection refused</code>: host tidak terjangkau (pemetaan mati, host tidur, port salah). Perbaiki dan jalankan lagi: belum ada yang terbukti.
+
+3. Hubungkan lagi dari {productName} lewat jalur yang sama, dan pastikan proyek serta sesi host terbuka.
+
+</Steps>
+
+Setelah kata sandi dimatikan, jangan ubah <strong>Host</strong>, <strong>Port SSH</strong>, atau <strong>Pengguna</strong> daemon tersimpan itu: saat perubahan disimpan, aplikasi mengambil kembali kuncinya dari alamat lama, dan setelah itu aplikasi hanya bisa masuk dengan berkas kunci, atau dengan mengaktifkan kembali kata sandi di host.
+
+### Cara membatalkan
+
+Aktifkan kembali kata sandi langsung di host:
+
+<Tabs syncKey="host">
+<TabItem label="macOS">
+Di macOS, di Terminal:
+
+<Code code={sshAccess.undoMac} lang="sh" />
+
+Jika Anda menaruh baris itu di <code dir="ltr">{sshAccess.sshdConfig}</code>, jangan jalankan perintah di atas: hapus barisnya dari <code dir="ltr">{sshAccess.sshdConfig}</code>, lalu jalankan hanya baris terakhir (mulai ulang atau muat ulang).
+</TabItem>
+<TabItem label="Windows">
+Di Windows, hapus baris yang Anda tambahkan dari <code dir="ltr">{sshAccess.windowsConfig}</code> di editor yang dibuka sebagai administrator, lalu jalankan:
+
+<Code code={sshAccess.restartWindows} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Di Linux, di terminal:
+
+<Code code={sshAccess.undoLinux} lang="sh" />
+
+Jika Anda menaruh baris itu di <code dir="ltr">{sshAccess.sshdConfig}</code>, jangan jalankan perintah di atas: hapus barisnya dari <code dir="ltr">{sshAccess.sshdConfig}</code>, lalu jalankan hanya baris terakhir (mulai ulang atau muat ulang).
+</TabItem>
+</Tabs>
+
+<details>
+<summary>Mengapa nama berkas diawali 010-</summary>
+
+SSH memakai nilai pertama yang dibacanya untuk setiap pengaturan. Nama berkas diawali <code dir="ltr">{sshAccess.dropInPrefix}</code> agar dibaca sebelum berkas bawaan sistem: macOS punya <code dir="ltr">100-macos.conf</code>, dan image cloud Ubuntu punya <code dir="ltr">50-cloud-init.conf</code> yang bisa berisi <code dir="ltr">PasswordAuthentication yes</code>.
+
+</details>
+
+## Lanjutan: alamat publik
+
+Pakai hanya jika Anda tidak bisa memakai Tailscale maupun UU Remote. Cara ini membuka SSH ke seluruh internet, jadi ikuti urutannya dengan tepat. Alamat IP publik adalah alamat yang bisa dijangkau internet, yang harus diberikan penyedia internet Anda. DNS dinamis adalah nama yang mengikuti alamat yang berubah. VPN, termasuk Tailscale, menempatkan kedua komputer dalam satu jaringan pribadi.
+
+<Steps>
+
+1. Di jaringan yang sama dengan host, buat file kunci di komputer tempat Anda bekerja, dengan pengaturan bawaan:
+
+   <Code code={sshAccess.keygen} lang="sh" />
+
+2. Tambahkan kunci publiknya ke host, masih di jaringan yang sama. Di host Mac atau Linux, jalankan ini dengan nilai Anda sendiri (lihat [Terminal, nama pengguna, dan alamat](#terminal-nama-pengguna-dan-alamat)):
+
+   <Code code={sshAccess.copyId} lang="sh" />
+
+   Di host Windows, tambahkan sendiri baris dari file <code dir="ltr">.pub</code> (<code dir="ltr">ssh-copy-id</code> mungkin tidak berfungsi terhadap Windows, bahkan dari Mac atau Linux): untuk akun administrator ke <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, yang hanya boleh bisa ditulis Administrators dan SYSTEM; untuk akun lain ke <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
+
+3. Masih di jaringan yang sama, tambahkan host sebagai daemon jarak jauh tersimpan di <strong>Perangkat jarak jauh</strong>, dengan <strong>Masuk</strong> diatur ke <strong>File kunci privat</strong> dan kunci privat <code dir="ltr">{sshAccess.keyFile}</code>. Hubungkan, lalu pastikan masuk tanpa kata sandi.
+4. Matikan login dengan kata sandi di host dan periksa, seperti di [Matikan login dengan kata sandi](#matikan-login-dengan-kata-sandi).
+5. Pastikan Anda masih bisa bekerja langsung di host, kalau ada yang salah.
+6. Baru sekarang atur router untuk meneruskan satu port ke port <code dir="ltr">{sshAccess.port}</code> milik host.
+7. Di daemon jarak jauh tersimpan itu, ubah <strong>Host</strong> menjadi alamat publik atau nama DNS dinamis dan <strong>Port SSH</strong> menjadi port yang diteruskan, lalu simpan dan hubungkan. Aplikasi tidak punya kunci sendiri di daemon ini, jadi tidak ada yang diambil kembali.
+
+</Steps>
+
+## Terminal, nama pengguna, dan alamat
+
+- <strong>Membuka terminal:</strong> di Mac, tekan <code dir="ltr">⌘ Spasi</code>, ketik <code dir="ltr">Terminal</code>, lalu tekan Return. Di Windows, buka menu Start, ketik <code dir="ltr">PowerShell</code>, lalu tekan Enter.
+- <strong>Membuka PowerShell sebagai administrator</strong> (untuk host Windows): di menu Start ketik <code dir="ltr">PowerShell</code>, klik kanan <strong>Windows PowerShell</strong>, lalu pilih “Run as administrator”.
+- <strong>Mencari nama pendek akun Mac,</strong> yaitu nama pengguna yang diminta SSH: di Terminal pada Mac itu, jalankan <code dir="ltr">{commands.whoami}</code>. Hasilnya seperti <code dir="ltr">alex</code>, bukan nama panjang.
+- <strong>Mengisi perintah:</strong> ganti seluruh tanda isian, termasuk tanda kurung sudutnya. Untuk pengguna <code dir="ltr">alex</code> dan alamat <code dir="ltr">192.168.1.20</code>, <code dir="ltr">{commands.signIn}</code> menjadi <code dir="ltr">{commands.signInExample}</code>.

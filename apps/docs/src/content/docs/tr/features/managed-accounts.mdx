@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { accountFolders, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Birçok kişi aynı anda kişisel abonelik ve iş aboneliği gibi birden çok abonelik kullanır. Ajan bir seferde yalnızca tek bir giriş tanır. Bu yüzden hesap değiştirmek için çıkış yapıp yeniden giriş yapmak gerekir. {productName} her hesabı adlandırılmış bir yapılandırma dizini olarak diğerleriyle birlikte yönetir. Her oturum kullanacağı hesabı seçer ve hesap değiştirmek işinizi kesintiye uğratmaz.
+Bir aracı için hem kişisel hem de iş hesabınız varsa ikisini de {productName} uygulamasına ekleyin. Yeni oturum açarken hesabı seçerek çıkış yapıp yeniden giriş yapmak zorunda kalmazsınız.
+
+[Hesap ekleme ve giriş yapma](#nasıl-kullanılır)
 
 <Screenshot id="accounts-table" alt="Ayarların “Ajan hesapları” bölümünde Claude Code sekmesi açık. Tabloda hesapların kullanım bilgileri, giriş durumları ve “Devre dışı bırak” anahtarı görünüyor." />
 
@@ -17,7 +19,7 @@ Birçok kişi aynı anda kişisel abonelik ve iş aboneliği gibi birden çok ab
 - <strong>Hesap, adı olan bir klasördür.</strong> Ajan hesabı, ajanın giriş bilgilerini ve konuşma geçmişini sakladığı yapılandırma dizinidir.
 - <strong>Her ajanın saptanmış bir hesabı vardır.</strong> Bu, siz bir ayar yapmadığınızda ajanın kullandığı kendi klasörüdür. Hesabı yeniden adlandırabilir veya devre dışı bırakabilirsiniz. Hesabı kaldıramaz ve klasörünü değiştiremezsiniz.
 - <strong>Hesap devre dışı bırakılabilir.</strong> Devre dışı bırakılan hesap, hesap seçeneklerinden ve kullanım görünümlerinden kaldırılır. Yeni oturumlar bu hesabı kullanmaz. Hesapta çalışan oturumlar devam eder. Hesabı yalnızca siz yeniden etkinleştirebilirsiniz.
-- <strong>{productName} kimlik bilgilerinizi işlemez.</strong> Giriş yaptığınızda ajanın kendi giriş işlemi arka planda hesabın klasörüyle çalışır. {productName}, her hesabın hangi e-posta adresiyle giriş yaptığını göstermek için ajanın giriş kaydını okur.
+- <strong>Oturum açma işlemi ajanın kendi akışını izler.</strong> Ajanın oturum açma kaydında bulunuyorsa hesabın e-posta adresi görüntülenir. OpenCode Go için arka plan hizmeti, ana makinede zaten bulunan Go anahtarını kullanarak kullanım verilerini resmî OpenCode API’sinden sorgular. Anahtarı kaydetmez ve herhangi bir pencereye veya oturuma göndermez.
 - <strong>Sınırlar.</strong> Bir ajanın hesaplarını kullanabilmeniz için ajan yüklü ve <code dir="ltr">PATH</code> üzerinden bulunabilir olmalıdır. {productName} yalnızca bu bilgisayarda yüklü ajanları ekler. Yüklü olmayanlar için ajanın kendi kurulum talimatlarına bağlantı verir. Hesabı kaldırmanız, ayrıca istemediğiniz sürece klasörünü silmez.
 
 ## Nasıl kullanılır

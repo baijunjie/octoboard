@@ -3,50 +3,36 @@ title: "接続方法を選ぶ"
 description: "Linux サーバーや別のコンピューターで Octoboard を使う方法を比べます。SSH、Tailscale、UU Remote の 3 つです。"
 ---
 
-import { Aside } from "@astrojs/starlight/components";
-import { productName, tunnel } from "../../../commands.ts";
+import { commands, productName } from "../../../commands.ts";
 
-{productName} は、自分からネットワークに公開することはありません。そのため、別のコンピューターから使うには、安全な通り道が必要です。SSH は、macOS、Windows、Linux に標準で入っている暗号化されたサインイン方法で、デスクトップアプリからもブラウザからも使える、基本のつなぎ方です。ホストで SSH サインインをオンにしたくない場合は、サードパーティの中継サービスである Tailscale または UU Remote を使って、ブラウザの接続を運ぶこともできます。中継サービスは SSH そのものを運ぶこともでき、そうすればデスクトップアプリから別のネットワークにあるホストにつなげます。[別のネットワークから](../remote-connections/#別のネットワークから)を参照してください。
+<strong>手元のコンピューター</strong>は今使っている端末、<strong>ホスト</strong>はプロジェクトとセッションが動く端末です。接続中はホストの電源を入れ、ネットにつないでスリープさせずに {productName} を起動しておきます。
 
-<strong>ホスト</strong>とは、{productName} が動いていて、つなぎたい相手のマシンのことです。
+## デスクトップアプリで接続
 
-<Aside type="tip" title="いちばん簡単な方法">
-操作の遅れや画面のぼやけが気にならないなら、以下のどの設定も必要ありません。[UU Remote](https://uuyc.163.com/) のリモートデスクトップでホストを開き、ホスト上でそのまま {productName} を使います。Mac または Windows のホストで使えます。Linux サーバーでは使えません。UU Remote の画面は中国語です。自分のコンピューターで鮮明で反応のよい画面を使いたいときは、以下の方法から選んでください。
-</Aside>
+手元の Mac や Windows PC に {productName} が入っているなら、デスクトップアプリを使うのがおすすめです。ホストのプロジェクトが別ウィンドウに開きます。どの方法でもホストへの SSH サインインを使います。
 
-## 目的別の早見表
+| 状況 | ガイド |
+| --- | --- |
+| 同じローカルネットワークにいるか、すでにサーバーに SSH でサインインできる | [SSH で直接接続](../remote-connections/) |
+| 外出先から自宅や職場につなぐか、両方に Tailscale が入っている | [Tailscale で接続](../app-over-tailscale/) |
+| どちらも Mac または Windows PC で、UU Remote を使っている | [UU Remote で接続](../app-over-uu-remote/) |
 
-- デスクトップアプリで、ホストが同じネットワークにある: [@SSHT@](../remote-connections/)。
-- デスクトップアプリで、ホストが別のネットワークにある: SSH と UU Remote または Tailscale。[別のネットワークから](../remote-connections/#別のネットワークから)を参照してください。
-- ブラウザだけで SSH なし、Mac または Windows PC 2 台がすでに UU Remote を使っている: [UU Remote 経由のブラウザ](../browser-over-uu-remote/)。そうでなければ: [Tailscale 経由のブラウザ](../browser-over-tailscale/)。
-- デスクトップ全体を操作してよい: 下のヒントのとおり、UU Remote のリモートデスクトップ。
+## ブラウザでアクセス
 
-どの方法でも、ホストはスリープさせず、オンラインのまま {productName} を起動しておく必要があります。
+手元のコンピューターに {productName} をインストールする必要はありません。SSH でサインインできるなら、手順が最も少ない最初の方法を選びます。
 
-| | [SSH](../remote-connections/) | [Tailscale](../browser-over-tailscale/) | [UU Remote](../browser-over-uu-remote/) |
-| --- | --- | --- | --- |
-| 使う場所 | デスクトップアプリまたはブラウザ | ブラウザ。デスクトップアプリはその上で SSH 経由 | ブラウザ。デスクトップアプリはその上で SSH 経由 |
-| 対応するホスト | Linux サーバー、Mac、Windows PC | Linux サーバー、Mac、Windows PC | Mac または Windows PC のみ |
-| ホストでオンにする、またはインストールするもの | SSH サインイン（Mac ではリモートログイン、Windows では OpenSSH Server。Linux サーバーには最初から入っています） | Tailscale | UU Remote |
-| 自分のコンピューターにインストールするもの | 追加で必要なものはなし。別のネットワークからは、使う場合に Tailscale または UU Remote も必要 | Tailscale。Mac または Linux のコンピューターには socat も必要 | UU Remote（Mac または Windows） |
-| 通信の経路 | 直接接続。第三者を通りません。別のネットワークからは、使う場合に Tailscale または UU Remote を通ります | Tailscale のネットワーク。自分のアカウントで利用 | NetEase の UU Remote のサービス。自分のアカウントで利用 |
-| 同じネットワークの外からでも使えるか | 使える。ホストの SSH に届く経路が必要です。Tailscale、UU Remote のポートマッピング、公開アドレスのどれか（[やり方](../remote-connections/#別のネットワークから)） | 使える | 使える |
-| 向いている場面 | サーバー、デスクトップアプリの全機能、他の人もサインインする Linux のホスト、デスクトップアプリから使う Mac や Windows のホスト | SSH を使わず、どこからでも自分のマシンにつなぎたいとき | すでに UU Remote を使っている中国本土のユーザー |
+| 状況 | ガイド |
+| --- | --- |
+| Tailscale 経由も含め、ホストに SSH でサインインできる | [SSH でブラウザからアクセス](../browser-over-ssh/) |
+| SSH をオフのままにしたい。ホストは Linux、Mac、または Windows | [Tailscale 経由のブラウザ](../browser-over-tailscale/) |
+| SSH をオフのままにしたい。両方が Mac または Windows で UU Remote が入っている | [UU Remote 経由のブラウザ](../browser-over-uu-remote/) |
 
-## 中継サービスを選ぶ前に
+ブラウザのアドレスにはサインイン用のキーが含まれるので、パスワードと同じように扱ってください。共用コンピューターではデスクトップアプリをおすすめします。[その理由](../remote-security/)を確認できます。ホストのデスクトップ全体を操作したいだけなら、UU Remote のリモートデスクトップも使えます。
 
-中継サービスのガイドは、SSH より手順が多くなります。Tailscale では、両方のコンピューターでコマンドを実行し、作業している間は開いたウィンドウで動かし続けます。UU Remote では、設定とターミナルでの確認が 1 回必要で、ポートマッピングはオンのままにします。
+## リモートウィンドウでの操作
 
-<Aside type="caution">
-Tailscale と UU Remote のガイドは、2 台のデバイスの間ではまだ十分にテストできていません。それぞれのサービスの公式ドキュメントと、{productName} 自身の確認に基づいています。
-</Aside>
-
-<Aside type="caution" title="他の人がサインインしないコンピューターでだけ使う">
-中継サービスを使うと、ホストや自分のコンピューターにある別のユーザーアカウントが、ブラウザのキーを横取りできてしまう場合があります。Tailscale や UU Remote は、自分だけがサインインするコンピューターでだけ使ってください。SSH で接続する方法では、ブラウザアクセスをオフにした Linux のホストと、デスクトップアプリから使う Mac や Windows のホストにこの弱点はなく、デスクトップアプリを使う場合は自分のコンピューターにもありません。ただしブラウザを使う場合は、ブラウジングに使うコンピューターにこの弱点が残ります。そこでも SSH のフォワードが <code dir="ltr">{tunnel.loopback}</code> のポートで待ち受けるためです。これは中継サービスのガイドのブラウザの鍵についてだけの話です。SSH では、Tailscale や UU Remote を通しても、ブラウザの鍵はありません。
-</Aside>
-
-## 次に読むもの
-
-- [SSH で接続](../remote-connections/): Linux サーバー向け、またはデスクトップアプリで使いたい場合。
-- [Tailscale 経由のブラウザ](../browser-over-tailscale/): ブラウザのみ。どのホストでも使え、SSH は不要です。
-- [UU Remote 経由のブラウザ](../browser-over-uu-remote/): ブラウザのみ。Mac または Windows のホスト向けで、SSH は不要です。
+- <strong>SSH の接続先ごとに 1 つのウィンドウ:</strong> ユーザー名、ホスト、SSH ポートのどれかが違う接続は、それぞれ別のウィンドウで開きます。プロジェクト、セッション、通知が混ざることはありません。
+- <strong>接続ごとの状態を見る:</strong> macOS ではアプリのメニューバーのアイコン、Windows では通知領域のアイコンを開くと、接続ごとのタブが表示されます。
+- <strong>リモートのウェブサイトをここで開く:</strong> エージェントがホスト上でウェブサイトを起動したときは、表示される <code dir="ltr">{commands.localhost}</code> のリンクをクリックします。アプリが SSH 経由で、そのウェブサイトをこのコンピューターで開きます。
+- <strong>リモートのファイルをここで開く:</strong> リモートウィンドウでファイルを表示したり、コピーをダウンロードして、このコンピューターでそのファイルの既定のアプリで開いたりできます。
+- <strong>自動で再接続する:</strong> ネットワークが切れても、つながるか、ウィンドウを閉じるまで、ウィンドウが再接続を試み続けます。

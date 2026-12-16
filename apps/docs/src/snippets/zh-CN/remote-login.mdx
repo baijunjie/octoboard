@@ -1,0 +1,49 @@
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+1. 在本机打开 {productName}，点击左侧栏的<strong>远程设备</strong>，再点击<strong>添加远程守护进程</strong>。
+2. 点击<strong>从连接信息填写…</strong>，粘贴刚才复制的整行文字，点击<strong>填写</strong>。
+3. 核对<strong>主机</strong>和 <strong>SSH 端口</strong>。{props.address}
+4. <strong>用户</strong>填主机上运行 {productName} 的账户名。根据你平时登录主机的方式选择<strong>登录</strong>选项。
+   - 平时输入密码，选<strong>密码</strong>。连接时输入主机账户的密码。
+   - 拿到的是密钥文件（例如 <code dir="ltr">.pem</code> 文件），选<strong>私钥文件</strong>，指定文件在本机的位置。
+   - 只有一段私钥文字，选<strong>私钥文本</strong>，连接时粘贴。
+   - 已经能在终端用 SSH 密钥免密登录，选<strong>自动</strong>。
+5. 点击<strong>保存</strong>，再点击<strong>连接</strong>。如果提示核对指纹，先按下方说明确认主机身份。
+
+看到独立窗口中列出了主机上的项目和会话，就连好了。
+
+<details>
+<summary>第一次连接，怎样核对指纹？</summary>
+
+指纹用来确认你连到的是哪台电脑。请在主机上查看 SSH 主机密钥的指纹，与应用显示的内容比较。下面以 ED25519 密钥为例。
+
+Mac 或 Linux 主机上，在终端运行：
+
+<Code code={commands.fingerprintCommand} lang="sh" />
+
+Windows 主机上，在 PowerShell 中运行：
+
+<Code code={commands.fingerprintCommandWindows} lang="powershell" />
+
+如果指纹不同或找不到密钥文件，请先向主机管理员核实，再继续连接。
+
+</details>
+
+<details>
+<summary>下次还需要输入密码吗？</summary>
+
+使用<strong>密码</strong>或<strong>私钥文本</strong>登录后，应用会询问是否<strong>添加本机密钥</strong>。在自己的电脑上选择<strong>添加密钥</strong>，下次就可以直接登录。选择<strong>不添加</strong>，下次仍按原方式登录。
+
+</details>
+
+<details>
+<summary>高级选项：自动查找密钥和 SSH 配置</summary>
+
+默认的<strong>自动</strong>与 <code dir="ltr">ssh</code> 命令的登录方式相同，不会询问任何内容：依次尝试 SSH 代理中的密钥（包括通过 <code dir="ltr">IdentityAgent</code> 或 <code dir="ltr">SSH_AUTH_SOCK</code> 使用的 1Password）、<code dir="ltr">&#126;/.ssh/config</code> 中列出的私钥文件（没有列出时，则是 <code dir="ltr">&#126;/.ssh/id_rsa</code>、<code dir="ltr">&#126;/.ssh/id_ecdsa</code> 和 <code dir="ltr">&#126;/.ssh/id_ed25519</code>）。有密码短语保护的私钥文件会被跳过，除非代理持有它。<strong>私钥文件</strong>用于不在这些位置的密钥：有密码短语时每次连接都会询问，不会为它提供这台电脑的密钥，路径留空时使用 <code dir="ltr">{sshAccess.keyFile}</code>。
+
+<strong>主机</strong>也可以是 <code dir="ltr">&#126;/.ssh/config</code> 中的主机名：它的 <code dir="ltr">HostName</code>、<code dir="ltr">User</code> 和 <code dir="ltr">Port</code> 对所有登录方式都生效；<strong>用户</strong>或 <strong>SSH 端口</strong>留空时取那里设置的值；那里没有设置时，使用这台电脑的用户名和端口 <code dir="ltr">{sshAccess.port}</code>。不支持 <code dir="ltr">ProxyJump</code> 和 <code dir="ltr">ProxyCommand</code>，<code dir="ltr">Match</code> 块会被忽略。
+
+</details>
+
+[连接遇到问题？](../remote-faq/) · [管理密钥和撤销访问权限](../remote-security/)

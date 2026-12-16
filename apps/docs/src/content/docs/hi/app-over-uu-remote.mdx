@@ -1,0 +1,37 @@
+---
+title: "UU Remote से कनेक्ट करें"
+description: "UU Remote की पोर्ट मैपिंग से डेस्कटॉप ऐप को दूसरे Mac या Windows कंप्यूटर से जोड़ें।"
+---
+
+import { sshAccess, tunnel } from "../../../commands.ts";
+import HostSetup from "../../../snippets/hi/remote-host.mdx";
+import Connect from "../../../snippets/hi/remote-login.mdx";
+
+UU Remote की पोर्ट मैपिंग से डेस्कटॉप ऐप को दूसरे Mac या Windows कंप्यूटर से जोड़ें।
+
+> लोकल डेस्कटॉप ऐप → UU Remote पोर्ट मैपिंग → होस्ट की SSH सेवा
+
+- दोनों पर UU Remote इंस्टॉल करें (Windows 4.21.0 या macOS 4.32.0 या नया) और उसी अकाउंट से साइन इन करें।
+- <strong>मेरे डिवाइस</strong> (我的设备) में देखें कि होस्ट ऑनलाइन है। Linux होस्ट के लिए SSH या Tailscale इस्तेमाल करें।
+
+## होस्ट से कनेक्शन की जानकारी लें
+
+<HostSetup />
+
+## लोकल कंप्यूटर पर SSH पोर्ट मैप करें
+
+[UU Remote](https://uuyc.163.com/) में <strong>मेरे डिवाइस</strong> (我的设备) के तहत ऑनलाइन होस्ट चुनें और <strong>ज़्यादा › पोर्ट मैपिंग</strong> (更多 › 端口映射) में मैपिंग जोड़ें। सेव करके चालू करें और कनेक्ट होने तक इंतज़ार करें। इस्तेमाल करते हुए इसे चालू रखें।
+
+| UU Remote फ़ील्ड | वैल्यू |
+| --- | --- |
+| लोकल पोर्ट (本地端口) | <code dir="ltr">{sshAccess.mappedPort}</code> पोर्ट पहले से इस्तेमाल हो रहा है, तो खाली पोर्ट चुनकर उसका नंबर लिखें। |
+| टारगेट पता (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
+| टारगेट पोर्ट (目标端口) | होस्ट का SSH पोर्ट, आम तौर पर <code dir="ltr">{sshAccess.port}</code> |
+
+## लोकल डेस्कटॉप ऐप में कनेक्ट करें
+
+लोकल नेटवर्क का कनेक्शन पहले से सेव है, तो अलग रिमोट डीमन जोड़ें, ताकि दोनों पते इस्तेमाल कर सकें।
+
+<Connect address={<>पते में <code dir="ltr">{tunnel.loopback}</code> और SSH पोर्ट में मैपिंग का लोकल पोर्ट भरें, जैसे <code dir="ltr">{sshAccess.mappedPort}</code>।</>} />
+
+काम के बाद कनेक्शन काटें और UU Remote में मैपिंग बंद करें।

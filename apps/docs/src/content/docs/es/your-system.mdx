@@ -8,7 +8,11 @@ import { commands, productName, system } from "../../../commands.ts";
 import LinuxUninstall from "../../../snippets/es/linux-uninstall.mdx";
 import WindowsUninstaller from "../../../snippets/es/windows-uninstaller.mdx";
 
-{productName} deja tu sistema tal como lo encontró: la configuración de tus agentes y todo lo demás que está fuera de las carpetas propias de {productName}. Unas pocas funciones sí añaden algo fuera de esas carpetas. Esta página las enumera todas, con lo que añade cada una, dónde y cómo se deshace, y explica qué queda después de desinstalar.
+{productName} pasa temporalmente sus ajustes al iniciar una sesión. Esos ajustes no se aplican al ejecutar el agente por separado. Algunas funciones añaden archivos o ajustes del sistema fuera de la carpeta de la aplicación al activarse, como una clave para el acceso remoto.
+
+- Para desactivar una función, consulta [qué añade y cómo deshacerlo](#qué-añade-una-función-y-cómo-deshacerlo).
+- Si vas a desinstalar, consulta [cómo limpiar primero](#antes-de-desinstalar).
+- Si ya desinstalaste la aplicación, mira [qué datos quedan](#después-de-desinstalar).
 
 ## La regla
 
@@ -26,19 +30,49 @@ Cada uno de estos elementos solo lo añade una función que usas o activas.
 - <strong>La clave de este equipo en un servidor remoto.</strong> Después de iniciar sesión en un servicio remoto guardado con una contraseña o una clave privada pegada, la app pregunta antes de añadir nada: <strong>Añadir la clave de este equipo</strong> indica el archivo y la línea. <strong>Añadir clave</strong> añade una línea, marcada como <code dir="ltr">{system.keyMark}</code>, a las claves SSH permitidas de tu usuario en ese servidor (<code dir="ltr">{commands.authorizedKeys}</code> en Linux y macOS), y guarda la clave privada en el almacén de credenciales de este equipo (el llavero de inicio de sesión en macOS, el Administrador de credenciales en Windows). <strong>No añadir</strong> no añade nada y no se vuelve a preguntar. Para deshacerlo, desactiva <strong>Clave de este equipo</strong> en la página de ese servicio en <strong>Dispositivos remotos</strong>, o quita el servicio guardado: la app elimina la línea del archivo y la clave privada. Hace lo mismo cuando cambias el host, el puerto o el usuario del servicio guardado. Si no se puede llegar al servidor, la línea puede quedarse; la app te lo dice, para que la borres en el servidor.
 - <strong>Abrir al iniciar sesión</strong> (Windows, y macOS 13 o posterior). <strong>Ajustes › General › Abrir al iniciar sesión</strong> pone {productName} en la lista de apps que tu sistema abre al iniciar sesión, y su fila lo dice. Desactivarlo es la forma de sacarlo de esa lista.
 - <strong>La herramienta de línea de comandos</strong> (macOS). <strong>Instalar</strong>, en <strong>Ajustes › General › Herramienta de línea de comandos</strong>, añade un enlace llamado <code dir="ltr">{system.cliName}</code> en <code dir="ltr">{system.cliDir}</code>, o en <code dir="ltr">{system.cliFallbackDir}</code> si el sistema no lo permite; la fila lo dice antes de que instales. <strong>Quitar</strong> elimina el enlace.
-- <strong>Compartir la configuración predeterminada.</strong> <strong>Compartir configuración predeterminada</strong>, en los ajustes de una cuenta dentro de <strong>Ajustes › Cuentas de agentes</strong>, sustituye las partes compartibles de la carpeta de esa cuenta por enlaces a la carpeta de la cuenta predeterminada, conserva junto a ellos la configuración propia de la cuenta como copias de seguridad y mueve su historial de conversaciones a la carpeta de la cuenta predeterminada. La fila lo dice antes de que lo actives. Al desactivarlo se quitan los enlaces, se restauran las copias de seguridad y se devuelven las conversaciones de las sesiones propias de la cuenta. <strong>Una cosa se queda:</strong> el resto del historial de conversaciones que se movió permanece en la carpeta de la cuenta predeterminada, porque quitarlo te haría perder tus conversaciones. Consulta [Shared configuration](../features/shared-configuration/).
+- <strong>Compartir la configuración predeterminada.</strong> <strong>Compartir configuración predeterminada</strong>, en los ajustes de una cuenta dentro de <strong>Ajustes › Cuentas de agentes</strong>, sustituye las partes compartibles de la carpeta de esa cuenta por enlaces a la carpeta de la cuenta predeterminada, conserva junto a ellos la configuración propia de la cuenta como copias de seguridad y mueve su historial de conversaciones a la carpeta de la cuenta predeterminada. La fila lo dice antes de que lo actives. Al desactivarlo se quitan los enlaces, se restauran las copias de seguridad y se devuelven las conversaciones de las sesiones propias de la cuenta. <strong>Una cosa se queda:</strong> el resto del historial de conversaciones que se movió permanece en la carpeta de la cuenta predeterminada, porque quitarlo te haría perder tus conversaciones. Consulta [Configuración compartida](../features/shared-configuration/).
 
-### Queda como tuyo o del agente
+<span id="queda-como-tuyo-o-del-agente"></span>
 
-Estas operaciones escriben algo que desde entonces es tuyo o del agente, así que {productName} no tiene nada propio que deshacer. Cuando una entrada se puede quitar a mano, el elemento dice dónde está.
+### ¿Qué registros se conservan?
 
-- <strong>Cambiar la cuenta de una sesión.</strong> <strong>Cambiar de cuenta</strong> te pide confirmación. Un cambio que pide un agente espera tu aprobación, salvo que hayas activado <strong>Aprobar automáticamente los cambios de cuenta</strong>, y el cambio al alcanzar el límite de uso solo ocurre mientras <strong>Cambiar automáticamente de cuenta al alcanzar el límite de uso</strong> está activado. Un cambio copia la conversación de esa única sesión a la carpeta de la cuenta de destino; en Codex, además hace que el registro que esa cuenta guarda de la conversación apunte a la copia. El original se queda donde estaba, y la copia queda como propia de esa cuenta. Consulta [Account continuity](../features/account-continuity/).
-- <strong>Ajustes y plugins que cambias dentro de una sesión de Grok Build.</strong> Si tu <code dir="ltr">config.toml</code> es un enlace a un archivo, un tema, la activación de un plugin o un modelo predeterminado que cambies en una sesión se escribe en ese archivo al terminar la sesión, tal como lo habría guardado Grok. Un plugin que instales en una sesión se anota en el registro de plugins propio de tu carpeta de Grok, si lo tiene.
-- <strong>La confianza de Grok Build en la carpeta de un proyecto.</strong> Una vez que has aceptado confiar en la carpeta de un proyecto (<strong>Confiar y continuar</strong>, o tu propia respuesta en el terminal), la única entrada que escribió Grok se lleva, sin cambios, a la lista de confianza de tu carpeta de Grok.
+Las conversaciones, los ajustes y los registros de confianza guardados por los agentes suelen conservarse tras desinstalar {productName}. Lo que queda depende de lo que hayas hecho y, a veces, del [agente utilizado](../#agentes-compatibles).
+
+#### Conversaciones
+
+- <strong>Cambiar la cuenta de una sesión.</strong> <strong>Cambiar de cuenta</strong> te pide confirmación. Un cambio que pide un agente espera tu aprobación, salvo que hayas activado <strong>Aprobar automáticamente los cambios de cuenta</strong>, y el cambio al alcanzar el límite de uso solo ocurre mientras <strong>Cambiar automáticamente de cuenta al alcanzar el límite de uso</strong> está activado. Un cambio copia la conversación de esa única sesión a la carpeta de la cuenta de destino; en Codex, además hace que el registro que esa cuenta guarda de la conversación apunte a la copia. El original se queda donde estaba, y la copia queda como propia de esa cuenta. Consulta [Continuidad entre cuentas](../features/account-continuity/).
 - <strong>Registros de una sesión que nunca tuvo una conversación.</strong> Al eliminar una sesión a la que nunca enviaste nada, los registros que el agente guarda de ella se mueven con ella a la papelera (la papelera de reciclaje en Windows), sin preguntar: no contienen ninguna conversación tuya. Los registros de una sesión que usaste solo se mueven si marcas esa opción en la confirmación. Se pueden recuperar de la papelera.
+
+#### Primer inicio y cambios de ajustes
+
 - <strong>La configuración inicial de Claude Code.</strong> En una carpeta de configuración en la que Claude Code no se ha ejecutado nunca, o tras una actualización de Claude Code, una lectura que {productName} hace en segundo plano (el uso de una cuenta, sus servidores MCP o sus agentes) hace que Claude Code lleve a cabo allí su propia configuración inicial y sus migraciones pendientes, como lo habría hecho tu siguiente inicio. {productName} deja esos cambios como están.
 - <strong>Una carpeta vacía para una cuenta nueva de Codex.</strong> Antes del primer inicio o del primer inicio de sesión de una cuenta de Codex, {productName} crea la carpeta de la cuenta, vacía, si aún no existe: sin ella, Codex se niega a arrancar.
-- <strong>La confianza en la carpeta propia de una consola.</strong> Una sesión de consola se ejecuta en una carpeta propia de {productName}, así que {productName} responde ahí a la pregunta de confianza del agente sin preguntarte. Claude Code conserva entonces, en su propia lista de confianza, una entrada que solo nombra esa carpeta y no tiene efecto en ningún otro sitio. Codex solo pregunta cuando esa carpeta está dentro de un repositorio de Git, y entonces anota su confianza para la raíz de ese repositorio, lo que abarca el repositorio entero: si tu carpeta de inicio está en Git, es toda tu carpeta de inicio. Grok Build no anota nada en tu lista de confianza. {productName} no quita esas entradas, porque sería otra edición de tu archivo. Puedes quitarlas tú: la de Codex es la tabla <code dir="ltr">[projects."&lt;repository root&gt;"]</code> del <code dir="ltr">config.toml</code> de su carpeta, y la de Claude Code es la entrada de la carpeta bajo <code dir="ltr">projects</code> en su <code dir="ltr">.claude.json</code>.
+- <strong>Antigravity CLI</strong> puede crear <code dir="ltr">antigravity-cli</code> y <code dir="ltr">config/projects</code> dentro de <code dir="ltr">~/.gemini</code> al abrir una sesión.
+- <strong>Ajustes y plugins que cambias dentro de una sesión de Grok Build.</strong> Si tu <code dir="ltr">config.toml</code> es un enlace a un archivo, un tema, la activación de un plugin o un modelo predeterminado que cambies en una sesión se escribe en ese archivo al terminar la sesión, tal como lo habría guardado Grok. Un plugin que instales en una sesión se anota en el registro de plugins propio de tu carpeta de Grok, si lo tiene.
+- <strong>La confianza de Grok Build en la carpeta de un proyecto.</strong> Una vez que has aceptado confiar en la carpeta de un proyecto (<strong>Confiar y continuar</strong>, o tu propia respuesta en el terminal), la única entrada que escribió Grok se lleva, sin cambios, a la lista de confianza de tu carpeta de Grok.
+
+#### Registros de confianza de las carpetas de consola
+
+Las sesiones de consola usan una carpeta de trabajo de {productName}. La aplicación responde automáticamente a la solicitud de confianza de esa carpeta. Tú decides si confías en las carpetas de los proyectos que añadas.
+
+| Agente | ¿Qué queda al acabar la sesión de consola? |
+| --- | --- |
+| Claude Code | La entrada de la carpeta de consola permanece en la lista de confianza. |
+| Codex | Normalmente no queda ninguna entrada. Si la carpeta de consola está en un repositorio Git, la confianza abarca todo el repositorio. Si toda tu carpeta de inicio está en Git, queda incluida por completo. |
+| Grok Build, Antigravity CLI, Qwen Code | La sesión usa una configuración propia o archivos temporales. No se añade nada a tu lista de confianza personal. |
+| GitHub Copilot CLI, Pi | Solo se confía en la carpeta durante esa sesión. |
+| OpenCode | El agente no pregunta si confías en la carpeta. |
+
+<details>
+<summary>¿Dónde puedo ver o eliminar los registros de confianza?</summary>
+
+Los registros se conservan aunque elimines la consola o desinstales {productName}. Busca las entradas correspondientes en el archivo de configuración de la cuenta.
+
+- En Claude Code, busca la carpeta de consola debajo de <code dir="ltr">projects</code> en <code dir="ltr">.claude.json</code>.
+- En Codex, busca <code dir="ltr">[projects."&lt;repository root&gt;"]</code> en <code dir="ltr">config.toml</code>. La ruta es la raíz del repositorio.
+- Las versiones anteriores pueden haber dejado una entrada <code dir="ltr">[folders."&lt;path&gt;"]</code> para la carpeta de consola en <code dir="ltr">trusted_folders.toml</code> de Grok Build.
+
+</details>
 
 ### Se deshace con el comando de desinstalación
 

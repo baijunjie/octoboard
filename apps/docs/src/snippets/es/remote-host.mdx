@@ -1,0 +1,8 @@
+import { productName } from "../../commands.ts";
+
+1. En el equipo al que quieres acceder, abre <strong>Ajustes › Acceso</strong> en {productName}.
+2. Si el inicio de sesión por SSH ya está habilitado en el anfitrión, pasa al siguiente paso. Si no, configúralo con una cuenta de administrador.
+   - En el Mac, activa <strong>Acceso remoto</strong> en los ajustes del sistema.
+   - En Windows, si <strong>OpenSSH Server</strong> no está instalado, añádelo en <strong>Configuración › Sistema › Características opcionales</strong>. Luego, abre <strong>Servicios</strong>, establece el tipo de inicio de <strong>OpenSSH SSH Server</strong> en <strong>Automático</strong> e inicia el servicio.
+3. En la pestaña <strong>App</strong>, activa <strong>Permitir acceso remoto</strong>, selecciona <strong>Permitir</strong> para confirmar y mantén {productName} en ejecución: si lo cierras, el acceso remoto se detiene. Mantén el host despierto y conectado, con {productName} en marcha: mientras duerme, nada puede llegar a él.
+4. Selecciona <strong>Copiar datos de conexión</strong> y envíalos al otro equipo, por ejemplo por correo o por chat. Los datos de conexión nombran el host por su nombre en su propia red (en un Mac, un nombre que termina en <code dir="ltr">.local</code>), que solo los equipos de esa red pueden encontrar. Desde otra red, consulta [Desde otra red](../remote-connections/#desde-otra-red).

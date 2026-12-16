@@ -8,7 +8,11 @@ import { commands, productName, system } from "../../../commands.ts";
 import LinuxUninstall from "../../../snippets/it/linux-uninstall.mdx";
 import WindowsUninstaller from "../../../snippets/it/windows-uninstaller.mdx";
 
-{productName} lascia il tuo sistema come l’ha trovato: la configurazione dei tuoi agenti e tutto il resto che sta fuori dalle cartelle proprie di {productName}. Alcune funzioni, però, aggiungono qualcosa fuori da quelle cartelle. Questa pagina le elenca tutte, con che cosa aggiunge ciascuna, dove e come si annulla, e dice che cosa resta dopo la disinstallazione.
+{productName} passa temporaneamente le impostazioni all’agente all’avvio di una sessione. Quando esegui l’agente da solo, le impostazioni non valgono. Alcune funzioni aggiungono file o impostazioni di sistema al di fuori della cartella dell’app, per esempio una chiave di accesso remoto.
+
+- Per disattivare una funzione, [controlla cosa aggiunge e come annullarlo](#che-cosa-aggiunge-una-funzione-e-come-annullarlo).
+- Prima di disinstallare, [controlla come fare pulizia](#prima-di-disinstallare).
+- Se hai già disinstallato l’app, [controlla quali dati restano](#dopo-la-disinstallazione).
 
 ## La regola
 
@@ -26,19 +30,49 @@ Ognuno di questi elementi viene aggiunto solo da una funzione che usi o attivi.
 - <strong>La chiave di questo computer su un server remoto.</strong> Dopo che hai effettuato l’accesso a un servizio remoto salvato con una password o una chiave privata incollata, l’app chiede prima di aggiungere qualsiasi cosa: <strong>Aggiungi la chiave di questo computer</strong> indica il file e la riga. <strong>Aggiungi chiave</strong> aggiunge una riga, contrassegnata con <code dir="ltr">{system.keyMark}</code>, alle chiavi SSH autorizzate del tuo utente su quel server (<code dir="ltr">{commands.authorizedKeys}</code> su Linux e macOS) e conserva la chiave privata nell’archivio credenziali di questo computer (il portachiavi di login su macOS, Gestione credenziali su Windows). <strong>Non aggiungere</strong> non aggiunge nulla e la domanda non viene più posta. Per annullare, disattiva <strong>Chiave di questo computer</strong> nella pagina di quel servizio in <strong>Dispositivi remoti</strong>, oppure rimuovi il servizio salvato: l’app toglie la riga dal file e rimuove la chiave privata. Fa lo stesso quando cambi l’host, la porta o l’utente del servizio salvato. Se il server non è raggiungibile, la riga può restare; l’app te lo dice, perché tu la elimini sul server.
 - <strong>Apri al login</strong> (Windows, e macOS 13 o versioni successive). <strong>Impostazioni › Generali › Apri al login</strong> inserisce {productName} nell’elenco delle app che il tuo sistema apre al login, e la sua riga lo dice. Disattivarlo è il modo per toglierlo da quell’elenco.
 - <strong>Lo strumento da riga di comando</strong> (macOS). <strong>Installa</strong>, in <strong>Impostazioni › Generali › Strumento da riga di comando</strong>, aggiunge un collegamento chiamato <code dir="ltr">{system.cliName}</code> in <code dir="ltr">{system.cliDir}</code>, oppure in <code dir="ltr">{system.cliFallbackDir}</code> se il sistema non lo consente; la riga lo dice prima dell’installazione. <strong>Rimuovi</strong> elimina il collegamento.
-- <strong>La condivisione della configurazione predefinita.</strong> <strong>Condividi configurazione predefinita</strong>, nelle impostazioni di un account in <strong>Impostazioni › Account degli agenti</strong>, sostituisce le parti condivisibili della cartella di quell’account con collegamenti alla cartella dell’account predefinito, conserva accanto la configurazione propria dell’account come copie di backup e sposta la sua cronologia delle conversazioni nella cartella dell’account predefinito. La riga lo dice prima che tu la attivi. Disattivandola, i collegamenti vengono rimossi, le copie di backup ripristinate e le conversazioni delle sessioni proprie dell’account riportate indietro. <strong>Una cosa resta:</strong> il resto della cronologia delle conversazioni spostata resta nella cartella dell’account predefinito, perché rimuoverla ti farebbe perdere le conversazioni. Vedi [Shared configuration](../features/shared-configuration/).
+- <strong>La condivisione della configurazione predefinita.</strong> <strong>Condividi configurazione predefinita</strong>, nelle impostazioni di un account in <strong>Impostazioni › Account degli agenti</strong>, sostituisce le parti condivisibili della cartella di quell’account con collegamenti alla cartella dell’account predefinito, conserva accanto la configurazione propria dell’account come copie di backup e sposta la sua cronologia delle conversazioni nella cartella dell’account predefinito. La riga lo dice prima che tu la attivi. Disattivandola, i collegamenti vengono rimossi, le copie di backup ripristinate e le conversazioni delle sessioni proprie dell’account riportate indietro. <strong>Una cosa resta:</strong> il resto della cronologia delle conversazioni spostata resta nella cartella dell’account predefinito, perché rimuoverla ti farebbe perdere le conversazioni. Vedi [Configurazione condivisa](../features/shared-configuration/).
 
-### Resta come tuo o dell’agente
+<span id="resta-come-tuo-o-dellagente"></span>
 
-Queste operazioni scrivono qualcosa che da quel momento è tuo o dell’agente, quindi {productName} non ha nulla di proprio da annullare. Dove una voce si può rimuovere a mano, l’elemento dice dove si trova.
+### Quali dati restano?
 
-- <strong>Il cambio di account di una sessione.</strong> <strong>Cambia account</strong> ti chiede conferma. Un cambio richiesto da un agente attende la tua approvazione, a meno che tu non abbia attivato <strong>Approva automaticamente i cambi account</strong>, e il cambio al limite di utilizzo avviene solo finché <strong>Cambia automaticamente account al limite di utilizzo</strong> è attivo. Un cambio copia la conversazione di quella sola sessione nella cartella dell’account di destinazione; per Codex, fa anche puntare alla copia il registro che quell’account tiene della conversazione. L’originale resta dov’era, e la copia resta come propria di quell’account. Vedi [Account continuity](../features/account-continuity/).
-- <strong>Impostazioni e plugin che modifichi dentro una sessione di Grok Build.</strong> Se il tuo <code dir="ltr">config.toml</code> è un collegamento a un file, un tema, l’attivazione di un plugin o un modello predefinito che modifichi in una sessione viene scritto in quel file al termine della sessione, come lo avrebbe salvato Grok. Un plugin che installi in una sessione viene registrato nel registro dei plugin della tua cartella di Grok, se ne ha uno.
-- <strong>L’attendibilità che Grok Build dà alla cartella di un progetto.</strong> Dopo che hai accettato di considerare attendibile la cartella di un progetto (<strong>Considera attendibile e continua</strong>, oppure la tua risposta nel terminale), l’unica voce scritta da Grok viene riportata, senza modifiche, nell’elenco di attendibilità della tua cartella di Grok.
+Le conversazioni, le impostazioni e le autorizzazioni salvate dagli agenti nei propri account rimangono in genere dopo la disinstallazione di {productName}. Dipende dall’operazione e, in alcuni casi, dall’[agente usato](../#agenti-supportati).
+
+#### Conversazioni
+
+- <strong>Il cambio di account di una sessione.</strong> <strong>Cambia account</strong> ti chiede conferma. Un cambio richiesto da un agente attende la tua approvazione, a meno che tu non abbia attivato <strong>Approva automaticamente i cambi account</strong>, e il cambio al limite di utilizzo avviene solo finché <strong>Cambia automaticamente account al limite di utilizzo</strong> è attivo. Un cambio copia la conversazione di quella sola sessione nella cartella dell’account di destinazione; per Codex, fa anche puntare alla copia il registro che quell’account tiene della conversazione. L’originale resta dov’era, e la copia resta come propria di quell’account. Vedi [Continuità tra account](../features/account-continuity/).
 - <strong>I registri di una sessione che non ha mai avuto una conversazione.</strong> Eliminando una sessione a cui non hai mai inviato nulla, i registri che l’agente ne conserva vengono spostati con essa nel Cestino, senza chiedere: non contengono nessuna tua conversazione. I registri di una sessione che hai usato vengono spostati solo se selezioni quell’opzione nella conferma. Si possono recuperare dal Cestino.
+
+#### Primo avvio e modifiche alle impostazioni
+
 - <strong>La configurazione iniziale di Claude Code.</strong> In una cartella di configurazione in cui Claude Code non è mai stato eseguito, o dopo un aggiornamento di Claude Code, una lettura fatta da {productName} in background (l’utilizzo di un account, i suoi server MCP o i suoi agenti) fa sì che Claude Code esegua lì la propria configurazione iniziale e le migrazioni in sospeso, come avrebbe fatto il tuo avvio successivo. {productName} lascia quelle modifiche come sono.
 - <strong>Una cartella vuota per un nuovo account Codex.</strong> Prima del primo avvio o del primo accesso di un account Codex, {productName} crea la cartella dell’account, vuota, se non esiste ancora: senza di essa Codex si rifiuta di avviarsi.
-- <strong>L’attendibilità della cartella propria di una console.</strong> Una sessione di console viene eseguita in una cartella propria di {productName}, quindi lì {productName} risponde alla domanda di attendibilità dell’agente senza chiedertelo. Claude Code conserva poi, nel proprio elenco di attendibilità, una voce che nomina solo quella cartella e non ha effetto altrove. Codex pone la domanda solo se quella cartella si trova dentro un repository Git, e allora registra l’attendibilità per la radice di quel repository, che copre l’intero repository: se la tua cartella Inizio è sotto Git, si tratta di tutta la cartella Inizio. Grok Build non registra nulla nel tuo elenco di attendibilità. {productName} non rimuove queste voci, perché sarebbe un’altra modifica del tuo file. Puoi rimuoverle tu: quella di Codex è la tabella <code dir="ltr">[projects."&lt;repository root&gt;"]</code> nel <code dir="ltr">config.toml</code> della sua cartella, e quella di Claude Code è la voce della cartella sotto <code dir="ltr">projects</code> nel suo <code dir="ltr">.claude.json</code>.
+- All’avvio di una sessione, <strong>Antigravity CLI</strong> può creare <code dir="ltr">antigravity-cli</code> e <code dir="ltr">config/projects</code> in <code dir="ltr">~/.gemini</code>.
+- <strong>Impostazioni e plugin che modifichi dentro una sessione di Grok Build.</strong> Se il tuo <code dir="ltr">config.toml</code> è un collegamento a un file, un tema, l’attivazione di un plugin o un modello predefinito che modifichi in una sessione viene scritto in quel file al termine della sessione, come lo avrebbe salvato Grok. Un plugin che installi in una sessione viene registrato nel registro dei plugin della tua cartella di Grok, se ne ha uno.
+- <strong>L’attendibilità che Grok Build dà alla cartella di un progetto.</strong> Dopo che hai accettato di considerare attendibile la cartella di un progetto (<strong>Considera attendibile e continua</strong>, oppure la tua risposta nel terminale), l’unica voce scritta da Grok viene riportata, senza modifiche, nell’elenco di attendibilità della tua cartella di Grok.
+
+#### Attendibilità delle cartelle delle console
+
+Le sessioni console usano una cartella di lavoro di {productName}. L’app risponde automaticamente alla richiesta di attendibilità per questa cartella. Sei tu a decidere se considerare attendibili le cartelle dei progetti che aggiungi.
+
+| Agente | Che cosa rimane dopo la sessione console? |
+| --- | --- |
+| Claude Code | La voce della cartella rimane nell’elenco delle cartelle attendibili. |
+| Codex | Di solito non rimane alcuna voce. Se la cartella è in un repository Git, l’attendibilità copre tutto il repository. Se l’intera home è in Git, viene inclusa per intero. |
+| Grok Build, Antigravity CLI, Qwen Code | La sessione usa una configurazione dedicata o file temporanei. L’elenco delle cartelle attendibili personale non cambia. |
+| GitHub Copilot CLI, Pi | L’attendibilità vale solo per la sessione. |
+| OpenCode | Non chiede se la cartella è attendibile. |
+
+<details>
+<summary>Dove posso vedere o rimuovere le voci esistenti?</summary>
+
+Le voci restano dopo aver eliminato la console o disinstallato {productName}. Cerca quelle da rimuovere nel file di configurazione dell’account.
+
+- In Claude Code, cerca la voce della cartella console sotto <code dir="ltr">projects</code> in <code dir="ltr">.claude.json</code>.
+- In Codex, cerca <code dir="ltr">[projects."&lt;repository root&gt;"]</code> in <code dir="ltr">config.toml</code>. Il percorso è la radice del repository.
+- Le versioni precedenti potrebbero aver lasciato una voce <code dir="ltr">[folders."&lt;path&gt;"]</code> per la cartella in <code dir="ltr">trusted_folders.toml</code> di Grok Build.
+
+</details>
 
 ### Si annulla con il comando di disinstallazione
 

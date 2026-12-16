@@ -1,0 +1,49 @@
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+1. इस कंप्यूटर के {productName} ऐप में बाईं ओर की रेल से <strong>रिमोट डिवाइस</strong> खोलें, या macOS पर मेन्यू बार से <strong>रिमोट › रिमोट डिवाइस</strong> चुनें। Windows पर आप विंडो के सिस्टम मेन्यू से, या टास्कबार आइकन की जंप लिस्ट से भी <strong>रिमोट डिवाइस</strong> चुन सकते हैं।
+2. <strong>रिमोट डेमन जोड़ें</strong> चुनें, फिर <strong>कनेक्शन विवरण से भरें…</strong> चुनें, कॉपी की हुई लाइन चिपकाएँ और <strong>भरें</strong> चुनें।
+3. <strong>होस्ट</strong> और <strong>SSH पोर्ट</strong> जाँचें। {props.address}
+4. <strong>यूज़र</strong> में होस्ट पर {productName} चलाने वाले अकाउंट का नाम भरें और साइन इन का सामान्य तरीका चुनें।
+   - पासवर्ड इस्तेमाल करते हैं तो <strong>पासवर्ड</strong> चुनें।
+   - कुंजी की फ़ाइल है, तो <strong>निजी कुंजी फ़ाइल</strong> चुनें और उसकी लोकल जगह बताएँ।
+   - कुंजी टेक्स्ट में है, तो <strong>निजी कुंजी का टेक्स्ट</strong> चुनकर कनेक्ट करते समय पेस्ट करें।
+   - अगर टर्मिनल में बिना पासवर्ड SSH कुंजी से साइन इन कर पाते हैं, तो <strong>स्वचालित</strong> चुनें।
+5. <strong>सेव करें</strong> चुनें, फिर <strong>कनेक्ट करें</strong>। अगर पासवर्ड माँगे तो डालें। फ़िंगरप्रिंट जाँचने का संकेत मिले तो नीचे दिए चरणों से होस्ट की पहचान की पुष्टि करें।
+
+सफल होने का पता तब चलेगा जब {productName} की एक अलग विंडो खुले, जिसमें सर्वर के प्रोजेक्ट और सेशन दिखें।
+
+<details>
+<summary>पहले कनेक्शन पर फ़िंगरप्रिंट कैसे मिलाएँ?</summary>
+
+ऐप में दिख रहे फ़िंगरप्रिंट का मिलान होस्ट की SSH कुंजी से करें। उदाहरण ED25519 कुंजी के लिए है।
+
+Mac या Linux होस्ट के टर्मिनल में चलाएँ:
+
+<Code code={commands.fingerprintCommand} lang="sh" />
+
+Windows होस्ट के PowerShell में चलाएँ:
+
+<Code code={commands.fingerprintCommandWindows} lang="powershell" />
+
+फ़िंगरप्रिंट अलग हों या कुंजी फ़ाइल न मिले, तो आगे बढ़ने से पहले होस्ट के एडमिन से पुष्टि करें।
+
+</details>
+
+<details>
+<summary>क्या अगली बार भी पासवर्ड डालना होगा?</summary>
+
+केवल <strong>पासवर्ड</strong> या <strong>निजी कुंजी का टेक्स्ट</strong> से साइन इन करने के बाद ही ऐप पूछता है: <strong>इस कंप्यूटर की कुंजी जोड़ें</strong>। आगे से इस कंप्यूटर से बिना पासवर्ड साइन इन करने के लिए <strong>कुंजी जोड़ें</strong> चुनें, या अभी की तरह ही साइन इन करते रहने के लिए <strong>न जोड़ें</strong> चुनें।
+
+</details>
+
+<details>
+<summary>उन्नत विकल्प: कुंजियाँ अपने आप ढूँढना और SSH कॉन्फ़िगरेशन</summary>
+
+डिफ़ॉल्ट <strong>स्वचालित</strong> <code dir="ltr">ssh</code> कमांड की तरह साइन इन करता है और कुछ नहीं पूछता: यह आपके SSH एजेंट की कुंजियाँ आज़माता है (<code dir="ltr">IdentityAgent</code> या <code dir="ltr">SSH_AUTH_SOCK</code> के ज़रिए 1Password की भी), फिर <code dir="ltr">&#126;/.ssh/config</code> में बताई गई कुंजी फ़ाइलें या, अगर उसमें कोई नहीं बताई गई, <code dir="ltr">&#126;/.ssh/id_rsa</code>, <code dir="ltr">&#126;/.ssh/id_ecdsa</code> और <code dir="ltr">&#126;/.ssh/id_ed25519</code>। पासफ़्रेज़ से सुरक्षित कुंजी फ़ाइल छोड़ दी जाती है, जब तक वह आपके एजेंट के पास न हो। <strong>निजी कुंजी फ़ाइल</strong> उस कुंजी के लिए है जो इन जगहों के बाहर है: उसका पासफ़्रेज़, अगर हो, हर कनेक्शन पर पूछा जाता है, इस कंप्यूटर की कुंजी उसके लिए नहीं दी जाती, और खाली पाथ पर <code dir="ltr">{sshAccess.keyFile}</code> इस्तेमाल होती है।
+
+<strong>होस्ट</strong> <code dir="ltr">&#126;/.ssh/config</code> का कोई नाम भी हो सकता है: उसके <code dir="ltr">HostName</code>, <code dir="ltr">User</code> और <code dir="ltr">Port</code> हर साइन-इन तरीके पर लागू होते हैं, और खाली <strong>यूज़र</strong> या <strong>SSH पोर्ट</strong> वहाँ तय किया मान लेता है; जहाँ वह कुछ तय नहीं करता, वहाँ इस कंप्यूटर का यूज़र नाम और पोर्ट <code dir="ltr">{sshAccess.port}</code>। <code dir="ltr">ProxyJump</code> और <code dir="ltr">ProxyCommand</code> समर्थित नहीं हैं, और <code dir="ltr">Match</code> ब्लॉक अनदेखे किए जाते हैं।
+
+</details>
+
+[अक्सर पूछे जाने वाले सवाल](../remote-faq/) · [डेस्कटॉप ऐप की SSH कुंजियाँ मैनेज करें](../remote-security/#डेस्कटॉप-ऐप-की-ssh-कुंजियाँ-मैनेज-करें)

@@ -1,0 +1,49 @@
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+1. No app {productName} neste computador, abra <strong>Dispositivos remotos</strong> na barra à esquerda ou, no macOS, escolha <strong>Remoto › Dispositivos Remotos</strong> na barra de menus. No Windows, você também pode escolher <strong>Dispositivos remotos</strong> no menu de sistema da janela ou na lista de atalhos do ícone da barra de tarefas.
+2. Selecione <strong>Adicionar daemon remoto</strong>, depois <strong>Preencher com os dados de conexão…</strong>, cole a linha copiada e selecione <strong>Preencher</strong>.
+3. Confira <strong>Host</strong> e <strong>Porta SSH</strong>. {props.address}
+4. Em <strong>Usuário</strong>, informe a conta que executa o {productName} no host e selecione o método de login que você costuma usar.
+   - Se você usa uma senha, selecione <strong>Senha</strong>.
+   - Se tiver um arquivo de chave, selecione <strong>Arquivo de chave privada</strong> e indique o local do arquivo no computador.
+   - Se tiver a chave apenas como texto, selecione <strong>Texto da chave privada</strong> e cole-a ao conectar.
+   - Se já entra pelo terminal com uma chave SSH sem senha, selecione <strong>Automático</strong>.
+5. Selecione <strong>Salvar</strong> e depois <strong>Conectar</strong>. Digite a senha se ele pedir. Se o app pedir para verificar a impressão digital, siga as instruções abaixo.
+
+Você saberá que funcionou quando uma janela separada do {productName} abrir, mostrando os projetos e as sessões do servidor.
+
+<details>
+<summary>Como confiro a impressão digital na primeira conexão?</summary>
+
+Compare a impressão digital da chave SSH do host com a que aparece no app. O exemplo usa uma chave ED25519.
+
+Em hosts Mac ou Linux, execute no Terminal:
+
+<Code code={commands.fingerprintCommand} lang="sh" />
+
+Em hosts Windows, execute no PowerShell:
+
+<Code code={commands.fingerprintCommandWindows} lang="powershell" />
+
+Se as impressões forem diferentes ou o arquivo não estiver disponível, fale com quem administra o host antes de conectar.
+
+</details>
+
+<details>
+<summary>Vou precisar digitar a senha na próxima vez?</summary>
+
+Somente depois de um login com <strong>Senha</strong> ou <strong>Texto da chave privada</strong>, o app pergunta <strong>Adicionar a chave deste computador</strong>. Selecione <strong>Adicionar chave</strong> para fazer login deste computador sem senha a partir de então, ou <strong>Não adicionar</strong> para continuar fazendo login como agora.
+
+</details>
+
+<details>
+<summary>Avançado: busca automática de chaves e configuração do SSH</summary>
+
+A opção padrão, <strong>Automático</strong>, faz login como o comando <code dir="ltr">ssh</code> e não pede nada: tenta as chaves do seu agente SSH (inclusive as do 1Password, por <code dir="ltr">IdentityAgent</code> ou <code dir="ltr">SSH_AUTH_SOCK</code>), depois os arquivos de chave citados em <code dir="ltr">&#126;/.ssh/config</code> ou, se não citar nenhum, <code dir="ltr">&#126;/.ssh/id_rsa</code>, <code dir="ltr">&#126;/.ssh/id_ecdsa</code> e <code dir="ltr">&#126;/.ssh/id_ed25519</code>. Um arquivo de chave protegido por frase secreta é ignorado, a menos que seu agente o tenha. <strong>Arquivo de chave privada</strong> serve para uma chave fora desses lugares: a frase secreta dela, se houver, é pedida a cada conexão, a chave deste computador não é oferecida para ela, e um caminho em branco usa <code dir="ltr">{sshAccess.keyFile}</code>.
+
+<strong>Host</strong> também pode ser um nome de <code dir="ltr">&#126;/.ssh/config</code>: seus <code dir="ltr">HostName</code>, <code dir="ltr">User</code> e <code dir="ltr">Port</code> valem para todos os métodos de login, e um <strong>Usuário</strong> ou <strong>Porta SSH</strong> em branco assume o valor definido lá; onde não houver, o nome de usuário deste computador e a porta <code dir="ltr">{sshAccess.port}</code>. <code dir="ltr">ProxyJump</code> e <code dir="ltr">ProxyCommand</code> não são suportados, e os blocos <code dir="ltr">Match</code> são ignorados.
+
+</details>
+
+[Perguntas frequentes](../remote-faq/) · [Gerenciar as chaves SSH do app de desktop](../remote-security/#gerenciar-as-chaves-ssh-do-app-de-desktop)

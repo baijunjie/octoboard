@@ -4,17 +4,37 @@ description: Che cos’è Octoboard e quale guida leggere per prima.
 ---
 
 import { productName } from "../../../commands.ts";
+import AgentInstallLinks from "../../../snippets/it/agent-install-links.mdx";
 
-{productName} è uno spazio di lavoro di sviluppo locale e open source per gli agenti di programmazione. Riunisce in un unico posto gli agenti e gli account che già usi: puoi eseguire più sessioni affiancate, cambiare account mantenendo la conversazione, passare i compiti da un provider all’altro e lasciare che un agente coordinatore distribuisca il lavoro su più progetti.
+{productName} è un ambiente di lavoro open source per agenti di programmazione. Apri più progetti, assegna compiti ad agenti come Claude Code e Codex e consulta lo stato e le modifiche in un’unica finestra.
 
-Un agente di programmazione è un assistente basato sull’IA che scrive ed esegue codice al posto tuo, come Claude Code o Codex. {productName} non ne include nessuno: esegue quelli che hai già.
+## Da dove cominciare
 
-{productName} lascia il tuo sistema come l’ha trovato: ciò che dà a un agente gli arriva a ogni avvio, e per questo non viene modificato nessun file tuo né di un agente. [Il tuo sistema resta com’era](your-system/) elenca che cosa aggiungono alcune funzioni e come si annulla ciascuna aggiunta.
+- <strong>Lavorare su questo computer:</strong> installa l’app per [macOS](install/macos/) o [Windows](install/windows/). Se l’hai già installata, [apri la prima sessione](#aprire-la-prima-sessione).
+- <strong>Usare un server Linux:</strong> [installa il programma server](install/linux/) e connettiti dal tuo computer.
+- <strong>Il progetto è su un altro computer:</strong> [scegli come collegarti](choose-how-to-connect/) in base all’app o al browser che vuoi usare.
 
-## Da dove iniziare
+## Aprire la prima sessione
 
-- **Usare {productName} su questo computer:** installa l’app per [macOS](install/macos/) o [Windows](install/windows/). Per la maggior parte delle persone basta questo.
-- **Eseguire gli agenti su un server Linux** (una macchina che noleggi o tieni sempre accesa da qualche parte, di solito senza schermo): [installa il programma server](install/linux/), poi collegati dall’app desktop, come descrive [Connettersi tramite SSH](remote-connections/).
-- **Usare l’{productName} di un computer da un altro computer:** inizia da [Scegli come connetterti](choose-how-to-connect/), che confronta i modi per farlo. In breve:
-  - dall’app dell’altro computer o da un browser, con l’accesso SSH attivo: [Connettersi tramite SSH](remote-connections/);
-  - da un browser, senza attivare l’accesso SSH: [Browser tramite Tailscale](browser-over-tailscale/) o [Browser tramite UU Remote](browser-over-uu-remote/).
+Installa lo strumento a riga di comando per almeno uno degli [agenti supportati](#agenti-supportati) sul computer del progetto e accedi. Se lavori in remoto, segui questi passaggi nella finestra remota.
+
+1. Quando vedi <strong>Ancora nessuna console</strong>, controlla che l’agente risulti <strong>Installato</strong> in <strong>Strumenti CLI supportati</strong>. Se vedi <strong>Non rilevato</strong>, verifica che si possa avviare nel terminale di quel computer.
+2. Scegli <strong>Nuova console</strong>, usa un nome come «Progetti personali», scegli un agente predefinito e crea la console. La console contiene progetti e sessioni. Se ne hai già una, salta questo passaggio.
+3. Scegli <strong>Aggiungi progetto</strong> e seleziona la cartella di un progetto che conosci.
+4. Scegli <strong>Nuova sessione</strong> sotto il progetto, controlla l’agente e l’account, poi seleziona <strong>Apri</strong>. Se l’agente ti chiede se consideri attendibile la cartella, controlla prima il percorso.
+5. Scrivi «Spiegami la struttura delle cartelle di questo progetto e dimmi da dove cominciare a leggere. Non modificare file.» e premi Invio.
+
+Quando l’agente inizia a descrivere il progetto, la sessione funziona. Continua la conversazione o apri un’altra sessione nello stesso progetto.
+
+## Cosa puoi fare ora
+
+- Vuoi vedere quali file sono cambiati? [Rivedi le modifiche](features/review-changes/#come-si-usa).
+- Vuoi passare da un account personale a uno di lavoro? [Gestisci gli account](features/managed-accounts/#come-si-usa).
+- Vuoi coordinare più progetti? [Lavora su più progetti](features/cross-project-work/#come-si-usa).
+- Vuoi sapere che cosa scrive l’app o che cosa rimane dopo la disinstallazione? [Modifiche al sistema e pulizia](your-system/).
+
+## Agenti supportati
+
+Seleziona il nome di un agente per le istruzioni ufficiali. La disponibilità delle funzioni varia in base all’agente. Consulta le singole guide per i limiti.
+
+<AgentInstallLinks />

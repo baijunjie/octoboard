@@ -8,9 +8,14 @@ import { commands, productName, shortOptions, system, tunnel } from "../../../co
 
 octoboardd è il programma che esegue {productName} (l’app lo chiama il servizio). Su un server Linux lo installi e lo avvii tu. Su un Mac o un PC Windows è dentro l’app, che lo avvia quando si apre e lo ferma quando si chiude. I suoi comandi sono gli stessi su tutti e tre, a parte le differenze qui sotto.
 
+Su un server Linux, scegli il comando in base al tipo di connessione. Su Mac o Windows, trovi i dati anche in <strong>Impostazioni › Accesso</strong>.
+
+- Per l’app desktop, esegui <code dir="ltr">{commands.connection}</code> e incolla tutta la riga sotto il codice QR nel modulo [Aggiungi demone remoto](../remote-connections/).
+- Per il browser, esegui <code dir="ltr">{commands.address}</code> e segui [Accesso dal browser tramite SSH](../browser-over-ssh/). Custodisci la chiave di accesso presente nell’indirizzo.
+
 ## Eseguire octoboardd
 
-- <strong>Server Linux:</strong> l’installazione mette <code dir="ltr">octoboardd</code> nel tuo PATH. Se la shell non lo trova, vedi [Se octoboardd non viene trovato](../install/linux/#se-octoboardd-non-viene-trovato).
+- <strong>Server Linux:</strong> esegui il comando nel terminale in cui hai effettuato l’accesso al server. Se il comando non viene trovato, consulta [come trovare octoboardd](../install/linux/#se-octoboardd-non-viene-trovato).
 - <strong>macOS:</strong> nell’app apri <strong>Impostazioni › Generali</strong> e seleziona <strong>Installa</strong> accanto a <strong>Strumento da riga di comando</strong>. Se poi ti chiede di aggiungere una cartella al PATH, fallo anche. Dopo, Terminale trova <code dir="ltr">octoboardd</code> per nome.
 - <strong>Windows:</strong> non c’è nulla da installare. In PowerShell eseguilo con il percorso completo, per esempio:
 
@@ -28,7 +33,7 @@ Esegui i comandi come l’utente che esegue {productName}. Agiscono sull’octob
 | <code dir="ltr">{commands.restart}</code> | Solo per server Linux. Riavvia octoboardd e lascia in esecuzione tutte le sessioni; se qualcuna venisse interrotta, le elenca e chiede prima. L’indirizzo del browser resta lo stesso. |
 | <code dir="ltr">{commands.address}</code> | Stampa l’indirizzo del browser e il comando <code dir="ltr">ssh</code> che lo raggiunge. |
 | <code dir="ltr">{tunnel.rotate}</code> | Dà all’indirizzo del browser una nuova chiave e stampa il nuovo indirizzo. Tutti gli indirizzi precedenti smettono di funzionare, e tutto ciò che è collegato con la vecchia chiave viene disconnesso. |
-| <code dir="ltr">{commands.connection}</code> | Stampa i dati di connessione da cui si configura l’app desktop su un altro computer, come codice QR e come una riga di testo. |
+| <code dir="ltr">{commands.connection}</code> | Mostra i dati di connessione per l’app desktop in un codice QR e una riga di testo. |
 | <code dir="ltr">{commands.browserOn}</code> | Apre la porta del browser sul computer stesso (<code dir="ltr">{commands.defaultPort}</code>, a meno che tu non ne imposti un’altra), per un browser su quel computer o uno strumento come Tailscale. Una connessione SSH a un server Linux non ne ha bisogno. Attivala solo su un computer a cui nessun altro accede. |
 | <code dir="ltr">{commands.browserOff}</code> | Chiude la porta del browser e tutte le connessioni fatte attraverso di essa. |
 | <code dir="ltr">{commands.browserStatus}</code> | Dice se la porta del browser è aperta e su quale porta. |
@@ -40,13 +45,16 @@ Esegui i comandi come l’utente che esegue {productName}. Agiscono sull’octob
 
 Per l’elenco completo dei comandi, esegui <code dir="ltr">{commands.help}</code>; per le opzioni di un comando, esegui <code dir="ltr">{commands.commandHelp}</code>. L’elenco mostra anche comandi che {productName} esegue da sé e che tu non esegui mai a mano.
 
-I comandi qui sopra accettano anche alcune opzioni in una forma di una sola lettera:
+<details>
+<summary>Mostra le opzioni dei comandi a una lettera</summary>
 
 <ul>
   {shortOptions.map(([short, long]) => (
     <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
   ))}
 </ul>
+
+</details>
 
 ## Su un Mac o un PC Windows
 

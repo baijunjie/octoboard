@@ -1,0 +1,58 @@
+---
+title: "Perguntas frequentes"
+description: "Resolva problemas de endereço, porta, login e encaminhamento do navegador."
+---
+
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../../commands.ts";
+
+## Posso usar Tailscale com o app de desktop?
+
+Sim. Use o endereço Tailscale e a porta SSH do host, como no [guia de conexão pelo Tailscale](../app-over-tailscale/). A porta do navegador serve apenas para acesso pelo navegador.
+
+## O que conferir primeiro?
+
+1. Confira se o host está ligado, online e ativo e se o {productName} está em execução.
+2. Com Tailscale, confira se ambos estão online. Com UU Remote, confira se o mapeamento consta como conectado.
+3. Para SSH, tente entrar pelo Terminal ou PowerShell local. Substitua o usuário e o endereço do exemplo pelos dados do host.
+
+<Code code={commands.signInExample} lang="sh" />
+
+Se conseguir entrar, verifique a conta e o método de login no app. Caso contrário, consulte a mensagem de erro.
+
+## Verificar a mensagem de erro
+
+- <strong>“Não foi possível alcançar o servidor”, ou o comando SSH diz “Connection refused” ou expira:</strong> o login SSH está desativado no host, ou o endereço ou a porta SSH está errado. Verifique se <strong>Login remoto</strong> ou <strong>OpenSSH Server</strong> está ativado e se você consegue fazer login com o comando <code dir="ltr">ssh</code> acima.
+- <strong>“Não foi possível encontrar o host”, com “failed to lookup address information” ou “nodename nor servname provided” ou “No such host is known. (os error 11001)” nos detalhes:</strong> este computador não encontra o host por esse nome. Um nome que termina em <code dir="ltr">.local</code> só funciona na mesma rede. Para conectar de outra rede, siga [De outra rede](../remote-connections/#de-outra-rede) e salve uma conexão remota separada com o endereço do host e a porta SSH dessa rede. Preserve o endereço e a opção <strong>Chave deste computador</strong> na conexão original.
+- <strong>“Não foi possível entrar”, ou “Permission denied”:</strong> o nome de usuário, a senha ou o arquivo de chave está errado; com <strong>Automático</strong>, o servidor não aceita nenhuma das chaves do seu agente SSH nem dos seus arquivos de chave; ou o login com senha está desativado no host, ou a chave deste computador foi removida dele.
+- <strong>“Não foi possível ler a chave privada”:</strong> o arquivo de chave não existe ou não pode ser aberto, a chave não pôde ser decodificada, ou a frase secreta está errada.
+- <strong>“Nenhum usuário para entrar”:</strong> <strong>Usuário</strong> está em branco, o <code dir="ltr">&#126;/.ssh/config</code> não informa nenhum e o nome de usuário deste computador não é conhecido. Preencha <strong>Usuário</strong>.
+- <strong>“A chave de host não confere”:</strong> a máquina que responde não é aquela a que você se conectou antes. Isso acontece depois que um servidor é reinstalado, mas também pode indicar que há algo errado. Não continue até saber o motivo.
+
+## O que fazer se a página não abrir no navegador?
+
+- Com [SSH](../browser-over-ssh/), confirme se o terminal que executa o encaminhamento segue aberto. Se foi fechado, execute o comando novamente.
+- Com [Tailscale](../browser-over-tailscale/#se-não-funcionar), verifique o comando de compartilhamento no host e o encaminhamento local.
+- Com [UU Remote](../browser-over-uu-remote/#se-não-funcionar), confira se a porta no endereço corresponde à porta local mapeada.
+
+<details>
+<summary>Novo por aqui?</summary>
+
+- <strong>Host:</strong> a máquina em que o {productName} é executado e que você quer acessar, um servidor Linux ou outro Mac ou PC com Windows.
+- <strong>Servidor:</strong> aqui, uma máquina Linux em que você faz login pela rede, em geral alugada, sem tela própria.
+- <strong>SSH:</strong> uma forma padrão e criptografada de fazer login em outra máquina e digitar comandos nela. Está incluído no macOS, no Windows e no Linux.
+- <strong>Terminal:</strong> a janela em que você digita comandos: Terminal no macOS, PowerShell no Windows.
+- <strong>Encaminhamento SSH:</strong> um comando SSH que faz algo do host aparecer no seu próprio computador, para que o navegador possa abri-lo ali.
+- <strong>Impressão digital (chave do host):</strong> um código curto que identifica o SSH de uma máquina. Conferir essa impressão uma vez garante que você chegou à máquina certa.
+- <strong>Arquivo de chave privada:</strong> um arquivo que faz o login no lugar de uma senha. Alguns provedores de servidor fornecem um.
+- <strong>Porta:</strong> um número que escolhe uma entrada de um computador, como o número de uma porta. O SSH usa a porta <code dir="ltr">{sshAccess.port}</code>, salvo outra configuração.
+- <strong>Chave deste computador:</strong> uma chave que o app guarda e com a qual entra no host sem senha.
+
+</details>
+
+## Terminal, nome de usuário e endereços
+
+- <strong>Abrir um terminal:</strong> no Mac, pressione <code dir="ltr">⌘ Espaço</code>, digite <code dir="ltr">Terminal</code> e pressione Return. No Windows, abra o menu Iniciar, digite <code dir="ltr">PowerShell</code> e pressione Enter.
+- <strong>Abrir o PowerShell como administrador</strong> (para um host Windows): no menu Iniciar, digite <code dir="ltr">PowerShell</code>, clique com o botão direito em <strong>Windows PowerShell</strong> e escolha “Executar como administrador”.
+- <strong>Descobrir o nome curto de uma conta do Mac,</strong> que é o usuário que o SSH pede: no Terminal desse Mac, execute <code dir="ltr">{commands.whoami}</code>. Ele mostra algo como <code dir="ltr">alex</code>, não o nome longo.
+- <strong>Preencher um comando:</strong> troque todo o marcador, com os sinais de menor e maior. Para o usuário <code dir="ltr">alex</code> e o endereço <code dir="ltr">192.168.1.20</code>, <code dir="ltr">{commands.signIn}</code> vira <code dir="ltr">{commands.signInExample}</code>.

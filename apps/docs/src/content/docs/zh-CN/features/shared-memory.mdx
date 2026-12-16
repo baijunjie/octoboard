@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-智能体自带的记忆归该智能体和账户所有。{productName} 有一份所有智能体共享的记忆：会话把值得留下的内容记下来，之后的会话一开始就知道，无论它们用的是哪个智能体或账户。你随时可以查看和修正。
+开启共享记忆后，同一项目的新会话可以查阅之前保存的项目笔记，即使换了智能体或账户也能用。控制台会话另有自己的记忆。
+
+[开启和管理共享记忆](#如何使用)
 
 <Screenshot id="memory-dialog" alt="“控制台记忆”对话框，列出各条目，每条有一行摘要、更新的时间和更新者，并有“添加条目”和“全部删除”按钮。" />
 

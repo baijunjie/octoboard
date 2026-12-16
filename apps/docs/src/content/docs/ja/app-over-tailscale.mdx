@@ -1,0 +1,58 @@
+---
+title: "Tailscale で接続"
+description: "手元のデスクトップアプリから別のネットワーク上のホストに接続します。両方のコンピューターを同じ Tailscale ネットワークに参加させ、ホストへの SSH サインインを許可します。"
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands } from "../../../commands.ts";
+import HostSetup from "../../../snippets/ja/remote-host.mdx";
+import Connect from "../../../snippets/ja/remote-login.mdx";
+
+手元のデスクトップアプリから別のネットワーク上のホストに接続します。両方のコンピューターを同じ Tailscale ネットワークに参加させ、ホストへの SSH サインインを許可します。
+
+> 手元のデスクトップアプリ → Tailscale ネットワーク → ホストの SSH サービス
+
+## ホストの Tailscale アドレスを調べる
+
+1. 両方のコンピューターに [Tailscale](https://tailscale.com/download) をインストールし、同じアカウントでサインインします。
+2. 手元のコンピューターのデバイス一覧でホストを探し、オンラインであることを確認します。
+3. <code dir="ltr">{commands.tailscaleExample}</code> のような Tailscale アドレスを控えます。あとでアプリに入力します。
+
+ブラウザアクセスはオフのままで構いません。Tailscale Serve の設定も不要です。
+
+## ホストで接続情報を取得する
+
+リモートホストの OS を選びます。
+
+<Tabs>
+<TabItem label="Linux">
+
+[サーバープログラムをインストールして起動](../install/linux/)します。実行に使っているアカウントでサーバーにサインインし、次のコマンドを実行します。
+
+<Code code={commands.connection} lang="sh" />
+
+アドレスの一覧が表示されたら、先ほど控えた Tailscale アドレスの番号を入力します。
+
+QR コードの下の、<code dir="ltr">{commands.connectionScheme}</code> で始まる行全体をコピーし、あとで手元のアプリに貼り付けます。デスクトップアプリで QR コードを読み取ることはまだできません。
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+<HostSetup />
+
+</TabItem>
+</Tabs>
+
+## 手元のデスクトップアプリで接続する
+
+ローカルネットワーク用の接続を保存済みの場合は、両方のアドレスを使えるよう、別のリモートデーモンを追加します。
+
+<Connect address="控えておいた Tailscale アドレスを入力し、ホストで SSH ポートを変更している場合は実際のポートを入力します。" />
+
+## タイムアウトするとき
+
+両方が Tailscale でオンラインであり、アプリの<strong>ホスト</strong>に相手のアドレスが入っていることを確認します。次に手元のターミナルまたは PowerShell で、<code dir="ltr">alex</code> をホストのユーザー名に、アドレスをホストの Tailscale アドレスに変えて試します。例は SSH の既定のポート用です。
+
+<Code code={commands.tailscaleSignIn} lang="sh" />
+
+サインインできたら <code dir="ltr">exit</code> で終了し、アプリのユーザー名とサインイン方法を確認します。ここでもタイムアウトする場合は、ホストが SSH サインインを許可し、Tailscale が 2 台間の SSH 接続を許可しているか確認します。

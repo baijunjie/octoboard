@@ -1,0 +1,8 @@
+import { productName } from "../../commands.ts";
+
+1. Öffne auf dem Computer, den du erreichen möchtest, in {productName} <strong>Einstellungen › Zugriff</strong>.
+2. Wenn die SSH-Anmeldung auf dem Host bereits aktiv ist, gehe zum nächsten Schritt. Richte sie sonst mit einem Administratorkonto ein.
+   - Aktiviere auf einem Mac die <strong>Entfernte Anmeldung</strong> in den Systemeinstellungen.
+   - Wenn <strong>OpenSSH Server</strong> unter Windows noch fehlt, füge ihn unter <strong>Einstellungen › System › Optionale Features</strong> hinzu. Öffne dann <strong>Dienste</strong>, setze den Starttyp von <strong>OpenSSH SSH Server</strong> auf <strong>Automatisch</strong> und starte den Dienst.
+3. Im Tab <strong>App</strong> schalte <strong>Fernzugriff erlauben</strong> ein, bestätige mit <strong>Erlauben</strong> und lass {productName} geöffnet: Wenn du es beendest, endet der Fernzugriff. Halte den Host wach und online, mit laufendem {productName}: Im Ruhezustand erreicht ihn nichts.
+4. Wähle die Option <strong>Verbindungsdaten kopieren</strong> und sende sie an den anderen Computer, zum Beispiel per E-Mail oder Chat. Die Verbindungsdaten nennen den Host mit seinem Namen im eigenen Netzwerk (auf einem Mac ein Name, der auf <code dir="ltr">.local</code> endet); den finden nur Computer in diesem Netzwerk. Aus einem anderen Netzwerk siehe [Aus einem anderen Netzwerk](../remote-connections/#aus-einem-anderen-netzwerk).

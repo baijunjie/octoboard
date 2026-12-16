@@ -1,0 +1,48 @@
+---
+title: "Truy cập bằng trình duyệt qua SSH"
+description: "Mở Octoboard trong trình duyệt cục bộ bằng chuyển tiếp SSH."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, tunnel } from "../../../commands.ts";
+
+Nếu có thể đăng nhập vào máy đích qua SSH, bạn có thể dùng {productName} trong trình duyệt. Bạn cần một lệnh và một địa chỉ để dùng trên máy cục bộ.
+
+> Trình duyệt cục bộ → Kết nối SSH mã hóa → {productName} trên máy đích
+
+## Lấy lệnh và địa chỉ trên máy đích
+
+<Tabs>
+<TabItem label="Linux">
+
+chạy lệnh này trên máy chủ. Nó in ra địa chỉ trình duyệt, rồi đến lệnh SSH cần chạy.
+
+<Code code={commands.address} lang="sh" />
+
+Thay <code dir="ltr">{commands.server}</code> trong lệnh bằng địa chỉ của máy chủ.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+Nếu máy đích đã cho phép đăng nhập qua SSH, hãy sang bước tiếp theo. Nếu chưa, hãy dùng tài khoản quản trị để thiết lập.
+
+- Trên máy Mac, bật <strong>Đăng nhập từ xa</strong> trong Cài đặt hệ thống.
+- Trên Windows, nếu chưa cài <strong>OpenSSH Server</strong>, hãy thêm tính năng này trong <strong>Cài đặt › Hệ thống › Tính năng tùy chọn</strong>. Sau đó mở <strong>Dịch vụ</strong>, đặt kiểu khởi động của <strong>OpenSSH SSH Server</strong> thành <strong>Tự động</strong> rồi khởi động dịch vụ.
+
+Mở <strong>Cài đặt › Truy cập</strong>, bật <strong>Cho phép truy cập từ trình duyệt</strong> và chọn <strong>Cho phép</strong> để xác nhận. Trong tab <strong>Trình duyệt</strong>, xem mục <strong>Bước 1: chuyển tiếp SSH</strong>. Bấm vào địa chỉ trong lệnh để chọn cách máy tính kia tới được máy này (hoặc chọn <strong>Tự nhập địa chỉ</strong> rồi thay <code dir="ltr">{commands.server}</code> sau), rồi chọn <strong>Sao chép lệnh chuyển tiếp</strong>. Đồng thời chọn <strong>Sao chép địa chỉ cục bộ</strong> trong mục <strong>Trình duyệt trên máy tính này</strong>.
+
+</TabItem>
+</Tabs>
+
+Chỉ ai truy cập được {productName} qua chuyển tiếp SSH mới dùng được địa chỉ này. Hãy giữ kín: khóa của nó cho toàn quyền điều khiển, và nó nằm lại trong lịch sử và dấu trang của trình duyệt, đồng thời đồng bộ sang các thiết bị khác của bạn nếu bật đồng bộ trình duyệt.
+
+## Mở trang trên máy cục bộ
+
+1. Trên máy tính bạn sẽ dùng trình duyệt, chạy lệnh SSH trong Terminal (macOS) hoặc PowerShell (Windows). Cửa sổ có thể hỏi mật khẩu của bạn, sau đó không hiện thêm gì; như vậy là bình thường. Hãy để nó mở khi làm việc: đóng nó là trình duyệt mất kết nối.
+2. Mở địa chỉ trình duyệt, bắt đầu bằng <code dir="ltr">http://{tunnel.loopback}:</code>, trong trình duyệt của bạn.
+
+Bạn sẽ biết là đã thành công khi {productName} mở trong thẻ trình duyệt mà không yêu cầu bạn đăng nhập.
+
+## Dừng truy cập
+
+Đóng cửa sổ chạy lệnh SSH. Nếu đã bật <strong>Cho phép truy cập từ trình duyệt</strong> trên máy đích Mac hoặc Windows, hãy tắt đi khi không còn cần nữa.

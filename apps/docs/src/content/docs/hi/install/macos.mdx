@@ -4,6 +4,7 @@ description: "Apple silicon और Intel वाले Mac के लिए, macO
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/hi/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 
 Apple silicon और Intel वाले Mac के लिए, macOS 11 या उसके बाद के वर्शन पर।
@@ -19,28 +20,30 @@ Apple silicon और Intel वाले Mac के लिए, macOS 11 या �
 1. ऊपर दिए बटन से ऐप डाउनलोड करें। आपको एक डिस्क इमेज मिलेगी, यानी ऐसी फ़ाइल जिसके नाम का अंत <code dir="ltr">.dmg</code> से होता है।
 2. डाउनलोड की गई फ़ाइल खोलें। जो विंडो खुले उसमें {productName} को Applications फ़ोल्डर पर खींचकर छोड़ें।
 3. {productName} को Applications फ़ोल्डर या Launchpad से खोलें।
-4. कम से कम एक कोडिंग एजेंट इंस्टॉल करें (नीचे देखें), फिर {productName} में <strong>प्रोजेक्ट जोड़ें</strong> चुनकर कोई प्रोजेक्ट फ़ोल्डर खोलें।
 
 </Steps>
 
-मुख्य विंडो खुल जाए, तो काम पूरा हुआ।
+<span id="कोडिंग-एजेंट-इंस्टॉल-करें"></span>
 
-## कोडिंग एजेंट इंस्टॉल करें
+## पहला सेशन खोलें
 
-{productName} में कोई AI एजेंट शामिल नहीं है। जिन्हें आप इस्तेमाल करना चाहते हैं, उन्हें उनके अपने निर्देशों के अनुसार इंस्टॉल करें और उनमें साइन इन करें। {productName} उन्हें अपने आप ढूँढ लेता है। यह इनके साथ काम करता है:
+अगर इस कंप्यूटर से सिर्फ़ रिमोट होस्ट को ऐक्सेस करना है, तो [कनेक्शन का तरीका चुनें](../../choose-how-to-connect/)। एजेंट प्रोजेक्ट वाले कंप्यूटर पर इंस्टॉल करें।
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+लोकल काम के लिए कम से कम एक एजेंट का कमांड-लाइन टूल इंस्टॉल करें और साइन इन करें। अगर स्वागत पेज पर कोई टूल <strong>इंस्टॉल है</strong> दिखता है, तो [पहला सेशन खोलें](../../#पहला-सेशन-खोलें)।
+
+<details>
+<summary>एजेंट के आधिकारिक इंस्टॉलेशन निर्देश देखें</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+{productName} में <strong>नया कंसोल</strong> चुनें, फिर <strong>प्रोजेक्ट जोड़ें</strong> चुनें। [पहले सेशन के चरणों](../../#पहला-सेशन-खोलें) से प्रोजेक्ट सेशन खोलें और प्रॉम्प्ट भेजें।
 
 ## अनइंस्टॉल करें
 
-अनइंस्टॉल करने से पहले <strong>सेटिंग्स › सफ़ाई › अनइंस्टॉल करने से पहले सफ़ाई</strong> खोलें और <strong>सब हटाएँ</strong> चुनें। यह वह सब हटा देता है जो आपके चालू किए फ़ीचर ने {productName} के अपने फ़ोल्डरों के बाहर जोड़ा था, और जो ऐप को हटाने से नहीं हटता: ऐप हटाते समय कुछ भी नहीं चलता। फिर {productName} बंद करें और उसे अपने Applications फ़ोल्डर से हटा दें।
+1. <strong>सेटिंग्स › सफ़ाई › अनइंस्टॉल करने से पहले सफ़ाई</strong> में <strong>सब हटाएँ</strong> चुनें, हटाने वाले आइटम जाँचें और पुष्टि करें। सीधे ऐप हटाने पर यह चरण छूट जाता है।
+2. {productName} बंद करें और Applications फ़ोल्डर से हटाएँ।
 
 [आपका सिस्टम जैसा था वैसा ही रहता है](../../your-system/) बताता है कि बाद में क्या बचता है और उसे कैसे हटाया जाए।
 

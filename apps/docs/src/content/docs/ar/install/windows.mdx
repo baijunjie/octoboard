@@ -4,10 +4,11 @@ description: "لأجهزة الكمبيوتر بمعالج Intel أو AMD (مع�
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/ar/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/ar/windows-uninstaller.mdx";
 
-لأجهزة الكمبيوتر بمعالج Intel أو AMD (x64؛ معظم أجهزة Windows)، على Windows 10 الإصدار 21H2 أو أحدث. وعلى Windows 11 لأجهزة Arm استخدم مثبّت arm64 الأصلي حين يوفّره الإصدار، وإلا فإن تطبيق x64 هذا يعمل عليه بالمحاكاة.
+يتطلب Windows 10 الإصدار 21H2 أو أحدث. الزر الأول مناسب لمعظم الأجهزة. إذا لم تكن متأكدًا، فابحث عن «نوع النظام» في إعدادات Windows. اختر x64 لمعالجات Intel أو AMD، وإصدار Arm لمعالجات Arm.
 
 <LinkButton href={downloads.windows}>تنزيل لنظام Windows</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">تنزيل لنظام Windows لأجهزة Arm</LinkButton>
@@ -18,33 +19,34 @@ import WindowsUninstaller from "../../../../snippets/ar/windows-uninstaller.mdx"
 
 <Steps>
 
-1. نزّل المثبّت بالزر أعلاه. وهو ملف ينتهي اسمه بـ <code dir="ltr">x64-setup.exe</code>. على Windows لأجهزة Arm جرّب الزر الثاني: حين يوفّر الإصدار مثبّت arm64 ينزّل ذلك الملف، وينتهي اسمه بـ <code dir="ltr">arm64-setup.exe</code>؛ وإلا فإنه يفتح قائمة الإصدارات، ويعمل مثبّت x64 بالمحاكاة.
+1. نزّل المثبّت المناسب. إذا فتح زر Arm قائمة الإصدارات، فلا يتوفر مثبّت Arm لذلك الإصدار. يمكنك استخدام x64 على Windows 11 بمعالج Arm.
 2. افتح الملف الذي نزّلته لتشغيل المثبّت. يثبّت {productName} لحساب المستخدم الخاص بك فقط، لذلك لا يطلب صلاحيات المسؤول.
 
    التطبيق غير موقَّع رقميًا بعد، لذا قد يعرض Microsoft Defender SmartScreen رسالة “Windows protected your PC”. اختر “More info” ثم “Run anyway”.
 
    إذا لم يكن Microsoft Edge WebView2، الذي يرسم نافذة التطبيق، مثبّتًا على جهازك، ينزّله المثبّت، فابقَ متصلًا بالإنترنت.
 3. افتح {productName} من قائمة ابدأ (Start).
-4. ثبّت وكيل برمجة واحدًا على الأقل (انظر أدناه)، ثم اختر <strong>إضافة مشروع</strong> في {productName} لفتح مجلد مشروع.
 
 </Steps>
 
-عندما تظهر النافذة الرئيسية، تكون قد انتهيت.
+<span id="تثبيت-وكيل-برمجة"></span>
 
-## تثبيت وكيل برمجة
+## بدء جلستك الأولى
 
-لا يتضمّن {productName} وكيل ذكاء اصطناعي. ثبّت الوكلاء الذين تريد استخدامهم باتباع تعليماتهم، وسجّل الدخول إليهم. يعثر {productName} عليهم تلقائيًا. وهو يعمل مع:
+إذا كان هذا الجهاز للاتصال بمضيف بعيد فقط، فانتقل إلى [اختيار طريقة الاتصال](../../choose-how-to-connect/). ثبّت الوكلاء على الكمبيوتر الذي يستضيف المشاريع.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+للعمل محليًا، ثبّت أداة سطر الأوامر لوكيل واحد على الأقل وسجّل الدخول. إذا ظهرت أداة على صفحة الترحيب بصفة <strong>مثبت</strong>، فيمكنك [بدء جلستك الأولى](../../#بدء-جلستك-الأولى).
 
-إذا كنت تستخدم Claude Code أو Codex، فثبّت [Git for Windows](https://git-scm.com/download/win) أولًا؛ فهما يحتاجان إليه ليعملا.
+قبل استخدام Claude Code أو Codex، ثبّت [Git for Windows](https://git-scm.com/download/win).
+
+<details>
+<summary>عرض تعليمات تثبيت الوكلاء الرسمية</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+ارجع إلى {productName} واختر <strong>وحدة تحكم جديدة</strong> ثم <strong>إضافة مشروع</strong>. اتبع [خطوات الجلسة الأولى](../../#بدء-جلستك-الأولى) لفتح جلسة مشروع وإرسال موجّه.
 
 ## إلغاء التثبيت
 

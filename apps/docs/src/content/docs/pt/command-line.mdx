@@ -8,9 +8,14 @@ import { commands, productName, shortOptions, system, tunnel } from "../../../co
 
 O octoboardd é o programa que executa o {productName} (o app o chama de daemon). Em um servidor Linux, você mesmo o instala e o inicia. Em um Mac ou em um PC com Windows, ele vem dentro do app, que o inicia ao abrir e o para ao fechar. Os comandos são os mesmos nos três, exceto pelas diferenças abaixo.
 
+No servidor Linux, escolha o comando conforme o modo de conexão. No Mac ou Windows, você também pode obter os dados em <strong>Ajustes › Acesso</strong>.
+
+- Para o app de desktop, execute <code dir="ltr">{commands.connection}</code> e cole a linha abaixo do código QR em [Adicionar daemon remoto](../remote-connections/).
+- Para o navegador, execute <code dir="ltr">{commands.address}</code> e siga [Acessar pelo navegador via SSH](../browser-over-ssh/). Guarde a chave de login incluída no endereço.
+
 ## Executar o octoboardd
 
-- <strong>Servidor Linux:</strong> a instalação coloca o <code dir="ltr">octoboardd</code> no seu PATH. Se o shell não o encontrar, veja [Se o octoboardd não for encontrado](../install/linux/#se-o-octoboardd-não-for-encontrado).
+- <strong>Servidor Linux:</strong> execute no terminal em que você entrou no servidor. Se o comando não for encontrado, veja [como localizar octoboardd](../install/linux/#se-o-octoboardd-não-for-encontrado).
 - <strong>macOS:</strong> no app, abra <strong>Ajustes › Geral</strong> e selecione <strong>Instalar</strong> ao lado de <strong>Ferramenta de linha de comando</strong>. Se depois ela pedir para adicionar um diretório ao seu PATH, faça isso também. A partir daí, o Terminal encontra o <code dir="ltr">octoboardd</code> pelo nome.
 - <strong>Windows:</strong> não há nada para instalar. No PowerShell, execute-o pelo caminho completo, por exemplo:
 
@@ -28,7 +33,7 @@ Execute os comandos como o usuário que executa o {productName}. Eles atuam sobr
 | <code dir="ltr">{commands.restart}</code> | Apenas em servidores Linux. Reinicia o octoboardd e mantém todas as sessões em execução; se alguma for interrompida, ele as lista e pergunta antes. O endereço do navegador continua o mesmo. |
 | <code dir="ltr">{commands.address}</code> | Imprime o endereço do navegador e o comando <code dir="ltr">ssh</code> que leva a ele. |
 | <code dir="ltr">{tunnel.rotate}</code> | Dá uma chave nova ao endereço do navegador e imprime o endereço novo. Todos os endereços anteriores deixam de funcionar, e tudo que estava conectado com a chave antiga é desconectado. |
-| <code dir="ltr">{commands.connection}</code> | Imprime os dados de conexão a partir dos quais o app para desktop de outro computador se configura, como QR code e como uma linha de texto. |
+| <code dir="ltr">{commands.connection}</code> | Exibe os dados de conexão do app de desktop em um código QR e uma linha de texto. |
 | <code dir="ltr">{commands.browserOn}</code> | Abre a porta do navegador no próprio computador (<code dir="ltr">{commands.defaultPort}</code>, a menos que você defina outra), para um navegador nesse computador ou uma ferramenta como Tailscale. Uma conexão SSH com um servidor Linux não precisa dela. Ative-a apenas em um computador em que mais ninguém faz login. |
 | <code dir="ltr">{commands.browserOff}</code> | Fecha a porta do navegador e todas as conexões feitas por ela. |
 | <code dir="ltr">{commands.browserStatus}</code> | Informa se a porta do navegador está aberta e em qual porta. |
@@ -40,13 +45,16 @@ Execute os comandos como o usuário que executa o {productName}. Eles atuam sobr
 
 Para ver a lista completa de comandos, execute <code dir="ltr">{commands.help}</code>; para as opções de um comando, execute <code dir="ltr">{commands.commandHelp}</code>. A lista também mostra comandos que o {productName} executa por conta própria e que você nunca executa manualmente.
 
-Os comandos acima também aceitam algumas opções numa forma de uma letra só:
+<details>
+<summary>Ver as opções de uma letra dos comandos</summary>
 
 <ul>
   {shortOptions.map(([short, long]) => (
     <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
   ))}
 </ul>
+
+</details>
 
 ## Em um Mac ou em um PC com Windows
 

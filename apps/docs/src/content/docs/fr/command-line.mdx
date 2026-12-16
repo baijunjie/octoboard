@@ -8,9 +8,14 @@ import { commands, productName, shortOptions, system, tunnel } from "../../../co
 
 octoboardd est le programme qui exécute {productName} (l’app l’appelle le service). Sur un serveur Linux, vous l’installez et le démarrez vous-même. Sur un Mac ou un PC Windows, il est fourni dans l’app, qui le démarre à son ouverture et l’arrête quand elle se ferme. Ses commandes sont les mêmes sur les trois, aux différences près indiquées ci-dessous.
 
+Sur un serveur Linux, choisissez la commande adaptée à votre connexion. Sur Mac ou Windows, récupérez aussi les informations dans <strong>Réglages › Accès</strong>.
+
+- Pour l’application de bureau, exécutez <code dir="ltr">{commands.connection}</code> et collez la ligne sous le code QR dans [Ajouter un daemon distant](../remote-connections/).
+- Pour le navigateur, exécutez <code dir="ltr">{commands.address}</code> et suivez [Accès par navigateur via SSH](../browser-over-ssh/). Gardez secrète la clé de connexion figurant dans l’adresse.
+
 ## Exécuter octoboardd
 
-- <strong>Serveur Linux :</strong> l’installation place <code dir="ltr">octoboardd</code> dans votre PATH. Si le shell ne le trouve pas, voir [Si octoboardd est introuvable](../install/linux/#si-octoboardd-est-introuvable).
+- <strong>Serveur Linux :</strong> exécutez la commande depuis le terminal où vous êtes connecté au serveur. Si la commande est introuvable, consultez [le dépannage d’octoboardd](../install/linux/#si-octoboardd-est-introuvable).
 - <strong>macOS :</strong> dans l’app, ouvrez <strong>Réglages › Général</strong> et sélectionnez <strong>Installer</strong> à côté de <strong>Outil en ligne de commande</strong>. S’il vous demande ensuite d’ajouter un dossier à votre PATH, faites-le aussi. Terminal trouve alors <code dir="ltr">octoboardd</code> par son nom.
 - <strong>Windows :</strong> il n’y a rien à installer. Dans PowerShell, exécutez-le avec son chemin complet, par exemple :
 
@@ -28,7 +33,7 @@ Exécutez les commandes sous le compte de l’utilisateur qui exécute {productN
 | <code dir="ltr">{commands.restart}</code> | Serveur Linux uniquement. Redémarre octoboardd et laisse toutes les sessions en marche ; si certaines devaient être interrompues, elle les liste et demande d’abord. L’adresse de navigateur reste la même. |
 | <code dir="ltr">{commands.address}</code> | Affiche l’adresse de navigateur et la commande <code dir="ltr">ssh</code> qui y mène. |
 | <code dir="ltr">{tunnel.rotate}</code> | Donne une nouvelle clé à l’adresse de navigateur et affiche la nouvelle adresse. Toutes les adresses précédentes cessent de fonctionner, et tout ce qui est connecté avec l’ancienne clé est déconnecté. |
-| <code dir="ltr">{commands.connection}</code> | Affiche les informations de connexion à partir desquelles l’app de bureau d’un autre ordinateur se configure, sous forme de QR code et en une ligne de texte. |
+| <code dir="ltr">{commands.connection}</code> | Affiche les informations de connexion pour l’application de bureau sous forme de code QR et d’une ligne de texte. |
 | <code dir="ltr">{commands.browserOn}</code> | Ouvre le port du navigateur sur l’ordinateur lui-même (<code dir="ltr">{commands.defaultPort}</code>, sauf si vous en définissez un autre), pour un navigateur sur cet ordinateur ou un outil comme Tailscale. Une connexion SSH à un serveur Linux n’en a pas besoin. Ne l’activez que sur un ordinateur où personne d’autre ne se connecte. |
 | <code dir="ltr">{commands.browserOff}</code> | Ferme le port du navigateur et toutes les connexions qui passent par lui. |
 | <code dir="ltr">{commands.browserStatus}</code> | Indique si le port du navigateur est ouvert, et sur quel port. |
@@ -40,13 +45,16 @@ Exécutez les commandes sous le compte de l’utilisateur qui exécute {productN
 
 Pour voir la liste complète des commandes, exécutez <code dir="ltr">{commands.help}</code> ; pour les options d’une commande, exécutez <code dir="ltr">{commands.commandHelp}</code>. La liste montre aussi des commandes que {productName} exécute lui-même et que vous n’exécutez jamais à la main.
 
-Les commandes ci-dessus acceptent aussi certaines options sous une forme d’une seule lettre :
+<details>
+<summary>Voir les options de commande sur une lettre</summary>
 
 <ul>
   {shortOptions.map(([short, long]) => (
     <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
   ))}
 </ul>
+
+</details>
 
 ## Sur un Mac ou un PC Windows
 

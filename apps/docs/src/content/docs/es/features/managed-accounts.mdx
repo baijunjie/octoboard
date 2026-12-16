@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { accountFolders, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Es habitual tener varias suscripciones a la vez, por ejemplo una personal y otra de trabajo. Un agente solo reconoce un inicio de sesión a la vez, de modo que cambiar de cuenta requiere cerrar y volver a iniciar sesión. {productName} gestiona en paralelo cada cuenta como un directorio de configuración con nombre. Cada sesión elige la cuenta que usa y puedes cambiar de cuenta sin interrumpir tu trabajo.
+Si tienes una cuenta personal y otra de trabajo para el mismo agente, añade las dos a {productName}. Al abrir una sesión, elige una sin tener que cerrar y volver a iniciar sesión.
+
+[Añadir una cuenta e iniciar sesión](#cómo-usarlo)
 
 <Screenshot id="accounts-table" alt="En «Cuentas de agentes» de Ajustes está abierta la pestaña de Claude Code, con una tabla de cuentas, su uso, su estado de inicio de sesión y un interruptor «Desactivar»." />
 
@@ -17,7 +19,7 @@ Es habitual tener varias suscripciones a la vez, por ejemplo una personal y otra
 - <strong>Una cuenta es una carpeta con nombre.</strong> Es un directorio de configuración del agente en el que este guarda su inicio de sesión y el historial de conversaciones.
 - <strong>Cada agente tiene una cuenta predeterminada.</strong> Corresponde a la carpeta que el agente usa si no haces ningún cambio. Puedes cambiarle el nombre o desactivarla. No puedes quitarla ni cambiar su carpeta.
 - <strong>Una cuenta se puede desactivar.</strong> Al desactivarla, desaparece de los selectores de cuenta y de las vistas de uso, y las sesiones nuevas dejan de usarla. Las sesiones que ya se ejecutan en ella siguen en marcha. Solo tú puedes volver a activarla.
-- <strong>{productName} no maneja tus credenciales.</strong> Para iniciar sesión, ejecuta en segundo plano el inicio de sesión del agente con la carpeta de la cuenta. {productName} solo lee el registro de inicio de sesión del agente para mostrar la dirección de correo electrónico de cada cuenta.
+- <strong>El inicio de sesión sigue el flujo del agente.</strong> Si el agente guarda un registro del inicio de sesión, la aplicación puede usarlo para mostrar el correo de la cuenta. En OpenCode Go, el servicio usa la clave Go que ya existe en el equipo anfitrión para consultar el uso en la API oficial de OpenCode. El servicio no guarda la clave ni la envía a ninguna ventana o sesión.
 - <strong>Límites.</strong> Para usar las cuentas de un agente, el agente debe estar instalado y disponible en el <code dir="ltr">PATH</code>. {productName} solo añade agentes instalados en el equipo donde se ejecutan las sesiones y, si falta uno, enlaza a sus instrucciones de instalación. Al quitar una cuenta, su carpeta solo se elimina si lo pides.
 
 ## Cómo usarlo

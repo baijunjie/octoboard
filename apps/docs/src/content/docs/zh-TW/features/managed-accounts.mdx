@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { accountFolders, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-許多人同時擁有多份訂閱，例如個人和工作各一份。代理程式一次只認得一組登入狀態，平常換帳號得先登出再登入。{productName} 將每個帳號當成各自命名的設定目錄來管理，讓多個帳號可同時使用。每個工作階段只需選擇要使用的帳號，切換帳號也無須打斷你的工作。
+如果同一代理程式有個人和工作帳號，可以把兩個帳號都加入 {productName}。開啟新的工作階段時選擇帳號即可，省去反覆登出和登入的步驟。
+
+[新增帳號並登入](#使用方式)
 
 <Screenshot id="accounts-table" alt="設定中的「代理程式帳號」區段已開啟 Claude Code 分頁，帳號表格中有用量、登入狀態和「停用」開關。" />
 
@@ -17,7 +19,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 - <strong>每個帳號對應一個命名的資料夾。</strong>代理程式帳號就是代理程式的設定目錄，用來儲存登入狀態和對話歷史。
 - <strong>每個代理程式都有預設帳號。</strong>它對應代理程式原本使用的資料夾，在你未另行設定時使用。你可以重新命名或停用預設帳號，但不能移除它或更改其資料夾。
 - <strong>帳號可以停用。</strong>停用後，帳號會從帳號選項和用量顯示中消失，新工作階段也不會使用它。已使用該帳號執行的工作階段仍會繼續。帳號只能由你重新啟用。
-- <strong>{productName} 將登入憑證交由代理程式處理。</strong>登入時，代理程式自己的登入流程會在背景針對帳號的資料夾執行。{productName} 只在顯示各帳號登入用的電子郵件地址時讀取代理程式的登入記錄。
+- <strong>登入使用代理程式自己的流程。</strong>如有可用的登入紀錄，應用程式會用它顯示帳號的電子郵件地址。查詢 OpenCode Go 用量時，常駐程式會使用主機上已有的 Go 金鑰，向 OpenCode 官方 API 查詢。它不會儲存金鑰，也不會將金鑰傳送到任何視窗或工作階段。
 - <strong>使用限制。</strong>代理程式必須先安裝好，且能從 <code dir="ltr">PATH</code> 找到，才能使用其帳號。{productName} 只會加入已安裝於執行工作階段的電腦上的代理程式。對於尚未安裝的代理程式，會提供其安裝說明連結。移除帳號會保留資料夾，除非你同時要求移除資料夾。
 
 ## 使用方式

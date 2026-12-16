@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName, scheduledTasks } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Alguns trabalhos ocorrem em horários previsíveis, como uma verificação noturna, um resumo de segunda-feira ou um fechamento de mês. Uma tarefa agendada faz o {productName} iniciar uma sessão nos horários que você escolher, uma vez ou de forma recorrente, e entregar um prompt para ela. Assim, a sessão já começa a trabalhar sem que você precise abri-la.
+Você pode pedir ao agente que resuma todas as segundas de manhã as mudanças da semana anterior. No horário agendado, o {productName} abre uma sessão e envia automaticamente o prompt que você escreveu.
+
+[Criar e testar uma tarefa agendada](#como-usar)
 
 <Screenshot id="scheduled-tasks-page" alt="A página “Tarefas agendadas”, com uma lista de tarefas na barra lateral e a configuração da tarefa selecionada ao lado, abaixo da próxima execução e da última." />
 
@@ -43,20 +45,32 @@ Alguns trabalhos ocorrem em horários previsíveis, como uma verificação notur
 
 ## Como usar
 
+Para começar, experimente gerar um relatório semanal do projeto na segunda de manhã. Mantenha o computador que executa a tarefa ativo, com o {productName} em execução no horário marcado.
+
 <Steps>
 
-1. Escolha <strong>Tarefas agendadas</strong>, o botão de relógio na barra de navegação, e selecione <strong>Nova tarefa agendada</strong> (o <strong>+</strong> no cabeçalho da barra lateral). A tarefa precisa de um console para iniciar a sessão.
-2. No cartão <strong>Sessão</strong>, escolha o <strong>Console</strong> e, para uma tarefa de projeto, o <strong>Projeto</strong>. <strong>Nenhum (sessão de console)</strong> cria uma tarefa de console. Se quiser, dê um <strong>Nome</strong> à tarefa. Escolha o <strong>Agente</strong> e sua conta e, para uma tarefa de projeto, uma sessão de console em <strong>Reportar a</strong>.
-3. Escreva o <strong>Prompt</strong> que cada sessão receberá como tarefa inicial. Ative <strong>Arquivar sessões automaticamente</strong> se preferir que o app cuide disso.
-4. Para executar um script primeiro, escolha a <strong>Origem</strong> no cartão <strong>Script</strong> (<strong>Nenhum</strong> por padrão), informe o script ou o caminho do arquivo, escolha quando <strong>Iniciar uma sessão</strong> e defina o <strong>Tempo limite</strong>. Se escolher <strong>Nunca, apenas executar o script</strong>, o prompt pode ficar vazio.
-5. No cartão <strong>Agendamento</strong>, selecione uma opção em <strong>Executa</strong> e preencha os campos exigidos pelo agendamento. Eles podem incluir <strong>Data e hora</strong>, <strong>Minuto de cada hora</strong>, <strong>Hora</strong>, <strong>Dias</strong>, <strong>Dia do mês</strong> ou <strong>Mês</strong> e <strong>Dia</strong>. Para recuperar uma execução perdida, escolha um prazo em <strong>Recuperar execuções perdidas</strong>. Mantenha a opção <strong>Ativada</strong> marcada.
-6. Selecione <strong>Salvar</strong>.
+1. Selecione <strong>Tarefas agendadas</strong> (o relógio na barra à esquerda) e depois <strong>Nova tarefa agendada</strong>.
+2. Em <strong>Sessão</strong>, selecione <strong>Console</strong> e <strong>Projeto</strong> e confira o agente e a conta. Você pode chamar a tarefa de “Relatório semanal do projeto”.
+3. Em <strong>Prompt</strong>, digite “Com base nos commits Git de segunda a domingo da semana passada, resuma as mudanças por funcionalidade e liste os commits correspondentes. Apenas leia os arquivos.”
+4. Em <strong>Script</strong>, deixe <strong>Origem</strong> em <strong>Nenhum</strong>.
+5. Em <strong>Agendamento</strong>, altere <strong>Executa</strong> para <strong>Toda semana</strong>, selecione segunda-feira e escolha um horário de manhã.
+6. Confira se <strong>Ativada</strong> está ligado e selecione <strong>Salvar</strong>.
 
 </Steps>
 
 <Screenshot id="scheduled-task-new" alt="O formulário de nova tarefa agendada, com os cartões “Sessão”, “Script” e “Agendamento” e os botões “Salvar” e “Cancelar” fixos na parte inferior." />
 
-A tarefa aparece na barra lateral com seu agendamento e a contagem regressiva para a próxima execução. Para testá-la na hora, escolha <strong>Executar agora</strong>. Isso executa a tarefa uma vez, independentemente do agendamento ou de ela estar ativada, e mantém o agendamento atual. O menu da linha, acessível pelo botão ⋮ ou com o botão direito, também oferece <strong>Ativar</strong> ou <strong>Desativar</strong> e <strong>Apagar</strong>. Apagar encerra a tarefa e mantém as sessões que ela já iniciou.
+A barra lateral mostra quanto falta para a próxima execução. Use <strong>Executar agora</strong> para testar a tarefa mesmo que esteja desativada. A programação não muda.
+
+<details>
+<summary>Outras opções de programação, script e arquivamento</summary>
+
+- Para trabalhar em vários projetos, selecione <strong>Nenhum (sessão de console)</strong> em <strong>Projeto</strong>. Em tarefas de projeto, use <strong>Reportar a</strong> para indicar uma sessão de console.
+- Para executar a tarefa uma vez, indique a data e a hora em <strong>Agendamento</strong>. Para recuperar uma execução perdida, escolha o intervalo em <strong>Recuperar execuções perdidas</strong>.
+- Para rodar um script primeiro, escolha <strong>Origem</strong>, digite o script ou o caminho do arquivo e configure <strong>Iniciar uma sessão</strong> e <strong>Tempo limite</strong>. Com <strong>Nunca, apenas executar o script</strong>, o prompt pode ficar vazio.
+- Para arquivar sessões concluídas, ative <strong>Arquivar sessões automaticamente</strong>. Use o menu da tarefa para desativá-la ou excluí-la. Ao excluir, as próximas execuções param e as sessões já iniciadas permanecem.
+
+</details>
 
 Para ver o que uma tarefa fez, abra a aba <strong>Histórico de execuções</strong>. Uma execução iniciada tem um link para a sessão correspondente. Uma que falhou mostra <strong>Não foi possível iniciar uma sessão</strong> e um botão <strong>Detalhes</strong> com o motivo. Se a tarefa tiver um script, <strong>Saída do script</strong> mostra a saída padrão e a saída de erro padrão.
 

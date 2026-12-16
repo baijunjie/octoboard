@@ -7,48 +7,22 @@ import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/es/host-browser-address.mdx";
 
-Abre {productName} en un navegador de otro equipo mediante la asignación de puertos de [UU Remote](https://uuyc.163.com/), la app de control remoto de NetEase, sin SSH ni escritorio remoto. El host es el equipo que ejecuta {productName}; el inicio de sesión por SSH (Acceso remoto en macOS) puede seguir desactivado y no hace falta ninguna sesión de escritorio remoto. La interfaz de UU Remote está en chino, así que esta guía da sus nombres en chino junto a los nombres en español.
+Si los dos equipos Mac o Windows ya usan [UU Remote](https://uuyc.163.com/), puedes acceder al anfitrión desde el navegador mediante una asignación de puertos. SSH puede permanecer desactivado.
 
-Esta guía abre {productName} en un navegador de tu propio equipo. Eso es más nítido y fluido que el escritorio remoto, pero requiere más pasos. Si no te importan algo de retraso y de borrosidad, usa simplemente el escritorio remoto de UU Remote para trabajar directamente en el host.
-
-¿No estás seguro de que esta sea la mejor opción? Consulta [Elige cómo conectarte](../choose-how-to-connect/). Para usar en su lugar la app de escritorio, lleva SSH por UU Remote (esto requiere el inicio de sesión por SSH activado en el host): consulta [Desde otra red](../remote-connections/#desde-otra-red) en [Conectarse por SSH](../remote-connections/).
+[Conexión por UU Remote](../app-over-uu-remote/)
 
 <Aside type="caution">
-Estos pasos todavía no se han probado entre dos dispositivos. Siguen la propia ayuda de UU Remote.
+Estos pasos aún no se han probado por completo entre dos dispositivos. Úsalos en equipos que solo tú uses. La dirección contiene una clave de acceso.
 </Aside>
-
-<strong>Navegador en tu equipo</strong> → <strong>{tunnel.loopback} en tu equipo</strong> ⟷ UU Remote ⟷ <strong>{tunnel.loopback} en el host</strong> → <strong>{productName}</strong>
-
-<details>
-<summary>¿Es la primera vez?</summary>
-
-- <strong>{tunnel.loopback} (loopback):</strong> una dirección que siempre significa «este mismo equipo».
-- <strong>Puerto:</strong> un número que elige un programa de un equipo, como el número de una puerta. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> es el puerto {commands.defaultPort} de este equipo.
-- <strong>Asignación de puertos (端口映射):</strong> una función de UU Remote que hace que un puerto del host aparezca como un puerto de tu propio equipo.
-- <strong>Terminal:</strong> la ventana en la que escribes comandos: Terminal en macOS, PowerShell en Windows.
-
-</details>
-
-La asignación de puertos de UU Remote hace que {productName} del host aparezca en tu propio equipo en <code dir="ltr">{tunnel.loopback}</code>, que es la única dirección en la que {productName} acepta un navegador.
 
 ## Antes de empezar
 
-- <strong>Ambos equipos son un Mac o un PC con Windows.</strong> UU Remote no tiene asignación de puertos para Linux; para acceder a un servidor Linux usa en su lugar [Tailscale](../browser-over-tailscale/) o [SSH](../remote-connections/).
-- <strong>Ambos tienen UU Remote instalado y con la sesión iniciada en la misma cuenta,</strong> en la versión 4.21.0 o posterior en Windows y 4.32.0 o posterior en macOS. La asignación de puertos funciona solo con TCP, que es todo lo que necesita {productName}. En el momento de escribir esto, UU Remote incluye la asignación de puertos entre sus funciones gratuitas; si tienes dudas, consulta sus planes actuales.
-- <strong>El host aparece en Mis dispositivos (我的设备)</strong> en UU Remote, en el equipo desde el que vas a navegar.
+- Instala UU Remote en ambos equipos (Windows 4.21.0 o macOS 4.32.0 como mínimo) e inicia sesión con la misma cuenta.
+- Comprueba que el anfitrión esté conectado en <strong>Mis dispositivos</strong> (我的设备). Si el anfitrión es Linux, usa SSH o Tailscale. [Acceso por navegador con SSH](../browser-over-ssh/) · [Navegador a través de Tailscale](../browser-over-tailscale/)
 
 ## En el host
 
-<Steps>
-
-1. Obtén la dirección del navegador, que lleva la clave con la que el navegador inicia sesión.
-
-   <HostBrowserAddress />
-2. Crea un puerto en el <code dir="ltr">{tunnel.loopback}</code> del host que lleve a {productName}. Este puerto es el <strong>puerto del host</strong> en los pasos siguientes.
-
-   No hay que ejecutar nada: {productName} escucha por sí mismo en el puerto del navegador, solo en <code dir="ltr">{tunnel.loopback}</code>. El puerto del host es el <strong>Puerto del navegador</strong> en <strong>Ajustes › Acceso</strong> ({commands.defaultPort} salvo que lo hayas cambiado).
-
-</Steps>
+<HostBrowserAddress />
 
 ## En el equipo desde el que vas a navegar
 
@@ -61,7 +35,7 @@ La asignación de puertos de UU Remote hace que {productName} del host aparezca 
    | Nombre (名称) | {productName} |
    | Puerto local (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
    | Dirección de destino (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
-   | Puerto de destino (目标端口) | el puerto del host |
+   | Puerto de destino (目标端口) | El <strong>puerto del navegador</strong> que anotaste en el anfitrión |
 
    Guárdala y actívala, y espera hasta que aparezca como conectada. El <strong>puerto local</strong> es el puerto que usa la asignación en este equipo: {commands.defaultPort}, como el puerto del host, salvo que {commands.defaultPort} esté ocupado aquí; en ese caso elige otro puerto libre. La dirección que abres cambia con él, y solo en su puerto:
 
@@ -111,4 +85,4 @@ Sabrás que ha funcionado cuando {productName} se abra en la pestaña del navega
 
 - <strong>La dirección es la contraseña:</strong> su clave da control total de {productName} en el host, incluida la ejecución de cualquier comando. Dura hasta que la renuevas. Queda en el historial y los marcadores del navegador y se sincroniza con tus otros dispositivos si la sincronización del navegador está activada.
 - <strong>Quién puede acceder:</strong> cualquiera que llegue al puerto del host y tenga la clave. En el host escucha solo en <code dir="ltr">{tunnel.loopback}</code>; quien pueda usar tu cuenta de UU Remote para asignar puertos al host también puede llegar a él, así que mantén esa cuenta protegida.
-- <strong>Solo en equipos en los que nadie más inicia sesión:</strong> otra cuenta de usuario del host o de tu equipo puede conectarse a estos puertos <code dir="ltr">{tunnel.loopback}</code> y puede ocupar el puerto del navegador del host mientras {productName} no está en marcha o se reinicia, o el puerto asignado de tu equipo mientras la asignación no está en marcha, y recibir la clave cuando tu navegador se reconecte. [Conectarse por SSH](../remote-connections/) no tiene este punto débil en un host Linux con el acceso desde el navegador desactivado, ni en un host Mac o Windows que uses desde la app de escritorio, y tu propio equipo tampoco lo tiene si usas la app de escritorio. En un navegador, tu equipo sigue teniéndolo, porque allí el reenvío de SSH también escucha en un puerto <code dir="ltr">{tunnel.loopback}</code>.
+- En equipos compartidos, otros usuarios pueden obtener la clave del navegador. Usa la [aplicación de escritorio](../choose-how-to-connect/#conectarse-con-la-aplicación-de-escritorio).

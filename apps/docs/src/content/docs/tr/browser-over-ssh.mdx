@@ -1,0 +1,48 @@
+---
+title: "SSH ile tarayıcıdan erişme"
+description: "SSH yönlendirmesiyle yerel tarayıcınızda Octoboard’u açın."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, tunnel } from "../../../commands.ts";
+
+Ana makineye SSH ile giriş yapabiliyorsanız {productName} uygulamasını tarayıcıdan kullanabilirsiniz. Kendi bilgisayarınızda çalıştırmak için bir komut ve açmak için bir adres gerekir.
+
+> Yerel tarayıcı → Şifreli SSH bağlantısı → Ana makinedeki {productName}
+
+## Ana makineden komutu ve adresi alma
+
+<Tabs>
+<TabItem label="Linux">
+
+bunu sunucuda çalıştırın. Tarayıcı adresini, ardından çalıştırılacak SSH komutunu yazdırır.
+
+<Code code={commands.address} lang="sh" />
+
+Komuttaki <code dir="ltr">{commands.server}</code> yerine sunucunun adresini yazın.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+Ana makinede SSH ile giriş zaten açıksa sonraki adıma geçin. Değilse yönetici hesabıyla ayarlayın.
+
+- Mac’te Sistem Ayarları’ndan <strong>Uzaktan Oturum Açma</strong> özelliğini açın.
+- Windows’ta <strong>OpenSSH Server</strong> yüklü değilse <strong>Ayarlar › Sistem › İsteğe bağlı özellikler</strong> bölümünden ekleyin. Ardından <strong>Hizmetler</strong> uygulamasını açın, <strong>OpenSSH SSH Server</strong> hizmetinin başlangıç türünü <strong>Otomatik</strong> yapıp hizmeti başlatın.
+
+<strong>Ayarlar › Erişim</strong> bölümünü açın, <strong>Tarayıcı erişimine izin ver</strong> seçeneğini açıp onaylamak için <strong>İzin ver</strong> düğmesini seçin. <strong>Tarayıcı</strong> sekmesinde <strong>1. adım: SSH yönlendirmesi</strong> bölümüne bakın. Diğer bilgisayarınızın buna nasıl ulaşacağını seçmek için komuttaki adrese tıklayın (ya da <strong>Adresi kendiniz girin</strong> seçeneğini seçip <code dir="ltr">{commands.server}</code> değerini sonra değiştirin), ardından <strong>Yönlendirme komutunu kopyala</strong> düğmesini seçin. Ayrıca <strong>Bu bilgisayarın tarayıcısı</strong> altındaki <strong>Yerel adresi kopyala</strong> düğmesini seçin.
+
+</TabItem>
+</Tabs>
+
+Bu adresi yalnızca SSH yönlendirmesi üzerinden {productName} uygulamasına ulaşabilen biri kullanabilir. Gizli tutun: anahtarı tam denetim verir, tarayıcının geçmişinde ve yer imlerinde kalır, tarayıcı eşitlemesi açıksa diğer cihazlarınıza da eşitlenir.
+
+## Sayfayı yerel bilgisayarda açma
+
+1. Tarayıcıyı kullanacağınız bilgisayarda SSH komutunu Terminal’de (macOS) veya PowerShell’de (Windows) çalıştırın. Pencere parolanızı isteyebilir, sonra başka bir şey göstermez; bu normaldir. Çalışırken açık bırakın: kapatırsanız tarayıcının bağlantısı kesilir.
+2. <code dir="ltr">http://{tunnel.loopback}:</code> ile başlayan tarayıcı adresini tarayıcınızda açın.
+
+{productName} tarayıcı sekmesinde, oturum açmanızı istemeden açıldığında işe yaradığını anlarsınız.
+
+## Erişimi sonlandırma
+
+SSH komutunu çalıştıran terminali kapatın. Mac veya Windows ana makinede <strong>Tarayıcı erişimine izin ver</strong> seçeneğini açtıysanız ihtiyaç kalmadığında kapatın.

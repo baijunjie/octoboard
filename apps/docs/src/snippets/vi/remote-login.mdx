@@ -1,0 +1,49 @@
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+1. Trong ứng dụng {productName} trên máy tính này, mở <strong>Thiết bị từ xa</strong> từ thanh bên trái hoặc, trên macOS, chọn <strong>Từ xa › Thiết bị từ xa</strong> từ thanh menu. Trên Windows, bạn cũng có thể chọn <strong>Thiết bị từ xa</strong> từ menu hệ thống của cửa sổ hoặc từ danh sách tác vụ nhanh của biểu tượng trên thanh tác vụ.
+2. Chọn <strong>Thêm daemon từ xa</strong>, rồi chọn <strong>Điền từ thông tin kết nối…</strong>, dán dòng bạn đã sao chép và chọn <strong>Điền</strong>.
+3. Kiểm tra <strong>Máy chủ</strong> và <strong>Cổng SSH</strong>. {props.address}
+4. Điền tài khoản chạy {productName} trên máy đích vào <strong>Người dùng</strong> rồi chọn cách đăng nhập bạn thường dùng.
+   - Nếu đăng nhập bằng mật khẩu, chọn <strong>Mật khẩu</strong>.
+   - Nếu có tệp khóa, chọn <strong>Tệp khóa riêng</strong> và chỉ định đường dẫn cục bộ.
+   - Nếu chỉ có khóa dạng văn bản, chọn <strong>Văn bản khóa riêng</strong> và dán khi kết nối.
+   - Nếu đã đăng nhập được bằng khóa SSH từ Terminal mà không cần mật khẩu, chọn <strong>Tự động</strong>.
+5. Chọn <strong>Lưu</strong>, rồi chọn <strong>Kết nối</strong>. Nhập mật khẩu nếu được hỏi. Nếu ứng dụng yêu cầu xác minh dấu vân tay, hãy làm theo hướng dẫn dưới đây.
+
+Bạn sẽ biết là đã thành công khi một cửa sổ {productName} riêng mở ra, hiện các dự án và phiên của máy chủ.
+
+<details>
+<summary>Kiểm tra dấu vân tay ở lần kết nối đầu như thế nào?</summary>
+
+So sánh dấu vân tay khóa SSH của máy đích với dấu vân tay trong ứng dụng. Ví dụ này dùng khóa ED25519.
+
+Trên máy đích Mac hoặc Linux, chạy lệnh trong Terminal:
+
+<Code code={commands.fingerprintCommand} lang="sh" />
+
+Trên máy đích Windows, chạy lệnh trong PowerShell:
+
+<Code code={commands.fingerprintCommandWindows} lang="powershell" />
+
+Nếu dấu vân tay không khớp hoặc không thấy tệp khóa, hãy hỏi quản trị viên máy đích trước khi kết nối.
+
+</details>
+
+<details>
+<summary>Lần sau có cần nhập mật khẩu không?</summary>
+
+Chỉ sau khi đăng nhập bằng <strong>Mật khẩu</strong> hoặc <strong>Văn bản khóa riêng</strong>, ứng dụng hỏi <strong>Thêm khóa của máy tính này</strong>. Chọn <strong>Thêm khóa</strong> để từ đó đăng nhập từ máy tính này mà không cần mật khẩu, hoặc <strong>Không thêm</strong> để tiếp tục đăng nhập như hiện nay.
+
+</details>
+
+<details>
+<summary>Nâng cao: tự động tìm khóa và cấu hình SSH</summary>
+
+Lựa chọn mặc định, <strong>Tự động</strong>, đăng nhập như lệnh <code dir="ltr">ssh</code> và không hỏi gì: nó thử các khóa của tác nhân SSH (kể cả của 1Password, qua <code dir="ltr">IdentityAgent</code> hoặc <code dir="ltr">SSH_AUTH_SOCK</code>), rồi các tệp khóa nêu trong <code dir="ltr">&#126;/.ssh/config</code> hoặc, nếu không nêu tệp nào, <code dir="ltr">&#126;/.ssh/id_rsa</code>, <code dir="ltr">&#126;/.ssh/id_ecdsa</code> và <code dir="ltr">&#126;/.ssh/id_ed25519</code>. Tệp khóa có cụm mật khẩu sẽ bị bỏ qua, trừ khi tác nhân của bạn giữ nó. <strong>Tệp khóa riêng</strong> dành cho khóa nằm ngoài những nơi đó: cụm mật khẩu của nó, nếu có, được hỏi ở mỗi lần kết nối, khóa của máy tính này không được đề nghị cho nó, và đường dẫn trống sẽ dùng <code dir="ltr">{sshAccess.keyFile}</code>.
+
+<strong>Máy chủ</strong> cũng có thể là một tên trong <code dir="ltr">&#126;/.ssh/config</code>: <code dir="ltr">HostName</code>, <code dir="ltr">User</code> và <code dir="ltr">Port</code> của nó áp dụng cho mọi cách đăng nhập, và <strong>Người dùng</strong> hoặc <strong>Cổng SSH</strong> để trống sẽ lấy giá trị đặt ở đó; nếu ở đó không đặt thì dùng tên người dùng của máy tính này và cổng <code dir="ltr">{sshAccess.port}</code>. <code dir="ltr">ProxyJump</code> và <code dir="ltr">ProxyCommand</code> không được hỗ trợ, các khối <code dir="ltr">Match</code> bị bỏ qua.
+
+</details>
+
+[Câu hỏi thường gặp](../remote-faq/) · [Quản lý khóa SSH của ứng dụng máy tính](../remote-security/#quản-lý-khóa-ssh-của-ứng-dụng-máy-tính)

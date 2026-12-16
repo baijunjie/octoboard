@@ -4,18 +4,37 @@ description: Octoboard’un ne olduğu ve önce hangi kılavuzu okumanız gerekt
 ---
 
 import { productName } from "../../../commands.ts";
+import AgentInstallLinks from "../../../snippets/tr/agent-install-links.mdx";
 
-{productName}, kodlama ajanları için yerel ve açık kaynaklı bir geliştirme çalışma alanıdır. Mevcut ajanlarınızı ve hesaplarınızı tek bir yerde toplar: oturumları yan yana çalıştırın, konuşmayı koruyarak hesap değiştirin, görevleri sağlayıcılar arasında devredin ve bir koordinatör ajanın işi birden fazla projeye dağıtmasına izin verin.
+{productName} kodlama aracıları için açık kaynaklı bir çalışma alanıdır. Birden çok proje açarak işleri Claude Code ve Codex gibi aracılara verin, ilerlemeyi ve değişiklikleri aynı pencerede takip edin.
 
-Kodlama ajanı, sizin için kod yazan ve çalıştıran bir yapay zekâ asistanıdır; Claude Code veya Codex gibi. {productName} bunlardan birini içermez; sizde zaten kurulu olanları çalıştırır.
+## Nereden başlamalı?
 
-{productName}, sisteminizi bulduğu gibi bırakır: bir ajana verdiği şey ona her başlatmada ulaşır ve bunun için ne sizin ne de bir ajanın herhangi bir dosyası düzenlenir. [Sisteminiz olduğu gibi kalır](your-system/) sayfası, birkaç özelliğin eklediği şeyleri ve her birinin nasıl geri alındığını listeler.
+- <strong>Bu bilgisayarda çalışmak:</strong> [macOS](install/macos/) veya [Windows](install/windows/) uygulamasını yükleyin. Zaten yüklüyse [ilk oturumunuzu açın](#i̇lk-oturumu-açma).
+- <strong>Projeleri Linux sunucusunda çalıştırmak:</strong> [sunucu programını yükleyin](install/linux/) ve kendi bilgisayarınızdan bağlanın.
+- <strong>Projeler başka bir bilgisayardaysa:</strong> masaüstü uygulaması veya tarayıcı için [bağlantı yöntemini seçin](choose-how-to-connect/).
 
-## Nereden başlamalı
+## İlk oturumu açma
 
-- **{productName}’u bu bilgisayarda kullanın:** uygulamayı [macOS](install/macos/) veya [Windows](install/windows/) için kurun. Çoğu kişi için gereken budur.
-- **Ajanları bir Linux sunucusunda çalıştırın** (kiraladığınız ya da bir yerde sürekli açık tuttuğunuz, genellikle ekranı olmayan bir makine): [sunucu programını kurun](install/linux/), ardından [SSH ile bağlanın](remote-connections/) sayfasında anlatıldığı gibi masaüstü uygulamasından ona bağlanın.
-- **Bir bilgisayardaki {productName}’u başka bir bilgisayardan kullanın:** erişim yollarını karşılaştıran [Bağlanma yolunu seçin](choose-how-to-connect/) sayfasıyla başlayın. Kısaca:
-  - SSH ile oturum açma açıkken, diğer bilgisayarın uygulamasından ya da bir tarayıcıdan: [SSH ile bağlanın](remote-connections/);
-  - SSH ile oturum açmayı açmadan, bir tarayıcıdan: [Tailscale üzerinden tarayıcı](browser-over-tailscale/) veya
-    [UU Remote üzerinden tarayıcı](browser-over-uu-remote/).
+Projenin bulunduğu bilgisayarda en az bir [desteklenen aracının](#desteklenen-aracılar) komut satırı aracını yükleyip oturum açın. Uzaktan çalışıyorsanız adımları uzak pencerede izleyin.
+
+1. <strong>Henüz konsol yok</strong> ekranında, kullanacağınız aracının <strong>Desteklenen CLI araçları</strong> bölümünde <strong>Yüklü</strong> olarak göründüğünü kontrol edin. <strong>Algılanmadı</strong> yazıyorsa aracı bilgisayarın terminalinde başlatmayı deneyin.
+2. <strong>Yeni konsol</strong> düğmesini seçin, “Kişisel projeler” gibi bir ad ve varsayılan aracı seçip oluşturun. Konsol, proje ve oturumları içerir. Zaten bir konsolunuz varsa bu adımı atlayın.
+3. <strong>Proje ekle</strong> düğmesini ve tanıdığınız bir proje klasörünü seçin.
+4. Projenin altında <strong>Yeni oturum</strong> düğmesini seçin, aracı ve hesabı kontrol edip <strong>Aç</strong> düğmesine basın. Aracı klasöre güvenip güvenmediğinizi sorarsa karar vermeden önce yolu kontrol edin.
+5. “Bu projenin dizin yapısını açıkla ve okumaya nereden başlamam gerektiğini söyle. Dosyalarda değişiklik yapma.” yazın ve Enter tuşuna basın.
+
+Aracı projeyi anlatmaya başladığında oturum çalışıyor demektir. Yeni bir soru sorabilir veya aynı projede başka bir oturum açabilirsiniz.
+
+## Sonra neler yapabilirsiniz?
+
+- Aracının değiştirdiği dosyaları görmek için [değişiklikleri inceleyin](features/review-changes/#nasıl-kullanılır).
+- Kişisel hesapla iş hesabı arasında geçiş için [aracı hesaplarını yönetin](features/managed-accounts/#nasıl-kullanılır).
+- Projeler arasında iş dağıtmak için [birden çok projeyle çalışma](features/cross-project-work/#nasıl-kullanılır) kılavuzuna bakın.
+- Uygulamanın yazdığı ve kaldırma sonrası kalan dosyalar için [sistem değişikliklerine ve temizliğe](your-system/) bakın.
+
+## Desteklenen aracılar
+
+Resmî kurulum talimatlarını görmek için aracı adını seçin. Özellikler aracıya göre değişir. Sınırlar için ilgili kılavuza bakın.
+
+<AgentInstallLinks />

@@ -6,7 +6,9 @@ description: "エージェントの会話ビューの下にある専用の編集
 import { Steps } from "@astrojs/starlight/components";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-<strong>メッセージ作成欄</strong>を有効にすると、エージェントの端末ユーザーインターフェース（TUI）の下に専用の編集欄が表示されます。複数行にわたる指示を書き、書いた文章を修正し、スクリーンショットやファイルを添付できます。
+改行しながら書いたり、前の文を直したり、ファイルを添付したりするには、<strong>メッセージ作成欄</strong>をオンにします。初期設定ではオフで、オンにするとセッションの下に表示されます。
+
+[入力欄を表示してメッセージを送る](#使い方)
 
 <Screenshot id="message-composer" alt="空のメッセージ作成欄。クリップのアイコン、「今すぐ送信」の選択欄、送信ボタンが表示されています。" />
 

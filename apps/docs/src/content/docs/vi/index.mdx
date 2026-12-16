@@ -4,17 +4,37 @@ description: Octoboard là gì và nên đọc hướng dẫn nào trước.
 ---
 
 import { productName } from "../../../commands.ts";
+import AgentInstallLinks from "../../../snippets/vi/agent-install-links.mdx";
 
-{productName} là không gian phát triển mã nguồn mở chạy trên máy của bạn, dành cho các tác tử lập trình. Nó gom các tác tử và tài khoản bạn đang có về một chỗ: chạy nhiều phiên song song, đổi tài khoản mà vẫn giữ nguyên cuộc trò chuyện, chuyển việc giữa các nhà cung cấp, và để một tác tử điều phối chia việc cho nhiều dự án.
-
-Tác tử lập trình là một trợ lý AI viết và chạy mã giúp bạn, chẳng hạn Claude Code hoặc Codex. {productName} không đi kèm tác tử nào; nó chạy những tác tử bạn đã có.
-
-{productName} để hệ thống của bạn nguyên trạng như lúc đầu: những gì nó đưa cho tác tử đến ở mỗi lần khởi chạy, và không tệp nào của bạn hay của tác tử bị chỉnh sửa vì việc đó. [Hệ thống của bạn vẫn như cũ](your-system/) liệt kê những gì một vài tính năng thêm vào, và cách hoàn tác từng thứ.
+{productName} là không gian làm việc mã nguồn mở cho các tác tử lập trình. Mở nhiều dự án, giao việc cho các tác tử như Claude Code và Codex rồi theo dõi tiến độ và thay đổi mã trong một cửa sổ.
 
 ## Bắt đầu từ đâu
 
-- **Dùng {productName} ngay trên máy tính này:** cài ứng dụng cho [macOS](install/macos/) hoặc [Windows](install/windows/). Đa số mọi người chỉ cần vậy.
-- **Chạy tác tử trên máy chủ Linux** (một máy bạn thuê hoặc để chạy ở đâu đó, thường không có màn hình): [cài chương trình máy chủ](install/linux/), rồi kết nối tới nó từ ứng dụng trên máy tính, như [Kết nối qua SSH](remote-connections/) mô tả.
-- **Dùng {productName} của một máy tính từ một máy tính khác:** bắt đầu với [Chọn cách kết nối](choose-how-to-connect/), nơi so sánh các cách vào. Tóm tắt:
-  - từ ứng dụng trên máy tính kia, hoặc từ trình duyệt, khi đã bật đăng nhập SSH: [Kết nối qua SSH](remote-connections/);
-  - từ trình duyệt, không cần bật đăng nhập SSH: [Trình duyệt qua Tailscale](browser-over-tailscale/) hoặc [Trình duyệt qua UU Remote](browser-over-uu-remote/).
+- <strong>Làm việc trên máy này:</strong> cài ứng dụng [macOS](install/macos/) hoặc [Windows](install/windows/). Nếu đã cài, [mở phiên đầu tiên](#mở-phiên-đầu-tiên).
+- <strong>Chạy dự án trên máy chủ Linux:</strong> [cài chương trình máy chủ](install/linux/) rồi kết nối từ máy của bạn.
+- <strong>Dự án đã ở máy khác:</strong> [chọn cách kết nối](choose-how-to-connect/) phù hợp với ứng dụng máy tính hoặc trình duyệt.
+
+## Mở phiên đầu tiên
+
+Cài công cụ dòng lệnh của ít nhất một [tác tử được hỗ trợ](#tác-tử-được-hỗ-trợ) trên máy có dự án và đăng nhập. Nếu làm việc từ xa, hãy thao tác trong cửa sổ mở sau khi kết nối.
+
+1. Khi thấy <strong>Chưa có bảng điều khiển</strong>, kiểm tra tác tử bạn cần đã có nhãn <strong>Đã cài đặt</strong> trong mục <strong>Công cụ CLI được hỗ trợ</strong>. Nếu thấy <strong>Chưa phát hiện</strong>, hãy thử khởi động từ Terminal trên máy đó.
+2. Chọn <strong>Bảng điều khiển mới</strong>, đặt tên như “Dự án cá nhân”, chọn tác tử mặc định và tạo bảng điều khiển. Bảng điều khiển chứa các dự án và phiên. Bỏ qua bước này nếu đã có bảng điều khiển.
+3. Chọn <strong>Thêm dự án</strong> rồi chọn thư mục dự án mà bạn biết rõ.
+4. Chọn <strong>Phiên mới</strong> dưới tên dự án, xác nhận tác tử và tài khoản, rồi chọn <strong>Mở</strong>. Nếu tác tử hỏi có tin cậy thư mục không, hãy đối chiếu đường dẫn trước khi quyết định.
+5. Nhập “Hãy giải thích cấu trúc thư mục của dự án và cho tôi biết nên bắt đầu đọc từ đâu. Đừng sửa tệp.” rồi nhấn Enter.
+
+Khi tác tử bắt đầu giới thiệu dự án, phiên đã hoạt động. Bạn có thể hỏi tiếp hoặc mở thêm một phiên cùng dự án.
+
+## Bước tiếp theo
+
+- Muốn biết tác tử đã sửa những tệp nào? [Xem lại thay đổi](features/review-changes/#cách-sử-dụng).
+- Muốn chuyển giữa tài khoản cá nhân và công việc? [Quản lý tài khoản tác tử](features/managed-accounts/#cách-sử-dụng).
+- Muốn phối hợp nhiều dự án? [Làm việc liên dự án](features/cross-project-work/#cách-sử-dụng).
+- Muốn biết ứng dụng ghi tệp nào và còn lại gì sau khi gỡ? [Xem thay đổi hệ thống và cách dọn dẹp](your-system/).
+
+## Tác tử được hỗ trợ
+
+Chọn tên tác tử để xem hướng dẫn cài đặt chính thức. Các tác tử hỗ trợ những tính năng khác nhau. Xem giới hạn ở hướng dẫn từng tính năng.
+
+<AgentInstallLinks />

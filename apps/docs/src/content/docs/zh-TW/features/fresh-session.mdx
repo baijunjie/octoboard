@@ -7,7 +7,9 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-上下文視窗越接近用滿，模型越容易漏掉指令，每一輪的成本也越高。進入下一階段時，長時間執行的工作階段未必適合繼續使用。{productName} 會顯示工作階段的上下文用量，讓你在進入下一階段時另開工作階段。上下文壓縮仍由代理程式自行處理，舊工作階段的對話也仍可查閱。
+上下文是代理程式處理這次任務時能參考的對話和資料。開始下一階段前，可以先查看使用量，再決定是否開啟新的工作階段。新工作階段不會自動帶入舊對話。
+
+[查看用量並開啟新的工作階段](#使用方式)
 
 <Screenshot id="context-window-card" alt="「專注模式」中的工作階段卡片已開啟「上下文視窗」卡片，以警示色顯示 200K 的視窗已用 126.5K（63%），剩餘 73.6K。" />
 
@@ -15,7 +17,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 - <strong>數值由代理程式回報。</strong>這是代理程式針對主對話最新一次請求回報的數值，分別來自 Claude Code 的狀態列、Codex 的 <code dir="ltr">/status</code>，以及 Grok Build 的頁尾。Pi 透過擴充功能回報目前的上下文用量。Qwen Code、GitHub Copilot CLI 和 Antigravity CLI 採用最近一次的輸入 token 數。OpenCode 回報最近一次已完成的助理請求的 token 數。Antigravity CLI 和 OpenCode 不回報視窗容量。{productName} 不會在回覆串流期間估算用量，數值可能稍微落後於畫面。代理程式執行時，大約每秒更新一次。壓縮、還原或回溯後，數值會再次下降。
 - <strong>數值代表上下文大小。</strong>每一輪都會再次傳送整段對話，因此上下文越大，繼續工作的成本就越高。這個數字不代表累計 token 用量、價格或時間。代理程式的子代理程式與附帶呼叫也不計入。
-- <strong>新工作階段從空白對話開始。</strong>{productName} 不會代為摘要或帶入先前的對話。舊工作階段會保留記錄，你可以查閱後，再告訴新工作階段它需要知道的事項。
+- <strong>新的工作階段會從空白對話開始。</strong>{productName} 不會代為摘要或帶入先前的對話。舊工作階段會保留記錄，你可以查閱後，再告訴新工作階段它需要知道的事項。
 - <strong>歷史來自代理程式的記錄。</strong>它會列出你和代理程式說過的話，包括你的訊息及代理程式每輪的最終回覆。工具呼叫、命令輸出和模型的推理過程不會列出。如果代理程式的記錄已不存在或無法讀取，就會顯示無法提供歷史記錄。Grok Build 只保留壓縮前內容的摘要，因此歷史只會列出最近一次壓縮後的各輪對話。
 
 在以下兩種情況下，用量標記不會完整顯示。

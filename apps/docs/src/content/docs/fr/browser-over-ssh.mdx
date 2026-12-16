@@ -1,0 +1,48 @@
+---
+title: "Accès par navigateur via SSH"
+description: "Ouvrez Octoboard dans votre navigateur grâce à une redirection SSH."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, tunnel } from "../../../commands.ts";
+
+Si vous pouvez vous connecter à l’hôte par SSH, vous pouvez utiliser {productName} dans le navigateur. Il vous faut une commande à exécuter et une adresse à ouvrir sur votre ordinateur.
+
+> Navigateur local → Connexion SSH chiffrée → {productName} sur l’hôte
+
+## Récupérer la commande et l’adresse sur l’hôte
+
+<Tabs>
+<TabItem label="Linux">
+
+exécutez ceci sur le serveur. Il affiche l’adresse du navigateur, puis la commande SSH à exécuter.
+
+<Code code={commands.address} lang="sh" />
+
+Remplacez <code dir="ltr">{commands.server}</code> dans la commande par l’adresse du serveur.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+Si la connexion SSH est déjà activée sur l’hôte, passez à l’étape suivante. Sinon, configurez-la avec un compte administrateur.
+
+- Sur Mac, activez <strong>Connexion à distance</strong> dans les réglages système.
+- Sous Windows, si <strong>OpenSSH Server</strong> manque, ajoutez-le dans <strong>Paramètres › Système › Fonctionnalités facultatives</strong>. Ouvrez ensuite <strong>Services</strong>, réglez le type de démarrage de <strong>OpenSSH SSH Server</strong> sur <strong>Automatique</strong>, puis démarrez le service.
+
+Ouvrez <strong>Réglages › Accès</strong>, activez <strong>Autoriser l’accès par navigateur</strong> et sélectionnez <strong>Autoriser</strong> pour confirmer. Dans l’onglet <strong>Navigateur</strong>, regardez <strong>Étape 1 : redirection SSH</strong>. Cliquez sur l’adresse dans la commande pour choisir comment votre autre ordinateur atteint celui-ci (ou choisissez <strong>Saisir l’adresse soi-même</strong> et remplacez <code dir="ltr">{commands.server}</code> plus tard), puis sélectionnez <strong>Copier la commande de redirection</strong>. Sélectionnez aussi <strong>Copier l’adresse locale</strong> sous <strong>Navigateur de cet ordinateur</strong>.
+
+</TabItem>
+</Tabs>
+
+Seule une personne qui peut atteindre {productName} par la redirection SSH peut utiliser cette adresse. Gardez-la privée : sa clé donne un contrôle total, et elle reste dans l’historique et les favoris du navigateur, et se synchronise avec vos autres appareils si la synchronisation du navigateur est activée.
+
+## Ouvrir la page sur votre ordinateur
+
+1. Sur l’ordinateur depuis lequel vous naviguerez, exécutez la commande SSH dans Terminal (macOS) ou PowerShell (Windows). La fenêtre peut vous demander votre mot de passe, puis n’affiche plus rien : c’est normal. Laissez-la ouverte pendant que vous travaillez : la fermer déconnecte le navigateur.
+2. Ouvrez dans votre navigateur l’adresse du navigateur, qui commence par <code dir="ltr">http://{tunnel.loopback}:</code>.
+
+Vous saurez que ça a marché quand {productName} s’ouvre dans l’onglet du navigateur sans vous demander de vous connecter.
+
+## Arrêter l’accès
+
+Fermez le terminal qui exécute la commande SSH. Si vous avez activé <strong>Autoriser l’accès par navigateur</strong> sur un hôte Mac ou Windows, désactivez-le lorsque l’accès n’est plus nécessaire.

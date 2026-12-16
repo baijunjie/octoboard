@@ -1,52 +1,42 @@
 ---
 title: "Choose how to connect"
-description: "Compare the ways to use Octoboard on a Linux server or another computer: SSH, Tailscale and UU Remote."
+description: "Choose a desktop or browser guide for your network and host."
 ---
 
-import { Aside } from "@astrojs/starlight/components";
-import { productName, tunnel } from "../../commands.ts";
+import { commands, productName } from "../../commands.ts";
 
-{productName} never opens itself to the network, so another computer needs a secure path to it. SSH is a standard encrypted sign-in built into macOS, Windows and Linux, and it's the main way in: from the desktop app or from a browser. If you'd rather not turn on SSH sign-in on the host, a third-party relay, Tailscale or UU Remote, can carry a browser's connection instead. A relay can also carry SSH itself, which lets the desktop app reach a host on another network: see [From another network](../remote-connections/#from-another-network).
+The <strong>local computer</strong> is the one you are using. The <strong>host</strong> runs the projects and sessions. Keep the host powered on, online and awake with {productName} running.
 
-The <strong>host</strong> is the machine {productName} runs on and that you want to reach.
+## Desktop app
 
-<Aside type="tip" title="The simplest way">
-If some input lag and a blurry picture are fine for you, you don't need any of the setups below: open the host in [UU Remote](https://uuyc.163.com/)'s remote desktop and use {productName} right there on the host. This works for a Mac or Windows host, not a Linux server. UU Remote's interface is in Chinese. For a sharp, responsive window on your own computer, pick one of the ways below.
-</Aside>
+If you have {productName} for Mac or Windows on your local computer, use the desktop app. The host’s projects open in a separate window.
 
-## Quick picks
+| Your setup | Guide |
+| --- | --- |
+| Same local network or a server you can reach directly | [Connect directly over SSH](../remote-connections/) |
+| Reach a home or office computer from elsewhere, or both computers already have Tailscale | [Connect over Tailscale](../app-over-tailscale/) |
+| Two Macs or Windows PCs already using UU Remote | [Connect over UU Remote](../app-over-uu-remote/) |
 
-- Desktop app, host on the same network: [Connect over SSH](../remote-connections/).
-- Desktop app, host on another network: SSH plus UU Remote or Tailscale, see [From another network](../remote-connections/#from-another-network).
-- Browser only, no SSH, two Macs or Windows PCs already using UU Remote: [Browser over UU Remote](../browser-over-uu-remote/). Otherwise: [Browser over Tailscale](../browser-over-tailscale/).
-- Happy to control the whole desktop: UU Remote's remote desktop, as in the tip below.
+All three methods use SSH to sign in securely to the host. Each guide explains how to enable it.
 
-Whichever you pick, the host must be awake and online with {productName} running.
+## Browser
 
-| | [SSH](../remote-connections/) | [Tailscale](../browser-over-tailscale/) | [UU Remote](../browser-over-uu-remote/) |
-| --- | --- | --- | --- |
-| Use from | Desktop app or browser | Browser; the desktop app through SSH over it | Browser; the desktop app through SSH over it |
-| Supported hosts | Linux server, Mac, Windows PC | Linux server, Mac, Windows PC | Mac or Windows PC only |
-| On the host you turn on or install | SSH sign-in (Remote Login on a Mac, OpenSSH Server on Windows; a Linux server already has it) | Tailscale | UU Remote |
-| On your own computer you install | Nothing extra; from another network, Tailscale or UU Remote too if you use one | Tailscale; also socat on a Mac or Linux computer | UU Remote (Mac or Windows) |
-| The traffic goes through | A direct connection, no third party; from another network, through Tailscale or UU Remote if you use one | Tailscale's network, with your account | NetEase UU Remote's service, with your account |
-| Works when not on the same network | Yes, with a path to the host's SSH: Tailscale, a UU Remote port mapping or a public address ([how](../remote-connections/#from-another-network)) | Yes | Yes |
-| Best for | Servers; the full desktop app; Linux hosts other people also sign in to, and Mac or Windows hosts you use from the desktop app | Reaching your own machines from anywhere without SSH | Users in mainland China who already use UU Remote |
+You can use a browser without installing {productName} locally. Use SSH forwarding if you can sign in over SSH.
 
-## Before you pick a relay
+| Your setup | Guide |
+| --- | --- |
+| You can sign in over SSH, including over Tailscale | [Browser over SSH](../browser-over-ssh/) |
+| You want to leave SSH off on a Linux, Mac or Windows host | [Browser over Tailscale](../browser-over-tailscale/) |
+| You want to leave SSH off and both Macs or Windows PCs use UU Remote | [Browser over UU Remote](../browser-over-uu-remote/) |
 
-The relay guides take more steps than SSH: Tailscale needs commands on both computers, kept running in open windows while you work, and UU Remote needs settings, one check in a terminal, and its port mapping kept on.
+Treat the sign-in key in the browser address like a password. If you share the computer with others, use the desktop app. See [Security settings](../remote-security/).
 
-<Aside type="caution">
-The Tailscale and UU Remote guides haven't been fully tested between two devices yet. They follow those services' own documentation and {productName}'s own checks.
-</Aside>
+To control the entire Mac or Windows desktop, you can also open a remote desktop in UU Remote.
 
-<Aside type="caution" title="Only on computers nobody else signs in to">
-With a relay, another user account on the host or on your own computer could catch the browser's key. Use Tailscale or UU Remote only on computers you alone sign in to. With [Connect over SSH](../remote-connections/), a Linux host with browser access off doesn't have this weakness, nor does a Mac or Windows host you use from the desktop app, and neither does your own computer when you use the desktop app. In a browser your computer still has it, because the SSH forward listens on a <code dir="ltr">{tunnel.loopback}</code> port there too. This is only about the browser key of the relay guides: over SSH, even through Tailscale or UU Remote, there is no browser key.
-</Aside>
+## In a remote window
 
-## Next
-
-- [Connect over SSH](../remote-connections/): for a Linux server, or for using the desktop app.
-- [Browser over Tailscale](../browser-over-tailscale/): browser only, any host, no SSH.
-- [Browser over UU Remote](../browser-over-uu-remote/): browser only, Mac or Windows host, no SSH.
+- <strong>One window per SSH destination:</strong> connections with a different user name, host or SSH port each open their own window, so their projects, sessions and notifications never mix.
+- <strong>See each connection's status:</strong> open the app's menu bar icon on macOS or its notification-area icon on Windows to see a tab for each connection.
+- <strong>Open remote websites here:</strong> when an agent starts a website on the host, click the <code dir="ltr">{commands.localhost}</code> link it gives, and the app opens that website on this computer through SSH.
+- <strong>Open remote files here:</strong> view a file in the remote window or download a copy to open in this computer's default app for that file.
+- <strong>Reconnect automatically:</strong> if the network drops, the window keeps trying to reconnect until it gets through or you close it.

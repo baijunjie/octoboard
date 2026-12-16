@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Setiap sesi proyek menjalankan program baris perintah asli agen, tanpa runtime tambahan dari {productName}. Sesi memuat instruksi, skill, hook, dan konfigurasi MCP proyek tersebut. Setelah folder dipercaya, konfigurasi proyek yang sudah ada langsung berlaku tanpa perlu disiapkan ulang untuk {productName}.
+Sesi proyek memungkinkan Anda berbicara langsung dengan agen dari folder proyek. Agen membaca instruksi, keterampilan, dan konfigurasi proyek yang Anda percayai seperti biasa.
+
+[Tambahkan proyek dan buka sesi](#cara-menggunakan)
 
 <Screenshot id="native-session-terminal" alt="Sesi proyek di bawah “Website” pada bilah samping, dengan antarmuka baris perintah Claude Code di terminal. Claude Code telah membaca CLAUDE.md proyek dan meringkas konfigurasinya." />
 
@@ -28,18 +30,22 @@ Pembatas mati secara default dan hanya berlaku untuk sesi proyek. Sesi konsol da
 
 <Steps>
 
-1. Tambahkan proyek. Di bawah konsol, pilih <strong>Tambah proyek</strong>, lalu pilih folder proyek, folder induknya, atau alamat Git untuk di-clone. {productName} mendeteksi agen yang pernah memakai folder itu dan menawarkannya sebagai agen default proyek.
-2. Untuk menyesuaikan proyek, buka menunya dan pilih <strong>Pengaturan proyek</strong>. Tetapkan agen default serta akun, model, dan upaya penalaran per agen untuk sesi-sesinya.
-
-   <Screenshot id="project-launch-settings" alt="Dialog “Pengaturan proyek” dengan agen default dan pengaturan peluncuran yang mengikuti konsol." />
-3. Pilih <strong>Sesi baru</strong> di bawah proyek. Di dialog <strong>Buka sesi</strong>, agen mengikuti pilihan Anda, lalu pengaturan proyek jika tidak dipilih, lalu pengaturan default konsol. Buka sesi.
-4. Pastikan konfigurasi proyek berlaku. Gunakan perintah agen untuk menampilkan skill, hook, atau server MCP. Perintah itu menampilkan konfigurasi proyek karena sesi berjalan di folder proyek.
-5. Untuk mengaktifkan pembatas, buka <strong>Pengaturan › Perilaku agen</strong> dan aktifkan <strong>Batasi sesi pada proyeknya sendiri</strong>. Pemeriksaan commit dan pembaruan cabang berlaku langsung. Pemeriksaan edit file berlaku pada sesi yang diluncurkan setelahnya.
+1. Pilih <strong>Konsol baru</strong>, beri nama seperti “Proyek pribadi”, pilih agen bawaan, lalu buat konsol. Konsol menampung proyek dan sesi. Jika sudah punya konsol, lewati langkah ini.
+2. Pilih <strong>Tambah proyek</strong> dan pilih folder proyek yang Anda kenal.
+3. Pilih <strong>Sesi baru</strong> di bawah proyek, periksa agen dan akunnya, lalu pilih <strong>Buka</strong>. Jika agen menanyakan apakah folder bisa dipercaya, periksa jalurnya sebelum memutuskan.
+4. Ketik “Sebutkan direktori kerja dan folder utama proyek ini”, lalu periksa jalur di jawabannya.
 
 </Steps>
 
-Konfigurasi berhasil diterapkan jika agen sesi menampilkan instruksi, skill, dan hook proyek. Jika pembatas aktif, sesi proyek yang mencoba mengedit proyek lain dihentikan dan diminta meminta sesi di proyek itu.
+## Sesuaikan pengaturan bawaan proyek
 
+Dari menu proyek, pilih <strong>Pengaturan proyek</strong>. Atur agen bawaan, akun, model, dan upaya penalaran. Saat membuka sesi, pilihan agen manual didahulukan, diikuti pengaturan proyek, kemudian pengaturan bawaan konsol.
+
+<Screenshot id="project-launch-settings" alt="Dialog “Pengaturan proyek” dengan agen default dan pengaturan peluncuran yang mengikuti konsol." />
+
+## Batasi perubahan pada proyek sesi
+
+Aktifkan <strong>Batasi sesi pada proyeknya sendiri</strong> di <strong>Pengaturan › Perilaku agen</strong>. Commit dan perubahan cabang langsung diperiksa. Untuk memeriksa perubahan berkas, buka sesi baru setelah mengaktifkan pengaturan.
 
 <Screenshot id="keep-to-own-project-setting" alt="Halaman “Perilaku agen” di Pengaturan dengan sakelar “Batasi sesi pada proyeknya sendiri”." />
 

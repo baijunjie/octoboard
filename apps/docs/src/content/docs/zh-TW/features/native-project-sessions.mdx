@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName} 直接執行代理程式的原生命令列程式。每個專案工作階段都會載入該專案自己的指令、技能、掛鉤和 MCP 組態。信任資料夾後，專案原有的設定就會照常生效，無須再為 {productName} 設定一遍。
+專案工作階段讓你直接在專案資料夾裡與代理程式對話。代理程式會照常讀取受信任專案的指令、技能和設定。
+
+[新增專案並開啟工作階段](#使用方式)
 
 <Screenshot id="native-session-terminal" alt="側邊欄「Website」下的專案工作階段，在對話視窗中顯示 Claude Code 的原生命令列畫面。Claude Code 已讀取專案的 CLAUDE.md，並摘要說明專案的設定方式。" />
 
@@ -28,17 +30,22 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 <Steps>
 
-1. 加入專案。在主控台下選擇<strong>加入專案</strong>，再選擇專案資料夾、上層資料夾，或要複製的 Git 位址。{productName} 會辨識資料夾曾用過的代理程式，並建議將它設為專案的預設代理程式。
-2. 若要調整專案，請開啟專案選單並選擇<strong>專案設定</strong>。設定預設代理程式，再指定每個代理程式的工作階段要使用的帳號、模型和推理強度。
-
-   <Screenshot id="project-launch-settings" alt="「專案設定」對話框中的預設代理程式和啟動設定均沿用主控台設定。" />
-3. 在專案下選擇<strong>新增工作階段</strong>。在<strong>開啟工作階段</strong>對話框中，代理程式會優先採用你的選擇，其次是專案設定，最後是主控台的預設值。確認後開啟工作階段。
-4. 確認專案設定有生效。使用代理程式本身的命令列出技能、掛鉤或 MCP 伺服器。工作階段在專案資料夾中執行，所以會列出專案的組態。
-5. 若要啟用防護，請開啟<strong>設定 › 代理程式行為</strong>，開啟<strong>工作階段只改自己的專案</strong>。提交和分支更新檢查會立即生效，檔案編輯檢查會套用到之後啟動的工作階段。
+1. 點選<strong>新增主控台</strong>，取個名稱，例如「個人專案」，選擇預設代理程式後建立。主控台用來存放專案和工作階段，已有主控台時可略過這一步。
+2. 點選<strong>加入專案</strong>，選擇熟悉的專案資料夾。
+3. 在專案下方點選<strong>新增工作階段</strong>，確認代理程式和帳號後點選<strong>開啟</strong>。如果代理程式詢問是否信任資料夾，請核對路徑後再決定。
+4. 輸入「請告訴我目前專案的工作目錄與主要資料夾」，並核對回覆中的路徑。
 
 </Steps>
 
-代理程式會顯示專案自己的指令、技能和掛鉤。啟用防護後，專案工作階段如果嘗試編輯其他專案，操作就會被阻止，並提示它向該專案的工作階段提出請求。
+## 調整專案的預設設定
+
+在專案選單中點選<strong>專案設定</strong>。可以設定預設代理程式、帳號、模型和推理強度。開啟工作階段時，手動選擇的代理程式優先，其次是專案設定，最後才是主控台的預設值。
+
+<Screenshot id="project-launch-settings" alt="「專案設定」對話框中的預設代理程式和啟動設定均沿用主控台設定。" />
+
+## 限制工作階段修改其他專案
+
+在<strong>設定 › 代理程式行為</strong>開啟<strong>工作階段只改自己的專案</strong>。提交和分支更新會立即開始檢查。要讓檔案編輯檢查生效，請在開啟後建立新的工作階段。
 
 <Screenshot id="keep-to-own-project-setting" alt="設定中的「代理程式行為」頁面，顯示「工作階段只改自己的專案」開關。" />
 

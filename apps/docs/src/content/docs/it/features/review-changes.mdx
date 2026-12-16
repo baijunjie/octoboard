@@ -1,13 +1,14 @@
 ---
 title: "Revisione delle modifiche"
-description: "Sfoglia i file di un progetto e le modifiche Git di qualsiasi branch locale accanto alla sessione, così puoi valutare il lavoro dell’agente dal codice, oltre che dal suo riepilogo."
+description: "Sfoglia i file del progetto accanto alla sessione e controlla riga per riga le modifiche Git di qualsiasi branch locale."
 ---
 
 import { Aside, Steps } from "@astrojs/starlight/components";
-import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Per valutare il lavoro di un agente, verifica le modifiche al codice oltre a leggere il suo riepilogo. {productName} ti permette di sfogliare i file del progetto e il diff di Git accanto alla sessione, senza passare a un altro strumento.
+Apri il pannello dei file accanto alla sessione per sfogliare i file del progetto e vedere in Git le righe modificate dall’agente.
+
+[Consultare file e differenze](#come-si-usa)
 
 <Screenshot id="git-changes-list" alt="La scheda “Modifiche” per il branch feature/ranking-experiments, con una modifica fuori stage e quattro commit elencati sotto “Nei commit”, ciascuno con i suoi file." />
 

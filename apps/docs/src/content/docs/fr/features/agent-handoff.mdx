@@ -7,7 +7,9 @@ import { Steps } from "@astrojs/starlight/components";
 import { handoff, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Chaque agent a ses points forts et ses propres limites d’utilisation. Si vous souhaitez confier une tâche en cours à un autre agent pour obtenir un regard neuf, parce que le quota de l’agent actuel est épuisé ou parce qu’un autre modèle convient mieux à la suite, {productName} lui transmet un dossier de passation. Il y trouve la tâche, son avancement et le travail restant, sans que vous ayez à tout réexpliquer. La nouvelle session prend la place de la précédente, qui est archivée.
+Vous pouvez confier le travail à un autre agent. La nouvelle session reçoit la conversation et le suivi du travail, puis la session d’origine est archivée. Pour utiliser un autre identifiant avec le même agent, [changez de compte](../account-continuity/).
+
+[Transférer la session en cours](#utiliser-la-configuration-de-lautre-agent)
 
 <Screenshot id="handoff-dialog" alt="La boîte de dialogue « Effectuer la passation de la session » affiche « Déplacé vers la nouvelle session », les sélecteurs d’agent et de compte sous « Effectuer la passation à », puis « Avancé » avec le modèle, l’effort de raisonnement et la compatibilité." />
 

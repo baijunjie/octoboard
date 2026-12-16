@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../commands.ts";
 import Screenshot from "../../../components/Screenshot.astro";
 
-Reaching a usage limit is the most common thing that interrupts work. When a session stops on a limit, you should not have to open a new session and explain the context again: {productName} moves it to another account of the same agent that still has usage left, and the conversation carries on as it was. You can switch by hand, or let {productName} do it when the limit is reached.
+When an account runs out of usage, switch to another account for the same agent and continue the conversation.
+
+[Switch accounts manually](#switch-an-account-by-hand) · [Switch automatically at the usage limit](#switch-automatically-at-the-usage-limit)
 
 <Screenshot id="switch-account-dialog" alt="The “Switch account” confirmation, naming the session and the account it will be switched to." />
 
@@ -50,7 +52,6 @@ You know it worked when the session stops showing as switching and comes back ca
 How the account is chosen:
 
 - It is the account a new session would get with <strong>Automatically select an account</strong> on (see [Quota scheduling](../quota-scheduling/)), leaving out the account the session is on, any account the session was switched away from for a usage limit in the last 30 minutes, and any account that is used up, not logged in, turned off or whose usage could not be read.
-- For an agent whose usage {productName} does not read (Pi, Qwen Code and OpenCode), there is no usage to rank accounts by: the session is switched to the first usable account in the order shown in Settings, leaving out the same two accounts and any that is turned off or not logged in.
 - If the limit is about to reset, within 5 minutes by the last reading, {productName} waits for it instead, because a switch costs more than a few minutes. The session continues on its own account shortly after the reset.
 - If no account qualifies, nothing is switched and the session waits. See [Quota scheduling](../quota-scheduling/).
 

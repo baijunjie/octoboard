@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Ogni sessione di progetto esegue il programma nativo da riga di comando dell’agente. {productName} lascia all’agente il proprio ambiente di esecuzione e il caricamento delle istruzioni, delle skill, degli hook e della configurazione MCP del progetto. Quando la cartella è dichiarata attendibile, la configurazione già presente nel progetto si applica così com’è, senza bisogno di configurarla di nuovo per {productName}.
+Una sessione di progetto ti consente di parlare con l’agente direttamente nella cartella del progetto. L’agente legge come sempre le istruzioni, le skill e la configurazione del progetto che hai autorizzato.
+
+[Aggiungere un progetto e aprire una sessione](#come-si-usa)
 
 <Screenshot id="native-session-terminal" alt="Una sessione di progetto sotto “Website” nella barra laterale, con l’interfaccia da riga di comando di Claude Code nel terminale. L’agente ha letto il file CLAUDE.md del progetto e ne ha riassunto la configurazione." />
 
@@ -28,17 +30,22 @@ Il controllo è disattivato per impostazione predefinita e si applica alle sole 
 
 <Steps>
 
-1. Aggiungi il progetto. Sotto una console, scegli <strong>Aggiungi progetto</strong> e indica la sua cartella, una cartella superiore o un indirizzo Git da clonare. {productName} rileva quale agente è stato usato nella cartella e lo propone come predefinito per il progetto.
-2. Per configurare il progetto, apri il suo menu e scegli <strong>Impostazioni del progetto</strong>. Imposta l’agente predefinito e, per ciascun agente, l’account, il modello e il livello di ragionamento da usare nelle sessioni.
-
-   <Screenshot id="project-launch-settings" alt="La finestra “Impostazioni del progetto”, con l’agente predefinito e le impostazioni di avvio lasciati ai valori della console." />
-3. Scegli <strong>Nuova sessione</strong> sotto il progetto. Nella finestra <strong>Apri sessione</strong> vale l’agente che scegli. In mancanza di una scelta, vale quello del progetto o, se manca anche quello, il predefinito della console. Apri la sessione.
-4. Verifica che la configurazione del progetto sia applicata. Usa i comandi dell’agente per elencarne le skill, gli hook o i server MCP. Mostrano la configurazione del progetto perché la sessione gira nella sua cartella.
-5. Per attivare il controllo, apri <strong>Impostazioni › Comportamento degli agenti</strong> e attiva <strong>Limita le sessioni al proprio progetto</strong>. Il controllo di commit e aggiornamenti dei branch vale subito, quello delle modifiche ai file per le sessioni avviate in seguito.
+1. Scegli <strong>Nuova console</strong>, usa un nome come «Progetti personali», scegli un agente predefinito e crea la console. La console contiene progetti e sessioni. Se ne hai già una, salta questo passaggio.
+2. Scegli <strong>Aggiungi progetto</strong> e seleziona la cartella di un progetto che conosci.
+3. Scegli <strong>Nuova sessione</strong> sotto il progetto, controlla l’agente e l’account, poi seleziona <strong>Apri</strong>. Se l’agente ti chiede se consideri attendibile la cartella, controlla prima il percorso.
+4. Scrivi «Dimmi la directory di lavoro e le cartelle principali di questo progetto», poi verifica i percorsi nella risposta.
 
 </Steps>
 
-Quando la configurazione è attiva, l’agente della sessione mostra le istruzioni, le skill e gli hook del progetto. Con il controllo attivo, una sessione che prova a modificare un altro progetto viene fermata e invitata a rivolgersi a una sessione di quel progetto.
+## Modificare le impostazioni predefinite del progetto
+
+Dal menu del progetto scegli <strong>Impostazioni del progetto</strong>. Imposta agente predefinito, account, modello e impegno di ragionamento. All’apertura di una sessione prevale la scelta manuale dell’agente, seguita dalle impostazioni del progetto e infine da quelle della console.
+
+<Screenshot id="project-launch-settings" alt="La finestra “Impostazioni del progetto”, con l’agente predefinito e le impostazioni di avvio lasciati ai valori della console." />
+
+## Limitare le modifiche al progetto della sessione
+
+Attiva <strong>Limita le sessioni al proprio progetto</strong> in <strong>Impostazioni › Comportamento degli agenti</strong>. I commit e gli aggiornamenti dei branch vengono controllati subito. Per controllare anche le modifiche ai file, apri una nuova sessione.
 
 <Screenshot id="keep-to-own-project-setting" alt="La pagina “Comportamento degli agenti” di Impostazioni con l’interruttore “Limita le sessioni al proprio progetto”." />
 

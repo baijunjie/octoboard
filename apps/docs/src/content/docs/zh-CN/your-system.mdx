@@ -8,7 +8,11 @@ import { commands, productName, system } from "../../../commands.ts";
 import LinuxUninstall from "../../../snippets/zh-CN/linux-uninstall.mdx";
 import WindowsUninstaller from "../../../snippets/zh-CN/windows-uninstaller.mdx";
 
-{productName} 让你的系统保持原样：智能体的配置，以及 {productName} 自身文件夹之外的一切。只有少数功能会在这些文件夹之外添加东西。本页把它们逐一列出，说明各自添加了什么、在哪里、如何撤销，也说明卸载之后会留下什么。
+{productName} 在启动会话时临时传入自己的设置。单独运行智能体时，这些设置不会跟着生效。你开启的某些功能会在应用目录之外添加文件或系统设置，例如用于远程登录的密钥。
+
+- 想关掉某项功能？查看[它添加了什么，如何撤销](#功能添加了什么如何撤销)。
+- 准备卸载？先看[卸载前清理](#卸载之前)。
+- 已经卸载？查看[还保留哪些数据](#卸载之后)。
 
 ## 规则
 
@@ -28,17 +32,46 @@ import WindowsUninstaller from "../../../snippets/zh-CN/windows-uninstaller.mdx"
 - <strong>命令行工具</strong>（macOS）。在<strong>设置 › 通用 › 命令行工具</strong>下选择<strong>安装</strong>，会在 <code dir="ltr">{system.cliDir}</code> 中添加一个名为 <code dir="ltr">{system.cliName}</code> 的链接；如果系统不允许，则添加到 <code dir="ltr">{system.cliFallbackDir}</code>。安装之前，这一行就写明了这一点。选择<strong>移除</strong>会删除该链接。
 - <strong>共享默认配置。</strong><strong>设置 › 智能体账户</strong>下某个账户设置中的<strong>共享默认配置</strong>，会把该账户文件夹里可共享的部分替换成指向默认账户文件夹的链接，把账户自己的配置作为备份留在旁边，并把它的对话历史移入默认账户的文件夹。开启之前，这一行就写明了这些。关闭后，链接会被移除，备份会恢复，该账户自己的会话的对话也会移回来。<strong>有一样东西会留下：</strong>其余已移走的对话历史仍留在默认账户的文件夹里，因为移除它会让你丢失对话。详见[共享配置](../features/shared-configuration/)。
 
-### 留下来，归你或智能体所有
+<span id="留下来归你或智能体所有"></span>
 
-下面这些写入的东西，从此就是你的或智能体自己的，所以 {productName} 没有什么属于自己、需要撤销的东西。凡是可以手动移除的记录，对应条目会写明位置。
+### 哪些记录会保留？
 
-- <strong>切换会话的账户。</strong><strong>切换账户</strong>会先请你确认。由智能体提出的切换要等你批准，除非你开启了<strong>自动批准账户切换</strong>；达到使用限制时的切换，只在<strong>达到使用限制时自动切换账户</strong>开启期间才会发生。切换会把这一个会话的对话复制到目标账户的文件夹里；对 Codex，还会把该账户自己对这段对话的记录指向这份副本。原件留在原处，副本则成为该账户自己的内容。详见[账户连续性](../features/account-continuity/)。
-- <strong>在 Grok Build 会话里更改的设置和插件。</strong>如果你的 <code dir="ltr">config.toml</code> 是指向某个文件的链接，你在会话中更改的主题、插件开关或默认模型，会在会话结束时写入那个文件，和 Grok 自己保存时一样。你在会话中安装的插件，会记录到你的 Grok 文件夹自己的插件注册表中（如果它有的话）。
-- <strong>Grok Build 对项目文件夹的信任。</strong>在你同意信任某个项目的文件夹之后（选择<strong>信任并继续</strong>，或者你自己在终端里回答），Grok 写下的那一条记录会原样带入你的 Grok 文件夹中的信任列表。
-- <strong>从未有过对话的会话的记录。</strong>删除一个你从未向它发送过任何内容的会话时，智能体自己为它留下的记录会一并移到废纸篓（Windows 上是回收站），不会询问：这些记录里没有你的任何对话。使用过的会话，只有在你勾选确认对话框中的对应选项时，它的记录才会被移走。这些记录都可以从废纸篓中恢复。
-- <strong>Claude Code 的首次运行初始化。</strong>在 Claude Code 从未运行过的配置文件夹里，或者在 Claude Code 更新之后，{productName} 在后台读取信息（账户的用量、它的 MCP 服务器或它的智能体）会让 Claude Code 在那里完成它自己的首次运行初始化和待执行的迁移，和你下一次自己启动它时会做的一样。{productName} 不会改动这些更改。
-- <strong>为新的 Codex 账户创建的空文件夹。</strong>在某个 Codex 账户第一次启动或登录之前，如果它的文件夹还不存在，{productName} 会创建一个空文件夹：没有它，Codex 拒绝启动。
-- <strong>对控制台自身文件夹的信任。</strong>控制台会话在 {productName} 自己的一个文件夹里运行，所以智能体在那里询问是否信任时，{productName} 会直接回答，不来问你。之后 Claude Code 会在它自己的信任列表里留下一条记录，其中只写了那个文件夹，对其他任何地方都没有影响。Codex 只在那个文件夹位于某个 Git 仓库之内时才会询问，然后把信任记在该仓库的根目录上，这条记录覆盖整个仓库：如果你的主文件夹本身由 Git 管理，那就是整个主文件夹。Grok Build 不会在你的信任列表里记录任何内容。{productName} 不会移除这些记录，因为那样做又是对你的文件的一次编辑。你可以自己移除：Codex 的记录是它文件夹中 <code dir="ltr">config.toml</code> 里的 <code dir="ltr">[projects."&lt;repository root&gt;"]</code> 表，Claude Code 的记录是它的 <code dir="ltr">.claude.json</code> 中 <code dir="ltr">projects</code> 下该文件夹对应的条目。
+卸载 {productName} 后，智能体保存在自己账户里的对话、设置和信任记录通常还在。下面按操作说明会留下什么。只有行为因智能体而异时，才会单独列出名称。[查看全部支持的智能体](../#支持的智能体)
+
+#### 对话记录
+
+- <strong>切换账户时</strong>，原对话保留在原账户中，目标账户会得到一份副本。Codex 还会更新目标账户的对话索引，让它指向这份副本。手动切换时需要确认。智能体请求切换时也需要你批准，除非你开启了<strong>自动批准账户切换</strong>。用量耗尽时，只有开启<strong>达到使用限制时自动切换账户</strong>才会自动切换。详见[账户连续性](../features/account-continuity/)。
+- <strong>删除会话时</strong>，如果你从未发过消息，智能体留下的空会话记录会直接移到废纸篓（Windows 上是回收站）。如果你发过消息，只有在确认框里勾选相应选项才会移走记录。移走后可以从废纸篓或回收站恢复。
+
+#### 首次启动和设置变更
+
+- <strong>Claude Code</strong> 首次使用某个配置文件夹或更新后，可能需要初始化或迁移配置。{productName} 在后台查询用量、MCP 服务器或智能体时，可能提前触发这一步。
+- <strong>Codex</strong> 启动前需要账户文件夹。如果新账户的文件夹还不存在，{productName} 会在首次启动或登录前创建它。
+- <strong>Antigravity CLI</strong> 启动会话时可能在 <code dir="ltr">~/.gemini</code> 下创建 <code dir="ltr">antigravity-cli</code> 和 <code dir="ltr">config/projects</code> 目录。
+- <strong>Grok Build</strong> 的 <code dir="ltr">config.toml</code> 如果是链接，会话结束时会把你修改的主题、插件开关和默认模型写入链接指向的文件。安装的插件会记入已有的插件注册表。你确认信任的项目文件夹也会记入 Grok 的信任列表。
+
+#### 控制台文件夹的信任记录
+
+控制台会话使用 {productName} 自己的工作文件夹，{productName} 会自动处理这个文件夹的信任提示。你添加的项目文件夹仍由你决定是否信任。
+
+| 智能体 | 控制台会话结束后会留下什么？ |
+| --- | --- |
+| Claude Code | 信任列表中会保留该控制台文件夹的记录。 |
+| Codex | 通常没有记录。如果控制台文件夹位于 Git 仓库内，信任范围会覆盖整个仓库。若你用 Git 管理整个主文件夹，信任范围就包括整个主文件夹。 |
+| Grok Build、Antigravity CLI、Qwen Code | 使用这次会话专用的配置或临时文件，个人信任列表中不会新增记录。 |
+| GitHub Copilot CLI、Pi | 只在本次会话中信任该文件夹。 |
+| OpenCode | 不询问是否信任文件夹。 |
+
+<details>
+<summary>在哪里查看或移除已有的信任记录？</summary>
+
+删除控制台或卸载 {productName} 后，已有的信任记录仍会保留。你可以在对应账户的配置文件中查找并移除相关条目。
+
+- Claude Code 的 <code dir="ltr">.claude.json</code> 中，查看 <code dir="ltr">projects</code> 下对应控制台文件夹的条目。
+- Codex 的 <code dir="ltr">config.toml</code> 中，查看 <code dir="ltr">[projects."&lt;repository root&gt;"]</code>。这里的路径是仓库根目录。
+- 早期版本可能在 Grok Build 的 <code dir="ltr">trusted_folders.toml</code> 中留下控制台文件夹对应的 <code dir="ltr">[folders."&lt;path&gt;"]</code> 条目。
+
+</details>
 
 ### 用卸载命令撤销
 

@@ -1,0 +1,60 @@
+---
+title: "透過 Tailscale 連線"
+description: "透過 Tailscale，從手邊的 Mac 或 Windows 連線到另一個網路中的主機。"
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands } from "../../../commands.ts";
+import HostSetup from "../../../snippets/zh-TW/remote-host.mdx";
+import Connect from "../../../snippets/zh-TW/remote-login.mdx";
+
+透過 Tailscale，從手邊的 Mac 或 Windows 連線到另一個網路中的主機。
+
+讓兩台電腦加入同一個 Tailscale 網路，並允許透過 SSH 登入主機。
+
+> 本機桌面應用程式 → Tailscale 網路 → 主機的 SSH 服務
+
+## 找出主機的 Tailscale 位址
+
+1. 在兩台電腦安裝 [Tailscale](https://tailscale.com/download)，使用同一個帳號登入。
+2. 在本機開啟裝置清單，找到要連線的主機並確認它在線上。
+3. 記下它的 Tailscale 位址，例如 <code dir="ltr">{commands.tailscaleExample}</code>。稍後會填入桌面應用程式。
+
+瀏覽器存取可以保持關閉，也不需要設定 Tailscale Serve。
+
+## 在主機上取得連線資訊
+
+選擇遠端主機的作業系統。
+
+<Tabs>
+<TabItem label="Linux">
+
+先[安裝並啟動伺服器程式](../install/linux/)，再用執行它的帳號登入伺服器並執行下列指令。
+
+<Code code={commands.connection} lang="sh" />
+
+如果列出多個位址，請輸入剛才記下的 Tailscale 位址所對應的編號，然後按 Enter。
+
+複製 QR 碼下方以 <code dir="ltr">{commands.connectionScheme}</code> 開頭的一整行文字，稍後貼到本機應用程式。桌面應用程式目前還不能掃描 QR 碼。
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+<HostSetup />
+
+</TabItem>
+</Tabs>
+
+## 在本機的桌面應用程式中連線
+
+已有儲存的區域網路連線時，另外新增一個遠端常駐程式，就能保留兩種連線位址。
+
+<Connect address="輸入剛才記下的 Tailscale 位址。如果主機的 SSH 連接埠不是預設值，請填入實際使用的連接埠。" />
+
+## 連線逾時時
+
+確認兩台電腦都在 Tailscale 上線，應用程式的<strong>主機</strong>填的是對方的位址。從本機的終端機或 PowerShell 測試登入。下列範例使用預設 SSH 連接埠，把 <code dir="ltr">alex</code> 和位址改成主機的帳號與 Tailscale 位址。
+
+<Code code={commands.tailscaleSignIn} lang="sh" />
+
+如果可以登入，輸入 <code dir="ltr">exit</code> 離開，再核對應用程式中的使用者名稱與登入方式。如果也逾時，請確認主機允許 SSH 登入，且 Tailscale 允許兩台電腦透過 SSH 連線。

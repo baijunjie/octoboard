@@ -1,0 +1,60 @@
+---
+title: "Kết nối qua Tailscale"
+description: "Kết nối ứng dụng máy tính với máy đích ở mạng khác bằng Tailscale."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands } from "../../../commands.ts";
+import HostSetup from "../../../snippets/vi/remote-host.mdx";
+import Connect from "../../../snippets/vi/remote-login.mdx";
+
+Kết nối ứng dụng máy tính với máy đích ở mạng khác bằng Tailscale.
+
+Cho hai máy vào cùng một mạng Tailscale và cho phép đăng nhập SSH trên máy đích.
+
+> Ứng dụng máy tính cục bộ → Mạng Tailscale → Dịch vụ SSH của máy đích
+
+## Tìm địa chỉ Tailscale của máy đích
+
+1. Cài [Tailscale](https://tailscale.com/download) trên cả hai máy và đăng nhập cùng một tài khoản.
+2. Trong danh sách thiết bị trên máy cục bộ, tìm máy đích và kiểm tra máy đang trực tuyến.
+3. Ghi lại địa chỉ, ví dụ <code dir="ltr">{commands.tailscaleExample}</code>, để điền vào ứng dụng.
+
+Có thể để tắt quyền truy cập bằng trình duyệt mà không cần thiết lập Tailscale Serve.
+
+## Lấy thông tin kết nối trên máy đích
+
+Chọn hệ điều hành của máy đích.
+
+<Tabs>
+<TabItem label="Linux">
+
+[Cài và khởi động chương trình máy chủ](../install/linux/). Đăng nhập bằng tài khoản chạy chương trình và chạy lệnh sau.
+
+<Code code={commands.connection} lang="sh" />
+
+Nếu có danh sách địa chỉ, hãy nhập số bên cạnh địa chỉ Tailscale bạn vừa ghi lại.
+
+Sao chép toàn bộ dòng bắt đầu bằng <code dir="ltr">{commands.connectionScheme}</code> bên dưới mã QR để dán vào ứng dụng cục bộ. Ứng dụng máy tính chưa quét được mã QR.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+<HostSetup />
+
+</TabItem>
+</Tabs>
+
+## Kết nối trong ứng dụng máy tính cục bộ
+
+Nếu đã lưu kết nối mạng cục bộ, hãy thêm một daemon từ xa khác để dùng được cả hai địa chỉ.
+
+<Connect address="Điền địa chỉ Tailscale đã ghi. Nếu máy đích dùng cổng SSH riêng thì điền cổng đó." />
+
+## Nếu kết nối hết thời gian chờ
+
+Kiểm tra cả hai máy đều trực tuyến trong Tailscale và <strong>Máy chủ</strong> là địa chỉ máy kia. Hãy thử đăng nhập từ Terminal hoặc PowerShell trên máy bạn. Ví dụ dùng cổng SSH mặc định. Thay <code dir="ltr">alex</code> và địa chỉ bằng tên người dùng và địa chỉ Tailscale của máy đích.
+
+<Code code={commands.tailscaleSignIn} lang="sh" />
+
+Nếu đăng nhập được, gõ <code dir="ltr">exit</code> rồi kiểm tra tên người dùng và cách đăng nhập trong ứng dụng. Nếu vẫn hết thời gian chờ, kiểm tra máy đích có cho phép SSH không và Tailscale có cho phép SSH giữa hai máy không.

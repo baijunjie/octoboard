@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName, scheduledTasks } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Sebagian pekerjaan mengikuti jadwal, misalnya pemeriksaan tiap malam, ringkasan setiap Senin, atau penutupan akhir bulan. Dengan tugas terjadwal, {productName} memulai sesi pada waktu yang Anda pilih, sekali atau secara berulang, dan memberikan prompt untuk dikerjakan. Sesi langsung mulai bekerja tanpa perlu Anda buka sendiri.
+Sebagai contoh, minta agen merangkum perubahan proyek minggu lalu setiap Senin pagi. Pada waktu yang dijadwalkan, {productName} otomatis membuka sesi dan mengirim perintah yang telah Anda tulis.
+
+[Buat dan uji tugas terjadwal](#cara-menggunakan)
 
 <Screenshot id="scheduled-tasks-page" alt="Halaman “Tugas terjadwal” menampilkan daftar tugas di bilah samping dan pengaturan tugas yang dipilih di sebelahnya, di bawah waktu eksekusi berikutnya dan terakhir." />
 
@@ -43,20 +45,32 @@ Sebagian pekerjaan mengikuti jadwal, misalnya pemeriksaan tiap malam, ringkasan 
 
 ## Cara menggunakan
 
+Coba buat laporan proyek mingguan untuk Senin pagi. Pastikan komputer yang menjalankan tugas tetap aktif dan {productName} berjalan pada waktunya.
+
 <Steps>
 
-1. Pilih <strong>Tugas terjadwal</strong>, tombol jam di bilah navigasi, lalu <strong>Tugas terjadwal baru</strong> (tombol <strong>+</strong> di bagian atas bilah samping). Tugas memerlukan konsol tempat sesinya dimulai.
-2. Di kartu <strong>Sesi</strong>, pilih <strong>Konsol</strong> dan, untuk tugas proyek, <strong>Proyek</strong> (<strong>Tidak ada (sesi konsol)</strong> membuat tugas konsol). Isi <strong>Nama</strong> jika perlu, pilih <strong>Agen</strong> dan akunnya, serta pilih sesi konsol di <strong>Melapor kepada</strong> untuk tugas proyek.
-3. Tulis <strong>Prompt</strong> yang akan diberikan kepada setiap sesi sebagai tugas pertamanya. Aktifkan <strong>Arsipkan sesi secara otomatis</strong> jika Anda ingin sesi diarsipkan tanpa melakukannya sendiri.
-4. Untuk menjalankan skrip terlebih dahulu, pilih <strong>Sumber</strong> di kartu <strong>Skrip</strong> (default-nya <strong>Tidak ada</strong>), masukkan skrip atau jalur file, tentukan kapan harus <strong>Mulai sesi</strong>, dan atur <strong>Batas waktu</strong>. Prompt boleh dikosongkan jika Anda memilih <strong>Tidak pernah, hanya jalankan skrip</strong>.
-5. Di kartu <strong>Jadwal</strong>, pilih <strong>Berjalan</strong>, lalu isi kolom sesuai jadwal: <strong>Tanggal dan waktu</strong>, <strong>Menit setelah jam</strong>, <strong>Waktu</strong>, <strong>Hari</strong>, <strong>Tanggal dalam bulan</strong>, atau <strong>Bulan</strong> dan <strong>Tanggal</strong>. Untuk menyusulkan eksekusi yang terlewat, pilih jangka waktu di <strong>Susulkan eksekusi yang terlewat</strong>. Biarkan <strong>Aktif</strong> menyala.
-6. Pilih <strong>Simpan</strong>.
+1. Pilih <strong>Tugas terjadwal</strong> (ikon jam di bilah kiri), lalu <strong>Tugas terjadwal baru</strong>.
+2. Di <strong>Sesi</strong>, pilih <strong>Konsol</strong> dan <strong>Proyek</strong>, lalu periksa agen dan akun. Tugas ini bisa dinamai “Laporan proyek mingguan”.
+3. Di <strong>Prompt</strong>, masukkan “Dari commit Git Senin sampai Minggu lalu, rangkum perubahan per fitur dan cantumkan commit terkait. Hanya baca berkas.”
+4. Di <strong>Skrip</strong>, biarkan <strong>Sumber</strong> pada <strong>Tidak ada</strong>.
+5. Di <strong>Jadwal</strong>, ubah <strong>Berjalan</strong> menjadi <strong>Setiap minggu</strong>, centang Senin dan atur jam di pagi hari.
+6. Pastikan <strong>Aktif</strong> aktif, lalu pilih <strong>Simpan</strong>.
 
 </Steps>
 
 <Screenshot id="scheduled-task-new" alt="Formulir tugas terjadwal baru dengan kartu “Sesi”, “Skrip”, dan “Jadwal”, serta tombol “Simpan” dan “Batal” yang tetap terlihat di bawah." />
 
-Tugas muncul di bilah samping bersama jadwal dan hitung mundur ke eksekusi berikutnya. Untuk langsung mencobanya, pilih <strong>Jalankan sekarang</strong>. Tugas dijalankan sekali terlepas dari jadwal atau status aktifnya. Jadwal tetap berlaku seperti semula. Menu baris (tombol ⋮ atau klik kanan) juga menyediakan <strong>Aktifkan</strong> atau <strong>Nonaktifkan</strong>, serta <strong>Hapus</strong> untuk menghentikan tugas sambil mempertahankan sesi yang sudah dimulainya.
+Bilah samping menampilkan waktu hingga tugas berjalan berikutnya. Pilih <strong>Jalankan sekarang</strong> untuk ujicoba, termasuk ketika tugas dinonaktifkan. Jadwal tetap sama.
+
+<details>
+<summary>Pilihan jadwal, skrip, dan arsip lainnya</summary>
+
+- Untuk pekerjaan lintas proyek, atur <strong>Proyek</strong> ke <strong>Tidak ada (sesi konsol)</strong>. Pada tugas proyek, Anda bisa memilih sesi konsol di <strong>Melapor kepada</strong>.
+- Untuk sekali jalan, tentukan tanggal dan waktu di <strong>Jadwal</strong>. Untuk mengganti jadwal yang terlewat, pilih rentang waktu di <strong>Susulkan eksekusi yang terlewat</strong>.
+- Untuk menjalankan skrip dulu, pilih <strong>Sumber</strong>, masukkan skrip atau jalur berkas, lalu sesuaikan <strong>Mulai sesi</strong> dan <strong>Batas waktu</strong>. Jika memilih <strong>Tidak pernah, hanya jalankan skrip</strong>, perintah ke agen boleh kosong.
+- Untuk merapikan sesi setelah selesai, aktifkan <strong>Arsipkan sesi secara otomatis</strong>. Nonaktifkan atau hapus tugas dari menunya. Tugas yang dihapus berhenti berjalan dan sesi yang sudah dimulai tetap ada.
+
+</details>
 
 Untuk melihat apa yang sudah dilakukan tugas, buka tab <strong>Riwayat eksekusi</strong>. Eksekusi yang memulai sesi menautkan sesi itu. Eksekusi yang gagal menampilkan <strong>Sesi tidak dapat dimulai</strong> dan tombol <strong>Detail</strong> berisi alasannya. Untuk tugas dengan skrip, <strong>Output skrip</strong> menampilkan output standar dan error standar.
 

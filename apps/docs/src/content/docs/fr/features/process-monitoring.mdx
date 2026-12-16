@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Les agents lancent des serveurs de développement et des outils de surveillance. On les oublie souvent à la fin d’une session, alors qu’ils continuent d’occuper de la mémoire et des ports. {productName} répertorie ces processus en temps réel avec leur mémoire, leurs ports et leurs liens web locaux, et essaie de les arrêter à la fin de la session. Vous pouvez conserver ceux que vous souhaitez laisser tourner.
+Quelle session a lancé le serveur de développement ? Quel programme utilise le port ? Ouvrez le panneau <strong>Processus</strong> pour le savoir et choisir les processus à conserver après la fin de la session.
+
+[Consulter et gérer les processus](#utilisation)
 
 <Screenshot id="processes-of-session" alt="Le panneau « Processus » d’une session affiche quatre cartes avec leur commande, leur dossier et leur mémoire. Les deux serveurs affichent aussi un lien web." />
 

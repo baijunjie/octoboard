@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-智能体会启动开发服务器和监视进程，会话结束后它们常常被遗忘，白白占着内存和端口。{productName} 实时列出这些进程及其内存、端口和本地链接，并在会话结束时尝试清理；想留着的，可以保留。
+想知道哪个会话启动了开发服务器，或哪个程序占用了端口？打开<strong>进程</strong>面板就能查看，并决定会话结束后要保留哪些进程。
+
+[查看和管理进程](#如何使用)
 
 <Screenshot id="processes-of-session" alt="会话的“进程”面板，四张卡片各显示一条命令、它的文件夹和内存，两个服务器上还有网页链接。" />
 

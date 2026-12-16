@@ -8,7 +8,11 @@ import { commands, productName, system } from "../../../commands.ts";
 import LinuxUninstall from "../../../snippets/vi/linux-uninstall.mdx";
 import WindowsUninstaller from "../../../snippets/vi/windows-uninstaller.mdx";
 
-{productName} để hệ thống của bạn nguyên trạng như lúc đầu: cấu hình của các tác tử, và mọi thứ khác nằm ngoài các thư mục riêng của {productName}. Chỉ một vài tính năng có thêm thứ gì đó ra ngoài các thư mục ấy. Trang này liệt kê tất cả, kèm theo nó thêm gì, ở đâu và hoàn tác thế nào, đồng thời cho biết còn lại gì sau khi bạn gỡ cài đặt.
+{productName} truyền cài đặt tạm thời cho tác tử khi mở phiên. Các cài đặt này không áp dụng khi bạn chạy tác tử riêng. Khi bật, một số tính năng thêm tệp hoặc cài đặt hệ thống bên ngoài thư mục ứng dụng, chẳng hạn khóa đăng nhập từ xa.
+
+- Muốn tắt một tính năng? [Xem nội dung được thêm và cách hoàn tác](#một-tính-năng-thêm-gì-và-cách-hoàn-tác).
+- Sắp gỡ cài đặt? [Xem cách dọn dẹp trước khi gỡ](#trước-khi-gỡ-cài-đặt).
+- Đã gỡ ứng dụng? [Xem dữ liệu còn lại](#sau-khi-gỡ-cài-đặt).
 
 ## Quy tắc
 
@@ -26,19 +30,49 @@ Mỗi mục dưới đây chỉ được thêm bởi một tính năng mà bạn
 - <strong>Khóa của máy tính này trên máy chủ từ xa.</strong> Sau khi bạn đăng nhập vào một daemon từ xa đã lưu bằng mật khẩu hoặc khóa riêng đã dán, ứng dụng hỏi trước khi thêm bất cứ thứ gì: hộp thoại <strong>Thêm khóa của máy tính này</strong> nêu rõ tệp và dòng. <strong>Thêm khóa</strong> thêm một dòng, được đánh dấu <code dir="ltr">{system.keyMark}</code>, vào các khóa SSH được phép của người dùng của bạn trên máy chủ đó (<code dir="ltr">{commands.authorizedKeys}</code> trên Linux và macOS), và giữ khóa riêng trong kho thông tin xác thực của máy tính này (chuỗi khóa đăng nhập trên macOS, Trình quản lý thông tin xác thực trên Windows). <strong>Không thêm</strong> thì không thêm gì và sẽ không hỏi lại. Để hoàn tác, hãy tắt <strong>Khóa của máy tính này</strong> trên trang của daemon đó trong <strong>Thiết bị từ xa</strong>, hoặc gỡ bỏ daemon đã lưu: ứng dụng xóa dòng đó khỏi tệp và xóa khóa riêng. Ứng dụng cũng làm như vậy khi bạn đổi máy chủ, cổng hoặc người dùng của daemon đã lưu. Nếu không kết nối được với máy chủ, dòng đó có thể còn lại; ứng dụng sẽ báo cho bạn biết, để bạn tự xóa trên máy chủ.
 - <strong>Mở khi đăng nhập</strong> (Windows, và macOS 13 trở lên). <strong>Cài đặt › Chung › Mở khi đăng nhập</strong> đưa {productName} vào danh sách ứng dụng mà hệ thống mở khi đăng nhập, và hàng cài đặt này có nói rõ điều đó. Tắt công tắc này là cách đưa nó ra khỏi danh sách ấy.
 - <strong>Công cụ dòng lệnh</strong> (macOS). <strong>Cài đặt</strong> trong <strong>Cài đặt › Chung › Công cụ dòng lệnh</strong> thêm một liên kết tên <code dir="ltr">{system.cliName}</code> vào <code dir="ltr">{system.cliDir}</code>, hoặc vào <code dir="ltr">{system.cliFallbackDir}</code> nếu hệ thống không cho phép; hàng cài đặt này nói rõ điều đó trước khi bạn cài. <strong>Gỡ bỏ</strong> xóa liên kết ấy.
-- <strong>Chia sẻ cấu hình mặc định.</strong> <strong>Chia sẻ cấu hình mặc định</strong>, trong phần cài đặt của một tài khoản ở <strong>Cài đặt › Tài khoản tác tử</strong>, thay các phần có thể chia sẻ trong thư mục của tài khoản đó bằng liên kết đến thư mục của tài khoản mặc định, giữ cấu hình riêng của tài khoản làm bản sao lưu ngay bên cạnh, và chuyển lịch sử hội thoại của nó vào thư mục của tài khoản mặc định. Hàng cài đặt này nói rõ điều đó trước khi bạn bật. Tắt đi thì các liên kết bị gỡ, các bản sao lưu được khôi phục và hội thoại của các phiên thuộc chính tài khoản ấy được chuyển về. <strong>Có một thứ ở lại:</strong> phần còn lại của lịch sử hội thoại đã chuyển vẫn nằm trong thư mục của tài khoản mặc định, vì xóa nó sẽ làm bạn mất các cuộc hội thoại. Xem [Shared configuration](../features/shared-configuration/).
+- <strong>Chia sẻ cấu hình mặc định.</strong> <strong>Chia sẻ cấu hình mặc định</strong>, trong phần cài đặt của một tài khoản ở <strong>Cài đặt › Tài khoản tác tử</strong>, thay các phần có thể chia sẻ trong thư mục của tài khoản đó bằng liên kết đến thư mục của tài khoản mặc định, giữ cấu hình riêng của tài khoản làm bản sao lưu ngay bên cạnh, và chuyển lịch sử hội thoại của nó vào thư mục của tài khoản mặc định. Hàng cài đặt này nói rõ điều đó trước khi bạn bật. Tắt đi thì các liên kết bị gỡ, các bản sao lưu được khôi phục và hội thoại của các phiên thuộc chính tài khoản ấy được chuyển về. <strong>Có một thứ ở lại:</strong> phần còn lại của lịch sử hội thoại đã chuyển vẫn nằm trong thư mục của tài khoản mặc định, vì xóa nó sẽ làm bạn mất các cuộc hội thoại. Xem [Cấu hình dùng chung](../features/shared-configuration/).
 
-### Giữ lại như của bạn hoặc của tác tử
+<span id="giữ-lại-như-của-bạn-hoặc-của-tác-tử"></span>
 
-Các thao tác này ghi ra thứ mà từ đó trở đi là của bạn hoặc của tác tử, nên {productName} không có gì của riêng mình để hoàn tác. Nếu một mục có thể xóa bằng tay, phần mô tả sẽ cho biết nó nằm ở đâu.
+### Những bản ghi nào được giữ lại?
 
-- <strong>Chuyển tài khoản của một phiên.</strong> <strong>Chuyển tài khoản</strong> yêu cầu bạn xác nhận. Lần chuyển do tác tử yêu cầu sẽ chờ bạn chấp thuận, trừ khi bạn đã bật <strong>Tự động chấp thuận chuyển tài khoản</strong>, còn lần chuyển khi đạt giới hạn sử dụng chỉ xảy ra khi <strong>Tự động chuyển tài khoản khi đạt giới hạn sử dụng</strong> đang bật. Một lần chuyển sao chép hội thoại của riêng phiên đó vào thư mục của tài khoản đích; với Codex, nó còn trỏ bản ghi của chính tài khoản ấy về cuộc hội thoại sang bản sao. Bản gốc vẫn ở nguyên chỗ cũ, còn bản sao ở lại như của riêng tài khoản ấy. Xem [Account continuity](../features/account-continuity/).
-- <strong>Cài đặt và plugin bạn thay đổi trong một phiên Grok Build.</strong> Khi <code dir="ltr">config.toml</code> của bạn là liên kết đến một tệp, thì chủ đề, công tắc plugin hoặc mô hình mặc định mà bạn thay đổi trong phiên sẽ được ghi vào tệp ấy khi phiên kết thúc, giống như Grok tự lưu. Plugin bạn cài trong phiên được ghi vào sổ đăng ký plugin riêng của thư mục Grok của bạn, nếu có.
-- <strong>Sự tin cậy của Grok Build đối với thư mục của một dự án.</strong> Sau khi bạn đồng ý tin cậy thư mục của một dự án (chọn <strong>Tin cậy và tiếp tục</strong>, hoặc tự trả lời trong terminal), đúng một mục mà Grok đã ghi được mang nguyên vẹn sang danh sách tin cậy trong thư mục Grok của bạn.
+Cuộc trò chuyện, cài đặt và bản ghi tin cậy tác tử lưu trong tài khoản thường vẫn còn sau khi gỡ {productName}. Nội dung còn lại tùy vào thao tác và đôi khi tùy vào [tác tử đã dùng](../#tác-tử-được-hỗ-trợ).
+
+#### Bản ghi cuộc trò chuyện
+
+- <strong>Chuyển tài khoản của một phiên.</strong> <strong>Chuyển tài khoản</strong> yêu cầu bạn xác nhận. Lần chuyển do tác tử yêu cầu sẽ chờ bạn chấp thuận, trừ khi bạn đã bật <strong>Tự động chấp thuận chuyển tài khoản</strong>, còn lần chuyển khi đạt giới hạn sử dụng chỉ xảy ra khi <strong>Tự động chuyển tài khoản khi đạt giới hạn sử dụng</strong> đang bật. Một lần chuyển sao chép hội thoại của riêng phiên đó vào thư mục của tài khoản đích; với Codex, nó còn trỏ bản ghi của chính tài khoản ấy về cuộc hội thoại sang bản sao. Bản gốc vẫn ở nguyên chỗ cũ, còn bản sao ở lại như của riêng tài khoản ấy. Xem [Tiếp tục phiên khi đổi tài khoản](../features/account-continuity/).
 - <strong>Bản ghi của một phiên chưa từng có hội thoại.</strong> Khi bạn xóa một phiên mà bạn chưa từng gửi gì vào, các bản ghi của chính tác tử về phiên ấy cũng được chuyển vào Thùng rác cùng với nó mà không hỏi: chúng không chứa cuộc hội thoại nào của bạn. Bản ghi của một phiên bạn đã dùng chỉ được chuyển đi nếu bạn đánh dấu tùy chọn đó trong hộp xác nhận. Có thể khôi phục chúng từ Thùng rác.
+
+#### Lần chạy đầu và thay đổi cài đặt
+
 - <strong>Thiết lập lần chạy đầu của Claude Code.</strong> Trong một thư mục cấu hình mà Claude Code chưa từng chạy, hoặc sau khi Claude Code được cập nhật, một lần đọc do {productName} thực hiện ở chế độ nền (mức sử dụng của một tài khoản, các máy chủ MCP hoặc các tác tử của nó) khiến Claude Code thực hiện tại đó việc thiết lập lần chạy đầu và các bước di chuyển dữ liệu còn chờ của chính nó, giống như lần khởi chạy kế tiếp của bạn sẽ làm. {productName} để nguyên các thay đổi đó.
 - <strong>Một thư mục trống cho tài khoản Codex mới.</strong> Trước lần khởi chạy hoặc đăng nhập đầu tiên của một tài khoản Codex, {productName} tạo thư mục của tài khoản đó, để trống, nếu nó chưa tồn tại: không có nó, Codex từ chối khởi động.
-- <strong>Sự tin cậy đối với thư mục riêng của bảng điều khiển.</strong> Phiên của bảng điều khiển chạy trong một thư mục riêng của {productName}, nên {productName} trả lời câu hỏi tin cậy của tác tử ở đó mà không hỏi bạn. Sau đó Claude Code giữ trong danh sách tin cậy của chính nó một mục chỉ nêu tên thư mục ấy, và không có tác dụng ở bất kỳ nơi nào khác. Codex chỉ hỏi khi thư mục ấy nằm trong một kho Git, rồi ghi sự tin cậy cho thư mục gốc của kho đó, tức là bao trùm toàn bộ kho: nếu thư mục nhà của bạn được quản lý bằng Git thì đó là toàn bộ thư mục nhà. Grok Build không ghi gì vào danh sách tin cậy của bạn. {productName} không xóa các mục này, vì làm vậy sẽ là thêm một lần chỉnh sửa tệp của bạn. Bạn có thể tự xóa: mục của Codex là bảng <code dir="ltr">[projects."&lt;repository root&gt;"]</code> trong <code dir="ltr">config.toml</code> ở thư mục của nó, còn mục của Claude Code là mục của thư mục ấy dưới <code dir="ltr">projects</code> trong <code dir="ltr">.claude.json</code> của nó.
+- <strong>Antigravity CLI</strong> có thể tạo thư mục <code dir="ltr">antigravity-cli</code> và <code dir="ltr">config/projects</code> trong <code dir="ltr">~/.gemini</code> khi bắt đầu phiên.
+- <strong>Cài đặt và plugin bạn thay đổi trong một phiên Grok Build.</strong> Khi <code dir="ltr">config.toml</code> của bạn là liên kết đến một tệp, thì chủ đề, công tắc plugin hoặc mô hình mặc định mà bạn thay đổi trong phiên sẽ được ghi vào tệp ấy khi phiên kết thúc, giống như Grok tự lưu. Plugin bạn cài trong phiên được ghi vào sổ đăng ký plugin riêng của thư mục Grok của bạn, nếu có.
+- <strong>Sự tin cậy của Grok Build đối với thư mục của một dự án.</strong> Sau khi bạn đồng ý tin cậy thư mục của một dự án (chọn <strong>Tin cậy và tiếp tục</strong>, hoặc tự trả lời trong terminal), đúng một mục mà Grok đã ghi được mang nguyên vẹn sang danh sách tin cậy trong thư mục Grok của bạn.
+
+#### Bản ghi tin cậy cho thư mục bảng điều khiển
+
+Phiên bảng điều khiển dùng thư mục làm việc riêng của {productName}. Ứng dụng tự trả lời yêu cầu tin cậy thư mục này. Bạn vẫn quyết định có tin cậy từng thư mục dự án đã thêm hay không.
+
+| Tác tử | Điều gì còn lại khi phiên bảng điều khiển kết thúc? |
+| --- | --- |
+| Claude Code | Mục của thư mục bảng điều khiển vẫn nằm trong danh sách tin cậy. |
+| Codex | Thường không có mục nào. Nếu thư mục nằm trong kho Git, toàn bộ kho được tin cậy. Nếu dùng Git cho cả thư mục nhà, thư mục đó cũng được tin cậy toàn bộ. |
+| Grok Build, Antigravity CLI, Qwen Code | Phiên dùng cấu hình riêng hoặc tệp tạm. Danh sách tin cậy cá nhân không có mục mới. |
+| GitHub Copilot CLI, Pi | Thư mục chỉ được tin cậy trong phiên hiện tại. |
+| OpenCode | Không hỏi có tin cậy thư mục không. |
+
+<details>
+<summary>Xem hoặc xóa bản ghi tin cậy hiện có ở đâu?</summary>
+
+Các bản ghi hiện có vẫn còn khi xóa bảng điều khiển hoặc gỡ {productName}. Có thể tìm và xóa mục liên quan trong tệp cấu hình của tài khoản tương ứng.
+
+- Với Claude Code, tìm mục của thư mục bảng điều khiển dưới <code dir="ltr">projects</code> trong <code dir="ltr">.claude.json</code>.
+- Với Codex, tìm <code dir="ltr">[projects."&lt;repository root&gt;"]</code> trong <code dir="ltr">config.toml</code>. Đường dẫn là thư mục gốc của kho.
+- Phiên bản cũ có thể để lại mục <code dir="ltr">[folders."&lt;path&gt;"]</code> cho thư mục bảng điều khiển trong <code dir="ltr">trusted_folders.toml</code> của Grok Build.
+
+</details>
 
 ### Hoàn tác bằng lệnh gỡ cài đặt
 

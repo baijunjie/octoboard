@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Atingir o limite de uso é a causa mais comum de interrupção do trabalho. Quando uma sessão para nesse limite, você pode continuar sem abrir outra sessão nem explicar o contexto novamente. O {productName} passa a sessão para outra conta do mesmo agente que ainda tenha uso disponível, e a conversa continua de onde parou. Você pode fazer a troca manualmente ou deixar o {productName} fazê-la quando o limite for atingido.
+Quando a cota de uma conta acabar, troque para outra conta do mesmo agente e continue a conversa.
+
+[Trocar de conta manualmente](#trocar-de-conta-manualmente) · [Trocar automaticamente no limite de uso](#trocar-automaticamente-no-limite-de-uso)
 
 <Screenshot id="switch-account-dialog" alt="A confirmação “Trocar conta”, com o nome da sessão e da conta para a qual ela será transferida." />
 
@@ -50,7 +52,6 @@ Quando a troca termina, o status de troca desaparece e a sessão volta à tarefa
 A escolha da conta segue estas regras.
 
 - A conta é a mesma que uma sessão nova receberia com <strong>Selecionar uma conta automaticamente</strong> ativado (veja [Seleção de contas por cota](../quota-scheduling/)). Ficam de fora a conta atual, as contas que a sessão deixou por atingir o limite nos últimos 30 minutos e as contas esgotadas, desconectadas, desativadas ou cuja leitura de uso falhou.
-- Para agentes cujo uso o {productName} não consulta (Pi, Qwen Code e OpenCode), a sessão passa para a primeira conta utilizável na ordem exibida em Ajustes. Ficam de fora as mesmas duas contas e as que estiverem desativadas ou desconectadas.
 - Se a última leitura indicar que o limite será redefinido em até 5 minutos, o {productName} espera pela redefinição, pois uma troca custa mais do que alguns minutos. A sessão continua na própria conta logo após a redefinição.
 - Se nenhuma conta atender às condições, a sessão espera. Veja [Seleção de contas por cota](../quota-scheduling/).
 

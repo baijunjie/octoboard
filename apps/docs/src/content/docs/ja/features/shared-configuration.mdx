@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-複数のアカウントを使うと、通常はそれぞれに同じスキルやプラグインをインストールし、同じMCPサーバーを設定する手間がかかります。同じエージェントのアカウントで構成を共有すれば、一度設定するだけで各アカウントから使えます。Codex、Grok Build、GitHub Copilot CLIではMCPサーバーも共有できます。Claude Codeのユーザー単位のMCPサーバーは各アカウントに属します。ログインは常にアカウントごとです。
+同じエージェントの複数のアカウントでスキル、プラグイン、設定をそろえるには、デフォルト設定を共有します。サインインはアカウントごとに行います。共有できる内容はエージェントによって異なります。
+
+[共有する範囲を設定する](#使い方)
 
 <Screenshot id="account-sharing-switch" alt="アカウントの設定ダイアログに「デフォルト構成を共有」と「アカウントを無効にする」の切り替えが表示されています。" />
 

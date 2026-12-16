@@ -7,48 +7,22 @@ import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/id/host-browser-address.mdx";
 
-Buka {productName} di browser pada komputer lain melalui pemetaan port [UU Remote](https://uuyc.163.com/), aplikasi kendali jarak jauh dari NetEase, tanpa SSH atau desktop jarak jauh. Host adalah komputer yang menjalankan {productName}; login SSH (Login Jarak Jauh di macOS) boleh tetap nonaktif, dan sesi desktop jarak jauh tidak diperlukan. Antarmuka UU Remote berbahasa Mandarin, jadi panduan ini mencantumkan label Mandarinnya di samping label bahasa Indonesia.
+Jika kedua Mac atau PC Windows sudah memakai [UU Remote](https://uuyc.163.com/), gunakan pemetaan port untuk mengakses host di browser. SSH boleh tetap nonaktif.
 
-Panduan ini membuka {productName} di browser pada komputer Anda sendiri. Cara itu lebih tajam dan responsif daripada desktop jarak jauh, tetapi butuh lebih banyak langkah. Jika Anda tidak keberatan dengan sedikit jeda dan gambar buram, cukup gunakan desktop jarak jauh UU Remote untuk bekerja langsung di host.
-
-Belum yakin ini cara yang tepat untuk Anda? Lihat [Pilih cara terhubung](../choose-how-to-connect/). Untuk memakai aplikasi desktop, bawa SSH melalui UU Remote (ini memerlukan login SSH aktif di host): lihat [Dari jaringan lain](../remote-connections/#dari-jaringan-lain) di [Terhubung melalui SSH](../remote-connections/).
+[Terhubung lewat UU Remote](../app-over-uu-remote/)
 
 <Aside type="caution">
-Langkah-langkah ini belum diuji di antara dua perangkat. Langkah-langkah ini mengikuti bantuan UU Remote sendiri.
+Langkah ini belum diuji sepenuhnya pada dua perangkat. Gunakan komputer pribadi. Alamat browser memuat kunci login.
 </Aside>
-
-<strong>Browser di komputer Anda</strong> → <strong>{tunnel.loopback} di komputer Anda</strong> ⟷ UU Remote ⟷ <strong>{tunnel.loopback} di host</strong> → <strong>{productName}</strong>
-
-<details>
-<summary>Baru mengenal ini?</summary>
-
-- <strong>{tunnel.loopback} (loopback):</strong> alamat yang selalu berarti “komputer yang sama ini”.
-- <strong>Port:</strong> angka yang memilih satu program di komputer, seperti nomor pintu. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> adalah port {commands.defaultPort} di komputer ini.
-- <strong>Pemetaan port (端口映射):</strong> fitur UU Remote yang membuat sebuah port di host tampak sebagai port di komputer Anda sendiri.
-- <strong>Terminal:</strong> jendela tempat Anda mengetik perintah: Terminal di macOS, PowerShell di Windows.
-
-</details>
-
-Pemetaan port UU Remote membuat {productName} milik host tampak di komputer Anda sendiri di <code dir="ltr">{tunnel.loopback}</code>, satu-satunya alamat yang diterima {productName} untuk browser.
 
 ## Sebelum Anda mulai
 
-- <strong>Kedua komputer berupa Mac atau PC Windows.</strong> UU Remote tidak memiliki pemetaan port untuk Linux; jangkau server Linux lewat [Tailscale](../browser-over-tailscale/) atau [SSH](../remote-connections/).
-- <strong>Keduanya memiliki UU Remote yang terinstal dan masuk ke akun yang sama,</strong> versi 4.21.0 atau lebih baru di Windows dan 4.32.0 atau lebih baru di macOS. Pemetaan port hanya berfungsi untuk TCP, yang memang satu-satunya kebutuhan {productName}. Saat tulisan ini dibuat, UU Remote mencantumkan pemetaan port di antara fitur gratisnya; periksa paket terbarunya jika ragu.
-- <strong>Host muncul di Perangkat saya (我的设备)</strong> di UU Remote pada komputer tempat Anda akan browsing.
+- Pasang UU Remote pada kedua komputer (Windows minimal 4.21.0 atau macOS minimal 4.32.0) dan masuk dengan akun yang sama.
+- Periksa bahwa host online di <strong>Perangkat saya</strong> (我的设备). Untuk host Linux, gunakan SSH atau Tailscale. [Akses browser lewat SSH](../browser-over-ssh/) · [Browser melalui Tailscale](../browser-over-tailscale/)
 
 ## Di host
 
-<Steps>
-
-1. Dapatkan alamat browser, yang membawa kunci untuk memasukkan browser.
-
-   <HostBrowserAddress />
-2. Buat sebuah port di <code dir="ltr">{tunnel.loopback}</code> milik host yang mengarah ke {productName}. Port ini adalah <strong>port host</strong> pada langkah-langkah berikut.
-
-   Tidak ada yang perlu dijalankan: {productName} sendiri mendengarkan di port browser, hanya di <code dir="ltr">{tunnel.loopback}</code>. Port host-nya adalah <strong>Port browser</strong> di <strong>Pengaturan › Akses</strong> ({commands.defaultPort} kecuali Anda mengubahnya).
-
-</Steps>
+<HostBrowserAddress />
 
 ## Di komputer tempat Anda akan browsing
 
@@ -61,7 +35,7 @@ Pemetaan port UU Remote membuat {productName} milik host tampak di komputer Anda
    | Nama (名称) | {productName} |
    | Port lokal (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
    | Alamat tujuan (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
-   | Port tujuan (目标端口) | port host |
+   | Port tujuan (目标端口) | <strong>Port browser</strong> yang dicatat di host |
 
    Simpan dan aktifkan, lalu tunggu sampai tampil terhubung. <strong>Port lokal</strong> adalah port yang dipakai pemetaan di komputer ini: {commands.defaultPort} seperti port host, kecuali {commands.defaultPort} sudah dipakai di sini; dalam hal itu pilih port bebas lain. Alamat yang Anda buka berubah mengikutinya, dan hanya pada portnya:
 
@@ -111,4 +85,4 @@ Anda tahu semuanya berhasil saat {productName} terbuka di tab browser tanpa memi
 
 - <strong>Alamat adalah kata sandi:</strong> kuncinya memberi kendali penuh atas {productName} di host, termasuk menjalankan perintah apa pun. Kunci berlaku sampai Anda menggantinya. Alamat tersimpan di riwayat dan bookmark browser, serta tersinkron ke perangkat Anda yang lain jika sinkronisasi browser aktif.
 - <strong>Siapa yang dapat menjangkaunya:</strong> siapa pun yang mencapai port host dan memiliki kuncinya. Di host, port itu hanya mendengarkan di <code dir="ltr">{tunnel.loopback}</code>; siapa pun yang dapat memakai akun UU Remote Anda untuk memetakan port ke host juga dapat menjangkaunya, jadi amankan akun itu.
-- <strong>Hanya di komputer yang tidak dipakai login orang lain:</strong> akun pengguna lain di host atau di komputer Anda dapat terhubung ke port <code dir="ltr">{tunnel.loopback}</code> ini, dan dapat mengambil port browser di host selama {productName} tidak berjalan atau sedang dimulai ulang, atau port yang dipetakan di komputer Anda selama pemetaan tidak berjalan, lalu menerima kunci saat browser Anda tersambung kembali. [Terhubung melalui SSH](../remote-connections/) tidak memiliki kelemahan ini di host Linux dengan akses browser nonaktif, maupun di host Mac atau Windows yang dipakai dari aplikasi desktop, dan komputer Anda sendiri juga tidak memilikinya saat memakai aplikasi desktop. Di browser, komputer Anda tetap memilikinya, karena penerusan SSH di sana juga mendengarkan di port <code dir="ltr">{tunnel.loopback}</code>.
+- Pengguna komputer bersama bisa memperoleh kunci browser. Gunakan [aplikasi desktop](../choose-how-to-connect/#hubungkan-lewat-aplikasi-desktop).

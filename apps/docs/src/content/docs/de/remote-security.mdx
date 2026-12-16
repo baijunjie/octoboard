@@ -1,0 +1,169 @@
+---
+title: "Sicherheitseinstellungen"
+description: "Prüfe die Identität des Hosts, verwalte SSH-Schlüssel, deaktiviere die Passwort-Anmeldung oder entziehe den Zugriff."
+---
+
+import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
+
+Prüfe beim ersten Verbindungsaufbau die Identität des Hosts. Vergewissere dich vor dem [Ausschalten der Passwort-Anmeldung](#passwort-anmeldung-ausschalten), dass die Anmeldung per Schlüssel funktioniert. Wenn du zuerst eine Verbindung einrichten willst, [wähle eine Verbindungsmethode](../choose-how-to-connect/).
+
+## Browser-Schlüssel schützen
+
+Nur wer {productName} über die SSH-Weiterleitung erreicht, kann diese Adresse verwenden. Halte sie geheim: Ihr Schlüssel gibt die volle Kontrolle, und sie bleibt im Verlauf und in den Lesezeichen des Browsers und wird mit deinen anderen Geräten synchronisiert, wenn die Browser-Synchronisierung eingeschaltet ist.
+
+## SSH-Schlüssel der Desktop-App verwalten
+
+- <strong>Prüfe, welchen Rechner du erreichst:</strong> Die App merkt sich beim ersten erfolgreichen Verbinden den Host-Schlüssel, die SSH-Identität des Rechners, und blockiert die Verbindung mit einer Meldung, wenn sich diese Identität später ändert.
+- <strong>Kein Passwort gespeichert:</strong> Die App speichert dein Passwort nie. Nachdem du dich zum ersten Mal mit einem Passwort oder einem eingefügten privaten Schlüssel angemeldet hast, fragt sie, ob sie einen eigenen SSH-Schlüssel dieses Computers für künftige Anmeldungen hinzufügen soll, und fügt ihn dem Host nur hinzu, wenn du <strong>Schlüssel hinzufügen</strong> wählst.
+- <strong>Einem Computer den Zugriff entziehen:</strong> Schalte auf diesem Computer <strong>Schlüssel dieses Computers</strong> auf der Seite des Hintergrunddienstes unter <strong>Remote-Geräte</strong> aus oder entferne den gesicherten Hintergrunddienst; die App nimmt seinen Schlüssel dann aus der Liste der erlaubten SSH-Schlüssel des Hosts und sagt dir, wenn sie den Host nicht erreichen konnte; der Eintrag kann dann noch dort sein. Du kannst den Eintrag dieses Computers auch selbst auf dem Host aus der Liste entfernen (<code dir="ltr">{commands.authorizedKeys}</code> unter Linux und macOS). Dieser Schlüssel kann sich dann nicht mehr anmelden; eine bereits geöffnete Verbindung bleibt bestehen, bis sie endet.
+- <strong>SSH von außen erreichbar:</strong> Ist SSH von außerhalb deines lokalen Netzwerks erreichbar, [schalte die Passwort-Anmeldung aus](#passwort-anmeldung-ausschalten), damit nur Schlüssel sich anmelden können.
+
+## Passwort-Anmeldung ausschalten
+
+Jeder, der SSH erreicht, kann das Passwort deines Kontos ausprobieren, und ein kurzes wird schnell erraten. Nur mit einer öffentlichen Adresse steht SSH vor dem ganzen Internet, aber ein Schlüssel ist in jedem Fall sicherer, schalte Passwörter also aus.
+
+Bevor du anfängst:
+
+- Sorge dafür, dass du am Host selbst arbeiten kannst (Tastatur und Bildschirm) oder einen anderen Zugang hast, falls etwas schiefgeht. Lass eine funktionierende Sitzung offen, bis du fertig bist.
+- Das schaltet die Passwort-Anmeldung für jede SSH-Verbindung zum Host aus, nicht nur für {productName}.
+- Wenn die gespeicherte Verbindung <strong>Automatisch</strong> oder <strong>Datei des privaten Schlüssels</strong> nutzt, wird <strong>Schlüssel dieses Computers</strong> ausgeblendet. Trenne die Verbindung und stelle sie erneut her, um zu prüfen, ob die Anmeldung mit dem Schlüssel klappt.
+- Wenn sie <strong>Passwort</strong> oder <strong>Text des privaten Schlüssels</strong> nutzt, öffne die gespeicherte Verbindung unter <strong>Remote-Geräte</strong> und aktiviere <strong>Schlüssel dieses Computers</strong>. Trenne die Verbindung und stelle sie erneut her. Prüfe dabei, ob du dich ohne Eingabe des Passworts für das Konto auf dem Host anmelden kannst.
+- Nutzt du auch <code dir="ltr">ssh</code> im Terminal, füge zuerst den eigenen öffentlichen Schlüssel dieses Computers auf dem Host hinzu, in <code dir="ltr">{commands.authorizedKeys}</code> (bei einem Windows-Host siehe die beiden Dateiorte unter [Für Fortgeschrittene: eine öffentliche Adresse](#für-fortgeschrittene-eine-öffentliche-adresse)): Der Schlüssel der App liegt im Anmeldedatenspeicher des Systems, ein Terminal nutzt ihn nicht.
+
+<Steps>
+
+1. Schalte die Passwörter auf dem Host aus und führe die Befehle einzeln aus:
+
+   <Tabs syncKey="host">
+   <TabItem label="macOS">
+   Öffne auf dem Host das Terminal.
+
+   1. Schreibe die Datei, die Passwörter ausschaltet:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      Der Befehl gibt die beiden geschriebenen Zeilen aus: Das ist normal. Heißt es <code dir="ltr">No such file or directory</code>, nutzt dein System diesen Ordner nicht: Hör auf und setze dieselben zwei Zeilen stattdessen an den Anfang von <code dir="ltr">{sshAccess.sshdConfig}</code>, dann mach mit der Prüfung weiter.
+   2. Prüfe die Einstellungen. Es sollte nichts ausgegeben werden. Gibt es einen Fehler aus, hör auf: Lösche die Datei wie unter [Rückgängig machen](#rückgängig-machen) und mach nicht weiter. Hast du die Zeilen stattdessen in <code dir="ltr">{sshAccess.sshdConfig}</code> eingefügt, entferne sie dort und starte oder lade SSH dann wie oben neu.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+   3. Starte SSH neu:
+
+      <Code code={sshAccess.restartMac} lang="sh" />
+   </TabItem>
+   <TabItem label="Windows">
+   Öffne auf dem Host ein PowerShell-Fenster als Administrator.
+
+   1. Öffne <code dir="ltr">{sshAccess.windowsConfig}</code> in einem als Administrator geöffneten Editor und füge die Zeile <code dir="ltr">{sshAccess.noPassword}</code> über jeder Zeile ein, die mit <code dir="ltr">Match</code> beginnt (die Standarddatei endet mit einem Block <code dir="ltr">Match Group administrators</code>, und eine Zeile darunter würde nur für diese Gruppe gelten). Speichere sie.
+   2. Prüfe die Einstellungen. Es sollte nichts ausgegeben werden. Gibt es einen Fehler aus, hör auf: Entferne die hinzugefügte Zeile und mach nicht weiter.
+
+      <Code code={sshAccess.checkConfigWindows} lang="powershell" />
+   3. Starte den SSH-Server neu:
+
+      <Code code={sshAccess.restartWindows} lang="powershell" />
+   </TabItem>
+   <TabItem label="Linux">
+   Öffne auf dem Host das Terminal.
+
+   1. Schreibe die Datei, die Passwörter ausschaltet:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      Der Befehl gibt die beiden geschriebenen Zeilen aus: Das ist normal. Heißt es <code dir="ltr">No such file or directory</code>, nutzt dein System diesen Ordner nicht: Hör auf und setze dieselben zwei Zeilen stattdessen an den Anfang von <code dir="ltr">{sshAccess.sshdConfig}</code>, dann mach mit der Prüfung weiter.
+   2. Prüfe die Einstellungen. Es sollte nichts ausgegeben werden. Gibt es einen Fehler aus, hör auf: Lösche die Datei wie unter [Rückgängig machen](#rückgängig-machen) und mach nicht weiter. Hast du die Zeilen stattdessen in <code dir="ltr">{sshAccess.sshdConfig}</code> eingefügt, entferne sie dort und starte oder lade SSH dann wie oben neu.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      Heißt es nur <code dir="ltr">{sshAccess.privilegeSeparation}</code> (Ubuntu 22.10 und neuer), ist das kein Einstellungsfehler: Führe zuerst <code dir="ltr">{sshAccess.mkdirRunSshd}</code> aus und prüfe erneut.
+   3. Lade SSH neu. Heißt es, der Dienst werde nicht gefunden, nennt deine Distribution ihn <code dir="ltr">sshd</code>: Führe stattdessen <code dir="ltr">{sshAccess.reloadLinuxAlt}</code> aus. Heißt es, der Dienst sei nicht aktiv und lasse sich nicht neu laden (ab Ubuntu 22.10 startet SSH bei Bedarf), ist nichts weiter nötig: Die nächste Verbindung liest die neue Einstellung.
+
+      <Code code={sshAccess.reloadLinux} lang="sh" />
+   </TabItem>
+   </Tabs>
+
+2. Prüfe, dass Passwörter abgelehnt werden. Führe auf dem Computer, von dem du arbeitest (bei UU Remote mit eingeschalteter Zuordnung), diesen Befehl aus, mit dem Kurznamen des Host-Kontos statt <code dir="ltr">{sshAccess.userPlaceholder}</code> und dem in der App angezeigten SSH-Port statt <code dir="ltr">{sshAccess.portPlaceholder}</code>:
+
+   <Code code={sshAccess.checkPasswordOff} lang="sh" />
+
+   Ersetze <code dir="ltr">{sshAccess.serverPlaceholder}</code> durch die Adresse des Hosts: die aus <strong>Host</strong> in der App, bei der UU-Remote-Anleitung <code dir="ltr">{tunnel.loopback}</code>.
+
+   Für die UU-Remote-Anleitung lautet er:
+
+   <Code code={sshAccess.checkPasswordOffMapped} lang="sh" />
+
+   Was er ausgibt:
+
+   - <code dir="ltr">{sshAccess.permissionDenied}</code> ohne Passwortabfrage: bestanden. Auf manchen Systemen geht der Text weiter, etwa <code dir="ltr">{sshAccess.permissionDeniedLong}</code>: Auch das gilt als bestanden.
+   - Eine Passwortabfrage: Passwörter sind noch eingeschaltet. Prüfe die Datei und den Neustart.
+   - Eine Frage, ob die Verbindung fortgesetzt werden soll: Das ist das erste Mal für diese Adresse. Antworte nur dann <code dir="ltr">yes</code>, wenn es dein Host ist, und lies das Ergebnis dann noch einmal. Das ist noch kein Bestehen.
+   - Ein Zeitlimit oder <code dir="ltr">Connection refused</code>: Der Host ist nicht erreichbar (Zuordnung aus, Host im Ruhezustand, falscher Port). Behebe das und führe den Befehl erneut aus: Bisher ist nichts bewiesen.
+
+3. Verbinde dich erneut aus {productName} über denselben Weg und prüfe, dass die Projekte und Sitzungen des Hosts sich öffnen.
+
+</Steps>
+
+Ändere bei ausgeschalteten Passwörtern später nicht <strong>Host</strong>, <strong>SSH-Port</strong> oder <strong>Benutzer</strong> dieses gespeicherten Hintergrunddienstes: Beim Speichern lässt die App seinen Schlüssel von der alten Adresse zurücknehmen, und danach kommt sie nur noch mit einer Schlüsseldatei hinein oder wenn du am Host die Passwörter wieder einschaltest.
+
+### Rückgängig machen
+
+Schalte die Passwörter am Host selbst wieder ein:
+
+<Tabs syncKey="host">
+<TabItem label="macOS">
+Unter macOS im Terminal:
+
+<Code code={sshAccess.undoMac} lang="sh" />
+
+Hast du die Zeilen stattdessen in <code dir="ltr">{sshAccess.sshdConfig}</code> eingefügt, führe die obigen Befehle nicht aus: Entferne die Zeilen aus <code dir="ltr">{sshAccess.sshdConfig}</code> und führe dann nur die letzte Zeile aus (Neustart oder Neuladen).
+</TabItem>
+<TabItem label="Windows">
+Entferne unter Windows die hinzugefügte Zeile aus <code dir="ltr">{sshAccess.windowsConfig}</code> in einem als Administrator geöffneten Editor und führe dann aus:
+
+<Code code={sshAccess.restartWindows} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Unter Linux in einem Terminal:
+
+<Code code={sshAccess.undoLinux} lang="sh" />
+
+Hast du die Zeilen stattdessen in <code dir="ltr">{sshAccess.sshdConfig}</code> eingefügt, führe die obigen Befehle nicht aus: Entferne die Zeilen aus <code dir="ltr">{sshAccess.sshdConfig}</code> und führe dann nur die letzte Zeile aus (Neustart oder Neuladen).
+</TabItem>
+</Tabs>
+
+<details>
+<summary>Warum der Dateiname mit 010- beginnt</summary>
+
+SSH nimmt für jede Einstellung den ersten Wert, den es liest. Der Dateiname beginnt mit <code dir="ltr">{sshAccess.dropInPrefix}</code>, damit die Datei vor den Dateien des Systems gelesen wird: macOS hat <code dir="ltr">100-macos.conf</code>, und Ubuntu-Cloud-Images haben <code dir="ltr">50-cloud-init.conf</code>, das <code dir="ltr">PasswordAuthentication yes</code> enthalten kann.
+
+</details>
+
+## Für Fortgeschrittene: eine öffentliche Adresse
+
+Nutze das nur, wenn du weder Tailscale noch UU Remote nutzen kannst. Es öffnet SSH für das ganze Internet, halte die Reihenfolge also genau ein. Eine öffentliche IP-Adresse ist eine, die das Internet erreicht und die dir dein Internetanbieter geben muss. Dynamisches DNS ist ein Name, der einer wechselnden Adresse folgt. Ein VPN, zu dem auch Tailscale gehört, legt stattdessen beide Computer in ein privates Netzwerk.
+
+<Steps>
+
+1. Erstelle im selben Netzwerk wie der Host auf dem Computer, von dem du arbeitest, eine Schlüsseldatei und übernimm die Vorgaben:
+
+   <Code code={sshAccess.keygen} lang="sh" />
+
+2. Füge ihren öffentlichen Schlüssel dem Host hinzu, weiterhin im selben Netzwerk. Führe bei einem Mac- oder Linux-Host diesen Befehl mit deinen Werten aus (siehe [Terminal, Benutzername und Adressen](#terminal-benutzername-und-adressen)):
+
+   <Code code={sshAccess.copyId} lang="sh" />
+
+   Füge bei einem Windows-Host stattdessen die Zeile der <code dir="ltr">.pub</code>-Datei von Hand ein (<code dir="ltr">ssh-copy-id</code> funktioniert gegenüber Windows womöglich nicht, auch nicht von einem Mac oder Linux-Computer aus): bei einem Administratorkonto in <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, die nur Administratoren und SYSTEM schreiben können sollten; bei jedem anderen Konto in <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
+
+3. Lege den Host weiterhin im selben Netzwerk als gespeicherten Hintergrunddienst in <strong>Remote-Geräte</strong> an, mit <strong>Anmeldung</strong> auf <strong>Datei des privaten Schlüssels</strong> und dem privaten Schlüssel <code dir="ltr">{sshAccess.keyFile}</code>. Verbinde dich und prüfe, dass die Anmeldung ohne Passwort klappt.
+4. Schalte die Passwort-Anmeldung auf dem Host aus und prüfe sie, wie unter [Passwort-Anmeldung ausschalten](#passwort-anmeldung-ausschalten).
+5. Stelle sicher, dass du weiter am Host selbst arbeiten kannst, falls etwas schiefgeht.
+6. Richte erst jetzt im Router die Weiterleitung eines Ports auf den Port <code dir="ltr">{sshAccess.port}</code> des Hosts ein.
+7. Ändere in diesem gespeicherten Hintergrunddienst <strong>Host</strong> auf die öffentliche Adresse oder den DNS-Namen und <strong>SSH-Port</strong> auf den weitergeleiteten Port, speichere und verbinde. Die App hat bei diesem Dienst keinen eigenen Schlüssel, daher wird nichts zurückgenommen.
+
+</Steps>
+
+## Terminal, Benutzername und Adressen
+
+- <strong>Ein Terminal öffnen:</strong> Drücke auf dem Mac <code dir="ltr">⌘ Leertaste</code>, tippe <code dir="ltr">Terminal</code> und drücke die Eingabetaste. Öffne unter Windows das Startmenü, tippe <code dir="ltr">PowerShell</code> und drücke die Eingabetaste.
+- <strong>PowerShell als Administrator öffnen</strong> (für einen Windows-Host): Tippe im Startmenü <code dir="ltr">PowerShell</code>, klicke mit der rechten Maustaste auf <strong>Windows PowerShell</strong> und wähle „Als Administrator ausführen“.
+- <strong>Den Kurznamen eines Mac-Kontos finden,</strong> also den Benutzernamen, den SSH verlangt: Führe im Terminal auf diesem Mac <code dir="ltr">{commands.whoami}</code> aus. Es zeigt etwas wie <code dir="ltr">alex</code>, nicht den langen Namen.
+- <strong>Einen Befehl ausfüllen:</strong> Ersetze den ganzen Platzhalter samt spitzen Klammern. Für den Benutzer <code dir="ltr">alex</code> und die Adresse <code dir="ltr">192.168.1.20</code> wird aus <code dir="ltr">{commands.signIn}</code> der Befehl <code dir="ltr">{commands.signInExample}</code>.

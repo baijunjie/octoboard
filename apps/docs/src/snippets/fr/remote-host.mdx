@@ -1,0 +1,8 @@
+import { productName } from "../../commands.ts";
+
+1. Sur l’ordinateur que vous voulez atteindre, ouvrez <strong>Réglages › Accès</strong> dans {productName}.
+2. Si la connexion SSH est déjà activée sur l’hôte, passez à l’étape suivante. Sinon, configurez-la avec un compte administrateur.
+   - Sur Mac, activez <strong>Connexion à distance</strong> dans les réglages système.
+   - Sous Windows, si <strong>OpenSSH Server</strong> manque, ajoutez-le dans <strong>Paramètres › Système › Fonctionnalités facultatives</strong>. Ouvrez ensuite <strong>Services</strong>, réglez le type de démarrage de <strong>OpenSSH SSH Server</strong> sur <strong>Automatique</strong>, puis démarrez le service.
+3. Dans l’onglet <strong>App</strong>, activez <strong>Autoriser l’accès à distance</strong>, sélectionnez <strong>Autoriser</strong> pour confirmer, et laissez {productName} en marche : si vous le quittez, l’accès à distance s’arrête. Gardez l’hôte éveillé et en ligne, avec {productName} lancé : tant qu’il dort, rien ne peut l’atteindre.
+4. Sélectionnez <strong>Copier les informations de connexion</strong>, et envoyez-les à l’autre ordinateur, par exemple par e-mail ou par messagerie. Les détails de connexion désignent l’hôte par son nom sur son propre réseau (sur un Mac, un nom qui se termine par <code dir="ltr">.local</code>), que seuls les ordinateurs de ce réseau peuvent trouver. Depuis un autre réseau, voir [Depuis un autre réseau](../remote-connections/#depuis-un-autre-réseau).

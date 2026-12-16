@@ -1,0 +1,48 @@
+---
+title: "Browserzugriff per SSH"
+description: "Öffne Octoboard im lokalen Browser über eine SSH-Portweiterleitung."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, tunnel } from "../../../commands.ts";
+
+Wenn du dich von deinem Computer per SSH am Host anmelden kannst, kannst du {productName} im Browser nutzen. Du brauchst einen Befehl und eine Adresse für deinen Computer.
+
+> Lokaler Browser → Verschlüsselte SSH-Verbindung → {productName} auf dem Host
+
+## Befehl und Adresse auf dem Host abrufen
+
+<Tabs>
+<TabItem label="Linux">
+
+führe dies auf dem Server aus. Es gibt die Browser-Adresse aus und danach den SSH-Befehl, den du ausführen sollst.
+
+<Code code={commands.address} lang="sh" />
+
+Ersetze <code dir="ltr">{commands.server}</code> im Befehl durch die Adresse des Servers.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+Wenn die SSH-Anmeldung auf dem Host bereits aktiv ist, gehe zum nächsten Schritt. Richte sie sonst mit einem Administratorkonto ein.
+
+- Aktiviere auf einem Mac die <strong>Entfernte Anmeldung</strong> in den Systemeinstellungen.
+- Wenn <strong>OpenSSH Server</strong> unter Windows noch fehlt, füge ihn unter <strong>Einstellungen › System › Optionale Features</strong> hinzu. Öffne dann <strong>Dienste</strong>, setze den Starttyp von <strong>OpenSSH SSH Server</strong> auf <strong>Automatisch</strong> und starte den Dienst.
+
+Öffne <strong>Einstellungen › Zugriff</strong>, schalte <strong>Browserzugriff erlauben</strong> ein und bestätige mit <strong>Erlauben</strong>. Sieh dir im Tab <strong>Browser</strong> den Abschnitt <strong>Schritt 1: SSH-Weiterleitung</strong> an. Klicke auf die Adresse im Befehl, um zu wählen, wie dein anderer Computer diesen erreicht (oder wähle <strong>Adresse selbst eingeben</strong> und ersetze <code dir="ltr">{commands.server}</code> später), und wähle dann <strong>Weiterleitungsbefehl kopieren</strong>. Wähle außerdem unter <strong>Browser auf diesem Computer</strong> die Option <strong>Lokale Adresse kopieren</strong>.
+
+</TabItem>
+</Tabs>
+
+Nur wer {productName} über die SSH-Weiterleitung erreicht, kann diese Adresse verwenden. Halte sie geheim: Ihr Schlüssel gibt die volle Kontrolle, und sie bleibt im Verlauf und in den Lesezeichen des Browsers und wird mit deinen anderen Geräten synchronisiert, wenn die Browser-Synchronisierung eingeschaltet ist.
+
+## Seite auf deinem Computer öffnen
+
+1. Führe auf dem Computer, von dem aus du im Browser arbeitest, den SSH-Befehl im Terminal (macOS) oder in PowerShell (Windows) aus. Das Fenster fragt möglicherweise nach deinem Passwort und zeigt danach nichts mehr an; das ist normal. Lass es geöffnet, während du arbeitest: Wenn du es schließt, wird der Browser getrennt.
+2. Öffne die Browser-Adresse, die mit <code dir="ltr">http://{tunnel.loopback}:</code> beginnt, in deinem Browser.
+
+Es hat geklappt, wenn sich {productName} im Browser-Tab öffnet, ohne dass du dich anmelden musst.
+
+## Zugriff beenden
+
+Schließe das Terminal mit dem SSH-Befehl. Hast du <strong>Browserzugriff erlauben</strong> auf einem Mac- oder Windows-Host aktiviert, kannst du es bei Bedarf wieder ausschalten.

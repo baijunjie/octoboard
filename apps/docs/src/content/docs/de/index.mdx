@@ -4,17 +4,37 @@ description: Was Octoboard ist und welche Anleitung du zuerst lesen solltest.
 ---
 
 import { productName } from "../../../commands.ts";
+import AgentInstallLinks from "../../../snippets/de/agent-install-links.mdx";
 
-{productName} ist ein lokaler, quelloffener Entwicklungsarbeitsplatz für Coding-Agenten. Er führt deine vorhandenen Agenten und Konten an einem Ort zusammen: Du lässt Sitzungen nebeneinander laufen, wechselst das Konto und behältst dabei die Unterhaltung, übergibst Aufgaben zwischen Anbietern und lässt einen koordinierenden Agenten die Arbeit auf mehrere Projekte verteilen.
-
-Ein Coding-Agent ist ein KI-Assistent, der für dich Code schreibt und ausführt, zum Beispiel Claude Code oder Codex. {productName} bringt keinen mit; es führt die aus, die du bereits hast.
-
-{productName} lässt dein System so, wie es es vorgefunden hat: Was es einem Agenten mitgibt, erreicht ihn bei jedem Start, und dafür wird keine Datei von dir und keine eines Agenten bearbeitet. [Dein System bleibt, wie es war](your-system/) führt auf, was einige Funktionen hinzufügen und wie du es jeweils rückgängig machst.
+{productName} ist eine quelloffene Arbeitsumgebung für Coding-Agenten. Öffne mehrere Projekte, gib Agenten wie Claude Code und Codex Aufgaben und sieh dir Fortschritt und Codeänderungen in einem Fenster an.
 
 ## Wo du anfängst
 
-- **{productName} auf diesem Computer verwenden:** Installiere die App für [macOS](install/macos/) oder [Windows](install/windows/). Mehr brauchen die meisten nicht.
-- **Agenten auf einem Linux-Server ausführen** (einem Rechner, den du mietest oder irgendwo dauerhaft laufen lässt, meist ohne Bildschirm): [Installiere das Serverprogramm](install/linux/) und verbinde dich dann über die Desktop-App damit, wie es [Über SSH verbinden](remote-connections/) beschreibt.
-- **Das {productName} eines Computers von einem anderen Computer aus verwenden:** Beginne mit [Verbindungsart wählen](choose-how-to-connect/), das die Wege dorthin vergleicht. Kurz gesagt:
-  - über die App des anderen Computers oder über einen Browser, mit eingeschalteter SSH-Anmeldung: [Über SSH verbinden](remote-connections/);
-  - über einen Browser, ohne die SSH-Anmeldung einzuschalten: [Browser über Tailscale](browser-over-tailscale/) oder [Browser über UU Remote](browser-over-uu-remote/).
+- <strong>Auf diesem Computer arbeiten:</strong> Installiere die App für [macOS](install/macos/) oder [Windows](install/windows/). Ist sie schon installiert, [starte deine erste Sitzung](#deine-erste-sitzung-starten).
+- <strong>Projekte auf einem Linux-Server ausführen:</strong> [Installiere das Serverprogramm](install/linux/) und verbinde dich von deinem Computer.
+- <strong>Projekte auf einem anderen Computer:</strong> [Wähle eine Verbindungsmethode](choose-how-to-connect/) für die Desktop-App oder den Browser.
+
+## Deine erste Sitzung starten
+
+Installiere das Kommandozeilenprogramm mindestens eines [unterstützten Agenten](#unterstützte-agenten) auf dem Rechner mit deinem Projekt und melde dich an. Bei Fernzugriff führst du die Schritte im Remote-Fenster aus.
+
+1. Wenn <strong>Noch keine Konsolen</strong> erscheint, prüfe unter <strong>Unterstützte CLI-Werkzeuge</strong>, ob dein Agent als <strong>Installiert</strong> angezeigt wird. Steht dort <strong>Nicht erkannt</strong>, prüfe, ob du den Agenten im Terminal starten kannst.
+2. Wähle <strong>Neue Konsole</strong>, vergib einen Namen wie „Private Projekte“, wähle einen Standardagenten und erstelle die Konsole. In einer Konsole liegen Projekte und Sitzungen. Hast du schon eine, überspringe den Schritt.
+3. Wähle <strong>Projekt hinzufügen</strong> und suche einen Projektordner aus, den du kennst.
+4. Wähle unter dem Projekt <strong>Neue Sitzung</strong>, prüfe Agent und Konto und wähle <strong>Öffnen</strong>. Wenn der Agent nach Vertrauen für den Ordner fragt, prüfe zuerst den Pfad.
+5. Tippe „Beschreibe die Ordnerstruktur des Projekts und sag mir, wo ich mit dem Lesen anfangen soll. Ändere keine Dateien.“ und drücke die Eingabetaste.
+
+Wenn der Agent das Projekt beschreibt, läuft die Sitzung. Stelle eine weitere Frage oder öffne eine weitere Sitzung im Projekt.
+
+## Was du als Nächstes tun kannst
+
+- Welche Dateien hat der Agent geändert? [Änderungen prüfen](features/review-changes/#so-gehts)
+- Zwischen privaten und beruflichen Konten wechseln? [Agentenkonten verwalten](features/managed-accounts/#so-gehts)
+- Eine Aufgabe über mehrere Projekte verteilen? [Projektübergreifend arbeiten](features/cross-project-work/#so-gehts)
+- Was schreibt die App und was bleibt nach der Deinstallation? [Änderungen am System und Bereinigung](your-system/)
+
+## Unterstützte Agenten
+
+Wähle einen Agenten für die offizielle Installationsanleitung. Welche Funktionen verfügbar sind, hängt vom Agenten ab. Näheres steht in den Anleitungen zu den einzelnen Funktionen.
+
+<AgentInstallLinks />

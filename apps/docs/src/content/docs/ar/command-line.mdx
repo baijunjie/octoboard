@@ -8,9 +8,14 @@ import { commands, productName, shortOptions, system, tunnel } from "../../../co
 
 octoboardd هو البرنامج الذي يشغّل {productName} (يسمّيه التطبيق «الخدمة»). على خادم Linux تثبّته وتشغّله بنفسك. أما على جهاز Mac أو كمبيوتر Windows فيأتي داخل التطبيق، الذي يشغّله عند فتحه ويوقفه عند إغلاقه. أوامره هي نفسها في الأنظمة الثلاثة، باستثناء الفروق الواردة أدناه.
 
+على خادم Linux، اختر الأمر المناسب لطريقة الاتصال. على Mac أو Windows، يمكنك أيضًا أخذ التفاصيل من <strong>الإعدادات › الوصول</strong>.
+
+- لتطبيق سطح المكتب، نفّذ <code dir="ltr">{commands.connection}</code> والصق السطر كاملًا أسفل رمز QR في [نموذج إضافة خدمة بعيدة](../remote-connections/).
+- للمتصفح، نفّذ <code dir="ltr">{commands.address}</code> واتبع [خطوات الوصول من المتصفح عبر SSH](../browser-over-ssh/). احفظ سرية مفتاح الدخول المضمّن في العنوان.
+
 ## تشغيل octoboardd
 
-- <strong>خادم Linux:</strong> يضع التثبيت <code dir="ltr">octoboardd</code> في PATH. وإذا لم تجده الصدفة (shell) فراجع [إذا لم يُعثر على octoboardd](../install/linux/#إذا-لم-يُعثر-على-octoboardd).
+- <strong>خادم Linux:</strong> نفّذ الأمر في الطرفية التي دخلت منها. إذا لم يظهر الأمر، فراجع [العثور على octoboardd](../install/linux/#إذا-لم-يُعثر-على-octoboardd).
 - <strong>macOS:</strong> في التطبيق، افتح <strong>الإعدادات › عام</strong> ثم اختر <strong>تثبيت</strong> بجانب <strong>أداة سطر الأوامر</strong>. وإذا طلب منك بعد ذلك إضافة مجلد إلى PATH فافعل ذلك أيضًا. عندئذٍ يجد Terminal البرنامج <code dir="ltr">octoboardd</code> بالاسم.
 - <strong>Windows:</strong> لا شيء يحتاج إلى تثبيت. في PowerShell شغّله بمساره الكامل، مثلًا:
 
@@ -28,7 +33,7 @@ octoboardd هو البرنامج الذي يشغّل {productName} (يسمّيه
 | <code dir="ltr">{commands.restart}</code> | على خادم Linux فقط. يعيد تشغيل octoboardd ويُبقي كل الجلسات قيد التشغيل؛ وإن كانت هناك جلسات ستنقطع فإنه يعرضها ويسألك أولًا. يبقى عنوان المتصفح كما هو. |
 | <code dir="ltr">{commands.address}</code> | يطبع عنوان المتصفح وأمر <code dir="ltr">ssh</code> الذي يصل إليه. |
 | <code dir="ltr">{tunnel.rotate}</code> | يعطي عنوان المتصفح مفتاحًا جديدًا ويطبع العنوان الجديد. تتوقف كل العناوين السابقة عن العمل، ويُقطع كل ما كان متصلًا بالمفتاح القديم. |
-| <code dir="ltr">{commands.connection}</code> | يطبع بيانات الاتصال التي يستخدمها تطبيق سطح المكتب على كمبيوتر آخر لإعداد نفسه، على شكل رمز QR وفي سطر نصي واحد. |
+| <code dir="ltr">{commands.connection}</code> | يطبع تفاصيل الاتصال اللازمة لتطبيق سطح المكتب في رمز QR وسطر نصي. |
 | <code dir="ltr">{commands.browserOn}</code> | يفتح منفذ المتصفح على الكمبيوتر نفسه (<code dir="ltr">{commands.defaultPort}</code> ما لم تضبط منفذًا آخر)، لمتصفح على هذا الكمبيوتر أو لأداة مثل Tailscale. اتصال SSH بخادم Linux لا يحتاج إليه. شغّله فقط على كمبيوتر لا يسجّل أحد غيرك الدخول إليه. |
 | <code dir="ltr">{commands.browserOff}</code> | يغلق منفذ المتصفح وكل اتصال أُجري عبره. |
 | <code dir="ltr">{commands.browserStatus}</code> | يبيّن هل منفذ المتصفح مفتوح، وعلى أي منفذ. |
@@ -40,13 +45,16 @@ octoboardd هو البرنامج الذي يشغّل {productName} (يسمّيه
 
 للاطلاع على القائمة الكاملة للأوامر، شغّل <code dir="ltr">{commands.help}</code>؛ ولعرض خيارات أمر واحد، شغّل <code dir="ltr">{commands.commandHelp}</code>. تعرض القائمة أيضًا أوامر يشغّلها {productName} بنفسه، ولا تشغّلها أنت يدويًا.
 
-تقبل الأوامر أعلاه أيضًا بعض الخيارات بصيغة من حرف واحد:
+<details>
+<summary>عرض خيارات الأوامر المختصرة بحرف واحد</summary>
 
 <ul>
   {shortOptions.map(([short, long]) => (
     <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
   ))}
 </ul>
+
+</details>
 
 ## على جهاز Mac أو كمبيوتر Windows
 

@@ -4,6 +4,7 @@ description: "Für Macs mit Apple-Chip und Intel-Macs, ab macOS 11."
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/de/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 
 Für Macs mit Apple-Chip und Intel-Macs, ab macOS 11.
@@ -19,28 +20,30 @@ Für Macs mit Apple-Chip und Intel-Macs, ab macOS 11.
 1. Lade die App mit der Schaltfläche oben herunter. Du erhältst ein Disk-Image, eine Datei, deren Name auf <code dir="ltr">.dmg</code> endet.
 2. Öffne die heruntergeladene Datei. Ziehe {productName} im geöffneten Fenster auf den Ordner „Programme“.
 3. Öffne {productName} aus dem Ordner „Programme“ oder über das Launchpad.
-4. Installiere mindestens einen Coding-Agenten (siehe unten) und wähle dann in {productName} <strong>Projekt hinzufügen</strong>, um einen Projektordner zu öffnen.
 
 </Steps>
 
-Sobald sich das Hauptfenster öffnet, bist du fertig.
+<span id="einen-coding-agenten-installieren"></span>
 
-## Einen Coding-Agenten installieren
+## Deine erste Sitzung starten
 
-{productName} bringt keinen KI-Agenten mit. Installiere die, die du verwenden möchtest, nach deren eigener Anleitung und melde dich bei ihnen an. {productName} findet sie automatisch. Es funktioniert mit:
+Wenn du den Rechner nur für den Fernzugriff verwendest, [wähle eine Verbindungsmethode](../../choose-how-to-connect/). Installiere die Agenten auf dem Computer, auf dem deine Projekte liegen.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+Installiere für lokale Arbeit mindestens ein Agenten-Kommandozeilenprogramm und melde dich an. Wenn auf der Startseite bereits ein Programm als <strong>Installiert</strong> angezeigt wird, [starte deine erste Sitzung](../../#deine-erste-sitzung-starten).
+
+<details>
+<summary>Offizielle Installationsanleitungen der Agenten ansehen</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+Wähle in {productName} <strong>Neue Konsole</strong> und dann <strong>Projekt hinzufügen</strong>. Folge der [Anleitung zur ersten Sitzung](../../#deine-erste-sitzung-starten) und sende einen Prompt.
 
 ## Deinstallieren
 
-Öffne vor der Deinstallation <strong>Einstellungen › Bereinigung › Vor der Deinstallation aufräumen</strong> und wähle <strong>Alle entfernen</strong>. Das entfernt, was die von dir eingeschalteten Funktionen außerhalb der eigenen Ordner von {productName} angelegt haben; das Löschen der App entfernt es nicht, denn beim Löschen läuft nichts. Beende dann {productName} und lösche es aus deinem Ordner „Programme“.
+1. Wähle unter <strong>Einstellungen › Bereinigung › Vor der Deinstallation aufräumen</strong> die Option <strong>Alle entfernen</strong>, prüfe die Einträge und bestätige sie. Beim direkten Löschen der App entfällt dieser Schritt.
+2. Beende {productName} und entferne es aus dem Ordner „Programme“.
 
 [Dein System bleibt, wie es war](../../your-system/) sagt, was danach bleibt und wie du es entfernst.
 

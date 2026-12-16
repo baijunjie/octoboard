@@ -1,0 +1,49 @@
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+1. Dans l’app {productName} sur cet ordinateur, ouvrez <strong>Appareils distants</strong> depuis la barre latérale de gauche ou, sur macOS, choisissez <strong>À distance › Appareils distants</strong> dans la barre des menus. Sous Windows, vous pouvez aussi choisir <strong>Appareils distants</strong> dans le menu système de la fenêtre ou dans la liste de raccourcis de l’icône de la barre des tâches.
+2. Sélectionnez <strong>Ajouter un service distant</strong>, puis <strong>Remplir à partir des informations de connexion…</strong>, collez la ligne copiée et sélectionnez <strong>Remplir</strong>.
+3. Vérifiez <strong>Hôte</strong> et <strong>Port SSH</strong>. {props.address}
+4. Dans <strong>Utilisateur</strong>, indiquez le compte qui exécute {productName} sur l’hôte, puis choisissez votre mode de connexion habituel.
+   - Pour vous connecter avec un mot de passe, choisissez <strong>Mot de passe</strong>.
+   - Si vous avez un fichier de clé, sélectionnez <strong>Fichier de clé privée</strong> et indiquez son emplacement local.
+   - Si la clé est sous forme de texte, sélectionnez <strong>Texte de la clé privée</strong> et collez-la lors de la connexion.
+   - Si vous utilisez déjà une clé SSH sans mot de passe dans le terminal, choisissez <strong>Automatique</strong>.
+5. Sélectionnez <strong>Enregistrer</strong>, puis <strong>Se connecter</strong>. Saisissez votre mot de passe s’il vous est demandé. Si l’application demande de vérifier l’empreinte, suivez les indications ci-dessous.
+
+Vous saurez que ça a marché quand une fenêtre {productName} distincte s’ouvre, avec les projets et les sessions du serveur.
+
+<details>
+<summary>Comment vérifier l’empreinte à la première connexion ?</summary>
+
+Comparez l’empreinte de la clé hôte SSH à celle indiquée dans l’application. L’exemple utilise une clé ED25519.
+
+Sur un hôte Mac ou Linux, lancez la commande dans le terminal.
+
+<Code code={commands.fingerprintCommand} lang="sh" />
+
+Sur un hôte Windows, lancez la commande dans PowerShell.
+
+<Code code={commands.fingerprintCommandWindows} lang="powershell" />
+
+Si les empreintes diffèrent ou si le fichier de clé est introuvable, vérifiez auprès de l’administrateur de l’hôte avant de vous connecter.
+
+</details>
+
+<details>
+<summary>Vais-je devoir saisir le mot de passe la prochaine fois ?</summary>
+
+Seulement après une connexion avec <strong>Mot de passe</strong> ou <strong>Texte de la clé privée</strong>, l’app demande <strong>Ajouter la clé de cet ordinateur</strong>. Sélectionnez <strong>Ajouter la clé</strong> pour vous connecter désormais sans mot de passe depuis cet ordinateur, ou <strong>Ne pas ajouter</strong> pour continuer à vous connecter comme maintenant.
+
+</details>
+
+<details>
+<summary>Avancé : recherche automatique des clés et configuration de SSH</summary>
+
+Le choix par défaut, <strong>Automatique</strong>, se connecte comme la commande <code dir="ltr">ssh</code> et ne demande rien : il essaie les clés de votre agent SSH (y compris celles de 1Password, via <code dir="ltr">IdentityAgent</code> ou <code dir="ltr">SSH_AUTH_SOCK</code>), puis les fichiers de clé nommés dans <code dir="ltr">&#126;/.ssh/config</code> ou, s’il n’en nomme aucun, <code dir="ltr">&#126;/.ssh/id_rsa</code>, <code dir="ltr">&#126;/.ssh/id_ecdsa</code> et <code dir="ltr">&#126;/.ssh/id_ed25519</code>. Un fichier de clé protégé par une phrase secrète est ignoré, sauf si votre agent le détient. <strong>Fichier de clé privée</strong> sert pour une clé située hors de ces emplacements : sa phrase secrète, s’il y en a une, est demandée à chaque connexion, la clé de cet ordinateur n’est pas proposée pour elle, et un chemin vide utilise <code dir="ltr">{sshAccess.keyFile}</code>.
+
+<strong>Hôte</strong> peut aussi être un nom de <code dir="ltr">&#126;/.ssh/config</code> : ses <code dir="ltr">HostName</code>, <code dir="ltr">User</code> et <code dir="ltr">Port</code> valent pour tous les modes de connexion, et un <strong>Utilisateur</strong> ou un <strong>Port SSH</strong> vide reprend la valeur définie là-bas ; là où il n’y en a pas, le nom d’utilisateur de cet ordinateur et le port <code dir="ltr">{sshAccess.port}</code>. <code dir="ltr">ProxyJump</code> et <code dir="ltr">ProxyCommand</code> ne sont pas pris en charge, et les blocs <code dir="ltr">Match</code> sont ignorés.
+
+</details>
+
+[Questions fréquentes](../remote-faq/) · [Gérer les clés SSH de l’application de bureau](../remote-security/#gérer-les-clés-ssh-de-lapplication-de-bureau)

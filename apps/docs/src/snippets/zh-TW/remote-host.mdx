@@ -1,0 +1,8 @@
+import { productName } from "../../commands.ts";
+
+1. 在你要連過去的電腦上，開啟 {productName} 的<strong>設定 › 存取</strong>。
+2. 如果主機已開啟 SSH 登入，請前往下一步。否則，請用管理員帳號設定。
+   - 在 Mac 上，從系統設定開啟<strong>遠端登入</strong>。
+   - 在 Windows 上，如果尚未安裝 <strong>OpenSSH Server</strong>，請在<strong>設定 › 系統 › 選用性功能</strong>中新增。接著開啟<strong>服務</strong>，將 <strong>OpenSSH SSH Server</strong> 的啟動類型設為<strong>自動</strong>，再啟動服務。
+3. 在<strong>應用程式</strong>分頁中開啟<strong>允許遠端存取</strong>，點選<strong>允許</strong>確認，並讓 {productName} 保持執行，結束後遠端存取也會隨之中斷。請讓主機保持喚醒並在線，同時讓 {productName} 保持執行：主機休眠時，誰都連不上它。
+4. 點選<strong>複製連線資訊</strong>，再透過電子郵件或聊天工具傳到另一台電腦。連線資訊用主機在其自身網路中的名稱指稱它（Mac 上是以 <code dir="ltr">.local</code> 結尾的名稱），只有同一網路中的電腦才找得到它。需要從其他網路連線時，請參閱[從另一個網路連線](../remote-connections/#從另一個網路連線)。

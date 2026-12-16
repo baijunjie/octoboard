@@ -7,7 +7,9 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Man mano che la finestra di contesto si riempie, i modelli tendono a seguire le istruzioni con meno precisione e ogni turno costa di più. Una sessione che dura da tempo è poco adatta per iniziare la fase successiva del lavoro. La compattazione del contesto spetta all’agente. {productName} mostra quanto contesto usa la sessione, così puoi iniziarne una nuova da zero al passaggio tra due fasi. La conversazione precedente resta consultabile.
+Il contesto comprende la conversazione e i materiali che l’agente può consultare per il lavoro in corso. Prima della fase successiva, controlla lo spazio usato e decidi se aprire una nuova sessione. La conversazione precedente non viene ripresa automaticamente.
+
+[Controllare lo spazio e avviare una nuova sessione](#come-si-usa)
 
 <Screenshot id="context-window-card" alt="Una scheda di sessione in modalità concentrazione con la scheda “Finestra di contesto” aperta. La finestra è di 200K token, con 126.5K in uso (63%) e 73.6K residui. L’indicatore ha il colore di avviso." />
 
@@ -15,7 +17,7 @@ Man mano che la finestra di contesto si riempie, i modelli tendono a seguire le 
 
 - <strong>Mostra il valore comunicato dall’agente.</strong> La cifra è quella che l’agente indica per l’ultima richiesta della conversazione principale. Per Claude Code arriva dalla riga di stato, per Codex da <code dir="ltr">/status</code> e per Grok Build dal piè di pagina. Pi comunica il contesto corrente tramite un’estensione. Per Qwen Code, GitHub Copilot CLI e Antigravity CLI il dato deriva dal conteggio dei token di input più recente. OpenCode indica il numero di token dell’ultima richiesta completata dall’assistente. Antigravity CLI e OpenCode non indicano le dimensioni della finestra. {productName} non stima il valore mentre la risposta è in arrivo, perciò l’indicatore può essere un po’ indietro rispetto a ciò che vedi. Si aggiorna circa una volta al secondo mentre l’agente lavora. Il valore cala di nuovo dopo una compattazione, un ripristino o un ritorno a un punto precedente.
 - <strong>Indica le dimensioni del contesto.</strong> Ogni turno invia di nuovo tutta la conversazione, quindi le dimensioni del contesto determinano il costo del turno successivo. Il valore riguarda solo il contesto corrente ed esclude il consumo totale di token, il prezzo, la durata, il lavoro dei subagenti e le chiamate ausiliarie dell’agente.
-- <strong>Una nuova sessione parte da zero.</strong> {productName} lascia a te il compito di riassumere o riportare la conversazione. Il registro della sessione precedente rimane disponibile, così puoi leggerlo e dare alla nuova sessione le informazioni che le servono.
+- <strong>Una nuova sessione inizia con una conversazione vuota.</strong> {productName} lascia a te il compito di riassumere o riportare la conversazione. Il registro della sessione precedente rimane disponibile, così puoi leggerlo e dare alla nuova sessione le informazioni che le servono.
 - <strong>La cronologia proviene dal registro dell’agente.</strong> Elenca ciò che vi siete detti, cioè i tuoi messaggi e la risposta finale dell’agente a ogni turno. Le chiamate agli strumenti, l’output dei comandi e il ragionamento del modello sono esclusi. Se il registro è scomparso o illeggibile, la cronologia risulta indisponibile. Grok Build conserva soltanto un riepilogo di ciò che precede una compattazione, quindi la sua cronologia elenca solo i turni successivi.
 
 L’indicatore può risultare incompleto in due casi.

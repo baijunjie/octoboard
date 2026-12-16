@@ -7,48 +7,22 @@ import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/vi/host-browser-address.mdx";
 
-Mở {productName} trong trình duyệt trên một máy tính khác qua tính năng ánh xạ cổng của [UU Remote](https://uuyc.163.com/), ứng dụng điều khiển từ xa của NetEase, không cần SSH hay điều khiển máy từ xa. Máy đích là máy tính chạy {productName}; đăng nhập SSH (Đăng nhập từ xa trên macOS) có thể để tắt, và không cần phiên điều khiển máy từ xa nào. Giao diện của UU Remote bằng tiếng Trung, nên hướng dẫn này ghi nhãn tiếng Trung của nó bên cạnh nhãn tiếng Việt.
+Nếu hai máy Mac hoặc Windows đã dùng [UU Remote](https://uuyc.163.com/), bạn có thể vào máy đích bằng trình duyệt qua ánh xạ cổng. SSH trên máy đích có thể giữ tắt.
 
-Hướng dẫn này mở {productName} trong trình duyệt trên máy tính của chính bạn. Cách đó rõ nét và phản hồi nhanh hơn điều khiển máy từ xa, nhưng nhiều bước hơn. Nếu bạn không ngại độ trễ và hình ảnh hơi mờ, cứ dùng tính năng điều khiển máy từ xa của UU Remote để thao tác trực tiếp trên máy đích.
-
-Chưa chắc đây là cách phù hợp với bạn? Xem [Chọn cách kết nối](../choose-how-to-connect/). Để dùng ứng dụng máy tính thay vào đó, hãy cho SSH đi qua UU Remote (cần bật đăng nhập SSH trên máy đích): xem [Từ mạng khác](../remote-connections/#từ-mạng-khác) trong [Kết nối qua SSH](../remote-connections/).
+[Kết nối qua UU Remote](../app-over-uu-remote/)
 
 <Aside type="caution">
-Các bước này chưa được thử giữa hai thiết bị. Chúng dựa theo phần trợ giúp của chính UU Remote.
+Các bước chưa được kiểm thử đầy đủ giữa hai thiết bị. Chỉ thực hiện trên máy bạn dùng riêng. Địa chỉ có chứa khóa đăng nhập.
 </Aside>
-
-<strong>Trình duyệt trên máy tính của bạn</strong> → <strong>{tunnel.loopback} trên máy tính của bạn</strong> ⟷ UU Remote ⟷ <strong>{tunnel.loopback} trên máy đích</strong> → <strong>{productName}</strong>
-
-<details>
-<summary>Mới làm quen?</summary>
-
-- <strong>{tunnel.loopback} (loopback):</strong> một địa chỉ luôn có nghĩa là “chính máy tính này”.
-- <strong>Cổng:</strong> một con số chọn ra một chương trình trên máy tính, giống số cửa. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> là cổng {commands.defaultPort} trên máy tính này.
-- <strong>Ánh xạ cổng (端口映射):</strong> một tính năng của UU Remote khiến một cổng trên máy đích hiện ra như một cổng trên máy tính của bạn.
-- <strong>Terminal:</strong> cửa sổ để bạn gõ lệnh: Terminal trên macOS, PowerShell trên Windows.
-
-</details>
-
-Tính năng ánh xạ cổng của UU Remote làm cho {productName} của máy đích hiện ra trên máy tính của bạn tại <code dir="ltr">{tunnel.loopback}</code>, là địa chỉ duy nhất mà {productName} chấp nhận cho một trình duyệt.
 
 ## Trước khi bắt đầu
 
-- <strong>Cả hai máy tính đều là Mac hoặc PC Windows.</strong> UU Remote không có ánh xạ cổng cho Linux; để tới một máy chủ Linux, hãy dùng [Tailscale](../browser-over-tailscale/) hoặc [SSH](../remote-connections/).
-- <strong>Cả hai đều đã cài UU Remote và đăng nhập cùng một tài khoản,</strong> phiên bản 4.21.0 trở lên trên Windows và 4.32.0 trở lên trên macOS. Ánh xạ cổng chỉ hoạt động với TCP, đủ cho nhu cầu của {productName}. Tại thời điểm viết bài, UU Remote liệt kê ánh xạ cổng trong số các tính năng miễn phí; nếu còn nghi ngờ, hãy xem các gói hiện hành của nó.
-- <strong>Máy đích hiện trong Thiết bị của tôi (我的设备)</strong> trong UU Remote trên máy tính bạn dùng để duyệt web.
+- Cài UU Remote trên cả hai máy (Windows từ 4.21.0 trở lên hoặc macOS từ 4.32.0 trở lên) và đăng nhập cùng một tài khoản.
+- Kiểm tra máy đích có trực tuyến trong <strong>Thiết bị của tôi</strong> (我的设备) không. Với máy đích Linux, hãy dùng SSH hoặc Tailscale. [Truy cập bằng trình duyệt qua SSH](../browser-over-ssh/) · [Trình duyệt qua Tailscale](../browser-over-tailscale/)
 
 ## Trên máy đích
 
-<Steps>
-
-1. Lấy địa chỉ trình duyệt, nó mang khóa dùng để đăng nhập trình duyệt.
-
-   <HostBrowserAddress />
-2. Tạo một cổng trên <code dir="ltr">{tunnel.loopback}</code> của máy đích dẫn tới {productName}. Cổng này là <strong>cổng của máy đích</strong> trong các bước bên dưới.
-
-   Không cần chạy gì: chính {productName} lắng nghe trên cổng trình duyệt, chỉ tại <code dir="ltr">{tunnel.loopback}</code>. Cổng của máy đích là <strong>Cổng trình duyệt</strong> trong <strong>Cài đặt › Truy cập</strong> ({commands.defaultPort} nếu bạn chưa đổi).
-
-</Steps>
+<HostBrowserAddress />
 
 ## Trên máy tính bạn dùng để duyệt web
 
@@ -61,7 +35,7 @@ Tính năng ánh xạ cổng của UU Remote làm cho {productName} của máy �
    | Tên (名称) | {productName} |
    | Cổng cục bộ (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
    | Địa chỉ đích (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
-   | Cổng đích (目标端口) | cổng của máy đích |
+   | Cổng đích (目标端口) | <strong>Cổng trình duyệt</strong> đã ghi lại trên máy đích |
 
    Lưu và bật nó, rồi đợi đến khi hiện là đã kết nối. <strong>Cổng cục bộ</strong> là cổng mà ánh xạ dùng trên máy tính này: {commands.defaultPort} giống cổng của máy đích, trừ khi {commands.defaultPort} đã bị chiếm ở đây; khi ấy hãy chọn một cổng trống khác. Địa chỉ bạn mở thay đổi theo nó, và chỉ ở phần cổng:
 
@@ -111,4 +85,4 @@ Bạn sẽ biết là đã thành công khi {productName} mở trong thẻ trìn
 
 - <strong>Địa chỉ chính là mật khẩu:</strong> khóa của nó cho toàn quyền điều khiển {productName} trên máy đích, kể cả chạy bất kỳ lệnh nào. Nó có hiệu lực cho đến khi bạn đổi khóa. Nó nằm lại trong lịch sử và dấu trang của trình duyệt, đồng thời đồng bộ sang các thiết bị khác của bạn nếu bật đồng bộ trình duyệt.
 - <strong>Ai tới được nó:</strong> bất kỳ ai tới được cổng của máy đích và có khóa. Trên máy đích, nó chỉ lắng nghe tại <code dir="ltr">{tunnel.loopback}</code>; bất kỳ ai dùng được tài khoản UU Remote của bạn để ánh xạ cổng tới máy đích cũng tới được nó, nên hãy giữ tài khoản đó an toàn.
-- <strong>Chỉ dùng trên những máy mà không ai khác đăng nhập:</strong> một tài khoản người dùng khác trên máy đích hoặc trên máy tính của bạn có thể kết nối tới các cổng <code dir="ltr">{tunnel.loopback}</code> này, và có thể chiếm cổng trình duyệt trên máy đích khi {productName} không chạy hoặc đang khởi động lại, hoặc cổng được ánh xạ trên máy của bạn khi ánh xạ không chạy, rồi nhận được khóa khi trình duyệt của bạn kết nối lại. [Kết nối qua SSH](../remote-connections/) không có điểm yếu này trên máy đích Linux đã tắt truy cập từ trình duyệt, cũng như trên máy đích Mac hoặc Windows khi dùng từ ứng dụng máy tính, và máy tính của bạn cũng không có khi dùng ứng dụng máy tính. Nhưng trong trình duyệt, máy tính của bạn vẫn có điểm yếu này, vì chuyển tiếp SSH ở đó cũng lắng nghe trên một cổng <code dir="ltr">{tunnel.loopback}</code>.
+- Người khác trên máy dùng chung có thể lấy được khóa trình duyệt. Dùng [ứng dụng máy tính](../choose-how-to-connect/#kết-nối-bằng-ứng-dụng-máy-tính).

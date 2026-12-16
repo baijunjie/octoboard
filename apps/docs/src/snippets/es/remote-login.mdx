@@ -1,0 +1,49 @@
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+1. En la app de {productName} de este equipo, abre <strong>Dispositivos remotos</strong> desde la barra lateral izquierda o, en macOS, elige <strong>Remoto › Dispositivos remotos</strong> en la barra de menús. En Windows, también puedes elegir <strong>Dispositivos remotos</strong> en el menú del sistema de la ventana o en la lista de accesos directos del icono de la barra de tareas.
+2. Selecciona <strong>Añadir servicio remoto</strong>, luego <strong>Rellenar con los datos de conexión…</strong>, pega la línea que copiaste y selecciona <strong>Rellenar</strong>.
+3. Comprueba <strong>Host</strong> y <strong>Puerto SSH</strong>. {props.address}
+4. En <strong>Usuario</strong>, indica la cuenta que ejecuta {productName} en el anfitrión. Elige tu método habitual de inicio de sesión.
+   - Si usas una contraseña, elige <strong>Contraseña</strong>.
+   - Si tienes un archivo de clave, elige <strong>Archivo de clave privada</strong> e indica su ubicación en tu equipo.
+   - Si solo tienes la clave como texto, elige <strong>Texto de la clave privada</strong> y pégala al conectar.
+   - Si ya accedes por SSH desde el terminal sin contraseña, elige <strong>Automático</strong>.
+5. Selecciona <strong>Guardar</strong> y luego <strong>Conectar</strong>. Introduce tu contraseña si la pide. Si se te pide verificar la huella, comprueba la identidad del anfitrión como se indica a continuación.
+
+Sabrás que ha funcionado cuando se abra una ventana de {productName} aparte con los proyectos y las sesiones del servidor.
+
+<details>
+<summary>¿Cómo verifico la huella la primera vez?</summary>
+
+Compara la huella de la clave SSH del anfitrión con la que muestra la aplicación. El ejemplo es para una clave ED25519.
+
+En un anfitrión Mac o Linux, ejecuta el comando en el terminal.
+
+<Code code={commands.fingerprintCommand} lang="sh" />
+
+En un anfitrión Windows, ejecútalo en PowerShell.
+
+<Code code={commands.fingerprintCommandWindows} lang="powershell" />
+
+Si las huellas no coinciden o no encuentras el archivo, consulta a quien administra el anfitrión antes de conectarte.
+
+</details>
+
+<details>
+<summary>¿Tendré que escribir la contraseña la próxima vez?</summary>
+
+Solo tras iniciar sesión con <strong>Contraseña</strong> o <strong>Texto de la clave privada</strong>, la app pregunta <strong>Añadir la clave de este equipo</strong>. Selecciona <strong>Añadir clave</strong> para iniciar sesión desde este equipo sin contraseña a partir de entonces, o <strong>No añadir</strong> para seguir iniciando sesión como hasta ahora.
+
+</details>
+
+<details>
+<summary>Avanzado: búsqueda automática de claves y configuración de SSH</summary>
+
+El valor predeterminado, <strong>Automático</strong>, inicia sesión como el comando <code dir="ltr">ssh</code> y no pide nada: prueba las claves de tu agente SSH (también las de 1Password, mediante <code dir="ltr">IdentityAgent</code> o <code dir="ltr">SSH_AUTH_SOCK</code>), luego los archivos de clave que nombra <code dir="ltr">&#126;/.ssh/config</code> o, si no nombra ninguno, <code dir="ltr">&#126;/.ssh/id_rsa</code>, <code dir="ltr">&#126;/.ssh/id_ecdsa</code> y <code dir="ltr">&#126;/.ssh/id_ed25519</code>. Un archivo de clave protegido con frase de contraseña se omite, salvo que lo tenga tu agente. <strong>Archivo de clave privada</strong> es para una clave fuera de esos lugares: su frase de contraseña, si la tiene, se pide en cada conexión, no se ofrece la clave de este equipo para ella, y una ruta en blanco usa <code dir="ltr">{sshAccess.keyFile}</code>.
+
+<strong>Host</strong> también puede ser un nombre de <code dir="ltr">&#126;/.ssh/config</code>: su <code dir="ltr">HostName</code>, <code dir="ltr">User</code> y <code dir="ltr">Port</code> valen para todos los métodos de inicio de sesión, y un <strong>Usuario</strong> o <strong>Puerto SSH</strong> en blanco toma el valor definido allí; donde no hay ninguno, el nombre de usuario de este equipo y el puerto <code dir="ltr">{sshAccess.port}</code>. <code dir="ltr">ProxyJump</code> y <code dir="ltr">ProxyCommand</code> no se admiten, y los bloques <code dir="ltr">Match</code> se ignoran.
+
+</details>
+
+[Preguntas frecuentes](../remote-faq/) · [Administrar las claves SSH de la aplicación de escritorio](../remote-security/#administrar-las-claves-ssh-de-la-aplicación-de-escritorio)

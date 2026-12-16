@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Ajanın kendi belleği varsa bu bellek ajana ve hesabına aittir. {productName} tüm ajanların paylaştığı bir bellek tutar. Bir oturum saklamaya değer bilgileri kaydeder. Sonraki oturumlar, hangi ajan veya hesapla çalışırsa çalışsın, bu bilgileri bilerek başlar. Belleği dilediğiniz zaman okuyabilir ve düzeltebilirsiniz.
+Ortak bellek açıkken bir projenin yeni oturumları, aracı veya hesap değişse bile daha önce kaydedilen proje notlarını okuyabilir. Konsol oturumlarının kendi belleği vardır.
+
+[Ortak belleği açma ve yönetme](#nasıl-kullanılır)
 
 <Screenshot id="memory-dialog" alt="“Konsol belleği” penceresinde tek satırlık özetleriyle girdiler, her girdinin ne zaman ve kim tarafından güncellendiği, “Girdi ekle” ve “Tümünü sil” düğmeleri." />
 

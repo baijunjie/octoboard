@@ -9,6 +9,7 @@ import appConfig from "../../../config/app.json" with { type: "json" };
 import site from "../site.config.ts";
 
 const port = appConfig.defaultBrowserPort;
+const tailscaleExample = "100.101.102.103";
 const signInUser = "<you>";
 const loopback = "127.0.0.1";
 const keyQuery = "/?key=";
@@ -40,6 +41,8 @@ export const commands = {
   browserOff: "octoboardd browser off",
   browserStatus: "octoboardd browser status",
   connection: "octoboardd connection",
+  tailscaleExample,
+  tailscaleSignIn: `ssh alex@${tailscaleExample}`,
   update: "octoboardd update",
   updateCheck: "octoboardd update --check",
   updateRollback: "octoboardd update --rollback",
@@ -57,6 +60,7 @@ export const commands = {
   host: "--host",
   sshPort: "--ssh-port",
   connectionScheme: "octoboard+ssh://",
+  fingerprintCommandWindows: 'ssh-keygen -lf "$env:ProgramData\\ssh\\ssh_host_ed25519_key.pub"',
   fingerprintCommand: "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub",
   authorizedKeys: "~/.ssh/authorized_keys",
   localhost: "localhost",

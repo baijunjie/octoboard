@@ -1,0 +1,169 @@
+---
+title: "Güvenlik ayarları"
+description: "Ana makineyi doğrulayın, SSH anahtarlarını yönetin, parolayla girişi kapatın veya erişimi kaldırın."
+---
+
+import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
+
+İlk bağlantıda ana makinenin kimliğini doğrulayın. [Parolayla oturum açmayı kapatmadan](#parolayla-oturum-açmayı-kapatın) önce anahtarla giriş yapabildiğinizden emin olun. Başlamak için [bağlantı yöntemini seçin](../choose-how-to-connect/).
+
+## Tarayıcı anahtarını koruma
+
+Bu adresi yalnızca SSH yönlendirmesi üzerinden {productName} uygulamasına ulaşabilen biri kullanabilir. Gizli tutun: anahtarı tam denetim verir, tarayıcının geçmişinde ve yer imlerinde kalır, tarayıcı eşitlemesi açıksa diğer cihazlarınıza da eşitlenir.
+
+## Masaüstü uygulamasının SSH anahtarlarını yönetme
+
+- <strong>Hangi makineye ulaştığınızı denetleyin:</strong> uygulama, ilk başarılı bağlantıda ana makine anahtarını, yani makinenin SSH kimliğini hatırlar ve bu kimlik sonradan değişirse bağlantıyı bir uyarıyla engeller.
+- <strong>Parola saklanmaz:</strong> uygulama parolanızı asla kaydetmez. İlk kez bir parolayla veya yapıştırdığınız özel anahtarla oturum açtıktan sonra, sonraki oturum açmalar için bu bilgisayara ait ayrı bir SSH anahtarı eklenip eklenmeyeceğini sorar ve onu ana makineye yalnızca <strong>Anahtarı ekle</strong> seçeneğini seçerseniz ekler.
+- <strong>Bir bilgisayarın erişimini kaldırın:</strong> o bilgisayarda, <strong>Uzak cihazlar</strong> içindeki hizmetin sayfasında <strong>Bu bilgisayarın anahtarı</strong> ayarını kapatın veya kayıtlı hizmeti kaldırın; uygulama o zaman anahtarını ana makinenin izin verilen SSH anahtarları listesinden çıkarır ve ana makineye ulaşamadıysa bunu size bildirir; bu durumda girdi hâlâ orada olabilir. O bilgisayarın girdisini ana makinedeki listeden kendiniz de silebilirsiniz (Linux ve macOS’te <code dir="ltr">{commands.authorizedKeys}</code>). O anahtar bir daha oturum açamaz; zaten açık olan bir bağlantı sona erene kadar kalır.
+- <strong>SSH’ye dışarıdan ulaşılabiliyorsa:</strong> SSH’ye yerel ağınızın dışından ulaşılabiliyorsa [parolayla oturum açmayı kapatın](#parolayla-oturum-açmayı-kapatın); böylece yalnızca anahtarlar oturum açabilir.
+
+## Parolayla oturum açmayı kapatın
+
+SSH’ye ulaşabilen herkes hesabınızın parolasını deneyebilir ve kısa bir parola çabucak bulunur. SSH’yi tüm internetin önüne yalnızca herkese açık adres koyar, ama anahtar her durumda daha güvenlidir; bu yüzden parolaları kapatın.
+
+Başlamadan önce:
+
+- Bir şey ters giderse diye ana makinenin kendisinde (klavyesi ve ekranıyla) çalışabildiğinizden ya da başka bir giriş yolunuz olduğundan emin olun. Bitirene kadar çalışan bir oturumu açık tutun.
+- Bu, ana makineye yapılan her SSH bağlantısı için parolayla oturum açmayı kapatır, yalnızca {productName} için değil.
+- Kayıtlı bağlantıda <strong>Otomatik</strong> veya <strong>Özel anahtar dosyası</strong> kullanılıyorsa <strong>Bu bilgisayarın anahtarı</strong> seçeneği görünmez. Anahtarla giriş yapabildiğinizi doğrulamak için bağlantıyı kesip yeniden bağlanın.
+- <strong>Parola</strong> veya <strong>Özel anahtar metni</strong> kullanılıyorsa <strong>Uzak cihazlar</strong> bölümünde kayıtlı bağlantıyı açıp <strong>Bu bilgisayarın anahtarı</strong> seçeneğini etkinleştirin. Bağlantıyı kesip yeniden bağlanın ve ana makinedeki hesabın parolasını girmeden bağlanabildiğinizi doğrulayın.
+- Terminalde <code dir="ltr">ssh</code> de kullanıyorsanız, önce o bilgisayarın kendi genel anahtarını ana makinede <code dir="ltr">{commands.authorizedKeys}</code> dosyasına ekleyin (Windows ana makinesinde [Gelişmiş: herkese açık adres](#gelişmiş-herkese-açık-adres) bölümündeki iki dosya konumuna bakın): uygulamanın anahtarı sistemin kimlik bilgisi deposunda tutulur ve terminal onu kullanmaz.
+
+<Steps>
+
+1. Ana makinede parolaları kapatın, komutları tek tek çalıştırın:
+
+   <Tabs syncKey="host">
+   <TabItem label="macOS">
+   Ana makinede Terminal’i açın.
+
+   1. Parolaları kapatan dosyayı yazın:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      Komut yazdığı iki satırı yazdırır: bu beklenen durumdur. <code dir="ltr">No such file or directory</code> derse sisteminiz o klasörü kullanmıyordur: durun ve aynı iki satırı bunun yerine <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasının en başına koyun, sonra denetimle devam edin.
+   2. Ayarları denetleyin. Hiçbir şey yazdırmamalı. Bir hata yazdırırsa durun: dosyayı [Geri alma](#geri-alma) bölümündeki gibi silin ve devam etmeyin. Satırları bunun yerine <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasına koyduysanız, oradan kaldırın, sonra SSH'yi yukarıdaki gibi yeniden başlatın veya yeniden yükleyin.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+   3. SSH’yi yeniden başlatın:
+
+      <Code code={sshAccess.restartMac} lang="sh" />
+   </TabItem>
+   <TabItem label="Windows">
+   Ana makinede yönetici olarak bir PowerShell penceresi açın.
+
+   1. Yönetici olarak açtığınız bir düzenleyicide <code dir="ltr">{sshAccess.windowsConfig}</code> dosyasını açın ve <code dir="ltr">Match</code> ile başlayan herhangi bir satırın üstüne <code dir="ltr">{sshAccess.noPassword}</code> satırını ekleyin (varsayılan dosya bir <code dir="ltr">Match Group administrators</code> bloğuyla biter ve onun altındaki bir satır yalnızca o grup için geçerli olur). Kaydedin.
+   2. Ayarları denetleyin. Hiçbir şey yazdırmamalı. Bir hata yazdırırsa durun: eklediğiniz satırı kaldırın ve devam etmeyin.
+
+      <Code code={sshAccess.checkConfigWindows} lang="powershell" />
+   3. SSH sunucusunu yeniden başlatın:
+
+      <Code code={sshAccess.restartWindows} lang="powershell" />
+   </TabItem>
+   <TabItem label="Linux">
+   Ana makinede Terminal’i açın.
+
+   1. Parolaları kapatan dosyayı yazın:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      Komut yazdığı iki satırı yazdırır: bu beklenen durumdur. <code dir="ltr">No such file or directory</code> derse sisteminiz o klasörü kullanmıyordur: durun ve aynı iki satırı bunun yerine <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasının en başına koyun, sonra denetimle devam edin.
+   2. Ayarları denetleyin. Hiçbir şey yazdırmamalı. Bir hata yazdırırsa durun: dosyayı [Geri alma](#geri-alma) bölümündeki gibi silin ve devam etmeyin. Satırları bunun yerine <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasına koyduysanız, oradan kaldırın, sonra SSH'yi yukarıdaki gibi yeniden başlatın veya yeniden yükleyin.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      Yalnızca <code dir="ltr">{sshAccess.privilegeSeparation}</code> derse (Ubuntu 22.10 ve sonrası) bu bir ayar hatası değildir: önce <code dir="ltr">{sshAccess.mkdirRunSshd}</code> çalıştırın ve yeniden denetleyin.
+   3. SSH’yi yeniden yükleyin. Hizmetin bulunamadığını söylerse dağıtımınız ona <code dir="ltr">sshd</code> der: bunun yerine <code dir="ltr">{sshAccess.reloadLinuxAlt}</code> çalıştırın. Hizmetin etkin olmadığını ve yeniden yüklenemediğini söylerse (Ubuntu 22.10 ve sonrasında SSH istek geldiğinde başlar) başka bir şey gerekmez: sonraki bağlantı yeni ayarı okur.
+
+      <Code code={sshAccess.reloadLinux} lang="sh" />
+   </TabItem>
+   </Tabs>
+
+2. Parolaların reddedildiğini doğrulayın. Çalıştığınız bilgisayarda (UU Remote kullanıyorsanız eşleme açıkken), <code dir="ltr">{sshAccess.userPlaceholder}</code> yerine ana makine hesabının kısa adını ve <code dir="ltr">{sshAccess.portPlaceholder}</code> yerine uygulamada görünen SSH bağlantı noktasını yazarak şunu çalıştırın:
+
+   <Code code={sshAccess.checkPasswordOff} lang="sh" />
+
+   <code dir="ltr">{sshAccess.serverPlaceholder}</code> yerine ana makinenin adresini yazın: uygulamada <strong>Ana makine</strong> alanına girdiğiniz adres; UU Remote adımlarında <code dir="ltr">{tunnel.loopback}</code>.
+
+   UU Remote adımları için şöyle olur:
+
+   <Code code={sshAccess.checkPasswordOffMapped} lang="sh" />
+
+   Yazdırdıkları:
+
+   - Parola sormadan <code dir="ltr">{sshAccess.permissionDenied}</code>: geçti. Bazı sistemlerde metin uzar, örneğin <code dir="ltr">{sshAccess.permissionDeniedLong}</code>: bu da geçer.
+   - Parola soruyor: parolalar hâlâ açık. Dosyayı ve yeniden başlatmayı denetleyin.
+   - Bağlanmaya devam edip etmeyeceğinizi soruyor: bu adres için ilk kez. Yalnızca sizin ana makineniz ise <code dir="ltr">yes</code> yanıtlayın, sonra sonucu yeniden okuyun. Bu henüz geçmek sayılmaz.
+   - Zaman aşımı ya da <code dir="ltr">Connection refused</code>: ana makineye ulaşılamıyor (eşleme kapalı, ana makine uykuda, yanlış bağlantı noktası). Düzeltip yeniden çalıştırın: henüz hiçbir şey kanıtlanmadı.
+
+3. {productName} üzerinden aynı yoldan yeniden bağlanın ve ana makinenin projelerinin ve oturumlarının açıldığını doğrulayın.
+
+</Steps>
+
+Parola kapalıyken o kayıtlı hizmetin <strong>Ana makine</strong>, <strong>SSH bağlantı noktası</strong> ya da <strong>Kullanıcı</strong> değerini sonradan değiştirmeyin: değişikliği kaydetmek, uygulamanın anahtarını eski adresten geri almasına yol açar ve ardından uygulama yalnızca bir anahtar dosyasıyla ya da ana makinede parolayı yeniden açarak içeri girebilir.
+
+### Geri alma
+
+Parolaları ana makinenin kendisinden yeniden açın:
+
+<Tabs syncKey="host">
+<TabItem label="macOS">
+macOS’ta, Terminal’de:
+
+<Code code={sshAccess.undoMac} lang="sh" />
+
+Satırları <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasına koyduysanız yukarıdaki komutları çalıştırmayın: satırları <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasından kaldırın, sonra yalnızca son satırı (yeniden başlatma veya yeniden yükleme) çalıştırın.
+</TabItem>
+<TabItem label="Windows">
+Windows’ta, yönetici olarak açtığınız bir düzenleyicide <code dir="ltr">{sshAccess.windowsConfig}</code> dosyasından eklediğiniz satırı kaldırın, sonra şunu çalıştırın:
+
+<Code code={sshAccess.restartWindows} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Linux’ta, bir terminalde:
+
+<Code code={sshAccess.undoLinux} lang="sh" />
+
+Satırları <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasına koyduysanız yukarıdaki komutları çalıştırmayın: satırları <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasından kaldırın, sonra yalnızca son satırı (yeniden başlatma veya yeniden yükleme) çalıştırın.
+</TabItem>
+</Tabs>
+
+<details>
+<summary>Dosya adı neden 010- ile başlıyor</summary>
+
+SSH her ayar için okuduğu ilk değeri kullanır. Dosya adı <code dir="ltr">{sshAccess.dropInPrefix}</code> ile başlar ki sistemin kendi dosyalarından önce okunsun: macOS’ta <code dir="ltr">100-macos.conf</code> vardır, Ubuntu bulut imajlarında ise <code dir="ltr">PasswordAuthentication yes</code> diyebilen <code dir="ltr">50-cloud-init.conf</code> bulunur.
+
+</details>
+
+## Gelişmiş: herkese açık adres
+
+Bunu yalnızca ne Tailscale’i ne de UU Remote’u kullanabiliyorsanız kullanın. SSH’yi tüm internete açar, bu yüzden sıraya tam uyun. Herkese açık IP adresi internetten ulaşılabilen bir adrestir ve internet sağlayıcınızın vermesi gerekir. Dinamik DNS, değişen bir adresi izleyen bir addır. Tailscale’in de içinde olduğu VPN ise iki bilgisayarı tek bir özel ağa koyar.
+
+<Steps>
+
+1. Ana makineyle aynı ağda, çalıştığınız bilgisayarda varsayılanları kabul ederek bir anahtar dosyası oluşturun:
+
+   <Code code={sshAccess.keygen} lang="sh" />
+
+2. Genel anahtarını, hâlâ aynı ağdayken, ana makineye ekleyin. Mac ya da Linux ana makinesinde bunu kendi değerlerinizle çalıştırın ([Terminal, kullanıcı adı ve adresler](#terminal-kullanıcı-adı-ve-adresler) bölümüne bakın):
+
+   <Code code={sshAccess.copyId} lang="sh" />
+
+   Windows ana makinesinde bunun yerine <code dir="ltr">.pub</code> dosyasındaki satırı elle ekleyin (<code dir="ltr">ssh-copy-id</code>, bir Mac ya da Linux bilgisayardan bile olsa Windows'ta çalışmayabilir): yönetici hesabı için <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code> dosyasına, ki yalnızca Administrators ve SYSTEM yazabilmeli; diğer hesaplar için <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code> dosyasına.
+
+3. Hâlâ aynı ağdayken ana makineyi <strong>Uzak cihazlar</strong> içinde kayıtlı uzak hizmet olarak ekleyin; <strong>Oturum açma</strong> alanını <strong>Özel anahtar dosyası</strong> yapın ve özel anahtar olarak <code dir="ltr">{sshAccess.keyFile}</code> girin. Bağlanın ve parolasız oturum açtığını doğrulayın.
+4. [Parolayla oturum açmayı kapatın](#parolayla-oturum-açmayı-kapatın) bölümündeki gibi ana makinede parolayla oturum açmayı kapatın ve denetleyin.
+5. Bir şey ters giderse diye ana makinenin kendisinde çalışabildiğinizden emin olun.
+6. Ancak şimdi yönlendiricinizi, bir bağlantı noktasını ana makinenin <code dir="ltr">{sshAccess.port}</code> bağlantı noktasına yönlendirecek şekilde ayarlayın.
+7. O kayıtlı uzak hizmette <strong>Ana makine</strong> alanını herkese açık adres ya da dinamik DNS adı, <strong>SSH bağlantı noktası</strong> alanını yönlendirilen bağlantı noktası yapın, sonra kaydedip bağlanın. Bu hizmette uygulamanın kendi anahtarı yoktur, bu yüzden geri alınacak bir şey olmaz.
+
+</Steps>
+
+## Terminal, kullanıcı adı ve adresler
+
+- <strong>Terminal açma:</strong> Mac’te <code dir="ltr">⌘ Boşluk</code> tuşlarına basın, <code dir="ltr">Terminal</code> yazın ve Return’e basın. Windows’ta Başlat menüsünü açın, <code dir="ltr">PowerShell</code> yazın ve Enter’a basın.
+- <strong>PowerShell’i yönetici olarak açma</strong> (Windows ana makinesi için): Başlat menüsüne <code dir="ltr">PowerShell</code> yazın, <strong>Windows PowerShell</strong> üzerine sağ tıklayın ve “Yönetici olarak çalıştır”ı seçin.
+- <strong>Bir Mac hesabının kısa adını bulma</strong> (SSH’nin istediği kullanıcı adı): o Mac’te Terminal’de <code dir="ltr">{commands.whoami}</code> çalıştırın. Uzun adı değil, <code dir="ltr">alex</code> gibi bir ad yazdırır.
+- <strong>Bir komutu doldurma:</strong> yer tutucunun tamamını, açılı ayraçlarla birlikte değiştirin. <code dir="ltr">alex</code> kullanıcısı ve <code dir="ltr">192.168.1.20</code> adresi için <code dir="ltr">{commands.signIn}</code> komutu <code dir="ltr">{commands.signInExample}</code> olur.

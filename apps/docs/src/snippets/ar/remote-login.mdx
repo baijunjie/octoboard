@@ -1,0 +1,49 @@
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+1. في تطبيق {productName} على هذا الكمبيوتر، افتح <strong>الأجهزة البعيدة</strong> من الشريط على الجانب أو، في macOS، اختر <strong>عن بُعد › الأجهزة البعيدة</strong> من شريط القوائم. وفي Windows يمكنك أيضًا اختيار <strong>الأجهزة البعيدة</strong> من قائمة النظام للنافذة أو من قائمة الانتقال السريع لأيقونة شريط المهام.
+2. اختر <strong>إضافة خدمة عن بُعد</strong>، ثم <strong>الملء من بيانات الاتصال…</strong>، والصق السطر الذي نسخته، ثم اختر <strong>ملء</strong>.
+3. تحقق من <strong>المضيف</strong> و<strong>منفذ SSH</strong>. {props.address}
+4. أدخل في <strong>المستخدم</strong> اسم الحساب الذي يشغّل {productName} على المضيف واختر طريقة الدخول المعتادة.
+   - إذا كنت تستخدم كلمة مرور، اختر <strong>كلمة المرور</strong>.
+   - إذا كان لديك ملف مفتاح، اختر <strong>ملف المفتاح الخاص</strong> وحدد مكانه على جهازك.
+   - إذا كان المفتاح نصًا فقط، اختر <strong>نص المفتاح الخاص</strong> والصقه عند الاتصال.
+   - إذا كنت تدخل بالفعل من الطرفية بمفتاح SSH دون كلمة مرور، اختر <strong>تلقائي</strong>.
+5. اختر <strong>حفظ</strong>، ثم <strong>اتصال</strong>. أدخل كلمة المرور إذا طلبها. إذا طلب التطبيق التحقق من البصمة، فتحقق منها كما هو موضح أدناه.
+
+ستعرف أن كل شيء نجح عندما تفتح نافذة {productName} منفصلة تعرض مشاريع الخادم وجلساته.
+
+<details>
+<summary>كيف أتحقق من البصمة عند أول اتصال؟</summary>
+
+قارن بصمة مفتاح SSH على المضيف بتلك التي يعرضها التطبيق. يستخدم المثال مفتاح ED25519.
+
+على مضيف Mac أو Linux، نفّذ في الطرفية:
+
+<Code code={commands.fingerprintCommand} lang="sh" />
+
+على مضيف Windows، نفّذ في PowerShell:
+
+<Code code={commands.fingerprintCommandWindows} lang="powershell" />
+
+إذا اختلفت البصمتان أو لم تجد ملف المفتاح، فتحقق مع مسؤول المضيف قبل الاتصال.
+
+</details>
+
+<details>
+<summary>هل سأحتاج إلى إدخال كلمة المرور في المرة التالية؟</summary>
+
+فقط بعد تسجيل الدخول بـ <strong>كلمة المرور</strong> أو <strong>نص المفتاح الخاص</strong>، يسأل التطبيق <strong>إضافة مفتاح هذا الكمبيوتر</strong>. اختر <strong>إضافة المفتاح</strong> لتسجّل الدخول من هذا الكمبيوتر دون كلمة مرور منذ ذلك الحين، أو <strong>عدم الإضافة</strong> لتواصل تسجيل الدخول كما تفعل الآن.
+
+</details>
+
+<details>
+<summary>خيارات متقدمة: البحث التلقائي عن المفاتيح وإعداد SSH</summary>
+
+الخيار الافتراضي <strong>تلقائي</strong> يسجّل الدخول بالطريقة نفسها التي يعمل بها الأمر <code dir="ltr">ssh</code> ولا يسأل عن شيء: يجرّب مفاتيح وكيل SSH لديك (ومنها مفاتيح 1Password عبر <code dir="ltr">IdentityAgent</code> أو <code dir="ltr">SSH_AUTH_SOCK</code>)، ثم ملفات المفاتيح المذكورة في <code dir="ltr">&#126;/.ssh/config</code> أو، إن لم تذكر أيًّا منها، <code dir="ltr">&#126;/.ssh/id_rsa</code>, <code dir="ltr">&#126;/.ssh/id_ecdsa</code> و<code dir="ltr">&#126;/.ssh/id_ed25519</code>. يُتخطّى ملف المفتاح المحمي بعبارة مرور ما لم يحتفظ به الوكيل. <strong>ملف المفتاح الخاص</strong> لمفتاح خارج تلك الأماكن: تُطلب عبارة مروره، إن وُجدت، عند كل اتصال، ولا يُعرض مفتاح هذا الكمبيوتر له، ويستخدم المسار الفارغ <code dir="ltr">{sshAccess.keyFile}</code>.
+
+يمكن أن يكون <strong>المضيف</strong> اسمًا من <code dir="ltr">&#126;/.ssh/config</code> أيضًا: تسري قيم <code dir="ltr">HostName</code> و<code dir="ltr">User</code> و<code dir="ltr">Port</code> فيه على كل طرق تسجيل الدخول، ويأخذ <strong>المستخدم</strong> أو <strong>منفذ SSH</strong> الفارغ القيمة المحدَّدة هناك؛ وحيث لا تحدد قيمة، يُستخدم اسم مستخدم هذا الكمبيوتر والمنفذ <code dir="ltr">{sshAccess.port}</code>. لا يُدعم <code dir="ltr">ProxyJump</code> و<code dir="ltr">ProxyCommand</code>، وتُتجاهل كتل <code dir="ltr">Match</code>.
+
+</details>
+
+[الأسئلة الشائعة](../remote-faq/) · [إدارة مفاتيح SSH في تطبيق سطح المكتب](../remote-security/#إدارة-مفاتيح-ssh-في-تطبيق-سطح-المكتب)

@@ -4,10 +4,11 @@ description: "Intel または AMD プロセッサ搭載の PC（ほとんどの 
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/ja/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/ja/windows-uninstaller.mdx";
 
-Intel または AMD プロセッサ搭載の PC（x64。ほとんどの Windows PC）に対応。Windows 10 バージョン 21H2 以降で使えます。Arm 版 Windows 11 では、リリースにネイティブの arm64 版インストーラーがあればそれを使います。ない場合は、この x64 版アプリがエミュレーションで動きます。
+Windows 10 バージョン 21H2 以降が必要です。ほとんどの PC では最初のボタンを選びます。不明な場合は Windows の設定で「システムの種類」を探してください。Intel または AMD なら x64、Arm プロセッサなら Arm 版を選びます。
 
 <LinkButton href={downloads.windows}>Windows 版をダウンロード</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Windows Arm64 版をダウンロード</LinkButton>
@@ -18,33 +19,34 @@ Intel または AMD プロセッサ搭載の PC（x64。ほとんどの Windows 
 
 <Steps>
 
-1. 上のボタンからインストーラーをダウンロードします。名前が <code dir="ltr">x64-setup.exe</code> で終わるファイルです。Arm 版 Windows では 2 つ目のボタンを試します。リリースに arm64 版インストーラーがあれば、名前が <code dir="ltr">arm64-setup.exe</code> で終わるそのファイルをダウンロードします。ない場合はリリース一覧が開くので、エミュレーションで動く x64 版インストーラーを使います。
+1. プロセッサに合ったインストーラをダウンロードします。Arm 版のボタンでリリース一覧が開く場合、そのリリースに Arm 用インストーラはありません。Arm 版 Windows 11 では x64 版も使えます。
 2. ダウンロードしたファイルを開いて、インストーラーを実行します。{productName} は自分のユーザーアカウントだけにインストールされるので、管理者の許可は求められません。
 
    アプリにはまだコード署名がないため、Microsoft Defender SmartScreen が「Windows によって PC が保護されました」と表示することがあります。その場合は「詳細情報」を選び、続けて「実行」を選びます。
 
    アプリのウィンドウを描画する Microsoft Edge WebView2 が PC に入っていない場合は、インストーラーがダウンロードします。インターネットにつないだままにしてください。
 3. スタートメニューから {productName} を開きます。
-4. コーディングエージェントを 1 つ以上インストールし（下記参照）、{productName} で<strong>プロジェクトを追加</strong>を選んで、プロジェクトのフォルダを開きます。
 
 </Steps>
 
-メインウィンドウが開いたら完了です。
+<span id="コーディングエージェントをインストールする"></span>
 
-## コーディングエージェントをインストールする
+## 最初のセッションを開く
 
-{productName} には AI エージェントは含まれていません。使いたいエージェントを、それぞれの案内に従ってインストールし、サインインしてください。{productName} が自動で見つけます。対応しているのは次のエージェントです。
+このコンピューターをリモートホストへの接続にだけ使う場合は、[接続方法を選ぶ](../../choose-how-to-connect/)手順に進んでください。エージェントはプロジェクトがあるコンピューターにインストールします。
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+手元のコンピューターで作業する場合は、一つ以上のエージェントのコマンドラインツールをインストールし、サインインしてください。ようこそ画面に<strong>インストール済み</strong>のツールがあれば、[最初のセッションを開く](../../#最初のセッションを開く)手順に進めます。
 
-Claude Code または Codex を使う場合は、先に [Git for Windows](https://git-scm.com/download/win) をインストールしてください。動作に必要です。
+Claude Code や Codex を使う前に、[Git for Windows](https://git-scm.com/download/win) をインストールしてください。
+
+<details>
+<summary>エージェントの公式インストール手順を見る</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+{productName} に戻り、<strong>新しいコンソール</strong>を選んでから<strong>プロジェクトを追加</strong>を選びます。[最初のセッションの手順](../../#最初のセッションを開く)に従ってプロジェクトセッションを開き、指示を送ってみます。
 
 ## アンインストール
 

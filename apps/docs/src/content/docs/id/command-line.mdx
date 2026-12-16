@@ -8,9 +8,14 @@ import { commands, productName, shortOptions, system, tunnel } from "../../../co
 
 octoboardd adalah program yang menjalankan {productName} (aplikasi menyebutnya daemon). Di server Linux, Anda memasang dan memulainya sendiri. Di Mac atau PC Windows, program ini sudah ada di dalam aplikasi, yang memulainya saat dibuka dan menghentikannya saat ditutup. Perintahnya sama di ketiganya, kecuali perbedaan di bawah.
 
+Pada server Linux, pilih perintah sesuai cara terhubung yang Anda inginkan. Pada Mac atau Windows, detail koneksi juga ada di <strong>Pengaturan › Akses</strong>.
+
+- Untuk aplikasi desktop, jalankan <code dir="ltr">{commands.connection}</code> dan tempel seluruh baris di bawah kode QR ke [formulir penambahan daemon jarak jauh](../remote-connections/).
+- Untuk browser, jalankan <code dir="ltr">{commands.address}</code> dan ikuti [Akses browser lewat SSH](../browser-over-ssh/). Jaga kerahasiaan kunci login di alamat tersebut.
+
 ## Menjalankan octoboardd
 
-- <strong>Server Linux:</strong> penginstalan menaruh <code dir="ltr">octoboardd</code> di PATH Anda. Jika shell tidak menemukannya, lihat [Jika octoboardd tidak ditemukan](../install/linux/#jika-octoboardd-tidak-ditemukan).
+- <strong>Server Linux:</strong> jalankan perintah di terminal tempat Anda masuk. Jika perintah tidak ditemukan, lihat [cara menemukan octoboardd](../install/linux/#jika-octoboardd-tidak-ditemukan).
 - <strong>macOS:</strong> di aplikasi, buka <strong>Pengaturan › Umum</strong> dan pilih <strong>Pasang</strong> di samping <strong>Alat baris perintah</strong>. Jika setelah itu diminta menambahkan direktori ke PATH, lakukan itu juga. Kini, Terminal menemukan <code dir="ltr">octoboardd</code> berdasarkan namanya.
 - <strong>Windows:</strong> tidak ada yang perlu dipasang. Di PowerShell, jalankan dengan jalur lengkapnya, misalnya:
 
@@ -28,7 +33,7 @@ Jalankan perintah sebagai pengguna yang menjalankan {productName}. Perintah ini 
 | <code dir="ltr">{commands.restart}</code> | Hanya untuk server Linux. Memulai ulang octoboardd dan menjaga semua sesi tetap berjalan; jika ada yang akan terganggu, perintah ini mencantumkannya dan bertanya lebih dulu. Alamat browser tetap sama. |
 | <code dir="ltr">{commands.address}</code> | Mencetak alamat browser dan perintah <code dir="ltr">ssh</code> yang menjangkaunya. |
 | <code dir="ltr">{tunnel.rotate}</code> | Memberi alamat browser kunci baru dan mencetak alamat barunya. Semua alamat sebelumnya berhenti berfungsi, dan semua yang terhubung dengan kunci lama diputus. |
-| <code dir="ltr">{commands.connection}</code> | Mencetak detail koneksi yang dipakai aplikasi desktop di komputer lain untuk menyiapkan dirinya, sebagai kode QR dan sebagai satu baris teks. |
+| <code dir="ltr">{commands.connection}</code> | Menampilkan detail koneksi aplikasi desktop dalam bentuk kode QR dan satu baris teks. |
 | <code dir="ltr">{commands.browserOn}</code> | Membuka port browser di komputer itu sendiri (<code dir="ltr">{commands.defaultPort}</code>, kecuali Anda menetapkan yang lain), untuk browser di komputer itu atau alat seperti Tailscale. Koneksi SSH ke server Linux tidak memerlukannya. Aktifkan hanya di komputer tempat tidak ada orang lain yang masuk. |
 | <code dir="ltr">{commands.browserOff}</code> | Menutup port browser dan semua koneksi yang dibuat melaluinya. |
 | <code dir="ltr">{commands.browserStatus}</code> | Menyatakan apakah port browser terbuka, dan di port berapa. |
@@ -40,13 +45,16 @@ Jalankan perintah sebagai pengguna yang menjalankan {productName}. Perintah ini 
 
 Untuk daftar lengkap perintah, jalankan <code dir="ltr">{commands.help}</code>; untuk opsi satu perintah, jalankan <code dir="ltr">{commands.commandHelp}</code>. Daftar itu juga menampilkan perintah yang dijalankan {productName} sendiri dan tidak pernah Anda jalankan secara manual.
 
-Perintah di atas juga menerima beberapa opsi dalam bentuk satu huruf:
+<details>
+<summary>Lihat opsi perintah satu huruf</summary>
 
 <ul>
   {shortOptions.map(([short, long]) => (
     <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
   ))}
 </ul>
+
+</details>
 
 ## Di Mac atau PC Windows
 

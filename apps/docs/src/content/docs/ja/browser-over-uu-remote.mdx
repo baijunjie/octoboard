@@ -7,48 +7,22 @@ import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/ja/host-browser-address.mdx";
 
-NetEase のリモート操作アプリ [UU Remote](https://uuyc.163.com/) のポートマッピングを通して、別のコンピューターのブラウザで {productName} を開きます。SSH もリモートデスクトップも使いません。ホストとは {productName} が動いているコンピューターのことです。SSH サインイン（macOS ではリモートログイン）はオフのままで構わず、リモートデスクトップのセッションも必要ありません。UU Remote の画面は中国語なので、このガイドでは日本語の名前に、画面に出る中国語の表示を添えています。
+2 台とも Mac または Windows PC で [UU Remote](https://uuyc.163.com/) を使用しているなら、ポートマッピングでホストにブラウザからアクセスできます。ホストの SSH はオフのままで構いません。
 
-このガイドでは、自分のコンピューターのブラウザで {productName} を開きます。リモートデスクトップより鮮明で反応がよい方法ですが、手順は多くなります。遅れやぼやけが気にならないなら、UU Remote のリモートデスクトップでホストを直接操作するだけで済みます。
-
-この方法が自分に合っているかわからない場合は、[接続方法を選ぶ](../choose-how-to-connect/)をご覧ください。代わりにデスクトップアプリを使うには、SSH を UU Remote 経由にします（ホストで SSH サインインがオンになっている必要があります）。[SSH で接続](../remote-connections/)の[別のネットワークから](../remote-connections/#別のネットワークから)を参照してください。
+[UU Remote で接続](../app-over-uu-remote/)
 
 <Aside type="caution">
-この手順は、まだ 2 台のデバイスの間ではテストできていません。UU Remote の公式ヘルプに基づいています。
+2 台のデバイスでの検証はまだ完了していません。アドレスにはサインインキーが含まれるため、自分だけが使うコンピューターで操作してください。
 </Aside>
-
-<strong>自分のコンピューターのブラウザ</strong> → <strong>自分のコンピューターの {tunnel.loopback}</strong> ⟷ UU Remote ⟷ <strong>ホストの {tunnel.loopback}</strong> → <strong>{productName}</strong>
-
-<details>
-<summary>はじめての方へ</summary>
-
-- <strong>{tunnel.loopback}（ループバック）:</strong> 常に「このコンピューター自身」を指すアドレスです。
-- <strong>ポート:</strong> コンピューター上の 1 つのプログラムを選ぶための番号で、部屋番号のようなものです。<code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> は、このコンピューターのポート {commands.defaultPort} を指します。
-- <strong>ポートマッピング（端口映射）:</strong> ホストのポートを、自分のコンピューターのポートとして見せる UU Remote の機能です。
-- <strong>ターミナル:</strong> コマンドを入力するウィンドウです。macOS ではターミナル、Windows では PowerShell を使います。
-
-</details>
-
-UU Remote のポートマッピングを使うと、ホストの {productName} が、自分のコンピューターの <code dir="ltr">{tunnel.loopback}</code> にあるように見えます。{productName} がブラウザを受け付けるのは、このアドレスだけです。
 
 ## 始める前に
 
-- <strong>両方のコンピューターが Mac または Windows PC であること。</strong>UU Remote には Linux 向けのポートマッピングがありません。Linux サーバーには、代わりに [Tailscale](../browser-over-tailscale/) か [SSH](../remote-connections/) でつないでください。
-- <strong>両方に UU Remote が入っていて、同じアカウントでサインインしていること。</strong>バージョンは、Windows では 4.21.0 以降、macOS では 4.32.0 以降です。ポートマッピングは TCP だけに対応していて、{productName} に必要なのはそれだけです。執筆時点では、UU Remote はポートマッピングを無料機能の 1 つとして挙げています。気になる場合は、現在のプランを確認してください。
-- <strong>ブラウザを使うコンピューターの UU Remote で、ホストが「マイデバイス（我的设备）」に表示されていること。</strong>
+- 両方に UU Remote（Windows 4.21.0 以降、macOS 4.32.0 以降）をインストールし、同じアカウントでサインインします。
+- 手元の<strong>マイデバイス</strong>（我的设备）でホストがオンラインであることを確認します。Linux ホストには SSH または Tailscale を使います。 [SSH でブラウザからアクセス](../browser-over-ssh/) · [Tailscale 経由のブラウザ](../browser-over-tailscale/)
 
 ## ホストでの操作
 
-<Steps>
-
-1. ブラウザのアドレスを手に入れます。このアドレスには、ブラウザをサインインさせるキーが含まれています。
-
-   <HostBrowserAddress />
-2. ホストの <code dir="ltr">{tunnel.loopback}</code> に、{productName} につながるポートを用意します。このポートが、以降の手順でいう<strong>ホストのポート</strong>です。
-
-   実行するものはありません。{productName} 自身が、ブラウザ用ポートで <code dir="ltr">{tunnel.loopback}</code> だけを待ち受けています。ホストのポートは、<strong>設定 › アクセス</strong>の<strong>ブラウザ用ポート</strong>です（変更していなければ {commands.defaultPort}）。
-
-</Steps>
+<HostBrowserAddress />
 
 ## ブラウザを使うコンピューターでの操作
 
@@ -61,7 +35,7 @@ UU Remote のポートマッピングを使うと、ホストの {productName} �
    | 名前（名称） | {productName} |
    | ローカルポート（本地端口） | <code dir="ltr">{commands.defaultPort}</code> |
    | ターゲットアドレス（目标地址） | <code dir="ltr">{tunnel.loopback}</code> |
-   | ターゲットポート（目标端口） | ホストのポート |
+   | ターゲットポート（目标端口） | ホストで控えた<strong>ブラウザ用ポート</strong> |
 
    保存して有効にし、接続済みと表示されるまで待ちます。<strong>ローカルポート</strong>は、このマッピングがこのコンピューターで使うポートです。このコンピューターで {commands.defaultPort} が使われていなければホストのポートと同じ {commands.defaultPort}、使われている場合は空いている別のポートを選びます。開くアドレスもそれに合わせて変わりますが、変わるのはポートの部分だけです。
 
@@ -111,4 +85,4 @@ UU Remote のポートマッピングを使うと、ホストの {productName} �
 
 - <strong>アドレスはパスワードと同じ:</strong> アドレスに含まれるキーで、ホスト上の {productName} をフルコントロールでき、任意のコマンドも実行できます。キーは更新するまで有効です。ブラウザの履歴やブックマークに残り、ブラウザの同期がオンなら、ほかのデバイスにも同期されます。
 - <strong>誰が届くか:</strong> ホストのポートに届いて、キーを持っている人なら誰でも届きます。ホストでは <code dir="ltr">{tunnel.loopback}</code> だけを待ち受けます。ただし、自分の UU Remote アカウントを使ってホストへのポートをマッピングできる人も届いてしまうので、そのアカウントを安全に保ってください。
-- <strong>他の人がサインインしないコンピューターでだけ使う:</strong> ホストや自分のコンピューターにある別のユーザーアカウントは、これらの <code dir="ltr">{tunnel.loopback}</code> のポートに接続できます。ホストでは {productName} が動いていない間や再起動中にブラウザ用ポートを、自分のコンピューターではマッピングが動いていない間にそのマッピングのポートを奪って、ブラウザが再接続したときにキーを受け取ってしまうこともあります。[SSH で接続](../remote-connections/)する方法では、ブラウザアクセスをオフにした Linux のホストと、デスクトップアプリから使う Mac や Windows のホストにこの弱点はなく、デスクトップアプリを使う場合は自分のコンピューターにもありません。ただしブラウザを使う場合は、ブラウジングに使うコンピューターにこの弱点が残ります。そこでも SSH のフォワードが <code dir="ltr">{tunnel.loopback}</code> のポートで待ち受けるためです。
+- 共用コンピューターでは、別のユーザーにブラウザのキーを取得される可能性があります。[デスクトップアプリ](../choose-how-to-connect/#デスクトップアプリで接続)を使ってください。

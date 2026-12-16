@@ -43,6 +43,46 @@ const startHere: Record<Language, string> = {
   "zh-TW": "從這裡開始",
 };
 
+const desktopAccess: Record<Language, string> = {
+  en: "Desktop app",
+  ar: "تطبيق سطح المكتب",
+  de: "Desktop-App",
+  es: "Aplicación de escritorio",
+  fr: "Application de bureau",
+  hi: "डेस्कटॉप ऐप",
+  id: "Aplikasi desktop",
+  it: "App desktop",
+  ja: "デスクトップアプリ",
+  ko: "데스크톱 앱",
+  pt: "App para desktop",
+  ru: "Приложение для компьютера",
+  th: "แอปเดสก์ท็อป",
+  tr: "Masaüstü uygulaması",
+  vi: "Ứng dụng máy tính",
+  "zh-CN": "使用桌面应用连接",
+  "zh-TW": "使用桌面應用程式連線",
+};
+
+const browserAccess: Record<Language, string> = {
+  en: "Browser",
+  ar: "المتصفح",
+  de: "Browser",
+  es: "Navegador",
+  fr: "Navigateur",
+  hi: "ब्राउज़र",
+  id: "Browser",
+  it: "Browser",
+  ja: "ブラウザー",
+  ko: "브라우저",
+  pt: "Navegador",
+  ru: "Браузер",
+  th: "เบราว์เซอร์",
+  tr: "Tarayıcı",
+  vi: "Trình duyệt",
+  "zh-CN": "使用浏览器访问",
+  "zh-TW": "使用瀏覽器存取",
+};
+
 const remoteConnections: Record<Language, string> = {
   en: "Remote connections",
   ar: "الاتصالات البعيدة",
@@ -159,7 +199,21 @@ export const sidebar: NonNullable<StarlightUserConfig["sidebar"]> = [
   {
     label: remoteConnections.en,
     translations: remoteConnections,
-    items: ["choose-how-to-connect", "remote-connections", "browser-over-tailscale", "browser-over-uu-remote"],
+    items: [
+      "choose-how-to-connect",
+      {
+        label: desktopAccess.en,
+        translations: desktopAccess,
+        items: ["remote-connections", "app-over-tailscale", "app-over-uu-remote"],
+      },
+      {
+        label: browserAccess.en,
+        translations: browserAccess,
+        items: ["browser-over-ssh", "browser-over-tailscale", "browser-over-uu-remote"],
+      },
+      "remote-security",
+      "remote-faq",
+    ],
   },
   {
     label: features.en,

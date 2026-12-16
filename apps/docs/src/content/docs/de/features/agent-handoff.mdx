@@ -7,7 +7,9 @@ import { Steps } from "@astrojs/starlight/components";
 import { handoff, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Agenten haben unterschiedliche Stärken und jeweils eigene Nutzungslimits. Vielleicht soll ein anderer Agent eine begonnene Aufgabe übernehmen, weil du eine frische Sicht brauchst, die Nutzung des aktuellen Agenten ausgeschöpft ist oder ein anderes Modell besser zum nächsten Schritt passt. {productName} gibt dem neuen Agenten ein Übergabeprotokoll mit Aufgabe, Arbeitsstand und offenen Schritten. So brauchst du den Kontext nicht erneut zu erklären. Die neue Sitzung nimmt den Platz der ursprünglichen ein und die ursprüngliche wird archiviert.
+Soll ein anderer Agent übernehmen? Die neue Sitzung erhält das Gespräch und den bisherigen Arbeitsstand, die ursprüngliche Sitzung wird archiviert. Wenn du nur die Anmeldung beim selben Agenten wechseln willst, [wechsle das Konto](../account-continuity/).
+
+[Aktuelle Sitzung übergeben](#die-konfiguration-des-anderen-agenten-verwenden)
 
 <Screenshot id="handoff-dialog" alt="Der Dialog „Sitzung übergeben“ zeigt „Wird in die neue Sitzung verschoben“, darunter „Übergeben an“ mit der Auswahl von Agent und Konto sowie „Erweitert“ mit Modell, Denkintensität und Kompatibilität." />
 

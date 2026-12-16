@@ -1,0 +1,58 @@
+---
+title: "Questions fréquentes"
+description: "Résoudre les problèmes d’adresse, de port, de connexion et de redirection du navigateur."
+---
+
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../../commands.ts";
+
+## Puis-je utiliser Tailscale avec l’application de bureau ?
+
+Oui. Utilisez l’adresse Tailscale et le port SSH de l’hôte comme dans [Connexion via Tailscale](../app-over-tailscale/). Le port du navigateur sert uniquement à l’accès par navigateur.
+
+## Que faut-il vérifier d’abord ?
+
+1. Vérifiez que l’hôte est allumé, connecté et éveillé, et que {productName} fonctionne.
+2. Avec Tailscale, vérifiez que les deux ordinateurs sont en ligne. Avec UU Remote, vérifiez que le mappage est connecté.
+3. Pour SSH, essayez de vous connecter depuis Terminal ou PowerShell sur votre ordinateur. Remplacez le nom d’utilisateur et l’adresse de l’exemple par ceux de l’hôte.
+
+<Code code={commands.signInExample} lang="sh" />
+
+Si la connexion aboutit, vérifiez le compte et le mode de connexion dans l’application. Sinon, consultez les messages ci-dessous.
+
+## Vérifier le message d’erreur
+
+- <strong>« Impossible de joindre le serveur », ou la commande SSH indique « Connection refused » ou expire :</strong> la connexion SSH est désactivée sur l’hôte, ou l’adresse ou le port SSH est incorrect. Vérifiez que <strong>Connexion à distance</strong> ou <strong>OpenSSH Server</strong> est activé, et que vous pouvez vous connecter avec la commande <code dir="ltr">ssh</code> ci-dessus.
+- <strong>« Hôte introuvable », avec « failed to lookup address information » ou « nodename nor servname provided » ou « No such host is known. (os error 11001) » dans les détails :</strong> cet ordinateur ne trouve pas l’hôte sous ce nom. Un nom qui se termine par <code dir="ltr">.local</code> ne fonctionne que sur le même réseau. Pour vous connecter depuis un autre réseau, suivez [Depuis un autre réseau](../remote-connections/#depuis-un-autre-réseau) et enregistrez une connexion distante distincte avec l’adresse de l’hôte et le port SSH adaptés à ce réseau. Gardez l’adresse et <strong>Clé de cet ordinateur</strong> dans la connexion d’origine.
+- <strong>« Connexion impossible », ou « Permission denied » :</strong> le nom d’utilisateur, le mot de passe ou le fichier de clé est incorrect ; avec <strong>Automatique</strong>, le serveur n’accepte aucune des clés de votre agent SSH ni de vos fichiers de clé ; ou la connexion par mot de passe est désactivée sur l’hôte, ou la clé de cet ordinateur en a été retirée.
+- <strong>« Impossible de lire la clé privée » :</strong> le fichier de clé est introuvable ou impossible à ouvrir, la clé ne peut pas être décodée, ou la phrase secrète est incorrecte.
+- <strong>« Aucun utilisateur pour se connecter » :</strong> <strong>Utilisateur</strong> est vide, <code dir="ltr">&#126;/.ssh/config</code> n’en indique pas et le nom d’utilisateur de cet ordinateur est inconnu. Renseignez <strong>Utilisateur</strong>.
+- <strong>« La clé d’hôte ne correspond pas » :</strong> la machine qui répond n’est pas celle à laquelle vous vous étiez connecté auparavant. Cela arrive après la réinstallation d’un serveur, mais cela peut aussi signaler un problème. Ne continuez pas avant de savoir pourquoi.
+
+## Que faire si la page ne s’ouvre pas dans le navigateur ?
+
+- Pour [SSH](../browser-over-ssh/), vérifiez que le terminal qui exécute la redirection est ouvert. Relancez la commande s’il a été fermé.
+- Pour [Tailscale](../browser-over-tailscale/#si-ça-ne-marche-pas), vérifiez la commande de partage sur l’hôte et la redirection sur votre ordinateur.
+- Pour [UU Remote](../browser-over-uu-remote/#si-ça-ne-marche-pas), vérifiez que le port de l’adresse correspond au port local du mappage.
+
+<details>
+<summary>Vous débutez ?</summary>
+
+- <strong>Hôte :</strong> la machine sur laquelle {productName} fonctionne et que vous voulez atteindre, un serveur Linux ou un autre Mac ou PC Windows.
+- <strong>Serveur :</strong> ici, une machine Linux à laquelle vous vous connectez par le réseau, en général une machine que vous louez, sans écran propre.
+- <strong>SSH :</strong> une façon standard et chiffrée de se connecter à une autre machine et d’y taper des commandes. Il est intégré à macOS, Windows et Linux.
+- <strong>Terminal :</strong> la fenêtre dans laquelle vous tapez des commandes : Terminal sur macOS, PowerShell sous Windows.
+- <strong>Redirection SSH :</strong> une commande SSH qui fait apparaître sur votre propre ordinateur quelque chose qui se trouve sur l’hôte, pour que votre navigateur puisse l’y ouvrir.
+- <strong>Empreinte (clé d’hôte) :</strong> un court code qui identifie le SSH d’une machine. La vérifier une fois vous confirme que vous avez atteint la bonne machine.
+- <strong>Fichier de clé privée :</strong> un fichier qui vous connecte à la place d’un mot de passe. Certains fournisseurs de serveurs vous en donnent un.
+- <strong>Port :</strong> un numéro qui choisit une entrée d’un ordinateur, comme un numéro de porte. SSH utilise le port <code dir="ltr">{sshAccess.port}</code> sauf réglage contraire.
+- <strong>Clé de cet ordinateur :</strong> une clé que garde l’app et qui lui permet de se connecter à l’hôte sans mot de passe.
+
+</details>
+
+## Terminal, nom d’utilisateur et adresses
+
+- <strong>Ouvrir un terminal :</strong> sur un Mac, appuyez sur <code dir="ltr">⌘ Espace</code>, saisissez <code dir="ltr">Terminal</code> puis appuyez sur Retour. Sous Windows, ouvrez le menu Démarrer, saisissez <code dir="ltr">PowerShell</code> puis appuyez sur Entrée.
+- <strong>Ouvrir PowerShell en administrateur</strong> (pour un hôte Windows) : dans le menu Démarrer, saisissez <code dir="ltr">PowerShell</code>, faites un clic droit sur <strong>Windows PowerShell</strong> et choisissez « Exécuter en tant qu’administrateur ».
+- <strong>Trouver le nom court d’un compte Mac,</strong> c’est-à-dire l’utilisateur que demande SSH : dans Terminal, sur ce Mac, exécutez <code dir="ltr">{commands.whoami}</code>. Il affiche quelque chose comme <code dir="ltr">alex</code>, pas le nom long.
+- <strong>Remplir une commande :</strong> remplacez tout l’espace réservé, chevrons compris. Pour l’utilisateur <code dir="ltr">alex</code> et l’adresse <code dir="ltr">192.168.1.20</code>, <code dir="ltr">{commands.signIn}</code> devient <code dir="ltr">{commands.signInExample}</code>.

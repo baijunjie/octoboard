@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName, scheduledTasks } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Certaines tâches reviennent à heure fixe, comme un contrôle de nuit, une synthèse le lundi ou une clôture de fin de mois. Une tâche planifiée demande à {productName} de démarrer une session aux heures que vous choisissez, une seule fois ou selon un calendrier récurrent, puis de lui transmettre un prompt. La session se met directement au travail, sans que vous ayez à l’ouvrir.
+Demandez par exemple à l’agent de résumer chaque lundi matin les changements apportés au projet la semaine précédente. À l’heure prévue, {productName} ouvre automatiquement une session et envoie l’instruction préparée.
+
+[Créer et essayer une tâche planifiée](#utilisation)
 
 <Screenshot id="scheduled-tasks-page" alt="La page « Tâches planifiées » affiche la liste des tâches dans la barre latérale et les réglages de la tâche sélectionnée à côté, sous les heures de sa prochaine et de sa dernière exécution." />
 
@@ -43,20 +45,32 @@ Certaines tâches reviennent à heure fixe, comme un contrôle de nuit, une synt
 
 ## Utilisation
 
+Pour une première tâche, essayez un rapport de projet le lundi matin. Laissez l’ordinateur qui exécutera la tâche allumé, éveillé et avec {productName} lancé à l’heure prévue.
+
 <Steps>
 
-1. Sélectionnez <strong>Tâches planifiées</strong>, le bouton en forme d’horloge dans la barre latérale, puis <strong>Nouvelle tâche planifiée</strong> (le <strong>+</strong> dans l’en-tête de la barre latérale). La tâche a besoin d’une console où démarrer sa session.
-2. Dans la carte <strong>Session</strong>, choisissez la <strong>Console</strong> et, pour une tâche de projet, le <strong>Projet</strong>. <strong>Aucun (session de console)</strong> crée une tâche de console. Donnez-lui un <strong>Nom</strong> si vous le souhaitez, choisissez l’<strong>Agent</strong> et son compte, puis, pour une tâche de projet, une session de console dans <strong>Rendre compte à</strong>.
-3. Rédigez le <strong>Prompt</strong> que chaque session recevra comme tâche initiale. Activez <strong>Archiver automatiquement les sessions</strong> pour éviter de devoir les archiver vous-même.
-4. Pour exécuter d’abord un script, choisissez sa <strong>Source</strong> dans la carte <strong>Script</strong> (<strong>Aucun</strong> par défaut), saisissez le texte du script ou le chemin du fichier, indiquez quand <strong>Démarrer une session</strong> et fixez le <strong>Délai</strong>. Le prompt peut rester vide si vous choisissez <strong>Jamais, exécuter seulement le script</strong>.
-5. Dans la carte <strong>Planification</strong>, choisissez une option dans <strong>S’exécute</strong>, puis remplissez les champs demandés (<strong>Date et heure</strong>, <strong>Minute de chaque heure</strong>, <strong>Heure</strong>, <strong>Jours</strong>, <strong>Jour du mois</strong> ou <strong>Mois</strong> et <strong>Jour</strong>). Pour rattraper une exécution manquée, choisissez une durée dans <strong>Rattraper les exécutions manquées</strong>. Laissez l’option <strong>Activée</strong> cochée.
-6. Sélectionnez <strong>Enregistrer</strong>.
+1. Choisissez l’icône d’horloge <strong>Tâches planifiées</strong> dans la barre de gauche, puis <strong>Nouvelle tâche planifiée</strong>.
+2. Dans <strong>Session</strong>, choisissez la <strong>Console</strong> et le <strong>Projet</strong>. Vérifiez l’agent et le compte. Vous pouvez nommer la tâche « Rapport hebdomadaire du projet ».
+3. Dans <strong>Prompt</strong>, saisissez « À partir des commits Git de lundi à dimanche dernier, résume les modifications par fonctionnalité et indique les commits correspondants. Lis les fichiers sans les modifier. »
+4. Sous <strong>Script</strong>, laissez <strong>Source</strong> sur <strong>Aucun</strong>.
+5. Dans <strong>Planification</strong>, réglez <strong>S’exécute</strong> sur <strong>Toutes les semaines</strong>, choisissez le lundi et fixez l’heure le matin.
+6. Vérifiez que <strong>Activée</strong> est activé, puis sélectionnez <strong>Enregistrer</strong>.
 
 </Steps>
 
 <Screenshot id="scheduled-task-new" alt="Le formulaire d’une nouvelle tâche planifiée contient les cartes « Session », « Script » et « Planification », avec les boutons « Enregistrer » et « Annuler » fixés en bas." />
 
-La tâche apparaît dans la barre latérale avec son calendrier et un décompte jusqu’à sa prochaine exécution. Pour l’essayer immédiatement, choisissez <strong>Exécuter maintenant</strong>. La tâche s’exécute une fois quel que soit son calendrier et même si elle est désactivée. Sa planification reste la même. Le menu d’une ligne (bouton ⋮ ou clic droit) propose aussi <strong>Activer</strong> ou <strong>Désactiver</strong>, ainsi que <strong>Supprimer</strong>, qui arrête la tâche et conserve les sessions déjà démarrées.
+La barre latérale indique le temps avant la prochaine exécution. Sélectionnez <strong>Exécuter maintenant</strong> pour tester la tâche, même si elle est désactivée. Le planning ne change pas.
+
+<details>
+<summary>Autres options de planification, de script et d’archivage</summary>
+
+- Pour travailler sur plusieurs projets, réglez <strong>Projet</strong> sur <strong>Aucun (session de console)</strong>. Pour une tâche de projet, vous pouvez choisir une session de console dans <strong>Rendre compte à</strong>.
+- Pour exécuter une seule fois la tâche, indiquez la date et l’heure dans <strong>Planification</strong>. Pour rattraper les exécutions manquées, réglez le délai dans <strong>Rattraper les exécutions manquées</strong>.
+- Pour lancer d’abord un script, choisissez sa <strong>Source</strong>, saisissez le script ou le chemin du fichier, puis réglez <strong>Démarrer une session</strong> et <strong>Délai</strong>. L’instruction est facultative si vous choisissez <strong>Jamais, exécuter seulement le script</strong>.
+- Pour ranger les sessions terminées, activez <strong>Archiver automatiquement les sessions</strong>. Le menu de la tâche permet de la désactiver ou de la supprimer. La suppression annule les exécutions à venir et conserve les sessions déjà lancées.
+
+</details>
 
 Pour consulter les résultats d’une tâche, ouvrez son onglet <strong>Historique des exécutions</strong>. Une exécution qui a démarré une session y donne accès. Un échec affiche <strong>Impossible de démarrer une session</strong> et le bouton <strong>Détails</strong> en indique la raison. Pour une tâche avec script, <strong>Sortie du script</strong> affiche la sortie standard et la sortie d’erreur.
 

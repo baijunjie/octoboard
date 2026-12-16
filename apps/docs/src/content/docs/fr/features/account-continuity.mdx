@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-La limite d’utilisation est la cause la plus fréquente d’interruption du travail. Lorsqu’une session s’arrête à cette limite, {productName} peut la faire passer à un autre compte du même agent qui dispose encore d’un quota. La conversation reprend là où elle s’est arrêtée, sans avoir à ouvrir une session ni à réexpliquer le contexte. Vous pouvez changer de compte manuellement ou laisser {productName} le faire à la limite.
+Lorsque le quota d’un compte est épuisé, passez à un autre compte du même agent pour poursuivre la conversation.
+
+[Changer de compte manuellement](#changer-de-compte-manuellement) · [Changer automatiquement de compte à la limite d’utilisation](#changer-automatiquement-de-compte-à-la-limite-dutilisation)
 
 <Screenshot id="switch-account-dialog" alt="La confirmation « Changer de compte » indique la session et le compte de destination." />
 
@@ -50,7 +52,6 @@ Lorsque le changement est terminé, la session reprend sa tâche ou revient à s
 Le choix du compte suit ces règles.
 
 - Le compte est celui qu’obtiendrait une nouvelle session avec <strong>Sélectionner automatiquement un compte</strong> (voir [Planification selon les quotas](../quota-scheduling/)). Sont exclus le compte de la session, tout compte que la session a quitté à cause d’une limite dans les 30 dernières minutes et tout compte épuisé, déconnecté, désactivé ou dont l’utilisation n’a pas pu être lue.
-- Pour les agents dont {productName} ne relève pas l’utilisation (Pi, Qwen Code et OpenCode), la session passe au premier compte utilisable dans l’ordre affiché dans les réglages. Le compte actuel, les comptes quittés récemment pour cause de limite et les comptes désactivés ou déconnectés sont exclus.
 - Si le dernier relevé indique que la limite sera réinitialisée dans les 5 minutes, {productName} attend, car un changement coûte plus que quelques minutes d’attente. La session reprend sur son propre compte peu après la réinitialisation.
 - Si aucun compte ne remplit les conditions, la session attend sur le compte actuel. Voir [Planification selon les quotas](../quota-scheduling/).
 

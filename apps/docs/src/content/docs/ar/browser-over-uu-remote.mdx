@@ -7,48 +7,22 @@ import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/ar/host-browser-address.mdx";
 
-افتح {productName} في متصفح على كمبيوتر آخر عبر ميزة تعيين المنافذ في [UU Remote](https://uuyc.163.com/)، تطبيق التحكم عن بُعد من NetEase، دون SSH أو سطح مكتب بعيد. المضيف هو الكمبيوتر الذي يشغّل {productName}؛ ويمكن إبقاء تسجيل الدخول عبر SSH (Remote Login في macOS) متوقفًا، ولا حاجة إلى جلسة سطح مكتب بعيد. واجهة UU Remote بالصينية، لذلك يذكر هذا الدليل تسمياتها الصينية بجانب العربية.
+إذا كان جهازا Mac أو Windows يستخدمان [UU Remote](https://uuyc.163.com/) بالفعل، فادخل إلى المضيف من المتصفح بتعيين المنفذ. يمكن إبقاء SSH متوقفًا.
 
-يفتح هذا الدليل {productName} في متصفح على جهازك. وهذه الطريقة أوضح وأسرع استجابة من سطح المكتب البعيد، لكنها تحتاج إلى خطوات أكثر. وإذا كان بعض التأخر وعدم الوضوح لا يزعجانك، فاستخدم ببساطة سطح المكتب البعيد في UU Remote للعمل على المضيف مباشرة.
-
-لست متأكدًا أن هذه هي الطريقة المناسبة لك؟ راجع [اختر طريقة الاتصال](../choose-how-to-connect/). لاستخدام تطبيق سطح المكتب بدلًا من ذلك، مرّر SSH عبر UU Remote (يتطلب هذا تفعيل تسجيل الدخول عبر SSH على المضيف): انظر [من شبكة أخرى](../remote-connections/#من-شبكة-أخرى) في [الاتصال عبر SSH](../remote-connections/).
+[الاتصال عبر UU Remote](../app-over-uu-remote/)
 
 <Aside type="caution">
-لم تُختبر هذه الخطوات بين جهازين بعد. فهي تتبع مساعدة UU Remote نفسها.
+لم يكتمل اختبار الخطوات بين جهازين. استخدم أجهزة لا يشاركك فيها أحد. يحتوي عنوان المتصفح على مفتاح دخول.
 </Aside>
-
-<strong>المتصفح على كمبيوترك</strong> ← <strong>{tunnel.loopback} على كمبيوترك</strong> ⟷ UU Remote ⟷ <strong>{tunnel.loopback} على المضيف</strong> ← <strong>{productName}</strong>
-
-<details>
-<summary>هل هذا جديد عليك؟</summary>
-
-- <strong>{tunnel.loopback} (loopback):</strong> عنوان يعني دائمًا “هذا الكمبيوتر نفسه”.
-- <strong>المنفذ (Port):</strong> رقم يحدد برنامجًا واحدًا على الكمبيوتر، مثل رقم باب. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> هو المنفذ {commands.defaultPort} على هذا الكمبيوتر.
-- <strong>تعيين المنافذ (端口映射):</strong> ميزة في UU Remote تجعل منفذًا على المضيف يظهر كمنفذ على كمبيوترك.
-- <strong>Terminal:</strong> النافذة التي تكتب فيها الأوامر: Terminal في macOS، وPowerShell في Windows.
-
-</details>
-
-يجعل تعيين المنافذ في <bdi>UU Remote</bdi> تطبيق <bdi>{productName}</bdi> الخاص بالمضيف يظهر على كمبيوترك على <code dir="ltr">{tunnel.loopback}</code>، وهو العنوان الوحيد الذي يقبل {productName} متصفحًا عليه.
 
 ## قبل أن تبدأ
 
-- <strong>الكمبيوتران كلاهما Mac أو كمبيوتر Windows.</strong> لا يوفّر UU Remote تعيين منافذ لنظام Linux؛ للوصول إلى خادم Linux استخدم [Tailscale](../browser-over-tailscale/) أو [SSH](../remote-connections/) بدلًا من ذلك.
-- <strong>على كليهما UU Remote مثبّت ومسجَّل الدخول إلى الحساب نفسه،</strong> بالإصدار 4.21.0 أو أحدث على Windows و4.32.0 أو أحدث على macOS. يعمل تعيين المنافذ مع TCP فقط، وهو كل ما يحتاجه {productName}. وقت كتابة هذا الدليل، يُدرج UU Remote تعيين المنافذ ضمن ميزاته المجانية؛ راجع خططه الحالية إن شككت.
-- <strong>يظهر المضيف ضمن أجهزتي (我的设备)</strong> في UU Remote على الكمبيوتر الذي ستتصفح منه.
+- ثبّت UU Remote على الجهازين (Windows 4.21.0 أو macOS 4.32.0 أو أحدث) وادخل بالحساب نفسه.
+- تحقق من اتصال المضيف ضمن <strong>أجهزتي</strong> (我的设备). على مضيف Linux استخدم SSH أو Tailscale. [الوصول من المتصفح عبر SSH](../browser-over-ssh/) · [المتصفح عبر Tailscale](../browser-over-tailscale/)
 
 ## على المضيف
 
-<Steps>
-
-1. احصل على عنوان المتصفح، وهو يحمل المفتاح الذي يسجّل دخول المتصفح.
-
-   <HostBrowserAddress />
-2. أنشئ منفذًا على <code dir="ltr">{tunnel.loopback}</code> الخاص بالمضيف يؤدي إلى {productName}. هذا المنفذ هو <strong>منفذ المضيف</strong> في الخطوات أدناه.
-
-   لا شيء يُشغَّل: {productName} نفسه ينصت على منفذ المتصفح، على <code dir="ltr">{tunnel.loopback}</code> وحده. ومنفذ المضيف هو <strong>منفذ المتصفح</strong> في <strong>الإعدادات › الوصول</strong> ({commands.defaultPort} ما لم تغيّره).
-
-</Steps>
+<HostBrowserAddress />
 
 ## على الكمبيوتر الذي ستتصفح منه
 
@@ -61,7 +35,7 @@ import HostBrowserAddress from "../../../snippets/ar/host-browser-address.mdx";
    | الاسم (名称) | {productName} |
    | المنفذ المحلي (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
    | عنوان الهدف (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
-   | منفذ الهدف (目标端口) | منفذ المضيف |
+   | منفذ الهدف (目标端口) | <strong>منفذ المتصفح</strong> الذي دوّنته على المضيف |
 
    احفظه وفعّله، وانتظر حتى يظهر أنه متصل. <strong>المنفذ المحلي</strong> هو المنفذ الذي يستخدمه التعيين على هذا الكمبيوتر: {commands.defaultPort} مثل منفذ المضيف، ما لم يكن {commands.defaultPort} مستخدمًا هنا؛ وعندها اختر منفذًا خاليًا آخر. ويتغير العنوان الذي تفتحه تبعًا له، وفي المنفذ وحده:
 
@@ -111,4 +85,4 @@ import HostBrowserAddress from "../../../snippets/ar/host-browser-address.mdx";
 
 - <strong>العنوان هو كلمة المرور:</strong> مفتاحه يمنح تحكمًا كاملًا في {productName} على المضيف، بما في ذلك تشغيل أي أمر. ويبقى صالحًا إلى أن تجدّده. ويبقى في سجل المتصفح وإشاراته المرجعية، ويُزامَن إلى أجهزتك الأخرى إذا كانت مزامنة المتصفح مفعّلة.
 - <strong>من يستطيع الوصول إليه:</strong> كل من يصل إلى منفذ المضيف ويملك المفتاح. وعلى المضيف ينصت على <code dir="ltr">{tunnel.loopback}</code> فقط؛ ويستطيع الوصول إليه أيضًا كل من يستطيع استخدام حساب UU Remote الخاص بك لتعيين منافذ إلى المضيف، فأبقِ ذلك الحساب مؤمّنًا.
-- <strong>فقط على أجهزة لا يسجّل الدخول إليها أحد غيرك:</strong> يستطيع حساب مستخدم آخر على المضيف أو على كمبيوترك الاتصال بمنافذ <code dir="ltr">{tunnel.loopback}</code> هذه، ويستطيع أن يستولي على منفذ المتصفح في المضيف عندما لا يعمل {productName} أو يُعاد تشغيله، أو على المنفذ المعيَّن في كمبيوترك عندما لا يعمل التعيين، ويتلقى المفتاح عندما يعيد متصفحك الاتصال. عند [الاتصال عبر SSH](../remote-connections/)، لا يوجد هذا الضعف في مضيف Linux عند إيقاف الوصول من المتصفح، ولا في مضيف Mac أو Windows عند استخدامه من تطبيق سطح المكتب، ولا في كمبيوترك أنت عند استخدام تطبيق سطح المكتب. أما في المتصفح فيبقى هذا الضعف في كمبيوترك، لأن إعادة توجيه SSH هناك تستمع أيضًا على منفذ <code dir="ltr">{tunnel.loopback}</code>.
+- قد يحصل مستخدم آخر على مفتاح المتصفح في الكمبيوتر المشترك. استخدم [تطبيق سطح المكتب](../choose-how-to-connect/#الاتصال-من-تطبيق-سطح-المكتب).

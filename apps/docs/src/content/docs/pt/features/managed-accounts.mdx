@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { accountFolders, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Muitas pessoas têm mais de uma assinatura, como uma pessoal e outra de trabalho. Um agente reconhece apenas um login por vez, então trocar de conta costuma exigir sair e entrar novamente. O {productName} gerencia cada conta em um diretório de configuração com nome próprio. As contas ficam disponíveis em paralelo, e cada sessão escolhe a que usa, sem interromper seu trabalho.
+Se você tem uma conta pessoal e uma profissional para o mesmo agente, adicione as duas ao {productName}. Ao abrir uma sessão, escolha uma conta sem precisar sair e entrar de novo.
+
+[Adicionar uma conta e entrar](#como-usar)
 
 <Screenshot id="accounts-table" alt="A seção “Contas de agentes” em Ajustes, com a aba do Claude Code aberta. A tabela mostra as contas, o uso, o status da conexão e o controle “Desativar”." />
 
@@ -17,7 +19,7 @@ Muitas pessoas têm mais de uma assinatura, como uma pessoal e outra de trabalho
 - <strong>Uma conta é uma pasta com nome.</strong> A conta de um agente é um diretório de configuração onde ele guarda o acesso à conta e o histórico de conversas.
 - <strong>Todo agente tem uma conta padrão.</strong> É a pasta padrão do próprio agente, usada quando você não escolhe outra. Você pode renomear ou desativar a conta. A remoção e a troca de pasta não estão disponíveis para ela.
 - <strong>Uma conta pode ser desativada.</strong> Uma conta desativada sai das opções de conta e das visualizações de uso, e novas sessões deixam de usá-la. As sessões que já a usam continuam em execução. Só você pode reativá-la.
-- <strong>As credenciais ficam com o agente.</strong> Ao entrar, o {productName} executa em segundo plano o login do próprio agente com a pasta da conta. O {productName} lê o registro de login do agente apenas para exibir o e-mail associado a cada conta.
+- <strong>O login segue o fluxo do próprio agente.</strong> Quando disponível, o registro de login do agente fornece o e-mail exibido para a conta. Para o OpenCode Go, o daemon usa a chave Go já presente no host para consultar o uso na API oficial do OpenCode. Ele não salva a chave nem a envia para janelas ou sessões.
 - <strong>Limites.</strong> O agente deve estar instalado e disponível no <code dir="ltr">PATH</code> para que suas contas possam ser usadas. O {productName} só adiciona agentes instalados neste computador e, para os demais, fornece um link para as instruções de instalação do agente. A pasta de uma conta removida só é apagada se você pedir.
 
 ## Como usar

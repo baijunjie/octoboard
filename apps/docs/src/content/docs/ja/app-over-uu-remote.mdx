@@ -1,0 +1,37 @@
+---
+title: "UU Remote で接続"
+description: "UU Remote のポートマッピングを使って、手元のアプリから別の Mac または Windows PC に接続します。"
+---
+
+import { sshAccess, tunnel } from "../../../commands.ts";
+import HostSetup from "../../../snippets/ja/remote-host.mdx";
+import Connect from "../../../snippets/ja/remote-login.mdx";
+
+UU Remote のポートマッピングを使って、手元のアプリから別の Mac または Windows PC に接続します。
+
+> 手元のデスクトップアプリ → UU Remote のポートマッピング → ホストの SSH サービス
+
+- 両方に UU Remote（Windows 4.21.0 以降、macOS 4.32.0 以降）をインストールし、同じアカウントでサインインします。
+- 手元の<strong>マイデバイス</strong>（我的设备）でホストがオンラインであることを確認します。Linux ホストには SSH または Tailscale を使います。
+
+## ホストで接続情報を取得する
+
+<HostSetup />
+
+## 手元で SSH ポートをマッピングする
+
+手元の [UU Remote](https://uuyc.163.com/) で<strong>マイデバイス</strong>（我的设备）からオンラインのホストを開き、<strong>詳細 › ポートマッピング</strong>（更多 › 端口映射）でマッピングを追加します。保存して有効にし、接続済みになるまで待ちます。作業中は有効なままにします。
+
+| 項目 | 値 |
+| --- | --- |
+| ローカルポート（本地端口） | <code dir="ltr">{sshAccess.mappedPort}</code> 使用中なら空いているポート番号を控えます。 |
+| ターゲットアドレス（目标地址） | <code dir="ltr">{tunnel.loopback}</code> |
+| ターゲットポート（目标端口） | ホストの SSH ポート。通常は <code dir="ltr">{sshAccess.port}</code> |
+
+## 手元のデスクトップアプリで接続する
+
+ローカルネットワーク用の接続を保存済みの場合は、両方のアドレスを使えるよう、別のリモートデーモンを追加します。
+
+<Connect address={<>アドレスに <code dir="ltr">{tunnel.loopback}</code>、SSH ポートにマッピングのローカルポート（例：<code dir="ltr">{sshAccess.mappedPort}</code>）を入力します。</>} />
+
+作業が終わったら接続を切り、UU Remote でマッピングをオフにします。

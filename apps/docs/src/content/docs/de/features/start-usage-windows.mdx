@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Wenn ein Nutzungsfenster zurückgesetzt wird, beginnt sein Countdown erst mit der nächsten Anfrage des Kontos. Während du abwesend bist, läuft er noch nicht und der nächste Reset verschiebt sich nach hinten. Ist die Funktion eingeschaltet, sendet {productName} kurz nach dem Zurücksetzen eines Fensters eine kleine Anfrage. Damit beginnt der Countdown und der nächste Reset verzögert sich nicht weiter.
+Bei manchen Konten startet nach dem Zurücksetzen des Kontingents erst die nächste Anfrage den neuen Countdown. Ist diese Funktion eingeschaltet, sendet {productName} automatisch eine kleine Anfrage, um die Zeitmessung zu starten. Sie verbraucht etwas Kontingent und ist standardmäßig aus.
+
+[Countdown automatisch starten](#so-gehts)
 
 <Screenshot id="start-usage-windows-help" alt="Der Einstellungsbereich „Agentenkonten“ mit der geöffneten Hilfe zu „Nutzungsfenster automatisch starten“. Sie erklärt, warum das Fenster nach einem Reset erst mit einer Anfrage zu zählen beginnt." />
 

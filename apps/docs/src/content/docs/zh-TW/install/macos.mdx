@@ -4,6 +4,7 @@ description: "適用於 Apple 晶片和 Intel 的 Mac，需要 macOS 11 或更�
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/zh-TW/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 
 適用於 Apple 晶片和 Intel 的 Mac，需要 macOS 11 或更新版本。
@@ -19,28 +20,30 @@ import { downloads, productName } from "../../../../commands.ts";
 1. 點選上面的按鈕下載應用程式。下載到的是一個磁碟映像檔，檔名以 <code dir="ltr">.dmg</code> 結尾。
 2. 開啟下載的檔案，在跳出的視窗中把 {productName} 拖到「應用程式」資料夾。
 3. 從「應用程式」資料夾或「啟動台」開啟 {productName}。
-4. 安裝至少一個程式設計代理程式（見下文），然後在 {productName} 中點選<strong>加入專案</strong>，開啟一個專案資料夾。
 
 </Steps>
 
-看到主視窗開啟，就安裝完成了。
+<span id="安裝程式設計代理程式"></span>
 
-## 安裝程式設計代理程式
+## 開始第一次工作階段
 
-{productName} 本身不附帶 AI 代理程式，請依照各自的官方說明安裝並登入你要用的代理程式，{productName} 會自動偵測到它們。目前支援：
+如果只用這台電腦連線到遠端主機，可以直接[選擇連線方式](../../choose-how-to-connect/)。代理程式要安裝在專案所在的電腦上。
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+在本機工作時，請先安裝並登入至少一個代理程式的命令列工具。如果歡迎頁已有工具顯示<strong>已安裝</strong>，可以直接[開始第一次工作階段](../../#開始第一次工作階段)。
+
+<details>
+<summary>選擇代理程式，查看官方安裝說明</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+回到 {productName}，先點選<strong>新增主控台</strong>，再點選<strong>加入專案</strong>。按照[第一次工作階段的步驟](../../#開始第一次工作階段)開啟專案工作階段，試著傳送一則指令。
 
 ## 解除安裝
 
-解除安裝之前，請開啟<strong>設定 › 清理 › 解除安裝前清理</strong>，選擇<strong>全部移除</strong>。它會移除你開啟的功能在 {productName} 自身檔案夾之外加入的東西；刪除應用程式時什麼都不會執行，所以刪除應用程式不會移除它們。然後結束 {productName}，把它從「應用程式」檔案夾中刪除。
+1. 在<strong>設定 › 清理 › 解除安裝前清理</strong>選擇<strong>全部移除</strong>，查看並確認要清理的項目。直接刪除應用程式會略過這一步。
+2. 結束 {productName}，從「應用程式」資料夾移除它。
 
 [不更動你的系統](../../your-system/)說明了解除安裝後會留下什麼，以及如何移除。
 

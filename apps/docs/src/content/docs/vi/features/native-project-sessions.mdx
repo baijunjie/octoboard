@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName} không xây dựng môi trường chạy riêng cho tác tử. Mỗi phiên dự án chạy chương trình dòng lệnh gốc của tác tử. Chương trình tự nạp chỉ dẫn, kỹ năng, hook và cấu hình MCP của dự án. Khi thư mục đã được tin cậy, cấu hình sẵn có của dự án được áp dụng nguyên trạng, không cần thiết lập lại cho {productName}.
+Trong phiên dự án, bạn có thể trò chuyện với tác tử ngay trong thư mục dự án. Tác tử vẫn đọc chỉ dẫn, kỹ năng và cấu hình của những dự án bạn đã tin cậy.
+
+[Thêm dự án và mở phiên](#cách-sử-dụng)
 
 <Screenshot id="native-session-terminal" alt="Phiên dự án dưới “Website” trong thanh bên. Terminal hiển thị giao diện dòng lệnh của Claude Code sau khi đọc CLAUDE.md và tóm tắt cách thiết lập dự án." />
 
@@ -28,18 +30,22 @@ Cơ chế này mặc định tắt và chỉ áp dụng cho phiên dự án. Phi
 
 <Steps>
 
-1. Trong một bảng điều khiển, chọn <strong>Thêm dự án</strong> và chọn thư mục dự án, thư mục cha hoặc địa chỉ Git để sao chép. {productName} xác định tác tử đã được dùng với thư mục và đề xuất làm mặc định cho dự án.
-2. Để tinh chỉnh dự án, mở menu và chọn <strong>Cài đặt dự án</strong>. Đặt tác tử mặc định và chọn tài khoản, mô hình, mức suy luận mà các phiên dùng cho từng tác tử.
-
-   <Screenshot id="project-launch-settings" alt="Hộp thoại “Cài đặt dự án”, trong đó tác tử mặc định và cài đặt khởi chạy đều theo bảng điều khiển." />
-3. Chọn <strong>Phiên mới</strong> dưới dự án. Hộp thoại <strong>Mở phiên</strong> ưu tiên tác tử bạn chọn, rồi đến mặc định của dự án, rồi đến mặc định của bảng điều khiển. Mở phiên.
-4. Dùng lệnh riêng của tác tử để liệt kê kỹ năng, hook hoặc máy chủ MCP và kiểm tra cấu hình có được áp dụng hay không. Các lệnh hiển thị cấu hình dự án vì phiên chạy trong thư mục của dự án.
-5. Để bật cơ chế bảo vệ, mở <strong>Cài đặt › Hành vi tác tử</strong> và bật <strong>Giữ phiên trong dự án của chính nó</strong>. Kiểm tra commit và cập nhật nhánh có hiệu lực ngay. Kiểm tra sửa tệp áp dụng cho phiên khởi chạy sau đó.
+1. Chọn <strong>Bảng điều khiển mới</strong>, đặt tên như “Dự án cá nhân”, chọn tác tử mặc định và tạo bảng điều khiển. Bảng điều khiển chứa các dự án và phiên. Bỏ qua bước này nếu đã có bảng điều khiển.
+2. Chọn <strong>Thêm dự án</strong> rồi chọn thư mục dự án mà bạn biết rõ.
+3. Chọn <strong>Phiên mới</strong> dưới tên dự án, xác nhận tác tử và tài khoản, rồi chọn <strong>Mở</strong>. Nếu tác tử hỏi có tin cậy thư mục không, hãy đối chiếu đường dẫn trước khi quyết định.
+4. Nhập “Cho tôi biết thư mục làm việc và các thư mục chính của dự án này”, rồi kiểm tra các đường dẫn trong câu trả lời.
 
 </Steps>
 
-Khi thiết lập hoạt động, tác tử trong phiên hiển thị chỉ dẫn, kỹ năng và hook của dự án. Nếu cơ chế bảo vệ đang bật, phiên tìm cách sửa dự án khác sẽ bị chặn và được yêu cầu xin mở phiên của dự án đó.
+## Điều chỉnh mặc định của dự án
 
+Trong menu dự án, chọn <strong>Cài đặt dự án</strong>. Đặt tác tử mặc định, tài khoản, mô hình và mức suy luận. Khi mở phiên, lựa chọn tác tử thủ công được ưu tiên, sau đó đến cài đặt dự án rồi đến mặc định của bảng điều khiển.
+
+<Screenshot id="project-launch-settings" alt="Hộp thoại “Cài đặt dự án”, trong đó tác tử mặc định và cài đặt khởi chạy đều theo bảng điều khiển." />
+
+## Giới hạn phiên sửa các dự án khác
+
+Trong <strong>Cài đặt › Hành vi tác tử</strong>, bật <strong>Giữ phiên trong dự án của chính nó</strong>. Commit và cập nhật nhánh được kiểm tra ngay. Mở phiên mới để áp dụng kiểm tra thay đổi tệp.
 
 <Screenshot id="keep-to-own-project-setting" alt="Trang “Hành vi tác tử” trong Cài đặt, với công tắc “Giữ phiên trong dự án của chính nó”." />
 

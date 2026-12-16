@@ -4,10 +4,11 @@ description: "For PCs with an Intel or AMD processor (almost all Windows PCs), o
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../snippets/en/agent-install-links.mdx";
 import { downloads, productName } from "../../../commands.ts";
 import WindowsUninstaller from "../../../snippets/en/windows-uninstaller.mdx";
 
-For PCs with an Intel or AMD processor (x64; almost all Windows PCs), on Windows 10 version 21H2 or later. On Windows 11 on Arm, use the native arm64 installer where the release offers one; otherwise this x64 app runs there under emulation.
+Requires Windows 10 version 21H2 or later. Most computers use the first button. If you are unsure, look for “System type” in Windows settings. Choose x64 for Intel or AMD and the Arm edition for an Arm processor.
 
 <LinkButton href={downloads.windows}>Download for Windows</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Download for Windows on Arm</LinkButton>
@@ -18,33 +19,34 @@ For PCs with an Intel or AMD processor (x64; almost all Windows PCs), on Windows
 
 <Steps>
 
-1. Download the installer with the button above. It's a file whose name ends in <code dir="ltr">x64-setup.exe</code>. On Windows on Arm, try the second button: where the release offers an arm64 installer, it downloads that file, whose name ends in <code dir="ltr">arm64-setup.exe</code>; otherwise it opens the list of releases, and the x64 installer runs under emulation.
+1. Download the right installer for your processor. If the Arm button opens the releases list, that release has no Arm installer. You can use the x64 edition on Windows 11 on Arm.
 2. Open the downloaded file to run the installer. It installs {productName} for your user account only, so it doesn't ask for an administrator.
 
    The app is not code-signed yet, so Microsoft Defender SmartScreen may show “Windows protected your PC”. Select “More info”, then “Run anyway”.
 
    If your PC lacks Microsoft Edge WebView2, which draws the app's window, the installer downloads it, so stay connected to the internet.
 3. Open {productName} from the Start menu.
-4. Install at least one coding agent (see below), then select <strong>Add project</strong> in {productName} to open a project folder.
 
 </Steps>
 
-When the main window opens, you're done.
+<span id="install-a-coding-agent"></span>
 
-## Install a coding agent
+## Start your first session
 
-{productName} doesn't include an AI agent. Install the ones you want to use by following their own instructions, and sign in to them. {productName} finds them automatically. It works with:
+If you are only using this computer to reach a remote host, go straight to [Choose how to connect](../../choose-how-to-connect/). Install your agents on the computer that hosts your projects.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+To work locally, install and sign in to the command-line tool for at least one agent. If a tool is already marked <strong>Installed</strong> on the welcome page, [start your first session](../../#start-your-first-session).
 
-If you use Claude Code or Codex, install [Git for Windows](https://git-scm.com/download/win) first; they need it to work.
+Before using Claude Code or Codex, install [Git for Windows](https://git-scm.com/download/win).
+
+<details>
+<summary>Choose an agent for official installation instructions</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+Back in {productName}, select <strong>New console</strong> and then <strong>Add project</strong>. Follow [the first session steps](../../#start-your-first-session) to open a project session and send a prompt.
 
 ## Uninstall
 

@@ -1,0 +1,39 @@
+---
+title: "Connect over UU Remote"
+description: "Use UU Remote port mapping to connect the desktop app to another Mac or Windows PC."
+---
+
+import { sshAccess, tunnel } from "../../commands.ts";
+import HostSetup from "../../snippets/en/remote-host.mdx";
+import Connect from "../../snippets/en/remote-login.mdx";
+
+Use UU Remote port mapping to connect the desktop app to another Mac or Windows PC.
+
+> Desktop app → UU Remote port mapping → Host SSH server
+
+- Both computers are a Mac or a Windows PC, with UU Remote installed (version 4.21.0 or later on Windows, 4.32.0 or later on macOS) and signed in to the same account.
+- The host is awake and online, and appears under <strong>My devices</strong> (我的设备) in UU Remote on the computer you work from. UU Remote's interface is in Chinese, so its Chinese labels are given beside the English.
+
+## Get connection details on the host
+
+<HostSetup />
+
+## Map the SSH port on your computer
+
+1. On your own computer, open [UU Remote](https://uuyc.163.com/), find the host under <strong>My devices</strong> (我的设备) and choose <strong>More › Port mapping</strong> (更多 › 端口映射).
+2. Add a mapping using the values below.
+3. Save and enable the mapping. Wait for it to show as connected and leave it on while you work.
+
+| UU Remote field | Value |
+| --- | --- |
+| Local port (本地端口) | <code dir="ltr">{sshAccess.mappedPort}</code>. If it is in use, choose a free port and note it down. |
+| Target address (目标地址) | <code dir="ltr">{tunnel.loopback}</code>, which means the host itself |
+| Target port (目标端口) | The host's SSH port, usually <code dir="ltr">{sshAccess.port}</code> |
+
+## Connect in the local desktop app
+
+Add a separate remote daemon if you already have a saved local network connection.
+
+<Connect address={<>Set the host to <code dir="ltr">{tunnel.loopback}</code> and the SSH port to your local mapped port (for example <code dir="ltr">{sshAccess.mappedPort}</code>). Keep the host user name.</>} />
+
+Keep the mapping on while connected. When done, disconnect and turn off the mapping in UU Remote.

@@ -1,0 +1,60 @@
+---
+title: "Connexion via Tailscale"
+description: "Connectez l’application de bureau à un hôte sur un autre réseau via Tailscale."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands } from "../../../commands.ts";
+import HostSetup from "../../../snippets/fr/remote-host.mdx";
+import Connect from "../../../snippets/fr/remote-login.mdx";
+
+Connectez l’application de bureau à un hôte sur un autre réseau via Tailscale.
+
+Reliez les deux ordinateurs au même réseau Tailscale et autorisez la connexion SSH sur l’hôte.
+
+> Application de bureau locale → Réseau Tailscale → Service SSH de l’hôte
+
+## Trouver l’adresse Tailscale de l’hôte
+
+1. Installez [Tailscale](https://tailscale.com/download) sur les deux ordinateurs et connectez-vous avec le même compte.
+2. Dans la liste des appareils sur votre ordinateur, repérez l’hôte et vérifiez qu’il est en ligne.
+3. Notez son adresse Tailscale, par exemple <code dir="ltr">{commands.tailscaleExample}</code>. Vous l’utiliserez dans l’application.
+
+Vous pouvez laisser l’accès par navigateur désactivé et vous passer de Tailscale Serve.
+
+## Récupérer les informations de connexion sur l’hôte
+
+Choisissez le système d’exploitation de l’hôte.
+
+<Tabs>
+<TabItem label="Linux">
+
+[Installez et démarrez le programme serveur](../install/linux/). Connectez-vous avec le compte qui l’exécute et lancez la commande suivante.
+
+<Code code={commands.connection} lang="sh" />
+
+Si plusieurs adresses s’affichent, saisissez le numéro de l’adresse Tailscale que vous avez notée.
+
+Copiez toute la ligne commençant par <code dir="ltr">{commands.connectionScheme}</code> sous le code QR. Vous la collerez dans votre application. L’application de bureau ne peut pas encore scanner le code QR.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+<HostSetup />
+
+</TabItem>
+</Tabs>
+
+## Se connecter dans l’application de bureau locale
+
+Si vous avez déjà enregistré une connexion locale, ajoutez un autre daemon distant pour conserver les deux adresses.
+
+<Connect address="Saisissez l’adresse Tailscale notée plus tôt. Si l’hôte utilise un port SSH personnalisé, indiquez son numéro." />
+
+## En cas de délai d’attente dépassé
+
+Vérifiez que les deux ordinateurs apparaissent en ligne dans Tailscale et que <strong>Hôte</strong> indique l’adresse de l’autre ordinateur. Essayez de vous connecter dans Terminal ou PowerShell. L’exemple utilise le port SSH par défaut. Remplacez <code dir="ltr">alex</code> et l’adresse par le nom d’utilisateur et l’adresse Tailscale de l’hôte.
+
+<Code code={commands.tailscaleSignIn} lang="sh" />
+
+Si vous arrivez à vous connecter, saisissez <code dir="ltr">exit</code> et vérifiez le nom d’utilisateur et le mode de connexion dans l’application. Si le délai est aussi dépassé ici, vérifiez que l’hôte accepte les connexions SSH et que Tailscale les autorise entre les deux ordinateurs.

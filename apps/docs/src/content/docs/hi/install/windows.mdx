@@ -4,10 +4,11 @@ description: "Intel या AMD प्रोसेसर वाले PC के �
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/hi/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/hi/windows-uninstaller.mdx";
 
-Intel या AMD प्रोसेसर वाले PC के लिए (x64; लगभग सभी Windows PC), Windows 10 वर्शन 21H2 या उसके बाद के वर्शन पर। Arm पर Windows 11 में, जहाँ रिलीज़ नेटिव arm64 इंस्टॉलर देती है, वही इस्तेमाल करें; नहीं तो यह x64 ऐप वहाँ एमुलेशन में चलता है।
+Windows 10 वर्शन 21H2 या इसके बाद का वर्शन चाहिए। ज़्यादातर कंप्यूटरों के लिए पहला बटन चुनें। पता न हो तो Windows सेटिंग में “System type” खोजें। Intel या AMD के लिए x64 और Arm प्रोसेसर के लिए Arm चुनें।
 
 <LinkButton href={downloads.windows}>Windows के लिए डाउनलोड करें</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Arm पर Windows के लिए डाउनलोड करें</LinkButton>
@@ -18,33 +19,34 @@ Intel या AMD प्रोसेसर वाले PC के लिए (x64;
 
 <Steps>
 
-1. ऊपर दिए बटन से इंस्टॉलर डाउनलोड करें। यह ऐसी फ़ाइल है जिसके नाम का अंत <code dir="ltr">x64-setup.exe</code> से होता है। Arm पर Windows में दूसरा बटन आज़माएँ: जहाँ रिलीज़ arm64 इंस्टॉलर देती है, वहाँ वह उस फ़ाइल को डाउनलोड करता है, जिसके नाम का अंत <code dir="ltr">arm64-setup.exe</code> से होता है; नहीं तो वह रिलीज़ की सूची खोलता है, और x64 इंस्टॉलर एमुलेशन में चलता है।
+1. अपने प्रोसेसर के लिए इंस्टॉलर डाउनलोड करें। Arm बटन से रिलीज़ की सूची खुले, तो उस रिलीज़ में Arm इंस्टॉलर नहीं है। Arm वाले Windows 11 पर x64 वर्शन चला सकते हैं।
 2. इंस्टॉलर चलाने के लिए डाउनलोड की गई फ़ाइल खोलें। यह {productName} को सिर्फ़ आपके यूज़र अकाउंट के लिए इंस्टॉल करता है, इसलिए एडमिनिस्ट्रेटर की अनुमति नहीं माँगता।
 
    ऐप पर अभी कोड-साइन नहीं है, इसलिए Microsoft Defender SmartScreen “Windows protected your PC” दिखा सकता है। “More info” चुनें, फिर “Run anyway”।
 
    अगर आपके PC में Microsoft Edge WebView2 नहीं है, जो ऐप की विंडो बनाता है, तो इंस्टॉलर उसे डाउनलोड करता है, इसलिए इंटरनेट से जुड़े रहें।
 3. {productName} को Start मेन्यू से खोलें।
-4. कम से कम एक कोडिंग एजेंट इंस्टॉल करें (नीचे देखें), फिर {productName} में <strong>प्रोजेक्ट जोड़ें</strong> चुनकर कोई प्रोजेक्ट फ़ोल्डर खोलें।
 
 </Steps>
 
-मुख्य विंडो खुल जाए, तो काम पूरा हुआ।
+<span id="कोडिंग-एजेंट-इंस्टॉल-करें"></span>
 
-## कोडिंग एजेंट इंस्टॉल करें
+## पहला सेशन खोलें
 
-{productName} में कोई AI एजेंट शामिल नहीं है। जिन्हें आप इस्तेमाल करना चाहते हैं, उन्हें उनके अपने निर्देशों के अनुसार इंस्टॉल करें और उनमें साइन इन करें। {productName} उन्हें अपने आप ढूँढ लेता है। यह इनके साथ काम करता है:
+अगर इस कंप्यूटर से सिर्फ़ रिमोट होस्ट को ऐक्सेस करना है, तो [कनेक्शन का तरीका चुनें](../../choose-how-to-connect/)। एजेंट प्रोजेक्ट वाले कंप्यूटर पर इंस्टॉल करें।
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+लोकल काम के लिए कम से कम एक एजेंट का कमांड-लाइन टूल इंस्टॉल करें और साइन इन करें। अगर स्वागत पेज पर कोई टूल <strong>इंस्टॉल है</strong> दिखता है, तो [पहला सेशन खोलें](../../#पहला-सेशन-खोलें)।
 
-अगर आप Claude Code या Codex इस्तेमाल करते हैं, तो पहले [Git for Windows](https://git-scm.com/download/win) इंस्टॉल करें; उन्हें काम करने के लिए इसकी ज़रूरत होती है।
+Claude Code या Codex इस्तेमाल करने से पहले [Git for Windows](https://git-scm.com/download/win) इंस्टॉल करें।
+
+<details>
+<summary>एजेंट के आधिकारिक इंस्टॉलेशन निर्देश देखें</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+{productName} में <strong>नया कंसोल</strong> चुनें, फिर <strong>प्रोजेक्ट जोड़ें</strong> चुनें। [पहले सेशन के चरणों](../../#पहला-सेशन-खोलें) से प्रोजेक्ट सेशन खोलें और प्रॉम्प्ट भेजें।
 
 ## अनइंस्टॉल करें
 

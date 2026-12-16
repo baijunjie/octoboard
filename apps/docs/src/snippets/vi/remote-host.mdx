@@ -1,0 +1,8 @@
+import { productName } from "../../commands.ts";
+
+1. Trên máy tính bạn muốn truy cập tới, mở <strong>Cài đặt › Truy cập</strong> trong {productName}.
+2. Nếu máy đích đã cho phép đăng nhập qua SSH, hãy sang bước tiếp theo. Nếu chưa, hãy dùng tài khoản quản trị để thiết lập.
+   - Trên máy Mac, bật <strong>Đăng nhập từ xa</strong> trong Cài đặt hệ thống.
+   - Trên Windows, nếu chưa cài <strong>OpenSSH Server</strong>, hãy thêm tính năng này trong <strong>Cài đặt › Hệ thống › Tính năng tùy chọn</strong>. Sau đó mở <strong>Dịch vụ</strong>, đặt kiểu khởi động của <strong>OpenSSH SSH Server</strong> thành <strong>Tự động</strong> rồi khởi động dịch vụ.
+3. Trong thẻ <strong>Ứng dụng</strong>, bật <strong>Cho phép truy cập từ xa</strong>, chọn <strong>Cho phép</strong> để xác nhận, và để {productName} tiếp tục chạy: nếu bạn thoát ứng dụng, truy cập từ xa sẽ dừng. Giữ máy đích thức và trực tuyến, với {productName} đang chạy: khi nó ngủ, không gì tới được nó.
+4. Chọn <strong>Sao chép thông tin kết nối</strong>, rồi gửi chúng sang máy tính kia, chẳng hạn qua email hoặc tin nhắn. Thông tin kết nối gọi máy đích bằng tên của nó trên mạng riêng (trên Mac là tên kết thúc bằng <code dir="ltr">.local</code>), và chỉ máy tính trong cùng mạng mới tìm được tên đó. Từ mạng khác, xem [Từ mạng khác](../remote-connections/#từ-mạng-khác).

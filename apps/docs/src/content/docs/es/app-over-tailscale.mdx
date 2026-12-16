@@ -1,0 +1,60 @@
+---
+title: "Conexión por Tailscale"
+description: "Conecta la aplicación de escritorio a un anfitrión de otra red por Tailscale."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands } from "../../../commands.ts";
+import HostSetup from "../../../snippets/es/remote-host.mdx";
+import Connect from "../../../snippets/es/remote-login.mdx";
+
+Conecta la aplicación de escritorio a un anfitrión de otra red por Tailscale.
+
+Une los dos equipos a la misma red de Tailscale y permite el acceso por SSH en el anfitrión.
+
+> Aplicación de escritorio local → Red de Tailscale → Servicio SSH del anfitrión
+
+## Encontrar la dirección de Tailscale del anfitrión
+
+1. Instala [Tailscale](https://tailscale.com/download) en ambos equipos e inicia sesión con la misma cuenta.
+2. En el equipo local, encuentra el anfitrión en la lista y comprueba que esté conectado.
+3. Anota la dirección del anfitrión, por ejemplo <code dir="ltr">{commands.tailscaleExample}</code>. La usarás en la aplicación.
+
+Puedes dejar desactivado el acceso por navegador. No hace falta configurar Tailscale Serve.
+
+## Obtener los datos de conexión en el anfitrión
+
+Selecciona el sistema operativo del anfitrión.
+
+<Tabs>
+<TabItem label="Linux">
+
+[Instala e inicia el programa del servidor](../install/linux/). Inicia sesión con la cuenta que lo ejecuta y usa el siguiente comando.
+
+<Code code={commands.connection} lang="sh" />
+
+Si aparece una lista de direcciones, introduce el número de la dirección de Tailscale que anotaste.
+
+Copia debajo del código QR la línea completa que empieza por <code dir="ltr">{commands.connectionScheme}</code>. La pegarás en la aplicación local. La aplicación de escritorio aún no lee el código QR.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+<HostSetup />
+
+</TabItem>
+</Tabs>
+
+## Conectarse desde la aplicación de escritorio local
+
+Si ya guardaste una conexión de red local, añade otro demonio remoto para poder usar ambas direcciones.
+
+<Connect address="Escribe la dirección de Tailscale que anotaste. Si el anfitrión usa un puerto SSH personalizado, escribe ese puerto." />
+
+## Si se agota el tiempo de espera
+
+Comprueba que ambos equipos estén conectados en Tailscale y que <strong>Host</strong> indique la dirección del otro equipo. Desde Terminal o PowerShell, prueba a iniciar sesión. El ejemplo usa el puerto SSH predeterminado. Sustituye <code dir="ltr">alex</code> y la dirección por el usuario y la dirección de Tailscale del anfitrión.
+
+<Code code={commands.tailscaleSignIn} lang="sh" />
+
+Si puedes entrar, escribe <code dir="ltr">exit</code> y revisa el usuario y el método de acceso en la aplicación. Si también se agota el tiempo de espera, comprueba que el anfitrión admita SSH y que Tailscale permita la conexión SSH entre los equipos.

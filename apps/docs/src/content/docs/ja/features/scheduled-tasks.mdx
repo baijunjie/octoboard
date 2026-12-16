@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName, scheduledTasks } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-毎晩のチェック、月曜日のまとめ、月末の締め作業など、決まった時刻に行う作業があります。スケジュールタスクを設定すると、{productName}が指定の時刻に一度だけ、または繰り返しセッションを開始し、作業のプロンプトを渡します。セッションが開いた時点で作業が始まるため、自分で開く手間が省けます。
+たとえば毎週月曜の朝に、先週のプロジェクトの変更をエージェントにまとめてもらえます。設定時刻になると、{productName} が自動でセッションを開いて、用意したプロンプトを送ります。
+
+[スケジュールタスクを作って試す](#使い方)
 
 <Screenshot id="scheduled-tasks-page" alt="「スケジュールタスク」ページ。サイドバーにタスク一覧があり、選択したタスクの設定が次回と前回の実行の下に表示されています。" />
 
@@ -43,20 +45,32 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 ## 使い方
 
+最初は毎週月曜の朝にプロジェクトの週報を作ってみましょう。指定した時刻に、タスクを実行するコンピューターをスリープさせずに {productName} を起動しておきます。
+
 <Steps>
 
-1. レールの時計ボタン<strong>スケジュールタスク</strong>を選び、サイドバーのヘッダーにある<strong>+</strong>（<strong>新しいスケジュールタスク</strong>）を選びます。セッションを開始するコンソールが必要です。
-2. <strong>セッション</strong>カードで<strong>コンソール</strong>を選び、プロジェクト用のタスクなら<strong>プロジェクト</strong>も選びます。<strong>なし（コンソールセッション）</strong>を選ぶとコンソール用のタスクになります。必要に応じて<strong>名前</strong>を入力し、<strong>エージェント</strong>とアカウントを選びます。プロジェクトのタスクでは、<strong>報告先</strong>のコンソールセッションも選べます。
-3. <strong>プロンプト</strong>を書きます。各セッションの最初の作業として渡されます。自分で片付ける手間を省くなら、<strong>セッションを自動でアーカイブ</strong>をオンにします。
-4. 先にスクリプトを実行するには、<strong>スクリプト</strong>カードで<strong>種類</strong>を選び（デフォルトは<strong>なし</strong>）、スクリプトまたはファイルのパスを入力し、<strong>セッションを開始する条件</strong>と<strong>タイムアウト</strong>を設定します。<strong>開始しない（スクリプトの実行のみ）</strong>の場合はプロンプトを空欄にできます。
-5. <strong>スケジュール</strong>カードの<strong>実行</strong>で頻度を選び、必要な欄を入力します。<strong>日時</strong>、<strong>毎時の分</strong>、<strong>時刻</strong>、<strong>曜日</strong>、<strong>毎月の日</strong>、または<strong>月</strong>と<strong>日</strong>です。予定どおりに動かなかった分を補うには、<strong>取りこぼし実行</strong>で期間を選びます。<strong>有効</strong>はオンのままにします。
-6. <strong>保存</strong>を選びます。
+1. 左のバーの時計アイコン <strong>スケジュールタスク</strong> を選び、<strong>新しいスケジュールタスク</strong>を選びます。
+2. <strong>セッション</strong>で<strong>コンソール</strong>と<strong>プロジェクト</strong>を選び、エージェントとアカウントを確認します。タスク名は、たとえば「プロジェクト週報」にします。
+3. <strong>プロンプト</strong>に「先週月曜から日曜までの Git コミットを基に、機能ごとに変更点をまとめて、関連するコミットを列挙してください。ファイルは読み取り専用で扱ってください。」と入力します。
+4. <strong>スクリプト</strong>の<strong>種類</strong>は<strong>なし</strong>のままにします。
+5. <strong>スケジュール</strong>で<strong>実行</strong>を<strong>毎週</strong>に設定し、月曜日を選んで午前中の時刻を指定します。
+6. <strong>有効</strong>がオンであることを確認し、<strong>保存</strong>を選びます。
 
 </Steps>
 
 <Screenshot id="scheduled-task-new" alt="新しいスケジュールタスクのフォーム。「セッション」「スクリプト」「スケジュール」のカードがあり、下部に「保存」と「キャンセル」のボタンが固定されています。" />
 
-サイドバーにタスク、スケジュール、次回実行までのカウントダウンが表示されれば完了です。すぐに試すには<strong>今すぐ実行</strong>を選びます。スケジュールや有効状態にかかわらず、スケジュールを変えずに一度だけ実行します。行のメニュー（⋮ボタンまたは右クリック）から<strong>有効にする</strong>、<strong>無効にする</strong>、<strong>削除</strong>も選べます。削除するとタスクは止まり、すでに開始したセッションは残ります。
+サイドバーに次の実行までの時間が表示されます。<strong>今すぐ実行</strong>を選ぶと、無効なタスクでもスケジュールを変えずに試せます。
+
+<details>
+<summary>そのほかのスケジュール、スクリプト、アーカイブの設定</summary>
+
+- 複数プロジェクトにまたがる作業には、<strong>プロジェクト</strong>で<strong>なし（コンソールセッション）</strong>を選びます。プロジェクトのタスクは<strong>報告先</strong>にコンソールセッションを指定できます。
+- 一度だけ実行するには、<strong>スケジュール</strong>で日時を指定します。実行できなかったタスクをあとから実行するには、<strong>取りこぼし実行</strong>で期限を選びます。
+- 先にスクリプトを実行するには<strong>種類</strong>を選んでスクリプトかファイルパスを入力し、<strong>セッションを開始する条件</strong>と<strong>タイムアウト</strong>を設定します。<strong>開始しない（スクリプトの実行のみ）</strong>を選ぶ場合、プロンプトは空白でも構いません。
+- 完了したセッションを片づけるには<strong>セッションを自動でアーカイブ</strong>をオンにします。タスクのメニューでは無効化や削除もできます。削除すると今後の実行が止まり、すでに起動したセッションは残ります。
+
+</details>
 
 実行結果を見るには、タスクの<strong>実行履歴</strong>タブを開きます。開始に成功した実行にはセッションへのリンクが付き、失敗した実行には<strong>セッションを開始できませんでした</strong>と、理由を確認できる<strong>詳細</strong>ボタンが表示されます。スクリプトがあるタスクでは、<strong>スクリプトの出力</strong>で標準出力と標準エラー出力を確認できます。
 

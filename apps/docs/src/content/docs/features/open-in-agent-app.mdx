@@ -7,13 +7,15 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../commands.ts";
 import Screenshot from "../../../components/Screenshot.astro";
 
-{productName} is built to orchestrate agents across your projects and sessions. It doesn't try to be the best place to work with a single agent: Claude, Codex and similar apps are excellent at that, with powerful features and a rich experience, and {productName} doesn't want to duplicate them. When you feel the next task needs a more capable app, you can continue the session's work in that agent's own app. The conversation carries on there, so nothing is redone.
+You can continue a conversation in the Claude or Codex desktop app. The app opens on the computer running the session. If you connect remotely, install and use the corresponding app on the host.
+
+[Continue the conversation in the app](#how-to-use-it)
 
 <Screenshot id="open-in-app-menu" alt="An interrupted session's menu with “Open in Claude app” after “Hand off”, and the note that the agent's app may not see this conversation." />
 
 ## What it does
 
-- <strong>It's a bridge, not a copy.</strong> {productName} only asks the app to show the session's conversation: nothing is copied.
+- <strong>The conversation stays where it is.</strong> {productName} only asks the app to show the session's conversation: nothing is copied.
 - <strong>A session that isn't archived yet is archived first, after a confirmation.</strong> The sessions under it are archived with it. Its branches and worktrees are kept, since the app works in the session's folder, and you choose which of its background processes keep running. Reopen it from the archive once you're done in the app, to continue here.
 - <strong>It is offered only where the agent's app is installed.</strong> This action supports Claude Code and Codex on a Mac or Windows PC with the corresponding app installed.
 - <strong>A session at work can't be opened.</strong> While the session is working or waiting for you, the action is disabled with <strong>Session busy</strong> under it; wait until it's waiting for instructions. A locked session shows <strong>Session locked</strong>, and a session with no conversation yet has nothing to open: <strong>No conversation yet</strong>.

@@ -3,50 +3,36 @@ title: "Pilih cara terhubung"
 description: "Bandingkan cara memakai Octoboard di server Linux atau komputer lain: SSH, Tailscale, dan UU Remote."
 ---
 
-import { Aside } from "@astrojs/starlight/components";
-import { productName, tunnel } from "../../../commands.ts";
+import { commands, productName } from "../../../commands.ts";
 
-{productName} tidak pernah membuka dirinya ke jaringan, jadi komputer lain memerlukan jalur yang aman untuk mencapainya. SSH adalah login terenkripsi standar yang sudah ada di macOS, Windows, dan Linux, dan menjadi jalan masuk utama: dari aplikasi desktop atau dari browser. Jika Anda tidak ingin mengaktifkan login SSH di host, relay pihak ketiga, Tailscale atau UU Remote, dapat membawa koneksi browser sebagai gantinya. Relay juga bisa membawa SSH itu sendiri, sehingga aplikasi desktop bisa menjangkau host di jaringan lain: lihat [Dari jaringan lain](../remote-connections/#dari-jaringan-lain).
+<strong>Komputer lokal</strong> adalah komputer yang sedang Anda gunakan. <strong>Host</strong> menjalankan proyek dan sesi. Biarkan host tetap menyala, terhubung ke jaringan, dan tidak tidur selama {productName} berjalan.
 
-<strong>Host</strong> adalah mesin tempat {productName} berjalan dan yang ingin Anda jangkau.
+## Hubungkan lewat aplikasi desktop
 
-<Aside type="tip" title="Cara paling sederhana">
-Jika sedikit jeda input dan gambar yang buram tidak masalah bagi Anda, Anda tidak perlu pengaturan mana pun di bawah ini: buka host lewat desktop jarak jauh [UU Remote](https://uuyc.163.com/) dan gunakan {productName} langsung di host. Cara ini berlaku untuk host Mac atau Windows, bukan server Linux. Antarmuka UU Remote berbahasa Mandarin. Untuk jendela yang tajam dan responsif di komputer Anda sendiri, pilih salah satu cara di bawah.
-</Aside>
+Jika sudah memasang {productName} pada Mac atau PC Windows, gunakan aplikasi desktop. Proyek di host akan terbuka di jendela terpisah. Ketiga metode memakai SSH untuk masuk ke host.
 
-## Pilihan cepat
+| Situasi | Panduan |
+| --- | --- |
+| Kedua komputer di satu jaringan atau server sudah dapat diakses lewat SSH | [Terhubung langsung lewat SSH](../remote-connections/) |
+| Ingin mengakses komputer rumah atau kantor dari luar, atau keduanya sudah memakai Tailscale | [Terhubung lewat Tailscale](../app-over-tailscale/) |
+| Kedua komputer adalah Mac atau Windows dan memakai UU Remote | [Terhubung lewat UU Remote](../app-over-uu-remote/) |
 
-- Aplikasi desktop, host di jaringan yang sama: [@SSHT@](../remote-connections/).
-- Aplikasi desktop, host di jaringan lain: SSH plus UU Remote atau Tailscale, lihat [Dari jaringan lain](../remote-connections/#dari-jaringan-lain).
-- Hanya browser, tanpa SSH, dua Mac atau PC Windows yang sudah memakai UU Remote: [Browser melalui UU Remote](../browser-over-uu-remote/). Selain itu: [Browser melalui Tailscale](../browser-over-tailscale/).
-- Tidak masalah mengendalikan seluruh desktop: desktop jarak jauh UU Remote, seperti di tips di bawah.
+## Akses lewat browser
 
-Apa pun pilihannya, host harus aktif dan online dengan {productName} berjalan.
+Anda tidak perlu memasang {productName} pada komputer lokal. Jika bisa masuk lewat SSH, metode pertama paling sederhana.
 
-| | [SSH](../remote-connections/) | [Tailscale](../browser-over-tailscale/) | [UU Remote](../browser-over-uu-remote/) |
-| --- | --- | --- | --- |
-| Dipakai dari | Aplikasi desktop atau browser | Browser; aplikasi desktop lewat SSH di atasnya | Browser; aplikasi desktop lewat SSH di atasnya |
-| Host yang didukung | Server Linux, Mac, PC Windows | Server Linux, Mac, PC Windows | Hanya Mac atau PC Windows |
-| Di host Anda aktifkan atau instal | Login SSH (Login Jarak Jauh di Mac, OpenSSH Server di Windows; server Linux sudah memilikinya) | Tailscale | UU Remote |
-| Di komputer Anda sendiri Anda instal | Tidak ada tambahan; dari jaringan lain, Tailscale atau UU Remote juga jika Anda memakainya | Tailscale; juga socat di komputer Mac atau Linux | UU Remote (Mac atau Windows) |
-| Lalu lintas data melewati | Koneksi langsung, tanpa pihak ketiga; dari jaringan lain, lewat Tailscale atau UU Remote jika Anda memakainya | Jaringan Tailscale, dengan akun Anda | Layanan NetEase UU Remote, dengan akun Anda |
-| Berfungsi saat tidak berada di jaringan yang sama | Ya, dengan jalur menuju SSH host: Tailscale, pemetaan port UU Remote, atau alamat publik ([caranya](../remote-connections/#dari-jaringan-lain)) | Ya | Ya |
-| Paling cocok untuk | Server; aplikasi desktop lengkap; host Linux yang juga dipakai orang lain untuk login, dan host Mac atau Windows yang Anda pakai dari aplikasi desktop | Menjangkau mesin Anda sendiri dari mana saja tanpa SSH | Pengguna di Tiongkok daratan yang sudah memakai UU Remote |
+| Situasi | Panduan |
+| --- | --- |
+| Bisa masuk lewat SSH, termasuk via Tailscale | [Akses browser lewat SSH](../browser-over-ssh/) |
+| SSH ingin tetap nonaktif dan host memakai Linux, Mac, atau Windows | [Browser melalui Tailscale](../browser-over-tailscale/) |
+| SSH ingin tetap nonaktif dan kedua Mac atau PC Windows memakai UU Remote | [Browser melalui UU Remote](../browser-over-uu-remote/) |
 
-## Sebelum memilih relay
+Jaga kunci dalam alamat browser seperti kata sandi. Gunakan aplikasi desktop jika komputer dipakai bersama. Lihat [pengaturan keamanan](../remote-security/). Untuk mengendalikan seluruh desktop host, gunakan desktop jarak jauh UU Remote.
 
-Panduan relay memerlukan lebih banyak langkah daripada SSH: Tailscale memerlukan perintah di kedua komputer, yang tetap berjalan di jendela terbuka selama Anda bekerja; UU Remote memerlukan pengaturan, satu pemeriksaan di terminal, dan pemetaan portnya tetap aktif.
+## Di jendela jarak jauh
 
-<Aside type="caution">
-Panduan Tailscale dan UU Remote belum diuji sepenuhnya di antara dua perangkat. Keduanya mengikuti dokumentasi layanan tersebut dan pemeriksaan {productName} sendiri.
-</Aside>
-
-<Aside type="caution" title="Hanya di komputer yang tidak dipakai login orang lain">
-Dengan relay, akun pengguna lain di host atau di komputer Anda sendiri dapat menangkap kunci browser. Pakai Tailscale atau UU Remote hanya di komputer yang hanya Anda yang login. [Terhubung melalui SSH](../remote-connections/) tidak memiliki kelemahan ini di host Linux dengan akses browser nonaktif, maupun di host Mac atau Windows yang dipakai dari aplikasi desktop, dan komputer Anda sendiri juga tidak memilikinya saat memakai aplikasi desktop. Di browser, komputer Anda tetap memilikinya, karena penerusan SSH di sana juga mendengarkan di port <code dir="ltr">{tunnel.loopback}</code>. Ini hanya soal kunci browser pada panduan relay: lewat SSH, bahkan melalui Tailscale atau UU Remote, tidak ada kunci browser.
-</Aside>
-
-## Selanjutnya
-
-- [Terhubung melalui SSH](../remote-connections/): untuk server Linux, atau untuk memakai aplikasi desktop.
-- [Browser melalui Tailscale](../browser-over-tailscale/): hanya browser, host apa pun, tanpa SSH.
-- [Browser melalui UU Remote](../browser-over-uu-remote/): hanya browser, host Mac atau Windows, tanpa SSH.
+- <strong>Satu jendela per tujuan SSH:</strong> koneksi dengan nama pengguna, host, atau port SSH yang berbeda masing-masing membuka jendelanya sendiri, sehingga proyek, sesi, dan notifikasinya tidak pernah tercampur.
+- <strong>Lihat status setiap koneksi:</strong> buka ikon bilah menu aplikasi di macOS atau ikon area notifikasinya di Windows untuk melihat tab bagi setiap koneksi.
+- <strong>Buka situs web jarak jauh di sini:</strong> saat agen menjalankan situs web di host, klik tautan <code dir="ltr">{commands.localhost}</code> yang diberikannya, dan aplikasi membuka situs web itu di komputer ini melalui SSH.
+- <strong>Buka file jarak jauh di sini:</strong> lihat file di jendela jarak jauh atau unduh salinannya untuk dibuka di aplikasi bawaan komputer ini untuk file tersebut.
+- <strong>Terhubung kembali otomatis:</strong> jika jaringan terputus, jendela terus mencoba terhubung kembali sampai berhasil atau Anda menutupnya.

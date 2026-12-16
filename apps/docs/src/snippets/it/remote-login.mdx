@@ -1,0 +1,49 @@
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+1. Nell’app {productName} su questo computer, apri <strong>Dispositivi remoti</strong> dalla barra a sinistra oppure, su macOS, scegli <strong>Remoto › Dispositivi remoti</strong> dalla barra dei menu. Su Windows puoi anche scegliere <strong>Dispositivi remoti</strong> dal menu di sistema della finestra o dalla jump list dell’icona sulla barra delle applicazioni.
+2. Seleziona <strong>Aggiungi servizio remoto</strong>, poi <strong>Compila con i dati di connessione…</strong>, incolla la riga copiata e seleziona <strong>Compila</strong>.
+3. Controlla <strong>Host</strong> e <strong>Porta SSH</strong>. {props.address}
+4. In <strong>Utente</strong> indica l’account che esegue {productName} sull’host e scegli il metodo di accesso abituale.
+   - Se usi una password, scegli <strong>Password</strong>.
+   - Se hai un file di chiave, scegli <strong>File della chiave privata</strong> e indicane la posizione locale.
+   - Se hai solo il testo della chiave, scegli <strong>Testo della chiave privata</strong> e incollalo quando ti connetti.
+   - Se accedi dal terminale con una chiave SSH senza password, scegli <strong>Automatico</strong>.
+5. Seleziona <strong>Salva</strong>, poi <strong>Connetti</strong>. Se te la chiede, inserisci la password. Se l’app chiede di verificare l’impronta digitale, segui la procedura qui sotto.
+
+Saprai che ha funzionato quando si apre una finestra {productName} separata, che mostra i progetti e le sessioni del server.
+
+<details>
+<summary>Come verifico l’impronta digitale alla prima connessione?</summary>
+
+Confronta l’impronta della chiave SSH dell’host con quella mostrata dall’app. L’esempio usa una chiave ED25519.
+
+Su un host Mac o Linux, esegui nel Terminale:
+
+<Code code={commands.fingerprintCommand} lang="sh" />
+
+Su un host Windows, esegui in PowerShell:
+
+<Code code={commands.fingerprintCommandWindows} lang="powershell" />
+
+Se le impronte non corrispondono o il file manca, verifica con chi amministra l’host prima di collegarti.
+
+</details>
+
+<details>
+<summary>Dovrò digitare la password la prossima volta?</summary>
+
+Solo dopo l’accesso con <strong>Password</strong> o <strong>Testo della chiave privata</strong>, l’app chiede <strong>Aggiungi la chiave di questo computer</strong>. Seleziona <strong>Aggiungi chiave</strong> per accedere da questo computer senza password da quel momento in poi, oppure <strong>Non aggiungere</strong> per continuare ad accedere come ora.
+
+</details>
+
+<details>
+<summary>Avanzato: ricerca automatica delle chiavi e configurazione SSH</summary>
+
+L’opzione predefinita, <strong>Automatico</strong>, accede come il comando <code dir="ltr">ssh</code> e non chiede nulla: prova le chiavi del tuo agente SSH (anche quelle di 1Password, tramite <code dir="ltr">IdentityAgent</code> o <code dir="ltr">SSH_AUTH_SOCK</code>), poi i file della chiave indicati in <code dir="ltr">&#126;/.ssh/config</code> oppure, se non ne indica nessuno, <code dir="ltr">&#126;/.ssh/id_rsa</code>, <code dir="ltr">&#126;/.ssh/id_ecdsa</code> e <code dir="ltr">&#126;/.ssh/id_ed25519</code>. Un file della chiave protetto da passphrase viene saltato, salvo che lo abbia il tuo agente. <strong>File della chiave privata</strong> serve per una chiave fuori da questi posti: la sua passphrase, se c’è, viene chiesta a ogni connessione, la chiave di questo computer non viene proposta per essa, e un percorso vuoto usa <code dir="ltr">{sshAccess.keyFile}</code>.
+
+<strong>Host</strong> può anche essere un nome di <code dir="ltr">&#126;/.ssh/config</code>: i suoi <code dir="ltr">HostName</code>, <code dir="ltr">User</code> e <code dir="ltr">Port</code> valgono per ogni modo di accesso, e un <strong>Utente</strong> o una <strong>Porta SSH</strong> vuoti prendono il valore impostato lì; dove non ce n’è uno, il nome utente di questo computer e la porta <code dir="ltr">{sshAccess.port}</code>. <code dir="ltr">ProxyJump</code> e <code dir="ltr">ProxyCommand</code> non sono supportati e i blocchi <code dir="ltr">Match</code> vengono ignorati.
+
+</details>
+
+[Domande frequenti](../remote-faq/) · [Gestire le chiavi SSH dell’app desktop](../remote-security/#gestire-le-chiavi-ssh-dellapp-desktop)

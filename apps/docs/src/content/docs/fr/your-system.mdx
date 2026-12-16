@@ -8,7 +8,11 @@ import { commands, productName, system } from "../../../commands.ts";
 import LinuxUninstall from "../../../snippets/fr/linux-uninstall.mdx";
 import WindowsUninstaller from "../../../snippets/fr/windows-uninstaller.mdx";
 
-{productName} laisse votre système tel qu’il l’a trouvé : la configuration de vos agents, et tout ce qui se trouve en dehors des dossiers propres à {productName}. Quelques fonctionnalités ajoutent toutefois quelque chose en dehors de ces dossiers. Cette page les énumère toutes, avec ce que chacune ajoute, où, et comment l’annuler, et indique ce qui reste après la désinstallation.
+{productName} transmet ses réglages à l’agent au démarrage de la session. Ils ne s’appliquent pas lorsque vous lancez l’agent séparément. Certaines fonctions activées ajoutent des fichiers ou des réglages hors du dossier de l’application, par exemple une clé de connexion à distance.
+
+- Désactiver une fonctionnalité : [voir ce qu’elle ajoute et comment l’annuler](#ce-quune-fonctionnalité-ajoute-et-comment-lannuler).
+- Désinstaller l’application : [procéder au nettoyage au préalable](#avant-de-désinstaller).
+- Déjà désinstallée : [vérifier les données conservées](#après-la-désinstallation).
 
 ## La règle
 
@@ -26,19 +30,49 @@ Chacun de ces éléments n’est ajouté que par une fonctionnalité que vous ut
 - <strong>La clé de cet ordinateur sur un serveur distant.</strong> Après votre connexion à un service distant enregistré avec un mot de passe ou une clé privée collée, l’app demande avant d’ajouter quoi que ce soit : <strong>Ajouter la clé de cet ordinateur</strong> nomme le fichier et la ligne. <strong>Ajouter la clé</strong> ajoute une ligne, marquée <code dir="ltr">{system.keyMark}</code>, aux clés SSH autorisées de votre utilisateur sur ce serveur (<code dir="ltr">{commands.authorizedKeys}</code> sous Linux et macOS), et conserve la clé privée dans le magasin d’identifiants de cet ordinateur (le trousseau de session sous macOS, le Gestionnaire d’identification sous Windows). <strong>Ne pas ajouter</strong> n’ajoute rien, et la question n’est plus posée. Pour l’annuler, désactivez <strong>Clé de cet ordinateur</strong> sur la page de ce service dans <strong>Appareils distants</strong>, ou retirez le service enregistré : l’app retire la ligne du fichier et supprime la clé privée. Elle fait de même lorsque vous modifiez l’hôte, le port ou l’utilisateur du service enregistré. Si le serveur est injoignable, la ligne peut rester ; l’app vous le dit, pour que vous la supprimiez sur le serveur.
 - <strong>Ouvrir à la connexion</strong> (Windows, et macOS 13 ou version ultérieure). <strong>Réglages › Général › Ouvrir à la connexion</strong> place {productName} dans la liste des apps que votre système ouvre à la connexion, et sa ligne le dit. C’est en le désactivant que vous le retirez de cette liste.
 - <strong>L’outil en ligne de commande</strong> (macOS). <strong>Installer</strong>, sous <strong>Réglages › Général › Outil en ligne de commande</strong>, ajoute un lien nommé <code dir="ltr">{system.cliName}</code> dans <code dir="ltr">{system.cliDir}</code>, ou dans <code dir="ltr">{system.cliFallbackDir}</code> si le système ne le permet pas ; la ligne le dit avant l’installation. <strong>Supprimer</strong> supprime le lien.
-- <strong>Le partage de la configuration par défaut.</strong> <strong>Partager la configuration par défaut</strong>, dans les réglages d’un compte sous <strong>Réglages › Comptes des agents</strong>, remplace les parties partageables du dossier de ce compte par des liens vers le dossier du compte par défaut, conserve à côté la configuration propre au compte sous forme de sauvegardes, et déplace son historique de conversation dans le dossier du compte par défaut. La ligne le dit avant que vous ne l’activiez. Le désactiver retire les liens, restaure les sauvegardes et replace les conversations des propres sessions du compte. <strong>Une chose reste :</strong> le reste de l’historique de conversation déplacé reste dans le dossier du compte par défaut, car le retirer vous ferait perdre vos conversations. Voir [Shared configuration](../features/shared-configuration/).
+- <strong>Le partage de la configuration par défaut.</strong> <strong>Partager la configuration par défaut</strong>, dans les réglages d’un compte sous <strong>Réglages › Comptes des agents</strong>, remplace les parties partageables du dossier de ce compte par des liens vers le dossier du compte par défaut, conserve à côté la configuration propre au compte sous forme de sauvegardes, et déplace son historique de conversation dans le dossier du compte par défaut. La ligne le dit avant que vous ne l’activiez. Le désactiver retire les liens, restaure les sauvegardes et replace les conversations des propres sessions du compte. <strong>Une chose reste :</strong> le reste de l’historique de conversation déplacé reste dans le dossier du compte par défaut, car le retirer vous ferait perdre vos conversations. Voir [Configuration partagée](../features/shared-configuration/).
 
-### Conservé comme vôtre ou comme celui de l’agent
+<span id="conservé-comme-vôtre-ou-comme-celui-de-lagent"></span>
 
-Ces opérations écrivent quelque chose qui vous appartient, ou appartient à l’agent, à partir de ce moment : {productName} n’a donc rien à lui à annuler. Lorsqu’une entrée peut être retirée à la main, l’élément concerné indique où elle se trouve.
+### Quelles traces sont conservées ?
 
-- <strong>Le changement de compte d’une session.</strong> <strong>Changer de compte</strong> vous demande de confirmer. Un changement demandé par un agent attend votre approbation, sauf si vous avez activé <strong>Approuver automatiquement les changements de compte</strong>, et le changement à la limite d’utilisation n’a lieu que tant que <strong>Changer automatiquement de compte à la limite d’utilisation</strong> est activé. Un changement copie la conversation de cette seule session dans le dossier du compte cible ; pour Codex, il fait aussi pointer vers la copie l’enregistrement que ce compte garde de la conversation. L’original reste où il était, et la copie reste comme appartenant à ce compte. Voir [Account continuity](../features/account-continuity/).
-- <strong>Les réglages et les plugins que vous modifiez dans une session Grok Build.</strong> Lorsque votre <code dir="ltr">config.toml</code> est un lien vers un fichier, un thème, l’activation d’un plugin ou un modèle par défaut que vous modifiez dans une session est écrit dans ce fichier à la fin de la session, comme Grok l’aurait enregistré. Un plugin que vous installez dans une session est inscrit dans le registre des plugins de votre dossier Grok, s’il en a un.
-- <strong>La confiance de Grok Build envers le dossier d’un projet.</strong> Une fois que vous avez accepté de faire confiance au dossier d’un projet (<strong>Faire confiance et continuer</strong>, ou votre propre réponse dans le terminal), l’unique entrée écrite par Grok est reportée, telle quelle, dans la liste de confiance de votre dossier Grok.
+Les conversations, réglages et décisions de confiance enregistrés dans les comptes des agents subsistent généralement après la désinstallation de {productName}. Cela dépend de l’opération et, dans certains cas, de l’[agent utilisé](../#agents-pris-en-charge).
+
+#### Conversations
+
+- <strong>Le changement de compte d’une session.</strong> <strong>Changer de compte</strong> vous demande de confirmer. Un changement demandé par un agent attend votre approbation, sauf si vous avez activé <strong>Approuver automatiquement les changements de compte</strong>, et le changement à la limite d’utilisation n’a lieu que tant que <strong>Changer automatiquement de compte à la limite d’utilisation</strong> est activé. Un changement copie la conversation de cette seule session dans le dossier du compte cible ; pour Codex, il fait aussi pointer vers la copie l’enregistrement que ce compte garde de la conversation. L’original reste où il était, et la copie reste comme appartenant à ce compte. Voir [Continuité entre comptes](../features/account-continuity/).
 - <strong>Les enregistrements d’une session qui n’a jamais eu de conversation.</strong> Supprimer une session à laquelle vous n’avez jamais rien envoyé place aussi dans la corbeille, sans demander, les enregistrements que l’agent en garde : ils ne contiennent aucune conversation à vous. Les enregistrements d’une session que vous avez utilisée ne sont déplacés que si vous cochez cette option dans la confirmation. Ils peuvent être récupérés dans la corbeille.
+
+#### Premier lancement et modifications des réglages
+
 - <strong>La configuration initiale de Claude Code.</strong> Dans un dossier de configuration où Claude Code ne s’est encore jamais exécuté, ou après une mise à jour de Claude Code, une lecture faite par {productName} en arrière-plan (la consommation d’un compte, ses serveurs MCP ou ses agents) amène Claude Code à y effectuer sa propre configuration initiale et ses migrations en attente, comme l’aurait fait votre prochain lancement. {productName} laisse ces modifications telles quelles.
 - <strong>Un dossier vide pour un nouveau compte Codex.</strong> Avant le premier lancement ou la première connexion d’un compte Codex, {productName} crée le dossier du compte, vide, s’il n’existe pas encore : sans lui, Codex refuse de démarrer.
-- <strong>La confiance envers le dossier propre à une console.</strong> Une session de console s’exécute dans un dossier propre à {productName} ; {productName} y répond donc à la question de confiance de l’agent sans vous la poser. Claude Code garde alors, dans sa propre liste de confiance, une entrée qui ne nomme que ce dossier et n’a aucun effet ailleurs. Codex ne pose la question que si ce dossier se trouve dans un dépôt Git, et enregistre alors sa confiance pour la racine de ce dépôt, ce qui couvre le dépôt entier : si votre dossier personnel est suivi par Git, c’est tout votre dossier personnel. Grok Build n’enregistre rien dans votre liste de confiance. {productName} ne retire pas ces entrées, car ce serait une modification de plus de votre fichier. Vous pouvez les retirer vous-même : celle de Codex est la table <code dir="ltr">[projects."&lt;repository root&gt;"]</code> du <code dir="ltr">config.toml</code> de son dossier, et celle de Claude Code est l’entrée du dossier sous <code dir="ltr">projects</code> dans son <code dir="ltr">.claude.json</code>.
+- <strong>Antigravity CLI</strong> peut créer les dossiers <code dir="ltr">antigravity-cli</code> et <code dir="ltr">config/projects</code> sous <code dir="ltr">~/.gemini</code> au lancement d’une session.
+- <strong>Les réglages et les plugins que vous modifiez dans une session Grok Build.</strong> Lorsque votre <code dir="ltr">config.toml</code> est un lien vers un fichier, un thème, l’activation d’un plugin ou un modèle par défaut que vous modifiez dans une session est écrit dans ce fichier à la fin de la session, comme Grok l’aurait enregistré. Un plugin que vous installez dans une session est inscrit dans le registre des plugins de votre dossier Grok, s’il en a un.
+- <strong>La confiance de Grok Build envers le dossier d’un projet.</strong> Une fois que vous avez accepté de faire confiance au dossier d’un projet (<strong>Faire confiance et continuer</strong>, ou votre propre réponse dans le terminal), l’unique entrée écrite par Grok est reportée, telle quelle, dans la liste de confiance de votre dossier Grok.
+
+#### Confiance accordée aux dossiers de console
+
+Les sessions de console utilisent un dossier de travail appartenant à {productName}. L’application répond à la demande de confiance pour ce dossier. Vous décidez si vous faites confiance aux dossiers de projet ajoutés.
+
+| Agent | Que reste-t-il après la session de console ? |
+| --- | --- |
+| Claude Code | L’entrée du dossier de console est conservée dans la liste de confiance. |
+| Codex | En général, aucune entrée. Si le dossier de console se trouve dans un dépôt Git, l’ensemble du dépôt est approuvé. Si votre dossier personnel est dans Git, il est donc approuvé en entier. |
+| Grok Build, Antigravity CLI, Qwen Code | La session utilise une configuration spécifique ou des fichiers temporaires. La liste personnelle de confiance ne reçoit aucune entrée supplémentaire. |
+| GitHub Copilot CLI, Pi | Le dossier est approuvé pour la durée de la session. |
+| OpenCode | L’agent ne demande pas si le dossier est digne de confiance. |
+
+<details>
+<summary>Où consulter ou supprimer les décisions de confiance ?</summary>
+
+Les entrées existantes restent après la suppression de la console ou la désinstallation de {productName}. Cherchez les entrées à retirer dans la configuration du compte concerné.
+
+- Pour Claude Code, cherchez l’entrée du dossier de console dans <code dir="ltr">projects</code> dans <code dir="ltr">.claude.json</code>.
+- Pour Codex, cherchez <code dir="ltr">[projects."&lt;repository root&gt;"]</code> dans <code dir="ltr">config.toml</code>. Le chemin est la racine du dépôt.
+- D’anciennes versions peuvent avoir enregistré une entrée <code dir="ltr">[folders."&lt;path&gt;"]</code> pour le dossier dans <code dir="ltr">trusted_folders.toml</code> de Grok Build.
+
+</details>
 
 ### Annulé par la commande de désinstallation
 

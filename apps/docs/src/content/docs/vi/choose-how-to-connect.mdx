@@ -3,50 +3,36 @@ title: "Chọn cách kết nối"
 description: "So sánh các cách dùng Octoboard trên máy chủ Linux hoặc một máy tính khác: SSH, Tailscale và UU Remote."
 ---
 
-import { Aside } from "@astrojs/starlight/components";
-import { productName, tunnel } from "../../../commands.ts";
+import { commands, productName } from "../../../commands.ts";
 
-{productName} không bao giờ tự mở ra mạng, nên một máy tính khác cần một đường đi an toàn tới nó. SSH là kiểu đăng nhập mã hóa chuẩn, có sẵn trong macOS, Windows và Linux, và là cách chính để vào: từ ứng dụng trên máy tính hoặc từ trình duyệt. Nếu bạn không muốn bật đăng nhập SSH trên máy đích, một dịch vụ chuyển tiếp của bên thứ ba, Tailscale hoặc UU Remote, có thể mang kết nối của trình duyệt thay cho SSH. Một dịch vụ chuyển tiếp cũng có thể mang chính SSH, nhờ đó ứng dụng máy tính tới được máy đích ở mạng khác: xem [Từ mạng khác](../remote-connections/#từ-mạng-khác).
+<strong>Máy cục bộ</strong> là máy bạn đang sử dụng. <strong>Máy đích</strong> chạy các dự án và phiên. Khi kết nối, hãy để máy đích bật, kết nối mạng, không ngủ và tiếp tục chạy {productName}.
 
-<strong>Máy đích</strong> là máy mà {productName} chạy trên đó và bạn muốn truy cập tới.
+## Kết nối bằng ứng dụng máy tính
 
-<Aside type="tip" title="Cách đơn giản nhất">
-Nếu bạn chấp nhận được độ trễ khi thao tác và hình ảnh hơi mờ thì không cần làm theo các cách thiết lập bên dưới: hãy mở máy đích bằng tính năng điều khiển máy từ xa của [UU Remote](https://uuyc.163.com/) và dùng {productName} ngay trên máy đích. Cách này dùng được với máy đích là Mac hoặc Windows, không dùng được với máy chủ Linux. Giao diện của UU Remote bằng tiếng Trung. Muốn có cửa sổ rõ nét, phản hồi nhanh ngay trên máy tính của mình, hãy chọn một trong các cách bên dưới.
-</Aside>
+Nếu đã cài {productName} trên máy Mac hoặc Windows, hãy dùng ứng dụng máy tính. Dự án trên máy đích mở trong cửa sổ riêng. Cả ba cách đều đăng nhập vào máy đích qua SSH.
 
-## Chọn nhanh
+| Trường hợp của bạn | Hướng dẫn |
+| --- | --- |
+| Hai máy cùng mạng cục bộ hoặc bạn đã vào được máy chủ qua SSH | [Kết nối trực tiếp qua SSH](../remote-connections/) |
+| Muốn kết nối từ bên ngoài vào máy ở nhà hoặc cơ quan, hoặc cả hai máy đã cài Tailscale | [Kết nối qua Tailscale](../app-over-tailscale/) |
+| Cả hai máy là Mac hoặc Windows và đã dùng UU Remote | [Kết nối qua UU Remote](../app-over-uu-remote/) |
 
-- Ứng dụng máy tính, máy đích cùng mạng: [@SSHT@](../remote-connections/).
-- Ứng dụng máy tính, máy đích ở mạng khác: SSH cùng UU Remote hoặc Tailscale, xem [Từ mạng khác](../remote-connections/#từ-mạng-khác).
-- Chỉ trình duyệt, không SSH, hai máy Mac hoặc PC Windows đã dùng UU Remote: [Trình duyệt qua UU Remote](../browser-over-uu-remote/). Nếu không: [Trình duyệt qua Tailscale](../browser-over-tailscale/).
-- Chấp nhận điều khiển cả màn hình nền: máy tính từ xa của UU Remote, như trong mẹo bên dưới.
+## Truy cập bằng trình duyệt
 
-Dù chọn cách nào, máy đích phải thức và trực tuyến, với {productName} đang chạy.
+Bạn không cần cài {productName} trên máy cục bộ. Nếu đăng nhập được qua SSH, cách đầu tiên có ít bước nhất.
 
-| | [SSH](../remote-connections/) | [Tailscale](../browser-over-tailscale/) | [UU Remote](../browser-over-uu-remote/) |
-| --- | --- | --- | --- |
-| Dùng từ | Ứng dụng trên máy tính hoặc trình duyệt | Trình duyệt; ứng dụng máy tính qua SSH chạy trên đó | Trình duyệt; ứng dụng máy tính qua SSH chạy trên đó |
-| Máy đích được hỗ trợ | Máy chủ Linux, Mac, PC Windows | Máy chủ Linux, Mac, PC Windows | Chỉ Mac hoặc PC Windows |
-| Trên máy đích, bạn bật hoặc cài | Đăng nhập SSH (Đăng nhập từ xa trên Mac, OpenSSH Server trên Windows; máy chủ Linux đã có sẵn) | Tailscale | UU Remote |
-| Trên máy tính của bạn, bạn cài | Không cần gì thêm; từ mạng khác, thêm Tailscale hoặc UU Remote nếu bạn dùng | Tailscale; thêm socat nếu là máy Mac hoặc Linux | UU Remote (Mac hoặc Windows) |
-| Lưu lượng đi qua | Kết nối trực tiếp, không qua bên thứ ba; từ mạng khác, qua Tailscale hoặc UU Remote nếu bạn dùng | Mạng của Tailscale, bằng tài khoản của bạn | Dịch vụ của NetEase UU Remote, bằng tài khoản của bạn |
-| Dùng được khi không cùng mạng | Có, với một đường tới SSH của máy đích: Tailscale, ánh xạ cổng UU Remote hoặc địa chỉ công khai ([cách làm](../remote-connections/#từ-mạng-khác)) | Có | Có |
-| Phù hợp nhất cho | Máy chủ; ứng dụng đầy đủ trên máy tính; máy đích Linux mà người khác cũng đăng nhập, và máy đích Mac hoặc Windows dùng qua ứng dụng máy tính | Truy cập máy của chính bạn từ mọi nơi mà không cần SSH | Người dùng ở Trung Quốc đại lục đã dùng UU Remote |
+| Trường hợp của bạn | Hướng dẫn |
+| --- | --- |
+| Có thể vào máy đích qua SSH, kể cả qua Tailscale | [Truy cập bằng trình duyệt qua SSH](../browser-over-ssh/) |
+| Muốn giữ SSH tắt trên máy đích Linux, Mac hoặc Windows | [Trình duyệt qua Tailscale](../browser-over-tailscale/) |
+| Muốn giữ SSH tắt và cả hai máy Mac hoặc Windows dùng UU Remote | [Trình duyệt qua UU Remote](../browser-over-uu-remote/) |
 
-## Trước khi chọn dịch vụ chuyển tiếp
+Hãy giữ kín khóa trong địa chỉ trình duyệt như mật khẩu. Nếu dùng chung máy, hãy dùng ứng dụng máy tính. Xem [cài đặt bảo mật](../remote-security/). Để điều khiển toàn bộ màn hình máy đích, bạn cũng có thể dùng tính năng máy tính từ xa của UU Remote.
 
-Các hướng dẫn dịch vụ chuyển tiếp nhiều bước hơn SSH: Tailscale cần lệnh trên cả hai máy tính, giữ chạy trong các cửa sổ đang mở khi bạn làm việc; UU Remote cần cài đặt, một lần kiểm tra trong terminal và ánh xạ cổng được giữ bật.
+## Trong cửa sổ từ xa
 
-<Aside type="caution">
-Các hướng dẫn Tailscale và UU Remote chưa được thử đầy đủ giữa hai thiết bị. Chúng dựa theo tài liệu riêng của các dịch vụ đó và các phép kiểm tra của chính {productName}.
-</Aside>
-
-<Aside type="caution" title="Chỉ dùng trên những máy mà không ai khác đăng nhập">
-Với dịch vụ chuyển tiếp, một tài khoản người dùng khác trên máy đích hoặc trên máy tính của bạn có thể chặn lấy khóa của trình duyệt. Chỉ dùng Tailscale hoặc UU Remote trên những máy tính mà một mình bạn đăng nhập. [Kết nối qua SSH](../remote-connections/) không có điểm yếu này trên máy đích Linux đã tắt truy cập từ trình duyệt, cũng như trên máy đích Mac hoặc Windows khi dùng từ ứng dụng máy tính, và máy tính của bạn cũng không có khi dùng ứng dụng máy tính. Nhưng trong trình duyệt, máy tính của bạn vẫn có điểm yếu này, vì chuyển tiếp SSH ở đó cũng lắng nghe trên một cổng <code dir="ltr">{tunnel.loopback}</code>. Điều này chỉ nói về khóa trình duyệt của các hướng dẫn dịch vụ chuyển tiếp: qua SSH, kể cả qua Tailscale hay UU Remote, không có khóa trình duyệt.
-</Aside>
-
-## Tiếp theo
-
-- [Kết nối qua SSH](../remote-connections/): cho máy chủ Linux, hoặc để dùng ứng dụng trên máy tính.
-- [Trình duyệt qua Tailscale](../browser-over-tailscale/): chỉ trình duyệt, máy đích nào cũng được, không cần SSH.
-- [Trình duyệt qua UU Remote](../browser-over-uu-remote/): chỉ trình duyệt, máy đích là Mac hoặc Windows, không cần SSH.
+- <strong>Mỗi đích SSH một cửa sổ:</strong> các kết nối với tên người dùng, máy đích hoặc cổng SSH khác nhau mở mỗi cái một cửa sổ riêng, nên dự án, phiên và thông báo của chúng không bao giờ lẫn vào nhau.
+- <strong>Xem trạng thái của từng kết nối:</strong> mở biểu tượng trên thanh menu của ứng dụng trên macOS hoặc biểu tượng trong khu vực thông báo trên Windows để thấy một thẻ cho mỗi kết nối.
+- <strong>Mở website từ xa tại đây:</strong> khi một tác tử khởi chạy website trên máy đích, bấm vào liên kết <code dir="ltr">{commands.localhost}</code> mà nó đưa ra, và ứng dụng sẽ mở website đó trên máy tính này qua SSH.
+- <strong>Mở tệp từ xa tại đây:</strong> xem một tệp trong cửa sổ từ xa, hoặc tải một bản về để mở bằng ứng dụng mặc định của máy tính này cho loại tệp đó.
+- <strong>Tự kết nối lại:</strong> nếu mạng bị mất, cửa sổ tiếp tục thử kết nối lại cho đến khi được hoặc bạn đóng nó.

@@ -7,20 +7,22 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Um zu entscheiden, welches Konto die Arbeit übernehmen soll, brauchst du einen Überblick. {productName} zeigt die verbleibende Nutzung und die Countdowns bis zum Zurücksetzen für alle Konten an einer Stelle und aktualisiert sie automatisch. Du brauchst die Agenten dafür nicht einzeln zu öffnen.
+Öffne links <strong>Kontonutzung</strong>, um das verbleibende Kontingent deiner Konten und die Zeit bis zum Zurücksetzen zu sehen. Die Daten werden automatisch aktualisiert.
+
+[Kontonutzung ansehen](#so-gehts)
 
 <Screenshot id="rail-usage-panel" alt="Der über die Symbolleiste geöffnete Bereich „Kontonutzung“ ohne ausgewählte Sitzung. Er listet die Konten eines Agenten mit verbleibender Nutzung und Countdowns bis zum Zurücksetzen auf." />
 
 ## Funktionen
 
-- <strong>Die Namen der Fenster folgen den Agenten.</strong> Claude Code zeigt das Fünf-Stunden-Fenster als <strong>Sitzung</strong> und das Wochenfenster für das ganze Konto als <strong>Wöchentlich</strong> an. Hat ein Modell auch ein eigenes Wochenlimit, heißt das kontoweite Fenster <strong>Wöchentlich · alle Modelle</strong>. Für jedes Modell mit eigenem Wochenlimit gibt es ein nach dem Modell benanntes Fenster. Codex zeigt <strong>5 Std.</strong> und <strong>Wöchentlich</strong>. Grok Build zeigt ein gemeinsames Guthaben, das je nach Zeitraum <strong>Wöchentlich</strong>, <strong>Monatlich</strong> oder <strong>Guthaben</strong> heißt. Antigravity CLI zeigt Wochenlimits je Modell, GitHub Copilot CLI das monatliche KI-Guthaben als <strong>Tarif</strong>, jeweils nur im kostenlosen Tarif. OpenCode, Qwen Code und Pi haben keinen Nutzungstab, weil {productName} für sie keine Tariflimits abfragt. Jedes Fenster zeigt die verbleibende Nutzung als Prozentwert und Balken sowie einen Countdown mit „wird in … zurückgesetzt“.
+- <strong>Die Namen der Fenster folgen den Agenten.</strong> Claude Code zeigt das Fünf-Stunden-Fenster als <strong>Sitzung</strong> und das Wochenfenster für das ganze Konto als <strong>Wöchentlich</strong> an. Hat ein Modell auch ein eigenes Wochenlimit, heißt das kontoweite Fenster <strong>Wöchentlich · alle Modelle</strong>. Für jedes Modell mit eigenem Wochenlimit gibt es ein nach dem Modell benanntes Fenster. Codex zeigt <strong>5 Std.</strong> und <strong>Wöchentlich</strong>. Grok Build zeigt ein gemeinsames Guthaben, das je nach Zeitraum <strong>Wöchentlich</strong>, <strong>Monatlich</strong> oder <strong>Guthaben</strong> heißt. Antigravity CLI zeigt Limits nach Modellgruppe. GitHub Copilot CLI zeigt das Monatsbudget unter <strong>Tarif</strong> sowie weitere Limits, die die CLI meldet. OpenCode Go kann Fünf-Stunden-, Wochen- und Monatslimits anzeigen. Qwen Code und Pi haben keinen Tab für die Tarifnutzung. Jedes Fenster zeigt die verbleibende Nutzung als Prozentwert und Balken sowie einen Countdown mit „wird in … zurückgesetzt“.
 - <strong>Die Nutzungsdaten werden automatisch aktualisiert.</strong> Die App fragt jedes Konto etwa alle 5 Minuten ab, erneut kurz nach dem Zurücksetzen eines Fensters und kurz nachdem du ein Konto hinzufügst oder anmeldest. Wenn du <strong>Einstellungen › Agentenkonten</strong>, die Nutzungsanzeige oder das Menü in der Menüleiste öffnest, fragt sie auch Konten ab, die zuletzt vor längerer Zeit geprüft wurden. Nach einer fehlgeschlagenen Abfrage werden die Abstände zwischen den Versuchen immer größer, bis zu 40 Minuten.
 - <strong>Du siehst, wie aktuell die Angaben sind.</strong> Bei jedem Konto steht, wie lange die letzte Abfrage her ist. Ist die jüngste Abfrage fehlgeschlagen, bleibt der letzte erfolgreiche Wert mit einer Kennzeichnung als veraltet stehen. Den Grund siehst du in einem eingeblendeten Hinweis. Der Status eines abgemeldeten Kontos wird ebenfalls angezeigt.
-- <strong>Einschränkungen.</strong> Die Übersicht zeigt nur den Tarif und seine Nutzungsfenster. Ausgaben, Guthabenstände und Prognosen fehlen. Die Abfragewerte bleiben im Arbeitsspeicher und werden nie exportiert. Nach einem Neustart hat jedes Konto bis zur ersten Abfrage keine Nutzungsdaten. Deaktivierte Konten werden nicht abgefragt. Für ein Konto mit API-Schlüssel oder einem anderen Anbieter ohne Tariflimits gibt es keine Nutzung anzuzeigen.
+- <strong>Einschränkungen.</strong> Die Übersicht zeigt nur den Tarif und seine Nutzungsfenster. Ausgaben, Guthabenstände und Prognosen fehlen. Die Abfragewerte bleiben im Arbeitsspeicher und werden nie exportiert. Nach einem Neustart hat jedes Konto bis zur ersten Abfrage keine Nutzungsdaten. Deaktivierte Konten werden nicht abgefragt. Sind für ein Konto keine Daten zum Tarifkontingent abrufbar, erscheint keine Nutzungsanzeige.
 
 ## Warum es so funktioniert
 
-- <strong>Die Daten kommen direkt vom Agenten.</strong> Für jedes Konto führt {productName} den Befehl aus, mit dem der Agent selbst im jeweiligen Kontoordner seine Nutzung meldet, und zeigt dessen Antwort. Dafür verwendet die App keine eigenen Zugangsdaten und kontaktiert keinen eigenen Dienst.
+- <strong>So wird die Nutzung abgefragt.</strong> {productName} fragt die Nutzung normalerweise über das Kommandozeilenprogramm des Agenten ab. Bei OpenCode Go verwendet der Hintergrunddienst den bereits auf dem Host vorhandenen Go-Schlüssel, um die Nutzung über die offizielle OpenCode-API abzufragen. Er speichert den Schlüssel nicht und sendet ihn an kein Fenster und keine Sitzung.
 
 ## So geht’s
 
@@ -37,7 +39,7 @@ Um zu entscheiden, welches Konto die Arbeit übernehmen soll, brauchst du einen 
 
 So liest du die Anzeige.
 
-- Bei einem Konto mit ausgeschöpftem Fenster erscheint <strong>Limit erreicht</strong> und seine Balken werden grau. Dann ist ein Fünf-Stunden-, Wochen- oder Guthabenfenster ausgeschöpft. Das eigene Wochenlimit eines einzelnen Modells reicht dafür nicht aus.
+- Nur wenn ein Limit für das gesamte Konto ausgeschöpft ist, erscheint <strong>Limit erreicht</strong> und die Balken werden grau. Ein ausgeschöpftes Limit für ein Modell, eine Modellgruppe oder OpenCode Go gilt nicht als ausgeschöpftes Kontolimit.
 - Ein zurückgesetztes Fenster, das noch nicht zählt, zeigt keinen Countdown. Schalte unter <strong>Einstellungen › Agentenkonten</strong> die Option <strong>Nutzungsfenster automatisch starten</strong> ein, wenn {productName} es für dich starten soll.
 - Bei einem Codex-Konto, das über Zurücksetzungen des Nutzungslimits verfügt, zeigt die App ihre Anzahl und die Schaltfläche <strong>Zurücksetzung einlösen</strong>.
 - Das Standardkonto erscheint unter dem Namen, den du ihm gegeben hast, oder als <strong>Standard</strong>.

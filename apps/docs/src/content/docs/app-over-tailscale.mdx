@@ -1,0 +1,58 @@
+---
+title: "Connect over Tailscale"
+description: "Use the desktop app on your Mac or Windows PC to reach a Linux, Mac or Windows host on another network."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands } from "../../commands.ts";
+import HostSetup from "../../snippets/en/remote-host.mdx";
+import Connect from "../../snippets/en/remote-login.mdx";
+
+You can open remote projects in the desktop app on your Mac or Windows PC, even when the computers are in different places. Join both computers to the same Tailscale network and allow SSH sign-in on the host.
+
+> Local desktop app → Tailscale network → SSH service on the host
+
+## Find the host's Tailscale address
+
+1. Install [Tailscale](https://tailscale.com/download) on both computers and sign in with the same account.
+2. On your computer, open the Tailscale device list, find the host and check that it is online.
+3. Note the host's address, for example <code dir="ltr">{commands.tailscaleExample}</code>. You will enter it in the desktop app.
+
+You can leave browser access off and skip Tailscale Serve.
+
+## Get connection details on the host
+
+Choose the operating system of the remote host.
+
+<Tabs>
+<TabItem label="Linux">
+
+[Install and start the server program](../install/linux/). Sign in to the server as the user running it and run this command.
+
+<Code code={commands.connection} lang="sh" />
+
+If you see a list of addresses, enter the number next to the host’s Tailscale address.
+
+Copy the whole line starting with <code dir="ltr">{commands.connectionScheme}</code> below the QR code. Paste it into the app on your computer in the next step. The desktop app does not scan QR codes yet.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+<HostSetup />
+
+</TabItem>
+</Tabs>
+
+## Connect in the local desktop app
+
+Add a separate remote daemon if you already have a saved local network connection.
+
+<Connect address="Enter the Tailscale address you noted earlier. If the host uses a custom SSH port, use that port." />
+
+## If the connection times out
+
+Check that both computers are online in Tailscale and that the app uses the remote address in <strong>Host</strong>. Then try to sign in from a local Terminal or PowerShell window. This example uses the default SSH port. Replace <code dir="ltr">alex</code> with your account on the host and use the host’s Tailscale address.
+
+<Code code={commands.tailscaleSignIn} lang="sh" />
+
+If you can sign in, type <code dir="ltr">exit</code> and check the user name and sign-in method in the app. If the command also times out, check that the host allows SSH sign-in and that Tailscale allows SSH between the two computers.

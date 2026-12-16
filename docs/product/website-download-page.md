@@ -45,7 +45,7 @@ successful copy turns the button's label to Copied for 2 seconds and announces i
 refuses changes nothing, the command staying selectable. Links to each architecture's archive, x86_64 and aarch64,
 follow, in the website's download-button appearance, wrapping onto new lines where needed. Then come a "Read the
 installation guide" link to the documentation site's Linux server guide, a "Read the SSH connection guide" link to its
-Connect over SSH guide, and the terminal demonstration (below).
+direct SSH guide, and the terminal demonstration (below).
 
 The page's agent-readable Markdown is described in "Search indexing and agent-readable copies" in
 `docs/product/website-search-indexing.md`.

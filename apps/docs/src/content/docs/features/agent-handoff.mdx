@@ -7,7 +7,9 @@ import { Steps } from "@astrojs/starlight/components";
 import { handoff, productName } from "../../../commands.ts";
 import Screenshot from "../../../components/Screenshot.astro";
 
-Different agents are good at different things, and each has its own usage limits. When a task is half done and you want another agent to take it from there (a fresh point of view, the current agent's usage used up, a model that suits the next step better), {productName} gives the new agent a handoff record of the task, its progress and the remaining work, so you don't have to explain it all from the start. The new session takes the original's place and the original is archived.
+Want another agent to take over? The new session receives the conversation and a record of progress, and the original session is archived. To use another login for the same agent, [switch accounts](../account-continuity/).
+
+[Hand off the current session](#using-the-other-agents-setup)
 
 <Screenshot id="handoff-dialog" alt="The “Hand off session” dialog: what “Moves to the new session”, the “Hand off to” agent and account pickers, and the “Advanced” section with the model, reasoning effort and compatibility." />
 

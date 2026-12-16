@@ -3,50 +3,36 @@ title: "Verbindungsart wählen"
 description: "Vergleiche die Wege, Octoboard auf einem Linux-Server oder einem anderen Computer zu nutzen: SSH, Tailscale und UU Remote."
 ---
 
-import { Aside } from "@astrojs/starlight/components";
-import { productName, tunnel } from "../../../commands.ts";
+import { commands, productName } from "../../../commands.ts";
 
-{productName} öffnet sich nie von selbst zum Netzwerk, daher braucht ein anderer Computer einen sicheren Weg dorthin. SSH ist eine standardisierte, verschlüsselte Anmeldung, die in macOS, Windows und Linux eingebaut ist, und der Hauptweg hinein: über die Desktop-App oder über einen Browser. Wenn du die SSH-Anmeldung auf dem Host lieber nicht einschalten möchtest, kann stattdessen ein Relay eines Drittanbieters, Tailscale oder UU Remote, die Verbindung eines Browsers übertragen. Ein Relay kann auch SSH selbst tragen, sodass die Desktop-App einen Host in einem anderen Netzwerk erreicht: siehe [Aus einem anderen Netzwerk](../remote-connections/#aus-einem-anderen-netzwerk).
+<strong>Dein Computer</strong> ist der Rechner, an dem du gerade arbeitest. Der <strong>Host</strong> führt die Projekte und Sitzungen aus. Lass ihn für die Verbindung eingeschaltet, wach und online, während {productName} läuft.
 
-Der <strong>Host</strong> ist der Rechner, auf dem {productName} läuft und den du erreichen möchtest.
+## Mit der Desktop-App verbinden
 
-<Aside type="tip" title="Der einfachste Weg">
-Wenn dir etwas Eingabeverzögerung und ein unscharfes Bild nichts ausmachen, brauchst du keine der folgenden Einrichtungen: Öffne den Host im Remote-Desktop von [UU Remote](https://uuyc.163.com/) und nutze {productName} direkt auf dem Host. Das funktioniert bei einem Mac- oder Windows-Host, nicht bei einem Linux-Server. Die Oberfläche von UU Remote ist auf Chinesisch. Für ein scharfes, flüssig reagierendes Fenster auf deinem eigenen Computer wähle einen der folgenden Wege.
-</Aside>
+Wenn {productName} auf deinem Mac oder Windows-PC installiert ist, verwende die Desktop-App. Die Projekte des Hosts öffnen sich in einem eigenen Fenster. Alle drei Methoden verwenden SSH zur sicheren Anmeldung am Host.
 
-## Schnelle Auswahl
+| Deine Situation | Anleitung |
+| --- | --- |
+| Beide Computer sind im selben Netz oder du erreichst den Server bereits per SSH | [Direkt per SSH verbinden](../remote-connections/) |
+| Du willst von unterwegs auf einen Rechner zu Hause oder im Büro zugreifen oder hast Tailscale auf beiden installiert | [Über Tailscale verbinden](../app-over-tailscale/) |
+| Beide sind Mac- oder Windows-Computer und verwenden bereits UU Remote | [Über UU Remote verbinden](../app-over-uu-remote/) |
 
-- Desktop-App, Host im selben Netzwerk: [@SSHT@](../remote-connections/).
-- Desktop-App, Host in einem anderen Netzwerk: SSH plus UU Remote oder Tailscale, siehe [Aus einem anderen Netzwerk](../remote-connections/#aus-einem-anderen-netzwerk).
-- Nur Browser, ohne SSH, zwei Macs oder Windows-PCs, die schon UU Remote nutzen: [Browser über UU Remote](../browser-over-uu-remote/). Sonst: [Browser über Tailscale](../browser-over-tailscale/).
-- Du willst den ganzen Desktop steuern: die Fernsteuerung von UU Remote, wie im Tipp unten.
+## Mit dem Browser zugreifen
 
-Egal, was du wählst: Der Host muss wach und online sein, mit laufendem {productName}.
+Auf deinem Computer brauchst du {productName} dafür nicht zu installieren. Wenn du dich per SSH anmelden kannst, hat die erste Methode die wenigsten Schritte.
 
-| | [SSH](../remote-connections/) | [Tailscale](../browser-over-tailscale/) | [UU Remote](../browser-over-uu-remote/) |
-| --- | --- | --- | --- |
-| Nutzung über | Desktop-App oder Browser | Browser; die Desktop-App über SSH darüber | Browser; die Desktop-App über SSH darüber |
-| Unterstützte Hosts | Linux-Server, Mac, Windows-PC | Linux-Server, Mac, Windows-PC | Nur Mac oder Windows-PC |
-| Auf dem Host einschalten oder installieren | SSH-Anmeldung (Entfernte Anmeldung auf einem Mac, OpenSSH Server unter Windows; ein Linux-Server hat sie bereits) | Tailscale | UU Remote |
-| Auf deinem eigenen Computer installieren | Nichts Zusätzliches; aus einem anderen Netzwerk auch Tailscale oder UU Remote, wenn du eines nutzt | Tailscale; auf einem Mac- oder Linux-Computer außerdem socat | UU Remote (Mac oder Windows) |
-| Der Datenverkehr läuft über | Eine direkte Verbindung, kein Drittanbieter; aus einem anderen Netzwerk über Tailscale oder UU Remote, wenn du eines nutzt | Das Netzwerk von Tailscale, mit deinem Konto | Den Dienst von NetEase UU Remote, mit deinem Konto |
-| Funktioniert außerhalb desselben Netzwerks | Ja, mit einem Weg zum SSH des Hosts: Tailscale, eine UU-Remote-Portzuordnung oder eine öffentliche Adresse ([so geht’s](../remote-connections/#aus-einem-anderen-netzwerk)) | Ja | Ja |
-| Am besten für | Server; die komplette Desktop-App; Linux-Hosts, an denen sich auch andere anmelden, und Mac- oder Windows-Hosts, die du mit der Desktop-App nutzt | Die eigenen Rechner von überall erreichen, ohne SSH | Nutzer in Festlandchina, die UU Remote bereits verwenden |
+| Deine Situation | Anleitung |
+| --- | --- |
+| Du kannst dich per SSH am Host anmelden, auch über Tailscale | [Browserzugriff per SSH](../browser-over-ssh/) |
+| SSH soll aus bleiben und der Host verwendet Linux, macOS oder Windows | [Browser über Tailscale](../browser-over-tailscale/) |
+| SSH soll aus bleiben und beide Mac- oder Windows-Computer verwenden UU Remote | [Browser über UU Remote](../browser-over-uu-remote/) |
 
-## Bevor du ein Relay wählst
+Behandle den Anmeldeschlüssel in der Browseradresse wie ein Passwort. Auf einem gemeinsam genutzten Rechner empfiehlt sich die Desktop-App. [Sicherheitseinstellungen](../remote-security/). Wenn du den ganzen Desktop des Hosts bedienen möchtest, kannst du auch die Remote-Desktop-Funktion von UU Remote verwenden.
 
-Die Relay-Anleitungen brauchen mehr Schritte als SSH: Tailscale braucht Befehle auf beiden Computern, die in offenen Fenstern weiterlaufen, solange du arbeitest; UU Remote braucht Einstellungen, eine Prüfung im Terminal und die eingeschaltete Portzuordnung.
+## In einem Remote-Fenster
 
-<Aside type="caution">
-Die Anleitungen für Tailscale und UU Remote wurden noch nicht vollständig zwischen zwei Geräten getestet. Sie folgen der eigenen Dokumentation dieser Dienste und den eigenen Prüfungen von {productName}.
-</Aside>
-
-<Aside type="caution" title="Nur auf Computern, an denen sich sonst niemand anmeldet">
-Bei einem Relay könnte ein anderes Benutzerkonto auf dem Host oder auf deinem eigenen Computer den Schlüssel des Browsers abfangen. Verwende Tailscale oder UU Remote nur auf Computern, an denen du dich allein anmeldest. [Über SSH verbinden](../remote-connections/) hat bei einem Linux-Host mit ausgeschaltetem Browserzugriff und bei einem Mac- oder Windows-Host, den du mit der Desktop-App nutzt, diese Schwäche nicht, und auch dein eigener Computer hat sie nicht, wenn du die Desktop-App nutzt. Im Browser hat dein Computer sie weiterhin, denn dort lauscht die SSH-Weiterleitung ebenfalls auf einem <code dir="ltr">{tunnel.loopback}</code>-Port. Das betrifft nur den Browser-Schlüssel der Relay-Anleitungen: Über SSH, auch durch Tailscale oder UU Remote, gibt es keinen Browser-Schlüssel.
-</Aside>
-
-## Weiter
-
-- [Über SSH verbinden](../remote-connections/): für einen Linux-Server oder für die Nutzung der Desktop-App.
-- [Browser über Tailscale](../browser-over-tailscale/): nur Browser, jeder Host, kein SSH.
-- [Browser über UU Remote](../browser-over-uu-remote/): nur Browser, Mac- oder Windows-Host, kein SSH.
+- <strong>Ein Fenster pro SSH-Ziel:</strong> Verbindungen mit einem anderen Benutzernamen, Host oder SSH-Port öffnen jeweils ein eigenes Fenster, sodass sich ihre Projekte, Sitzungen und Mitteilungen nie vermischen.
+- <strong>Den Status jeder Verbindung sehen:</strong> Öffne das Menüleistensymbol der App unter macOS oder ihr Symbol im Infobereich unter Windows, um für jede Verbindung einen Tab zu sehen.
+- <strong>Entfernte Websites hier öffnen:</strong> Wenn ein Agent auf dem Host eine Website startet, klicke auf den Link <code dir="ltr">{commands.localhost}</code>, den er angibt, und die App öffnet diese Website per SSH auf diesem Computer.
+- <strong>Entfernte Dateien hier öffnen:</strong> Sieh dir eine Datei im Remote-Fenster an oder lade eine Kopie herunter, um sie in der Standard-App dieses Computers für diese Datei zu öffnen.
+- <strong>Automatisch neu verbinden:</strong> Wenn das Netzwerk ausfällt, versucht das Fenster so lange, sich neu zu verbinden, bis es klappt oder du es schließt.

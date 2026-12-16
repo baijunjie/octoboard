@@ -4,6 +4,7 @@ description: "Dành cho máy Mac chip Apple và Intel, chạy macOS 11 trở lê
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/vi/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 
 Dành cho máy Mac chip Apple và Intel, chạy macOS 11 trở lên.
@@ -19,28 +20,30 @@ Dành cho máy Mac chip Apple và Intel, chạy macOS 11 trở lên.
 1. Tải ứng dụng bằng nút ở trên. Bạn nhận được một ảnh đĩa, là tệp có tên kết thúc bằng <code dir="ltr">.dmg</code>.
 2. Mở tệp vừa tải. Trong cửa sổ hiện ra, kéo {productName} vào thư mục Applications.
 3. Mở {productName} từ thư mục Applications hoặc từ Launchpad.
-4. Cài ít nhất một tác tử lập trình (xem bên dưới), rồi chọn <strong>Thêm dự án</strong> trong {productName} để mở một thư mục dự án.
 
 </Steps>
 
-Khi cửa sổ chính mở ra là bạn đã cài xong.
+<span id="cài-tác-tử-lập-trình"></span>
 
-## Cài tác tử lập trình
+## Mở phiên đầu tiên
 
-{productName} không đi kèm tác tử AI. Hãy cài những tác tử bạn muốn dùng theo hướng dẫn riêng của chúng, rồi đăng nhập vào đó. {productName} sẽ tự nhận ra chúng. Hiện hỗ trợ:
+Nếu máy này chỉ dùng để kết nối với máy đích từ xa, hãy [chọn cách kết nối](../../choose-how-to-connect/). Cài tác tử trên máy có dự án.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+Để làm việc cục bộ, hãy cài và đăng nhập vào công cụ dòng lệnh của ít nhất một tác tử. Nếu màn hình chào mừng đã có công cụ hiện <strong>Đã cài đặt</strong>, hãy [mở phiên đầu tiên](../../#mở-phiên-đầu-tiên).
+
+<details>
+<summary>Xem hướng dẫn cài đặt chính thức của tác tử</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+Quay lại {productName}, chọn <strong>Bảng điều khiển mới</strong> rồi <strong>Thêm dự án</strong>. Làm theo [các bước của phiên đầu tiên](../../#mở-phiên-đầu-tiên) để mở phiên dự án và gửi một chỉ dẫn.
 
 ## Gỡ cài đặt
 
-Trước khi gỡ cài đặt, hãy mở <strong>Cài đặt › Dọn dẹp › Dọn dẹp trước khi gỡ cài đặt</strong> và chọn <strong>Xóa tất cả</strong>. Thao tác này xóa những gì các tính năng bạn đã bật đã thêm ra ngoài các thư mục riêng của {productName}, là những thứ mà việc xóa ứng dụng không xóa: không có gì chạy khi ứng dụng bị xóa. Sau đó thoát {productName} và xóa nó khỏi thư mục Ứng dụng.
+1. Vào <strong>Cài đặt › Dọn dẹp › Dọn dẹp trước khi gỡ cài đặt</strong>, chọn <strong>Xóa tất cả</strong> rồi xem lại và xác nhận. Xóa thẳng ứng dụng sẽ bỏ qua bước này.
+2. Thoát {productName} và xóa ứng dụng khỏi thư mục Applications.
 
 [Hệ thống của bạn vẫn như cũ](../../your-system/) cho biết sau đó còn lại gì và cách xóa.
 

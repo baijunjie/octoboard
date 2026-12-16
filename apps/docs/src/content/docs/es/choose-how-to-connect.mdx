@@ -3,50 +3,36 @@ title: "Elige cómo conectarte"
 description: "Compara las formas de usar Octoboard en un servidor Linux o en otro equipo: SSH, Tailscale y UU Remote."
 ---
 
-import { Aside } from "@astrojs/starlight/components";
-import { productName, tunnel } from "../../../commands.ts";
+import { commands, productName } from "../../../commands.ts";
 
-{productName} nunca se abre a la red por sí mismo, así que otro equipo necesita un camino seguro hasta él. SSH es un inicio de sesión cifrado estándar, incluido en macOS, Windows y Linux, y es la vía principal: desde la app de escritorio o desde un navegador. Si prefieres no activar el inicio de sesión por SSH en el host, un relé de terceros, Tailscale o UU Remote, puede llevar la conexión de un navegador. Un relé también puede llevar el propio SSH, lo que permite que la app de escritorio llegue a un host de otra red: consulta [Desde otra red](../remote-connections/#desde-otra-red).
+El <strong>equipo local</strong> es el que tienes a mano. El <strong>anfitrión</strong> ejecuta los proyectos y las sesiones. Durante la conexión, déjalo encendido, activo y conectado a la red con {productName} en ejecución.
 
-El <strong>host</strong> es la máquina en la que se ejecuta {productName} y a la que quieres acceder.
+## Conectarse con la aplicación de escritorio
 
-<Aside type="tip" title="La forma más sencilla">
-Si te da igual algo de retraso al escribir y una imagen borrosa, no necesitas ninguna de las configuraciones siguientes: abre el host en el escritorio remoto de [UU Remote](https://uuyc.163.com/) y usa {productName} directamente en el host. Funciona con un host Mac o Windows, no con un servidor Linux. La interfaz de UU Remote está en chino. Para tener una ventana nítida y fluida en tu propio equipo, elige una de las opciones siguientes.
-</Aside>
+Si tienes {productName} en tu Mac o PC con Windows, usa la aplicación de escritorio. Los proyectos remotos aparecen en otra ventana. Las tres opciones usan SSH para iniciar sesión de forma segura en el anfitrión.
 
-## Elección rápida
+| Tu situación | Guía |
+| --- | --- |
+| Los equipos están en la misma red local o ya puedes acceder al servidor por SSH | [Conexión directa por SSH](../remote-connections/) |
+| Quieres acceder desde fuera a un equipo de casa o del trabajo, o los dos usan Tailscale | [Conexión por Tailscale](../app-over-tailscale/) |
+| Los dos equipos son Mac o Windows y ya tienen UU Remote | [Conexión por UU Remote](../app-over-uu-remote/) |
 
-- App de escritorio, host en la misma red: [@SSHT@](../remote-connections/).
-- App de escritorio, host en otra red: SSH más UU Remote o Tailscale, mira [Desde otra red](../remote-connections/#desde-otra-red).
-- Solo navegador, sin SSH, dos Mac o PC con Windows que ya usan UU Remote: [Navegador a través de UU Remote](../browser-over-uu-remote/). Si no: [Navegador a través de Tailscale](../browser-over-tailscale/).
-- Te basta con controlar todo el escritorio: el escritorio remoto de UU Remote, como en el consejo de abajo.
+## Acceder con un navegador
 
-Elijas lo que elijas, el host debe estar despierto y conectado, con {productName} en marcha.
+No necesitas instalar {productName} en el equipo local. Si puedes iniciar sesión por SSH, la primera opción es la más sencilla.
 
-| | [SSH](../remote-connections/) | [Tailscale](../browser-over-tailscale/) | [UU Remote](../browser-over-uu-remote/) |
-| --- | --- | --- | --- |
-| Se usa desde | App de escritorio o navegador | Navegador; la app de escritorio mediante SSH por encima | Navegador; la app de escritorio mediante SSH por encima |
-| Hosts compatibles | Servidor Linux, Mac, PC con Windows | Servidor Linux, Mac, PC con Windows | Solo Mac o PC con Windows |
-| En el host activas o instalas | Inicio de sesión por SSH (Acceso remoto en un Mac, OpenSSH Server en Windows; un servidor Linux ya lo tiene) | Tailscale | UU Remote |
-| En tu propio equipo instalas | Nada adicional; desde otra red, también Tailscale o UU Remote si usas uno | Tailscale; además socat en un equipo Mac o Linux | UU Remote (Mac o Windows) |
-| El tráfico pasa por | Una conexión directa, sin terceros; desde otra red, por Tailscale o UU Remote si usas uno | La red de Tailscale, con tu cuenta | El servicio de NetEase UU Remote, con tu cuenta |
-| Funciona fuera de la misma red | Sí, con un camino hasta el SSH del host: Tailscale, una asignación de puertos de UU Remote o una dirección pública ([cómo](../remote-connections/#desde-otra-red)) | Sí | Sí |
-| Ideal para | Servidores; la app de escritorio completa; hosts Linux en los que también inician sesión otras personas, y hosts Mac o Windows que usas desde la app de escritorio | Acceder a tus propias máquinas desde cualquier lugar sin SSH | Usuarios de China continental que ya usan UU Remote |
+| Tu situación | Guía |
+| --- | --- |
+| Puedes iniciar sesión por SSH, también a través de Tailscale | [Acceso por navegador con SSH](../browser-over-ssh/) |
+| Quieres mantener SSH desactivado en Linux, Mac o Windows | [Navegador a través de Tailscale](../browser-over-tailscale/) |
+| Quieres mantener SSH desactivado y los equipos Mac o Windows ya usan UU Remote | [Navegador a través de UU Remote](../browser-over-uu-remote/) |
 
-## Antes de elegir un relé
+Protege la clave de la dirección del navegador como una contraseña. Si compartes un equipo, usa la aplicación de escritorio. Consulta los [ajustes de seguridad](../remote-security/). Para controlar todo el escritorio del anfitrión, también puedes usar el escritorio remoto de UU Remote.
 
-Las guías de relé llevan más pasos que SSH: Tailscale necesita comandos en los dos equipos, que siguen en ventanas abiertas mientras trabajas; UU Remote necesita ajustes, una comprobación en una terminal y su asignación de puertos activada.
+## En una ventana remota
 
-<Aside type="caution">
-Las guías de Tailscale y UU Remote aún no se han probado por completo entre dos dispositivos. Siguen la documentación de esos servicios y las comprobaciones propias de {productName}.
-</Aside>
-
-<Aside type="caution" title="Solo en equipos en los que nadie más inicia sesión">
-Con un relé, otra cuenta de usuario del host o de tu propio equipo podría capturar la clave del navegador. Usa Tailscale o UU Remote solo en equipos en los que inicies sesión únicamente tú. [Conectarse por SSH](../remote-connections/) no tiene este punto débil en un host Linux con el acceso desde el navegador desactivado, ni en un host Mac o Windows que uses desde la app de escritorio, y tu propio equipo tampoco lo tiene si usas la app de escritorio. En un navegador, tu equipo sigue teniéndolo, porque allí el reenvío de SSH también escucha en un puerto <code dir="ltr">{tunnel.loopback}</code>. Esto solo se refiere a la clave del navegador de las guías de relé: con SSH, incluso a través de Tailscale o UU Remote, no hay clave del navegador.
-</Aside>
-
-## Siguiente
-
-- [Conectarse por SSH](../remote-connections/): para un servidor Linux o para usar la app de escritorio.
-- [Navegador a través de Tailscale](../browser-over-tailscale/): solo navegador, cualquier host, sin SSH.
-- [Navegador a través de UU Remote](../browser-over-uu-remote/): solo navegador, host Mac o Windows, sin SSH.
+- <strong>Una ventana por destino SSH:</strong> las conexiones con otro nombre de usuario, host o puerto SSH abren cada una su propia ventana, así que sus proyectos, sesiones y notificaciones nunca se mezclan.
+- <strong>Consulta el estado de cada conexión:</strong> abre el icono de la barra de menús de la app en macOS o su icono del área de notificación en Windows para ver una pestaña por cada conexión.
+- <strong>Abre aquí los sitios web remotos:</strong> cuando un agente inicia un sitio web en el host, haz clic en el enlace <code dir="ltr">{commands.localhost}</code> que da, y la app abre ese sitio web en este equipo a través de SSH.
+- <strong>Abre aquí los archivos remotos:</strong> consulta un archivo en la ventana remota o descarga una copia para abrirla con la app predeterminada de este equipo para ese tipo de archivo.
+- <strong>Reconexión automática:</strong> si se cae la red, la ventana sigue intentando reconectarse hasta que lo consigue o la cierras.

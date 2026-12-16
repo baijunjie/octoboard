@@ -7,13 +7,15 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-O {productName} coordena agentes entre seus projetos e sessões. Para trabalhar a fundo com um único agente, apps como Claude e Codex já oferecem recursos avançados e uma experiência própria, que o {productName} não procura duplicar. Se a próxima tarefa pedir esses recursos, você pode continuar o trabalho da sessão no app do próprio agente. A conversa continua por lá, sem precisar refazer nada.
+Você pode continuar uma conversa no app de desktop do Claude ou do Codex. Ele abre no computador que executa a sessão. Em uma conexão remota, instale e use o app correspondente no host.
+
+[Continuar a conversa no app](#como-usar)
 
 <Screenshot id="open-in-app-menu" alt="O menu de uma sessão interrompida, com “Abrir no app do Claude” depois de “Passar o trabalho” e uma nota de que o app do agente pode não ver a conversa." />
 
 ## O que faz
 
-- <strong>O app abre o registro que já existe.</strong> O {productName} apenas pede ao app que exiba a conversa da sessão, sem fazer cópias.
+- <strong>A conversa permanece no lugar original.</strong> O {productName} apenas pede ao app que exiba a conversa da sessão, sem fazer cópias.
 - <strong>A sessão é arquivada primeiro, com confirmação, se ainda não estiver arquivada.</strong> As sessões subordinadas são arquivadas junto com ela. Como o app trabalha na pasta da sessão, as branches e os worktrees são preservados, e você escolhe quais processos em segundo plano continuam rodando. Quando terminar no app, reabra a sessão pelo arquivo para continuar aqui.
 - <strong>A opção aparece onde o app do agente está instalado.</strong> A ação é compatível com Claude Code e Codex em um Mac ou PC com Windows que tenha o app correspondente instalado.
 - <strong>A sessão precisa estar livre para abrir.</strong> Enquanto a sessão está trabalhando ou esperando por você, a ação fica desabilitada e exibe <strong>Sessão ocupada</strong>. Aguarde até a sessão estar esperando instruções. Uma sessão bloqueada exibe <strong>Sessão bloqueada</strong>. Uma que ainda não tenha conversa exibe <strong>Ainda sem conversa</strong>.

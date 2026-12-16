@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { accountFolders, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Molte persone hanno più abbonamenti, per esempio uno personale e uno di lavoro. Un agente riconosce un solo accesso per volta, quindi per cambiare account occorre uscire e accedere di nuovo. {productName} gestisce ogni account in una directory di configurazione con un nome proprio. Le directory convivono e ogni sessione sceglie quale usare, così puoi cambiare account senza interrompere il lavoro.
+Se hai un account personale e uno di lavoro per lo stesso agente, aggiungili entrambi a {productName}. All’apertura di una sessione scegli quello che ti serve, senza uscire e accedere di nuovo.
+
+[Aggiungere un account e accedere](#come-si-usa)
 
 <Screenshot id="accounts-table" alt="La sezione “Account degli agenti” di Impostazioni con la scheda Claude Code aperta. La tabella degli account mostra l’utilizzo, lo stato dell’accesso e l’interruttore “Disattiva”." />
 
@@ -17,7 +19,7 @@ Molte persone hanno più abbonamenti, per esempio uno personale e uno di lavoro.
 - <strong>Ogni account è una cartella con un nome.</strong> Un account dell’agente corrisponde a una directory di configurazione in cui l’agente conserva l’accesso e la cronologia delle conversazioni.
 - <strong>Ogni agente ha un account predefinito.</strong> Corrisponde alla cartella che l’agente usa in assenza di altre indicazioni. Puoi rinominarlo o disattivarlo. La rimozione e la modifica della cartella sono precluse.
 - <strong>Puoi disattivare un account.</strong> Un account disattivato scompare dal selettore degli account e dalle viste di utilizzo ed è escluso dalle nuove sessioni. Le sessioni già in esecuzione su quell’account proseguono. In {productName}, solo tu puoi riattivarlo.
-- <strong>Le credenziali sono gestite dall’agente.</strong> L’accesso esegue in background la procedura dell’agente nella cartella dell’account. {productName} legge il registro di accesso dell’agente solo per mostrare l’indirizzo email con cui ogni account ha effettuato l’accesso.
+- <strong>L’accesso segue la procedura dell’agente.</strong> Quando sono disponibili dati di accesso dell’agente, questi consentono di mostrare l’indirizzo email dell’account. Per OpenCode Go, il demone usa la chiave Go già presente sull’host per rilevare l’utilizzo tramite l’API ufficiale di OpenCode. Non salva la chiave e non la invia a finestre o sessioni.
 - <strong>Limiti.</strong> Per usare gli account di un agente, l’agente deve essere installato e presente nel <code dir="ltr">PATH</code>. {productName} aggiunge solo agenti installati su questo computer. Se un agente non è installato, mostra un link alle istruzioni di installazione dell’agente. La rimozione di un account elimina la cartella solo se lo chiedi.
 
 ## Come si usa

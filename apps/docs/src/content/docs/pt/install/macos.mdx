@@ -4,6 +4,7 @@ description: "Para Macs com Apple Silicon e Intel, com macOS 11 ou posterior."
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/pt/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 
 Para Macs com Apple Silicon e Intel, com macOS 11 ou posterior.
@@ -19,28 +20,30 @@ Para Macs com Apple Silicon e Intel, com macOS 11 ou posterior.
 1. Baixe o app com o botão acima. Você recebe uma imagem de disco, um arquivo cujo nome termina em <code dir="ltr">.dmg</code>.
 2. Abra o arquivo baixado. Na janela que se abre, arraste o {productName} para a pasta Aplicativos.
 3. Abra o {productName} pela pasta Aplicativos ou pelo Launchpad.
-4. Instale pelo menos um agente de programação (veja abaixo) e, no {productName}, selecione <strong>Adicionar projeto</strong> para abrir a pasta de um projeto.
 
 </Steps>
 
-Quando a janela principal abrir, está tudo pronto.
+<span id="instalar-um-agente-de-programação"></span>
 
-## Instalar um agente de programação
+## Abrir a primeira sessão
 
-O {productName} não inclui um agente de IA. Instale os que você quiser usar seguindo as instruções de cada um e faça login neles. O {productName} os encontra automaticamente. Ele funciona com:
+Se você só usar este computador para acessar um host remoto, [escolha como se conectar](../../choose-how-to-connect/). Instale os agentes no computador onde ficam os projetos.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+Para trabalhar localmente, instale a ferramenta de linha de comando de pelo menos um agente e entre na conta. Se já houver uma ferramenta <strong>Instalada</strong> na página inicial, [abra a primeira sessão](../../#abrir-a-primeira-sessão).
+
+<details>
+<summary>Veja as instruções oficiais para instalar os agentes</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+Volte ao {productName} e selecione <strong>Novo console</strong> e depois <strong>Adicionar projeto</strong>. Siga [as etapas da primeira sessão](../../#abrir-a-primeira-sessão) para abrir uma sessão de projeto e enviar um prompt.
 
 ## Desinstalar
 
-Antes de desinstalar, abra <strong>Ajustes › Limpeza › Limpar antes de desinstalar</strong> e selecione <strong>Remover tudo</strong>. Isso remove o que os recursos que você ativou adicionaram fora das pastas próprias do {productName}, e que apagar o app não remove: nada é executado quando ele é apagado. Depois encerre o {productName} e apague-o da pasta Aplicativos.
+1. Em <strong>Ajustes › Limpeza › Limpar antes de desinstalar</strong>, selecione <strong>Remover tudo</strong>, confira os itens e confirme. Ao excluir o app diretamente, essa etapa é ignorada.
+2. Encerre o {productName} e remova-o da pasta Aplicativos.
 
 [Seu sistema fica como estava](../../your-system/) diz o que fica depois e como remover.
 

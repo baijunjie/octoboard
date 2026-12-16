@@ -4,17 +4,37 @@ description: O que é o Octoboard e qual guia ler primeiro.
 ---
 
 import { productName } from "../../../commands.ts";
+import AgentInstallLinks from "../../../snippets/pt/agent-install-links.mdx";
 
-O {productName} é um espaço de desenvolvimento local e de código aberto para agentes de programação. Ele reúne em um só lugar os agentes e as contas que você já tem: execute sessões lado a lado, troque de conta sem perder a conversa, passe tarefas de um provedor para outro e deixe um agente coordenador distribuir o trabalho entre vários projetos.
-
-Um agente de programação é um assistente de IA que escreve e executa código para você, como o Claude Code ou o Codex. O {productName} não inclui nenhum: ele executa os que você já tem.
-
-O {productName} deixa o seu sistema como o encontrou: o que ele entrega a um agente chega a cada inicialização, e nenhum arquivo seu nem de um agente é editado para isso. [Seu sistema fica como estava](your-system/) lista o que alguns recursos adicionam e como desfazer cada coisa.
+O {productName} é um ambiente de código aberto para agentes de programação. Abra vários projetos, distribua tarefas entre agentes como Claude Code e Codex e acompanhe o progresso e as alterações no código em uma janela.
 
 ## Por onde começar
 
-- **Usar o {productName} neste computador:** instale o app para [macOS](install/macos/) ou [Windows](install/windows/). É tudo de que a maioria das pessoas precisa.
-- **Executar agentes em um servidor Linux** (uma máquina que você aluga ou mantém ligada em algum lugar, em geral sem tela): [instale o programa do servidor](install/linux/) e conecte-se a ele pelo app para desktop, como descreve [Conectar por SSH](remote-connections/).
-- **Usar o {productName} de um computador a partir de outro:** comece por [Escolha como se conectar](choose-how-to-connect/), que compara as formas de acesso. Em resumo:
-  - pelo app do outro computador, ou por um navegador, com o login SSH ativado: [Conectar por SSH](remote-connections/);
-  - por um navegador, sem ativar o login SSH: [Navegador via Tailscale](browser-over-tailscale/) ou [Navegador via UU Remote](browser-over-uu-remote/).
+- <strong>Trabalhar neste computador:</strong> instale o app para [macOS](install/macos/) ou [Windows](install/windows/). Se já estiver instalado, [abra a primeira sessão](#abrir-a-primeira-sessão).
+- <strong>Executar projetos em um servidor Linux:</strong> [instale o programa do servidor](install/linux/) e conecte-se a partir do seu computador.
+- <strong>Os projetos estão em outro computador:</strong> [escolha como se conectar](choose-how-to-connect/), de acordo com a preferência pelo app de desktop ou pelo navegador.
+
+## Abrir a primeira sessão
+
+Instale a ferramenta de linha de comando de pelo menos um [agente compatível](#agentes-compatíveis) no computador onde está o projeto e entre na sua conta. Para trabalhar à distância, faça os passos na janela remota.
+
+1. Quando aparecer <strong>Nenhum console ainda</strong>, confira em <strong>Ferramentas CLI compatíveis</strong> se o agente está marcado como <strong>Instalada</strong>. Caso apareça <strong>Não detectada</strong>, confira se consegue iniciá-lo pelo terminal no mesmo computador.
+2. Selecione <strong>Novo console</strong>, dê um nome como “Projetos pessoais”, escolha um agente padrão e crie o console. Os projetos e as sessões ficam no console. Se já tiver um, pule esta etapa.
+3. Selecione <strong>Adicionar projeto</strong> e escolha a pasta de um projeto que você conhece.
+4. No projeto, selecione <strong>Nova sessão</strong>, confira o agente e a conta, e selecione <strong>Abrir</strong>. Se o agente perguntar se você confia na pasta, confira o caminho antes de decidir.
+5. Digite “Descreva a estrutura de diretórios deste projeto e diga por onde começar a ler. Não altere nenhum arquivo.” na sessão e pressione Enter.
+
+Quando o agente começar a descrever o projeto, a sessão está funcionando. Faça outra pergunta ou abra outra sessão no mesmo projeto.
+
+## O que fazer a seguir
+
+- Quer ver quais arquivos o agente alterou? [Revise as alterações](features/review-changes/#como-usar).
+- Quer trocar entre contas pessoais e profissionais? [Gerencie as contas do agente](features/managed-accounts/#como-usar).
+- Quer coordenar vários projetos? [Trabalhe em vários projetos](features/cross-project-work/#como-usar).
+- Quer saber o que o app escreve e o que fica após a desinstalação? [Veja as mudanças no sistema e como limpar](your-system/).
+
+## Agentes compatíveis
+
+Selecione um agente para ver as instruções oficiais de instalação. Os recursos disponíveis variam entre agentes. Confira as limitações nos guias de cada recurso.
+
+<AgentInstallLinks />

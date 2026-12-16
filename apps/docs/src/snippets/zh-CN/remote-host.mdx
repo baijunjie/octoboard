@@ -1,0 +1,8 @@
+import { productName } from "../../commands.ts";
+
+1. 在主机上打开 {productName} 的<strong>设置 › 访问</strong>。
+2. 如果 SSH 登录已显示<strong>已开启</strong>，跳到下一步。否则请用管理员账户按页面提示操作。
+   - Mac 上点击<strong>打开系统设置</strong>，开启<strong>远程登录</strong>。
+   - Windows 上，在<strong>设置 › 系统 › 可选功能</strong>中添加 <strong>OpenSSH 服务器</strong>（已安装可跳过），再打开<strong>服务</strong>，启动 <strong>OpenSSH SSH Server</strong>，将启动类型设为<strong>自动</strong>。
+3. 回到 {productName}，在<strong>应用</strong>标签页开启<strong>允许远程访问</strong>，点击<strong>允许</strong>。
+4. 点击<strong>复制连接信息</strong>，把这行文字发到你手边的电脑上。主机要保持唤醒，{productName} 也要一直运行。

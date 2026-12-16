@@ -1,0 +1,47 @@
+---
+title: "Browser over SSH"
+description: "Open Octoboard in a local browser through SSH forwarding."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, tunnel } from "../../commands.ts";
+
+If you can sign in to the host over SSH from your computer, you can use {productName} in your browser. You will need a command to run and an address to open, both on your computer.
+
+> Local browser → Encrypted SSH connection → {productName} on the host
+
+## Get the command and address on the host
+
+<Tabs>
+<TabItem label="Linux">
+
+Sign in to the server with the account running {productName} and run:
+
+<Code code={commands.address} lang="sh" />
+
+Copy the address and the SSH command from the output. In the command, replace <code dir="ltr">{commands.server}</code>, including the angle brackets, with the IP address or name you normally use to sign in to the server.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+1. If SSH sign-in is already enabled on the host, go to the next step. Otherwise, use an administrator account to set it up.
+   - On a Mac, enable <strong>Remote Login</strong> in System Settings.
+   - On Windows, if <strong>OpenSSH Server</strong> is not installed, add it in <strong>Settings › System › Optional features</strong>. Then open <strong>Services</strong>, set the startup type of <strong>OpenSSH SSH Server</strong> to <strong>Automatic</strong>, and start the service.
+2. Open <strong>Settings › Access</strong> in {productName}, turn on <strong>Allow browser access</strong>, then choose <strong>Allow</strong>.
+3. Under <strong>Step 1: SSH forward</strong> in the <strong>Browser</strong> tab, click the address in the command and choose an address your local computer can reach. Select <strong>Copy forward command</strong> and send the command to your local computer.
+4. Under <strong>This computer's browser</strong>, select <strong>Copy local address</strong> and send the address to your computer privately.
+
+</TabItem>
+</Tabs>
+
+Keep the address private. It contains a sign-in key that lets anyone who can reach the host work on your projects.
+
+## Open the page on your computer
+
+1. Open Terminal (Mac or Linux) or PowerShell (Windows), paste the SSH command and press Enter. If asked for a password, enter the password of your account on the host.
+2. The terminal might show no new output after you sign in. Leave the window open.
+3. Paste the complete address in your local browser, including the port and key after <code dir="ltr">http://{tunnel.loopback}:</code>. You are connected when the host's projects appear.
+
+## Stop access
+
+Close the terminal window running the SSH command. If you enabled <strong>Allow browser access</strong> on a Mac or Windows host, turn it off when you no longer need it.

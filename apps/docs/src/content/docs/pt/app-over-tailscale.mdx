@@ -1,0 +1,60 @@
+---
+title: "Conectar pelo Tailscale"
+description: "Conecte o app de desktop a um host em outra rede pelo Tailscale."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands } from "../../../commands.ts";
+import HostSetup from "../../../snippets/pt/remote-host.mdx";
+import Connect from "../../../snippets/pt/remote-login.mdx";
+
+Conecte o app de desktop a um host em outra rede pelo Tailscale.
+
+Entre com os dois computadores na mesma rede Tailscale e permita o login por SSH no host.
+
+> App de desktop local → Rede Tailscale → Serviço SSH do host
+
+## Encontrar o endereço Tailscale do host
+
+1. Instale o [Tailscale](https://tailscale.com/download) nos dois computadores e use a mesma conta.
+2. Na lista de dispositivos do computador local, encontre o host e verifique se ele está online.
+3. Anote o endereço, como <code dir="ltr">{commands.tailscaleExample}</code>. Você vai usá-lo no app.
+
+O acesso pelo navegador pode ficar desativado. Não é preciso configurar o Tailscale Serve.
+
+## Obter os dados de conexão no host
+
+Escolha o sistema operacional do host.
+
+<Tabs>
+<TabItem label="Linux">
+
+[Instale e execute o programa do servidor](../install/linux/). Entre no servidor com a conta que o executa e rode o comando abaixo.
+
+<Code code={commands.connection} lang="sh" />
+
+Se aparecer uma lista de endereços, digite o número ao lado do endereço do Tailscale que você anotou.
+
+Copie a linha inteira que começa com <code dir="ltr">{commands.connectionScheme}</code> abaixo do código QR. Você vai colá-la no app local. O app de desktop ainda não lê códigos QR.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+<HostSetup />
+
+</TabItem>
+</Tabs>
+
+## Conectar no app de desktop local
+
+Se você já salvou uma conexão com a rede local, adicione outro daemon remoto para poder usar os dois endereços.
+
+<Connect address="Use o endereço Tailscale anotado. Se o host usa uma porta SSH personalizada, informe essa porta." />
+
+## Quando a conexão expira
+
+Confira se os dois computadores estão online no Tailscale e se <strong>Host</strong> mostra o endereço do outro computador. Tente entrar pelo Terminal ou pelo PowerShell. O exemplo usa a porta SSH padrão. Troque <code dir="ltr">alex</code> e o endereço pelo nome de usuário e pelo endereço Tailscale do host.
+
+<Code code={commands.tailscaleSignIn} lang="sh" />
+
+Se conseguir entrar, digite <code dir="ltr">exit</code> e confira o usuário e o método de login no app. Se o comando também expirar, verifique se o host aceita SSH e se o Tailscale permite a conexão SSH entre os computadores.

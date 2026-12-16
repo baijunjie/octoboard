@@ -7,7 +7,9 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-À medida que a janela de contexto enche, os modelos tendem a seguir instruções com menos precisão, e cada turno custa mais. Uma sessão longa acaba sendo um mau ponto de partida para a próxima etapa do trabalho. O {productName} mostra quanto do contexto a sessão usa para que você possa abrir outra sessão na transição entre etapas. A compactação do contexto fica a cargo do agente, e a conversa da sessão anterior continua disponível para consulta.
+O contexto é a conversa e o material que o agente pode consultar durante a tarefa. Antes de passar à próxima etapa, confira o espaço usado e decida se quer abrir uma nova sessão. A conversa anterior não é levada automaticamente para a nova sessão.
+
+[Conferir o espaço usado e abrir uma sessão](#como-usar)
 
 <Screenshot id="context-window-card" alt="Um cartão de sessão no “Modo de foco” com o cartão “Janela de contexto” aberto. Ele mostra 126,5 mil de uma janela de 200 mil, com 63% usados e 73,6 mil restantes, na cor de aviso." />
 
@@ -15,7 +17,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 - <strong>Mostra o número informado pelo agente.</strong> O valor é o que o próprio agente informa sobre a solicitação mais recente da conversa principal. No Claude Code, vem da linha de status. No Codex, do comando <code dir="ltr">/status</code>. No Grok Build, do rodapé. O Pi informa o contexto em uso por meio de uma extensão. No Qwen Code, no GitHub Copilot CLI e no Antigravity CLI, vem da contagem mais recente de tokens de entrada. O OpenCode informa a contagem de tokens da última solicitação concluída pelo assistente. O Antigravity CLI e o OpenCode não informam o tamanho da janela. O {productName} não faz estimativas enquanto a resposta é gerada, por isso o número pode ficar um pouco atrás do que aparece na tela. Ele é atualizado cerca de uma vez por segundo enquanto o agente está em execução. O valor cai após uma compactação, reversão ou retorno a um ponto anterior.
 - <strong>O número indica o tamanho do contexto.</strong> Cada turno envia novamente a conversa inteira, então o tamanho do contexto determina o custo de continuar. O número não representa o total de tokens usados, um preço ou uma duração. O trabalho de subagentes e de chamadas auxiliares do agente fica fora da contagem.
-- <strong>Uma nova sessão começa do zero.</strong> O {productName} não resume nem transfere a conversa. A sessão anterior mantém seu registro para que você possa consultá-lo e passar à nova sessão o que ela precisa saber.
+- <strong>Uma nova sessão começa com uma conversa vazia.</strong> O {productName} não resume nem transfere a conversa. A sessão anterior mantém seu registro para que você possa consultá-lo e passar à nova sessão o que ela precisa saber.
 - <strong>O histórico vem do registro do agente.</strong> Ele mostra o que você e o agente disseram, com suas mensagens e a resposta final do agente a cada turno. Chamadas de ferramentas, saídas de comandos e raciocínio do modelo ficam de fora. Se o registro tiver sido apagado ou não puder ser lido, o histórico aparece como indisponível. O Grok Build guarda apenas um resumo do que ocorreu antes de uma compactação, então o histórico lista apenas os turnos posteriores.
 
 O indicador pode aparecer incompleto em duas situações.

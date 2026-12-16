@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Alcanzar un límite de uso es la causa más frecuente de interrupción del trabajo. Si una sesión se detiene por ese motivo, no tienes que abrir otra ni volver a explicar el contexto. {productName} la pasa a otra cuenta del mismo agente que aún tiene cuota disponible y la conversación continúa donde estaba. Puedes cambiar de cuenta a mano o dejar que {productName} lo haga al alcanzar el límite.
+Si una cuenta agota su cuota, puedes pasar a otra cuenta del mismo agente y continuar la conversación.
+
+[Cambiar de cuenta a mano](#cambiar-de-cuenta-a-mano) · [Cambiar automáticamente al llegar al límite de uso](#cambiar-de-cuenta-automáticamente-al-alcanzar-el-límite-de-uso)
 
 <Screenshot id="switch-account-dialog" alt="La confirmación «Cambiar de cuenta» indica la sesión y la cuenta a la que se cambiará." />
 
@@ -50,7 +52,6 @@ Sabrás que ha funcionado cuando desaparezca el estado de cambio de cuenta y la 
 La cuenta se elige así:
 
 - Se elige la cuenta que recibiría una sesión nueva con <strong>Seleccionar automáticamente una cuenta</strong> activado (consulta [Selección de cuenta según la cuota](../quota-scheduling/)). Se excluyen la cuenta actual, las cuentas que la sesión haya dejado por un límite de uso en los últimos 30 minutos y las cuentas con la cuota agotada, sin sesión iniciada, desactivadas o cuyo uso no se haya podido leer.
-- Si {productName} no lee el uso del agente (Pi, Qwen Code y OpenCode), no hay datos de uso para ordenar las cuentas. La sesión pasa a la primera cuenta disponible según el orden de Ajustes, con las mismas exclusiones para la cuenta actual y las anteriores, además de las cuentas desactivadas o sin sesión iniciada.
 - Si, según la última lectura, faltan como máximo 5 minutos para que se restablezca la cuota, {productName} espera, porque cambiar de cuenta cuesta más que esperar unos minutos. La sesión continúa en su cuenta poco después de que se restablezca la cuota.
 - Si ninguna cuenta cumple los requisitos, la sesión espera en su cuenta. Consulta [Selección de cuenta según la cuota](../quota-scheduling/).
 

@@ -1,0 +1,58 @@
+---
+title: "常见问题"
+description: "排查地址、端口、登录和浏览器转发问题。"
+---
+
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../../commands.ts";
+
+## 可以用桌面应用通过 Tailscale 连接吗？
+
+可以。在[桌面应用的 Tailscale 教程](../app-over-tailscale/)中，使用主机的 Tailscale 地址和 SSH 端口。浏览器端口只用于浏览器访问。
+
+## 连不上时，先检查什么？
+
+1. 主机是否开机、联网、没有休眠？{productName} 是否还在运行？
+2. 用 Tailscale 时，检查两台电脑是否都在线。用 UU 远程时，检查端口映射是否显示已连接。
+3. 通过 SSH 连接时，在本机“终端”或 PowerShell 中试着登录。下面以默认 SSH 端口为例。把 <code dir="ltr">alex</code> 和 <code dir="ltr">192.168.1.20</code> 换成主机的用户名和地址。使用 UU 远程时，请直接检查[端口映射](../app-over-uu-remote/#在本机映射-ssh-端口)。
+
+<Code code={commands.signInExample} lang="sh" />
+
+如果能登录，说明本机可以通过 SSH 访问主机。再核对应用中填写的账户和登录方式。如果也连不上，按下面的提示排查。
+
+## 按错误提示排查
+
+- <strong>提示“无法连接到服务器”，或 SSH 命令提示“Connection refused”、超时：</strong>主机上的 SSH 登录没有开启，或地址、SSH 端口不对。请确认<strong>远程登录</strong>或 <strong>OpenSSH 服务器</strong>已开启，并且能用 <code dir="ltr">ssh</code> 命令登录。
+- <strong>提示“找不到主机”，详情里有“failed to lookup address information”或“nodename nor servname provided”或“No such host is known. (os error 11001)”：</strong>这台电脑按这个名称找不到主机。以 <code dir="ltr">.local</code> 结尾的名称只在同一网络中有效。请按[从另一个网络连接](../remote-connections/#从另一个网络连接)的说明另添加一个远程守护进程，保留原来的连接。直接修改原地址或端口时，应用会先尝试从原主机收回本机密钥。
+- <strong>提示“无法登录”，或“Permission denied”：</strong>用户名、密码或密钥文件不对；或者使用<strong>自动</strong>时，服务器不接受 SSH 代理或密钥文件中的任何密钥；或者主机上的密码登录已关闭，或这台电脑的密钥已从主机上删除。
+- <strong>提示“无法读取私钥”：</strong>密钥文件不存在或无法打开，无法解码密钥，或密码短语不正确。
+- <strong>提示“没有可用于登录的用户”：</strong><strong>用户</strong>为空，<code dir="ltr">&#126;/.ssh/config</code> 中也没有指定，而且无法得知这台电脑的用户名。请填写<strong>用户</strong>。
+- <strong>提示“主机密钥不匹配”：</strong>应答的机器不是你之前连过的那台。服务器重装后会这样，但也可能是出了问题。弄清原因之前请不要继续。
+
+## 浏览器页面打不开怎么办？
+
+- [通过 SSH 访问](../browser-over-ssh/)时，确认运行转发命令的终端窗口还开着。如果关了，请重新运行命令。
+- [通过 Tailscale 访问](../browser-over-tailscale/#连不上时)时，检查主机上的共享命令和本机的转发程序。
+- [通过 UU 远程访问](../browser-over-uu-remote/#连不上时)时，核对网址中的端口是否与映射的本地端口一致。
+
+<details>
+<summary>新手须知</summary>
+
+- <strong>主机：</strong>运行 {productName}、你要连过去的那台机器，可以是 Linux 服务器，也可以是另一台 Mac 或 Windows 电脑。
+- <strong>服务器：</strong>这里指通过网络登录的 Linux 机器，通常是租来的，没有自己的屏幕。
+- <strong>SSH：</strong>一种通用的加密方式，用来登录另一台机器并在上面输入命令。macOS、Windows 和 Linux 都自带。
+- <strong>终端：</strong>输入命令的窗口，macOS 上是“终端”，Windows 上是 PowerShell。
+- <strong>SSH 转发：</strong>一条 SSH 命令，让主机上的东西出现在你自己的电脑上，浏览器就能在本机打开它。
+- <strong>指纹（主机密钥）：</strong>标识一台机器 SSH 身份的一串短码。核对一次，就能确认连上的是正确的机器。
+- <strong>私钥文件：</strong>代替密码登录用的文件。有些服务器提供商会给你一个。
+- <strong>端口：</strong>一个数字，用来选定电脑上的一个入口，像门牌号。不另行设置时，SSH 用 <code dir="ltr">{sshAccess.port}</code> 端口。
+- <strong>本机密钥：</strong>应用保管的一把密钥，用它不输入密码就能登录主机。
+
+</details>
+
+## 终端、用户名和地址
+
+- <strong>打开终端：</strong>在 Mac 上按 <code dir="ltr">⌘ 空格</code>，输入 <code dir="ltr">终端</code> 后按回车。在 Windows 上打开“开始”菜单，输入 <code dir="ltr">PowerShell</code> 后按回车。
+- <strong>以管理员身份打开 PowerShell</strong>（Windows 主机用）：在“开始”菜单输入 <code dir="ltr">PowerShell</code>，右键点击 <strong>Windows PowerShell</strong>，选择“以管理员身份运行”。
+- <strong>查看 Mac 账户的短名称</strong>（也就是 SSH 要的用户名）：在那台 Mac 的终端里运行 <code dir="ltr">{commands.whoami}</code>。它会显示类似 <code dir="ltr">alex</code> 的名字，而不是全名。
+- <strong>填写命令：</strong>把整个占位符连同尖括号一起替换。用户为 <code dir="ltr">alex</code>、地址为 <code dir="ltr">192.168.1.20</code> 时，<code dir="ltr">{commands.signIn}</code> 就变成 <code dir="ltr">{commands.signInExample}</code>。

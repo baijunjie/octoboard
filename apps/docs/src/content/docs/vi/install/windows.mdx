@@ -4,10 +4,11 @@ description: "Dành cho máy tính dùng bộ xử lý Intel hoặc AMD (hầu h
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/vi/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/vi/windows-uninstaller.mdx";
 
-Dành cho máy tính dùng bộ xử lý Intel hoặc AMD (x64; hầu hết máy Windows), chạy Windows 10 phiên bản 21H2 trở lên. Trên Windows 11 dành cho Arm, hãy dùng trình cài đặt arm64 gốc khi bản phát hành có; nếu không, ứng dụng x64 này chạy ở đó qua giả lập.
+Cần Windows 10 phiên bản 21H2 trở lên. Phần lớn máy chọn nút đầu tiên. Nếu chưa chắc, tìm “Loại hệ thống” trong cài đặt Windows. Chọn x64 cho Intel hoặc AMD, chọn Arm cho bộ xử lý Arm.
 
 <LinkButton href={downloads.windows}>Tải xuống cho Windows</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Tải xuống bản Windows dành cho Arm</LinkButton>
@@ -18,33 +19,34 @@ Dành cho máy tính dùng bộ xử lý Intel hoặc AMD (x64; hầu hết máy
 
 <Steps>
 
-1. Tải trình cài đặt bằng nút ở trên. Đó là tệp có tên kết thúc bằng <code dir="ltr">x64-setup.exe</code>. Trên Windows dành cho Arm, hãy thử nút thứ hai: khi bản phát hành có trình cài đặt arm64, nút này tải tệp đó, có tên kết thúc bằng <code dir="ltr">arm64-setup.exe</code>; nếu không, nút này mở danh sách bản phát hành, và trình cài đặt x64 chạy qua giả lập.
+1. Tải trình cài đặt phù hợp. Nếu nút Arm mở danh sách bản phát hành, bản đó chưa có trình cài đặt Arm. Bạn vẫn có thể dùng bản x64 trên Windows 11 cho Arm.
 2. Mở tệp vừa tải để chạy trình cài đặt. Nó chỉ cài {productName} cho tài khoản người dùng của bạn, nên không yêu cầu quyền quản trị viên.
 
    Ứng dụng chưa được ký mã, nên Microsoft Defender SmartScreen có thể hiện “Windows protected your PC” (Windows đã bảo vệ PC của bạn). Chọn “More info” (Thông tin thêm), rồi “Run anyway” (Vẫn chạy).
 
    Nếu máy bạn chưa có Microsoft Edge WebView2, thành phần vẽ cửa sổ của ứng dụng, trình cài đặt sẽ tải nó về, nên hãy giữ kết nối internet.
 3. Mở {productName} từ menu Start.
-4. Cài ít nhất một tác tử lập trình (xem bên dưới), rồi chọn <strong>Thêm dự án</strong> trong {productName} để mở một thư mục dự án.
 
 </Steps>
 
-Khi cửa sổ chính mở ra là bạn đã cài xong.
+<span id="cài-tác-tử-lập-trình"></span>
 
-## Cài tác tử lập trình
+## Mở phiên đầu tiên
 
-{productName} không đi kèm tác tử AI. Hãy cài những tác tử bạn muốn dùng theo hướng dẫn riêng của chúng, rồi đăng nhập vào đó. {productName} sẽ tự nhận ra chúng. Hiện hỗ trợ:
+Nếu máy này chỉ dùng để kết nối với máy đích từ xa, hãy [chọn cách kết nối](../../choose-how-to-connect/). Cài tác tử trên máy có dự án.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+Để làm việc cục bộ, hãy cài và đăng nhập vào công cụ dòng lệnh của ít nhất một tác tử. Nếu màn hình chào mừng đã có công cụ hiện <strong>Đã cài đặt</strong>, hãy [mở phiên đầu tiên](../../#mở-phiên-đầu-tiên).
 
-Nếu bạn dùng Claude Code hoặc Codex, hãy cài [Git for Windows](https://git-scm.com/download/win) trước; chúng cần nó để hoạt động.
+Cài [Git for Windows](https://git-scm.com/download/win) trước khi dùng Claude Code hoặc Codex.
+
+<details>
+<summary>Xem hướng dẫn cài đặt chính thức của tác tử</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+Quay lại {productName}, chọn <strong>Bảng điều khiển mới</strong> rồi <strong>Thêm dự án</strong>. Làm theo [các bước của phiên đầu tiên](../../#mở-phiên-đầu-tiên) để mở phiên dự án và gửi một chỉ dẫn.
 
 ## Gỡ cài đặt
 

@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Agen memulai server pengembangan dan proses pemantau yang sering terlupakan setelah sesi berakhir, padahal keduanya masih memakai memori dan port. {productName} menampilkan daftar proses secara langsung, beserta penggunaan memori, port, dan tautan web lokalnya, lalu mencoba membersihkannya saat sesi berakhir. Anda dapat memilih proses yang perlu tetap berjalan.
+Sesi mana yang memulai server pengembangan? Program apa yang memakai port? Buka panel <strong>Proses</strong> untuk memeriksanya dan memilih proses yang tetap berjalan setelah sesi berakhir.
+
+[Lihat dan kelola proses](#cara-menggunakan)
 
 <Screenshot id="processes-of-session" alt="Panel “Proses” sesi dengan empat kartu. Setiap kartu menampilkan perintah, folder, dan memori. Kedua server juga menampilkan tautan web." />
 

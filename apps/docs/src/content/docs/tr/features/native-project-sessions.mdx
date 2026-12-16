@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName} ajanlar için ayrı bir çalışma ortamı oluşturmaz. Her proje oturumu ajanın kendi komut satırı programını çalıştırır ve projenin talimatlarını, becerilerini, kancalarını ve MCP yapılandırmasını yükler. Klasöre güven verildiğinde projenin mevcut yapılandırması olduğu gibi geçerli olur. {productName} için yeniden ayar yapmanız gerekmez.
+Proje oturumu, aracıyla doğrudan proje klasöründe konuşmanızı sağlar. Aracı, güvendiğiniz projenin talimatlarını, becerilerini ve yapılandırmasını her zamanki gibi okur.
+
+[Proje ekleme ve oturum açma](#nasıl-kullanılır)
 
 <Screenshot id="native-session-terminal" alt="Kenar çubuğunda “Website” altındaki proje oturumu. Terminalde Claude Code’un kendi komut satırı ekranı, projenin CLAUDE.md dosyasının okunduğunu ve proje düzeninin özetlendiğini gösteriyor." />
 
@@ -28,17 +30,22 @@ Koruma başlangıçta kapalıdır ve yalnızca proje oturumları için geçerlid
 
 <Steps>
 
-1. Projenizi eklemek için bir konsolun altında <strong>Proje ekle</strong> seçeneğini seçin. Projenin klasörünü, bir üst klasörü veya klonlanacak bir Git adresini seçin. {productName} klasörün hangi ajanla kullanıldığını okur ve o ajanı projenin saptanmış ajanı olarak önerir.
-2. Projeye özel ayarlar için proje menüsünden <strong>Proje ayarları</strong> seçeneğini seçin. Saptanmış ajanı belirleyin ve her ajan için oturumlarda kullanılacak hesabı, modeli ve akıl yürütme düzeyini ayarlayın.
-
-   <Screenshot id="project-launch-settings" alt="“Proje ayarları” penceresinde saptanmış ajan ve başlatma ayarları konsolu izleyecek şekilde bırakılmış." />
-3. Proje altında <strong>Yeni oturum</strong> seçeneğini seçin. <strong>Oturum aç</strong> penceresi önce sizin seçtiğiniz ajanı, seçim yapmadıysanız projenin ajanını, o da ayarlanmamışsa konsolun saptanmış ajanını kullanır. Oturumu açın.
-4. Projenin yapılandırmasının geçerli olduğunu doğrulayın. Beceri, kanca veya MCP sunucularını listelemek için ajanın kendi komutlarını kullanın. Oturum projenin klasöründe çalıştığı için komutlar projenin yapılandırmasını gösterir.
-5. Korumayı açmak için <strong>Ayarlar › Ajan davranışı</strong> sayfasını açın ve <strong>Oturumları kendi projesiyle sınırla</strong> seçeneğini etkinleştirin. Git işlemeleri ve dal güncellemeleri hemen denetlenir. Dosya düzenleme denetimi bundan sonra başlattığınız oturumlar için geçerli olur.
+1. <strong>Yeni konsol</strong> düğmesini seçin, “Kişisel projeler” gibi bir ad ve varsayılan aracı seçip oluşturun. Konsol, proje ve oturumları içerir. Zaten bir konsolunuz varsa bu adımı atlayın.
+2. <strong>Proje ekle</strong> düğmesini ve tanıdığınız bir proje klasörünü seçin.
+3. Projenin altında <strong>Yeni oturum</strong> düğmesini seçin, aracı ve hesabı kontrol edip <strong>Aç</strong> düğmesine basın. Aracı klasöre güvenip güvenmediğinizi sorarsa karar vermeden önce yolu kontrol edin.
+4. “Bu projenin çalışma dizinini ve ana klasörlerini söyle.” yazın ve yanıttaki yolları kontrol edin.
 
 </Steps>
 
-Oturumun ajanı projenin kendi talimatlarını, becerilerini ve kancalarını gösterdiğinde yapılandırma çalışıyordur. Koruma açıkken başka bir projeyi düzenlemeye çalışan oturum da durdurulur ve o projenin oturumuna başvurması istenir.
+## Projenin varsayılan ayarlarını düzenleme
+
+Proje menüsünde <strong>Proje ayarları</strong> öğesini seçin. Varsayılan aracıyı, hesabı, modeli ve akıl yürütme çabasını belirleyin. Yeni oturumda elle seçilen aracı önceliklidir. Ardından proje ayarları ve konsol varsayılanları gelir.
+
+<Screenshot id="project-launch-settings" alt="“Proje ayarları” penceresinde saptanmış ajan ve başlatma ayarları konsolu izleyecek şekilde bırakılmış." />
+
+## Değişiklikleri oturumun projesiyle sınırlama
+
+<strong>Ayarlar › Ajan davranışı</strong> bölümünde <strong>Oturumları kendi projesiyle sınırla</strong> seçeneğini açın. Commit ve dal güncellemeleri hemen denetlenir. Dosya düzenlemelerinin denetlenmesi için yeni bir oturum açın.
 
 <Screenshot id="keep-to-own-project-setting" alt="Ayarların “Ajan davranışı” sayfasında “Oturumları kendi projesiyle sınırla” anahtarı." />
 

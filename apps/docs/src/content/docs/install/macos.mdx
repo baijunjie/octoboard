@@ -4,6 +4,7 @@ description: "For Apple silicon and Intel Macs, on macOS 11 or later."
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../snippets/en/agent-install-links.mdx";
 import { downloads, productName } from "../../../commands.ts";
 
 For Apple silicon and Intel Macs, on macOS 11 or later.
@@ -19,28 +20,30 @@ For Apple silicon and Intel Macs, on macOS 11 or later.
 1. Download the app with the button above. You get a disk image, a file whose name ends in <code dir="ltr">.dmg</code>.
 2. Open the downloaded file. In the window that opens, drag {productName} onto the Applications folder.
 3. Open {productName} from your Applications folder or from Launchpad.
-4. Install at least one coding agent (see below), then select <strong>Add project</strong> in {productName} to open a project folder.
 
 </Steps>
 
-When the main window opens, you're done.
+<span id="install-a-coding-agent"></span>
 
-## Install a coding agent
+## Start your first session
 
-{productName} doesn't include an AI agent. Install the ones you want to use by following their own instructions, and sign in to them. {productName} finds them automatically. It works with:
+If you are only using this computer to reach a remote host, go straight to [Choose how to connect](../../choose-how-to-connect/). Install your agents on the computer that hosts your projects.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+To work locally, install and sign in to the command-line tool for at least one agent. If a tool is already marked <strong>Installed</strong> on the welcome page, [start your first session](../../#start-your-first-session).
+
+<details>
+<summary>Choose an agent for official installation instructions</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+Back in {productName}, select <strong>New console</strong> and then <strong>Add project</strong>. Follow [the first session steps](../../#start-your-first-session) to open a project session and send a prompt.
 
 ## Uninstall
 
-Before you uninstall, open <strong>Settings › Cleanup › Clean up before uninstalling</strong> and select <strong>Remove all</strong>. It removes what the features you turned on added outside {productName}'s own folders, which deleting the app does not remove: nothing runs when it is deleted. Then quit {productName} and delete it from your Applications folder.
+1. In <strong>Settings › Cleanup › Clean up before uninstalling</strong>, choose <strong>Remove all</strong>, review the items and confirm. Deleting the app directly skips this step.
+2. Quit {productName} and remove it from Applications.
 
 [Your system stays as it was](../../your-system/) says what is left afterwards and how to remove it.
 

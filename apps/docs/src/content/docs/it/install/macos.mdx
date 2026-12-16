@@ -4,6 +4,7 @@ description: "Per Mac con processore Apple silicon o Intel, con macOS 11 o succe
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/it/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 
 Per Mac con processore Apple silicon o Intel, con macOS 11 o successivo.
@@ -19,28 +20,30 @@ Per Mac con processore Apple silicon o Intel, con macOS 11 o successivo.
 1. Scarica l’app con il pulsante qui sopra. Ottieni un’immagine disco, un file il cui nome termina con <code dir="ltr">.dmg</code>.
 2. Apri il file scaricato. Nella finestra che si apre, trascina {productName} sulla cartella Applicazioni.
 3. Apri {productName} dalla cartella Applicazioni o da Launchpad.
-4. Installa almeno un agente di programmazione (vedi sotto), poi seleziona <strong>Aggiungi progetto</strong> in {productName} per aprire la cartella di un progetto.
 
 </Steps>
 
-Quando si apre la finestra principale, hai finito.
+<span id="installare-un-agente-di-programmazione"></span>
 
-## Installare un agente di programmazione
+## Aprire la prima sessione
 
-{productName} non include un agente IA. Installa quelli che vuoi usare seguendo le loro istruzioni e accedi con il tuo account. {productName} li trova automaticamente. Funziona con:
+Se questo computer serve solo per collegarti a un host remoto, [scegli come collegarti](../../choose-how-to-connect/). Installa gli agenti sul computer in cui risiedono i progetti.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+Per lavorare in locale, installa lo strumento a riga di comando di almeno un agente e accedi. Se nella pagina di benvenuto compare uno strumento <strong>Installato</strong>, puoi [aprire la prima sessione](../../#aprire-la-prima-sessione).
+
+<details>
+<summary>Consulta le istruzioni di installazione ufficiali di un agente</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+In {productName}, seleziona <strong>Nuova console</strong>, poi <strong>Aggiungi progetto</strong>. Segui [i passaggi della prima sessione](../../#aprire-la-prima-sessione) per aprire una sessione di progetto e inviare un prompt.
 
 ## Disinstallare
 
-Prima di disinstallare, apri <strong>Impostazioni › Pulizia › Pulisci prima della disinstallazione</strong> e seleziona <strong>Rimuovi tutto</strong>. Rimuove ciò che le funzioni che hai attivato hanno aggiunto fuori dalle cartelle proprie di {productName}, e che eliminare l’app non rimuove: quando viene eliminata non viene eseguito nulla. Poi esci da {productName} ed eliminalo dalla cartella Applicazioni.
+1. In <strong>Impostazioni › Pulizia › Pulisci prima della disinstallazione</strong>, scegli <strong>Rimuovi tutto</strong>, controlla gli elementi e conferma. Se elimini direttamente l’app, salti questo passaggio.
+2. Esci da {productName} e rimuovilo da Applicazioni.
 
 [Il tuo sistema resta com’era](../../your-system/) dice che cosa resta dopo e come rimuoverlo.
 

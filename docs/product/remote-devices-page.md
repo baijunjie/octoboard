@@ -131,7 +131,7 @@ the page drops the form, asking first once anything in it was changed.
 With no remote daemon saved, the content area shows only the empty state, centred (see "The full panel" in
 `docs/product/empty-states.md`): a server glyph, the heading **No remote daemons yet**, as the page's heading, a line
 saying that a remote daemon is the daemon on another computer, reached over SSH, **Add remote daemon** as its
-action, and a button-styled link, **SSH connection guide**, to the documentation site's Connect over SSH guide (see
+action, and a button-styled link, **SSH connection guide**, to the documentation site's direct SSH guide (see
 "Links from the application" in `docs/product/documentation-site.md`).
 
 ## The form

@@ -1,0 +1,57 @@
+---
+title: "Troubleshooting"
+description: "Check addresses, ports, sign-in and browser forwarding."
+---
+
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+## Can I use Tailscale with the desktop app?
+
+Yes. Use the host’s Tailscale address and SSH port as shown in the [desktop guide](../app-over-tailscale/). The browser port is only for browser access.
+
+## What should I check first?
+
+1. Is the host powered on, online and awake? Is {productName} still running?
+2. With Tailscale, check that both computers are online. With UU Remote, check that the port mapping shows as connected.
+3. For SSH, try signing in from a local Terminal or PowerShell window. This example uses the default SSH port. Replace <code dir="ltr">alex</code> and <code dir="ltr">192.168.1.20</code> with the host user name and address. With UU Remote, check the [port mapping](../app-over-uu-remote/#map-the-ssh-port-on-your-computer) directly.
+
+<Code code={commands.signInExample} lang="sh" />
+
+If you sign in successfully, check the account and sign-in method in the app. If you still cannot connect, use the error message to narrow it down.
+
+## Check the error message
+
+- <strong>“Could not reach the server”, or the SSH command says “Connection refused” or times out:</strong> SSH sign-in is off on the host, or the address or SSH port is wrong. Check that <strong>Remote Login</strong> or <strong>OpenSSH Server</strong> is on, and that you can sign in with the <code dir="ltr">ssh</code> command.
+- <strong>“Could not find the host”, with “failed to lookup address information” or “nodename nor servname provided” or “No such host is known. (os error 11001)” in the details:</strong> this computer can't find the host by that name. A name ending in <code dir="ltr">.local</code> works only on the same network. When connecting from another network, follow [From another network](../remote-connections/#from-another-network) and add a separate saved remote connection with the host address and SSH port for that network. Keep the address and <strong>This computer’s key</strong> on the original connection.
+- <strong>“Could not sign in”, or “Permission denied”:</strong> the user name, password or key file is wrong; with <strong>Automatic</strong>, the server accepts none of the keys of your SSH agent or key files; or password sign-in is off on the host, or this computer's key was removed from it.
+- <strong>“Could not read the private key”:</strong> the key file is missing or cannot be opened, the key cannot be decoded, or the passphrase is wrong.
+- <strong>“No user to sign in as”:</strong> <strong>User</strong> is blank, <code dir="ltr">&#126;/.ssh/config</code> sets none, and this computer's user name is unknown. Fill in <strong>User</strong>.
+- <strong>“The host key does not match”:</strong> the machine answering isn't the one you connected to before. This happens after a server is reinstalled, but it can also mean something is wrong. Don't continue until you know why.
+## Why does the browser page not load?
+
+- For [Browser over SSH](../browser-over-ssh/), check that the terminal running the forwarding command is still open. Run the command again if the window closed.
+- For [Browser over Tailscale](../browser-over-tailscale/#if-it-does-not-connect), check the host's share command and the forwarder on your computer.
+- For [Browser over UU Remote](../browser-over-uu-remote/#if-it-doesnt-work), check that the port in the address matches the local port in the mapping.
+
+<details>
+<summary>New to this?</summary>
+
+- <strong>Host:</strong> the machine {productName} runs on and that you want to reach, a Linux server or another Mac or Windows PC.
+- <strong>Server:</strong> here, a Linux machine you sign in to over the network, usually one you rent, with no screen of its own.
+- <strong>SSH:</strong> a standard, encrypted way to sign in to another machine and type commands on it. It's built into macOS, Windows and Linux.
+- <strong>Terminal:</strong> the window you type commands into: Terminal on macOS, PowerShell on Windows.
+- <strong>SSH forward:</strong> an SSH command that makes something on the host appear on your own computer, so your browser can open it there.
+- <strong>Fingerprint (host key):</strong> a short code that identifies a machine's SSH. Checking it once tells you that you reached the right machine.
+- <strong>Private key file:</strong> a file that signs you in instead of a password. Some server providers give you one.
+- <strong>Port:</strong> a number that picks one entry point on a computer, like a door number. SSH uses port <code dir="ltr">{sshAccess.port}</code> unless set otherwise.
+- <strong>This computer's key:</strong> a key the app keeps, which lets it sign in to the host without a password.
+
+</details>
+
+## Terminal, user name and addresses
+
+- <strong>Open a terminal:</strong> on a Mac, press <code dir="ltr">⌘ Space</code>, type <code dir="ltr">Terminal</code> and press Return. On Windows, open the Start menu, type <code dir="ltr">PowerShell</code> and press Enter.
+- <strong>Open PowerShell as administrator</strong> (for a Windows host): open the Start menu, type <code dir="ltr">PowerShell</code>, right-click <strong>Windows PowerShell</strong> and choose <strong>Run as administrator</strong>.
+- <strong>Find a Mac account's short name,</strong> which is the user name SSH takes: in Terminal on that Mac, run <code dir="ltr">{commands.whoami}</code>. It prints something like <code dir="ltr">alex</code>, not the long name.
+- <strong>Fill in a command:</strong> replace the whole placeholder, angle brackets included. For the user <code dir="ltr">alex</code> and the address <code dir="ltr">192.168.1.20</code>, <code dir="ltr">{commands.signIn}</code> becomes <code dir="ltr">{commands.signInExample}</code>.

@@ -8,9 +8,14 @@ import { commands, productName, shortOptions, system, tunnel } from "../../../co
 
 octoboardd 是執行 {productName} 的程式（應用程式裡稱它為「背景服務」）。在 Linux 伺服器上，需要你自己安裝並啟動它；在 Mac 或 Windows 電腦上，它內建於應用程式中，應用程式開啟時啟動它，結束時停止它。三種系統上的指令相同，只有下面幾處不同。
 
+如果使用 Linux 伺服器，請依連線方式選擇指令。在 Mac 或 Windows 上也可以直接從<strong>設定 › 存取</strong>取得連線資訊。
+
+- 用桌面應用程式時，執行 <code dir="ltr">{commands.connection}</code> 並將 QR 碼下方的整行文字貼到[新增遠端常駐程式](../remote-connections/)的表單中。
+- 用瀏覽器時，執行 <code dir="ltr">{commands.address}</code> 並依照[透過 SSH 存取](../browser-over-ssh/)的說明使用輸出的網址和指令。請妥善保管網址中的登入金鑰。
+
 ## 執行 octoboardd
 
-- <strong>Linux 伺服器：</strong>安裝時已把 <code dir="ltr">octoboardd</code> 放進 PATH。如果 shell 找不到它，請看[找不到 octoboardd 時](../install/linux/#找不到-octoboardd-時)。
+- <strong>Linux 伺服器：</strong>在已登入伺服器的終端機中執行。如果找不到指令，請參閱[找不到 octoboardd 時](../install/linux/#找不到-octoboardd-時)。
 - <strong>macOS：</strong>在應用程式中開啟<strong>設定 › 一般</strong>，點選<strong>命令列工具</strong>旁的<strong>安裝</strong>。如果它隨後要求你把某個目錄加入 PATH，也請照做。之後，「終端機」就能依名稱找到 <code dir="ltr">octoboardd</code>。
 - <strong>Windows：</strong>不需要安裝。在 PowerShell 中用完整路徑執行它，例如：
 
@@ -28,7 +33,7 @@ octoboardd 是執行 {productName} 的程式（應用程式裡稱它為「背景
 | <code dir="ltr">{commands.restart}</code> | 僅限 Linux 伺服器。重新啟動 octoboardd，所有工作階段維持執行；如果有工作階段會被中斷，它會先列出來再詢問。瀏覽器位址不變。 |
 | <code dir="ltr">{commands.address}</code> | 輸出瀏覽器位址，以及能連到該位址的 <code dir="ltr">ssh</code> 指令。 |
 | <code dir="ltr">{tunnel.rotate}</code> | 為瀏覽器位址換一組新金鑰，並輸出新位址。之前的所有位址都會失效，所有使用舊金鑰的連線也會中斷。 |
-| <code dir="ltr">{commands.connection}</code> | 以 QR Code 和一行文字的形式輸出另一台電腦上的桌面應用程式用來完成自身設定的連線資訊。 |
+| <code dir="ltr">{commands.connection}</code> | 輸出桌面應用程式所需的連線資訊，包括 QR 碼和一行文字。 |
 | <code dir="ltr">{commands.browserOn}</code> | 在本機上開啟瀏覽器連接埠（除非另行設定，否則為 <code dir="ltr">{commands.defaultPort}</code>），供這台電腦上的瀏覽器或 Tailscale 之類的工具使用。SSH 連線到 Linux 伺服器不需要它。只在沒有其他人登入的電腦上開啟。 |
 | <code dir="ltr">{commands.browserOff}</code> | 關閉瀏覽器連接埠，並中斷所有經由它建立的連線。 |
 | <code dir="ltr">{commands.browserStatus}</code> | 顯示瀏覽器連接埠是否已開啟，以及連接埠號碼。 |
@@ -40,13 +45,16 @@ octoboardd 是執行 {productName} 的程式（應用程式裡稱它為「背景
 
 想查看完整的指令清單，請執行 <code dir="ltr">{commands.help}</code>；想查看某個指令的選項，請執行 <code dir="ltr">{commands.commandHelp}</code>。清單中也包含 {productName} 自己執行的指令，你不需要手動執行。
 
-上面這些指令的部分選項還可以用單字母簡寫：
+<details>
+<summary>查看命令列選項的單字母簡寫</summary>
 
 <ul>
   {shortOptions.map(([short, long]) => (
     <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
   ))}
 </ul>
+
+</details>
 
 ## 在 Mac 或 Windows 電腦上
 

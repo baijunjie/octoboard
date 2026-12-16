@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-你離開座位後，代理程式仍會繼續工作，但電腦一旦進入睡眠，工作就會停下來。{productName} 可以讓電腦保持喚醒，並防止螢幕關閉或鎖定，讓無須操作鍵盤的工作繼續進行。這對於代理程式在你離開時仍須使用螢幕的工作特別重要，例如擷取畫面或操作瀏覽器。
+離開電腦後，若要讓代理程式繼續執行，可以開啟<strong>防止睡眠</strong>。遠端連線時，保持喚醒的是執行任務的主機。
+
+[設定何時阻止睡眠](#使用方式)
 
 <Screenshot id="prevent-sleep-setting" alt="設定中的「一般」頁面已開啟「防止睡眠」，並將「何時防止睡眠」設為「工作階段運作期間」。" />
 
@@ -41,7 +43,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 </Steps>
 
-工作階段執行期間，即使你沒有操作電腦，電腦和螢幕仍會保持喚醒。關閉<strong>防止睡眠</strong>後，會立即恢復系統原有的設定。
+離開時，若電腦保持喚醒且工作階段繼續執行，就表示設定已生效。螢幕是否關閉取決於系統。關閉<strong>防止睡眠</strong>後，就會立即恢復使用系統設定。
 
 ## 下一步
 

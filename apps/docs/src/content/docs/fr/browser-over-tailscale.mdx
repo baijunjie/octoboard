@@ -3,146 +3,58 @@ title: "Navigateur via Tailscale"
 description: "Ouvrez Octoboard dans un navigateur sur un autre ordinateur par votre propre réseau Tailscale, sans SSH ni bureau à distance."
 ---
 
-import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { Aside, Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/fr/host-browser-address.mdx";
 
-Ouvrez {productName} dans un navigateur sur un autre ordinateur par votre propre réseau Tailscale, sans SSH ni bureau à distance. L’hôte est l’ordinateur sur lequel fonctionne {productName} : un Mac, un PC Windows ou un serveur Linux où tourne octoboardd. La connexion SSH (Connexion à distance sur macOS) peut rester désactivée.
+Si SSH reste désactivé sur l’hôte, utilisez Tailscale pour rediriger son port de navigateur vers votre ordinateur. Vous exécuterez des commandes sur les deux machines. Si vous pouvez vous connecter par SSH, ce sera plus simple.
 
-Vous ne savez pas si c’est la bonne voie pour vous ? Consultez [Choisir comment se connecter](../choose-how-to-connect/). Pour utiliser plutôt l’app de bureau, faites passer SSH par Tailscale (cela exige la connexion SSH activée sur l’hôte) : voir [Depuis un autre réseau](../remote-connections/#depuis-un-autre-réseau) dans [Se connecter via SSH](../remote-connections/).
+[Accès par navigateur via SSH](../browser-over-ssh/) · [Connexion via Tailscale](../app-over-tailscale/)
 
 <Aside type="caution">
-Ces étapes n’ont pas encore été entièrement testées. Elles suivent la documentation de Tailscale Serve et les propres vérifications de {productName}. Les programmes relais ont été essayés sur un seul ordinateur, y compris la connexion en direct du navigateur ; Tailscale Serve entre deux appareils et la redirection sous Windows n’ont pas encore été essayés.
+Tailscale Serve entre deux appareils et la redirection Windows n’ont pas été entièrement testés. Utilisez un ordinateur à usage privé sur votre réseau Tailscale privé. L’adresse contient une clé de connexion.
 </Aside>
-
-<strong>Navigateur sur votre ordinateur</strong> → <strong>relais sur votre ordinateur ({tunnel.loopback})</strong> ⟷ Tailscale ⟷ <strong>port du navigateur sur l’hôte ({tunnel.loopback})</strong> → <strong>{productName}</strong>
-
-<details>
-<summary>Vous débutez ?</summary>
-
-- <strong>Tailscale :</strong> un service qui relie vos appareils en un réseau privé par Internet, où qu’ils soient. Vous vous y connectez avec votre propre compte.
-- <strong>Tailnet :</strong> votre réseau Tailscale : les appareils connectés à votre compte Tailscale.
-- <strong>{tunnel.loopback} (boucle locale) :</strong> une adresse qui signifie toujours « cet ordinateur-ci ».
-- <strong>Port :</strong> un nombre qui désigne un programme précis sur un ordinateur, comme un numéro de porte. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> est le port {commands.defaultPort} sur cet ordinateur.
-- <strong>socat :</strong> un petit programme gratuit qui fait passer une connexion d’un endroit à un autre. Ici, c’est le relais.
-- <strong>Tailscale Serve :</strong> une commande Tailscale qui partage un port avec votre tailnet uniquement. Sa cousine, Tailscale Funnel, le partagerait avec tout Internet ; ne l’utilisez jamais ici.
-- <strong>Terminal :</strong> la fenêtre dans laquelle vous tapez des commandes : Terminal sur macOS, PowerShell sous Windows.
-
-</details>
-
-## Pourquoi ces étapes supplémentaires
-
-Par sécurité, {productName} n’accepte qu’un navigateur qui l’ouvre à l’adresse <code dir="ltr">{tunnel.loopback}</code>, une adresse qui signifie toujours « cet ordinateur-ci » (appelée aussi boucle locale). Vous ne pouvez donc pas simplement taper l’adresse Tailscale de l’hôte dans le navigateur. À la place, un relais ou une redirection sur votre ordinateur fait apparaître l’hôte comme local à l’adresse <code dir="ltr">{tunnel.loopback}</code>, et Tailscale transporte le trafic entre les deux. Sur l’hôte, {productName} écoute lui-même sur un port de boucle locale : il n’y a rien à lancer.
 
 ## Avant de commencer
 
 - <strong>Tailscale est installé sur les deux ordinateurs et connecté au même compte.</strong> Les ordinateurs connectés à un même compte partagent un tailnet : le réseau privé de votre compte, que seuls ces appareils peuvent utiliser. Utilisez un tailnet qui ne contient que vos propres appareils : chaque appareil qu’il autorise à atteindre l’hôte peut atteindre le port que vous partagez.
 - <strong>Les deux ordinateurs sont en ligne et se voient l’un l’autre.</strong> Dans l’app Tailscale de chaque ordinateur, ouvrez la liste des appareils (l’icône de la barre des menus sur un Mac, l’icône de la zone de notification sous Windows). L’autre ordinateur doit y figurer comme connecté. S’il manque ou s’il est hors ligne, réglez d’abord ce point : rien de ce qui suit ne fonctionne tant que les deux ordinateurs ne se voient pas.
-- <strong>Terminal est ouvert sur les deux ordinateurs.</strong> Vous allez taper quelques commandes. Jusqu’à deux fenêtres restent ouvertes pendant que vous travaillez : Tailscale Serve sur l’hôte et le relais sur votre ordinateur.
+- Ouvrez Terminal ou PowerShell sur les deux machines. Les commandes utilisent le port par défaut <code dir="ltr">{commands.defaultPort}</code>. S’il a changé ou s’il est occupé, consultez les instructions ci-dessous pour utiliser un autre port.
 
-## Démarrage rapide : deux Mac
+## Partager le port du navigateur sur l’hôte
 
-C’est le parcours par défaut : l’hôte et l’ordinateur depuis lequel vous naviguez sont tous deux des Mac. Le port du navigateur de l’hôte est {commands.defaultPort}, et le port {commands.defaultPort} doit être libre sur l’ordinateur depuis lequel vous naviguez. Pour un PC Windows, un serveur Linux ou un autre port, voyez [Autres configurations](#autres-configurations).
+Utilisez Tailscale Serve. Tailscale Funnel rendrait le port public sur Internet.
 
-<Steps>
+<Tabs>
+<TabItem label="macOS">
 
-1. <strong>Sur l’ordinateur depuis lequel vous naviguez :</strong> installez socat une seule fois, le petit programme qui sert de relais. Installez d’abord [Homebrew](https://brew.sh/) si vous ne l’avez pas (macOS ne fournit aucun outil capable de ce travail), puis exécutez ceci dans Terminal :
+<HostBrowserAddress />
 
-   <Code code={tunnel.installSocatMac} lang="sh" />
-2. <strong>Sur l’hôte :</strong> obtenez l’adresse du navigateur, qui contient la clé qui connecte le navigateur.
+<Tabs syncKey="tailscale-app">
+<TabItem label="App autonome">
+Avec l’app autonome (celle du site de Tailscale), installez d’abord sa commande depuis ses réglages, sous CLI integration. Exécutez ensuite ceci dans Terminal et laissez la fenêtre ouverte :
 
-   <HostBrowserAddress />
+<Code code={tunnel.serveBrowserPort} lang="sh" />
+</TabItem>
+<TabItem label="App de l’App Store">
+La commande propre à l’app est <code dir="ltr">{tunnel.macCli}</code>, qui remplace <code dir="ltr">tailscale</code>. Exécutez ceci dans Terminal et laissez la fenêtre ouverte :
 
-   Le <strong>Port du navigateur</strong> est le <strong>port de l’hôte</strong> dans la suite de ce guide : {commands.defaultPort} sauf si vous l’avez modifié.
-3. <strong>Sur l’hôte :</strong> partagez le port du navigateur avec votre tailnet grâce à Tailscale Serve. N’utilisez jamais Tailscale Funnel, qui l’exposerait sur Internet. Choisissez l’onglet de votre Tailscale : l’app de l’App Store garde sa commande à l’intérieur de l’app, donc ses commandes commencent par le chemin complet.
+<Code code={tunnel.serveBrowserPortMac} lang="sh" />
+</TabItem>
+</Tabs>
 
-   <Tabs syncKey="tailscale-app">
-   <TabItem label="App autonome">
-   Avec l’app autonome (celle du site de Tailscale), installez d’abord sa commande depuis ses réglages, sous CLI integration. Exécutez ensuite ceci dans Terminal et laissez la fenêtre ouverte :
-
-   <Code code={tunnel.serveBrowserPort} lang="sh" />
-   </TabItem>
-   <TabItem label="App de l’App Store">
-   La commande propre à l’app est <code dir="ltr">{tunnel.macCli}</code>, qui remplace <code dir="ltr">tailscale</code>. Exécutez ceci dans Terminal et laissez la fenêtre ouverte :
-
-   <Code code={tunnel.serveBrowserPortMac} lang="sh" />
-   </TabItem>
-   </Tabs>
-4. <strong>Sur l’hôte :</strong> vérifiez que le port est partagé. Dans une deuxième fenêtre Terminal, exécutez ceci (avec le chemin complet pour l’app de l’App Store) :
-
-   <Tabs syncKey="tailscale-app">
-   <TabItem label="App autonome">
-   <Code code={tunnel.serveStatus} lang="sh" />
-   </TabItem>
-   <TabItem label="App de l’App Store">
-   <Code code={tunnel.serveStatusMac} lang="sh" />
-   </TabItem>
-   </Tabs>
-
-   Elle doit lister le port de l’hôte, à peu près ainsi (la formulation varie selon la version de Tailscale) :
-
-   <Code code={tunnel.serveStatusExample} lang="text" />
-5. <strong>Sur l’ordinateur depuis lequel vous naviguez :</strong> trouvez l’hôte dans l’app Tailscale et notez son nom (comme <code dir="ltr">my-mac</code>). Dans la commande ci-dessous, remplacez <code dir="ltr">my-mac</code> par ce nom, puis exécutez-la dans Terminal et laissez la fenêtre ouverte. Elle n’affiche rien tant qu’elle fonctionne.
-
-   <Code code={tunnel.visitorForwardExample} lang="sh" />
-6. <strong>Sur l’ordinateur depuis lequel vous naviguez :</strong> vérifiez que le relais écoute. Dans une deuxième fenêtre Terminal, exécutez :
-
-   <Code code={tunnel.checkListener} lang="sh" />
-
-   Vous devriez voir une ligne comme celle-ci, avec <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> et <code dir="ltr">LISTEN</code> :
-
-   <Code code={tunnel.checkListenerExample} lang="text" />
-
-   Si aucune ligne de ce genre n’apparaît, arrêtez-vous ici : le relais ne tourne pas. Lisez le message dans sa fenêtre et voyez [Si ça ne marche pas](#si-ça-ne-marche-pas).
-7. Ouvrez l’adresse du navigateur que vous avez copiée sur l’hôte. Elle commence par <code dir="ltr">{tunnel.addressStart}</code>.
-
-</Steps>
-
-Vous saurez que cela a fonctionné quand {productName} s’ouvre dans l’onglet du navigateur sans vous demander de vous connecter.
-
-### Arrêter le partage
-
-<Steps>
-
-1. Sur l’ordinateur depuis lequel vous naviguiez, appuyez sur <kbd>Ctrl</kbd>+<kbd>C</kbd> dans la fenêtre du relais.
-2. Sur l’hôte, appuyez sur <kbd>Ctrl</kbd>+<kbd>C</kbd> dans la fenêtre de Tailscale Serve.
-3. Sur l’hôte, vérifiez que plus rien n’est partagé :
-
-   <Tabs syncKey="tailscale-app">
-   <TabItem label="App autonome">
-   <Code code={tunnel.serveStatus} lang="sh" />
-
-   Si le port est encore listé, retirez-le avec :
-
-   <Code code={tunnel.serveBrowserPortOff} lang="sh" />
-   </TabItem>
-   <TabItem label="App de l’App Store">
-   <Code code={tunnel.serveStatusMac} lang="sh" />
-
-   Si le port est encore listé, retirez-le avec :
-
-   <Code code={tunnel.serveBrowserPortOffMac} lang="sh" />
-   </TabItem>
-   </Tabs>
-4. Sur l’hôte, désactivez <strong>Autoriser l’accès par navigateur</strong> dans <strong>Réglages › Accès</strong> quand vous n’en avez plus besoin. Cela ferme le port du navigateur et déconnecte toutes les pages ouvertes avec la clé.
-
-</Steps>
-
-## Autres configurations
-
-Les étapes du démarrage rapide valent pour toutes les configurations, sauf ce qui est indiqué ci-dessous.
-
-### Un hôte Windows ou Linux
-
-<Tabs syncKey="host">
+</TabItem>
 <TabItem label="Windows">
-Obtenez l’adresse et le port de l’hôte comme à l’étape 2 du démarrage rapide, puis partagez le port dans PowerShell ou dans l’Invite de commandes, et laissez la fenêtre ouverte :
+
+<HostBrowserAddress />
+
+Dans PowerShell, exécutez la commande et laissez la fenêtre ouverte.
 
 <Code code={tunnel.serveBrowserPort} lang="powershell" />
 
-Vérifiez-le avec <code dir="ltr">{tunnel.serveStatus}</code> dans une autre fenêtre.
 </TabItem>
 <TabItem label="Linux">
+
 Exécutez ces deux commandes avec l’utilisateur sous lequel tourne octoboardd. La première ouvre le port du navigateur, uniquement sur <code dir="ltr">{tunnel.loopback}</code> (ajoutez <code dir="ltr">{tunnel.portOption}</code> et un nombre pour utiliser un autre port) ; la seconde affiche l’adresse. Copiez l’adresse affichée, qui commence par <code dir="ltr">{tunnel.addressStart}</code>, et ignorez la commande SSH qu’elle affiche ensuite.
 
 <Code code={commands.browserOn} lang="sh" />
@@ -154,39 +66,81 @@ Le port de l’hôte est <code dir="ltr">{commands.defaultPort}</code>, ou le no
 <Code code={tunnel.serveBrowserPort} lang="sh" />
 
 Si Tailscale indique que vous n’avez pas l’autorisation, laissez votre utilisateur le gérer une fois avec <code dir="ltr">{tunnel.linuxOperator}</code>, ou exécutez la commande avec <code dir="ltr">sudo</code>. Vérifiez-le avec <code dir="ltr">{tunnel.serveStatus}</code> dans une autre fenêtre.
+
 </TabItem>
 </Tabs>
 
-### Un ordinateur Windows ou Linux depuis lequel vous naviguez
+<details>
+<summary>Comment vérifier le partage ?</summary>
+
+Dans un autre terminal sur l’hôte, vérifiez que le port apparaît.
+
+<Tabs syncKey="tailscale-app">
+<TabItem label="App autonome">
+<Code code={tunnel.serveStatus} lang="sh" />
+</TabItem>
+<TabItem label="App de l’App Store">
+<Code code={tunnel.serveStatusMac} lang="sh" />
+</TabItem>
+</Tabs>
+
+<Code code={tunnel.serveStatusExample} lang="text" />
+
+</details>
+
+## Lancer la redirection sur votre ordinateur
 
 <Tabs syncKey="visitor">
+<TabItem label="macOS ou Linux">
+
+Installez socat si nécessaire. Sur Mac, il faut [Homebrew](https://brew.sh/).
+
+<Tabs>
+<TabItem label="macOS">
+<Code code={tunnel.installSocatMac} lang="sh" />
+</TabItem>
+<TabItem label="Ubuntu / Debian">
+<Code code={tunnel.installSocatLinux} lang="sh" />
+</TabItem>
+</Tabs>
+
+Sur les autres distributions Linux, utilisez leur gestionnaire de paquets. Remplacez <code dir="ltr">{tunnel.host}</code> et <code dir="ltr">{tunnel.hostPort}</code>, chevrons compris, par l’adresse IP Tailscale et le port du navigateur de l’hôte. Laissez la fenêtre ouverte et vérifiez la redirection dans un autre terminal.
+
+<Code code={tunnel.visitorForward} lang="sh" />
+
+<Code code={tunnel.checkListener} lang="sh" />
+
+Vous devriez voir une ligne comme celle-ci, avec <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> et <code dir="ltr">LISTEN</code> :
+
+<Code code={tunnel.checkListenerExample} lang="text" />
+
+</TabItem>
 <TabItem label="Windows">
+
 Rien à installer : Windows utilise une commande intégrée à la place de socat. Trouvez l’hôte dans l’app Tailscale de cet ordinateur et notez son adresse <code dir="ltr">100.x.y.z</code>. Ouvrez PowerShell en tant qu’administrateur. Dans la commande ci-dessous, remplacez <code dir="ltr">{tunnel.hostIp}</code> par cette adresse (cette commande exige le nombre ; un nom ne marche pas) et <code dir="ltr">{tunnel.hostPort}</code> par le port de l’hôte.
 
 <Code code={tunnel.visitorForwardWindows} lang="powershell" />
 
-Cette redirection reste en place, même après un redémarrage, jusqu’à ce que vous la supprimiez, donc il n’y a aucune fenêtre à garder ouverte. Elle nécessite le service Assistance IP (IP Helper), qui s’exécute par défaut. Vérifiez-la comme à l’étape 6 du démarrage rapide, avec cette commande :
-
 <Code code={tunnel.checkListenerWindows} lang="powershell" />
 
-Vous devriez voir une ligne qui commence par <code dir="ltr">TCP</code>, puis <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code>, et se termine par <code dir="ltr">LISTENING</code> et un nombre. Pour l’arrêter, supprimez la redirection dans PowerShell lancé en tant qu’administrateur :
+Vérifiez que le port local apparaît avec <code dir="ltr">LISTENING</code>. La redirection persiste après le redémarrage. Supprimez-la après utilisation.
 
-<Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
-</TabItem>
-<TabItem label="Linux">
-Installez socat :
-
-<Code code={tunnel.installSocatLinux} lang="sh" />
-
-Utilisez le gestionnaire de paquets de votre distribution (<code dir="ltr">dnf</code>, <code dir="ltr">pacman</code>, etc.) si ce n’est pas <code dir="ltr">apt</code>. Démarrez ensuite le relais comme à l’étape 5 du démarrage rapide. Dans la commande ci-dessous, remplacez <code dir="ltr">{tunnel.host}</code> par le nom de l’hôte ou son adresse <code dir="ltr">100.x.y.z</code>, et <code dir="ltr">{tunnel.hostPort}</code> par le port de l’hôte. Laissez la fenêtre ouverte.
-
-<Code code={tunnel.visitorForward} lang="sh" />
-
-Vérifiez-le et arrêtez-le comme sur un Mac.
 </TabItem>
 </Tabs>
 
-### Un autre port
+## Ouvrir la page sur votre ordinateur
+
+Collez l’adresse complète copiée depuis l’hôte dans le navigateur, avec <code dir="ltr">http://{tunnel.loopback}:</code> au début et la clé à la fin. L’adresse Tailscale sert uniquement dans la commande de redirection. Lorsque les projets de l’hôte apparaissent, vous êtes connecté.
+
+## Arrêter le partage
+
+1. Sur Mac ou Linux, appuyez sur <kbd>Ctrl</kbd>+<kbd>C</kbd> dans la fenêtre socat. Sous Windows, exécutez cette commande dans PowerShell avec les droits d’administration.
+
+   <Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
+2. Sur l’hôte, appuyez sur <kbd>Ctrl</kbd>+<kbd>C</kbd> dans la fenêtre Tailscale Serve. Si le statut liste encore le port, utilisez <code dir="ltr">{tunnel.serveBrowserPortOff}</code>. Pour l’application du Mac App Store, utilisez <code dir="ltr">{tunnel.serveBrowserPortOffMac}</code>.
+3. Sur l’hôte, désactivez <strong>Autoriser l’accès par navigateur</strong> dans <strong>Réglages › Accès</strong> quand cet accès n’est plus nécessaire. Sous Linux, exécutez <code dir="ltr">{commands.browserOff}</code>. Les navigateurs connectés seront déconnectés.
+
+## Un autre port
 
 Deux ports peuvent différer de la valeur par défaut. Le <strong>port de l’hôte</strong> est le <strong>Port du navigateur</strong> de l’hôte ({commands.defaultPort} sauf si vous l’avez modifié). Le <strong>port local</strong> est le port que le relais ou la redirection utilise sur votre ordinateur : le même nombre que le port de l’hôte, sauf s’il est pris sur votre ordinateur ; dans ce cas, choisissez n’importe quel port libre, comme <code dir="ltr">{tunnel.exampleLocalPort}</code>. Où va chacun :
 
@@ -248,16 +202,10 @@ Par exemple, avec un port d’hôte <code dir="ltr">{commands.defaultPort}</code
 - <strong>socat indique « Address already in use » :</strong> ce port est pris sur cet ordinateur. Choisissez un autre port local et modifiez-le aussi dans l’adresse du navigateur (voir [Un autre port](#un-autre-port)).
 - <strong>La page est refusée ou vide :</strong> vérifiez que vous avez ouvert l’adresse à <code dir="ltr">{tunnel.loopback}</code>, et non le nom Tailscale de l’hôte ou son adresse <code dir="ltr">100.x.y.z</code>.
 - <strong>Le relais de votre ordinateur affiche « Connection refused », ou la page est refusée, quand vous l’ouvrez :</strong> <strong>Autoriser l’accès par navigateur</strong> est désactivé, un autre programme occupe le port du navigateur (les réglages l’indiquent) ou {productName} ne fonctionne pas sur l’hôte (sous Linux, octoboardd ne tourne pas ou <code dir="ltr">{commands.browserOn}</code> n’a pas été exécuté).
-
-## Plus sur la désactivation
-
-- <strong>Sur un hôte Linux,</strong> exécutez <code dir="ltr">{commands.browserOff}</code> quand vous n’avez plus besoin de l’accès par navigateur, à la place de la dernière étape du démarrage rapide. Cela ferme le port du navigateur et déconnecte toutes les pages ouvertes avec la clé.
-- <strong>Pour un autre port, ou sous Windows ou Linux,</strong> arrêtez le relais ou supprimez la redirection, et retirez le partage, avec les commandes de [Un autre port](#un-autre-port).
 - <strong>Si l’adresse a pu fuiter,</strong> donnez-lui une nouvelle clé avec <strong>Renouveler la clé</strong> dans <strong>Réglages › Accès</strong>, ou, sous Linux, avec <code dir="ltr">{tunnel.rotate}</code>. Les pages ouvertes avec l’ancienne adresse sont déconnectées.
 
 ## Sécurité
 
 - <strong>L’adresse est le mot de passe :</strong> sa clé donne un contrôle total de {productName} sur l’hôte, y compris l’exécution de n’importe quelle commande. Elle dure jusqu’à ce que vous la renouveliez. Elle reste dans l’historique et les favoris du navigateur, et se synchronise avec vos autres appareils si la synchronisation du navigateur est activée.
 - <strong>Qui peut l’atteindre :</strong> toute personne qui atteint le port de l’hôte et possède la clé. Le port du navigateur et le relais écoutent uniquement sur <code dir="ltr">{tunnel.loopback}</code>, donc les autres appareils du réseau local de l’hôte ou du vôtre ne peuvent pas les atteindre ; Tailscale Serve rend le port de l’hôte accessible depuis votre tailnet uniquement, dans la limite de ses règles d’accès.
-- <strong>Uniquement sur des ordinateurs auxquels personne d’autre ne se connecte :</strong> un autre compte utilisateur sur l’hôte ou sur votre ordinateur peut se connecter à ces ports <code dir="ltr">{tunnel.loopback}</code>, et peut prendre le port du navigateur de l’hôte tant que {productName} ne tourne pas ou redémarre, ou le port du relais de votre ordinateur tant que le relais ne tourne pas, et recevoir la clé quand votre navigateur se reconnecte. La méthode [Se connecter via SSH](../remote-connections/) n’a pas cette faiblesse sur un hôte Linux dont l’accès par navigateur est désactivé, ni sur un hôte Mac ou Windows utilisé depuis l’app de bureau, et votre propre ordinateur ne l’a pas non plus quand vous utilisez l’app de bureau. Dans un navigateur, votre ordinateur l’a toujours, car la redirection SSH y écoute aussi sur un port <code dir="ltr">{tunnel.loopback}</code>.
-- <strong>Jamais Funnel :</strong> Tailscale Funnel publierait le port sur tout Internet.
+- Sur un ordinateur partagé, une autre personne pourrait intercepter la clé du navigateur. Utilisez l’[application de bureau](../choose-how-to-connect/#connexion-depuis-lapplication-de-bureau).

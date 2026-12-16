@@ -4,10 +4,11 @@ description: "สำหรับพีซีที่ใช้ตัวประ
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/th/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/th/windows-uninstaller.mdx";
 
-สำหรับพีซีที่ใช้ตัวประมวลผล Intel หรือ AMD (x64 ซึ่งคือพีซี Windows เกือบทุกเครื่อง) บน Windows 10 เวอร์ชัน 21H2 ขึ้นไป สำหรับ Windows 11 บน Arm ให้ใช้ตัวติดตั้ง arm64 แบบเนทีฟเมื่อรุ่นที่เผยแพร่นั้นมีให้ หากไม่มี แอป x64 นี้จะทำงานผ่านการจำลอง
+ต้องใช้ Windows 10 เวอร์ชัน 21H2 ขึ้นไป คอมพิวเตอร์ส่วนใหญ่ให้เลือกปุ่มแรก หากไม่แน่ใจ ให้ค้นหา “ชนิดระบบ” ในการตั้งค่า Windows เลือก x64 สำหรับ Intel หรือ AMD และเลือก Arm สำหรับเครื่องที่ใช้โปรเซสเซอร์ Arm
 
 <LinkButton href={downloads.windows}>ดาวน์โหลดสำหรับ Windows</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">ดาวน์โหลดสำหรับ Windows บน Arm</LinkButton>
@@ -18,33 +19,34 @@ import WindowsUninstaller from "../../../../snippets/th/windows-uninstaller.mdx"
 
 <Steps>
 
-1. ดาวน์โหลดตัวติดตั้งด้วยปุ่มด้านบน เป็นไฟล์ที่ชื่อลงท้ายด้วย <code dir="ltr">x64-setup.exe</code> สำหรับ Windows บน Arm ให้ลองปุ่มที่สอง เมื่อรุ่นที่เผยแพร่นั้นมีตัวติดตั้ง arm64 ปุ่มนี้จะดาวน์โหลดไฟล์ที่ชื่อลงท้ายด้วย <code dir="ltr">arm64-setup.exe</code> หากไม่มี ปุ่มนี้จะเปิดรายการรุ่นที่เผยแพร่ และตัวติดตั้ง x64 จะทำงานผ่านการจำลอง
+1. ดาวน์โหลดตัวติดตั้งที่เหมาะกับโปรเซสเซอร์ หากกดปุ่ม Arm แล้วเปิดรายการรุ่น แสดงว่ารุ่นนั้นไม่มีตัวติดตั้ง Arm บน Windows 11 สำหรับ Arm ยังใช้รุ่น x64 ได้
 2. เปิดไฟล์ที่ดาวน์โหลดมาเพื่อรันตัวติดตั้ง ตัวติดตั้งจะติดตั้ง {productName} ให้เฉพาะบัญชีผู้ใช้ของคุณ จึงไม่ขอสิทธิ์ผู้ดูแลระบบ
 
    แอปยังไม่ได้ลงนามรหัส (code-signed) Microsoft Defender SmartScreen จึงอาจแสดงข้อความ “Windows protected your PC” ให้เลือก “More info” แล้วเลือก “Run anyway”
 
    หากพีซีของคุณไม่มี Microsoft Edge WebView2 ซึ่งใช้วาดหน้าต่างของแอป ตัวติดตั้งจะดาวน์โหลดให้ ดังนั้นโปรดเชื่อมต่ออินเทอร์เน็ตไว้
 3. เปิด {productName} จากเมนู Start
-4. ติดตั้งเอเจนต์เขียนโค้ดอย่างน้อยหนึ่งตัว (ดูด้านล่าง) แล้วเลือก <strong>เพิ่มโปรเจ็กต์</strong> ใน {productName} เพื่อเปิดโฟลเดอร์โปรเจ็กต์
 
 </Steps>
 
-เมื่อหน้าต่างหลักเปิดขึ้น ก็เป็นอันเสร็จเรียบร้อย
+<span id="ติดตั้งเอเจนต์เขียนโค้ด"></span>
 
-## ติดตั้งเอเจนต์เขียนโค้ด
+## เปิดเซสชันแรก
 
-{productName} ไม่มีเอเจนต์ AI มาให้ ให้ติดตั้งตัวที่คุณอยากใช้ตามคำแนะนำของแต่ละตัว แล้วลงชื่อเข้าใช้ {productName} จะค้นหาเอเจนต์เหล่านั้นให้เองโดยอัตโนมัติ รองรับ
+หากใช้เครื่องนี้เพื่อเชื่อมต่อไปยังโฮสต์ระยะไกลเท่านั้น ให้[เลือกวิธีเชื่อมต่อ](../../choose-how-to-connect/)ได้เลย ติดตั้งเอเจนต์บนเครื่องที่เก็บโปรเจ็กต์
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+หากทำงานบนเครื่องนี้ ให้ติดตั้งเครื่องมือบรรทัดคำสั่งของเอเจนต์อย่างน้อยหนึ่งตัวและลงชื่อเข้าใช้ ถ้าหน้าต้อนรับมีเครื่องมือขึ้นสถานะ <strong>ติดตั้งแล้ว</strong> ให้[เปิดเซสชันแรก](../../#เปิดเซสชันแรก)ได้เลย
 
-หากคุณใช้ Claude Code หรือ Codex ให้ติดตั้ง [Git for Windows](https://git-scm.com/download/win) ก่อน เพราะทั้งสองต้องใช้
+ก่อนใช้ Claude Code หรือ Codex ให้ติดตั้ง [Git for Windows](https://git-scm.com/download/win)
+
+<details>
+<summary>ดูคู่มือติดตั้งทางการของเอเจนต์</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+กลับไปที่ {productName} เลือก <strong>คอนโซลใหม่</strong> แล้วเลือก <strong>เพิ่มโปรเจ็กต์</strong> ทำตาม[ขั้นตอนของเซสชันแรก](../../#เปิดเซสชันแรก)เพื่อเปิดเซสชันโปรเจ็กต์และลองส่งคำสั่ง
 
 ## ถอนการติดตั้ง
 

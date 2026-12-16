@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../commands.ts";
 import Screenshot from "../../../components/Screenshot.astro";
 
-{productName} does not build a runtime of its own for agents. Each project session is the agent's native command-line program, and it loads that project's own instructions, skills, hooks and MCP configuration. Once the folder is trusted, what a project already has takes effect as it is, so you do not configure it again for {productName}.
+A project session lets you talk to an agent in the project folder. The agent reads your trusted project's instructions, skills and configuration as usual.
+
+[Add a project and open a session](#how-to-use-it)
 
 <Screenshot id="native-session-terminal" alt="A project session under “Website” in the sidebar, with Claude Code's own command-line screen in its terminal: it has read the project's CLAUDE.md and summarized how the project is set up." />
 
@@ -28,18 +30,22 @@ It is off by default and applies to project sessions only, not to console sessio
 
 <Steps>
 
-1. Add your project: under a console, choose <strong>Add project</strong> and pick its folder (or a parent folder, or a Git address to clone). {productName} reads which agent the folder was used with and offers it as the project's default.
-2. To fine-tune a project, open its menu and choose <strong>Project settings</strong>. Set its default agent and, for each agent, the account, model and reasoning effort its sessions should use.
-
-   <Screenshot id="project-launch-settings" alt="The “Project settings” dialog, with the default agent and launch settings left to follow the console." />
-3. Choose <strong>New session</strong> under the project. In the <strong>Open session</strong> dialog the agent comes from your choice, else from the project, else from the console's defaults. Open it.
-4. Check that the project's setup applies: use the agent's own commands to list its skills, hooks or MCP servers. They show the project's configuration, because the session runs in the project's folder.
-5. To turn on the guard, open <strong>Settings › Agent behavior</strong> and switch on <strong>Keep sessions to their own project</strong>. The check on commits and branch updates applies at once; the check on file edits applies to sessions you launch afterwards.
+1. Select <strong>New console</strong>, name it something like “Personal projects”, choose a default agent and create it. A console holds projects and sessions. If you already have one, skip this step.
+2. Select <strong>Add project</strong> and choose a project folder you know.
+3. Select <strong>New session</strong> under the project, check the agent and account, then select <strong>Open</strong>. If the agent asks whether to trust the folder, check the path before deciding.
+4. Enter “Tell me the working directory and main folders for this project”, then check the paths in the reply.
 
 </Steps>
 
-You'll know it worked when the session's agent shows the project's own instructions, skills and hooks, and a project session that tries to edit another project (with the guard on) is stopped and told to ask that project's session.
+## Set the project defaults
 
+Open the project menu and choose <strong>Project settings</strong>. Set the default agent, account, model and reasoning effort. When you open a session, an agent you choose manually takes precedence, followed by the project settings and then the console defaults.
+
+<Screenshot id="project-launch-settings" alt="The “Project settings” dialog, with the default agent and launch settings left to follow the console." />
+
+## Limit changes to the session's own project
+
+In <strong>Settings › Agent behavior</strong>, enable <strong>Keep sessions to their own project</strong>. The app checks commits and branch updates immediately. Open a new session after enabling it for the file edit check to take effect.
 
 <Screenshot id="keep-to-own-project-setting" alt="The “Agent behavior” page in Settings, with the switch “Keep sessions to their own project”." />
 

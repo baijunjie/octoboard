@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-여러 세션을 실행할 때 가장 큰 손실은 어느 세션이 사용자 응답을 기다리는지 알지 못해 생깁니다. {productName}은 모든 세션의 상태를 한눈에 보여 주고 응답을 기다리기 시작하면 알립니다. 세션을 열면 터미널에서 직접 응답하거나 지시를 바꿀 수 있습니다. 여러 에이전트의 작업을 조율하는 동안에도 언제든지 세션에 개입할 수 있습니다.
+여러 세션이 실행 중일 때는 사이드바에서 답변이나 승인을 기다리는 세션을 찾을 수 있습니다. 해당 세션을 열어 바로 답하거나 작업을 조정하세요.
+
+[상태 확인 후 응답하기](#사용-방법)
 
 <Screenshot id="session-status-glyphs" alt="각 상태의 이름을 붙인 세션 행에 세션 상태 아이콘을 나란히 표시한 화면." />
 

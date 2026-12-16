@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Il raggiungimento di un limite di utilizzo è la causa più comune di interruzione del lavoro. Se una sessione si ferma al limite, puoi spostarla su un altro account dello stesso agente che ha ancora quota disponibile. La conversazione riprende da dove si era interrotta, senza aprire una nuova sessione e rispiegare il contesto. Puoi cambiare account a mano o lasciare che {productName} lo faccia al raggiungimento del limite.
+Quando un account esaurisce la quota, passa a un altro account dello stesso agente per continuare la conversazione.
+
+[Cambiare account a mano](#cambiare-account-a-mano) · [Cambiare account automaticamente al limite di utilizzo](#cambiare-account-automaticamente-al-limite-di-utilizzo)
 
 <Screenshot id="switch-account-dialog" alt="La conferma “Cambia account” con il nome della sessione e l’account a cui verrà trasferita." />
 
@@ -50,7 +52,6 @@ Al termine, la sessione esce dallo stato di cambio e riprende l’attività o to
 La scelta dell’account segue queste regole.
 
 - Si usa l’account che sarebbe assegnato a una nuova sessione con <strong>Seleziona automaticamente un account</strong> attivo (vedi [Pianificazione in base alle quote](../quota-scheduling/)). Sono esclusi l’account attuale, ogni account che la sessione ha lasciato negli ultimi 30 minuti perché aveva raggiunto il limite e gli account a quota esaurita, senza accesso, disattivati o con utilizzo illeggibile.
-- Per gli agenti di cui {productName} non legge l’utilizzo (Pi, Qwen Code e OpenCode), non ci sono dati di utilizzo con cui ordinare gli account. Si passa al primo account utilizzabile nell’ordine mostrato in Impostazioni, escludendo come sopra l’account attuale e quelli lasciati di recente per il limite, oltre agli account disattivati o senza accesso.
 - Se in base all’ultima lettura mancano al massimo 5 minuti al ripristino del limite, {productName} aspetta perché il cambio costa più di qualche minuto di attesa. La sessione riprende sul proprio account poco dopo il ripristino.
 - Se nessun account è idoneo, la sessione rimane in attesa sull’account attuale. Vedi [Pianificazione in base alle quote](../quota-scheduling/).
 

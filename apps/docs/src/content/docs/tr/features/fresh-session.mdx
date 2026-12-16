@@ -7,7 +7,9 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Bağlam penceresi doldukça modeller talimatları daha az güvenilir biçimde izler ve her turun maliyeti artar. Uzun süredir devam eden bir oturum, işin bir sonraki aşamasına başlamak için elverişli değildir. {productName} bağlamı ajan adına sıkıştırmaz. Aşamalar arasında temiz bir oturum açabilmeniz için oturumun bağlamın ne kadarını kullandığını gösterir. Eski oturumun konuşmasına daha sonra başvurabilirsiniz.
+Bağlam, aracının eldeki görevi yaparken başvurabildiği konuşma ve materyallerdir. Sonraki aşamaya geçmeden önce kullanılan alanı kontrol edip yeni bir oturum açıp açmayacağınıza karar verebilirsiniz. Önceki konuşma yeni oturuma kendiliğinden aktarılmaz.
+
+[Bağlam kullanımına bakma ve yeni oturum açma](#nasıl-kullanılır)
 
 <Screenshot id="context-window-card" alt="Odak modunda “Bağlam penceresi” kartı açık bir oturum. Uyarı rengindeki kartta 200 binlik pencerenin 126,5 bininin (%63) kullanıldığı ve 73,6 bin kaldığı görülüyor." />
 
@@ -15,7 +17,7 @@ Bağlam penceresi doldukça modeller talimatları daha az güvenilir biçimde iz
 
 - <strong>Ajanın bildirdiği değeri gösterir.</strong> Değer, ajanın ana konuşmadaki son istek için bildirdiği sayıdır. Claude Code için durum satırındaki, Codex için <code dir="ltr">/status</code> çıktısındaki, Grok Build için ise alt çubuktaki sayıdır. Pi, güncel bağlamını bir uzantı üzerinden bildirir. Qwen Code, GitHub Copilot CLI ve Antigravity CLI için son girdi belirteci sayısı kullanılır. OpenCode en son tamamlanan asistan isteğinin belirteç sayısını bildirir. Antigravity CLI ve OpenCode pencerenin boyutunu bildirmez. Bir yanıt akarken {productName} değeri tahmin etmez. Ajan çalışırken yaklaşık saniyede bir yenilendiğinden değer ekrandaki konuşmanın biraz gerisinde kalabilir. Bağlam sıkıştırıldığında, değişiklik geri alındığında veya konuşma önceki bir noktaya sarıldığında değer yeniden düşer.
 - <strong>Değer bağlamın boyutunu gösterir.</strong> Her turda konuşmanın tamamı yeniden gönderilir. Bu yüzden bağlamın boyutu, konuşmaya devam etmenin maliyetini belirler. Sayı toplam belirteç kullanımını, fiyatı veya süreyi göstermez. Ajanın alt ajanlarının işleri ve yan çağrıları hesaba katılmaz.
-- <strong>Temiz oturum sıfırdan başlar.</strong> {productName} konuşmayı sizin yerinize özetlemez veya taşımaz. Önceki oturum kaydını korur. Kaydı okuyup yeni oturuma bilmesi gerekenleri anlatabilirsiniz.
+- <strong>Yeni oturum boş bir konuşmayla başlar.</strong> {productName} konuşmayı sizin yerinize özetlemez veya taşımaz. Önceki oturum kaydını korur. Kaydı okuyup yeni oturuma bilmesi gerekenleri anlatabilirsiniz.
 - <strong>Geçmiş, ajanın kaydından gelir.</strong> Geçmişte sizin mesajlarınız ve ajanın her turdaki son yanıtı listelenir. Araç çağrıları, komut çıktıları ve modelin akıl yürütmesi gösterilmez. Ajanın kaydı silinmişse veya okunamıyorsa geçmişin kullanılamadığı belirtilir. Grok Build, sıkıştırmadan önceki konuşmanın yalnızca özetini tutar. Bu yüzden geçmişinde yalnızca sıkıştırmadan sonraki turlar listelenir.
 
 Gösterge iki durumda eksik görünebilir.

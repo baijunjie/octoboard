@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName, scheduledTasks } from "../../../commands.ts";
 import Screenshot from "../../../components/Screenshot.astro";
 
-Some work comes round on a timetable: a nightly check, a Monday summary, a month-end close. A scheduled task has {productName} start a session for you at the times you choose, once or on a repeating schedule, and hand it a prompt to work on, so the session comes up already working and you do not have to open it yourself.
+For example, ask the agent to summarize the previous week's project changes every Monday morning. At the scheduled time, {productName} opens a session and sends your prompt automatically.
+
+[Create and try a scheduled task](#how-to-use-it)
 
 <Screenshot id="scheduled-tasks-page" alt="The “Scheduled tasks” page, with a list of tasks in the sidebar and the selected task's settings beside it, under its next and last run." />
 
@@ -43,20 +45,32 @@ Some work comes round on a timetable: a nightly check, a Monday summary, a month
 
 ## How to use it
 
+For your first task, try generating a weekly project report on Monday morning. Keep the computer that runs the task awake with {productName} running at the scheduled time.
+
 <Steps>
 
-1. Choose <strong>Scheduled tasks</strong>, the clock button on the rail, then <strong>New scheduled task</strong> (the <strong>+</strong> in the sidebar's header). It needs a console to start its session in.
-2. In the <strong>Session</strong> card, choose the <strong>Console</strong> and, for a project task, the <strong>Project</strong> (<strong>None (console session)</strong> makes a console task). Give it a <strong>Name</strong> if you like, choose the <strong>Agent</strong> and its account, and, for a project task, a console session in <strong>Report to</strong>.
-3. Write the <strong>Prompt</strong>: it is handed to each session as its opening task. Turn on <strong>Archive sessions automatically</strong> if you do not want to tidy them yourself.
-4. To run a script first, choose its <strong>Source</strong> in the <strong>Script</strong> card (<strong>None</strong> by default), enter the script or the file's path, choose when to <strong>Start a session</strong> and set the <strong>Timeout</strong>. The prompt may stay blank if you choose <strong>Never, only run the script</strong>.
-5. In the <strong>Schedule</strong> card, choose <strong>Runs</strong>, then fill in the fields that schedule needs: <strong>Date and time</strong>, <strong>Minute past the hour</strong>, <strong>Time</strong>, <strong>Days</strong>, <strong>Day of month</strong> or <strong>Month</strong> and <strong>Day</strong>. To have a missed run made up, choose a window in <strong>Catch up missed runs</strong>. Leave <strong>Enabled</strong> on.
-6. Choose <strong>Save</strong>.
+1. Select <strong>Scheduled tasks</strong> (the clock in the left rail) and then <strong>New scheduled task</strong>.
+2. Under <strong>Session</strong>, choose a <strong>Console</strong> and <strong>Project</strong> and check the agent and account. You could name the task “Weekly project report”.
+3. In <strong>Prompt</strong>, enter “Using Git commits from last Monday through Sunday, summarize the changes by feature and list the relevant commits. Read files only.”
+4. In <strong>Script</strong>, leave <strong>Source</strong> set to <strong>None</strong>.
+5. Under <strong>Schedule</strong>, set <strong>Runs</strong> to <strong>Every week</strong>, select Monday and set a time in the morning.
+6. Make sure <strong>Enabled</strong> is on, then select <strong>Save</strong>.
 
 </Steps>
 
 <Screenshot id="scheduled-task-new" alt="The new scheduled task form, with the “Session”, “Script” and “Schedule” cards and the “Save” and “Cancel” buttons pinned below." />
 
-You'll know it worked when the task appears in the sidebar with its schedule and a countdown to its next run. To try it at once, choose <strong>Run now</strong>: it runs the task one time, whatever its schedule and whether it is enabled, and leaves the schedule as it is. A row's menu (the ⋮ button, or a right-click) also offers <strong>Enable</strong> or <strong>Disable</strong>, and <strong>Delete</strong>, which stops the task and keeps the sessions it already started.
+The sidebar shows how long until the next run. Select <strong>Run now</strong> to try the task immediately, even if it is disabled. Its schedule stays the same.
+
+<details>
+<summary>Other scheduling, script and archiving options</summary>
+
+- For work that spans projects, set <strong>Project</strong> to <strong>None (console session)</strong>. A project task can also name a console session in <strong>Report to</strong>.
+- For a one-time task, set a date and time under <strong>Schedule</strong>. To make up missed runs, choose a window in <strong>Catch up missed runs</strong>.
+- To run a script first, choose its <strong>Source</strong>, enter the script or file path, then set <strong>Start a session</strong> and <strong>Timeout</strong>. The prompt can be blank if you choose <strong>Never, only run the script</strong>.
+- To tidy up completed sessions, turn on <strong>Archive sessions automatically</strong>. Use the task's menu to disable or delete it. Deleting the task stops future runs and keeps its existing sessions.
+
+</details>
 
 To see what a task has done, open its <strong>Run history</strong> tab. A started run links to its session; a failed one shows <strong>Could not start a session</strong> and a <strong>Details</strong> button with the reason. For a task with a script, <strong>Script output</strong> shows its standard output and standard error.
 

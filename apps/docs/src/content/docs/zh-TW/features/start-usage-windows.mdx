@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-用量視窗重置後，要等帳號送出下一次請求才會開始倒數。如果你離開了一段時間，視窗會一直等候啟動，導致下次重置時間往後延。開啟這項功能後，{productName} 會在視窗重置後不久送出一個小型請求，開始倒數，讓下一次重置時間不再往後延。
+部分帳號重置用量後，要等下一次請求才會開始新的倒數。啟用後，{productName} 會自動傳送小型請求以開始計時。它會消耗少量用量，預設關閉。
+
+[啟用自動計時](#使用方式)
 
 <Screenshot id="start-usage-windows-help" alt="設定中的「代理程式帳號」區段已開啟「自動啟動用量視窗」的說明，解釋已重置的視窗為何需要一次請求才會開始計時。" />
 

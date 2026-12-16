@@ -7,13 +7,15 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName} è pensato per coordinare gli agenti nei tuoi progetti e nelle tue sessioni. Per lavorare con un singolo agente, Claude, Codex e app simili offrono già un’esperienza ricca e funzioni avanzate che {productName} lascia alle rispettive app. Se per l’attività successiva ti serve un’app più potente, puoi continuare il lavoro della sessione nell’app dell’agente. La conversazione prosegue lì, senza dover rifare il lavoro.
+Puoi riprendere la conversazione nell’app desktop di Claude o Codex. L’app si apre sul computer dove è in esecuzione la sessione. Con una connessione remota, installa e usa l’app corrispondente sull’host.
+
+[Continuare la conversazione nell’app](#come-si-usa)
 
 <Screenshot id="open-in-app-menu" alt="Il menu di una sessione interrotta con “Apri nell’app Claude” dopo “Passa le consegne” e la nota che indica che l’app dell’agente potrebbe non vedere la conversazione." />
 
 ## Come funziona
 
-- <strong>La conversazione viene aperta sul posto.</strong> {productName} chiede soltanto all’app di mostrare la conversazione della sessione, senza copiarla.
+- <strong>La conversazione resta al suo posto.</strong> {productName} chiede soltanto all’app di mostrare la conversazione della sessione, senza copiarla.
 - <strong>Se la sessione non è ancora archiviata, viene prima archiviata con una conferma.</strong> Le sessioni che dipendono da essa vengono archiviate insieme. I branch e i worktree vengono conservati perché l’app lavora nella cartella della sessione. Scegli tu quali processi in background lasciare in esecuzione. Quando hai finito nell’app, riapri la sessione dall’archivio per continuare qui.
 - <strong>L’opzione compare solo se è installata l’app dell’agente.</strong> L’azione supporta Claude Code e Codex su Mac o PC Windows con l’app corrispondente installata.
 - <strong>Una sessione al lavoro non si può aprire.</strong> Se sta lavorando o attende una tua risposta, l’azione è disattivata e sotto compare <strong>Sessione occupata</strong>. Aspetta che sia in attesa di istruzioni. Una sessione bloccata mostra <strong>Sessione bloccata</strong>. Se non c’è ancora una conversazione da aprire, compare <strong>Ancora nessuna conversazione</strong>.

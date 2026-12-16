@@ -1,0 +1,48 @@
+---
+title: "Akses browser lewat SSH"
+description: "Buka Octoboard lewat browser lokal dengan penerusan SSH."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, tunnel } from "../../../commands.ts";
+
+Bila Anda bisa masuk ke host lewat SSH, gunakan {productName} di browser. Anda akan menjalankan perintah dan membuka alamat dari komputer lokal.
+
+> Browser lokal → Koneksi SSH terenkripsi → {productName} pada host
+
+## Ambil perintah dan alamat pada host
+
+<Tabs>
+<TabItem label="Linux">
+
+jalankan ini di server. Perintah ini mencetak alamat browser, lalu perintah SSH yang harus dijalankan.
+
+<Code code={commands.address} lang="sh" />
+
+Ganti <code dir="ltr">{commands.server}</code> dalam perintah dengan alamat server.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+Jika login SSH sudah aktif di host, lanjutkan ke langkah berikutnya. Jika belum, gunakan akun administrator untuk menyiapkannya.
+
+- Di Mac, aktifkan <strong>Login Jarak Jauh</strong> di Pengaturan Sistem.
+- Di Windows, jika <strong>OpenSSH Server</strong> belum terpasang, tambahkan di <strong>Pengaturan › Sistem › Fitur opsional</strong>. Buka <strong>Layanan</strong>, atur jenis startup <strong>OpenSSH SSH Server</strong> ke <strong>Otomatis</strong>, lalu mulai layanan tersebut.
+
+Buka <strong>Pengaturan › Akses</strong>, aktifkan <strong>Izinkan akses browser</strong>, dan pilih <strong>Izinkan</strong> untuk konfirmasi. Di tab <strong>Browser</strong>, lihat <strong>Langkah 1: penerusan SSH</strong>. Klik alamat di dalam perintah untuk memilih bagaimana komputer lain Anda menjangkau komputer ini (atau pilih <strong>Masukkan alamat sendiri</strong> dan ganti <code dir="ltr">{commands.server}</code> nanti), lalu pilih <strong>Salin perintah penerusan</strong>. Pilih juga <strong>Salin alamat lokal</strong> di bawah <strong>Browser di komputer ini</strong>.
+
+</TabItem>
+</Tabs>
+
+Hanya orang yang dapat menjangkau {productName} melalui penerusan SSH yang dapat memakai alamat ini. Rahasiakan alamat ini: kuncinya memberi kendali penuh, dan alamat ini tersimpan di riwayat dan bookmark browser, serta tersinkron ke perangkat Anda yang lain jika sinkronisasi browser aktif.
+
+## Buka halaman di komputer lokal
+
+1. Di komputer yang akan Anda pakai untuk browsing, jalankan perintah SSH di Terminal (macOS) atau PowerShell (Windows). Jendela mungkin meminta kata sandi Anda, lalu tidak menampilkan apa-apa lagi; itu normal. Biarkan terbuka selama Anda bekerja: menutupnya memutus browser.
+2. Buka alamat browser, yang diawali <code dir="ltr">http://{tunnel.loopback}:</code>, di browser Anda.
+
+Anda tahu semuanya berhasil saat {productName} terbuka di tab browser tanpa meminta Anda masuk.
+
+## Hentikan akses
+
+Tutup terminal yang menjalankan perintah SSH. Jika <strong>Izinkan akses browser</strong> pada host Mac atau Windows aktif, matikan setelah selesai.

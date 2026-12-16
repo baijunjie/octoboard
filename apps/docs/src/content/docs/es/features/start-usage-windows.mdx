@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Cuando se restablece una ventana de uso, la cuenta atrás solo empieza con la siguiente solicitud de la cuenta. En tu ausencia, la ventana sigue sin empezar y el siguiente restablecimiento se retrasa. Si activas esta función, {productName} envía una solicitud pequeña poco después del restablecimiento para iniciar la cuenta atrás y evitar que se retrase el siguiente restablecimiento.
+En algunas cuentas, al restablecerse la cuota, la siguiente solicitud pone en marcha la cuenta atrás. Si activas esta función, {productName} envía automáticamente una solicitud pequeña para iniciarla. Consume una pequeña parte de la cuota y está desactivada por defecto.
+
+[Activar el inicio automático de la cuenta atrás](#cómo-usarlo)
 
 <Screenshot id="start-usage-windows-help" alt="En «Cuentas de agentes» de Ajustes está abierta la ayuda de «Iniciar automáticamente las ventanas de uso». Explica por qué una ventana restablecida necesita una solicitud para empezar a contar." />
 

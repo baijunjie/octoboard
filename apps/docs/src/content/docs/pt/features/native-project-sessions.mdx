@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Cada sessão de projeto executa o programa de linha de comando nativo do agente, sem recorrer a um ambiente de execução próprio do {productName}. A sessão carrega as instruções, skills, hooks e configuração MCP do projeto. Depois que a pasta é marcada como confiável, as configurações que o projeto já tem passam a valer como estão, sem precisar configurá-las de novo para o {productName}.
+Uma sessão de projeto permite conversar com o agente diretamente na pasta do projeto. O agente lê normalmente as instruções, habilidades e configurações do projeto em que você confia.
+
+[Adicionar um projeto e abrir uma sessão](#como-usar)
 
 <Screenshot id="native-session-terminal" alt="Uma sessão de projeto sob “Website” na barra lateral, com a tela de linha de comando do Claude Code mostrando um resumo da configuração do projeto após ler seu CLAUDE.md." />
 
@@ -28,17 +30,22 @@ A proteção vem desativada e só vale para sessões de projeto, sem afetar as s
 
 <Steps>
 
-1. Para adicionar seu projeto, escolha <strong>Adicionar projeto</strong> em um console e selecione a pasta do projeto, uma pasta acima dela ou um endereço Git para clonar. O {productName} identifica o agente usado na pasta e o oferece como padrão do projeto.
-2. Para ajustar um projeto, abra seu menu e escolha <strong>Ajustes do projeto</strong>. Defina o agente padrão e, para cada agente, a conta, o modelo e o esforço de raciocínio que as sessões devem usar.
-
-   <Screenshot id="project-launch-settings" alt="A caixa de diálogo “Ajustes do projeto”, com o agente padrão e os ajustes de inicialização seguindo o console." />
-3. Escolha <strong>Nova sessão</strong> no projeto. Na caixa de diálogo <strong>Abrir sessão</strong>, o agente segue sua escolha ou, na ausência dela, o padrão do projeto ou do console, nessa ordem. Abra a sessão.
-4. Para conferir se a configuração do projeto foi aplicada, use os comandos do próprio agente para listar as skills, os hooks ou os servidores MCP. Como a sessão roda na pasta do projeto, esses comandos mostram a configuração dele.
-5. Para ativar a proteção, abra <strong>Ajustes › Comportamento dos agentes</strong> e ative <strong>Manter as sessões no próprio projeto</strong>. A verificação de commits e atualizações de branches vale na hora. A de edições de arquivos vale nas sessões iniciadas depois.
+1. Selecione <strong>Novo console</strong>, dê um nome como “Projetos pessoais”, escolha um agente padrão e crie o console. Os projetos e as sessões ficam no console. Se já tiver um, pule esta etapa.
+2. Selecione <strong>Adicionar projeto</strong> e escolha a pasta de um projeto que você conhece.
+3. No projeto, selecione <strong>Nova sessão</strong>, confira o agente e a conta, e selecione <strong>Abrir</strong>. Se o agente perguntar se você confia na pasta, confira o caminho antes de decidir.
+4. Digite “Qual é o diretório de trabalho e quais são as principais pastas deste projeto?” e confira os caminhos da resposta.
 
 </Steps>
 
-Você sabe que funcionou quando o agente mostra as instruções, as skills e os hooks do projeto. Com a proteção ativa, uma sessão de projeto que tenta editar outro projeto é interrompida e orientada a pedir ajuda à sessão daquele projeto.
+## Ajustar as configurações padrão do projeto
+
+Abra <strong>Ajustes do projeto</strong> no menu do projeto para definir agente padrão, conta, modelo e esforço de raciocínio. A escolha manual do agente ao abrir uma sessão tem prioridade, seguida pelas configurações do projeto e do console.
+
+<Screenshot id="project-launch-settings" alt="A caixa de diálogo “Ajustes do projeto”, com o agente padrão e os ajustes de inicialização seguindo o console." />
+
+## Limitar alterações ao projeto da sessão
+
+Em <strong>Ajustes › Comportamento dos agentes</strong>, ative <strong>Manter as sessões no próprio projeto</strong>. Os commits e as atualizações de branches são verificados imediatamente. Para verificar edições de arquivos, abra uma nova sessão.
 
 <Screenshot id="keep-to-own-project-setting" alt="A página “Comportamento dos agentes” em Ajustes, com o controle “Manter as sessões no próprio projeto”." />
 

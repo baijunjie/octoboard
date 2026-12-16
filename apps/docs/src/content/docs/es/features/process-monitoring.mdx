@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Los agentes inician servidores de desarrollo y procesos que vigilan cambios en los archivos. A menudo quedan olvidados al terminar la sesión y siguen ocupando memoria y puertos. {productName} los muestra en tiempo real con su memoria, sus puertos y sus enlaces web locales, e intenta limpiarlos cuando termina la sesión. Puedes conservar los que quieras dejar en marcha.
+¿Qué sesión inició el servidor de desarrollo? ¿Qué programa ocupa el puerto? Abre el panel <strong>Procesos</strong> para comprobarlo y decidir qué procesos siguen en ejecución al terminar la sesión.
+
+[Ver y gestionar procesos](#cómo-usarlo)
 
 <Screenshot id="processes-of-session" alt="El panel «Procesos» de una sesión muestra cuatro tarjetas con su comando, carpeta y memoria. Los dos servidores incluyen un enlace web." />
 

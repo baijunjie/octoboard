@@ -1,0 +1,37 @@
+---
+title: "Terhubung lewat UU Remote"
+description: "Gunakan pemetaan port UU Remote untuk menghubungkan aplikasi desktop ke Mac atau PC Windows lain."
+---
+
+import { sshAccess, tunnel } from "../../../commands.ts";
+import HostSetup from "../../../snippets/id/remote-host.mdx";
+import Connect from "../../../snippets/id/remote-login.mdx";
+
+Gunakan pemetaan port UU Remote untuk menghubungkan aplikasi desktop ke Mac atau PC Windows lain.
+
+> Aplikasi desktop lokal → Pemetaan port UU Remote → Layanan SSH host
+
+- Pasang UU Remote pada kedua komputer (Windows minimal 4.21.0 atau macOS minimal 4.32.0) dan masuk dengan akun yang sama.
+- Periksa bahwa host online di <strong>Perangkat saya</strong> (我的设备). Untuk host Linux, gunakan SSH atau Tailscale.
+
+## Ambil detail koneksi di host
+
+<HostSetup />
+
+## Petakan port SSH pada komputer lokal
+
+Di [UU Remote](https://uuyc.163.com/), cari host online pada <strong>Perangkat saya</strong> (我的设备) dan tambahkan pemetaan lewat <strong>Lainnya › Pemetaan port</strong> (更多 › 端口映射). Simpan dan aktifkan, lalu tunggu sampai statusnya terhubung. Biarkan pemetaan aktif selama digunakan.
+
+| Kolom UU Remote | Nilai |
+| --- | --- |
+| Port lokal (本地端口) | <code dir="ltr">{sshAccess.mappedPort}</code> Jika port terpakai, pilih port yang kosong dan catat nomornya. |
+| Alamat tujuan (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
+| Port tujuan (目标端口) | Port SSH host, biasanya <code dir="ltr">{sshAccess.port}</code> |
+
+## Hubungkan di aplikasi desktop lokal
+
+Jika sudah menyimpan koneksi jaringan lokal, tambahkan daemon jarak jauh terpisah agar kedua alamat bisa digunakan.
+
+<Connect address={<>Isi alamat dengan <code dir="ltr">{tunnel.loopback}</code> dan port SSH dengan port lokal yang dipetakan, misalnya <code dir="ltr">{sshAccess.mappedPort}</code>.</>} />
+
+Setelah selesai, putuskan koneksi dan matikan pemetaan di UU Remote.

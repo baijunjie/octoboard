@@ -1,0 +1,49 @@
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+1. 在這台電腦的 {productName} 應用程式中，點選左側欄的<strong>遠端裝置</strong>，或在 macOS 選單列中選擇<strong>遠端連線 › 遠端裝置</strong>。在 Windows 上，也可以從視窗的系統選單或工作列圖示的跳躍清單中選擇<strong>遠端裝置</strong>。
+2. 點選<strong>加入遠端背景服務</strong>，再點選<strong>從連線資訊填寫…</strong>，貼上複製的那一行，然後點選<strong>填寫</strong>。
+3. 核對<strong>主機</strong>和<strong>SSH 連接埠</strong>。 {props.address}
+4. 在<strong>使用者</strong>填入主機上執行 {productName} 的帳號名稱，並選擇平時的登入方式。
+   - 平時輸入密碼，選擇<strong>密碼</strong>。
+   - 有金鑰檔案時，選擇<strong>私密金鑰檔案</strong>並指定本機上的位置。
+   - 如果只有金鑰文字，選擇<strong>私密金鑰文字</strong>，在連線時貼上。
+   - 已可以用 SSH 金鑰從終端機登入且不用輸入密碼時，選擇<strong>自動</strong>。
+5. 點選<strong>儲存</strong>，再點選<strong>連線</strong>。如果要求輸入密碼，請輸入。 如果系統要求核對指紋，請先按照下方說明確認主機身分。
+
+看到一個獨立的 {productName} 視窗開啟，顯示伺服器上的專案和工作階段，就表示成功了。
+
+<details>
+<summary>初次連線時如何核對指紋？</summary>
+
+查看主機上 SSH 主機金鑰的指紋，與應用程式顯示的指紋比對。以下以 ED25519 金鑰為例。
+
+在 Mac 或 Linux 主機的終端機中執行：
+
+<Code code={commands.fingerprintCommand} lang="sh" />
+
+在 Windows 主機的 PowerShell 中執行：
+
+<Code code={commands.fingerprintCommandWindows} lang="powershell" />
+
+如果指紋不同，或找不到金鑰檔案，請先向主機管理員查證，再繼續連線。
+
+</details>
+
+<details>
+<summary>下次還要輸入密碼嗎？</summary>
+
+只有用<strong>密碼</strong>或<strong>私密金鑰文字</strong>登入之後，應用程式才會詢問<strong>加入本機金鑰</strong>。選擇<strong>加入金鑰</strong>，之後從這台電腦登入就不必再輸入密碼；選擇<strong>不加入</strong>，則繼續照現在的方式登入。
+
+</details>
+
+<details>
+<summary>進階：自動尋找金鑰和 SSH 設定</summary>
+
+預設的<strong>自動</strong>與 <code dir="ltr">ssh</code> 指令的登入方式相同，不會詢問任何內容：依序嘗試 SSH 代理程式中的金鑰（包括透過 <code dir="ltr">IdentityAgent</code> 或 <code dir="ltr">SSH_AUTH_SOCK</code> 使用的 1Password）、<code dir="ltr">&#126;/.ssh/config</code> 中列出的金鑰檔案（沒有列出時，則是 <code dir="ltr">&#126;/.ssh/id_rsa</code>、<code dir="ltr">&#126;/.ssh/id_ecdsa</code> 和 <code dir="ltr">&#126;/.ssh/id_ed25519</code>）。有密碼短語保護的金鑰檔案會被略過，除非代理程式持有它。<strong>私密金鑰檔案</strong>用於不在這些位置的金鑰：有密碼短語時每次連線都會詢問，不會為它提供這台電腦的金鑰，路徑留空時使用 <code dir="ltr">{sshAccess.keyFile}</code>。
+
+<strong>主機</strong>也可以是 <code dir="ltr">&#126;/.ssh/config</code> 中的主機名稱：它的 <code dir="ltr">HostName</code>、<code dir="ltr">User</code> 和 <code dir="ltr">Port</code> 對所有登入方式都生效；<strong>使用者</strong>或<strong>SSH 連接埠</strong>留空時取那裡設定的值；那裡沒有設定時，使用這台電腦的使用者名稱和連接埠 <code dir="ltr">{sshAccess.port}</code>。不支援 <code dir="ltr">ProxyJump</code> 和 <code dir="ltr">ProxyCommand</code>，<code dir="ltr">Match</code> 區塊會被忽略。
+
+</details>
+
+[常見問題](../remote-faq/) · [管理桌面應用程式的 SSH 金鑰](../remote-security/#管理桌面應用程式的-ssh-金鑰)

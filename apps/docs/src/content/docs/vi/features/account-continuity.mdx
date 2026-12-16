@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Chạm giới hạn sử dụng là nguyên nhân gián đoạn công việc thường gặp nhất. Khi phiên dừng vì giới hạn, bạn không cần mở phiên mới rồi giải thích lại ngữ cảnh. {productName} chuyển phiên sang tài khoản khác của cùng tác tử còn hạn mức, để cuộc trò chuyện tiếp tục như trước. Bạn có thể tự chuyển hoặc để {productName} chuyển khi chạm giới hạn.
+Khi một tài khoản hết hạn mức sử dụng, bạn có thể chuyển sang tài khoản khác của cùng tác tử và tiếp tục cuộc trò chuyện.
+
+[Chuyển tài khoản thủ công](#chuyển-tài-khoản-thủ-công) · [Tự động chuyển khi chạm giới hạn sử dụng](#tự-động-chuyển-khi-chạm-giới-hạn-sử-dụng)
 
 <Screenshot id="switch-account-dialog" alt="Hộp thoại xác nhận “Chuyển tài khoản”, nêu tên phiên và tài khoản sẽ nhận phiên." />
 
@@ -50,7 +52,6 @@ Khi chuyển xong, phiên thôi hiển thị trạng thái đang chuyển và tr
 Cách chọn tài khoản
 
 - Ứng dụng chọn như khi mở phiên mới với <strong>Tự động chọn tài khoản</strong> đang bật (xem [Phân bổ theo hạn mức](../quota-scheduling/)). Ứng dụng loại tài khoản hiện tại, các tài khoản mà phiên đã chuyển khỏi trong 30 phút qua vì chạm giới hạn, và các tài khoản hết hạn mức, chưa đăng nhập, bị tắt hoặc không đọc được mức sử dụng.
-- Với tác tử mà {productName} không đọc mức sử dụng (Pi, Qwen Code và OpenCode), không có số liệu để xếp hạng tài khoản. Phiên chuyển sang tài khoản khả dụng đầu tiên theo thứ tự trong Cài đặt, bỏ qua hai nhóm tài khoản liên quan đến phiên vừa nêu và mọi tài khoản bị tắt hoặc chưa đăng nhập.
 - Nếu giới hạn sắp được đặt lại, trong vòng 5 phút theo lần đọc gần nhất, {productName} chờ vì việc chuyển tốn kém hơn chờ vài phút. Phiên tiếp tục trên tài khoản của nó ngay sau khi giới hạn được đặt lại.
 - Nếu không có tài khoản phù hợp, phiên vẫn ở tài khoản hiện tại và chờ. Xem [Phân bổ theo hạn mức](../quota-scheduling/).
 

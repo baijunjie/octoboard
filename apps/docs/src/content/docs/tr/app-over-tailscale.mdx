@@ -1,0 +1,60 @@
+---
+title: "Tailscale üzerinden bağlanma"
+description: "Tailscale ile masaüstü uygulamasını başka bir ağdaki ana makineye bağlayın."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands } from "../../../commands.ts";
+import HostSetup from "../../../snippets/tr/remote-host.mdx";
+import Connect from "../../../snippets/tr/remote-login.mdx";
+
+Tailscale ile masaüstü uygulamasını başka bir ağdaki ana makineye bağlayın.
+
+İki bilgisayarı aynı Tailscale ağına alın ve ana makinede SSH ile girişe izin verin.
+
+> Yerel masaüstü uygulaması → Tailscale ağı → Ana makinenin SSH hizmeti
+
+## Ana makinenin Tailscale adresini bulma
+
+1. İki bilgisayara da [Tailscale](https://tailscale.com/download) kurup aynı hesapla giriş yapın.
+2. Yerel cihaz listesinde ana makineyi bulup çevrimiçi olduğunu kontrol edin.
+3. Sonra kullanmak üzere <code dir="ltr">{commands.tailscaleExample}</code> gibi görünen adresi not alın.
+
+Tarayıcı erişimi kapalı kalabilir. Tailscale Serve ayarı gerekmez.
+
+## Ana makineden bağlantı ayrıntılarını alma
+
+Ana makinenin işletim sistemini seçin.
+
+<Tabs>
+<TabItem label="Linux">
+
+[Sunucu programını kurup başlatın](../install/linux/). Programı çalıştıran hesapla giriş yapıp aşağıdaki komutu yürütün.
+
+<Code code={commands.connection} lang="sh" />
+
+Bir adres listesi görünürse not ettiğiniz Tailscale adresinin yanındaki numarayı girin.
+
+QR kodunun altındaki <code dir="ltr">{commands.connectionScheme}</code> ile başlayan satırın tamamını kopyalayın. Daha sonra uygulamaya yapıştırın. Masaüstü uygulaması henüz QR kodunu tarayamıyor.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+<HostSetup />
+
+</TabItem>
+</Tabs>
+
+## Yerel masaüstü uygulamasında bağlanma
+
+Yerel ağ bağlantınız kayıtlıysa iki adresi de kullanabilmek için ayrı bir uzak arka plan hizmeti ekleyin.
+
+<Connect address="Not ettiğiniz Tailscale adresini girin. Ana makine farklı bir SSH portu kullanıyorsa bu portu girin." />
+
+## Bağlantı zaman aşımına uğrarsa
+
+Tailscale’de iki bilgisayarın da çevrimiçi olduğundan ve <strong>Ana makine</strong> alanında diğer bilgisayarın adresi bulunduğundan emin olun. Yerel terminalden veya PowerShell’den giriş yapmayı deneyin. Örnekte varsayılan SSH portu kullanılır. <code dir="ltr">alex</code> yerine ana makinedeki kullanıcı adını, adres yerine Tailscale adresini girin.
+
+<Code code={commands.tailscaleSignIn} lang="sh" />
+
+Giriş yapabilirseniz <code dir="ltr">exit</code> yazın ve uygulamadaki kullanıcı adıyla giriş yöntemini kontrol edin. Burada da zaman aşımı olursa ana makinenin ve Tailscale’in iki bilgisayar arasında SSH’ye izin verdiğini doğrulayın.

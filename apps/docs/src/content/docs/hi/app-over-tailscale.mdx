@@ -1,0 +1,60 @@
+---
+title: "Tailscale से कनेक्ट करें"
+description: "Tailscale की मदद से डेस्कटॉप ऐप को दूसरे नेटवर्क के होस्ट से कनेक्ट करें।"
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands } from "../../../commands.ts";
+import HostSetup from "../../../snippets/hi/remote-host.mdx";
+import Connect from "../../../snippets/hi/remote-login.mdx";
+
+Tailscale की मदद से डेस्कटॉप ऐप को दूसरे नेटवर्क के होस्ट से कनेक्ट करें।
+
+दोनों कंप्यूटरों को एक Tailscale नेटवर्क में जोड़ें और होस्ट पर SSH साइन-इन की अनुमति दें।
+
+> लोकल डेस्कटॉप ऐप → Tailscale नेटवर्क → होस्ट की SSH सेवा
+
+## होस्ट का Tailscale पता ढूँढें
+
+1. दोनों कंप्यूटरों पर [Tailscale](https://tailscale.com/download) इंस्टॉल करें और उसी अकाउंट से साइन इन करें।
+2. अपने कंप्यूटर पर डिवाइस सूची में होस्ट ढूँढें और देखें कि वह ऑनलाइन है।
+3. उसका पता लिख लें, जैसे <code dir="ltr">{commands.tailscaleExample}</code>। इसे ऐप में भरेंगे।
+
+ब्राउज़र ऐक्सेस बंद रख सकते हैं। Tailscale Serve सेट करने की ज़रूरत नहीं है।
+
+## होस्ट से कनेक्शन की जानकारी लें
+
+रिमोट होस्ट का ऑपरेटिंग सिस्टम चुनें।
+
+<Tabs>
+<TabItem label="Linux">
+
+[सर्वर प्रोग्राम इंस्टॉल करके शुरू करें](../install/linux/)। उसे चलाने वाले अकाउंट से सर्वर पर साइन इन करें और यह कमांड चलाएँ।
+
+<Code code={commands.connection} lang="sh" />
+
+अगर पतों की सूची दिखे, तो पहले नोट किए गए Tailscale पते के आगे दी गई संख्या डालें।
+
+QR कोड के नीचे <code dir="ltr">{commands.connectionScheme}</code> से शुरू होने वाली पूरी लाइन कॉपी करें। इसे बाद में लोकल ऐप में पेस्ट करेंगे। डेस्कटॉप ऐप अभी QR कोड स्कैन नहीं कर सकता।
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+<HostSetup />
+
+</TabItem>
+</Tabs>
+
+## लोकल डेस्कटॉप ऐप में कनेक्ट करें
+
+लोकल नेटवर्क का कनेक्शन पहले से सेव है, तो अलग रिमोट डीमन जोड़ें, ताकि दोनों पते इस्तेमाल कर सकें।
+
+<Connect address="नोट किया हुआ Tailscale पता भरें। अगर होस्ट विशेष SSH पोर्ट इस्तेमाल करता है, तो वही पोर्ट भरें।" />
+
+## अगर कनेक्शन का समय खत्म हो जाए
+
+देखें कि दोनों कंप्यूटर Tailscale में ऑनलाइन हैं और <strong>होस्ट</strong> में दूसरे कंप्यूटर का पता है। अपने टर्मिनल या PowerShell में साइन इन करके देखें। उदाहरण में डिफ़ॉल्ट SSH पोर्ट है। <code dir="ltr">alex</code> और पते की जगह होस्ट का यूज़र नाम और Tailscale पता डालें।
+
+<Code code={commands.tailscaleSignIn} lang="sh" />
+
+साइन इन हो जाए तो <code dir="ltr">exit</code> लिखें और ऐप में यूज़र नाम और साइन-इन का तरीका जाँचें। यहाँ भी समय खत्म हो जाए तो जाँचें कि होस्ट SSH साइन-इन और Tailscale दोनों मशीनों के बीच SSH कनेक्शन की अनुमति देता है।

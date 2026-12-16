@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Hạn mức của mỗi tài khoản được đặt lại theo lịch riêng, nên tự theo dõi để chia việc vừa mất công vừa dễ bỏ phí hạn mức. {productName} chọn tài khoản cho phiên mới dựa trên hạn mức còn lại và ưu tiên tài khoản sắp được đặt lại để tận dụng phần sắp hết hiệu lực. Khi bật chuyển tự động, tác vụ dừng vì chạm giới hạn mà chưa có tài khoản tiếp quản sẽ chờ, rồi tiếp tục khi một lần đọc mới xác nhận hạn mức đã phục hồi.
+Nếu cùng một tác tử có nhiều tài khoản, {productName} có thể chọn tài khoản cho phiên mới dựa trên hạn mức còn lại và thời điểm đặt lại. Bạn cũng có thể tự chọn.
+
+[Bật tự động chọn tài khoản](#cách-sử-dụng)
 
 <Screenshot id="new-session-account-picker" alt="Bộ chọn tài khoản trong hộp thoại “Mở phiên”, với thanh mức sử dụng bên cạnh từng tài khoản và một tài khoản đã chạm giới hạn." />
 
@@ -15,7 +17,7 @@ Hạn mức của mỗi tài khoản được đặt lại theo lịch riêng, n
 
 - <strong>Phiên mới ưu tiên tài khoản sắp được đặt lại nhất.</strong> Khi bật <strong>Tự động chọn tài khoản</strong>, phiên mới dùng tài khoản của tác tử có giới hạn tuần được đặt lại sớm nhất. Các mốc đặt lại cách nhau dưới 5 giờ được coi như cùng thời hạn. Trong nhóm đó, tài khoản đã bắt đầu chu kỳ 5 giờ được ưu tiên, vì phần còn lại của chu kỳ đang chạy sẽ mất khi đặt lại. Tài khoản đã dùng hết hạn mức trong khung 5 giờ không được đưa vào thứ tự ưu tiên này, ngay cả khi khung hằng tuần sắp đặt lại.
 - <strong>Tài khoản chưa thể làm việc được bỏ qua.</strong> Khi tự chọn cho phiên mới, ứng dụng bỏ qua tài khoản hết hạn mức, chưa đăng nhập, bị tắt hoặc đang đổi cài đặt chia sẻ, và chỉ dùng tài khoản đã hết hạn mức khi không còn tài khoản nào dùng được. Chuyển tự động không bao giờ chọn tài khoản hết hạn mức. Cả hai cơ chế đều không so sánh tài khoản của các tác tử khác nhau. Chọn tự động chỉ thử tác tử khác đã thêm khi tác tử đầu tiên không có tài khoản khả dụng. Chuyển tự động không đổi tác tử của phiên.
-- <strong>Tác tử không được đọc mức sử dụng sẽ không được xếp hạng theo hạn mức.</strong> {productName} không đọc mức sử dụng theo gói của Pi, Qwen Code và OpenCode, nên không có số liệu hay mốc đặt lại để ưu tiên. Phiên mới dùng tài khoản khả dụng đầu tiên theo thứ tự trong Cài đặt. Chuyển tự động cũng chọn như vậy.
+- <strong>Tác tử không được đọc mức sử dụng sẽ không được xếp hạng theo hạn mức.</strong> {productName} không đọc mức sử dụng theo gói của Pi và Qwen Code. Phiên mới dùng tài khoản khả dụng đầu tiên của tác tử đó theo thứ tự hiển thị trong <strong>Cài đặt</strong>.
 - <strong>Lựa chọn tài khoản của bạn luôn được ưu tiên.</strong> Bạn có thể mở, chuyển hoặc bàn giao phiên sang tài khoản đã chạm giới hạn sử dụng. Tác tử vẫn áp dụng giới hạn cho đến khi được đặt lại.
 - <strong>Tác vụ bị dừng chờ đến khi xác nhận hạn mức đã phục hồi.</strong> Khi bật <strong>Tự động chuyển tài khoản khi đạt giới hạn sử dụng</strong>, phiên có lượt dừng vì chạm giới hạn mà không có tài khoản tiếp quản sẽ tiếp tục chờ. Phiên chỉ tiếp tục sau khi một lần đọc mới thành công của tài khoản thuộc cùng tác tử cho thấy hạn mức đã phục hồi, tức là có ít nhất một chu kỳ chung cho cả tài khoản và tất cả các chu kỳ đó đều dùng dưới 100%. Lần đọc trước khi lượt thất bại, lần đọc thất bại hoặc chỉ việc đã qua thời điểm đặt lại đều không được tính. Phiên có thể tiếp tục trên tài khoản khác hoặc tài khoản ban đầu.
 - <strong>Giới hạn.</strong> Lựa chọn dựa trên dữ liệu {productName} đang giữ. Ứng dụng đọc khoảng mỗi 5 phút và đọc lại sau khi chu kỳ được đặt lại, nên dữ liệu có thể chậm vài phút. Khi mở phiên mới, tài khoản chưa được đọc hoặc không đọc được mức sử dụng không bị coi là không khả dụng. Chuyển tự động không chuyển phiên sang tài khoản như vậy. Các khoảng chờ chỉ được duy trì khi {productName} chạy. Tắt chuyển tự động sẽ hủy các khoảng chờ này.

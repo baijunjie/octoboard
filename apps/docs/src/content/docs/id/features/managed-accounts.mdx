@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { accountFolders, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Banyak orang memiliki beberapa langganan sekaligus, misalnya untuk pribadi dan pekerjaan. Agen hanya mengenali satu login pada suatu waktu, sehingga berganti akun biasanya berarti keluar lalu login lagi. {productName} mengelola setiap akun sebagai direktori konfigurasi bernama yang tersedia berdampingan. Setiap sesi cukup memilih akun yang akan dipakai, sehingga pergantian akun tidak mengganggu pekerjaan Anda.
+Jika memakai akun pribadi dan akun kerja untuk agen yang sama, tambahkan keduanya ke {productName}. Pilih akun saat membuka sesi baru tanpa harus berulang kali keluar dan masuk.
+
+[Tambahkan akun dan masuk](#cara-menggunakan)
 
 <Screenshot id="accounts-table" alt="Bagian “Akun agen” di Pengaturan dengan tab Claude Code terbuka. Tabel menampilkan penggunaan, status login, dan sakelar “Nonaktifkan” untuk setiap akun." />
 
@@ -17,7 +19,7 @@ Banyak orang memiliki beberapa langganan sekaligus, misalnya untuk pribadi dan p
 - <strong>Akun adalah folder yang diberi nama.</strong> Akun agen merupakan direktori konfigurasi tempat agen menyimpan login dan riwayat percakapannya.
 - <strong>Setiap agen memiliki akun default.</strong> Akun itu memakai folder bawaan agen saat Anda tidak menetapkan pilihan lain. Anda dapat mengganti nama atau menonaktifkannya. Foldernya tetap sama dan akun tidak dapat dilepas.
 - <strong>Akun dapat dinonaktifkan.</strong> Akun yang dinonaktifkan hilang dari pilihan akun dan tampilan penggunaan. Sesi baru tidak akan memakainya. Sesi yang sudah berjalan dengan akun itu tetap berjalan. Hanya Anda yang dapat mengaktifkannya kembali.
-- <strong>{productName} tidak menangani kredensial Anda.</strong> Login menjalankan proses masuk milik agen sendiri di latar belakang dengan folder akun tersebut. {productName} hanya membaca catatan login agen untuk menampilkan alamat email yang digunakan setiap akun.
+- <strong>Login mengikuti proses agen.</strong> Jika tersedia, catatan login agen digunakan untuk menampilkan alamat email akun. Untuk OpenCode Go, daemon memakai kunci Go yang sudah ada di host untuk memeriksa penggunaan melalui API resmi OpenCode. Daemon tidak menyimpan kunci dan tidak mengirimkannya ke jendela atau sesi.
 - <strong>Batasan.</strong> Agen harus terpasang dan dapat ditemukan di <code dir="ltr">PATH</code> sebelum akunnya dapat digunakan. {productName} hanya menambahkan agen yang terpasang di komputer yang menjalankan sesi. Untuk agen yang belum terpasang, aplikasi menautkan petunjuk pemasangan agen tersebut. Melepas akun tidak menghapus foldernya kecuali Anda memilih untuk memindahkannya juga.
 
 ## Cara menggunakan

@@ -52,7 +52,7 @@ The site has a homepage, a download page and a privacy page. Paths below are rel
   `zh-TW`. The documentation site keeps its former Chinese paths the same way (see "Addresses and languages" in
   `docs/product/documentation-site.md`).
 - `/remote/` and `/<locale>/remote/`, under `zh` and `zh-Hant` too, are redirect pages of the same shape to the
-  documentation site's Connect over SSH guide in that language (`zh` and `zh-Hant` to `zh-CN` and `zh-TW`), so links to
+  documentation site's direct SSH guide in that language (`zh` and `zh-Hant` to `zh-CN` and `zh-TW`), so links to
   the remote connections guide the site used to have keep working; they do not carry the query or fragment.
 
 All 17 languages have complete website translations, including navigation, all 19 feature cards, preview
@@ -311,7 +311,7 @@ remains localized text rather than part of the wordmark artwork.
 
 The fourth numbered homepage section gives a short overview — using the macOS or Windows app to work on a Linux server
 or another computer through SSH, straight to that machine with no relay or cloud service — an SSH diagram, and a "Read
-the setup guide" link to the documentation site's Connect over SSH guide in the page's language. The setup steps
+the setup guide" link to the documentation site's direct SSH guide in the page's language. The setup steps
 themselves are in the documentation site (see "Pages and sidebar" in `docs/product/documentation-site.md`); the
 application behavior is described in `docs/product/remote-daemons.md`.
 

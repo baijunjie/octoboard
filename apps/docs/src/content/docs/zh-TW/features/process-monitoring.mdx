@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-代理程式會啟動開發伺服器和監看程式。工作階段結束後，這些程式常被遺忘，仍占用記憶體和連接埠。{productName} 會即時列出這些行程和它們的記憶體、連接埠及本機網頁連結，並在工作階段結束時嘗試清理。你可以選擇讓需要的行程繼續執行。
+想知道哪個工作階段啟動了開發伺服器，或哪個程式使用了某個連接埠？開啟<strong>行程</strong>面板查看，並選擇工作階段結束後要保留的程序。
+
+[查看及管理程序](#使用方式)
 
 <Screenshot id="processes-of-session" alt="工作階段的「行程」面板上有四張卡片，各自顯示命令、資料夾和記憶體，兩個伺服器還各有一個網頁連結。" />
 

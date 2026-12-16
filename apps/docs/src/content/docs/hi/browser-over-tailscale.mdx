@@ -3,146 +3,58 @@ title: "Tailscale से ब्राउज़र"
 description: "अपने Tailscale नेटवर्क के ज़रिए, SSH या रिमोट डेस्कटॉप के बिना, दूसरे कंप्यूटर के ब्राउज़र में Octoboard खोलें।"
 ---
 
-import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { Aside, Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/hi/host-browser-address.mdx";
 
-अपने Tailscale नेटवर्क के ज़रिए, SSH या रिमोट डेस्कटॉप के बिना, दूसरे कंप्यूटर के ब्राउज़र में {productName} खोलें। होस्ट वह कंप्यूटर है जो {productName} चलाता है: Mac, Windows PC या octoboardd चलाने वाला Linux सर्वर। SSH साइन-इन (macOS पर Remote Login) बंद रह सकता है।
+अगर होस्ट पर SSH बंद रखना है, तो Tailscale से ब्राउज़र पोर्ट अपने कंप्यूटर पर फ़ॉरवर्ड करें। दोनों कंप्यूटरों पर कमांड चलानी होंगी। अगर SSH से साइन इन कर सकते हैं, तो SSH का तरीका आसान है।
 
-पक्का नहीं है कि यही तरीका आपके लिए सही है? [कनेक्ट करने का तरीका चुनें](../choose-how-to-connect/) देखें। इसके बजाय डेस्कटॉप ऐप इस्तेमाल करने के लिए SSH को Tailscale से गुज़ारें (इसके लिए होस्ट पर SSH साइन-इन चालू होना चाहिए): [SSH से कनेक्ट करें](../remote-connections/) में [किसी दूसरे नेटवर्क से](../remote-connections/#किसी-दूसरे-नेटवर्क-से) देखें।
+[SSH से ब्राउज़र में ऐक्सेस करें](../browser-over-ssh/) · [Tailscale से कनेक्ट करें](../app-over-tailscale/)
 
 <Aside type="caution">
-इन चरणों को अभी पूरी तरह टेस्ट नहीं किया गया है। ये Tailscale Serve के दस्तावेज़ों और {productName} की अपनी जाँचों पर आधारित हैं। रिले प्रोग्राम एक ही कंप्यूटर पर आज़माए गए थे, ब्राउज़र के लाइव कनेक्शन समेत; दो डिवाइसों के बीच Tailscale Serve और Windows का फ़ॉरवर्ड अभी आज़माए नहीं गए हैं।
+दो डिवाइस के बीच Tailscale Serve और Windows फ़ॉरवर्डिंग पूरी तरह जाँची नहीं गई है। सिर्फ़ अपने निजी कंप्यूटर और निजी Tailscale नेटवर्क पर इस्तेमाल करें। पते में साइन-इन कुंजी है।
 </Aside>
-
-<strong>आपके कंप्यूटर का ब्राउज़र</strong> → <strong>आपके कंप्यूटर पर रिले ({tunnel.loopback})</strong> ⟷ Tailscale ⟷ <strong>होस्ट पर ब्राउज़र पोर्ट ({tunnel.loopback})</strong> → <strong>{productName}</strong>
-
-<details>
-<summary>पहली बार है?</summary>
-
-- <strong>Tailscale:</strong> एक सेवा जो आपके डिवाइसों को, वे जहाँ भी हों, इंटरनेट पर एक निजी नेटवर्क में जोड़ देती है। आप उसमें अपने अकाउंट से साइन इन करते हैं।
-- <strong>Tailnet:</strong> आपका Tailscale नेटवर्क: आपके Tailscale अकाउंट में साइन इन किए हुए डिवाइस।
-- <strong>{tunnel.loopback} (लूपबैक):</strong> ऐसा पता जिसका मतलब हमेशा “यही कंप्यूटर” होता है।
-- <strong>पोर्ट:</strong> एक नंबर जो कंप्यूटर पर किसी एक प्रोग्राम को चुनता है, दरवाज़े के नंबर की तरह। <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> का मतलब है इसी कंप्यूटर का पोर्ट {commands.defaultPort}।
-- <strong>socat:</strong> एक छोटा, मुफ़्त प्रोग्राम जो किसी कनेक्शन को एक जगह से दूसरी जगह पहुँचा देता है। यहाँ यही रिले है।
-- <strong>Tailscale Serve:</strong> Tailscale की एक कमांड जो किसी पोर्ट को सिर्फ़ आपके tailnet के साथ शेयर करती है। उसका जोड़ीदार Tailscale Funnel उसे पूरे इंटरनेट के साथ शेयर कर देता है; उसे यहाँ कभी इस्तेमाल न करें।
-- <strong>टर्मिनल:</strong> वह विंडो जिसमें आप कमांड टाइप करते हैं: macOS पर Terminal, Windows पर PowerShell।
-
-</details>
-
-## ये अतिरिक्त चरण क्यों
-
-सुरक्षा के लिए, {productName} सिर्फ़ उसी ब्राउज़र को स्वीकार करता है जो उसे <code dir="ltr">{tunnel.loopback}</code> पर खोलता है, यानी ऐसे पते पर जिसका मतलब हमेशा “यही कंप्यूटर” होता है (इसे लूपबैक भी कहते हैं)। इसलिए आप होस्ट का Tailscale पता सीधे ब्राउज़र में टाइप नहीं कर सकते। इसके बजाय, आपके कंप्यूटर पर एक रिले या फ़ॉरवर्ड होस्ट को <code dir="ltr">{tunnel.loopback}</code> पर लोकल जैसा दिखाता है, और दोनों के बीच का ट्रैफ़िक Tailscale ले जाता है। होस्ट पर {productName} खुद लूपबैक पोर्ट पर सुनता है, इसलिए वहाँ कुछ चलाना नहीं पड़ता।
 
 ## शुरू करने से पहले
 
 - <strong>दोनों कंप्यूटरों पर Tailscale इंस्टॉल है और एक ही खाते में साइन इन है।</strong> एक ही खाते में साइन इन कंप्यूटर एक tailnet साझा करते हैं: आपके खाते का निजी नेटवर्क, जिसे सिर्फ़ वही डिवाइस इस्तेमाल कर सकते हैं। ऐसा tailnet इस्तेमाल करें जिसमें सिर्फ़ आपके अपने डिवाइस हों: वह जिस भी डिवाइस को होस्ट तक पहुँचने देता है, वह आपके शेयर किए पोर्ट तक पहुँच सकता है।
 - <strong>दोनों कंप्यूटर ऑनलाइन हैं और एक-दूसरे को देख पाते हैं।</strong> हर कंप्यूटर के Tailscale ऐप में डिवाइस की सूची खोलें (Mac पर मेन्यू बार का आइकन, Windows पर ट्रे का आइकन)। दूसरा कंप्यूटर कनेक्टेड के रूप में सूची में दिखना चाहिए। अगर वह नहीं दिखता या ऑफ़लाइन है, तो पहले यह ठीक करें: जब तक दोनों कंप्यूटर एक-दूसरे को नहीं देखते, नीचे का कुछ भी काम नहीं करेगा।
-- <strong>दोनों कंप्यूटरों पर Terminal खुला है।</strong> आप कुछ कमांड टाइप करेंगे। काम करते समय ज़्यादा से ज़्यादा दो विंडो खुली रहती हैं: होस्ट पर Tailscale Serve और आपके कंप्यूटर पर रिले।
+- दोनों कंप्यूटरों पर टर्मिनल या PowerShell खोलें। कमांड डिफ़ॉल्ट पोर्ट <code dir="ltr">{commands.defaultPort}</code> इस्तेमाल करती हैं। अगर पोर्ट बदल गया है या पहले से इस्तेमाल हो रहा है तो नीचे दूसरा पोर्ट इस्तेमाल करने के चरण देखें।
 
-## जल्दी शुरू करें: दो Mac
+## होस्ट पर ब्राउज़र पोर्ट शेयर करें
 
-यह डिफ़ॉल्ट रास्ता है: होस्ट और ब्राउज़ करने वाला कंप्यूटर दोनों Mac हैं। होस्ट का ब्राउज़र पोर्ट {commands.defaultPort} है, और ब्राउज़ करने वाले कंप्यूटर पर पोर्ट {commands.defaultPort} खाली होना चाहिए। Windows PC, Linux सर्वर या दूसरे पोर्ट के लिए [दूसरे सेटअप](#दूसरे-सेटअप) देखें।
+Tailscale Serve इस्तेमाल करें। Tailscale Funnel पोर्ट को इंटरनेट पर सार्वजनिक कर देगा।
 
-<Steps>
+<Tabs>
+<TabItem label="macOS">
 
-1. <strong>जिस कंप्यूटर से आप ब्राउज़ करेंगे उस पर:</strong> socat एक बार इंस्टॉल करें, यह छोटा प्रोग्राम रिले का काम करता है। अगर [Homebrew](https://brew.sh/) नहीं है तो पहले उसे इंस्टॉल करें (macOS में यह काम कर सकने वाला कोई टूल नहीं आता), फिर Terminal में यह चलाएँ:
+<HostBrowserAddress />
 
-   <Code code={tunnel.installSocatMac} lang="sh" />
-2. <strong>होस्ट पर:</strong> ब्राउज़र पता लें, जिसमें वह कुंजी होती है जिससे ब्राउज़र साइन इन होता है।
+<Tabs syncKey="tailscale-app">
+<TabItem label="स्टैंडअलोन ऐप">
+स्टैंडअलोन ऐप (Tailscale की वेबसाइट वाला) के साथ, पहले उसकी सेटिंग्स में CLI integration के नीचे से कमांड इंस्टॉल करें। फिर Terminal में यह चलाएँ और विंडो खुली रहने दें:
 
-   <HostBrowserAddress />
+<Code code={tunnel.serveBrowserPort} lang="sh" />
+</TabItem>
+<TabItem label="App Store का ऐप">
+ऐप की अपनी कमांड <code dir="ltr">{tunnel.macCli}</code> है, जो <code dir="ltr">tailscale</code> की जगह लेती है। Terminal में यह चलाएँ और विंडो खुली रहने दें:
 
-   <strong>ब्राउज़र पोर्ट</strong> ही इस गाइड में आगे <strong>होस्ट पोर्ट</strong> है: {commands.defaultPort}, अगर आपने उसे बदला नहीं है।
-3. <strong>होस्ट पर:</strong> Tailscale Serve से ब्राउज़र पोर्ट को अपने tailnet के साथ शेयर करें। Tailscale Funnel कभी इस्तेमाल न करें, वह इसे सार्वजनिक इंटरनेट पर डाल देगा। अपने Tailscale वाला टैब चुनें: App Store का ऐप अपनी कमांड ऐप के अंदर रखता है, इसलिए उसकी कमांड पूरे पाथ से शुरू होती हैं।
+<Code code={tunnel.serveBrowserPortMac} lang="sh" />
+</TabItem>
+</Tabs>
 
-   <Tabs syncKey="tailscale-app">
-   <TabItem label="स्टैंडअलोन ऐप">
-   स्टैंडअलोन ऐप (Tailscale की वेबसाइट वाला) के साथ, पहले उसकी सेटिंग्स में CLI integration के नीचे से कमांड इंस्टॉल करें। फिर Terminal में यह चलाएँ और विंडो खुली रहने दें:
-
-   <Code code={tunnel.serveBrowserPort} lang="sh" />
-   </TabItem>
-   <TabItem label="App Store का ऐप">
-   ऐप की अपनी कमांड <code dir="ltr">{tunnel.macCli}</code> है, जो <code dir="ltr">tailscale</code> की जगह लेती है। Terminal में यह चलाएँ और विंडो खुली रहने दें:
-
-   <Code code={tunnel.serveBrowserPortMac} lang="sh" />
-   </TabItem>
-   </Tabs>
-4. <strong>होस्ट पर:</strong> जाँचें कि पोर्ट शेयर हो गया है। Terminal की दूसरी विंडो में यह चलाएँ (App Store के ऐप के लिए पूरे पाथ के साथ):
-
-   <Tabs syncKey="tailscale-app">
-   <TabItem label="स्टैंडअलोन ऐप">
-   <Code code={tunnel.serveStatus} lang="sh" />
-   </TabItem>
-   <TabItem label="App Store का ऐप">
-   <Code code={tunnel.serveStatusMac} lang="sh" />
-   </TabItem>
-   </Tabs>
-
-   यह होस्ट पोर्ट दिखाए, कुछ इस तरह (शब्द Tailscale के वर्शन के हिसाब से बदलते हैं):
-
-   <Code code={tunnel.serveStatusExample} lang="text" />
-5. <strong>जिस कंप्यूटर से आप ब्राउज़ करेंगे उस पर:</strong> Tailscale ऐप में होस्ट को ढूँढें और उसका नाम (जैसे <code dir="ltr">my-mac</code>) नोट करें। नीचे की कमांड में <code dir="ltr">my-mac</code> की जगह वह नाम लिखें, फिर उसे Terminal में चलाएँ और विंडो खुली रहने दें। ठीक से चलते समय यह कुछ प्रिंट नहीं करती।
-
-   <Code code={tunnel.visitorForwardExample} lang="sh" />
-6. <strong>जिस कंप्यूटर से आप ब्राउज़ करेंगे उस पर:</strong> जाँचें कि रिले सुन रहा है। Terminal की दूसरी विंडो में चलाएँ:
-
-   <Code code={tunnel.checkListener} lang="sh" />
-
-   आपको इस जैसी एक लाइन दिखनी चाहिए, जिसमें <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> और <code dir="ltr">LISTEN</code> हो:
-
-   <Code code={tunnel.checkListenerExample} lang="text" />
-
-   अगर ऐसी कोई लाइन नहीं दिखती, तो यहीं रुकें: रिले नहीं चल रहा। उसकी विंडो का संदेश पढ़ें और [अगर यह काम न करे](#अगर-यह-काम-न-करे) देखें।
-7. होस्ट पर कॉपी किया ब्राउज़र पता खोलें। वह <code dir="ltr">{tunnel.addressStart}</code> से शुरू होता है।
-
-</Steps>
-
-आपको पता चल जाएगा कि यह काम कर गया जब {productName} ब्राउज़र टैब में बिना साइन इन माँगे खुल जाए।
-
-### शेयर करना बंद करें
-
-<Steps>
-
-1. जिस कंप्यूटर से आपने ब्राउज़ किया उस पर, रिले की विंडो में <kbd>Ctrl</kbd>+<kbd>C</kbd> दबाएँ।
-2. होस्ट पर, Tailscale Serve की विंडो में <kbd>Ctrl</kbd>+<kbd>C</kbd> दबाएँ।
-3. होस्ट पर, जाँचें कि अब कुछ शेयर नहीं हो रहा:
-
-   <Tabs syncKey="tailscale-app">
-   <TabItem label="स्टैंडअलोन ऐप">
-   <Code code={tunnel.serveStatus} lang="sh" />
-
-   अगर पोर्ट अब भी सूची में है, तो उसे इससे हटाएँ:
-
-   <Code code={tunnel.serveBrowserPortOff} lang="sh" />
-   </TabItem>
-   <TabItem label="App Store का ऐप">
-   <Code code={tunnel.serveStatusMac} lang="sh" />
-
-   अगर पोर्ट अब भी सूची में है, तो उसे इससे हटाएँ:
-
-   <Code code={tunnel.serveBrowserPortOffMac} lang="sh" />
-   </TabItem>
-   </Tabs>
-4. होस्ट पर, जब ज़रूरत न रहे तो <strong>सेटिंग्स › एक्सेस</strong> में <strong>ब्राउज़र एक्सेस की अनुमति दें</strong> बंद कर दें। इससे ब्राउज़र पोर्ट बंद हो जाता है और उस कुंजी से खोला गया हर पेज डिस्कनेक्ट हो जाता है।
-
-</Steps>
-
-## दूसरे सेटअप
-
-जल्दी शुरू करने के चरण हर सेटअप पर लागू होते हैं, सिवाय उसके जो नीचे अलग से बताया गया है।
-
-### Windows या Linux होस्ट
-
-<Tabs syncKey="host">
+</TabItem>
 <TabItem label="Windows">
-पता और होस्ट पोर्ट जल्दी शुरू करने के चरण 2 की तरह लें, फिर पोर्ट को PowerShell या Command Prompt में शेयर करें और विंडो खुली रहने दें:
+
+<HostBrowserAddress />
+
+PowerShell में कमांड चलाएँ और विंडो खुली रखें।
 
 <Code code={tunnel.serveBrowserPort} lang="powershell" />
 
-इसे किसी दूसरी विंडो में <code dir="ltr">{tunnel.serveStatus}</code> से जाँचें।
 </TabItem>
 <TabItem label="Linux">
+
 ये दोनों कमांड उसी यूज़र के रूप में चलाएँ जिसके रूप में octoboardd चलता है। पहली कमांड ब्राउज़र पोर्ट खोलती है, सिर्फ़ <code dir="ltr">{tunnel.loopback}</code> पर (दूसरा पोर्ट इस्तेमाल करने के लिए <code dir="ltr">{tunnel.portOption}</code> और एक नंबर जोड़ें); दूसरी पता प्रिंट करती है। उसका छापा हुआ पता कॉपी करें, जो <code dir="ltr">{tunnel.addressStart}</code> से शुरू होता है, और उसके बाद छपी SSH कमांड को अनदेखा करें।
 
 <Code code={commands.browserOn} lang="sh" />
@@ -154,39 +66,81 @@ import HostBrowserAddress from "../../../snippets/hi/host-browser-address.mdx";
 <Code code={tunnel.serveBrowserPort} lang="sh" />
 
 अगर Tailscale कहे कि आपके पास अनुमति नहीं है, तो अपने यूज़र को एक बार <code dir="ltr">{tunnel.linuxOperator}</code> से इसे मैनेज करने दें, या कमांड को <code dir="ltr">sudo</code> से चलाएँ। इसे किसी दूसरी विंडो में <code dir="ltr">{tunnel.serveStatus}</code> से जाँचें।
+
 </TabItem>
 </Tabs>
 
-### जिस Windows या Linux कंप्यूटर से आप ब्राउज़ करते हैं
+<details>
+<summary>शेयरिंग हो रही है या नहीं, कैसे देखें?</summary>
+
+होस्ट पर एक और टर्मिनल खोलकर देखें कि पोर्ट आउटपुट में है।
+
+<Tabs syncKey="tailscale-app">
+<TabItem label="स्टैंडअलोन ऐप">
+<Code code={tunnel.serveStatus} lang="sh" />
+</TabItem>
+<TabItem label="App Store का ऐप">
+<Code code={tunnel.serveStatusMac} lang="sh" />
+</TabItem>
+</Tabs>
+
+<Code code={tunnel.serveStatusExample} lang="text" />
+
+</details>
+
+## अपने कंप्यूटर पर फ़ॉरवर्डिंग शुरू करें
 
 <Tabs syncKey="visitor">
+<TabItem label="macOS या Linux">
+
+अगर socat नहीं है, तो इंस्टॉल करें। Mac पर [Homebrew](https://brew.sh/) चाहिए।
+
+<Tabs>
+<TabItem label="macOS">
+<Code code={tunnel.installSocatMac} lang="sh" />
+</TabItem>
+<TabItem label="Ubuntu / Debian">
+<Code code={tunnel.installSocatLinux} lang="sh" />
+</TabItem>
+</Tabs>
+
+दूसरे Linux डिस्ट्रिब्यूशन पर सिस्टम का पैकेज मैनेजर इस्तेमाल करें। कोणीय कोष्ठकों समेत <code dir="ltr">{tunnel.host}</code> और <code dir="ltr">{tunnel.hostPort}</code> की जगह होस्ट का Tailscale IP पता और ब्राउज़र पोर्ट डालें। विंडो खुली रखें और दूसरे टर्मिनल से फ़ॉरवर्डिंग की जाँच करें।
+
+<Code code={tunnel.visitorForward} lang="sh" />
+
+<Code code={tunnel.checkListener} lang="sh" />
+
+आपको इस जैसी एक लाइन दिखनी चाहिए, जिसमें <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> और <code dir="ltr">LISTEN</code> हो:
+
+<Code code={tunnel.checkListenerExample} lang="text" />
+
+</TabItem>
 <TabItem label="Windows">
+
 कुछ इंस्टॉल करने की ज़रूरत नहीं: Windows socat की जगह बिल्ट-इन कमांड इस्तेमाल करता है। इस कंप्यूटर के Tailscale ऐप में होस्ट को ढूँढें और उसका <code dir="ltr">100.x.y.z</code> पता नोट करें। PowerShell को एडमिनिस्ट्रेटर के रूप में खोलें। नीचे की कमांड में <code dir="ltr">{tunnel.hostIp}</code> की जगह वह पता (इस कमांड को नंबर चाहिए; नाम नहीं चलेगा) और <code dir="ltr">{tunnel.hostPort}</code> की जगह होस्ट पोर्ट लिखें।
 
 <Code code={tunnel.visitorForwardWindows} lang="powershell" />
 
-यह फ़ॉरवर्ड रीस्टार्ट के बाद भी तब तक बना रहता है जब तक आप उसे हटा न दें, इसलिए खुली रखने के लिए कोई विंडो नहीं है। इसे IP Helper सर्विस चाहिए, जो डिफ़ॉल्ट रूप से चलती है। इसे जल्दी शुरू करने के चरण 6 की तरह जाँचें, पर इस कमांड से:
-
 <Code code={tunnel.checkListenerWindows} lang="powershell" />
 
-आपको एक ऐसी लाइन दिखनी चाहिए जो <code dir="ltr">TCP</code> से शुरू हो, फिर <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> हो, और <code dir="ltr">LISTENING</code> व एक नंबर पर ख़त्म हो। रोकने के लिए, एडमिनिस्ट्रेटर के रूप में चलाए गए PowerShell में फ़ॉरवर्ड हटाएँ:
+देखें कि लोकल पोर्ट के साथ <code dir="ltr">LISTENING</code> दिखता है। रीस्टार्ट के बाद भी फ़ॉरवर्डिंग रहती है। काम के बाद इसे हटाएँ।
 
-<Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
-</TabItem>
-<TabItem label="Linux">
-socat इंस्टॉल करें:
-
-<Code code={tunnel.installSocatLinux} lang="sh" />
-
-अगर आपकी डिस्ट्रो का पैकेज मैनेजर <code dir="ltr">apt</code> नहीं है, तो उसका इस्तेमाल करें (<code dir="ltr">dnf</code>, <code dir="ltr">pacman</code> वग़ैरह)। फिर रिले को जल्दी शुरू करने के चरण 5 की तरह शुरू करें। नीचे की कमांड में <code dir="ltr">{tunnel.host}</code> की जगह होस्ट का नाम या उसका <code dir="ltr">100.x.y.z</code> पता और <code dir="ltr">{tunnel.hostPort}</code> की जगह होस्ट पोर्ट लिखें। विंडो खुली रहने दें।
-
-<Code code={tunnel.visitorForward} lang="sh" />
-
-इसे Mac की तरह जाँचें और रोकें।
 </TabItem>
 </Tabs>
 
-### दूसरा पोर्ट
+## अपने कंप्यूटर पर पेज खोलें
+
+होस्ट से कॉपी किया पूरा पता ब्राउज़र में डालें। शुरुआत का <code dir="ltr">http://{tunnel.loopback}:</code> और आखिर की कुंजी रहने दें। Tailscale पता सिर्फ़ फ़ॉरवर्डिंग कमांड में इस्तेमाल करें। होस्ट के प्रोजेक्ट दिखें, तो कनेक्ट हो गया।
+
+## शेयर करना बंद करें
+
+1. Mac या Linux पर socat वाली विंडो में <kbd>Ctrl</kbd>+<kbd>C</kbd> दबाएँ। Windows पर एडमिन के तौर पर PowerShell में यह कमांड चलाएँ।
+
+   <Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
+2. होस्ट पर Tailscale Serve की विंडो में <kbd>Ctrl</kbd>+<kbd>C</kbd> दबाएँ। स्थिति में पोर्ट दिखाई देता रहे, तो <code dir="ltr">{tunnel.serveBrowserPortOff}</code> चलाएँ। App Store वाले ऐप के लिए <code dir="ltr">{tunnel.serveBrowserPortOffMac}</code> चलाएँ।
+3. ब्राउज़र ऐक्सेस की ज़रूरत न हो, तो होस्ट पर <strong>सेटिंग्स › एक्सेस</strong> में <strong>ब्राउज़र एक्सेस की अनुमति दें</strong> बंद करें। Linux पर <code dir="ltr">{commands.browserOff}</code> चलाएँ। इससे ब्राउज़र डिस्कनेक्ट हो जाएँगे।
+
+## दूसरा पोर्ट
 
 दो पोर्ट डिफ़ॉल्ट से अलग हो सकते हैं। <strong>होस्ट पोर्ट</strong> होस्ट का <strong>ब्राउज़र पोर्ट</strong> है ({commands.defaultPort}, अगर आपने उसे बदला नहीं है)। <strong>लोकल पोर्ट</strong> वह पोर्ट है जो रिले या फ़ॉरवर्ड आपके कंप्यूटर पर इस्तेमाल करता है: वही नंबर जो होस्ट पोर्ट है, जब तक वह आपके कंप्यूटर पर लिया हुआ न हो; ऐसे में कोई भी खाली पोर्ट चुनें, जैसे <code dir="ltr">{tunnel.exampleLocalPort}</code>। हर एक कहाँ जाता है:
 
@@ -248,16 +202,10 @@ socat इंस्टॉल करें:
 - <strong>socat “Address already in use” कहता है:</strong> उस कंप्यूटर पर वह पोर्ट पहले से लिया हुआ है। कोई दूसरा लोकल पोर्ट चुनें और उसे ब्राउज़र पते में भी बदलें ([दूसरा पोर्ट](#दूसरा-पोर्ट) देखें)।
 - <strong>पेज रिफ़्यूज़ हो जाता है या खाली रहता है:</strong> जाँचें कि आपने पता <code dir="ltr">{tunnel.loopback}</code> पर खोला है, होस्ट के Tailscale नाम या <code dir="ltr">100.x.y.z</code> पते पर नहीं।
 - <strong>आपके कंप्यूटर का रिले “Connection refused” प्रिंट करता है, या खोलने पर पेज रिफ़्यूज़ हो जाता है:</strong> <strong>ब्राउज़र एक्सेस की अनुमति दें</strong> बंद है, कोई और प्रोग्राम ब्राउज़र पोर्ट पर क़ब्ज़ा किए है (सेटिंग्स बताती हैं), या होस्ट पर {productName} नहीं चल रहा (Linux पर octoboardd नहीं चल रहा, या <code dir="ltr">{commands.browserOn}</code> चलाया नहीं गया)।
-
-## बंद करने के बारे में और
-
-- <strong>Linux होस्ट पर,</strong> जब ब्राउज़र एक्सेस की ज़रूरत न रहे तो जल्दी शुरू करने के आख़िरी चरण की जगह <code dir="ltr">{commands.browserOff}</code> चलाएँ। इससे ब्राउज़र पोर्ट बंद हो जाता है और उस कुंजी से खुले सभी पेज डिस्कनेक्ट हो जाते हैं।
-- <strong>दूसरे पोर्ट के लिए, या Windows या Linux पर,</strong> [दूसरा पोर्ट](#दूसरा-पोर्ट) की कमांड से रिले रोकें या फ़ॉरवर्ड हटाएँ, और शेयर हटाएँ।
 - <strong>अगर पता लीक हो गया हो,</strong> तो <strong>सेटिंग्स › एक्सेस</strong> में <strong>कुंजी बदलें</strong> से उसे नई कुंजी दें, या Linux पर <code dir="ltr">{tunnel.rotate}</code> से। पुराने पते से खुले पेज डिस्कनेक्ट हो जाते हैं।
 
 ## सुरक्षा
 
 - <strong>पता ही पासवर्ड है:</strong> इसकी कुंजी होस्ट पर {productName} का पूरा नियंत्रण देती है, किसी भी कमांड को चलाना भी। यह तब तक रहती है जब तक आप उसे बदल न दें। यह ब्राउज़र की हिस्ट्री और बुकमार्क में रह जाती है, और ब्राउज़र सिंक चालू होने पर आपके दूसरे डिवाइसों में भी सिंक हो जाती है।
 - <strong>कौन पहुँच सकता है:</strong> कोई भी जो होस्ट पोर्ट तक पहुँचे और जिसके पास कुंजी हो। ब्राउज़र पोर्ट और रिले सिर्फ़ <code dir="ltr">{tunnel.loopback}</code> पर सुनते हैं, इसलिए होस्ट के या आपके लोकल नेटवर्क के दूसरे डिवाइस उन तक नहीं पहुँच सकते; Tailscale Serve होस्ट पोर्ट को सिर्फ़ आपके tailnet से पहुँचने लायक बनाता है, उसके एक्सेस नियमों की सीमा तक।
-- <strong>सिर्फ़ ऐसे कंप्यूटरों पर जिन पर कोई और साइन इन नहीं करता:</strong> होस्ट या आपके कंप्यूटर पर कोई दूसरा यूज़र अकाउंट इन <code dir="ltr">{tunnel.loopback}</code> पोर्ट से जुड़ सकता है, और होस्ट का ब्राउज़र पोर्ट तब ले सकता है जब {productName} नहीं चल रहा या दोबारा शुरू हो रहा होता है, या आपके कंप्यूटर पर रिले का पोर्ट तब जब रिले नहीं चल रहा होता, और आपका ब्राउज़र दोबारा कनेक्ट होने पर कुंजी पा सकता है। [SSH से कनेक्ट करने](../remote-connections/) पर ब्राउज़र एक्सेस बंद होने पर Linux होस्ट पर, और डेस्कटॉप ऐप से इस्तेमाल करने पर Mac या Windows होस्ट पर यह कमज़ोरी नहीं होती, और डेस्कटॉप ऐप इस्तेमाल करने पर आपके अपने कंप्यूटर पर भी नहीं होती। लेकिन ब्राउज़र में आपके कंप्यूटर पर यह कमज़ोरी अब भी रहती है, क्योंकि वहाँ SSH फ़ॉरवर्ड भी <code dir="ltr">{tunnel.loopback}</code> पोर्ट पर सुनता है।
-- <strong>कभी Funnel नहीं:</strong> Tailscale Funnel पोर्ट को पूरे इंटरनेट पर प्रकाशित कर देगा।
+- साझा कंप्यूटर पर दूसरे यूज़र ब्राउज़र की कुंजी पा सकते हैं। [डेस्कटॉप ऐप](../choose-how-to-connect/#डेस्कटॉप-ऐप-से-कनेक्ट-करें) इस्तेमाल करें।

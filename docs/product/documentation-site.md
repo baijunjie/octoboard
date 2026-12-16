@@ -16,7 +16,7 @@ Paths below are relative to the website's deployment root. Every page address en
   languages" in `docs/product/language.md`, the same 17 languages as the application and the website. Simplified Chinese
   is `/docs/zh-CN/`, Traditional Chinese `/docs/zh-TW/`.
 
-All 29 pages across Start here, Installation, Remote connections and Features are available in all 17 languages.
+All 34 pages across Start here, Installation, Remote connections and Features are available in all 17 languages.
 If a future page is missing a translation, its address in that language shows the English page with a notice that
 the translation is pending. The page still appears in that language's sidebar and in the sitemap. Arabic pages are
 laid out right to left. Commands and code read left to right in every language.
@@ -32,7 +32,8 @@ in the docs' sitemap.
 
 ## Pages and sidebar
 
-The sidebar has four groups, in this order. The Features group holds three subgroups:
+The sidebar has four groups in the order below. Remote connections groups the setup guides by the app the reader
+uses to connect. Features groups its pages by task.
 
 | Group | Page | Path |
 |---|---|---|
@@ -43,9 +44,14 @@ The sidebar has four groups, in this order. The Features group holds three subgr
 | Installation | Linux server | `install/linux/` |
 | Installation | Command line | `command-line/` |
 | Remote connections | Choose how to connect | `choose-how-to-connect/` |
-| Remote connections | Connect over SSH | `remote-connections/` |
-| Remote connections | Browser over Tailscale | `browser-over-tailscale/` |
-| Remote connections | Browser over UU Remote | `browser-over-uu-remote/` |
+| Remote connections › Desktop app | Connect directly over SSH | `remote-connections/` |
+| Remote connections › Desktop app | Connect over Tailscale | `app-over-tailscale/` |
+| Remote connections › Desktop app | Connect over UU Remote | `app-over-uu-remote/` |
+| Remote connections › Browser | Browser over SSH | `browser-over-ssh/` |
+| Remote connections › Browser | Browser over Tailscale | `browser-over-tailscale/` |
+| Remote connections › Browser | Browser over UU Remote | `browser-over-uu-remote/` |
+| Remote connections | Security settings | `remote-security/` |
+| Remote connections | Troubleshooting | `remote-faq/` |
 | Features › Accounts and usage | Managed accounts | `features/managed-accounts/` |
 | Features › Accounts and usage | Account continuity | `features/account-continuity/` |
 | Features › Accounts and usage | Quota scheduling | `features/quota-scheduling/` |
@@ -70,75 +76,53 @@ Each page's sidebar entry uses its title in the language being read. The Feature
 the website's translated group labels. Its 19 pages follow the website's feature card order (see "Homepage and
 navigation" in `docs/product/website.md`). The pages cover:
 
-- **Introduction**: what Octoboard is, that it runs the user's own coding agents rather than including one, that it
-  leaves the user's system as it found it (one sentence linking **Your system stays as it was**), and which guide to read
-  first for each situation.
-- **Your system stays as it was**: the rule that Octoboard leaves the user's system and the agents' configuration as it
-  found them; each thing a feature adds outside Octoboard's own folders, where, and how it is undone (by turning the
-  feature off, or by the uninstall command), and what stays as the user's or the agent's; the clean-up before
-  uninstalling; and what is left after an uninstall on each system.
-- **macOS** and **Windows**: the system requirements, a download button, the installation steps (on Windows also the
-  per-user install, the Microsoft Defender SmartScreen warning the unsigned installer may raise, and WebView2), installing
-  a coding agent (on Windows with Git for Windows for Claude Code and Codex), how to uninstall (linking **Your system stays
-  as it was** for what is left afterwards), that later versions arrive through the app's own updates, and a closing
-  "Command line" section naming what can be done from a terminal (on macOS starting and quitting the app, checking whether
-  it runs, turning browser access on or off and printing the browser address; on Windows the same from PowerShell,
-  without starting and quitting) and pointing to the Command line page.
-- **Linux server**: signing in to the server with SSH, installing and starting `octoboardd`, then connecting from the
-  desktop app or a browser; the PATH caveat; keeping it running as a systemd user service with lingering; the fixed
-  port the browser address names; upgrading; uninstalling (linking **Your system stays as it was**); a short "Commands"
-  section pointing to the Command line page; and the archive downloads.
-- **Command line**: what `octoboardd` is on each system; how to run it (on a Linux server from the PATH the install
-  sets up; on macOS after installing the Command-line tool from Settings › General; on Windows by its full path in
-  PowerShell, with nothing to install), as the user who runs Octoboard; a table of the commands a user runs by hand
-  with what each does (starting, stopping or force-stopping, restarting and checking it, printing or rotating the
-  browser address, printing the connection details, opening, closing and checking the browser port, upgrading, checking
-  for or rolling back an upgrade, uninstalling, and printing the version), restarting, the upgrade commands and
-  uninstalling marked Linux server only; a pointer to `octoboardd --help` and `octoboardd <command> --help` for the rest;
-  and how a Mac or a Windows PC differs: on a Mac `start` opens the app in the background and `stop` quits it, `restart`,
-  `update` and `uninstall` are refused, `browser on` and `browser off` change the Allow browser access setting, and
-  `address` prints an address only while Allow browser access or, on a Mac, Allow remote access is on, both of which
-  start off.
-- **Choose how to connect**: quick picks by situation (the desktop app with the host on the same network or on another
-  one, a browser only, controlling the whole desktop), then a comparison of SSH, Tailscale and UU Remote — where each is
-  used from, which hosts it supports, what is turned on or installed on each computer, which service the traffic passes
-  through, whether it works across networks, and what each is best for. It says that a relay can also carry SSH
-  itself, so that the desktop app reaches a host on another network, and its SSH column counts that path: SSH works
-  across networks given a path to the host's SSH (Tailscale, a UU Remote port mapping or a public address), and the
-  relay columns' desktop-app use is through SSH over the relay.
-- **Connect over SSH**: what is needed; opening a terminal, finding a Mac account's short name and filling in a
-  command's placeholders; connecting the desktop app to a Linux server; using another Mac or Windows PC as the host;
-  connecting from another network; turning off password sign-in; connecting from a browser through an SSH forward;
-  troubleshooting, security and working in a remote window.
-  - **From another network** says why the connection details' host name (a local-network name) does not reach the
-    host there. Its main path is a walk-through of a UU Remote port mapping between two Macs or Windows PCs: a mapping
-    from a local port to the host's port 22, then the host added with Host `127.0.0.1` and the mapping's local port as
-    SSH port. Tailscale follows as another way (the host's Tailscale name or address, port 22). Either is added as a
-    separate saved remote daemon, since saving a different Host, SSH port or User on a saved daemon whose key was added
-    takes the key back from the old address first (see "Taking the key back" in `docs/product/this-computers-key-on-remote-hosts.md`).
-  - **Advanced: a public address**, for when neither relay can be used, opens SSH to the internet only last: on the
-    same network, a key file is created and its public key added to the host, the host is saved signing in with that
-    private key file, password sign-in is turned off and checked, and only then is a router port
-    forwarded to port 22 and the saved daemon's Host and SSH port changed to the public address.
-  - **Turn off password sign-in** lists what to have first (a way in at the host itself, the saved daemon signing in
-    by a key file or by This computer's key without a password, a terminal's own key added where `ssh` is used in a
-    terminal), then per system: write the setting (an sshd drop-in read before the system's own files on macOS and
-    Linux, a line above any `Match` line of `sshd_config` on Windows), check the configuration and restart or reload
-    SSH; then a check from the computer worked from that a password is refused, with what each possible answer means,
-    and connecting again from the application. A subsection, To undo, turns passwords back on per system.
-  - The troubleshooting list covers Could not find the host (with the resolvers' messages on macOS, Linux and
-    Windows, a `.local` name working only on the same network), and the security list advises turning off password
-    sign-in wherever SSH can be reached from outside the local network.
-- **Browser over Tailscale** and **Browser over UU Remote**: reaching a host's browser address through that relay
-  without SSH sign-in on the host, with the commands for each computer, troubleshooting, turning it off and security.
-  Each points to Connect over SSH's From another network for using the desktop app instead, by carrying SSH through the
-  relay, which needs SSH sign-in turned on at the host. Browser over Tailscale leads with a quick start for two Macs on
-  the default port, giving each Tailscale command for both the standalone app and the App Store app (whose command is
-  run by its full path inside the app), then other setups: a Windows or Linux host, a Windows or Linux computer browsed
-  from, and another port, with a table of which number goes where (the host port, the host's Browser port; the local
-  port, the relay's or forward's port on the reader's computer). Browser over UU Remote gives the mapping's fields as a
-  table, a table of how the address to open follows the local port, and a check that the mapping listens on
-  `127.0.0.1` only, with the port to put in its placeholder.
+- **Introduction** directs readers to local installation, Linux server setup or remote connections. It walks them
+  through checking for an installed agent, creating a console, adding a project and opening a first session. A sample
+  prompt asks the agent to explain the project without changing files. The page links to practical tasks, system
+  cleanup and the official installation instructions for all eight supported agents.
+- **Your system stays as it was** explains what each feature writes outside Octoboard's folders, how to undo it and
+  what remains after uninstalling on each system. It separates conversation records from changes to agent settings.
+  A table covers all eight agents, distinguishing lasting console folder trust records from session-only trust and
+  agents that never prompt. It explains where to find and remove persistent entries, including the case where Codex
+  trusts an entire Git repository. The user's choice to trust a project folder is separate.
+- **macOS** and **Windows** cover system requirements, downloads, installation, updates, uninstalling and terminal
+  commands. The Windows guide explains per-user installation, SmartScreen and WebView2. Both guides direct readers
+  to set up an agent on the computer that holds the project or choose how to connect to a remote host. The Windows
+  guide also covers Git for Windows for Claude Code and Codex.
+- **Linux server** covers signing in with SSH, checking the host fingerprint, setting up an agent under the same
+  account as `octoboardd`, installing and starting the daemon, and connecting from the desktop app or a browser.
+  It links to the first session steps and covers the PATH, running as a systemd user service with lingering,
+  upgrading, uninstalling, the command reference and archive downloads.
+- **Command line** distinguishes `octoboardd connection` for the desktop app from `octoboardd address` for the
+  browser. It shows how to run the program as the Octoboard user on each system, from the PATH on a Linux server,
+  after installing the command-line tool on macOS, or by its full path in PowerShell on Windows. The reference
+  covers starting and stopping the daemon, checking its status, managing browser access and keys, getting connection
+  details and checking the version. It identifies Linux-only operations such as restarting, upgrading, rolling back
+  and uninstalling. It also explains how commands interact with the desktop app and where to find further help.
+- **Choose how to connect** identifies the host and the computer the reader is using. Separate tables for the desktop
+  app and browser link to a guide for each network setup. The page also covers working in a remote window, including
+  connection status, opening remote web links and files locally, and automatic reconnection.
+- **Desktop app** guides all use SSH. They show how to get connection details on the host, paste them into the local
+  desktop app, choose a sign-in method, verify the host fingerprint and recognize a successful connection. On Linux
+  the reader copies the line below the QR code. The desktop app cannot scan it.
+  - **Connect directly over SSH** uses a reachable host address. Its two sections linked from the application point
+    to the other desktop guides and the password sign-in instructions in Security settings.
+  - **Connect over Tailscale** uses the host's Tailscale address and SSH port. Browser access and Tailscale Serve
+    can stay off.
+  - **Connect over UU Remote** maps a local port to the host's SSH port. The desktop app connects to `127.0.0.1`
+    at the mapped local port.
+- **Browser over SSH** shows where to get the forwarding command and browser address on the host, how to run the
+  command locally and open the address including its key, and how closing the terminal stops forwarding.
+- **Browser over Tailscale** and **Browser over UU Remote** work with SSH turned off. The first uses Tailscale Serve
+  on the host and a local forwarder, with commands grouped by operating system. The second maps a local port to the
+  host's browser port. Both distinguish the host port from the local port in the browser address and cover checking,
+  troubleshooting and stopping the connection.
+- **Security settings** covers protecting the browser key, checking the host's identity, adding and revoking the
+  desktop app's SSH key and turning off password sign-in. It gives prerequisites, checks and reversal steps for
+  each system. The advanced public address instructions require testing key access and disabling password sign-in
+  before forwarding an SSH port on the router.
+- **Troubleshooting** covers connectivity checks, SSH errors including host key changes, and browser forwarding
+  problems. It explains terms, opening a terminal, finding the account name and replacing command placeholders.
 - **Features** pages, one per feature:
   - **Managed accounts**: adding several accounts for each agent, signing them in and keeping them organized.
   - **Account continuity**: moving a session to another account of the same agent while keeping the conversation, by
@@ -195,7 +179,7 @@ The guides are written for readers who are not technical. Where a guide needs th
 collapsed "New to this?" block, lists what is needed before starting, gives numbered steps, says how the reader knows a
 step worked, and ends with what to do when it does not.
 
-Each Features page opens with a paragraph stating what the feature is for, followed by a lead screenshot. Then come a
+Each Features page opens with what the feature is for, a link to the steps and a lead screenshot. Then come a
 "What it does" section stating the feature's behaviour, rules and values, closing with its limits where it has any; on pages whose
 feature has design choices a reader might not expect or could take for a defect, a "Why it works this way" section
 giving each choice with its reason; the how-to sections of numbered steps, a single "How to use it" or one section per
@@ -213,14 +197,10 @@ the download buttons and links use the website's fixed download addresses and re
 addresses" in `docs/product/website-download-page.md`), and the default port is the browser port's, 3369. Controls the guides
 name are named by the application's own labels.
 
-The relay guides are written for any host they support: Tailscale for a Mac, a Windows PC or a Linux server, UU Remote
-for a Mac or a Windows PC only, since UU Remote has no port mapping on Linux. Both, and the comparison page, warn:
-
-- that their steps have not been fully tested between two devices;
-- to use a relay only on computers nobody else signs in to, since another user account on the host or on the reader's
-  own computer could catch the browser's key. They add that Connect over SSH does not have this weakness on a Mac or
-  Linux host, nor on the reader's own computer in the desktop app, while a browser on the reader's computer still has it;
-  the comparison page adds that SSH carried over a relay has no browser key at all.
+The Tailscale guides cover Mac, Windows and Linux hosts. UU Remote port mapping requires a Mac or Windows PC at
+both ends. The two browser guides for these services flag steps that have not been fully tested between devices.
+They warn that another account on a shared computer could intercept the browser key. The connection chooser
+recommends the desktop app on shared computers.
 
 ### Links from the application
 
@@ -228,7 +208,7 @@ The application links to these guides and sections, opening them in the system b
 
 | Link | Address | Linked from |
 |---|---|---|
-| Connect over SSH | `remote-connections/` | The Remote devices page's empty state (see "With none saved" in `docs/product/remote-devices-page.md`) |
+| Connect directly over SSH | `remote-connections/` | The Remote devices page's empty state (see "With none saved" in `docs/product/remote-devices-page.md`) |
 | From another network | `remote-connections/#from-another-network` | The Access section's connection details (see "Connection details" in `docs/product/remote-access-settings.md`) and the remote daemon form's Host (see "The form" in `docs/product/remote-devices-page.md`) |
 | Turn off password sign-in | `remote-connections/#turn-off-password-sign-in` | The Access section's SSH password sign-in row (see "SSH password sign-in" in `docs/product/remote-access-settings.md`) |
 
@@ -258,7 +238,7 @@ selectors.
 
 Each page names its own canonical address and has language alternates for all 17 languages plus an `x-default`
 alternate, the English page; the language values are the language tags. The docs publish their own sitemap index,
-`/docs/sitemap-index.xml`, listing all 493 addresses (29 pages in 17 languages). It includes English fallback pages
+`/docs/sitemap-index.xml`, listing all 578 addresses (34 pages in 17 languages). It includes English fallback pages
 if a translation is pending and excludes redirect pages. The website's `robots.txt` names it (see "Search indexing
 and agent-readable copies" in `docs/product/website-search-indexing.md`). The docs have no Markdown
 copies or `llms.txt` of their own; the website's agent-readable files link to their pages.

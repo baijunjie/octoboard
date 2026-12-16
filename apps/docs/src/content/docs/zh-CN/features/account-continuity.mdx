@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-用量限额是打断工作最常见的原因。会话停在限额上时，不该逼你重开会话、重新交代上下文：换到同一智能体另一个还有余量的账户，对话原样接着跑。可以手动换，也可以到限额时自动换。
+一个账户的用量耗尽后，可以换到同一智能体的另一个账户，沿用原来的对话。
+
+[手动切换账户](#手动切换账户) · [达到上限时自动切换](#在达到使用限制时自动切换)
 
 <Screenshot id="switch-account-dialog" alt="“切换账户”确认对话框，写明了要切换的会话和目标账户。" />
 
@@ -50,7 +52,6 @@ import Screenshot from "../../../../components/Screenshot.astro";
 如何选择账户：
 
 - 选的是开启<strong>自动选择账户</strong>时新会话会得到的那个账户（见[配额调度](../quota-scheduling/)），但会排除会话当前所在的账户、最近 30 分钟内会话因使用限制离开的账户，以及已用完、未登录、已停用或读不到用量的账户。
-- 对 {productName} 不读取用量的智能体（Pi、Qwen Code 和 OpenCode），没有可用来排序账户的用量：会话会切换到设置中显示顺序里第一个可用的账户，同样排除上面前两类账户，以及已停用或未登录的账户。
 - 如果限制即将重置（按最近一次读取，在 5 分钟之内），{productName} 会选择等待，因为切换的代价比等几分钟更大。重置后不久，会话就会在自己的账户上继续。
 - 如果没有账户符合条件，就不切换，会话继续等待。详见[配额调度](../quota-scheduling/)。
 

@@ -4,10 +4,11 @@ description: "Untuk PC dengan prosesor Intel atau AMD (hampir semua PC Windows),
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/id/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/id/windows-uninstaller.mdx";
 
-Untuk PC dengan prosesor Intel atau AMD (x64; hampir semua PC Windows), di Windows 10 versi 21H2 atau lebih baru. Di Windows 11 pada Arm, gunakan penginstal arm64 native jika rilisnya menyediakannya; jika tidak, aplikasi x64 ini berjalan di sana melalui emulasi.
+Memerlukan Windows 10 versi 21H2 atau lebih baru. Kebanyakan komputer menggunakan tombol pertama. Jika ragu, cari “Jenis sistem” di pengaturan Windows. Pilih x64 untuk Intel atau AMD, dan Arm untuk prosesor Arm.
 
 <LinkButton href={downloads.windows}>Unduh untuk Windows</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Unduh untuk Windows pada Arm</LinkButton>
@@ -18,33 +19,34 @@ Untuk PC dengan prosesor Intel atau AMD (x64; hampir semua PC Windows), di Windo
 
 <Steps>
 
-1. Unduh penginstal dengan tombol di atas. File ini memiliki nama yang berakhiran <code dir="ltr">x64-setup.exe</code>. Di Windows pada Arm, coba tombol kedua: jika rilisnya menyediakan penginstal arm64, tombol itu mengunduh file tersebut, yang namanya berakhiran <code dir="ltr">arm64-setup.exe</code>; jika tidak, tombol itu membuka daftar rilis, dan penginstal x64 berjalan melalui emulasi.
+1. Unduh penginstal yang sesuai. Jika tombol Arm membuka daftar rilis, versi itu tidak punya penginstal Arm. Windows 11 pada Arm bisa menggunakan versi x64.
 2. Buka file yang diunduh untuk menjalankan penginstal. Penginstal memasang {productName} hanya untuk akun pengguna Anda, jadi tidak meminta administrator.
 
    Aplikasi ini belum ditandatangani kode, sehingga Microsoft Defender SmartScreen mungkin menampilkan “Windows melindungi PC Anda”. Pilih “Informasi lebih lanjut”, lalu “Tetap jalankan”.
 
    Jika PC Anda belum memiliki Microsoft Edge WebView2, yang menampilkan jendela aplikasi, penginstal akan mengunduhnya, jadi tetaplah terhubung ke internet.
 3. Buka {productName} dari menu Start.
-4. Instal setidaknya satu agen pengodean (lihat di bawah), lalu pilih <strong>Tambah proyek</strong> di {productName} untuk membuka folder proyek.
 
 </Steps>
 
-Setelah jendela utama terbuka, Anda sudah selesai.
+<span id="instal-agen-pengodean"></span>
 
-## Instal agen pengodean
+## Buka sesi pertama
 
-{productName} tidak menyertakan agen AI. Instal agen yang ingin Anda pakai dengan mengikuti petunjuknya masing-masing, lalu masuk ke akunnya. {productName} menemukannya secara otomatis. Aplikasi ini bekerja dengan:
+Jika komputer ini hanya untuk menjangkau host jarak jauh, langsung [pilih cara terhubung](../../choose-how-to-connect/). Instal agen di komputer tempat proyek berada.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+Untuk bekerja secara lokal, instal alat baris perintah minimal satu agen lalu masuk. Jika alat sudah bertanda <strong>Diinstal</strong> pada halaman sambutan, [buka sesi pertama](../../#buka-sesi-pertama).
 
-Jika Anda memakai Claude Code atau Codex, instal [Git for Windows](https://git-scm.com/download/win) lebih dulu; keduanya memerlukannya agar dapat berfungsi.
+Instal [Git untuk Windows](https://git-scm.com/download/win) sebelum memakai Claude Code atau Codex.
+
+<details>
+<summary>Lihat panduan instalasi resmi agen</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+Di {productName}, pilih <strong>Konsol baru</strong> lalu <strong>Tambah proyek</strong>. Ikuti [langkah sesi pertama](../../#buka-sesi-pertama) untuk membuka sesi proyek dan mengirim instruksi.
 
 ## Mencopot
 

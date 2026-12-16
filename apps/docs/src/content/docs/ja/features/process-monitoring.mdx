@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-エージェントが起動した開発サーバーや監視プロセスは、セッションの終了後も気づかれずにメモリーやポートを占有することがあります。{productName}は、それらのプロセスをメモリー、ポート、ローカルWebリンクとともにリアルタイムで表示し、セッションの終了時に停止を試みます。動かしておきたいプロセスは残せます。
+開発サーバーを起動したセッションや、ポートを使っているプログラムは、<strong>プロセス</strong>パネルで確認できます。セッションの終了後も動かしておくプロセスを選べます。
+
+[プロセスを確認・管理する](#使い方)
 
 <Screenshot id="processes-of-session" alt="セッションの「プロセス」パネルに四つのカードが並び、各カードにコマンド、フォルダ、メモリーが表示されています。二つのサーバーにはWebリンクもあります。" />
 

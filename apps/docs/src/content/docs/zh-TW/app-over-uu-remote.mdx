@@ -1,0 +1,37 @@
+---
+title: "透過 UU 遠程連線"
+description: "使用 UU 遠程的連接埠映射，從本機應用程式連線到另一台 Mac 或 Windows 電腦。"
+---
+
+import { sshAccess, tunnel } from "../../../commands.ts";
+import HostSetup from "../../../snippets/zh-TW/remote-host.mdx";
+import Connect from "../../../snippets/zh-TW/remote-login.mdx";
+
+使用 UU 遠程的連接埠映射，從本機應用程式連線到另一台 Mac 或 Windows 電腦。
+
+> 本機桌面應用程式 → UU 遠程的連接埠映射 → 主機的 SSH 服務
+
+- 兩台電腦都安裝 UU 遠程（Windows 4.21.0 或 macOS 4.32.0 以上版本），並使用同一帳號登入。
+- 在本機的<strong>我的設備</strong>確認主機在線上。Linux 主機請使用 SSH 或 Tailscale。
+
+## 在主機上取得連線資訊
+
+<HostSetup />
+
+## 在本機映射 SSH 連接埠
+
+在本機開啟 [UU 遠程](https://uuyc.163.com/)，從<strong>我的設備</strong>找到已上線的主機，選擇<strong>更多 › 端口映射</strong>並新增映射。儲存並啟用，等狀態變成已連線。使用期間請維持映射開啟。
+
+| UU 遠程的欄位 | 值 |
+| --- | --- |
+| 本地端口 | <code dir="ltr">{sshAccess.mappedPort}</code> 如果已被占用，選擇並記下一個可用的連接埠。 |
+| 目标地址 | <code dir="ltr">{tunnel.loopback}</code> |
+| 目标端口 | 主機的 SSH 連接埠，通常為 <code dir="ltr">{sshAccess.port}</code> |
+
+## 在本機的桌面應用程式中連線
+
+已有儲存的區域網路連線時，另外新增一個遠端常駐程式，就能保留兩種連線位址。
+
+<Connect address={<>將位址設成 <code dir="ltr">{tunnel.loopback}</code>，SSH 連接埠設成映射的本機連接埠（例如 <code dir="ltr">{sshAccess.mappedPort}</code>）。</>} />
+
+完成後中斷連線，並在 UU 遠程關閉這條映射。

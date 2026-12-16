@@ -1,0 +1,8 @@
+import { productName } from "../../commands.ts";
+
+1. 접속하려는 컴퓨터에서 {productName}의 <strong>설정 › 접근</strong>을 여세요.
+2. 호스트에서 이미 SSH 로그인을 허용한 경우 다음 단계로 넘어갑니다. 아직 허용하지 않았다면 관리자 계정으로 설정합니다.
+   - Mac에서는 시스템 설정에서 <strong>원격 로그인</strong>을 켭니다.
+   - Windows에서는 <strong>OpenSSH Server</strong>가 설치되어 있지 않으면 <strong>설정 › 시스템 › 선택적 기능</strong>에서 추가합니다. 그런 다음 <strong>서비스</strong>를 열고 <strong>OpenSSH SSH Server</strong>의 시작 유형을 <strong>자동</strong>으로 설정한 뒤 서비스를 시작합니다.
+3. <strong>앱</strong> 탭에서 <strong>원격 접근 허용</strong>을 켜고 <strong>허용</strong>을 눌러 확인한 다음, {productName}을(를) 계속 실행해 두세요. 종료하면 원격 접근이 멈춥니다. 호스트는 절전 상태가 되지 않게 하고, 온라인 상태에서 {productName}을 실행해 두세요. 절전 중에는 아무것도 닿지 않습니다.
+4. <strong>연결 정보 복사</strong>를 누르고, 이메일이나 메신저 등으로 다른 컴퓨터에 보내세요. 연결 정보는 호스트를 그 호스트가 있는 네트워크에서의 이름(Mac에서는 <code dir="ltr">.local</code>로 끝나는 이름)으로 가리키며, 같은 네트워크의 컴퓨터만 그 이름을 찾을 수 있습니다. 다른 네트워크에서 연결하려면 [다른 네트워크에서](../remote-connections/#다른-네트워크에서)를 참고하세요.

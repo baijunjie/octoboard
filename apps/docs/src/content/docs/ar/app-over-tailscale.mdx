@@ -1,0 +1,60 @@
+---
+title: "الاتصال عبر Tailscale"
+description: "اتصل من تطبيق سطح المكتب بمضيف على شبكة أخرى عبر Tailscale."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands } from "../../../commands.ts";
+import HostSetup from "../../../snippets/ar/remote-host.mdx";
+import Connect from "../../../snippets/ar/remote-login.mdx";
+
+اتصل من تطبيق سطح المكتب بمضيف على شبكة أخرى عبر Tailscale.
+
+أضف الكمبيوترين إلى شبكة Tailscale نفسها واسمح بتسجيل الدخول عبر SSH على المضيف.
+
+> تطبيق سطح المكتب المحلي ← شبكة Tailscale ← خدمة SSH على المضيف
+
+## العثور على عنوان Tailscale للمضيف
+
+1. ثبّت [Tailscale](https://tailscale.com/download) على الجهازين وسجّل الدخول بالحساب نفسه.
+2. على جهازك، ابحث عن المضيف في قائمة الأجهزة وتأكد من اتصاله.
+3. دوّن عنوانه، مثل <code dir="ltr">{commands.tailscaleExample}</code>، لإدخاله في التطبيق لاحقًا.
+
+يمكنك إبقاء الوصول من المتصفح متوقفًا ولا داعي لإعداد Tailscale Serve.
+
+## الحصول على تفاصيل الاتصال من المضيف
+
+اختر نظام تشغيل المضيف البعيد.
+
+<Tabs>
+<TabItem label="Linux">
+
+[ثبّت برنامج الخادم وشغّله](../install/linux/)، ثم ادخل بالحساب الذي يشغّله ونفّذ الأمر التالي.
+
+<Code code={commands.connection} lang="sh" />
+
+إذا ظهرت قائمة بالعناوين، فأدخل الرقم المقابل لعنوان Tailscale الذي دوّنته.
+
+انسخ السطر كاملًا بدءًا من <code dir="ltr">{commands.connectionScheme}</code> أسفل رمز QR لِلصقه في التطبيق المحلي. لا يقرأ تطبيق سطح المكتب رمز QR حاليًا.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+<HostSetup />
+
+</TabItem>
+</Tabs>
+
+## الاتصال في تطبيق سطح المكتب المحلي
+
+إذا سبق أن حفظت اتصالًا عبر الشبكة المحلية، أضف خدمة خلفية بعيدة أخرى حتى تتمكن من استخدام العنوانين.
+
+<Connect address="أدخل عنوان Tailscale الذي دوّنته. إذا كان المضيف يستخدم منفذ SSH مخصصًا، فأدخل رقم ذلك المنفذ." />
+
+## إذا انتهت مهلة الاتصال
+
+تحقق من أن الجهازين متصلان في Tailscale ومن أن حقل <strong>المضيف</strong> يحمل عنوان الجهاز الآخر. جرّب الدخول عبر الطرفية المحلية أو PowerShell. يستخدم المثال منفذ SSH الافتراضي. استبدل <code dir="ltr">alex</code> والعنوان باسم المستخدم وعنوان Tailscale الخاصين بالمضيف.
+
+<Code code={commands.tailscaleSignIn} lang="sh" />
+
+إذا تمكنت من الدخول، اكتب <code dir="ltr">exit</code> وراجع اسم المستخدم وطريقة الدخول في التطبيق. إذا انتهت المهلة هنا أيضًا، فتحقق من أن المضيف يقبل SSH وأن Tailscale يسمح بين الجهازين.

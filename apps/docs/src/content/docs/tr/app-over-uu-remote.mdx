@@ -1,0 +1,37 @@
+---
+title: "UU Remote üzerinden bağlanma"
+description: "Masaüstü uygulamasını başka bir Mac veya Windows bilgisayara bağlamak için UU Remote port eşlemesini kullanın."
+---
+
+import { sshAccess, tunnel } from "../../../commands.ts";
+import HostSetup from "../../../snippets/tr/remote-host.mdx";
+import Connect from "../../../snippets/tr/remote-login.mdx";
+
+Masaüstü uygulamasını başka bir Mac veya Windows bilgisayara bağlamak için UU Remote port eşlemesini kullanın.
+
+> Yerel masaüstü uygulaması → UU Remote port eşlemesi → Ana makinenin SSH hizmeti
+
+- Her iki bilgisayara UU Remote’u (Windows 4.21.0, macOS 4.32.0 veya üzeri) yükleyip aynı hesapla giriş yapın.
+- <strong>Cihazlarım</strong> (我的设备) bölümünde ana makinenin çevrimiçi olduğunu doğrulayın. Linux ana makine için SSH veya Tailscale kullanın.
+
+## Ana makineden bağlantı ayrıntılarını alma
+
+<HostSetup />
+
+## Yerel bilgisayarda SSH portunu eşleme
+
+[UU Remote](https://uuyc.163.com/) içinde ana makineyi <strong>Cihazlarım</strong> (我的设备) bölümünde bulun. <strong>Daha fazla › Port eşleme</strong> (更多 › 端口映射) üzerinden bir eşleme ekleyin. Kaydedip etkinleştirin, bağlı görünene kadar bekleyin ve çalışma süresince açık tutun.
+
+| UU Remote alanı | Değer |
+| --- | --- |
+| Yerel bağlantı noktası (本地端口) | <code dir="ltr">{sshAccess.mappedPort}</code> Port kullanımdaysa boş bir port seçip not edin. |
+| Hedef adres (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
+| Hedef bağlantı noktası (目标端口) | Ana makinenin SSH portu, genellikle <code dir="ltr">{sshAccess.port}</code> |
+
+## Yerel masaüstü uygulamasında bağlanma
+
+Yerel ağ bağlantınız kayıtlıysa iki adresi de kullanabilmek için ayrı bir uzak arka plan hizmeti ekleyin.
+
+<Connect address={<>Adresi <code dir="ltr">{tunnel.loopback}</code>, SSH portunu da eşlemenin yerel portu olarak ayarlayın. Örneğin <code dir="ltr">{sshAccess.mappedPort}</code>.</>} />
+
+İşiniz bitince bağlantıyı kesin ve UU Remote eşlemesini kapatın.

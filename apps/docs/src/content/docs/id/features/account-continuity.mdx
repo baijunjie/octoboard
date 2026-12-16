@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Mencapai batas penggunaan adalah penyebab paling umum pekerjaan terhenti. Ketika sesi berhenti karena batas itu, {productName} dapat mengalihkannya ke akun lain dari agen yang sama yang masih memiliki sisa penggunaan. Percakapan pun berlanjut tanpa perlu membuka sesi baru dan menjelaskan kembali konteksnya. Anda dapat beralih secara manual atau membiarkan {productName} melakukannya saat batas tercapai.
+Jika kuota suatu akun habis, beralihlah ke akun lain untuk agen yang sama dan lanjutkan percakapannya.
+
+[Beralih akun secara manual](#beralih-akun-secara-manual) · [Beralih otomatis saat batas penggunaan tercapai](#beralih-otomatis-saat-batas-penggunaan-tercapai)
 
 <Screenshot id="switch-account-dialog" alt="Konfirmasi “Beralih akun” yang menampilkan nama sesi dan akun tujuan." />
 
@@ -50,7 +52,6 @@ Pengalihan berhasil ketika status beralih hilang dan sesi kembali mengerjakan tu
 Cara memilih akun:
 
 - Akun dipilih dengan cara yang sama seperti untuk sesi baru saat <strong>Pilih akun secara otomatis</strong> aktif (lihat [Penjadwalan kuota](../quota-scheduling/)). Pemilihan melewati akun saat ini, akun yang ditinggalkan sesi karena batas penggunaan dalam 30 menit terakhir, dan akun yang kuotanya habis, belum login, dinonaktifkan, atau penggunaan kuotanya tidak dapat dibaca.
-- Jika {productName} tidak membaca penggunaan agen (Pi, Qwen Code, dan OpenCode), akun tidak dapat diurutkan berdasarkan penggunaan. Sesi dialihkan ke akun pertama yang dapat dipakai sesuai urutan di Pengaturan, dengan melewati akun saat ini, akun yang baru ditinggalkan karena batas penggunaan seperti di atas, serta akun yang dinonaktifkan atau belum login.
 - Jika menurut pembacaan terakhir batas akan direset dalam 5 menit, {productName} menunggu karena biaya pengalihan melebihi biaya menunggu beberapa menit. Sesi melanjutkan pekerjaan dengan akun yang sama tak lama setelah reset.
 - Jika tidak ada akun yang memenuhi syarat, sesi tetap menunggu. Lihat [Penjadwalan kuota](../quota-scheduling/).
 

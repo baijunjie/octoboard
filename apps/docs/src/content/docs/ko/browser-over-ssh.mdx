@@ -1,0 +1,48 @@
+---
+title: "SSH로 브라우저에서 접속"
+description: "SSH 포워딩을 통해 로컬 브라우저에서 호스트의 Octoboard를 엽니다."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, tunnel } from "../../../commands.ts";
+
+로컬 컴퓨터에서 호스트에 SSH로 로그인할 수 있다면 브라우저에서 {productName}을 사용할 수 있습니다. 로컬에서 실행할 명령과 열어 볼 주소가 필요합니다.
+
+> 로컬 브라우저 → 암호화된 SSH 연결 → 호스트의 {productName}
+
+## 호스트에서 명령과 주소 가져오기
+
+<Tabs>
+<TabItem label="Linux">
+
+서버에서 다음을 실행하세요. 브라우저 주소가 출력되고, 이어서 실행할 SSH 명령이 출력됩니다.
+
+<Code code={commands.address} lang="sh" />
+
+명령의 <code dir="ltr">{commands.server}</code>을(를) 서버 주소로 바꾸세요.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+호스트에서 이미 SSH 로그인을 허용한 경우 다음 단계로 넘어갑니다. 아직 허용하지 않았다면 관리자 계정으로 설정합니다.
+
+- Mac에서는 시스템 설정에서 <strong>원격 로그인</strong>을 켭니다.
+- Windows에서는 <strong>OpenSSH Server</strong>가 설치되어 있지 않으면 <strong>설정 › 시스템 › 선택적 기능</strong>에서 추가합니다. 그런 다음 <strong>서비스</strong>를 열고 <strong>OpenSSH SSH Server</strong>의 시작 유형을 <strong>자동</strong>으로 설정한 뒤 서비스를 시작합니다.
+
+<strong>설정 › 접근</strong>을 열고 <strong>브라우저 접근 허용</strong>을 켠 다음 <strong>허용</strong>을 눌러 확인하세요. <strong>브라우저</strong> 탭의 <strong>1단계: SSH 포워드</strong>를 보세요. 명령에 있는 주소를 눌러 다른 컴퓨터가 이 컴퓨터에 접속할 방법을 고르고(또는 <strong>주소 직접 입력</strong>을 선택하고 나중에 <code dir="ltr">{commands.server}</code>을(를) 직접 바꾸고), <strong>포워딩 명령 복사</strong>를 누르세요. 또 <strong>이 컴퓨터의 브라우저</strong> 아래의 <strong>로컬 주소 복사</strong>도 누르세요.
+
+</TabItem>
+</Tabs>
+
+SSH 포워드로 {productName}에 접속할 수 있는 사람만 이 주소를 쓸 수 있습니다. 주소는 비공개로 하세요. 주소에 든 키는 전체 제어 권한을 주고, 브라우저 방문 기록과 북마크에 남으며, 브라우저 동기화를 켜 두면 다른 기기에도 동기화됩니다.
+
+## 로컬에서 웹 페이지 열기
+
+1. 브라우저를 쓸 컴퓨터의 터미널(macOS) 또는 PowerShell(Windows)에서 SSH 명령을 실행하세요. 비밀번호를 물을 수 있고, 그 뒤에는 아무것도 표시되지 않는데 정상입니다. 작업하는 동안 창을 열어 두세요. 닫으면 브라우저 연결이 끊어집니다.
+2. <code dir="ltr">http://{tunnel.loopback}:</code>로 시작하는 브라우저 주소를 브라우저에서 여세요.
+
+로그인하라는 요청 없이 브라우저 탭에서 {productName}이(가) 열리면 성공입니다.
+
+## 접속 중지하기
+
+SSH 명령을 실행하는 터미널 창을 닫습니다. Mac 또는 Windows 호스트에서 <strong>브라우저 접근 허용</strong>을 켰다면 필요할 때만 켜 두세요.

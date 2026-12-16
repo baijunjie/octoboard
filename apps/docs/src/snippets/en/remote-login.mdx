@@ -1,0 +1,49 @@
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+1. Open {productName} on your computer, select <strong>Remote devices</strong> in the left rail and then <strong>Add remote daemon</strong>.
+2. Select <strong>Fill in from connection details…</strong>, paste the whole line you copied and select <strong>Fill in</strong>.
+3. Check <strong>Host</strong> and <strong>SSH port</strong>. {props.address}
+4. Enter the account name that runs {productName} on the host in <strong>User</strong>. Choose the <strong>Sign-in</strong> method you normally use for the host.
+   - If you sign in with a password, choose <strong>Password</strong> and enter the host account's password when you connect.
+   - If you have a key file, such as a <code dir="ltr">.pem</code> file, choose <strong>Private key file</strong> and give its location on your computer.
+   - If you only have the private key as text, choose <strong>Private key text</strong> and paste it when you connect.
+   - If you already sign in with an SSH key in a terminal without entering a password, choose <strong>Automatic</strong>.
+5. Select <strong>Save</strong>, then <strong>Connect</strong>. If asked to verify the fingerprint, check the host's identity as shown below.
+
+You are connected when a separate window opens with the host's projects and sessions.
+
+<details>
+<summary>How do I check the fingerprint on my first connection?</summary>
+
+Check the fingerprint of the SSH host key on the host and compare it with the one shown in the app. These commands are for an ED25519 key.
+
+In Terminal on a Mac or Linux host:
+
+<Code code={commands.fingerprintCommand} lang="sh" />
+
+In PowerShell on a Windows host:
+
+<Code code={commands.fingerprintCommandWindows} lang="powershell" />
+
+If the fingerprints differ or you cannot find the key file, ask the host administrator before connecting.
+
+</details>
+
+<details>
+<summary>Will I need to enter my password next time?</summary>
+
+After you sign in with <strong>Password</strong> or <strong>Private key text</strong>, the app asks <strong>Add this computer’s key</strong>. Choose <strong>Add key</strong> on your own computer to sign in directly next time. Choose <strong>Do not add</strong> to keep your current sign-in method.
+
+</details>
+
+<details>
+<summary>Advanced: automatic key lookup and SSH configuration</summary>
+
+The default, <strong>Automatic</strong>, signs in the way the <code dir="ltr">ssh</code> command does and asks for nothing: it tries the keys of your SSH agent (1Password's included, through <code dir="ltr">IdentityAgent</code> or <code dir="ltr">SSH_AUTH_SOCK</code>), then the key files named in <code dir="ltr">&#126;/.ssh/config</code> or, where it names none, <code dir="ltr">&#126;/.ssh/id_rsa</code>, <code dir="ltr">&#126;/.ssh/id_ecdsa</code> and <code dir="ltr">&#126;/.ssh/id_ed25519</code>. A key file protected by a passphrase is skipped unless your agent holds it. <strong>Private key file</strong> is for a key outside those places: its passphrase, if it has one, is asked for at each connection, this computer's key is not offered for it, and a blank path uses <code dir="ltr">{sshAccess.keyFile}</code>.
+
+<strong>Host</strong> can also be a name from <code dir="ltr">&#126;/.ssh/config</code>: its <code dir="ltr">HostName</code>, <code dir="ltr">User</code> and <code dir="ltr">Port</code> apply to every sign-in method, and a blank <strong>User</strong> or <strong>SSH port</strong> takes the value set there; where it sets none, this computer's user name and port <code dir="ltr">{sshAccess.port}</code>. <code dir="ltr">ProxyJump</code> and <code dir="ltr">ProxyCommand</code> are not supported, and <code dir="ltr">Match</code> blocks are ignored.
+
+</details>
+
+[Troubleshooting](../remote-faq/) · [Manage keys and revoke access](../remote-security/)

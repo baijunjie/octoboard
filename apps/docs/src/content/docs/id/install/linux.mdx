@@ -1,13 +1,14 @@
 ---
 title: "Server Linux"
-description: "Instal octoboardd, program server Octoboard, di server Linux tanpa root. Jangkau dari aplikasi macOS atau Windows, atau dari browser, keduanya melalui SSH."
+description: "Instal octoboardd, program server Octoboard, di server Linux tanpa root. Jangkau dari aplikasi macOS atau Windows, atau dari browser. Halaman ini membahas cara terhubung melalui SSH."
 ---
 
 import { Aside, Code, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/id/agent-install-links.mdx";
 import { commands, downloads, productName, system } from "../../../../commands.ts";
 import LinuxUninstall from "../../../../snippets/id/linux-uninstall.mdx";
 
-Instal octoboardd, program server {productName} (aplikasi menyebutnya daemon), di server Linux tanpa root. Jangkau dari aplikasi macOS atau Windows, atau dari browser, keduanya melalui SSH.
+Instal octoboardd, program server {productName} (aplikasi menyebutnya daemon), di server Linux tanpa root. Jangkau dari aplikasi macOS atau Windows, atau dari browser. Halaman ini membahas cara terhubung melalui SSH.
 
 Untuk x86_64 dan aarch64, di distribusi apa pun.
 
@@ -18,11 +19,18 @@ Untuk x86_64 dan aarch64, di distribusi apa pun.
 - **Server Linux yang bisa Anda masuki dengan SSH.** SSH adalah cara aman untuk masuk ke mesin lain dan mengetik perintah di sana. Penyedia server memberi Anda alamatnya dan nama pengguna Anda.
 - **Aplikasi {productName} di komputer Anda sendiri**, untuk [macOS](../macos/) atau [Windows](../windows/), jika Anda ingin bekerja di aplikasi desktop (disarankan).
 
-Untuk masuk, buka Terminal (macOS) atau PowerShell (Windows) di komputer Anda sendiri dan jalankan perintah di bawah, dengan nama pengguna Anda sebagai ganti <code dir="ltr">&lt;you&gt;</code> dan alamat server sebagai ganti <code dir="ltr">{commands.server}</code>. Saat pertama kali, jawab <code dir="ltr">yes</code> ketika ditanya apakah server dipercaya.
+Buka Terminal (macOS) atau PowerShell (Windows) di komputer Anda dan jalankan perintah berikut. Ganti <code dir="ltr">&lt;you&gt;</code> dengan nama pengguna dan <code dir="ltr">{commands.server}</code> dengan alamat server. Saat pertama kali menghubungkan, cocokkan sidik jari host dengan penyedia atau administrator. Masukkan <code dir="ltr">yes</code> jika cocok.
 
 <Code code={commands.signIn} lang="sh" />
 
-Langkah 1 dan 2 di bawah dijalankan di server, di jendela yang sudah masuk itu.
+Setelah masuk, pastikan sudah memasang alat baris perintah minimal satu agen dan masuk <strong>di server</strong>. Pakai akun yang sama dengan yang akan menjalankan {productName}.
+
+<details>
+<summary>Lihat panduan instalasi resmi agen</summary>
+
+<AgentInstallLinks />
+
+</details>
 
 ## Instal
 
@@ -38,18 +46,15 @@ Langkah 1 dan 2 di bawah dijalankan di server, di jendela yang sudah masuk itu.
    <Code code={commands.start} lang="sh" />
 
    Perintah ini mencetak baris yang diawali <code dir="ltr">{productName} started</code>.
-3. Hubungkan dari komputer Anda sendiri, dengan salah satu dari dua cara:
-
-   - <strong>Dari aplikasi desktop (disarankan):</strong> ikuti [Terhubung ke server Linux](../../remote-connections/#terhubung-ke-server-linux) di panduan SSH.
-   - <strong>Dari browser:</strong> jalankan ini di server.
-
-     <Code code={commands.address} lang="sh" />
-
-     Perintah ini mencetak dua hal: alamat browser, yang diawali <code dir="ltr">http://127.0.0.1:</code>, dan perintah <code dir="ltr">ssh</code>. Di komputer Anda sendiri, salin perintah <code dir="ltr">ssh</code> itu, ganti <code dir="ltr">{commands.server}</code> dengan alamat server (alamat IP atau nama yang Anda pakai untuk masuk ke server), lalu jalankan di Terminal atau PowerShell. Mungkin akan diminta kata sandi Anda, lalu tidak menampilkan apa-apa lagi; itu normal. Biarkan jendela itu terbuka: menutupnya memutus koneksi. Lalu buka alamat yang dicetak itu di browser Anda.
 
 </Steps>
 
-Anda tahu semuanya berhasil saat {productName} terbuka di jendela baru aplikasi desktop, atau di tab browser.
+## Hubungkan dari komputer Anda
+
+- Untuk aplikasi desktop, [hubungkan langsung lewat SSH](../../remote-connections/#terhubung-ke-server-linux) atau [lewat Tailscale](../../app-over-tailscale/).
+- Untuk browser, ikuti [Akses browser lewat SSH](../../browser-over-ssh/) untuk mendapatkan alamat dan perintah penerusan.
+
+Jika proyek atau halaman sambutan server terlihat, Anda sudah terhubung. Saat pertama kali, [buat konsol dan buka sesi](../../#buka-sesi-pertama) dari jendela jarak jauh.
 
 ## Jika octoboardd tidak ditemukan
 
@@ -66,8 +71,6 @@ Agar octoboardd mulai setiap kali server menyala dan tetap berjalan setelah Anda
 Perintah ini menginstal program, menyiapkannya sebagai layanan pengguna systemd, dan memulainya. Lalu perintah ini mengaktifkan lingering, yang membiarkan layanan Anda berjalan saat Anda tidak masuk. Jika dikatakan gagal melakukannya, jalankan ini sekali (mungkin memerlukan <code dir="ltr">sudo</code>):
 
 <Code code={commands.linger} lang="sh" />
-
-octoboardd memilih port sendiri yang tidak perlu Anda ketahui: alamat dan perintah <code dir="ltr">ssh</code> yang dicetak <code dir="ltr">{commands.address}</code> menyebut port <code dir="ltr">{commands.defaultPort}</code>, yang selalu sama.
 
 ## Pembaruan
 

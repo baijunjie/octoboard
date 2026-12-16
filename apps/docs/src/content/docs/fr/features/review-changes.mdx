@@ -1,13 +1,14 @@
 ---
 title: "Examiner les modifications"
-description: "Parcourez les fichiers d’un projet et les modifications Git de n’importe quelle branche locale à côté de la session, pour juger le travail de l’agent en lisant le code."
+description: "Parcourez les fichiers du projet à côté de la session et examinez, ligne par ligne, les modifications Git de n’importe quelle branche locale."
 ---
 
 import { Aside, Steps } from "@astrojs/starlight/components";
-import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Pour juger le travail d’un agent, il faut examiner les modifications du code au-delà de son compte rendu. {productName} permet de parcourir les fichiers du projet et les différences Git à côté de la session, sans basculer vers un autre outil.
+Ouvrez le panneau des fichiers à côté de la session pour parcourir les fichiers du projet et voir dans Git les lignes modifiées par l’agent.
+
+[Consulter les fichiers et les différences](#utilisation)
 
 <Screenshot id="git-changes-list" alt="L’onglet « Modifications » de la branche feature/ranking-experiments montre une modification non indexée et quatre commits sous « Commitées », chacun accompagné de ses fichiers." />
 

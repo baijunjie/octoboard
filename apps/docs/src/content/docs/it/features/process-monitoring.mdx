@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { commands, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Gli agenti avviano server di sviluppo e processi per tenere sotto controllo i file. Quando la sessione termina, quei processi spesso vengono dimenticati e continuano a occupare memoria e porte. {productName} li elenca in tempo reale insieme alla memoria, alle porte e ai link web locali e, alla fine della sessione, prova a fermarli. Puoi conservare quelli che vuoi lasciare in esecuzione.
+Quale sessione ha avviato il server di sviluppo? Quale programma usa la porta? Apri il pannello <strong>Processi</strong> per verificarlo e scegliere quali processi lasciare attivi al termine della sessione.
+
+[Controllare e gestire i processi](#come-si-usa)
 
 <Screenshot id="processes-of-session" alt="Il pannello “Processi” di una sessione con quattro schede, ciascuna con comando, cartella e memoria. Le due schede dei server mostrano anche un link web." />
 

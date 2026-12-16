@@ -1,0 +1,58 @@
+---
+title: "Häufig gestellte Fragen"
+description: "Prüfe Adressen, Ports, Anmeldung und Browserweiterleitung."
+---
+
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../../commands.ts";
+
+## Kann ich Tailscale mit der Desktop-App verwenden?
+
+Ja. Verwende die Tailscale-Adresse und den SSH-Port des Hosts, wie unter [Über Tailscale verbinden](../app-over-tailscale/) beschrieben. Der Browserport gilt nur für den Browserzugriff.
+
+## Was prüfe ich zuerst?
+
+1. Prüfe, ob der Host eingeschaltet, online und wach ist und {productName} läuft.
+2. Prüfe bei Tailscale, ob beide Computer online sind, und bei UU Remote, ob die Portzuordnung als verbunden angezeigt wird.
+3. Teste die SSH-Anmeldung in deinem Terminal oder in PowerShell. Ersetze Benutzernamen und Adresse im Beispiel durch die Daten des Hosts.
+
+<Code code={commands.signInExample} lang="sh" />
+
+Wenn die Anmeldung funktioniert, prüfe das Konto und die Anmeldemethode in der App. Wenn nicht, suche unten nach der Fehlermeldung.
+
+## Fehlermeldungen prüfen
+
+- <strong>„Server nicht erreichbar“ oder der SSH-Befehl meldet „Connection refused“ oder läuft in ein Zeitlimit:</strong> Die SSH-Anmeldung ist auf dem Host ausgeschaltet, oder die Adresse oder der SSH-Port stimmt nicht. Prüfe, ob <strong>Entfernte Anmeldung</strong> oder <strong>OpenSSH Server</strong> eingeschaltet ist und ob du dich mit dem obigen <code dir="ltr">ssh</code>-Befehl anmelden kannst.
+- <strong>„Host nicht gefunden“ mit „failed to lookup address information“ oder „nodename nor servname provided“ oder „No such host is known. (os error 11001)“ in den Details:</strong> Dieser Computer findet den Host unter diesem Namen nicht. Ein Name, der auf <code dir="ltr">.local</code> endet, funktioniert nur im selben Netzwerk. Wenn du dich aus einem anderen Netzwerk verbindest, folge [Aus einem anderen Netzwerk](../remote-connections/#aus-einem-anderen-netzwerk) und speichere eine weitere Remote-Verbindung mit der passenden Hostadresse und dem SSH-Port. Behalte in der ursprünglichen Verbindung die Adresse und <strong>Schlüssel dieses Computers</strong> bei.
+- <strong>„Anmeldung fehlgeschlagen“ oder „Permission denied“:</strong> Benutzername, Passwort oder Schlüsseldatei stimmen nicht; oder bei <strong>Automatisch</strong> akzeptiert der Server keinen der Schlüssel deines SSH-Agenten oder deiner Schlüsseldateien; oder die Passwort-Anmeldung ist auf dem Host ausgeschaltet oder der Schlüssel dieses Computers wurde dort entfernt.
+- <strong>„Privater Schlüssel konnte nicht gelesen werden“:</strong> Die Schlüsseldatei fehlt oder lässt sich nicht öffnen, der Schlüssel lässt sich nicht entschlüsseln, oder die Passphrase ist falsch.
+- <strong>„Kein Benutzer zum Anmelden“:</strong> <strong>Benutzer</strong> ist leer, die <code dir="ltr">&#126;/.ssh/config</code> nennt keinen, und der Benutzername dieses Computers ist nicht bekannt. Trage <strong>Benutzer</strong> ein.
+- <strong>„Der Host-Schlüssel stimmt nicht überein“:</strong> Der Rechner, der antwortet, ist nicht derselbe, mit dem du dich zuvor verbunden hast. Das passiert, nachdem ein Server neu installiert wurde, kann aber auch bedeuten, dass etwas nicht stimmt. Mache erst weiter, wenn du den Grund kennst.
+
+## Was mache ich, wenn die Seite im Browser nicht aufgeht?
+
+- Über [SSH](../browser-over-ssh/): Prüfe, ob das Terminal mit der Portweiterleitung noch offen ist. Starte den Befehl erneut, wenn es geschlossen wurde.
+- Über [Tailscale](../browser-over-tailscale/#wenn-es-nicht-funktioniert): Prüfe die Freigabe auf dem Host und die Weiterleitung auf deinem Computer.
+- Über [UU Remote](../browser-over-uu-remote/#wenn-es-nicht-funktioniert): Prüfe, ob der Port in der Adresse dem lokalen Port der Zuordnung entspricht.
+
+<details>
+<summary>Neu hier?</summary>
+
+- <strong>Host:</strong> der Rechner, auf dem {productName} läuft und den du erreichen möchtest, ein Linux-Server oder ein anderer Mac oder Windows-PC.
+- <strong>Server:</strong> hier ein Linux-Rechner, bei dem du dich über das Netzwerk anmeldest, meist einer, den du mietest und der keinen eigenen Bildschirm hat.
+- <strong>SSH:</strong> ein standardisierter, verschlüsselter Weg, sich an einem anderen Rechner anzumelden und dort Befehle einzugeben. Er ist in macOS, Windows und Linux eingebaut.
+- <strong>Terminal:</strong> das Fenster, in das du Befehle eingibst: Terminal unter macOS, PowerShell unter Windows.
+- <strong>SSH-Weiterleitung:</strong> ein SSH-Befehl, der etwas auf dem Host auf deinem eigenen Computer erscheinen lässt, sodass dein Browser es dort öffnen kann.
+- <strong>Fingerabdruck (Host-Schlüssel):</strong> ein kurzer Code, der das SSH eines Rechners identifiziert. Wenn du ihn einmal prüfst, weißt du, dass du den richtigen Rechner erreicht hast.
+- <strong>Datei des privaten Schlüssels:</strong> eine Datei, die dich statt eines Passworts anmeldet. Manche Serveranbieter geben dir eine.
+- <strong>Port:</strong> eine Nummer, die einen Eingang an einem Computer auswählt, wie eine Türnummer. SSH nutzt Port <code dir="ltr">{sshAccess.port}</code>, wenn nichts anderes eingestellt ist.
+- <strong>Schlüssel dieses Computers:</strong> ein Schlüssel, den die App verwaltet und mit dem sie sich ohne Passwort am Host anmeldet.
+
+</details>
+
+## Terminal, Benutzername und Adressen
+
+- <strong>Ein Terminal öffnen:</strong> Drücke auf dem Mac <code dir="ltr">⌘ Leertaste</code>, tippe <code dir="ltr">Terminal</code> und drücke die Eingabetaste. Öffne unter Windows das Startmenü, tippe <code dir="ltr">PowerShell</code> und drücke die Eingabetaste.
+- <strong>PowerShell als Administrator öffnen</strong> (für einen Windows-Host): Tippe im Startmenü <code dir="ltr">PowerShell</code>, klicke mit der rechten Maustaste auf <strong>Windows PowerShell</strong> und wähle „Als Administrator ausführen“.
+- <strong>Den Kurznamen eines Mac-Kontos finden,</strong> also den Benutzernamen, den SSH verlangt: Führe im Terminal auf diesem Mac <code dir="ltr">{commands.whoami}</code> aus. Es zeigt etwas wie <code dir="ltr">alex</code>, nicht den langen Namen.
+- <strong>Einen Befehl ausfüllen:</strong> Ersetze den ganzen Platzhalter samt spitzen Klammern. Für den Benutzer <code dir="ltr">alex</code> und die Adresse <code dir="ltr">192.168.1.20</code> wird aus <code dir="ltr">{commands.signIn}</code> der Befehl <code dir="ltr">{commands.signInExample}</code>.

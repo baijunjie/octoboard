@@ -7,13 +7,15 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName} coordonne les agents entre vos projets et vos sessions. Claude, Codex et les apps du même type offrent des fonctions avancées et un environnement riche pour travailler avec un seul agent. {productName} s’appuie sur ces apps pour ce travail. Si la prochaine tâche demande des fonctions plus poussées, poursuivez le travail de la session dans l’app de l’agent. La conversation y reprend, sans travail à refaire.
+Poursuivez une conversation dans l’application de bureau Claude ou Codex. Elle s’ouvre sur l’ordinateur qui exécute la session. En connexion distante, installez et utilisez l’application correspondante sur l’hôte.
+
+[Poursuivre la conversation dans l’application](#utilisation)
 
 <Screenshot id="open-in-app-menu" alt="Le menu d’une session interrompue affiche « Ouvrir dans l’app Claude » après « Effectuer la passation » et indique que l’app de l’agent ne voit peut-être pas cette conversation." />
 
 ## Fonctionnement
 
-- <strong>L’app ouvre directement la conversation.</strong> {productName} lui demande uniquement d’afficher la conversation de la session, sans rien copier.
+- <strong>La conversation reste à son emplacement d’origine.</strong> {productName} lui demande uniquement d’afficher la conversation de la session, sans rien copier.
 - <strong>Une session qui n’est pas encore archivée l’est d’abord après confirmation.</strong> Ses sessions enfants sont archivées avec elle. Ses branches et arbres de travail sont conservés, puisque l’app travaille dans le dossier de la session. Vous choisissez quels processus d’arrière-plan continuent à tourner. Une fois le travail terminé dans l’app, rouvrez la session depuis les archives pour reprendre ici.
 - <strong>L’app de l’agent doit être installée.</strong> L’action prend en charge Claude Code et Codex sur Mac et sur PC Windows si l’app correspondante est installée.
 - <strong>La session doit être au repos.</strong> Si elle travaille ou vous attend, l’action est désactivée et porte la mention <strong>Session occupée</strong>. Attendez qu’elle soit en attente d’instructions. Une session verrouillée affiche <strong>Session verrouillée</strong>. Une session sans conversation ne peut rien ouvrir et affiche <strong>Pas encore de conversation</strong>.

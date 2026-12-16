@@ -1,0 +1,37 @@
+---
+title: "UU Remote로 연결"
+description: "UU Remote 포트 매핑을 사용하여 데스크톱 앱에서 다른 Mac 또는 Windows PC에 연결합니다."
+---
+
+import { sshAccess, tunnel } from "../../../commands.ts";
+import HostSetup from "../../../snippets/ko/remote-host.mdx";
+import Connect from "../../../snippets/ko/remote-login.mdx";
+
+UU Remote 포트 매핑을 사용하여 데스크톱 앱에서 다른 Mac 또는 Windows PC에 연결합니다.
+
+> 로컬 데스크톱 앱 → UU Remote 포트 매핑 → 호스트의 SSH 서비스
+
+- 두 컴퓨터에 UU Remote(Windows 4.21.0 이상, macOS 4.32.0 이상)를 설치하고 같은 계정으로 로그인합니다.
+- 로컬의 <strong>내 장치</strong>(我的设备)에서 호스트가 온라인인지 확인합니다. Linux 호스트는 SSH 또는 Tailscale을 사용하세요.
+
+## 호스트에서 연결 정보 가져오기
+
+<HostSetup />
+
+## 로컬에서 SSH 포트 매핑하기
+
+로컬 [UU Remote](https://uuyc.163.com/)의 <strong>내 장치</strong>(我的设备)에서 온라인 호스트를 찾아 <strong>더 보기 › 포트 매핑</strong>(更多 › 端口映射)으로 매핑을 추가합니다. 저장하고 켠 뒤 연결됨으로 표시될 때까지 기다립니다. 사용하는 동안 매핑을 켜 둡니다.
+
+| UU Remote 항목 | 값 |
+| --- | --- |
+| 로컬 포트(本地端口) | <code dir="ltr">{sshAccess.mappedPort}</code> 사용 중이라면 빈 포트를 골라 기록합니다. |
+| 대상 주소(目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
+| 대상 포트(目标端口) | 호스트의 SSH 포트, 보통 <code dir="ltr">{sshAccess.port}</code> |
+
+## 로컬 데스크톱 앱에서 연결하기
+
+저장된 로컬 네트워크 연결이 있다면 두 주소를 모두 사용할 수 있도록 원격 데몬을 별도로 추가합니다.
+
+<Connect address={<>주소에는 <code dir="ltr">{tunnel.loopback}</code>을, SSH 포트에는 매핑의 로컬 포트(예: <code dir="ltr">{sshAccess.mappedPort}</code>)를 입력합니다.</>} />
+
+작업을 마치면 연결을 끊고 UU Remote의 매핑을 끕니다.

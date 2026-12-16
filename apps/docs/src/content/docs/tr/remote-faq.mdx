@@ -1,0 +1,58 @@
+---
+title: "Sık sorulan sorular"
+description: "Adres, port, giriş ve tarayıcı yönlendirme sorunlarını giderin."
+---
+
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../../commands.ts";
+
+## Masaüstü uygulamasıyla Tailscale kullanabilir miyim?
+
+Evet. [Tailscale üzerinden bağlanma](../app-over-tailscale/) kılavuzundaki gibi ana makinenin Tailscale adresini ve SSH portunu kullanın. Tarayıcı portu yalnızca tarayıcı erişimi içindir.
+
+## Önce neyi kontrol etmeliyim?
+
+1. Ana makinenin açık, çevrimiçi ve uyanık olduğunu, {productName} uygulamasının çalıştığını kontrol edin.
+2. Tailscale’de iki bilgisayarın çevrimiçi olduğunu, UU Remote’ta eşlemenin bağlı göründüğünü doğrulayın.
+3. SSH için yerel terminalde veya PowerShell’de giriş yapmayı deneyin. Örnekteki kullanıcı adını ve adresi ana makineye göre değiştirin.
+
+<Code code={commands.signInExample} lang="sh" />
+
+Giriş başarılıysa uygulamadaki hesabı ve giriş yöntemini kontrol edin. Başarısızsa hata iletisine bakın.
+
+## Hata iletisine göre çözüm
+
+- <strong>“Sunucuya ulaşılamadı” ya da SSH komutu “Connection refused” diyor veya zaman aşımına uğruyor:</strong> ana makinede SSH ile oturum açma kapalı ya da adres veya SSH bağlantı noktası yanlış. <strong>Uzaktan Oturum Açma</strong> veya <strong>OpenSSH Server</strong> seçeneğinin açık olduğunu ve yukarıdaki <code dir="ltr">ssh</code> komutuyla oturum açabildiğinizi denetleyin.
+- <strong>“Ana makine bulunamadı” ve ayrıntılarda “failed to lookup address information” ya da “nodename nor servname provided” ya da “No such host is known. (os error 11001)”:</strong> bu bilgisayar ana makineyi o adla bulamıyor. <code dir="ltr">.local</code> ile biten bir ad yalnızca aynı ağda çalışır. Başka bir ağdan bağlanıyorsanız [Başka bir ağdan](../remote-connections/#başka-bir-ağdan) bölümünü izleyin ve o ağa uygun ana makine adresiyle SSH bağlantı noktasını kullanarak ayrı bir uzak bağlantı kaydedin. İlk bağlantının adresini ve <strong>Bu bilgisayarın anahtarı</strong> ayarını koruyun.
+- <strong>“Oturum açılamadı” ya da “Permission denied”:</strong> kullanıcı adı, parola veya anahtar dosyası yanlış; <strong>Otomatik</strong> seçiliyken sunucu SSH aracınızın anahtarlarından ya da anahtar dosyalarınızdan hiçbirini kabul etmiyor; ya da ana makinede parolayla oturum açma kapalı ya da bu bilgisayarın anahtarı ana makineden kaldırılmış.
+- <strong>“Özel anahtar okunamadı”:</strong> anahtar dosyası yok ya da açılamıyor, anahtar çözülemiyor veya anahtar parolası yanlış.
+- <strong>“Oturum açılacak kullanıcı yok”:</strong> <strong>Kullanıcı</strong> boş, <code dir="ltr">&#126;/.ssh/config</code> da bir kullanıcı vermiyor ve bu bilgisayarın kullanıcı adı bilinmiyor. <strong>Kullanıcı</strong> alanını doldurun.
+- <strong>“Ana makine anahtarı eşleşmiyor”:</strong> yanıt veren makine, daha önce bağlandığınız makine değil. Bu, bir sunucu yeniden kurulduktan sonra olur ama bir şeylerin ters gittiği anlamına da gelebilir. Nedenini öğrenene kadar devam etmeyin.
+
+## Tarayıcı sayfası açılmazsa ne yapmalıyım?
+
+- [SSH](../browser-over-ssh/) için yönlendirmeyi çalıştıran terminali kontrol edin. Kapandıysa komutu yeniden çalıştırın.
+- [Tailscale](../browser-over-tailscale/#çalışmazsa) için ana makinedeki paylaşım komutunu ve yerel yönlendiriciyi kontrol edin.
+- [UU Remote](../browser-over-uu-remote/#çalışmazsa) için adresteki port ile eşlemenin yerel portunun aynı olduğunu kontrol edin.
+
+<details>
+<summary>Bu konuya yeni misiniz?</summary>
+
+- <strong>Ana makine:</strong> {productName} uygulamasının çalıştığı ve ulaşmak istediğiniz makine; bir Linux sunucusu ya da başka bir Mac veya Windows bilgisayarı.
+- <strong>Sunucu:</strong> burada, ağ üzerinden oturum açtığınız, genellikle kiraladığınız ve kendi ekranı olmayan bir Linux makinesi.
+- <strong>SSH:</strong> başka bir makinede oturum açıp komut yazmanın standart, şifreli bir yolu. macOS, Windows ve Linux’ta yerleşik gelir.
+- <strong>Terminal:</strong> komutları yazdığınız pencere: macOS’te Terminal, Windows’ta PowerShell.
+- <strong>SSH yönlendirmesi:</strong> ana makinedeki bir şeyi kendi bilgisayarınızda görünür kılan bir SSH komutu; böylece tarayıcınız onu orada açabilir.
+- <strong>Parmak izi (ana makine anahtarı):</strong> bir makinenin SSH kimliğini belirleyen kısa bir kod. Bir kez kontrol etmek, doğru makineye ulaştığınızı gösterir.
+- <strong>Özel anahtar dosyası:</strong> parola yerine oturum açmanızı sağlayan bir dosya. Bazı sunucu sağlayıcıları size bir tane verir.
+- <strong>Bağlantı noktası (port):</strong> bir bilgisayarda tek bir girişi seçen sayı, kapı numarası gibi. Başka bir şey ayarlanmadıkça SSH <code dir="ltr">{sshAccess.port}</code> numaralı noktayı kullanır.
+- <strong>Bu bilgisayarın anahtarı:</strong> uygulamanın sakladığı ve ana makinede parolasız oturum açmak için kullandığı anahtar.
+
+</details>
+
+## Terminal, kullanıcı adı ve adresler
+
+- <strong>Terminal açma:</strong> Mac’te <code dir="ltr">⌘ Boşluk</code> tuşlarına basın, <code dir="ltr">Terminal</code> yazın ve Return’e basın. Windows’ta Başlat menüsünü açın, <code dir="ltr">PowerShell</code> yazın ve Enter’a basın.
+- <strong>PowerShell’i yönetici olarak açma</strong> (Windows ana makinesi için): Başlat menüsüne <code dir="ltr">PowerShell</code> yazın, <strong>Windows PowerShell</strong> üzerine sağ tıklayın ve “Yönetici olarak çalıştır”ı seçin.
+- <strong>Bir Mac hesabının kısa adını bulma</strong> (SSH’nin istediği kullanıcı adı): o Mac’te Terminal’de <code dir="ltr">{commands.whoami}</code> çalıştırın. Uzun adı değil, <code dir="ltr">alex</code> gibi bir ad yazdırır.
+- <strong>Bir komutu doldurma:</strong> yer tutucunun tamamını, açılı ayraçlarla birlikte değiştirin. <code dir="ltr">alex</code> kullanıcısı ve <code dir="ltr">192.168.1.20</code> adresi için <code dir="ltr">{commands.signIn}</code> komutu <code dir="ltr">{commands.signInExample}</code> olur.

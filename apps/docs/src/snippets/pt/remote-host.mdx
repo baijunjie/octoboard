@@ -1,0 +1,8 @@
+import { productName } from "../../commands.ts";
+
+1. No computador que você quer acessar, abra <strong>Ajustes › Acesso</strong> no {productName}.
+2. Se o login por SSH já estiver ativo no host, siga para a próxima etapa. Caso contrário, configure-o com uma conta de administrador.
+   - No Mac, ative <strong>Login remoto</strong> nos Ajustes do Sistema.
+   - No Windows, se <strong>OpenSSH Server</strong> não estiver instalado, adicione-o em <strong>Configurações › Sistema › Recursos opcionais</strong>. Em seguida, abra <strong>Serviços</strong>, defina o tipo de inicialização de <strong>OpenSSH SSH Server</strong> como <strong>Automático</strong> e inicie o serviço.
+3. Na guia <strong>App</strong>, ative <strong>Permitir acesso remoto</strong>, selecione <strong>Permitir</strong> para confirmar e mantenha o {productName} em execução: se você o fechar, o acesso remoto para. Mantenha o host ativo e online, com o {productName} aberto: enquanto ele dorme, nada o alcança.
+4. Selecione <strong>Copiar dados de conexão</strong> e envie-os ao outro computador, por exemplo por e-mail ou chat. Os detalhes de conexão nomeiam o host pelo nome dele na própria rede (num Mac, um nome que termina em <code dir="ltr">.local</code>), que só os computadores dessa rede conseguem encontrar. De outra rede, veja [De outra rede](../remote-connections/#de-outra-rede).

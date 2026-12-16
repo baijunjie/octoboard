@@ -8,9 +8,14 @@ import { commands, productName, shortOptions, system, tunnel } from "../../comma
 
 octoboardd is the program that runs {productName} (the app calls it the daemon). On a Linux server you install and start it yourself. On a Mac or a Windows PC it comes inside the app, which starts it when it opens and stops it when it quits. Its commands are the same on all three, apart from the differences below.
 
+If you use a Linux server, choose the command for the way you want to connect. On a Mac or Windows PC, you can also get connection details in <strong>Settings › Access</strong>.
+
+- For the desktop app, run <code dir="ltr">{commands.connection}</code> and paste the whole line below the QR code into the [Add remote daemon form](../remote-connections/).
+- For the browser, run <code dir="ltr">{commands.address}</code> and use the address and command as shown in [Browser over SSH](../browser-over-ssh/). Keep the sign-in key in the address private.
+
 ## Run octoboardd
 
-- <strong>Linux server:</strong> the install puts <code dir="ltr">octoboardd</code> on your PATH. If the shell can't find it, see [If octoboardd isn't found](../install/linux/#if-octoboardd-isnt-found).
+- <strong>Linux server:</strong> run the command in the terminal where you signed in to the server. If your shell cannot find it, see [If octoboardd isn't found](../install/linux/#if-octoboardd-isnt-found).
 - <strong>macOS:</strong> in the app, open <strong>Settings › General</strong> and select <strong>Install</strong> next to <strong>Command-line tool</strong>. If it then asks you to add a directory to your PATH, do that too. After that, Terminal finds <code dir="ltr">octoboardd</code> by name.
 - <strong>Windows:</strong> there is nothing to install. In PowerShell, run it by its full path, for example:
 
@@ -28,7 +33,7 @@ Run the commands as the user who runs {productName}. They act on that user's oct
 | <code dir="ltr">{commands.restart}</code> | Linux server only. Restarts octoboardd and keeps every session running; if some would be interrupted, it lists them and asks first. The browser address stays the same. |
 | <code dir="ltr">{commands.address}</code> | Prints the browser address and the <code dir="ltr">ssh</code> command that reaches it. |
 | <code dir="ltr">{tunnel.rotate}</code> | Gives the browser address a new key and prints the new address. Every earlier address stops working, and whatever is connected with the old key is disconnected. |
-| <code dir="ltr">{commands.connection}</code> | Prints the connection details the desktop app on another computer sets itself up from, as a QR code and as one line of text. |
+| <code dir="ltr">{commands.connection}</code> | Prints connection details for the desktop app as a QR code and a line of text. |
 | <code dir="ltr">{commands.browserOn}</code> | Opens the browser port on the computer itself (<code dir="ltr">{commands.defaultPort}</code> unless you set another), for a browser on that computer or a tool such as Tailscale. An SSH connection to a Linux server doesn't need it. Turn it on only on a computer nobody else signs in to. |
 | <code dir="ltr">{commands.browserOff}</code> | Closes the browser port and every connection made through it. |
 | <code dir="ltr">{commands.browserStatus}</code> | Says whether the browser port is open, and at which port. |
@@ -40,13 +45,16 @@ Run the commands as the user who runs {productName}. They act on that user's oct
 
 For the full list of commands, run <code dir="ltr">{commands.help}</code>; for one command's options, run <code dir="ltr">{commands.commandHelp}</code>. The list also shows commands {productName} runs for itself, which you never run by hand.
 
-The commands above also take some options in a one-letter form:
+<details>
+<summary>Single-letter forms of command options</summary>
 
 <ul>
   {shortOptions.map(([short, long]) => (
     <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
   ))}
 </ul>
+
+</details>
 
 ## On a Mac or a Windows PC
 

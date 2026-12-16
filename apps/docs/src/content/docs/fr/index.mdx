@@ -4,17 +4,37 @@ description: Ce qu’est Octoboard, et quel guide lire en premier.
 ---
 
 import { productName } from "../../../commands.ts";
+import AgentInstallLinks from "../../../snippets/fr/agent-install-links.mdx";
 
-{productName} est un espace de développement local et open source pour les agents de code. Il réunit au même endroit vos agents et vos comptes existants : lancez des sessions côte à côte, changez de compte sans perdre la conversation, passez des tâches d’un fournisseur à l’autre, et laissez un agent coordinateur répartir le travail entre plusieurs projets.
-
-Un agent de code est un assistant IA qui écrit et exécute du code à votre place, comme Claude Code ou Codex. {productName} n’en inclut aucun ; il fait fonctionner ceux que vous avez déjà.
-
-{productName} laisse votre système tel qu’il l’a trouvé : ce qu’il donne à un agent lui parvient à chaque lancement, et aucun fichier à vous ni à un agent n’est modifié pour cela. [Votre système reste tel qu’il était](your-system/) énumère ce que quelques fonctionnalités ajoutent, et comment annuler chaque ajout.
+{productName} est un espace de travail open source pour les agents de développement. Ouvrez plusieurs projets, répartissez les tâches entre des agents comme Claude Code et Codex et consultez la progression et les modifications dans une seule fenêtre.
 
 ## Par où commencer
 
-- **Utiliser {productName} sur cet ordinateur :** installez l’app pour [macOS](install/macos/) ou [Windows](install/windows/). C’est tout ce dont la plupart des gens ont besoin.
-- **Faire tourner des agents sur un serveur Linux ** (une machine que vous louez ou que vous laissez allumée quelque part, généralement sans écran) : [installez le programme serveur](install/linux/), puis connectez-vous-y depuis l’app de bureau, comme l’explique [Se connecter via SSH](remote-connections/).
-- **Utiliser {productName} d’un ordinateur depuis un autre :** commencez par [Choisir comment se connecter](choose-how-to-connect/), qui compare les différentes voies d’accès. En bref :
-  - depuis l’app de l’autre ordinateur, ou depuis un navigateur, avec la connexion SSH activée : [Se connecter via SSH](remote-connections/) ;
-  - depuis un navigateur, sans activer la connexion SSH : [Navigateur via Tailscale](browser-over-tailscale/) ou [Navigateur via UU Remote](browser-over-uu-remote/).
+- <strong>Travailler sur cet ordinateur :</strong> installez l’application pour [macOS](install/macos/) ou [Windows](install/windows/). Si elle est déjà installée, [ouvrez votre première session](#ouvrir-votre-première-session).
+- <strong>Exécuter vos projets sur un serveur Linux :</strong> [installez le programme serveur](install/linux/), puis connectez-vous depuis votre ordinateur.
+- <strong>Projets sur un autre ordinateur :</strong> [choisissez une méthode de connexion](choose-how-to-connect/) selon que vous souhaitez utiliser l’application de bureau ou le navigateur.
+
+## Ouvrir votre première session
+
+Installez l’outil en ligne de commande d’au moins un [agent pris en charge](#agents-pris-en-charge) sur la machine du projet, puis connectez-vous à l’agent. Si vous travaillez à distance, procédez dans la fenêtre distante.
+
+1. Lorsque <strong>Aucune console pour le moment</strong> apparaît, vérifiez sous <strong>Outils CLI pris en charge</strong> que votre agent est indiqué comme <strong>Installé</strong>. S’il indique <strong>Non détecté</strong>, vérifiez que vous pouvez le lancer dans un terminal de la machine.
+2. Choisissez <strong>Nouvelle console</strong>, nommez-la, par exemple « Projets personnels », choisissez un agent par défaut et créez-la. Une console contient des projets et des sessions. Si vous en avez déjà une, passez à l’étape suivante.
+3. Sélectionnez <strong>Ajouter un projet</strong> et choisissez un dossier de projet que vous connaissez.
+4. Sélectionnez <strong>Nouvelle session</strong> sous le projet. Vérifiez l’agent et le compte, puis sélectionnez <strong>Ouvrir</strong>. Si l’agent vous demande de faire confiance au dossier, vérifiez le chemin avant de décider.
+5. Saisissez « Décris la structure de ce projet et par où commencer la lecture. Ne modifie aucun fichier. » et appuyez sur Entrée.
+
+Quand l’agent commence à décrire le projet, la session fonctionne. Posez une autre question ou ouvrez une autre session dans ce projet.
+
+## Pour aller plus loin
+
+- Voir les fichiers modifiés par l’agent : [examiner les modifications](features/review-changes/#utilisation).
+- Passer d’un compte personnel à un compte professionnel : [gérer les comptes des agents](features/managed-accounts/#utilisation).
+- Faire travailler plusieurs projets ensemble : [travailler sur plusieurs projets](features/cross-project-work/#utilisation).
+- Savoir ce que l’application écrit ou laisse après désinstallation : [consulter les modifications et le nettoyage](your-system/).
+
+## Agents pris en charge
+
+Sélectionnez un agent pour consulter ses instructions d’installation officielles. La prise en charge varie selon l’agent. Consultez le guide de chaque fonctionnalité pour ses limites.
+
+<AgentInstallLinks />

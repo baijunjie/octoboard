@@ -7,13 +7,15 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName} está pensado para coordinar agentes entre tus proyectos y sesiones. Para trabajar en profundidad con un solo agente, Claude, Codex y apps similares ofrecen funciones avanzadas y una experiencia más completa. {productName} deja ese trabajo a esas apps. Si la siguiente tarea requiere una app más completa, puedes continuar el trabajo de la sesión en la app del agente. La conversación se retoma allí sin repetir nada.
+Puedes continuar la conversación en la aplicación de escritorio de Claude o Codex. Se abrirá en el equipo que ejecuta la sesión. Si te conectas a distancia, instala y usa la aplicación correspondiente en el equipo anfitrión.
+
+[Continuar la conversación en la aplicación](#cómo-usarlo)
 
 <Screenshot id="open-in-app-menu" alt="El menú de una sesión interrumpida muestra «Abrir en la app de Claude» después de «Relevar», con un aviso de que la app del agente quizá no vea la conversación." />
 
 ## Qué hace
 
-- <strong>Abre la conversación existente.</strong> {productName} solo pide a la app que muestre la conversación de la sesión, sin copiar nada.
+- <strong>La conversación se queda donde está.</strong> {productName} solo pide a la app que muestre la conversación de la sesión, sin copiar nada.
 - <strong>Si la sesión aún no está archivada, primero se archiva tras confirmar.</strong> Las sesiones a su cargo se archivan con ella. Se conservan las ramas y los árboles de trabajo, ya que la app trabaja en la carpeta de la sesión, y puedes elegir qué procesos en segundo plano siguen en marcha. Cuando acabes en la app, vuelve a abrir la sesión desde el archivo para continuar aquí.
 - <strong>La opción solo aparece si la app del agente está instalada.</strong> Admite Claude Code y Codex en Mac o Windows con la app correspondiente instalada.
 - <strong>La sesión debe estar en reposo.</strong> Si está trabajando o espera tu respuesta, la acción está desactivada con <strong>Sesión ocupada</strong> debajo. Espera a que quede a la espera de instrucciones. Si está bloqueada, muestra <strong>Sesión bloqueada</strong>. Si aún no hay conversación que abrir, muestra <strong>Aún sin conversación</strong>.

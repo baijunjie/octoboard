@@ -1,0 +1,37 @@
+---
+title: "Kết nối qua UU Remote"
+description: "Dùng ánh xạ cổng trong UU Remote để nối ứng dụng máy tính với một máy Mac hoặc Windows khác."
+---
+
+import { sshAccess, tunnel } from "../../../commands.ts";
+import HostSetup from "../../../snippets/vi/remote-host.mdx";
+import Connect from "../../../snippets/vi/remote-login.mdx";
+
+Dùng ánh xạ cổng trong UU Remote để nối ứng dụng máy tính với một máy Mac hoặc Windows khác.
+
+> Ứng dụng máy tính cục bộ → Ánh xạ cổng UU Remote → Dịch vụ SSH của máy đích
+
+- Cài UU Remote trên cả hai máy (Windows từ 4.21.0 trở lên hoặc macOS từ 4.32.0 trở lên) và đăng nhập cùng một tài khoản.
+- Kiểm tra máy đích có trực tuyến trong <strong>Thiết bị của tôi</strong> (我的设备) không. Với máy đích Linux, hãy dùng SSH hoặc Tailscale.
+
+## Lấy thông tin kết nối trên máy đích
+
+<HostSetup />
+
+## Ánh xạ cổng SSH trên máy cục bộ
+
+Mở [UU Remote](https://uuyc.163.com/), tìm máy đích trực tuyến trong <strong>Thiết bị của tôi</strong> (我的设备) rồi thêm ánh xạ tại <strong>Thêm › Ánh xạ cổng</strong> (更多 › 端口映射). Lưu lại, bật ánh xạ và đợi báo đã kết nối. Để ánh xạ bật trong khi sử dụng.
+
+| Trường trong UU Remote | Giá trị |
+| --- | --- |
+| Cổng cục bộ (本地端口) | <code dir="ltr">{sshAccess.mappedPort}</code> Nếu cổng đã được dùng, chọn một cổng trống và ghi lại. |
+| Địa chỉ đích (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
+| Cổng đích (目标端口) | Cổng SSH của máy đích, thường là <code dir="ltr">{sshAccess.port}</code> |
+
+## Kết nối trong ứng dụng máy tính cục bộ
+
+Nếu đã lưu kết nối mạng cục bộ, hãy thêm một daemon từ xa khác để dùng được cả hai địa chỉ.
+
+<Connect address={<>Điền địa chỉ <code dir="ltr">{tunnel.loopback}</code> và đặt cổng SSH thành cổng cục bộ đã ánh xạ, chẳng hạn <code dir="ltr">{sshAccess.mappedPort}</code>.</>} />
+
+Sau khi xong, ngắt kết nối và tắt ánh xạ trong UU Remote.

@@ -7,48 +7,22 @@ import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/zh-TW/host-browser-address.mdx";
 
-透過網易遠端控制軟體 [UU 遠程](https://uuyc.163.com/)的連接埠對應，在另一台電腦的瀏覽器中開啟 {productName}，不需要 SSH 或遠端桌面。主機是執行 {productName} 的那台電腦；SSH 登入（macOS 上的「遠端登入」）可以保持關閉，也不需要遠端桌面工作階段。UU 遠程的介面只有簡體中文，本指南會照它介面上的文字標示。
+如果兩台 Mac 或 Windows 電腦已使用 [UU 遠程](https://uuyc.163.com/)，可以透過連接埠映射在本機瀏覽器存取主機。主機可保持 SSH 關閉。
 
-本頁介紹的是在自己電腦的瀏覽器中開啟 {productName}，這種方式比遠端桌面清晰流暢，但步驟較多。如果不介意延遲和模糊，直接用 UU 遠程的遠端桌面在主機上操作即可。
-
-不確定該用哪種方式？請看[選擇連線方式](../choose-how-to-connect/)。如果想改用桌面應用程式，讓 SSH 經由 UU 遠程（這需要主機已開啟 SSH 登入）：請見[透過 SSH 連線](../remote-connections/)中的[從另一個網路連線](../remote-connections/#從另一個網路連線)。
+[透過 UU 遠程連線](../app-over-uu-remote/)
 
 <Aside type="caution">
-這些步驟尚未在兩台裝置之間實測，是依據 UU 遠程本身的說明撰寫的。
+以下步驟尚未在兩台裝置間完整實測。請在自己獨用的電腦操作，瀏覽器網址含有登入金鑰。
 </Aside>
-
-<strong>你電腦上的瀏覽器</strong> → <strong>你電腦上的 {tunnel.loopback}</strong> ⟷ UU 遠程 ⟷ <strong>主機上的 {tunnel.loopback}</strong> → <strong>{productName}</strong>
-
-<details>
-<summary>新手須知</summary>
-
-- <strong>{tunnel.loopback}（回送位址）：</strong>永遠代表「本機」的位址。
-- <strong>連接埠：</strong>用來指定電腦上某個程式的編號，就像門牌號碼。<code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> 就是本機的 {commands.defaultPort} 連接埠。
-- <strong>連接埠對應（介面上為「端口映射」）：</strong>UU 遠程的一項功能，讓主機上的某個連接埠出現在你自己的電腦上。
-- <strong>終端機：</strong>輸入指令的視窗，macOS 上是「終端機」，Windows 上是 PowerShell。
-
-</details>
-
-UU 遠程的連接埠對應會讓主機上的 {productName} 出現在你自己電腦的 <code dir="ltr">{tunnel.loopback}</code> 上，而 {productName} 只接受這個位址上的瀏覽器存取。
 
 ## 準備工作
 
-- <strong>兩台電腦都是 Mac 或 Windows 電腦。</strong>UU 遠程沒有 Linux 版的連接埠對應；請改用 [Tailscale](../browser-over-tailscale/) 或 [SSH](../remote-connections/) 存取 Linux 伺服器。
-- <strong>兩台電腦都安裝好 UU 遠程，並登入同一個帳號，</strong>Windows 上需要 4.21.0 以上版本，macOS 上需要 4.32.0 以上版本。連接埠對應只支援 TCP，{productName} 也只需要 TCP。撰寫本文時，UU 遠程把連接埠對應列為免費功能；如有疑問，請查看它目前的方案說明。
-- <strong>在用來瀏覽的電腦上，UU 遠程的「我的设备」中看得到這台主機。</strong>
+- 兩台電腦都安裝 UU 遠程（Windows 4.21.0 或 macOS 4.32.0 以上版本），並使用同一帳號登入。
+- 在本機的<strong>我的設備</strong>確認主機在線上。Linux 主機請使用 SSH 或 Tailscale。 [透過 SSH 存取](../browser-over-ssh/) · [透過 Tailscale 用瀏覽器存取](../browser-over-tailscale/)
 
 ## 在主機上
 
-<Steps>
-
-1. 取得瀏覽器位址，位址裡帶有登入金鑰，用瀏覽器開啟就能直接登入。
-
-   <HostBrowserAddress />
-2. 在主機的 <code dir="ltr">{tunnel.loopback}</code> 上準備一個能連到 {productName} 的連接埠。下文的<strong>主機連接埠</strong>就是這個連接埠。
-
-   不需要執行任何指令：{productName} 本身就在瀏覽器連接埠上監聽，而且只監聽 <code dir="ltr">{tunnel.loopback}</code>。主機連接埠就是<strong>設定 › 存取</strong>裡的<strong>瀏覽器連接埠</strong>（沒改過的話是 {commands.defaultPort}）。
-
-</Steps>
+<HostBrowserAddress />
 
 ## 在用來瀏覽的電腦上
 
@@ -61,7 +35,7 @@ UU 遠程的連接埠對應會讓主機上的 {productName} 出現在你自己�
    | 名称 | {productName} |
    | 本地端口 | <code dir="ltr">{commands.defaultPort}</code> |
    | 目标地址 | <code dir="ltr">{tunnel.loopback}</code> |
-   | 目标端口 | 主機連接埠 |
+   | 目标端口 | 在主機上記下的<strong>瀏覽器連接埠</strong> |
 
    儲存並啟用，等它顯示已連線。<strong>本地連接埠</strong>是這筆對應在這台電腦上使用的連接埠：如果這台電腦上的 {commands.defaultPort} 沒有被占用，就和主機連接埠一樣用 {commands.defaultPort}；被占用的話，請換一個空閒的連接埠。要開啟的位址也隨之變化，但只有其中的連接埠會變：
 
@@ -111,4 +85,4 @@ UU 遠程的連接埠對應會讓主機上的 {productName} 出現在你自己�
 
 - <strong>位址就是密碼：</strong>位址裡的金鑰可以完全控制主機上的 {productName}，包括執行任何指令。金鑰在你輪替之前一直有效。它會留在瀏覽器的瀏覽紀錄和書籤裡，開啟同步後還會同步到你的其他裝置。
 - <strong>誰能存取：</strong>能連到主機連接埠並持有金鑰的任何人。主機上的連接埠只監聽 <code dir="ltr">{tunnel.loopback}</code>；能用你的 UU 遠程帳號對這台主機進行連接埠對應的人也能存取它，請妥善保管這個帳號。
-- <strong>只在沒有其他人登入的電腦上使用：</strong>主機或你電腦上的其他使用者帳戶可以連到這些 <code dir="ltr">{tunnel.loopback}</code> 連接埠；{productName} 沒在執行或正在重新啟動時，他們還可以占用主機上的瀏覽器連接埠；你電腦上的對應沒在執行時，則可以占用它對應的連接埠；在你的瀏覽器重新連線時拿到金鑰。[透過 SSH 連線](../remote-connections/)時，關閉了瀏覽器存取的 Linux 主機、以及從桌面應用程式使用的 Mac 或 Windows 主機，都沒有這個弱點；用桌面應用程式時，你自己的電腦也沒有。但用瀏覽器時，你用來瀏覽的電腦仍有這個弱點，因為那裡的 SSH 轉送同樣監聽 <code dir="ltr">{tunnel.loopback}</code> 連接埠。
+- 共用電腦的其他帳號可能取得瀏覽器金鑰。建議改用[桌面應用程式](../choose-how-to-connect/#使用桌面應用程式連線)。

@@ -4,10 +4,11 @@ description: "Para PC con procesador Intel o AMD (casi todos los PC con Windows)
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/es/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/es/windows-uninstaller.mdx";
 
-Para PC con procesador Intel o AMD (x64; casi todos los PC con Windows), con Windows 10 versión 21H2 o posterior. En Windows 11 en Arm, usa el instalador arm64 nativo cuando la publicación lo ofrezca; si no, esta app x64 se ejecuta allí mediante emulación.
+Se necesita Windows 10 21H2 o posterior. El primer botón sirve para la mayoría de los equipos. Si tienes dudas, busca «Tipo de sistema» en la configuración de Windows. Elige x64 para Intel o AMD y Arm para procesadores Arm.
 
 <LinkButton href={downloads.windows}>Descargar para Windows</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Descargar para Windows en Arm</LinkButton>
@@ -18,33 +19,34 @@ Para PC con procesador Intel o AMD (x64; casi todos los PC con Windows), con Win
 
 <Steps>
 
-1. Descarga el instalador con el botón de arriba. Es un archivo cuyo nombre termina en <code dir="ltr">x64-setup.exe</code>. En Windows en Arm, prueba el segundo botón: cuando la publicación ofrece un instalador arm64, descarga ese archivo, cuyo nombre termina en <code dir="ltr">arm64-setup.exe</code>; si no, abre la lista de publicaciones, y el instalador x64 se ejecuta mediante emulación.
+1. Descarga el instalador de tu procesador. Si el botón de Arm abre la lista de versiones, esa versión no tiene instalador para Arm. Puedes usar x64 en Windows 11 para Arm.
 2. Abre el archivo descargado para ejecutar el instalador. Instala {productName} solo para tu cuenta de usuario, así que no pide permisos de administrador.
 
    La app todavía no tiene firma de código, por lo que Microsoft Defender SmartScreen puede mostrar «Windows protegió su PC». Selecciona «Más información» y luego «Ejecutar de todas formas».
 
    Si tu PC no tiene Microsoft Edge WebView2, que dibuja la ventana de la app, el instalador lo descarga, así que mantén la conexión a internet.
 3. Abre {productName} desde el menú Inicio.
-4. Instala al menos un agente de programación (consulta más abajo) y luego selecciona <strong>Añadir proyecto</strong> en {productName} para abrir la carpeta de un proyecto.
 
 </Steps>
 
-Cuando se abra la ventana principal, habrás terminado.
+<span id="instalar-un-agente-de-programación"></span>
 
-## Instalar un agente de programación
+## Abrir tu primera sesión
 
-{productName} no incluye ningún agente de IA. Instala los que quieras usar siguiendo sus propias instrucciones e inicia sesión en ellos. {productName} los encuentra automáticamente. Funciona con:
+Si solo usas este equipo para conectarte a un anfitrión remoto, [elige cómo conectarte](../../choose-how-to-connect/). Instala los agentes en el equipo que aloja los proyectos.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+Para trabajar en el equipo local, instala la herramienta de línea de comandos de al menos un agente e inicia sesión. Si un agente figura como <strong>Instalada</strong> en la pantalla de bienvenida, [abre tu primera sesión](../../#abrir-tu-primera-sesión).
 
-Si usas Claude Code o Codex, instala primero [Git for Windows](https://git-scm.com/download/win); lo necesitan para funcionar.
+Antes de usar Claude Code o Codex, instala [Git para Windows](https://git-scm.com/download/win).
+
+<details>
+<summary>Ver las instrucciones oficiales de instalación</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+En {productName}, selecciona <strong>Nueva consola</strong> y luego <strong>Añadir proyecto</strong>. Sigue [los pasos de la primera sesión](../../#abrir-tu-primera-sesión) para abrir una sesión y enviar una instrucción.
 
 ## Desinstalar
 

@@ -7,13 +7,15 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName}, ajanları projeleriniz ve oturumlarınız arasında koordine etmek için tasarlanmıştır. Claude, Codex ve benzeri uygulamalar, zengin deneyimleri ve güçlü özellikleriyle tek bir ajanla ayrıntılı çalışmaya uygundur. {productName} bu özellikleri yeniden sunmayı amaçlamaz. Sıradaki iş daha kapsamlı bir uygulama gerektirdiğinde oturumun işine ajanın kendi uygulamasında devam edebilirsiniz. Konuşma kaldığı yerden sürer ve yaptığınız işi tekrarlamanız gerekmez.
+Claude veya Codex masaüstü uygulamasında konuşmayı sürdürebilirsiniz. Uygulama, oturumu çalıştıran bilgisayarda açılır. Uzaktan bağlanıyorsanız ilgili uygulamayı ana bilgisayarda yükleyip kullanın.
+
+[Konuşmayı uygulamada sürdürme](#nasıl-kullanılır)
 
 <Screenshot id="open-in-app-menu" alt="Kesintiye uğramış bir oturumun menüsünde “Devret” seçeneğinin ardından “Claude uygulamasında aç” seçeneği ve ajanın uygulamasının bu konuşmayı göremeyebileceğini belirten not." />
 
 ## Nasıl çalışır
 
-- <strong>Aynı konuşma diğer uygulamada açılır.</strong> {productName} yalnızca uygulamadan oturum konuşmasını göstermesini ister. Hiçbir şey kopyalanmaz.
+- <strong>Konuşma asıl konumunda kalır.</strong> {productName} yalnızca uygulamadan oturum konuşmasını göstermesini ister. Hiçbir şey kopyalanmaz.
 - <strong>Henüz arşivlenmemiş oturum, onayınızın ardından önce arşivlenir.</strong> Alt oturumlar da onunla birlikte arşivlenir. Ajanın uygulaması oturumun klasöründe çalıştığı için dallar ve çalışma ağaçları korunur. Hangi arka plan işlemlerinin çalışmaya devam edeceğini siz seçersiniz. Uygulamadaki işiniz bittiğinde burada devam etmek için oturumu arşivden yeniden açın.
 - <strong>Seçenek, ajanın uygulaması yüklüyse sunulur.</strong> Bu işlem, ilgili uygulamanın yüklü olduğu Mac veya Windows bilgisayarlarda Claude Code ve Codex için desteklenir.
 - <strong>Çalışan oturum açılamaz.</strong> Oturum çalışırken veya sizi beklerken seçenek devre dışıdır ve altında <strong>Oturum meşgul</strong> yazısı görünür. Oturumun yönerge beklemesini bekleyin. Kilitli oturumda <strong>Oturum kilitli</strong> görünür. Oturumun henüz konuşması yoksa açılacak bir şey olmadığını belirten <strong>Henüz konuşma yok</strong> yazısı görünür.

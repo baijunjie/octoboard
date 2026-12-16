@@ -1,0 +1,47 @@
+---
+title: "通过 SSH 访问"
+description: "通过 SSH 转发，在本机浏览器中打开远程主机上的 Octoboard。"
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, tunnel } from "../../../commands.ts";
+
+如果你能从手边的电脑用 SSH 登录主机，就能在浏览器里使用 {productName}。连接时要用到两样东西：一条在本机运行的命令和一个在本机打开的网址。
+
+> 本机浏览器 → SSH 加密连接 → 主机上的 {productName}
+
+## 在主机上获取命令和网址
+
+<Tabs>
+<TabItem label="Linux">
+
+用运行 {productName} 的账户登录服务器，运行以下命令。
+
+<Code code={commands.address} lang="sh" />
+
+复制输出的网址和 SSH 命令。把命令里的 <code dir="ltr">{commands.server}</code>（包括尖括号）换成平时登录服务器用的 IP 地址或名称。
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+1. 在主机上开启 SSH 登录。
+   - Mac 上，在<strong>系统设置 › 通用 › 共享</strong>中开启<strong>远程登录</strong>。
+   - Windows 上，在<strong>设置 › 系统 › 可选功能</strong>中添加 <strong>OpenSSH 服务器</strong>（已安装可跳过），再打开<strong>服务</strong>，启动 <strong>OpenSSH SSH Server</strong>，将启动类型设为<strong>自动</strong>。
+2. 打开 {productName} 的<strong>设置 › 访问</strong>，开启<strong>允许浏览器访问</strong>，点击<strong>允许</strong>。
+3. 在<strong>浏览器</strong>标签页找到<strong>第 1 步：SSH 转发</strong>。点击命令中的地址，选择本机能访问的主机地址，点击<strong>复制转发命令</strong>。把命令发到本机。
+4. 在<strong>这台电脑的浏览器</strong>下点击<strong>复制本机地址</strong>，用只有你能看到的方式把网址发到本机。
+
+</TabItem>
+</Tabs>
+
+网址里含有登录密钥，拿到它并能连到主机的人可以操作你的项目。请妥善保管。
+
+## 在本机打开网页
+
+1. 打开“终端”（Mac 或 Linux）或 PowerShell（Windows），粘贴 SSH 命令并按回车。如果提示输入密码，请输入主机账户密码。
+2. 登录后窗口可能没有新输出，这是正常的。保持窗口打开。
+3. 在本机浏览器中粘贴完整网址，包括 <code dir="ltr">http://{tunnel.loopback}:</code> 后的端口和密钥。看到主机上的项目就连好了。
+
+## 停止访问
+
+关闭运行 SSH 命令的终端窗口即可断开连接。如果你在 Mac 或 Windows 主机上开启了<strong>允许浏览器访问</strong>，不再需要时可以关闭它。

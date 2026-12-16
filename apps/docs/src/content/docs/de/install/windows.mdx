@@ -4,10 +4,11 @@ description: "Für PCs mit Intel- oder AMD-Prozessor (fast alle Windows-PCs), ab
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/de/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 import WindowsUninstaller from "../../../../snippets/de/windows-uninstaller.mdx";
 
-Für PCs mit Intel- oder AMD-Prozessor (x64; fast alle Windows-PCs), ab Windows 10 Version 21H2. Unter Windows 11 auf Arm nimm das native arm64-Installationsprogramm, wo das Release eines anbietet; sonst läuft diese x64-App dort per Emulation.
+Du brauchst Windows 10 Version 21H2 oder neuer. Für die meisten PCs eignet sich der erste Download. Suche bei Bedarf in den Windows-Einstellungen nach „Systemtyp“. Wähle x64 für Intel oder AMD und Arm für einen Arm-Prozessor.
 
 <LinkButton href={downloads.windows}>Für Windows herunterladen</LinkButton>
 <LinkButton href={downloads["windows-arm64"]} variant="secondary">Für Windows auf Arm herunterladen</LinkButton>
@@ -18,33 +19,34 @@ Für PCs mit Intel- oder AMD-Prozessor (x64; fast alle Windows-PCs), ab Windows 
 
 <Steps>
 
-1. Lade das Installationsprogramm mit der Schaltfläche oben herunter. Es ist eine Datei, deren Name auf <code dir="ltr">x64-setup.exe</code> endet. Unter Windows auf Arm versuche die zweite Schaltfläche: Wo das Release ein arm64-Installationsprogramm anbietet, lädt sie diese Datei herunter, deren Name auf <code dir="ltr">arm64-setup.exe</code> endet; sonst öffnet sie die Liste der Releases, und das x64-Installationsprogramm läuft per Emulation.
+1. Lade das passende Installationsprogramm. Wenn der Arm-Download die Versionsliste öffnet, gibt es für diese Version keinen Arm-Installer. Auf Windows 11 für Arm kannst du dann x64 verwenden.
 2. Öffne die heruntergeladene Datei, um das Installationsprogramm auszuführen. Es installiert {productName} nur für dein Benutzerkonto und verlangt daher keine Administratorrechte.
 
    Die App ist noch nicht mit einem Code-Signaturzertifikat signiert, deshalb zeigt Microsoft Defender SmartScreen möglicherweise „Der Computer wurde durch Windows geschützt“ an. Wähle „Weitere Informationen“ und dann „Trotzdem ausführen“.
 
    Falls auf deinem PC Microsoft Edge WebView2 fehlt, das das Fenster der App darstellt, lädt das Installationsprogramm es herunter. Bleibe dazu mit dem Internet verbunden.
 3. Öffne {productName} über das Startmenü.
-4. Installiere mindestens einen Coding-Agenten (siehe unten) und wähle dann in {productName} <strong>Projekt hinzufügen</strong>, um einen Projektordner zu öffnen.
 
 </Steps>
 
-Sobald sich das Hauptfenster öffnet, bist du fertig.
+<span id="einen-coding-agenten-installieren"></span>
 
-## Einen Coding-Agenten installieren
+## Deine erste Sitzung starten
 
-{productName} bringt keinen KI-Agenten mit. Installiere die, die du verwenden möchtest, nach deren eigener Anleitung und melde dich bei ihnen an. {productName} findet sie automatisch. Es funktioniert mit:
+Wenn du den Rechner nur für den Fernzugriff verwendest, [wähle eine Verbindungsmethode](../../choose-how-to-connect/). Installiere die Agenten auf dem Computer, auf dem deine Projekte liegen.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+Installiere für lokale Arbeit mindestens ein Agenten-Kommandozeilenprogramm und melde dich an. Wenn auf der Startseite bereits ein Programm als <strong>Installiert</strong> angezeigt wird, [starte deine erste Sitzung](../../#deine-erste-sitzung-starten).
 
-Wenn du Claude Code oder Codex verwendest, installiere zuerst [Git for Windows](https://git-scm.com/download/win); sie brauchen es, um zu funktionieren.
+Installiere [Git für Windows](https://git-scm.com/download/win), bevor du Claude Code oder Codex verwendest.
+
+<details>
+<summary>Offizielle Installationsanleitungen der Agenten ansehen</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+Wähle in {productName} <strong>Neue Konsole</strong> und dann <strong>Projekt hinzufügen</strong>. Folge der [Anleitung zur ersten Sitzung](../../#deine-erste-sitzung-starten) und sende einen Prompt.
 
 ## Deinstallieren
 

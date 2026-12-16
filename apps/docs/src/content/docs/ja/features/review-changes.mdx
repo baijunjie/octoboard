@@ -1,13 +1,14 @@
 ---
 title: "変更内容の確認"
-description: "セッションの横でプロジェクトのファイルや任意のローカルブランチのGit差分を閲覧し、エージェントの報告だけに頼らず、実際のコードで作業結果を判断できます。"
+description: "セッションの横でプロジェクトのファイルを閲覧し、任意のローカルブランチの Git の変更を行単位で確認します。"
 ---
 
 import { Aside, Steps } from "@astrojs/starlight/components";
-import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-エージェントの作業結果を評価するには、最後に実際のコードの変更を確認する必要があります。{productName}ではセッションの横でプロジェクトのファイルとGitの差分を閲覧でき、別のツールに切り替える手間が省けます。
+セッションの横にファイルパネルを開くと、プロジェクトのファイルや、エージェントが変更した行を Git の差分で確認できます。
+
+[ファイルと差分を確認する](#使い方)
 
 <Screenshot id="git-changes-list" alt="ブランチfeature/ranking-experimentsの「変更」タブ。未ステージの変更が一つあり、「コミット済み」に四つのコミットとそれぞれのファイルが表示されています。" />
 

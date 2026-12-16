@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { accountFolders, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Viele haben mehrere Abonnements, etwa eines für private und eines für berufliche Aufgaben. Ein Agent kennt jeweils nur eine Anmeldung. Für einen Kontowechsel müsstest du dich also ab- und wieder anmelden. {productName} verwaltet jedes Konto in einem eigenen benannten Konfigurationsverzeichnis. Jede Sitzung verwendet das für sie gewählte Konto und du kannst ohne Arbeitsunterbrechung zwischen Konten wechseln.
+Wenn du beim selben Agenten ein privates und ein berufliches Konto hast, füge beide zu {productName} hinzu. Wähle beim Öffnen einer Sitzung direkt ein Konto, ohne dich erst ab- und wieder anzumelden.
+
+[Konto hinzufügen und anmelden](#so-gehts)
 
 <Screenshot id="accounts-table" alt="Die Einstellungen „Agentenkonten“ mit geöffnetem Tab für Claude Code. Die Tabelle zeigt die Konten mit Nutzung, Anmeldestatus und dem Schalter „Deaktivieren“." />
 
@@ -17,7 +19,7 @@ Viele haben mehrere Abonnements, etwa eines für private und eines für beruflic
 - <strong>Ein Konto ist ein benannter Ordner.</strong> Ein Agentenkonto ist ein Konfigurationsverzeichnis des Agenten. Darin speichert er seine Anmeldung und seinen Gesprächsverlauf.
 - <strong>Jeder Agent hat ein Standardkonto.</strong> Es entspricht dem Ordner, den der Agent ohne weitere Einstellungen verwendet. Du kannst das Konto umbenennen oder deaktivieren. Sein Ordner ist fest vorgegeben und das Standardkonto lässt sich nicht entfernen.
 - <strong>Du kannst ein Konto deaktivieren.</strong> Ein deaktiviertes Konto verschwindet aus der Kontoauswahl und den Nutzungsanzeigen und wird von neuen Sitzungen nicht verwendet. Sitzungen, die bereits mit diesem Konto laufen, arbeiten weiter. Nur du kannst es wieder aktivieren.
-- <strong>{productName} verarbeitet deine Zugangsdaten nicht.</strong> Bei der Anmeldung läuft der Anmeldevorgang des Agenten im Hintergrund mit dem Ordner des Kontos. {productName} liest aus dem Anmeldeeintrag des Agenten nur, mit welcher E-Mail-Adresse das jeweilige Konto angemeldet ist.
+- <strong>Die Anmeldung folgt dem Verfahren des Agenten.</strong> Ist ein Anmeldedatensatz des Agenten vorhanden, kann die App daraus die E-Mail-Adresse des Kontos anzeigen. Bei OpenCode Go verwendet der Hintergrunddienst den bereits auf dem Host vorhandenen Go-Schlüssel, um die Nutzung über die offizielle OpenCode-API abzufragen. Er speichert den Schlüssel nicht und sendet ihn an kein Fenster und keine Sitzung.
 - <strong>Einschränkungen.</strong> Bevor du die Konten eines Agenten verwenden kannst, muss er installiert und über <code dir="ltr">PATH</code> auffindbar sein. {productName} fügt nur Agenten hinzu, die auf dem Computer installiert sind, auf dem die Sitzungen laufen. Für fehlende Agenten verlinkt die App deren eigene Installationsanleitungen. Beim Entfernen eines Kontos bleibt sein Ordner erhalten, sofern du nicht ausdrücklich auch den Ordner entfernen lässt.
 
 ## So geht’s

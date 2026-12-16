@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName} ejecuta directamente el programa de línea de comandos de cada agente. Cada sesión de proyecto carga las instrucciones, los skills, los hooks y la configuración de MCP propios del proyecto. Una vez que la carpeta es de confianza, se aplica lo que ya tiene el proyecto sin configurarlo de nuevo para {productName}.
+En una sesión de proyecto puedes hablar con el agente directamente en la carpeta del proyecto. El agente lee como siempre las instrucciones, habilidades y configuración del proyecto en el que confías.
+
+[Añadir un proyecto y abrir una sesión](#cómo-usarlo)
 
 <Screenshot id="native-session-terminal" alt="Una sesión de proyecto bajo «Website» en la barra lateral muestra en su vista de conversación la interfaz de línea de comandos de Claude Code. Ha leído el archivo CLAUDE.md del proyecto y ha resumido su configuración." />
 
@@ -28,18 +30,22 @@ La protección está desactivada de forma predeterminada y solo se aplica a las 
 
 <Steps>
 
-1. Añade el proyecto. Bajo una consola, elige <strong>Añadir proyecto</strong> y selecciona su carpeta, una carpeta superior o una dirección de Git para clonar. {productName} detecta qué agente se usó con la carpeta y lo propone como predeterminado.
-2. Para personalizar el proyecto, abre su menú y elige <strong>Ajustes del proyecto</strong>. Configura el agente predeterminado y, para cada agente, la cuenta, el modelo y el esfuerzo de razonamiento de sus sesiones.
-
-   <Screenshot id="project-launch-settings" alt="El diálogo «Ajustes del proyecto» muestra que el agente predeterminado y los ajustes de inicio se heredan de la consola." />
-3. Elige <strong>Nueva sesión</strong> bajo el proyecto. En el diálogo <strong>Abrir sesión</strong> se usa el agente que elijas o, si no eliges ninguno, el predeterminado del proyecto o de la consola, por ese orden. Abre la sesión.
-4. Comprueba que se aplica la configuración del proyecto con los comandos del agente que enumeran sus skills, hooks o servidores MCP. Muestran la configuración del proyecto porque la sesión se ejecuta en su carpeta.
-5. Para activar la protección, abre <strong>Ajustes › Comportamiento de los agentes</strong> y activa <strong>Limitar las sesiones a su propio proyecto</strong>. La comprobación de commits y actualizaciones de ramas se aplica de inmediato. La de ediciones se aplica a las sesiones que inicies a partir de entonces.
+1. Selecciona <strong>Nueva consola</strong>, ponle un nombre como «Proyectos personales», elige el agente predeterminado y créala. Si ya tienes una consola para guardar tus proyectos y sesiones, salta este paso.
+2. Elige <strong>Añadir proyecto</strong> y selecciona la carpeta de un proyecto que conozcas.
+3. Elige <strong>Nueva sesión</strong> debajo del proyecto, comprueba el agente y la cuenta y selecciona <strong>Abrir</strong>. Si el agente pregunta si confías en la carpeta, revisa la ruta antes de decidir.
+4. Escribe «Indica el directorio de trabajo y las carpetas principales del proyecto» y comprueba las rutas de la respuesta.
 
 </Steps>
 
-Sabrás que ha funcionado cuando el agente de la sesión muestre las instrucciones, los skills y los hooks del proyecto. Si la protección está activada y una sesión intenta editar otro proyecto, se detendrá y recibirá la indicación de pedir una sesión de ese proyecto.
+## Ajustar la configuración predeterminada del proyecto
 
+Abre el menú del proyecto y elige <strong>Ajustes del proyecto</strong>. Puedes definir el agente predeterminado, la cuenta, el modelo y el esfuerzo de razonamiento. Al abrir una sesión, el agente elegido manualmente tiene prioridad, seguido de los ajustes del proyecto y los de la consola.
+
+<Screenshot id="project-launch-settings" alt="El diálogo «Ajustes del proyecto» muestra que el agente predeterminado y los ajustes de inicio se heredan de la consola." />
+
+## Limitar los cambios al proyecto de la sesión
+
+En <strong>Ajustes › Comportamiento de los agentes</strong>, activa <strong>Limitar las sesiones a su propio proyecto</strong>. Las confirmaciones y las actualizaciones de ramas se comprueban de inmediato. Abre una sesión nueva para activar la comprobación de cambios en los archivos.
 
 <Screenshot id="keep-to-own-project-setting" alt="La página «Comportamiento de los agentes» en Ajustes, con el interruptor «Limitar las sesiones a su propio proyecto»." />
 

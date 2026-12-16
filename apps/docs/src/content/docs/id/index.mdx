@@ -4,17 +4,37 @@ description: Apa itu Octoboard, dan panduan mana yang sebaiknya dibaca lebih dul
 ---
 
 import { productName } from "../../../commands.ts";
+import AgentInstallLinks from "../../../snippets/id/agent-install-links.mdx";
 
-{productName} adalah ruang kerja pengembangan lokal dan open source untuk agen pengodean. Ia menyatukan agen dan akun yang sudah Anda miliki di satu tempat: jalankan sesi berdampingan, ganti akun tanpa kehilangan percakapan, serahkan tugas antar penyedia, dan biarkan agen koordinator membagi pekerjaan ke beberapa proyek.
+{productName} adalah ruang kerja sumber terbuka untuk agen pemrograman. Buka beberapa proyek, bagikan tugas kepada agen seperti Claude Code dan Codex, lalu lihat progres dan perubahan kode dalam satu jendela.
 
-Agen pengodean adalah asisten AI yang menulis dan menjalankan kode untuk Anda, seperti Claude Code atau Codex. {productName} tidak menyertakannya; ia menjalankan agen yang sudah Anda miliki.
+## Mulai dari sini
 
-{productName} membiarkan sistem Anda seperti saat ditemukan: apa yang diberikannya kepada agen sampai di setiap peluncuran, dan tidak ada file milik Anda atau milik agen yang diedit untuk itu. [Sistem Anda tetap seperti semula](your-system/) mendaftar apa yang ditambahkan beberapa fitur, dan cara membatalkan masing-masing.
+- <strong>Bekerja di komputer ini:</strong> instal aplikasi untuk [macOS](install/macos/) atau [Windows](install/windows/). Jika sudah terpasang, [buka sesi pertama](#buka-sesi-pertama).
+- <strong>Menjalankan proyek di server Linux:</strong> [pasang program server](install/linux/), lalu hubungkan dari komputer Anda.
+- <strong>Proyek sudah ada di komputer lain:</strong> [pilih cara terhubung](choose-how-to-connect/) sesuai aplikasi desktop atau browser yang ingin Anda gunakan.
 
-## Mulai dari mana
+## Buka sesi pertama
 
-- **Memakai {productName} di komputer ini:** instal aplikasi untuk [macOS](install/macos/) atau [Windows](install/windows/). Itu saja yang dibutuhkan kebanyakan orang.
-- **Menjalankan agen di server Linux** (mesin yang Anda sewa atau biarkan menyala di suatu tempat, biasanya tanpa layar): [instal program server](install/linux/), lalu hubungkan dari aplikasi desktop, seperti yang dijelaskan [Terhubung melalui SSH](remote-connections/).
-- **Memakai {productName} di satu komputer dari komputer lain:** mulai dengan [Pilih cara terhubung](choose-how-to-connect/), yang membandingkan cara-cara masuknya. Singkatnya:
-  - dari aplikasi di komputer lain itu, atau dari browser, dengan login SSH diaktifkan: [Terhubung melalui SSH](remote-connections/);
-  - dari browser, tanpa mengaktifkan login SSH: [Browser melalui Tailscale](browser-over-tailscale/) atau [Browser melalui UU Remote](browser-over-uu-remote/).
+Pasang alat baris perintah untuk minimal satu [agen yang didukung](#agen-yang-didukung) di komputer tempat proyek berada, lalu masuk. Saat bekerja jarak jauh, ikuti langkah berikut di jendela jarak jauh.
+
+1. Saat melihat <strong>Belum ada konsol</strong>, pastikan agen yang diinginkan bertanda <strong>Diinstal</strong> di bagian <strong>Alat CLI yang didukung</strong>. Jika tertulis <strong>Tidak terdeteksi</strong>, pastikan agen bisa dijalankan di terminal komputer itu.
+2. Pilih <strong>Konsol baru</strong>, beri nama seperti “Proyek pribadi”, pilih agen bawaan, lalu buat konsol. Konsol menampung proyek dan sesi. Jika sudah punya konsol, lewati langkah ini.
+3. Pilih <strong>Tambah proyek</strong> dan pilih folder proyek yang Anda kenal.
+4. Pilih <strong>Sesi baru</strong> di bawah proyek, periksa agen dan akunnya, lalu pilih <strong>Buka</strong>. Jika agen menanyakan apakah folder bisa dipercaya, periksa jalurnya sebelum memutuskan.
+5. Ketik “Jelaskan struktur direktori proyek ini dan dari mana saya bisa mulai membacanya. Jangan ubah berkas.” lalu tekan Enter.
+
+Saat agen mulai menjelaskan proyek, sesi sudah berjalan. Ajukan pertanyaan lanjutan atau buka sesi lain di proyek yang sama.
+
+## Yang bisa dicoba selanjutnya
+
+- Ingin tahu berkas yang diubah agen? [Tinjau perubahan](features/review-changes/#cara-menggunakan).
+- Ingin beralih akun pribadi dan kerja? [Kelola akun agen](features/managed-accounts/#cara-menggunakan).
+- Ingin membagi pekerjaan ke beberapa proyek? [Bekerja lintas proyek](features/cross-project-work/#cara-menggunakan).
+- Ingin tahu apa yang ditulis aplikasi dan apa yang tersisa setelah penghapusan? [Lihat perubahan sistem dan cara membersihkannya](your-system/).
+
+## Agen yang didukung
+
+Pilih nama agen untuk melihat panduan instalasi resmi. Fitur yang tersedia bergantung pada agen. Lihat batasannya pada panduan tiap fitur.
+
+<AgentInstallLinks />

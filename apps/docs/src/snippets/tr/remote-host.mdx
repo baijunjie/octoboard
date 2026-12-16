@@ -1,0 +1,8 @@
+import { productName } from "../../commands.ts";
+
+1. Ulaşmak istediğiniz bilgisayarda {productName} içinde <strong>Ayarlar › Erişim</strong> bölümünü açın.
+2. Ana makinede SSH ile giriş zaten açıksa sonraki adıma geçin. Değilse yönetici hesabıyla ayarlayın.
+   - Mac’te Sistem Ayarları’ndan <strong>Uzaktan Oturum Açma</strong> özelliğini açın.
+   - Windows’ta <strong>OpenSSH Server</strong> yüklü değilse <strong>Ayarlar › Sistem › İsteğe bağlı özellikler</strong> bölümünden ekleyin. Ardından <strong>Hizmetler</strong> uygulamasını açın, <strong>OpenSSH SSH Server</strong> hizmetinin başlangıç türünü <strong>Otomatik</strong> yapıp hizmeti başlatın.
+3. <strong>Uygulama</strong> sekmesinde <strong>Uzaktan erişime izin ver</strong> seçeneğini açın, onaylamak için <strong>İzin ver</strong> düğmesini seçin ve {productName} uygulamasını açık tutun: kapatırsanız uzaktan erişim durur. Ana makineyi uyanık ve çevrimiçi tutun, {productName} çalışır durumda olsun: uyurken ona hiçbir şey ulaşamaz.
+4. <strong>Bağlantı bilgilerini kopyala</strong> düğmesini seçin ve bilgileri diğer bilgisayara, örneğin e-posta veya sohbetle gönderin. Bağlantı bilgileri ana makineyi kendi ağındaki adıyla (Mac’te <code dir="ltr">.local</code> ile biten bir ad) belirtir; bu adı yalnızca aynı ağdaki bilgisayarlar bulabilir. Başka bir ağdan bağlanmak için [Başka bir ağdan](../remote-connections/#başka-bir-ağdan) bölümüne bakın.

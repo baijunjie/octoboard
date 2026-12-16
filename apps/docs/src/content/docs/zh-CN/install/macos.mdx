@@ -4,6 +4,7 @@ description: "适用于 Apple 芯片和 Intel 的 Mac，需要 macOS 11 或更�
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/zh-CN/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 
 适用于 Apple 芯片和 Intel 的 Mac，需要 macOS 11 或更高版本。
@@ -19,28 +20,30 @@ import { downloads, productName } from "../../../../commands.ts";
 1. 点击上面的按钮下载应用。下载到的是一个磁盘映像，文件名以 <code dir="ltr">.dmg</code> 结尾。
 2. 打开下载的文件，在弹出的窗口中把 {productName} 拖到“应用程序”文件夹。
 3. 从“应用程序”文件夹或启动台打开 {productName}。
-4. 安装至少一个编程智能体（见下文），然后在 {productName} 中点击<strong>添加项目</strong>，打开一个项目文件夹。
 
 </Steps>
 
-看到主窗口打开，就安装完成了。
+<span id="安装编程智能体"></span>
 
-## 安装编程智能体
+## 第一次使用
 
-{productName} 本身不带 AI 智能体，请按各自的官方说明安装并登录你要用的智能体，{productName} 会自动识别。目前支持：
+如果只用这台电脑连接远程主机，请直接[选择连接方式](../../choose-how-to-connect/)。智能体要安装在项目所在的电脑上。
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+在本机工作时，请先安装并登录至少一个智能体的命令行工具。欢迎页中已有工具显示<strong>已安装</strong>时，可以直接[开始第一次会话](../../#开始第一次会话)。
+
+<details>
+<summary>选择智能体，查看官方安装说明</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+回到 {productName}，先点击<strong>新建控制台</strong>，再<strong>添加项目</strong>。接下来按[第一次会话的步骤](../../#开始第一次会话)打开项目会话，试着发一条指令。
 
 ## 卸载
 
-卸载之前，请打开<strong>设置 › 清理 › 卸载前清理</strong>，选择<strong>全部移除</strong>。它会移除你开启的功能在 {productName} 自身文件夹之外添加的东西；删除应用时什么都不会运行，所以删除应用不会移除它们。然后退出 {productName}，把它从“应用程序”文件夹中删除。
+1. 在<strong>设置 › 清理 › 卸载前清理</strong>中选择<strong>全部移除</strong>，查看并确认要清理的项目。直接删除应用会跳过这一步。
+2. 退出 {productName}，从“应用程序”文件夹中删除它。
 
 [不改动你的系统](../../your-system/)说明了卸载后会留下什么，以及如何移除。
 

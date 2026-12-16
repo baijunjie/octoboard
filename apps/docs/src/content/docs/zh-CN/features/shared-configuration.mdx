@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-多账户的代价是每个账户都要重复安装技能、插件和 MCP 服务器。同一智能体的账户可以共享这些配置，配置一次，所有账户都能用。Codex、Grok Build 和 GitHub Copilot CLI 共享 MCP 服务器；Claude Code 的用户级 MCP 服务器仍属于各个账户。登录始终是各账户自己的。
+想让同一智能体的多个账户使用同一套技能、插件和设置，可以共享默认配置。各账户仍然单独登录，能共享的内容因智能体而异。
+
+[设置共享范围](#如何使用)
 
 <Screenshot id="account-sharing-switch" alt="“账户设置”对话框，其中有“共享默认配置”和“停用账户”两个开关。" />
 

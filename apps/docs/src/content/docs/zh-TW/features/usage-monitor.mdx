@@ -7,20 +7,22 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-要決定由哪個帳號接手工作，得先知道各帳號還剩多少用量。{productName} 在同一處顯示所有帳號的剩餘用量和重置倒數，並自動更新，讓你無須逐一開啟代理程式查看。
+開啟左側欄的<strong>帳號用量</strong>，即可查看各帳號的剩餘用量和重置時間。資料會自動更新。
+
+[查看帳號用量](#使用方式)
 
 <Screenshot id="rail-usage-panel" alt="從側邊工具列開啟的「帳號用量」面板。目前未選取工作階段，畫面列出一個代理程式的各帳號、剩餘用量及重置倒數。" />
 
 ## 功能說明
 
-- <strong>用量視窗依代理程式的命名顯示。</strong>Claude Code 的 5 小時視窗顯示為<strong>工作階段</strong>，全帳號的每週視窗顯示為<strong>每周</strong>（有模型也有自己的每週限制時，顯示<strong>每周 · 所有模型</strong>）。有個別限制的模型各有以模型命名的每週視窗。Codex 顯示<strong>5 小時</strong>和<strong>每周</strong>。Grok Build 顯示一個共用額度，依週期稱為<strong>每周</strong>、<strong>每月</strong>或<strong>額度</strong>。Antigravity CLI 只在免費方案按模型顯示每週限制，GitHub Copilot CLI 也只在免費方案顯示每月 AI 點數預算，稱為<strong>方案</strong>。{productName} 不讀取 OpenCode、Qwen Code 和 Pi 的方案用量額度，因此沒有這些代理程式的用量分頁。每個視窗都會顯示剩餘百分比、用量條及重置倒數。
+- <strong>用量視窗依代理程式的命名顯示。</strong>Claude Code 的 5 小時視窗顯示為<strong>工作階段</strong>，全帳號的每週視窗顯示為<strong>每周</strong>（有模型也有自己的每週限制時，顯示<strong>每周 · 所有模型</strong>）。有個別限制的模型各有以模型命名的每週視窗。Codex 顯示<strong>5 小時</strong>和<strong>每周</strong>。Grok Build 顯示一個共用額度，依週期稱為<strong>每周</strong>、<strong>每月</strong>或<strong>額度</strong>。Antigravity CLI 按模型群組顯示限額。GitHub Copilot CLI 會在<strong>方案</strong>顯示每月預算，也會顯示 CLI 回報的其他限額。OpenCode Go 可以顯示 5 小時、每週和每月限額。Qwen Code 和 Pi 沒有方案用量分頁。每個視窗都會顯示剩餘百分比、用量條及重置倒數。
 - <strong>用量讀取會自動更新。</strong>每個帳號大約每 5 分鐘讀取一次，用量視窗重置後不久，以及你加入或登入帳號後不久，也會再讀取。開啟<strong>設定 › 代理程式帳號</strong>、用量面板或選單列選單時，會讀取最近未更新的帳號。讀取失敗後會重試，間隔會逐漸增加，最長為 40 分鐘。
 - <strong>讀取失敗時會顯示提示。</strong>每個帳號會顯示上次讀取時間距今多久。最新一次讀取失敗時，會保留上次成功讀取的結果，並標為已過期。快顯面板會說明原因。未登入的帳號也會標示。
-- <strong>使用限制。</strong>畫面只顯示方案和用量視窗，不顯示費用、點數餘額或預測。讀取結果只保存在記憶體中，不會匯出。重新啟動後，各帳號在首次讀取前都會顯示為尚未讀取。停用的帳號不會讀取。使用 API 金鑰，或使用不提供方案用量額度的其他服務供應商時，帳號也沒有可顯示的用量。
+- <strong>使用限制。</strong>畫面只顯示方案和用量視窗，不顯示費用、點數餘額或預測。讀取結果只保存在記憶體中，不會匯出。重新啟動後，各帳號在首次讀取前都會顯示為尚未讀取。停用的帳號不會讀取。如果帳號沒有可查詢的方案額度資料，就不會顯示用量。
 
 ## 為什麼這樣設計
 
-- <strong>用量直接向代理程式取得。</strong>對於每個帳號，{productName} 會在帳號資料夾中執行代理程式自己的用量回報命令並顯示結果，因此不需要自己的登入憑證，也不會連線到自己的服務。
+- <strong>用量查詢方式。</strong>{productName} 通常透過代理程式的命令列工具查詢用量。查詢 OpenCode Go 用量時，常駐程式會使用主機上已有的 Go 金鑰，向 OpenCode 官方 API 查詢。它不會儲存金鑰，也不會將金鑰傳送到任何視窗或工作階段。
 
 ## 使用方式
 
@@ -37,7 +39,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 查看用量時，可留意以下情況。
 
-- 帳號任一視窗的用量用完時，會顯示<strong>已達上限</strong>，用量條也會變成灰色。這表示 5 小時、每週或共用額度視窗的用量已用完。只有個別模型達到每週限制時，不算在內。
+- 只有用盡帳號層級的限額，帳號才會顯示<strong>已達上限</strong>，用量條也會變灰。用盡個別模型、模型群組或 OpenCode Go 的限額，不會讓整個帳號顯示已達上限。
 - 已重置但尚未開始計時的視窗不會顯示倒數。若要由 {productName} 啟動視窗，請在<strong>設定 › 代理程式帳號</strong>中開啟<strong>自動啟動用量視窗</strong>。
 - 若 Codex 帳號有可用的用量限制重置，畫面會顯示數量和<strong>兌換重置</strong>按鈕。
 - 預設帳號會顯示你為它取的名稱，未更名時則顯示<strong>預設</strong>。

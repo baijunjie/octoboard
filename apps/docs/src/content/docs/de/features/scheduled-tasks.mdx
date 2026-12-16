@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName, scheduledTasks } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Manche Arbeiten folgen einem Zeitplan, etwa eine nächtliche Prüfung, eine Zusammenfassung am Montag oder der Monatsabschluss. Mit einer geplanten Aufgabe lässt du {productName} zu den gewählten Zeiten eine Sitzung starten, einmalig oder wiederholt. Die Sitzung erhält einen Prompt und beginnt direkt mit der Arbeit, ohne dass du sie selbst öffnen musst.
+Lass den Agenten zum Beispiel jeden Montagmorgen die Projektänderungen der Vorwoche zusammenfassen. Zur geplanten Zeit öffnet {productName} automatisch eine Sitzung und sendet deinen Prompt.
+
+[Geplante Aufgabe erstellen und ausprobieren](#so-gehts)
 
 <Screenshot id="scheduled-tasks-page" alt="Die Seite „Geplante Aufgaben“ mit einer Aufgabenliste in der Seitenleiste. Daneben stehen die Einstellungen der ausgewählten Aufgabe unter ihrem nächsten und letzten Lauf." />
 
@@ -43,20 +45,32 @@ Manche Arbeiten folgen einem Zeitplan, etwa eine nächtliche Prüfung, eine Zusa
 
 ## So geht’s
 
+Versuche es zuerst mit einem wöchentlichen Projektbericht am Montagmorgen. Lass den Computer, der die Aufgabe ausführt, zur geplanten Zeit wach und {productName} geöffnet.
+
 <Steps>
 
-1. Wähle <strong>Geplante Aufgaben</strong>, die Uhr in der Symbolleiste, und anschließend <strong>Neue geplante Aufgabe</strong> (das <strong>+</strong> in der Kopfzeile der Seitenleiste). Die Aufgabe braucht eine Konsole, in der sie ihre Sitzung startet.
-2. Wähle auf der Karte <strong>Sitzung</strong> die <strong>Konsole</strong> und bei einer Projektaufgabe das <strong>Projekt</strong>. Mit <strong>Keines (Konsolensitzung)</strong> erstellst du eine Konsolenaufgabe. Gib bei Bedarf unter <strong>Name</strong> einen Namen ein und wähle unter <strong>Agent</strong> den Agenten und sein Konto. Wähle bei einer Projektaufgabe unter <strong>Berichten an</strong> eine Konsolensitzung, wenn sie die Berichte erhalten soll.
-3. Schreibe den <strong>Prompt</strong>, den jede Sitzung als erste Aufgabe erhält. Schalte <strong>Sitzungen automatisch archivieren</strong> ein, wenn du sie nicht selbst aufräumen möchtest.
-4. Soll zuerst ein Skript laufen, wähle seine <strong>Quelle</strong> in der Karte <strong>Skript</strong> (standardmäßig <strong>Keines</strong>). Gib den Skripttext oder den Dateipfad ein, wähle unter <strong>Sitzung starten</strong> die Bedingung und gib ein <strong>Zeitlimit</strong> an. Bei <strong>Nie, nur das Skript ausführen</strong> darf der Prompt leer bleiben.
-5. Lege auf der Karte <strong>Zeitplan</strong> unter <strong>Läuft</strong> den Rhythmus fest. Fülle die dafür nötigen Felder aus. Je nach Zeitplan sind das <strong>Datum und Uhrzeit</strong>, <strong>Minute nach der vollen Stunde</strong>, <strong>Uhrzeit</strong>, <strong>Tage</strong>, <strong>Tag des Monats</strong> oder <strong>Monat</strong> und <strong>Tag</strong>. Damit verpasste Läufe nachgeholt werden, wähle unter <strong>Verpasste Ausführungen nachholen</strong> einen Zeitraum. Lass <strong>Aktiviert</strong> eingeschaltet.
-6. Wähle <strong>Sichern</strong>.
+1. Wähle die Uhr <strong>Geplante Aufgaben</strong> in der linken Leiste und dann <strong>Neue geplante Aufgabe</strong>.
+2. Wähle unter <strong>Sitzung</strong> die Felder <strong>Konsole</strong> und <strong>Projekt</strong>. Prüfe Agent und Konto. Nenne die Aufgabe zum Beispiel „Projektwochenbericht“.
+3. Gib unter <strong>Prompt</strong> ein: „Fasse anhand der Git-Commits von letztem Montag bis Sonntag die Änderungen nach Funktion zusammen und liste die betreffenden Commits auf. Lies die Dateien nur.“
+4. Lass unter <strong>Skript</strong> die <strong>Quelle</strong> auf <strong>Keines</strong>.
+5. Setze unter <strong>Zeitplan</strong> die Option <strong>Läuft</strong> auf <strong>Wöchentlich</strong>, wähle Montag und eine Uhrzeit am Vormittag.
+6. Prüfe, dass <strong>Aktiviert</strong> eingeschaltet ist, und wähle <strong>Sichern</strong>.
 
 </Steps>
 
 <Screenshot id="scheduled-task-new" alt="Das Formular für eine neue geplante Aufgabe mit den Karten „Sitzung“, „Skript“ und „Zeitplan“ sowie den unten fixierten Schaltflächen „Sichern“ und „Abbrechen“." />
 
-Die Aufgabe erscheint mit ihrem Zeitplan und einem Countdown bis zum nächsten Lauf in der Seitenleiste. Wähle zum sofortigen Ausprobieren <strong>Jetzt ausführen</strong>. Das führt die Aufgabe einmal aus, unabhängig von Zeitplan und Aktivierung. Der Zeitplan bleibt bestehen. Im Zeilenmenü (über ⋮ oder per Rechtsklick) findest du außerdem <strong>Aktivieren</strong> oder <strong>Deaktivieren</strong> sowie <strong>Löschen</strong>. Beim Löschen endet die Aufgabe. Bereits gestartete Sitzungen bleiben erhalten.
+In der Seitenleiste siehst du die Zeit bis zum nächsten Lauf. Mit <strong>Jetzt ausführen</strong> kannst du die Aufgabe auch im deaktivierten Zustand ausprobieren. Der Zeitplan bleibt bestehen.
+
+<details>
+<summary>Weitere Optionen für Zeitplan, Skript und Archivierung</summary>
+
+- Für projektübergreifende Aufgaben wähle <strong>Keines (Konsolensitzung)</strong> unter <strong>Projekt</strong>. Eine Projektaufgabe kann unter <strong>Berichten an</strong> eine Konsolensitzung angeben.
+- Für einen einmaligen Lauf gib in <strong>Zeitplan</strong> Datum und Uhrzeit an. Wähle unter <strong>Verpasste Ausführungen nachholen</strong> ein Zeitfenster für verpasste Läufe.
+- Um ein Skript vorab auszuführen, wähle eine <strong>Quelle</strong>, gib Skript oder Pfad an und setze <strong>Sitzung starten</strong> und <strong>Zeitlimit</strong>. Bei <strong>Nie, nur das Skript ausführen</strong> kann der Prompt leer bleiben.
+- Schalte <strong>Sitzungen automatisch archivieren</strong> ein, um fertige Sitzungen aufzuräumen. Im Zeilenmenü kannst du die Aufgabe deaktivieren oder löschen. Nach dem Löschen läuft sie nicht mehr, gestartete Sitzungen bleiben.
+
+</details>
 
 Im Tab <strong>Ausführungsverlauf</strong> siehst du, was eine Aufgabe getan hat. Bei einem erfolgreichen Start führt ein Link zur Sitzung. Bei einem Fehler erscheinen <strong>Sitzung konnte nicht gestartet werden</strong> sowie <strong>Details</strong> mit dem Grund. Bei einer Aufgabe mit Skript zeigt <strong>Skriptausgabe</strong> dessen Standardausgabe und Standardfehlerausgabe.
 

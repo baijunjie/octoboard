@@ -8,9 +8,14 @@ import { commands, productName, shortOptions, system, tunnel } from "../../../co
 
 octoboardd, {productName}’u çalıştıran programdır (uygulama ona “hizmet” der). Linux sunucusunda onu kendiniz kurar ve başlatırsınız. Mac’te veya Windows bilgisayarda uygulamanın içinde gelir; uygulama açılırken onu başlatır, kapanırken durdurur. Komutlar üçünde de aynıdır, aşağıdaki farklar dışında.
 
+Linux sunucusunda bağlantı yönteminizin komutunu seçin. Mac veya Windows’ta ayrıntıları <strong>Ayarlar › Erişim</strong> bölümünde de bulabilirsiniz.
+
+- Masaüstü uygulaması için <code dir="ltr">{commands.connection}</code> çalıştırıp QR kodunun altındaki satırın tamamını [uzak arka plan hizmeti ekleme formuna](../remote-connections/) yapıştırın.
+- Tarayıcı için <code dir="ltr">{commands.address}</code> çalıştırıp [SSH ile tarayıcıdan erişme](../browser-over-ssh/) adımlarını izleyin. Adresteki giriş anahtarını gizli tutun.
+
 ## octoboardd’yi çalıştırma
 
-- <strong>Linux sunucusu:</strong> Kurulum <code dir="ltr">octoboardd</code> programını PATH’inize ekler. Kabuk onu bulamazsa [octoboardd bulunamazsa](../install/linux/#octoboardd-bulunamazsa) bölümüne bakın.
+- <strong>Linux sunucusu:</strong> sunucuya giriş yaptığınız terminalde çalıştırın. Komut bulunamazsa [octoboardd bulunamadığında yapılacaklara](../install/linux/#octoboardd-bulunamazsa) bakın.
 - <strong>macOS:</strong> Uygulamada <strong>Ayarlar › Genel</strong> bölümünü açın ve <strong>Komut satırı aracı</strong> yanındaki <strong>Yükle</strong> düğmesini seçin. Ardından PATH’inize bir dizin eklemeniz istenirse onu da yapın. Bundan sonra Terminal, <code dir="ltr">octoboardd</code> programını adıyla bulur.
 - <strong>Windows:</strong> Kurulacak bir şey yok. PowerShell’de programı tam yoluyla çalıştırın, örneğin:
 
@@ -28,7 +33,7 @@ Komutları {productName} uygulamasını çalıştıran kullanıcı olarak çalı
 | <code dir="ltr">{commands.restart}</code> | Yalnızca Linux sunucusunda. octoboardd’yi yeniden başlatır ve her oturumu çalışır durumda tutar; bazıları kesintiye uğrayacaksa onları listeler ve önce sorar. Tarayıcı adresi aynı kalır. |
 | <code dir="ltr">{commands.address}</code> | Tarayıcı adresini ve ona ulaşan <code dir="ltr">ssh</code> komutunu yazdırır. |
 | <code dir="ltr">{tunnel.rotate}</code> | Tarayıcı adresine yeni bir anahtar verir ve yeni adresi yazdırır. Önceki tüm adresler çalışmaz olur ve eski anahtarla bağlı olan her şeyin bağlantısı kesilir. |
-| <code dir="ltr">{commands.connection}</code> | Başka bir bilgisayardaki masaüstü uygulamasının kendini yapılandırmak için kullandığı bağlantı bilgilerini, bir QR kodu ve tek satırlık metin olarak yazdırır. |
+| <code dir="ltr">{commands.connection}</code> | Masaüstü uygulaması için bağlantı bilgilerini bir QR kodu ve bir satır metin olarak gösterir. |
 | <code dir="ltr">{commands.browserOn}</code> | Bilgisayarın kendisinde tarayıcı bağlantı noktasını açar (başka bir tane ayarlamadıysanız <code dir="ltr">{commands.defaultPort}</code>); o bilgisayardaki bir tarayıcı veya Tailscale gibi bir araç içindir. Bir Linux sunucusuna SSH bağlantısının buna ihtiyacı yoktur. Yalnızca başka kimsenin oturum açmadığı bir bilgisayarda açın. |
 | <code dir="ltr">{commands.browserOff}</code> | Tarayıcı bağlantı noktasını ve onun üzerinden kurulan tüm bağlantıları kapatır. |
 | <code dir="ltr">{commands.browserStatus}</code> | Tarayıcı bağlantı noktasının açık olup olmadığını ve hangi bağlantı noktasını kullandığını söyler. |
@@ -40,13 +45,16 @@ Komutları {productName} uygulamasını çalıştıran kullanıcı olarak çalı
 
 Komutların tam listesi için <code dir="ltr">{commands.help}</code> komutunu; tek bir komutun seçenekleri için <code dir="ltr">{commands.commandHelp}</code> komutunu çalıştırın. Listede, {productName} tarafından otomatik olarak çalıştırılan ve sizin elle çalıştırmanız gerekmeyen komutlar da yer alır.
 
-Yukarıdaki komutlar bazı seçenekleri tek harfli biçimde de kabul eder:
+<details>
+<summary>Tek harfli komut seçenekleri</summary>
 
 <ul>
   {shortOptions.map(([short, long]) => (
     <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
   ))}
 </ul>
+
+</details>
 
 ## Mac’te veya Windows bilgisayarda
 

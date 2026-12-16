@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName, scheduledTasks } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-有些工作是按时间表来的：每晚的检查、周一的汇总、月末的结账。定时任务会让 {productName} 在你选定的时间为你启动会话，只运行一次或按重复计划运行，并交给它一段提示词去处理，所以会话一出现就已经在工作，不用你自己去打开。
+例如，你可以让智能体每周一上午汇总项目上周的改动。到了设定时间，{productName} 会自动打开会话并发送你写好的提示词。
+
+[创建并试运行定时任务](#如何使用)
 
 <Screenshot id="scheduled-tasks-page" alt="“定时任务”页面：侧边栏里是任务列表，旁边是所选任务的设置，上方显示它的下次运行和上次运行。" />
 
@@ -43,20 +45,32 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 ## 如何使用
 
+第一次可以试试每周一上午生成一份项目周报。请让运行任务的电脑在预定时间保持唤醒，并运行 {productName}。
+
 <Steps>
 
-1. 选择左侧栏上的时钟按钮<strong>定时任务</strong>，再选择<strong>新建定时任务</strong>（侧边栏标题里的 <strong>+</strong>）。任务需要一个控制台来启动会话。
-2. 在<strong>会话</strong>卡片里选择<strong>控制台</strong>；项目任务再选择<strong>项目</strong>（选<strong>无（控制台会话）</strong>则是控制台任务）。可以填一个<strong>名称</strong>，选择<strong>智能体</strong>及其账户；项目任务还可以在<strong>汇报给</strong>里选一个控制台会话。
-3. 写好<strong>提示词</strong>：它会作为开场任务交给每个会话。如果不想自己整理这些会话，开启<strong>自动归档会话</strong>。
-4. 想先运行脚本，就在<strong>脚本</strong>卡片里选择<strong>来源</strong>（默认为<strong>无</strong>），填入脚本或文件路径，选择<strong>启动会话的时机</strong>并设置<strong>超时时间</strong>。选择<strong>从不，只运行脚本</strong>时，提示词可以留空。
-5. 在<strong>计划</strong>卡片里选择<strong>运行</strong>，再填写该计划需要的字段：<strong>日期和时间</strong>、<strong>每小时的第几分钟</strong>、<strong>时间</strong>、<strong>星期</strong>、<strong>每月几日</strong>，或<strong>月份</strong>和<strong>日期</strong>。要补跑错过的运行，在<strong>补跑错过的运行</strong>中选一个时限。保持<strong>启用</strong>开启。
-6. 选择<strong>保存</strong>。
+1. 点击左侧栏的<strong>定时任务</strong>（时钟图标），选择<strong>新建定时任务</strong>。
+2. 在<strong>会话</strong>中选择<strong>控制台</strong>和<strong>项目</strong>，确认智能体和账户。可以把任务命名为“项目周报”。
+3. 在<strong>提示词</strong>中输入“请根据上周一到周日的 Git 提交，按功能汇总改动，列出对应的提交记录。只读文件。”
+4. <strong>脚本</strong>的<strong>来源</strong>保留<strong>无</strong>。
+5. 在<strong>计划</strong>中把<strong>运行</strong>设为<strong>每周</strong>，勾选周一，设置上午的运行时间。
+6. 确认<strong>启用</strong>已开启，点击<strong>保存</strong>。
 
 </Steps>
 
 <Screenshot id="scheduled-task-new" alt="新建定时任务的表单：依次是“会话”、“脚本”和“计划”卡片，下方固定着“保存”和“取消”按钮。" />
 
-任务出现在侧边栏里，带着它的计划和距下次运行的倒计时，就说明成功了。想马上试一下，选择<strong>立即运行</strong>：无论计划如何、任务是否启用，它都会把任务运行一次，计划保持不变。行的菜单（⋮ 按钮，或右键）还提供<strong>启用</strong>或<strong>停用</strong>，以及<strong>删除</strong>：删除会停止这个任务，它已启动的会话保持不变。
+侧边栏会显示距下次运行还有多久。点击<strong>立即运行</strong>可以提前试一次，即使任务已停用也能试跑，原计划不变。
+
+<details>
+<summary>其他计划、脚本和归档选项</summary>
+
+- 需要跨项目工作时，<strong>项目</strong>选<strong>无（控制台会话）</strong>。项目任务还可以在<strong>汇报给</strong>中指定控制台会话。
+- 如果只运行一次，在<strong>计划</strong>中指定日期和时间。需要补跑时，在<strong>补跑错过的运行</strong>中选择时限。
+- 如果要先运行脚本，选择<strong>来源</strong>，填写脚本或文件路径，再设置<strong>启动会话的时机</strong>和<strong>超时时间</strong>。选择<strong>从不，只运行脚本</strong>时可以留空提示词。
+- 想在任务完成后自动收起会话，可以开启<strong>自动归档会话</strong>。在任务行的菜单里可以停用或删除任务。删除任务会停止该任务，已启动的会话会保留。
+
+</details>
 
 想看任务做了什么，打开它的<strong>运行记录</strong>标签页。已启动的运行会链接到它的会话；失败的运行显示<strong>无法启动会话</strong>，以及带有原因的<strong>详情</strong>按钮。有脚本的任务，<strong>脚本输出</strong>会显示它的标准输出和标准错误。
 

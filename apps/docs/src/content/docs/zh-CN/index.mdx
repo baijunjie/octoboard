@@ -3,18 +3,38 @@ title: 简介
 description: Octoboard 是什么，以及应该先读哪篇指南。
 ---
 
+import AgentInstallLinks from "../../../snippets/zh-CN/agent-install-links.mdx";
 import { productName } from "../../../commands.ts";
 
-{productName} 是一个开源的本地开发工作台，用来统一管理你已经在用的编程智能体和它们的账号：多个会话并排运行、切换账号时保留对话、在不同智能体之间移交任务，还能让一个协调智能体把工作分派到多个项目。
-
-编程智能体是替你写代码、运行代码的 AI 助手，比如 Claude Code 和 Codex。{productName} 本身不带智能体，它运行的是你已经装好的那些。
-
-{productName} 让你的系统保持原样：它交给智能体的东西只在每次启动时传入，为此不会编辑你的任何文件，也不会编辑智能体的任何文件。[不改动你的系统](your-system/)列出了少数功能添加的东西，以及各自如何撤销。
+{productName} 是一个开源的编程智能体工作台。你可以同时打开多个项目，让 Claude Code、Codex 等智能体分别处理任务，在一个窗口里查看进度和代码改动。
 
 ## 从哪里开始
 
-- <strong>在这台电脑上使用 {productName}：</strong>安装 [macOS](install/macos/) 或 [Windows](install/windows/) 应用。大多数人只需要这一步。
-- <strong>在 Linux 服务器上运行智能体</strong>（你租用或放在别处一直开着的机器，通常没有屏幕）：先[安装服务器程序](install/linux/)，再按[通过 SSH 连接](remote-connections/)从桌面应用连过去。
-- <strong>从另一台电脑使用这台电脑上的 {productName}：</strong>先看[选择连接方式](choose-how-to-connect/)，那里对比了各种方式。简单来说：
-  - 用另一台电脑的应用或浏览器，并且愿意开启 SSH 登录：看[通过 SSH 连接](remote-connections/)；
-  - 只用浏览器，不想开启 SSH 登录：看[通过 Tailscale 用浏览器访问](browser-over-tailscale/)或[通过 UU 远程用浏览器访问](browser-over-uu-remote/)。
+- <strong>在手边的电脑上工作：</strong>安装 [macOS](install/macos/) 或 [Windows](install/windows/) 版应用。如果已经装好，直接[开始第一次会话](#开始第一次会话)。
+- <strong>在 Linux 服务器上运行项目：</strong>先在[服务器上安装](install/linux/)，再从自己的电脑连接。
+- <strong>项目已在另一台电脑上：</strong>根据你想用桌面应用还是浏览器，[选择连接方式](choose-how-to-connect/)。
+
+## 开始第一次会话
+
+{productName} 使用你安装的智能体。请先在项目所在的电脑上安装并登录至少一个[支持的智能体](#支持的智能体)的命令行工具。远程工作时，请在连接后打开的窗口里操作。
+
+1. 看到<strong>还没有控制台</strong>时，先在<strong>支持的 CLI 工具</strong>下确认要用的智能体显示<strong>已安装</strong>。如果显示<strong>未检测到</strong>，请先确认能在这台电脑的终端里启动它。
+2. 点击<strong>新建控制台</strong>，取一个名字，例如“个人项目”，选择默认智能体并创建。控制台用来存放项目和会话，已有控制台就可以跳过这一步。
+3. 点击<strong>添加项目</strong>，选择一个你熟悉的项目文件夹。
+4. 在项目下点击<strong>新建会话</strong>，确认智能体和账户后点击<strong>打开</strong>。如果智能体询问是否信任文件夹，请核对路径后再决定。
+5. 在会话里输入“请介绍这个项目的目录结构，告诉我从哪里开始阅读。请勿修改文件。”然后按回车。
+
+当智能体开始介绍你的项目时，就说明会话已正常启动。你可以继续提问，也可以在同一个项目下再开一个会话。
+
+## 接下来可以做什么
+
+- 想看智能体改了哪些文件？[审阅改动](features/review-changes/#如何使用)
+- 想在个人和工作账户之间切换？[管理智能体账户](features/managed-accounts/#如何使用)
+- 想让多个项目配合完成一项任务？[跨项目协作](features/cross-project-work/#如何使用)
+- 想知道应用会写入哪些文件、卸载后会留下什么？[查看系统改动和清理方法](your-system/)
+
+## 支持的智能体
+
+点击名称查看对应的官方安装说明。各智能体支持的功能有所不同，具体限制见相应的功能指南。
+
+<AgentInstallLinks />

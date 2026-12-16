@@ -1,0 +1,37 @@
+---
+title: "Über UU Remote verbinden"
+description: "Nutze die Portzuordnung von UU Remote, um die Desktop-App mit einem anderen Mac oder Windows-PC zu verbinden."
+---
+
+import { sshAccess, tunnel } from "../../../commands.ts";
+import HostSetup from "../../../snippets/de/remote-host.mdx";
+import Connect from "../../../snippets/de/remote-login.mdx";
+
+Nutze die Portzuordnung von UU Remote, um die Desktop-App mit einem anderen Mac oder Windows-PC zu verbinden.
+
+> Lokale Desktop-App → Portzuordnung in UU Remote → SSH-Dienst des Hosts
+
+- Installiere UU Remote auf beiden Computern (Windows ab 4.21.0, macOS ab 4.32.0) und melde dich mit demselben Konto an.
+- Prüfe unter <strong>Meine Geräte</strong> (我的设备), ob der Host online ist. Für Linux verwende die Browseranleitung für SSH oder Tailscale.
+
+## Verbindungsdaten auf dem Host abrufen
+
+<HostSetup />
+
+## SSH-Port auf deinem Computer zuordnen
+
+Öffne [UU Remote](https://uuyc.163.com/) auf deinem Computer, wähle den aktiven Host unter <strong>Meine Geräte</strong> (我的设备) und füge über <strong>Mehr › Portzuordnung</strong> (更多 › 端口映射) eine Zuordnung hinzu. Speichere und aktiviere sie. Warte, bis sie als verbunden angezeigt wird, und lass sie eingeschaltet.
+
+| Feld in UU Remote | Wert |
+| --- | --- |
+| Lokaler Port (本地端口) | <code dir="ltr">{sshAccess.mappedPort}</code> Falls der Port belegt ist, wähle einen freien und notiere ihn. |
+| Zieladresse (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
+| Zielport (目标端口) | SSH-Port des Hosts, in der Regel <code dir="ltr">{sshAccess.port}</code> |
+
+## In der lokalen Desktop-App verbinden
+
+Wenn du bereits eine Verbindung im lokalen Netzwerk gespeichert hast, füge einen weiteren Remote-Daemon hinzu. So kannst du beide Adressen nutzen.
+
+<Connect address={<>Trage als Adresse <code dir="ltr">{tunnel.loopback}</code> und als SSH-Port den zugeordneten lokalen Port ein, zum Beispiel <code dir="ltr">{sshAccess.mappedPort}</code>.</>} />
+
+Trenne danach die Verbindung und schalte die Zuordnung in UU Remote aus.

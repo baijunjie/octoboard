@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Ein erreichtes Nutzungslimit ist der häufigste Grund für eine Unterbrechung. Hält eine Sitzung deshalb an, brauchst du keine neue Sitzung zu öffnen und den Kontext erneut zu erklären. {productName} wechselt mit ihr zu einem anderen Konto desselben Agenten, das noch Nutzung übrig hat, und setzt das Gespräch fort. Du kannst selbst wechseln oder {productName} den Wechsel beim Erreichen des Limits überlassen.
+Ist das Nutzungskontingent eines Kontos aufgebraucht, kannst du zu einem anderen Konto desselben Agenten wechseln und das Gespräch fortsetzen.
+
+[Konto manuell wechseln](#das-konto-von-hand-wechseln) · [Am Nutzungslimit automatisch wechseln](#beim-nutzungslimit-automatisch-wechseln)
 
 <Screenshot id="switch-account-dialog" alt="Die Bestätigung „Konto wechseln“ nennt die Sitzung und das Konto, zu dem sie wechselt." />
 
@@ -50,7 +52,6 @@ Wenn der Wechsel abgeschlossen ist, setzt die Sitzung ihre Aufgabe fort oder war
 So wird das Konto ausgewählt.
 
 - Es gilt dieselbe Auswahl wie für eine neue Sitzung mit <strong>Konto automatisch auswählen</strong> (siehe [Kontowahl nach verbleibender Nutzung](../quota-scheduling/)). Ausgeschlossen sind das aktuelle Konto, Konten, von denen die Sitzung in den letzten 30 Minuten wegen eines Nutzungslimits weggewechselt ist, sowie ausgeschöpfte, abgemeldete oder deaktivierte Konten und Konten, deren Nutzung nicht gelesen werden konnte.
-- Bei Agenten, deren Nutzung {productName} nicht liest (Pi, Qwen Code und OpenCode), lassen sich die Konten nicht nach Nutzung sortieren. Die Sitzung wechselt zum ersten verwendbaren Konto in der Reihenfolge der Einstellungen. Dabei gelten dieselben beiden kontobezogenen Ausschlüsse. Deaktivierte oder abgemeldete Konten werden ebenfalls übersprungen.
 - Steht das Zurücksetzen unmittelbar bevor, laut letzter Abfrage innerhalb von 5 Minuten, wartet {productName} darauf, weil sich ein Wechsel für wenige Minuten nicht lohnt. Kurz nach dem Zurücksetzen arbeitet die Sitzung mit ihrem eigenen Konto weiter.
 - Kommt kein Konto infrage, wartet die Sitzung ohne Wechsel. Siehe [Kontowahl nach verbleibender Nutzung](../quota-scheduling/).
 

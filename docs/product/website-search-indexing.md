@@ -109,7 +109,7 @@ Agent-readable files are published at the deployment root and are crawlable:
   carries its installer, as the homepage's platform line says too, the Linux server on x86_64 and aarch64), beta status, each platform's availability, the pointer to the download page, the newest macOS and
   Windows downloads (with the arm64 Windows installer's link once a release carries one), each followed by a link to that app's English installation guide on the documentation site, the
   Linux server's description, supported architectures, install command under its "Install on the server" heading,
-  archive links, and links to the documentation site's English Linux server guide and Connect over SSH guide (as on the
+  archive links, and links to the documentation site's English Linux server guide and direct SSH guide (as on the
   download page's Linux panel, without the panel's title), a link to the documentation site's English home, the link to
   all releases, local data handling,
   account switching, agent handoff, usage and resets, the nine questions and answers, the support email, and the
@@ -136,7 +136,7 @@ have no Markdown copies. Links that leave the site — the downloads, the releas
 GitHub privacy statement, and email — stay on those targets.
 
 The Markdown carries the page's localized wording in the same section order. The homepage copy's remote connections
-overview ends with its link to the documentation site's Connect over SSH guide in that language. The homepage copy includes all
+overview ends with its link to the documentation site's direct SSH guide in that language. The homepage copy includes all
 three feature groups and their 17 titles and descriptions, the statement that Octoboard is free and open source under the MIT License, the
 preview scene names and sample-data explanation, and every workflow node's task and report. The developer's motivation
 follows the remote connections overview in the homepage Markdown, including its title, opening, three subsections,
@@ -146,7 +146,7 @@ availability note, and ends with the closing section's Download heading, its sen
 Markdown, then the closing note. The download page copy gives the page's heading and introduction, then for macOS and
 Windows a heading, a link to the newest download, the requirements and the link to that system's installation guide,
 then the Linux server's heading and panel text with the install command as a shell code block under its "Install on
-the server" heading, the archive links and the links to the Linux server guide and the Connect over SSH guide, and last
+the server" heading, the archive links and the links to the Linux server guide and the direct SSH guide, and last
 the link to all releases; the guide links name the documentation site's pages in that language. It omits the tabs, the
 Copy button and the terminal demonstration. The workflow is
 identified as an illustration. The copies omit the header, the footer, decorative art, the labels and numbers that mark

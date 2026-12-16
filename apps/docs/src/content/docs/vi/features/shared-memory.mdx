@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Nếu tác tử có bộ nhớ riêng, bộ nhớ đó thuộc tác tử và tài khoản tương ứng. {productName} giữ một bộ nhớ dùng chung cho mọi tác tử. Phiên lưu điều đáng giữ, để các phiên sau có thể biết ngay từ đầu, bất kể tác tử hay tài khoản. Bạn có thể đọc và sửa bộ nhớ bất cứ lúc nào.
+Khi bật bộ nhớ dùng chung, các phiên mới của một dự án có thể đọc ghi chú đã lưu, kể cả khi bạn đổi tác tử hoặc tài khoản. Các phiên bảng điều khiển có bộ nhớ riêng.
+
+[Bật và quản lý bộ nhớ dùng chung](#cách-sử-dụng)
 
 <Screenshot id="memory-dialog" alt="Hộp thoại “Bộ nhớ của bảng điều khiển” liệt kê từng mục với một dòng tóm tắt, thời gian và người cập nhật, cùng các nút “Thêm mục” và “Xóa tất cả”." />
 

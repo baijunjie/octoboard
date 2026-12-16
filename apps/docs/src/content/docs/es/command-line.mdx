@@ -8,9 +8,14 @@ import { commands, productName, shortOptions, system, tunnel } from "../../../co
 
 octoboardd es el programa que ejecuta {productName} (la app lo llama el servicio). En un servidor Linux lo instalas y lo inicias tú. En un Mac o en un PC con Windows viene dentro de la app, que lo inicia al abrirse y lo detiene al cerrarse. Sus comandos son los mismos en los tres, salvo las diferencias que se indican abajo.
 
+En un servidor Linux, usa el comando para tu método de conexión. En Mac o Windows, también puedes obtener los datos en <strong>Ajustes › Acceso</strong>.
+
+- Para la aplicación de escritorio, ejecuta <code dir="ltr">{commands.connection}</code> y pega la línea completa bajo el código QR en el formulario [Añadir demonio remoto](../remote-connections/).
+- Para el navegador, ejecuta <code dir="ltr">{commands.address}</code> y sigue [Acceso por navegador con SSH](../browser-over-ssh/). No compartas la clave de acceso que contiene la dirección.
+
 ## Ejecutar octoboardd
 
-- <strong>Servidor Linux:</strong> la instalación pone <code dir="ltr">octoboardd</code> en tu PATH. Si el shell no lo encuentra, consulta [Si no se encuentra octoboardd](../install/linux/#si-no-se-encuentra-octoboardd).
+- <strong>Servidor Linux:</strong> ejecuta el comando en el terminal donde iniciaste sesión. Si no se encuentra, consulta [cómo encontrar octoboardd](../install/linux/#si-no-se-encuentra-octoboardd).
 - <strong>macOS:</strong> en la app, abre <strong>Ajustes › General</strong> y selecciona <strong>Instalar</strong> junto a <strong>Herramienta de línea de comandos</strong>. Si después te pide añadir un directorio a tu PATH, hazlo también. A partir de ahí, Terminal encuentra <code dir="ltr">octoboardd</code> por su nombre.
 - <strong>Windows:</strong> no hay nada que instalar. En PowerShell, ejecútalo con su ruta completa, por ejemplo:
 
@@ -28,7 +33,7 @@ Ejecuta los comandos como el usuario que ejecuta {productName}. Actúan sobre el
 | <code dir="ltr">{commands.restart}</code> | Solo en un servidor Linux. Reinicia octoboardd y mantiene todas las sesiones en marcha; si se interrumpiera alguna, las enumera y pregunta antes. La dirección del navegador no cambia. |
 | <code dir="ltr">{commands.address}</code> | Muestra la dirección del navegador y el comando <code dir="ltr">ssh</code> que lleva a ella. |
 | <code dir="ltr">{tunnel.rotate}</code> | Da una clave nueva a la dirección del navegador y muestra la dirección nueva. Todas las direcciones anteriores dejan de funcionar, y se desconecta todo lo que estaba conectado con la clave anterior. |
-| <code dir="ltr">{commands.connection}</code> | Muestra los datos de conexión a partir de los cuales se configura la app de escritorio de otro equipo, como código QR y como una línea de texto. |
+| <code dir="ltr">{commands.connection}</code> | Muestra los datos de conexión de la aplicación de escritorio en un código QR y una línea de texto. |
 | <code dir="ltr">{commands.browserOn}</code> | Abre el puerto del navegador en el propio equipo (<code dir="ltr">{commands.defaultPort}</code>, salvo que configures otro), para un navegador de ese equipo o una herramienta como Tailscale. Una conexión SSH a un servidor Linux no lo necesita. Actívalo solo en un equipo en el que no inicie sesión nadie más. |
 | <code dir="ltr">{commands.browserOff}</code> | Cierra el puerto del navegador y todas las conexiones hechas a través de él. |
 | <code dir="ltr">{commands.browserStatus}</code> | Indica si el puerto del navegador está abierto y en cuál. |
@@ -40,13 +45,16 @@ Ejecuta los comandos como el usuario que ejecuta {productName}. Actúan sobre el
 
 Para ver la lista completa de comandos, ejecuta <code dir="ltr">{commands.help}</code>; para las opciones de un comando, ejecuta <code dir="ltr">{commands.commandHelp}</code>. La lista también muestra comandos que {productName} ejecuta por sí mismo y que tú nunca ejecutas a mano.
 
-Los comandos de arriba también aceptan algunas opciones en una forma de una sola letra:
+<details>
+<summary>Ver las opciones de comando de una letra</summary>
 
 <ul>
   {shortOptions.map(([short, long]) => (
     <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
   ))}
 </ul>
+
+</details>
 
 ## En un Mac o en un PC con Windows
 

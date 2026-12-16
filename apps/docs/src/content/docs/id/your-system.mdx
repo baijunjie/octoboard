@@ -8,7 +8,11 @@ import { commands, productName, system } from "../../../commands.ts";
 import LinuxUninstall from "../../../snippets/id/linux-uninstall.mdx";
 import WindowsUninstaller from "../../../snippets/id/windows-uninstaller.mdx";
 
-{productName} membiarkan sistem Anda seperti saat ditemukan: konfigurasi agen Anda, dan semua hal lain di luar folder milik {productName} sendiri. Hanya beberapa fitur yang menambahkan sesuatu di luar folder tersebut. Halaman ini mendaftar semuanya, dengan apa yang ditambahkan, di mana, dan cara membatalkannya, serta menjelaskan apa yang tersisa setelah Anda mencopotnya.
+{productName} meneruskan pengaturannya saat sesi dimulai. Pengaturan ini tidak ikut jika Anda menjalankan agen secara terpisah. Fitur tertentu dapat menambahkan berkas atau pengaturan di luar folder aplikasi, misalnya kunci login jarak jauh.
+
+- Ingin mematikan fitur? [Lihat apa yang ditambahkan dan cara membatalkannya](#apa-yang-ditambahkan-sebuah-fitur-dan-cara-membatalkannya).
+- Akan menghapus aplikasi? [Lakukan pembersihan terlebih dahulu](#sebelum-anda-mencopot).
+- Sudah menghapusnya? [Lihat data yang tersisa](#setelah-anda-mencopot).
 
 ## Aturannya
 
@@ -26,19 +30,49 @@ Masing-masing hanya ditambahkan oleh fitur yang Anda pakai atau aktifkan.
 - <strong>Kunci komputer ini di server jarak jauh.</strong> Setelah Anda masuk ke daemon jarak jauh tersimpan dengan kata sandi atau kunci privat yang ditempel, aplikasi bertanya dulu sebelum menambahkan apa pun: <strong>Tambahkan kunci komputer ini</strong> menyebutkan file dan barisnya. <strong>Tambahkan kunci</strong> menambahkan satu baris, bertanda <code dir="ltr">{system.keyMark}</code>, ke kunci SSH yang diizinkan milik pengguna Anda di server itu (<code dir="ltr">{commands.authorizedKeys}</code> di Linux dan macOS), dan menyimpan kunci privat di penyimpanan kredensial komputer ini (rantai kunci login di macOS, Credential Manager di Windows). <strong>Jangan tambahkan</strong> tidak menambahkan apa pun dan tidak ditanyakan lagi. Untuk membatalkannya, matikan <strong>Kunci komputer ini</strong> di halaman daemon itu dalam <strong>Perangkat jarak jauh</strong>, atau lepas daemon tersimpan itu: aplikasi menghapus barisnya dari file dan menghapus kunci privatnya. Aplikasi melakukan hal yang sama ketika Anda mengubah host, port, atau pengguna daemon tersimpan itu. Jika server tidak dapat dijangkau, baris itu mungkin tertinggal; aplikasi memberi tahu Anda, agar Anda menghapusnya di server.
 - <strong>Buka saat login</strong> (Windows, dan macOS 13 atau lebih baru). <strong>Pengaturan › Umum › Buka saat login</strong> memasukkan {productName} ke daftar aplikasi yang dibuka sistem Anda saat login, dan barisnya mengatakan demikian. Menonaktifkannya adalah cara mengeluarkannya dari daftar itu.
 - <strong>Alat baris perintah</strong> (macOS). <strong>Pasang</strong> di bawah <strong>Pengaturan › Umum › Alat baris perintah</strong> menambahkan tautan bernama <code dir="ltr">{system.cliName}</code> ke <code dir="ltr">{system.cliDir}</code>, atau ke <code dir="ltr">{system.cliFallbackDir}</code> jika sistem tidak mengizinkannya; barisnya mengatakan demikian sebelum Anda memasang. <strong>Hapus</strong> menghapus tautan itu.
-- <strong>Berbagi konfigurasi default.</strong> <strong>Bagikan konfigurasi default</strong>, di pengaturan sebuah akun di bawah <strong>Pengaturan › Akun agen</strong>, mengganti bagian folder akun itu yang dapat dibagikan dengan tautan ke folder akun default, menyimpan konfigurasi milik akun itu sendiri sebagai cadangan di sampingnya, dan memindahkan riwayat percakapannya ke folder akun default. Barisnya mengatakan demikian sebelum Anda mengaktifkannya. Menonaktifkannya menghapus tautan, memulihkan cadangan, dan memindahkan kembali percakapan dari sesi milik akun itu sendiri. <strong>Satu hal tetap tinggal:</strong> sisa riwayat percakapan yang dipindahkan tetap berada di folder akun default, karena menghapusnya akan membuat Anda kehilangan percakapan. Lihat [Shared configuration](../features/shared-configuration/).
+- <strong>Berbagi konfigurasi default.</strong> <strong>Bagikan konfigurasi default</strong>, di pengaturan sebuah akun di bawah <strong>Pengaturan › Akun agen</strong>, mengganti bagian folder akun itu yang dapat dibagikan dengan tautan ke folder akun default, menyimpan konfigurasi milik akun itu sendiri sebagai cadangan di sampingnya, dan memindahkan riwayat percakapannya ke folder akun default. Barisnya mengatakan demikian sebelum Anda mengaktifkannya. Menonaktifkannya menghapus tautan, memulihkan cadangan, dan memindahkan kembali percakapan dari sesi milik akun itu sendiri. <strong>Satu hal tetap tinggal:</strong> sisa riwayat percakapan yang dipindahkan tetap berada di folder akun default, karena menghapusnya akan membuat Anda kehilangan percakapan. Lihat [Konfigurasi bersama](../features/shared-configuration/).
 
-### Tetap sebagai milik Anda atau milik agen
+<span id="tetap-sebagai-milik-anda-atau-milik-agen"></span>
 
-Hal-hal ini menulis sesuatu yang sejak saat itu menjadi milik Anda atau milik agen, jadi {productName} tidak punya apa pun miliknya sendiri yang perlu dibatalkan. Jika sebuah entri dapat dihapus secara manual, butirnya menyebutkan tempatnya.
+### Catatan apa yang tersisa?
 
-- <strong>Beralih akun sebuah sesi.</strong> <strong>Beralih akun</strong> meminta konfirmasi Anda. Peralihan yang diminta agen menunggu persetujuan Anda kecuali Anda telah mengaktifkan <strong>Setujui otomatis peralihan akun</strong>, dan peralihan pada batas penggunaan hanya terjadi selama <strong>Beralih akun otomatis saat batas penggunaan tercapai</strong> aktif. Peralihan menyalin percakapan sesi itu saja ke folder akun tujuan; untuk Codex, peralihan juga mengarahkan catatan milik akun itu tentang percakapan tersebut ke salinannya. Yang asli tetap di tempatnya, dan salinannya tetap sebagai milik akun itu. Lihat [Account continuity](../features/account-continuity/).
-- <strong>Pengaturan dan plugin yang Anda ubah di dalam sesi Grok Build.</strong> Jika <code dir="ltr">config.toml</code> Anda adalah tautan ke sebuah file, tema, sakelar plugin, atau model default yang Anda ubah di dalam sesi ditulis ke file itu saat sesi berakhir, sebagaimana Grok sendiri akan menyimpannya. Plugin yang Anda pasang di dalam sesi dicatat di registri plugin milik folder Grok Anda sendiri, jika ada.
-- <strong>Kepercayaan Grok Build pada folder sebuah proyek.</strong> Setelah Anda setuju memercayai folder sebuah proyek (<strong>Percayai dan lanjutkan</strong>, atau jawaban Anda sendiri di terminal), satu entri yang ditulis Grok dibawa, tanpa diubah, ke daftar kepercayaan di folder Grok Anda.
+Percakapan, pengaturan, dan catatan kepercayaan yang disimpan di akun agen biasanya tetap ada setelah {productName} dihapus. Catatan yang tersisa bergantung pada tindakan Anda dan, dalam beberapa kasus, [agen yang digunakan](../#agen-yang-didukung).
+
+#### Catatan percakapan
+
+- <strong>Beralih akun sebuah sesi.</strong> <strong>Beralih akun</strong> meminta konfirmasi Anda. Peralihan yang diminta agen menunggu persetujuan Anda kecuali Anda telah mengaktifkan <strong>Setujui otomatis peralihan akun</strong>, dan peralihan pada batas penggunaan hanya terjadi selama <strong>Beralih akun otomatis saat batas penggunaan tercapai</strong> aktif. Peralihan menyalin percakapan sesi itu saja ke folder akun tujuan; untuk Codex, peralihan juga mengarahkan catatan milik akun itu tentang percakapan tersebut ke salinannya. Yang asli tetap di tempatnya, dan salinannya tetap sebagai milik akun itu. Lihat [Kelangsungan sesi antarakun](../features/account-continuity/).
 - <strong>Catatan sesi yang belum pernah memiliki percakapan.</strong> Menghapus sesi yang belum pernah Anda kirimi apa pun turut memindahkan catatan milik agen tentang sesi itu ke Tong Sampah (Keranjang Sampah di Windows), tanpa bertanya: catatan itu tidak berisi percakapan Anda. Catatan sesi yang pernah Anda pakai hanya dipindahkan jika Anda mencentang opsi itu di konfirmasi. Catatan itu dapat dipulihkan dari Tong Sampah.
+
+#### Penggunaan pertama dan perubahan pengaturan
+
 - <strong>Penyiapan awal Claude Code.</strong> Di folder konfigurasi yang belum pernah dipakai Claude Code, atau setelah Claude Code diperbarui, pembacaan yang dilakukan {productName} di latar belakang (penggunaan sebuah akun, server MCP-nya, atau agennya) membuat Claude Code menjalankan penyiapan awal dan migrasi tertundanya sendiri di sana, sebagaimana peluncuran Anda berikutnya akan melakukannya. {productName} membiarkan perubahan itu apa adanya.
 - <strong>Folder kosong untuk akun Codex baru.</strong> Sebelum peluncuran atau login pertama sebuah akun Codex, {productName} membuat folder akun itu, kosong, jika belum ada: tanpa folder itu, Codex menolak untuk mulai.
-- <strong>Kepercayaan pada folder milik konsol sendiri.</strong> Sesi konsol berjalan di folder milik {productName} sendiri, sehingga {productName} menjawab pertanyaan kepercayaan agen di sana tanpa bertanya kepada Anda. Claude Code lalu menyimpan entri di daftar kepercayaannya sendiri yang hanya menyebut folder itu, dan tidak berpengaruh di tempat lain. Codex hanya bertanya jika folder itu berada di dalam repositori Git, lalu mencatat kepercayaannya untuk root repositori itu, yang mencakup seluruh repositori: jika folder home Anda disimpan di Git, itu berarti seluruh folder home Anda. Grok Build tidak mencatat apa pun di daftar kepercayaan Anda. {productName} tidak menghapus entri-entri ini, karena itu berarti satu pengeditan lagi pada file Anda. Anda dapat menghapusnya sendiri: entri Codex adalah tabel <code dir="ltr">[projects."&lt;repository root&gt;"]</code> di <code dir="ltr">config.toml</code> dalam foldernya, dan entri Claude Code adalah entri folder itu di bawah <code dir="ltr">projects</code> dalam <code dir="ltr">.claude.json</code> miliknya.
+- <strong>Antigravity CLI</strong> dapat membuat direktori <code dir="ltr">antigravity-cli</code> dan <code dir="ltr">config/projects</code> di <code dir="ltr">~/.gemini</code> saat sesi dimulai.
+- <strong>Pengaturan dan plugin yang Anda ubah di dalam sesi Grok Build.</strong> Jika <code dir="ltr">config.toml</code> Anda adalah tautan ke sebuah file, tema, sakelar plugin, atau model default yang Anda ubah di dalam sesi ditulis ke file itu saat sesi berakhir, sebagaimana Grok sendiri akan menyimpannya. Plugin yang Anda pasang di dalam sesi dicatat di registri plugin milik folder Grok Anda sendiri, jika ada.
+- <strong>Kepercayaan Grok Build pada folder sebuah proyek.</strong> Setelah Anda setuju memercayai folder sebuah proyek (<strong>Percayai dan lanjutkan</strong>, atau jawaban Anda sendiri di terminal), satu entri yang ditulis Grok dibawa, tanpa diubah, ke daftar kepercayaan di folder Grok Anda.
+
+#### Catatan kepercayaan folder konsol
+
+Sesi konsol menggunakan folder kerja {productName}. Aplikasi otomatis menjawab permintaan kepercayaan folder itu. Anda tetap memutuskan apakah mempercayai folder proyek yang Anda tambahkan.
+
+| Agen | Apa yang tersisa setelah sesi konsol berakhir? |
+| --- | --- |
+| Claude Code | Entri folder konsol tetap ada di daftar kepercayaan. |
+| Codex | Biasanya tidak ada catatan. Jika folder konsol berada di repositori Git, kepercayaan mencakup seluruh repositori. Jika seluruh folder rumah Anda berada di dalam Git, semuanya tercakup. |
+| Grok Build, Antigravity CLI, Qwen Code | Sesi memakai konfigurasi khusus atau berkas sementara. Tidak ada entri baru dalam daftar kepercayaan pribadi. |
+| GitHub Copilot CLI, Pi | Folder hanya dipercaya dalam sesi itu. |
+| OpenCode | Agen tidak menanyakan apakah folder dipercaya. |
+
+<details>
+<summary>Di mana saya dapat melihat atau menghapus catatan kepercayaan?</summary>
+
+Catatan yang ada tetap tersimpan setelah konsol atau {productName} dihapus. Cari dan hapus entri terkait dari berkas konfigurasi akun.
+
+- Di Claude Code, lihat entri folder konsol di bawah <code dir="ltr">projects</code> dalam <code dir="ltr">.claude.json</code>.
+- Di Codex, cari <code dir="ltr">[projects."&lt;repository root&gt;"]</code> dalam <code dir="ltr">config.toml</code>. Jalur ini adalah akar repositori.
+- Versi lama mungkin meninggalkan entri <code dir="ltr">[folders."&lt;path&gt;"]</code> untuk folder konsol di <code dir="ltr">trusted_folders.toml</code> milik Grok Build.
+
+</details>
 
 ### Dibatalkan dengan perintah pencopotan
 

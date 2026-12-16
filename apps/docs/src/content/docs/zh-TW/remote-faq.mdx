@@ -1,0 +1,58 @@
+---
+title: "常見問題"
+description: "排解位址、連接埠、登入和瀏覽器轉送的問題。"
+---
+
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../../commands.ts";
+
+## 可以在桌面應用程式中透過 Tailscale 連線嗎？
+
+可以。[透過 Tailscale 連線](../app-over-tailscale/)時請使用主機的 Tailscale 位址與 SSH 連接埠。瀏覽器連接埠只用於瀏覽器存取。
+
+## 連不上時先檢查哪裡？
+
+1. 確認主機開機、連上網路、未睡眠且 {productName} 正在執行。
+2. 用 Tailscale 時確認兩台電腦皆在線上。用 UU 遠程時確認連接埠映射顯示已連線。
+3. 用 SSH 時，在本機的終端機或 PowerShell 嘗試登入。把範例的使用者名稱和位址換成主機的值。
+
+<Code code={commands.signInExample} lang="sh" />
+
+可以登入時，請核對應用程式裡的帳號和登入方式。仍無法登入時，請對照下面的錯誤訊息。
+
+## 按照錯誤訊息排解
+
+- <strong>提示「無法連線到伺服器」，或 SSH 指令提示「Connection refused」、逾時：</strong>主機上的 SSH 登入沒有開啟，或位址、SSH 連接埠不對。請確認<strong>遠端登入</strong>或 <strong>OpenSSH Server</strong> 已開啟，並且能用上面的 <code dir="ltr">ssh</code> 指令登入。
+- <strong>提示「找不到主機」，詳細資訊裡有「failed to lookup address information」或「nodename nor servname provided」或「No such host is known. (os error 11001)」：</strong>這台電腦用這個名稱找不到主機。以 <code dir="ltr">.local</code> 結尾的名稱只在同一網路中有效。從另一個網路連線時，請依[從另一個網路連線](../remote-connections/#從另一個網路連線)新增一條遠端連線，填入該網路可用的主機位址和 SSH 連接埠。原連線的位址與<strong>本機金鑰</strong>可繼續保留。
+- <strong>提示「無法登入」，或「Permission denied」：</strong>使用者名稱、密碼或金鑰檔案不對；或者使用<strong>自動</strong>時，伺服器不接受 SSH 代理程式或金鑰檔案中的任何金鑰；或者主機上的密碼登入已關閉，或這台電腦的金鑰已從主機上刪除。
+- <strong>提示「無法讀取私密金鑰」：</strong>金鑰檔案不存在或無法開啟、無法解碼金鑰，或密碼短語不正確。
+- <strong>提示「沒有可用於登入的使用者」：</strong><strong>使用者</strong>為空，<code dir="ltr">&#126;/.ssh/config</code> 中也沒有指定，而且無法得知這台電腦的使用者名稱。請填寫<strong>使用者</strong>。
+- <strong>提示「主機金鑰不相符」：</strong>回應的機器不是你之前連過的那台。伺服器重新安裝後會這樣，但也可能是出了問題。在弄清楚原因之前請不要繼續。
+
+## 瀏覽器網頁無法開啟時怎麼辦？
+
+- [透過 SSH](../browser-over-ssh/)存取時，確認執行轉送的視窗仍開著。如果已關閉，請重新執行指令。
+- [透過 Tailscale](../browser-over-tailscale/#連不上時)時，確認主機的分享指令與本機的轉送程式。
+- [透過 UU 遠程](../browser-over-uu-remote/#連不上時)時，核對網址的連接埠與本機映射的連接埠。
+
+<details>
+<summary>新手須知</summary>
+
+- <strong>主機：</strong>執行 {productName}、你要連過去的那台機器，可以是 Linux 伺服器，也可以是另一台 Mac 或 Windows 電腦。
+- <strong>伺服器：</strong>這裡指透過網路登入的 Linux 機器，通常是租來的，沒有自己的螢幕。
+- <strong>SSH：</strong>一種通用的加密方式，用來登入另一台機器並在上面輸入指令。macOS、Windows 和 Linux 都內建。
+- <strong>終端機：</strong>輸入指令的視窗，macOS 上是「終端機」，Windows 上是 PowerShell。
+- <strong>SSH 轉送：</strong>一個 SSH 指令，讓主機上的東西出現在你自己的電腦上，瀏覽器就能在本機開啟它。
+- <strong>指紋（主機金鑰）：</strong>標識一台機器 SSH 身分的一串短碼。核對一次，就能確認連上的是正確的機器。
+- <strong>私密金鑰檔案：</strong>代替密碼登入用的檔案。有些伺服器供應商會給你一個。
+- <strong>連接埠：</strong>一個數字，用來選定電腦上的一個入口，像門牌號碼。不另外設定時，SSH 使用 <code dir="ltr">{sshAccess.port}</code> 連接埠。
+- <strong>本機金鑰：</strong>應用程式保管的一把金鑰，用它不輸入密碼就能登入主機。
+
+</details>
+
+## 終端機、使用者名稱和位址
+
+- <strong>開啟終端機：</strong>在 Mac 上按 <code dir="ltr">⌘ 空白鍵</code>，輸入 <code dir="ltr">終端機</code> 後按 Return。在 Windows 上開啟「開始」功能表，輸入 <code dir="ltr">PowerShell</code> 後按 Enter。
+- <strong>以系統管理員身分開啟 PowerShell</strong>（Windows 主機用）：在「開始」功能表輸入 <code dir="ltr">PowerShell</code>，在 <strong>Windows PowerShell</strong> 上按右鍵，選擇「以系統管理員身分執行」。
+- <strong>查看 Mac 帳號的簡短名稱</strong>（也就是 SSH 要的使用者名稱）：在那台 Mac 的終端機裡執行 <code dir="ltr">{commands.whoami}</code>。它會顯示類似 <code dir="ltr">alex</code> 的名字，而不是全名。
+- <strong>填寫指令：</strong>把整個預留位置連同角括號一起取代。使用者為 <code dir="ltr">alex</code>、位址為 <code dir="ltr">192.168.1.20</code> 時，<code dir="ltr">{commands.signIn}</code> 就變成 <code dir="ltr">{commands.signInExample}</code>。

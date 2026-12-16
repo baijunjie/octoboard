@@ -7,48 +7,22 @@ import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/tr/host-browser-address.mdx";
 
-{productName} uygulamasını, SSH veya uzak masaüstü olmadan, NetEase’in uzaktan kontrol uygulaması [UU Remote](https://uuyc.163.com/)’un bağlantı noktası eşlemesi üzerinden başka bir bilgisayarın tarayıcısında açın. Ana makine, {productName} uygulamasını çalıştıran bilgisayardır; SSH ile oturum açma (macOS’te Uzaktan Oturum Açma) kapalı kalabilir ve uzak masaüstü oturumu gerekmez. UU Remote’un arayüzü Çince olduğundan, bu kılavuz Çince adlarını Türkçe karşılıklarının yanında verir.
+Her iki Mac veya Windows bilgisayar [UU Remote](https://uuyc.163.com/) kullanıyorsa port eşleme ile ana makineye tarayıcıdan erişin. SSH kapalı kalabilir.
 
-Bu kılavuz {productName} uygulamasını kendi bilgisayarınızdaki bir tarayıcıda açar. Bu, uzak masaüstünden daha net ve daha hızlı tepki verir ama daha çok adım gerektirir. Biraz gecikme ve bulanıklık sizi rahatsız etmiyorsa, ana makinede doğrudan çalışmak için UU Remote’un uzak masaüstünü kullanmanız yeterlidir.
-
-Bunun sizin için doğru yol olup olmadığından emin değil misiniz? [Bağlanma yolunu seçin](../choose-how-to-connect/) sayfasına bakın. Bunun yerine masaüstü uygulamasını kullanmak için SSH’yi UU Remote üzerinden taşıyın (bunun için ana makinede SSH ile oturum açma açık olmalıdır): [SSH ile bağlanın](../remote-connections/) kılavuzundaki [Başka bir ağdan](../remote-connections/#başka-bir-ağdan) bölümüne bakın.
+[UU Remote üzerinden bağlanma](../app-over-uu-remote/)
 
 <Aside type="caution">
-Bu adımlar henüz iki cihaz arasında sınanmadı. UU Remote’un kendi yardımını izlerler.
+Bu adımlar iki cihaz arasında tam olarak denenmedi. Yalnızca size ait bir bilgisayarda kullanın. Adres giriş anahtarı içerir.
 </Aside>
-
-<strong>Bilgisayarınızdaki tarayıcı</strong> → <strong>bilgisayarınızdaki {tunnel.loopback}</strong> ⟷ UU Remote ⟷ <strong>ana makinedeki {tunnel.loopback}</strong> → <strong>{productName}</strong>
-
-<details>
-<summary>Bu konuya yeni misiniz?</summary>
-
-- <strong>{tunnel.loopback} (loopback):</strong> her zaman “bu aynı bilgisayar” anlamına gelen bir adres.
-- <strong>Bağlantı noktası (port):</strong> bir bilgisayarda tek bir programı seçen, kapı numarası gibi bir sayı. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code>, bu bilgisayardaki {commands.defaultPort} numaralı bağlantı noktasıdır.
-- <strong>Bağlantı noktası eşleme (端口映射):</strong> ana makinedeki bir bağlantı noktasını kendi bilgisayarınızda bir bağlantı noktası olarak gösteren bir UU Remote özelliği.
-- <strong>Terminal:</strong> komutları yazdığınız pencere: macOS’te Terminal, Windows’ta PowerShell.
-
-</details>
-
-UU Remote’un bağlantı noktası eşlemesi, ana makinedeki {productName} uygulamasını kendi bilgisayarınızda <code dir="ltr">{tunnel.loopback}</code> adresinde gösterir; {productName} bir tarayıcıyı yalnızca bu adreste kabul eder.
 
 ## Başlamadan önce
 
-- <strong>İki bilgisayar da bir Mac veya Windows bilgisayarı.</strong> UU Remote’un Linux için bağlantı noktası eşlemesi yok; bir Linux sunucusuna bunun yerine [Tailscale](../browser-over-tailscale/) veya [SSH](../remote-connections/) ile ulaşın.
-- <strong>İkisinde de UU Remote kurulu ve aynı hesapta oturum açılmış,</strong> Windows’ta 4.21.0 veya sonrası, macOS’te 4.32.0 veya sonrası sürümde. Bağlantı noktası eşleme yalnızca TCP için çalışır; {productName} için gereken de bu kadardır. Yazıldığı sırada UU Remote, bağlantı noktası eşlemeyi ücretsiz özellikleri arasında listeliyor; şüpheniz varsa güncel planlarına bakın.
-- <strong>Ana makine, tarayıcıyı kullanacağınız bilgisayardaki UU Remote’ta Cihazlarım (我的设备) altında görünüyor.</strong>
+- Her iki bilgisayara UU Remote’u (Windows 4.21.0, macOS 4.32.0 veya üzeri) yükleyip aynı hesapla giriş yapın.
+- <strong>Cihazlarım</strong> (我的设备) bölümünde ana makinenin çevrimiçi olduğunu doğrulayın. Linux ana makine için SSH veya Tailscale kullanın. [SSH ile tarayıcıdan erişme](../browser-over-ssh/) · [Tailscale üzerinden tarayıcı](../browser-over-tailscale/)
 
 ## Ana makinede
 
-<Steps>
-
-1. Tarayıcının oturum açmasını sağlayan anahtarı taşıyan tarayıcı adresini alın.
-
-   <HostBrowserAddress />
-2. Ana makinenin <code dir="ltr">{tunnel.loopback}</code> adresinde, {productName} uygulamasına çıkan bir bağlantı noktası oluşturun. Bu bağlantı noktası, aşağıdaki adımlarda <strong>ana makine bağlantı noktasıdır</strong>.
-
-   Çalıştırılacak bir şey yok: {productName} tarayıcı bağlantı noktasını kendisi dinler, yalnızca <code dir="ltr">{tunnel.loopback}</code> üzerinde. Ana makine bağlantı noktası, <strong>Ayarlar › Erişim</strong> bölümündeki <strong>Tarayıcı bağlantı noktası</strong> değeridir (değiştirmediyseniz {commands.defaultPort}).
-
-</Steps>
+<HostBrowserAddress />
 
 ## Tarayıcıyı kullanacağınız bilgisayarda
 
@@ -61,7 +35,7 @@ UU Remote’un bağlantı noktası eşlemesi, ana makinedeki {productName} uygul
    | Ad (名称) | {productName} |
    | Yerel bağlantı noktası (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
    | Hedef adres (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
-   | Hedef bağlantı noktası (目标端口) | ana makine bağlantı noktası |
+   | Hedef bağlantı noktası (目标端口) | Ana makinede not ettiğiniz <strong>tarayıcı portu</strong> |
 
    Kaydedip etkinleştirin ve bağlı görünene kadar bekleyin. <strong>Yerel bağlantı noktası</strong>, eşlemenin bu bilgisayarda kullandığı bağlantı noktasıdır: {commands.defaultPort} burada kullanılmıyorsa ana makine bağlantı noktası gibi {commands.defaultPort}, kullanılıyorsa boş başka bir bağlantı noktası. Açtığınız adres onunla değişir ve yalnızca bağlantı noktası kısmında:
 
@@ -111,4 +85,4 @@ UU Remote’un bağlantı noktası eşlemesi, ana makinedeki {productName} uygul
 
 - <strong>Adres paroladır:</strong> anahtarı, ana makinedeki {productName} uygulamasının tam denetimini verir; her komutu çalıştırmak dahil. Siz yenileyene kadar geçerlidir. Tarayıcının geçmişinde ve yer imlerinde kalır, tarayıcı eşitlemesi açıksa diğer cihazlarınıza da eşitlenir.
 - <strong>Kimler ulaşabilir:</strong> ana makine bağlantı noktasına ulaşan ve anahtara sahip olan herkes. Ana makinede yalnızca <code dir="ltr">{tunnel.loopback}</code> adresini dinler; UU Remote hesabınızı kullanarak ana makineye bağlantı noktası eşleyebilen herkes de ona ulaşabilir, bu yüzden o hesabı güvende tutun.
-- <strong>Yalnızca başka kimsenin oturum açmadığı bilgisayarlarda:</strong> ana makinedeki ya da bilgisayarınızdaki başka bir kullanıcı hesabı bu <code dir="ltr">{tunnel.loopback}</code> bağlantı noktalarına bağlanabilir ve ana makinede {productName} çalışmıyorken ya da yeniden başlarken tarayıcı bağlantı noktasını, bilgisayarınızda eşleme çalışmıyorken eşlenen bağlantı noktasını alıp tarayıcınız yeniden bağlandığında anahtarı alabilir. [SSH ile bağlanma](../remote-connections/) yöntemi, tarayıcı erişimi kapalı bir Linux ana makinesinde ve masaüstü uygulamasıyla kullanılan bir Mac veya Windows ana makinesinde bu zayıflığa sahip değildir; masaüstü uygulamasını kullandığınızda kendi bilgisayarınızda da yoktur. Ancak tarayıcıda bilgisayarınızda bu zayıflık yine vardır, çünkü orada da SSH yönlendirmesi bir <code dir="ltr">{tunnel.loopback}</code> bağlantı noktasını dinler.
+- Paylaşılan bilgisayarda başka kullanıcılar tarayıcı anahtarını ele geçirebilir. [Masaüstü uygulamasını](../choose-how-to-connect/#masaüstü-uygulamasından-bağlanma) kullanın.

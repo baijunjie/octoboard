@@ -7,7 +7,9 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Khi cửa sổ ngữ cảnh đầy dần, mô hình thường làm theo chỉ dẫn kém ổn định hơn và mỗi lượt tốn kém hơn. Một phiên đã chạy lâu không phù hợp để bắt đầu giai đoạn tiếp theo. {productName} không thu gọn ngữ cảnh thay tác tử. Ứng dụng cho biết phiên đã dùng bao nhiêu ngữ cảnh để bạn có thể mở một phiên mới với ngữ cảnh trống khi chuyển giai đoạn. Bạn vẫn có thể xem lại cuộc trò chuyện của phiên cũ.
+Ngữ cảnh là cuộc trò chuyện và tài liệu mà tác tử có thể tham khảo khi xử lý việc hiện tại. Trước giai đoạn tiếp theo, bạn có thể xem dung lượng đã dùng rồi quyết định có mở phiên mới hay không. Phiên mới không tự mang theo cuộc trò chuyện cũ.
+
+[Xem dung lượng và mở phiên mới](#cách-sử-dụng)
 
 <Screenshot id="context-window-card" alt="Thẻ phiên trong chế độ tập trung, đang mở thẻ “Cửa sổ ngữ cảnh” màu cảnh báo, hiển thị 126,5 nghìn trên 200 nghìn, đã dùng 63% và còn 73,6 nghìn." />
 
@@ -15,7 +17,7 @@ Khi cửa sổ ngữ cảnh đầy dần, mô hình thường làm theo chỉ d�
 
 - <strong>Số liệu do chính tác tử báo.</strong> Đây là số liệu tác tử báo cho yêu cầu gần nhất của cuộc trò chuyện chính, lấy từ dòng trạng thái của Claude Code, <code dir="ltr">/status</code> của Codex hoặc chân trang của Grok Build. Pi báo ngữ cảnh hiện tại qua tiện ích mở rộng. Với Qwen Code, GitHub Copilot CLI và Antigravity CLI, số liệu lấy từ số token đầu vào gần nhất. OpenCode báo số token của yêu cầu gần nhất mà trợ lý đã xử lý xong. Antigravity CLI và OpenCode không báo kích thước cửa sổ. {productName} không ước tính số liệu khi phản hồi đang được truyền về. Số liệu có thể chậm hơn nội dung trên màn hình một chút vì chỉ cập nhật khoảng mỗi giây khi tác tử chạy. Số liệu giảm sau khi thu gọn, hoàn nguyên hoặc quay lại một mốc trước đó.
 - <strong>Số liệu thể hiện kích thước ngữ cảnh.</strong> Mỗi lượt gửi lại toàn bộ cuộc trò chuyện, nên kích thước ngữ cảnh quyết định chi phí tiếp tục. Con số này không phải tổng token đã dùng, chi phí hay thời lượng. Công việc do tác tử con thực hiện và các lượt gọi phụ không được tính.
-- <strong>Phiên mới bắt đầu với ngữ cảnh trống.</strong> {productName} không tóm tắt hay chuyển cuộc trò chuyện sang giúp bạn. Phiên trước giữ bản ghi để bạn có thể đọc lại và cung cấp thông tin cần thiết cho phiên mới.
+- <strong>Phiên mới bắt đầu bằng một cuộc trò chuyện trống.</strong> {productName} không tóm tắt hay chuyển cuộc trò chuyện sang giúp bạn. Phiên trước giữ bản ghi để bạn có thể đọc lại và cung cấp thông tin cần thiết cho phiên mới.
 - <strong>Lịch sử lấy từ bản ghi của tác tử.</strong> Lịch sử liệt kê tin nhắn của bạn và câu trả lời cuối cùng của tác tử trong từng lượt. Lượt gọi công cụ, đầu ra lệnh và suy luận của mô hình không xuất hiện. Nếu bản ghi đã mất hoặc không đọc được, lịch sử sẽ báo không có dữ liệu. Grok Build chỉ giữ bản tóm tắt phần trước khi thu gọn, nên lịch sử chỉ liệt kê các lượt kể từ lần thu gọn đó.
 
 Có hai trường hợp chỉ báo hiển thị thiếu thông tin.

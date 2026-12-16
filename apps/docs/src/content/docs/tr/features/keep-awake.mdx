@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Siz bilgisayarın başından kalktığınızda ajanlar çalışmaya devam eder. Bilgisayar uykuya geçerse çalışma durur. {productName} bilgisayarı uyanık tutabilir ve ekranın kapanmasını ya da kilitlenmesini engelleyebilir. Böylece başında kimse olmasa da işler sürer. Bu, özellikle siz uzaktayken ekran görüntüsü almak veya bir tarayıcıyı kullanmak gibi, ajanın etkin bir ekrana ihtiyaç duyduğu işlerde önemlidir.
+Bilgisayar başında değilken aracının çalışmaya devam etmesi için <strong>Uykuyu engelle</strong> seçeneğini açın. Uzaktan bağlandığınızda görevi çalıştıran ana bilgisayar uyanık kalır.
+
+[Uykunun ne zaman engelleneceğini ayarlama](#nasıl-kullanılır)
 
 <Screenshot id="prevent-sleep-setting" alt="Ayarların “Genel” sayfası. “Uykuyu engelle” açık ve “Uykunun ne zaman engelleneceği” ayarı “Oturumlar çalışırken” olarak seçili." />
 
@@ -41,7 +43,7 @@ Siz bilgisayarın başından kalktığınızda ajanlar çalışmaya devam eder. 
 
 </Steps>
 
-Siz bilgisayarı kullanmazken oturumlar çalışıyor ve ekranla birlikte bilgisayar da uyanık kalıyorsa ayar çalışıyordur. <strong>Uykuyu engelle</strong> ayarını kapatınca sistemin kendi ayarları hemen yeniden geçerli olur.
+Siz yokken bilgisayar uyanık kalıyor ve oturum sürüyorsa ayar etkindir. Ekranın kapanması sisteme bağlıdır. <strong>Uykuyu engelle</strong> seçeneğini kapatınca sistem ayarları hemen yeniden devreye girer.
 
 ## Sonraki adım
 

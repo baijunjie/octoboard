@@ -1,13 +1,14 @@
 ---
 title: "Linux-Server"
-description: "Installiere octoboardd, das Octoboard-Serverprogramm, ohne Root auf einem Linux-Server. Du erreichst es über die macOS- oder Windows-App oder über einen Browser, beides per SSH."
+description: "Installiere octoboardd, das Octoboard-Serverprogramm, ohne Root auf einem Linux-Server. Du erreichst es über die macOS- oder Windows-App oder über einen Browser. Diese Seite erklärt die Verbindung per SSH."
 ---
 
 import { Aside, Code, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/de/agent-install-links.mdx";
 import { commands, downloads, productName, system } from "../../../../commands.ts";
 import LinuxUninstall from "../../../../snippets/de/linux-uninstall.mdx";
 
-Installiere octoboardd, das {productName}-Serverprogramm (die App nennt es den Hintergrunddienst), ohne Root auf einem Linux-Server. Du erreichst es über die macOS- oder Windows-App oder über einen Browser, beides per SSH.
+Installiere octoboardd, das {productName}-Serverprogramm (die App nennt es den Hintergrunddienst), ohne Root auf einem Linux-Server. Du erreichst es über die macOS- oder Windows-App oder über einen Browser. Diese Seite erklärt die Verbindung per SSH.
 
 Für x86_64 und aarch64, auf jeder Distribution.
 
@@ -18,11 +19,18 @@ Für x86_64 und aarch64, auf jeder Distribution.
 - **Ein Linux-Server, bei dem du dich per SSH anmelden kannst.** SSH ist ein sicherer Weg, sich an einem anderen Rechner anzumelden und dort Befehle einzugeben. Der Anbieter des Servers nennt dir die Adresse und deinen Benutzernamen.
 - **Die {productName}-App auf deinem eigenen Computer**, für [macOS](../macos/) oder [Windows](../windows/), wenn du in der Desktop-App arbeiten möchtest (empfohlen).
 
-Öffne zum Anmelden auf deinem eigenen Computer das Terminal (macOS) oder PowerShell (Windows) und führe den folgenden Befehl aus, mit deinem Benutzernamen anstelle von <code dir="ltr">&lt;you&gt;</code> und der Adresse des Servers anstelle von <code dir="ltr">{commands.server}</code>. Antworte beim ersten Mal mit <code dir="ltr">yes</code>, wenn gefragt wird, ob du dem Server vertraust.
+Öffne Terminal (macOS) oder PowerShell (Windows). Ersetze im folgenden Befehl <code dir="ltr">&lt;you&gt;</code> durch deinen Benutzernamen und <code dir="ltr">{commands.server}</code> durch die Serveradresse. Prüfe beim ersten Verbindungsaufbau den Fingerabdruck beim Anbieter oder der Administration. Gib erst nach dem Abgleich <code dir="ltr">yes</code> ein.
 
 <Code code={commands.signIn} lang="sh" />
 
-Die Schritte 1 und 2 unten führst du auf dem Server aus, in diesem angemeldeten Fenster.
+Installiere <strong>auf dem Server</strong> mindestens ein Agenten-Kommandozeilenprogramm und melde dich an. Verwende dasselbe Konto, das später {productName} ausführt.
+
+<details>
+<summary>Offizielle Installationsanleitungen der Agenten ansehen</summary>
+
+<AgentInstallLinks />
+
+</details>
 
 ## Installieren
 
@@ -38,18 +46,15 @@ Die Schritte 1 und 2 unten führst du auf dem Server aus, in diesem angemeldeten
    <Code code={commands.start} lang="sh" />
 
    Es gibt eine Zeile aus, die mit <code dir="ltr">{productName} started</code> beginnt.
-3. Verbinde dich von deinem eigenen Computer aus auf eine von zwei Arten damit:
-
-   - <strong>Über die Desktop-App (empfohlen):</strong> Folge [Verbindung zu einem Linux-Server herstellen](../../remote-connections/#verbindung-zu-einem-linux-server-herstellen) in der SSH-Anleitung.
-   - <strong>Über einen Browser:</strong> Führe dies auf dem Server aus.
-
-     <Code code={commands.address} lang="sh" />
-
-     Es gibt zwei Dinge aus: eine Browser-Adresse, die mit <code dir="ltr">http://127.0.0.1:</code> beginnt, und einen <code dir="ltr">ssh</code>-Befehl. Kopiere auf deinem eigenen Computer den <code dir="ltr">ssh</code>-Befehl, ersetze <code dir="ltr">{commands.server}</code> durch die Adresse des Servers (die IP-Adresse oder den Namen, mit dem du dich dort anmeldest) und führe ihn im Terminal oder in PowerShell aus. Möglicherweise fragt er nach deinem Passwort und zeigt danach nichts mehr an; das ist normal. Lass dieses Fenster geöffnet: Wenn du es schließt, bricht die Verbindung ab. Öffne dann die ausgegebene Adresse in deinem Browser.
 
 </Steps>
 
-Es hat geklappt, wenn sich {productName} im neuen Fenster der Desktop-App oder im Browser-Tab öffnet.
+## Vom eigenen Computer verbinden
+
+- Mit der Desktop-App kannst du dich [direkt per SSH](../../remote-connections/#verbindung-zu-einem-linux-server-herstellen) oder [über Tailscale](../../app-over-tailscale/) verbinden.
+- Für den Browser findest du Adresse und Weiterleitungsbefehl unter [Browserzugriff per SSH](../../browser-over-ssh/).
+
+Sobald die Projekte oder die Startseite des Servers erscheinen, bist du verbunden. [Erstelle eine Konsole und starte eine Sitzung](../../#deine-erste-sitzung-starten) im Remote-Fenster.
 
 ## Wenn octoboardd nicht gefunden wird
 
@@ -66,8 +71,6 @@ Damit es mit dem Server startet und nach dem Abmelden weiterläuft, installiere 
 Das installiert das Programm, richtet es als systemd-Benutzerdienst ein und startet es. Danach schaltet es „Lingering“ ein, wodurch deine Dienste auch laufen, wenn du nicht angemeldet bist. Falls es meldet, dass das nicht möglich war, führe dies einmal aus (möglicherweise mit <code dir="ltr">sudo</code>):
 
 <Code code={commands.linger} lang="sh" />
-
-octoboardd wählt selbst einen eigenen Port, den du nie kennen musst: Die Adresse und der <code dir="ltr">ssh</code>-Befehl, die <code dir="ltr">{commands.address}</code> ausgibt, nennen den Port <code dir="ltr">{commands.defaultPort}</code>, jedes Mal denselben.
 
 ## Upgrade
 

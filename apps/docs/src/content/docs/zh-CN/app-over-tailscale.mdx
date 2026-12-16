@@ -1,0 +1,58 @@
+---
+title: "通过 Tailscale 连接"
+description: "在本地 Mac 或 Windows 桌面应用中，连接另一网络中的 Linux、Mac 或 Windows 主机。"
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands } from "../../../commands.ts";
+import HostSetup from "../../../snippets/zh-CN/remote-host.mdx";
+import Connect from "../../../snippets/zh-CN/remote-login.mdx";
+
+即使两台电脑不在同一个地方，你也能用手边的 Mac 或 Windows 桌面应用打开远程项目。只需让两台电脑加入同一个 Tailscale 网络，并允许 SSH 登录主机。
+
+> 本机桌面应用 → Tailscale 网络 → 主机的 SSH 服务
+
+## 找到主机的 Tailscale 地址
+
+1. 在两台电脑上安装 [Tailscale](https://tailscale.com/download)，登录同一个账号。
+2. 在本机打开 Tailscale 的设备列表，找到你要连接的那台电脑，确认它在线。
+3. 记下这台主机的地址，例如 <code dir="ltr">{commands.tailscaleExample}</code>。稍后要把它填入桌面应用。
+
+浏览器访问可以保持关闭，无需配置 Tailscale Serve。
+
+## 在主机上获取连接信息
+
+选择远程主机的操作系统。
+
+<Tabs>
+<TabItem label="Linux">
+
+先[安装并启动服务器程序](../install/linux/)。用运行它的账户登录 Linux 服务器，在服务器上运行以下命令。
+
+<Code code={commands.connection} lang="sh" />
+
+如果出现多个地址，找到刚才记下的 Tailscale 地址，输入对应的编号，按回车。
+
+复制二维码下方以 <code dir="ltr">{commands.connectionScheme}</code> 开头的整行文字，稍后粘贴到本机的应用里。当前桌面应用还不能扫码。
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+<HostSetup />
+
+</TabItem>
+</Tabs>
+
+## 在本机桌面应用中连接
+
+如果已经保存过局域网连接，请另添加一个远程守护进程，以便两种地址都能使用。
+
+<Connect address="地址填刚才记下的 Tailscale 地址。如果主机使用自定义 SSH 端口，请填实际端口。" />
+
+## 如果连接超时
+
+先确认两台电脑在 Tailscale 中都在线，应用的<strong>主机</strong>一栏填的是对方的地址。再在本机的“终端”或 PowerShell 中测试登录。下面以默认 SSH 端口为例。把 <code dir="ltr">alex</code> 换成主机账户名，地址换成主机的 Tailscale 地址。
+
+<Code code={commands.tailscaleSignIn} lang="sh" />
+
+如果能登录，在终端输入 <code dir="ltr">exit</code> 退出，再检查应用里的用户名和登录方式。如果也超时，请检查主机是否允许 SSH 登录，以及 Tailscale 是否允许两台电脑之间的 SSH 连接。

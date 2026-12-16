@@ -1,0 +1,37 @@
+---
+title: "Connessione tramite UU Remote"
+description: "Usa la mappatura delle porte di UU Remote per collegare l’app desktop a un altro Mac o PC Windows."
+---
+
+import { sshAccess, tunnel } from "../../../commands.ts";
+import HostSetup from "../../../snippets/it/remote-host.mdx";
+import Connect from "../../../snippets/it/remote-login.mdx";
+
+Usa la mappatura delle porte di UU Remote per collegare l’app desktop a un altro Mac o PC Windows.
+
+> App desktop locale → Mappatura UU Remote → Servizio SSH dell’host
+
+- Installa UU Remote su entrambi i computer (Windows 4.21.0, macOS 4.32.0 o successivi) e accedi con lo stesso account.
+- Verifica che l’host appaia online in <strong>I miei dispositivi</strong> (我的设备). Su Linux, usa SSH o Tailscale.
+
+## Ottenere i dati di connessione sull’host
+
+<HostSetup />
+
+## Mappare la porta SSH sul computer locale
+
+In [UU Remote](https://uuyc.163.com/) apri l’host online in <strong>I miei dispositivi</strong> (我的设备) e aggiungi una mappatura da <strong>Altro › Mappatura delle porte</strong> (更多 › 端口映射). Salva, attiva e aspetta che risulti connessa. Lasciala attiva mentre lavori.
+
+| Campo in UU Remote | Valore |
+| --- | --- |
+| Porta locale (本地端口) | <code dir="ltr">{sshAccess.mappedPort}</code> Se è occupata, scegli una porta libera e annotala. |
+| Indirizzo di destinazione (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
+| Porta di destinazione (目标端口) | Porta SSH dell’host, di solito <code dir="ltr">{sshAccess.port}</code> |
+
+## Connettersi nell’app desktop locale
+
+Se hai già salvato una connessione sulla rete locale, aggiungi un altro demone remoto per poter usare entrambi gli indirizzi.
+
+<Connect address={<>Imposta l’indirizzo su <code dir="ltr">{tunnel.loopback}</code> e la porta SSH sulla porta locale mappata, per esempio <code dir="ltr">{sshAccess.mappedPort}</code>.</>} />
+
+Quando hai finito, disconnettiti e disattiva la mappatura in UU Remote.

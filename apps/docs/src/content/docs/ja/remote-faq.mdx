@@ -1,0 +1,58 @@
+---
+title: "よくある質問"
+description: "アドレス、ポート、サインイン、ブラウザのフォワードの問題を解決します。"
+---
+
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../../commands.ts";
+
+## Tailscale 経由でデスクトップアプリを使えますか？
+
+はい。[Tailscale で接続](../app-over-tailscale/)するときに、ホストの Tailscale アドレスと SSH ポートを使います。ブラウザポートはブラウザでアクセスするときに使います。
+
+## 接続できないときは何を最初に確認しますか？
+
+1. ホストが起動し、オンラインでスリープしていないこと、{productName} が動いていることを確認します。
+2. Tailscale では両方がオンラインであること、UU Remote ではマッピングが接続済みであることを確認します。
+3. SSH の場合は、手元のターミナルまたは PowerShell でサインインを試します。例のユーザー名とアドレスはホストに合わせて変更します。
+
+<Code code={commands.signInExample} lang="sh" />
+
+サインインできたらアプリのアカウントとサインイン方法を確認します。できなければ次のエラー別の対処を確認します。
+
+## エラー別の対処
+
+- <strong>「サーバーに接続できませんでした」と表示される、または SSH コマンドが「Connection refused」と表示されたりタイムアウトしたりする:</strong> ホストで SSH サインインがオフになっているか、アドレスまたは SSH ポートが違っています。<strong>リモートログイン</strong>または <strong>OpenSSH Server</strong> がオンになっているか、上の <code dir="ltr">ssh</code> コマンドでサインインできるかを確認してください。
+- <strong>「ホストが見つかりませんでした」と表示され、詳細に「failed to lookup address information」または「nodename nor servname provided」または「No such host is known. (os error 11001)」とある:</strong> このコンピューターが、その名前ではホストを見つけられません。<code dir="ltr">.local</code> で終わる名前は、同じネットワーク内でしか使えません。別のネットワークから接続する場合は、[別のネットワークから](../remote-connections/#別のネットワークから)に従って、そのネットワーク用のホストアドレスと SSH ポートを指定したリモート接続を別に追加します。元の接続のアドレスと<strong>このコンピューターの鍵</strong>はそのままにします。
+- <strong>「サインインできませんでした」と表示される、または「Permission denied」と表示される:</strong> ユーザー名、パスワード、鍵ファイルのどれかが違っています。<strong>自動</strong>では、SSH エージェントの鍵にも鍵ファイルにも、サーバーが受け付けるものがありません。または、ホストでパスワードでのサインインがオフになっているか、このコンピューターの鍵がホストから削除されています。
+- <strong>「秘密鍵を読み込めませんでした」と表示される:</strong> 鍵ファイルがないか開けない、鍵を解析できない、またはパスフレーズが正しくありません。
+- <strong>「サインインするユーザーがありません」と表示される:</strong> <strong>ユーザー</strong>が空で、<code dir="ltr">&#126;/.ssh/config</code> にも指定がなく、このコンピューターのユーザー名も不明です。<strong>ユーザー</strong>を入力してください。
+- <strong>「ホスト鍵が一致しません」と表示される:</strong> 応答しているマシンが、以前に接続したものと別のマシンです。サーバーを入れ直したあとに起きることがありますが、何か問題が起きている可能性もあります。理由がわかるまで、先へ進まないでください。
+
+## ブラウザでページが開かないときは？
+
+- [SSH](../browser-over-ssh/) ではフォワードを実行するウィンドウが開いているか確認し、閉じていれば再実行します。
+- [Tailscale](../browser-over-tailscale/#うまくいかないとき) ではホストの共有コマンドと手元のフォワーダーを確認します。
+- [UU Remote](../browser-over-uu-remote/#うまくいかないとき) ではアドレスとマッピングのローカルポートが一致するか確認します。
+
+<details>
+<summary>はじめての方へ</summary>
+
+- <strong>ホスト:</strong> {productName} が動いていて、つなぎたい相手のマシンのことです。Linux サーバー、または別の Mac や Windows PC です。
+- <strong>サーバー:</strong> ここでは、ネットワーク越しにサインインする Linux マシンのことです。たいていは借りているもので、画面はありません。
+- <strong>SSH:</strong> 別のマシンに安全にサインインして、コマンドを入力するための、標準的で暗号化された方法です。macOS、Windows、Linux に標準で入っています。
+- <strong>ターミナル:</strong> コマンドを入力するウィンドウです。macOS ではターミナル、Windows では PowerShell を使います。
+- <strong>SSH フォワード:</strong> ホスト上にあるものを自分のコンピューター上に見せるための SSH コマンドです。これで、自分のブラウザからそれを開けるようになります。
+- <strong>フィンガープリント（ホスト鍵）:</strong> マシンの SSH を見分けるための短いコードです。一度確認しておけば、正しいマシンにつながったとわかります。
+- <strong>秘密鍵ファイル:</strong> パスワードの代わりにサインインに使うファイルです。サーバーの提供元から渡されることがあります。
+- <strong>ポート:</strong> コンピューターの入口を 1 つ選ぶ番号で、部屋番号のようなものです。SSH は、設定しなければポート <code dir="ltr">{sshAccess.port}</code> を使います。
+- <strong>このコンピューターの鍵:</strong> アプリが保管している鍵で、パスワードなしでホストにサインインするためのものです。
+
+</details>
+
+## ターミナル、ユーザー名、アドレス
+
+- <strong>ターミナルを開く:</strong> Mac では <code dir="ltr">⌘ Space</code> を押して <code dir="ltr">ターミナル</code> と入力し、Return を押します。Windows では、スタートメニューを開いて <code dir="ltr">PowerShell</code> と入力し、Enter を押します。
+- <strong>PowerShell を管理者として開く</strong>（Windows のホスト）: スタートメニューで <code dir="ltr">PowerShell</code> と入力し、<strong>Windows PowerShell</strong> を右クリックして「管理者として実行」を選びます。
+- <strong>Mac アカウントの短い名前を調べる</strong>（SSH が求めるユーザー名です）: その Mac のターミナルで <code dir="ltr">{commands.whoami}</code> を実行します。長い名前ではなく、<code dir="ltr">alex</code> のような名前が表示されます。
+- <strong>コマンドの空欄を埋める:</strong> 山かっこも含めて、空欄全体を置き換えます。ユーザー <code dir="ltr">alex</code>、アドレス <code dir="ltr">192.168.1.20</code> なら、<code dir="ltr">{commands.signIn}</code> は <code dir="ltr">{commands.signInExample}</code> になります。

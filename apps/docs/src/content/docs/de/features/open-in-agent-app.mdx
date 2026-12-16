@@ -7,13 +7,15 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName} koordiniert Agenten über Projekte und Sitzungen hinweg. Für die Arbeit mit einem einzelnen Agenten bieten Claude, Codex und ähnliche Apps umfangreiche Funktionen und eine darauf zugeschnittene Oberfläche. {productName} überlässt diese Aufgabe den jeweiligen Apps. Wenn du für den nächsten Schritt mehr Funktionen brauchst, kannst du die Arbeit der Sitzung in der eigenen App des Agenten fortsetzen. Das Gespräch läuft dort weiter und du kannst direkt anknüpfen.
+Du kannst das Gespräch in der Claude- oder Codex-Desktop-App fortsetzen. Sie öffnet sich auf dem Rechner, auf dem die Sitzung läuft. Bei einer Remote-Verbindung installierst und nutzt du die passende App auf dem Host.
+
+[Gespräch in der App fortsetzen](#so-gehts)
 
 <Screenshot id="open-in-app-menu" alt="Das Menü einer unterbrochenen Sitzung mit „In der Claude-App öffnen“ nach „Übergeben“ und dem Hinweis, dass die App des Agenten das Gespräch vielleicht nicht sieht." />
 
 ## Funktionen
 
-- <strong>Die App öffnet das bestehende Gespräch.</strong> {productName} bittet die App lediglich, das Gespräch der Sitzung anzuzeigen. Dabei wird nichts kopiert.
+- <strong>Das Gespräch bleibt am ursprünglichen Ort.</strong> {productName} bittet die App lediglich, das Gespräch der Sitzung anzuzeigen. Dabei wird nichts kopiert.
 - <strong>Eine Sitzung außerhalb des Archivs wird nach deiner Bestätigung zuerst archiviert.</strong> Die ihr untergeordneten Sitzungen kommen mit ins Archiv. Ihre Branches und Worktrees bleiben erhalten, da die App im Ordner der Sitzung arbeitet. Du wählst, welche ihrer Hintergrundprozesse weiterlaufen. Wenn du in der App fertig bist, kannst du die Sitzung aus dem Archiv wieder öffnen und hier fortsetzen.
 - <strong>Die Aktion setzt die App des Agenten voraus.</strong> Sie unterstützt Claude Code und Codex auf einem Mac oder Windows-PC, auf dem die jeweilige App installiert ist.
 - <strong>Eine beschäftigte Sitzung lässt sich nicht öffnen.</strong> Solange die Sitzung arbeitet oder auf dich wartet, ist die Aktion deaktiviert und darunter steht <strong>Sitzung beschäftigt</strong>. Warte, bis sie auf Anweisungen wartet. Bei einer gesperrten Sitzung erscheint <strong>Sitzung gesperrt</strong>. Gibt es noch kein Gespräch zum Öffnen, erscheint <strong>Noch kein Gespräch</strong>.

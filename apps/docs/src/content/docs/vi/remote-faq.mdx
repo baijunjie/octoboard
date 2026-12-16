@@ -1,0 +1,58 @@
+---
+title: "Câu hỏi thường gặp"
+description: "Xử lý lỗi địa chỉ, cổng, đăng nhập và chuyển tiếp cho trình duyệt."
+---
+
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../../commands.ts";
+
+## Tôi có thể dùng Tailscale với ứng dụng máy tính không?
+
+Có. Dùng địa chỉ Tailscale và cổng SSH của máy đích theo [hướng dẫn kết nối qua Tailscale](../app-over-tailscale/). Cổng trình duyệt chỉ dùng để truy cập qua trình duyệt.
+
+## Nếu không kết nối được, nên kiểm tra gì trước?
+
+1. Kiểm tra xem máy đích có bật, trực tuyến, không ngủ và đang chạy {productName} không.
+2. Nếu dùng Tailscale, kiểm tra cả hai máy có trực tuyến không. Nếu dùng UU Remote, kiểm tra ánh xạ đã kết nối chưa.
+3. Với SSH, thử đăng nhập trong Terminal hoặc PowerShell trên máy cục bộ. Thay tên người dùng và địa chỉ trong ví dụ bằng thông tin máy đích.
+
+<Code code={commands.signInExample} lang="sh" />
+
+Nếu đăng nhập được, hãy kiểm tra tài khoản và cách đăng nhập trong ứng dụng. Nếu vẫn không được, xem thông báo lỗi dưới đây.
+
+## Kiểm tra theo thông báo lỗi
+
+- <strong>“Không tới được máy chủ”, hoặc lệnh SSH báo “Connection refused” hay hết thời gian chờ:</strong> đăng nhập SSH đang tắt trên máy đích, hoặc địa chỉ hay cổng SSH sai. Kiểm tra xem <strong>Đăng nhập từ xa</strong> hoặc <strong>OpenSSH Server</strong> đã bật chưa, và bạn có đăng nhập được bằng lệnh <code dir="ltr">ssh</code> ở trên không.
+- <strong>“Không tìm thấy máy chủ”, với “failed to lookup address information” hoặc “nodename nor servname provided” hoặc “No such host is known. (os error 11001)” trong phần chi tiết:</strong> máy tính này không tìm thấy máy đích theo tên đó. Tên kết thúc bằng <code dir="ltr">.local</code> chỉ dùng được trong cùng một mạng. Khi kết nối từ mạng khác, làm theo [Từ mạng khác](../remote-connections/#từ-mạng-khác) và lưu một kết nối từ xa riêng với địa chỉ máy đích và cổng SSH phù hợp với mạng đó. Giữ nguyên địa chỉ và <strong>Khóa của máy tính này</strong> của kết nối ban đầu.
+- <strong>“Không đăng nhập được”, hoặc “Permission denied”:</strong> tên người dùng, mật khẩu hoặc tệp khóa sai; với <strong>Tự động</strong>, máy chủ không chấp nhận khóa nào của tác nhân SSH hay tệp khóa của bạn; hoặc đăng nhập bằng mật khẩu đã tắt trên máy đích, hoặc khóa của máy tính này đã bị xóa khỏi máy đích.
+- <strong>“Không đọc được khóa riêng”:</strong> tệp khóa không có hoặc không mở được, không giải mã được khóa, hoặc cụm mật khẩu sai.
+- <strong>“Không có người dùng để đăng nhập”:</strong> <strong>Người dùng</strong> đang để trống, <code dir="ltr">&#126;/.ssh/config</code> cũng không nêu và tên người dùng của máy tính này không rõ. Hãy điền <strong>Người dùng</strong>.
+- <strong>“Khóa máy chủ không khớp”:</strong> máy đang trả lời không phải máy bạn đã kết nối trước đó. Điều này xảy ra sau khi máy chủ được cài lại, nhưng cũng có thể là dấu hiệu có điều gì đó không ổn. Đừng tiếp tục cho đến khi bạn biết lý do.
+
+## Làm gì khi trình duyệt không mở trang?
+
+- Với [SSH](../browser-over-ssh/), kiểm tra cửa sổ chạy lệnh chuyển tiếp. Nếu đã đóng, hãy chạy lại lệnh.
+- Với [Tailscale](../browser-over-tailscale/#nếu-không-được), kiểm tra lệnh chia sẻ trên máy đích và trình chuyển tiếp cục bộ.
+- Với [UU Remote](../browser-over-uu-remote/#nếu-không-được), đối chiếu cổng trong địa chỉ với cổng cục bộ trong ánh xạ.
+
+<details>
+<summary>Mới làm quen?</summary>
+
+- <strong>Máy đích:</strong> máy mà {productName} chạy trên đó và bạn muốn truy cập tới: một máy chủ Linux, hoặc một máy Mac hay PC Windows khác.
+- <strong>Máy chủ:</strong> ở đây là một máy Linux mà bạn đăng nhập qua mạng, thường là máy bạn thuê, không có màn hình riêng.
+- <strong>SSH:</strong> cách chuẩn, được mã hóa, để đăng nhập vào một máy khác và gõ lệnh trên đó. Nó có sẵn trong macOS, Windows và Linux.
+- <strong>Terminal:</strong> cửa sổ để bạn gõ lệnh: Terminal trên macOS, PowerShell trên Windows.
+- <strong>Chuyển tiếp SSH:</strong> một lệnh SSH khiến thứ gì đó trên máy đích hiện ra trên máy tính của bạn, để trình duyệt mở được nó ở đó.
+- <strong>Dấu vân tay (khóa máy chủ):</strong> một mã ngắn nhận diện SSH của một máy. Kiểm tra nó một lần cho bạn biết mình đã tới đúng máy.
+- <strong>Tệp khóa riêng:</strong> một tệp dùng để đăng nhập thay cho mật khẩu. Một số nhà cung cấp máy chủ có cấp cho bạn.
+- <strong>Cổng:</strong> một con số chọn một cửa vào của máy tính, giống số cửa. SSH dùng cổng <code dir="ltr">{sshAccess.port}</code> nếu không đặt khác.
+- <strong>Khóa của máy tính này:</strong> một khóa do ứng dụng giữ, giúp nó đăng nhập vào máy đích mà không cần mật khẩu.
+
+</details>
+
+## Terminal, tên người dùng và địa chỉ
+
+- <strong>Mở terminal:</strong> trên Mac, nhấn <code dir="ltr">⌘ Space</code>, gõ <code dir="ltr">Terminal</code> rồi nhấn Return. Trên Windows, mở menu Start, gõ <code dir="ltr">PowerShell</code> rồi nhấn Enter.
+- <strong>Mở PowerShell với quyền quản trị viên</strong> (cho máy đích Windows): trong menu Start gõ <code dir="ltr">PowerShell</code>, bấm chuột phải vào <strong>Windows PowerShell</strong> rồi chọn “Run as administrator”.
+- <strong>Tìm tên ngắn của tài khoản Mac,</strong> chính là tên người dùng SSH cần: trong Terminal trên Mac đó, chạy <code dir="ltr">{commands.whoami}</code>. Nó in ra kiểu <code dir="ltr">alex</code>, không phải tên dài.
+- <strong>Điền vào một lệnh:</strong> thay cả phần giữ chỗ, kể cả dấu ngoặc nhọn. Với người dùng <code dir="ltr">alex</code> và địa chỉ <code dir="ltr">192.168.1.20</code>, <code dir="ltr">{commands.signIn}</code> thành <code dir="ltr">{commands.signInExample}</code>.

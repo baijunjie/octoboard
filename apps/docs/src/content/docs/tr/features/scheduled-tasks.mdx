@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName, scheduledTasks } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Bazı işler belli zamanlarda tekrarlanır. Gece yapılan bir denetim, pazartesi özeti veya ay sonu kapanışı buna örnektir. Zamanlanmış görev, {productName} uygulamasının seçtiğiniz zamanlarda bir kez veya yinelenen bir plana göre oturum başlatmasını ve oturuma bir istem vermesini sağlar. Böylece oturum açılır açılmaz çalışır ve onu kendiniz açmanız gerekmez.
+Örneğin bir aracıdan her pazartesi sabahı geçen haftanın proje değişikliklerini özetlemesini isteyebilirsiniz. Belirlenen saatte {productName} otomatik olarak bir oturum açar ve yazdığınız istemi gönderir.
+
+[Zamanlanmış görev oluşturma ve deneme](#nasıl-kullanılır)
 
 <Screenshot id="scheduled-tasks-page" alt="“Zamanlanmış görevler” sayfasında kenar çubuğunda görev listesi, yanında seçili görevin sonraki ve son çalıştırma zamanlarının altında ayarları." />
 
@@ -43,20 +45,32 @@ Bazı işler belli zamanlarda tekrarlanır. Gece yapılan bir denetim, pazartesi
 
 ## Nasıl kullanılır
 
+İlk denemede pazartesi sabahları haftalık proje raporu oluşturun. Zamanı geldiğinde görevi çalıştıran bilgisayarı uyanık tutun ve {productName} uygulamasını açık bırakın.
+
 <Steps>
 
-1. Gezinme çubuğundaki saat düğmesi olan <strong>Zamanlanmış görevler</strong> seçeneğini, ardından kenar çubuğunun başlığındaki <strong>+</strong> düğmesi olan <strong>Yeni zamanlanmış görev</strong> seçeneğini seçin. Görev, oturumunu başlatabileceği bir konsol gerektirir.
-2. <strong>Oturum</strong> kartında <strong>Konsol</strong> seçin. Proje görevi için <strong>Proje</strong> de seçin. <strong>Yok (konsol oturumu)</strong> ile konsol görevi oluşturulur. İsterseniz bir <strong>Ad</strong> verin. <strong>Ajan</strong> ve hesabını, proje göreviyse <strong>Rapor alıcısı</strong> alanında bir konsol oturumu seçin.
-3. <strong>İstem</strong> alanına her oturuma başlangıç görevi olarak verilecek metni yazın. Oturumları kendiniz temizlemek istemiyorsanız <strong>Oturumları otomatik arşivle</strong> ayarını açın.
-4. Önce bir betik çalıştırmak için <strong>Betik</strong> kartında <strong>Kaynak</strong> seçin (saptanmış seçenek <strong>Yok</strong>). Betiği veya dosya yolunu girin, <strong>Oturum başlat</strong> koşulunu seçin ve <strong>Zaman aşımı</strong> değerini ayarlayın. <strong>Asla, yalnızca betiği çalıştır</strong> seçeneğini belirlediyseniz istemi boş bırakabilirsiniz.
-5. <strong>Zamanlama</strong> kartında <strong>Çalışma</strong> seçeneğini belirleyin ve seçtiğiniz zamanlamanın gerektirdiği alanları doldurun. Bunlar <strong>Tarih ve saat</strong>, <strong>Saatin dakikası</strong>, <strong>Saat</strong>, <strong>Günler</strong>, <strong>Ayın günü</strong> veya <strong>Ay</strong> ve <strong>Gün</strong> alanlarıdır. Kaçan çalıştırmanın telafi edilmesi için <strong>Kaçan çalıştırmaları telafi et</strong> alanında bir süre seçin. <strong>Etkin</strong> anahtarını açık bırakın.
-6. <strong>Kaydet</strong> seçeneğini seçin.
+1. Sol çubuktaki saat simgesi <strong>Zamanlanmış görevler</strong> öğesini, ardından <strong>Yeni zamanlanmış görev</strong> öğesini seçin.
+2. <strong>Oturum</strong> bölümünde <strong>Konsol</strong> ve <strong>Proje</strong> seçip aracı ve hesabı kontrol edin. Göreve “Haftalık proje raporu” adını verebilirsiniz.
+3. <strong>İstem</strong> alanına “Geçen pazartesi ile pazar arasındaki Git commit’lerini kullanarak değişiklikleri özelliklerine göre özetle ve ilgili commit’leri listele. Dosyaları yalnızca oku.” yazın.
+4. <strong>Betik</strong> bölümünde <strong>Kaynak</strong> ayarını <strong>Yok</strong> olarak bırakın.
+5. <strong>Zamanlama</strong> bölümünde <strong>Çalışma</strong> seçeneğini <strong>Her hafta</strong> yapın, pazartesiyi ve sabah bir saat seçin.
+6. <strong>Etkin</strong> açıkken <strong>Kaydet</strong> düğmesini seçin.
 
 </Steps>
 
 <Screenshot id="scheduled-task-new" alt="Yeni zamanlanmış görev formunda “Oturum”, “Betik” ve “Zamanlama” kartları. “Kaydet” ve “İptal” düğmeleri altta sabit." />
 
-Görev kenar çubuğunda zamanlaması ve bir sonraki çalıştırmaya kalan süreyle birlikte görünür. Hemen denemek için <strong>Şimdi çalıştır</strong> seçeneğini seçin. Bu işlem, görevi zamanlamasına veya etkin olup olmadığına bakmadan bir kez çalıştırır. Zamanlamayı değiştirmez. Satırın ⋮ düğmesiyle veya sağ tıklayarak açılan menüsünde <strong>Etkinleştir</strong> ya da <strong>Devre dışı bırak</strong> seçenekleri de vardır. <strong>Sil</strong> görevi durdurur ve daha önce başlattığı oturumları korur.
+Kenar çubuğu bir sonraki çalıştırmaya ne kadar kaldığını gösterir. Devre dışı olsa bile görevi denemek için <strong>Şimdi çalıştır</strong> öğesini seçin. Zamanlama korunur.
+
+<details>
+<summary>Diğer zamanlama, betik ve arşivleme seçenekleri</summary>
+
+- Birden çok projede çalışmak için <strong>Proje</strong> alanında <strong>Yok (konsol oturumu)</strong> seçin. Bir proje görevi için <strong>Rapor alıcısı</strong> alanında konsol oturumu seçebilirsiniz.
+- Bir kez çalıştırmak için <strong>Zamanlama</strong> bölümünde tarih ve saat belirtin. Kaçırılan çalıştırmalar için <strong>Kaçan çalıştırmaları telafi et</strong> alanında süre seçin.
+- Önce bir betik çalıştırmak için <strong>Kaynak</strong> seçip betiği veya dosya yolunu girin. <strong>Oturum başlat</strong> ve <strong>Zaman aşımı</strong> ayarlarını yapın. <strong>Asla, yalnızca betiği çalıştır</strong> seçildiğinde istemi boş bırakabilirsiniz.
+- Tamamlanan oturumları toplamak için <strong>Oturumları otomatik arşivle</strong> seçeneğini açın. Görevi menüsünden devre dışı bırakabilir veya silebilirsiniz. Silinen görev bir daha çalışmaz ve mevcut oturumlar kalır.
+
+</details>
 
 Görevin neler yaptığını görmek için <strong>Çalıştırma geçmişi</strong> sekmesini açın. Oturum başlatan çalıştırma, o oturuma bağlantı verir. Başarısız çalıştırma <strong>Oturum başlatılamadı</strong> mesajını ve nedeni gösteren <strong>Ayrıntılar</strong> düğmesini sunar. Betikli bir görevde <strong>Betik çıktısı</strong>, standart çıktıyı ve standart hata çıktısını gösterir.
 

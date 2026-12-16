@@ -7,48 +7,22 @@ import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/de/host-browser-address.mdx";
 
-Öffne {productName} in einem Browser auf einem anderen Computer über die Portzuordnung von [UU Remote](https://uuyc.163.com/), der Fernsteuerungs-App von NetEase, ohne SSH und ohne Remote-Desktop. Der Host ist der Computer, auf dem {productName} läuft; die SSH-Anmeldung (Entfernte Anmeldung unter macOS) kann ausgeschaltet bleiben, und eine Remote-Desktop-Sitzung ist nicht nötig. Die Oberfläche von UU Remote ist auf Chinesisch, deshalb nennt diese Anleitung ihre chinesischen Bezeichnungen neben den deutschen.
+Wenn beide Mac- oder Windows-Computer [UU Remote](https://uuyc.163.com/) verwenden, kannst du per Portzuordnung im Browser auf den Host zugreifen. SSH darf ausgeschaltet bleiben.
 
-Diese Anleitung öffnet {productName} in einem Browser auf deinem eigenen Computer. Das ist schärfer und reaktionsschneller als Remote-Desktop, braucht aber mehr Schritte. Wenn dir etwas Verzögerung und Unschärfe nichts ausmachen, arbeite einfach über den Remote-Desktop von UU Remote direkt auf dem Host.
-
-Du bist nicht sicher, ob das der richtige Weg für dich ist? Siehe [Verbindungsart wählen](../choose-how-to-connect/). Willst du stattdessen die Desktop-App verwenden, leite SSH durch UU Remote (dafür muss die SSH-Anmeldung auf dem Host eingeschaltet sein): siehe [Aus einem anderen Netzwerk](../remote-connections/#aus-einem-anderen-netzwerk) unter [Über SSH verbinden](../remote-connections/).
+[Über UU Remote verbinden](../app-over-uu-remote/)
 
 <Aside type="caution">
-Diese Schritte wurden noch nicht zwischen zwei Geräten getestet. Sie folgen der eigenen Hilfe von UU Remote.
+Die Schritte wurden zwischen zwei Geräten noch nicht vollständig erprobt. Nutze nur Computer, die du allein verwendest. Die Adresse enthält einen Anmeldeschlüssel.
 </Aside>
-
-<strong>Browser auf deinem Computer</strong> → <strong>{tunnel.loopback} auf deinem Computer</strong> ⟷ UU Remote ⟷ <strong>{tunnel.loopback} auf dem Host</strong> → <strong>{productName}</strong>
-
-<details>
-<summary>Neu hier?</summary>
-
-- <strong>{tunnel.loopback} (Loopback):</strong> eine Adresse, die immer „genau dieser Computer“ bedeutet.
-- <strong>Port:</strong> eine Zahl, die ein Programm auf einem Computer auswählt, wie eine Türnummer. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> ist Port {commands.defaultPort} auf diesem Computer.
-- <strong>Portzuordnung (端口映射):</strong> eine Funktion von UU Remote, die einen Port auf dem Host als Port auf deinem eigenen Computer erscheinen lässt.
-- <strong>Terminal:</strong> das Fenster, in das du Befehle eingibst: Terminal unter macOS, PowerShell unter Windows.
-
-</details>
-
-Die Portzuordnung von UU Remote lässt {productName} des Hosts auf deinem eigenen Computer unter <code dir="ltr">{tunnel.loopback}</code> erscheinen, der einzigen Adresse, unter der {productName} einen Browser annimmt.
 
 ## Bevor du anfängst
 
-- <strong>Beide Computer sind ein Mac oder ein Windows-PC.</strong> UU Remote hat für Linux keine Portzuordnung; erreiche einen Linux-Server stattdessen über [Tailscale](../browser-over-tailscale/) oder [SSH](../remote-connections/).
-- <strong>Auf beiden ist UU Remote installiert und beim selben Konto angemeldet,</strong> in Version 4.21.0 oder höher unter Windows und 4.32.0 oder höher unter macOS. Die Portzuordnung funktioniert nur für TCP, und mehr braucht {productName} nicht. Zum Zeitpunkt der Erstellung führt UU Remote die Portzuordnung unter seinen kostenlosen Funktionen auf; prüfe im Zweifel die aktuellen Tarife.
-- <strong>Der Host erscheint unter „Meine Geräte“ (我的设备)</strong> in UU Remote auf dem Computer, von dem aus du im Browser arbeitest.
+- Installiere UU Remote auf beiden Computern (Windows ab 4.21.0, macOS ab 4.32.0) und melde dich mit demselben Konto an.
+- Prüfe unter <strong>Meine Geräte</strong> (我的设备), ob der Host online ist. Für Linux verwende die Browseranleitung für SSH oder Tailscale. [Browserzugriff per SSH](../browser-over-ssh/) · [Browser über Tailscale](../browser-over-tailscale/)
 
 ## Auf dem Host
 
-<Steps>
-
-1. Besorge dir die Browser-Adresse, die den Schlüssel trägt, mit dem sich der Browser anmeldet.
-
-   <HostBrowserAddress />
-2. Richte einen Port an <code dir="ltr">{tunnel.loopback}</code> des Hosts ein, der zu {productName} führt. Dieser Port ist in den folgenden Schritten der <strong>Host-Port</strong>.
-
-   Es ist nichts auszuführen: {productName} selbst lauscht auf dem Browser-Port, ausschließlich auf <code dir="ltr">{tunnel.loopback}</code>. Der Host-Port ist der <strong>Browser-Port</strong> unter <strong>Einstellungen › Zugriff</strong> ({commands.defaultPort}, sofern du ihn nicht geändert hast).
-
-</Steps>
+<HostBrowserAddress />
 
 ## Auf dem Computer, von dem aus du im Browser arbeitest
 
@@ -61,7 +35,7 @@ Die Portzuordnung von UU Remote lässt {productName} des Hosts auf deinem eigene
    | Name (名称) | {productName} |
    | Lokaler Port (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
    | Zieladresse (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
-   | Zielport (目标端口) | der Host-Port |
+   | Zielport (目标端口) | Der zuvor notierte <strong>Browserport</strong> des Hosts |
 
    Speichere und aktiviere sie und warte, bis sie als verbunden angezeigt wird. Der <strong>lokale Port</strong> ist der Port, den die Zuordnung auf diesem Computer verwendet: {commands.defaultPort} wie der Host-Port, außer {commands.defaultPort} ist hier belegt; dann wähle einen anderen freien Port. Die Adresse, die du öffnest, ändert sich mit ihm, und zwar nur im Port:
 
@@ -111,4 +85,4 @@ Es hat geklappt, wenn sich {productName} im Browser-Tab öffnet, ohne dass du di
 
 - <strong>Die Adresse ist das Passwort:</strong> Ihr Schlüssel gibt die volle Kontrolle über {productName} auf dem Host, einschließlich der Ausführung beliebiger Befehle. Er gilt, bis du ihn erneuerst. Er bleibt im Verlauf und in den Lesezeichen des Browsers und wird mit deinen anderen Geräten synchronisiert, wenn die Browser-Synchronisierung eingeschaltet ist.
 - <strong>Wer sie erreichen kann:</strong> jeder, der den Host-Port erreicht und den Schlüssel hat. Auf dem Host lauscht er nur auf <code dir="ltr">{tunnel.loopback}</code>; wer dein UU-Remote-Konto nutzen kann, um Ports zum Host zuzuordnen, kann ihn ebenfalls erreichen, daher halte dieses Konto sicher.
-- <strong>Nur auf Computern, an denen sich sonst niemand anmeldet:</strong> Ein anderes Benutzerkonto auf dem Host oder auf deinem Computer kann sich mit diesen <code dir="ltr">{tunnel.loopback}</code>-Ports verbinden, und kann den Browser-Port auf dem Host übernehmen, solange {productName} nicht läuft oder neu startet, oder den zugeordneten Port auf deinem Computer, solange die Zuordnung nicht läuft, und den Schlüssel erhalten, wenn sich dein Browser neu verbindet. [Über SSH verbinden](../remote-connections/) hat bei einem Linux-Host mit ausgeschaltetem Browserzugriff und bei einem Mac- oder Windows-Host, den du mit der Desktop-App nutzt, diese Schwäche nicht, und auch dein eigener Computer hat sie nicht, wenn du die Desktop-App nutzt. Im Browser hat dein Computer sie weiterhin, denn dort lauscht die SSH-Weiterleitung ebenfalls auf einem <code dir="ltr">{tunnel.loopback}</code>-Port.
+- Andere Benutzer eines gemeinsam genutzten Rechners könnten den Browser-Schlüssel abfangen. Nutze die [Desktop-App](../choose-how-to-connect/#mit-der-desktop-app-verbinden).

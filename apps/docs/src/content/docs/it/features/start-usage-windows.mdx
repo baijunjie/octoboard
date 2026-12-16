@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Quando una finestra di utilizzo si ripristina, il conto alla rovescia parte alla richiesta successiva dell’account. Mentre sei via, il conto alla rovescia rimane in attesa e il prossimo ripristino slitta. Se attivi questa opzione, poco dopo il ripristino della finestra {productName} invia una breve richiesta per avviare il conto alla rovescia ed evitare che il prossimo ripristino slitti.
+In alcuni account, dopo il ripristino della quota, è la richiesta successiva a far partire il conto alla rovescia. Con questa funzione attiva, {productName} invia automaticamente una piccola richiesta per avviarlo. Consuma un po’ di quota ed è disattivata per impostazione predefinita.
+
+[Attivare il conto alla rovescia automatico](#come-si-usa)
 
 <Screenshot id="start-usage-windows-help" alt="La sezione “Account degli agenti” di Impostazioni con la guida di “Avvia automaticamente le finestre di utilizzo” aperta. La guida spiega perché una finestra appena ripristinata ha bisogno di una richiesta per far partire il conto alla rovescia." />
 

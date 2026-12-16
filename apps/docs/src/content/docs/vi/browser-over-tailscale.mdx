@@ -3,146 +3,58 @@ title: "Trình duyệt qua Tailscale"
 description: "Mở Octoboard trong trình duyệt trên một máy tính khác qua mạng Tailscale của riêng bạn, không cần SSH hay điều khiển máy từ xa."
 ---
 
-import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { Aside, Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/vi/host-browser-address.mdx";
 
-Mở {productName} trong trình duyệt trên một máy tính khác qua mạng Tailscale của riêng bạn, không cần SSH hay điều khiển máy từ xa. Máy đích là máy tính chạy {productName}: một máy Mac, một PC Windows hoặc một máy chủ Linux chạy octoboardd. Đăng nhập SSH (Đăng nhập từ xa trên macOS) có thể để tắt.
+Nếu tắt SSH trên máy đích, hãy dùng Tailscale để chuyển tiếp cổng trình duyệt. Bạn cần chạy lệnh trên cả hai máy. Nếu đã đăng nhập được qua SSH, cách dùng SSH đơn giản hơn.
 
-Chưa chắc đây là cách phù hợp với bạn? Xem [Chọn cách kết nối](../choose-how-to-connect/). Để dùng ứng dụng máy tính thay vào đó, hãy cho SSH đi qua Tailscale (cần bật đăng nhập SSH trên máy đích): xem [Từ mạng khác](../remote-connections/#từ-mạng-khác) trong [Kết nối qua SSH](../remote-connections/).
+[Truy cập bằng trình duyệt qua SSH](../browser-over-ssh/) · [Kết nối qua Tailscale](../app-over-tailscale/)
 
 <Aside type="caution">
-Các bước này chưa được thử đầy đủ. Chúng dựa theo tài liệu Tailscale Serve và các phép kiểm tra của chính {productName}. Các chương trình chuyển tiếp đã được thử trên một máy tính duy nhất, kể cả kết nối trực tiếp của trình duyệt; Tailscale Serve giữa hai thiết bị và chuyển tiếp trên Windows thì chưa được thử.
+Tailscale Serve giữa hai thiết bị và tính năng chuyển tiếp của Windows chưa được kiểm thử đầy đủ. Chỉ dùng máy dành riêng cho bạn và mạng Tailscale riêng. Địa chỉ chứa khóa đăng nhập.
 </Aside>
-
-<strong>Trình duyệt trên máy tính của bạn</strong> → <strong>chương trình chuyển tiếp trên máy tính của bạn ({tunnel.loopback})</strong> ⟷ Tailscale ⟷ <strong>cổng trình duyệt trên máy đích ({tunnel.loopback})</strong> → <strong>{productName}</strong>
-
-<details>
-<summary>Mới làm quen?</summary>
-
-- <strong>Tailscale:</strong> một dịch vụ nối các thiết bị của bạn thành một mạng riêng qua internet, dù chúng ở đâu. Bạn đăng nhập vào nó bằng tài khoản của riêng mình.
-- <strong>Tailnet:</strong> mạng Tailscale của bạn: các thiết bị đã đăng nhập vào tài khoản Tailscale của bạn.
-- <strong>{tunnel.loopback} (loopback):</strong> một địa chỉ luôn có nghĩa là “chính máy tính này”.
-- <strong>Cổng:</strong> một con số chọn ra một chương trình trên máy tính, giống số cửa. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> là cổng {commands.defaultPort} trên máy tính này.
-- <strong>socat:</strong> một chương trình nhỏ, miễn phí, chuyển một kết nối từ nơi này sang nơi khác. Ở đây nó là chương trình chuyển tiếp.
-- <strong>Tailscale Serve:</strong> một lệnh của Tailscale chia sẻ một cổng chỉ với tailnet của bạn. Lệnh anh em của nó, Tailscale Funnel, sẽ chia sẻ cổng đó với cả internet; tuyệt đối không dùng ở đây.
-- <strong>Terminal:</strong> cửa sổ để bạn gõ lệnh: Terminal trên macOS, PowerShell trên Windows.
-
-</details>
-
-## Vì sao cần thêm các bước
-
-Để an toàn, {productName} chỉ nhận một trình duyệt mở nó tại <code dir="ltr">{tunnel.loopback}</code>, một địa chỉ luôn có nghĩa là “chính máy tính này” (còn gọi là loopback). Vì vậy bạn không thể chỉ gõ địa chỉ Tailscale của máy đích vào trình duyệt. Thay vào đó, một chương trình chuyển tiếp hoặc chuyển tiếp cổng trên máy của bạn làm cho máy đích trông như ở ngay trên máy tại <code dir="ltr">{tunnel.loopback}</code>, và Tailscale mang lưu lượng giữa hai bên. Trên máy đích, chính {productName} lắng nghe trên một cổng loopback nên không có gì phải chạy ở đó.
 
 ## Trước khi bắt đầu
 
 - <strong>Tailscale đã được cài trên cả hai máy tính và đăng nhập cùng một tài khoản.</strong> Các máy tính đăng nhập cùng một tài khoản dùng chung một tailnet: mạng riêng của tài khoản bạn, chỉ các thiết bị đó dùng được. Hãy dùng một tailnet chỉ chứa thiết bị của riêng bạn: mọi thiết bị mà nó cho phép tới máy đích đều tới được cổng bạn chia sẻ.
 - <strong>Cả hai máy tính đều trực tuyến và thấy nhau.</strong> Trong ứng dụng Tailscale trên mỗi máy tính, mở danh sách thiết bị (biểu tượng trên thanh menu ở Mac, biểu tượng ở khay hệ thống trên Windows). Máy tính kia phải được liệt kê là đã kết nối. Nếu nó không có hoặc đang ngoại tuyến, hãy xử lý việc đó trước: không bước nào bên dưới chạy được cho đến khi hai máy tính thấy nhau.
-- <strong>Terminal đang mở trên cả hai máy tính.</strong> Bạn sẽ gõ vài lệnh. Tối đa hai cửa sổ cần để mở trong lúc bạn làm việc: Tailscale Serve trên máy đích và chương trình chuyển tiếp trên máy tính của bạn.
+- Mở Terminal hoặc PowerShell trên cả hai máy. Các lệnh dùng cổng mặc định <code dir="ltr">{commands.defaultPort}</code>. Nếu đã đổi cổng hoặc cổng bị chiếm, xem mục bên dưới về cổng khác.
 
-## Bắt đầu nhanh: hai máy Mac
+## Chia sẻ cổng trình duyệt trên máy đích
 
-Đây là cách mặc định: máy đích và máy tính bạn dùng để duyệt web đều là Mac. Cổng trình duyệt của máy đích là {commands.defaultPort}, và cổng {commands.defaultPort} phải còn trống trên máy tính bạn dùng để duyệt web. Với PC Windows, máy chủ Linux hoặc cổng khác, xem [Các cách thiết lập khác](#các-cách-thiết-lập-khác).
+Hãy dùng Tailscale Serve. Tailscale Funnel sẽ công khai cổng ra Internet.
 
-<Steps>
+<Tabs>
+<TabItem label="macOS">
 
-1. <strong>Trên máy tính bạn dùng để duyệt web:</strong> cài socat một lần, chương trình nhỏ đóng vai trò chuyển tiếp. Cài [Homebrew](https://brew.sh/) trước nếu bạn chưa có (macOS không có công cụ nào làm được việc này), rồi chạy lệnh này trong Terminal:
+<HostBrowserAddress />
 
-   <Code code={tunnel.installSocatMac} lang="sh" />
-2. <strong>Trên máy đích:</strong> lấy địa chỉ trình duyệt, địa chỉ này mang khóa để trình duyệt đăng nhập.
+<Tabs syncKey="tailscale-app">
+<TabItem label="Ứng dụng bản độc lập">
+Với ứng dụng bản độc lập (từ trang web của Tailscale), hãy cài lệnh trước từ phần cài đặt của nó, mục CLI integration. Rồi chạy lệnh này trong Terminal và để cửa sổ mở:
 
-   <HostBrowserAddress />
+<Code code={tunnel.serveBrowserPort} lang="sh" />
+</TabItem>
+<TabItem label="Ứng dụng từ App Store">
+Lệnh riêng của ứng dụng là <code dir="ltr">{tunnel.macCli}</code>, dùng thay cho <code dir="ltr">tailscale</code>. Chạy lệnh này trong Terminal và để cửa sổ mở:
 
-   <strong>Cổng trình duyệt</strong> chính là <strong>cổng của máy đích</strong> trong phần còn lại của hướng dẫn này: {commands.defaultPort} nếu bạn chưa đổi.
-3. <strong>Trên máy đích:</strong> chia sẻ cổng trình duyệt cho tailnet của bạn bằng Tailscale Serve. Tuyệt đối không dùng Tailscale Funnel, vì nó sẽ đưa cổng lên internet công khai. Chọn tab cho bản Tailscale bạn có: ứng dụng từ App Store giữ lệnh của nó bên trong ứng dụng, nên lệnh của nó bắt đầu bằng đường dẫn đầy đủ.
+<Code code={tunnel.serveBrowserPortMac} lang="sh" />
+</TabItem>
+</Tabs>
 
-   <Tabs syncKey="tailscale-app">
-   <TabItem label="Ứng dụng bản độc lập">
-   Với ứng dụng bản độc lập (từ trang web của Tailscale), hãy cài lệnh trước từ phần cài đặt của nó, mục CLI integration. Rồi chạy lệnh này trong Terminal và để cửa sổ mở:
-
-   <Code code={tunnel.serveBrowserPort} lang="sh" />
-   </TabItem>
-   <TabItem label="Ứng dụng từ App Store">
-   Lệnh riêng của ứng dụng là <code dir="ltr">{tunnel.macCli}</code>, dùng thay cho <code dir="ltr">tailscale</code>. Chạy lệnh này trong Terminal và để cửa sổ mở:
-
-   <Code code={tunnel.serveBrowserPortMac} lang="sh" />
-   </TabItem>
-   </Tabs>
-4. <strong>Trên máy đích:</strong> kiểm tra cổng đã được chia sẻ. Trong một cửa sổ Terminal thứ hai, chạy lệnh này (với đường dẫn đầy đủ nếu dùng ứng dụng từ App Store):
-
-   <Tabs syncKey="tailscale-app">
-   <TabItem label="Ứng dụng bản độc lập">
-   <Code code={tunnel.serveStatus} lang="sh" />
-   </TabItem>
-   <TabItem label="Ứng dụng từ App Store">
-   <Code code={tunnel.serveStatusMac} lang="sh" />
-   </TabItem>
-   </Tabs>
-
-   Nó phải liệt kê cổng của máy đích, đại loại như sau (cách diễn đạt thay đổi theo phiên bản Tailscale):
-
-   <Code code={tunnel.serveStatusExample} lang="text" />
-5. <strong>Trên máy tính bạn dùng để duyệt web:</strong> tìm máy đích trong ứng dụng Tailscale và ghi lại tên của nó (chẳng hạn <code dir="ltr">my-mac</code>). Trong lệnh bên dưới, thay <code dir="ltr">my-mac</code> bằng tên đó, rồi chạy trong Terminal và để cửa sổ mở. Khi chạy tốt, nó không in ra gì.
-
-   <Code code={tunnel.visitorForwardExample} lang="sh" />
-6. <strong>Trên máy tính bạn dùng để duyệt web:</strong> kiểm tra chương trình chuyển tiếp đang lắng nghe. Trong một cửa sổ Terminal thứ hai, chạy:
-
-   <Code code={tunnel.checkListener} lang="sh" />
-
-   Bạn sẽ thấy một dòng như dòng này, có <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> và <code dir="ltr">LISTEN</code>:
-
-   <Code code={tunnel.checkListenerExample} lang="text" />
-
-   Nếu không có dòng nào như vậy, hãy dừng ở đây: chương trình chuyển tiếp không chạy. Đọc thông báo trong cửa sổ của nó, và xem [Nếu không được](#nếu-không-được).
-7. Mở địa chỉ trình duyệt bạn đã sao chép trên máy đích. Nó bắt đầu bằng <code dir="ltr">{tunnel.addressStart}</code>.
-
-</Steps>
-
-Bạn biết là đã chạy được khi {productName} mở trong tab trình duyệt mà không yêu cầu bạn đăng nhập.
-
-### Dừng chia sẻ
-
-<Steps>
-
-1. Trên máy tính bạn đã dùng để duyệt web, nhấn <kbd>Ctrl</kbd>+<kbd>C</kbd> trong cửa sổ của chương trình chuyển tiếp.
-2. Trên máy đích, nhấn <kbd>Ctrl</kbd>+<kbd>C</kbd> trong cửa sổ Tailscale Serve.
-3. Trên máy đích, kiểm tra không còn gì được chia sẻ:
-
-   <Tabs syncKey="tailscale-app">
-   <TabItem label="Ứng dụng bản độc lập">
-   <Code code={tunnel.serveStatus} lang="sh" />
-
-   Nếu cổng vẫn còn trong danh sách, gỡ nó bằng:
-
-   <Code code={tunnel.serveBrowserPortOff} lang="sh" />
-   </TabItem>
-   <TabItem label="Ứng dụng từ App Store">
-   <Code code={tunnel.serveStatusMac} lang="sh" />
-
-   Nếu cổng vẫn còn trong danh sách, gỡ nó bằng:
-
-   <Code code={tunnel.serveBrowserPortOffMac} lang="sh" />
-   </TabItem>
-   </Tabs>
-4. Trên máy đích, tắt <strong>Cho phép truy cập từ trình duyệt</strong> trong <strong>Cài đặt › Truy cập</strong> khi bạn không cần nữa. Việc này đóng cổng trình duyệt và ngắt mọi trang đã mở bằng khóa.
-
-</Steps>
-
-## Các cách thiết lập khác
-
-Các bước của phần bắt đầu nhanh đúng với mọi cách thiết lập, trừ những điểm được nêu dưới đây.
-
-### Máy đích Windows hoặc Linux
-
-<Tabs syncKey="host">
+</TabItem>
 <TabItem label="Windows">
-Lấy địa chỉ và cổng của máy đích như ở bước 2 của phần bắt đầu nhanh, rồi chia sẻ cổng trong PowerShell hoặc Command Prompt và để cửa sổ mở:
+
+<HostBrowserAddress />
+
+Chạy trong PowerShell và để cửa sổ mở.
 
 <Code code={tunnel.serveBrowserPort} lang="powershell" />
 
-Kiểm tra bằng <code dir="ltr">{tunnel.serveStatus}</code> trong một cửa sổ khác.
 </TabItem>
 <TabItem label="Linux">
+
 Chạy hai lệnh này bằng người dùng mà octoboardd đang chạy. Lệnh thứ nhất mở cổng trình duyệt, chỉ trên <code dir="ltr">{tunnel.loopback}</code> (thêm <code dir="ltr">{tunnel.portOption}</code> và một số để dùng cổng khác); lệnh thứ hai in ra địa chỉ. Sao chép địa chỉ nó in ra, bắt đầu bằng <code dir="ltr">{tunnel.addressStart}</code>, và bỏ qua lệnh SSH mà nó in ra sau đó.
 
 <Code code={commands.browserOn} lang="sh" />
@@ -154,39 +66,81 @@ Cổng của máy đích là <code dir="ltr">{commands.defaultPort}</code>, ho�
 <Code code={tunnel.serveBrowserPort} lang="sh" />
 
 Nếu Tailscale báo bạn thiếu quyền, hãy cho phép người dùng của bạn quản lý nó một lần bằng <code dir="ltr">{tunnel.linuxOperator}</code>, hoặc chạy lệnh với <code dir="ltr">sudo</code>. Kiểm tra bằng <code dir="ltr">{tunnel.serveStatus}</code> trong một cửa sổ khác.
+
 </TabItem>
 </Tabs>
 
-### Máy tính Windows hoặc Linux bạn dùng để duyệt web
+<details>
+<summary>Làm sao để kiểm tra cổng đã được chia sẻ?</summary>
+
+Mở thêm Terminal trên máy đích và kiểm tra cổng có trong kết quả.
+
+<Tabs syncKey="tailscale-app">
+<TabItem label="Ứng dụng bản độc lập">
+<Code code={tunnel.serveStatus} lang="sh" />
+</TabItem>
+<TabItem label="Ứng dụng từ App Store">
+<Code code={tunnel.serveStatusMac} lang="sh" />
+</TabItem>
+</Tabs>
+
+<Code code={tunnel.serveStatusExample} lang="text" />
+
+</details>
+
+## Bắt đầu chuyển tiếp trên máy cục bộ
 
 <Tabs syncKey="visitor">
+<TabItem label="macOS hoặc Linux">
+
+Cài socat nếu chưa có. Máy Mac cần [Homebrew](https://brew.sh/).
+
+<Tabs>
+<TabItem label="macOS">
+<Code code={tunnel.installSocatMac} lang="sh" />
+</TabItem>
+<TabItem label="Ubuntu / Debian">
+<Code code={tunnel.installSocatLinux} lang="sh" />
+</TabItem>
+</Tabs>
+
+Với bản phân phối Linux khác, dùng trình quản lý gói của hệ thống. Thay cả dấu ngoặc góc của <code dir="ltr">{tunnel.host}</code> và <code dir="ltr">{tunnel.hostPort}</code> bằng địa chỉ IP Tailscale và cổng trình duyệt trên máy đích. Để cửa sổ mở và kiểm tra chuyển tiếp từ một Terminal khác.
+
+<Code code={tunnel.visitorForward} lang="sh" />
+
+<Code code={tunnel.checkListener} lang="sh" />
+
+Bạn sẽ thấy một dòng như dòng này, có <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> và <code dir="ltr">LISTEN</code>:
+
+<Code code={tunnel.checkListenerExample} lang="text" />
+
+</TabItem>
 <TabItem label="Windows">
+
 Không có gì cần cài: Windows dùng một lệnh có sẵn thay cho socat. Tìm máy đích trong ứng dụng Tailscale trên máy tính này và ghi lại địa chỉ <code dir="ltr">100.x.y.z</code> của nó. Mở PowerShell với quyền quản trị viên. Trong lệnh bên dưới, thay <code dir="ltr">{tunnel.hostIp}</code> bằng địa chỉ đó (lệnh này cần con số; tên không dùng được), và thay <code dir="ltr">{tunnel.hostPort}</code> bằng cổng của máy đích.
 
 <Code code={tunnel.visitorForwardWindows} lang="powershell" />
 
-Chuyển tiếp này được giữ nguyên, kể cả sau khi khởi động lại, cho đến khi bạn xóa nó, nên không có cửa sổ nào cần để mở. Nó cần dịch vụ IP Helper, vốn chạy theo mặc định. Kiểm tra như ở bước 6 của phần bắt đầu nhanh, nhưng với lệnh này:
-
 <Code code={tunnel.checkListenerWindows} lang="powershell" />
 
-Bạn sẽ thấy một dòng bắt đầu bằng <code dir="ltr">TCP</code>, rồi <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code>, và kết thúc bằng <code dir="ltr">LISTENING</code> cùng một số. Để dừng, xóa chuyển tiếp trong PowerShell chạy với quyền quản trị viên:
+Kiểm tra cổng cục bộ có dòng chứa <code dir="ltr">LISTENING</code>. Lượt chuyển tiếp vẫn còn sau khi khởi động lại. Hãy xóa khi dùng xong.
 
-<Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
-</TabItem>
-<TabItem label="Linux">
-Cài socat:
-
-<Code code={tunnel.installSocatLinux} lang="sh" />
-
-Dùng trình quản lý gói của bản phân phối của bạn (<code dir="ltr">dnf</code>, <code dir="ltr">pacman</code> và v.v.) nếu nó không phải <code dir="ltr">apt</code>. Sau đó khởi động chương trình chuyển tiếp như ở bước 5 của phần bắt đầu nhanh. Trong lệnh bên dưới, thay <code dir="ltr">{tunnel.host}</code> bằng tên của máy đích hoặc địa chỉ <code dir="ltr">100.x.y.z</code> của nó, và thay <code dir="ltr">{tunnel.hostPort}</code> bằng cổng của máy đích. Để cửa sổ mở.
-
-<Code code={tunnel.visitorForward} lang="sh" />
-
-Kiểm tra và dừng như trên Mac.
 </TabItem>
 </Tabs>
 
-### Cổng khác
+## Mở trang trên máy cục bộ
+
+Dán toàn bộ địa chỉ đã sao chép từ máy đích vào trình duyệt, gồm <code dir="ltr">http://{tunnel.loopback}:</code> ở đầu và khóa ở cuối. Chỉ dùng địa chỉ Tailscale trong lệnh chuyển tiếp. Các dự án trên máy đích xuất hiện là đã kết nối.
+
+## Dừng chia sẻ
+
+1. Trên Mac hoặc Linux, nhấn <kbd>Ctrl</kbd>+<kbd>C</kbd> trong cửa sổ socat. Trên Windows, chạy lệnh trong PowerShell với quyền quản trị.
+
+   <Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
+2. Trên máy đích, nhấn <kbd>Ctrl</kbd>+<kbd>C</kbd> trong cửa sổ Tailscale Serve. Nếu vẫn thấy cổng trong trạng thái, chạy <code dir="ltr">{tunnel.serveBrowserPortOff}</code>. Nếu dùng bản từ App Store, chạy <code dir="ltr">{tunnel.serveBrowserPortOffMac}</code>.
+3. Khi không cần truy cập nữa, tắt <strong>Cho phép truy cập từ trình duyệt</strong> trong <strong>Cài đặt › Truy cập</strong> trên máy đích. Trên Linux, chạy <code dir="ltr">{commands.browserOff}</code>. Các trình duyệt sẽ bị ngắt kết nối.
+
+## Cổng khác
 
 Hai cổng có thể khác mặc định. <strong>Cổng của máy đích</strong> là <strong>Cổng trình duyệt</strong> của máy đích ({commands.defaultPort} nếu bạn chưa đổi). <strong>Cổng cục bộ</strong> là cổng mà chương trình chuyển tiếp hoặc chuyển tiếp cổng dùng trên máy tính của bạn: cùng số với cổng của máy đích, trừ khi số đó đã bị chiếm trên máy tính của bạn; khi ấy hãy chọn một cổng trống bất kỳ, chẳng hạn <code dir="ltr">{tunnel.exampleLocalPort}</code>. Mỗi cổng điền vào đâu:
 
@@ -248,16 +202,10 @@ Ví dụ, với cổng của máy đích là <code dir="ltr">{commands.defaultPo
 - <strong>socat báo “Address already in use”:</strong> cổng đó đã bị chiếm trên máy tính đó. Hãy chọn cổng cục bộ khác và đổi cả trong địa chỉ trình duyệt (xem [Cổng khác](#cổng-khác)).
 - <strong>Trang bị từ chối hoặc trống:</strong> kiểm tra bạn đã mở địa chỉ tại <code dir="ltr">{tunnel.loopback}</code>, không phải tên Tailscale của máy đích hay địa chỉ <code dir="ltr">100.x.y.z</code>.
 - <strong>Chương trình chuyển tiếp trên máy của bạn in “Connection refused”, hoặc trang bị từ chối khi bạn mở:</strong> <strong>Cho phép truy cập từ trình duyệt</strong> đang tắt, một chương trình khác đang giữ cổng trình duyệt (Cài đặt cho biết), hoặc {productName} không chạy trên máy đích (trên Linux, octoboardd không chạy, hoặc chưa chạy <code dir="ltr">{commands.browserOn}</code>).
-
-## Thêm về cách tắt
-
-- <strong>Trên máy đích Linux,</strong> chạy <code dir="ltr">{commands.browserOff}</code> khi bạn không cần truy cập từ trình duyệt nữa, thay cho bước cuối của phần bắt đầu nhanh. Việc này đóng cổng trình duyệt và ngắt mọi trang đã mở bằng khóa.
-- <strong>Với cổng khác, hoặc trên Windows hay Linux,</strong> dừng chương trình chuyển tiếp hoặc xóa chuyển tiếp, và gỡ chia sẻ, bằng các lệnh trong [Cổng khác](#cổng-khác).
 - <strong>Nếu địa chỉ có thể đã bị lộ,</strong> hãy cấp cho nó một khóa mới bằng <strong>Đổi khóa</strong> trong <strong>Cài đặt › Truy cập</strong>, hoặc trên Linux bằng <code dir="ltr">{tunnel.rotate}</code>. Các trang đang mở bằng địa chỉ cũ sẽ bị ngắt.
 
 ## Bảo mật
 
 - <strong>Địa chỉ chính là mật khẩu:</strong> khóa của nó cho toàn quyền điều khiển {productName} trên máy đích, kể cả chạy bất kỳ lệnh nào. Nó có hiệu lực cho đến khi bạn đổi khóa. Nó nằm lại trong lịch sử và dấu trang của trình duyệt, đồng thời đồng bộ sang các thiết bị khác của bạn nếu bật đồng bộ trình duyệt.
 - <strong>Ai tới được nó:</strong> bất kỳ ai tới được cổng của máy đích và có khóa. Cổng trình duyệt và chương trình chuyển tiếp chỉ lắng nghe tại <code dir="ltr">{tunnel.loopback}</code>, nên các thiết bị khác trong mạng của máy đích hay mạng của bạn không tới được; Tailscale Serve chỉ làm cho cổng của máy đích tới được từ tailnet của bạn, trong phạm vi các quy tắc truy cập của nó cho phép.
-- <strong>Chỉ dùng trên những máy mà không ai khác đăng nhập:</strong> một tài khoản người dùng khác trên máy đích hoặc trên máy tính của bạn có thể kết nối tới các cổng <code dir="ltr">{tunnel.loopback}</code> này, và có thể chiếm cổng trình duyệt trên máy đích khi {productName} không chạy hoặc đang khởi động lại, hoặc cổng của chương trình chuyển tiếp trên máy của bạn khi nó không chạy, rồi nhận được khóa khi trình duyệt của bạn kết nối lại. [Kết nối qua SSH](../remote-connections/) không có điểm yếu này trên máy đích Linux đã tắt truy cập từ trình duyệt, cũng như trên máy đích Mac hoặc Windows khi dùng từ ứng dụng máy tính, và máy tính của bạn cũng không có khi dùng ứng dụng máy tính. Nhưng trong trình duyệt, máy tính của bạn vẫn có điểm yếu này, vì chuyển tiếp SSH ở đó cũng lắng nghe trên một cổng <code dir="ltr">{tunnel.loopback}</code>.
-- <strong>Không bao giờ dùng Funnel:</strong> Tailscale Funnel sẽ đưa cổng này lên cả internet.
+- Người dùng khác trên máy dùng chung có thể lấy được khóa trình duyệt. Hãy dùng [ứng dụng máy tính](../choose-how-to-connect/#kết-nối-bằng-ứng-dụng-máy-tính).

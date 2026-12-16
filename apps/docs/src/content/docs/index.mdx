@@ -4,27 +4,37 @@ description: What Octoboard is, and which guide to read first.
 ---
 
 import { productName } from "../../commands.ts";
+import AgentInstallLinks from "../../snippets/en/agent-install-links.mdx";
 
-{productName} is a local, open source development workspace for coding agents. It brings your existing agents and accounts
-together in one place: run sessions side by side, switch accounts while keeping the conversation, hand tasks between
-providers, and let a coordinating agent spread work across several projects.
-
-A coding agent is an AI assistant that writes and runs code for you, such as Claude Code or Codex. {productName} doesn't
-include one; it runs the ones you already have.
-
-{productName} leaves your system as it found it: what it gives an agent reaches it at each launch, and no file of yours or
-of an agent's is edited for it. [Your system stays as it was](your-system/) lists the few things a feature adds, and how
-each is undone.
+{productName} is an open source workspace for coding agents. Open several projects, assign tasks to agents such as Claude Code and Codex, and see their progress and code changes in one window.
 
 ## Where to start
 
-- **Use {productName} on this computer:** install the app for [macOS](install/macos/) or [Windows](install/windows/).
-  That's all most people need.
-- **Run agents on a Linux server** (a machine you rent or keep running somewhere, usually without a screen):
-  [install the server program](install/linux/), then connect to it from the desktop app, as
-  [Connect over SSH](remote-connections/) describes.
-- **Use one computer's {productName} from another computer:** start with [Choose how to connect](choose-how-to-connect/),
-  which compares the ways in. In short:
-  - from the other computer's app, or from a browser, with SSH sign-in turned on: [Connect over SSH](remote-connections/);
-  - from a browser, without turning on SSH sign-in: [Browser over Tailscale](browser-over-tailscale/) or
-    [Browser over UU Remote](browser-over-uu-remote/).
+- <strong>Work on this computer:</strong> install the app for [macOS](install/macos/) or [Windows](install/windows/). If it is already installed, [start your first session](#start-your-first-session).
+- <strong>Run projects on a Linux server:</strong> [install the server program](install/linux/), then connect from your computer.
+- <strong>Your projects are already on another computer:</strong> [choose how to connect](choose-how-to-connect/) based on whether you want to use the desktop app or a browser.
+
+## Start your first session
+
+{productName} runs the agents you install. Install and sign in to the command-line tool for at least one [supported agent](#supported-agents) on the computer that hosts your project. If you work remotely, follow the steps in the remote window.
+
+1. When you see <strong>No consoles yet</strong>, check that the agent you want is marked <strong>Installed</strong> under <strong>Supported CLI tools</strong>. If it says <strong>Not detected</strong>, check that you can start it from a terminal on that computer.
+2. Select <strong>New console</strong>, name it something like “Personal projects”, choose a default agent and create it. A console holds projects and sessions. If you already have one, skip this step.
+3. Select <strong>Add project</strong> and choose a project folder you know.
+4. Select <strong>New session</strong> under the project, check the agent and account, then select <strong>Open</strong>. If the agent asks whether to trust the folder, check the path before deciding.
+5. Type “Describe this project's directory structure and tell me where to start reading. Do not modify any files.” in the session and press Enter.
+
+When the agent begins describing your project, your session is working. Ask a follow-up question or open another session in the same project.
+
+## What to try next
+
+- Want to see what the agent changed? [Review changes](features/review-changes/#how-to-use-it)
+- Want to switch between personal and work accounts? [Manage agent accounts](features/managed-accounts/#how-to-use-it)
+- Want several projects to contribute to a task? [Work across projects](features/cross-project-work/#how-to-use-it)
+- Want to know what the app writes or leaves behind after uninstalling? [See what changes and how to clean up](your-system/)
+
+## Supported agents
+
+Select an agent for its official installation instructions. Features vary by agent. See the individual feature guides for limitations.
+
+<AgentInstallLinks />

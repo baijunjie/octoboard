@@ -1,13 +1,14 @@
 ---
 title: "Linux 伺服器"
-description: "不需要 root 權限，就能在 Linux 伺服器上安裝 octoboardd（Octoboard 的伺服器程式）。可從 macOS 或 Windows 應用程式連線，也可在瀏覽器中開啟，兩種方式都經由 SSH。"
+description: "不需要 root 權限，就能在 Linux 伺服器上安裝 octoboardd（Octoboard 的伺服器程式）。可從 macOS 或 Windows 應用程式連線，也可在瀏覽器中開啟，本頁介紹如何透過 SSH 連線。"
 ---
 
 import { Aside, Code, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/zh-TW/agent-install-links.mdx";
 import { commands, downloads, productName, system } from "../../../../commands.ts";
 import LinuxUninstall from "../../../../snippets/zh-TW/linux-uninstall.mdx";
 
-不需要 root 權限，就能在 Linux 伺服器上安裝 octoboardd（{productName} 的伺服器程式，應用程式裡稱它為「背景服務」）。可從 macOS 或 Windows 應用程式連線，也可在瀏覽器中開啟，兩種方式都經由 SSH。
+不需要 root 權限，就能在 Linux 伺服器上安裝 octoboardd（{productName} 的伺服器程式，應用程式裡稱它為「背景服務」）。可從 macOS 或 Windows 應用程式連線，也可在瀏覽器中開啟，本頁介紹如何透過 SSH 連線。
 
 支援 x86_64 和 aarch64，不限發行版。
 
@@ -18,11 +19,18 @@ import LinuxUninstall from "../../../../snippets/zh-TW/linux-uninstall.mdx";
 - <strong>一台能用 SSH 登入的 Linux 伺服器。</strong>SSH 是一種安全登入另一台機器、並在上面輸入指令的方式。伺服器的位址和你的使用者名稱由伺服器供應商提供。
 - <strong>你自己電腦上的 {productName} 應用程式</strong>（[macOS](../macos/) 或 [Windows](../windows/) 版），如果你想在桌面應用程式裡工作（建議）。
 
-登入方法：在自己的電腦上開啟「終端機」（macOS）或 PowerShell（Windows），執行下面的指令，把 <code dir="ltr">&lt;you&gt;</code> 換成你的使用者名稱，把 <code dir="ltr">{commands.server}</code> 換成伺服器位址。第一次連線時，它會詢問是否信任這台伺服器，請輸入 <code dir="ltr">yes</code>。
+在本機開啟「終端機」（macOS）或 PowerShell（Windows），執行下列指令。將 <code dir="ltr">&lt;you&gt;</code> 換成你的使用者名稱，將 <code dir="ltr">{commands.server}</code> 換成伺服器位址。首次連線時，先向伺服器供應商或管理員核對主機指紋，吻合後再輸入 <code dir="ltr">yes</code>。
 
 <Code code={commands.signIn} lang="sh" />
 
-下面的第 1、2 步都在伺服器上執行，也就是在這個已登入的視窗裡。
+登入後，確認<strong>伺服器上</strong>已安裝並登入至少一個代理程式的命令列工具。請用之後執行 {productName} 的同一個帳號。
+
+<details>
+<summary>選擇代理程式，查看官方安裝說明</summary>
+
+<AgentInstallLinks />
+
+</details>
 
 ## 安裝
 
@@ -38,18 +46,15 @@ import LinuxUninstall from "../../../../snippets/zh-TW/linux-uninstall.mdx";
    <Code code={commands.start} lang="sh" />
 
    輸出中會有一行以 <code dir="ltr">{productName} started</code> 開頭。
-3. 從你自己的電腦連過去，有兩種方式：
-
-   - <strong>用桌面應用程式（建議）：</strong>依照 SSH 指南中的[連線到 Linux 伺服器](../../remote-connections/#連線到-linux-伺服器)操作。
-   - <strong>用瀏覽器：</strong>在伺服器上執行這個指令。
-
-     <Code code={commands.address} lang="sh" />
-
-     它會輸出兩樣東西：一個以 <code dir="ltr">http://127.0.0.1:</code> 開頭的瀏覽器位址，以及一個 <code dir="ltr">ssh</code> 指令。在自己的電腦上複製這個 <code dir="ltr">ssh</code> 指令，把 <code dir="ltr">{commands.server}</code> 換成伺服器位址（就是你登入它時用的 IP 位址或名稱），然後在「終端機」或 PowerShell 中執行。它可能會要求輸入密碼，之後就不再顯示任何內容，這是正常的。請不要關閉這個視窗，關閉後連線就會中斷。接著在瀏覽器中開啟輸出的位址。
 
 </Steps>
 
-看到 {productName} 在桌面應用程式的新視窗或瀏覽器分頁中開啟，就表示成功了。
+## 從自己的電腦連線
+
+- 使用桌面應用程式時，可[直接透過 SSH 連線](../../remote-connections/#連線到-linux-伺服器)或[透過 Tailscale 連線](../../app-over-tailscale/)。
+- 使用瀏覽器時，請按[透過 SSH 存取](../../browser-over-ssh/)取得網址與轉送指令。
+
+看到伺服器的專案或歡迎頁，就已連線。第一次使用時，在遠端視窗裡[新增主控台並開啟工作階段](../../#開始第一次工作階段)。
 
 ## 找不到 octoboardd 時
 
@@ -66,8 +71,6 @@ import LinuxUninstall from "../../../../snippets/zh-TW/linux-uninstall.mdx";
 這個指令會安裝程式，把它設定為 systemd 使用者服務並啟動，然後開啟 lingering，讓你的服務在你未登入時也能執行。如果它提示無法開啟，請執行一次下面的指令（可能需要 <code dir="ltr">sudo</code>）：
 
 <Code code={commands.linger} lang="sh" />
-
-octoboardd 會自行選用自己的連接埠，你不需要知道它：<code dir="ltr">{commands.address}</code> 印出的網址與 <code dir="ltr">ssh</code> 指令使用的連接埠是 <code dir="ltr">{commands.defaultPort}</code>，每次都相同。
 
 ## 升級
 

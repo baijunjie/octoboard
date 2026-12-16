@@ -1,0 +1,60 @@
+---
+title: "Terhubung lewat Tailscale"
+description: "Gunakan Tailscale untuk menghubungkan aplikasi desktop ke host di jaringan lain."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands } from "../../../commands.ts";
+import HostSetup from "../../../snippets/id/remote-host.mdx";
+import Connect from "../../../snippets/id/remote-login.mdx";
+
+Gunakan Tailscale untuk menghubungkan aplikasi desktop ke host di jaringan lain.
+
+Hubungkan kedua komputer ke jaringan Tailscale yang sama dan izinkan login SSH pada host.
+
+> Aplikasi desktop lokal → Jaringan Tailscale → Layanan SSH host
+
+## Temukan alamat Tailscale host
+
+1. Pasang [Tailscale](https://tailscale.com/download) pada kedua komputer dan masuk dengan akun yang sama.
+2. Cari host di daftar perangkat pada komputer lokal dan pastikan host online.
+3. Catat alamatnya, misalnya <code dir="ltr">{commands.tailscaleExample}</code>, untuk diisikan ke aplikasi.
+
+Akses browser boleh tetap nonaktif. Tailscale Serve tidak diperlukan.
+
+## Ambil detail koneksi di host
+
+Pilih sistem operasi host.
+
+<Tabs>
+<TabItem label="Linux">
+
+[Pasang dan jalankan program server](../install/linux/). Masuk dengan akun yang menjalankan program dan jalankan perintah ini.
+
+<Code code={commands.connection} lang="sh" />
+
+Jika muncul daftar alamat, masukkan nomor di samping alamat Tailscale yang Anda catat tadi.
+
+Salin seluruh baris yang diawali <code dir="ltr">{commands.connectionScheme}</code> di bawah kode QR untuk ditempel di aplikasi lokal. Aplikasi desktop belum bisa memindai kode QR.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+<HostSetup />
+
+</TabItem>
+</Tabs>
+
+## Hubungkan di aplikasi desktop lokal
+
+Jika sudah menyimpan koneksi jaringan lokal, tambahkan daemon jarak jauh terpisah agar kedua alamat bisa digunakan.
+
+<Connect address="Masukkan alamat Tailscale yang Anda catat. Jika host memakai port SSH khusus, gunakan port tersebut." />
+
+## Jika waktu koneksi habis
+
+Pastikan kedua komputer online di Tailscale dan <strong>Host</strong> memakai alamat komputer tujuan. Coba masuk dari terminal lokal atau PowerShell. Contoh ini memakai port SSH bawaan. Ganti <code dir="ltr">alex</code> dan alamat dengan nama pengguna serta alamat Tailscale host.
+
+<Code code={commands.tailscaleSignIn} lang="sh" />
+
+Jika berhasil masuk, ketik <code dir="ltr">exit</code> dan periksa nama pengguna serta metode login di aplikasi. Jika waktunya juga habis, periksa bahwa host mengizinkan SSH dan aturan Tailscale membolehkan SSH antara kedua komputer.

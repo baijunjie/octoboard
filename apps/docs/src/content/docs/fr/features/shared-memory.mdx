@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Lorsqu’un agent a sa propre mémoire, celle-ci est liée à l’agent et à son compte. {productName} propose une mémoire commune à tous les agents. Une session y enregistre ce qui mérite d’être conservé, et les suivantes en bénéficient dès leur lancement, quel que soit leur agent ou leur compte. Vous pouvez consulter et corriger la mémoire à tout moment.
+Une fois la mémoire partagée activée, les nouvelles sessions d’un projet peuvent lire les notes déjà enregistrées, même si vous changez d’agent ou de compte. Les sessions de console ont leur propre mémoire.
+
+[Activer et gérer la mémoire partagée](#utilisation)
 
 <Screenshot id="memory-dialog" alt="La boîte de dialogue « Mémoire de la console » affiche les entrées avec leur résumé sur une ligne, la date de modification et son auteur, ainsi que les boutons « Ajouter une entrée » et « Tout supprimer »." />
 

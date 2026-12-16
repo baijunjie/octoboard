@@ -7,20 +7,22 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Para decidir qué cuenta debe recibir el trabajo, primero necesitas verlas todas. {productName} reúne la cuota restante y la cuenta atrás hasta el restablecimiento de cada cuenta y actualiza esos datos automáticamente. Así puedes consultarlos sin abrir cada agente por separado.
+Abre <strong>Uso de las cuentas</strong> en la barra izquierda para ver cuánto le queda a cada cuenta y cuándo se restablece la cuota. Los datos se actualizan automáticamente.
+
+[Consultar el uso de las cuentas](#cómo-usarlo)
 
 <Screenshot id="rail-usage-panel" alt="El panel «Uso de las cuentas» se abre desde la barra vertical sin ninguna sesión seleccionada y muestra las cuentas de un agente con su cuota restante y sus cuentas atrás." />
 
 ## Qué hace
 
-- <strong>Las ventanas usan los nombres de cada agente.</strong> Claude Code muestra la ventana de cinco horas como <strong>Sesión</strong>, la ventana semanal de toda la cuenta como <strong>Semanal</strong> (<strong>Semanal · todos los modelos</strong> si algún modelo tiene su propio límite semanal) y una ventana semanal con el nombre de cada modelo que tenga su propio límite. Codex muestra <strong>5 h</strong> y <strong>Semanal</strong>. Grok Build muestra un único cupo de créditos, llamado <strong>Semanal</strong>, <strong>Mensual</strong> o <strong>Créditos</strong> según su periodo. Antigravity CLI muestra los límites semanales por modelo, solo en el plan gratuito. GitHub Copilot CLI muestra su presupuesto mensual de créditos de IA, llamado <strong>Plan</strong>, también solo en el plan gratuito. OpenCode, Qwen Code y Pi no tienen pestaña de uso porque {productName} no lee la cuota del plan en esos agentes. Cada ventana muestra la cuota restante con un porcentaje, una barra y una cuenta atrás con «se restablece en».
+- <strong>Las ventanas usan los nombres de cada agente.</strong> Claude Code muestra la ventana de cinco horas como <strong>Sesión</strong>, la ventana semanal de toda la cuenta como <strong>Semanal</strong> (<strong>Semanal · todos los modelos</strong> si algún modelo tiene su propio límite semanal) y una ventana semanal con el nombre de cada modelo que tenga su propio límite. Codex muestra <strong>5 h</strong> y <strong>Semanal</strong>. Grok Build muestra un único cupo de créditos, llamado <strong>Semanal</strong>, <strong>Mensual</strong> o <strong>Créditos</strong> según su periodo. Antigravity CLI muestra los límites por grupo de modelos. GitHub Copilot CLI muestra el presupuesto mensual como <strong>Plan</strong> y los demás límites que comunica la CLI. OpenCode Go puede mostrar límites de cinco horas, semanales y mensuales. Qwen Code y Pi no tienen pestaña de uso del plan. Cada ventana muestra la cuota restante con un porcentaje, una barra y una cuenta atrás con «se restablece en».
 - <strong>Las lecturas se actualizan automáticamente.</strong> Cada cuenta se lee aproximadamente cada 5 minutos, poco después de que se restablezca una ventana, poco después de que añadas una cuenta o inicies sesión en ella y, si no se ha leído recientemente, cuando abres <strong>Ajustes › Cuentas de agentes</strong>, el panel de uso o el menú de la barra de menús. Una lectura fallida se reintenta con intervalos cada vez más largos, hasta uno de 40 minutos.
 - <strong>El monitor indica si los datos pueden estar desactualizados.</strong> Cada cuenta indica hace cuánto se leyó. Si falla la última lectura, conserva la última lectura válida marcada como desactualizada y muestra el motivo en un panel emergente. Las cuentas sin sesión iniciada se muestran como tales.
-- <strong>Límites.</strong> Solo se muestran el plan y sus ventanas. Quedan fuera el gasto, los saldos de créditos y las previsiones. Las lecturas permanecen en memoria y nunca se exportan, así que tras un reinicio cada cuenta aparece sin datos hasta la primera lectura. Las cuentas desactivadas no se leen. Una cuenta con clave de API o con otro proveedor sin cuota de plan no tiene datos de uso que mostrar.
+- <strong>Límites.</strong> Solo se muestran el plan y sus ventanas. Quedan fuera el gasto, los saldos de créditos y las previsiones. Las lecturas permanecen en memoria y nunca se exportan, así que tras un reinicio cada cuenta aparece sin datos hasta la primera lectura. Las cuentas desactivadas no se leen. Si no se pueden obtener datos de la cuota del plan de una cuenta, no se muestra el uso.
 
 ## Por qué funciona así
 
-- <strong>Consulta al propio agente.</strong> Para cada cuenta, {productName} ejecuta en su carpeta el comando del agente que informa del uso y muestra la respuesta. Así no usa credenciales propias ni consulta servicios propios.
+- <strong>Cómo se consulta el uso.</strong> Por lo general, {productName} consulta el uso con la CLI del agente. En OpenCode Go, el servicio usa la clave Go que ya existe en el equipo anfitrión para consultar el uso en la API oficial de OpenCode. El servicio no guarda la clave ni la envía a ninguna ventana o sesión.
 
 ## Cómo usarlo
 
@@ -37,7 +39,7 @@ Para decidir qué cuenta debe recibir el trabajo, primero necesitas verlas todas
 
 Cómo interpretar lo que ves:
 
-- Una cuenta que ha agotado una ventana muestra <strong>Límite alcanzado</strong> y sus barras se vuelven grises. Esto significa que ha agotado una ventana de cinco horas, semanal o de créditos. El límite semanal de un solo modelo no basta para que aparezca.
+- La cuenta muestra <strong>Límite alcanzado</strong> y sus barras se vuelven grises solo al agotar un límite que afecta a toda la cuenta. Agotar un límite de un modelo, de un grupo de modelos o de OpenCode Go no marca toda la cuenta como agotada.
 - Una ventana restablecida que aún no ha empezado a contar no muestra ninguna cuenta atrás. Activa <strong>Iniciar automáticamente las ventanas de uso</strong> en <strong>Ajustes › Cuentas de agentes</strong> si quieres que {productName} la inicie.
 - Una cuenta de Codex que tenga restablecimientos del límite de uso indica cuántos tiene y muestra el botón <strong>Canjear restablecimiento</strong>.
 - La cuenta predeterminada aparece con el nombre que le hayas dado o como <strong>Predeterminada</strong>.

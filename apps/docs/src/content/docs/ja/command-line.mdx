@@ -8,9 +8,14 @@ import { commands, productName, shortOptions, system, tunnel } from "../../../co
 
 octoboardd は {productName} を動かすプログラムです（アプリでは「デーモン」と呼びます）。Linux サーバーでは、自分でインストールして起動します。Mac や Windows PC ではアプリに含まれていて、アプリが開くと起動し、終了すると停止します。コマンドは 3 つの環境で共通で、違いは以下のとおりです。
 
+Linux サーバーでは接続方法に合うコマンドを選びます。Mac や Windows のコンピューターでは、<strong>設定 › アクセス</strong>でも接続情報を確認できます。
+
+- デスクトップアプリでは、<code dir="ltr">{commands.connection}</code> を実行し、QR コード下の行全体を[リモートデーモンを追加](../remote-connections/)のフォームに貼り付けます。
+- ブラウザでは <code dir="ltr">{commands.address}</code> を実行し、[SSH でブラウザからアクセス](../browser-over-ssh/)の手順でアドレスとコマンドを使います。アドレスに含まれるサインイン用のキーは他人に知られないようにしてください。
+
 ## octoboardd を実行する
 
-- <strong>Linux サーバー:</strong> インストールすると、<code dir="ltr">octoboardd</code> が PATH に追加されます。シェルが見つけられない場合は、[octoboardd が見つからないとき](../install/linux/#octoboardd-が見つからないとき)を参照してください。
+- <strong>Linux サーバー：</strong>サーバーにサインインしたターミナルで実行します。見つからない場合は [octoboardd が見つからないとき](../install/linux/#octoboardd-が見つからないとき)を参照します。
 - <strong>macOS:</strong> アプリで<strong>設定 › 一般</strong>を開き、<strong>コマンドラインツール</strong>の横の<strong>インストール</strong>を選びます。続けて PATH にディレクトリを追加するよう求められたら、それも行ってください。以降は、ターミナルが名前だけで <code dir="ltr">octoboardd</code> を見つけます。
 - <strong>Windows:</strong> インストールするものはありません。PowerShell では、次のようにフルパスで実行します。
 
@@ -28,7 +33,7 @@ octoboardd は {productName} を動かすプログラムです（アプリでは
 | <code dir="ltr">{commands.restart}</code> | Linux サーバーのみ。octoboardd を再起動し、すべてのセッションを動かしたままにします。中断されるセッションがある場合は、それを一覧で示して先に確認します。ブラウザのアドレスは変わりません。 |
 | <code dir="ltr">{commands.address}</code> | ブラウザのアドレスと、そこにつながる <code dir="ltr">ssh</code> コマンドを表示します。 |
 | <code dir="ltr">{tunnel.rotate}</code> | ブラウザのアドレスのキーを新しいキーに替え、新しいアドレスを表示します。以前のアドレスはすべて使えなくなり、古いキーで接続していたものは切断されます。 |
-| <code dir="ltr">{commands.connection}</code> | 別のコンピューターのデスクトップアプリが設定に使う接続情報を、QR コードと 1 行のテキストで表示します。 |
+| <code dir="ltr">{commands.connection}</code> | デスクトップアプリに必要な接続情報を QR コードと 1 行のテキストで出力します。 |
 | <code dir="ltr">{commands.browserOn}</code> | このコンピューター自体でブラウザ用ポートを開きます。ポート番号は、別に設定しない限り <code dir="ltr">{commands.defaultPort}</code> です。このコンピューター上のブラウザや Tailscale などのツール向けです。Linux サーバーへの SSH 接続には必要ありません。ほかの人がサインインしないコンピューターでのみオンにしてください。 |
 | <code dir="ltr">{commands.browserOff}</code> | ブラウザ用ポートと、それを通した接続をすべて閉じます。 |
 | <code dir="ltr">{commands.browserStatus}</code> | ブラウザ用ポートが開いているかどうかと、そのポート番号を表示します。 |
@@ -40,13 +45,16 @@ octoboardd は {productName} を動かすプログラムです（アプリでは
 
 コマンドの一覧は <code dir="ltr">{commands.help}</code> で、1 つのコマンドのオプションは <code dir="ltr">{commands.commandHelp}</code> で確認できます。一覧には {productName} が内部で実行するコマンドも含まれますが、これらを手動で実行することはありません。
 
-上のコマンドでは、一部のオプションを 1 文字の短縮形でも指定できます。
+<details>
+<summary>コマンドのオプションの 1 文字の短縮形を見る</summary>
 
 <ul>
   {shortOptions.map(([short, long]) => (
     <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
   ))}
 </ul>
+
+</details>
 
 ## Mac または Windows PC では
 

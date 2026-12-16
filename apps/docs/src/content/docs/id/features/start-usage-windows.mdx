@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Setelah direset, periode penggunaan baru mulai menghitung mundur pada permintaan akun berikutnya. Saat Anda pergi, hitung mundur belum dimulai, sehingga reset berikutnya tertunda. Jika pengaturan ini aktif, {productName} mengirim satu permintaan kecil tak lama setelah periode direset agar hitung mundur segera dimulai dan reset berikutnya tidak tertunda.
+Di sebagian akun, setelah kuota direset, hitung mundur baru dimulai pada permintaan berikutnya. Jika fitur ini aktif, {productName} otomatis mengirim permintaan kecil untuk memulai hitung mundur. Fitur ini memakai sedikit kuota dan awalnya nonaktif.
+
+[Aktifkan hitung mundur otomatis](#cara-menggunakan)
 
 <Screenshot id="start-usage-windows-help" alt="Bagian “Akun agen” di Pengaturan menampilkan bantuan “Mulai periode penggunaan secara otomatis” yang menjelaskan mengapa periode yang sudah direset memerlukan permintaan untuk mulai menghitung mundur." />
 

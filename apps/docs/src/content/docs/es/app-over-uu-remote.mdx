@@ -1,0 +1,37 @@
+---
+title: "Conexión por UU Remote"
+description: "Usa la asignación de puertos de UU Remote para conectar la aplicación de escritorio a otro Mac o PC con Windows."
+---
+
+import { sshAccess, tunnel } from "../../../commands.ts";
+import HostSetup from "../../../snippets/es/remote-host.mdx";
+import Connect from "../../../snippets/es/remote-login.mdx";
+
+Usa la asignación de puertos de UU Remote para conectar la aplicación de escritorio a otro Mac o PC con Windows.
+
+> Aplicación de escritorio local → Asignación de puertos de UU Remote → Servicio SSH del anfitrión
+
+- Instala UU Remote en ambos equipos (Windows 4.21.0 o macOS 4.32.0 como mínimo) e inicia sesión con la misma cuenta.
+- Comprueba que el anfitrión esté conectado en <strong>Mis dispositivos</strong> (我的设备). Si el anfitrión es Linux, usa SSH o Tailscale.
+
+## Obtener los datos de conexión en el anfitrión
+
+<HostSetup />
+
+## Asignar el puerto SSH en el equipo local
+
+Abre [UU Remote](https://uuyc.163.com/), busca el anfitrión conectado en <strong>Mis dispositivos</strong> (我的设备) y añade una asignación en <strong>Más › Asignación de puertos</strong> (更多 › 端口映射). Guárdala, actívala y espera a que aparezca como conectada. Déjala activada mientras trabajas.
+
+| Campo en UU Remote | Valor |
+| --- | --- |
+| Puerto local (本地端口) | <code dir="ltr">{sshAccess.mappedPort}</code> Si está ocupado, elige un puerto libre y anótalo. |
+| Dirección de destino (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
+| Puerto de destino (目标端口) | Puerto SSH del anfitrión, normalmente <code dir="ltr">{sshAccess.port}</code> |
+
+## Conectarse desde la aplicación de escritorio local
+
+Si ya guardaste una conexión de red local, añade otro demonio remoto para poder usar ambas direcciones.
+
+<Connect address={<>Usa <code dir="ltr">{tunnel.loopback}</code> como dirección y el puerto local de la asignación como puerto SSH, por ejemplo <code dir="ltr">{sshAccess.mappedPort}</code>.</>} />
+
+Cuando termines, desconéctate y desactiva la asignación en UU Remote.

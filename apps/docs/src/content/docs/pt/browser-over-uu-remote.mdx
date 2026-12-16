@@ -7,48 +7,22 @@ import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/pt/host-browser-address.mdx";
 
-Abra o {productName} em um navegador em outro computador pelo mapeamento de portas do [UU Remote](https://uuyc.163.com/), o app de controle remoto da NetEase, sem SSH nem área de trabalho remota. O host é o computador que executa o {productName}; o login SSH (Login remoto no macOS) pode continuar desativado e não é preciso nenhuma sessão de área de trabalho remota. A interface do UU Remote está em chinês, por isso este guia mostra os rótulos em chinês ao lado do português.
+Se ambos os Macs ou PCs com Windows já usam [UU Remote](https://uuyc.163.com/), use o mapeamento de portas para acessar o host no navegador. O SSH pode ficar desligado.
 
-Este guia abre o {productName} em um navegador no seu próprio computador. Isso é mais nítido e rápido do que a área de trabalho remota, mas exige mais passos. Se você não se importa com um pouco de atraso e borrão, basta usar a área de trabalho remota do UU Remote para trabalhar diretamente no host.
-
-Não tem certeza de que esta é a melhor forma para você? Veja [Escolha como se conectar](../choose-how-to-connect/). Para usar o app para desktop no lugar, leve o SSH pelo UU Remote (isso exige o login SSH ativado no host): veja [De outra rede](../remote-connections/#de-outra-rede) em [Conectar por SSH](../remote-connections/).
+[Conectar pelo UU Remote](../app-over-uu-remote/)
 
 <Aside type="caution">
-Estes passos ainda não foram testados entre dois dispositivos. Eles seguem a própria ajuda do UU Remote.
+As etapas ainda não foram testadas por completo entre dois dispositivos. Use computadores de uso exclusivo. O endereço contém uma chave de login.
 </Aside>
-
-<strong>Navegador no seu computador</strong> → <strong>{tunnel.loopback} no seu computador</strong> ⟷ UU Remote ⟷ <strong>{tunnel.loopback} no host</strong> → <strong>{productName}</strong>
-
-<details>
-<summary>Novo por aqui?</summary>
-
-- <strong>{tunnel.loopback} (loopback):</strong> um endereço que sempre significa “este mesmo computador”.
-- <strong>Porta:</strong> um número que escolhe um programa em um computador, como o número de uma porta de entrada. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> é a porta {commands.defaultPort} neste computador.
-- <strong>Mapeamento de portas (端口映射):</strong> um recurso do UU Remote que faz uma porta do host aparecer como uma porta no seu próprio computador.
-- <strong>Terminal:</strong> a janela em que você digita comandos: Terminal no macOS, PowerShell no Windows.
-
-</details>
-
-O mapeamento de portas do UU Remote faz o {productName} do host aparecer no seu próprio computador em <code dir="ltr">{tunnel.loopback}</code>, o único endereço em que o {productName} aceita um navegador.
 
 ## Antes de começar
 
-- <strong>Os dois computadores são um Mac ou um PC com Windows.</strong> O UU Remote não tem mapeamento de portas para Linux; para acessar um servidor Linux, use o [Tailscale](../browser-over-tailscale/) ou o [SSH](../remote-connections/).
-- <strong>Os dois têm o UU Remote instalado e conectado à mesma conta,</strong> na versão 4.21.0 ou posterior no Windows e 4.32.0 ou posterior no macOS. O mapeamento de portas funciona apenas para TCP, que é tudo de que o {productName} precisa. No momento da redação, o UU Remote lista o mapeamento de portas entre os recursos gratuitos; confira os planos atuais em caso de dúvida.
-- <strong>O host aparece em Meus dispositivos (我的设备)</strong> no UU Remote do computador de onde você vai navegar.
+- Instale o UU Remote nos dois computadores (Windows 4.21.0 ou macOS 4.32.0 ou posterior) e entre com a mesma conta.
+- Confira se o host está online em <strong>Meus dispositivos</strong> (我的设备). Em hosts Linux, use SSH ou Tailscale. [Acessar pelo navegador via SSH](../browser-over-ssh/) · [Navegador via Tailscale](../browser-over-tailscale/)
 
 ## No host
 
-<Steps>
-
-1. Obtenha o endereço do navegador, que contém a chave que faz o login do navegador.
-
-   <HostBrowserAddress />
-2. Crie uma porta no <code dir="ltr">{tunnel.loopback}</code> do host que leve ao {productName}. Essa porta é a <strong>porta do host</strong> nos passos abaixo.
-
-   Não há nada a executar: o próprio {productName} escuta na porta do navegador, somente em <code dir="ltr">{tunnel.loopback}</code>. A porta do host é a <strong>Porta do navegador</strong> em <strong>Ajustes › Acesso</strong> ({commands.defaultPort}, a menos que você a tenha alterado).
-
-</Steps>
+<HostBrowserAddress />
 
 ## No computador de onde você vai navegar
 
@@ -61,7 +35,7 @@ O mapeamento de portas do UU Remote faz o {productName} do host aparecer no seu 
    | Nome (名称) | {productName} |
    | Porta local (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
    | Endereço de destino (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
-   | Porta de destino (目标端口) | a porta do host |
+   | Porta de destino (目标端口) | A <strong>porta do navegador</strong> anotada no host |
 
    Salve e ative, e espere até que apareça como conectado. A <strong>porta local</strong> é a porta que o mapeamento usa neste computador: {commands.defaultPort}, como a porta do host, a menos que {commands.defaultPort} esteja ocupada aqui; nesse caso escolha outra porta livre. O endereço que você abre muda com ela, e só na porta:
 
@@ -111,4 +85,4 @@ Você saberá que funcionou quando o {productName} abrir na aba do navegador sem
 
 - <strong>O endereço é a senha:</strong> a chave dele dá controle total do {productName} no host, inclusive para executar qualquer comando. Ela vale até você renová-la. Ela fica no histórico e nos favoritos do navegador e é sincronizada com os seus outros dispositivos se a sincronização do navegador estiver ativada.
 - <strong>Quem pode alcançá-lo:</strong> qualquer pessoa que alcance a porta do host e tenha a chave. No host, ele escuta somente em <code dir="ltr">{tunnel.loopback}</code>; quem puder usar a sua conta do UU Remote para mapear portas para o host também consegue alcançá-lo, então mantenha essa conta segura.
-- <strong>Somente em computadores em que ninguém mais faz login:</strong> outra conta de usuário no host ou no seu computador pode se conectar a essas portas <code dir="ltr">{tunnel.loopback}</code> e pode tomar a porta do navegador do host enquanto o {productName} não está em execução ou está reiniciando, ou a porta mapeada no seu computador enquanto o mapeamento não está em execução, e receber a chave quando o seu navegador se reconectar. [Conectar por SSH](../remote-connections/) não tem essa fraqueza em um host Linux com o acesso pelo navegador desativado, nem em um host Mac ou Windows usado pelo app para desktop, nem no seu próprio computador quando você usa o app para desktop. No navegador, o seu computador ainda a tem, porque lá o encaminhamento SSH também escuta em uma porta <code dir="ltr">{tunnel.loopback}</code>.
+- Outros usuários de um computador compartilhado podem interceptar a chave. Use o [app de desktop](../choose-how-to-connect/#conectar-pelo-app-de-desktop).

@@ -1,0 +1,49 @@
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+1. このコンピューターの {productName} アプリで、左側のレールから<strong>リモートデバイス</strong>を開きます。macOS ではメニューバーから<strong>リモート › リモートデバイス</strong>を選んでも開けます。Windows では、ウィンドウのシステムメニューや、タスクバーアイコンのジャンプリストから<strong>リモートデバイス</strong>を選ぶこともできます。
+2. <strong>リモートデーモンを追加</strong>を選び、続けて<strong>接続情報から入力…</strong>を選び、コピーした行を貼り付けて<strong>入力</strong>を選びます。
+3. <strong>ホスト</strong>と<strong>SSH ポート</strong>を確認します。 {props.address}
+4. <strong>ユーザー</strong>にホストで {productName} を動かしているアカウント名を入力し、普段の方法に合うサインイン方法を選びます。
+   - パスワードでサインインする場合は<strong>パスワード</strong>。
+   - 鍵ファイルがある場合は<strong>秘密鍵ファイル</strong>を選び、手元のファイルの場所を指定します。
+   - 鍵がテキストの場合は<strong>秘密鍵のテキスト</strong>を選び、接続時に貼り付けます。
+   - ターミナルで SSH 鍵を使ってパスワードなしでサインインできる場合は<strong>自動</strong>。
+5. <strong>保存</strong>を選び、続けて<strong>接続</strong>を選びます。聞かれたらパスワードを入力します。 フィンガープリントを求められたら、以下の説明を参考にホストを確認します。
+
+別の {productName} ウィンドウが開いて、サーバーのプロジェクトとセッションが表示されれば成功です。
+
+<details>
+<summary>初回接続でフィンガープリントを確認するには？</summary>
+
+ホスト上の SSH ホスト鍵のフィンガープリントを、アプリに表示されたものと比較します。以下は ED25519 鍵の例です。
+
+Mac や Linux のホストでは、ターミナルで実行します。
+
+<Code code={commands.fingerprintCommand} lang="sh" />
+
+Windows ホストでは、PowerShell で実行します。
+
+<Code code={commands.fingerprintCommandWindows} lang="powershell" />
+
+一致しない場合や鍵ファイルが見つからない場合は、ホストの管理者に確認してから接続します。
+
+</details>
+
+<details>
+<summary>次回もパスワードの入力は必要ですか？</summary>
+
+<strong>パスワード</strong>または<strong>秘密鍵のテキスト</strong>でサインインしたあとにだけ、アプリは<strong>このコンピューターの鍵を追加</strong>するかどうかを尋ねます。<strong>鍵を追加</strong>を選ぶと、以後このコンピューターからはパスワードなしでサインインできます。<strong>追加しない</strong>を選ぶと、これまでどおりの方法でサインインし続けます。
+
+</details>
+
+<details>
+<summary>高度な設定：鍵の自動検出と SSH の設定</summary>
+
+既定の<strong>自動</strong>は、<code dir="ltr">ssh</code> コマンドと同じ方法でサインインし、何も尋ねません。SSH エージェントの鍵（<code dir="ltr">IdentityAgent</code> や <code dir="ltr">SSH_AUTH_SOCK</code> 経由の 1Password のものを含む）、<code dir="ltr">&#126;/.ssh/config</code> に書かれた秘密鍵ファイル（何も書かれていなければ <code dir="ltr">&#126;/.ssh/id_rsa</code>、<code dir="ltr">&#126;/.ssh/id_ecdsa</code>、<code dir="ltr">&#126;/.ssh/id_ed25519</code>）の順に試します。パスフレーズで保護された秘密鍵ファイルは、エージェントが持っていない限りスキップされます。<strong>秘密鍵ファイル</strong>は、これらの場所にない鍵のためのものです。パスフレーズがあれば接続のたびに尋ね、このコンピューターの鍵はこの鍵では提案されず、パスを空にすると <code dir="ltr">{sshAccess.keyFile}</code> が使われます。
+
+<strong>ホスト</strong>には <code dir="ltr">&#126;/.ssh/config</code> にある名前も使えます。その <code dir="ltr">HostName</code>、<code dir="ltr">User</code>、<code dir="ltr">Port</code> はどのサインイン方法にも適用され、<strong>ユーザー</strong>または <strong>SSH ポート</strong>を空にするとそこで設定された値が使われ、そこに設定がない場合はこのコンピューターのユーザー名とポート <code dir="ltr">{sshAccess.port}</code> が使われます。<code dir="ltr">ProxyJump</code> と <code dir="ltr">ProxyCommand</code> には対応しておらず、<code dir="ltr">Match</code> ブロックは無視されます。
+
+</details>
+
+[よくある質問](../remote-faq/) · [デスクトップアプリの SSH 鍵を管理する](../remote-security/#デスクトップアプリの-ssh-鍵を管理する)

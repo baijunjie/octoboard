@@ -1,13 +1,14 @@
 ---
 title: "Linux sunucusu"
-description: "Octoboard’un sunucu programı octoboardd’yi bir Linux sunucusuna root yetkisi olmadan kurun. macOS veya Windows uygulamasından ya da bir tarayıcıdan, ikisinde de SSH üzerinden ulaşın."
+description: "Octoboard’un sunucu programı octoboardd’yi bir Linux sunucusuna root yetkisi olmadan kurun. macOS veya Windows uygulamasından ya da bir tarayıcıdan, erişebilirsiniz. Bu sayfa SSH bağlantısını açıklar."
 ---
 
 import { Aside, Code, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/tr/agent-install-links.mdx";
 import { commands, downloads, productName, system } from "../../../../commands.ts";
 import LinuxUninstall from "../../../../snippets/tr/linux-uninstall.mdx";
 
-{productName} sunucu programı octoboardd’yi (uygulama ona “hizmet” der) bir Linux sunucusuna root yetkisi olmadan kurun. macOS veya Windows uygulamasından ya da bir tarayıcıdan, ikisinde de SSH üzerinden ulaşın.
+{productName} sunucu programı octoboardd’yi (uygulama ona “hizmet” der) bir Linux sunucusuna root yetkisi olmadan kurun. macOS veya Windows uygulamasından ya da bir tarayıcıdan, erişebilirsiniz. Bu sayfa SSH bağlantısını açıklar.
 
 x86_64 ve aarch64 için, her dağıtımda.
 
@@ -18,11 +19,18 @@ x86_64 ve aarch64 için, her dağıtımda.
 - **SSH ile oturum açabildiğiniz bir Linux sunucusu.** SSH, başka bir makinede oturum açıp komut yazmanın güvenli bir yoludur. Sunucunun adresini ve kullanıcı adınızı sağlayıcısı verir.
 - Masaüstü uygulamasında çalışmak istiyorsanız (önerilir), kendi bilgisayarınızda **{productName} uygulaması**, [macOS](../macos/) veya [Windows](../windows/) için.
 
-Oturum açmak için kendi bilgisayarınızda Terminal’i (macOS) veya PowerShell’i (Windows) açın ve aşağıdaki komutu, <code dir="ltr">&lt;you&gt;</code> yerine kullanıcı adınızı, <code dir="ltr">{commands.server}</code> yerine sunucunun adresini yazarak çalıştırın. İlk seferde sunucuya güvenip güvenmeyeceğinizi sorduğunda <code dir="ltr">yes</code> yanıtını verin.
+Bilgisayarınızda Terminal’i (macOS) veya PowerShell’i (Windows) açın. Komuttaki <code dir="ltr">&lt;you&gt;</code> yerine kullanıcı adınızı, <code dir="ltr">{commands.server}</code> yerine sunucu adresini yazın. İlk bağlantıda parmak izini sağlayıcı veya yöneticiyle doğrulayın. Eşleşirse <code dir="ltr">yes</code> yazın.
 
 <Code code={commands.signIn} lang="sh" />
 
-Aşağıdaki 1. ve 2. adımlar sunucuda, oturum açtığınız bu pencerede çalıştırılır.
+Girişten sonra <strong>sunucuda</strong> en az bir aracı komut satırı aracının yüklü ve oturumunun açık olduğunu doğrulayın. {productName} uygulamasını çalıştıracağınız hesabı kullanın.
+
+<details>
+<summary>Aracıların resmî kurulum talimatlarını görün</summary>
+
+<AgentInstallLinks />
+
+</details>
 
 ## Kurulum
 
@@ -38,18 +46,15 @@ Aşağıdaki 1. ve 2. adımlar sunucuda, oturum açtığınız bu pencerede çal
    <Code code={commands.start} lang="sh" />
 
    <code dir="ltr">{productName} started</code> ile başlayan bir satır yazdırır.
-3. Kendi bilgisayarınızdan ona iki yolla bağlanın:
-
-   - <strong>Masaüstü uygulamasından (önerilir):</strong> SSH kılavuzundaki [Linux sunucusuna bağlanın](../../remote-connections/#linux-sunucusuna-bağlanın) bölümünü izleyin.
-   - <strong>Bir tarayıcıdan:</strong> bunu sunucuda çalıştırın.
-
-     <Code code={commands.address} lang="sh" />
-
-     İki şey yazdırır: <code dir="ltr">http://127.0.0.1:</code> ile başlayan bir tarayıcı adresi ve bir <code dir="ltr">ssh</code> komutu. Kendi bilgisayarınızda <code dir="ltr">ssh</code> komutunu kopyalayın, <code dir="ltr">{commands.server}</code> yerine sunucunun adresini (sunucuda oturum açmak için kullandığınız IP adresi veya ad) yazın ve Terminal’de ya da PowerShell’de çalıştırın. Parolanızı isteyebilir, sonra başka bir şey göstermez; bu normaldir. O pencereyi açık bırakın: kapatırsanız bağlantı kesilir. Ardından yazdırılan adresi tarayıcınızda açın.
 
 </Steps>
 
-{productName} masaüstü uygulamasının yeni penceresinde ya da tarayıcı sekmesinde açıldığında işe yaradığını anlarsınız.
+## Kendi bilgisayarınızdan bağlanma
+
+- Masaüstü uygulamasında [doğrudan SSH](../../remote-connections/#linux-sunucusuna-bağlanın) veya [Tailscale üzerinden](../../app-over-tailscale/) bağlanın.
+- Tarayıcı için adresi ve yönlendirme komutunu [SSH ile tarayıcıdan erişme](../../browser-over-ssh/) kılavuzuna göre alın.
+
+Sunucunun projeleri veya karşılama sayfası görünürse bağlantı hazırdır. İlk kullanımda uzak pencerede [konsol oluşturup oturum açın](../../#i̇lk-oturumu-açma).
 
 ## octoboardd bulunamazsa
 
@@ -66,8 +71,6 @@ Sunucu her başladığında kendiliğinden başlamasını ve oturumu kapattıkta
 Bu komut programı kurar, bir systemd kullanıcı hizmeti olarak ayarlar ve başlatır. Ardından, hizmetlerinizin siz oturum açmamışken de çalışmasını sağlayan lingering özelliğini açar. Bunu yapamadığını söylerse, şunu bir kez çalıştırın (<code dir="ltr">sudo</code> gerekebilir):
 
 <Code code={commands.linger} lang="sh" />
-
-octoboardd kendi bağlantı noktasını kendisi seçer ve bunu bilmeniz gerekmez: <code dir="ltr">{commands.address}</code> komutunun yazdırdığı adres ve <code dir="ltr">ssh</code> komutu, her seferinde aynı olan <code dir="ltr">{commands.defaultPort}</code> bağlantı noktasını belirtir.
 
 ## Yükseltme
 

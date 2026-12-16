@@ -4,6 +4,7 @@ description: "لأجهزة Mac بمعالج Apple silicon أو Intel، على ma
 ---
 
 import { Aside, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/ar/agent-install-links.mdx";
 import { downloads, productName } from "../../../../commands.ts";
 
 لأجهزة Mac بمعالج Apple silicon أو Intel، على macOS 11 أو أحدث.
@@ -19,28 +20,30 @@ import { downloads, productName } from "../../../../commands.ts";
 1. نزّل التطبيق بالزر أعلاه. ستحصل على صورة قرص، وهي ملف ينتهي اسمه بـ <code dir="ltr">.dmg</code>.
 2. افتح الملف الذي نزّلته. في النافذة التي تظهر، اسحب {productName} إلى مجلد التطبيقات (Applications).
 3. افتح {productName} من مجلد التطبيقات أو من Launchpad.
-4. ثبّت وكيل برمجة واحدًا على الأقل (انظر أدناه)، ثم اختر <strong>إضافة مشروع</strong> في {productName} لفتح مجلد مشروع.
 
 </Steps>
 
-عندما تظهر النافذة الرئيسية، تكون قد انتهيت.
+<span id="تثبيت-وكيل-برمجة"></span>
 
-## تثبيت وكيل برمجة
+## بدء جلستك الأولى
 
-لا يتضمّن {productName} وكيل ذكاء اصطناعي. ثبّت الوكلاء الذين تريد استخدامهم باتباع تعليماتهم، وسجّل الدخول إليهم. يعثر {productName} عليهم تلقائيًا. وهو يعمل مع:
+إذا كان هذا الجهاز للاتصال بمضيف بعيد فقط، فانتقل إلى [اختيار طريقة الاتصال](../../choose-how-to-connect/). ثبّت الوكلاء على الكمبيوتر الذي يستضيف المشاريع.
 
-- [Claude Code](https://code.claude.com/docs/en/setup)
-- [Codex](https://github.com/openai/codex)
-- [Grok Build](https://docs.x.ai/build/overview)
-- [Antigravity CLI](https://antigravity.google/product/antigravity-cli)
-- [GitHub Copilot CLI](https://github.com/github/copilot-cli)
-- [OpenCode](https://opencode.ai)
-- [Qwen Code](https://github.com/QwenLM/qwen-code)
-- [Pi](https://github.com/earendil-works/pi)
+للعمل محليًا، ثبّت أداة سطر الأوامر لوكيل واحد على الأقل وسجّل الدخول. إذا ظهرت أداة على صفحة الترحيب بصفة <strong>مثبت</strong>، فيمكنك [بدء جلستك الأولى](../../#بدء-جلستك-الأولى).
+
+<details>
+<summary>عرض تعليمات تثبيت الوكلاء الرسمية</summary>
+
+<AgentInstallLinks />
+
+</details>
+
+ارجع إلى {productName} واختر <strong>وحدة تحكم جديدة</strong> ثم <strong>إضافة مشروع</strong>. اتبع [خطوات الجلسة الأولى](../../#بدء-جلستك-الأولى) لفتح جلسة مشروع وإرسال موجّه.
 
 ## إلغاء التثبيت
 
-قبل إلغاء التثبيت، افتح <strong>الإعدادات › التنظيف › التنظيف قبل إلغاء التثبيت</strong> واختر <strong>إزالة الكل</strong>. يزيل ذلك ما أضافته الميزات التي فعّلتها خارج مجلدات {productName} الخاصة به، وهو ما لا يزيله حذف التطبيق: فلا يعمل شيء عند حذفه. ثم أنهِ {productName} واحذفه من مجلد التطبيقات.
+1. في <strong>الإعدادات › التنظيف › التنظيف قبل إلغاء التثبيت</strong>، اختر <strong>إزالة الكل</strong> وراجع العناصر وأكّدها. إذا حذفت التطبيق مباشرةً تتخطى هذه الخطوة.
+2. أنهِ {productName} واحذفه من مجلد التطبيقات.
 
 تبيّن صفحة [نظامك يبقى كما كان](../../your-system/) ما الذي يبقى بعد ذلك وكيف تزيله.
 

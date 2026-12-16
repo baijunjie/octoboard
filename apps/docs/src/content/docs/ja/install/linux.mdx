@@ -1,13 +1,14 @@
 ---
 title: "Linux サーバー"
-description: "Octoboard のサーバー用プログラム octoboardd を、root 権限なしで Linux サーバーにインストールします。macOS または Windows のアプリからも、ブラウザからも、SSH 経由で使えます。"
+description: "Octoboard のサーバー用プログラム octoboardd を、root 権限なしで Linux サーバーにインストールします。macOS や Windows のアプリ、またはブラウザから接続できます。このページでは SSH で接続する手順を説明します。"
 ---
 
 import { Aside, Code, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/ja/agent-install-links.mdx";
 import { commands, downloads, productName, system } from "../../../../commands.ts";
 import LinuxUninstall from "../../../../snippets/ja/linux-uninstall.mdx";
 
-{productName} のサーバー用プログラム octoboardd（アプリでは「デーモン」と呼びます）を、root 権限なしで Linux サーバーにインストールします。macOS または Windows のアプリからも、ブラウザからも、SSH 経由で使えます。
+{productName} のサーバー用プログラム octoboardd（アプリでは「デーモン」と呼びます）を、root 権限なしで Linux サーバーにインストールします。macOS や Windows のアプリ、またはブラウザから接続できます。このページでは SSH で接続する手順を説明します。
 
 x86_64 と aarch64 に対応し、ディストリビューションは問いません。
 
@@ -18,11 +19,18 @@ x86_64 と aarch64 に対応し、ディストリビューションは問いま�
 - **SSH でサインインできる Linux サーバー。** SSH とは、別のマシンに安全にサインインして、コマンドを入力するための仕組みです。サーバーのアドレスとユーザー名は、サーバーの提供元から案内されます。
 - **自分のコンピューターに入れた {productName} アプリ。**[macOS](../macos/) 用または [Windows](../windows/) 用です。デスクトップアプリで作業する場合に必要です（おすすめです）。
 
-サインインするには、自分のコンピューターでターミナル（macOS）または PowerShell（Windows）を開き、次のコマンドを実行します。<code dir="ltr">&lt;you&gt;</code> の部分は自分のユーザー名に、<code dir="ltr">{commands.server}</code> の部分はサーバーのアドレスに置き換えてください。初回は、サーバーを信頼するか尋ねられるので、<code dir="ltr">yes</code> と答えます。
+手元のターミナル（macOS）または PowerShell（Windows）で、次のコマンドを実行します。<code dir="ltr">&lt;you&gt;</code> はユーザー名、<code dir="ltr">{commands.server}</code> はサーバーのアドレスに置き換えます。初回は提供元や管理者にホストのフィンガープリントを確認し、一致したら <code dir="ltr">yes</code> と入力します。
 
 <Code code={commands.signIn} lang="sh" />
 
-以下の手順 1 と 2 は、サインインしたそのウィンドウで、サーバー上で実行します。
+サインインできたら、少なくとも一つのエージェントのコマンドラインツールを<strong>サーバー上</strong>でインストールし、サインインしたことを確認します。{productName} を実行するのと同じアカウントを使います。
+
+<details>
+<summary>エージェントの公式インストール手順を見る</summary>
+
+<AgentInstallLinks />
+
+</details>
 
 ## インストール
 
@@ -38,18 +46,15 @@ x86_64 と aarch64 に対応し、ディストリビューションは問いま�
    <Code code={commands.start} lang="sh" />
 
    <code dir="ltr">{productName} started</code> で始まる行が表示されます。
-3. 自分のコンピューターから、次のどちらかの方法でつなぎます。
-
-   - <strong>デスクトップアプリから（おすすめ）:</strong> SSH ガイドの [Linux サーバーに接続する](../../remote-connections/#linux-サーバーに接続する)に従います。
-   - <strong>ブラウザから:</strong> サーバーで次のコマンドを実行します。
-
-     <Code code={commands.address} lang="sh" />
-
-     2 つのものが表示されます。<code dir="ltr">http://127.0.0.1:</code> で始まるブラウザのアドレスと、<code dir="ltr">ssh</code> コマンドです。自分のコンピューターで <code dir="ltr">ssh</code> コマンドをコピーし、<code dir="ltr">{commands.server}</code> をサーバーのアドレス（サインインに使う IP アドレスまたは名前）に置き換えて、ターミナルまたは PowerShell で実行します。パスワードを聞かれることがあり、その後は何も表示されませんが、正常です。そのウィンドウは開いたままにしてください。閉じると接続が切れます。そのうえで、表示されたアドレスをブラウザで開きます。
 
 </Steps>
 
-デスクトップアプリの新しいウィンドウ、またはブラウザのタブで {productName} が開けば成功です。
+## 手元のコンピューターから接続する
+
+- デスクトップアプリでは、[SSH で直接接続](../../remote-connections/#linux-サーバーに接続する)するか、[Tailscale で接続](../../app-over-tailscale/)します。
+- ブラウザでは、[SSH でブラウザからアクセス](../../browser-over-ssh/)の手順でアドレスとフォワードのコマンドを取得します。
+
+サーバーのプロジェクトかようこそ画面が出れば接続完了です。初回はリモートウィンドウで[コンソールを作ってセッションを開きます](../../#最初のセッションを開く)。
 
 ## octoboardd が見つからないとき
 
@@ -66,8 +71,6 @@ x86_64 と aarch64 に対応し、ディストリビューションは問いま�
 このコマンドは、プログラムをインストールし、systemd のユーザーサービスとして設定して起動します。続けて lingering をオンにします。これは、サインインしていない間もサービスを動かし続けるための設定です。できなかったと表示された場合は、次のコマンドを一度だけ実行してください（<code dir="ltr">sudo</code> が必要なことがあります）。
 
 <Code code={commands.linger} lang="sh" />
-
-octoboardd は自分用のポートを自分で選びます。そのポートを知る必要はありません。<code dir="ltr">{commands.address}</code> が表示するアドレスと <code dir="ltr">ssh</code> コマンドには、毎回同じポート <code dir="ltr">{commands.defaultPort}</code> が使われています。
 
 ## アップグレード
 

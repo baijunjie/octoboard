@@ -8,9 +8,14 @@ import { commands, productName, shortOptions, system, tunnel } from "../../../co
 
 octoboardd 是运行 {productName} 的程序（应用里称它为“守护进程”）。在 Linux 服务器上，需要你自己安装并启动它；在 Mac 或 Windows 电脑上，它包含在应用里，应用打开时启动它，退出时停止它。三种系统上的命令相同，只有下面几处不同。
 
+如果你用的是 Linux 服务器，可以先根据连接方式选择命令。在 Mac 或 Windows 上，也可以直接打开<strong>设置 › 访问</strong>获取连接信息。
+
+- 用桌面应用，运行 <code dir="ltr">{commands.connection}</code>，把二维码下方的整行文字粘贴到[添加远程守护进程](../remote-connections/)的表单里。
+- 用浏览器，运行 <code dir="ltr">{commands.address}</code>，按[通过 SSH 访问](../browser-over-ssh/)使用输出的网址和命令。网址里含有登录密钥，请妥善保管。
+
 ## 运行 octoboardd
 
-- <strong>Linux 服务器：</strong>安装时已把 <code dir="ltr">octoboardd</code> 放进 PATH。如果终端找不到它，请看[找不到 octoboardd 时](../install/linux/#找不到-octoboardd-时)。
+- <strong>Linux 服务器：</strong>在登录服务器的终端窗口中运行。如果终端找不到它，请看[找不到 octoboardd 时](../install/linux/#找不到-octoboardd-时)。
 - <strong>macOS：</strong>在应用中打开<strong>设置 › 通用</strong>，点击<strong>命令行工具</strong>旁的<strong>安装</strong>。如果它随后要求你把某个目录加入 PATH，也请照做。之后，“终端”就能按名称找到 <code dir="ltr">octoboardd</code>。
 - <strong>Windows：</strong>无需安装。在 PowerShell 中用完整路径运行它，例如：
 
@@ -28,7 +33,7 @@ octoboardd 是运行 {productName} 的程序（应用里称它为“守护进程
 | <code dir="ltr">{commands.restart}</code> | 仅限 Linux 服务器。重新启动 octoboardd，所有会话保持运行；如果有会话会被中断，它会先列出来再询问。浏览器地址不变。 |
 | <code dir="ltr">{commands.address}</code> | 输出浏览器地址，以及能连到该地址的 <code dir="ltr">ssh</code> 命令。 |
 | <code dir="ltr">{tunnel.rotate}</code> | 为浏览器地址换一个新密钥，并输出新地址。之前的所有地址都会失效，所有使用旧密钥的连接也会断开。 |
-| <code dir="ltr">{commands.connection}</code> | 以二维码和一行文本的形式输出另一台电脑上的桌面应用用来完成自身设置的连接信息。 |
+| <code dir="ltr">{commands.connection}</code> | 输出桌面应用所需的连接信息，包括二维码和一行文字。 |
 | <code dir="ltr">{commands.browserOn}</code> | 在本机上打开浏览器端口（除非另行设置，否则为 <code dir="ltr">{commands.defaultPort}</code>），供这台电脑上的浏览器或 Tailscale 之类的工具使用。通过 SSH 连接 Linux 服务器不需要它。只在没有其他人登录的电脑上开启。 |
 | <code dir="ltr">{commands.browserOff}</code> | 关闭浏览器端口，并断开所有经由它建立的连接。 |
 | <code dir="ltr">{commands.browserStatus}</code> | 显示浏览器端口是否已打开，以及端口号。 |
@@ -40,13 +45,16 @@ octoboardd 是运行 {productName} 的程序（应用里称它为“守护进程
 
 想查看完整的命令列表，请运行 <code dir="ltr">{commands.help}</code>；想查看某条命令的选项，请运行 <code dir="ltr">{commands.commandHelp}</code>。列表中也包含 {productName} 自己运行的命令，你无需手动运行。
 
-上面这些命令的部分选项还可以用单字母简写：
+<details>
+<summary>查看命令选项的单字母简写</summary>
 
 <ul>
   {shortOptions.map(([short, long]) => (
     <li><span dir="ltr"><code>{short}</code>, <code>{long}</code></span></li>
   ))}
 </ul>
+
+</details>
 
 ## 在 Mac 或 Windows 电脑上
 

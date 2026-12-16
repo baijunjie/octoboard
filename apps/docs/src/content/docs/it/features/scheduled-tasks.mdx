@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName, scheduledTasks } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Alcune attività tornano a intervalli regolari, come un controllo notturno, un riepilogo del lunedì o la chiusura di fine mese. Con un’attività pianificata, {productName} avvia una sessione agli orari che scegli, una volta sola o periodicamente, e le consegna un prompt su cui lavorare. La sessione inizia così a lavorare appena parte, senza che tu debba aprirla.
+Puoi chiedere all’agente di riepilogare ogni lunedì mattina le modifiche della settimana precedente. All’ora stabilita, {productName} apre una sessione e invia il prompt che hai scritto.
+
+[Creare e provare un’attività pianificata](#come-si-usa)
 
 <Screenshot id="scheduled-tasks-page" alt="La pagina “Attività pianificate”, con le attività nella barra laterale e le impostazioni dell’attività selezionata accanto, sotto l’esecuzione successiva e l’ultima." />
 
@@ -43,20 +45,32 @@ Alcune attività tornano a intervalli regolari, come un controllo notturno, un r
 
 ## Come si usa
 
+Per iniziare, prova a generare un riepilogo del progetto ogni lunedì mattina. All’ora prevista, lascia attivo il computer che esegue l’attività e tieni aperto {productName}.
+
 <Steps>
 
-1. Scegli <strong>Attività pianificate</strong>, il pulsante con l’orologio nella barra a sinistra, poi <strong>Nuova attività pianificata</strong> (il <strong>+</strong> nell’intestazione della barra laterale). Serve una console in cui avviare la sessione.
-2. Nella scheda <strong>Sessione</strong>, scegli la <strong>Console</strong> e, per un’attività di progetto, il <strong>Progetto</strong> (<strong>Nessuno (sessione console)</strong> crea un’attività di console). Se vuoi, assegna un <strong>Nome</strong>, scegli l’<strong>Agente</strong> e il suo account e, per un’attività di progetto, una sessione di console in <strong>Riferisci a</strong>.
-3. Scrivi il <strong>Prompt</strong>, che ogni sessione riceve come attività iniziale. Se vuoi evitare di archiviare le sessioni a mano, attiva <strong>Archivia le sessioni automaticamente</strong>.
-4. Per eseguire prima uno script, scegli l’<strong>Origine</strong> nella scheda <strong>Script</strong> (<strong>Nessuno</strong> per impostazione predefinita), inserisci il testo dello script o il percorso del file, scegli quando <strong>Avvia una sessione</strong> e imposta il <strong>Timeout</strong>. Se scegli <strong>Mai, esegui solo lo script</strong>, puoi lasciare vuoto il prompt.
-5. Nella scheda <strong>Pianificazione</strong>, scegli <strong>Si esegue</strong>, poi compila i campi richiesti dalla pianificazione: <strong>Data e ora</strong>, <strong>Minuto di ogni ora</strong>, <strong>Ora</strong>, <strong>Giorni</strong>, <strong>Giorno del mese</strong> o <strong>Mese</strong> e <strong>Giorno</strong>. Per recuperare un’esecuzione persa, scegli una finestra in <strong>Recupera le esecuzioni perse</strong>. Lascia accesa l’opzione <strong>Attivata</strong>.
-6. Scegli <strong>Salva</strong>.
+1. Seleziona <strong>Attività pianificate</strong> (l’orologio nella barra a sinistra), poi <strong>Nuova attività pianificata</strong>.
+2. In <strong>Sessione</strong> scegli <strong>Console</strong> e <strong>Progetto</strong> e controlla l’agente e l’account. Puoi chiamare l’attività «Resoconto settimanale».
+3. In <strong>Prompt</strong> scrivi «In base ai commit Git da lunedì a domenica scorsi, riepiloga le modifiche per funzione ed elenca i commit pertinenti. Leggi soltanto i file.».
+4. In <strong>Script</strong>, lascia <strong>Origine</strong> su <strong>Nessuno</strong>.
+5. In <strong>Pianificazione</strong>, imposta <strong>Si esegue</strong> su <strong>Ogni settimana</strong>, seleziona lunedì e scegli un orario del mattino.
+6. Verifica che <strong>Attivata</strong> sia attivo e seleziona <strong>Salva</strong>.
 
 </Steps>
 
 <Screenshot id="scheduled-task-new" alt="Il modulo per una nuova attività pianificata, con le schede “Sessione”, “Script” e “Pianificazione” e i pulsanti “Salva” e “Annulla” fissati in basso." />
 
-Nella barra laterale compare l’attività, con la pianificazione e il conto alla rovescia alla prossima esecuzione. Per provarla subito, scegli <strong>Esegui ora</strong>. L’attività parte una sola volta, indipendentemente dalla pianificazione e dal fatto che sia attiva, e la pianificazione resta quella impostata. Il menu di una riga (il pulsante ⋮ o il clic destro) offre anche <strong>Attiva</strong> o <strong>Disattiva</strong> ed <strong>Elimina</strong>, che ferma l’attività e conserva le sessioni già avviate.
+Nella barra laterale vedi quanto manca al prossimo avvio. Scegli <strong>Esegui ora</strong> per provare l’attività anche se è disattivata. La pianificazione rimane invariata.
+
+<details>
+<summary>Altre opzioni di pianificazione, script e archiviazione</summary>
+
+- Per lavorare su più progetti, scegli <strong>Nessuno (sessione console)</strong> in <strong>Progetto</strong>. Per un’attività di progetto puoi indicare una sessione console in <strong>Riferisci a</strong>.
+- Per una sola esecuzione, imposta data e ora in <strong>Pianificazione</strong>. Per recuperare esecuzioni saltate, scegli un intervallo in <strong>Recupera le esecuzioni perse</strong>.
+- Per eseguire prima uno script, scegli <strong>Origine</strong>, scrivi lo script o il percorso del file e imposta <strong>Avvia una sessione</strong> e <strong>Timeout</strong>. Con <strong>Mai, esegui solo lo script</strong> puoi lasciare vuoto il prompt.
+- Per archiviare le sessioni al termine, attiva <strong>Archivia le sessioni automaticamente</strong>. Dal menu dell’attività puoi disattivarla o eliminarla. L’eliminazione interrompe le esecuzioni future e conserva le sessioni già avviate.
+
+</details>
 
 Per vedere che cosa ha fatto un’attività, apri la scheda <strong>Cronologia delle esecuzioni</strong>. Un’esecuzione che ha avviato una sessione rimanda alla sessione. Se è fallita, mostra <strong>Impossibile avviare una sessione</strong> e un pulsante <strong>Dettagli</strong> con il motivo. Per un’attività con uno script, <strong>Output dello script</strong> mostra lo standard output e lo standard error.
 

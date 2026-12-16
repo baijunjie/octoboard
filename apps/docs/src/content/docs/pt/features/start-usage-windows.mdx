@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Quando uma janela de uso é redefinida, a contagem regressiva só começa com a próxima solicitação da conta. Enquanto você está longe, a janela fica parada, e a próxima redefinição acaba ficando para mais tarde. Com este recurso ativado, o {productName} envia uma solicitação pequena logo depois da redefinição para começar a contagem e evitar esse atraso.
+Em algumas contas, após a redefinição da cota, a contagem recomeça só na próxima solicitação. Quando ativado, o {productName} envia uma solicitação pequena para iniciar a contagem automaticamente. Isso consome um pouco da cota, e o recurso vem desativado.
+
+[Ativar a contagem automática](#como-usar)
 
 <Screenshot id="start-usage-windows-help" alt="A seção “Contas de agentes” em Ajustes, com a ajuda de “Iniciar janelas de uso automaticamente” aberta e explicando por que a janela precisa de uma solicitação depois da redefinição para começar a contar." />
 

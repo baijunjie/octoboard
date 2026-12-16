@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-你离开后智能体还在工作，但睡着的电脑不会。{productName} 可以让电脑保持唤醒，也让显示器不关闭、不锁屏，这样不需要人守在键盘前的工作就能继续。对于需要智能体在人不在时做、又依赖有画面的工作，比如截图或操作浏览器，这一点尤其有用。
+离开电脑后，想让智能体继续运行，可以开启<strong>阻止睡眠</strong>。远程连接时，保持唤醒的是运行任务的主机。
+
+[设置何时阻止睡眠](#如何使用)
 
 <Screenshot id="prevent-sleep-setting" alt="设置中的“通用”页面，“阻止睡眠”已开启，“何时阻止睡眠”为“会话工作期间”。" />
 
@@ -41,7 +43,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 </Steps>
 
-会话工作、你闲置期间，电脑和显示器保持唤醒，就说明成功了。关闭<strong>阻止睡眠</strong>后，系统自己的设置会立即重新生效。
+你离开时，如果电脑保持唤醒、会话继续运行，就说明设置生效了。显示器是否熄灭取决于系统。关闭<strong>阻止睡眠</strong>后，系统自己的设置会立即重新生效。
 
 ## 下一步
 

@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Sau khi được đặt lại, chu kỳ sử dụng chỉ bắt đầu đếm ngược khi tài khoản gửi yêu cầu tiếp theo. Khi bạn vắng mặt, chu kỳ vẫn chưa bắt đầu, nên lần đặt lại tiếp theo bị lùi. Khi bật tính năng này, {productName} gửi một yêu cầu nhỏ ngay sau khi chu kỳ được đặt lại để bắt đầu đếm ngược và giữ mốc đặt lại tiếp theo khỏi bị lùi thêm.
+Ở một số tài khoản, sau khi hạn mức được đặt lại, lần đếm ngược mới chỉ bắt đầu khi có yêu cầu tiếp theo. Khi bật tính năng này, {productName} tự gửi một yêu cầu nhỏ để bắt đầu đếm. Tính năng này tốn một ít hạn mức và mặc định tắt.
+
+[Bật tự động đếm ngược](#cách-sử-dụng)
 
 <Screenshot id="start-usage-windows-help" alt="Mục “Tài khoản tác tử” trong Cài đặt mở phần trợ giúp của “Tự động bắt đầu chu kỳ sử dụng”, giải thích vì sao chu kỳ đã đặt lại cần một yêu cầu để bắt đầu đếm." />
 

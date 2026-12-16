@@ -1,0 +1,49 @@
+import { Code } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess } from "../../commands.ts";
+
+1. Di aplikasi {productName} di komputer ini, buka <strong>Perangkat jarak jauh</strong> dari rail di sebelah kiri atau, di macOS, pilih <strong>Jarak Jauh › Perangkat Jarak Jauh</strong> dari bilah menu. Di Windows, Anda juga dapat memilih <strong>Perangkat jarak jauh</strong> dari menu sistem jendela atau dari jump list ikon bilah tugas.
+2. Pilih <strong>Tambah daemon jarak jauh</strong>, lalu <strong>Isi dari detail koneksi…</strong>, tempel baris yang Anda salin, dan pilih <strong>Isi</strong>.
+3. Periksa <strong>Host</strong> dan <strong>Port SSH</strong>. {props.address}
+4. Isi <strong>Pengguna</strong> dengan akun yang menjalankan {productName} di host. Pilih metode login yang biasa digunakan.
+   - Jika memakai kata sandi, pilih <strong>Kata sandi</strong>.
+   - Jika punya berkas kunci, pilih <strong>File kunci privat</strong> dan isi lokasinya di komputer.
+   - Jika kuncinya berupa teks, pilih <strong>Teks kunci privat</strong> dan tempelkan saat menghubungkan.
+   - Jika sudah memakai kunci SSH tanpa kata sandi di terminal, pilih <strong>Otomatis</strong>.
+5. Pilih <strong>Simpan</strong>, lalu <strong>Hubungkan</strong>. Masukkan kata sandi Anda jika diminta. Jika aplikasi meminta verifikasi sidik jari, periksa identitas host seperti di bawah.
+
+Anda tahu semuanya berhasil saat jendela {productName} terpisah terbuka, menampilkan proyek dan sesi server.
+
+<details>
+<summary>Bagaimana cara memeriksa sidik jari saat pertama terhubung?</summary>
+
+Bandingkan sidik jari kunci SSH host dengan yang ditampilkan dalam aplikasi. Contoh ini memakai kunci ED25519.
+
+Pada host Mac atau Linux, jalankan di terminal:
+
+<Code code={commands.fingerprintCommand} lang="sh" />
+
+Pada host Windows, jalankan di PowerShell:
+
+<Code code={commands.fingerprintCommandWindows} lang="powershell" />
+
+Jika berbeda atau berkas kunci tidak ditemukan, hubungi administrator host sebelum melanjutkan.
+
+</details>
+
+<details>
+<summary>Apakah perlu memasukkan kata sandi lagi lain kali?</summary>
+
+Hanya setelah Anda masuk dengan <strong>Kata sandi</strong> atau <strong>Teks kunci privat</strong>, aplikasi bertanya <strong>Tambahkan kunci komputer ini</strong>. Pilih <strong>Tambahkan kunci</strong> agar sejak itu Anda masuk dari komputer ini tanpa kata sandi, atau <strong>Jangan tambahkan</strong> untuk tetap masuk seperti sekarang.
+
+</details>
+
+<details>
+<summary>Lanjutan: pencarian kunci otomatis dan konfigurasi SSH</summary>
+
+Pilihan bawaan, <strong>Otomatis</strong>, masuk seperti perintah <code dir="ltr">ssh</code> dan tidak menanyakan apa pun: mencoba kunci agen SSH Anda (termasuk milik 1Password, lewat <code dir="ltr">IdentityAgent</code> atau <code dir="ltr">SSH_AUTH_SOCK</code>), lalu file kunci yang disebut di <code dir="ltr">&#126;/.ssh/config</code> atau, jika tidak ada yang disebut, <code dir="ltr">&#126;/.ssh/id_rsa</code>, <code dir="ltr">&#126;/.ssh/id_ecdsa</code> dan <code dir="ltr">&#126;/.ssh/id_ed25519</code>. File kunci yang dilindungi frasa sandi dilewati, kecuali agen Anda menyimpannya. <strong>File kunci privat</strong> untuk kunci di luar tempat-tempat itu: frasa sandinya, jika ada, ditanyakan di setiap koneksi, kunci komputer ini tidak ditawarkan untuknya, dan jalur kosong memakai <code dir="ltr">{sshAccess.keyFile}</code>.
+
+<strong>Host</strong> juga bisa berupa nama dari <code dir="ltr">&#126;/.ssh/config</code>: <code dir="ltr">HostName</code>, <code dir="ltr">User</code>, dan <code dir="ltr">Port</code>-nya berlaku untuk semua cara masuk, dan <strong>Pengguna</strong> atau <strong>Port SSH</strong> yang kosong memakai nilai di sana; jika di sana tidak ada, dipakai nama pengguna komputer ini dan port <code dir="ltr">{sshAccess.port}</code>. <code dir="ltr">ProxyJump</code> dan <code dir="ltr">ProxyCommand</code> tidak didukung, dan blok <code dir="ltr">Match</code> diabaikan.
+
+</details>
+
+[Pertanyaan umum](../remote-faq/) · [Kelola kunci SSH aplikasi desktop](../remote-security/#kelola-kunci-ssh-aplikasi-desktop)

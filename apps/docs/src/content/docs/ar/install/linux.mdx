@@ -1,13 +1,14 @@
 ---
 title: "خادم Linux"
-description: "ثبّت octoboardd، برنامج خادم Octoboard، على خادم Linux دون صلاحيات root. يمكنك الوصول إليه من تطبيق macOS أو Windows، أو من متصفح، وكلاهما عبر SSH."
+description: "ثبّت octoboardd، برنامج خادم Octoboard، على خادم Linux دون صلاحيات root. يمكنك الوصول إليه من تطبيق macOS أو Windows، أو من متصفح، وتشرح هذه الصفحة طريقة الاتصال عبر SSH."
 ---
 
 import { Aside, Code, LinkButton, Steps } from "@astrojs/starlight/components";
+import AgentInstallLinks from "../../../../snippets/ar/agent-install-links.mdx";
 import { commands, downloads, productName, system } from "../../../../commands.ts";
 import LinuxUninstall from "../../../../snippets/ar/linux-uninstall.mdx";
 
-ثبّت octoboardd، برنامج خادم {productName} (يسمّيه التطبيق «الخدمة»)، على خادم Linux دون صلاحيات root. يمكنك الوصول إليه من تطبيق macOS أو Windows، أو من متصفح، وكلاهما عبر SSH.
+ثبّت octoboardd، برنامج خادم {productName} (يسمّيه التطبيق «الخدمة»)، على خادم Linux دون صلاحيات root. يمكنك الوصول إليه من تطبيق macOS أو Windows، أو من متصفح، وتشرح هذه الصفحة طريقة الاتصال عبر SSH.
 
 لمعماريتي x86_64 وaarch64، على أي توزيعة.
 
@@ -18,11 +19,18 @@ import LinuxUninstall from "../../../../snippets/ar/linux-uninstall.mdx";
 - **خادم Linux يمكنك تسجيل الدخول إليه عبر SSH.** SSH طريقة آمنة لتسجيل الدخول إلى جهاز آخر وكتابة الأوامر عليه. يعطيك مزوّد الخادم عنوانه واسم المستخدم الخاص بك.
 - **تطبيق {productName} على كمبيوترك**، لنظام [macOS](../macos/) أو [Windows](../windows/)، إذا أردت العمل في تطبيق سطح المكتب (موصى به).
 
-لتسجيل الدخول، افتح Terminal (في macOS) أو PowerShell (في Windows) على كمبيوترك وشغّل الأمر أدناه، مع وضع اسم المستخدم الخاص بك مكان <code dir="ltr">&lt;you&gt;</code> وعنوان الخادم مكان <code dir="ltr">{commands.server}</code>. في المرة الأولى، أجب بـ <code dir="ltr">yes</code> عندما يسأل هل تثق بالخادم.
+افتح الطرفية على macOS أو PowerShell على Windows ونفّذ الأمر. استبدل <code dir="ltr">&lt;you&gt;</code> باسم المستخدم و<code dir="ltr">{commands.server}</code> بعنوان الخادم. عند أول اتصال، تحقّق من بصمة المضيف مع مقدّم الخدمة أو المسؤول. إذا تطابقت، اكتب <code dir="ltr">yes</code>.
 
 <Code code={commands.signIn} lang="sh" />
 
-تُنفَّذ الخطوتان 1 و2 أدناه على الخادم، في نافذة تسجيل الدخول هذه.
+بعد الدخول، تأكد من تثبيت أداة سطر الأوامر لوكيل واحد على الأقل وتسجيل الدخول إليها <strong>على الخادم</strong>. استخدم الحساب نفسه الذي سيشغّل {productName}.
+
+<details>
+<summary>عرض تعليمات تثبيت الوكلاء الرسمية</summary>
+
+<AgentInstallLinks />
+
+</details>
 
 ## التثبيت
 
@@ -38,18 +46,15 @@ import LinuxUninstall from "../../../../snippets/ar/linux-uninstall.mdx";
    <Code code={commands.start} lang="sh" />
 
    يطبع سطرًا يبدأ بـ <code dir="ltr">{productName} started</code>.
-3. اتصل به من كمبيوترك بإحدى طريقتين:
-
-   - <strong>من تطبيق سطح المكتب (موصى به):</strong> اتبع [الاتصال بخادم Linux](../../remote-connections/#الاتصال-بخادم-linux) في دليل SSH.
-   - <strong>من متصفح:</strong> شغّل هذا الأمر على الخادم.
-
-     <Code code={commands.address} lang="sh" />
-
-     يطبع شيئين: عنوان متصفح يبدأ بـ <code dir="ltr">http://127.0.0.1:</code>، وأمر <code dir="ltr">ssh</code>. على كمبيوترك، انسخ أمر <code dir="ltr">ssh</code>، واستبدل <code dir="ltr">{commands.server}</code> بعنوان الخادم (عنوان IP أو الاسم الذي تسجّل به الدخول إليه)، ثم شغّله في Terminal أو PowerShell. قد يطلب كلمة المرور، ثم لا يعرض شيئًا بعد ذلك؛ وهذا طبيعي. اترك تلك النافذة مفتوحة: إغلاقها يقطع الاتصال. ثم افتح العنوان المطبوع في متصفحك.
 
 </Steps>
 
-ستعرف أن كل شيء نجح عندما يفتح {productName} في نافذة جديدة من تطبيق سطح المكتب، أو في تبويب المتصفح.
+## الاتصال من الكمبيوتر المحلي
+
+- في تطبيق سطح المكتب، [اتصل مباشرةً عبر SSH](../../remote-connections/#الاتصال-بخادم-linux) أو [عبر Tailscale](../../app-over-tailscale/).
+- في المتصفح، اتبع [الوصول من المتصفح عبر SSH](../../browser-over-ssh/) للحصول على العنوان وأمر إعادة التوجيه.
+
+يكتمل الاتصال عند ظهور المشاريع أو صفحة الترحيب من الخادم. في المرة الأولى، [أنشئ وحدة تحكم وافتح جلسة](../../#بدء-جلستك-الأولى) في النافذة البعيدة.
 
 ## إذا لم يُعثر على octoboardd
 
@@ -66,8 +71,6 @@ import LinuxUninstall from "../../../../snippets/ar/linux-uninstall.mdx";
 يثبّت هذا الأمر البرنامج، ويضبطه كخدمة مستخدم في systemd، ويشغّله. ثم يفعّل خاصية lingering التي تتيح لخدماتك العمل وأنت غير مسجّل الدخول. وإذا قال إنه لم يستطع ذلك، فشغّل هذا الأمر مرة واحدة (وقد يحتاج إلى <code dir="ltr">sudo</code>):
 
 <Code code={commands.linger} lang="sh" />
-
-يختار octoboardd منفذًا خاصًا به لا تحتاج إلى معرفته أبدًا: العنوان وأمر <code dir="ltr">ssh</code> اللذان يطبعهما <code dir="ltr">{commands.address}</code> يذكران المنفذ <code dir="ltr">{commands.defaultPort}</code>، وهو نفسه في كل مرة.
 
 ## الترقية
 

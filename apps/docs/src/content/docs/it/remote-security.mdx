@@ -1,0 +1,169 @@
+---
+title: "Impostazioni di sicurezza"
+description: "Verifica l’identità dell’host, gestisci le chiavi SSH, disattiva l’accesso con password o revoca l’accesso."
+---
+
+import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
+
+Alla prima connessione verifica l’identità dell’host. Controlla di poter accedere con una chiave prima di [disattivare l’accesso con password](#disattivare-laccesso-con-password). Per cominciare, consulta [come scegliere una connessione](../choose-how-to-connect/).
+
+## Proteggere la chiave del browser
+
+Solo chi può raggiungere {productName} tramite l’inoltro SSH può usare questo indirizzo. Tienilo privato: la sua chiave dà il controllo completo, resta nella cronologia e nei segnalibri del browser e si sincronizza con gli altri tuoi dispositivi se la sincronizzazione del browser è attiva.
+
+## Gestire le chiavi SSH dell’app desktop
+
+- <strong>Controlla quale macchina raggiungi:</strong> l’app ricorda la chiave host, l’identità SSH della macchina, alla prima connessione riuscita e blocca la connessione con un avviso se quell’identità cambia in seguito.
+- <strong>Nessuna password salvata:</strong> l’app non salva mai la tua password. Dopo il tuo primo accesso con una password o con una chiave privata incollata, chiede se aggiungere una chiave SSH separata, propria di questo computer, per gli accessi futuri, e la aggiunge all’host solo se selezioni <strong>Aggiungi chiave</strong>.
+- <strong>Revocare l’accesso a un computer:</strong> su quel computer, disattiva <strong>Chiave di questo computer</strong> nella pagina del servizio in <strong>Dispositivi remoti</strong>, oppure rimuovi il servizio salvato; l’app toglie allora la sua chiave dall’elenco delle chiavi SSH autorizzate dell’host, e ti avvisa se non è riuscita a raggiungere l’host, nel qual caso la voce potrebbe essere ancora lì. Puoi anche rimuovere tu la voce di quel computer dall’elenco sull’host (<code dir="ltr">{commands.authorizedKeys}</code> su Linux e macOS). Quella chiave non potrà più accedere; una connessione già aperta resta fino alla sua fine.
+- <strong>SSH raggiungibile da fuori:</strong> se l’SSH è raggiungibile da fuori della tua rete locale, [disattiva l’accesso con password](#disattivare-laccesso-con-password), così possono accedere solo le chiavi.
+
+## Disattivare l’accesso con password
+
+Chiunque raggiunga SSH può provare la password del tuo account, e una password corta viene indovinata in fretta. Solo un indirizzo pubblico mette SSH davanti a tutta internet, ma una chiave è più sicura in ogni caso, quindi disattiva le password.
+
+Prima di iniziare:
+
+- Assicurati di poter lavorare sull’host stesso (tastiera e schermo) o di avere un’altra via d’accesso, in caso qualcosa vada storto. Tieni aperta una sessione funzionante fino alla fine.
+- Questo disattiva l’accesso con password per ogni connessione SSH all’host, non solo per {productName}.
+- Se la connessione salvata usa <strong>Automatico</strong> o <strong>File della chiave privata</strong>, l’opzione <strong>Chiave di questo computer</strong> non compare. Disconnettiti e riconnettiti per verificare che l’accesso con la chiave funzioni.
+- Se usa <strong>Password</strong> o <strong>Testo della chiave privata</strong>, apri la connessione salvata in <strong>Dispositivi remoti</strong> e attiva <strong>Chiave di questo computer</strong>. Disconnettiti e riconnettiti per verificare di poter accedere senza inserire la password dell’account sull’host.
+- Se usi anche <code dir="ltr">ssh</code> in un terminale, aggiungi prima la chiave pubblica propria di quel computer sull’host, in <code dir="ltr">{commands.authorizedKeys}</code> (su un host Windows vedi le due posizioni dei file in [Avanzato: un indirizzo pubblico](#avanzato-un-indirizzo-pubblico)): la chiave dell’app è nel deposito delle credenziali del sistema e un terminale non la usa.
+
+<Steps>
+
+1. Disattiva le password sull’host, eseguendo un comando alla volta:
+
+   <Tabs syncKey="host">
+   <TabItem label="macOS">
+   Apri Terminale sull’host.
+
+   1. Scrivi il file che disattiva le password:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      Il comando stampa le due righe che ha scritto: è normale. Se dice <code dir="ltr">No such file or directory</code>, il tuo sistema non usa quella cartella: fermati e metti invece le stesse due righe all’inizio di <code dir="ltr">{sshAccess.sshdConfig}</code>, poi prosegui con il controllo.
+   2. Controlla le impostazioni. Non dovrebbe stampare nulla. Se stampa un errore, fermati: elimina il file come in [Annullare](#annullare) e non proseguire. Se hai messo le righe in <code dir="ltr">{sshAccess.sshdConfig}</code>, rimuovile da lì, poi riavvia o ricarica SSH come sopra.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+   3. Riavvia SSH:
+
+      <Code code={sshAccess.restartMac} lang="sh" />
+   </TabItem>
+   <TabItem label="Windows">
+   Apri una finestra di PowerShell come amministratore sull’host.
+
+   1. Apri <code dir="ltr">{sshAccess.windowsConfig}</code> in un editor aperto come amministratore e aggiungi la riga <code dir="ltr">{sshAccess.noPassword}</code> sopra qualsiasi riga che inizia con <code dir="ltr">Match</code> (il file predefinito termina con un blocco <code dir="ltr">Match Group administrators</code>, e una riga sotto varrebbe solo per quel gruppo). Salvalo.
+   2. Controlla le impostazioni. Non dovrebbe stampare nulla. Se stampa un errore, fermati: rimuovi la riga aggiunta e non proseguire.
+
+      <Code code={sshAccess.checkConfigWindows} lang="powershell" />
+   3. Riavvia il server SSH:
+
+      <Code code={sshAccess.restartWindows} lang="powershell" />
+   </TabItem>
+   <TabItem label="Linux">
+   Apri Terminale sull’host.
+
+   1. Scrivi il file che disattiva le password:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      Il comando stampa le due righe che ha scritto: è normale. Se dice <code dir="ltr">No such file or directory</code>, il tuo sistema non usa quella cartella: fermati e metti invece le stesse due righe all’inizio di <code dir="ltr">{sshAccess.sshdConfig}</code>, poi prosegui con il controllo.
+   2. Controlla le impostazioni. Non dovrebbe stampare nulla. Se stampa un errore, fermati: elimina il file come in [Annullare](#annullare) e non proseguire. Se hai messo le righe in <code dir="ltr">{sshAccess.sshdConfig}</code>, rimuovile da lì, poi riavvia o ricarica SSH come sopra.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      Se dice solo <code dir="ltr">{sshAccess.privilegeSeparation}</code> (Ubuntu 22.10 e successivi), non è un errore di impostazioni: esegui prima <code dir="ltr">{sshAccess.mkdirRunSshd}</code> e controlla di nuovo.
+   3. Ricarica SSH. Se dice che il servizio non esiste, la tua distribuzione lo chiama <code dir="ltr">sshd</code>: esegui invece <code dir="ltr">{sshAccess.reloadLinuxAlt}</code>. Se dice che il servizio non è attivo e non può essere ricaricato (da Ubuntu 22.10 SSH si avvia su richiesta), non serve altro: la connessione successiva legge la nuova impostazione.
+
+      <Code code={sshAccess.reloadLinux} lang="sh" />
+   </TabItem>
+   </Tabs>
+
+2. Verifica che le password siano rifiutate. Sul computer da cui lavori (con la mappatura UU Remote attiva, se la usi) esegui questo con il nome breve dell’account dell’host al posto di <code dir="ltr">{sshAccess.userPlaceholder}</code> e la porta SSH mostrata nell’app al posto di <code dir="ltr">{sshAccess.portPlaceholder}</code>:
+
+   <Code code={sshAccess.checkPasswordOff} lang="sh" />
+
+   Sostituisci <code dir="ltr">{sshAccess.serverPlaceholder}</code> con l’indirizzo dell’host: quello in <strong>Host</strong> nell’app, che è <code dir="ltr">{tunnel.loopback}</code> nella procedura con UU Remote.
+
+   Per la procedura con UU Remote è:
+
+   <Code code={sshAccess.checkPasswordOffMapped} lang="sh" />
+
+   Cosa stampa:
+
+   - <code dir="ltr">{sshAccess.permissionDenied}</code>, senza richiesta di password: superato. Su alcuni sistemi il testo continua, per esempio <code dir="ltr">{sshAccess.permissionDeniedLong}</code>: anche questo è superato.
+   - Una richiesta di password: le password sono ancora attive. Controlla il file e il riavvio.
+   - Una domanda se continuare a connettersi: è la prima volta per questo indirizzo. Rispondi <code dir="ltr">yes</code> solo se è il tuo host, poi rileggi il risultato. Non è ancora superato.
+   - Un timeout o <code dir="ltr">Connection refused</code>: l’host non è raggiungibile (mappatura spenta, host in sospensione, porta sbagliata). Correggi e riesegui: finora non è provato nulla.
+
+3. Riconnettiti da {productName} attraverso lo stesso percorso e verifica che si aprano i progetti e le sessioni dell’host.
+
+</Steps>
+
+Con le password disattivate, non cambiare poi <strong>Host</strong>, <strong>Porta SSH</strong> o <strong>Utente</strong> di quel servizio salvato: salvando la modifica l’app ritira la sua chiave dal vecchio indirizzo, e poi solo un file di chiave, o la riattivazione delle password sull’host, la fa entrare.
+
+### Annullare
+
+Riattiva le password dall’host stesso:
+
+<Tabs syncKey="host">
+<TabItem label="macOS">
+Su macOS, nel Terminale:
+
+<Code code={sshAccess.undoMac} lang="sh" />
+
+Se hai messo le righe in <code dir="ltr">{sshAccess.sshdConfig}</code>, non eseguire i comandi qui sopra: rimuovi le righe da <code dir="ltr">{sshAccess.sshdConfig}</code>, poi esegui solo l’ultima riga (il riavvio o la ricarica).
+</TabItem>
+<TabItem label="Windows">
+Su Windows, rimuovi la riga aggiunta da <code dir="ltr">{sshAccess.windowsConfig}</code> in un editor aperto come amministratore, poi esegui:
+
+<Code code={sshAccess.restartWindows} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Su Linux, in un terminale:
+
+<Code code={sshAccess.undoLinux} lang="sh" />
+
+Se hai messo le righe in <code dir="ltr">{sshAccess.sshdConfig}</code>, non eseguire i comandi qui sopra: rimuovi le righe da <code dir="ltr">{sshAccess.sshdConfig}</code>, poi esegui solo l’ultima riga (il riavvio o la ricarica).
+</TabItem>
+</Tabs>
+
+<details>
+<summary>Perché il nome del file inizia con 010-</summary>
+
+SSH usa il primo valore che legge per ogni impostazione. Il nome del file inizia con <code dir="ltr">{sshAccess.dropInPrefix}</code> per essere letto prima dei file del sistema: macOS ha <code dir="ltr">100-macos.conf</code> e le immagini cloud di Ubuntu hanno <code dir="ltr">50-cloud-init.conf</code>, che può contenere <code dir="ltr">PasswordAuthentication yes</code>.
+
+</details>
+
+## Avanzato: un indirizzo pubblico
+
+Usalo solo se non puoi usare né Tailscale né UU Remote. Apre SSH a tutta internet, quindi segui l’ordine alla lettera. Un indirizzo IP pubblico è uno che internet raggiunge e che il tuo provider deve darti. Il DNS dinamico è un nome che segue un indirizzo che cambia. Una VPN, come Tailscale, mette invece i due computer in una rete privata.
+
+<Steps>
+
+1. Sulla stessa rete dell’host, crea un file di chiave sul computer da cui lavori, accettando i valori predefiniti:
+
+   <Code code={sshAccess.keygen} lang="sh" />
+
+2. Aggiungi la sua chiave pubblica all’host, sempre sulla stessa rete. Su un host Mac o Linux esegui questo con i tuoi valori (vedi [Terminale, nome utente e indirizzi](#terminale-nome-utente-e-indirizzi)):
+
+   <Code code={sshAccess.copyId} lang="sh" />
+
+   Su un host Windows aggiungi invece a mano la riga del file <code dir="ltr">.pub</code> (<code dir="ltr">ssh-copy-id</code> può non funzionare con Windows, anche da un Mac o da Linux): per un account amministratore in <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, che solo Administrators e SYSTEM dovrebbero poter scrivere; per qualsiasi altro account in <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
+
+3. Sempre sulla stessa rete, aggiungi l’host come servizio remoto salvato in <strong>Dispositivi remoti</strong>, con <strong>Accesso</strong> impostata su <strong>File della chiave privata</strong> e la chiave privata <code dir="ltr">{sshAccess.keyFile}</code>. Connettiti e verifica che acceda senza password.
+4. Disattiva l’accesso con password sull’host e verificalo, come in [Disattivare l’accesso con password](#disattivare-laccesso-con-password).
+5. Assicurati di poter ancora lavorare sull’host stesso, in caso qualcosa vada storto.
+6. Solo ora imposta il router per inoltrare una porta alla porta <code dir="ltr">{sshAccess.port}</code> dell’host.
+7. In quel servizio remoto salvato, cambia <strong>Host</strong> nell’indirizzo pubblico o nel nome DNS dinamico e <strong>Porta SSH</strong> nella porta inoltrata, poi salva e connettiti. L’app non ha una chiave propria su questo servizio, quindi non viene ritirato nulla.
+
+</Steps>
+
+## Terminale, nome utente e indirizzi
+
+- <strong>Aprire un terminale:</strong> su un Mac premi <code dir="ltr">⌘ Spazio</code>, scrivi <code dir="ltr">Terminale</code> e premi Invio. Su Windows apri il menu Start, scrivi <code dir="ltr">PowerShell</code> e premi Invio.
+- <strong>Aprire PowerShell come amministratore</strong> (per un host Windows): nel menu Start scrivi <code dir="ltr">PowerShell</code>, fai clic destro su <strong>Windows PowerShell</strong> e scegli «Esegui come amministratore».
+- <strong>Trovare il nome breve di un account Mac,</strong> cioè il nome utente che chiede SSH: nel Terminale di quel Mac esegui <code dir="ltr">{commands.whoami}</code>. Mostra qualcosa come <code dir="ltr">alex</code>, non il nome lungo.
+- <strong>Compilare un comando:</strong> sostituisci tutto il segnaposto, parentesi angolari comprese. Per l’utente <code dir="ltr">alex</code> e l’indirizzo <code dir="ltr">192.168.1.20</code>, <code dir="ltr">{commands.signIn}</code> diventa <code dir="ltr">{commands.signInExample}</code>.

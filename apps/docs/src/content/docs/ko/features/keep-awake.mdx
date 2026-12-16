@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-자리를 비워도 에이전트는 계속 작업하지만 컴퓨터가 잠자기 상태에 들어가면 작업이 멈춥니다. {productName}은 컴퓨터를 깨어 있게 하고 디스플레이가 꺼지거나 잠기지 않도록 해 키보드 조작이 필요 없는 작업을 계속할 수 있게 합니다. 스크린샷을 찍거나 브라우저를 조작하는 등 자리를 비운 동안에도 켜진 화면이 필요한 작업에 특히 중요합니다.
+컴퓨터를 비운 동안 에이전트가 계속 실행되게 하려면 <strong>잠자기 방지</strong>을 켜세요. 원격으로 연결하면 작업을 실행하는 호스트가 깨어 있습니다.
+
+[절전 방지 시점 설정하기](#사용-방법)
 
 <Screenshot id="prevent-sleep-setting" alt="“잠자기 방지”가 켜져 있고 “잠자기를 방지할 때”가 “세션이 작업 중일 때”로 설정된 설정의 “일반” 페이지." />
 
@@ -41,7 +43,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 </Steps>
 
-세션이 작업하는 동안 조작하지 않아도 컴퓨터와 디스플레이가 깨어 있으면 설정이 적용된 것입니다. <strong>잠자기 방지</strong>를 끄면 시스템 설정이 즉시 다시 적용됩니다.
+자리를 비웠을 때 컴퓨터가 깨어 있고 세션이 계속 실행되면 설정이 적용된 것입니다. 화면이 꺼지는지는 시스템에 따라 다릅니다. <strong>잠자기 방지</strong>을 끄면 시스템 설정이 즉시 다시 적용됩니다.
 
 ## 다음 단계
 

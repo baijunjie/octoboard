@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../commands.ts";
 import Screenshot from "../../../components/Screenshot.astro";
 
-When a usage window resets, it does not start counting down until the account's next request. While you are away it stays unstarted, so the next reset is pushed later. With this turned on, soon after a window resets, {productName} sends one small request to start its countdown, so the next reset is not pushed later.
+After the usage allowance resets for some accounts, the next request starts the new countdown. When enabled, {productName} automatically sends a small request to start it. This uses a little of your allowance and is off by default.
+
+[Start the countdown automatically](#how-to-use-it)
 
 <Screenshot id="start-usage-windows-help" alt="The “Agent accounts” section of Settings with the help of “Start usage windows automatically” open, explaining why a window that has reset needs a request to start counting." />
 

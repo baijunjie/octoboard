@@ -4,17 +4,37 @@ description: Octoboard 是什麼，以及應該先讀哪篇指南。
 ---
 
 import { productName } from "../../../commands.ts";
+import AgentInstallLinks from "../../../snippets/zh-TW/agent-install-links.mdx";
 
-{productName} 是一個開放原始碼的本機開發工作台，用來統一管理你已經在用的程式設計代理程式和它們的帳號：多個工作階段並排執行、切換帳號時保留對話、在不同代理程式之間移交任務，還能讓一個協調代理程式把工作分派到多個專案。
-
-程式設計代理程式是替你撰寫、執行程式碼的 AI 助理，例如 Claude Code 和 Codex。{productName} 本身不附帶代理程式，它執行的是你已經安裝好的那些。
-
-{productName} 讓你的系統保持原樣：它交給代理程式的東西只在每次啟動時傳入，為此不會編輯你的任何檔案，也不會編輯代理程式的任何檔案。[不更動你的系統](your-system/)列出了少數功能加入的東西，以及各自如何還原。
+{productName} 是開放原始碼的程式設計代理程式工作台。你可以同時開啟多個專案，讓 Claude Code、Codex 等代理程式分別處理任務，並在同一個視窗裡查看進度與程式碼變更。
 
 ## 從哪裡開始
 
-- <strong>在這台電腦上使用 {productName}：</strong>安裝 [macOS](install/macos/) 或 [Windows](install/windows/) 應用程式。大多數人只需要這一步。
-- <strong>在 Linux 伺服器上執行代理程式</strong>（你租用或放在別處一直開著的機器，通常沒有螢幕）：先[安裝伺服器程式](install/linux/)，再依照[透過 SSH 連線](remote-connections/)從桌面應用程式連過去。
-- <strong>從另一台電腦使用這台電腦上的 {productName}：</strong>先看[選擇連線方式](choose-how-to-connect/)，那裡比較了各種方式。簡單來說：
-  - 用另一台電腦的應用程式或瀏覽器，並且願意開啟 SSH 登入：看[透過 SSH 連線](remote-connections/)；
-  - 只用瀏覽器，不想開啟 SSH 登入：看[透過 Tailscale 用瀏覽器存取](browser-over-tailscale/)或[透過 UU 遠程用瀏覽器存取](browser-over-uu-remote/)。
+- <strong>在手邊的電腦上工作：</strong>安裝 [macOS](install/macos/) 或 [Windows](install/windows/) 版應用程式。已經安裝時，就[開始第一次工作階段](#開始第一次工作階段)。
+- <strong>在 Linux 伺服器上執行專案：</strong>先[安裝伺服器程式](install/linux/)，再從自己的電腦連線。
+- <strong>專案已在另一台電腦上：</strong>依照你要用桌面應用程式或瀏覽器，[選擇連線方式](choose-how-to-connect/)。
+
+## 開始第一次工作階段
+
+{productName} 使用你安裝的代理程式。先在專案所在的電腦上安裝並登入至少一個[支援的代理程式](#支援的代理程式)的命令列工具。遠端工作時，請在連線後開啟的視窗裡操作。
+
+1. 看到<strong>還沒有主控台</strong>時，先在<strong>支援的 CLI 工具</strong>下確認要用的代理程式顯示<strong>已安裝</strong>。如果顯示<strong>未偵測到</strong>，請先確認能在這台電腦的終端機中啟動它。
+2. 點選<strong>新增主控台</strong>，取個名稱，例如「個人專案」，選擇預設代理程式後建立。主控台用來存放專案和工作階段，已有主控台時可略過這一步。
+3. 點選<strong>加入專案</strong>，選擇熟悉的專案資料夾。
+4. 在專案下方點選<strong>新增工作階段</strong>，確認代理程式和帳號後點選<strong>開啟</strong>。如果代理程式詢問是否信任資料夾，請核對路徑後再決定。
+5. 在工作階段裡輸入「請介紹這個專案的目錄結構，告訴我從哪裡開始閱讀。請勿修改檔案。」然後按 Enter。
+
+代理程式開始介紹專案，就表示工作階段已正常啟動。你可以繼續提問，也可以在同一個專案下再開一個工作階段。
+
+## 接下來可以做什麼
+
+- 想知道代理程式修改了哪些檔案？[審閱變更](features/review-changes/#使用方式)
+- 想在個人與工作帳號之間切換？[管理代理程式帳號](features/managed-accounts/#使用方式)
+- 想讓多個專案合作完成任務？[跨專案協作](features/cross-project-work/#使用方式)
+- 想知道應用程式寫入了哪些檔案、解除安裝後會留下什麼？[查看系統變更與清理方式](your-system/)
+
+## 支援的代理程式
+
+點選名稱即可查看各代理程式的官方安裝說明。支援的功能因代理程式而異，實際限制請參閱各功能的指南。
+
+<AgentInstallLinks />

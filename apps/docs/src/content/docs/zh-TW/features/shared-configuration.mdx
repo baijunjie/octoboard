@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-使用多個帳號，往往要為每個帳號重新安裝相同的技能和外掛，也要重設相同的 MCP 伺服器。同一代理程式的帳號可以共用這些組態，只要設定一次，各帳號就能使用。Codex、Grok Build 和 GitHub Copilot CLI 的 MCP 伺服器可以共用，Claude Code 的使用者層級 MCP 伺服器則由各帳號各自保留。各帳號始終維持自己的登入狀態。
+若要讓同一代理程式的多個帳號使用相同的技能、外掛程式和設定，可以共用預設設定。各帳號仍須分別登入，可共用的內容依代理程式而異。
+
+[設定共用範圍](#使用方式)
 
 <Screenshot id="account-sharing-switch" alt="帳號設定對話框，顯示「共用預設組態」和「停用帳號」開關。" />
 

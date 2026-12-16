@@ -1,0 +1,48 @@
+---
+title: "Accesso dal browser tramite SSH"
+description: "Apri Octoboard nel browser locale usando l’inoltro SSH."
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, tunnel } from "../../../commands.ts";
+
+Se puoi accedere all’host tramite SSH, puoi usare {productName} nel browser. Ti serviranno un comando da eseguire e un indirizzo da aprire sul tuo computer.
+
+> Browser locale → Connessione SSH cifrata → {productName} sull’host
+
+## Recuperare il comando e l’indirizzo sull’host
+
+<Tabs>
+<TabItem label="Linux">
+
+esegui questo sul server. Stampa l’indirizzo del browser, poi il comando SSH da eseguire.
+
+<Code code={commands.address} lang="sh" />
+
+Sostituisci <code dir="ltr">{commands.server}</code> nel comando con l’indirizzo del server.
+
+</TabItem>
+<TabItem label="macOS / Windows">
+
+Se l’accesso SSH è già attivo sull’host, passa al passaggio successivo. Altrimenti configuralo con un account di amministratore.
+
+- Su Mac, attiva <strong>Login remoto</strong> nelle Impostazioni di Sistema.
+- Su Windows, se <strong>OpenSSH Server</strong> non è installato, aggiungilo in <strong>Impostazioni › Sistema › Funzionalità facoltative</strong>. Poi apri <strong>Servizi</strong>, imposta il tipo di avvio di <strong>OpenSSH SSH Server</strong> su <strong>Automatico</strong> e avvia il servizio.
+
+Apri <strong>Impostazioni › Accesso</strong>, attiva <strong>Consenti accesso dal browser</strong> e seleziona <strong>Consenti</strong> per confermare. Nella scheda <strong>Browser</strong>, guarda <strong>Passaggio 1: inoltro SSH</strong>. Fai clic sull’indirizzo nel comando per scegliere come l’altro computer raggiunge questo (oppure scegli <strong>Inserisci l’indirizzo manualmente</strong> e sostituisci <code dir="ltr">{commands.server}</code> più tardi), poi seleziona <strong>Copia comando di inoltro</strong>. Seleziona anche <strong>Copia indirizzo locale</strong> sotto <strong>Browser di questo computer</strong>.
+
+</TabItem>
+</Tabs>
+
+Solo chi può raggiungere {productName} tramite l’inoltro SSH può usare questo indirizzo. Tienilo privato: la sua chiave dà il controllo completo, resta nella cronologia e nei segnalibri del browser e si sincronizza con gli altri tuoi dispositivi se la sincronizzazione del browser è attiva.
+
+## Aprire la pagina sul computer locale
+
+1. Sul computer da cui navigherai, esegui il comando SSH in Terminale (macOS) o PowerShell (Windows). La finestra potrebbe chiederti la password, poi non mostra altro: è normale. Lasciala aperta mentre lavori: chiuderla scollega il browser.
+2. Apri nel browser l’indirizzo del browser, che inizia con <code dir="ltr">http://{tunnel.loopback}:</code>.
+
+Saprai che ha funzionato quando {productName} si apre nella scheda del browser senza chiederti di accedere.
+
+## Interrompere l’accesso
+
+Chiudi il terminale che esegue il comando SSH. Se hai attivato <strong>Consenti accesso dal browser</strong> sull’host Mac o Windows, disattivalo quando non serve più.

@@ -1,0 +1,37 @@
+---
+title: "الاتصال عبر UU Remote"
+description: "استخدم تعيين المنافذ في UU Remote لتوصيل تطبيق سطح المكتب بجهاز Mac أو Windows آخر."
+---
+
+import { sshAccess, tunnel } from "../../../commands.ts";
+import HostSetup from "../../../snippets/ar/remote-host.mdx";
+import Connect from "../../../snippets/ar/remote-login.mdx";
+
+استخدم تعيين المنافذ في UU Remote لتوصيل تطبيق سطح المكتب بجهاز Mac أو Windows آخر.
+
+> تطبيق سطح المكتب المحلي ← تعيين منفذ UU Remote ← خدمة SSH على المضيف
+
+- ثبّت UU Remote على الجهازين (Windows 4.21.0 أو macOS 4.32.0 أو أحدث) وادخل بالحساب نفسه.
+- تحقق من اتصال المضيف ضمن <strong>أجهزتي</strong> (我的设备). على مضيف Linux استخدم SSH أو Tailscale.
+
+## الحصول على تفاصيل الاتصال من المضيف
+
+<HostSetup />
+
+## تعيين منفذ SSH على الكمبيوتر المحلي
+
+في [UU Remote](https://uuyc.163.com/) ابحث عن المضيف المتصل ضمن <strong>أجهزتي</strong> (我的设备)، ثم أضف تعيينًا من <strong>المزيد › تعيين المنافذ</strong> (更多 › 端口映射). احفظه وفعّله وانتظر ظهور حالة الاتصال. دعه مفعّلًا أثناء العمل.
+
+| حقل UU Remote | القيمة |
+| --- | --- |
+| المنفذ المحلي (本地端口) | <code dir="ltr">{sshAccess.mappedPort}</code> إذا كان المنفذ مشغولًا فاختر منفذًا متاحًا ودوّن رقمه. |
+| عنوان الهدف (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
+| منفذ الهدف (目标端口) | منفذ SSH على المضيف، عادةً <code dir="ltr">{sshAccess.port}</code> |
+
+## الاتصال في تطبيق سطح المكتب المحلي
+
+إذا سبق أن حفظت اتصالًا عبر الشبكة المحلية، أضف خدمة خلفية بعيدة أخرى حتى تتمكن من استخدام العنوانين.
+
+<Connect address={<>أدخل <code dir="ltr">{tunnel.loopback}</code> للعنوان والمنفذ المحلي المعيّن لمنفذ SSH، مثل <code dir="ltr">{sshAccess.mappedPort}</code>.</>} />
+
+بعد الانتهاء، اقطع الاتصال وأوقف التعيين في UU Remote.

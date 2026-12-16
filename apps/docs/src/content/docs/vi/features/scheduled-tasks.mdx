@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName, scheduledTasks } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Một số công việc diễn ra theo lịch, chẳng hạn kiểm tra hằng đêm, tổng hợp vào thứ Hai hay chốt sổ cuối tháng. Tác vụ đã lên lịch yêu cầu {productName} khởi động phiên vào thời điểm bạn chọn, một lần hoặc theo lịch lặp, rồi giao prompt cho phiên xử lý. Phiên bắt tay vào việc ngay khi khởi động và bạn không phải tự mở.
+Ví dụ, bạn có thể yêu cầu tác tử tổng hợp thay đổi của dự án trong tuần trước vào mỗi sáng thứ Hai. Đến giờ đã đặt, {productName} tự mở phiên và gửi lời nhắc bạn soạn sẵn.
+
+[Tạo và chạy thử tác vụ theo lịch](#cách-sử-dụng)
 
 <Screenshot id="scheduled-tasks-page" alt="Trang “Tác vụ đã lên lịch”, với danh sách tác vụ ở thanh bên và cài đặt của tác vụ đang chọn ở bên cạnh, dưới thông tin lần chạy tới và lần chạy gần nhất." />
 
@@ -43,20 +45,32 @@ Một số công việc diễn ra theo lịch, chẳng hạn kiểm tra hằng �
 
 ## Cách sử dụng
 
+Hãy thử tạo báo cáo dự án hằng tuần vào sáng thứ Hai. Đến giờ đã đặt, hãy để máy chạy tác vụ ở trạng thái thức và để {productName} chạy.
+
 <Steps>
 
-1. Chọn <strong>Tác vụ đã lên lịch</strong>, nút đồng hồ trên thanh biểu tượng, rồi chọn <strong>Tác vụ đã lên lịch mới</strong> (nút <strong>+</strong> ở đầu thanh bên). Tác vụ cần một bảng điều khiển để khởi động phiên.
-2. Trong thẻ <strong>Phiên</strong>, chọn <strong>Bảng điều khiển</strong> và, với tác vụ dự án, chọn <strong>Dự án</strong>. Chọn <strong>Không có (phiên bảng điều khiển)</strong> để tạo tác vụ của bảng điều khiển. Đặt <strong>Tên</strong> nếu muốn, rồi chọn <strong>Tác tử</strong> cùng tài khoản và, với tác vụ dự án, chọn phiên bảng điều khiển trong <strong>Báo cáo cho</strong>.
-3. Viết <strong>Prompt</strong> để giao cho mỗi phiên làm nhiệm vụ đầu tiên. Bật <strong>Tự động lưu trữ phiên</strong> nếu bạn không muốn tự dọn các phiên.
-4. Để chạy tập lệnh trước, chọn <strong>Nguồn</strong> trong thẻ <strong>Tập lệnh</strong> (mặc định là <strong>Không có</strong>), nhập tập lệnh hoặc đường dẫn tệp, chọn khi nào <strong>Bắt đầu một phiên</strong> và đặt <strong>Thời gian chờ</strong>. Có thể bỏ trống prompt nếu chọn <strong>Không bao giờ, chỉ chạy tập lệnh</strong>.
-5. Trong thẻ <strong>Lịch</strong>, chọn <strong>Chạy</strong> rồi điền các trường mà lịch cần, gồm <strong>Ngày và giờ</strong>, <strong>Phút trong giờ</strong>, <strong>Giờ</strong>, <strong>Các ngày</strong>, <strong>Ngày trong tháng</strong> hoặc <strong>Tháng</strong> và <strong>Ngày</strong>. Để chạy bù lần bị lỡ, chọn khoảng thời gian trong <strong>Chạy bù lần bị lỡ</strong>. Giữ công tắc <strong>Đã bật</strong> ở trạng thái bật.
-6. Chọn <strong>Lưu</strong>.
+1. Chọn <strong>Tác vụ đã lên lịch</strong> (biểu tượng đồng hồ) ở thanh trái rồi chọn <strong>Tác vụ đã lên lịch mới</strong>.
+2. Trong <strong>Phiên</strong>, chọn <strong>Bảng điều khiển</strong> và <strong>Dự án</strong> rồi kiểm tra tác tử và tài khoản. Có thể đặt tên là “Báo cáo dự án hằng tuần”.
+3. Trong <strong>Prompt</strong>, nhập “Dựa vào các commit Git từ thứ Hai đến Chủ nhật tuần trước, tóm tắt thay đổi theo tính năng và liệt kê các commit liên quan. Chỉ đọc tệp.”
+4. Trong <strong>Tập lệnh</strong>, giữ <strong>Nguồn</strong> ở <strong>Không có</strong>.
+5. Trong <strong>Lịch</strong>, đặt <strong>Chạy</strong> thành <strong>Mỗi tuần</strong>, chọn thứ Hai và đặt giờ buổi sáng.
+6. Đảm bảo <strong>Đã bật</strong> rồi chọn <strong>Lưu</strong>.
 
 </Steps>
 
 <Screenshot id="scheduled-task-new" alt="Biểu mẫu tác vụ đã lên lịch mới có các thẻ “Phiên”, “Tập lệnh” và “Lịch”, cùng hai nút “Lưu” và “Hủy” cố định bên dưới." />
 
-Tác vụ xuất hiện trong thanh bên kèm lịch và số đếm ngược đến lần chạy tới. Để thử ngay, chọn <strong>Chạy ngay</strong>. Tác vụ sẽ chạy một lần bất kể lịch hay trạng thái bật, và lịch được giữ nguyên. Menu trên hàng (nút ⋮ hoặc nhấp chuột phải) cũng có <strong>Bật</strong> hoặc <strong>Tắt</strong>, cùng <strong>Xóa</strong> để ngừng tác vụ mà vẫn giữ các phiên nó đã mở.
+Thanh bên hiện thời gian còn lại đến lần chạy tiếp theo. Chọn <strong>Chạy ngay</strong> để thử tác vụ kể cả khi tác vụ đã tắt. Lịch cũ được giữ nguyên.
+
+<details>
+<summary>Tùy chọn khác về lịch, tập lệnh và lưu trữ</summary>
+
+- Để làm việc trên nhiều dự án, đặt <strong>Dự án</strong> thành <strong>Không có (phiên bảng điều khiển)</strong>. Tác vụ dự án cũng có thể chỉ định phiên bảng điều khiển trong <strong>Báo cáo cho</strong>.
+- Nếu chỉ chạy một lần, hãy chọn ngày và giờ trong <strong>Lịch</strong>. Để chạy bù, chọn khoảng thời gian trong <strong>Chạy bù lần bị lỡ</strong>.
+- Để chạy tập lệnh trước, chọn <strong>Nguồn</strong>, nhập tập lệnh hoặc đường dẫn tệp rồi đặt <strong>Bắt đầu một phiên</strong> và <strong>Thời gian chờ</strong>. Nếu chọn <strong>Không bao giờ, chỉ chạy tập lệnh</strong>, có thể để trống lời nhắc.
+- Để lưu trữ các phiên khi hoàn tất, bật <strong>Tự động lưu trữ phiên</strong>. Menu của tác vụ cho phép tắt hoặc xóa tác vụ. Xóa tác vụ sẽ dừng những lượt chạy sau và giữ các phiên đã khởi động.
+
+</details>
 
 Để xem tác vụ đã làm gì, mở tab <strong>Lịch sử chạy</strong>. Lần đã khởi động phiên có liên kết đến phiên. Lần thất bại hiển thị <strong>Không khởi động được phiên</strong> và nút <strong>Chi tiết</strong> cho biết lý do. Với tác vụ có tập lệnh, <strong>Đầu ra của tập lệnh</strong> hiển thị đầu ra chuẩn và lỗi chuẩn.
 

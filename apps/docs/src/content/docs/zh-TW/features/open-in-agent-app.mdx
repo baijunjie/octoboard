@@ -7,13 +7,15 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-{productName} 用於協調跨專案與工作階段的代理程式。Claude、Codex 等應用程式則各有豐富的功能，適合深入使用單一代理程式。{productName} 保留這些功能給各自的應用程式。當接下來的任務需要更多功能時，你可以在代理程式自己的應用程式中接續工作階段，在同一段對話中繼續，省去重做的工夫。
+你可以在 Claude 或 Codex 桌面應用程式中繼續對話。應用程式會在執行工作階段的電腦上開啟。遠端連線時，請在主機上安裝並使用對應的應用程式。
+
+[在應用程式中繼續對話](#使用方式)
 
 <Screenshot id="open-in-app-menu" alt="已中斷工作階段的選單，在「移交」後顯示「在 Claude 應用程式中開啟」，並提示代理程式的應用程式可能看不到此對話。" />
 
 ## 功能說明
 
-- <strong>應用程式會開啟原有的對話。</strong>{productName} 只會請應用程式顯示工作階段的對話，全程無須複製資料。
+- <strong>對話會保存在原處。</strong>{productName} 只會請應用程式顯示工作階段的對話，全程無須複製資料。
 - <strong>尚未封存的工作階段會先在確認後封存。</strong>其下的工作階段也一併封存。由於應用程式會在工作階段的資料夾中工作，分支及工作樹會保留。可由你決定哪些背景行程繼續執行。在應用程式裡完成工作後，可以從封存清單重新開啟工作階段，回到這裡接著做。
 - <strong>必須已安裝代理程式的應用程式。</strong>此操作支援 Claude Code 和 Codex，需在 Mac 或 Windows 電腦上安裝對應的應用程式。
 - <strong>工作階段忙碌時無法開啟。</strong>工作階段正在工作或等你回應時，此操作無法選取，下方會顯示<strong>工作階段正忙</strong>。請等它開始等待指令。已鎖定的工作階段會顯示<strong>工作階段已鎖定</strong>。還沒有對話可開啟時，會顯示<strong>尚無對話</strong>。

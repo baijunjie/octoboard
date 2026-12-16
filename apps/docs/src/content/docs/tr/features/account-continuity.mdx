@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-İşin kesintiye uğramasının en sık nedeni kullanım sınırına ulaşmaktır. Bir oturum sınırda durduğunda yeni oturum açıp bağlamı yeniden anlatmanız gerekmez. {productName} oturumu aynı ajanın kullanım hakkı kalan başka bir hesabına geçirir ve konuşma kaldığı yerden devam eder. Hesabı elle değiştirebilir veya sınır dolduğunda değişikliği {productName} uygulamasına bırakabilirsiniz.
+Bir hesabın kullanım hakkı bittiğinde aynı aracının başka bir hesabına geçip konuşmayı sürdürebilirsiniz.
+
+[Hesabı elle değiştirme](#hesabı-elle-değiştirme) · [Kullanım sınırında otomatik geçiş](#kullanım-sınırında-hesabı-otomatik-değiştirme)
 
 <Screenshot id="switch-account-dialog" alt="Oturumun ve geçilecek hesabın adını gösteren “Hesap değiştir” onayı." />
 
@@ -50,7 +52,6 @@ Oturum hesap değiştirme durumundan çıkıp işine devam ettiğinde veya istem
 Hesap şu şekilde seçilir.
 
 - <strong>Hesabı otomatik seç</strong> açıkken yeni oturumun kullanacağı hesap seçilir. Bkz. [Kota planlaması](../quota-scheduling/). Oturumun mevcut hesabı, son 30 dakikada kullanım sınırı nedeniyle oturumun ayrıldığı hesaplar ve kullanım hakkı tükenmiş, giriş yapılmamış, devre dışı bırakılmış veya kullanım bilgisi okunamamış hesaplar seçime dahil edilmez.
-- {productName} ajanın kullanımını okumuyorsa (Pi, Qwen Code ve OpenCode) hesapları kullanım miktarına göre sıralayamaz. Oturum, Ayarlar’da gösterilen sıradaki ilk kullanılabilir hesaba geçirilir. Yukarıdaki aynı iki hesap ile devre dışı bırakılmış ya da giriş yapılmamış hesaplar hariç tutulur.
 - Son ölçüme göre sınır 5 dakika içinde sıfırlanacaksa {productName} sıfırlamayı bekler, çünkü hesap değiştirmenin maliyeti birkaç dakika beklemekten daha fazladır. Sıfırlamadan kısa süre sonra oturum kendi hesabında devam eder.
 - Uygun hesap yoksa hesap değiştirilmez ve oturum bekler. Bkz. [Kota planlaması](../quota-scheduling/).
 

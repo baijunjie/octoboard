@@ -1,0 +1,169 @@
+---
+title: "安全设置"
+description: "核对主机身份，管理 SSH 密钥，关闭密码登录或撤销授权。"
+---
+
+import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
+
+首次连接时，请先核对主机身份。确认密钥能正常登录后，再考虑[关闭密码登录](#关闭密码登录)。如果只是想连接另一台电脑，可以先看[如何选择连接方式](../choose-how-to-connect/)。
+
+## 保护浏览器密钥
+
+浏览器地址包含可以控制 {productName} 的密钥，可能随历史记录和书签同步。请只在自己独用的电脑上转发浏览器端口，避免其他本机用户获取密钥。桌面应用通过 SSH 连接时无需转发浏览器端口。
+
+## 管理桌面应用的 SSH 密钥
+
+- <strong>核对主机身份：</strong>首次成功连接后，应用会记住主机的身份标识（主机密钥），以后标识变了就拒绝连接并提醒你。
+- <strong>不保存密码：</strong>应用从不保存你的密码。首次用密码或粘贴的私钥登录后，它会询问是否为这台电脑添加一把专用的 SSH 密钥，供以后登录使用；只有你选择<strong>添加密钥</strong>，它才会把密钥添加到主机上。
+- <strong>随时收回权限：</strong>在发起连接的电脑上，到<strong>远程设备</strong>中该守护进程的页面关闭<strong>本机密钥</strong>，或者移除这个已保存的守护进程，应用就会把它的密钥从主机允许登录的 SSH 密钥列表中删除；如果连不上主机，应用会告诉你，这时那一行可能还在。你也可以自己在主机上的这个列表里（Linux 和 macOS 上是 <code dir="ltr">{commands.authorizedKeys}</code> 文件）删掉这台电脑对应的一行。这把密钥就不能再登录了；已经建立的连接不受影响，直到它自行断开。
+- <strong>SSH 可从外部访问：</strong>如果能从本地网络之外访问 SSH，请[关闭密码登录](#关闭密码登录)，让只有密钥才能登录。
+
+## 关闭密码登录
+
+任何能访问 SSH 的人都可以尝试你账户的密码，短密码很快就会被猜出。如果主机的 SSH 端口向公网开放，建议只允许密钥登录。
+
+开始之前：
+
+- 确保你能直接在主机上操作（用它的键盘和屏幕），或有别的方式登录进去，以防出问题。在全部做完之前，保持一个能正常工作的会话不要关。
+- 这会关闭所有到该主机的 SSH 连接的密码登录，而不只是 {productName} 的。
+- 如果选择了<strong>自动</strong>或<strong>私钥文件</strong>，请先确认能用密钥重新连接。若选择了<strong>密码</strong>或<strong>私钥文本</strong>，请在<strong>远程设备</strong>中打开这条连接，开启<strong>本机密钥</strong>，然后断开并重新连接，确认无需输入主机密码就能登录。
+- 如果你也在终端里用 <code dir="ltr">ssh</code>，请先把那台电脑自己的公钥添加到主机的 <code dir="ltr">{commands.authorizedKeys}</code>（主机是 Windows 时，见[进阶：公网地址](#进阶公网地址)中的两个文件位置）：应用的密钥保存在系统的凭据存储中，终端不会用它。
+
+<Steps>
+
+1. 在主机上关闭密码登录，每次只运行一条命令：
+
+   <Tabs syncKey="host">
+   <TabItem label="macOS">
+   在主机上打开“终端”。
+
+   1. 写入关闭密码登录的文件：
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      这条命令会把它写入的两行打印出来：这是正常的。如果提示 <code dir="ltr">No such file or directory</code>，说明你的系统不使用这个文件夹：请就此停下，改把同样的两行放到 <code dir="ltr">{sshAccess.sshdConfig}</code> 的开头，再继续检查。
+   2. 检查设置。它应当什么都不输出。如果输出了错误，请就此停下：按[如何撤销](#如何撤销)删除该文件，不要继续。如果你把那两行放到了 <code dir="ltr">{sshAccess.sshdConfig}</code> 里，请从那里删除，然后像上面一样重启或重新加载 SSH。
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+   3. 重启 SSH：
+
+      <Code code={sshAccess.restartMac} lang="sh" />
+   </TabItem>
+   <TabItem label="Windows">
+   在主机上以管理员身份打开 PowerShell 窗口。
+
+   1. 用以管理员身份打开的编辑器打开 <code dir="ltr">{sshAccess.windowsConfig}</code>，在所有以 <code dir="ltr">Match</code> 开头的行之上添加一行 <code dir="ltr">{sshAccess.noPassword}</code>（默认文件以 <code dir="ltr">Match Group administrators</code> 块结尾，写在它下面的行只对该组生效）。保存文件。
+   2. 检查设置。它应当什么都不输出。如果输出了错误，请就此停下：删除刚添加的那一行，不要继续。
+
+      <Code code={sshAccess.checkConfigWindows} lang="powershell" />
+   3. 重启 SSH 服务：
+
+      <Code code={sshAccess.restartWindows} lang="powershell" />
+   </TabItem>
+   <TabItem label="Linux">
+   在主机上打开“终端”。
+
+   1. 写入关闭密码登录的文件：
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      这条命令会把它写入的两行打印出来：这是正常的。如果提示 <code dir="ltr">No such file or directory</code>，说明你的系统不使用这个文件夹：请就此停下，改把同样的两行放到 <code dir="ltr">{sshAccess.sshdConfig}</code> 的开头，再继续检查。
+   2. 检查设置。它应当什么都不输出。如果输出了错误，请就此停下：按[如何撤销](#如何撤销)删除该文件，不要继续。如果你把那两行放到了 <code dir="ltr">{sshAccess.sshdConfig}</code> 里，请从那里删除，然后像上面一样重启或重新加载 SSH。
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      如果只提示 <code dir="ltr">{sshAccess.privilegeSeparation}</code>（Ubuntu 22.10 及更高版本），这不是设置错误：先运行 <code dir="ltr">{sshAccess.mkdirRunSshd}</code>，再检查一次。
+   3. 重新加载 SSH。如果提示找不到该服务，说明你的发行版把它叫作 <code dir="ltr">sshd</code>，请改为运行 <code dir="ltr">{sshAccess.reloadLinuxAlt}</code>。如果提示服务未运行、无法重新加载（Ubuntu 22.10 及更高版本中 SSH 按需启动），就不需要再做什么：下次连接会读取新设置。
+
+      <Code code={sshAccess.reloadLinux} lang="sh" />
+   </TabItem>
+   </Tabs>
+
+2. 确认密码会被拒绝。在你工作的这台电脑上（如果用 UU 远程，请保持映射开启），把 <code dir="ltr">{sshAccess.userPlaceholder}</code> 换成主机账户的短名称，把 <code dir="ltr">{sshAccess.portPlaceholder}</code> 换成应用中显示的 SSH 端口，运行：
+
+   <Code code={sshAccess.checkPasswordOff} lang="sh" />
+
+   把 <code dir="ltr">{sshAccess.serverPlaceholder}</code> 换成主机的地址：即应用中<strong>主机</strong>里填的地址，按 UU 远程的完整步骤就是 <code dir="ltr">{tunnel.loopback}</code>。
+
+   按 UU 远程的完整步骤，就是：
+
+   <Code code={sshAccess.checkPasswordOffMapped} lang="sh" />
+
+   它会输出：
+
+   - <code dir="ltr">{sshAccess.permissionDenied}</code>，且没有询问密码：通过。在有些系统上文字会更长，例如 <code dir="ltr">{sshAccess.permissionDeniedLong}</code>：这同样算通过。
+   - 询问了密码：密码登录仍然开着。检查文件和重启。
+   - 问你是否继续连接：这是第一次连这个地址。只有确定是你的主机才回答 <code dir="ltr">yes</code>，然后重新看结果。这还不算通过。
+   - 超时或显示 <code dir="ltr">Connection refused</code>：连不上主机（映射已关、主机休眠或端口不对）。解决后重新运行：目前还什么都没有证明。
+
+3. 在 {productName} 中沿同一路径再连接一次，确认主机的项目和会话能打开。
+
+</Steps>
+
+关闭密码之后，不要再修改那个已保存守护进程的<strong>主机</strong>、<strong>SSH 端口</strong>或<strong>用户</strong>：保存修改时应用会从旧地址收回它的密钥，之后应用只能用密钥文件进入，或在主机上重新开启密码。
+
+### 如何撤销
+
+直接在主机上重新开启密码登录：
+
+<Tabs syncKey="host">
+<TabItem label="macOS">
+macOS 上，在终端中运行：
+
+<Code code={sshAccess.undoMac} lang="sh" />
+
+如果你把那两行放到了 <code dir="ltr">{sshAccess.sshdConfig}</code> 里，不要运行上面的命令：从 <code dir="ltr">{sshAccess.sshdConfig}</code> 中删除那两行，然后只运行最后一行（重启或重新加载）。
+</TabItem>
+<TabItem label="Windows">
+Windows 上，用以管理员身份打开的编辑器，从 <code dir="ltr">{sshAccess.windowsConfig}</code> 中删除刚添加的那一行，然后运行：
+
+<Code code={sshAccess.restartWindows} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Linux 上，在终端中运行：
+
+<Code code={sshAccess.undoLinux} lang="sh" />
+
+如果你把那两行放到了 <code dir="ltr">{sshAccess.sshdConfig}</code> 里，不要运行上面的命令：从 <code dir="ltr">{sshAccess.sshdConfig}</code> 中删除那两行，然后只运行最后一行（重启或重新加载）。
+</TabItem>
+</Tabs>
+
+<details>
+<summary>为什么文件名以 010- 开头</summary>
+
+SSH 对每项设置采用它最先读到的值。文件名以 <code dir="ltr">{sshAccess.dropInPrefix}</code> 开头，是为了让它先于系统自带的文件被读取：macOS 有 <code dir="ltr">100-macos.conf</code>，Ubuntu 云镜像有 <code dir="ltr">50-cloud-init.conf</code>，其中可能写着 <code dir="ltr">PasswordAuthentication yes</code>。
+
+</details>
+
+## 进阶：公网地址
+
+只有在无法使用 Tailscale 和 UU 远程时才用它。它会让 SSH 对整个互联网开放，所以必须严格按顺序操作。公网 IP 地址是互联网能访问到的地址，需要网络运营商提供。动态域名是一个名称，地址变化时它会跟着指向新地址。VPN（Tailscale 就是一种）则是把两台电脑放进同一个私有网络。
+
+<Steps>
+
+1. 在主机所在的同一个网络里，在你工作的电脑上创建密钥文件，保持默认设置：
+
+   <Code code={sshAccess.keygen} lang="sh" />
+
+2. 仍在同一个网络里，把它的公钥添加到主机上。主机是 Mac 或 Linux 时，用你自己的值运行下面的命令（见[终端、用户名和地址](#终端用户名和地址)）：
+
+   <Code code={sshAccess.copyId} lang="sh" />
+
+   主机是 Windows 时，改为手动添加 <code dir="ltr">.pub</code> 文件中的那一行（即使从 Mac 或 Linux 电脑操作，<code dir="ltr">ssh-copy-id</code> 也可能对 Windows 不起作用）：管理员账户添加到 <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>（只应允许 Administrators 和 SYSTEM 写入），其他账户添加到 <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>。
+
+3. 仍在同一个网络里，在<strong>远程设备</strong>中把主机添加为已保存的远程守护进程，<strong>登录</strong>选<strong>私钥文件</strong>，私钥填 <code dir="ltr">{sshAccess.keyFile}</code>。连接，并确认不用密码就能登录。
+4. 按[关闭密码登录](#关闭密码登录)在主机上关闭密码登录，并检查结果。
+5. 确保你仍能直接在主机上操作，以防出问题。
+6. 到这一步才在路由器上设置，把某个端口转发到主机的 <code dir="ltr">{sshAccess.port}</code> 端口。
+7. 在那个已保存的远程守护进程里，把<strong>主机</strong>改为公网地址或动态域名，把<strong>SSH 端口</strong>改为转发的端口，然后保存并连接。这个守护进程上应用没有自己的密钥，所以不会收回任何东西。
+
+</Steps>
+
+## 终端、用户名和地址
+
+- <strong>打开终端：</strong>在 Mac 上按 <code dir="ltr">⌘ 空格</code>，输入 <code dir="ltr">终端</code> 后按回车。在 Windows 上打开“开始”菜单，输入 <code dir="ltr">PowerShell</code> 后按回车。
+- <strong>以管理员身份打开 PowerShell</strong>（Windows 主机用）：在“开始”菜单输入 <code dir="ltr">PowerShell</code>，右键点击 <strong>Windows PowerShell</strong>，选择“以管理员身份运行”。
+- <strong>查看 Mac 账户的短名称</strong>（也就是 SSH 要的用户名）：在那台 Mac 的终端里运行 <code dir="ltr">{commands.whoami}</code>。它会显示类似 <code dir="ltr">alex</code> 的名字，而不是全名。
+- <strong>填写命令：</strong>把整个占位符连同尖括号一起替换。用户为 <code dir="ltr">alex</code>、地址为 <code dir="ltr">192.168.1.20</code> 时，<code dir="ltr">{commands.signIn}</code> 就变成 <code dir="ltr">{commands.signInExample}</code>。

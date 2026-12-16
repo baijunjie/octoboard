@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { accountFolders, productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Nhiều người dùng nhiều gói đăng ký cùng lúc, chẳng hạn một gói cá nhân và một gói cho công việc. Tác tử chỉ biết một thông tin đăng nhập tại một thời điểm, nên đổi tài khoản thường phải đăng xuất rồi đăng nhập lại. {productName} quản lý song song từng tài khoản dưới dạng thư mục cấu hình có tên. Mỗi phiên chỉ cần chọn tài khoản sẽ dùng, để việc đổi tài khoản không làm gián đoạn công việc.
+Nếu có tài khoản cá nhân và công việc cho cùng một tác tử, hãy thêm cả hai vào {productName}. Chọn tài khoản khi mở phiên mới mà không phải đăng xuất rồi đăng nhập lại.
+
+[Thêm tài khoản và đăng nhập](#cách-sử-dụng)
 
 <Screenshot id="accounts-table" alt="Mục “Tài khoản tác tử” trong Cài đặt mở tab Claude Code. Bảng liệt kê các tài khoản cùng mức sử dụng, trạng thái đăng nhập và công tắc “Tắt”." />
 
@@ -17,7 +19,7 @@ Nhiều người dùng nhiều gói đăng ký cùng lúc, chẳng hạn một g
 - <strong>Tài khoản là một thư mục có tên.</strong> Tài khoản tác tử là thư mục cấu hình nơi tác tử lưu thông tin đăng nhập và lịch sử hội thoại.
 - <strong>Mỗi tác tử có một tài khoản mặc định.</strong> Đó là thư mục riêng mà tác tử dùng khi bạn không thiết lập gì. Bạn có thể đổi tên hoặc tắt tài khoản mặc định, nhưng không thể gỡ hay đổi thư mục của nó.
 - <strong>Có thể tắt tài khoản.</strong> Tài khoản bị tắt biến mất khỏi danh sách lựa chọn và phần hiển thị mức sử dụng, và phiên mới không dùng nó. Các phiên đã chạy trên tài khoản vẫn tiếp tục. Chỉ bạn có thể bật lại.
-- <strong>{productName} không xử lý thông tin xác thực của bạn.</strong> Khi đăng nhập, ứng dụng chạy quy trình đăng nhập riêng của tác tử trong nền, với thư mục của tài khoản. {productName} chỉ đọc bản ghi đăng nhập của tác tử để hiển thị email mà từng tài khoản dùng.
+- <strong>Quy trình đăng nhập do tác tử cung cấp.</strong> Nếu có bản ghi đăng nhập của tác tử, ứng dụng dùng bản ghi đó để hiển thị địa chỉ email của tài khoản. Với OpenCode Go, daemon dùng khóa Go đã có trên máy đích để truy vấn mức sử dụng qua API chính thức của OpenCode. Daemon không lưu khóa hoặc gửi khóa đến bất kỳ cửa sổ hay phiên nào.
 - <strong>Giới hạn.</strong> Tác tử phải được cài đặt và tìm thấy trên <code dir="ltr">PATH</code> trước khi dùng được tài khoản. {productName} chỉ thêm tác tử đã cài trên máy này. Với tác tử chưa cài, ứng dụng dẫn đến hướng dẫn cài đặt của tác tử. Khi gỡ tài khoản, thư mục được giữ lại trừ khi bạn yêu cầu xóa.
 
 ## Cách sử dụng

@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Das eigene Gedächtnis eines Agenten gehört, falls vorhanden, zu diesem Agenten und Konto. {productName} hält ein gemeinsames Gedächtnis für alle Agenten bereit. Eine Sitzung speichert dort, was sich zu behalten lohnt. Spätere Sitzungen haben diese Informationen beim Start zur Verfügung, unabhängig von Agent und Konto. Du kannst das Gedächtnis jederzeit lesen und korrigieren.
+Ist der gemeinsame Speicher eingeschaltet, können neue Sitzungen eines Projekts auf abgelegte Projektnotizen zugreifen, auch mit einem anderen Agenten oder Konto. Konsolensitzungen haben einen eigenen Speicher.
+
+[Gemeinsamen Speicher einschalten und verwalten](#so-gehts)
 
 <Screenshot id="memory-dialog" alt="Der Dialog „Konsolengedächtnis“ mit einer einzeiligen Zusammenfassung pro Eintrag, Angaben dazu, wann und von wem er aktualisiert wurde, und den Schaltflächen „Eintrag hinzufügen“ und „Alle löschen“." />
 

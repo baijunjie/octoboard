@@ -1,13 +1,14 @@
 ---
 title: "审阅改动"
-description: "在会话旁浏览项目文件和任意本地分支的 Git 改动，用代码改动而不是智能体的自述来判断它做得好不好。"
+description: "在会话旁浏览项目文件，逐行查看任意本地分支的 Git 改动。"
 ---
 
 import { Aside, Steps } from "@astrojs/starlight/components";
-import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-判断智能体做得好不好，最终要看代码改动，而不是它的自述。在会话旁边就能浏览项目文件和 Git 差异，不必切到别的工具。
+在会话旁打开文件面板，就能浏览项目文件，对照 Git 记录查看智能体具体改了哪些行。
+
+[查看文件和代码差异](#如何使用)
 
 <Screenshot id="git-changes-list" alt="“更改”标签页，显示分支 feature/ranking-experiments：一处未暂存的改动，以及“已提交”下的四个提交，每个提交下列出它的文件。" />
 

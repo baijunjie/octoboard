@@ -7,7 +7,9 @@ import { Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-À mesure que la fenêtre de contexte se remplit, les modèles suivent généralement moins bien les instructions et chaque tour coûte plus cher. Une session de longue durée se prête donc mal au démarrage d’une nouvelle étape. {productName} ne compacte pas le contexte à la place de l’agent. Il affiche la part utilisée par la session pour vous aider à repartir dans une nouvelle session entre deux étapes. Vous pouvez toujours consulter la conversation précédente.
+Le contexte regroupe la conversation et les documents que l’agent peut consulter pour la tâche en cours. Avant de passer à l’étape suivante, vérifiez l’espace occupé et décidez si vous souhaitez ouvrir une nouvelle session. L’ancienne conversation n’y est pas reprise automatiquement.
+
+[Vérifier l’espace utilisé et ouvrir une session](#utilisation)
 
 <Screenshot id="context-window-card" alt="Une carte de session en mode concentration affiche « Fenêtre de contexte ». Sur une capacité de 200 k, 126,5 k sont utilisés, soit 63 %, et il reste 73,6 k. L’indicateur est dans la couleur d’avertissement." />
 
@@ -15,7 +17,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 - <strong>Le chiffre vient de l’agent.</strong> Il correspond à la dernière requête de la conversation principale. Il vient de la ligne d’état de Claude Code, de <code dir="ltr">/status</code> dans Codex ou du pied de page de Grok Build. Pi indique son contexte courant par une extension. Pour Qwen Code, GitHub Copilot CLI et Antigravity CLI, le chiffre vient du dernier nombre de jetons en entrée. OpenCode indique le nombre de jetons de la dernière requête terminée de l’assistant. Antigravity CLI et OpenCode n’indiquent pas la taille de la fenêtre. {productName} ne fait pas d’estimation durant la génération d’une réponse. Le chiffre peut donc être légèrement en retard sur l’affichage. Il s’actualise environ une fois par seconde pendant que l’agent tourne et redescend après une compaction, une annulation ou un retour en arrière.
 - <strong>L’indicateur mesure la taille du contexte.</strong> Chaque tour renvoie toute la conversation, donc la taille du contexte détermine le coût de sa poursuite. Le chiffre ne correspond ni à la consommation totale de jetons, ni à un prix, ni à une durée. Le travail des sous-agents et les appels annexes ne sont pas comptés.
-- <strong>Une nouvelle session part de zéro.</strong> {productName} ne résume pas la conversation et ne la transfère pas automatiquement. La session précédente conserve son historique. Vous pouvez le consulter et transmettre à la nouvelle session les éléments dont elle a besoin.
+- <strong>Une nouvelle session commence avec une conversation vide.</strong> {productName} ne résume pas la conversation et ne la transfère pas automatiquement. La session précédente conserve son historique. Vous pouvez le consulter et transmettre à la nouvelle session les éléments dont elle a besoin.
 - <strong>L’historique vient des données de l’agent.</strong> Il montre vos messages et la réponse finale de l’agent à chaque tour, sans les appels d’outils, les sorties de commandes ni le raisonnement du modèle. Si les données de l’agent ont disparu ou sont illisibles, l’historique est signalé comme indisponible. Grok Build conserve uniquement un résumé des échanges antérieurs à une compaction. Son historique ne présente donc que les tours suivants.
 
 L’indicateur peut être incomplet dans deux cas.

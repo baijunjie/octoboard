@@ -7,7 +7,9 @@ import { Aside, Steps } from "@astrojs/starlight/components";
 import { productName } from "../../../../commands.ts";
 import Screenshot from "../../../../components/Screenshot.astro";
 
-Après la réinitialisation d’une fenêtre d’utilisation, le décompte ne commence qu’à la prochaine requête du compte. En votre absence, la fenêtre attend cette requête et la prochaine réinitialisation est repoussée. Si vous activez cette option, {productName} envoie une petite requête peu après la réinitialisation pour lancer le décompte et éviter de repousser l’échéance suivante.
+Pour certains comptes, après la réinitialisation du quota, la prochaine requête déclenche le nouveau compte à rebours. Une fois cette fonction activée, {productName} envoie automatiquement une petite requête pour le démarrer. Elle consomme une petite part du quota et est désactivée par défaut.
+
+[Activer le démarrage automatique](#utilisation)
 
 <Screenshot id="start-usage-windows-help" alt="Dans « Comptes des agents », l’aide de « Démarrer automatiquement les fenêtres d’utilisation » explique pourquoi une fenêtre réinitialisée a besoin d’une requête pour lancer son décompte." />
 

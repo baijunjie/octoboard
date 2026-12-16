@@ -3,146 +3,58 @@ title: "المتصفح عبر Tailscale"
 description: "افتح Octoboard في متصفح على كمبيوتر آخر عبر شبكة Tailscale الخاصة بك، دون SSH أو سطح مكتب بعيد."
 ---
 
-import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { Aside, Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/ar/host-browser-address.mdx";
 
-افتح {productName} في متصفح على كمبيوتر آخر عبر شبكة Tailscale الخاصة بك، دون SSH أو سطح مكتب بعيد. المضيف هو الكمبيوتر الذي يشغّل {productName}: كمبيوتر Mac أو كمبيوتر Windows أو خادم Linux يشغّل octoboardd. ويمكن إبقاء تسجيل الدخول عبر SSH (Remote Login في macOS) متوقفًا.
+إذا أردت إبقاء SSH متوقفًا على المضيف، استخدم Tailscale لإعادة توجيه منفذ المتصفح إلى كمبيوترك. ستنفّذ أوامر على الجهازين. إذا أمكنك تسجيل الدخول عبر SSH، فهذه الطريقة أسهل.
 
-لست متأكدًا أن هذه هي الطريقة المناسبة لك؟ راجع [اختر طريقة الاتصال](../choose-how-to-connect/). لاستخدام تطبيق سطح المكتب بدلًا من ذلك، مرّر SSH عبر Tailscale (يتطلب هذا تفعيل تسجيل الدخول عبر SSH على المضيف): انظر [من شبكة أخرى](../remote-connections/#من-شبكة-أخرى) في [الاتصال عبر SSH](../remote-connections/).
+[الوصول من المتصفح عبر SSH](../browser-over-ssh/) · [الاتصال عبر Tailscale](../app-over-tailscale/)
 
 <Aside type="caution">
-لم تُختبر هذه الخطوات اختبارًا كاملًا بعد. فهي تتبع وثائق Tailscale Serve وفحوص {productName} نفسها. جُرّبت برامج الوسيط على كمبيوتر واحد، بما في ذلك الاتصال المباشر للمتصفح؛ أما Tailscale Serve بين جهازين وإعادة التوجيه على Windows فلم يُجرَّبا بعد.
+لم يكتمل اختبار Tailscale Serve بين جهازين وإعادة التوجيه في Windows. استخدم أجهزة لا يشاركك فيها أحد وشبكة Tailscale الخاصة بك. يتضمن العنوان مفتاح الدخول.
 </Aside>
-
-<strong>المتصفح على كمبيوترك</strong> ← <strong>الوسيط على كمبيوترك ({tunnel.loopback})</strong> ⟷ Tailscale ⟷ <strong>منفذ المتصفح على المضيف ({tunnel.loopback})</strong> ← <strong>{productName}</strong>
-
-<details>
-<summary>هل هذا جديد عليك؟</summary>
-
-- <strong>Tailscale:</strong> خدمة تربط أجهزتك في شبكة خاصة عبر الإنترنت، أينما كانت. تسجّل الدخول إليها بحسابك الخاص.
-- <strong>Tailnet:</strong> شبكة Tailscale الخاصة بك: الأجهزة المسجَّل دخولها إلى حساب Tailscale الخاص بك.
-- <strong>{tunnel.loopback} (loopback):</strong> عنوان يعني دائمًا “هذا الكمبيوتر نفسه”.
-- <strong>المنفذ (Port):</strong> رقم يحدد برنامجًا واحدًا على الكمبيوتر، مثل رقم باب. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> هو المنفذ {commands.defaultPort} على هذا الكمبيوتر.
-- <strong>socat:</strong> برنامج صغير ومجاني ينقل اتصالًا من مكان إلى آخر. وهو هنا الوسيط.
-- <strong>Tailscale Serve:</strong> أمر في Tailscale يشارك منفذًا مع tailnet الخاص بك وحده. أما قريبه Tailscale Funnel فكان سيشاركه مع الإنترنت كله؛ لا تستخدمه هنا أبدًا.
-- <strong>Terminal:</strong> النافذة التي تكتب فيها الأوامر: Terminal في macOS، وPowerShell في Windows.
-
-</details>
-
-## لماذا هذه الخطوات الإضافية
-
-حرصًا على الأمان، لا يقبل {productName} إلا متصفحًا يفتحه على <code dir="ltr">{tunnel.loopback}</code>، وهو عنوان يعني دائمًا “هذا الكمبيوتر نفسه” (ويسمى أيضًا loopback). لذا لا يمكنك ببساطة كتابة عنوان Tailscale الخاص بالمضيف في المتصفح. بدلًا من ذلك، يجعل وسيط أو إعادة توجيه على كمبيوترك المضيف يبدو محليًا على <code dir="ltr">{tunnel.loopback}</code>، وينقل Tailscale حركة البيانات بين الاثنين. وعلى المضيف يستمع {productName} نفسه على منفذ في loopback، فلا شيء يُشغَّل هناك.
 
 ## قبل أن تبدأ
 
 - <strong>Tailscale مثبّت على الكمبيوترين ومسجَّل الدخول فيهما إلى الحساب نفسه.</strong> الكمبيوترات المسجَّل الدخول فيها إلى حساب واحد تشترك في tailnet واحد: الشبكة الخاصة بحسابك، التي لا تستخدمها إلا تلك الأجهزة. استخدم tailnet لا يضم إلا أجهزتك: فكل جهاز يسمح له بالوصول إلى المضيف يستطيع الوصول إلى المنفذ الذي تشاركه.
 - <strong>الكمبيوتران متصلان بالإنترنت ويرى أحدهما الآخر.</strong> في تطبيق Tailscale على كل كمبيوتر، افتح قائمة الأجهزة (أيقونة شريط القوائم في Mac، وأيقونة منطقة الإشعارات في Windows). يجب أن يظهر الكمبيوتر الآخر فيها على أنه متصل. إذا لم يظهر أو كان غير متصل، فأصلح ذلك أولًا: لا شيء مما يلي يعمل حتى يرى الكمبيوتران أحدهما الآخر.
-- <strong>Terminal مفتوح على الكمبيوترين.</strong> ستكتب بضعة أوامر. تبقى نافذتان على الأكثر مفتوحتين أثناء عملك: Tailscale Serve على المضيف، والوسيط على كمبيوترك.
+- افتح الطرفية أو PowerShell على الجهازين. تستخدم الأوامر المنفذ الافتراضي <code dir="ltr">{commands.defaultPort}</code>. إذا كان مشغولًا أو غيّرته، راجع خطوات استخدام منفذ آخر أدناه.
 
-## البدء السريع: جهازا Mac
+## مشاركة منفذ المتصفح على المضيف
 
-هذا هو المسار الافتراضي: المضيف والكمبيوتر الذي تتصفح منه كلاهما Mac. منفذ المتصفح على المضيف هو {commands.defaultPort}، ويجب أن يكون المنفذ {commands.defaultPort} خاليًا على الكمبيوتر الذي تتصفح منه. وإن كان الأمر يخص كمبيوتر Windows أو خادم Linux أو منفذًا آخر، فانظر [إعدادات أخرى](#إعدادات-أخرى).
+استخدم Tailscale Serve. تطبيق Tailscale Funnel يعرض المنفذ للإنترنت العام.
 
-<Steps>
+<Tabs>
+<TabItem label="macOS">
 
-1. <strong>على الكمبيوتر الذي ستتصفح منه:</strong> ثبّت socat مرة واحدة، وهو البرنامج الصغير الذي يعمل وسيطًا. ثبّت [Homebrew](https://brew.sh/) أولًا إن لم يكن لديك (لا يأتي macOS بأداة تؤدي هذه المهمة)، ثم شغّل هذا في Terminal:
+<HostBrowserAddress />
 
-   <Code code={tunnel.installSocatMac} lang="sh" />
-2. <strong>على المضيف:</strong> احصل على عنوان المتصفح، وهو يحمل المفتاح الذي يسجّل به المتصفح دخوله.
+<Tabs syncKey="tailscale-app">
+<TabItem label="التطبيق المستقل">
+مع التطبيق المستقل (من موقع Tailscale)، ثبّت الأمر أولًا من إعداداته، تحت CLI integration. ثم شغّل هذا في Terminal واترك النافذة مفتوحة:
 
-   <HostBrowserAddress />
+<Code code={tunnel.serveBrowserPort} lang="sh" />
+</TabItem>
+<TabItem label="تطبيق App Store">
+أمر التطبيق نفسه هو <code dir="ltr">{tunnel.macCli}</code>، ويحل محل <code dir="ltr">tailscale</code>. شغّل هذا في Terminal واترك النافذة مفتوحة:
 
-   <strong>منفذ المتصفح</strong> هو <strong>منفذ المضيف</strong> في بقية هذا الدليل: {commands.defaultPort} ما لم تغيّره.
-3. <strong>على المضيف:</strong> شارك منفذ المتصفح مع tailnet الخاص بك عبر Tailscale Serve. لا تستخدم Tailscale Funnel أبدًا، فهو سيضع المنفذ على الإنترنت العام. اختر تبويب نسخة Tailscale التي لديك: يحتفظ تطبيق App Store بأمره داخل التطبيق، لذا تبدأ أوامره بالمسار الكامل.
+<Code code={tunnel.serveBrowserPortMac} lang="sh" />
+</TabItem>
+</Tabs>
 
-   <Tabs syncKey="tailscale-app">
-   <TabItem label="التطبيق المستقل">
-   مع التطبيق المستقل (من موقع Tailscale)، ثبّت الأمر أولًا من إعداداته، تحت CLI integration. ثم شغّل هذا في Terminal واترك النافذة مفتوحة:
-
-   <Code code={tunnel.serveBrowserPort} lang="sh" />
-   </TabItem>
-   <TabItem label="تطبيق App Store">
-   أمر التطبيق نفسه هو <code dir="ltr">{tunnel.macCli}</code>، ويحل محل <code dir="ltr">tailscale</code>. شغّل هذا في Terminal واترك النافذة مفتوحة:
-
-   <Code code={tunnel.serveBrowserPortMac} lang="sh" />
-   </TabItem>
-   </Tabs>
-4. <strong>على المضيف:</strong> تأكد من أن المنفذ مشارك. في نافذة Terminal ثانية، شغّل هذا (بالمسار الكامل لتطبيق App Store):
-
-   <Tabs syncKey="tailscale-app">
-   <TabItem label="التطبيق المستقل">
-   <Code code={tunnel.serveStatus} lang="sh" />
-   </TabItem>
-   <TabItem label="تطبيق App Store">
-   <Code code={tunnel.serveStatusMac} lang="sh" />
-   </TabItem>
-   </Tabs>
-
-   يجب أن يعرض منفذ المضيف، على نحو يشبه هذا (تختلف الصياغة باختلاف إصدار Tailscale):
-
-   <Code code={tunnel.serveStatusExample} lang="text" />
-5. <strong>على الكمبيوتر الذي ستتصفح منه:</strong> ابحث عن المضيف في تطبيق Tailscale ودوّن اسمه (مثل <code dir="ltr">my-mac</code>). في الأمر أدناه، استبدل <code dir="ltr">my-mac</code> به، ثم شغّله في Terminal واترك النافذة مفتوحة. لا يطبع شيئًا ما دام يعمل.
-
-   <Code code={tunnel.visitorForwardExample} lang="sh" />
-6. <strong>على الكمبيوتر الذي ستتصفح منه:</strong> تأكد من أن الوسيط يستمع. في نافذة Terminal ثانية، شغّل:
-
-   <Code code={tunnel.checkListener} lang="sh" />
-
-   يجب أن ترى سطرًا يشبه هذا، فيه <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> و<code dir="ltr">LISTEN</code>:
-
-   <Code code={tunnel.checkListenerExample} lang="text" />
-
-   إذا لم يظهر سطر كهذا فتوقف هنا: الوسيط لا يعمل. اقرأ الرسالة في نافذته، وانظر [إذا لم يعمل](#إذا-لم-يعمل).
-7. افتح عنوان المتصفح الذي نسخته على المضيف. وهو يبدأ بـ <code dir="ltr">{tunnel.addressStart}</code>.
-
-</Steps>
-
-ستعرف أنه نجح عندما يُفتح {productName} في تبويب المتصفح دون أن يطلب منك تسجيل الدخول.
-
-### إيقاف المشاركة
-
-<Steps>
-
-1. على الكمبيوتر الذي تصفحت منه، اضغط <kbd>Ctrl</kbd>+<kbd>C</kbd> في نافذة الوسيط.
-2. على المضيف، اضغط <kbd>Ctrl</kbd>+<kbd>C</kbd> في نافذة Tailscale Serve.
-3. على المضيف، تأكد من أن شيئًا لم يعد مشاركًا:
-
-   <Tabs syncKey="tailscale-app">
-   <TabItem label="التطبيق المستقل">
-   <Code code={tunnel.serveStatus} lang="sh" />
-
-   إذا بقي المنفذ معروضًا، فأزله بـ:
-
-   <Code code={tunnel.serveBrowserPortOff} lang="sh" />
-   </TabItem>
-   <TabItem label="تطبيق App Store">
-   <Code code={tunnel.serveStatusMac} lang="sh" />
-
-   إذا بقي المنفذ معروضًا، فأزله بـ:
-
-   <Code code={tunnel.serveBrowserPortOffMac} lang="sh" />
-   </TabItem>
-   </Tabs>
-4. على المضيف، أوقف <strong>السماح بالوصول من المتصفح</strong> في <strong>الإعدادات › الوصول</strong> عندما لا تحتاج إليه بعد الآن. يغلق هذا منفذ المتصفح ويقطع اتصال كل صفحة فُتحت بالمفتاح.
-
-</Steps>
-
-## إعدادات أخرى
-
-خطوات البدء السريع صالحة لكل إعداد، إلا ما يُذكر أدناه.
-
-### مضيف Windows أو Linux
-
-<Tabs syncKey="host">
+</TabItem>
 <TabItem label="Windows">
-احصل على العنوان ومنفذ المضيف كما في الخطوة 2 من البدء السريع، ثم شارك المنفذ في PowerShell أو في موجّه الأوامر، واترك النافذة مفتوحة:
+
+<HostBrowserAddress />
+
+نفّذ الأمر في PowerShell واترك النافذة مفتوحة.
 
 <Code code={tunnel.serveBrowserPort} lang="powershell" />
 
-تحقق منه بـ <code dir="ltr">{tunnel.serveStatus}</code> في نافذة أخرى.
 </TabItem>
 <TabItem label="Linux">
+
 شغّل هذين الأمرين بصفة المستخدم الذي يعمل به octoboardd. يفتح الأول منفذ المتصفح على <code dir="ltr">{tunnel.loopback}</code> وحده (أضف <code dir="ltr">{tunnel.portOption}</code> ورقمًا لاستخدام منفذ آخر)؛ ويطبع الثاني العنوان. انسخ العنوان الذي يطبعه، وهو يبدأ بـ <code dir="ltr">{tunnel.addressStart}</code>، وتجاهل أمر SSH الذي يطبعه بعده.
 
 <Code code={commands.browserOn} lang="sh" />
@@ -154,39 +66,81 @@ import HostBrowserAddress from "../../../snippets/ar/host-browser-address.mdx";
 <Code code={tunnel.serveBrowserPort} lang="sh" />
 
 إذا قال Tailscale إنه ليست لديك صلاحية، فاسمح لمستخدمك بإدارته مرة واحدة بـ <code dir="ltr">{tunnel.linuxOperator}</code>، أو شغّل الأمر بـ <code dir="ltr">sudo</code>. تحقق منه بـ <code dir="ltr">{tunnel.serveStatus}</code> في نافذة أخرى.
+
 </TabItem>
 </Tabs>
 
-### كمبيوتر Windows أو Linux تتصفح منه
+<details>
+<summary>كيف أتحقق من مشاركة المنفذ؟</summary>
+
+افتح طرفية أخرى على المضيف وتحقق من ظهور المنفذ.
+
+<Tabs syncKey="tailscale-app">
+<TabItem label="التطبيق المستقل">
+<Code code={tunnel.serveStatus} lang="sh" />
+</TabItem>
+<TabItem label="تطبيق App Store">
+<Code code={tunnel.serveStatusMac} lang="sh" />
+</TabItem>
+</Tabs>
+
+<Code code={tunnel.serveStatusExample} lang="text" />
+
+</details>
+
+## بدء إعادة التوجيه على الكمبيوتر المحلي
 
 <Tabs syncKey="visitor">
+<TabItem label="macOS أو Linux">
+
+ثبّت socat إذا لم يكن مثبتًا. على Mac تحتاج إلى [Homebrew](https://brew.sh/).
+
+<Tabs>
+<TabItem label="macOS">
+<Code code={tunnel.installSocatMac} lang="sh" />
+</TabItem>
+<TabItem label="Ubuntu / Debian">
+<Code code={tunnel.installSocatLinux} lang="sh" />
+</TabItem>
+</Tabs>
+
+على توزيعات Linux الأخرى استخدم مدير حزم النظام. استبدل <code dir="ltr">{tunnel.host}</code> و<code dir="ltr">{tunnel.hostPort}</code>، مع القوسين الزاويين، بعنوان IP الخاص بـ Tailscale ومنفذ المتصفح على المضيف. أبقِ النافذة مفتوحة وتحقق من إعادة التوجيه من طرفية أخرى.
+
+<Code code={tunnel.visitorForward} lang="sh" />
+
+<Code code={tunnel.checkListener} lang="sh" />
+
+يجب أن ترى سطرًا يشبه هذا، فيه <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> و<code dir="ltr">LISTEN</code>:
+
+<Code code={tunnel.checkListenerExample} lang="text" />
+
+</TabItem>
 <TabItem label="Windows">
+
 لا شيء يلزم تثبيته: يستخدم Windows أمرًا مدمجًا بدلًا من socat. ابحث عن المضيف في تطبيق Tailscale على هذا الكمبيوتر ودوّن عنوانه <code dir="ltr">100.x.y.z</code>. افتح PowerShell كمسؤول. في الأمر أدناه، استبدل <code dir="ltr">{tunnel.hostIp}</code> بذلك العنوان (يحتاج هذا الأمر إلى الرقم؛ ولا يصلح الاسم)، واستبدل <code dir="ltr">{tunnel.hostPort}</code> بمنفذ المضيف.
 
 <Code code={tunnel.visitorForwardWindows} lang="powershell" />
 
-تبقى إعادة التوجيه هذه قائمة، حتى بعد إعادة التشغيل، إلى أن تحذفها، لذا لا توجد نافذة تُترك مفتوحة. وهي تحتاج إلى خدمة IP Helper، التي تعمل افتراضيًا. تحقق منها كما في الخطوة 6 من البدء السريع، لكن بهذا الأمر:
-
 <Code code={tunnel.checkListenerWindows} lang="powershell" />
 
-يجب أن ترى سطرًا يبدأ بـ <code dir="ltr">TCP</code>، ثم <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code>، وينتهي بـ <code dir="ltr">LISTENING</code> ورقم. وللإيقاف، احذف إعادة التوجيه في PowerShell يعمل كمسؤول:
+تحقق من ظهور المنفذ المحلي مع <code dir="ltr">LISTENING</code>. يبقى التوجيه بعد إعادة التشغيل. احذفه عند الانتهاء.
 
-<Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
-</TabItem>
-<TabItem label="Linux">
-ثبّت socat:
-
-<Code code={tunnel.installSocatLinux} lang="sh" />
-
-استخدم مدير الحزم في توزيعتك (<code dir="ltr">dnf</code> و<code dir="ltr">pacman</code> وغيرهما) إن لم يكن <code dir="ltr">apt</code>. ثم شغّل الوسيط كما في الخطوة 5 من البدء السريع. في الأمر أدناه، استبدل <code dir="ltr">{tunnel.host}</code> باسم المضيف أو عنوانه <code dir="ltr">100.x.y.z</code>، واستبدل <code dir="ltr">{tunnel.hostPort}</code> بمنفذ المضيف. واترك النافذة مفتوحة.
-
-<Code code={tunnel.visitorForward} lang="sh" />
-
-تحقق منه وأوقفه كما في Mac.
 </TabItem>
 </Tabs>
 
-### منفذ آخر
+## فتح الصفحة على الكمبيوتر المحلي
+
+ألصق العنوان الكامل المنسوخ من المضيف في المتصفح، بما فيه <code dir="ltr">http://{tunnel.loopback}:</code> في البداية والمفتاح في النهاية. استخدم عنوان Tailscale في أمر إعادة التوجيه فقط. ظهور مشاريع المضيف يؤكد الاتصال.
+
+## إيقاف المشاركة
+
+1. على Mac أو Linux، اضغط <kbd>Ctrl</kbd>+<kbd>C</kbd> في نافذة socat. على Windows، نفّذ الأمر في PowerShell بصلاحيات المسؤول.
+
+   <Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
+2. على المضيف اضغط <kbd>Ctrl</kbd>+<kbd>C</kbd> في نافذة Tailscale Serve. إذا ظل المنفذ ظاهرًا في الحالة، فنفّذ <code dir="ltr">{tunnel.serveBrowserPortOff}</code>. مع إصدار App Store شغّل <code dir="ltr">{tunnel.serveBrowserPortOffMac}</code>.
+3. عند الانتهاء، أوقف <strong>السماح بالوصول من المتصفح</strong> من <strong>الإعدادات › الوصول</strong> على المضيف. على Linux، نفّذ <code dir="ltr">{commands.browserOff}</code>. سيؤدي هذا إلى قطع اتصالات المتصفح.
+
+## منفذ آخر
 
 قد يختلف منفذان عن الافتراضي. <strong>منفذ المضيف</strong> هو <strong>منفذ المتصفح</strong> على المضيف ({commands.defaultPort} ما لم تغيّره). و<strong>المنفذ المحلي</strong> هو المنفذ الذي يستخدمه الوسيط أو إعادة التوجيه على كمبيوترك: الرقم نفسه الخاص بمنفذ المضيف ما لم يكن مستخدمًا على كمبيوترك؛ وعندها اختر أي منفذ خالٍ، مثل <code dir="ltr">{tunnel.exampleLocalPort}</code>. وهذا موضع كل منهما:
 
@@ -248,16 +202,10 @@ import HostBrowserAddress from "../../../snippets/ar/host-browser-address.mdx";
 - <strong>يقول socat “Address already in use”:</strong> المنفذ مستخدم على ذلك الكمبيوتر. اختر منفذًا محليًا آخر وغيّره في عنوان المتصفح أيضًا (انظر [منفذ آخر](#منفذ-آخر)).
 - <strong>تُرفض الصفحة أو تظهر فارغة:</strong> تأكد من أنك فتحت العنوان على <code dir="ltr">{tunnel.loopback}</code>، لا باسم Tailscale الخاص بالمضيف ولا بعنوانه <code dir="ltr">100.x.y.z</code>.
 - <strong>يطبع الوسيط على كمبيوترك “Connection refused”، أو تُرفض الصفحة عند فتحها:</strong> <strong>السماح بالوصول من المتصفح</strong> متوقف، أو أن برنامجًا آخر يحتل منفذ المتصفح (تذكر ذلك الإعدادات)، أو أن {productName} لا يعمل على المضيف (في Linux: octoboardd لا يعمل، أو لم يُشغَّل <code dir="ltr">{commands.browserOn}</code>).
-
-## المزيد عن الإيقاف
-
-- <strong>على مضيف Linux،</strong> شغّل <code dir="ltr">{commands.browserOff}</code> عندما لا تحتاج إلى الوصول من المتصفح بعد الآن، بدلًا من الخطوة الأخيرة من البدء السريع. يغلق هذا منفذ المتصفح ويقطع اتصال كل صفحة فُتحت بالمفتاح.
-- <strong>مع منفذ آخر، أو على Windows أو Linux،</strong> أوقف الوسيط أو احذف إعادة التوجيه، وأزل المشاركة، بالأوامر الواردة في [منفذ آخر](#منفذ-آخر).
 - <strong>إذا احتمل أن العنوان تسرّب،</strong> فأعطه مفتاحًا جديدًا بـ <strong>تجديد المفتاح</strong> في <strong>الإعدادات › الوصول</strong>، أو في Linux بـ <code dir="ltr">{tunnel.rotate}</code>. تنقطع الصفحات المفتوحة بالعنوان القديم.
 
 ## الأمان
 
 - <strong>العنوان هو كلمة المرور:</strong> مفتاحه يمنح تحكمًا كاملًا في {productName} على المضيف، بما في ذلك تشغيل أي أمر. ويبقى صالحًا إلى أن تجدّده. ويبقى في سجل المتصفح وإشاراته المرجعية، ويُزامَن إلى أجهزتك الأخرى إذا كانت مزامنة المتصفح مفعّلة.
 - <strong>من يستطيع الوصول إليه:</strong> كل من يصل إلى منفذ المضيف ويملك المفتاح. ينصت منفذ المتصفح والوسيط على <code dir="ltr">{tunnel.loopback}</code> فقط، فلا تستطيع الأجهزة الأخرى في شبكة المضيف أو شبكتك المحلية الوصول إليهما؛ ويجعل Tailscale Serve منفذ المضيف متاحًا من tailnet الخاص بك وحده، بقدر ما تسمح قواعد الوصول فيه.
-- <strong>فقط على أجهزة لا يسجّل الدخول إليها أحد غيرك:</strong> يستطيع حساب مستخدم آخر على المضيف أو على كمبيوترك الاتصال بمنافذ <code dir="ltr">{tunnel.loopback}</code> هذه، ويستطيع أن يستولي على منفذ المتصفح في المضيف عندما لا يعمل {productName} أو يُعاد تشغيله، أو على منفذ الوسيط في كمبيوترك عندما لا يعمل الوسيط، ويتلقى المفتاح عندما يعيد متصفحك الاتصال. عند [الاتصال عبر SSH](../remote-connections/)، لا يوجد هذا الضعف في مضيف Linux عند إيقاف الوصول من المتصفح، ولا في مضيف Mac أو Windows عند استخدامه من تطبيق سطح المكتب، ولا في كمبيوترك أنت عند استخدام تطبيق سطح المكتب. أما في المتصفح فيبقى هذا الضعف في كمبيوترك، لأن إعادة توجيه SSH هناك تستمع أيضًا على منفذ <code dir="ltr">{tunnel.loopback}</code>.
-- <strong>لا Funnel أبدًا:</strong> Tailscale Funnel سينشر المنفذ على الإنترنت كله.
+- قد يحصل المستخدمون الآخرون في الكمبيوتر المشترك على مفتاح المتصفح. استخدم [تطبيق سطح المكتب](../choose-how-to-connect/#الاتصال-من-تطبيق-سطح-المكتب).
