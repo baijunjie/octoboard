@@ -27,7 +27,8 @@ import {
   serverInput,
   VARIABLE_NAME,
 } from "./connectorDraft";
-import { ConnectorEntries, OAuthFields } from "./connectorFields";
+import { ConnectorPanels, useConnectorValidation } from "./ConnectorPanels";
+import { OAuthFields } from "./connectorFields";
 import { MissingVariables } from "./ServerAttention";
 import { OverriddenAlert } from "./OverriddenNote";
 
@@ -39,7 +40,7 @@ export type ConnectorEditorSubject =
 /**
  * Creates a connector, or edits one: its name, an optional description, and its MCP server, a local command (the command,
  * its arguments one to a line, an optional working directory, which Browse picks, and its environment variables) or a
- * remote server (its URL, its transport and its request headers). Each variable or header is a card holding its name,
+ * remote server (its URL, its transport and its request headers). Each variable or header is a row holding its name,
  * how its value is kept (as written, as a `${VAR}` reference filled in from the session's environment, or as a secret in
  * the system's credential store) and the value; a secret the connector already keeps is never shown: it reads as set,
  * with Replace (a new value is typed in its place) and Clear (it is no longer set). A remote server over streamable HTTP
@@ -67,6 +68,7 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
   const draft = edits?.draft ?? stored ?? started;
   const change = (changed: Partial<ConnectorDraft>) => setEdits((held) => ({ draft: { ...(held?.draft ?? draft), ...changed }, revision: held ? held.revision : editing?.connector_revision }));
   const { busy, run } = useDialogAction(undefined, t(editing ? "settings.extensions.connector.saveFailedTitle" : "settings.extensions.connector.createFailedTitle"));
+  const { content, selectedTab, setSelectedTab, revealErrors } = useConnectorValidation();
   const { shown, attempt } = useSubmitValidation();
   // The connector changed elsewhere since the edits began, as the library says or the daemon refused the save for. While
   // the save is out the revision's move is this save's own broadcast, which may come before its reply.
@@ -96,7 +98,11 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
   });
 
   const submit = () => {
-    if (changed || !attempt(nameError, commandError, urlError, ...entryErrors)) return;
+    if (changed) return;
+    if (!attempt(nameError, commandError, urlError, ...entryErrors)) {
+      revealErrors(entryErrors.some(Boolean));
+      return;
+    }
     const server = serverInput(draft);
     const description = draft.description;
     const base = edits ? edits.revision : editing?.connector_revision;
@@ -132,7 +138,7 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
         onSubmit={submit}
         size="lg"
       >
-        <div className="flex flex-col gap-4">
+        <div ref={content} className="flex flex-col gap-4">
           {editing && <OverriddenAlert overriddenBy={editing.overridden_by} />}
           {subject.kind === "new" && subject.intro && <p className="text-sm">{subject.intro}</p>}
           <ChangedElsewhere changed={changed} text={t("settings.extensions.connector.changed")} reloadLabel={t("settings.extensions.connector.reload")} onReload={reload} handoffFrom={handoffFrom} />
@@ -213,20 +219,22 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
               />
             </div>
           )}
-          {draft.type === "remote" && (
-            <OAuthFields
+          <ConnectorPanels
+            local={draft.type === "local"}
+            selectedTab={selectedTab}
+            setSelectedTab={setSelectedTab}
+            cards={entries.map((entry) => ({ entry, added: true, inherit: false }))}
+            errors={entryErrors.map(shown)}
+            oauth={<OAuthFields
               draft={draft}
               unavailable={draft.transport === "streamable_http" ? undefined : t("settings.extensions.connector.oauth.sseUnavailable")}
               onDescription="settings.extensions.connector.oauth.description.on"
               onChange={change}
-            />
-          )}
-          <ConnectorEntries
-            kind={draft.type === "local" ? "variable" : "header"}
-            entries={entries}
-            errors={entryErrors.map(shown)}
+            />}
             note={missingVariables.length > 0 ? <p className="text-sm text-(--tint-warning-fg)"><MissingVariables pluginServer={false} names={missingVariables} /></p> : undefined}
-            onChange={setEntries}
+            onChange={(key, card) => setEntries(entries.map((entry) => entry.key === key ? card.entry : entry))}
+            onRemove={(key) => setEntries(entries.filter((entry) => entry.key !== key))}
+            onAdd={(card) => setEntries([...entries, card.entry])}
           />
         </div>
       </Dialog>

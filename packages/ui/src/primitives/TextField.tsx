@@ -13,6 +13,9 @@ import { FieldAutoFocusContext, FieldClearContext, FieldLockedContext, type Fiel
 import { openingFocus } from "./focus";
 import { type DataAttributes, definedProps } from "./props";
 
+// WebKit allows selection and caret movement even on disabled inputs. Keep read-only fields selectable.
+const DISABLED_TEXT_CLASS = "disabled:select-none disabled:caret-transparent";
+
 /** What a text field and a search field share: the value, how the field is named and described, and its state. */
 interface TextFieldBaseProps {
   value: string;
@@ -140,12 +143,12 @@ export function Input({
     }),
   };
   if (!adorned) {
-    return <HeroInput ref={ref} {...inputProps} {...definedProps({ dir, variant, fullWidth, className: [className, locked && LOCKED_FIELD_CLASS, ltrClass].filter(Boolean).join(" ") || undefined })} />;
+    return <HeroInput ref={ref} {...inputProps} {...definedProps({ dir, variant, fullWidth, className: [DISABLED_TEXT_CLASS, className, locked && LOCKED_FIELD_CLASS, ltrClass].filter(Boolean).join(" ") || undefined })} />;
   }
   return (
     <HeroInputGroup {...definedProps({ dir, variant, fullWidth, className: [className, ltrGroupClass].filter(Boolean).join(" ") || undefined, onHoverChange, isDisabled: disabled })}>
       {start !== undefined && <HeroInputGroup.Prefix>{start}</HeroInputGroup.Prefix>}
-      <HeroInputGroup.Input ref={ref} {...inputProps} {...definedProps({ className: inputClassName })} />
+      <HeroInputGroup.Input ref={ref} {...inputProps} {...definedProps({ className: [DISABLED_TEXT_CLASS, inputClassName].filter(Boolean).join(" ") })} />
       {end !== undefined && <HeroInputGroup.Suffix>{end}</HeroInputGroup.Suffix>}
     </HeroInputGroup>
   );
@@ -181,7 +184,7 @@ export function TextArea({ ref, rows, height, placeholder, dir, required, resiza
   suggestions?: { list: string; expanded: boolean; active?: string };
 }): React.ReactElement {
   const locked = useFieldLocked();
-  const classes = [locked || !resizable ? "resize-none" : "", code ? "font-mono placeholder:font-sans" : "", locked ? LOCKED_FIELD_CLASS : ""].filter(Boolean).join(" ");
+  const classes = [DISABLED_TEXT_CLASS, locked || !resizable ? "resize-none" : "", code ? "font-mono placeholder:font-sans" : "", locked ? LOCKED_FIELD_CLASS : ""].filter(Boolean).join(" ");
   return (
     <HeroTextArea
       ref={ref}
@@ -249,7 +252,7 @@ export function SearchField({ inputRef, placeholder, controls, onSubmit, trailin
     >
       <HeroSearchField.Group>
         <HeroSearchField.SearchIcon />
-        <HeroSearchField.Input ref={inputRef} className="min-w-0" {...definedProps({ placeholder })} {...openingFocus(autoFocus)} />
+        <HeroSearchField.Input ref={inputRef} className={`min-w-0 ${DISABLED_TEXT_CLASS}`} {...definedProps({ placeholder })} {...openingFocus(autoFocus)} />
         {trailing !== undefined && <OutsideFieldParts>{trailing}</OutsideFieldParts>}
         {clearButton && <FieldClearContext.Provider value={SEARCH_CLEAR}>{clearButton}</FieldClearContext.Provider>}
       </HeroSearchField.Group>

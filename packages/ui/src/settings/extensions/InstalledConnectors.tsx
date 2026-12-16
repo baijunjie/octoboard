@@ -1,4 +1,4 @@
-import { FileJson, Pencil, Plug, Plus, SearchX, SquarePen, Trash2 } from "lucide-react";
+import { FileJson, Pencil, Plug, Plus, SearchX, Settings2, Trash2 } from "lucide-react";
 import React from "react";
 
 import { StatusAnnouncer } from "../../components/announce/StatusAnnouncer";
@@ -41,10 +41,10 @@ export interface ConnectorActions extends PluginServerActions {
  * failed, an agent's own server in its place, connected; a connected server's tool count in a badge after it), then its
  * target (the command with its arguments, or the URL) and description in one line, each clipped, and under them its
  * rules. The status opens a popover with every fact (the sign-in, the latest connection test, the overriding agents)
- * and its actions (Test connection, Edit). Its switch turns it on or off, Sign in, Sign in again, Sign out (and Cancel
+ * and its actions (Test connection, Configure). Its switch turns it on or off, Sign in, Sign in again, Sign out (and Cancel
  * while a sign-in waits; the outcome of a sign-in is worded for the window's life by `ConnectorSignInAlerts`) stand
- * beside it for a server that signs in with OAuth, and its menu holds Edit, Rules and Delete. Pressing the row opens
- * Edit. A connector whose kind of server this build does not know shows neither a kind nor a target and has no Edit;
+ * beside it for a server that signs in with OAuth, and its menu holds Configure, Rules and Delete. Pressing the row opens
+ * Configure. A connector whose kind of server this build does not know shows neither a kind nor a target and has no Configure;
  * pressing its row opens its rules. With neither a connector nor a plugin's server the list offers New connector and
  * Import MCP JSON; a search matching nothing says so, silently on screen and announced. A listing still loading, or
  * that failed before anything was held, is the state of the whole list.
@@ -91,7 +91,7 @@ export function InstalledConnectors({ query, library, actions }: { query: string
           {connectors.map((connector) => {
             const name = isolate(connector.name);
             const server = connector.connector;
-            // A kind of server this build does not know is listed neutrally: no kind, no target, and no Edit.
+            // A kind of server this build does not know is listed neutrally: no kind, no target, and no Configure.
             const known = server !== undefined && isKnownServer(server);
             const oauth = signsInWithOAuth(connector);
             const unset = known && hasUnsetSecret(server);
@@ -100,7 +100,7 @@ export function InstalledConnectors({ query, library, actions }: { query: string
               <ExtensionRow
                 key={connector.id}
                 rowKey={connector.id}
-                label={t(known ? "settings.extensions.connector.editLabel" : "settings.extensions.rules.openLabel", { name })}
+                label={t(known ? "settings.extensions.pluginServer.configureLabel" : "settings.extensions.rules.openLabel", { name })}
                 name={connector.name}
                 badges={
                   <>
@@ -116,7 +116,7 @@ export function InstalledConnectors({ query, library, actions }: { query: string
                         tests,
                         connection: connector.connection,
                         overriddenBy: connector.overridden_by,
-                        configure: known ? { label: t("settings.extensions.connector.edit"), onPress: () => actions.onEdit(connector) } : undefined,
+                        configure: known ? { label: t("settings.extensions.pluginServer.configure"), onPress: () => actions.onEdit(connector) } : undefined,
                       }}
                     />
                   </>
@@ -129,7 +129,7 @@ export function InstalledConnectors({ query, library, actions }: { query: string
                   <ActionMenu
                     label={t("settings.extensions.actions", { name })}
                     items={[
-                      ...(known ? [{ label: t("settings.extensions.connector.edit"), icon: SquarePen, onClick: () => actions.onEdit(connector) }] : []),
+                      ...(known ? [{ label: t("settings.extensions.pluginServer.configure"), icon: Settings2, onClick: () => actions.onEdit(connector) }] : []),
                       { label: t("settings.extensions.rules.button"), icon: Pencil, onClick: () => actions.onRules(connector) },
                       "separator",
                       { label: t("common.delete"), icon: Trash2, destructive: true, onClick: () => actions.onDelete(connector) },

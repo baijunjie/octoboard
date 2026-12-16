@@ -3,6 +3,7 @@ import React from "react";
 import { Label, TextArea, TextField } from "../../primitives";
 
 import { FieldErrorMessage, hasErrorMessage } from "./FieldErrorMessage";
+import { ReadOnlyMark } from "./ReadOnlyMark";
 import { FieldRow } from "./FieldRow";
 import { TextFieldDescription, TextLengthHint } from "./TextFieldDescription";
 
@@ -19,6 +20,8 @@ export function TextAreaInput({
   placeholder,
   description,
   isDisabled,
+  isReadOnly,
+  readOnlyReason,
   rows = 6,
   errorMessage,
   characterLimit,
@@ -36,6 +39,10 @@ export function TextAreaInput({
   placeholder?: string;
   description?: React.ReactNode;
   isDisabled?: boolean;
+  /** Keeps the value focusable and selectable without allowing edits. */
+  isReadOnly?: boolean;
+  /** Explains the lock on a read-only field. Defaults to “Read-only”. */
+  readOnlyReason?: string;
   rows?: number;
   errorMessage?: React.ReactNode;
   characterLimit?: number;
@@ -50,18 +57,27 @@ export function TextAreaInput({
   /** Called as the field loses focus. */
   onBlur?: () => void;
 }): React.ReactElement {
+  const reasonId = React.useId();
+  const showLock = isReadOnly && !isDisabled;
+  const lock = showLock ? <ReadOnlyMark reason={readOnlyReason} descriptionId={reasonId} /> : null;
   const invalid = hasErrorMessage(errorMessage);
   // Dialog fields hold application metadata, so 1Password must not offer identity or login fills.
   const area = <TextArea data-1p-ignore rows={rows} placeholder={placeholder} code={code} noAssist={noAssist} dir={code && value ? "ltr" : undefined} />;
+  const field = showLock ? (
+    <div className="relative min-w-0 flex-1 [&_textarea]:pe-10">
+      {area}
+      <div className="absolute end-2 top-1.5">{lock}</div>
+    </div>
+  ) : area;
   return (
-    <TextField fullWidth variant="secondary" value={value} onChange={onChange} onBlur={onBlur} disabled={isDisabled} invalid={invalid} autoFocus={autoFocus}>
+    <TextField describedBy={showLock && readOnlyReason ? reasonId : undefined} fullWidth variant="secondary" value={value} onChange={onChange} onBlur={onBlur} disabled={isDisabled} readOnly={isReadOnly} invalid={invalid} autoFocus={autoFocus}>
       <Label className={hideLabel ? "sr-only" : undefined}>{label}</Label>
       {trailing ? (
         <FieldRow align="start">
-          <div className="min-w-0 flex-1">{area}</div>
+          <div className="min-w-0 flex-1">{field}</div>
           {trailing}
         </FieldRow>
-      ) : area}
+      ) : field}
       <TextFieldDescription value={value} characterLimit={characterLimit} description={description} />
       <FieldErrorMessage>
         {invalid ? errorMessage : null}

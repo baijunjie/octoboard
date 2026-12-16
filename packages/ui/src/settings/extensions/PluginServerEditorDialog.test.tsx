@@ -2,7 +2,6 @@
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { accessibleName } from "../../components/dialog/dialogTestSupport";
 import { daemonError } from "../../test/daemonError";
 import { click, inputLabelled, type, withoutIsolates } from "../../test/dom";
 import { mountHost } from "../../test/mountHost";
@@ -56,11 +55,6 @@ const submit = async (dialog: HTMLElement) => {
 /** The section (a group of rows or cards), one card, or one row (a group named by its variable) whose heading or name reads `name`. */
 const sectionNamed = (dialog: HTMLElement, name: string) =>
   [...dialog.querySelectorAll<HTMLElement>("section, [role=group]")].find((section) => (section.getAttribute("aria-label") ?? document.getElementById(section.getAttribute("aria-labelledby") ?? "")?.textContent) === name)!;
-const compactInput = (row: HTMLElement, label: string) =>
-  Array.from(row.querySelectorAll<HTMLInputElement>("input")).find((input) => withoutIsolates(accessibleName(input) || input.getAttribute("aria-label")) === label)!;
-/** The value field of the row of the variable or entry `name`, which labels it by that name. */
-const valueInput = (row: HTMLElement, name: string) =>
-  compactInput(row, `Value of ${name}`);
 const cardNamed = (dialog: HTMLElement, name: string) => sectionNamed(dialog, name);
 const headings = (dialog: HTMLElement) => [...dialog.querySelectorAll("h3")].map((heading) => heading.textContent);
 /** The strip's tabs, each with its accessible name and whether it is selected. */
@@ -91,12 +85,12 @@ const helpOf = async (dialog: HTMLElement, label: string) => {
 };
 const oauthSwitch = (dialog: HTMLElement) => dialog.querySelector<HTMLInputElement>('input[aria-label="Sign in with OAuth"]');
 
-it("names the server in the title and its plugin and kind under it, and shows what the plugin declares read only, in a disclosure where it holds more than a line", () => {
+it("names the server, its plugin and kind under the shared connector title, and shows what the plugin declares read only, in a disclosure where it holds more than a line", () => {
   const { dialog } = mount(LOCAL);
-  expect(withoutIsolates(dialog.querySelector("h2, [role=heading]")?.textContent)).toContain("Configure db");
-  const subtitle = notes(dialog).find((note) => note?.startsWith("From the plugin"))!;
-  expect(withoutIsolates(subtitle)).toBe("From the plugin tool-kit · Local command");
-  expect(references([...dialog.querySelectorAll("p")].find((note) => note.textContent?.startsWith("From the plugin"))!)).toEqual(["tool-kit"]);
+  expect(withoutIsolates(dialog.querySelector("h2, [role=heading]")?.textContent)).toBe("Configure connector");
+  const subtitle = [...dialog.querySelectorAll("p")].find((note) => note.textContent?.includes("From the plugin"))!;
+  expect(withoutIsolates(subtitle.textContent)).toBe("db · From the plugin tool-kit · Local command");
+  expect(references(subtitle)).toEqual(["db", "tool-kit"]);
   expect(dialog.textContent).toContain("The plugin’s definition");
   expect(dialog.textContent).toContain("serve --token ${TOKEN}");
   expect([...dialog.querySelectorAll("mark")].map((mark) => mark.textContent)).toEqual(expect.arrayContaining(["${TOKEN}", "${API_KEY}"]));
@@ -111,29 +105,39 @@ it("shows a remote server's URL and transport read only", () => {
   expect(inputLabelled("URL", dialog)).toBeUndefined();
 });
 
-it("puts Variables before the environment variables, with one row for each variable the plugin names, its name fixed and where it is named tagged", async () => {
+it("puts Plugin variables before the environment variables, with one row for each variable the plugin names, its name fixed and where it is named tagged", async () => {
   const { dialog } = mount(LOCAL);
-  expect(tabsOf(dialog).map((tab) => tab.name)).toEqual(["Variables", "Environment variables"]);
-  expect(await helpOf(dialog, "About variables")).toContain("The variable references in the plugin’s definition. Left as From environment, a value is read from your login shell’s environment.");
-  const variables = sectionNamed(dialog, "Variables");
-  expect(variables.querySelectorAll("input[type=text], input:not([type])")).toHaveLength(0);
+  expect(tabsOf(dialog).map((tab) => tab.name)).toEqual(["Plugin variables", "Environment variables"]);
+  expect(await helpOf(dialog, "About plugin variables")).toContain("The plugin defines the names. The tags show where each variable is used. Choose From environment to read the matching variable from your login shell’s environment.");
+  const variables = sectionNamed(dialog, "Plugin variables");
+  expect(variables.textContent).toContain("These values replace placeholders such as ${NAME} wherever the plugin uses them.");
+  expect(references(variables)).toContain("${NAME}");
+  for (const name of ["API_KEY", "TOKEN"]) {
+    const row = sectionNamed(variables, name);
+    expect(inputLabelled("Variable name", row).value).toBe(name);
+    expectReadOnly(inputLabelled("Variable name", row));
+    expect(row.textContent).toContain("Value type");
+    expect(row.querySelector('button[aria-label^="Remove"]')).toBeNull();
+  }
   expect(cardNamed(dialog, "API_KEY").textContent).toContain("Environment variable");
   expect(cardNamed(dialog, "TOKEN").textContent).toContain("Argument");
 });
 
 it("tags every place a variable named in several places is named", () => {
   const { dialog } = mount({ ...LOCAL, named_variables: [{ name: "TOKEN", places: ["command", "args", "url"] }] });
-  expect(cardNamed(dialog, "TOKEN").textContent).toContain("Command, Argument, URL");
+  const row = cardNamed(dialog, "TOKEN");
+  const label = inputLabelled("Variable name", row).labels![0]!;
+  for (const place of ["Command", "Argument", "URL"]) expect(label.parentElement!.textContent).toContain(place);
 });
 
-it("has no section of Variables, and so none to add, for a plugin that names none", () => {
+it("has no section of Plugin variables, and so none to add, for a plugin that names none", () => {
   const { dialog } = mount({ ...LOCAL, named_variables: undefined });
-  expect(headings(dialog)).not.toContain("Variables");
+  expect(headings(dialog)).not.toContain("Plugin variables");
 });
 
 it("offers no Add among the variables: only the plugin names them", () => {
   const { dialog } = mount(LOCAL);
-  expect(button(sectionNamed(dialog, "Variables"), "Add variable")).toBeUndefined();
+  expect(button(sectionNamed(dialog, "Plugin variables"), "Add variable")).toBeUndefined();
   // The environment variables, which the user can add to, have it.
   expect(button(sectionNamed(dialog, "Environment variables"), "Add environment variable")).toBeDefined();
 });
@@ -142,7 +146,7 @@ it("starts every variable left to the environment, and offers From environment, 
   const { dialog } = mount(LOCAL);
   const card = cardNamed(dialog, "TOKEN");
   expect(card.querySelector("button[aria-haspopup]")!.textContent).toContain("From environment");
-  expect(card.textContent).toContain("Read from your login shell’s environment");
+  expect(card.textContent).not.toContain("Read from your login shell’s environment");
   expect(await optionsOf(card)).toEqual(["From environment", "Plain text", "Secret"]);
 });
 
@@ -160,14 +164,14 @@ it("says a variable left to the environment that the environment does not set ha
 it("gives a value to a variable as plain text, and takes it back by choosing From the environment", async () => {
   const { dialog, sent, onSaved } = mount(LOCAL);
   await pick(cardNamed(dialog, "TOKEN"), "Plain text");
-  type(valueInput(cardNamed(dialog, "TOKEN"), "TOKEN"), "abc123");
+  type(inputLabelled("Value", cardNamed(dialog, "TOKEN")), "abc123");
   await submit(dialog);
   expect(sent.at(-1)).toEqual({ type: "update_plugin_server", extension: "ext-tools", server: "db", variables: { TOKEN: { kind: "plain", text: "abc123" } }, env: {}, base_revision: 4 });
   expect(onSaved).toHaveBeenCalledOnce();
 
   await pick(cardNamed(dialog, "TOKEN"), "From environment");
   await submit(dialog);
-  expect(sent.at(-1)).toMatchObject({ variables: {} });
+  expect((sent.at(-1) as { variables: object }).variables).toEqual({});
 });
 
 it("warns that a secret a variable's value is passed on a command line or in an address, only where the plugin names it in the command, an argument or the URL", async () => {
@@ -197,56 +201,129 @@ it("keeps a stored secret given to a variable unseen, as Set, and replaces or cl
   expect(sent.at(-1)).toMatchObject({ variables: { TOKEN: { kind: "secret", set: true } } });
 
   await click(button(card(), "Replace"));
-  type(card().querySelector<HTMLInputElement>('input[type="password"]')!, "new-token");
+  const replacement = inputLabelled("New secret value", card());
+  expect(replacement.type).toBe("password");
+  type(replacement, "new-token");
   await submit(dialog);
   expect(sent.at(-1)).toMatchObject({ variables: { TOKEN: { kind: "secret", value: "new-token" } } });
 
   await click(card().querySelector('button[aria-label="Cancel replacing"]'));
   await click(button(card(), "Clear"));
+  expect(inputLabelled("Secret value", card()).type).toBe("password");
   await submit(dialog);
   expect(sent.at(-1)).toMatchObject({ variables: { TOKEN: { kind: "secret", set: false } } });
 });
 
-it("keeps a value given earlier to a variable the plugin no longer names as a card saying so, which Remove takes away", async () => {
+it("preserves unused values when saving without opening their disclosure", async () => {
+  const variables = { OLD_NAME: { kind: "plain" as const, text: "x" }, OLD_TOKEN: { kind: "secret" as const, set: true } };
+  const { dialog, sent } = mount({ ...LOCAL, variables });
+  expect(button(sectionNamed(dialog, "Plugin variables"), "No longer used")?.getAttribute("aria-expanded")).toBe("false");
+  await submit(dialog);
+  expect(sent.at(-1)).toMatchObject({ type: "update_plugin_server", variables });
+});
+
+it("offers only Plain text and Secret for an unused variable, keeping it in the save when its type changes", async () => {
+  const { dialog, sent } = mount({ ...LOCAL, variables: { OLD_NAME: { kind: "plain", text: "kept" } } });
+  await click(button(sectionNamed(dialog, "Plugin variables"), "No longer used"));
+  const row = sectionNamed(dialog, "OLD_NAME");
+  expect(await optionsOf(row)).toEqual(["Plain text", "Secret"]);
+  await pick(row, "Secret");
+  expect(inputLabelled("Secret value", row).value).toBe("kept");
+  await submit(dialog);
+  expect(sent.at(-1)).toMatchObject({ type: "update_plugin_server", variables: { OLD_NAME: { kind: "secret", value: "kept" } } });
+});
+
+it("groups unused variables after the active ones, explains removal and omits removed values from the save", async () => {
   const server: PluginServer = { ...LOCAL, variables: { OLD_NAME: { kind: "plain", text: "x" }, TOKEN: { kind: "plain", text: "t" } } };
   const { dialog, sent } = mount(server);
+  const group = sectionNamed(dialog, "Plugin variables");
+  const trigger = button(group, "No longer used")!;
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(cardNamed(dialog, "TOKEN").compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await click(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
   const stale = cardNamed(dialog, "OLD_NAME");
-  expect(stale.textContent).toContain("The plugin no longer names it.");
+  expect(trigger.compareDocumentPosition(stale) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(group.textContent).toContain("After you remove a value and save, you can set it again only if the plugin references the variable again.");
+  expectReadOnly(inputLabelled("Variable name", stale));
+  expect(inputLabelled("Value", stale).value).toBe("x");
   // Only that card has Remove: the others are the plugin's.
-  expect(sectionNamed(dialog, "Variables").querySelectorAll('button[aria-label^="Remove the value of"]')).toHaveLength(1);
+  expect(sectionNamed(dialog, "Plugin variables").querySelectorAll('button[aria-label^="Remove the value of"]')).toHaveLength(1);
   await click(stale.querySelector('button[aria-label^="Remove the value of"]'));
   expect(sectionNamed(dialog, "OLD_NAME")).toBeUndefined();
+  expect(group.textContent).not.toContain("No longer used");
   await submit(dialog);
   expect(sent.at(-1)).toMatchObject({ variables: { TOKEN: { kind: "plain", text: "t" } } });
   expect((sent.at(-1) as { variables: object }).variables).not.toHaveProperty("OLD_NAME");
 });
 
-it("lists the plugin's environment variables with its own value read only, and says in its help that a value given here replaces it", async () => {
+it("hands focus to Save when removing the last unused variable takes its tab away", async () => {
+  const { dialog, sent } = mount(remote("https://mcp.example.com/mcp", { variables: { OLD_NAME: { kind: "plain", text: "x" } } }));
+  const variables = sectionNamed(dialog, "Plugin variables");
+  expect(variables.textContent).not.toContain("These values replace placeholders");
+  const trigger = button(variables, "No longer used")!;
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(button(dialog, "Save"));
+  await click(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  const remove = variables.querySelector<HTMLButtonElement>('button[aria-label^="Remove the value of"]')!;
+  act(() => remove.focus());
+  expect(document.activeElement).toBe(remove);
+  await click(remove);
+  expect(tabsOf(dialog)).toEqual([{ name: "Headers", selected: true }, { name: "Sign-in", selected: false }]);
+  expect(document.activeElement).toBe(button(dialog, "Save"));
+  await submit(dialog);
+  expect(sent.at(-1)).toEqual({ type: "update_plugin_server", extension: "ext-tools", server: "api", variables: {}, headers: {}, oauth: null, base_revision: 2 });
+});
+
+function expectReadOnly(field: HTMLInputElement, reason = "The plugin defines this name. You cannot change it.") {
+  expect(field.readOnly).toBe(true);
+  expect(field.disabled).toBe(false);
+  const descriptions = field.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)?.textContent);
+  expect(descriptions).toContain(reason);
+}
+
+function expectInherited(row: HTMLElement, label: string, name: string, value: string) {
+  const field = inputLabelled(label, row);
+  expect(field.value).toBe(name);
+  expectReadOnly(field);
+  expect(row.textContent).toContain("Value type");
+  expect(row.querySelector("button[aria-haspopup]")!.textContent).toContain("Plugin’s value");
+  const inherited = inputLabelled("Value", row);
+  expect(inherited.value).toBe(value);
+  expectReadOnly(inherited, "The plugin supplies this value. Choose a different value type to set your own.");
+  expect(row.querySelector('button[aria-label^="Remove"]')).toBeNull();
+}
+
+it("shows the plugin’s environment names and inherited values in read-only fields and explains overrides in the help", async () => {
   const { dialog } = mount(LOCAL);
   await selectTab(dialog, "Environment variables");
   expect(await helpOf(dialog, "About environment variables")).toContain("A value given here replaces the plugin’s own.");
   const level = cardNamed(dialog, "LOG_LEVEL");
-  expect(level.querySelector("button[aria-haspopup]")!.textContent).toContain("Plugin’s value");
-  expect(level.textContent).toContain("Plugin’s value: info");
-  expect(valueInput(level, "LOG_LEVEL")).toBeUndefined();
-  expect(compactInput(level, "Name")).toBeUndefined();
+  expectInherited(level, "Environment variable name", "LOG_LEVEL", "info");
+  expectInherited(sectionNamed(dialog, "KEY"), "Environment variable name", "KEY", "${API_KEY}");
+  expect(sectionNamed(dialog, "Environment variables").querySelector("mark")).toBeNull();
   expect(await optionsOf(level)).toEqual(["Plugin’s value", "Plain text", "Variable reference", "Secret"]);
 });
 
 it("replaces the plugin's own value with one given here, and takes it back by choosing the plugin's value", async () => {
   const { dialog, sent } = mount(LOCAL);
-  await pick(cardNamed(dialog, "LOG_LEVEL"), "Plain text");
-  type(valueInput(cardNamed(dialog, "LOG_LEVEL"), "LOG_LEVEL"), "debug");
+  await selectTab(dialog, "Environment variables");
+  const level = sectionNamed(dialog, "LOG_LEVEL");
+  await pick(level, "Plain text");
+  expectReadOnly(inputLabelled("Environment variable name", level));
+  expect(inputLabelled("Value", level).disabled).toBe(false);
+  expect(inputLabelled("Value", level).readOnly).toBe(false);
+  type(inputLabelled("Value", level), "debug");
   await submit(dialog);
   expect(sent.at(-1)).toMatchObject({ variables: {}, env: { LOG_LEVEL: { kind: "plain", text: "debug" } } });
-  await pick(cardNamed(dialog, "LOG_LEVEL"), "Plugin’s value");
-  expect(cardNamed(dialog, "LOG_LEVEL").textContent).toContain("Plugin’s value: info");
+  await pick(level, "Plugin’s value");
+  expectInherited(level, "Environment variable name", "LOG_LEVEL", "info");
   await submit(dialog);
-  expect(sent.at(-1)).toMatchObject({ env: {} });
+  expect((sent.at(-1) as { env: object }).env).toEqual({});
 });
 
-const nameField = (row: HTMLElement) => compactInput(row, "Name");
-const valueOf = (row: HTMLElement, name: string) => valueInput(row, name);
+const nameField = (row: HTMLElement) => inputLabelled("Environment variable name", row);
 
 it("adds an environment variable of the user's own as a row under Added by you, with an editable name and a Remove button, and sends it", async () => {
   const { dialog, sent } = mount(LOCAL);
@@ -255,7 +332,7 @@ it("adds an environment variable of the user's own as a row under Added by you, 
   expect(dialog.textContent).toContain("Added by you");
   const row = sectionNamed(dialog, "New entry");
   type(nameField(row), "EXTRA");
-  type(valueOf(row, "EXTRA"), "1");
+  type(inputLabelled("Value", sectionNamed(dialog, "EXTRA")), "1");
   await submit(dialog);
   expect(sent.at(-1)).toMatchObject({ env: { EXTRA: { kind: "plain", text: "1" } } });
   expect(dialog.textContent).not.toContain("Variable 1");
@@ -267,7 +344,7 @@ it("keeps an environment variable given earlier that the plugin no longer declar
   const { dialog } = mount({ ...LOCAL, env: { GONE: { kind: "plain", text: "v" } } });
   const row = sectionNamed(dialog, "GONE");
   expect(nameField(row).value).toBe("GONE");
-  expect(valueOf(row, "GONE").value).toBe("v");
+  expect(inputLabelled("Value", row).value).toBe("v");
 });
 
 it("says under the name of an entry of its own what is blank, ill-formed or repeated at Save, and sends nothing", async () => {
@@ -287,17 +364,40 @@ it("gives a remote server's declared headers, its note in the help, and Add head
   const section = sectionNamed(dialog, "Headers");
   expect(await helpOf(dialog, "About headers")).toContain("A header’s value is sent exactly as typed");
   expect(await helpOf(dialog, "About headers")).toContain("Bearer <token>");
-  expect(cardNamed(dialog, "Accept").textContent).toContain("Plugin’s value: application/json");
+  const accept = sectionNamed(dialog, "Accept");
+  expectInherited(accept, "Header name", "Accept", "application/json");
+  const inherited = inputLabelled("Value", accept);
+  act(() => inherited.focus());
+  expect(document.activeElement).toBe(inherited);
+  inherited.select();
+  expect([inherited.selectionStart, inherited.selectionEnd]).toEqual([0, inherited.value.length]);
   await click(button(section, "Add header"));
   const row = sectionNamed(dialog, "New entry");
-  const name = nameField(row);
-  expect(name.labels).toHaveLength(0);
-  type(name, "X-Team");
-  const value = valueOf(row, "X-Team");
-  expect(value.labels).toHaveLength(0);
-  type(value, "blue");
+  expect(row.textContent).toContain("Value type");
+  expect(inputLabelled("Value", row)).toBeDefined();
+  type(inputLabelled("Header name", row), "X-Team");
+  const named = sectionNamed(dialog, "X-Team");
+  expect(inputLabelled("Header name", named).value).toBe("X-Team");
+  expect(named.textContent).toContain("Value type");
+  type(inputLabelled("Value", named), "blue");
   await submit(dialog);
   expect(sent.at(-1)).toEqual({ type: "update_plugin_server", extension: "ext-tools", server: "api", variables: {}, headers: { "X-Team": { kind: "plain", text: "blue" } }, oauth: null, base_revision: 2 });
+});
+
+it("sends a header override only while the plugin’s own value is replaced", async () => {
+  const { dialog, sent } = mount(remote("https://mcp.example.com/mcp"));
+  const row = sectionNamed(dialog, "Accept");
+  await pick(row, "Plain text");
+  expectReadOnly(inputLabelled("Header name", row));
+  expect(inputLabelled("Value", row).disabled).toBe(false);
+  expect(inputLabelled("Value", row).readOnly).toBe(false);
+  type(inputLabelled("Value", row), "text/plain");
+  await submit(dialog);
+  expect(sent.at(-1)).toMatchObject({ type: "update_plugin_server", headers: { Accept: { kind: "plain", text: "text/plain" } } });
+  await pick(row, "Plugin’s value");
+  expectInherited(row, "Header name", "Accept", "application/json");
+  await submit(dialog);
+  expect((sent.at(-1) as { headers: object }).headers).toEqual({});
 });
 
 it("has no sign-in switch for a local server", () => {
@@ -349,7 +449,7 @@ it("says where the URL names a variable that the sign-in is for the address as i
   const waiting = notes(dialog).find((note) => note?.startsWith("Cannot sign in until a value is given for"))!;
   expect(waiting).toBe("Cannot sign in until a value is given for HOST, which the server’s address names.");
   await pick(cardNamed(dialog, "HOST"), "Plain text");
-  type(valueInput(cardNamed(dialog, "HOST"), "HOST"), "mcp.example.com");
+  type(inputLabelled("Value", cardNamed(dialog, "HOST")), "mcp.example.com");
   expect(hasNote(dialog, "Cannot sign in until")).toBe(false);
   expect(await helpOf(dialog, "About OAuth sign-in")).toContain("The sign-in is for the address as it stands");
 });
@@ -397,17 +497,17 @@ it("follows the server as the library holds it until the first edit", async () =
 it("keeps the edits and holds Save when the values changed elsewhere meanwhile, and Reload takes the current ones", async () => {
   const { dialog, sent, show } = mount(LOCAL);
   await pick(cardNamed(dialog, "TOKEN"), "Plain text");
-  type(valueInput(cardNamed(dialog, "TOKEN"), "TOKEN"), "mine");
+  type(inputLabelled("Value", cardNamed(dialog, "TOKEN")), "mine");
   show({ ...LOCAL, revision: 5, variables: { TOKEN: { kind: "plain", text: "theirs" } } });
   await act(async () => {});
   expect(dialog.textContent).toContain(CHANGED);
-  expect(valueInput(cardNamed(dialog, "TOKEN"), "TOKEN").value).toBe("mine");
+  expect(inputLabelled("Value", cardNamed(dialog, "TOKEN")).value).toBe("mine");
   await submit(dialog);
   expect(sent.filter((body) => body.type === "update_plugin_server")).toEqual([]);
 
   await click(button(dialog, "Reload"));
   expect(dialog.textContent).not.toContain(CHANGED);
-  expect(valueInput(cardNamed(dialog, "TOKEN"), "TOKEN").value).toBe("theirs");
+  expect(inputLabelled("Value", cardNamed(dialog, "TOKEN")).value).toBe("theirs");
   await submit(dialog);
   expect(sent.at(-1)).toMatchObject({ base_revision: 5, variables: { TOKEN: { kind: "plain", text: "theirs" } } });
 });
@@ -415,22 +515,22 @@ it("keeps the edits and holds Save when the values changed elsewhere meanwhile, 
 it("keeps the edits and offers Reload when the daemon refuses the save as changed elsewhere", async () => {
   const { dialog, onSaved } = mount(LOCAL, { refuse: daemonError("plugin_server_changed", {}) });
   await pick(cardNamed(dialog, "TOKEN"), "Plain text");
-  type(valueInput(cardNamed(dialog, "TOKEN"), "TOKEN"), "mine");
+  type(inputLabelled("Value", cardNamed(dialog, "TOKEN")), "mine");
   await submit(dialog);
   expect(onSaved).not.toHaveBeenCalled();
   expect(dialog.textContent).toContain(CHANGED);
-  expect(valueInput(cardNamed(dialog, "TOKEN"), "TOKEN").value).toBe("mine");
+  expect(inputLabelled("Value", cardNamed(dialog, "TOKEN")).value).toBe("mine");
   expect(button(dialog, "Reload")).toBeDefined();
 });
 
 it("keeps the edits when a plugin update changes what the dialog shows of the plugin", async () => {
   const { dialog, show } = mount(LOCAL);
   await pick(cardNamed(dialog, "TOKEN"), "Plain text");
-  type(valueInput(cardNamed(dialog, "TOKEN"), "TOKEN"), "mine");
+  type(inputLabelled("Value", cardNamed(dialog, "TOKEN")), "mine");
   show({ ...LOCAL, definition: { type: "local", command: "serve-v2", args: ["--token", "${TOKEN}", "--zone", "${ZONE}"], env: { LOG_LEVEL: { kind: "env", text: "info" } } }, named_variables: [{ name: "TOKEN", places: ["args"] }, { name: "ZONE", places: ["args"] }, { name: "API_KEY", places: [] }] });
   await act(async () => {});
   expect(dialog.textContent).toContain("serve-v2 --token ${TOKEN} --zone ${ZONE}");
-  expect(valueInput(cardNamed(dialog, "TOKEN"), "TOKEN").value).toBe("mine");
+  expect(inputLabelled("Value", cardNamed(dialog, "TOKEN")).value).toBe("mine");
   expect(cardNamed(dialog, "ZONE")).toBeDefined();
 });
 
@@ -471,25 +571,25 @@ describe("the tabs", () => {
   it("has one help tip at the end of the strip, which follows the selected tab, and no heading in a panel that repeats the tab's name", async () => {
     const { dialog } = mount(LOCAL);
     const tips = () => [...dialog.querySelectorAll<HTMLElement>("button")].map((element) => element.getAttribute("aria-label")).filter((label) => label?.startsWith("About"));
-    expect(tips()).toEqual(["About variables"]);
+    expect(tips()).toEqual(["About plugin variables"]);
     await selectTab(dialog, "Environment variables");
     expect(tips()).toEqual(["About environment variables"]);
     expect(dialog.querySelectorAll("h3")).toHaveLength(0);
   });
 
-  it("gives a remote server Headers and Sign-in, and a local one Environment variables, with Variables only where the plugin names some", () => {
+  it("gives a remote server Headers and Sign-in, and a local one Environment variables, with Plugin variables only where the plugin names some", () => {
     expect(tabsOf(mount(remote("https://mcp.example.com/mcp")).dialog).map((tab) => tab.name)).toEqual(["Headers", "Sign-in"]);
   });
 
   it("opens on the first tab, with no mark where nothing needs attention", () => {
-    expect(tabsOf(mount(LOCAL).dialog)).toEqual([{ name: "Variables", selected: true }, { name: "Environment variables", selected: false }]);
+    expect(tabsOf(mount(LOCAL).dialog)).toEqual([{ name: "Plugin variables", selected: true }, { name: "Environment variables", selected: false }]);
   });
 
   it("opens on the first tab that needs attention, with a warning mark named in its label", () => {
-    expect(tabsOf(mount({ ...LOCAL, missing_variables: ["TOKEN"] }).dialog)[0]).toEqual({ name: "Variables, needs attention", selected: true });
+    expect(tabsOf(mount({ ...LOCAL, missing_variables: ["TOKEN"] }).dialog)[0]).toEqual({ name: "Plugin variables, needs attention", selected: true });
   });
 
-  it("has no Variables tab where the plugin names none", () => {
+  it("has no Plugin variables tab where the plugin names none", () => {
     const none: PluginServer = { ...LOCAL, definition: { type: "local", command: "serve", args: [], env: {} }, named_variables: [] };
     const { dialog } = mount(none);
     // One part only: no strip of a single tab, the part under a heading with its "?".
@@ -514,12 +614,12 @@ describe("the tabs", () => {
 });
 
 describe("the dialog opening, and a definition this build cannot read", () => {
-  it("focuses the first text field of the open tab", () => {
+  it("skips read-only fields and focuses the first editable field of the open tab", () => {
     const { dialog } = mount({ ...LOCAL, named_variables: [], env: { GONE: { kind: "plain", text: "v" } } });
     expect(document.activeElement).toBe(nameField(sectionNamed(dialog, "GONE")));
   });
 
-  it("focuses the Save button where the open tab has no text field", () => {
+  it("focuses the Save button where the open tab has only read-only text fields", () => {
     const { dialog } = mount(LOCAL);
     expect(document.activeElement).toBe(dialog.querySelector('button[type="submit"]'));
   });
@@ -534,7 +634,7 @@ describe("the dialog opening, and a definition this build cannot read", () => {
     const { dialog } = mount({ ...LOCAL, definition: { type: "later" } as never, named_variables: [] });
     expect(tabsOf(dialog)).toEqual([]);
     expect(dialog.querySelectorAll("h3")).toHaveLength(0);
-    expect(withoutIsolates(notes(dialog).find((note) => note?.startsWith("Plugin:")))).toBe("Plugin: tool-kit");
+    expect(withoutIsolates(notes(dialog).find((note) => note?.includes("Plugin:")))).toBe("db · Plugin: tool-kit");
     expect(button(dialog, "Save")?.getAttribute("aria-disabled") === "true" || button(dialog, "Save")?.disabled).toBe(true);
   });
 });

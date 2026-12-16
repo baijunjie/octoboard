@@ -1092,7 +1092,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Sidebar sessions",
     category: "normal",
     title: "Session resume, conversation held by an interrupted session",
-    description: "Like the archived session, but Name is disabled as well (the session keeps its title) beside the disabled Agent and Account field; there is no Advanced section, and the footer button reads Resume. A session that is already running shows the same disabled fields, and Go to session as its button.",
+    description: "The session keeps its title. Name is disabled and its text cannot be selected, even by dragging across it. Agent and Account is also disabled. There is no Advanced section and the footer button reads Resume. A session that is already running shows the same disabled fields, and Go to session as its button.",
     conversationLocation: { kind: "live_session", session: "s-web-interrupted" },
     steps: resumeLookup,
   },

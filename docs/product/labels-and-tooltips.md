@@ -255,8 +255,8 @@ which opens on hover and on keyboard focus (see "Tooltips on indicators" below, 
 An explanation can be split: the part of either kind above goes into the help tip, and the rest stays visible. The help
 tip sits at the end of the line it explains, beside the label rather than inside it, so the name announced for that
 label or field does not include it. A section heading carries no help tip, except the heading of a group of
-values in an editor whose explanation covers every entry of the group (the connector editor's Environment variables and
-Headers, the plugin server editor's one section when it has no tabs).
+values in an editor whose explanation covers every entry of the group (Environment variables when a local
+connector has no other panel).
 
 Help tips are used in these places:
 
@@ -284,9 +284,9 @@ Help tips are used in these places:
   configuration" in `docs/product/agent-accounts.md`);
 - the **Disable** heading of Settings' accounts table (see "Turning an account off" in
   `docs/product/agent-accounts.md`);
-- the connector editor's **Environment variables** or **Headers** title and its **Sign in with OAuth** switch, and in
-  the plugin server editor the end of its tab strip (about the selected tab), the heading of its one part where it has
-  no strip, and the Sign-in tab's OAuth switch: what each kind of value is for, and what signing in through the app
+- both connector editors, at the end of the tab strip for the selected group of values, beside the Environment
+  variables heading when there is no strip, and beside the OAuth switch on Sign-in. These explain what each
+  kind of value is for and what signing in through the app
   means (see "The connector editor" and "The plugin server editor" in
   `docs/product/skills-and-plugins-settings.md`).
 
@@ -365,8 +365,8 @@ On a touch screen a tap on a mark opens its tooltip's content in a popover (see 
 tap has nothing else to do: the status glyph on the top bar's breadcrumb, the status glyph and agent icon of each
 session a confirmation lists, the branch badge in either focus-mode placement (see "The branch badge" in
 `docs/product/project-git-status.md`) and the context-size chip beside the Session history's heading (see "The
-context-size chip" in `docs/product/session-context.md`), the Conflicted tag in the file viewer's title and the lock on
-a row of Settings' Keyboard shortcuts section. On a device with a touch screen such a mark answers a press, and a
+context-size chip" in `docs/product/session-context.md`), the Conflicted tag in the file viewer's title, the lock on
+a row of Settings' Keyboard shortcuts section and the lock inside a read-only text field. On a device with a touch screen such a mark answers a press, and a
 hover, across at least 24 by 24 pixels, even where it is drawn smaller. A mark inside a row, a button or an option opens none, as the tap there selects, folds, switches or chooses:
 the status glyph, agent icon, context-size chip and binding badge on a sidebar row, a focus mode card or archived row
 and an archive view row, the relative time on a focus mode card or archived row and on an item of a View archive
@@ -413,6 +413,10 @@ These are:
   the status in the same word the file viewer's header carries as the tag of an opened change, and is on the letter
   itself rather than on the row around it, the name and the detail beside it keeping their own tooltips (see "Rows
   and the keyboard" in `docs/product/project-pane-git-change-list.md`);
+- the lock inside a read-only text field, which explains why the text cannot be edited or simply identifies
+  the field as read-only. Assistive technology receives the reason through the field’s description. The field
+  keeps its usual appearance and allows selection and copying. A disabled text field is dimmed, has no lock
+  and does not allow selection (see "The plugin server editor" in `docs/product/skills-and-plugins-settings.md`);
 - the lock at the end of a row in Settings' Keyboard shortcuts section, marking a key that cannot be changed, whose
   tooltip says "Fixed" and which assistive technology hears by its own name, the same word; the word is not shown as
   text, so keyboard focus alone does not reveal it (see "The Keyboard shortcuts section" in

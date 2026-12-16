@@ -8,12 +8,12 @@ import type { ExtensionsFixture } from "../../fixtures/fixtureExtensions";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import type { ClientRequestBody, ConnectionCheck, ExtensionPackage, PluginServer } from "../../protocol";
 import { DEFAULT_SETTINGS } from "../../store";
-import { accessibleName, framesAsTimers, settleFrames } from "../../components/dialog/dialogTestSupport";
+import { framesAsTimers, settleFrames } from "../../components/dialog/dialogTestSupport";
 import { CONTROL_TOOLTIP_DELAY_MS, enter, leave, openTooltip, tooltipsCooledDown } from "../../components/hint/tooltipTestSupport";
 import { partSelector } from "../../primitives";
 import { daemonError } from "../../test/daemonError";
 import { fakeTimers } from "../../test/clock";
-import { click, type } from "../../test/dom";
+import { click, inputLabelled, type } from "../../test/dom";
 import { ThemeProvider } from "../../preferences/theme";
 import { mountHost } from "../../test/mountHost";
 import { ExtensionsSection } from "./ExtensionsSection";
@@ -811,7 +811,7 @@ it("lists the connectors on their own tab, each with its transport, target and m
   expect(byLabel("Update all")).toBeNull();
   expect(container.querySelector('input[type="search"]')!.getAttribute("aria-label") ?? container.querySelector("label")?.textContent).toBe("Search connectors");
   await click(byLabel("More actions for ⁨github⁩"));
-  expect(menuItems()).toEqual(["Edit", "Rules", "Delete"]);
+  expect(menuItems()).toEqual(["Configure", "Rules", "Delete"]);
 });
 
 it("finds a connector by its target", async () => {
@@ -827,9 +827,9 @@ it("opens a connector's editor from its row, filled in with it", async () => {
   await mount({ ...library, packages: [github] });
   await click(tab("Connectors"));
   await settle();
-  await click(byLabel("Edit ⁨github⁩"));
+  await click(byLabel("Configure ⁨github⁩"));
   await settle();
-  expect(dialog()?.querySelector("h2")?.textContent).toBe("Edit connector");
+  expect(dialog()?.querySelector("h2")?.textContent).toBe("Configure connector");
   expect(dialog()?.querySelector<HTMLInputElement>("input")?.value).toBe("github");
 });
 
@@ -904,13 +904,13 @@ const kitServer: PluginServer = {
 const kit = packageOf("ext-kit", "tool-kit", { kind: "plugin", skills: [], servers: ["api"], plugin_servers: [kitServer] });
 /** The status badge of a row, a button named by its status and the details it opens. */
 const statusButton = (container: HTMLElement, status: string) => [...container.querySelectorAll<HTMLElement>("button")].find((element) => strip(element.getAttribute("aria-label")).startsWith(`${status}. Show details of`));
-const valueFieldOf = (name: string) => [...dialog()!.querySelectorAll<HTMLInputElement>("input")].find((input) => strip(accessibleName(input) || input.getAttribute("aria-label")) === `Value of ${name}`)!;
+const valueFieldOf = (name: string) => inputLabelled("Value", dialog()!.querySelector<HTMLElement>(`[role="group"][aria-label="${name}"]`)!);
 
 it("opens Configure from a plugin server's row and from its menu, and Plugin rules from the menu", async () => {
   const { container } = await mount({ ...library, packages: [kit] }, "Connectors");
   await click(byLabel("Configure ⁨api⁩") ?? byLabel("Configure api"));
   await settle();
-  expect(strip(dialog()?.querySelector("h2")?.textContent)).toBe("Configure api");
+  expect(strip(dialog()?.querySelector("h2")?.textContent)).toBe("Configure connector");
   expect(strip(dialog()!.textContent)).toContain("From the plugin tool-kit · Remote server");
   await click(button(dialog()!, "Cancel"));
   await settle();
@@ -919,7 +919,7 @@ it("opens Configure from a plugin server's row and from its menu, and Plugin rul
   expect(menuItems()).toEqual(["Configure", "Plugin rules"]);
   await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Configure"));
   await settle();
-  expect(strip(dialog()?.querySelector("h2")?.textContent)).toBe("Configure api");
+  expect(strip(dialog()?.querySelector("h2")?.textContent)).toBe("Configure connector");
   await click(button(dialog()!, "Cancel"));
   await settle();
 
@@ -940,7 +940,7 @@ it("gives a plugin server's variable a value in Configure, which closes on Save 
   await click([...document.body.querySelectorAll<HTMLElement>("button")].find((element) => element.textContent === "Configure" && !element.closest('[role="listitem"]')));
   await settleFrames();
   await settle();
-  expect(strip(dialog()?.querySelector("h2")?.textContent)).toBe("Configure api");
+  expect(strip(dialog()?.querySelector("h2")?.textContent)).toBe("Configure connector");
 
   const kind = [...dialog()!.querySelectorAll<HTMLElement>("button[aria-haspopup]")].find((trigger) => trigger.textContent?.includes("From environment"))!;
   await click(kind);

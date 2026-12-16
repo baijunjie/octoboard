@@ -51,7 +51,7 @@ const detailsOf = async (row: HTMLElement) => {
 const menuItems = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')];
 const openMenu = (row: HTMLElement) => click([...row.querySelectorAll("button")].find((element) => element.getAttribute("aria-label")?.startsWith("More actions")));
 
-it("reads Variables not set for a connector that references a variable the environment does not set, naming them in its details with Edit", async () => {
+it("reads Variables not set for a connector that references a variable the environment does not set, naming them in its details with Configure", async () => {
   const connector = connectorOf("atlas", { connector_missing_variables: ["API_TOKEN", "REGION"] });
   const { container, actions } = mount([connector]);
   expect(statusOf(rows(container)[0]!)).toBe("Variables not set");
@@ -64,7 +64,7 @@ it("reads Variables not set for a connector that references a variable the envir
   framesAsTimers();
   let heldFocus: Element | null = null;
   vi.mocked(actions.onEdit).mockImplementation(() => { heldFocus = document.activeElement; });
-  await click([...document.body.querySelectorAll<HTMLButtonElement>("button")].find((element) => element.textContent === "Edit" && !element.closest('[role="listitem"]')));
+  await click([...document.body.querySelectorAll<HTMLButtonElement>("button")].find((element) => element.textContent === "Configure" && !element.closest('[role="listitem"]')));
   // The popover goes first, and focus is back on the pill before the editor opens, so the editor's close returns there.
   await settleFrames();
   expect(actions.onEdit).toHaveBeenCalledWith(connector);
@@ -162,7 +162,7 @@ it("tests a connector's connection from its details, showing the result, and the
   const { container, sent, show } = mount([connectorOf("atlas")], (body) => (body.type === "test_connector" ? new Promise((resolve) => void (answer = resolve)) : { type: "ack", id: null }));
   const row = rows(container)[0]!;
   await openMenu(row);
-  expect(menuItems().map((item) => item.textContent)).toEqual(["Edit", "Rules", "Delete"]);
+  expect(menuItems().map((item) => item.textContent)).toEqual(["Configure", "Rules", "Delete"]);
   await act(async () => document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   await click(badgeOf(row));
   const popover = () => document.body.querySelector<HTMLElement>("[data-status-mark-popover]")!;

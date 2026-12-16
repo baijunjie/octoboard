@@ -71,8 +71,8 @@ with a **Local** or **Remote** badge (a local command or a remote server) and ON
 badge" below), then on one line its target (the command with its arguments, an argument holding a space quoted, or the
 URL) and its description, each clipped with its full text as a tooltip; under that its rules, as a skill's are. At the
 row's end are, for a server the app signs in to, **Sign in** (**Sign in again** while expired) or **Sign out**, then its
-switch, which turns it on or off, and its menu: **Edit**, **Rules** and, after a separator, **Delete**. **Test
-connection** is in the status details and the editor. Pressing the row opens Edit. Sign in opens the server's sign-in page in the browser; while a sign-in waits
+switch, which turns it on or off, and its menu with **Configure**, **Rules** and, after a separator, **Delete**.
+Pressing the row opens Configure. The status details offer **Test connection**. Sign in opens the server's sign-in page in the browser; while a sign-in waits
 for the browser, the status reads **Signing in…** (announced) with **Cancel** beside the switch — in every window, a
 sign-in another window started included. When the sign-in this window started ends, a success is a notice, a failure or
 a timeout (and an ending the app does not know, read as a failure) is an error alert, and a cancel says nothing; this
@@ -108,12 +108,11 @@ expired, with the server's or the system's own words, where given, in a diagnost
 the server until it is signed in (the state only: Sign in, Sign in again, Sign out and Cancel are the row's own
 buttons, not repeated here); the latest **connection test** (see "Connection and override marks" below), or that it
 has not been tested yet; the agents that use their own server of the name; and, under a divider across the popover's
-full width, **Test connection** and **Edit** (**Configure** for a plugin's server), which opens the editor. Test
-connection leaves the popover open, to show the test
-running; Edit and Configure close it before the editor opens, and closing the editor returns focus to the badge.
+full width, **Test connection** and **Configure**. Test connection leaves the popover open to show the test running.
+Configure closes it before opening the editor. Closing the editor returns focus to the badge.
 
 A connector whose kind of server this app does not know (one a newer daemon sent) shows neither its kind nor its
-target and has no Edit; pressing its row opens its rules.
+target and has no Configure; pressing its row opens its rules.
 
 With no connector and no plugin's server, the tab says so, that an MCP server is added by hand, from MCP JSON or copied
 from an agent account's Connectors and MCP, and offers **New connector** and **Import MCP JSON**. Loading and a failed
@@ -183,7 +182,7 @@ neither a kind nor a target and no Configure; pressing its row opens its plugin'
 
 ## The connector editor
 
-Titled **New connector** or **Edit connector**, it holds the connector's **Name** (sessions know the server by it: 1 to
+Titled **New connector** or **Configure connector**, it holds the connector's **Name** (sessions know the server by it: 1 to
 64 letters, digits, hyphens and underscores, never the app's own server's name), whether it is a **Local command** or a
 **Remote server**, and an optional **Description**.
 
@@ -192,9 +191,10 @@ Editing a saved connector, the dialog lists the agents that use their own server
 - **A local command**: the **Command**, its **Arguments** one per line, and an optional **Working directory**, which
   Browse picks. A note under the working directory names the agents that start the server in it (from
   `capabilities.connector_cwd`) and says that, while one is set, the other agents leave the connector out of their
-  sessions; with none it says no session is then given the connector. Then its **Environment variables**.
-- **A remote server**: the **URL** (http or https) and its **Transport** (**Streamable HTTP** or **SSE**), then **Sign
-  in with OAuth**, a switch with a "?" help tip beside its title. The help tip says that while the switch is on the app
+  sessions; with none it says no session is then given the connector. The **Environment variables** section sets the variables passed to the server at startup.
+- **A remote server**: the **URL** (http or https) and its **Transport** (**Streamable HTTP** or **SSE**), then the
+  **Headers** and **Sign-in** tabs. The Headers tab sets the request headers sent to the server. Sign-in holds the
+  **Sign in with OAuth** switch with a "?" help tip beside its title. The help tip says that while the switch is on the app
   signs in to the server once, in the browser, and every session, agent and account shares that sign-in through the
   app, signed in from the connector's row once saved; that while it is off the definition goes to each agent as it is,
   so a server that needs a sign-in is signed in to by each agent itself, per account, and some agents cannot; that it
@@ -203,26 +203,27 @@ Editing a saved connector, the dialog lists the agents that use their own server
   server's operator asked for an app to be registered and gave a client ID. The switch is unavailable over SSE, the
   reason (only a server over Streamable HTTP can sign in with OAuth) standing under it, said once: the switch carries no tooltip repeating it, and the "?" does not either. While it is on, an optional
   **Client ID** and, once one is typed, its **Client secret**, a secret kept as a header's is (Set, Clear, Replace).
-  Then its **Headers**.
 
-Each variable or header is a card with its **Name**, how its **Value** is kept, and the value: **Plain text**, a
-**Variable reference** or a **Secret**. A "?" help tip beside the section's title says when to pick each: plain text is
-for a value that is not private, sent as typed and shown; a reference is for a value already in the login shell's
+Both editors show a short explanation above the entries. Each row has a labelled **Environment variable name** or
+**Header name** and **Value type**, with **Value** or **Secret value** below. The "?" beside the section heading
+or at the end of the tab strip explains when to choose **Plain text**, **Variable reference** or **Secret**.
+Plain text is for a non-sensitive value, sent as typed and shown. A reference is for a value already in the login shell's
 environment (an `export` in `~/.zshrc`, say), read when a session starts so it stays out of the app, written as
-`${NAME}` (`Bearer ${API_TOKEN}` for a header); a secret is for a token, password or key, kept in the system's credential
+`${NAME}` (`Bearer ${API_TOKEN}` for a header). A secret is for a token, password or key, kept in the system's credential
 store or, where the system has none or it refuses, in plain text in the app's secrets file, which only the user can
-read, sent as typed and never shown again; and, for headers, that a header's value is sent exactly as typed, so a
+read, sent as typed and never shown again. A header's value is sent exactly as typed, so a
 token usually needs its scheme in front (`Bearer <token>` in an `Authorization` header). A secret the connector already
 keeps reads as **Set**, with **Clear** (it is no longer set) and **Replace**, which gives a password field for the new
 value with an icon-only **Cancel replacing** button (an X) after the show/hide toggle, which discards what was typed
 and keeps the stored value (named so it is not taken for saving the new one). A blank secret is a secret that is not
-set. **Add variable** or **Add header** adds a card; each card has a Remove button.
+set. **Add environment variable** or **Add header** adds a row with editable fields and an X to remove it.
+If an entry fails validation while Sign-in is open, the editor selects Headers and focuses the first invalid field.
 
 A sign-in the app cannot begin because the server offers no sign-in service of its own, or no client to sign in as, is
 reported as an error that says so and what to do: turn OAuth sign-in off and send a token or API key as a Secret in an
 `Authorization` header, or enter the client ID its operator issued.
 
-A second note, above the cards while editing a connector whose references name a variable
+A note above the rows while editing a connector whose references name a variable
 the environment does not set, with no default, names the variables, as the row's mark does, and says that the
 connector reaches no session until they are set. It goes by the connector as saved and by the environment as the
 daemon last read it, not by what is being typed.
@@ -239,40 +240,43 @@ now. A save the daemon refuses because the connector changed meanwhile (`connect
 
 ## The plugin server editor
 
-Titled **Configure** with the server's name, with **From the plugin** and the plugin's name and the kind of server
-(**Local command** or **Remote server**) under the title. What the plugin declares (a local command's command with its
-arguments, or a remote server's URL and transport, and the environment variables or headers it gives) is read only: a definition of one line (a command, or a URL, with no environment variables or headers declared) is shown as it is, and one with more is a disclosure **The plugin's definition** that starts closed, each `${NAME}` reference in it marked. Under that, a
-underline tab strip divides the rest, at the dialog's one step of spacing: **Variables** (only where the plugin names any, or one was given a value
-earlier), **Environment variables** for a local server or **Headers** for a remote one, and, for a remote server only,
-**Sign-in** (the OAuth switch with its client). Where only one part would show (a local server whose plugin names no variable), no strip of a single tab is drawn: the part stands under its own heading with its "?". The panels carry no heading that repeats the tab's name: one "?" help tip at the end of the strip, named for the selected tab ("About variables", "About environment variables", "About headers"), holds its explanation, and the Sign-in tab keeps its own beside the OAuth switch; the body keeps only what is state-specific. A tab that
-holds something needing attention (a variable or secret not set, an invalid entry once Save was pressed, or a sign-in
-waiting for a variable its address names) shows a warning mark in its label (the tab's name and that it needs attention in one name, with a tooltip on the mark, as the import dialog's tabs do). The dialog
-opens on the first tab that needs attention, else on the first, with focus on the first text field of that tab, else on Save, and no focus ring until the keyboard is used; a definition this build cannot read leaves no kind in the subtitle, no tabs and nothing to save; a Save refused by validation selects the first tab with
-an error and puts focus on its field. The panels stay laid out one over another, so the dialog keeps its height from tab
-to tab. The footer holds Cancel and Save; the connection is tested from the row's details, not here (see "Connection and override marks").
+The **Configure connector** dialog names the server, its plugin and the server kind under the title. It shows
+the plugin’s definition read only, marking each `${NAME}` reference. A command or URL alone appears directly.
+When the plugin also declares environment variables or headers, **The plugin’s definition** starts collapsed.
 
-- **Variables** tab: one compact row for each variable the plugin names (`${NAME}`): its name (monospace) with small
-  tags for where the plugin uses it (**Command**, **Argument**, **URL**, **Environment variable**, **Header**), the kind
-  of its value and the value inline. The kind is **From environment**, how every row starts, **Plain text** or a
-  **Secret**; From environment shows "Read from your login shell's environment" in place of a field, a text kind a field, and a Secret what
-  the connector editor shows (Set, Clear, Replace, with the icon-only Cancel replacing). Choosing From environment takes
-  the value back. The help tip at the end of the strip says that the rows are the variable references in the plugin's
-  definition, that one left as From environment is read from the login shell, and what Plain text and Secret mean. A
-  hint line under a row appears only where useful: a variable left to the environment that the environment does not set
-  says that sessions do not get the server yet, and a Secret that the plugin names in the command, an argument or the
-  URL says that it appears on the command line. Each
-  control is named with the variable's name. There is no Add: the variables are the plugin's. One given a value earlier
-  that the plugin no longer names stays as a row saying so, with a Remove button (an X).
-- **Environment variables** or **Headers** tab: **each variable or header the plugin declares** is a row of the same shape with its name, which cannot
-  be changed, and how its value is kept: **Plugin's value**, how every row starts, which shows the plugin's own value
-  read only (its references marked); or **Plain text**, a **Variable reference** or a **Secret**, each as in the
-  connector editor. Choosing Plugin's value again takes the value back. The help tip at the end of the strip says that a value
-  given here replaces the plugin's own, and explains the kinds (and, for headers, that a value is sent as typed).
+The **Plugin variables** tab appears first if the plugin references any placeholders or the user still has saved
+values for old ones. A local server has **Environment variables**, a remote server **Headers** and **Sign-in**.
+When Environment variables is the only panel, its heading replaces the tab strip. The "?" at the end of the strip
+or beside that heading explains the selected panel and its value types. Sign-in has its own help beside the switch.
+
+A warning mark identifies tabs with missing variables, unset secrets, invalid entries after Save or a sign-in
+waiting for a variable in the URL. The dialog opens on the first tab needing attention, otherwise the first tab.
+Focus goes to its first visible editable text field or to Save if there is none. Switching tabs keeps the dialog
+height steady. A validation error on Save opens the panel containing the error and focuses the first invalid field.
+An unreadable definition leaves the server kind out of the subtitle and the dialog has no panels or available Save.
+
+Rows follow the layout in "The connector editor" above. A lock marks a read-only field. Its text can be selected
+and copied. The lock explains that the plugin fixes the name or that choosing another value type allows a custom
+value. The field also carries this explanation for assistive technology.
+
+- **Plugin variables** supply the values that replace `${NAME}` wherever the plugin uses that placeholder.
+  Tags beside **Variable name** show each use in the command, arguments, URL, environment variables or headers.
+  **From environment** uses the matching name in the login shell’s environment and shows no value field. If it
+  is missing, the row explains why sessions cannot use the server yet. Choose **Plain text** or **Secret** to
+  supply a value, or return to From environment to drop the override. A secret used in the command, an argument
+  or the URL carries a command-line warning. Only the plugin can introduce a placeholder.
+- **No longer used** starts collapsed below the active variables. It retains saved values for placeholders the
+  plugin no longer references, even when saving without expanding it. Each row offers Plain text and Secret.
+  Remove it with the X and save. The value can then be set again only if the plugin references that name again.
+- **Environment variables** go to the local server at startup. **Headers** go with requests to the remote server.
+  For each name the plugin declares, **Plugin’s value** uses its definition and displays any non-secret value
+  read only. Choose Plain text, Variable reference or Secret to override that entry, or return to Plugin’s value
+  to restore the default. The help explains overrides and how to enter a header value.
 - **Add environment variable** or **Add header** adds a row under a small subheading **Added by you**, after the
   declared rows, for an environment variable or header the plugin does not declare: the name is an editable field in
   place of the fixed name (a blank or ill-formed name says so under it at Save, and drives the tab's warning mark and
   the focus), then the kind select and the value, and an icon-only X Remove button named "Remove" with the name (an entry with no name yet reads "New entry", its button "Remove the new entry"). One
-  given earlier that the plugin no longer declares is shown as such a row. There are no numbered cards in this dialog.
+  given earlier that the plugin no longer declares is shown as such a row.
 - **Sign-in** tab: **Sign in with OAuth** is a switch, off to begin with, with a "?" help tip beside its title that says that while it is on the app signs in to the server
   once for every session, agent and account, and that while it is off each agent signs in on its own (and the rest of the
   connector editor's help). While it is on

@@ -1,4 +1,4 @@
-import { Pencil, SquarePen } from "lucide-react";
+import { Pencil, Settings2 } from "lucide-react";
 import React from "react";
 
 import { ActionMenu } from "../../components/menus/ActionMenu";
@@ -73,7 +73,7 @@ export function PluginServerRow({ plugin, server, signIns, tests, actions }: { p
         <ActionMenu
           label={t("settings.extensions.actions", { name })}
           items={[
-            ...(known ? [{ label: t("settings.extensions.pluginServer.configure"), icon: SquarePen, onClick: () => actions.onConfigure(plugin, server) }] : []),
+            ...(known ? [{ label: t("settings.extensions.pluginServer.configure"), icon: Settings2, onClick: () => actions.onConfigure(plugin, server) }] : []),
             { label: t("settings.extensions.pluginServer.rules"), icon: Pencil, onClick: () => actions.onRules(plugin) },
           ]}
         />

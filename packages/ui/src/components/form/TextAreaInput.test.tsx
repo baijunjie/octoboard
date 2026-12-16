@@ -3,6 +3,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
+import { mountHost } from "../../test/mountHost";
 import { TextAreaInput } from "./TextAreaInput";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,4 +60,41 @@ it("asks password managers to leave the field alone", () => {
   const { container, unmount } = mount(<TextAreaInput label="Key" value="" onChange={() => {}} />);
   expect(container.querySelector("textarea")!.hasAttribute("data-1p-ignore")).toBe(true);
   unmount();
+});
+
+it("keeps a read-only value focusable and selectable, while a disabled field cannot take focus", () => {
+  const value = "first\nsecond";
+  const root = mountHost(
+    <>
+      <TextAreaInput label="Source" value={value} onChange={() => {}} isReadOnly />
+      <TextAreaInput label="Unavailable" value={value} onChange={() => {}} isDisabled />
+    </>,
+  );
+  const [source, unavailable] = root.querySelectorAll("textarea");
+  expect(source!.readOnly).toBe(true);
+  expect(source!.disabled).toBe(false);
+  act(() => source!.focus());
+  expect(document.activeElement).toBe(source);
+  source!.select();
+  expect([source!.selectionStart, source!.selectionEnd]).toEqual([0, value.length]);
+  expect(unavailable!.disabled).toBe(true);
+  act(() => unavailable!.focus());
+  expect(document.activeElement).toBe(source);
+});
+
+it("associates the lock reason with the field alongside its other descriptions, only when read-only and enabled", () => {
+  const reason = "Supplied by a plugin.";
+  const form = (isReadOnly: boolean, isDisabled: boolean) => (
+    <TextAreaInput label="Source" value="Fixed" onChange={() => {}} description="Field note" isReadOnly={isReadOnly} isDisabled={isDisabled} readOnlyReason={reason} trailing={<button type="button">Copy</button>} />
+  );
+  const root = mountHost(form(true, false));
+  const descriptions = () => root.querySelector("textarea")!.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)?.textContent);
+  expect(descriptions()).toEqual(["Field note", reason]);
+  expect(root.querySelector("svg")).not.toBeNull();
+  root.render(form(true, true));
+  expect(root.querySelector("svg")).toBeNull();
+  expect(descriptions()).not.toContain(reason);
+  root.render(form(false, false));
+  expect(root.querySelector("svg")).toBeNull();
+  expect(descriptions()).not.toContain(reason);
 });

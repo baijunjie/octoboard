@@ -149,3 +149,43 @@ it("sets `dir` on the input as given, and none for `ltrValue`, whose direction i
   expect(user.getAttribute("dir")).toBeNull();
   expect(port.getAttribute("dir")).toBe("ltr");
 });
+
+it("keeps a read-only value focusable and selectable, while a disabled field cannot take focus", () => {
+  const value = "Authorization";
+  const root = mountHost(
+    <>
+      <TextInput label="Source" value={value} onChange={() => {}} isReadOnly />
+      <TextInput label="Unavailable" value={value} onChange={() => {}} isDisabled />
+    </>,
+  );
+  const [source, unavailable] = root.querySelectorAll("input");
+  expect(source!.readOnly).toBe(true);
+  expect(source!.disabled).toBe(false);
+  act(() => source!.focus());
+  expect(document.activeElement).toBe(source);
+  source!.select();
+  expect([source!.selectionStart, source!.selectionEnd]).toEqual([0, value.length]);
+  expect(unavailable!.disabled).toBe(true);
+  act(() => unavailable!.focus());
+  expect(document.activeElement).toBe(source);
+});
+
+it("associates the lock reason with the field alongside its other descriptions, only when read-only and enabled", () => {
+  const reason = "Supplied by a plugin.";
+  const form = (isReadOnly: boolean, isDisabled: boolean) => (
+    <>
+      <p id="external">External note</p>
+      <TextInput label="Source" value="Fixed" onChange={() => {}} description="Field note" isReadOnly={isReadOnly} isDisabled={isDisabled} readOnlyReason={reason} describedBy="external" endAdornment={<span>Extra</span>} />
+    </>
+  );
+  const root = mountHost(form(true, false));
+  const descriptions = () => root.querySelector("input")!.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)?.textContent);
+  expect(descriptions()).toEqual(["Field note", "External note", reason]);
+  expect(root.querySelector("svg")).not.toBeNull();
+  root.render(form(true, true));
+  expect(root.querySelector("svg")).toBeNull();
+  expect(descriptions()).not.toContain(reason);
+  root.render(form(false, false));
+  expect(root.querySelector("svg")).toBeNull();
+  expect(descriptions()).not.toContain(reason);
+});

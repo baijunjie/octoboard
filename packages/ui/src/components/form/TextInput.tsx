@@ -3,6 +3,7 @@ import React, { useState } from "react";
 
 import { useTrimmedField } from "./useTrimmedField";
 import { FieldErrorMessage, hasErrorMessage } from "./FieldErrorMessage";
+import { ReadOnlyMark } from "./ReadOnlyMark";
 import { FieldRow } from "./FieldRow";
 import { TextFieldDescription, TextLengthHint } from "./TextFieldDescription";
 import { useT } from "../../i18n/react";
@@ -35,6 +36,8 @@ export function TextInput({
   dir,
   ltrValue,
   isDisabled,
+  isReadOnly,
+  readOnlyReason,
   characterLimit,
   type,
   onBlur,
@@ -68,6 +71,10 @@ export function TextInput({
    * value. */
   ltrValue?: boolean;
   isDisabled?: boolean;
+  /** Keeps the value focusable and selectable without allowing edits. */
+  isReadOnly?: boolean;
+  /** Explains the lock on a read-only field. Defaults to “Read-only”. */
+  readOnlyReason?: string;
   characterLimit?: number;
   /** `password` for a secret: its characters are hidden, until the toggle beside it shows them, and the browser is told
    * not to remember it. */
@@ -79,12 +86,15 @@ export function TextInput({
   const [shown, setShown] = useState(false);
   const trimmed = useTrimmedField(value, onChange);
   const field = { ...trimmed, onBlur: () => { trimmed.onBlur(); onBlur?.(); } };
+  const reasonId = React.useId();
+  const showLock = isReadOnly && !isDisabled;
+  const lock = showLock ? <ReadOnlyMark reason={readOnlyReason} descriptionId={reasonId} /> : null;
   const invalid = hasErrorMessage(errorMessage);
   // Dialog fields hold application metadata, so 1Password must not offer identity or login fills.
   // With an adornment the direction (`dir`, and `ltrValue`'s style) is the input group's, so the adornment stays on the
   // input's side whatever the UI's direction.
-  const input = endAdornment !== undefined ? (
-    <Input data-1p-ignore variant="secondary" fullWidth dir={dir} ltrValue={ltrValue} placeholder={placeholder} end={endAdornment} className={trailing ? "min-w-0 flex-1" : undefined} />
+  const input = endAdornment !== undefined || showLock ? (
+    <Input data-1p-ignore variant="secondary" fullWidth dir={dir} ltrValue={ltrValue} placeholder={placeholder} autoComplete={type === "password" ? "off" : undefined} end={showLock ? <>{endAdornment}{lock}</> : endAdornment} className={trailing || type === "password" ? "min-w-0 flex-1" : undefined} />
   ) : (
     <Input data-1p-ignore dir={dir} ltrValue={ltrValue} placeholder={placeholder} autoComplete={type === "password" ? "off" : undefined} className={trailing || type === "password" ? "min-w-0 flex-1" : undefined} />
   );
@@ -111,11 +121,12 @@ export function TextInput({
     <TextField
       fullWidth
       label={hideLabel ? label : undefined}
-      describedBy={describedBy}
+      describedBy={showLock && readOnlyReason ? [describedBy, reasonId].filter(Boolean).join(" ") : describedBy}
       variant="secondary"
       {...field}
       autoFocus={autoFocus}
       disabled={isDisabled}
+      readOnly={isReadOnly}
       invalid={invalid}
       type={type === "password" && !shown ? "password" : undefined}
     >
