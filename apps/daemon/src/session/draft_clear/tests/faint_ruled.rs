@@ -1935,3 +1935,196 @@ async fn a_writer_waiting_on_a_message_gone_elsewhere_gets_the_error_alone() {
     );
     assert_eq!(coded.params["detail"], "please do the next step");
 }
+
+impl Fixture {
+    /// A row of the session's composer queue, `id`, handed over and written as the message the
+    /// queue wrote under `ticket` (`launch:<ticket>`), so that delivery may put it back.
+    fn composer_wrote(&self, id: &str, ticket: u64) {
+        use crate::protocol::{QueuedMessage, QueuedMessageState, QueuedMode};
+        use crate::state::composer::{How, Outcome};
+
+        self.state
+            .composer_add(
+                "s",
+                QueuedMessage {
+                    id: id.to_string(),
+                    segments: crate::protocol::text_segments(id),
+                    command: false,
+                    mode: QueuedMode::WhenIdle,
+                    state: QueuedMessageState::Waiting,
+                    failure: None,
+                    created_at: 1,
+                },
+                Vec::new(),
+            )
+            .unwrap();
+        self.state
+            .composer_begin_send("s", id, How::Idle, false)
+            .unwrap();
+        self.state.outbox.mark_composer(ticket);
+        self.state.composer_note_ticket(id, ticket);
+        self.state.composer_outcome("s", ticket, Outcome::Written);
+    }
+
+    /// Each notice with `code` about `s` sent so far: what its message ends with, and whether it
+    /// says (`queue: "back"`) that its message is back in a composer queue.
+    fn queue_tags(
+        events: &mut tokio::sync::broadcast::Receiver<Event>,
+        code: crate::protocol::Code,
+    ) -> Vec<(String, Option<String>)> {
+        std::iter::from_fn(|| events.try_recv().ok())
+            .filter_map(|event| match event {
+                Event::SessionNotice {
+                    session,
+                    code: told,
+                    message,
+                    params,
+                    ..
+                } if session == "s" && told == code => {
+                    Some((message, params.get("queue").cloned()))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Whether the composer's row `id` is back in its queue marked with `code`.
+    fn row_marked_with(&self, id: &str, code: &str) -> bool {
+        self.state
+            .queued_messages("s")
+            .unwrap()
+            .iter()
+            .any(|message| {
+                message.id == id && message.failure.as_ref().is_some_and(|f| f.code == code)
+            })
+    }
+}
+
+/// A message written during a turn that the agent never took is told as not taken, and says it is
+/// back in its composer queue exactly where its row was put back: the composer's message does, and
+/// is marked on its row; one that is no composer's is told as plain text, with no mark.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_no_turn_took_says_it_is_back_in_its_queue_only_where_its_row_is() {
+    let _reader = declaring_screen(&PLAIN);
+    let _confirms = crate::providers::test_provider::with_confirmation_by_reported_prompt();
+    let fixture = Fixture::new("not-taken-queue-tag", AgentId::TEST);
+    let mut events = fixture.state.subscribe();
+    fixture.hold(&["first", "second"]);
+    fixture.composer_wrote("m", 7);
+    fixture.turn_ends_past_its_grace();
+
+    let told = Fixture::queue_tags(&mut events, notice_code::MESSAGE_NOT_TAKEN);
+    let tags: Vec<_> = told.iter().map(|(_, queue)| queue.as_deref()).collect();
+    assert_eq!(tags, [Some("back"), None], "{told:?}");
+    assert!(told[0].0.ends_with("first"), "{told:?}");
+    assert!(told[1].0.ends_with("second"), "{told:?}");
+    assert!(fixture.row_marked_with("m", "message_not_taken"));
+}
+
+/// A launch whose reports cannot tell what a cancel dropped tells each message it may have dropped,
+/// saying of each whether it is back in its composer queue, as its row was put back there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_a_cancel_may_have_dropped_says_it_is_back_in_its_queue_only_where_its_row_is() {
+    let _reader = declaring_screen(&DROPPING);
+    let _without = declaring_launch_without_status_integration();
+    let fixture = Fixture::new("maybe-dropped-queue-tag", AgentId::TEST);
+    let mut events = fixture.state.subscribe();
+    fixture.hold(&["first", "second"]);
+    fixture.composer_wrote("m", 8);
+    fixture.cancelled_leaving(&[]);
+    fixture.state.write_dropped_messages_again("s");
+
+    let told = Fixture::queue_tags(&mut events, notice_code::MESSAGE_MAYBE_DROPPED_AT_CANCEL);
+    let tags: Vec<_> = told.iter().map(|(_, queue)| queue.as_deref()).collect();
+    assert_eq!(tags, [None, Some("back")], "{told:?}");
+    assert!(told[0].0.ends_with("first"), "{told:?}");
+    assert!(told[1].0.ends_with("second"), "{told:?}");
+    assert!(fixture.row_marked_with("m", "message_maybe_dropped_at_cancel"));
+}
+
+/// A message the cancel dropped that the queue cannot write again is told as dropped, saying it is
+/// back in its composer queue where its row was put back, and not where the queue was no
+/// composer's.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_dropped_at_a_cancel_says_it_is_back_in_its_queue_only_where_its_row_is() {
+    for (name, composer) in [("composer", true), ("other", false)] {
+        let _reader = declaring_screen(&DROPPING);
+        let fixture = Fixture::new(&format!("dropped-queue-tag-{name}"), AgentId::TEST);
+        let mut events = fixture.state.subscribe();
+        fixture.hold(&["first"]);
+        if composer {
+            fixture.composer_wrote("m", 7);
+        }
+        // The queue no longer knows the message it wrote, so it cannot write it again.
+        fixture.state.outbox.forget("s");
+        fixture.cancelled_leaving(&[]);
+        fixture.state.write_dropped_messages_again("s");
+
+        let told = Fixture::queue_tags(&mut events, notice_code::MESSAGE_DROPPED_AT_CANCEL);
+        assert_eq!(told.len(), 1, "{name}: {told:?}");
+        assert!(told[0].0.ends_with("first"), "{name}: {told:?}");
+        assert_eq!(
+            told[0].1.as_deref(),
+            composer.then_some("back"),
+            "{name}: {told:?}"
+        );
+        assert_eq!(
+            fixture.row_marked_with("m", "message_dropped_at_cancel"),
+            composer,
+            "{name}"
+        );
+    }
+}
+
+/// A message the agent gave back at a cancel that cannot be written again is told as cleared, and
+/// says it is back in its composer queue where its row was put back there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_given_back_and_cleared_says_it_is_back_in_its_queue_only_where_its_row_is() {
+    for (name, composer) in [("composer", true), ("other", false)] {
+        let _reader = declaring_screen(&HOLDING);
+        let fixture = Fixture::new(&format!("cleared-queue-tag-{name}"), AgentId::TEST);
+        let live = fixture.live();
+        let mut events = fixture.state.subscribe();
+        live.on_output(&ruled(&[]));
+        live.settle_input();
+        fixture
+            .state
+            .apply_hook_status("s", SessionStatus::Working)
+            .unwrap();
+        let framed = crate::session::term::frame_message(AgentId::TEST, "peer");
+        // More than text, so the queue cannot write it again.
+        fixture
+            .state
+            .outbox
+            .note_latest("s", 7, "peer", true, false);
+        live.write_message_input_as(QUEUED_AS, &framed, "peer", false)
+            .unwrap();
+        if composer {
+            fixture.composer_wrote("m", 7);
+        }
+        fixture
+            .state
+            .apply_hook_status("s", SessionStatus::Idle)
+            .unwrap();
+        live.on_output(&ruled(&["peer"]));
+        live.settle_input();
+        let _settle = message_seen_at_once();
+        let screen = answer_presses(live.clone(), vec![ruled(&[])]);
+        let second = crate::session::term::frame_message(AgentId::TEST, "second");
+        live.write_message_input(&second, "second", true).unwrap();
+        screen.join().unwrap();
+
+        let told = Fixture::queue_tags(&mut events, notice_code::MESSAGE_CLEARED_AFTER_CANCEL);
+        assert_eq!(told.len(), 1, "{name}: {told:?}");
+        assert_eq!(
+            told[0].1.as_deref(),
+            composer.then_some("back"),
+            "{name}: {told:?}"
+        );
+        assert_eq!(
+            fixture.row_marked_with("m", "message_cleared_after_cancel"),
+            composer,
+            "{name}"
+        );
+    }
+}

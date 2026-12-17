@@ -1,5 +1,6 @@
 //! Native composer stashes keep editor state inside the CLI while messages use its input.
 
+use super::waiting_notices::Unsettled;
 use super::*;
 use crate::protocol::{notice_code, Code, Notice};
 use std::collections::VecDeque;
@@ -179,7 +180,7 @@ pub(super) enum InputRoute {
 pub(super) struct InputSwap {
     /// What the input box showed just before the composer request in flight wrote its first paste.
     box_before: Option<String>,
-    phase: Option<RecoveryPhase>,
+    pub(super) phase: Option<RecoveryPhase>,
     /// Since when a phase has stood without a break, the input held for it, or since a message last
     /// went in past it ([`LiveSession::input_swap_held_too_long`]).
     held_since: Option<Instant>,
@@ -187,7 +188,7 @@ pub(super) struct InputSwap {
     /// prompt, once the agent reports it, shows the fragment went with it and ends the hold
     /// ([`LiveSession::end_hold_forced_through`]).
     forced: Option<String>,
-    buffered: VecDeque<Vec<u8>>,
+    pub(super) buffered: VecDeque<Vec<u8>>,
     bytes: usize,
     pending: bool,
     reported: bool,
@@ -201,11 +202,12 @@ pub(super) struct InputSwap {
     /// holds. Only a write that checks the composer waits on it.
     message_written: Option<MessageWritten>,
     /// The count of prompts the agent had reported sent when a stash went unsettled (a stash key
-    /// the agent did not confirm, a restore it did not confirm, a protection window run out): no
-    /// stash key is pressed again until the agent reports a prompt sent after that. A stash taken
-    /// without the screen showing it would still hold the draft, and a second stash key over the
-    /// next draft could overwrite it; sending a prompt restores whatever the stash holds.
-    stash_unsettled_at: Option<u64>,
+    /// the agent did not confirm, a restore it did not confirm, a protection window run out), and
+    /// which of the first two it comes to: no stash key is pressed again until the agent reports
+    /// a prompt sent after that. A stash taken without the screen showing it would still hold the
+    /// draft, and a second stash key over the next draft could overwrite it; sending a prompt
+    /// restores whatever the stash holds.
+    pub(super) stash_unsettled: Option<(u64, Unsettled)>,
 }
 
 /// The error of a message only partly written while a draft was stashed. The session then holds
@@ -312,17 +314,36 @@ impl LiveSession {
         self.swap
             .lock()
             .expect("input swap lock poisoned")
-            .stash_unsettled_at
+            .stash_unsettled
             .is_some()
     }
 
     /// Holds the stash key back until the agent reports a prompt sent after now
-    /// (`InputSwap::stash_unsettled_at`).
-    fn note_stash_unsettled(&self) {
+    /// (`InputSwap::stash_unsettled`), the stash left so `by` what the agent did not confirm.
+    /// `detail` is the English text of the log line that says so.
+    fn note_stash_unsettled(&self, by: Unsettled, detail: &str) {
         self.swap
             .lock()
             .expect("input swap lock poisoned")
-            .stash_unsettled_at = Some(self.prompts_sent());
+            .stash_unsettled = Some((self.prompts_sent(), by));
+        let screen = self.screen_text();
+        let indicator = crate::adapter::provider(self.agent)
+            .screen()
+            .stash_indicator_row(&screen)
+            .unwrap_or_default();
+        // Never the draft itself: only whether the box held text, and how much.
+        let composer = self.composer();
+        tracing::warn!(
+            session = %self.id,
+            agent = %self.agent.label(),
+            ?by,
+            stash_shown = stash_marker(self.agent, &screen),
+            box_read = composer.is_some(),
+            box_chars = composer.as_deref().map_or(0, |text| text.chars().count()),
+            %indicator,
+            "{detail}"
+        );
+        self.settle_draft_notices();
     }
 
     /// Turns the native stash off for the rest of this launch when the stash key emptied the box
@@ -359,8 +380,8 @@ impl LiveSession {
     fn native_stash_usable(&self, swap: &InputSwap) -> bool {
         self.native_stash.load(Ordering::Acquire)
             && swap
-                .stash_unsettled_at
-                .is_none_or(|at| self.prompts_sent() > at)
+                .stash_unsettled
+                .is_none_or(|(at, _)| self.prompts_sent() > at)
     }
 
     pub(crate) fn input_recovery_pending(&self) -> Option<super::RecoveryPhase> {
@@ -499,7 +520,7 @@ impl LiveSession {
     /// writing because the box is empty, is made from a box read off a whole frame
     /// (`wait_for_whole_frame`, then `read_box` or `composer_for_draft` under the input lock),
     /// refused, to be retried, where that reading has no output total.
-    fn composer(&self) -> Option<String> {
+    pub(super) fn composer(&self) -> Option<String> {
         self.input_box(&self.box_screen())
     }
 
@@ -664,27 +685,25 @@ impl LiveSession {
         if !self.checks_composer {
             return self.write_empty_message_input(message, prompt, past_grace, finish);
         }
-        // A message left unsent that has waited its while for the user to send it, or a hold on the
-        // input (a partly written message, typing not yet replayed) that has lasted as long and
-        // kept this message out, past its grace, for as long again: this one goes into the box as
-        // it stands, rather than clear it away or wait on without end. A message within its grace
-        // waits for the hold to end and takes the stash or the clear.
-        let unsent = self.unsent_hold_over();
+        // A hold on the input (a partly written message, typing not yet replayed) that has lasted
+        // its while and kept this message out, past its grace, for as long again: this one goes
+        // into the box as it stands, rather than clear it away or wait on without end. A message
+        // within its grace waits for the hold to end and takes the stash or the clear.
         let held = past_grace && self.input_swap_active();
         // Noted first, so the message's own wait starts with its first such attempt.
         let waited = held && self.input_hold_wait_over(prompt);
-        if unsent || (waited && self.input_swap_held_too_long()) {
+        if waited && self.input_swap_held_too_long() {
             return self.write_message_into_box(
                 message,
                 prompt,
                 true,
-                BoxIs::Unclearable {
-                    unsent,
-                    read_before: None,
-                },
+                BoxIs::Unclearable { read_before: None },
                 finish,
             );
         }
+        // A retried submit key that did not take leaves the message in the box as a draft, which
+        // this message stashes or clears rather than waits on and goes in joined to.
+        self.settle_pressed_retry();
         let written = self.take_message_written();
         match self.settled_composer(written).as_deref() {
             // Nothing to stash or clear: the write's own checks hold the message where they must.
@@ -758,10 +777,9 @@ impl LiveSession {
         }
         if !self.wait_for_swap(false, deadline) {
             self.stop_stash_on_unread_marker();
-            self.report_input_recovery(notice_code::DRAFT_SAVE_UNCONFIRMED, "The agent did not confirm saving the draft in time. The message was not written with the draft: it waits for the input box to empty, and once the draft's grace is over the box is cleared first.");
             // The stash key may already have taken effect. It is not pressed again for this
             // message, nor for a later one until a prompt is sent, which restores what it holds.
-            self.note_stash_unsettled();
+            self.note_stash_unsettled(Unsettled::Save, "the agent did not confirm saving the draft in time; the message waits for the input box to empty, and once the draft's grace is over the box is cleared first");
             self.release_input_protection();
             drop(transaction);
             if past_grace {
@@ -788,11 +806,11 @@ impl LiveSession {
         if self.wait_for_swap(true, deadline) {
             self.note_draft_restored();
             if !self.finish_input_swap() {
-                self.report_input_recovery(notice_code::TYPING_HELD, "The draft was restored, but replaying retained keyboard input has not completed.");
+                tracing::warn!(session = %self.id, "the draft was restored, but replaying retained keyboard input has not completed");
             }
+            self.settle_draft_notices();
         } else {
-            self.report_input_recovery(notice_code::DRAFT_RESTORE_UNCONFIRMED, "The agent did not confirm restoring the draft in time. Retained keyboard input will be replayed into its current input; a written message will not be sent again.");
-            self.note_stash_unsettled();
+            self.note_stash_unsettled(Unsettled::Restore, "the agent did not confirm restoring the draft in time; retained keyboard input is replayed into its current input, and a written message is not sent again");
             // Read before the protection is released, which replays the user's held keys into the
             // box, and off a whole frame: only a box showing the message itself says it was not
             // sent, not the draft the agent may yet put back.
@@ -942,8 +960,11 @@ impl LiveSession {
             // Read before the typing record is locked, as a key's is.
             let mid_turn = self.turn_reading().escape_mid_turn();
             let mut draft = self.draft.lock().expect("draft lock poisoned");
-            let Ok(box_before) = Tail::box_before(finish, || self.input_box(&self.box_screen()))
-            else {
+            let Ok(box_before) = Tail::box_before(
+                finish,
+                || self.input_box(&self.box_screen()),
+                || self.box_before_wait_over(prompt),
+            ) else {
                 return Err(self.refuse_waiting_on_box(
                     prompt,
                     super::draft_clear::WaitCause::BoxBefore,
@@ -1004,7 +1025,9 @@ impl LiveSession {
         self.write_swap_payload(message, prompt, finish)
             .map_err(|partial| {
                 // A message written in full and left in the box is no fragment: nothing is missing
-                // from it for what comes next to join.
+                // from it for what comes next to join. One a composer request left there in part
+                // is reported as such (`NotSubmitted::in_part`), and delivery keeps it as not
+                // delivered.
                 // Nor is a command refused because the agent would have run another one, or has
                 // none of it: it was cleared again, or left whole in the box.
                 if partial.written == 0
@@ -1039,6 +1062,8 @@ impl LiveSession {
             swap.reported = false;
         }
         self.report_input_recovery(notice_code::TYPING_BLOCKED, "Only part of an automatic message reached the input. It will not be sent again. Keyboard input retained while it was written is discarded when the user next types, and later keys go straight in; automatic input, the queue behind the message included, waits until the agent reports a prompt submitted after that; each message waits for a bounded time, then goes into the input box as it stands.");
+        // Retained keys wait no longer to be typed in: the user's next keys drop them.
+        self.settle_draft_notices();
     }
 
     /// Ends a takeover after a fragment once the agent reports a prompt submitted after it. Only a
@@ -1063,12 +1088,14 @@ impl LiveSession {
             swap.allow_dialog_input = true;
         }
         if !self.finish_input_swap() {
-            self.report_input_recovery(notice_code::TYPING_HELD, "Retained keyboard input is waiting for a dialog to close or for the terminal to accept it; new user keys can answer the dialog.");
+            tracing::warn!(session = %self.id, "retained keyboard input is waiting for a dialog to close or for the terminal to accept it; new user keys can answer the dialog");
         }
+        self.settle_draft_notices();
     }
 
-    /// Tells every client about this session's input recovery, once per recovery: `code` is one of
-    /// the draft and typing notices, `detail` its English text.
+    /// Tells every client about this session's input recovery, once per recovery: `code` is
+    /// `typing_blocked`, `detail` its English text. The waiting states of the protection are
+    /// standing notices instead ([`Self::settle_draft_notices`]).
     fn report_input_recovery(&self, code: Code, detail: &str) {
         {
             let mut swap = self.swap.lock().expect("input swap lock poisoned");
@@ -1180,16 +1207,18 @@ impl LiveSession {
                 live.note_input_recovery_ended();
             } else {
                 // One look under the lock: a takeover between reading the window and the phase
-                // would otherwise read as an expired window with nothing pending.
+                // would otherwise read as an expired window with nothing pending. A window that
+                // ran out before the stash was seen leaves the draft's save unconfirmed; after,
+                // its restore.
                 let expired = {
                     let swap = live.swap.lock().expect("input swap lock poisoned");
-                    swap.pending
+                    (swap.pending
                         && swap.pending_since.is_some_and(|since| since.elapsed() >= settle)
-                        && !matches!(swap.phase, Some(RecoveryPhase::Replaying | RecoveryPhase::ReleasePending | RecoveryPhase::Fragmented | RecoveryPhase::TakenOver))
+                        && !matches!(swap.phase, Some(RecoveryPhase::Replaying | RecoveryPhase::ReleasePending | RecoveryPhase::Fragmented | RecoveryPhase::TakenOver)))
+                    .then(|| if swap.phase == Some(RecoveryPhase::StashRequested) { Unsettled::Save } else { Unsettled::Restore })
                 };
-                if expired {
-                    live.report_input_recovery(notice_code::TYPING_HELD, "Draft protection timed out. Retained keyboard input will be replayed into the current input once dialogs clear.");
-                    live.note_stash_unsettled();
+                if let Some(by) = expired {
+                    live.note_stash_unsettled(by, "draft protection timed out; retained keyboard input is replayed into the current input once dialogs clear");
                     live.release_input_protection();
                 }
                 let phase = live.input_recovery_pending();
@@ -1202,8 +1231,9 @@ impl LiveSession {
                         live.note_draft_restored();
                     }
                     if !live.finish_input_swap() {
-                        live.report_input_recovery(notice_code::TYPING_HELD, "Replaying retained keyboard input has not completed; new user keys can answer any visible dialog.");
+                        tracing::warn!(session = %live.id, "replaying retained keyboard input has not completed; new user keys can answer any visible dialog");
                     }
+                    live.settle_draft_notices();
                     if let Ok(record) = state.session_record(&id) {
                         state.flush_outbox(&id, state.agent_status(&record));
                     }
@@ -1458,6 +1488,52 @@ mod tests {
         send.join().unwrap().unwrap();
         assert_eq!(live.input_writes(), 2, "two payloads and no stash key");
         assert!(!live.input_swap_active());
+    }
+
+    /// What a message left in the box, whole or only in part, leaves there is the user's draft to
+    /// the next message: past the grace it is stashed around that message, which goes in alone,
+    /// with nothing held for a prompt, and the stash is put back after it.
+    #[test]
+    fn what_a_message_left_in_the_box_leaves_there_is_stashed_around_the_next_message() {
+        for whole in [false, true] {
+            let live = crate::test_support::fake_live_session(
+                &format!("left-in-box-stash-{whole}"),
+                AgentId::CLAUDE,
+                120,
+                40,
+                "sleep 30",
+            )
+            .with_composer();
+            live.enable_native_stash(true);
+            live.on_output(&draw("", false, AgentId::CLAUDE));
+            live.settle_input();
+            let first = crate::session::term::frame_message(AgentId::CLAUDE, "first");
+            live.write_message_input(&first, "first", false).unwrap();
+            live.note_left_in_box(None, "first", whole);
+            live.on_output(&draw("first", false, AgentId::CLAUDE));
+            live.settle_input();
+            assert!(!live.unsent_waiting(), "whole: {whole}: nothing is held");
+
+            let before = live.input_writes();
+            let agent = live.clone();
+            let screen = std::thread::spawn(move || {
+                wait_until(|| agent.input_swap_active());
+                agent.on_output(&draw("", true, AgentId::CLAUDE));
+                wait_until(|| agent.swap.lock().unwrap().phase == Some(RecoveryPhase::Submitted));
+                agent.on_output(&draw("first", false, AgentId::CLAUDE));
+            });
+            // The first message stays in the box, so its wait to leave it ends at once.
+            let _seen = message_seen_at_once();
+            let second = crate::session::term::frame_message(AgentId::CLAUDE, "second");
+            live.write_message_input(&second, "second", true).unwrap();
+            screen.join().unwrap();
+            assert_eq!(
+                live.input_writes(),
+                before + 2,
+                "whole: {whole}: one stash key and the message"
+            );
+            assert!(!live.input_swap_active(), "whole: {whole}");
+        }
     }
 
     /// A stand-in for the agent of a fresh session with `first` written into its empty box. Its
@@ -2344,7 +2420,30 @@ mod tests {
         );
     }
 
-    /// The user is told about the recovery as a notice naming the session, not as an error.
+    /// The codes of the standing notices kept for session `id`.
+    fn standing_codes(state: &crate::state::AppState, id: &str) -> Vec<String> {
+        state
+            .standing_notices_of(id)
+            .into_iter()
+            .map(|notice| notice.code)
+            .collect()
+    }
+
+    /// The codes of the `session_notice_withdrawn` events sent so far.
+    fn withdrawn_codes(
+        events: &mut tokio::sync::broadcast::Receiver<crate::protocol::Event>,
+    ) -> Vec<Code> {
+        std::iter::from_fn(|| events.try_recv().ok())
+            .filter_map(|event| match event {
+                crate::protocol::Event::SessionNoticeWithdrawn { code, .. } => Some(code),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The user is told about the recovery as a notice naming the session, not as an error: a
+    /// standing notice, kept on the session's record while the stash stays unsettled, and
+    /// withdrawn by itself once a prompt is reported sent, which puts back what the stash holds.
     #[tokio::test(flavor = "multi_thread")]
     async fn an_unconfirmed_stash_is_announced_as_a_notice_about_the_session() {
         let (state, dir) = crate::test_support::app_state("missing-stash-notice");
@@ -2373,8 +2472,9 @@ mod tests {
                     session,
                     code,
                     params,
+                    standing,
                     ..
-                } => notices.push((session, code, params.get("agent").cloned())),
+                } => notices.push((session, code, params.get("agent").cloned(), standing)),
                 crate::protocol::Event::Error { code, .. } => panic!("an error event {code}"),
                 _ => {}
             }
@@ -2384,9 +2484,250 @@ mod tests {
             [(
                 "missing-stash-notice".to_string(),
                 notice_code::DRAFT_SAVE_UNCONFIRMED,
-                Some("Claude Code".to_string())
+                Some("Claude Code".to_string()),
+                true
             )]
         );
+        assert_eq!(
+            standing_codes(&state, "missing-stash-notice"),
+            ["draft_save_unconfirmed"]
+        );
+        // Another settling raises nothing again.
+        live.settle_draft_notices();
+        assert!(events.try_recv().is_err());
+
+        live.note_prompt_sent(Some("draft"));
+        assert!(standing_codes(&state, "missing-stash-notice").is_empty());
+        assert_eq!(
+            withdrawn_codes(&mut events),
+            [notice_code::DRAFT_SAVE_UNCONFIRMED]
+        );
+    }
+
+    /// Once no message waits on a stash the agent did not confirm, `draft_save_unconfirmed` no
+    /// longer says one does: with the box showing nothing, it is replaced in place by the
+    /// draft-only form (`message: "none"`), which stands until a prompt is reported sent; with the
+    /// box showing text, the draft evidently was not set aside and the notice is withdrawn. The
+    /// stash key stays held back either way until a prompt is sent.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_unconfirmed_stash_with_no_message_waiting_tells_only_of_the_draft() {
+        for shows_text in [false, true] {
+            let id = if shows_text {
+                "stash-no-message-seen"
+            } else {
+                "stash-no-message"
+            };
+            let (state, dir) = crate::test_support::app_state(id);
+            insert_session_record(&state, &dir, id);
+            let live =
+                crate::test_support::fake_live_session(id, AgentId::CLAUDE, 120, 40, "sleep 30")
+                    .with_composer();
+            state.register_live(live.clone());
+            live.enable_native_stash(true);
+            live.on_output(&draw("draft", false, AgentId::CLAUDE));
+            live.write_terminal_input(b"draft").unwrap();
+            let (clock, send) = controlled_send(&live);
+            *clock.now.lock().unwrap() += SETTLE;
+            wait_until(|| send.is_finished());
+            assert_eq!(send.join().unwrap().unwrap_err().written, 0);
+            assert_eq!(standing_codes(&state, id), ["draft_save_unconfirmed"]);
+            let mut events = state.subscribe();
+            // The notices raised and withdrawn since last asked, each with its `message` param.
+            let mut notices = move || -> Vec<_> {
+                std::iter::from_fn(|| events.try_recv().ok())
+                    .filter_map(|event| match event {
+                        crate::protocol::Event::SessionNotice {
+                            code,
+                            params,
+                            standing,
+                            ..
+                        } => Some((code, params.get("message").cloned(), standing)),
+                        crate::protocol::Event::SessionNoticeWithdrawn { code, .. } => {
+                            Some((code, Some("withdrawn".to_string()), false))
+                        }
+                        _ => None,
+                    })
+                    .collect()
+            };
+
+            // The message still waits on the delivery queue: nothing changes.
+            state.queue_message(id, "peer").unwrap();
+            state.after_queue_withdrawal(id);
+            assert!(notices().is_empty(), "{id}");
+
+            // Taken off it: no message waits any more.
+            let _ = state.take_queued(id);
+            live.on_output(&draw(
+                if shows_text { "draft" } else { "" },
+                false,
+                AgentId::CLAUDE,
+            ));
+            state.after_queue_withdrawal(id);
+            let notices_now = notices();
+            if shows_text {
+                assert_eq!(
+                    notices_now,
+                    [(
+                        notice_code::DRAFT_SAVE_UNCONFIRMED,
+                        Some("withdrawn".to_string()),
+                        false
+                    )]
+                );
+                assert!(standing_codes(&state, id).is_empty());
+            } else {
+                assert_eq!(
+                    notices_now,
+                    [(
+                        notice_code::DRAFT_SAVE_UNCONFIRMED,
+                        Some("none".to_string()),
+                        true
+                    )]
+                );
+                let standing = state.standing_notices_of(id);
+                assert_eq!(standing.len(), 1, "replaced in place");
+                assert_eq!(
+                    standing[0].params.get("message").map(String::as_str),
+                    Some("none")
+                );
+            }
+            // Settled once: settling again changes nothing.
+            live.settle_save_without_message();
+            assert!(notices().is_empty(), "{id}");
+            assert!(
+                live.stash_unsettled(),
+                "{id}: the stash key stays held back"
+            );
+
+            live.note_prompt_sent(Some("draft"));
+            assert!(standing_codes(&state, id).is_empty());
+        }
+    }
+
+    /// The delivery queue written out to its end, the message the unconfirmed stash held back
+    /// among what it wrote, leaves no message waiting either: the notice then tells of the draft
+    /// alone, as after a withdrawal, and a prompt reported sent ends it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_unconfirmed_stash_tells_only_of_the_draft_once_a_flush_leaves_no_message_waiting() {
+        let id = "stash-flush-no-message";
+        let (state, dir) = crate::test_support::app_state(id);
+        insert_session_record(&state, &dir, id);
+        let live = crate::test_support::fake_live_session(id, AgentId::CLAUDE, 120, 40, "sleep 30")
+            .with_composer();
+        state.register_live(live.clone());
+        live.enable_native_stash(true);
+        live.on_output(&draw("draft", false, AgentId::CLAUDE));
+        live.write_terminal_input(b"draft").unwrap();
+        let (clock, send) = controlled_send(&live);
+        *clock.now.lock().unwrap() += SETTLE;
+        wait_until(|| send.is_finished());
+        assert_eq!(send.join().unwrap().unwrap_err().written, 0);
+        assert_eq!(standing_codes(&state, id), ["draft_save_unconfirmed"]);
+        assert_eq!(
+            state.standing_notices_of(id)[0].params.get("message"),
+            None,
+            "a message waits"
+        );
+
+        live.on_output(&draw("", false, AgentId::CLAUDE));
+        state.flush_outbox(id, crate::protocol::SessionStatus::Idle);
+        let standing = state.standing_notices_of(id);
+        assert_eq!(standing.len(), 1, "replaced in place");
+        assert_eq!(
+            standing[0].params.get("message").map(String::as_str),
+            Some("none")
+        );
+        assert!(live.stash_unsettled(), "the stash key stays held back");
+
+        live.note_prompt_sent(Some("draft"));
+        assert!(standing_codes(&state, id).is_empty());
+    }
+
+    /// A restore the agent does not confirm stands as `draft_restore_unconfirmed` on the session's
+    /// record, never as an alert, until a prompt is reported sent after it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_unconfirmed_restore_stands_until_a_prompt_is_sent() {
+        let id = "restore-standing";
+        let (state, dir) = crate::test_support::app_state(id);
+        insert_session_record(&state, &dir, id);
+        let live = crate::test_support::fake_live_session(id, AgentId::CLAUDE, 120, 40, "sleep 30")
+            .with_composer();
+        state.register_live(live.clone());
+        let mut events = state.subscribe();
+        live.enable_native_stash(true);
+        live.on_output(&draw("draft", false, AgentId::CLAUDE));
+        let (clock, send) = controlled_send(&live);
+        live.on_output(&draw("", true, AgentId::CLAUDE));
+        wait_until(|| live.swap.lock().unwrap().phase == Some(RecoveryPhase::Submitted));
+        *clock.now.lock().unwrap() += SETTLE;
+        wait_until(|| send.is_finished());
+        assert!(send.join().unwrap().is_ok());
+        let standing: Vec<_> = std::iter::from_fn(|| events.try_recv().ok())
+            .filter_map(|event| match event {
+                crate::protocol::Event::SessionNotice { code, standing, .. } => {
+                    Some((code, standing))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(standing, [(notice_code::DRAFT_RESTORE_UNCONFIRMED, true)]);
+        assert_eq!(standing_codes(&state, id), ["draft_restore_unconfirmed"]);
+
+        live.note_prompt_sent(Some("peer"));
+        assert!(standing_codes(&state, id).is_empty());
+        assert_eq!(
+            withdrawn_codes(&mut events),
+            [notice_code::DRAFT_RESTORE_UNCONFIRMED]
+        );
+    }
+
+    /// Keys the protection let go of but could not type in, a prompt waiting on the user, stand
+    /// as `typing_held` on the session's record until they are typed in, and are then withdrawn.
+    /// With no key retained, nothing stands, whatever holds the input.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn keys_held_back_behind_a_prompt_stand_as_a_notice_until_typed_in() {
+        let id = "typing-held-standing";
+        let (state, dir) = crate::test_support::app_state(id);
+        insert_session_record(&state, &dir, id);
+        let live = crate::test_support::fake_live_session(id, AgentId::CLAUDE, 120, 40, "sleep 30")
+            .with_composer();
+        state.register_live(live.clone());
+        let mut events = state.subscribe();
+        live.on_output(&draw("", false, AgentId::CLAUDE));
+        state
+            .apply_hook_status(id, crate::protocol::SessionStatus::WaitingUser)
+            .unwrap();
+        live.set_swap_phase(RecoveryPhase::Submitted);
+        live.write_terminal_input(b"old edit\r").unwrap();
+        live.release_input_protection();
+        assert_eq!(standing_codes(&state, id), ["typing_held"]);
+        let raised: Vec<_> = std::iter::from_fn(|| events.try_recv().ok())
+            .filter_map(|event| match event {
+                crate::protocol::Event::SessionNotice { code, standing, .. } => {
+                    Some((code, standing))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(raised, [(notice_code::TYPING_HELD, true)]);
+
+        state
+            .apply_hook_status(id, crate::protocol::SessionStatus::Idle)
+            .unwrap();
+        assert!(live.finish_input_swap());
+        live.settle_draft_notices();
+        assert!(standing_codes(&state, id).is_empty());
+        assert_eq!(withdrawn_codes(&mut events), [notice_code::TYPING_HELD]);
+
+        // The protection let go of behind a prompt again, with no key retained this time.
+        state
+            .apply_hook_status(id, crate::protocol::SessionStatus::WaitingUser)
+            .unwrap();
+        live.set_swap_phase(RecoveryPhase::Submitted);
+        live.release_input_protection();
+        assert!(live.input_swap_active());
+        assert!(standing_codes(&state, id).is_empty(), "nothing retained");
+        assert!(!std::iter::from_fn(|| events.try_recv().ok())
+            .any(|event| matches!(event, crate::protocol::Event::SessionNotice { .. })));
     }
 
     /// Past the draft's grace, a box that shows text no stash can take (none offered, one already
@@ -2725,7 +3066,7 @@ mod tests {
         live.on_output(&draw("peer", true, AgentId::CLAUDE));
         let not_submitted = Err(PartialWrite {
             written: "peer".len(),
-            error: io::Error::other(super::super::NotSubmitted),
+            error: io::Error::other(super::super::NotSubmitted::default()),
         });
         assert!(
             !live.settle_stashed_payload(&not_submitted),
@@ -2746,12 +3087,12 @@ mod tests {
     }
 
     /// A message whose first piece is a text an image follows is not written over a stashed draft
-    /// once no input box is recognised: what the box held before that text is what tells the text
-    /// apart. Nothing is written, the stash is restored as for a payload refused whole, and the
-    /// message waits with no bound; once it has waited the unclearable wait, every client is told
-    /// once, however often it is tried again.
+    /// while no input box is recognised: what the box held before that text is what tells the text
+    /// apart. Nothing is written, and the stash is restored as for a payload refused whole. The
+    /// message waits so only for the unclearable wait: once that is over, it is written all the
+    /// same, with nothing known of what the box held, and the user is never told it waits.
     #[tokio::test(flavor = "multi_thread")]
-    async fn a_first_text_is_not_written_over_a_stash_while_no_box_is_recognised() {
+    async fn a_first_text_waits_over_a_stash_while_no_box_is_recognised_for_a_while_only() {
         let id = "stash-no-box-before";
         let (state, dir) = crate::test_support::app_state(id);
         insert_session_record(&state, &dir, id);
@@ -2760,8 +3101,12 @@ mod tests {
         state.register_live(live.clone());
         let mut events = state.subscribe();
         live.enable_native_stash(true);
+        let seen = std::sync::Mutex::new(Vec::new());
         let tail = crate::session::Tail {
-            then: &|_| unreachable!("nothing was written"),
+            then: &|written| {
+                seen.lock().unwrap().push(written.box_before);
+                Ok(())
+            },
             records_prompt: false,
             needs_empty_box: false,
             needs_box_before: true,
@@ -2780,58 +3125,64 @@ mod tests {
             told
         };
         // The draft is stashed, then a list the agent drew over the box takes the box from view.
-        let attempt = || {
+        let stash_under_a_list = || {
             live.on_output(&draw("", true, AgentId::CLAUDE));
             live.set_swap_phase(RecoveryPhase::Stashed);
             live.on_output(b"\x1b[2J\x1b[H  a list of earlier prompts");
-            let writes = live.input_writes();
-            let result = live.write_swap_payload_or_hold(
-                &[Input::Paste("look".into())],
-                "look",
-                Some(&tail),
-            );
-            assert_eq!(live.input_writes(), writes, "no payload was written");
-            let refused = result.as_ref().unwrap_err();
-            assert_eq!(refused.written, 0);
-            assert_eq!(refused.error.kind(), io::ErrorKind::WouldBlock);
-            assert_eq!(
-                refused.error.to_string(),
-                crate::session::Tail::UNREAD_BOX_BEFORE
-            );
-            assert!(
-                live.settle_stashed_payload(&result),
-                "the stash comes back, and its restore is waited for"
-            );
-            assert_eq!(
-                live.swap.lock().unwrap().phase,
-                Some(RecoveryPhase::RestoreRequested),
-                "the stash is restored with a key, as for a payload refused whole"
-            );
-            assert_eq!(
-                live.input_writes(),
-                writes + 1,
-                "the stash key, and nothing of the message"
-            );
-            live.swap.lock().unwrap().leave();
         };
-        attempt();
-        assert_eq!(waits_told(&mut events), 0, "within the wait");
+        stash_under_a_list();
+        let writes = live.input_writes();
+        let result =
+            live.write_swap_payload_or_hold(&[Input::Paste("look".into())], "look", Some(&tail));
+        assert_eq!(live.input_writes(), writes, "no payload was written");
+        let refused = result.as_ref().unwrap_err();
+        assert_eq!(refused.written, 0);
+        assert_eq!(refused.error.kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(
+            refused.error.to_string(),
+            crate::session::Tail::UNREAD_BOX_BEFORE
+        );
+        assert!(
+            live.settle_stashed_payload(&result),
+            "the stash comes back, and its restore is waited for"
+        );
+        assert_eq!(
+            live.swap.lock().unwrap().phase,
+            Some(RecoveryPhase::RestoreRequested),
+            "the stash is restored with a key, as for a payload refused whole"
+        );
+        assert_eq!(
+            live.input_writes(),
+            writes + 1,
+            "the stash key, and nothing of the message"
+        );
+        live.swap.lock().unwrap().leave();
+        assert!(seen.lock().unwrap().is_empty());
         {
             let mut since = live.unclearable_since.lock().unwrap();
-            let (waiting, at, _) = since.as_mut().expect("the message waits on the box");
+            let (waiting, at) = since.as_mut().expect("the message waits on the box");
             assert_eq!(waiting, "look");
             *at = at
                 .checked_sub(super::super::draft_clear::UNCLEARABLE_DRAFT_WAIT)
                 .expect("a clock that reaches back that far");
         }
-        for _ in 0..3 {
-            attempt();
-        }
+
+        stash_under_a_list();
+        let writes = live.input_writes();
+        live.write_swap_payload_or_hold(&[Input::Paste("look".into())], "look", Some(&tail))
+            .expect("written once the wait is over");
+        assert_eq!(live.input_writes(), writes + 1, "the payload went in");
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [None],
+            "written with nothing known of what the box held"
+        );
         assert_eq!(
             waits_told(&mut events),
-            1,
-            "told once the wait is over, not once per try"
+            0,
+            "the user is never told it waits"
         );
+        live.swap.lock().unwrap().leave();
     }
 
     #[test]

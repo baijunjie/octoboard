@@ -601,3 +601,290 @@ fn a_transfer_checks_both_sessions_again_where_it_swaps() {
     state.save_session(&source).unwrap();
     assert_eq!(code_of(&transfer(&state)), error_code::SESSION_ARCHIVED);
 }
+
+/// A message delivery reported not carried out comes back to a queue that filled up meanwhile,
+/// past its bound: its row is the only place a window says it did not go, so it is never
+/// dropped, and a notice of it says it is back in the queue.
+#[test]
+fn a_message_not_carried_out_comes_back_to_a_full_queue() {
+    let (state, _dir) = state_with_session("composer-state-back-full");
+    add(&state, &["sent"], QueuedMode::Manual);
+    written(&state, "sent", 7);
+    let others: Vec<String> = (0..MAX_QUEUED).map(|n| format!("m{n}")).collect();
+    let others: Vec<&str> = others.iter().map(String::as_str).collect();
+    add(&state, &others, QueuedMode::Manual);
+    assert!(state.composer_owns_ticket(7));
+    state.composer_logical_not_carried_out(
+        "s",
+        "launch:7",
+        Some(&crate::protocol::Notice::new(
+            crate::protocol::notice_code::MESSAGE_NOT_TAKEN,
+            "not taken",
+            &[],
+        )),
+    );
+    let queue = state.queued_messages("s").unwrap();
+    assert_eq!(queue.len(), MAX_QUEUED + 1);
+    let back = queue
+        .iter()
+        .find(|message| message.id == "sent")
+        .expect("put back");
+    assert_eq!(back.failure.as_ref().unwrap().code, "message_not_taken");
+    assert!(state.composer_marked("s", "sent"));
+    assert!(!state.composer_marked("s", "m0"));
+}
+
+/// Only a message delivery took from a composer queue is the composer's: another sender's is
+/// not.
+#[test]
+fn only_a_composer_ticket_is_owned() {
+    let (state, _dir) = state_with_session("composer-state-owns");
+    add(&state, &["a"], QueuedMode::Manual);
+    written(&state, "a", 3);
+    assert!(state.composer_owns_ticket(3));
+    assert!(!state.composer_owns_ticket(4));
+}
+
+/// A refusal told of a message delivery wrote and queued again (it left the queue as written)
+/// puts it back as one not carried out, with the refusal as its failure.
+#[test]
+fn a_refusal_of_a_message_written_already_puts_it_back() {
+    let (state, _dir) = state_with_session("composer-state-refused-again");
+    add(&state, &["a"], QueuedMode::WhenIdle);
+    written(&state, "a", 5);
+    assert!(ids(&state).is_empty());
+    let refused = QueuedMessageFailure {
+        kind: crate::protocol::QueuedMessageFailureKind::Refused,
+        ..failure_of_notice("message_refused", Default::default(), "refused")
+    };
+    state.composer_outcome("s", 5, Outcome::Back(refused));
+    let queue = state.queued_messages("s").unwrap();
+    assert_eq!(queue.len(), 1);
+    assert_eq!(queue[0].mode, QueuedMode::Manual);
+    let failure = queue[0].failure.as_ref().expect("a failure");
+    assert_eq!(failure.code, "message_refused");
+    assert_eq!(
+        failure.kind,
+        crate::protocol::QueuedMessageFailureKind::Refused
+    );
+}
+
+/// What the queue says of a message told of as not carried out is whether its row was marked back
+/// by that very report, which a notice of it repeats (`Notice::back_in_queue`): a row put back
+/// once is not put back a second time, nor is one the queue does not know, nor one kept for a
+/// ticket it has not been given yet (placed only once it is, after its notice went out unmarked);
+/// a report that the message ran after all marks nothing.
+#[test]
+fn the_queue_says_a_message_is_back_only_where_a_report_marked_its_row() {
+    let (state, _dir) = state_with_session("composer-state-says-back");
+    let refused = || QueuedMessageFailure {
+        kind: crate::protocol::QueuedMessageFailureKind::Refused,
+        ..failure_of_notice("message_refused", Default::default(), "refused")
+    };
+
+    // Refused as it was handed over: the row is marked back once.
+    add(&state, &["a"], QueuedMode::WhenIdle);
+    state
+        .composer_begin_send("s", "a", How::Idle, false)
+        .unwrap();
+    state.composer_note_ticket("a", 1);
+    assert!(state.composer_outcome("s", 1, Outcome::Back(refused())));
+    assert!(state.composer_marked("s", "a"));
+    assert!(
+        !state.composer_outcome("s", 1, Outcome::Back(refused())),
+        "already back"
+    );
+
+    // Written, it leaves the queue and marks nothing; refused after it was written, the report
+    // marks the row once.
+    add(&state, &["b"], QueuedMode::WhenIdle);
+    state
+        .composer_begin_send("s", "b", How::Idle, false)
+        .unwrap();
+    state.composer_note_ticket("b", 2);
+    assert!(!state.composer_outcome("s", 2, Outcome::Written));
+    assert!(!state.composer_marked("s", "b"));
+    assert!(state.composer_outcome("s", 2, Outcome::Back(refused())));
+    assert!(state.composer_marked("s", "b"));
+    assert!(
+        !state.composer_outcome("s", 2, Outcome::Back(refused())),
+        "already back"
+    );
+    assert!(!state.composer_returned_late("s", 2, Some(lost())), "again");
+
+    // A ticket the queue has never been given is kept for it, and marks nothing yet.
+    assert!(!state.composer_outcome("s", 9, Outcome::Back(refused())));
+    assert!(!state.composer_not_carried_out("s", 9, lost()));
+
+    // Not carried out after being written: marked once.
+    add(&state, &["c"], QueuedMode::WhenIdle);
+    written(&state, "c", 3);
+    assert!(state.composer_not_carried_out("s", 3, lost()));
+    assert!(state.composer_marked("s", "c"));
+    assert!(!state.composer_not_carried_out("s", 3, lost()), "again");
+
+    // A report that it ran after all takes the row out and marks nothing.
+    add(&state, &["d"], QueuedMode::WhenIdle);
+    written(&state, "d", 4);
+    assert!(state.composer_not_carried_out("s", 4, lost()));
+    assert!(!state.composer_returned_late("s", 4, None));
+    assert!(!ids(&state).contains(&"d".to_string()));
+}
+
+/// The same said for a message told of by the identity it was written under: only a composer's
+/// message that is marked back says so. One that is no composer's, one with no identity that
+/// parses, and one the agent reported taking after all say nothing of the kind.
+#[test]
+fn a_message_told_of_by_its_identity_is_back_only_where_a_composers_row_was_marked() {
+    let (state, _dir) = state_with_session("composer-state-says-back-logical");
+    let notice = crate::protocol::Notice::new(
+        crate::protocol::notice_code::MESSAGE_NOT_TAKEN,
+        "not taken",
+        &[],
+    );
+    add(&state, &["a", "b"], QueuedMode::WhenIdle);
+    written(&state, "a", 1);
+    written(&state, "b", 2);
+
+    assert!(
+        !state.composer_logical_not_carried_out("s", "launch:77", Some(&notice)),
+        "not a composer's ticket"
+    );
+    assert!(
+        !state.composer_logical_not_carried_out("s", "not a logical id", Some(&notice)),
+        "no ticket in it"
+    );
+    assert!(!state.composer_marked("s", "a"));
+    assert!(state.composer_logical_not_carried_out("s", "launch:1", Some(&notice)));
+    assert!(state.composer_marked("s", "a"));
+    assert!(
+        !state.composer_logical_not_carried_out("s", "launch:1", Some(&notice)),
+        "already back"
+    );
+    assert!(
+        !state.composer_logical_not_carried_out("s", "launch:2", None),
+        "ran after all"
+    );
+    assert!(!state.composer_marked("s", "b"));
+}
+
+/// A message the agent left unsent is said to be back in the queue (`composer_forget_unsent`)
+/// only once its row was marked back by the report; a ticket whose row was never put back, or
+/// none noted at all, says no.
+#[test]
+fn a_message_left_unsent_is_said_to_be_back_only_where_its_row_is() {
+    let (state, _dir) = state_with_session("composer-state-unsent-back");
+    assert!(!state.composer_forget_unsent("s", 1), "none noted");
+
+    add(&state, &["a"], QueuedMode::WhenIdle);
+    written(&state, "a", 1);
+    state.composer_note_unsent("s", 1);
+    assert!(
+        !state.composer_forget_unsent("s", 1),
+        "written, and not put back"
+    );
+
+    add(&state, &["b"], QueuedMode::WhenIdle);
+    written(&state, "b", 2);
+    assert!(state.composer_not_carried_out("s", 2, lost()));
+    state.composer_note_unsent("s", 2);
+    assert!(
+        !state.composer_forget_unsent("s", 1),
+        "not another message's: its note stands"
+    );
+    assert!(state.composer_forget_unsent("s", 2));
+    assert!(!state.composer_forget_unsent("s", 2), "once");
+
+    // A ticket the queue does not know says no.
+    state.composer_note_unsent("s", 40);
+    assert!(!state.composer_forget_unsent("s", 40));
+}
+
+/// A prompt that tells a message left unsent sent takes out of the queue only that message's row:
+/// where the session noted another one as left unsent since, neither row leaves for it.
+#[test]
+fn a_message_told_sent_after_all_takes_out_only_its_own_row() {
+    let (state, _dir) = state_with_session("composer-state-unsent-sent-own");
+    add(&state, &["a", "b"], QueuedMode::WhenIdle);
+    written(&state, "a", 1);
+    assert!(state.composer_not_carried_out("s", 1, lost()));
+    state.composer_note_unsent("s", 1);
+    written(&state, "b", 2);
+    assert!(state.composer_not_carried_out("s", 2, lost()));
+    // Another message's outcome lands between the session's decision for "a" and the call.
+    state.composer_note_unsent("s", 2);
+    let rows = |state: &AppState| -> Vec<String> {
+        state
+            .queued_messages("s")
+            .unwrap()
+            .into_iter()
+            .map(|message| message.id)
+            .collect()
+    };
+
+    state.composer_unsent_sent("s", 1);
+    assert_eq!(rows(&state), ["a", "b"], "neither row leaves");
+    state.composer_unsent_sent("s", 2);
+    assert_eq!(rows(&state), ["a"], "the one noted leaves");
+    state.composer_unsent_sent("s", 2);
+    assert_eq!(rows(&state), ["a"], "once");
+}
+
+/// A message left unsent is said to be back in the queue only while the queue still holds its row
+/// as it was put back: not once the user withdrew it or edited it.
+#[test]
+fn a_message_left_unsent_is_not_said_to_be_back_once_its_row_is_gone_or_changed() {
+    for way in ["standing", "withdrawn", "edited"] {
+        let (state, _dir) = state_with_session(&format!("composer-state-unsent-{way}"));
+        add(&state, &["a"], QueuedMode::WhenIdle);
+        written(&state, "a", 1);
+        assert!(state.composer_not_carried_out("s", 1, lost()));
+        state.composer_note_unsent("s", 1);
+        match way {
+            "withdrawn" => {
+                state.composer_withdraw("s", "a", |_| true).unwrap();
+            }
+            "edited" => state
+                .composer_update("s", "a", |message| {
+                    message.segments = crate::protocol::text_segments("changed");
+                    Ok(())
+                })
+                .unwrap(),
+            _ => {}
+        }
+        assert_eq!(
+            state.composer_forget_unsent("s", 1),
+            way == "standing",
+            "{way}"
+        );
+    }
+}
+
+/// A message of the composer queue that delivery queued again under a new ticket is told sent
+/// after all under that ticket as under the one it was first written with: the row of the message
+/// the session noted as left unsent leaves, through the followed chain.
+#[test]
+fn a_message_queued_again_is_told_sent_after_all_by_its_new_ticket() {
+    let (state, _dir) = state_with_session("composer-state-unsent-sent-again");
+    add(&state, &["a", "b"], QueuedMode::WhenIdle);
+    let first = state.outbox.push("s", "a").unwrap();
+    state.outbox.mark_composer(first);
+    state.outbox.note_latest("s", first, "a", false, false);
+    state
+        .composer_begin_send("s", "a", How::Idle, false)
+        .unwrap();
+    state.composer_note_ticket("a", first);
+    state.composer_outcome("s", first, Outcome::Written);
+    assert!(state.outbox.redeliver("s", &format!("launch:{first}")));
+    let again = (first + 1..first + 64)
+        .find(|ticket| state.outbox.is_queued("s", *ticket))
+        .expect("queued again under a new ticket");
+    assert!(state.composer_not_carried_out("s", again, lost()));
+    state.composer_note_unsent("s", again);
+
+    // Another message's ticket is not this one's.
+    state.composer_unsent_sent("s", first + 1000);
+    assert!(ids(&state).contains(&"a".to_string()), "still back");
+    state.composer_unsent_sent("s", again);
+    assert_eq!(ids(&state), ["b"]);
+}

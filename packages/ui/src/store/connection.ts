@@ -5,6 +5,7 @@ import { BRIEF_RECONNECT, DaemonClient, ENDLESS_RECONNECT } from "../daemon-clie
 import { looseRequestSender, type RequestSender } from "../requests";
 import { CodedError } from "../errors/codedError";
 import { daemonMessage } from "../errors/daemonMessage";
+import { isBackInQueue } from "../errors/errorPresentation";
 import { daemonRefusedKey, daemonWsUrl, isLocalDaemon, type DaemonAddress } from "../daemon";
 import { currentLanguage, t } from "../i18n/language";
 import type { Event, ClientRequestBody, ScheduledTaskRun } from "../protocol";
@@ -143,6 +144,11 @@ export function createDaemon(
     // A standing notice is drawn from the session's record, which the daemon publishes with it, as a banner in the
     // session's terminal: the same for a window that connects later, and raised as nothing here.
     if (event.type === "session_notice" && event.standing) return;
+    // A notice about a message back in its composer queue (`queue: "back"`) is shown on that message's row, which
+    // carries it as the message's failure, and raised as nothing here; the queue entry counts the marked rows. A
+    // user-accepted exception to `docs/standards/ui.md`, "Where an error is shown", item 1: the user chose to have a
+    // queued message's failures shown only on its row, with no alert.
+    if (event.type === "session_notice" && isBackInQueue(event.params)) return;
     // A request's own `error` reply carries its request id and is delivered to its caller as a
     // rejected promise instead — only a genuine daemon broadcast (no id) is a notification.
     if (event.type === "session_notice" || event.type === "session_notice_withdrawn" || (event.type === "error" && !event.id)) {

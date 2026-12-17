@@ -22,6 +22,10 @@ presentation, with these exceptions:
   — **Go**, or its **Try again** — fails: that failure opens an error alert (see "Browsing directories" in
   `docs/product/projects.md`).
 
+A notice about a message of a session's composer queue that came back to its row (`queue: "back"`), and a Send now
+refused with its message so marked, open no error alert: the message's row and the queue entry are their presentation
+(see "Messages that come back" and "The queue line" in `docs/product/composer-queue.md`).
+
 Errors never use timed toasts or a failure line inside the dialog that started the operation. Notices that are not
 errors use toasts (see `docs/product/toasts.md`), except a notice to acknowledge (see "Notices to acknowledge" below)
 and a standing notice, which is shown in the banner over its session's conversation view for as long as it holds (see

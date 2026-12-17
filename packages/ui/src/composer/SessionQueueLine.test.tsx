@@ -14,6 +14,7 @@ import { click } from "../test/dom";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { composerDraft } from "./composerDrafts";
+import { tellSendNowRefused } from "./queueRefusals";
 import { SessionQueueButton } from "./SessionQueueButton";
 import { SessionQueueLine } from "./SessionQueueLine";
 
@@ -46,6 +47,41 @@ describe("SessionQueueLine", () => {
     expect(container.textContent).toContain("2 messages queued");
     expect(container.querySelector('[data-region="queue"]')).not.toBeNull();
     expect(container.querySelector('button[aria-label="View 2 queued messages"]')?.textContent).toBe("View");
+  });
+
+  const failure = { kind: "not_delivered" as const, code: "message_not_taken", params: {}, message: "Not taken." };
+  const marked = [queuedMessage({ id: "m1", text: "first", failure }), queuedMessage({ id: "m2", text: "second" })];
+
+  it("is a warning that counts the messages marked as not gone, in its badge and the button's name", () => {
+    const { container } = setUp(marked);
+    expect(container.querySelector("svg.text-warning-soft-foreground")).not.toBeNull();
+    const badge = container.querySelector('[data-color="warning"]');
+    expect(badge?.textContent).toBe("1 not delivered");
+    expect(container.querySelector('button[aria-label="View 2 queued messages, 1 not delivered"]')).not.toBeNull();
+  });
+
+  it("counts a refused message as one not gone too, and every mark whatever its kind", () => {
+    const refused = { kind: "refused" as const, code: "session_waiting_for_user", params: {}, message: "Waiting." };
+    const { container } = setUp([
+      queuedMessage({ id: "m1", text: "first", failure }),
+      queuedMessage({ id: "m2", text: "second", failure: refused }),
+      queuedMessage({ id: "m3", text: "third" }),
+    ]);
+    expect(container.querySelector('[data-color="warning"]')?.textContent).toBe("2 not delivered");
+    expect(container.querySelector('button[aria-label="View 3 queued messages, 2 not delivered"]')).not.toBeNull();
+  });
+
+  it("is plain with no message marked", () => {
+    const { container } = setUp(two);
+    expect(container.querySelector("svg.text-warning-soft-foreground")).toBeNull();
+    expect(container.querySelector('[data-color="warning"]')).toBeNull();
+  });
+
+  it("counts the marks in the composer's queue button", () => {
+    const { container } = setUp(marked, { composerOn: true });
+    const button = container.querySelector('button[aria-label="2 messages queued, 1 not delivered"]');
+    expect(button?.textContent).toBe("2 messages queued1 not delivered");
+    expect(button?.querySelector('[data-color="warning"]')).not.toBeNull();
   });
 
   it("shows nothing with nothing queued or for a daemon that keeps no queue", () => {
@@ -230,6 +266,112 @@ describe("the queue line's announcement", () => {
     queue(3);
     wait();
     expect(spoken()).not.toContain("3");
+  });
+
+  it("says once when the first queued message comes back marked, not again for the next", () => {
+    const failure = { kind: "not_delivered" as const, code: "message_not_taken", params: {}, message: "Not taken." };
+    const { daemon } = announcing(two);
+    wait();
+    act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [{ ...two[0]!, failure }, two[1]!] }));
+    wait();
+    expect(spoken()).toBe("A queued message was not delivered");
+    act(() => vi.advanceTimersByTime(READ_TIME_MS));
+    act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [{ ...two[0]!, failure }, { ...two[1]!, failure }] }));
+    wait();
+    expect(spoken()).toBe("");
+  });
+
+  // A Send now refused with its message back on its row raises no alert (`sendQueuedNow`): its reason is said instead,
+  // even where a mark already stood, which the rise of the first mark would not say.
+  it("says the reason of a refused Send now once, even with a mark already standing", () => {
+    const failure = { kind: "refused" as const, code: "session_waiting_for_user", params: {}, message: "Waiting." };
+    announcing([{ ...two[0]!, failure }, two[1]!]);
+    wait();
+    expect(spoken()).toBe("");
+    act(() => tellSendNowRefused("s", { code: "command_not_found", params: { agent: "Claude Code", command: "/nope", queue: "back" }, message: "No such command." }));
+    expect(spoken()).toBe("");
+    wait();
+    expect(spoken().replace(/[\u2068\u2069]/g, "")).toContain("Claude Code has no command /nope, so the command was not sent.");
+    expect(spoken()).toContain("Clear it from the input box if it is still there.");
+    act(() => vi.advanceTimersByTime(READ_TIME_MS));
+    wait();
+    expect(spoken()).toBe("");
+    // Another session's refusal is not said here.
+    act(() => tellSendNowRefused("t", { code: "command_not_found", params: { agent: "Claude Code", command: "/nope", queue: "back" }, message: "No such command." }));
+    wait();
+    expect(spoken()).toBe("");
+  });
+
+  // The mark a refused Send now puts on its row is said by the refusal's reason: the queue's own sentence of a first mark
+  // does not follow it, whichever of the two arrives first, nor where the row lost its mark while it was being sent.
+  describe("a refused Send now that brings a mark", () => {
+    const refused = { code: "session_waiting_for_user", params: { queue: "back" }, message: "Waiting." };
+    const failure = { kind: "refused" as const, ...refused };
+    const reason = "This session is waiting for you.";
+    const readOut = () => {
+      wait();
+      expect(spoken()).toContain(reason);
+      act(() => vi.advanceTimersByTime(READ_TIME_MS));
+      wait();
+      act(() => vi.advanceTimersByTime(READ_TIME_MS));
+      expect(spoken()).toBe("");
+    };
+
+    it("says only the reason when the mark is the first, the row's change arriving first", () => {
+      const { daemon } = announcing(two);
+      wait();
+      act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [{ ...two[0]!, failure }, two[1]!] }));
+      act(() => tellSendNowRefused("s", refused));
+      readOut();
+    });
+
+    it("says only the reason when the mark is the first, the refusal arriving first", () => {
+      const { daemon } = announcing(two);
+      wait();
+      act(() => tellSendNowRefused("s", refused));
+      act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [{ ...two[0]!, failure }, two[1]!] }));
+      readOut();
+    });
+
+    it("says only the reason when the row gets back the mark it lost while it was sent", () => {
+      const { daemon } = announcing([{ ...two[0]!, failure }, two[1]!]);
+      wait();
+      act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [{ ...two[0]!, state: "sending" }, two[1]!] }));
+      wait();
+      act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [{ ...two[0]!, failure }, two[1]!] }));
+      act(() => tellSendNowRefused("s", refused));
+      readOut();
+    });
+
+    it("says nothing more of the mark once a deferral after the refusal ends", () => {
+      const { daemon, render } = announcing(two);
+      wait();
+      act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [{ ...two[0]!, failure }, two[1]!] }));
+      act(() => tellSendNowRefused("s", refused));
+      readOut();
+      render("s", true);
+      wait();
+      render("s", false);
+      wait();
+      expect(spoken()).toBe("");
+    });
+
+    it("still says a first mark that comes once the refusal has been said", () => {
+      const { daemon } = announcing(two);
+      wait();
+      act(() => tellSendNowRefused("s", refused));
+      readOut();
+      act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [{ ...two[0]!, failure }, two[1]!] }));
+      wait();
+      expect(spoken()).toBe("A queued message was not delivered");
+    });
+  });
+
+  it("says nothing of marks already there when the session opens", () => {
+    const failure = { kind: "refused" as const, code: "session_waiting_for_user", params: {}, message: "Waiting." };
+    announcing([{ ...two[0]!, failure }]);
+    wait();
+    expect(spoken()).toBe("");
   });
 
   it("sits in a live announcer, which a modal's hiding of the page leaves exposed", () => {

@@ -23,6 +23,24 @@ screen, then `draft line one` typed without Enter. Both show Codex's default two
 - `codex_0166_macos_44x40.bin`: 44 columns; the first 6009 bytes end at the empty composer, the whole 6162 with the
   draft.
 
+The four captures below were taken from Codex 0.167.1 (`codex-cli 0.167.1`, the standalone install) on macOS in a
+40-row PTY with `TERM=xterm-256color`, a scratch `HOME` and `CODEX_HOME` holding only the folder's trust entry and a
+model provider at an unreachable local address, with no sign-in, in a git repository under `/private/tmp`, so no model
+request could be made. The transcript was filled by running `!seq 1 30` twice, then scrolled back with two SGR mouse
+wheel-up reports (`ESC [ < 64 ; 5 ; 5 M`; Codex turns on mouse reporting 1000, 1002, 1003 and 1006 and turns off
+alternate scroll, 1007), and stays scrolled back while a draft is pasted. Each ends after fifteen wheel-down reports
+back at the bottom. The offsets in each are where the transcript is filled at an idle composer, scrolled back at an
+empty composer, with `draft line one` pasted, and with it replaced by `draft line one` and `draft line two` pasted as
+two rows; the whole capture ends back at the bottom with those two rows.
+
+- `codex_0167_scrolled_120x40.bin`: 120 columns, launched with `-c` overrides as Octoboard launches Codex, which give
+  the warning `⚠ 1 warning · f2 to view` (running without the shared background server); 10924, 12431, 12601 and
+  13157 bytes.
+- `codex_0167_scrolled_36x40.bin`: the same at 36 columns, the warning as `⚠ 1 · f2`; 7873, 9259, 9394 and 9857 bytes.
+- `codex_0167_scrolled_no_warnings_120x40.bin`: 120 columns without `-c` overrides and so without warnings; 11212,
+  12762, 12906 and 13436 bytes.
+- `codex_0167_scrolled_no_warnings_28x40.bin`: the same at 28 columns; 8316, 9637, 9781 and 10251 bytes.
+
 `grok_user_prompt_submit.json` captures a Grok Build 1.0.70 `UserPromptSubmit` hook for a 181-line prompt.
 Its `prompt` is plain text, with all 180 LF separators preserved.
 
@@ -69,8 +87,41 @@ The reader still gives no composer for:
 - where the host's paths are Unix ones, a Windows directory (a drive, a UNC path, `~\…`);
 - a remapped key, or a status line of the user's own;
 - the vim mode indicator, or the collaboration mode on the left of a row without the status line;
-- a flash or a hint override in the hint row, the transcript's hints while it is scrolled back (`New activity`,
-  `↓ …`), the shortcut overlay, or history search;
+- a flash or a hint override in the hint row, a hint of the transcript scrolled back other than those measured below
+  (`New activity`), or one of those without the badge above the composer, the shortcut overlay, or history search;
 - `? for shortcuts` alone on one row, which Codex draws only while the context window is pending, and which may as
   well be the second row of an unknown footer;
 - a model cut to one word, or, on one row, a status line cut before the model's separator.
+
+## The transcript scrolled back
+
+While its fullscreen transcript is scrolled back, Codex 0.167.1 draws `↓ Back to bottom · esc` centred two rows
+above the composer's first row, a blank row between, keeps the status line, and draws in place of the hint:
+
+- at an empty composer, `enter/esc latest · ? shortcuts`, with the warnings at the right as at the bottom; at 36
+  columns beside `⚠ 1 · f2`, and at 28 without warnings, `enter/esc latest` alone;
+- with a draft, `esc latest`.
+
+`latest` is drawn faint, so the screen the reader is given shows `enter/esc        · ? shortcuts` and `esc`. The
+reader takes these hints, whole or clipped to at least three characters, only with the badge two rows above the
+composer's first row; a bare `esc` might otherwise be a key hint clipped short.
+
+Measured alongside, on a resumed thread signed in, with no model request and no capture kept: Esc and Enter at an
+empty composer go back to the bottom, the Esc leaving `esc again to edit previous message` as at an idle composer;
+typing or pasting does not; Enter on a draft (`/diff`) submits it. The transcript's hint when output arrives while it
+is scrolled back was not captured, since that needs a model turn.
+
+Measured on 2026-12-18 on 0.167.1 set up as the four captures above (40 rows, 120 and 36 columns, no warnings, the
+transcript filled with `!seq 1 30` twice and scrolled back with two wheel-up reports), with no model request and no
+capture kept, since every screen took a shape the captures above already give; replaying each through the reader read
+the box as drawn:
+
+- Ctrl-U clears as at the bottom (under "Keys that clear the composer" in `docs/agent-cli-reference.md`): a line a
+  press, at the start of a line the line break before it, so `draft line one` went in one press, two rows in three, and
+  `[Image #1] [Image #2] compare these` in one. The transcript stays scrolled back, the badge in place, and once the box
+  is empty the hint is the empty composer's again; at an empty composer a press does nothing.
+- An image path pasted on its own as a bracketed paste shows as `[Image #<n>]` followed by a space, alone or after text
+  (`look at [Image #1]`), and the transcript stays scrolled back under `esc latest`. A second path gave `[Image #2]`;
+  after Ctrl-U had emptied the box, a path pasted again gave `[Image #1]`, so the images cleared are not counted.
+- A box grown to two rows keeps the badge two rows above its first row, the transcript giving up a row. Esc with
+  `[Image #1]` in the box went back to the bottom and kept it.

@@ -103,15 +103,19 @@ impl AppState {
             );
         }
         lost.reverse();
-        self.tell_senders_of(id, live.agent, SenderNote::DroppedAtCancel, &lost);
-        for (_, text) in lost {
+        let back = self.tell_senders_of(id, live.agent, SenderNote::DroppedAtCancel, &lost);
+        for ((_, text), queued) in lost.into_iter().zip(back) {
             tracing::warn!(
                 session = %id,
                 chars = text.chars().count(),
                 "the agent dropped a message it held when its turn was cancelled; it could not \
                  be queued again, so it was not carried out"
             );
-            self.broadcast(dropped_at_cancel_notice(live.agent, &text).about(id));
+            self.broadcast(
+                dropped_at_cancel_notice(live.agent, &text)
+                    .back_in_queue(queued)
+                    .about(id),
+            );
         }
     }
 
@@ -129,14 +133,18 @@ impl AppState {
             "the turn was cancelled while the agent may have held messages written during it, and \
              nothing tells whether it took them; they are not written again"
         );
-        self.tell_senders_of(
+        let back = self.tell_senders_of(
             &live.id,
             live.agent,
             SenderNote::MaybeDroppedAtCancel,
             &unseen,
         );
-        for (_, text) in unseen {
-            self.broadcast(maybe_dropped_at_cancel_notice(live.agent, &text).about(&live.id));
+        for ((_, text), queued) in unseen.into_iter().zip(back) {
+            self.broadcast(
+                maybe_dropped_at_cancel_notice(live.agent, &text)
+                    .back_in_queue(queued)
+                    .about(&live.id),
+            );
         }
     }
 
@@ -188,15 +196,23 @@ impl AppState {
                 };
                 // Reached from within a drain too, which holds no handle of the state to tell
                 // the sender from: the session's own is used.
-                if let Some(state) = live.app_state() {
-                    state.tell_senders_of(
-                        id,
-                        live.agent,
-                        SenderNote::GivenBackUnsent,
-                        &[(Some(logical_id.to_string()), text.clone())],
-                    );
-                }
-                self.broadcast(given_back_unsent_notice(live.agent, &text).about(id));
+                let queued = live.app_state().is_some_and(|state| {
+                    state
+                        .tell_senders_of(
+                            id,
+                            live.agent,
+                            SenderNote::GivenBackUnsent,
+                            &[(Some(logical_id.to_string()), text.clone())],
+                        )
+                        .first()
+                        .copied()
+                        .unwrap_or(false)
+                });
+                self.broadcast(
+                    given_back_unsent_notice(live.agent, &text)
+                        .back_in_queue(queued)
+                        .about(id),
+                );
             }
             // The drain writing it takes the give-back up once its write is over
             // (`PromptSignal::given_back_while_written`), and comes back here then.
@@ -457,7 +473,8 @@ mod tests {
 
     /// Given back as often as a message is written again, it is dropped and every client told,
     /// with its text, under the code of a message given back: nothing was cleared from an input
-    /// box. The session that sent it is told as well.
+    /// box. The session that sent it is told as well. No composer queue holds it, so the notice
+    /// says none does (no `queue: "back"`) and stays an alert.
     #[test]
     fn a_message_given_back_every_time_is_dropped_and_the_user_told() {
         let (state, dir) = app_state("returned-message-dropped");
@@ -494,10 +511,11 @@ mod tests {
         let told = std::iter::from_fn(|| events.try_recv().ok()).any(|event| {
             matches!(
                 event,
-                Event::SessionNotice { session, code, message, .. }
+                Event::SessionNotice { session, code, message, params, .. }
                     if session == "s"
                         && code == notice_code::MESSAGE_GIVEN_BACK_UNSENT
                         && message.ends_with("never taken")
+                        && !params.contains_key("queue")
             )
         });
         assert!(told, "the user is told what the message read");
@@ -508,5 +526,190 @@ mod tests {
         );
         let kept = kept();
         assert!(kept[0].1.contains("gave it back unsent"), "{kept:?}");
+    }
+
+    /// A message of the composer queue that the agent gives back is written again under new
+    /// tickets, and the composer queue follows it across them: dropped at last, it comes back to
+    /// its row as not delivered with the give-back as its failure, and the notice says so
+    /// (`queue: "back"`), which the window shows on the row rather than as an alert.
+    #[test]
+    fn a_composers_message_given_back_every_time_comes_back_to_its_row() {
+        use crate::protocol::{
+            QueuedMessage, QueuedMessageFailureKind, QueuedMessageState, QueuedMode,
+        };
+        use crate::state::composer::How;
+
+        let (state, dir) = app_state("returned-composer-message");
+        insert_record(&state, &dir, "s", SessionStatus::Working);
+        let server = Arc::new(GivingBack::default());
+        let live = fake_live_session("s", AgentId::CLAUDE, 120, 40, "sleep 30")
+            .with_transport(server.clone());
+        state.register_live(live.clone());
+        state
+            .composer_add(
+                "s",
+                QueuedMessage {
+                    id: "m".to_string(),
+                    segments: crate::protocol::text_segments("never taken"),
+                    command: false,
+                    mode: QueuedMode::WhenIdle,
+                    state: QueuedMessageState::Waiting,
+                    failure: None,
+                    created_at: 1,
+                },
+                Vec::new(),
+            )
+            .unwrap();
+        state
+            .composer_begin_send("s", "m", How::Idle, false)
+            .unwrap();
+        let ticket = state.queue_message("s", "never taken").unwrap();
+        state.outbox.mark_composer(ticket);
+        state.composer_note_ticket("m", ticket);
+        let mut events = state.subscribe();
+        state.flush_outbox("s", SessionStatus::Working);
+        assert!(
+            state.queued_messages("s").unwrap().is_empty(),
+            "written, it left the queue"
+        );
+        for round in 0..MAX_REDELIVERIES {
+            server.give_back("never taken");
+            state
+                .queue_message("s", &format!("another {round}"))
+                .unwrap();
+            assert_eq!(
+                state.flush_outbox("s", SessionStatus::Working),
+                Drain::Clear
+            );
+            assert!(
+                state.queued_messages("s").unwrap().is_empty(),
+                "written again, round {round}"
+            );
+        }
+
+        server.give_back("never taken");
+        let queue = state.queued_messages("s").unwrap();
+        let back = queue
+            .iter()
+            .find(|message| message.id == "m")
+            .expect("back in its queue");
+        assert_eq!(back.state, QueuedMessageState::Waiting);
+        assert_eq!(back.mode, QueuedMode::Manual);
+        let failure = back.failure.as_ref().expect("a failure");
+        assert_eq!(failure.kind, QueuedMessageFailureKind::NotDelivered);
+        assert_eq!(failure.code, "message_given_back_unsent");
+        let told: Vec<_> = std::iter::from_fn(|| events.try_recv().ok())
+            .filter_map(|event| match event {
+                Event::SessionNotice { code, params, .. }
+                    if code == notice_code::MESSAGE_GIVEN_BACK_UNSENT =>
+                {
+                    Some(params.get("queue").cloned())
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(told, [Some("back".to_string())]);
+    }
+
+    /// A server that takes each message once and refuses it the next time it is written, as a
+    /// stand-in for an agent whose own queue refuses what it gave back.
+    #[derive(Default)]
+    struct RefusesAgain {
+        taken: Mutex<Vec<(String, String)>>,
+        returned: Mutex<Option<Box<GivenBack>>>,
+    }
+
+    impl MessageTransport for RefusesAgain {
+        fn send(&self, text: &str, logical_id: &str) -> Result<Sent, PartialWrite> {
+            let mut taken = self.taken.lock().unwrap();
+            let again = taken.iter().any(|(_, earlier)| earlier == text);
+            taken.push((logical_id.to_string(), text.to_string()));
+            if again {
+                return Err(PartialWrite {
+                    written: 0,
+                    error: std::io::Error::other(crate::session::term::RefusedByAgent(
+                        "input too long".into(),
+                    )),
+                });
+            }
+            Ok(Sent::Queued)
+        }
+        fn attach(&self, _: TransportEvents) {}
+        fn on_returned(&self, returned: Box<GivenBack>) {
+            *self.returned.lock().unwrap() = Some(returned);
+        }
+        fn start_queue(&self) -> QueueStart {
+            QueueStart::Nothing
+        }
+        fn stop(&self) {}
+    }
+
+    /// A message of the composer queue that the agent gave back is written again under a new
+    /// ticket; refused then, it comes back to its row as refused, and the notice of the refusal
+    /// says it is back in the queue (`queue: "back"`), so the window raises no alert.
+    #[test]
+    fn a_composers_message_refused_after_it_was_given_back_comes_back_to_its_row_refused() {
+        use crate::protocol::{
+            QueuedMessage, QueuedMessageFailureKind, QueuedMessageState, QueuedMode,
+        };
+        use crate::state::composer::How;
+
+        let (state, dir) = app_state("returned-composer-message-refused");
+        insert_record(&state, &dir, "s", SessionStatus::Working);
+        let server = Arc::new(RefusesAgain::default());
+        let live = fake_live_session("s", AgentId::CLAUDE, 120, 40, "sleep 30")
+            .with_transport(server.clone());
+        state.register_live(live.clone());
+        state
+            .composer_add(
+                "s",
+                QueuedMessage {
+                    id: "m".to_string(),
+                    segments: crate::protocol::text_segments("held for the turn"),
+                    command: false,
+                    mode: QueuedMode::WhenIdle,
+                    state: QueuedMessageState::Waiting,
+                    failure: None,
+                    created_at: 1,
+                },
+                Vec::new(),
+            )
+            .unwrap();
+        state
+            .composer_begin_send("s", "m", How::Idle, false)
+            .unwrap();
+        let ticket = state.queue_message("s", "held for the turn").unwrap();
+        state.outbox.mark_composer(ticket);
+        state.composer_note_ticket("m", ticket);
+        state.flush_outbox("s", SessionStatus::Working);
+        assert!(state.queued_messages("s").unwrap().is_empty());
+
+        let first = server.taken.lock().unwrap()[0].0.clone();
+        let mut events = state.subscribe();
+        (server.returned.lock().unwrap().as_ref().expect("listens"))(&first);
+        state.queue_message("s", "the next one").unwrap();
+        state.flush_outbox("s", SessionStatus::Working);
+        assert_eq!(server.taken.lock().unwrap().len(), 3, "written again");
+
+        let queue = state.queued_messages("s").unwrap();
+        let back = queue
+            .iter()
+            .find(|message| message.id == "m")
+            .expect("back in its queue");
+        assert_eq!(back.mode, QueuedMode::Manual);
+        let failure = back.failure.as_ref().expect("a failure");
+        assert_eq!(failure.kind, QueuedMessageFailureKind::Refused);
+        assert_eq!(failure.code, "message_refused");
+        let told: Vec<_> = std::iter::from_fn(|| events.try_recv().ok())
+            .filter_map(|event| match event {
+                Event::SessionNotice { code, params, .. }
+                    if code == notice_code::MESSAGE_REFUSED =>
+                {
+                    Some(params.get("queue").cloned())
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(told, [Some("back".to_string())]);
     }
 }

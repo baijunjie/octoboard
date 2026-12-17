@@ -58,6 +58,44 @@ it("shows a session's standing notices less those dismissed in this window, unti
   expect(shown()).toEqual([hooks, again]);
 });
 
+// A message waiting on an input box that cannot be read stands for as long as it waits: no alert, the banner shown from
+// the session's record, and gone with it once the daemon withdraws it.
+it("shows a message waiting on the input box from the session's record, with no alert, until the daemon withdraws it", () => {
+  const waiting = standingNoticeOf("message_waits_on_input", { agent: "Claude Code" }, "A message waits.", 4);
+  receive({ type: "session_notice", session: "s", code: "message_waits_on_input", params: { agent: "Claude Code" }, message: "A message waits.", standing: true });
+  expect(notifications).toEqual([]);
+  const shown = () => shownStandingNotices(daemon.store.getState().sessions.get("s"), daemon.store.getState().dismissedStandingNotices);
+  receive({ type: "session_upserted", session: { ...session, standing_notices: [waiting] } });
+  expect(shown()).toEqual([waiting]);
+
+  receive({ type: "session_notice_withdrawn", session: "s", code: "message_waits_on_input" });
+  receive({ type: "session_upserted", session: { ...session, standing_notices: [] } });
+  expect(shown()).toEqual([]);
+  // Only the withdrawal, which shows nothing; never an alert.
+  expect(notifications.map((notification) => notification.kind)).toEqual(["withdrawn"]);
+});
+
+// A notice about a message of the composer queue that is back there (`queue: "back"`) is shown by the queue row the
+// daemon marked with it, never as an alert; the same notice about another sender's message still raises one.
+it("raises no notification for a notice about a message back in its composer queue", () => {
+  const notTaken = (params: Record<string, string>): Event => ({ type: "session_notice", session: "s", code: "message_not_taken", params: { agent: "Claude Code", detail: "hello", ...params }, message: "Not taken." });
+  receive(notTaken({ queue: "back" }));
+  expect(notifications).toEqual([]);
+  receive(notTaken({}));
+  expect(notifications.map((notification) => notification.kind)).toEqual(["error"]);
+});
+
+// Notices that tell of the input box itself, or of a message no composer queue holds, keep their alert: no row carries them.
+it.each([
+  ["queued_messages_dropped", { agent: "Claude Code" }],
+  ["typing_blocked", { agent: "Claude Code" }],
+  ["message_not_sent", { agent: "Claude Code" }],
+  ["message_left_in_part", { agent: "Claude Code" }],
+])("still raises an alert for %s when no queue row carries it", (code, params) => {
+  receive({ type: "session_notice", session: "s", code, params, message: "Told." });
+  expect(notifications.map((notification) => notification.kind)).toEqual(["error"]);
+});
+
 it("tells notices of one code apart by their detail param", () => {
   const a = standingNoticeOf("session_git_hooks_unavailable", { detail: "a" }, "", 1);
   const b = standingNoticeOf("session_git_hooks_unavailable", { detail: "b" }, "", 1);

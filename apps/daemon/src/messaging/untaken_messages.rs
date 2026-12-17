@@ -199,10 +199,14 @@ impl AppState {
             messages = untaken.len(),
             "the turn ended without the agent reporting messages written during it as taken"
         );
-        self.tell_senders_of(&live.id, live.agent, SenderNote::NotTaken, &untaken);
-        for (logical_id, text) in untaken {
-            self.broadcast(not_taken_notice(live.agent, &text).about(&live.id));
-            live.note_told_lost(ToldLost::NotTaken, logical_id, text);
+        let back = self.tell_senders_of(&live.id, live.agent, SenderNote::NotTaken, &untaken);
+        for ((logical_id, text), queued) in untaken.into_iter().zip(back) {
+            self.broadcast(
+                not_taken_notice(live.agent, &text)
+                    .back_in_queue(queued)
+                    .about(&live.id),
+            );
+            live.note_told_lost(ToldLost::Untaken, logical_id, text);
         }
     }
 }

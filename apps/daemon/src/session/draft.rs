@@ -93,9 +93,12 @@ pub(super) struct HeldMessage {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ToldLost {
     /// Written while a turn ran and not taken by its end (`message_not_taken`).
-    NotTaken,
+    Untaken,
     /// Not sent, with the input box empty after it (`message_not_delivered`).
-    NotDelivered,
+    Undelivered,
+    /// Left in the input box whole and not sent, what it left there taken as a draft
+    /// (`message_not_sent`).
+    Unsent,
 }
 
 /// When the keys typed into the session went in and what kind they were: what an empty input box
@@ -510,6 +513,22 @@ impl Draft {
     /// box is not taken to hold that message alone and a message waits on the draft as on any
     /// other. The mirror's text is left as it was: the draft it typed is the one put back.
     pub(super) fn restored_by_agent(&mut self) {
+        self.edited += 1;
+    }
+
+    /// Notes that the latest message of Octoboard's was left in the box unsent, whole or only in
+    /// part (`crate::session::NotSubmitted`): what it left there is text no key typed, counted as
+    /// an edit after that message, as a draft the agent put back is ([`Self::restored_by_agent`]),
+    /// so the box is never taken to hold that message, left unsent, and a message written next
+    /// takes it as a draft: it waits on it within its grace, and stashes it around itself or
+    /// clears it first. Left in the box, it was not taken by the agent either, where it went in
+    /// while a turn ran: the agent holds none of it for the end of the turn
+    /// ([`Self::message_held_no_longer`]), so a cancel gives none of it back to be written again,
+    /// and the turn's end does not count it among the untaken. Its composer queue's row is where
+    /// the user sends it again.
+    pub(super) fn left_in_box(&mut self) {
+        self.message_held_no_longer();
+        self.written_mid_turn = false;
         self.edited += 1;
     }
 
@@ -1011,6 +1030,26 @@ mod tests {
         }
     }
 
+    /// A message written while the turn ran and left in the box unsent was never the agent's to
+    /// hold: neither given back at a cancel, nor untaken at the turn's end, so it is never
+    /// written again behind the row it came back to.
+    #[test]
+    fn a_message_left_in_the_box_is_not_held_for_the_turn() {
+        let mut draft = Draft::default();
+        draft.message_written_mid_turn(Instant::now(), "earlier", true);
+        draft.message_written_as(Some("launch:1".into()));
+        draft.message_written_mid_turn(Instant::now(), "message", true);
+        draft.message_written_as(Some("launch:2".into()));
+        draft.left_in_box();
+        assert!(!draft.message_held_mid_turn());
+        let held: Vec<_> = draft
+            .held_messages()
+            .map(|held| held.text.as_str())
+            .collect();
+        assert_eq!(held, ["earlier"]);
+        assert!(draft.typed_since_message());
+    }
+
     #[test]
     fn a_write_cleared_at_a_turn_boundary_never_counts_as_reported() {
         let mut draft = Draft::default();
@@ -1065,11 +1104,11 @@ mod tests {
         let told = Instant::now();
         draft.note_told_lost(
             told,
-            ToldLost::NotTaken,
+            ToldLost::Untaken,
             Some("l:7".to_string()),
             "first".to_string(),
         );
-        draft.note_told_lost(told, ToldLost::NotDelivered, None, "second".to_string());
+        draft.note_told_lost(told, ToldLost::Undelivered, None, "second".to_string());
         assert!(draft.wrote_message("first", AgentId::TEST));
         assert!(draft
             .take_reported_message(told, "other", AgentId::TEST)
@@ -1078,7 +1117,7 @@ mod tests {
         else {
             panic!("the message is found, alone");
         };
-        assert_eq!(*as_what, ToldLost::NotTaken);
+        assert_eq!(*as_what, ToldLost::Untaken);
         assert_eq!(message.id.as_deref(), Some("l:7"));
         assert!(
             draft
@@ -1911,13 +1950,13 @@ mod tests {
         let told = Instant::now();
         draft.note_told_lost(
             told,
-            ToldLost::NotTaken,
+            ToldLost::Untaken,
             Some("l:1".to_string()),
             "first".to_string(),
         );
         draft.note_told_lost(
             told,
-            ToldLost::NotTaken,
+            ToldLost::Untaken,
             Some("l:2".to_string()),
             "second".to_string(),
         );
@@ -1930,8 +1969,8 @@ mod tests {
         assert_eq!(
             found,
             [
-                (ToldLost::NotTaken, Some("l:1".to_string())),
-                (ToldLost::NotTaken, Some("l:2".to_string()))
+                (ToldLost::Untaken, Some("l:1".to_string())),
+                (ToldLost::Untaken, Some("l:2".to_string()))
             ]
         );
         assert!(draft
@@ -1948,7 +1987,7 @@ mod tests {
             let mut draft = Draft::default();
             for text in ["first", "second"] {
                 if told {
-                    draft.note_told_lost(now, ToldLost::NotTaken, None, text.into());
+                    draft.note_told_lost(now, ToldLost::Untaken, None, text.into());
                 } else {
                     draft.message_written_mid_turn(now, text, true);
                 }

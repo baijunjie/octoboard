@@ -495,13 +495,15 @@ async fn a_message_queued_now_goes_at_once_with_its_files_after_its_text() {
 }
 
 /// A send now refused (the session waits for the user) puts the message back in its place with
-/// its mode, the refusal set as its failure.
+/// its mode, the refusal set as its failure; the refusal says it is back in the queue
+/// (`queue: "back"`), so the window marks the row and raises no alert.
 #[tokio::test]
 async fn a_refused_send_now_puts_the_message_back_with_its_failure() {
     let (state, agent, _dir) = running("composer-refused", SessionStatus::WaitingUser);
     let id = queue(&state, text("blocked"), SendMode::Manual).await;
     let refused = send(&state, "s", &id).await.unwrap_err();
     assert_eq!(code_of(&refused), error_code::SESSION_WAITING_FOR_USER);
+    assert_eq!(param_of(&refused, "queue"), "back");
     let back = message(&state, &id);
     assert_eq!(back.state, QueuedMessageState::Waiting);
     assert_eq!(back.mode, QueuedMode::Manual);

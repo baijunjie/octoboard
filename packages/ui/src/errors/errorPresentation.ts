@@ -83,6 +83,12 @@ export function isWordedFailure(error: { code: string; params: MessageParams }):
  * as a toast. A trust entry not carried over is a notice, Grok Build only asking again the next time, unless it carries
  * what the system said (a `store_io_failed` detail, or a reason the catalog has no words for), which only an error
  * alert keeps, behind its "Error details". */
+/** Whether a daemon notice or refusal is about a message back in its session's composer queue (`queue: "back"`): that
+ * message's row carries it as its failure, and is where a window shows it, rather than an alert. */
+export function isBackInQueue(params: Readonly<Record<string, string>> | null | undefined): boolean {
+  return params?.queue === "back";
+}
+
 export function noticeKind(code: string, params: MessageParams): "error" | "acknowledged" | "notice" {
   const record = codeRecord(code);
   if (record?.failureNotice) return "error";

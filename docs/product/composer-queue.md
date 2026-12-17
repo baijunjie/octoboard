@@ -44,8 +44,11 @@ delivery at once, whatever its mode and whatever the session's status, under del
 process is resumed (see `docs/product/archiving-and-resuming-sessions.md`), and the message is handed over once the
 session can take one; a resumed session that ends again before it takes the message puts the message back, marked
 **Refused** (the session is not running), with its mode kept. A send now refused at the hand-over — the session waits on
-the user, say — leaves the message in its place, marked Refused with the reason and its mode kept, and raises an error
-alert saying the message could not be sent.
+the user, say — leaves the message in its place, marked Refused with the reason and its mode kept. A send now that
+leaves its message so marked raises no error alert: the row's mark carries the refusal, and screen readers hear its
+reason once (see "The queue line" below). A send now refused before any hand-over — the message no longer on the
+queue, or already being handed over — leaves nothing marked, and raises an error alert saying the message could not be
+sent.
 
 While a message is being handed over it can no longer be edited or have its mode changed (see "The queue line" below for
 how its row shows it), and it can be withdrawn only while it waits for the session it resumes, or while delivery holds
@@ -57,19 +60,57 @@ delivery's queue — comes back as it was, waiting, with no mark and its mode ke
 
 A message the queue handed over is never lost silently, and never sent twice by itself:
 
-- **Not delivered.** Where delivery reports the message as not carried out — the notices `message_not_taken`,
-  `message_not_sent`, `message_not_delivered`, `message_diverted_by_view`, `message_cleared_after_cancel`,
-  `message_given_back_unsent`, `message_dropped_at_cancel` and `message_maybe_dropped_at_cancel` about it, or
-  `queued_messages_dropped` for one written only in part — the message comes back to its place in the queue, switched
-  to Manual and marked **Not delivered** with that notice's reason. It is never sent again by itself, since the agent
-  may have taken it after all; where the notice is later withdrawn because the agent reported taking it, a message still
-  as it came back leaves the queue again.
+- **Not delivered.** Where delivery reports the message as not carried out — the notices `message_not_sent`,
+  `message_left_in_part`, `message_not_taken`, `message_not_delivered`, `message_diverted_by_view`,
+  `message_cleared_after_cancel`, `message_given_back_unsent`, `message_dropped_at_cancel` and
+  `message_maybe_dropped_at_cancel` about it, or `queued_messages_dropped` for one written only in part — the message
+  comes back to its place in the queue, switched to Manual and marked **Not delivered** with that notice's reason. It
+  counts as written: the agent may have taken it, or part of it, after all, so it is never sent again by itself and its
+  files stay (see "Files of queued messages" below). Where it is left in the session's input box, whole or in part
+  (`message_not_sent` with no submit key left to retry, `message_left_in_part`), what it left there is taken as the
+  user's draft, which the next message written into the session stashes or clears out of its way rather than joining
+  (see "A message written but not sent" in `docs/product/message-delivery.md`); the row's reason tells the user to
+  remove it from the input box before sending the message again from the queue.
+- **Taken out again.** Where the notice is later withdrawn because the agent reported taking the message, a message
+  still as it came back — not withdrawn, edited or sent since — leaves the queue again:
+  - a `message_not_sent` whose submit key is still to be retried is withdrawn by a prompt the agent reports after the
+    message, and, once that retry has pressed its key, only by one that reads as the message's text. It takes out
+    only the row of the message the notice was raised for: where another message's outcome has been noted since, no
+    row is taken out, and the row stays Not delivered;
+  - a message left in the input box whole (`message_not_sent` without `submit_retry`, or one whose retried submit key
+    did not take) is taken out only by a report of a prompt with its text, within 10 minutes, as one that ran after
+    all; so are `message_not_taken` and `message_not_delivered`;
+  - a message left in the input box only in part (`message_left_in_part`) is never taken out by a prompt, since what
+    the box sent was only that part.
+
+  Known limits: a retried submit key that takes effect only after about three seconds, while the input box still
+  shows the message, leaves its row Not delivered though the message went; and until the retry has pressed its key,
+  prompts are matched to messages by their count rather than their text, so a prompt the user sends meanwhile counts
+  as the message sent and takes its row out.
 - **Refused by delivery.** A message delivery refuses once it holds it (`message_not_written`, `message_refused`,
   `command_not_recognised`, `command_not_found`), a send now included, comes back the same way, switched to Manual and
-  marked **Refused**.
+  marked **Refused**. So does one delivery refuses after it had written it once and queued it again (below).
 - **Refused at the daemon's own send.** A message the daemon was sending at an idle that is refused stays waiting in its
   mode where the refusal may pass — the session waits on the user, shows its folder-trust confirmation or has no
   process, or the daemon is stopping — and is otherwise switched to Manual and marked Refused.
+
+A message that delivery writes and then queues again under a new id of its own — one the agent cleared from the input box,
+dropped or gave back at a cancel, or gave back unsent through its own server or channel (see "Messages held until a
+session can take them" in `docs/product/message-delivery.md`) — is still the queue's: whatever becomes of it then, its
+last give-back past the bound on writing it again included, brings it back to its row as above. The daemon follows the
+latest 256 such messages; an outcome of one it no longer follows marks no row.
+
+A message comes back to its row even when the queue already holds 100 messages (see "Lifetime of the queue" below).
+
+**The row is where the user is told.** A notice about a message that it marked back on its row carries `queue: "back"`,
+and the window raises no error alert for it: the row's mark, and the queue entry's count of marked rows (see "The queue
+line" below), are its only presentation. A notice about a message the queue did not mark — a message sent otherwise
+than from the queue, one the queue no longer remembers, one whose row came back for an earlier outcome, or one whose
+outcome comes before the queue has noted the message handed over — carries no such tag and is shown as an error alert,
+as is every notice in a window of an earlier build. The one notice that repeats an outcome its row already carries, the
+second `message_not_sent` of a message whose submit-key retry ends without its key, is tagged too while the queue still
+holds that row as it came back. `queued_messages_dropped` and `typing_blocked` always raise their alert, since they tell
+of the session's input box and not only of the message.
 
 Editing a message, changing its mode or sending it clears its mark.
 
@@ -134,7 +175,9 @@ target session; any other names the message's own session. The refusals are list
 - **The queue and the default send mode are stored with the session**: they survive a daemon restart and the session's
   interruption. A message being sent at a restart comes back waiting, and `when_idle` messages go again once the session
   is resumed and idle. At a planned stop, a queued message delivery has not written yet comes back to the queue rather
-  than being carried to the next daemon as text.
+  than being carried to the next daemon as text. One delivery wrote and then queued again (see "Messages that come
+  back" above) has left the queue as written, and is carried to the next daemon, or to the session taking over a
+  handoff, as text, as any other message is.
 - **Archiving the session drops its queue**, and hands each message's content back in a notice of its own
   (`queued_message_discarded`), shown as an error alert titled that a queued message was dropped, saying it was dropped
   because the session was archived, with the message's content under it to copy: its text in order, each mention as
@@ -147,7 +190,7 @@ target session; any other names the message's own session. The refusals are list
   to hand back.
 - **Deleting the session** removes its queue and its composer directory.
 - **A session's queue holds at most 100 messages**; one more is refused with `limit_exceeded` (`limit`
-  `queued_messages`, `max` 100).
+  `queued_messages`, `max` 100). A message coming back to its row is put back even past that bound.
 
 ## The queue line
 
@@ -159,16 +202,30 @@ The queue entry appears when the selected, unarchived session has queued message
   that opens the queue popover. The line follows the standing notices banner and the upload notice (see
   `docs/product/standing-session-notices.md` and "The upload notice" in `docs/product/dropping-files-onto-a-terminal.md`).
 
-Screen readers hear the count once when the queue first receives messages while the session is open. The popover lists
-the messages in queue order under **Queued messages**. Each row shows the following.
+While any queued message is marked Not delivered or Refused (see "Messages that come back" above), the queue entry says
+how many: the toolbar button ends with a warning badge, "N not delivered", counting the marked messages whatever their
+mark, and the top line takes the warning style, led by the warning mark, with the same badge after its count. The
+button's and **View**'s accessible names say that count too.
+
+Screen readers hear the count once when the queue first receives messages while the session is open. They hear, once,
+politely, when a queued message is first marked while none was, that a queued message was not delivered (with the
+count where several were marked at once); a further mark while one stands is not announced, the badge and each row's
+mark carrying it. A send now refused with its message marked on its row is announced once with the reason its row
+gives, which stands in for the first-mark announcement it would otherwise bring. These announcements are made whether
+the line or the composer's button shows the queue, and are held while the conversation view is out of reach.
+
+The popover lists the messages in queue order under **Queued messages**. Each row shows the following.
 
 - the start of the message on one line, its mentions, images and files as the chips the editor shows (see "Chips" in
   `docs/product/message-composer.md`), display only: a chip here opens nothing. A slash command is in a monospaced
   face. Where the line is clipped, its tooltip gives it as text, each session by its title and each path in full;
 - its mode, **When idle** or **Manual**;
 - **Command** for a slash command, and how many images and files it carries, counted together as files;
-- **Not delivered** or **Refused**, with the reason, for a message that came back (see "Messages that come back"
-  above);
+- **Not delivered** or **Refused**, for a message that came back (see "Messages that come back" above), followed by a
+  mark whose popover, **Why it was not sent**, gives the reason in the user's language and then the step for that row:
+  to send the message again from the queue, to remove it (or what is left of it) from the input box first where it
+  may still be there, or to check the conversation first where the session may have acted on it. It never shows the
+  message's own text, which the row already shows, nor an alert's offer to copy it;
 - an **Editing** badge while the message is being edited in this window's composer.
 
 Each row ends with **Send now** (unavailable while the message is being edited), **Withdraw**, and a **Message actions**
@@ -255,7 +312,8 @@ Refusals:
   `queued_message_sending` for one being handed over (for `withdraw_queued_message`, one being handed over or written).
   `move_queued_message` is refused with `queued_message_not_found`, and a negative `position` with
   `unreadable_request`.
-- `send_queued_message` answers a refusal of delivery with that refusal's error, and sets it as the message's mark.
+- `send_queued_message` answers a refusal of delivery with that refusal's error, and sets it as the message's mark;
+  where the message is so marked back in the queue, the error carries `queue: "back"` among its params.
 - `transfer_queued_message`, with nothing changed: `unknown_session` and `session_archived` for either session;
   `queued_message_not_found` for a message the queue no longer holds, or whose segments or command changed while it
   was being copied; `queued_message_sending` as for `withdraw_queued_message`; `unreadable_request` (`field` `to`) for

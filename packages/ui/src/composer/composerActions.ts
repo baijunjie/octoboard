@@ -1,6 +1,7 @@
 import { raiseError } from "../components/alerts/raiseError";
 import { CodedError } from "../errors/codedError";
 import { CODE } from "../errors/codes";
+import { isBackInQueue } from "../errors/errorPresentation";
 import { basename, type PathStyle } from "../format/hostPath";
 import type { Translate } from "../i18n/catalog";
 import type { MessageSegment, QueuedMessage, QueuedMode, SendMode } from "../protocol";
@@ -10,6 +11,7 @@ import { draftHasContent, draftsHeldBack, messageText, nextAttachmentId, placedA
 import { draftOfShown, expandSegments, segmentsOfMessage, segmentsOfText } from "./draftSegments";
 import { composerDraft, markEditKeptUntold, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
 import { isLoneSlashCommand, queuedMode } from "./messageQueue";
+import { tellSendNowRefused } from "./queueRefusals";
 
 /** What the composer's actions need of the window: the daemon's store and requests, and the language to word a
  * failure in. */
@@ -202,11 +204,22 @@ export function setSendMode({ request, t }: ComposerContext, session: string, mo
   );
 }
 
-/** Sends the queued `message` now, whatever its mode. */
+/** Sends the queued `message` now, whatever its mode. A refusal that put the message back in the queue marked with it
+ * (`queue: "back"`) is shown on its row alone, as one delivery reports later is. */
 export function sendQueuedNow({ request, t }: ComposerContext, session: string, message: string): Promise<void> {
   return request({ type: "send_queued_message", session, message }).then(
     () => {},
-    (error: unknown) => raiseError(error, { title: t("composer.sendFailedTitle"), session }),
+    (error: unknown) => {
+      // A refusal that put the message back on its row marked (`queue: "back"`) raises no alert: the row's mark carries
+      // it, and the queue's announcer says it once. A user-accepted exception to `docs/standards/ui.md`, "Where an error
+      // is shown", item 1 (an error the user's own action causes opens the error alert): the user chose to have a
+      // queued message's failures shown only on its row.
+      if (error instanceof CodedError && isBackInQueue(error.params)) {
+        tellSendNowRefused(session, { code: error.code, params: error.params, message: error.message });
+        return;
+      }
+      raiseError(error, { title: t("composer.sendFailedTitle"), session });
+    },
   );
 }
 

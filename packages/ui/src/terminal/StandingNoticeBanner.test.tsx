@@ -34,6 +34,12 @@ const plainUnreasoned = standingNoticeOf("launch_enhancements_unavailable", { ag
 // `detail` and as `reason`, which the entry shows as raw details and the bar leaves out.
 const internalError = standingNoticeOf("launch_enhancements_unavailable", { agent: "Codex", reason_code: "internal_error", detail: "the English text of it", reason: "the English text of it" }, "Could not prepare.", 8);
 const unknown = standingNoticeOf("provider.claude.from_the_future", {}, "A notice this window has no words for.", 7);
+// A message from the app waiting on an input box that cannot be read: what holds it on the bar, what to do in the list.
+const waiting = standingNoticeOf("message_waits_on_input", { agent: "Claude Code" }, "A message waits.", 9);
+// The draft protection's waiting states: each says on the bar what it waits on, and in the list what happens next.
+const saveUnconfirmed = standingNoticeOf("draft_save_unconfirmed", { agent: "Claude Code" }, "A draft save waits.", 10);
+const restoreUnconfirmed = standingNoticeOf("draft_restore_unconfirmed", { agent: "Claude Code" }, "A draft restore waits.", 11);
+const typingHeld = standingNoticeOf("typing_held", { agent: "Claude Code" }, "Typing waits.", 12);
 
 /** The text without whitespace and the isolation marks around values, which only space and direct it. */
 const comparable = (text: string): string => text.replace(/[\s\u2066-\u2069]/g, "");
@@ -122,6 +128,26 @@ describe("the banner", () => {
     press(button("Details")!);
     expect(bar).not.toBe("");
     expect(comparable(entries()[0]!.querySelector("p")!.textContent!)).toBe(bar);
+  });
+
+  it("says on the bar that a message waits on an input box that cannot be read, and under Details what to do", () => {
+    const { container, button, entries } = mountBanner([waiting]);
+    const bar = container.querySelector("span[aria-hidden=true]")!.textContent!;
+    expect(bar).toBe("A message from the app is waiting because this session's input box cannot be read. A list or another view may be covering it.");
+    press(button("Details")!);
+    expect(entries()[0]!.textContent).toContain("Close the list or view, or send or clear what the input box holds, so the message can go in.");
+  });
+
+  it.each([
+    [saveUnconfirmed, "A message from the app is waiting because Claude Code did not confirm saving the draft in this session's input box.", "Send or clear the draft"],
+    [restoreUnconfirmed, "Claude Code did not confirm putting the draft back into this session's input box after the app sent its message.", "Check the input box before sending what it holds."],
+    [typingHeld, "Some of what was typed into this session while the app wrote a message into it has not reached Claude Code yet.", "If the session shows a dialog, answer it."],
+  ] as const)("says on the bar what the draft protection waits on (%#), and under Details what to do and when it goes away", (notice, bar, entry) => {
+    const { container, button, entries } = mountBanner([notice]);
+    expect(comparable(container.querySelector("span[aria-hidden=true]")!.textContent!)).toBe(comparable(bar));
+    press(button("Details")!);
+    expect(entries()[0]!.textContent).toContain(entry);
+    expect(entries()[0]!.textContent).toMatch(/this notice goes away/i);
   });
 
   it("offers no Details for a lone notice of a code this window has no words for", () => {

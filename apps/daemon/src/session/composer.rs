@@ -12,8 +12,12 @@
 //! is; one an image follows is waited on until the box shows it put whole into what the box held
 //! just before its paste, and settled ([`super::paste_apart::paste_shown`]), before the image's
 //! path is pasted; a box not recognised before such a paste says nothing of what it held, so the
-//! text is pasted only once one is, and a message whose first piece is such a text is not written
-//! at all while none is (`super::Tail::needs_box_before`), and is tried again. That wait is there
+//! text is pasted only once one is. Since every placeholder is counted against what the box held
+//! before the first paste, a message with images waits while no box is recognised
+//! (`super::Tail::needs_box_before`), and is tried again: begun on such a box, it could only stop
+//! after its first piece. It waits as long as a message waits on a draft it cannot clear, and is
+//! then written all the same: a box recognised by its next piece takes it whole, and one that is
+//! not ends it in the box only in part, never lost (below). That wait is there
 //! as the in-place route was measured with each paste taken before the next
 //! (`docs/agent-cli-reference.md`, "Images in the order they were placed"), and a path that arrives
 //! among keys a terminal handing pastes over as keys has not finished delivering would be read as
@@ -22,7 +26,10 @@
 //! and a placeholder that is never drawn (a provider that declares images and counts none) ends the
 //! message as one written and left in the input box ([`super::paste_apart::NotSubmitted`]): its
 //! first paste is in, so it is told to the user as a message not sent, which is the truth of it,
-//! and nothing is pressed blind.
+//! and nothing is pressed blind. One that stops before its last piece is left there only in part
+//! (`NotSubmitted::in_part`): the prompt the agent reports once what the box holds is sent is not
+//! the message, which delivery keeps as not delivered (`crate::messaging::outbox`), and what it
+//! left in the box is a draft to the next message, stashed around it or cleared first.
 //!
 //! **Commands.** The command line is pasted alone and looked at before its Enter. An agent's
 //! slash-command completion runs the highlighted command on an Enter, not what was written: Claude
@@ -59,7 +66,7 @@ use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 use super::input_box_clear::{clear_allowance, clear_input_box_in, press_timeout, Cleared};
-use super::paste_apart::{self, not_submitted, Target, Timing};
+use super::paste_apart::{self, left_in_part, not_submitted, Target, Timing};
 use super::term::Piece;
 use super::{wait, LiveSession, Tail, Written};
 use crate::platform::term::{self, Input, PartialWrite};
@@ -209,8 +216,11 @@ impl LiveSession {
             then: &|written| self.finish_images(&written, pieces, timing),
             records_prompt: !prompt.is_empty(),
             needs_empty_box: false,
-            // A first text an image follows is told from what the box held before it.
-            needs_box_before: matches!(pieces, [Piece::Text(_), _, ..]),
+            // Every image is waited on as a placeholder more than the box held before the first
+            // paste, and a first text an image follows is told from what it held: a box not
+            // recognised then says nothing of either, and a message begun on one could only stop
+            // part-way, its first piece in the box. So it waits for one, for a bounded time.
+            needs_box_before: true,
             images: pieces
                 .iter()
                 .filter(|piece| matches!(piece, Piece::Image(_)))
@@ -257,7 +267,10 @@ impl LiveSession {
         // (`Tail::needs_box_before`).
         let mut before: Option<Vec<String>> = written.box_before.clone().map(|text| vec![text]);
         for (at, piece) in pieces.iter().enumerate() {
-            let waited_on = matches!(piece, Piece::Text(_)) && at + 1 < pieces.len();
+            // Whether a piece of the message is still to be written after this one: a message that
+            // stops before it is left in the box only in part.
+            let more = at + 1 < pieces.len();
+            let waited_on = matches!(piece, Piece::Text(_)) && more;
             if at > 0 {
                 if waited_on {
                     before = paste_apart::box_read(&gated, timing.paste_taken);
@@ -268,10 +281,10 @@ impl LiveSession {
                             "the input box was not recognised before a text of a message with \
                              images placed in it; the message is left in it unsent"
                         );
-                        return Err(not_submitted(sent));
+                        return Err(left_in_part(not_submitted(sent)));
                     }
                 }
-                write_later(&gated, &paste_of(piece), &mut sent)?;
+                write_later(&gated, &paste_of(piece), &mut sent).map_err(left_in_part)?;
             }
             if let Piece::Text(text) = piece {
                 let shown = !waited_on
@@ -285,7 +298,8 @@ impl LiveSession {
                         "a text of a message with images placed in it was not seen whole in the \
                          input box after what it held; the message is left in it unsent"
                     );
-                    return Err(not_submitted(sent));
+                    // Only a text an image follows is waited on.
+                    return Err(left_in_part(not_submitted(sent)));
                 }
                 continue;
             }
@@ -298,7 +312,11 @@ impl LiveSession {
                     "an attached image was not seen as a placeholder in the input box; the message \
                      is left in it unsent"
                 );
-                return Err(not_submitted(sent));
+                return Err(if more {
+                    left_in_part(not_submitted(sent))
+                } else {
+                    not_submitted(sent)
+                });
             }
             shown += 1;
         }

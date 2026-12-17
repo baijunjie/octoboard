@@ -99,16 +99,17 @@ the composer did not empty, and `message_cleared_after_cancel` likewise the text
 and `cleared: "part"` when the composer did not empty (see "Clearing a draft past the grace period" below);
 `message_cleared_after_cancel` is sent in place of `draft_discarded`, never beside it. `message_sent_with_draft`
 carries the text the composer held as `detail` (see "When the composer cannot be cleared" below), absent where it
-showed none or could not be read; `held: "message"`, with no `detail`, where that text was only the message Octoboard
-wrote last, and `held: "message_and_draft"`, with `detail`, where it was that message with text typed after it. Of
-`draft_save_unconfirmed`, `draft_restore_unconfirmed` and `typing_held`, one stash and its recovery send only the first
-that applies; `draft_discarded`, `message_cleared_after_cancel`, `message_sent_with_draft`, `typing_blocked` and
-`typing_lost` are sent whenever they apply, and `message_waits_on_input` once a message. The window shows each as an error alert (see `docs/product/error-alerts.md`)
-naming the session and where it is: a known failure with no remedy beyond its own text, not an unexpected one.
+showed none or could not be read, and `held: "message"`, with no `detail`, where that text was only the message
+Octoboard wrote last.
+
+**Notices that hand something back or report what cannot be undone are error alerts.** `draft_discarded`,
+`message_cleared_after_cancel`, `message_dropped_at_cancel`, `message_sent_with_draft`, `typing_blocked` and
+`typing_lost` are sent whenever they apply, and the window shows each as an error alert (see
+`docs/product/error-alerts.md`) naming the session and where it is: a known failure with no remedy beyond its own text,
+not an unexpected one.
 
 | Notice | Alert title | What the alert says |
 |---|---|---|
-| `draft_save_unconfirmed` | "Draft save not confirmed" | The agent did not confirm setting the draft aside, so Octoboard did not write its message there; the message waits until the input box is empty, and the user is to send or clear the draft, or Octoboard clears it shortly and shows what it held. |
 | `draft_discarded` | "Draft cleared" | Octoboard cleared the draft from the input box so that its message would not be sent together with it; to keep the draft, the user copies it from the block below the text and pastes it back into the input box. |
 | `draft_discarded` with `cleared: "part"` | "Draft partly cleared" | Octoboard cleared only part of the draft so that its message would not be sent together with it; the message waits until the input box is empty, and Octoboard tries again once the box changes. To keep the draft, the user copies it from the block below; part of it may still be in the input box. |
 | `message_cleared_after_cancel` | "Message not carried out" | When the turn was interrupted, the agent put a message Octoboard had written for the session, which it was holding, back in the input box unsent, and Octoboard cleared it from the input box and could not write it again, so it was not carried out; to have it carried out, the user copies it from the block below the text and sends it again. Sent only where the message could not be written again (see "A message given back at a cancel" under "Clearing a draft past the grace period" below); the alert does not say why. |
@@ -117,18 +118,33 @@ naming the session and where it is: a known failure with no remedy beyond its ow
 | `message_sent_with_draft` | "Message sent with the draft" | Octoboard could not clear the draft from the input box, so its message was sent together with the draft; the user is to check the session, and can copy the draft from the block below the text. |
 | `message_sent_with_draft` with neither `detail` nor `held` | "Message sent with the input box's content" | Octoboard could not clear the input box, so its message was sent together with whatever the box held; the user is to check the session. |
 | `message_sent_with_draft` with `held: "message"` | "Message sent with the previous one" | The input box still held Octoboard's previous message, unsent, so the new message was sent together with it; the user is to check the session. |
-| `message_sent_with_draft` with `held: "message_and_draft"` | "Message sent with the previous one and the draft" | The input box still held Octoboard's previous message, unsent, with text typed after it, so the new message was sent together with both; the user is to check the session, and can copy what the box held from the block below the text. |
-| `message_waits_on_input` | "Message waiting to go in" | A message from Octoboard is waiting because the session's input box cannot be read, and a list or another view may be covering it; the user is to close the list or view, or send or clear what the input box holds, so the message can go in. Sent with the same wording for a message that waits because no input box is recognised before a text an image follows (see "The draft grace period" below). |
-| `draft_restore_unconfirmed` | "Draft restore not confirmed" | The agent did not confirm putting the draft back after the message was sent; the user is to check the input box before sending what it holds. Its details add that what was typed while the draft was set aside goes into the input box as it is now, and that the message is not sent again. |
-| `typing_held` | "Typing held back" | Some of what was typed while Octoboard wrote a message has not reached the agent yet; the user is to answer any dialog the session shows. Its details add that the agent is showing a dialog or not taking input, and that what was held back is typed in, in order, once it takes input again. |
-| `typing_blocked` | "Message partly written" | Only part of a message Octoboard wrote reached the input box, and it will not be sent again; the user is to check the input box and remove what is left of the message before sending a prompt. Its details add that what was typed while the message was written is discarded on the next key, that typing goes straight to the agent from then on, and that Octoboard's other messages wait for a prompt to be sent, each for about a minute at most, after which each is written into the input box together with what the box holds. |
+| `typing_blocked` | "Message partly written" | Only part of a message Octoboard wrote reached the input box, and it will not be sent again; the user is to check the input box and remove what is left of the message before sending a prompt. Its details add that what was typed while the message was written is discarded on the next key, that typing goes straight to the agent from then on, and that Octoboard's other messages wait until the user has typed into the session and a prompt is sent, each for about 30 seconds at most, after which each goes into the input box together with whatever the box holds. |
 | `typing_lost` | "Typing lost" | The session ended before the agent confirmed putting its draft back, so what was typed meanwhile is lost and is not typed in when the session is resumed. |
+
+A `message_cleared_after_cancel` or `message_dropped_at_cancel` about a message of a session's composer queue that is
+back on its row raises no alert (see "Messages that come back" in `docs/product/composer-queue.md`).
+
+**Notices of a wait that ends by itself are standing notices.** `draft_save_unconfirmed`, `draft_restore_unconfirmed`,
+`typing_held` and `message_waits_on_input` tell of something a message or the draft waits on, which ends without the
+user's help, so none is an error alert: each is a standing notice of the session, shown in the banner over its
+conversation view while it stands, its sentence as the banner's line and what to do and when it goes away under
+**Details** (see `docs/product/standing-session-notices.md`, where "The notices" says when each is raised and
+withdrawn). Each stands at most once for the session; `draft_save_unconfirmed` and `draft_restore_unconfirmed` never
+stand together, since no stash key goes in while a stash is unsettled.
+
+| Notice | What it says |
+|---|---|
+| `draft_save_unconfirmed` | A message from Octoboard is waiting because the agent did not confirm setting the draft aside; the message waits until the input box is empty, and the user is to send or clear the draft, or Octoboard clears it shortly and shows what it held. Its details add that if the agent did set the draft aside, it puts it back once a prompt is sent, and the notice then goes away. |
+| `draft_save_unconfirmed` with `message: "none"` | Once no message waits on the draft any more, and the input box does not show text: the agent may still hold the draft aside, since it did not confirm setting it aside; it puts the draft back once a prompt is sent, and the notice then goes away. Should a new message be queued meanwhile, the notice keeps this form. |
+| `draft_restore_unconfirmed` | The agent did not confirm putting the draft back after the message was sent; the user is to check the input box before sending what it holds. Its details add that what was typed while the draft was set aside goes into the input box as it is now, that the message is not sent again, and that if the agent still holds the draft aside it puts it back once a prompt is sent, and the notice then goes away. |
+| `typing_held` | Some of what was typed while Octoboard wrote a message has not reached the agent yet; the user is to answer any dialog the session shows. Its details add that the agent is showing a dialog or not taking input, that what was held back is typed in, in order, once it takes input again, and that the notice then goes away. |
+| `message_waits_on_input` | A message from Octoboard is waiting because the session's input box cannot be read, and a list or another view may be covering it; the user is to close the list or view, or send or clear what the input box holds, so the message can go in, and otherwise Octoboard writes the message into the input box anyway within 30 seconds (see "The draft grace period" below). |
 
 The text a `draft_discarded`, `message_cleared_after_cancel`, `message_dropped_at_cancel` or `message_sent_with_draft`
 alert hands back is shown in
 a block of its own after the alert's text, with a Copy button, under a label naming it as the draft's content (as the
-message's content for `message_cleared_after_cancel` and `message_dropped_at_cancel`, and as the input box's content for
-`held: "message_and_draft"`): for `message_dropped_at_cancel`, the message's own text, as Octoboard wrote it;
+message's content for `message_cleared_after_cancel` and `message_dropped_at_cancel`): for
+`message_dropped_at_cancel`, the message's own text, as Octoboard wrote it;
 otherwise the text as the input box showed it before the first clearing key, or, for a
 `message_sent_with_draft` with no clearing in the same attempt, before the message's write; its rows joined by line
 breaks, in its own direction, its long lines wrapped. A long paste the agent shows collapsed (Claude Code's
@@ -181,22 +197,26 @@ the run nor ends it.
 A composer that cannot be read at all, while any key typed into it is not yet confirmed (whatever it typed or removed)
 or a key that can put unknown text into it (see below) still holds, holds the message too, past the grace period as
 well, until the composer can be read again or a typed prompt is matched: an unreadable composer cannot show that the
-keys left it empty, and a view that hides the composer, such as a picker, would take the message's keys. Where no key
-it waits on can put unknown text into the composer (keys that typed text, a bracketed paste included, removed it or moved
-the cursor), the wait is one for text that cannot be cleared, and ends as "When the composer cannot be cleared" below
-says. Claude Code's
-composer is read while it shows a prompt recalled from history under its `History` rule, and while it sits under the
-rule that names the session (set with `--name` or `/rename`, Claude Code 2.1.340).
+keys left it empty. The wait is one for text that cannot be cleared, and ends as "When the composer cannot be cleared"
+below says: after 30 seconds the message goes in as the composer stands. Where a key it waits on can put unknown text
+into the composer, a view that hides the composer, such as a picker, may be up and would take the message's keys: from
+the first attempt past the grace period that waits so, the session's standing `message_waits_on_input` notice asks the
+user to close the view, or send or clear what the input box holds (see "The draft and typing notices" above), and once
+the 30 seconds are over the message is written all the same, with no `detail` in its `message_sent_with_draft`. What a
+view does with its keys then is told as any write's outcome is: a dialog that throws the message away has it written
+again, and a message left unsent goes back to its composer queue or is told by `message_not_sent` (see "A message
+written but not sent" in `docs/product/message-delivery.md`). Claude Code's composer is read while it shows a prompt
+recalled from history under its `History` rule, and while it sits under the rule that names the session (set with
+`--name` or `/rename`, Claude Code 2.1.340). Codex's composer is read while its transcript is scrolled back too: Codex
+0.167.1 then draws a "Back to bottom" badge two rows above the composer and its own hints in place of the footer's,
+and those hints are taken only with that badge above them.
 
 Draft protection therefore does not wait indefinitely for an ordinary prompt or a new process, nor for text in the
-composer that cannot be cleared: past 30 seconds of that the message goes in with the text (see "When the composer cannot
-be cleared" below). Delivery still waits, with no bound, on an unreadable composer after a key that can put unknown text
-into it, since a view such as a picker may be hiding the composer and would take the message's keys; once a message has
-waited so for 30 seconds, every client is sent the `message_waits_on_input` notice, once for that message. Delivery
-also waits, with no bound, while no composer is recognised for a message whose first text has an image placed after
-it, since what the composer held before that text is what tells the text apart (see "Sending images with a message" in
-`docs/product/slash-commands-and-image-messages.md`); once it has waited 30 seconds, every client is sent the same
-`message_waits_on_input` notice, once for that message.
+composer that cannot be cleared, nor on a composer a view may be hiding: past 30 seconds of any of these the message
+goes in as the composer stands (see "When the composer cannot be cleared" below). A message with images waits the same
+30 seconds at most while no composer is recognised, since what the composer held before its first paste is what its
+later pieces are told apart by, and is then written all the same, with no notice (see "Sending images with a message"
+in `docs/product/slash-commands-and-image-messages.md`).
 
 **What still goes in with text the screen does not show.** Besides the end of the wait in "When the composer cannot be
 cleared" below, past the grace period a composer that cannot be read while every key typed into it is confirmed takes
@@ -220,7 +240,8 @@ Past a message's grace period, where the agent's native stash cannot take the dr
 launch, a stash already shown, a stash left unsettled, a stash turned off after an indicator Octoboard could not read
 (see "Draft preservation has a bounded wait" above) — Octoboard
 clears the composer before it writes the message. On Claude Code, Grok Build and Codex, Ctrl-U is
-measured to delete one line of the composer a press and to do nothing else, mid-turn included. On an agent with no
+measured to delete one line of the composer a press and to do nothing else, mid-turn included, and on Codex also while
+its transcript is scrolled back. On an agent with no
 measured clearing key, a composer that shows text holds the message as "When the composer cannot be cleared" below says.
 
 - **Reading the draft.** The composer is read off a whole frame, waiting up to half a second for one, while no key the
@@ -246,14 +267,22 @@ measured clearing key, a composer that shows text holds the message as "When the
 - **A press nobody saw.** After any press that did not show, whatever the presses before it did, no further press goes
   in until the composer shows something else, the agent reports a prompt sent, it ends a turn, or 30 seconds have
   passed, when one more press is allowed; so a composer that ignores Ctrl-U is not pressed into again and again.
-- **A message left in the composer is no draft.** A composer that holds only the message Octoboard wrote last, with
-  nothing typed since (a message left unsent), is not cleared: it holds that message if the composer shows nothing but
-  its text (compared without whitespace, so wrapping does not count) or a single placeholder of a long paste (Claude
-  Code's `[Pasted text #1 +24 lines]`, Codex's `[Pasted Content 2400 chars]`). The queued message waits as on any
-  composer that cannot be cleared (below). A draft the agent put back from its native stash counts as typed for this, so
-  it is never taken for that message. A message written at the prompt and left unsent, and one written while a turn ran
-  into the composer of an agent that does not give messages back at a cancel, are never cleared; the exception is the
-  next bullet.
+- **A message Octoboard knows it left in the composer is a draft.** What a message left there unsent with nothing more
+  to be tried for it — reported by `message_not_sent` without `submit_retry`, one whose retried submit key did not take,
+  or one left there only in part (`message_left_in_part`; see "A message written but not sent" in
+  `docs/product/message-delivery.md`) — counts as text typed into the composer: the next message waits on it within its
+  grace, and past it stashes it around itself or clears it first, handing it back by `draft_discarded`, as it would the
+  user's own text, never going in joined to it. Left in the composer, such a message was not taken by the agent either,
+  where it went in while a turn ran: a cancel does not write it again and the turn's end does not tell it as not taken,
+  so a message of the composer queue is sent again only from its row.
+- **Any other message left in the composer is no draft.** A composer that holds only the message Octoboard wrote last,
+  with nothing typed since, is not cleared: it holds that message if the composer shows nothing but its text (compared
+  without whitespace, so wrapping does not count) or a single placeholder of a long paste (Claude Code's `[Pasted text
+  #1 +24 lines]`, Codex's `[Pasted Content 2400 chars]`). The queued message waits as on any composer that cannot be
+  cleared (below). A draft the agent put back from its native stash counts as typed for this, so it is never taken for
+  that message. Such a message — written at the prompt and left there with nothing reported, or written while a turn
+  ran into the composer of an agent that does not give messages back at a cancel — is never cleared; the exception is
+  the next bullet.
 - **A message given back at a cancel.** Some agents hold a message written into their composer while a turn runs for
   the end of the turn, take it out of the composer, and put it back there, unsent, when the turn is cancelled; Claude
   Code, Codex and Grok Build do not. On such an agent, a composer that shows nothing but the message Octoboard wrote
@@ -302,14 +331,8 @@ within the same attempt where a clear leaves text behind. The draft cannot be go
 - text the composer shows only off frames still being drawn, a composer read empty off such frames while Octoboard's
   record of the typing knows of text typed into it, and an unreadable composer while no key it waits on can put unknown
   text into it;
-- only the message Octoboard wrote last, left unsent ("A message left in the composer is no draft" above), not one the
-  agent gave back at a cancel ("A message given back at a cancel" above).
-
-A message left unsent that waits for the user to send it — its submit key not retried because something was typed
-after it or the composer held more than it, or a Codex message left in its input box on a Windows host (see "A message
-written but not sent" in `docs/product/message-delivery.md`) — holds later messages for 30 seconds from then too; after
-that the next message goes in as the composer stands, without clearing it or waiting out its own grace period, so both
-messages, and anything typed after the first, go in as one prompt.
+- only the message Octoboard wrote last, left there with nothing reported ("Any other message left in the composer is
+  no draft" above), not one the agent gave back at a cancel ("A message given back at a cancel" above).
 
 A hold on the session's input that does not end — a message only partly written while the draft was stashed, typing
 retained during a stash that is not replayed (see "A message only partly written while the draft is stashed" below and
@@ -334,18 +357,16 @@ refused with `message_not_written` instead (see "Sending a slash command" in
   out included; no `draft_discarded` is sent for that clear, unless the write is then refused, so what the clear removed
   is handed back once and never lost unseen;
 - where the composer held only the message Octoboard wrote last, saying so (`held: "message"`): the two messages then go
-  in as one prompt, each under its own header;
-- where it held that message with text typed after it, saying so (`held: "message_and_draft"`) and carrying what the
-  composer showed.
+  in as one prompt, each under its own header.
 
 A composer seen empty off a whole frame by then takes the message as any empty composer does, whatever Octoboard's
 record of the typing still held, which is told the composer is empty: no `message_sent_with_draft` is sent, and where
 the presses of a clear in the same attempt turn out to have emptied it, `draft_discarded` hands back what they removed.
 The write still never goes in while a dialog, a trust confirmation or a wait for the user's action is up, while a key
-the user typed is incomplete (within the 30 seconds above), less than half a second after a key that may have put text
-in the composer not drawn yet, or into a composer that cannot be read after a key that can put unknown text into it,
-which waits for the user as "The draft grace period" above says, the `message_waits_on_input` notice going out once the
-message has waited 30 seconds; it waits for those as any write does, and goes in once they have cleared. What follows
+the user typed is incomplete (within the 30 seconds above), or less than half a second after a key that may have put
+text in the composer not drawn yet; it waits for those as any write does, and goes in once they have cleared. A
+composer that cannot be read after a key that can put unknown text into it holds the write for its own 30 seconds, as
+"The draft grace period" above says. What follows
 the write is as for any message written (see "A message written but not sent" in `docs/product/message-delivery.md`).
 
 ## Keys that leave the composer empty are confirmed by the screen

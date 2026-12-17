@@ -14,8 +14,11 @@ use crate::terminal::server_host::ServerEndpoint;
 
 /// How long one request may take, from sending it to its reply.
 pub(super) const RPC_TIMEOUT: Duration = Duration::from_secs(5);
-/// The ceiling on one message of the server's.
-const MESSAGE_LIMIT: usize = 4 * 1024 * 1024;
+/// The ceiling on one message of the server's. A reply that carries a thread's turns holds its
+/// pasted images inline as base64, several megabytes each, and a message over the ceiling ends the
+/// connection, costing the session its delivery through the server. A message is held about three
+/// times over while it is read and parsed, so the ceiling also bounds that.
+const MESSAGE_LIMIT: usize = 64 * 1024 * 1024;
 
 /// The environment variable the terminal reads the capability token from.
 pub(super) const TOKEN_VARIABLE: &str = "OCTOBOARD_CODEX_REMOTE_TOKEN";

@@ -340,6 +340,16 @@ export const connectionScenarios: Scenario[] = [
     steps: [pickSession],
   },
   {
+    id: "terminal-standing-notice-details",
+    group: TERMINAL,
+    category: "normal",
+    title: "A standing notice with its Details open",
+    description: "A message from the app waits on the session's input box because Claude Code did not confirm saving the draft there (the draft protection's waiting state), so the warning bar says so on one line and, unlike a notice that has nothing to add, has a Details button before the ×; it has been pressed. Its popover holds the summary, then what to do (send or clear the draft) and, last, when the notice goes away. The other waiting states of the draft protection, a message waiting on an input box that cannot be read, a draft restore not confirmed and typing held back, stand in the same bar and popover with their own wording.",
+    notifications: [standingNoticeNotification("s-working", "draft_save_unconfirmed", { agent: "Claude Code" }, "A message from the app is waiting because Claude Code did not confirm saving the draft in this session's input box. If Claude Code saved the draft after all, it puts the draft back once a prompt is sent in this session, and this notice goes away. The message waits until the input box is empty. Send or clear the draft, or the app will clear it shortly and show what it held.")],
+    state: connected("open"),
+    steps: [pickSession, (ui) => ui.press(ui.t("error.details"))],
+  },
+  {
     id: "terminal-standing-notices-list",
     group: TERMINAL,
     category: "normal",

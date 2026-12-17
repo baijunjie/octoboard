@@ -63,6 +63,17 @@ it("registers a complete catalog for every offered language", () => {
   }
 });
 
+it("tells in every language that a message left in part holds the others for about 30 seconds each, not a minute", () => {
+  for (const [language, catalog] of Object.entries(CATALOGS)) {
+    for (const key of ["daemon.typing_blocked", "daemon.typing_blocked.details"] as const) {
+      const text = formsOf(catalog[key]!)[0]!;
+      expect(text, `${language} ${key}`).toContain("30");
+      expect(text, `${language} ${key}`).not.toContain("60");
+    }
+  }
+  expect(en["daemon.typing_blocked"]).not.toMatch(/minute/);
+});
+
 it("never writes the product name into a catalog's key or message, which only `{appName}` brings in", () => {
   expect(appConfig.name.length).toBeGreaterThan(0);
   const offending: string[] = [];

@@ -211,6 +211,7 @@ pub(super) fn withdraw(state: &Arc<AppState>, session: &str, id: &str) -> Result
         state.outbox.withdraw_queued(session, ticket)
     })?;
     state.composer_remove_files(session, &removable);
+    state.after_queue_withdrawal(session);
     Ok(())
 }
 
@@ -285,6 +286,7 @@ pub(super) async fn transfer(
         }
     };
     state.composer_remove_files(session, &removable);
+    state.after_queue_withdrawal(session);
     look_at_queue(state, to);
     Ok(new_id)
 }
@@ -379,7 +381,7 @@ where
         state.composer_begin_send(session, id, How::Now, true)?;
         if let Err(err) = resume(state.clone(), session.to_string()).await {
             put_back(state, session, id, How::Now, &err);
-            return Err(err);
+            return Err(marked_refusal(state, session, id, err));
         }
         // The resumed session ending again without taking it puts it back; one that has ended
         // already is put back now.
@@ -410,9 +412,26 @@ async fn hand_over(
         Ok(_) => Ok(()),
         Err(err) => {
             put_back(state, session, &id, how, &err);
-            Err(err)
+            Err(marked_refusal(state, session, &id, err))
         }
     }
+}
+
+/// `err`, the refusal of the hand-over of the message `id`, saying with `queue: "back"` where
+/// the message is back in its queue marked with a failure (by [`put_back`] or by what delivery
+/// reported of it): the queue's row is where a window shows it, rather than an alert.
+fn marked_refusal(
+    state: &Arc<AppState>,
+    session: &str,
+    id: &str,
+    err: anyhow::Error,
+) -> anyhow::Error {
+    if !state.composer_marked(session, id) {
+        return err;
+    }
+    let mut coded = CodedError::of(&err);
+    coded.params.insert("queue".to_string(), "back".to_string());
+    anyhow::Error::new(coded)
 }
 
 /// Puts the message back after its hand-over failed with `err`, before delivery held it, unless

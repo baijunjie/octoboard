@@ -29,6 +29,12 @@ export function useMessageQueue(session: string | undefined): readonly QueuedMes
   return useDaemonStore((s) => (session === undefined ? NO_MESSAGES : (s.messageQueues?.get(session) ?? NO_MESSAGES)));
 }
 
+/** How many of `messages` came back marked Not delivered or Refused (`failure`): the queue entry says so while the
+ * queue is closed, as the only place besides their rows that tells of them. */
+export function failedCount(messages: readonly QueuedMessage[]): number {
+  return messages.filter((message) => message.failure).length;
+}
+
 /** Whether the daemon's queue for this session has any messages. */
 export function useHasQueuedMessages(session: string | undefined): boolean {
   return useDaemonStore((s) => session !== undefined && (s.messageQueues?.get(session)?.length ?? 0) > 0);

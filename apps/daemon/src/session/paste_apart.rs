@@ -77,9 +77,14 @@ const TAIL_SHOWN: usize = 40;
 /// The error of a message written in full that the agent left in its input box, its submit key
 /// pressed or held back because the agent never caught up with it, or that the session could no
 /// longer take the key for. Its text is in the box, as an unsent message's is, but the key has had
-/// its chance here: no later one presses it again.
-#[derive(Debug)]
-pub(crate) struct NotSubmitted;
+/// its chance here: no later one presses it again. A message of several pastes that stopped before
+/// its last one (`crate::session::composer`) is left in the box only `in_part`.
+#[derive(Debug, Default)]
+pub(crate) struct NotSubmitted {
+    /// Whether only the first pieces of the message went in: a prompt the agent reports after it
+    /// sends what the box holds, never the message.
+    pub(crate) in_part: bool,
+}
 
 impl std::fmt::Display for NotSubmitted {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -401,7 +406,23 @@ fn span_of(rows: &[String], at: usize, count: usize) -> String {
 pub(super) fn not_submitted(written: usize) -> PartialWrite {
     PartialWrite {
         written,
-        error: io::Error::other(NotSubmitted),
+        error: io::Error::other(NotSubmitted::default()),
+    }
+}
+
+/// `failure` for a message whose later pieces were never written: a message left in the box
+/// ([`NotSubmitted`]) is left there only in part. Any other failure is kept as it is.
+pub(super) fn left_in_part(failure: PartialWrite) -> PartialWrite {
+    if !failure
+        .error
+        .get_ref()
+        .is_some_and(|error| error.is::<NotSubmitted>())
+    {
+        return failure;
+    }
+    PartialWrite {
+        written: failure.written,
+        error: io::Error::other(NotSubmitted { in_part: true }),
     }
 }
 

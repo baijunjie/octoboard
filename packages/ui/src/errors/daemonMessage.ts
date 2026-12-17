@@ -362,3 +362,14 @@ export function daemonMessage(
   // As plain text the diagnostic, or the user's own text (`detailLabel`), follows on a line of its own.
   return (code === CODE.project_branches_not_determined || code === CODE.account_sharing_failed || code === CODE.path_link_refused || codeRecord(code)?.detailLabel) && params.detail ? `${text}\n${params.detail}` : text;
 }
+
+/** The remedy line of a failure whose code has a step of its own (`recoveryLine`), in `language`: the `.recovery` of the
+ * message it is worded under (`daemon.<code>.recovery`, or `daemon.<code>.<variant>.recovery` for a variant), with no
+ * fallback from a variant to its code's; `undefined` where that key is missing, a placeholder of it is not filled, or the
+ * code has no such step. For a place that shows the summary alone (a mark's popover). */
+export function daemonRecoveryLine(language: Language, code: string, params: MessageParams, records: RecordNames): string | undefined {
+  if (!codeRecord(code)?.recoveryLine) return undefined;
+  const key = `${messageKey(messageCode(code, params))}.recovery`;
+  if (!isMessageKey(key) || !placeholdersFilled(key, code, params)) return undefined;
+  return format(language, key, daemonParams(language, code, params, records));
+}

@@ -194,7 +194,7 @@ export const en = {
   "error.recovery.wait": "Wait for the session's current turn or operation to finish and check its status before retrying.",
   "error.recovery.sharingLostMessages": "The messages were never written to the conversation view, and the session may not be running. Resume the session if you still need it, and send the messages again.",
   "error.recovery.lostMessages": "Open the session they were meant for, or the one that took over, and check its conversation view. Send again anything that did not arrive.",
-  "error.recovery.unsentMessage": "Open the session, check the message waiting in its input box, and press {enter} to send it.",
+  "error.recovery.unsentMessage": "Send the message again, and remove it from the session's input box if it is still there.",
   "error.recovery.submitRetry":
     "Open the session and check the automatic retry first. If the message is still waiting, press {enter} to send it; do not paste it again.",
   "error.recovery.trust": "Open the affected session’s conversation view and answer its pending prompt. For folder trust, choose only the project’s folder, then retry.",
@@ -423,9 +423,12 @@ export const en = {
   "daemon.submit_retry_failed.recovery":
     "Check the input box. If the message is still there, press {enter} without pasting it again.",
   "daemon.draft_save_unconfirmed.summary":
-    "{agent} did not confirm saving the draft in this session's input box, so the app did not write its message there.",
+    "A message from the app is waiting because {agent} did not confirm saving the draft in this session's input box.",
   "daemon.draft_save_unconfirmed.recovery":
     "The message waits until the input box is empty. Send or clear the draft, or the app will clear it shortly and show what it held.",
+  "daemon.draft_save_unconfirmed.details": "If {agent} saved the draft after all, it puts the draft back once a prompt is sent in this session, and this notice goes away.",
+  "daemon.draft_save_unconfirmed.draft.summary": "{agent} may still hold the draft from this session's input box aside, since it did not confirm saving it.",
+  "daemon.draft_save_unconfirmed.draft.details": "It puts the draft back once a prompt is sent in this session, and this notice goes away.",
   "daemon.draft_discarded.summary":
     "The app cleared the draft in this session's input box so that a message would not be sent together with it.",
   "daemon.draft_discarded.recovery": "To keep the draft, copy it below and paste it back into the input box.",
@@ -459,26 +462,27 @@ export const en = {
   "daemon.message_sent_with_draft.unread.recovery": "Check the session.",
   "daemon.message_sent_with_draft.previous.summary": "The previous message from the app was still unsent in this session's input box, so the new message was sent together with it.",
   "daemon.message_sent_with_draft.previous.recovery": "Check the session.",
-  "daemon.message_sent_with_draft.previousAndDraft.summary": "The previous message from the app was still unsent in this session's input box, with text typed after it, so the new message was sent together with both.",
-  "daemon.message_sent_with_draft.previousAndDraft.recovery": "Check the session. To keep what the input box held, copy it below.",
-  "daemon.message_sent_with_draft.previousAndDraft.detailLabel": "Input box content",
   "daemon.message_waits_on_input.summary": "A message from the app is waiting because this session's input box cannot be read. A list or another view may be covering it.",
-  "daemon.message_waits_on_input.recovery": "Close the list or view, or send or clear what the input box holds, so the message can go in.",
+  "daemon.message_waits_on_input.recovery": "Close the list or view, or send or clear what the input box holds, so the message can go in. Otherwise, the app writes the message into the input box anyway within 30 seconds.",
+  "daemon.message_left_in_part.summary": "Only part of a message from the app went into this session's input box, so it was not sent.",
+  "daemon.message_left_in_part.recovery": "Send the message again, and remove any part of it still in the input box.",
+  "daemon.message_left_in_part.queued.summary": "Only part of a message from the app went into this session's input box, so it was not sent. The whole message is back in the queue as not delivered.",
+  "daemon.message_left_in_part.queued.recovery": "Remove any part of it still in the input box, then send it again from the queue.",
   "daemon.draft_restore_unconfirmed.summary":
     "{agent} did not confirm putting the draft back into this session's input box after the app sent its message.",
   "daemon.draft_restore_unconfirmed.recovery": "Check the input box before sending what it holds.",
   "daemon.draft_restore_unconfirmed.details":
-    "What was typed into the session while the draft was set aside goes into the input box as it is now, and the message is not sent again.",
+    "What was typed into the session while the draft was set aside goes into the input box as it is now, and the message is not sent again. If {agent} still holds the draft aside, it puts the draft back once a prompt is sent in this session, and this notice goes away.",
   "daemon.typing_held.summary":
     "Some of what was typed into this session while the app wrote a message into it has not reached {agent} yet.",
   "daemon.typing_held.recovery": "If the session shows a dialog, answer it.",
   "daemon.typing_held.details":
-    "{agent} is showing a dialog or is not taking input. What was held back is typed in, in order, once it takes input again.",
+    "{agent} is showing a dialog or is not taking input. What was held back is typed in, in order, once it takes input again. This notice goes away then.",
   "daemon.typing_blocked.summary":
     "Only part of the message written into this session reached its input box. The message will not be sent again.",
   "daemon.typing_blocked.recovery": "Check the input box and remove what is left of the message before sending a prompt.",
   "daemon.typing_blocked.details":
-    "What was typed into the session while the message was written is discarded when you type again, and what you type from then on goes straight to {agent}. Other messages from the app wait for a prompt to be sent, each for about a minute at most; after that, each is written into the input box together with what the box holds.",
+    "What was typed into the session while the message was written is discarded when you type again, and what you type from then on goes straight to {agent}. Other messages from the app wait until you have typed into the session and a prompt is sent, each for about 30 seconds at most; after that, each goes into the input box together with whatever the box holds.",
   "daemon.terminal_input_lost.summary": "The terminal disconnected before it had taken everything typed into it.",
   "daemon.terminal_input_lost.recovery": "Check the terminal's input line before continuing.",
   "daemon.terminal_input_lost.session.summary": "The conversation view of session {session} disconnected before it had taken everything typed into it.",
@@ -952,11 +956,14 @@ export const en = {
   "daemon.sharing_messages_dropped":
     "The app dropped messages held back for a session while its account's sharing changed, because the session was not restarted.",
   "daemon.message_not_sent":
-    "{agent} did not send a message the app wrote into this session, so it is waiting in the session's input box. The app holds its next message for up to 30 seconds, waiting for a prompt to be sent; after that, it writes the next message into the input box together with what the box holds.",
+    "{agent} did not send a message the app wrote into this session, so it was not delivered. Later messages are not held for it.",
+  "daemon.message_not_sent.queued": "{agent} did not send a message the app wrote into this session. If it is still in the input box, remove it before sending it again from the queue. Later messages are not held for it.",
   "daemon.message_acceptance_unconfirmed":
     "{agent} did not confirm that it accepted a message the app wrote into this session. The message may already be queued, and the app will not send it again. Later messages are held for at most three seconds or until another prompt is sent. Check the conversation before deciding whether to send the message again.",
   "daemon.message_not_sent.retry":
     "{agent} has not confirmed sending a message the app wrote into this session. The app will press the submit key once more, without pasting the message again, but only if the input box holds nothing but the message. Answer any pending dialog first.",
+  "daemon.message_left_in_part": "Only part of a message from the app went into this session's input box, so it was not sent. Send the message again, and remove any part of it still in the input box.",
+  "daemon.message_left_in_part.queued": "Only part of a message from the app went into this session's input box, so it was not sent. The whole message is back in the queue as not delivered. Remove any part of it still in the input box, then send it again from the queue.",
   "daemon.message_discarded_by_dialog":
     "{agent} showed a dialog while the app wrote a message into this session and discarded the message. The app will write it again once the dialog has been answered.",
   "daemon.message_diverted_by_view":
@@ -964,7 +971,8 @@ export const en = {
   "daemon.submit_retry_failed":
     "{agent} did not confirm sending a message the app wrote into this session, and the app could not press {enter} again. Check the input box. If the message is still there, press {enter} without pasting it again. Reason: {detail}",
   "daemon.draft_save_unconfirmed":
-    "{agent} did not confirm saving the draft in this session's input box, so the app did not write its message there. The message waits until the input box is empty. Send or clear the draft, or the app will clear it shortly and show what it held.",
+    "A message from the app is waiting because {agent} did not confirm saving the draft in this session's input box. If {agent} saved the draft after all, it puts the draft back once a prompt is sent in this session, and this notice goes away. The message waits until the input box is empty. Send or clear the draft, or the app will clear it shortly and show what it held.",
+  "daemon.draft_save_unconfirmed.draft": "{agent} may still hold the draft from this session's input box aside, since it did not confirm saving it. It puts the draft back once a prompt is sent in this session, and this notice goes away.",
   "daemon.draft_discarded":
     "The app cleared the draft in this session's input box so that a message would not be sent together with it. To keep the draft, paste it back into the input box.",
   "daemon.draft_discarded.part": "The app cleared part of the draft in this session's input box so that a message would not be sent together with it. The message waits until the input box is empty, and the app tries again once the box changes. To keep the draft, copy it below; part of it may still be in the input box.",
@@ -978,14 +986,13 @@ export const en = {
   "daemon.message_sent_with_draft": "The app could not clear the draft from this session's input box, so its message was sent together with the draft. Check the session. To keep the draft, copy it below.",
   "daemon.message_sent_with_draft.unread": "The app could not clear this session's input box, so its message was sent together with whatever the box held. Check the session.",
   "daemon.message_sent_with_draft.previous": "The previous message from the app was still unsent in this session's input box, so the new message was sent together with it. Check the session.",
-  "daemon.message_sent_with_draft.previousAndDraft": "The previous message from the app was still unsent in this session's input box, with text typed after it, so the new message was sent together with both. Check the session. To keep what the input box held, copy it below.",
-  "daemon.message_waits_on_input": "A message from the app is waiting because this session's input box cannot be read. A list or another view may be covering it. Close the list or view, or send or clear what the input box holds, so the message can go in.",
+  "daemon.message_waits_on_input": "A message from the app is waiting because this session's input box cannot be read. A list or another view may be covering it. Close the list or view, or send or clear what the input box holds, so the message can go in. Otherwise, the app writes the message into the input box anyway within 30 seconds.",
   "daemon.draft_restore_unconfirmed":
-    "{agent} did not confirm putting the draft back into this session's input box after the app sent its message. What was typed into the session while the draft was set aside goes into the input box as it is now, and the message is not sent again. Check the input box before sending what it holds.",
+    "{agent} did not confirm putting the draft back into this session's input box after the app sent its message. What was typed into the session while the draft was set aside goes into the input box as it is now, and the message is not sent again. If {agent} still holds the draft aside, it puts the draft back once a prompt is sent in this session, and this notice goes away. Check the input box before sending what it holds.",
   "daemon.typing_held":
-    "Some of what was typed into this session while the app wrote a message into it has not reached {agent} yet. {agent} is showing a dialog or is not taking input. What was held back is typed in, in order, once it takes input again. If the session shows a dialog, answer it.",
+    "Some of what was typed into this session while the app wrote a message into it has not reached {agent} yet. {agent} is showing a dialog or is not taking input. What was held back is typed in, in order, once it takes input again. This notice goes away then. If the session shows a dialog, answer it.",
   "daemon.typing_blocked":
-    "Only part of the message written into this session reached its input box. The message will not be sent again. What was typed into the session while the message was written is discarded when you type again, and what you type from then on goes straight to {agent}. Other messages from the app wait for a prompt to be sent, each for about a minute at most; after that, each is written into the input box together with what the box holds. Check the input box and remove what is left of the message before sending a prompt.",
+    "Only part of the message written into this session reached its input box. The message will not be sent again. What was typed into the session while the message was written is discarded when you type again, and what you type from then on goes straight to {agent}. Other messages from the app wait until you have typed into the session and a prompt is sent, each for about 30 seconds at most; after that, each goes into the input box together with whatever the box holds. Check the input box and remove what is left of the message before sending a prompt.",
   "daemon.typing_lost":
     "This session ended before {agent} confirmed putting its draft back, so what was typed into it meanwhile is lost and is not typed in when the session is resumed.",
   "daemon.account_switched_automatically": "{from} ({agent}) reached its usage limit, so the app switched {session} to {account}.",
@@ -1010,13 +1017,13 @@ export const en = {
   // The plain title of an error alert, naming what failed: the session and any names are in the body.
   "daemon.launch_failed.alertTitle": "Could not start the session",
   "daemon.message_not_sent.alertTitle": "Message not sent",
+  "daemon.message_left_in_part.alertTitle": "Message not sent, only part went in",
   "daemon.message_acceptance_unconfirmed.alertTitle": "Message not confirmed",
   "daemon.message_refused.alertTitle": "Message refused",
   "daemon.message_not_written.alertTitle": "Message not sent",
   "daemon.command_not_recognised.alertTitle": "Command not sent",
   "daemon.command_not_found.alertTitle": "Command not sent",
   "daemon.submit_retry_failed.alertTitle": "Submit not confirmed",
-  "daemon.draft_save_unconfirmed.alertTitle": "Draft save not confirmed",
   "daemon.draft_discarded.alertTitle": "Draft cleared",
   "daemon.draft_discarded.part.alertTitle": "Draft partly cleared",
   "daemon.message_cleared_after_cancel.alertTitle": "Message not carried out",
@@ -1029,10 +1036,6 @@ export const en = {
   "daemon.message_sent_with_draft.alertTitle": "Message sent with the draft",
   "daemon.message_sent_with_draft.previous.alertTitle": "Message sent with the previous one",
   "daemon.message_sent_with_draft.unread.alertTitle": "Message sent with the input box's content",
-  "daemon.message_sent_with_draft.previousAndDraft.alertTitle": "Message sent with the previous one and the draft",
-  "daemon.message_waits_on_input.alertTitle": "Message waiting to go in",
-  "daemon.draft_restore_unconfirmed.alertTitle": "Draft restore not confirmed",
-  "daemon.typing_held.alertTitle": "Typing held back",
   "daemon.typing_blocked.alertTitle": "Message partly written",
   "daemon.typing_lost.alertTitle": "Typing lost",
   "daemon.terminal_input_lost.alertTitle": "Terminal input not accepted",
@@ -4980,8 +4983,13 @@ export const en = {
   "queue.command": "Command",
   "queue.attachments": { one: "{count} file", other: "{count} files" },
   "queue.notDelivered": "Not delivered",
+  "queue.failedCount": { one: "{count} not delivered", other: "{count} not delivered" },
+  "queue.failedAnnounced": { one: "A queued message was not delivered", other: "{count} queued messages were not delivered" },
   "queue.refused": "Refused",
   "queue.failureReason": "Why it was not sent",
+  "queue.failureRemedy.sendAgain": "If you still need it, send it again from the queue.",
+  "queue.failureRemedy.notTaken": "If so, remove it first, then send it again from the queue.",
+  "queue.failureRemedy.checkFirst": "Check the conversation, and if the session did not act on it, send it again from the queue.",
   "queue.changeFailedTitle": "Could not change the queued message",
   "queue.withdrawFailedTitle": "Could not withdraw the message",
   "queue.transfer": "Transfer to",

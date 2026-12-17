@@ -24,7 +24,10 @@ pub trait ScreenReader: Send + Sync {
     /// The rows of the provider's input box as `screen` (the visible rows, as
     /// [`Self::input_box_screen`] asks for them) shows them, each trimmed and the prompt mark off
     /// the first, empty rows kept; `None` where no input box is recognised
-    /// (`crate::session::input_box`).
+    /// (`crate::session::input_box`). Every state the user can leave the screen in while the box
+    /// still takes keys (a transcript scrolled back, say) must read as a box, as measured on the
+    /// real CLI: one read as `None` sends every message through the bounded wait for a hidden box,
+    /// after which it goes in as the box stands.
     fn input_box_rows(&self, _screen: &str) -> Option<Vec<String>> {
         None
     }

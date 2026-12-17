@@ -222,7 +222,8 @@ that shows the session as waiting for the user — its folder-trust confirmation
 agent's own such as Claude Code's "Resume this conversation?"; see "What the statuses are derived from" in
 `docs/product/session-statuses.md`), *dormant* over a view of their background agents (see "Dormant" in
 `docs/product/session-statuses.md`), holding a message of Octoboard's that is queued, being written, or was left unsent
-in its input box, or being started, resumed, switched, handed off or having their owner changed — and a sign-in of the
+in its input box with its submit key still to be retried (see "A message written but not sent" in
+`docs/product/message-delivery.md`), or being started, resumed, switched, handed off or having their owner changed — and a sign-in of the
 account: its login, or a sign-in to or sign-out of one of its MCP servers run by Octoboard (see "Signing an account in
 to and out of an MCP server" in `docs/product/account-mcp-servers-and-connectors.md`). While any of these runs,
 `set_account_sharing` is refused with `account_in_use`, with nothing stopped or recorded; the refusal carries how many

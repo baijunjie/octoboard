@@ -173,17 +173,21 @@ fn queued_waiting(started: &crate::session::term::QueueStart) -> Option<String> 
 /// from the home directory on any host, and the Windows way only where the host's paths are
 /// Windows ones (`style`). Either layout is read in each shape Codex 0.166.0's source gives it at
 /// narrower widths and in other states (`testdata/codex-composer.md`, section "Footer shapes from
-/// Codex 0.166.0's source").
+/// Codex 0.166.0's source"). The hints row of two also takes the hints Codex 0.167.1 draws while
+/// its transcript is scrolled back, but only below the badge it draws above the composer then
+/// (`testdata/codex-composer.md`, section "The transcript scrolled back").
 pub(super) fn composer(screen: &str, style: PathStyle) -> Option<Vec<String>> {
     let rows: Vec<&str> = screen.lines().map(str::trim_end).collect();
     let last = rows.iter().rposition(|row| !row.trim().is_empty())?;
-    let footer = if last >= 1
-        && is_hints(rows[last].trim())
-        && is_footer(rows[last - 1].trim(), style, true)
-    {
-        last - 1
+    let two_rows = last >= 1 && is_footer(rows[last - 1].trim(), style, true);
+    // Checked ahead of the other hints: `esc` alone, as a draft's scrolled-back hint reads with
+    // its faint word blanked, would also pass for a key hint clipped to three characters.
+    let (footer, scrolled_back) = if two_rows && is_scrolled_back_hints(rows[last].trim()) {
+        (last - 1, true)
+    } else if two_rows && is_hints(rows[last].trim()) {
+        (last - 1, false)
     } else if is_footer(rows[last].trim(), style, false) {
-        last
+        (last, false)
     } else {
         return None;
     };
@@ -193,6 +197,13 @@ pub(super) fn composer(screen: &str, style: PathStyle) -> Option<Vec<String>> {
     let start = rows[..footer - 1]
         .iter()
         .rposition(|row| row.starts_with('›'))?;
+    if scrolled_back
+        && !(start >= 2
+            && rows[start - 1].trim().is_empty()
+            && rows[start - 2].trim() == BACK_TO_BOTTOM)
+    {
+        return None;
+    }
     let mut composer = rows[start..footer - 1]
         .iter()
         .map(|row| row.trim().to_string())
@@ -220,6 +231,18 @@ const KEY_HINTS: [&str; 8] = [
     "^d again to quit",
 ];
 
+/// The hints row while the transcript is scrolled back (0.167.1), at an empty composer and with a
+/// draft: Enter or Esc goes back to the latest output, and only Esc with a draft.
+const SCROLLED_BACK_HINTS: [&str; 2] = ["enter/esc latest · ? shortcuts", "esc latest"];
+
+/// The word of [`SCROLLED_BACK_HINTS`] Codex draws faint, which is blanked in the screen the
+/// composer is read from (`ScreenReader::input_box_screen`).
+const SCROLLED_BACK_FAINT: &str = "latest";
+
+/// The badge Codex draws centred on the row above the composer's blank top row while its
+/// transcript is scrolled back (0.167.1).
+const BACK_TO_BOTTOM: &str = "↓ Back to bottom · esc";
+
 /// The agents hint Codex appends to its status line at an empty composer.
 const AGENTS_HINT: &str = "← for agents";
 
@@ -245,35 +268,63 @@ fn is_warning_count(warning: &str) -> bool {
         .is_some_and(|total| total > 0)
 }
 
+/// A footer row split at the warnings at its right: what comes before them, its trailing spaces
+/// trimmed, and whether there were any; the whole row where there are none. `None` where what
+/// follows the last `⚠` does not count warnings as Codex does ([`is_warning_count`]), which no
+/// footer row shows.
+fn split_warnings(row: &str) -> Option<(&str, bool)> {
+    match row.rsplit_once('⚠') {
+        Some((rest, warning)) if is_warning_count(warning) => Some((rest.trim_end(), true)),
+        Some(_) => None,
+        None => Some((row, false)),
+    }
+}
+
+/// Whether `hint` is `full` as Codex clips a hint at the edge of the room it has: whole, or its
+/// beginning of at least [`CLIPPED_HINT_MIN`] characters.
+fn clipped_prefix_of(full: &str, hint: &str) -> bool {
+    hint.chars().count() >= CLIPPED_HINT_MIN && full.starts_with(hint)
+}
+
 /// The second row of a two-row footer: a hint and the warnings, either of them alone (the
 /// shortcuts hint is gone while a draft is typed). Codex clips the hint, unlike its status line,
 /// at the edge of the room the warnings leave it, so a narrow row shows only its beginning. Only
 /// the shortcuts hint shares the row with the warnings, which Codex shows only at a passive
 /// composer.
 fn is_hints(row: &str) -> bool {
-    let (hint, warned) = match row.rsplit_once('⚠') {
-        Some((hint, warning)) if is_warning_count(warning) => (hint.trim_end(), true),
-        Some(_) => return false,
-        None => (row, false),
+    let Some((hint, warned)) = split_warnings(row) else {
+        return false;
     };
     if hint.is_empty() {
         return true;
     }
-    let clipped = |full: &&str| hint.chars().count() >= CLIPPED_HINT_MIN && full.starts_with(hint);
+    let clipped = |full: &&str| clipped_prefix_of(full, hint);
     SHORTCUTS_HINTS.iter().any(clipped)
         || !warned && (QUEUE_HINTS.iter().any(clipped) || KEY_HINTS.iter().any(clipped))
+}
+
+/// The second row of a two-row footer while the transcript is scrolled back: a hint of
+/// [`SCROLLED_BACK_HINTS`], its faint word there or blanked, clipped as the other hints are, and
+/// the warnings at the right, if any.
+fn is_scrolled_back_hints(row: &str) -> bool {
+    let Some((hint, _)) = split_warnings(row) else {
+        return false;
+    };
+    let blank = " ".repeat(SCROLLED_BACK_FAINT.len());
+    SCROLLED_BACK_HINTS.iter().any(|full| {
+        clipped_prefix_of(full, hint)
+            || clipped_prefix_of(&full.replace(SCROLLED_BACK_FAINT, &blank), hint)
+    })
 }
 
 /// A one-row footer, or the first row of two (`first_of_two`), which is only ever the status
 /// line. A one-row footer is the status line with the warnings at its right, or a row without it
 /// ([`is_hint_row`]).
 fn is_footer(row: &str, style: PathStyle, first_of_two: bool) -> bool {
-    let warned = row.contains('⚠');
-    let body = if let Some((body, warning)) = row.rsplit_once('⚠') {
-        if !is_warning_count(warning) {
-            return false;
-        }
-        let body = body.trim_end();
+    let Some((body, warned)) = split_warnings(row) else {
+        return false;
+    };
+    let body = if warned {
         // A live spinner can remain between the directory and its warnings while startup settles.
         match body.rsplit_once(" · ") {
             Some((body, spinner))
@@ -287,7 +338,7 @@ fn is_footer(row: &str, style: PathStyle, first_of_two: bool) -> bool {
             _ => body,
         }
     } else {
-        row
+        body
     };
     is_status_line(without_indicator(body), style, first_of_two)
         || !first_of_two && is_hint_row(body, warned)
@@ -732,6 +783,121 @@ mod tests {
         }
     }
 
+    /// Codex 0.167.1 with its transcript scrolled back by the mouse wheel
+    /// (`testdata/codex-composer.md`, section "The transcript scrolled back"), with the warnings
+    /// Codex shows under command-line overrides and without them, wide and narrow: each capture
+    /// is read at an idle composer, scrolled back at an empty composer, with a draft of one row
+    /// and of two, then back at the bottom. Without the badge above the composer, the
+    /// scrolled-back hints give no composer.
+    #[test]
+    fn codex_s_composer_is_read_with_its_transcript_scrolled_back() {
+        let one = "draft line one";
+        let two = "draft line one\ndraft line two";
+        for (capture, columns, marks) in [
+            (
+                &include_bytes!("../../../testdata/codex_0167_scrolled_120x40.bin")[..],
+                120,
+                [10924, 12431, 12601, 13157],
+            ),
+            (
+                include_bytes!("../../../testdata/codex_0167_scrolled_36x40.bin"),
+                36,
+                [7873, 9259, 9394, 9857],
+            ),
+            (
+                include_bytes!("../../../testdata/codex_0167_scrolled_no_warnings_120x40.bin"),
+                120,
+                [11212, 12762, 12906, 13436],
+            ),
+            (
+                include_bytes!("../../../testdata/codex_0167_scrolled_no_warnings_28x40.bin"),
+                28,
+                [8316, 9637, 9781, 10251],
+            ),
+        ] {
+            let [idle, scrolled, drafted, two_rows] = marks;
+            for (end, draft, scrolled_back) in [
+                (idle, "", false),
+                (scrolled, "", true),
+                (drafted, one, true),
+                (two_rows, two, true),
+                (capture.len(), two, false),
+            ] {
+                let mut screen = crate::terminal::snapshot::TerminalSnapshot::new(40, columns);
+                screen.process(&capture[..end]);
+                let text = screen.visible_text_undimmed();
+                let rows = composer(&text, PathStyle::Unix)
+                    .unwrap_or_else(|| panic!("a composer at {end} in\n{text}"));
+                assert_eq!(rows.join("\n"), draft, "{columns} at {end}");
+                let badge = text
+                    .lines()
+                    .filter(|row| row.trim() == super::BACK_TO_BOTTOM)
+                    .count();
+                assert_eq!(badge, usize::from(scrolled_back), "{text}");
+                let unbadged = text
+                    .lines()
+                    .map(|row| {
+                        if row.trim() == super::BACK_TO_BOTTOM {
+                            ""
+                        } else {
+                            row
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                assert_eq!(
+                    composer(&unbadged, PathStyle::Unix).is_some(),
+                    !scrolled_back,
+                    "{unbadged}"
+                );
+            }
+        }
+    }
+
+    /// The hints of a scrolled-back transcript, as the reader is given them (`latest` blanked, or
+    /// still drawn), whole or clipped, alone or with the warnings at the right, give a composer
+    /// only where the badge is the second row above its first, a blank row between; with no badge,
+    /// with it further up, directly above or with anything but a blank row under it, they give
+    /// none (`testdata/codex-composer.md`, section "The transcript scrolled back").
+    #[test]
+    fn the_scrolled_back_hints_are_read_only_under_the_badge_two_rows_above_the_composer() {
+        let status = "  GPT-6.1-Sol default · ~/project";
+        let badge = format!("{:^60}", super::BACK_TO_BOTTOM);
+        let badge = badge.as_str();
+        let hints = [
+            "  enter/esc latest · ? shortcuts",
+            "  enter/esc        · ? shortcuts",
+            "  enter/esc        · ? shortcuts           ⚠ 1 · f2",
+            "  enter/esc latest",
+            "  enter/esc        ",
+            "  enter/es",
+            "  esc latest",
+            "  esc",
+        ];
+        for hint in hints {
+            let under = |above: &[&str]| {
+                let above = above.join("\n");
+                format!("older output\n{above}\n› draft\n\n{status}\n{hint}\n")
+            };
+            let screen = under(&[badge, ""]);
+            let rows = composer(&screen, PathStyle::Unix)
+                .unwrap_or_else(|| panic!("a composer under the badge: {screen}"));
+            assert_eq!(rows, ["draft"], "{screen}");
+            for (what, above) in [
+                ("no badge", vec!["", ""]),
+                ("the badge a row further up", vec![badge, "", ""]),
+                ("the badge directly above", vec![badge]),
+                ("text between", vec![badge, "  some output"]),
+            ] {
+                let screen = under(&above);
+                assert!(
+                    composer(&screen, PathStyle::Unix).is_none(),
+                    "{what}: {screen}"
+                );
+            }
+        }
+    }
+
     /// `text` cut with `…` to `room` columns, as Codex 0.166.0 cuts its status line
     /// (`truncate_line_with_ellipsis_if_overflow`).
     fn ellipsized(text: &str, room: usize) -> String {
@@ -990,8 +1156,10 @@ mod tests {
         let two_rows =
             |hints: &str| format!("› draft\n\n  GPT-6.1-Sol default · {directory}\n{hints}\n");
         for screen in [
-            // The transcript's own hints, while it is scrolled back.
+            // A hint of the transcript scrolled back that is not measured, and a measured one
+            // without the badge above the composer.
             two_rows("  New activity"),
+            two_rows("  esc"),
             // A remapped warnings key, or queue key.
             two_rows("  ? for shortcuts                 ⚠ 2 · f3"),
             two_rows("  ctrl+q to queue message"),

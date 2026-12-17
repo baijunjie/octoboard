@@ -56,8 +56,9 @@ with `ack` once the command is written.
   command in the box unsent, with no space typed; a list still up after it, or one the provider cannot tell of, leaves
   the command and its space there; either is a command left in the box.
 - **Sent once the box empties.** An agent's own command reports no prompt, so its Enter is confirmed by the input box
-  emptying, not by a hook. A command left in the box is a message left unsent, with its notice and the hold on later
-  messages (see "A message written but not sent" in `docs/product/message-delivery.md`); its Enter is not pressed again.
+  emptying, not by a hook. A command left in the box is a message left in the input box whole, with the
+  `message_not_sent` notice and no hold on later messages (see "A message written but not sent" in
+  `docs/product/message-delivery.md`); its Enter is not pressed again.
 
 ## Sending images with a message
 
@@ -77,23 +78,35 @@ images in their order to the session's provider, which decides how they reach it
   order. Every other agent, Codex on its terminal included, is given the images first, then the text in one piece. Each
   image's path is pasted on its own, and the next paste waits until the agent's input box shows one more image
   placeholder (`[Image #n]`); then the last text, if there is any, and the Enter, as for any message. A placeholder that
-  does not show within 15 seconds leaves the message in the input box, a message left unsent as above; nothing more of
-  it is pasted.
+  does not show within 15 seconds stops the message there: nothing more of it is pasted, and it is left in the input
+  box unsent — only in part where a piece of it was still to come (`message_left_in_part`, below), and whole, as a
+  command left in the box above is, where the image was its last piece.
 - **A text an image follows**, pasted in place, is waited on before the next paste, until the input box shows it put in,
   at one place, into what the box held just before it — a draft beside the message, with the cursor inside it, can take
   it mid-box — and settled. A long text the agent folds into a placeholder of its own (Claude Code's `[Pasted text #n +m
   lines]`) counts as shown only where the box adds that placeholder alone, at one place. A text of whitespace alone shows
-  nothing to look for and is given the box's settle window instead. A text not shown so within 15 seconds leaves the
-  message in the input box unsent (`message_not_sent`), and so does a box that scrolls its start out of view, or draws
-  again what it held before the paste, while the message is written, since the text is then not seen put into what it
-  held.
-- **A text an image follows needs the input box recognised before it.** A box not recognised says nothing of what it
-  held, so it is not taken for an empty one. Before a later such text, the daemon waits up to 15 seconds for a box to
-  be recognised, and leaves the message unsent (`message_not_sent`) where none is. A message whose first piece is such
-  a text is not written at all while no box is recognised, however the box would otherwise be handled (taken read
-  empty, cleared, stashed or as it stands): it waits in delivery's queue with no bound and is tried again, every client
-  being sent the `message_waits_on_input` notice once it has waited 30 seconds (see "The draft grace period" in
-  `docs/product/draft-preservation.md`). Images, and the last text, are written without this check.
+  nothing to look for and is given the box's settle window instead. A text not shown so within 15 seconds stops the
+  message there, left in the input box only in part (`message_left_in_part`, below), and so does a box that scrolls its
+  start out of view, or draws again what it held before the paste, while the message is written, since the text is then
+  not seen put into what it held.
+- **The input box recognised before the message.** Each image's placeholder is counted against what the box held
+  before the message's first paste, and a text an image follows is told apart from it, so a box not recognised says
+  nothing to go by and is not taken for an empty one. A message with images is not written while no box is recognised,
+  however the box would otherwise be handled (taken read empty, cleared, stashed or as it stands): it waits in
+  delivery's queue and is tried again, for 30 seconds at most from its first attempt that found no box, with no notice,
+  and is then written all the same. Before a later text an image follows, the daemon waits up to 15 seconds for a box
+  to be recognised, and stops the message there, left in the input box only in part, where none is. Images, and the
+  last text, are written without this check.
+- **A message left in the input box only in part** — stopped before its last piece, as above — was not sent, and is
+  never counted as sent by a prompt the agent reports after it, which sent only the part. Every client is sent the
+  `message_left_in_part` notice about the session, naming its agent (`agent`), with `queue: "back"` where the whole
+  message is back in its composer queue (see "Messages that come back" in `docs/product/composer-queue.md`). The window
+  shows the notice as an error alert titled "Message not sent, only part went in", saying only part of the message
+  went into the input box so it was not sent, and telling the user to send it again and remove any part of it still in
+  the input box; a notice tagged `queue: "back"` raises no alert. Nothing holds later messages for it: what it left
+  in the input box is taken as the user's draft, which the next message stashes around itself or clears first (see
+  "Clearing a draft past the grace period" in `docs/product/draft-preservation.md`). Its sender, where it waits on the
+  write, is answered as for a message left unsent.
 - **Inside one draft-preservation step.** The first paste goes in through the same check of an empty input box, stash
   or clearing as any message, and the rest of the message within that same step, so a draft the agent stashed around
   the message comes back only after the Enter. Unlike a command, a message with images goes in beside text that could

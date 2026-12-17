@@ -1662,6 +1662,22 @@ fn events_before_the_session_attaches_are_passed_on_when_it_does() {
     assert_eq!(*calls.lock().unwrap(), ["gone", "held", "ready"]);
 }
 
+/// A reply can carry a conversation's pasted images inline, several megabytes each: one several
+/// megabytes long is read whole, not taken for the end of the connection.
+#[test]
+fn a_reply_of_several_mebibytes_is_read() {
+    let (transport, listener, token) = loopback();
+    let size = 4 * 1024 * 1024 + 1024;
+    let server = serve(listener, token, move |_, _| {
+        Answer::Result(json!({"image": "A".repeat(size)}))
+    });
+    let mut rpc = transport.endpoint.connect().unwrap();
+    let reply = rpc.request("thread/read", json!({})).unwrap();
+    assert_eq!(reply["image"].as_str().map(str::len), Some(size));
+    drop(rpc);
+    server.join().unwrap();
+}
+
 #[test]
 fn a_resume_applies_the_whole_permission_preset_to_the_thread() {
     let params = resume::resume_params(
@@ -1676,7 +1692,7 @@ fn a_resume_applies_the_whole_permission_preset_to_the_thread() {
     assert_eq!(
         params,
         json!({
-            "threadId":"saved-thread", "cwd":"/workspace", "permissions":":workspace",
+            "threadId":"saved-thread", "excludeTurns":true, "cwd":"/workspace", "permissions":":workspace",
             "approvalPolicy":"on-request", "approvalsReviewer":"auto_review"
         })
     );

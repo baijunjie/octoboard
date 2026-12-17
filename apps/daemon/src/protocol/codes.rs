@@ -1030,6 +1030,9 @@ pub mod trust_reason {
 
 /// Codes carried by `Event::SessionNotice`; `PROTOCOL.md` lists each with its params. Like an error
 /// code, each needs a `daemon.<code>` message in the UI's catalogs.
+/// A notice about a message of a session's composer queue that is back there, marked with it as
+/// its failure, carries `queue: "back"` (`Notice::back_in_queue`): the queue row tells the user,
+/// and a client raises no alert for it.
 pub mod notice_code {
     use super::Code;
 
@@ -1047,10 +1050,20 @@ pub mod notice_code {
     /// pressed, so the user answers it in the terminal. `params` names the `agent` and, as
     /// `detail`, the English reason.
     pub const INTERACTION_ANSWER_FAILED: Code = Code("interaction_answer_failed");
-    /// A message written into the session was not sent by its agent and is waiting in the input
-    /// box; later messages wait for a prompt to be sent, for 30 seconds at most once the message
-    /// waits on the user, and then go into the box with it. `params` names the `agent`.
+    /// A message written into the session was not sent by its agent. With `submit_retry: "once"`
+    /// its submit key is still to be pressed once more, later messages waiting for that or for a
+    /// prompt to be sent; without it, what it left in the input box is taken as a draft of the
+    /// user's, which holds no later message, and `queue: "back"` says it is back in its composer
+    /// queue as not delivered. `params` names the `agent`.
     pub const MESSAGE_NOT_SENT: Code = Code("message_not_sent");
+    /// A message written into the session went into its input box only in part (its images
+    /// stopped part-way, say), so it was not sent: the user sends it again. Nothing holds later
+    /// messages for it: what it left in the box is taken as a draft of the user's, which the next
+    /// message stashes around itself or clears first. A prompt reported after it does not
+    /// withdraw this notice, since what it sent was only the part. `params` names the `agent`,
+    /// and `queue` is `back` where the whole message is back in the session's composer queue, as
+    /// not delivered, to be sent again from there.
+    pub const MESSAGE_LEFT_IN_PART: Code = Code("message_left_in_part");
     /// A message written into the session was not reported sent by its agent, and its input box
     /// then read empty: it went elsewhere (into a dialog the screen reader did not recognise,
     /// say) and may be lost. It is not written again, nothing holds later messages for it, and
@@ -1123,7 +1136,11 @@ pub mod notice_code {
     /// The session's agent did not confirm, within the protection window, stashing the draft in its
     /// input box before a message was written, so the message was not written with it: it waits
     /// for the box to empty, and past the draft's grace the box is cleared first
-    /// (`DRAFT_DISCARDED`). `params` names the `agent`.
+    /// (`DRAFT_DISCARDED`). A standing notice, never an alert: kept until the agent reports a
+    /// prompt sent after it, which puts back whatever the stash may hold, and never beside
+    /// `DRAFT_RESTORE_UNCONFIRMED`. Once no message waits any more, it is withdrawn where the
+    /// input box shows text, and otherwise raised again with `message: "none"`, telling only of
+    /// the draft the agent may still hold aside. `params` names the `agent`.
     pub const DRAFT_SAVE_UNCONFIRMED: Code = Code("draft_save_unconfirmed");
     /// Past the draft's grace, with no stash to take it, the draft in the session's input box was
     /// cleared, at least in part, so that a message would not be sent together with it. `params`
@@ -1172,28 +1189,32 @@ pub mod notice_code {
     /// together with that text. `params` names the `agent` and carries the text the box showed
     /// before the write as `detail` (the draft as read before a clear began, where one did),
     /// absent where it showed none or could not be read; `held: "message"` where that text was
-    /// only the message Octoboard wrote before, left unsent, and no `detail` then; `held:
-    /// "message_and_draft"` where it was that message with text typed after it, which waited 30
-    /// seconds for the user to send it.
+    /// only the message Octoboard wrote before, left unsent, and no `detail` then.
     pub const MESSAGE_SENT_WITH_DRAFT: Code = Code("message_sent_with_draft");
-    /// Past the draft's grace, a message has waited 30 seconds on the session's input box, which
-    /// cannot be read after keys that may have brought text into it and may be hidden behind a
-    /// list or another view that would take the message's keys: it keeps waiting until the user
-    /// closes it, or sends or clears what the box holds. Sent once a message. `params` names the
-    /// `agent`.
+    /// Past the draft's grace, a message waits on the session's input box, which cannot be read
+    /// after keys that may have brought text into it and may be hidden behind a list or another
+    /// view that would take the message's keys: until the user closes it, or sends or clears what
+    /// the box holds, for 30 seconds at most, after which it is written as the box stands. A
+    /// standing notice, raised at the message's first such wait, one for the session however many
+    /// messages wait, withdrawn once none waits on the box: the message written (its wait over or
+    /// the box seen again) or held for something else, the queue left with nothing to write, or
+    /// the process ended. `params` names the `agent`.
     pub const MESSAGE_WAITS_ON_INPUT: Code = Code("message_waits_on_input");
     /// A message went in while the draft was stashed, but the agent did not confirm restoring the
     /// draft in time: keys typed meanwhile are released into the input as it is, and the message is
-    /// not sent again. `params` names the `agent`.
+    /// not sent again. A standing notice, never an alert: kept until the agent reports a prompt
+    /// sent after it. `params` names the `agent`.
     pub const DRAFT_RESTORE_UNCONFIRMED: Code = Code("draft_restore_unconfirmed");
     /// Keys typed while a draft was stashed have not all been replayed yet: a dialog is up or the
-    /// terminal is not taking them. They are replayed once it does. `params` names the `agent`.
+    /// terminal is not taking them. They are replayed once it does. A standing notice, never an
+    /// alert: kept while retained keys the protection let go of wait to be typed in. `params`
+    /// names the `agent`.
     pub const TYPING_HELD: Code = Code("typing_held");
     /// Only part of a message written while a draft was stashed reached the input. It is not sent
     /// again. Keys typed while it was written are dropped, unreplayed, when the user next types, and
     /// their keys go straight in from then on; Octoboard's later messages, the queue behind the
-    /// message included, wait until a prompt is submitted after that, each for a bounded time, and
-    /// then go into the input box as it stands. `params` names the `agent`.
+    /// message included, wait until a prompt is submitted after that, each for about 30 seconds at
+    /// most, and then go into the input box as it stands. `params` names the `agent`.
     pub const TYPING_BLOCKED: Code = Code("typing_blocked");
     /// The session's process ended before the draft's restoration was confirmed, so the keys typed
     /// meanwhile are not replayed into a resumed session. `params` names the `agent` and the

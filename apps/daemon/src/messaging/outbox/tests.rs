@@ -21,9 +21,6 @@ impl PromptSignal for MidTurn {
     fn mark_unsent(&self, _before: u64) {
         unreachable!("nothing is checked mid-turn")
     }
-    fn mark_not_submitted(&self, _before: u64) {
-        unreachable!("nothing is checked mid-turn")
-    }
     fn unsent_waiting(&self) -> bool {
         false
     }
@@ -371,9 +368,6 @@ impl PromptSignal for TakesGiveBacksUp<'_> {
     fn mark_unsent(&self, _before: u64) {
         unreachable!("nothing is checked mid-turn")
     }
-    fn mark_not_submitted(&self, _before: u64) {
-        unreachable!("nothing is checked mid-turn")
-    }
     fn unsent_waiting(&self) -> bool {
         false
     }
@@ -499,7 +493,6 @@ impl PromptSignal for ReportsPrompts {
         false
     }
     fn mark_unsent(&self, _before: u64) {}
-    fn mark_not_submitted(&self, _before: u64) {}
     fn unsent_waiting(&self) -> bool {
         false
     }
@@ -549,7 +542,6 @@ impl PromptSignal for EmptiesItsBox {
     fn mark_unsent(&self, _before: u64) {
         self.marked_unsent.set(true);
     }
-    fn mark_not_submitted(&self, _before: u64) {}
     fn unsent_waiting(&self) -> bool {
         false
     }
@@ -841,6 +833,7 @@ fn a_refusal_outlasts_the_drain_its_sender_waits_on() {
                     kind: RefusalKind::Agent,
                 },
                 announced: Some(long_ago),
+                queued: false,
             },
         );
         let claim = draining.then(|| outbox.claim("s").unwrap());
@@ -864,9 +857,6 @@ impl PromptSignal for UsageLimited {
         unreachable!("nothing is waited on mid-turn")
     }
     fn mark_unsent(&self, _before: u64) {
-        unreachable!("nothing is checked mid-turn")
-    }
-    fn mark_not_submitted(&self, _before: u64) {
         unreachable!("nothing is checked mid-turn")
     }
     fn unsent_waiting(&self) -> bool {
@@ -1050,9 +1040,6 @@ impl PromptSignal for HeldInput {
     fn mark_unsent(&self, _before: u64) {
         unreachable!("nothing is written while the input is held")
     }
-    fn mark_not_submitted(&self, _before: u64) {
-        unreachable!("nothing is written while the input is held")
-    }
     fn unsent_waiting(&self) -> bool {
         false
     }
@@ -1078,8 +1065,8 @@ struct AtPrompt {
     sends: Cell<bool>,
     waits: Cell<u32>,
     unsent: Cell<Option<u64>>,
-    /// The message marked unsent was left in the box, its submit key pressed or held back.
-    not_submitted: Cell<bool>,
+    /// The messages left in the box unsent, and whether whole ([`PromptSignal::note_left_in_box`]).
+    left_in_box: std::cell::RefCell<Vec<(Ticket, String, bool)>>,
     busy: Cell<bool>,
     dialog: Cell<Option<Dialog>>,
     /// What the screen has shown so far.
@@ -1101,7 +1088,7 @@ impl AtPrompt {
             sends: Cell::new(sends),
             waits: Cell::new(0),
             unsent: Cell::new(None),
-            not_submitted: Cell::new(false),
+            left_in_box: std::cell::RefCell::new(Vec::new()),
             busy: Cell::new(false),
             dialog: Cell::new(None),
             sighting: Cell::new(Sighting::default()),
@@ -1153,9 +1140,10 @@ impl PromptSignal for AtPrompt {
     fn mark_unsent(&self, before: u64) {
         self.unsent.set(Some(before));
     }
-    fn mark_not_submitted(&self, before: u64) {
-        self.unsent.set(Some(before));
-        self.not_submitted.set(true);
+    fn note_left_in_box(&self, ticket: Ticket, text: &str, whole: bool) {
+        self.left_in_box
+            .borrow_mut()
+            .push((ticket, text.to_string(), whole));
     }
     fn unsent_waiting(&self) -> bool {
         self.unsent
@@ -1363,9 +1351,6 @@ impl PromptSignal for StopsAfterFirst {
     fn mark_unsent(&self, _before: u64) {
         unreachable!("nothing is checked mid-turn")
     }
-    fn mark_not_submitted(&self, _before: u64) {
-        unreachable!("nothing is checked mid-turn")
-    }
     fn unsent_waiting(&self) -> bool {
         false
     }
@@ -1430,9 +1415,6 @@ impl PromptSignal for Barrier {
         unreachable!("nothing is waited on mid-turn")
     }
     fn mark_unsent(&self, _before: u64) {
-        unreachable!("nothing is checked mid-turn")
-    }
-    fn mark_not_submitted(&self, _before: u64) {
         unreachable!("nothing is checked mid-turn")
     }
     fn unsent_waiting(&self) -> bool {
@@ -1783,11 +1765,13 @@ fn a_message_the_agent_does_not_send_holds_the_queue_until_the_next_prompt() {
     assert_eq!(written, vec!["first", "second", "third"]);
 }
 
-/// A message the write itself left in the input box, its submit key pressed or held back, is
-/// unsent, for an agent whose prompts the outbox does not wait on as for one it does: not lost,
-/// and the queue behind it held until a prompt is sent.
+/// A message the write itself left in the input box whole, its submit key pressed or held back,
+/// for an agent whose prompts the outbox does not wait on as for one it does, holds nothing behind
+/// it: it is not marked unsent, what it left in the box is noted, with its text, for the next
+/// message to take as a draft and a later report of it to find, and the next drain writes the
+/// next message without waiting for a prompt.
 #[test]
-fn a_message_left_in_the_box_by_its_submit_key_is_unsent_and_holds_the_queue() {
+fn a_message_left_in_the_box_whole_by_its_submit_key_holds_nothing_behind_it() {
     let outbox = Outbox::default();
     let first = outbox.push("s", "first").unwrap();
     outbox.push("s", "second");
@@ -1799,24 +1783,62 @@ fn a_message_left_in_the_box_by_its_submit_key_is_unsent_and_holds_the_queue() {
         if text == "first" {
             return Err(PartialWrite {
                 written: 20,
-                error: std::io::Error::other(crate::session::NotSubmitted),
+                error: std::io::Error::other(crate::session::NotSubmitted::default()),
             });
         }
         Ok(Route::Terminal)
     };
     assert_eq!(
         outbox.drain_with("s", &mut write, &agent),
-        Drain::Unsent(first)
+        Drain::LeftWhole {
+            ticket: first,
+            queued: false
+        }
     );
-    assert!(agent.unsent_waiting());
-    assert!(
-        agent.not_submitted.get(),
-        "a message left in its input box by the write is marked so, for no retry to press it"
+    assert!(!agent.unsent_waiting(), "nothing is marked unsent");
+    assert_eq!(
+        *agent.left_in_box.borrow(),
+        [(first, "first".to_string(), true)],
+        "what it left is noted, whole"
     );
-    assert_eq!(outbox.drain_with("s", &mut write, &agent), Drain::Pending);
-    assert_eq!(outbox.len("s"), 1);
+    assert_eq!(outbox.drain_with("s", &mut write, &agent), Drain::Clear);
+    assert_eq!(written, vec!["first", "second"]);
+}
 
-    agent.prompt_sent();
+/// A message the write left in the input box only in part holds nothing behind it: it is not
+/// marked unsent, what it left in the box is noted for the next message to take as a draft, and
+/// the next drain writes the next message without waiting for a prompt.
+#[test]
+fn a_message_left_in_the_box_in_part_holds_nothing_behind_it() {
+    let outbox = Outbox::default();
+    let first = outbox.push("s", "first").unwrap();
+    outbox.push("s", "second");
+    let agent = AtPrompt::new(false);
+    agent.busy.set(true);
+    let mut written = Vec::new();
+    let mut write = |_: Ticket, text: &str, _: bool| {
+        written.push(text.to_string());
+        if text == "first" {
+            return Err(PartialWrite {
+                written: 20,
+                error: std::io::Error::other(crate::session::NotSubmitted { in_part: true }),
+            });
+        }
+        Ok(Route::Terminal)
+    };
+    assert_eq!(
+        outbox.drain_with("s", &mut write, &agent),
+        Drain::LeftInPart {
+            ticket: first,
+            queued: false
+        }
+    );
+    assert!(!agent.unsent_waiting());
+    assert_eq!(
+        *agent.left_in_box.borrow(),
+        [(first, "first".to_string(), false)],
+        "what it left is noted, in part"
+    );
     assert_eq!(outbox.drain_with("s", &mut write, &agent), Drain::Clear);
     assert_eq!(written, vec!["first", "second"]);
 }
@@ -1980,9 +2002,6 @@ impl PromptSignal for UncertainQueue {
         unreachable!("nothing is waited on")
     }
     fn mark_unsent(&self, _before: u64) {
-        self.marked_unsent.set(true);
-    }
-    fn mark_not_submitted(&self, _before: u64) {
         self.marked_unsent.set(true);
     }
     fn unsent_waiting(&self) -> bool {
@@ -2266,7 +2285,6 @@ impl PromptSignal for ComposerWatch {
         false
     }
     fn mark_unsent(&self, _before: u64) {}
-    fn mark_not_submitted(&self, _before: u64) {}
     fn unsent_waiting(&self) -> bool {
         false
     }
@@ -2280,8 +2298,9 @@ impl PromptSignal for ComposerWatch {
     fn write_went_elsewhere(&self) -> bool {
         self.elsewhere
     }
-    fn composer_outcome(&self, ticket: Ticket, left: ComposerLeft) {
+    fn composer_outcome(&self, ticket: Ticket, left: ComposerLeft) -> bool {
         self.told.borrow_mut().push((ticket, left));
+        true
     }
 }
 
@@ -2339,6 +2358,73 @@ fn a_composers_message_is_told_as_written_unsent_or_gone_elsewhere() {
     outbox.push("s", "plain").expect("accepted");
     let watch = ComposerWatch::default();
     outbox.drain_with("s", &mut |_, _, _| Ok(Route::Terminal), &watch);
+    assert!(watch.told.borrow().is_empty());
+}
+
+/// A message the write left in the input box is told as left whole where it went in whole, and as
+/// left in part where it stopped before its last piece: a prompt sent after the latter carries
+/// only what of it the box held, so nothing takes it as sent. The drain says which, and whether it
+/// went back to its composer queue.
+#[test]
+fn a_composers_message_left_in_the_box_in_part_is_told_apart_from_one_left_whole() {
+    for (in_part, left) in [
+        (false, ComposerLeft::LeftWhole),
+        (true, ComposerLeft::LeftInPart),
+    ] {
+        let outbox = Outbox::default();
+        let ticket = outbox.push("s", "look at this").expect("accepted");
+        outbox.mark_composer(ticket);
+        let watch = ComposerWatch::default();
+        let drained = outbox.drain_with(
+            "s",
+            &mut |_, _, _| {
+                Err(PartialWrite {
+                    written: 20,
+                    error: std::io::Error::other(crate::session::NotSubmitted { in_part }),
+                })
+            },
+            &watch,
+        );
+        let expected = if in_part {
+            Drain::LeftInPart {
+                ticket,
+                queued: true,
+            }
+        } else {
+            Drain::LeftWhole {
+                ticket,
+                queued: true,
+            }
+        };
+        assert_eq!(drained, expected, "in part: {in_part}");
+        assert_eq!(*watch.told.borrow(), [(ticket, left)], "in part: {in_part}");
+    }
+}
+
+/// A message left in the box in part that is no composer's is not told to a composer queue, and
+/// the drain says it went back to none.
+#[test]
+fn a_message_left_in_the_box_in_part_outside_the_composer_goes_back_to_no_queue() {
+    let outbox = Outbox::default();
+    let ticket = outbox.push("s", "look at this").expect("accepted");
+    let watch = ComposerWatch::default();
+    let drained = outbox.drain_with(
+        "s",
+        &mut |_, _, _| {
+            Err(PartialWrite {
+                written: 20,
+                error: std::io::Error::other(crate::session::NotSubmitted { in_part: true }),
+            })
+        },
+        &watch,
+    );
+    assert_eq!(
+        drained,
+        Drain::LeftInPart {
+            ticket,
+            queued: false
+        }
+    );
     assert!(watch.told.borrow().is_empty());
 }
 
@@ -2548,9 +2634,6 @@ impl PromptSignal for QueuesMidTurn {
     fn mark_unsent(&self, _before: u64) {
         unreachable!("nothing written mid-turn is checked")
     }
-    fn mark_not_submitted(&self, _before: u64) {
-        unreachable!("nothing written mid-turn is checked")
-    }
     fn unsent_waiting(&self) -> bool {
         false
     }
@@ -2673,4 +2756,175 @@ fn a_message_written_at_the_prompt_or_a_command_is_not_waited_on_for_a_queued_re
             &format!("wait for {three}")
         ]
     );
+}
+
+/// A refusal is announced saying whether its message went back to its composer queue, as the
+/// notice of it then says (`queue: "back"`), and another sender's is not.
+#[test]
+fn a_refusal_is_announced_with_whether_its_message_went_back_to_its_composer_queue() {
+    for composer in [true, false] {
+        let outbox = Outbox::default();
+        let ticket = outbox.push("s", "refused").expect("accepted");
+        if composer {
+            outbox.mark_composer(ticket);
+        }
+        let watch = ComposerWatch::default();
+        outbox.drain_with(
+            "s",
+            &mut |_, _, _| {
+                Err(PartialWrite {
+                    written: 0,
+                    error: std::io::Error::other(crate::session::term::RefusedByAgent(
+                        "input too long".into(),
+                    )),
+                })
+            },
+            &watch,
+        );
+        let announced = outbox.refusals_to_announce("s");
+        assert_eq!(announced.len(), 1, "composer: {composer}");
+        assert_eq!(announced[0].0, ticket);
+        assert_eq!(announced[0].2, composer);
+        assert_eq!(watch.told.borrow().len(), usize::from(composer));
+    }
+}
+
+/// A composer's message written into the terminal and queued again under a new ticket (cleared
+/// from the input box unsent) is followed to it: told of as the composer's when written again,
+/// and known by the ticket the composer queue wrote it under. Another sender's is not.
+#[test]
+fn a_composers_message_written_again_is_followed_to_its_new_ticket() {
+    for composer in [true, false] {
+        let outbox = Outbox::default();
+        let first = outbox.push("s", "look").expect("accepted");
+        if composer {
+            outbox.mark_composer(first);
+        }
+        let watch = ComposerWatch::default();
+        outbox.drain_with("s", &mut |_, _, _| Ok(Route::Terminal), &watch);
+        assert!(
+            outbox.redeliver("s", &format!("launch:{first}")),
+            "{composer}"
+        );
+        let again = outbox.queues.lock().unwrap()["s"][0].0;
+        assert_ne!(again, first);
+        assert_eq!(
+            outbox.composer_origin(again),
+            if composer { first } else { again }
+        );
+        outbox.drain_with("s", &mut |_, _, _| Ok(Route::Terminal), &watch);
+        let told: Vec<Ticket> = watch
+            .told
+            .borrow()
+            .iter()
+            .map(|(ticket, _)| *ticket)
+            .collect();
+        assert_eq!(
+            told,
+            if composer {
+                vec![first, again]
+            } else {
+                Vec::new()
+            },
+            "{composer}"
+        );
+        // Written again once more, it is still known by the first.
+        if composer {
+            assert!(outbox.redeliver("s", &format!("launch:{again}")));
+            let third = outbox.queues.lock().unwrap()["s"][0].0;
+            assert_eq!(outbox.composer_origin(third), first);
+        }
+    }
+}
+
+/// What becomes of a composer's message written again under a new ticket (cleared from the input
+/// box unsent) is told as of the composer queue's message: left in the box whole or in part, or
+/// refused, it comes back to its row (the drain says it did, which the notice carries as
+/// `queue: "back"`), and a refusal is announced as one of a message back in its queue. Another
+/// sender's message written again is told to no queue.
+#[test]
+fn what_becomes_of_a_composers_message_written_again_is_told_to_its_queue() {
+    use crate::session::term::RefusedByAgent;
+    /// A name for the case, and the error its write fails with.
+    type Outcome = (&'static str, fn() -> std::io::Error);
+    let outcomes: [Outcome; 3] = [
+        ("whole", || {
+            std::io::Error::other(crate::session::NotSubmitted { in_part: false })
+        }),
+        ("in part", || {
+            std::io::Error::other(crate::session::NotSubmitted { in_part: true })
+        }),
+        ("refused", || {
+            std::io::Error::other(RefusedByAgent("input too long".into()))
+        }),
+    ];
+    for (outcome, error) in outcomes {
+        for composer in [true, false] {
+            let outbox = Outbox::default();
+            let first = outbox.push("s", "look").expect("accepted");
+            if composer {
+                outbox.mark_composer(first);
+            }
+            let watch = ComposerWatch::default();
+            outbox.drain_with("s", &mut |_, _, _| Ok(Route::Terminal), &watch);
+            watch.told.borrow_mut().clear();
+            assert!(outbox.redeliver("s", &format!("launch:{first}")));
+            let again = outbox.queues.lock().unwrap()["s"][0].0;
+            let drained = outbox.drain_with(
+                "s",
+                &mut |_, _, _| {
+                    Err(PartialWrite {
+                        written: 0,
+                        error: error(),
+                    })
+                },
+                &watch,
+            );
+            let label = format!("{outcome}, composer: {composer}");
+            let told = watch.told.borrow();
+            if !composer {
+                assert!(told.is_empty(), "{label}: {told:?}");
+            } else {
+                assert_eq!(told.len(), 1, "{label}: {told:?}");
+                assert_eq!(told[0].0, again, "{label}");
+            }
+            match outcome {
+                "whole" => {
+                    assert_eq!(
+                        drained,
+                        Drain::LeftWhole {
+                            ticket: again,
+                            queued: composer
+                        },
+                        "{label}"
+                    );
+                    assert!(!composer || told[0].1 == ComposerLeft::LeftWhole, "{label}");
+                }
+                "in part" => {
+                    assert_eq!(
+                        drained,
+                        Drain::LeftInPart {
+                            ticket: again,
+                            queued: composer
+                        },
+                        "{label}"
+                    );
+                    assert!(
+                        !composer || told[0].1 == ComposerLeft::LeftInPart,
+                        "{label}"
+                    );
+                }
+                _ => {
+                    assert!(
+                        !composer || matches!(told[0].1, ComposerLeft::Refused(_)),
+                        "{label}"
+                    );
+                    drop(told);
+                    let announced = outbox.refusals_to_announce("s");
+                    assert_eq!(announced.len(), 1, "{label}");
+                    assert_eq!(announced[0].2, composer, "{label}");
+                }
+            }
+        }
+    }
 }

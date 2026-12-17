@@ -1,8 +1,9 @@
 # Standing session notices
 
 A **standing notice** tells the user that a running session lacks something Octoboard would have given it — it
-started without Octoboard's additions, its hooks never arrived, its account was last read as logged out — for as long
-as that holds. It is shown in a banner over the session's conversation view, in every window, whenever the window connects, and
+started without Octoboard's additions, its hooks never arrived, its account was last read as logged out — or that a
+message Octoboard is to write into it, or the draft in its input box, waits on something that ends by itself, for as
+long as that holds. It is shown in a banner over the session's conversation view, in every window, whenever the window connects, and
 goes when its condition ends or the session's process does. It needs no answer and blocks nothing: the conversation view works
 as usual underneath. Why sessions run with less than Octoboard's additions is in `docs/product/launching-without-octoboards-additions.md`.
 
@@ -86,9 +87,14 @@ are Octoboard's own:
 | `account_sign_in_unconfirmed` | The user opened the session on an account last read as logged out; `agent`, `agent_id`, `account`, `config_dir` | when a reading finds the account logged in |
 | `shell_environment_unavailable` | The login shell's environment could not be read, so the launch ran on a fallback; `cause` is `earlier_capture` or `daemon`, `detail` the capture's failure | never |
 | `session_git_hooks_unavailable` | A project session could not be given Octoboard's git hooks; `cause` is `git_too_old` (with the git `version`), `user_configuration` or `other` | never |
+| `draft_save_unconfirmed` | The agent did not confirm setting the draft aside with its stash key before a message, or the confirmation window ran out before the stash was seen; `agent`. Once no message of the session waits in its delivery queue any more (written, withdrawn or transferred) while the stash is still unsettled, it is raised again in place with `message: "none"`, telling only of the draft the agent may still hold aside, unless the input box then shows text | when the agent reports a prompt sent after it; also, once no message waits, where the input box shows text |
+| `draft_restore_unconfirmed` | The agent did not confirm putting the draft back after the message, or the confirmation window ran out after the stash was seen; `agent`. Never beside `draft_save_unconfirmed` | when the agent reports a prompt sent after it |
+| `typing_held` | Keys typed while the draft was set aside, which the protection has let go of, have not all been typed in yet: a dialog is up or the terminal is not taking them; `agent` | when they are all typed in, dropped by the user's next key after a partly written message, or a prompt ends the hold |
+| `message_waits_on_input` | A message waits on the session's input box past its grace period because the box cannot be read after keys that may have brought text into it, so a view may be hiding it; raised at the first attempt that waits so, one for the session however many messages wait; `agent` | when no message waits on the box any more: the message written (the box seen again, or its 30 seconds over), the next write of the queue held for something else or going by another route, the next attempt to write the queue held before any write (the session not idle, a dialog, a folder-trust screen, an agent error or another hold), or nothing left to write once a message is withdrawn or transferred |
 
 "Never" means for the rest of the launch. When each is raised is in
-`docs/product/launching-without-octoboards-additions.md`, "The launch environment" in
+`docs/product/launching-without-octoboards-additions.md`, "The draft and typing notices" in
+`docs/product/draft-preservation.md`, "The launch environment" in
 `docs/product/launching-agents.md`, "When the agent or the account cannot open a session" in
 `docs/product/opening-sessions.md`, and "Archiving, interruption and resuming" in
 `docs/product/archiving-and-resuming-sessions.md`. An agent's own standing notices — what a launch with less left

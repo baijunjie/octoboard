@@ -8,9 +8,9 @@ per-message bound are in the module docs of `apps/daemon/src/session/draft_clear
 ## Where the per-message bound does not apply
 
 The only waits on a message's path left unbounded by `draft_clear::UNCLEARABLE_DRAFT_WAIT` are the ones
-`docs/product/draft-preservation.md`, "When the composer cannot be cleared", names (a dialog, a trust confirmation, a
-wait for the user's action, and an unreadable box after a key that may bring in unknown text, which still tells the user
-once the bound has passed).
+`docs/product/draft-preservation.md`, "When the composer cannot be cleared", names (a dialog, a trust confirmation and a
+wait for the user's action). A box that may be hidden behind a view only the user can close, and a box an image message
+needs and cannot find, are not among them: they get the same bound.
 
 ## Diagnose a message left unsent from inside the write, in a throwaway build
 

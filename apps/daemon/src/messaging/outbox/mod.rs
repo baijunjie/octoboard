@@ -98,8 +98,21 @@ pub enum Drain {
     /// The native queue may have accepted this ticket; it is never submitted again.
     Uncertain(Ticket),
     /// The message with this ticket was written, but the agent did not report sending it. Its text
-    /// is not repeated; later messages wait for a prompt acknowledgement or a bounded submit retry.
+    /// is not repeated; later messages wait for a prompt acknowledgement or a bounded submit retry,
+    /// after which what it left in the box is a draft to them.
     Unsent(Ticket),
+    /// The message with this ticket went into the input box whole, but its submit key, pressed or
+    /// held back by the write itself (`crate::session::NotSubmitted`), left it there unsent.
+    /// Nothing holds the queue behind it: what it left in the box is taken as a draft of the
+    /// user's ([`PromptSignal::note_left_in_box`]). `queued`: the message is back in the session's
+    /// composer queue, as not delivered.
+    LeftWhole { ticket: Ticket, queued: bool },
+    /// The message with this ticket went into the input box only in part
+    /// (`crate::session::NotSubmitted::in_part`), so it was not sent, and what a prompt sends from
+    /// the box is only that part. Nothing holds the queue behind it: what it left in the box is
+    /// taken as a draft of the user's ([`PromptSignal::note_left_in_box`]). `queued`: the whole
+    /// message is back in the session's composer queue, as not delivered.
+    LeftInPart { ticket: Ticket, queued: bool },
     /// The message with this ticket was written while a dialog came up that threw it away. It is
     /// back at the front of the queue, which waits for the dialog to be answered.
     Discarded(Ticket),
@@ -157,12 +170,14 @@ pub trait PromptSignal {
     fn wait_past(&self, before: u64) -> bool;
     /// Records that a message written when the count stood at `before` was not sent.
     fn mark_unsent(&self, before: u64);
-    /// Records that a message written when the count stood at `before` was left in the input box,
-    /// its submit key pressed or held back by the write itself (`crate::session::NotSubmitted`), so
-    /// no later retry presses it.
-    fn mark_not_submitted(&self, before: u64);
     /// Whether a message marked unsent still holds delivery before acknowledgement or submit retry.
     fn unsent_waiting(&self) -> bool;
+    /// Records that the message `ticket`, `text`, went into the input box and was left there
+    /// unsent (`crate::session::NotSubmitted`), `whole` or only in part: what it left there is
+    /// taken as the user's draft, which the next message stashes or clears out of its way, so
+    /// nothing holds the queue behind it, and a message left whole is found by its text where the
+    /// agent reports sending it later. Nothing for a session that keeps no record of its box.
+    fn note_left_in_box(&self, _ticket: Ticket, _text: &str, _whole: bool) {}
     /// Records that a message the agent's own queue may have taken, written when the count stood
     /// at `before`, was not confirmed taken: later messages wait a little, and it is never written
     /// again. Nothing for a session without such a queue.
@@ -237,8 +252,16 @@ pub trait PromptSignal {
     fn given_back_while_written(&self, _ticket: Ticket) {}
     /// What became of the composer's message `ticket` a drain took off the queue
     /// ([`Outbox::mark_composer`]), for the composer queue to place it. Told once per message,
-    /// before the drain goes on; a message the drain put back on the queue is told nothing.
-    fn composer_outcome(&self, _ticket: Ticket, _left: ComposerLeft) {}
+    /// before the drain goes on; a message the drain put back on the queue is told nothing. Says
+    /// whether the composer queue marked the message's row back with it, which a notice of the
+    /// message then says.
+    fn composer_outcome(&self, _ticket: Ticket, _left: ComposerLeft) -> bool {
+        false
+    }
+    /// A drain holds the session's queue and begins a pass over it.
+    fn drain_pass_begun(&self) {}
+    /// A drain found the session's queue held by another, which writes whatever is queued.
+    fn drained_elsewhere(&self) {}
 }
 
 /// What became of a composer's message a drain took off the queue
@@ -247,8 +270,14 @@ pub trait PromptSignal {
 pub enum ComposerLeft {
     /// Written, and taken by the agent or its own queue as far as the drain can tell.
     Written,
-    /// Written, and left unsent in the input box.
+    /// Written, and not reported sent: its submit key is retried once, after which what it left
+    /// in the input box is a draft.
     Unsent,
+    /// Written whole and left unsent in the input box, what it left there a draft.
+    LeftWhole,
+    /// Written only in part and left so in the input box: a prompt reported after it sends what
+    /// the box holds, never the message, so no report takes it as sent.
+    LeftInPart,
     /// Written, and taken by a view of the agent's background agents.
     Diverted,
     /// Written, neither sent nor in the input box afterwards: the message's text.
@@ -370,6 +399,13 @@ pub struct Outbox {
     /// The composer's messages a drain has taken off the queue and not yet told the outcome of.
     /// Locked on its own.
     composer_writing: Mutex<HashSet<Ticket>>,
+    /// The composer's messages written and then queued again under a new ticket
+    /// ([`Self::redeliver`], [`Self::redeliver_returned`]), the latest [`FOLLOWED_KEPT`], as the
+    /// new ticket and the one it was queued again from: what becomes of the new one is told back
+    /// as of the message the composer queue wrote ([`Self::composer_origin`]). Unlike a message
+    /// still the composer's ([`Self::composer`]), one so queued again has left the composer queue
+    /// as written, so it is carried elsewhere as text as any other. Locked on its own.
+    followed: Mutex<redelivery::Followed>,
     /// The messages whose writer waits on the drain to answer it ([`Self::await_answer`]), and
     /// the text of each of them a drain met gone elsewhere, for that writer to take
     /// ([`Self::take_answer`]). Locked on its own.
@@ -391,6 +427,8 @@ pub struct Outbox {
 struct Refusal {
     session: String,
     refused: Refused,
+    /// The message was its composer queue's, back in it now as refused.
+    queued: bool,
     /// When it was announced, if it has been.
     announced: Option<Instant>,
 }
@@ -1062,7 +1100,7 @@ impl Outbox {
 
     /// Records that the message `ticket`, written for the session `id`, failed alone, and is no
     /// longer queued.
-    fn refuse(&self, id: &str, ticket: Ticket, reason: String, kind: RefusalKind) {
+    fn refuse(&self, id: &str, ticket: Ticket, reason: String, kind: RefusalKind, queued: bool) {
         self.mark_written(ticket);
         self.refused
             .lock()
@@ -1072,15 +1110,16 @@ impl Outbox {
                 Refusal {
                     session: id.to_string(),
                     refused: Refused { reason, kind },
+                    queued,
                     announced: None,
                 },
             );
     }
 
     /// The refusals of messages for session `id` not announced yet, by ticket, which are now marked
-    /// announced; whichever drain asks first announces them, and
-    /// each sender still finds its own ([`Self::take_refusal`]).
-    pub fn refusals_to_announce(&self, id: &str) -> Vec<(Ticket, Refused)> {
+    /// announced, each with whether its message is back in its composer queue; whichever drain
+    /// asks first announces them, and each sender still finds its own ([`Self::take_refusal`]).
+    pub fn refusals_to_announce(&self, id: &str) -> Vec<(Ticket, Refused, bool)> {
         let draining = self
             .draining
             .lock()
@@ -1095,15 +1134,15 @@ impl Outbox {
                     .announced
                     .is_none_or(|announced| announced.elapsed() < REFUSAL_KEPT)
         });
-        let mut announce: Vec<(Ticket, Refused)> = refused
+        let mut announce: Vec<(Ticket, Refused, bool)> = refused
             .iter_mut()
             .filter(|(_, refusal)| refusal.session == id && refusal.announced.is_none())
             .map(|(ticket, refusal)| {
                 refusal.announced = Some(Instant::now());
-                (*ticket, refusal.refused.clone())
+                (*ticket, refusal.refused.clone(), refusal.queued)
             })
             .collect();
-        announce.sort_by_key(|(ticket, _)| *ticket);
+        announce.sort_by_key(|(ticket, _, _)| *ticket);
         announce
     }
 
@@ -1221,8 +1260,10 @@ impl Outbox {
             }
             let Some(claim) = self.claim(id) else {
                 // Another drainer owns it and will take whatever was just pushed.
+                prompts.drained_elsewhere();
                 return Drain::Pending;
             };
+            prompts.drain_pass_begun();
             let outcome = self.drain_once(id, write, prompts);
             drop(claim);
             match outcome {
@@ -1284,10 +1325,13 @@ impl Outbox {
                 outbox: self,
                 ticket,
             });
+            // Written by the composer queue and queued again: told of as its message, but no longer
+            // held by it.
+            let followed = !composer && self.is_followed(ticket);
+            // Says whether the message's row is marked back in its composer queue for it.
             let tell = |left: ComposerLeft| {
-                if composer && self.leaves_composer(ticket) {
-                    prompts.composer_outcome(ticket, left);
-                }
+                let told = (composer && self.leaves_composer(ticket)) || followed;
+                told && prompts.composer_outcome(ticket, left)
             };
             let protection_started = protection_started.unwrap_or_else(Instant::now);
             // A slash command is no prompt: a built-in one reports none, so its hook is not waited
@@ -1392,23 +1436,45 @@ impl Outbox {
                     tracing::warn!(session = %id, "a written message was not sent by the agent");
                     // Its text is in the input box, which is as far as a written message goes.
                     self.mark_written(ticket);
-                    tell(ComposerLeft::Unsent);
+                    // Marked before its queue is told, so that a message marked before it whose
+                    // queue still counts on the next prompt is forgotten there first
+                    // (`LiveSession::mark_unsent`), not this one.
                     prompts.mark_unsent(before);
+                    tell(ComposerLeft::Unsent);
                     return Drain::Unsent(ticket);
                 }
-                // Written in full, but its submit key left it in the input box
-                // (`crate::session::NotSubmitted`): an unsent message, whatever the agent reports.
+                // Written in full, but its submit key left it in the input box, whatever the agent
+                // reports; or stopped part-way with its first pieces there
+                // (`crate::session::NotSubmitted::in_part`). Either way what it left is a draft to
+                // the next message, which goes on.
                 Err(partial)
                     if partial
                         .error
                         .get_ref()
                         .is_some_and(|error| error.is::<crate::session::NotSubmitted>()) =>
                 {
-                    tracing::warn!(session = %id, "a written message was left in the input box");
+                    let in_part = partial
+                        .error
+                        .get_ref()
+                        .and_then(|error| error.downcast_ref::<crate::session::NotSubmitted>())
+                        .is_some_and(|left| left.in_part);
+                    tracing::warn!(
+                        session = %id,
+                        in_part,
+                        "a written message was left in the input box"
+                    );
                     self.mark_written(ticket);
-                    tell(ComposerLeft::Unsent);
-                    prompts.mark_not_submitted(before);
-                    return Drain::Unsent(ticket);
+                    let queued = tell(if in_part {
+                        ComposerLeft::LeftInPart
+                    } else {
+                        ComposerLeft::LeftWhole
+                    });
+                    prompts.note_left_in_box(ticket, &text, !in_part);
+                    return if in_part {
+                        Drain::LeftInPart { ticket, queued }
+                    } else {
+                        Drain::LeftWhole { ticket, queued }
+                    };
                 }
                 // The agent's own queue may have taken it, whatever the count of what went in says,
                 // so it is never put back.
@@ -1437,11 +1503,11 @@ impl Outbox {
                         .and_then(refusal_kind)
                         .expect("matched as a refusal");
                     let reason = partial.error.to_string();
-                    tell(ComposerLeft::Refused(Refused {
+                    let queued = tell(ComposerLeft::Refused(Refused {
                         reason: reason.clone(),
                         kind: kind.clone(),
                     }));
-                    self.refuse(id, ticket, reason, kind);
+                    self.refuse(id, ticket, reason, kind, queued);
                     continue;
                 }
                 // The agent's own queue refused it outright: it fails to its sender, is never written
@@ -1454,11 +1520,11 @@ impl Outbox {
                 {
                     tracing::warn!(session = %id, error = %partial.error, "the agent's own queue refused a message");
                     let reason = partial.error.to_string();
-                    tell(ComposerLeft::Refused(Refused {
+                    let queued = tell(ComposerLeft::Refused(Refused {
                         reason: reason.clone(),
                         kind: RefusalKind::Agent,
                     }));
-                    self.refuse(id, ticket, reason, RefusalKind::Agent);
+                    self.refuse(id, ticket, reason, RefusalKind::Agent, queued);
                     continue;
                 }
                 // Nothing went in, so the session simply could not take it — most likely a modal its

@@ -586,6 +586,18 @@ fn delivery_of(drain: Drain, ticket: Ticket, agent: AgentId, text: &str) -> Resu
         // later one was written after this one went in.
         Drain::Unsent(unsent) if unsent < ticket => Ok(Delivery::Queued),
         Drain::Unsent(_) => Ok(Delivery::Written),
+        // Not sent, and in the input box, if only in part: as an unsent message is.
+        Drain::LeftInPart { ticket: left, .. } | Drain::LeftWhole { ticket: left, .. }
+            if left == ticket =>
+        {
+            Ok(Delivery::Unsent)
+        }
+        Drain::LeftInPart { ticket: left, .. } | Drain::LeftWhole { ticket: left, .. }
+            if left < ticket =>
+        {
+            Ok(Delivery::Queued)
+        }
+        Drain::LeftInPart { .. } | Drain::LeftWhole { .. } => Ok(Delivery::Written),
         // The discarded message is back at the front of the queue, so this message is queued
         // whether it is that one or waits behind it; one queued before it was written first.
         Drain::Discarded(discarded) if discarded <= ticket => Ok(Delivery::Queued),
@@ -1081,6 +1093,27 @@ mod tests {
             delivery_of(Drain::Pending, 7, AgentId::CLAUDE, "message").unwrap(),
             Delivery::Queued
         );
+    }
+
+    /// A message left in the input box only in part is answered as one left unsent, whether or not
+    /// it came back to a composer queue; one queued behind it waits, one queued before it went in.
+    #[test]
+    fn a_message_left_in_the_box_in_part_is_answered_as_unsent() {
+        for queued in [false, true] {
+            let drain = Drain::LeftInPart { ticket: 5, queued };
+            assert_eq!(
+                delivery_of(drain, 5, AgentId::CODEX, "message").unwrap(),
+                Delivery::Unsent
+            );
+            assert_eq!(
+                delivery_of(drain, 6, AgentId::CODEX, "message").unwrap(),
+                Delivery::Queued
+            );
+            assert_eq!(
+                delivery_of(drain, 4, AgentId::CODEX, "message").unwrap(),
+                Delivery::Written
+            );
+        }
     }
     use crate::test_support::owner_team::{interrupted_hub_state, kept_texts, team_state};
 

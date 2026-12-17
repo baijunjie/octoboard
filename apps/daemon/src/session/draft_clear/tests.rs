@@ -451,7 +451,7 @@ async fn a_held_clear_is_let_go_by_a_turn_end_or_after_a_while() {
 /// directly) on the box back by the whole wait, as if it had begun that long ago.
 fn age_unclearable_wait(live: &LiveSession, key: &str) {
     let mut since = live.unclearable_since.lock().unwrap();
-    let (waiting, at, _) = since.as_mut().expect("a message waiting on the box");
+    let (waiting, at) = since.as_mut().expect("a message waiting on the box");
     assert_eq!(waiting, key, "the wait is the message's own");
     *at = at
         .checked_sub(super::UNCLEARABLE_DRAFT_WAIT)
@@ -968,6 +968,124 @@ async fn text_typed_after_the_message_written_last_is_cleared_as_a_draft() {
     );
 }
 
+/// What a message left in the box unsent by its write, whole or only in part, leaves there is a
+/// draft to the next message, even where it reads as the message itself would (here the placeholder
+/// of its long paste): within the next message's grace it holds that message, nothing written; past
+/// it, it is cleared out of the message's way and handed back, and the message goes in alone, never
+/// joined to it. Nothing holds the queue as for a message whose submit key is still to be retried.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_message_left_in_the_box_by_its_write_leaves_there_is_cleared_as_a_draft() {
+    for whole in [false, true] {
+        let fixture = Fixture::new(&format!("left-in-box-{whole}"), AgentId::CLAUDE);
+        let live = fixture.live();
+        let mut events = fixture.state.subscribe();
+        live.on_output(&draw(AgentId::CLAUDE, &[]));
+        live.settle_input();
+        let framed = crate::session::term::frame_message(AgentId::CLAUDE, "a very long message");
+        live.write_message_input(&framed, "a very long message", false)
+            .unwrap();
+        live.note_left_in_box(None, "a very long message", whole);
+        live.on_output(&draw(AgentId::CLAUDE, &["[Pasted text #1 +24 lines]"]));
+        live.settle_input();
+        assert!(
+            !live.unsent_waiting(),
+            "whole: {whole}: nothing holds the queue"
+        );
+
+        let second = crate::session::term::frame_message(AgentId::CLAUDE, "second");
+        // The first message stays in the box: its wait to leave it ends at once, where under test
+        // it would last as long as a test allows.
+        let settle = crate::session::swap::message_seen_at_once();
+        let refused = live
+            .write_message_input(&second, "second", false)
+            .unwrap_err();
+        drop(settle);
+        assert_eq!(
+            refused.written, 0,
+            "whole: {whole}: within the grace it waits"
+        );
+        let has_second = |keys: &[u8]| keys.windows(6).any(|window| window == b"second");
+        assert!(!has_second(&fixture.keys()), "whole: {whole}");
+
+        let screen = answer_presses(live.clone(), vec![draw(AgentId::CLAUDE, &[])]);
+        live.write_after_clearing(&second, "second", None).unwrap();
+        screen.join().unwrap();
+        let keys = fixture.keys();
+        let press = keys
+            .iter()
+            .position(|&key| key == CTRL_U)
+            .expect("a press cleared the box");
+        assert!(!has_second(&keys[..press]), "whole: {whole}: {keys:?}");
+        assert!(has_second(&keys[press..]), "whole: {whole}: {keys:?}");
+        assert_eq!(
+            discarded(&mut events),
+            [(
+                "Claude Code".to_string(),
+                "[Pasted text #1 +24 lines]".to_string()
+            )],
+            "whole: {whole}"
+        );
+    }
+}
+
+/// A message whose retried submit key did not take (the press had its while, no prompt was reported
+/// since, and the box still holds exactly the message) is a draft to the next message: past its
+/// grace it is cleared out of the message's way and handed back, as `draft_discarded`, and the
+/// message goes in alone at once, never joined to it. Before the press has had its while the box
+/// is the message's own, and nothing is handed back as a draft.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_whose_retried_submit_key_did_not_take_is_cleared_as_a_draft_by_the_next() {
+    for aged in [true, false] {
+        let fixture = Fixture::new(&format!("pressed-left-{aged}"), AgentId::CLAUDE);
+        let live = fixture.live();
+        let mut events = fixture.state.subscribe();
+        live.on_output(&draw(AgentId::CLAUDE, &[]));
+        live.settle_input();
+        let framed = crate::session::term::frame_message(AgentId::CLAUDE, "peer");
+        live.write_message_input(&framed, "peer", false).unwrap();
+        live.mark_unsent(0);
+        *live.unsent.at.lock().unwrap() =
+            Some((0, Instant::now() - crate::messaging::outbox::DRAFT_WAIT));
+        live.on_output(&draw(AgentId::CLAUDE, &["peer"]));
+        live.settle_input();
+        assert_eq!(
+            live.retry_unsent_submit(|| true).unwrap(),
+            crate::session::unsent::SubmitRetry::Pressed
+        );
+        if aged {
+            live.unsent.pressed.lock().unwrap().as_mut().unwrap().at =
+                Instant::now() - crate::messaging::outbox::DRAFT_WAIT;
+        }
+        // The Enter did not take: the box still holds the message.
+        live.on_output(&draw(AgentId::CLAUDE, &["peer"]));
+        live.settle_input();
+
+        let second = crate::session::term::frame_message(AgentId::CLAUDE, "second");
+        let _settle = crate::session::swap::message_seen_at_once();
+        let screen = aged.then(|| answer_presses(live.clone(), vec![draw(AgentId::CLAUDE, &[])]));
+        let written = live.write_message_input(&second, "second", true);
+        if let Some(screen) = screen {
+            written.unwrap();
+            screen.join().unwrap();
+            let keys = fixture.keys();
+            let press = keys
+                .iter()
+                .position(|&key| key == CTRL_U)
+                .expect("a press cleared the box");
+            let has_second = |keys: &[u8]| keys.windows(6).any(|window| window == b"second");
+            assert!(!has_second(&keys[..press]), "{keys:?}");
+            assert!(has_second(&keys[press..]), "{keys:?}");
+            assert_eq!(
+                discarded(&mut events),
+                [("Claude Code".to_string(), "peer".to_string())]
+            );
+        } else {
+            assert!(discarded(&mut events).is_empty(), "too early: {written:?}");
+            assert!(!fixture.keys().contains(&CTRL_U), "too early");
+        }
+    }
+}
+
 /// The one placeholder Claude Code shows for a long paste Octoboard wrote is the message, not a
 /// draft, while nothing was typed since.
 #[tokio::test(flavor = "multi_thread")]
@@ -1048,6 +1166,30 @@ fn notices_of(
         }
     }
     notices
+}
+
+/// Settles the session's standing `message_waits_on_input` as a drain does once it has run
+/// (`LiveSession::settle_waits_on_input`), and says whether it stands on the session's record.
+fn waits_on_input_standing(fixture: &Fixture) -> bool {
+    fixture.live().settle_waits_on_input(&fixture.state);
+    fixture
+        .state
+        .standing_notices_of("s")
+        .iter()
+        .any(|notice| notice.code == notice_code::MESSAGE_WAITS_ON_INPUT.as_str())
+}
+
+/// The `session_notice_withdrawn` events of `message_waits_on_input` sent so far.
+fn waits_on_input_withdrawn(events: &mut tokio::sync::broadcast::Receiver<Event>) -> usize {
+    std::iter::from_fn(|| events.try_recv().ok())
+        .filter(|event| {
+            matches!(
+                event,
+                Event::SessionNoticeWithdrawn { session, code, .. }
+                    if session == "s" && *code == notice_code::MESSAGE_WAITS_ON_INPUT
+            )
+        })
+        .count()
 }
 
 /// The wait on a draft runs from the first attempt that found it, however much the clears take
@@ -1140,55 +1282,79 @@ async fn messages_of_the_same_text_wait_apart() {
     assert!(live.writing.lock().unwrap().is_none());
 }
 
-/// A message left unsent, with text typed after it, holds later messages only for the wait: then
-/// the next goes into the box with both, and every client is told so and handed what the box held.
+/// A message left unsent whose submit key is no longer retried, the user having typed after it,
+/// holds later messages no longer: what it left in the box, with the typing, is a draft to the
+/// next, cleared out of its way and handed back past its grace, the next going in alone, never
+/// joined to it.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_message_left_unsent_with_typing_after_it_holds_the_next_only_for_a_while() {
-    let fixture = Fixture::new("unsent-bound", AgentId::CLAUDE);
+async fn a_message_left_unsent_with_typing_after_it_is_a_draft_to_the_next_once_its_retry_ends() {
+    let fixture = Fixture::new("unsent-given-up", AgentId::CLAUDE);
     let live = fixture.live();
     let mut events = fixture.state.subscribe();
     live.on_output(&draw(AgentId::CLAUDE, &[]));
     live.settle_input();
     let framed = crate::session::term::frame_message(AgentId::CLAUDE, "peer");
     live.write_message_input(&framed, "peer", false).unwrap();
-    live.mark_not_submitted(live.prompts_sent());
+    *live.unsent.at.lock().unwrap() = Some((
+        live.prompts_sent(),
+        Instant::now()
+            .checked_sub(crate::messaging::outbox::DRAFT_WAIT)
+            .expect("a clock that reaches back that far"),
+    ));
     live.write_terminal_input(b" more").unwrap();
     live.on_output(&draw(AgentId::CLAUDE, &["peer more"]));
     live.settle_input();
-    assert!(live.unsent_waiting(), "held for the user");
-
-    *live.unsent_waits_since.lock().unwrap() = Some(
-        Instant::now()
-            .checked_sub(super::UNCLEARABLE_DRAFT_WAIT)
-            .expect("a clock that reaches back that far"),
+    assert!(live.unsent_waiting(), "held while the retry is due");
+    assert_eq!(
+        live.retry_unsent_submit(|| true).unwrap(),
+        crate::session::unsent::SubmitRetry::LeftInBox(None)
     );
-    assert!(!live.unsent_waiting(), "no longer once the wait is over");
+    assert!(!live.unsent_waiting(), "no longer once it ended");
+
     let second = crate::session::term::frame_message(AgentId::CLAUDE, "second");
-    live.write_message_input(&second, "second", false).unwrap();
+    let screen = answer_presses(live.clone(), vec![draw(AgentId::CLAUDE, &[])]);
+    live.write_after_clearing(&second, "second", None).unwrap();
+    screen.join().unwrap();
     let keys = fixture.keys();
-    assert!(!keys.contains(&CTRL_U), "the box is not cleared: {keys:?}");
+    let has_second = |keys: &[u8]| keys.windows(6).any(|window| window == b"second");
+    let press = keys
+        .iter()
+        .position(|&key| key == CTRL_U)
+        .expect("a press cleared the box");
     assert!(
-        keys.windows(6).any(|window| window == b"second"),
+        !has_second(&keys[..press]) && has_second(&keys[press..]),
         "{keys:?}"
     );
-    let notices = notices_of(&mut events, notice_code::MESSAGE_SENT_WITH_DRAFT);
-    assert_eq!(notices.len(), 1, "{notices:?}");
-    assert_eq!(
-        notices[0].get("held").map(String::as_str),
-        Some("message_and_draft")
-    );
-    assert_eq!(notices[0]["detail"], "peer more");
+    let all: Vec<Event> = std::iter::from_fn(|| events.try_recv().ok()).collect();
+    let codes: Vec<_> = all
+        .iter()
+        .filter_map(|event| match event {
+            Event::SessionNotice { code, params, .. } => Some((*code, params.clone())),
+            _ => None,
+        })
+        .collect();
     assert!(
-        live.unsent_at.lock().unwrap().is_none(),
-        "the unsent mark is done with"
+        codes
+            .iter()
+            .any(|(code, params)| *code == notice_code::DRAFT_DISCARDED
+                && params.get("detail").map(String::as_str) == Some("peer more")),
+        "{codes:?}"
+    );
+    assert!(
+        !codes
+            .iter()
+            .any(|(code, _)| *code == notice_code::MESSAGE_SENT_WITH_DRAFT),
+        "never joined: {codes:?}"
     );
 }
 
 /// A box that cannot be read after a key that may have brought text into it, as a history key
-/// does, keeps the message waiting with no bound: a list may be hiding the box and would take the
-/// message's keys. Once it has waited a while the user is told, once for that message.
+/// does, holds the message for the wait on a box only: a list may be hiding the box and would take
+/// the message's keys. A standing notice says so from the first attempt refused past the grace,
+/// raised once however many are refused after; once the wait is over the message is written as
+/// the box stands, every client told so, and the notice goes.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_box_hidden_after_a_history_key_holds_the_message_and_tells_the_user_once() {
+async fn a_box_hidden_after_a_history_key_holds_the_message_for_the_wait_under_a_standing_notice() {
     let fixture = Fixture::new("hidden-box", AgentId::CLAUDE);
     let live = fixture.live();
     let mut events = fixture.state.subscribe();
@@ -1198,28 +1364,34 @@ async fn a_box_hidden_after_a_history_key_holds_the_message_and_tells_the_user_o
     live.on_output(b"\x1b[2J\x1b[H  a list of earlier prompts");
     live.settle_input();
     let framed = crate::session::term::frame_message(AgentId::CLAUDE, "peer");
-    assert_eq!(
+    // Each attempt as a drain pass of its own, which begins by forgetting what held the one before
+    // (`HookPrompts::drain_pass_begun`).
+    let attempt = || {
+        live.forget_waits_on_input();
         live.write_message_input(&framed, "peer", true)
-            .unwrap_err()
-            .written,
-        0
-    );
-    assert!(notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT).is_empty());
-
-    age_unclearable_wait(&live, "peer");
+    };
     for _ in 0..3 {
-        assert_eq!(
-            live.write_message_input(&framed, "peer", true)
-                .unwrap_err()
-                .written,
-            0
-        );
+        assert_eq!(attempt().unwrap_err().written, 0);
+        assert!(waits_on_input_standing(&fixture), "at once");
     }
     let notices = notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT);
-    assert_eq!(notices.len(), 1, "told once: {notices:?}");
+    assert_eq!(notices.len(), 1, "raised once: {notices:?}");
     assert_eq!(notices[0]["agent"], "Claude Code");
     assert!(!fixture.keys().windows(4).any(|window| window == b"peer"));
-    assert!(notices_of(&mut events, notice_code::MESSAGE_SENT_WITH_DRAFT).is_empty());
+
+    age_unclearable_wait(&live, "peer");
+    attempt().unwrap();
+    let keys = fixture.keys();
+    assert!(keys.windows(4).any(|window| window == b"peer"), "{keys:?}");
+    let sent = sent_with_draft(&mut events);
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert!(
+        !sent[0].contains_key("detail") && !sent[0].contains_key("held"),
+        "nothing read to tell: {:?}",
+        sent[0]
+    );
+    assert!(!waits_on_input_standing(&fixture), "the notice goes");
+    assert_eq!(waits_on_input_withdrawn(&mut events), 1);
 }
 
 /// Begins the wait of the message known as `key` on the box as if it had begun `by` ago.
@@ -1229,14 +1401,13 @@ fn begin_wait(live: &LiveSession, key: &str, by: Duration) {
         Instant::now()
             .checked_sub(by)
             .expect("a clock that reaches back that far"),
-        false,
     ));
 }
 
 /// Moves the start of the wait of the message known as `key` back by `by`.
 fn backdate_wait(live: &LiveSession, key: &str, by: Duration) {
     let mut since = live.unclearable_since.lock().unwrap();
-    let (waiting, at, _) = since.as_mut().expect("a message waiting on the box");
+    let (waiting, at) = since.as_mut().expect("a message waiting on the box");
     assert_eq!(waiting, key, "the wait is the message's own");
     *at = at
         .checked_sub(by)
@@ -1383,10 +1554,7 @@ async fn a_box_seen_empty_at_the_bound_is_written_into_with_no_notice() {
             &framed,
             "peer",
             true,
-            BoxIs::Unclearable {
-                unsent: false,
-                read_before,
-            },
+            BoxIs::Unclearable { read_before },
             None,
         )
         .unwrap();
@@ -1401,10 +1569,7 @@ async fn a_box_seen_empty_at_the_bound_is_written_into_with_no_notice() {
 /// written, and no notice goes out.
 #[tokio::test(flavor = "multi_thread")]
 async fn at_the_bound_the_message_still_waits_for_what_a_write_must_not_cross() {
-    let unclearable = BoxIs::Unclearable {
-        unsent: false,
-        read_before: None,
-    };
+    let unclearable = BoxIs::Unclearable { read_before: None };
     // An escape sequence not yet complete.
     let fixture = Fixture::new("bound-incomplete", AgentId::CLAUDE);
     let live = fixture.live();
@@ -1531,11 +1696,12 @@ async fn a_torn_empty_box_over_typed_text_holds_the_message_only_for_a_while() {
 }
 
 /// A box that cannot be read after a key that may have brought text into it that nothing knows of
-/// — a prompt from history, a completion, a paste by the agent's own key — may be hidden behind a list that would take the
-/// message's keys: the message is never written however long it has waited, even with text typed
-/// before. The user is told once it has waited the wait.
+/// — a prompt from history, a completion, a paste by the agent's own key — may be hidden behind a
+/// list that would take the message's keys: the message is held for the wait on a box, even with
+/// text typed before, a standing notice saying so from its first attempt past the grace, and is
+/// written as the box stands once the wait is over.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_box_that_may_be_hidden_is_never_written_into_whatever_the_wait() {
+async fn a_box_that_may_be_hidden_is_written_into_only_once_the_wait_is_over() {
     for (name, key) in [
         ("history", &b"\x1b[A"[..]),
         ("completion", b"\t"),
@@ -1549,17 +1715,14 @@ async fn a_box_that_may_be_hidden_is_never_written_into_whatever_the_wait() {
         live.on_output(NO_BOX);
         live.settle_input();
         let framed = crate::session::term::frame_message(AgentId::CLAUDE, "peer");
-        assert!(live.write_message_input(&framed, "peer", true).is_err());
-        assert!(notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT).is_empty());
-        age_unclearable_wait(&live, "peer");
-        for _ in 0..3 {
+        for _ in 0..2 {
+            live.forget_waits_on_input();
             let error = live
                 .write_message_input(&framed, "peer", true)
                 .expect_err(name);
             assert_eq!(error.written, 0, "{name}");
+            assert!(waits_on_input_standing(&fixture), "{name}");
         }
-        let notices = notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT);
-        assert_eq!(notices.len(), 1, "{name}: {notices:?}");
         assert!(
             !fixture.keys().windows(4).any(|window| window == b"peer"),
             "{name}"
@@ -1568,13 +1731,24 @@ async fn a_box_that_may_be_hidden_is_never_written_into_whatever_the_wait() {
             sent_with_draft(&mut events).is_empty(),
             "{name}: nothing was sent with the box"
         );
+        age_unclearable_wait(&live, "peer");
+        live.forget_waits_on_input();
+        live.write_message_input(&framed, "peer", true)
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert!(
+            fixture.keys().windows(4).any(|window| window == b"peer"),
+            "{name}"
+        );
+        assert_eq!(sent_with_draft(&mut events).len(), 1, "{name}");
+        assert!(!waits_on_input_standing(&fixture), "{name}");
     }
 }
 
-/// The user is told that a message waits on a box that cannot be read once for each message, not
-/// once for the box: the next message of the same text has its own wait and its own notice.
+/// One standing notice stands for the session however many messages wait on a box that cannot be
+/// read: the next message, its own wait just begun, keeps the notice the one before it raised,
+/// with nothing raised again.
 #[tokio::test(flavor = "multi_thread")]
-async fn each_message_waiting_on_a_hidden_box_has_the_user_told_once() {
+async fn one_notice_stands_for_every_message_waiting_on_a_hidden_box() {
     let fixture = Fixture::new("hidden-each", AgentId::CLAUDE);
     let live = fixture.live();
     let mut events = fixture.state.subscribe();
@@ -1584,14 +1758,14 @@ async fn each_message_waiting_on_a_hidden_box_has_the_user_told_once() {
     live.settle_input();
     let framed = crate::session::term::frame_message(AgentId::CLAUDE, "peer");
     let attempt = |id: &str| {
+        live.forget_waits_on_input();
         live.write_message_input_as(id, &framed, "peer", true)
             .unwrap_err()
             .written
     };
-    assert_eq!(attempt("launch:1"), 0);
-    age_unclearable_wait(&live, "launch:1");
     for _ in 0..2 {
-        attempt("launch:1");
+        assert_eq!(attempt("launch:1"), 0);
+        assert!(waits_on_input_standing(&fixture));
     }
     assert_eq!(
         notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT).len(),
@@ -1600,42 +1774,106 @@ async fn each_message_waiting_on_a_hidden_box_has_the_user_told_once() {
 
     assert_eq!(attempt("launch:2"), 0);
     assert!(
-        notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT).is_empty(),
-        "the next message waits its own while first"
+        waits_on_input_standing(&fixture),
+        "the next message keeps it while its own wait runs"
     );
-    age_unclearable_wait(&live, "launch:2");
-    attempt("launch:2");
-    attempt("launch:2");
+    let all: Vec<Event> = std::iter::from_fn(|| events.try_recv().ok()).collect();
+    assert!(
+        !all.iter().any(|event| matches!(
+            event,
+            Event::SessionNotice { code, .. } | Event::SessionNoticeWithdrawn { code, .. }
+                if *code == notice_code::MESSAGE_WAITS_ON_INPUT
+        )),
+        "neither raised again nor withdrawn: {all:?}"
+    );
     assert_eq!(
-        notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT).len(),
+        fixture
+            .state
+            .standing_notices_of("s")
+            .iter()
+            .filter(|notice| notice.code == notice_code::MESSAGE_WAITS_ON_INPUT.as_str())
+            .count(),
         1
     );
 }
 
+/// The standing notice that a message waits on a hidden box goes once no message waits on it: the
+/// box seen again and the message written; the wait over and the message written as the box
+/// stands; the next write of the queue refused for another reason or going by another route; a
+/// flush of the queue held before any write (here, a session not at its prompt nor in a turn);
+/// and the message taken off the queue unwritten with nothing left on it.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_notice_of_a_message_waiting_on_a_hidden_box_goes_once_none_waits() {
+    for way in ["written", "wait over", "another write", "held", "withdrawn"] {
+        let fixture = Fixture::new(
+            &format!("hidden-ends-{}", way.replace(' ', "-")),
+            AgentId::CLAUDE,
+        );
+        let live = fixture.live();
+        let mut events = fixture.state.subscribe();
+        live.on_output(&draw(AgentId::CLAUDE, &[]));
+        live.write_terminal_input(b"\x1b[A").unwrap();
+        live.on_output(b"\x1b[2J\x1b[H  a list of earlier prompts");
+        live.settle_input();
+        let framed = crate::session::term::frame_message(AgentId::CLAUDE, "peer");
+        live.forget_waits_on_input();
+        assert!(live.write_message_input(&framed, "peer", true).is_err());
+        assert!(waits_on_input_standing(&fixture), "{way}");
+        assert_eq!(waits_on_input_withdrawn(&mut events), 0, "{way}");
+
+        match way {
+            "written" => {
+                // The list is closed: the box shows again, empty, and the message goes in.
+                live.on_output(&draw(AgentId::CLAUDE, &[]));
+                live.settle_input();
+                live.forget_waits_on_input();
+                live.write_message_input(&framed, "peer", true)
+                    .unwrap_or_else(|error| panic!("{way}: {error}"));
+            }
+            "wait over" => {
+                age_unclearable_wait(&live, "peer");
+                live.forget_waits_on_input();
+                live.write_message_input(&framed, "peer", true)
+                    .unwrap_or_else(|error| panic!("{way}: {error}"));
+            }
+            // A drain whose write was refused on something else, or went by a route of the
+            // agent's own, never says it waits on the box.
+            "another write" => live.forget_waits_on_input(),
+            "held" => {
+                fixture
+                    .state
+                    .flush_outbox("s", crate::protocol::SessionStatus::WaitingUser);
+            }
+            _ => fixture.state.after_queue_withdrawal("s"),
+        }
+        assert!(!waits_on_input_standing(&fixture), "{way}");
+        assert_eq!(waits_on_input_withdrawn(&mut events), 1, "{way}");
+    }
+}
+
 /// A message told apart by what the input box holds before it (a first text an image follows,
-/// `Tail::needs_box_before`) that finds no box recognised waits for the box, with nothing written,
-/// however long it has waited, and the user is told once it has waited the wait; no key is pressed
-/// meanwhile. So on the ordinary route past the grace, whose reading of a whole frame ends other
+/// `Tail::needs_box_before`) that finds no box recognised waits for the box, with nothing written
+/// and no key pressed, but only for the wait on a draft no key can clear: once that is over it is
+/// written all the same, with nothing known of what the box held, and the user is never told it
+/// waits. So on the ordinary route past the grace, whose reading of a whole frame ends other
 /// waits on the box, as for a message going in as the box stands.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_message_told_by_the_box_before_it_waits_on_a_box_not_recognised() {
+async fn a_message_told_by_the_box_before_it_waits_on_a_box_not_recognised_for_a_while_only() {
     for (name, box_is) in [
         ("read", BoxIs::Read),
-        (
-            "as-it-stands",
-            BoxIs::Unclearable {
-                unsent: false,
-                read_before: None,
-            },
-        ),
+        ("as-it-stands", BoxIs::Unclearable { read_before: None }),
     ] {
         let fixture = Fixture::new(&format!("hidden-box-before-{name}"), AgentId::CLAUDE);
         let live = fixture.live();
         let mut events = fixture.state.subscribe();
         live.on_output(NO_BOX);
         live.settle_input();
+        let seen = std::sync::Mutex::new(Vec::new());
         let tail = crate::session::Tail {
-            then: &|_| unreachable!("nothing was written"),
+            then: &|written| {
+                seen.lock().unwrap().push(written.box_before);
+                Ok(())
+            },
             records_prompt: false,
             needs_empty_box: false,
             needs_box_before: true,
@@ -1650,91 +1888,42 @@ async fn a_message_told_by_the_box_before_it_waits_on_a_box_not_recognised() {
                 box_is,
                 Some(&tail),
             )
-            .unwrap_err()
         };
-        let refused_waiting = |refused: crate::platform::term::PartialWrite| {
-            assert_eq!(refused.written, 0, "{name}");
-            assert_eq!(
-                refused.error.kind(),
-                std::io::ErrorKind::WouldBlock,
-                "{name}"
-            );
-            assert_eq!(
-                refused.error.to_string(),
-                crate::session::Tail::UNREAD_BOX_BEFORE,
-                "{name}"
-            );
-        };
-        refused_waiting(attempt());
-        assert!(notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT).is_empty());
-        age_unclearable_wait(&live, "look");
-        for _ in 0..3 {
-            refused_waiting(attempt());
-        }
+        let refused = attempt().unwrap_err();
+        assert_eq!(refused.written, 0, "{name}");
         assert_eq!(
-            notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT).len(),
-            1,
+            refused.error.kind(),
+            std::io::ErrorKind::WouldBlock,
+            "{name}"
+        );
+        assert_eq!(
+            refused.error.to_string(),
+            crate::session::Tail::UNREAD_BOX_BEFORE,
             "{name}"
         );
         assert!(fixture.keys().is_empty(), "{name}: no key was pressed");
+        age_unclearable_wait(&live, "look");
+        attempt().unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert_eq!(*seen.lock().unwrap(), [None], "{name}");
+        let keys = fixture.keys();
+        assert!(keys.windows(4).any(|window| window == b"look"), "{name}");
+        assert!(!keys.contains(&CTRL_U), "{name}: {keys:?}");
+        assert!(
+            notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT).is_empty(),
+            "{name}"
+        );
     }
 }
 
-/// A message left unsent alone in the box holds the next one only for the wait after its submit
-/// key is no longer retried: then the next goes in after it, to be sent with it, and every client
-/// is told the box held the message written before.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_message_left_unsent_alone_holds_the_next_only_for_the_wait() {
-    let fixture = Fixture::new("unsent-alone", AgentId::CLAUDE);
-    let live = fixture.live();
-    let mut events = fixture.state.subscribe();
-    live.on_output(&draw(AgentId::CLAUDE, &[]));
-    live.settle_input();
-    let framed = crate::session::term::frame_message(AgentId::CLAUDE, "peer");
-    live.write_message_input(&framed, "peer", false).unwrap();
-    live.mark_not_submitted(live.prompts_sent());
-    live.on_output(&draw(AgentId::CLAUDE, &["peer"]));
-    live.settle_input();
-    assert!(live.unsent_waiting(), "held for the user");
-
-    let wait_began = |ago: Duration| {
-        *live.unsent_waits_since.lock().unwrap() = Some(
-            Instant::now()
-                .checked_sub(ago)
-                .expect("a clock that reaches back that far"),
-        );
-    };
-    wait_began(super::UNCLEARABLE_DRAFT_WAIT / 2);
-    assert!(live.unsent_waiting(), "half the wait has passed");
-    wait_began(super::UNCLEARABLE_DRAFT_WAIT);
-    assert!(!live.unsent_waiting());
-
-    let second = crate::session::term::frame_message(AgentId::CLAUDE, "second");
-    live.write_message_input(&second, "second", false).unwrap();
-    let keys = fixture.keys();
-    assert!(!keys.contains(&CTRL_U), "{keys:?}");
-    assert!(
-        keys.windows(6).any(|window| window == b"second"),
-        "{keys:?}"
-    );
-    let notices = sent_with_draft(&mut events);
-    assert_eq!(notices.len(), 1, "{notices:?}");
-    assert_eq!(notices[0]["held"], "message");
-    assert!(!notices[0].contains_key("detail"), "{:?}", notices[0]);
-    assert!(live.unsent_at.lock().unwrap().is_none());
-}
-
-/// A prompt the agent reports sent after the message left unsent ends its hold at once, wait or
-/// not, and no later message goes in with anything.
+/// A prompt the agent reports sent after the message left unsent ends its hold at once.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_prompt_reported_ends_the_hold_of_a_message_left_unsent() {
     let fixture = Fixture::new("unsent-reported", AgentId::CLAUDE);
     let live = fixture.live();
-    live.mark_not_submitted(live.prompts_sent());
+    live.mark_unsent(live.prompts_sent());
     assert!(live.unsent_waiting());
     live.note_prompt_sent(None);
     assert!(!live.unsent_waiting());
-    assert!(!live.unsent_hold_over());
 }
 
 /// Octoboard's WARN log of a message that went in with text in the box says so and how much, never
@@ -1953,8 +2142,9 @@ async fn an_unreadable_box_after_typing_and_a_cursor_key_holds_the_message_only_
 }
 
 /// A message forced into a box that cannot be read, through a clear that finds no box to read,
-/// still never goes in after a key that may have brought in text Octoboard cannot know: a list may
-/// be hiding the box. It waits, and the user is told once the wait is over.
+/// still does not go in at once after a key that may have brought in text Octoboard cannot know:
+/// a list may be hiding the box. It waits, a standing notice saying so, and goes in as the box
+/// stands once the wait is over.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_forced_write_waits_on_a_hidden_box_after_a_history_key() {
     let fixture = Fixture::new("forced-hidden", AgentId::CLAUDE);
@@ -1966,13 +2156,6 @@ async fn a_forced_write_waits_on_a_hidden_box_after_a_history_key() {
     live.on_output(b"\x1b[2J\x1b[H  a list of earlier prompts");
     live.settle_input();
     let framed = crate::session::term::frame_message(AgentId::CLAUDE, "peer");
-    assert_eq!(
-        live.write_after_clearing(&framed, "peer", None)
-            .unwrap_err()
-            .written,
-        0
-    );
-    age_unclearable_wait(&live, "peer");
     for _ in 0..2 {
         assert_eq!(
             live.write_after_clearing(&framed, "peer", None)
@@ -1980,55 +2163,19 @@ async fn a_forced_write_waits_on_a_hidden_box_after_a_history_key() {
                 .written,
             0
         );
+        assert!(waits_on_input_standing(&fixture));
     }
     assert!(!fixture.keys().windows(4).any(|window| window == b"peer"));
     assert_eq!(
         notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT).len(),
         1,
-        "told once"
+        "raised once"
     );
-}
-
-/// A message left unsent whose hold ran out still never goes into a box hidden after a history
-/// key: it waits, and the user is told once that wait is over too.
-#[tokio::test(flavor = "multi_thread")]
-async fn an_unsent_hold_run_out_waits_on_a_hidden_box_after_a_history_key() {
-    let fixture = Fixture::new("unsent-hidden", AgentId::CLAUDE);
-    let live = fixture.live();
-    let mut events = fixture.state.subscribe();
-    live.on_output(&draw(AgentId::CLAUDE, &[]));
-    live.settle_input();
-    let framed = crate::session::term::frame_message(AgentId::CLAUDE, "peer");
-    live.write_message_input(&framed, "peer", false).unwrap();
-    live.mark_not_submitted(live.prompts_sent());
-    live.write_terminal_input(b"\x1b[A").unwrap();
-    live.on_output(b"\x1b[2J\x1b[H  a list of earlier prompts");
-    live.settle_input();
-    *live.unsent_waits_since.lock().unwrap() = Some(
-        Instant::now()
-            .checked_sub(super::UNCLEARABLE_DRAFT_WAIT)
-            .expect("a clock that reaches back that far"),
-    );
-    let second = crate::session::term::frame_message(AgentId::CLAUDE, "second");
-    assert_eq!(
-        live.write_message_input(&second, "second", false)
-            .unwrap_err()
-            .written,
-        0
-    );
-    assert!(notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT).is_empty());
-    age_unclearable_wait(&live, "second");
-    assert_eq!(
-        live.write_message_input(&second, "second", false)
-            .unwrap_err()
-            .written,
-        0
-    );
-    assert!(!fixture.keys().windows(6).any(|window| window == b"second"));
-    assert_eq!(
-        notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT).len(),
-        1
-    );
+    age_unclearable_wait(&live, "peer");
+    live.forget_waits_on_input();
+    live.write_after_clearing(&framed, "peer", None).unwrap();
+    assert!(fixture.keys().windows(4).any(|window| window == b"peer"));
+    assert!(!waits_on_input_standing(&fixture));
 }
 
 /// A box seen empty off a whole frame ends the wait of the message on the draft before it: a draft
@@ -2072,10 +2219,7 @@ async fn a_forced_write_into_a_box_seen_empty_is_an_ordinary_write() {
         &framed,
         "peer",
         true,
-        BoxIs::Unclearable {
-            unsent: false,
-            read_before: None,
-        },
+        BoxIs::Unclearable { read_before: None },
         None,
     )
     .unwrap();
@@ -2205,7 +2349,6 @@ async fn a_forced_write_after_presses_that_emptied_the_box_reports_the_draft_cle
         "peer",
         true,
         BoxIs::Unclearable {
-            unsent: false,
             read_before: Some("the draft"),
         },
         None,

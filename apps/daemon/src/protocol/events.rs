@@ -1283,6 +1283,16 @@ impl Notice {
         self
     }
 
+    /// This notice, about a message that came back to its composer queue where `back`, saying so
+    /// with `queue: "back"`: the queue's row carries it as the message's failure, and a window
+    /// shows it there rather than as an alert.
+    pub fn back_in_queue(mut self, back: bool) -> Self {
+        if back {
+            self.params.insert("queue".to_string(), "back".to_string());
+        }
+        self
+    }
+
     /// The `detail` param that tells this notice from others of its code, where it has one.
     pub fn detail(&self) -> Option<&str> {
         self.params.get("detail").map(String::as_str)

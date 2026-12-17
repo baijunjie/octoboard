@@ -27,8 +27,9 @@ interface BarControls {
  * The bar that floats over a terminal and says something about it, with what deals with it. It does not cover the
  * terminal: the output stays on screen. Its plain kind says a terminal's process has ended, the last output being what
  * says why, or that something is under way (the uploads of dropped files); its `warning` kind says the session runs
- * without something it would have (a standing notice), and leads with the warning triangle so that kind is not told by
- * colour alone. The sentence is hidden from assistive technology (the caller speaks it from a `StatusAnnouncer`, so
+ * without something it would have (a standing notice), or that something sent to it did not go (the queue line while a
+ * queued message is back marked Not delivered or Refused), and leads with the warning triangle so that kind is not told
+ * by colour alone. The sentence is hidden from assistive technology (the caller speaks it from a `StatusAnnouncer`, so
  * nothing is said twice) and the controls stay reachable.
  */
 export function TerminalNoticeBar({

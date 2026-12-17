@@ -20,14 +20,17 @@ impl AppState {
     /// own, in the order given. Each message is the identity the queue wrote it under, which finds
     /// its sender (`crate::messaging::outbox::Outbox::sender_of`), and its text; one with no
     /// identity, or one Octoboard or the user sent, tells nobody.
+    ///
+    /// Says, for each of `messages` in order, whether its composer queue marked its row back with
+    /// `note` ([`Self::composer_told`]): what a notice of it says (`Notice::back_in_queue`).
     pub(crate) fn tell_senders_of(
         self: &Arc<Self>,
         session: &str,
         agent: AgentId,
         note: SenderNote,
         messages: &[(Option<String>, String)],
-    ) {
-        self.composer_told(session, agent, note, messages);
+    ) -> Vec<bool> {
+        let back = self.composer_told(session, agent, note, messages);
         let mut senders: Vec<(String, Vec<&str>)> = Vec::new();
         for (logical_id, text) in messages {
             let Some(sender) = logical_id
@@ -50,19 +53,21 @@ impl AppState {
             let note = texts::sender_note(note, session, agent.label(), &get_session, &sent);
             self.tell_sender(&sender, note);
         }
+        back
     }
 
     /// Places in the session's composer queue each of `messages` that is a composer's message
     /// (`crate::state::composer`): back in its place as not carried out, or, for a note that it
     /// ran after all, out of the queue again. The user's messages have no sender to tell, but the
-    /// queue they came from takes them back so that the user can send them again.
+    /// queue they came from takes them back so that the user can send them again. Says, for each
+    /// in order, whether its row was marked back.
     fn composer_told(
         &self,
         session: &str,
         agent: AgentId,
         note: SenderNote,
         messages: &[(Option<String>, String)],
-    ) {
+    ) -> Vec<bool> {
         use crate::messaging::{cleared_messages, untaken_messages, write_queue};
         // The notice the user is told with, by the same builder, its English text included.
         let notice: Option<fn(AgentId, &str) -> Notice> = match note {
@@ -75,13 +80,15 @@ impl AppState {
             SenderNote::NotDelivered => Some(write_queue::went_elsewhere_notice),
             SenderNote::RanAfterAll => None,
         };
-        for (logical_id, text) in messages {
-            let Some(logical_id) = logical_id else {
-                continue;
-            };
-            let notice = notice.map(|notice| notice(agent, text));
-            self.composer_logical_not_carried_out(session, logical_id, notice.as_ref());
-        }
+        messages
+            .iter()
+            .map(|(logical_id, text)| {
+                logical_id.as_deref().is_some_and(|logical_id| {
+                    let notice = notice.map(|notice| notice(agent, text));
+                    self.composer_logical_not_carried_out(session, logical_id, notice.as_ref())
+                })
+            })
+            .collect()
     }
 
     /// Tells the session `sender` `text`, about a message it sent, through the channel a session

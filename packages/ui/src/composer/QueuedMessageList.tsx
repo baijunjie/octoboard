@@ -11,8 +11,8 @@ import { emptyMenuItem, type ActionMenuEntry } from "../components/menus/menuEnt
 import { releaseListMotion, useListMotion } from "../components/motion/useListMotion";
 import { StatusBadge } from "../components/status/StatusBadge";
 import { StatusMark } from "../components/status/StatusMark";
-import { daemonMessage } from "../errors/daemonMessage";
 import { display } from "../format/hostPath";
+import { codeRecord } from "../errors/codes";
 import { useHostPaths } from "../components/hooks/useHostPaths";
 import { sessionAgentLabel, sessionChoiceTitle } from "../sessions/sessionLabel";
 import { transferTargets } from "../sessions/order";
@@ -26,14 +26,18 @@ import { readsEverySegment, segmentsOfMessage } from "./draftSegments";
 import { SegmentsText } from "./SegmentsText";
 import { moveQueued, sendQueuedNow, setQueuedMode, transferQueued, withdrawQueued } from "./composerActions";
 import { excerptAsShown, excerptSegments, messageAttachmentCount, queuedMode } from "./messageQueue";
+import { queueFailureLine } from "./queueRefusals";
 import { beginRowDrag } from "./rowDrag";
 
-/** Why a queued message came back, in the user's language: the daemon's notice or refusal as a line of its own. */
+/** Why a queued message came back, in the user's language: the daemon's notice or refusal as a line of its own, with the
+ * daemon's English text under it where that says more. Not for a failure that carries the message's own text for an
+ * alert to hand back (`detailLabel` in `codes.ts`): its English text ends on that message, which the row itself shows. */
 function FailureMark({ failure }: { failure: QueuedMessageFailure }): React.ReactElement {
   const t = useT();
   const language = useCurrentLanguage();
-  const line = useDaemonStore((s) => daemonMessage(language, failure.code, failure.params, failure.message, s, true) || failure.message);
-  return <StatusMark inline label={t("queue.failureReason")} line={line} detail={failure.message === line ? undefined : failure.message} />;
+  const line = useDaemonStore((s) => queueFailureLine(language, failure, s, t));
+  const detail = codeRecord(failure.code)?.detailLabel || failure.message === line ? undefined : failure.message;
+  return <StatusMark inline label={t("queue.failureReason")} line={line} detail={detail} />;
 }
 
 /**

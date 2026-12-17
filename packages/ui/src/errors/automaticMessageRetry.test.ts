@@ -30,6 +30,19 @@ it.each(["en", "zh-CN"] as const)("distinguishes automatic submit retry from leg
   expect(format(language, "error.recovery.submitRetry", { enter: "Enter" })).toContain("Enter");
 });
 
+// A message left as a draft in the input box is told apart by whether it went back to its composer queue; its remedy, to send
+// it again and clear what of it is left in the box, is the same either way, with no key to press.
+it.each(["en", "zh-CN"] as const)("words a message left as a draft by whether it went back to its queue in %s", (language) => {
+  const agent = "Claude Code";
+  const queued = daemonMessage(language, "message_not_sent", { agent, queue: "back" }, "diagnostic", records);
+  expect(queued).toBe(format(language, "daemon.message_not_sent.queued", { agent: isolate(agent) }));
+  expect(queued).not.toBe(daemonMessage(language, "message_not_sent", { agent }, "diagnostic", records));
+  expect(classifyError(new CodedError("", "message_not_sent", { agent, queue: "back" }))).toEqual({
+    kind: "actionable", recovery: "unsentMessage",
+  });
+  expect(format(language, "error.recovery.unsentMessage", { enter: "Enter" })).not.toContain("Enter");
+});
+
 it("says the retry presses the submit key only where the input box holds nothing but the message, and differs from the wording with no retry in every language", () => {
   const params = { agent: "Claude Code", appName: "Octoboard" };
   expect(format("en", "daemon.message_not_sent.retry", params)).toContain("only if the input box holds nothing but the message");

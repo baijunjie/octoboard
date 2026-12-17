@@ -49,11 +49,7 @@ fn images_are_pasted_apart_each_after_the_one_before_shows_then_the_text_then_en
         .live
         .write_images_message("m", &pieces(&["a", "b"], Some("describe")), false)
         .unwrap();
-    let started = Instant::now();
-    while !agent.logged().iter().any(|line| line.starts_with("SENT")) {
-        assert!(started.elapsed() < PATIENCE, "{:?}", agent.logged());
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    until_sent(&agent);
     assert_eq!(
         agent.logged(),
         [
@@ -90,13 +86,83 @@ fn placeholders_that_never_show_end_the_message_as_one_left_in_the_box() {
     assert!(failure
         .error
         .get_ref()
-        .is_some_and(|error| error.is::<NotSubmitted>()));
+        .and_then(|error| error.downcast_ref::<NotSubmitted>())
+        .is_some_and(|left| left.in_part));
     assert!(started.elapsed() < Duration::from_secs(10));
     let logged = agent.logged();
     assert_eq!(
         logged,
         ["PASTE /pasted/a.png"],
         "nothing past the first paste"
+    );
+}
+
+/// A message whose last image never shows its placeholder is in the box whole, only its Enter
+/// held back: it is left there, but not in part.
+#[test]
+fn a_last_placeholder_that_never_shows_leaves_the_message_whole() {
+    let agent = agent("composer-no-last-placeholder", "no", "0", "");
+    let failure = agent
+        .live
+        .write_images_with("m", &pieces(&["a"], None), false, QUICK)
+        .unwrap_err();
+    assert!(failure
+        .error
+        .get_ref()
+        .and_then(|error| error.downcast_ref::<NotSubmitted>())
+        .is_some_and(|left| !left.in_part));
+    assert_eq!(agent.logged(), ["PASTE /pasted/a.png"]);
+}
+
+/// A message with images, whatever its first piece, is not written while no input box is
+/// recognised and its wait for one lasts: each image is counted as a placeholder more than the box
+/// held before the first paste, so begun on such a box it could only stop after its first piece.
+/// Nothing is written, and the refusal is one to try again later.
+#[test]
+fn a_message_with_images_is_not_begun_while_no_box_is_recognised() {
+    let agent = agent("composer-image-first-no-box", "yes", "0", "");
+    agent.live.on_output(b"\x1b[2J\x1b[H\r\nBUSY\r\n");
+    let writes = agent.live.input_writes();
+    let failure = agent
+        .live
+        .write_images_with("m", &pieces(&["a"], Some("look")), true, QUICK)
+        .unwrap_err();
+    assert_eq!(failure.written, 0);
+    assert_eq!(failure.error.kind(), std::io::ErrorKind::WouldBlock);
+    assert_eq!(failure.error.to_string(), Tail::UNREAD_BOX_BEFORE);
+    assert_eq!(agent.live.input_writes(), writes);
+    assert!(agent.logged().is_empty());
+}
+
+/// A message with images waits for an input box only as long as a message waits on a draft no key
+/// can clear: then it is written all the same, its placeholders counted from none, and a box the
+/// agent shows again once the first paste is in takes the rest of it.
+#[test]
+fn a_message_with_images_is_written_once_its_wait_for_a_box_is_over() {
+    let agent = agent("composer-image-first-no-box-over", "yes", "0", "");
+    agent.live.on_output(b"\x1b[2J\x1b[H\r\nBUSY\r\n");
+    let message = pieces(&["a"], Some("look"));
+    let failure = agent
+        .live
+        .write_images_with("m", &message, true, QUICK)
+        .unwrap_err();
+    assert_eq!(failure.error.to_string(), Tail::UNREAD_BOX_BEFORE);
+    assert!(agent.logged().is_empty());
+    {
+        let mut since = agent.live.unclearable_since.lock().unwrap();
+        let (_, at) = since.as_mut().expect("the message waits on the box");
+        *at = at
+            .checked_sub(crate::session::draft_clear::UNCLEARABLE_DRAFT_WAIT)
+            .expect("a clock that reaches back that far");
+    }
+    agent
+        .live
+        .write_images_with("m", &message, true, QUICK)
+        .unwrap();
+    until_sent(&agent);
+    assert_eq!(
+        agent.logged(),
+        ["PASTE /pasted/a.png", "PASTE look", "SENT [Image #1]look"]
     );
 }
 
@@ -750,19 +816,36 @@ fn a_message_whose_image_file_is_gone_is_refused_before_anything_is_written() {
     assert!(agent.logged().is_empty());
 }
 
+/// Polls `done` until it holds, failing with what `failure` says once [`PATIENCE`] has passed.
+fn poll_until(mut done: impl FnMut() -> bool, failure: impl Fn() -> String) {
+    assert!(
+        crate::session::wait::wait_for(PATIENCE, &mut done),
+        "{}",
+        failure()
+    );
+}
+
+/// Waits until the stand-in agent has logged a prompt sent.
+fn until_sent(agent: &Agent) {
+    poll_until(
+        || agent.logged().iter().any(|line| line.starts_with("SENT")),
+        || format!("{:?}", agent.logged()),
+    );
+}
+
 /// Typing into the box, as the user does, so that it holds a draft.
 fn draft(agent: &Agent, text: &str) {
     agent.live.write_terminal_input(text.as_bytes()).unwrap();
-    let started = Instant::now();
-    while agent
-        .live
-        .input_box(&agent.live.screen_text_undimmed())
-        .as_deref()
-        != Some(text)
-    {
-        assert!(started.elapsed() < PATIENCE, "the draft was not drawn");
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    poll_until(
+        || {
+            agent
+                .live
+                .input_box(&agent.live.screen_text_undimmed())
+                .as_deref()
+                == Some(text)
+        },
+        || "the draft was not drawn".to_string(),
+    );
     agent.live.settle_input();
 }
 
@@ -922,10 +1005,7 @@ fn a_command_is_never_written_into_a_box_as_it_stands() {
             &[Input::Paste("/status".into())],
             "/status",
             true,
-            BoxIs::Unclearable {
-                unsent: false,
-                read_before: None,
-            },
+            BoxIs::Unclearable { read_before: None },
             Some(&tail),
         )
         .unwrap_err();
@@ -940,8 +1020,8 @@ fn a_command_is_never_written_into_a_box_as_it_stands() {
 
 /// A message whose first piece is a text an image follows is not written while no input box is
 /// recognised, on the ordinary route past the grace with nothing typed: what the box held before
-/// it is what the text is told from. Nothing is written, and the refusal is one to try again
-/// later.
+/// it is what the text is told from. Nothing is written while its wait for a box lasts, and the
+/// refusal is one to try again later.
 #[test]
 fn a_first_text_is_not_written_while_no_box_is_recognised() {
     let agent = agent("composer-images-no-box", "yes", "0", "");
@@ -1024,11 +1104,10 @@ fn only_a_box_showing_the_message_itself_is_taken_for_an_unsent_one() {
         .live
         .write_message_input_as("m", &[Input::Paste("/status".into())], "/status", false)
         .unwrap();
-    let started = Instant::now();
-    while !agent.live.box_shows_the_message(0) {
-        assert!(started.elapsed() < PATIENCE, "the message was not seen");
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    poll_until(
+        || agent.live.box_shows_the_message(0),
+        || "the message was not seen".to_string(),
+    );
 }
 
 /// The test provider's made-up input box, read by a provider with no Ctrl-U of its own that

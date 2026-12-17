@@ -2,7 +2,7 @@ import { accountOf, minutesAgo, queuedMessage, SAMPLE, sessionOf, snapshotState 
 import { FIXTURE_AGENTS } from "../../fixtures/fixtureProviders";
 import { SAMPLE_FILES, sourceUnavailable, type FixtureFile } from "../../fixtures/sampleFiles";
 import { IMAGES } from "../../fixtures/viewerImages";
-import type { Ui } from "../../fixtures/interact";
+import { describing, type Ui } from "../../fixtures/interact";
 import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
 import type { MentionChip } from "../../composer/draftSegments";
 import type { QueuedMessage, Session } from "../../protocol";
@@ -41,6 +41,19 @@ export function attachmentFiles(...paths: string[]): NonNullable<Scenario["pathL
       return [path, { content }];
     }),
   );
+}
+
+const SUMMARY_REQUEST = "Summarise what changed in the API since yesterday.";
+
+/** A message that came back to its row as the daemon sends the notice: `agent` the agent's display name, `detail` the
+ * message's text, `queue: "back"` saying the row carries it, and the daemon's own English text, which holds the message too. */
+function notTaken(text: string): NonNullable<QueuedMessage["failure"]> {
+  return {
+    kind: "not_delivered",
+    code: "message_not_taken",
+    params: { agent: "Claude Code", detail: text, queue: "back" },
+    message: `Claude Code did not take a message Octoboard wrote while its turn ran: the turn ended without it, so it was not sent and may still be in the input box. It is not written again. It read:\n${text}`,
+  };
 }
 
 const QUEUE: QueuedMessage[] = [
@@ -230,13 +243,17 @@ export const composerScenarios: Scenario[] = [
     id: "composer-failures",
     category: "exceptional",
     title: "Queued messages being sent, not delivered and refused",
-    description: "In the queue popover, a message being handed over shows a spinner in place of its Send now icon, while its second line still shows its mode like the others'. Its menu button is disabled (the menu does not open), its drag handle is dimmed and cannot be dragged, and its Withdraw stays available. One that delivery reported not taken came back as manual with a Not delivered badge, and one whose send now was refused keeps its mode with a Refused badge; each badge has a mark whose popover says why in the user's language, the daemon's own text under it.",
+    description: "In the queue popover, a message being handed over shows a spinner in place of its Send now icon, while its second line still shows its mode like the others'. Its menu button is disabled (the menu does not open), its drag handle is dimmed and cannot be dragged, and its Withdraw stays available. One that delivery reported not taken came back as manual with a Not delivered badge, and one whose send now was refused keeps its mode with a Refused badge; each badge has a mark (open each). Its popover line says why in the user's language and ends with a step written for the row: for the Not delivered one, to remove the message from the input box if it is still there before sending it again from the queue, and for the Refused one, the session's own remedy. The Not delivered popover is that line alone, never repeating the message's text, which the row already shows; the Refused one has the daemon's own English text under its line. Behind the popover, the toolbar's queue button ends with a soft warning badge counting the two marked messages (2 not delivered), and its accessible name says so.",
     state: stateWith([
       queuedMessage({ id: "q-sending", text: "Run the migration on the staging database.", state: "sending" }),
-      queuedMessage({ id: "q-back", text: "Summarise what changed in the API since yesterday.", mode: "manual", failure: { kind: "not_delivered", code: "message_not_taken", params: { agent: "claude" }, message: "Claude Code did not take a message from Octoboard that was written while its turn ran" } }),
-      queuedMessage({ id: "q-refused", text: "Ship it.", failure: { kind: "refused", code: "session_locked", params: { session: "s-web-2" }, message: "the session is locked" } }),
+      queuedMessage({ id: "q-back", text: SUMMARY_REQUEST, mode: "manual", failure: notTaken(SUMMARY_REQUEST) }),
+      queuedMessage({ id: "q-refused", text: "Ship it.", failure: { kind: "refused", code: "session_locked", params: { session: "s-web-2", queue: "back" }, message: "the session is locked" } }),
     ]),
-    steps: [openIdle, (ui) => ui.press(ui.t("queue.count", { count: 3 }))],
+    // The button's name goes on with the count of the messages not delivered, so it is found by its beginning.
+    steps: [openIdle, (ui) => {
+      const queued = ui.t("queue.count", { count: 3 });
+      return ui.press(describing(`queue button (${queued})`, (name) => name.startsWith(queued)));
+    }],
   },
   {
     ...base,
@@ -351,5 +368,18 @@ export const composerScenarios: Scenario[] = [
     preferences: { ...preferences, sessionComposer: false },
     state: stateWith(QUEUE.slice(0, 2)),
     steps: [openIdle, (ui) => ui.press(ui.t("queue.view.label", { count: 2 }))],
+  },
+  {
+    ...base,
+    id: "queue-line-failures",
+    category: "exceptional",
+    title: "Queued messages with the composer off, one not delivered",
+    description: "The compact queue line over the top of the conversation view while one of the two queued messages came back marked Not delivered: the line is a warning (the warning triangle and warning colours instead of the plain line), its count followed by a soft warning badge reading 1 not delivered, and the View button after it. Its accessible name says the count of marked messages too. The marked row itself, with the reason and step its mark gives, is in the list View opens (the scenario with the composer on shows it).",
+    preferences: { ...preferences, sessionComposer: false },
+    state: stateWith([
+      QUEUE[0]!,
+      queuedMessage({ id: "q-back", text: SUMMARY_REQUEST, mode: "manual", failure: notTaken(SUMMARY_REQUEST) }),
+    ]),
+    steps: [openIdle],
   },
 ];

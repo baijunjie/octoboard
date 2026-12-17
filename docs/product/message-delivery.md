@@ -5,7 +5,8 @@ information shared by another session, a report panel form submission, the answe
 message — and when it holds one back. A slash command or a message with images a client sends goes through the same queue and holds; what is particular
 to them is in `docs/product/slash-commands-and-image-messages.md`. A message from a session's composer queue is handed
 to this delivery in the same way; the queue in front of it, and what becomes of a message delivery reports back, are in
-`docs/product/composer-queue.md`.
+`docs/product/composer-queue.md`. A notice below about a message that comes back to its composer queue's row raises no
+error alert, the row showing it instead (see "Messages that come back" there).
 
 ## Messages held until a session can take them
 
@@ -430,7 +431,7 @@ because its agent reported it is waiting for the user — at a permission prompt
 | `handoff` | It is being handed off to another agent. |
 | `usage_limit` | Its last turn stopped on its account's usage limit (see `docs/product/messages-held-after-a-usage-limit.md`). |
 | `submission_uncertain` | Codex's own queue did not confirm accepting a message; later messages wait up to three seconds or until another submitted prompt, whichever comes first (see "A message whose acceptance is uncertain" below). |
-| `unsent_message` | A message written into it was left unsent (see "A message written but not sent" below). |
+| `unsent_message` | A message written into it was not confirmed sent, and its submit key is still to be retried (see "A message written but not sent" below). |
 
 An input-box, unconfirmed-edit or draft-preservation hold — a draft being stashed or restored, or a partly written
 message — is not included in `writes_held`. When no other listed hold applies, that field can be `null` while
@@ -708,7 +709,8 @@ the box counts, not the rest of the screen: mid-turn, Codex redraws its spinner 
 up to **15 seconds** for that, not counting the time no input box is recognised on the screen at all. Octoboard reads
 the box above each footer Codex draws in its ordinary states with its default keys and status line, down to very
 narrow terminals, including the "tab to queue message" footer Codex shows while a turn runs a tool with the message in
-its box; the uncounted time is a fallback for a screen whose footer Octoboard does not know. That allowance is only
+its box, and while its transcript is scrolled back (see "The draft grace period" in
+`docs/product/draft-preservation.md`); the uncounted time is a fallback for a screen whose footer Octoboard does not know. That allowance is only
 for a message written into a box found empty; its unrecognised time has a cap of its own, **10 minutes** in all,
 during which the session's queue waits and the session does not count as idle, and the wait ends at once if the
 session ends, is being stopped or is archived. If the box never shows the message within those caps, no Enter is
@@ -740,51 +742,62 @@ below, and no submit key is retried into a box not read.
 
 **What a message left unsent does:**
 
-- Its text is not written again or put back in the queue: it is already in the session's input box.
+- Its text is not written again or put back in delivery's queue: it is already in the session's input box. A message of
+  a session's composer queue comes back to its row there, marked Not delivered, to be sent again from there (see
+  "Messages that come back" in `docs/product/composer-queue.md`).
 - Every client is sent the `message_not_sent` notice about that session, naming its agent, provided the session's
-  process that was written to is still running when the check ends. The window shows it as an error alert (see
+  process that was written to is still running when the check ends; with `queue: "back"` where the message is back on
+  its composer queue's row, which raises no alert. Otherwise the window shows it as an error alert (see
   `docs/product/error-alerts.md`) titled "Message not sent", naming the session and where it is:
   - For a message the check above left unsent the notice carries `submit_retry: "once"`, and the alert says the agent
     has not confirmed sending the message, and that Octoboard will press its submit key once more after three seconds,
     without pasting the text again, but only if the input box holds nothing but the message. The user is told to answer
     pending dialogs first and check the automatic retry; if the message still waits in the composer, press Enter
     without pasting it again.
-  - Without `submit_retry` the alert says the agent did not send the message, so it is waiting in the session's input
-    box, and that Octoboard holds its next message for up to 30 seconds for a prompt to be sent, after which it writes
-    the next message into the input box together with what the box holds. The user is told to open the session, check
-    the message waiting in its input box and press Enter to send it. This is sent for a Codex message
-    left in its input box on a Windows host (its Enter held back, or pressed and not taken), again for a message whose
-    submit-key retry ended without its key (below). A message Octoboard wrote earlier that stays alone in the input box
-    while a later message waits on it is not reported so: after 30 seconds the later message goes in with it, and the
-    user is sent `message_sent_with_draft` instead (see "When the composer cannot be cleared" in
-    `docs/product/draft-preservation.md`).
-- **The notice is withdrawn** once the agent reports a prompt sent after the message the notice was about — the
-  message's own report arriving late, the submit-key retry having worked, or the user pressing Enter: every client is
-  sent `session_notice_withdrawn` naming the session and the code `message_not_sent`, and the window closes that
-  session's "Message not sent" alert, or drops it from the alerts waiting to be shown. A client not showing the notice
-  ignores the withdrawal; later prompts withdraw nothing more.
-- Later messages wait until the agent reports another submitted prompt or, for a message the check left unsent, the
-  single submit-key retry is attempted; behind a Codex message left in its input box on a Windows host, only a prompt
-  the agent reports releases them, within the bound below. If a prompt has already been reported, Octoboard skips the retry. Otherwise, three
-  seconds after the message was marked unsent, it presses Enter once, but never where the Enter could send the user's
-  text with the message. If anything has been typed into the session since the message was written, there is no retry
-  at all. Otherwise the input box must read, off a whole frame, nothing but the message itself (compared without
+  - Without `submit_retry` the message is **left in the input box whole**, nothing more to be tried for it: the alert
+    says the agent did not send the message, so it was not delivered, and that later messages are not held for it, and
+    tells the user to send the message again and remove it from the session's input box if it is still there. This is
+    sent for a Codex message left in its input box on a Windows host (its Enter held back, or pressed and not taken),
+    for a command or a message with images left in the box (see `docs/product/slash-commands-and-image-messages.md`),
+    and again for a message whose submit-key retry ended without its key (below).
+- A message with images that stopped before its last piece is **left in the input box only in part**, told by
+  `message_left_in_part` rather than `message_not_sent` (see "Sending images with a message" in
+  `docs/product/slash-commands-and-image-messages.md`); it is never counted as sent by a prompt reported after it.
+- **What a message left in the input box leaves there is a draft.** Nothing holds later messages for a message left in
+  the box whole or in part: the next message takes what it left there as the user's draft, waits on it within its
+  grace period, and past it stashes it around itself or clears it first, handing it back by `draft_discarded`, never
+  going in joined to it (see "Clearing a draft past the grace period" in `docs/product/draft-preservation.md`). Left in
+  the box while a turn ran, it was not taken by the agent either: a cancel does not write it again, and the turn's end
+  does not tell it as not taken.
+- **The notice is withdrawn** by a prompt the agent reports for the message: every client is sent
+  `session_notice_withdrawn` naming the session and the code `message_not_sent`, and the window closes that session's
+  "Message not sent" alert, or drops it from the alerts waiting to be shown. A client not showing the notice ignores
+  the withdrawal. While the submit key is still to be retried, any prompt the agent reports after the message
+  withdraws it — the message's own report arriving late, or the user pressing Enter. Once the retry has pressed its
+  key, only a prompt reported after it that reads as the message's text does: another may be the user's own, sent
+  while that Enter did not take. Where no prompt is reported and the input box still holds exactly the message about
+  three seconds after the press, the message is taken as left in the box whole. A message left in the box whole, and
+  one whose retried key has not yet told what became of it when another message is marked unsent, are from then on
+  found only by their text: should the agent report sending one within 10 minutes (the user sent it from the box), its
+  notice is withdrawn, with no `detail`, and a composer queue's message is taken out of the queue as having run after
+  all. A `message_left_in_part` is never withdrawn by a prompt.
+- While its submit key is still to be retried, later messages wait until the agent reports another submitted prompt or
+  the single submit-key retry is attempted. If a prompt has already been reported, Octoboard skips the retry. Otherwise,
+  three seconds after the message was marked unsent, it presses Enter once, but never where the Enter could send the
+  user's text with the message. If anything has been typed into the session since the message was written, there is no
+  retry at all. Otherwise the input box must read, off a whole frame, nothing but the message itself (compared without
   whitespace, so wrapping does not count), Claude Code's placeholder for a long paste (`[Pasted text #1 +24 lines]`) or
   nothing at all, except where the provider declares that an empty box means the message went elsewhere (below): there
-  an empty box holds no message to send, and the Enter would act on whatever took it; until it does, the retry waits for a later look, for 30 seconds after the message was marked unsent at
-  most. A retry that ends without its key, for typed keys or that bound, sends the `message_not_sent` notice again
-  without `submit_retry`, and the message holds later messages until the agent reports a prompt sent (the user sends or
-  clears it), for 30 seconds at most: then the next message goes into the input box with it, as the box stands, and
-  every client is sent `message_sent_with_draft` (see "When the composer cannot be cleared" in
-  `docs/product/draft-preservation.md`). A Codex message left in its input box on a Windows host waits for the user
-  the same way, from when it was left there. A recognised dialog or trust confirmation must clear first. Once the attempt is made, the hold clears even
-  without another submitted-prompt report, and later messages can proceed under the other holds above. If writing the
-  submit key fails,
-  every client is sent the `submit_retry_failed` notice about that session, naming its agent and carrying the failed
-  write's reason. The window shows it as an error alert titled "Submit not confirmed", saying the agent has not confirmed
-  sending the message and Octoboard could not press Enter again, and telling the user to check the input box and, if the
-  message is still there, press Enter without pasting it again. The key is not retried again and the message is not
-  written again.
+  an empty box holds no message to send, and the Enter would act on whatever took it; until it does, the retry waits
+  for a later look, for 30 seconds after the message was marked unsent at most. A retry that ends without its key, for
+  typed keys or that bound, leaves the message in the input box whole and sends the `message_not_sent` notice again
+  without `submit_retry`. A recognised dialog or trust confirmation must clear first. Once the attempt is made, the
+  hold clears even without another submitted-prompt report, and later messages can proceed under the other holds
+  above. If writing the submit key fails, every client is sent the `submit_retry_failed` notice about that session,
+  naming its agent and carrying the failed write's reason. The window shows it as an error alert titled "Submit not
+  confirmed", saying the agent has not confirmed sending the message and Octoboard could not press Enter again, and
+  telling the user to check the input box and, if the message is still there, press Enter without pasting it again.
+  The key is not retried again and the message is not written again.
 - A message left unsent after its draft was put in the agent's native stash (see "Draft preservation has a bounded
   wait" in `docs/product/draft-preservation.md`) still counts as sent for the draft's protection: restoring the stash is the agent's, and the user's own
   send of the message, which brings the draft back, ends the protection. No agent both uses a native stash and has its
@@ -822,8 +835,10 @@ every client, gets the `message_not_sent` notice.
 - A message written through a native stash whose input recovery remains pending: the recovery rules in "Draft
   preservation has a bounded wait" in `docs/product/draft-preservation.md` apply, and the message is not reported as an
   unsent draft or retried.
-- Which prompt was sent. The prompt's text is not matched against the message: a prompt the user sends within those
-  seconds is taken as the message sent.
+- Which prompt was sent, until the submit-key retry has pressed its key. Up to then the prompt's text is not matched
+  against the message, and prompts are matched to messages by their count: a prompt the user sends within those
+  seconds is taken as the message sent. A retried key that takes effect only after about three seconds, while the input
+  box still shows the message, leaves the message taken as left in the box whole, though it went.
 
 **What the check gets wrong.** In two cases a message the agent has in fact queued is reported not sent, with the
 notice and the hold that follow, and a `done` report written then archives nothing (see "Automatic archiving" in

@@ -124,6 +124,38 @@ describe("a queued message's row", () => {
     expect(row("m2").querySelector('[aria-label="Why it was not sent"]')).not.toBeNull();
   });
 
+  // A failure carrying the message's own text ends its English text on that message, which the row itself shows.
+  it("gives the daemon's English text under the reason only where it does not carry the message", async () => {
+    const { row } = setUp([
+      queuedMessage({ id: "m1", text: "a", failure: { kind: "refused", code: "unknown_session", params: { session: "s" }, message: "No session s is running here." } }),
+      queuedMessage({
+        id: "m2",
+        text: "Please review the diff",
+        failure: {
+          kind: "not_delivered",
+          code: "message_not_taken",
+          params: { agent: "Claude Code", detail: "Please review the diff", queue: "back" },
+          message: "Claude Code did not take a message from the app. It read:\nPlease review the diff",
+        },
+      }),
+    ]);
+    const popover = async (id: string) => {
+      await click(row(id).querySelector('[aria-label="Why it was not sent"]'));
+      const dialog = document.body.querySelector('[role="dialog"]');
+      expect(dialog, id).not.toBeNull();
+      const text = dialog!.textContent ?? "";
+      act(() => void dialog!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      return { text, raw: dialog!.querySelector("pre")?.textContent };
+    };
+    const kept = await popover("m1");
+    expect(kept.raw).toBe("No session s is running here.");
+    const left = await popover("m2");
+    expect(left.raw).toBeUndefined();
+    expect(left.text).not.toContain("It read:");
+    expect(left.text).not.toContain("Please review the diff");
+    expect(left.text).toContain("If so, remove it first, then send it again from the queue.");
+  });
+
   it("is marked as the one being edited, and cannot be edited again meanwhile", async () => {
     const { row, openMenu } = setUp([first, second], { editing: "m1" });
     expect(row("m1").textContent).toContain("Editing");

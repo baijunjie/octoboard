@@ -799,7 +799,6 @@ it.each([
   ["repository", ["Terminal"]],
   ["noCommits", ["Terminal"]], ["shell", ["Terminal"]],
   ["gitFailure", ["Terminal"]], ["gitSwitchFailure", ["Terminal"]], ["gitRestoreFailure", ["Terminal"]], ["gitHistory", ["Terminal"]], ["noUpstream", ["Terminal"]], ["mergeConflict", ["Terminal"]],
-  ["unsentMessage", ["Enter"]],
 ] as const)("marks %s recovery references while preserving a matching plain companion", (recovery, englishValues) => {
   const container = mount(<RecoveryGuidance recovery={recovery} />);
   for (const language of ["en", "zh-CN"] as const) {
@@ -1364,7 +1363,6 @@ describe("a message sent with the text in an input box that could not be cleared
 
   it.each([
     ["the draft", { agent: "Codex", detail: CHINESE }, "sent together with the draft", "Draft content"],
-    ["the previous message and the text typed after it", { agent: "Codex", detail: CHINESE, held: "message_and_draft" }, "with text typed after it", "Input box content"],
   ])("hands %s back whole as a block of its own after the explanation, under its label, with a copy button", (_, params, wording, blockLabel) => {
     const error = new CodedError("plain", "message_sent_with_draft", params);
     const { body, raw } = mountApart(error);
@@ -1392,7 +1390,6 @@ describe("a message sent with the text in an input box that could not be cleared
   it.each([
     ["with the draft, under its own title", { agent: "Codex", detail: CHINESE }, "Message sent with the draft"],
     ["with the previous message, under a title of its own", { agent: "Codex", held: "message" }, "Message sent with the previous one"],
-    ["with the previous message and the text typed after it, under a title of its own", { agent: "Codex", detail: CHINESE, held: "message_and_draft" }, "Message sent with the previous one and the draft"],
     ["with an input box that could not be read, under a title of its own", { agent: "Codex" }, "Message sent with the input box's content"],
   ])("titles the alert of a message sent %s", (_, params, title) => {
     const alert = alertOf(new CodedError("plain", "message_sent_with_draft", params));
@@ -1421,7 +1418,7 @@ describe("a message sent with the text in an input box that could not be cleared
 
   it("puts the text on a line of its own after the message as plain text, for each variant that carries it", () => {
     const state = createStateStore({}).getState();
-    for (const params of [{ agent: "Codex", detail: CHINESE }, { agent: "Codex", detail: CHINESE, held: "message_and_draft" }] as Record<string, string>[]) {
+    for (const params of [{ agent: "Codex", detail: CHINESE }] as Record<string, string>[]) {
       const text = daemonMessage("en", "message_sent_with_draft", params, "fallback", state);
       expect(text.endsWith(`\n${CHINESE}`)).toBe(true);
       expect(text).not.toMatch(/\{[a-zA-Z_]+\}/);
@@ -1445,14 +1442,12 @@ describe("a message sent with the text in an input box that could not be cleared
     expect(body.querySelector("pre")!.textContent).toBe(CHINESE);
   });
 
-  it("tells that a message waits on an input box that cannot be read, under its own title, with the way out", () => {
+  it("tells that a message waits on an input box that cannot be read, with the way out", () => {
     const error = new CodedError("plain", "message_waits_on_input", { agent: "Claude Code" });
     const { body } = mountApart(error);
     expect(body.textContent).toContain("waiting because this session's input box cannot be read");
     expect(body.textContent).toContain("send or clear what the input box holds");
     expect(body.querySelector("pre")).toBeNull();
-    const alert = alertOf(error);
-    expect(alert.querySelector("h2")?.textContent).toBe("Message waiting to go in");
     expect(body.textContent).toContain("Close the list or view");
   });
 });
@@ -1461,8 +1456,41 @@ it("no longer says that an unconfirmed draft save may have sent the message with
   const error = new CodedError("plain", "draft_save_unconfirmed", { agent: "Claude Code" });
   const { body } = mountApart(error);
   const text = body.textContent ?? "";
-  expect(text).toContain("did not write its message");
+  expect(text).toContain("A message from the app is waiting");
   expect(text).not.toMatch(/may have been sent|may include|with the draft|unfinished/i);
+});
+
+describe("a message of the app that did not reach the agent whole and went back to its queue", () => {
+  const alertOf = (error: CodedError) => {
+    raiseError(error, { title: "Message" });
+    mount(<ErrorAlerts />);
+    return document.querySelector('[role="alertdialog"]')!;
+  };
+
+  it.each([
+    ["back in its queue", { agent: "Codex", queue: "back" }, true],
+    ["with no queue to go back to", { agent: "Codex" }, false],
+  ])("tells that only part of a message went into the input box, %s, and what to do about it", (_, params, queued) => {
+    const alert = alertOf(new CodedError("plain", "message_left_in_part", params));
+    const text = alert.textContent ?? "";
+    expect(alert.querySelector("h2")?.textContent).toBe("Message not sent, only part went in");
+    expect(text).toContain("Only part of a message from the app went into this session's input box, so it was not sent.");
+    expect(text).toMatch(/remove any part of it still in the input box/i);
+    expect(text.includes("back in the queue as not delivered")).toBe(queued);
+    expect(text.includes("from the queue")).toBe(queued);
+    expect(text).not.toContain("{");
+  });
+
+  it("tells a message the agent did not send to remove it from the input box before sending it again from its queue, with no key to press and no wait for it", () => {
+    const alert = alertOf(new CodedError("plain", "message_not_sent", { agent: "Claude Code", queue: "back" }));
+    const text = alert.textContent ?? "";
+    expect(alert.querySelector("h2")?.textContent).toBe("Message not sent");
+    expect(text).toContain("If it is still in the input box, remove it before sending it again from the queue.");
+    expect(text).toContain("Later messages are not held for it");
+    expect(text).toContain("Send the message again");
+    expect(text).not.toContain("Enter");
+    expect(text).not.toContain("waiting in the session's input box");
+  });
 });
 
 it("splits an agent app that could not be opened into its sentence, what to do, and the daemon's reason behind Details", () => {

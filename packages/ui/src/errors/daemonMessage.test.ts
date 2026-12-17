@@ -1020,3 +1020,12 @@ it("words the timeout a script was stopped at in its unit, whatever the language
   expect(daemonMessage("en", "script_timed_out", { timeout_seconds: "45" }, "x", records)).toContain("within 45 seconds,");
   expect(daemonMessage("ja", "script_timed_out", { timeout_seconds: "7200" }, "x", records)).toContain("2 時間以内");
 });
+
+it("words an unconfirmed stash with no message waiting on it as the draft alone", () => {
+  expect(messageCode("draft_save_unconfirmed", { agent: "Claude Code" })).toBe("draft_save_unconfirmed");
+  const params = { agent: "Claude Code", message: "none" };
+  expect(messageCode("draft_save_unconfirmed", params)).toBe("draft_save_unconfirmed.draft");
+  const message = daemonMessage("en", "draft_save_unconfirmed", params, "fallback", records);
+  expect(message).toContain("may still hold the draft");
+  expect(message).not.toContain("waiting");
+});

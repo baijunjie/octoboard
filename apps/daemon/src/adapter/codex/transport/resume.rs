@@ -11,10 +11,12 @@ use super::super::private_server::ResumePermissions;
 
 /// The parameters of the `thread/resume` that applies `permissions` to `thread` before the
 /// terminal attaches. Codex restores a thread's saved permissions ahead of the server's defaults;
-/// an explicit resume checkpoints the current choice.
+/// an explicit resume checkpoints the current choice. Its reply leaves out the thread's turns,
+/// which nothing reads here and which grow with the conversation, pasted images included.
 pub(super) fn resume_params(thread: &str, cwd: &Path, permissions: ResumePermissions) -> Value {
     json!({
         "threadId": thread,
+        "excludeTurns": true,
         "cwd": cwd,
         "permissions": permissions.profile,
         "approvalPolicy": permissions.approval_policy,

@@ -23,6 +23,17 @@ pub(crate) const MAX_REDELIVERIES: u8 = 2;
 /// bound for an agent that never gives a message back.
 pub(super) const TAKEN_KEPT: usize = crate::session::HELD_KEPT;
 
+/// How many of the composer's messages queued again after they were written are followed
+/// ([`Outbox::followed`]): as many as the composer queue remembers of what it wrote
+/// (`crate::state::composer`), so it is told of each it still knows.
+const FOLLOWED_KEPT: usize = 256;
+
+/// The composer's messages written and then queued again under a new ticket
+/// ([`Outbox::redeliver`], [`Outbox::redeliver_returned`]), the latest [`FOLLOWED_KEPT`], as the
+/// new ticket and the one it was queued again from (`Outbox::followed`).
+#[derive(Default)]
+pub(super) struct Followed(VecDeque<(Ticket, Ticket)>);
+
 /// What became of a message its session's own server or channel gave back
 /// ([`Outbox::redeliver_returned`]).
 #[derive(Debug, PartialEq, Eq)]
@@ -63,9 +74,53 @@ pub(super) struct Latest {
     shaped: bool,
     /// Whether it went past a hold for the account's usage limit, as it does when written again.
     past_usage_limit: bool,
+    /// Whether it was the composer queue's to be told of (`Outbox::tells_composer`), which it
+    /// stays when written again.
+    composer: bool,
 }
 
 impl Outbox {
+    /// The ticket the composer queue knows the message `ticket` by: the one it was first written
+    /// under, where it was queued again since ([`Self::followed`]), else `ticket` itself.
+    pub(crate) fn composer_origin(&self, ticket: Ticket) -> Ticket {
+        let followed = self.followed.lock().expect("outbox followed lock poisoned");
+        let mut origin = ticket;
+        // Each step goes to an older ticket, and there are at most as many as are kept.
+        for _ in 0..followed.0.len() {
+            match followed.0.iter().find(|(again, _)| *again == origin) {
+                Some((_, from)) => origin = *from,
+                None => break,
+            }
+        }
+        origin
+    }
+
+    /// Whether the message `ticket` is a composer's message queued again after it was written
+    /// ([`Self::followed`]).
+    pub(super) fn is_followed(&self, ticket: Ticket) -> bool {
+        self.followed
+            .lock()
+            .expect("outbox followed lock poisoned")
+            .0
+            .iter()
+            .any(|(again, _)| *again == ticket)
+    }
+
+    /// Notes that the composer's message written as `from` is queued again as `again`.
+    pub(super) fn follow(&self, from: Ticket, again: Ticket) {
+        let mut followed = self.followed.lock().expect("outbox followed lock poisoned");
+        if followed.0.len() >= FOLLOWED_KEPT {
+            followed.0.pop_front();
+        }
+        followed.0.push_back((again, from));
+    }
+
+    /// Whether the message `ticket`, being written, is the composer queue's to be told of: one
+    /// still its own, or one it wrote and that was queued again ([`Self::followed`]).
+    pub(super) fn tells_composer(&self, ticket: Ticket) -> bool {
+        self.is_composer(ticket) || self.is_followed(ticket)
+    }
+
     /// Notes that the message `ticket`, `text`, is the latest written into the terminal of the
     /// session `id`. The latest [`TAKEN_KEPT`] of a session are kept: an agent that holds messages
     /// for the end of a turn can give several back at one cancel, each to be written again.
@@ -81,6 +136,7 @@ impl Outbox {
         shaped: bool,
         past_usage_limit: bool,
     ) {
+        let composer = self.tells_composer(ticket);
         let redeliveries = self
             .redeliveries
             .lock()
@@ -100,6 +156,7 @@ impl Outbox {
             redeliveries,
             shaped,
             past_usage_limit,
+            composer,
         });
     }
 
@@ -226,6 +283,7 @@ impl Outbox {
         shaped: bool,
         past_usage_limit: bool,
     ) -> bool {
+        let composer = self.tells_composer(ticket);
         let redeliveries = self
             .redeliveries
             .lock()
@@ -256,6 +314,7 @@ impl Outbox {
             redeliveries,
             shaped,
             past_usage_limit,
+            composer,
         });
         given_back
     }
@@ -321,7 +380,8 @@ impl Outbox {
 
     /// Queues `message` at the front of the session `id`'s queue under a new ticket, which it
     /// gives, counted as written again once more and, with `held`, held back until another
-    /// message is taken.
+    /// message is taken. A composer's message is followed to the new ticket (`Outbox::followed`)
+    /// before it is queued, so no drain writes it untold.
     fn push_again(
         &self,
         queues: &mut HashMap<String, MessageQueue>,
@@ -340,6 +400,9 @@ impl Outbox {
             senders.insert(ticket, sender);
         }
         drop(senders);
+        if message.composer {
+            self.follow(message.ticket, ticket);
+        }
         if message.past_usage_limit {
             self.past_usage_limit
                 .lock()

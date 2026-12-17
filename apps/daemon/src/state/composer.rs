@@ -153,6 +153,16 @@ struct Delivered {
     returned: Option<QueuedMessage>,
 }
 
+/// What [`AppState::composer_outcome`] made of the message its outcome was told of.
+enum Placed {
+    /// Nothing: no message of the queue's, or one placed already.
+    Nothing,
+    /// Its row was marked back in the queue.
+    Marked,
+    /// It left the queue as written before, and was queued again by delivery since.
+    WrittenAlready,
+}
+
 /// A change to a queue, to broadcast once the lock is let go.
 struct Changed(Option<Event>);
 
@@ -507,10 +517,13 @@ impl AppState {
         };
         let held = early.is_empty();
         for deferred in early {
+            // A row placed now is placed after its notice went out unmarked: it stays an alert.
             match deferred {
-                Deferred::Outcome(outcome) => self.composer_outcome(&session, ticket, outcome),
+                Deferred::Outcome(outcome) => {
+                    self.composer_outcome(&session, ticket, outcome);
+                }
                 Deferred::NotCarriedOut(failure) => {
-                    self.composer_not_carried_out(&session, ticket, failure)
+                    self.composer_not_carried_out(&session, ticket, failure);
                 }
             }
         }
@@ -547,8 +560,26 @@ impl AppState {
         }
     }
 
-    /// Whether `ticket` is a message delivery took from a composer queue.
+    /// Whether the message `id` of the session's queue is back in it, waiting, with a failure:
+    /// what a refused send now has made of it, whether its own put-back or what delivery
+    /// reported placed it.
+    pub fn composer_marked(&self, session: &str, id: &str) -> bool {
+        self.composer
+            .inner
+            .lock()
+            .expect("composer lock poisoned")
+            .queues
+            .get(session)
+            .and_then(|queue| queue.iter().find(|message| message.id == id))
+            .is_some_and(|message| {
+                message.state == QueuedMessageState::Waiting && message.failure.is_some()
+            })
+    }
+
+    /// Whether `ticket` is a message delivery took from a composer queue, or one delivery queued
+    /// again after writing it ([`crate::messaging::outbox::Outbox::composer_origin`]).
     pub fn composer_owns_ticket(&self, ticket: Ticket) -> bool {
+        let ticket = self.outbox.composer_origin(ticket);
         self.composer
             .inner
             .lock()
@@ -594,19 +625,41 @@ impl AppState {
     /// What delivery made of the message it queued as `ticket` in the session `session`
     /// (`crate::messaging::outbox::PromptSignal::composer_outcome`). Nothing for a ticket that is
     /// no queued message's, or one already placed.
-    pub fn composer_outcome(&self, session: &str, ticket: Ticket, outcome: Outcome) {
+    ///
+    /// A message delivery queued again after writing it is told of under its new ticket, which
+    /// is read as the one it was written under: it left the queue as written, so a refusal of it
+    /// puts it back as one not carried out ([`Self::composer_returned_late`]) does.
+    ///
+    /// Says whether this marked the message's row back in its queue (`Outcome::Back`): what a
+    /// notice of it says (`Notice::back_in_queue`). Not for an outcome kept for a ticket the
+    /// queue has not been given yet, which places the row only once it is.
+    pub fn composer_outcome(&self, session: &str, ticket: Ticket, outcome: Outcome) -> bool {
+        let ticket = self.outbox.composer_origin(ticket);
         if self.composer_defer(session, ticket, Deferred::Outcome(outcome.clone())) {
-            return;
+            return false;
         }
+        let back = match &outcome {
+            Outcome::Back(failure) => Some(failure.clone()),
+            Outcome::Written => None,
+        };
         let edited = self.composer_edit(session, |queue, inner| {
             let Some(id) = inner.tickets.get(&ticket).cloned() else {
-                return Ok(());
+                return Ok(Placed::Nothing);
             };
             let Some(sending) = inner.sending.get(&id).cloned() else {
-                return Ok(());
+                // Written already: what comes now is of the message queued again.
+                let written = inner
+                    .delivered
+                    .iter()
+                    .any(|delivered| delivered.ticket == ticket && delivered.session == session);
+                return Ok(if written {
+                    Placed::WrittenAlready
+                } else {
+                    Placed::Nothing
+                });
             };
             let Some(index) = queue.iter().position(|message| message.id == id) else {
-                return Ok(());
+                return Ok(Placed::Nothing);
             };
             inner.sending.remove(&id);
             match outcome {
@@ -651,12 +704,20 @@ impl AppState {
                     message.state = QueuedMessageState::Waiting;
                     message.mode = QueuedMode::Manual;
                     message.failure = Some(failure);
+                    return Ok(Placed::Marked);
                 }
             }
-            Ok(())
+            Ok(Placed::Nothing)
         });
-        if let Err(err) = edited {
-            tracing::warn!(session = %session, %err, "recording what became of a queued message failed");
+        match edited {
+            Ok(Placed::Marked) => true,
+            Ok(Placed::WrittenAlready) => back
+                .is_some_and(|failure| self.composer_returned_late(session, ticket, Some(failure))),
+            Ok(Placed::Nothing) => false,
+            Err(err) => {
+                tracing::warn!(session = %session, %err, "recording what became of a queued message failed");
+                false
+            }
         }
     }
 
@@ -664,28 +725,33 @@ impl AppState {
     /// `failure`: it is put back in its place as `manual`. With no `failure`, the agent reported
     /// taking a message so reported after all: one put back and left as it came back leaves the
     /// queue again.
+    ///
+    /// Says whether this put the message's row back, marked with `failure`: not for a message
+    /// the queue no longer remembers writing, nor one it put back already.
     pub fn composer_returned_late(
         &self,
         session: &str,
         ticket: Ticket,
         failure: Option<QueuedMessageFailure>,
-    ) {
+    ) -> bool {
+        let ticket = self.outbox.composer_origin(ticket);
         let edited = self.composer_edit(session, |queue, inner| {
             let Some(delivered) = inner
                 .delivered
                 .iter_mut()
                 .find(|delivered| delivered.ticket == ticket && delivered.session == session)
             else {
-                return Ok(());
+                return Ok(false);
             };
             match failure {
                 Some(failure) => {
                     if delivered.returned.is_some() {
-                        return Ok(());
+                        return Ok(false);
                     }
+                    // Past a full queue's bound too: the row is the only place a window says
+                    // the message did not go (`Notice::back_in_queue`), so it is never dropped.
                     if queue.len() >= MAX_QUEUED {
-                        tracing::warn!(session = %session, "a queued message delivery did not carry out finds its queue full; it is not put back");
-                        return Ok(());
+                        tracing::info!(session = %session, "a queued message delivery did not carry out is put back past its full queue's bound");
                     }
                     let mut message = delivered.message.clone();
                     message.mode = QueuedMode::Manual;
@@ -695,54 +761,60 @@ impl AppState {
                     delivered.returned = Some(message);
                     // Its idle let nothing else go: the next message may.
                     inner.dispatched.remove(session);
+                    Ok(true)
                 }
                 None => {
                     let Some(returned) = delivered.returned.take() else {
-                        return Ok(());
+                        return Ok(false);
                     };
                     if let Some(index) = queue.iter().position(|message| *message == returned) {
                         queue.remove(index);
                     }
+                    Ok(false)
                 }
             }
-            Ok(())
         });
-        if let Err(err) = edited {
+        edited.unwrap_or_else(|err| {
             tracing::warn!(session = %session, %err, "putting back a queued message delivery did not carry out failed");
-        }
+            false
+        })
     }
 
     /// Delivery wrote the message `ticket` and found it not carried out (left unsent, taken by a
     /// view, gone elsewhere, not taken by the turn, dropped or given back at a cancel), with
     /// `failure`: it leaves the queue as written and comes back to its place as `manual`, so that
-    /// a later report that it ran after all can take it out again.
+    /// a later report that it ran after all can take it out again. Says whether this marked its
+    /// row back ([`Self::composer_returned_late`]); not where the report is kept for a ticket the
+    /// queue has not been given yet.
     pub fn composer_not_carried_out(
         &self,
         session: &str,
         ticket: Ticket,
         failure: QueuedMessageFailure,
-    ) {
+    ) -> bool {
+        let ticket = self.outbox.composer_origin(ticket);
         if self.composer_defer(session, ticket, Deferred::NotCarriedOut(failure.clone())) {
-            return;
+            return false;
         }
         self.composer_outcome(session, ticket, Outcome::Written);
-        self.composer_returned_late(session, ticket, Some(failure));
+        self.composer_returned_late(session, ticket, Some(failure))
     }
 
     /// [`Self::composer_not_carried_out`] for the message delivery wrote as `logical_id`
     /// (`<launch id>:<ticket>`), told with the notice `notice`; `None` says the agent reported
-    /// taking such a message after all. Nothing for a message that is no composer's.
+    /// taking such a message after all. Nothing for a message that is no composer's. Says whether
+    /// this marked its row back, as [`Self::composer_not_carried_out`] does.
     pub fn composer_logical_not_carried_out(
         &self,
         session: &str,
         logical_id: &str,
         notice: Option<&Notice>,
-    ) {
+    ) -> bool {
         let Some(ticket) = crate::messaging::outbox::Outbox::ticket_of(logical_id) else {
-            return;
+            return false;
         };
         if !self.composer_owns_ticket(ticket) {
-            return;
+            return false;
         }
         match notice {
             Some(notice) => self.composer_not_carried_out(
@@ -756,6 +828,7 @@ impl AppState {
 
     /// Notes that the session's agent left the composer's message `ticket` unsent.
     pub fn composer_note_unsent(&self, session: &str, ticket: Ticket) {
+        let ticket = self.outbox.composer_origin(ticket);
         self.composer
             .inner
             .lock()
@@ -764,17 +837,48 @@ impl AppState {
             .insert(session.to_string(), ticket);
     }
 
-    /// The session's agent sent the message it had left unsent after all: a composer's message so
-    /// left, back in the queue as it came back, leaves it again.
-    pub fn composer_unsent_sent(&self, session: &str) {
-        let ticket = self
-            .composer
-            .inner
-            .lock()
-            .expect("composer lock poisoned")
-            .unsent
-            .remove(session);
-        if let Some(ticket) = ticket {
+    /// Forgets the composer's message the session left unsent ([`Self::composer_note_unsent`]),
+    /// the outbox's `ticket`, which no prompt report counted after it takes out of the queue any
+    /// more: what it left in the box is a draft now, and a report of it sent is found by its text.
+    /// Only where the message noted as left unsent is that one: another's note stands. Says whether
+    /// it was and the queue still holds its row as it put it back, marked
+    /// (`Notice::back_in_queue`): not where the user withdrew or edited it meanwhile.
+    pub fn composer_forget_unsent(&self, session: &str, ticket: Ticket) -> bool {
+        let ticket = self.outbox.composer_origin(ticket);
+        let mut inner = self.composer.inner.lock().expect("composer lock poisoned");
+        if inner.unsent.get(session) != Some(&ticket) {
+            return false;
+        }
+        inner.unsent.remove(session);
+        let Some(returned) = inner
+            .delivered
+            .iter()
+            .find(|delivered| delivered.ticket == ticket && delivered.session == session)
+            .and_then(|delivered| delivered.returned.as_ref())
+        else {
+            return false;
+        };
+        inner
+            .queues
+            .get(session)
+            .is_some_and(|queue| queue.contains(returned))
+    }
+
+    /// The session's agent sent the message it had left unsent after all, the outbox's `ticket`: a
+    /// composer's message so left, back in the queue as it came back, leaves it again. Only where
+    /// the message the session noted as left unsent ([`Self::composer_note_unsent`]) is that one:
+    /// another noted since is not taken out for it.
+    pub fn composer_unsent_sent(&self, session: &str, ticket: Ticket) {
+        let ticket = self.outbox.composer_origin(ticket);
+        let noted = {
+            let mut inner = self.composer.inner.lock().expect("composer lock poisoned");
+            let noted = inner.unsent.get(session) == Some(&ticket);
+            if noted {
+                inner.unsent.remove(session);
+            }
+            noted
+        };
+        if noted {
             self.composer_returned_late(session, ticket, None);
         }
     }

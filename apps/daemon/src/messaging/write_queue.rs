@@ -2,7 +2,9 @@
 //! flushing the queue into the running agent, the holds on a queue, and the reasons nothing is
 //! written into a session for now.
 
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
@@ -231,9 +233,102 @@ thread_local! {
 struct HookPrompts<'a> {
     state: &'a AppState,
     live: &'a LiveSession,
+    notes: &'a FlushNotes,
+}
+
+/// What the drains of one flush tell of themselves, for what the flush says after them.
+#[derive(Default)]
+struct FlushNotes {
+    /// The composer's messages whose rows a drain marked back in their queue
+    /// ([`PromptSignal::composer_outcome`]): a notice of one says so (`Notice::back_in_queue`).
+    back: Mutex<HashSet<Ticket>>,
+    /// A drain began a pass over the queue ([`PromptSignal::drain_pass_begun`]).
+    passed: AtomicBool,
+    /// Another drain held the queue ([`PromptSignal::drained_elsewhere`]): what waits on the input
+    /// box is for that drain's flush to say.
+    elsewhere: AtomicBool,
+}
+
+impl FlushNotes {
+    /// Whether the row of the composer's message `ticket` was marked back in this flush.
+    fn back(&self, ticket: Ticket) -> bool {
+        self.back
+            .lock()
+            .expect("flush notes lock poisoned")
+            .contains(&ticket)
+    }
 }
 
 impl HookPrompts<'_> {
+    /// Places the composer's message `ticket` in its queue by what became of it, `left`; says
+    /// whether its row was marked back.
+    fn place_composer_message(&self, ticket: Ticket, left: ComposerLeft) -> bool {
+        let (id, agent) = (&self.live.id, self.live.agent);
+        // As the notice the session is told with, its English text included.
+        let notice = |notice: Notice| {
+            failure_of_notice(notice.code.as_str(), notice.params, &notice.message)
+        };
+        match left {
+            ComposerLeft::Written => self.state.composer_outcome(id, ticket, Outcome::Written),
+            // Back in the queue as not delivered while its submit key is retried; a prompt
+            // reported before the retry has run takes it out again (`composer_unsent_sent`).
+            ComposerLeft::Unsent => {
+                let marked = self.state.composer_not_carried_out(
+                    id,
+                    ticket,
+                    notice(unsent_notice(agent, true)),
+                );
+                self.state.composer_note_unsent(id, ticket);
+                marked
+            }
+            // A report of it sent later is found by its text (`LiveSession::note_left_in_box`), the
+            // messages written after it being sent first.
+            ComposerLeft::LeftWhole => {
+                self.state
+                    .composer_not_carried_out(id, ticket, notice(unsent_notice(agent, true)))
+            }
+            // Its first pieces are in the box, so it counts as written, its files the agent's to
+            // read; but the prompt that sends the box carries only them, so it is never noted as
+            // the unsent message a later report takes out of the queue again.
+            ComposerLeft::LeftInPart => self.state.composer_not_carried_out(
+                id,
+                ticket,
+                notice(left_in_part_notice(agent, true)),
+            ),
+            ComposerLeft::Diverted => {
+                self.state
+                    .composer_not_carried_out(id, ticket, notice(diverted_notice(agent)))
+            }
+            ComposerLeft::WentElsewhere(text) => {
+                let error = crate::messaging::delivery::not_delivered_error(agent, &text);
+                error.downcast_ref::<CodedError>().is_some_and(|error| {
+                    self.state.composer_not_carried_out(
+                        id,
+                        ticket,
+                        failure_of(QueuedMessageFailureKind::NotDelivered, error),
+                    )
+                })
+            }
+            ComposerLeft::Refused(refused) => {
+                let error = crate::messaging::delivery::refusal_error(agent, refused);
+                error.downcast_ref::<CodedError>().is_some_and(|error| {
+                    self.state.composer_outcome(
+                        id,
+                        ticket,
+                        Outcome::Back(failure_of(QueuedMessageFailureKind::Refused, error)),
+                    )
+                })
+            }
+            // Partly written too, so its files are the agent's to read as well: withdrawing it
+            // from the queue leaves them where the fragment in the box points.
+            ComposerLeft::Lost => self.state.composer_not_carried_out(
+                id,
+                ticket,
+                notice(queued_messages_dropped_notice()),
+            ),
+        }
+    }
+
     fn wait(&self) -> Option<Duration> {
         *self
             .state
@@ -307,52 +402,26 @@ impl PromptSignal for HookPrompts<'_> {
         })
     }
 
-    fn composer_outcome(&self, ticket: Ticket, left: ComposerLeft) {
-        let (id, agent) = (&self.live.id, self.live.agent);
-        // As the notice the session is told with, its English text included.
-        let notice = |notice: Notice| {
-            failure_of_notice(notice.code.as_str(), notice.params, &notice.message)
-        };
-        match left {
-            ComposerLeft::Written => self.state.composer_outcome(id, ticket, Outcome::Written),
-            ComposerLeft::Unsent => {
-                self.state.composer_not_carried_out(
-                    id,
-                    ticket,
-                    notice(unsent_notice(agent, false)),
-                );
-                self.state.composer_note_unsent(id, ticket);
-            }
-            ComposerLeft::Diverted => {
-                self.state
-                    .composer_not_carried_out(id, ticket, notice(diverted_notice(agent)))
-            }
-            ComposerLeft::WentElsewhere(text) => {
-                let error = crate::messaging::delivery::not_delivered_error(agent, &text);
-                if let Some(error) = error.downcast_ref::<CodedError>() {
-                    self.state.composer_not_carried_out(
-                        id,
-                        ticket,
-                        failure_of(QueuedMessageFailureKind::NotDelivered, error),
-                    );
-                }
-            }
-            ComposerLeft::Refused(refused) => {
-                let error = crate::messaging::delivery::refusal_error(agent, refused);
-                if let Some(error) = error.downcast_ref::<CodedError>() {
-                    self.state.composer_outcome(
-                        id,
-                        ticket,
-                        Outcome::Back(failure_of(QueuedMessageFailureKind::Refused, error)),
-                    );
-                }
-            }
-            ComposerLeft::Lost => self.state.composer_outcome(
-                id,
-                ticket,
-                Outcome::Back(notice(queued_messages_dropped_notice())),
-            ),
+    fn composer_outcome(&self, ticket: Ticket, left: ComposerLeft) -> bool {
+        let marked = self.place_composer_message(ticket, left);
+        if marked {
+            self.notes
+                .back
+                .lock()
+                .expect("flush notes lock poisoned")
+                .insert(ticket);
         }
+        marked
+    }
+
+    fn drain_pass_begun(&self) {
+        self.notes.passed.store(true, Ordering::Release);
+        // What held a message on a hidden box before is for this pass to say again.
+        self.live.forget_waits_on_input();
+    }
+
+    fn drained_elsewhere(&self) {
+        self.notes.elsewhere.store(true, Ordering::Release);
     }
 
     fn mark_submission_uncertain(&self, before: u64) {
@@ -421,12 +490,15 @@ impl PromptSignal for HookPrompts<'_> {
         self.live.mark_unsent(before);
     }
 
-    fn mark_not_submitted(&self, before: u64) {
-        self.live.mark_not_submitted(before);
-    }
-
     fn unsent_waiting(&self) -> bool {
         self.live.unsent_waiting()
+    }
+
+    fn note_left_in_box(&self, ticket: Ticket, text: &str, whole: bool) {
+        // Under the id the drain wrote it as (`Outbox::drain`), so a late report of it is told to
+        // its sender and its composer queue (`AppState::ran_after_all`).
+        let logical_id = format!("{}:{ticket}", self.live.launch_id);
+        self.live.note_left_in_box(Some(logical_id), text, whole);
     }
 
     fn sighting(&self) -> Sighting {
@@ -457,13 +529,18 @@ impl PromptSignal for HookPrompts<'_> {
 
     fn went_elsewhere(&self, ticket: Ticket, text: &str) {
         let (id, agent) = (&self.live.id, self.live.agent);
-        self.state
-            .broadcast(went_elsewhere_notice(agent, text).about(id));
+        // Told after the drain placed it (`Self::composer_outcome`).
+        let queued = self.notes.back(ticket);
+        self.state.broadcast(
+            went_elsewhere_notice(agent, text)
+                .back_in_queue(queued)
+                .about(id),
+        );
         // Under the id the drain wrote it as (`Outbox::drain`): a late report of it withdraws the
         // notice and tells its sender it ran after all (`AppState::ran_after_all`).
         let logical_id = format!("{}:{ticket}", self.live.launch_id);
         self.live.note_told_lost(
-            ToldLost::NotDelivered,
+            ToldLost::Undelivered,
             Some(logical_id.clone()),
             text.to_string(),
         );
@@ -504,13 +581,16 @@ impl AppState {
         }
         let report = live.note_prompt_sent(prompt);
         self.ran_after_all(live, report.ran_after_all);
-        if report.withdraw_unsent_notice {
+        if let Some(ticket) = report.withdraw_unsent_notice {
             self.broadcast(Event::SessionNoticeWithdrawn {
                 session: live.id.clone(),
                 code: notice_code::MESSAGE_NOT_SENT,
                 detail: None,
             });
-            self.composer_unsent_sent(&live.id);
+            self.composer_unsent_sent(&live.id, ticket);
+        } else if let Some(ticket) = report.unsent_by_text {
+            // Its row is taken out by a report of its text now (`Self::ran_after_all`).
+            self.composer_forget_unsent(&live.id, ticket);
         }
     }
 
@@ -528,14 +608,16 @@ impl AppState {
         );
         let mut senders_told = Vec::with_capacity(ran.len());
         for (told, logical_id, text) in ran {
-            let code = match told {
-                ToldLost::NotTaken => notice_code::MESSAGE_NOT_TAKEN,
-                ToldLost::NotDelivered => notice_code::MESSAGE_NOT_DELIVERED,
+            // A `message_not_sent` notice carries no text to tell it from another by.
+            let (code, detail) = match told {
+                ToldLost::Untaken => (notice_code::MESSAGE_NOT_TAKEN, Some(text.clone())),
+                ToldLost::Undelivered => (notice_code::MESSAGE_NOT_DELIVERED, Some(text.clone())),
+                ToldLost::Unsent => (notice_code::MESSAGE_NOT_SENT, None),
             };
             self.broadcast(Event::SessionNoticeWithdrawn {
                 session: live.id.clone(),
                 code,
-                detail: Some(text.clone()),
+                detail,
             });
             senders_told.push((logical_id, text));
         }
@@ -674,8 +756,8 @@ impl AppState {
     /// it, the agent would have run another command than the one written, or it could not be
     /// written as sent) that it has not been told of yet; whichever caller asks first tells it.
     pub(crate) fn announce_refusals(&self, id: &str, agent: AgentId) {
-        for (_, refused) in self.outbox.refusals_to_announce(id) {
-            let notice = refusal_notice(agent, &refused);
+        for (_, refused, queued) in self.outbox.refusals_to_announce(id) {
+            let notice = refusal_notice(agent, &refused).back_in_queue(queued);
             self.broadcast(notice.about(id));
         }
     }
@@ -693,9 +775,46 @@ impl AppState {
         let Ok(_admission) = self.admit_change() else {
             return Drain::Pending;
         };
-        let outcome = self.flush_outbox_once(id, status, true);
+        let notes = FlushNotes::default();
+        let outcome = self.flush_outbox_once(id, status, true, &notes);
+        if let Some(live) = self.live_session(id) {
+            // A drain of another flush holds the queue: whether a message waits on the box is for
+            // it to say. Otherwise a flush that wrote nothing (the queue held for something else)
+            // leaves none waiting on it.
+            if !notes.elsewhere.load(Ordering::Acquire) {
+                if !notes.passed.load(Ordering::Acquire) {
+                    live.forget_waits_on_input();
+                }
+                live.settle_waits_on_input(self);
+            }
+            if self.outbox.len(id) == 0 {
+                live.settle_save_without_message();
+            }
+        }
         self.composer_after_flush(id, status);
         outcome
+    }
+
+    /// Once a message was taken off session `id`'s delivery queue unwritten, where the session's
+    /// standing `message_waits_on_input` stands, perhaps for that message: withdrawn where nothing
+    /// is left to write, and otherwise the queue written out again, whose drain says whether the
+    /// next message waits on the box too (`LiveSession::settle_waits_on_input`).
+    pub(crate) fn after_queue_withdrawal(self: &Arc<Self>, id: &str) {
+        let Some(live) = self.live_session(id) else {
+            return;
+        };
+        if self.outbox.len(id) == 0 {
+            live.settle_save_without_message();
+        }
+        if !live.waits_on_input_shown() {
+            return;
+        }
+        if self.outbox.takeable(id) == 0 {
+            live.forget_waits_on_input();
+            live.settle_waits_on_input(self);
+        } else {
+            self.retry_pending_outbox(id);
+        }
     }
 
     /// What the session's composer queue does once its delivery queue has been drained: a turn
@@ -717,7 +836,13 @@ impl AppState {
     /// [`Self::flush_outbox`]; `again` says whether a message a dialog discarded may be written
     /// again here, which is allowed once per call so that a dialog every write brings back cannot
     /// keep the caller waiting.
-    fn flush_outbox_once(&self, id: &str, status: SessionStatus, again: bool) -> Drain {
+    fn flush_outbox_once(
+        &self,
+        id: &str,
+        status: SessionStatus,
+        again: bool,
+        notes: &FlushNotes,
+    ) -> Drain {
         // Each check below leaves the queue pending, and nothing retries a pending queue by itself:
         // whatever lifts a hold — a hook, a screen watch seeing the screen go, a timer, the person
         // answering in the terminal — has to call for a drain on every path it can lift by, and a
@@ -766,6 +891,7 @@ impl AppState {
             &HookPrompts {
                 state: self,
                 live: &live,
+                notes,
             },
         );
         // What was kept in the store is now in the session, or at least in its input box.
@@ -780,13 +906,42 @@ impl AppState {
         }
         let still_running = self.is_current(&live);
         self.announce_refusals(id, live.agent);
-        if matches!(outcome, Drain::Unsent(_)) && still_running {
-            // A later message must not repeat the already written payload. A prompt reported after
-            // the message withdraws the notice.
-            live.notice_unsent(|retry| self.broadcast(unsent_notice(live.agent, retry).about(id)));
+        if let Drain::Unsent(ticket) = outcome {
+            if still_running {
+                // A later message must not repeat the already written payload. A prompt reported
+                // after the message withdraws the notice.
+                let queued = notes.back(ticket);
+                live.notice_unsent(ticket, || {
+                    self.broadcast(
+                        unsent_retry_notice(live.agent)
+                            .back_in_queue(queued)
+                            .about(id),
+                    )
+                });
+            }
         }
-        if matches!(outcome, Drain::Diverted(_)) && still_running {
-            self.broadcast(diverted_notice(live.agent).about(id));
+        if let Drain::LeftWhole { queued, .. } = outcome {
+            if still_running {
+                self.broadcast(unsent_notice(live.agent, queued).about(id));
+                // Nothing holds the queue behind it: the next message goes on, taking what is left
+                // in the box for a draft.
+                live.retry_queue_soon();
+            }
+        }
+        // Never withdrawn by a prompt reported after it, which sent only the part in the box.
+        if let Drain::LeftInPart { queued, .. } = outcome {
+            if still_running {
+                self.broadcast(left_in_part_notice(live.agent, queued).about(id));
+                // Nothing holds the queue behind it: the next message goes on, taking what is left
+                // in the box for a draft.
+                live.retry_queue_soon();
+            }
+        }
+        if let Drain::Diverted(ticket) = outcome {
+            if still_running {
+                let queued = notes.back(ticket);
+                self.broadcast(diverted_notice(live.agent).back_in_queue(queued).about(id));
+            }
         }
         // Told to the user and its sender by the drain as it met it (`HookPrompts::went_elsewhere`).
         if matches!(outcome, Drain::WentElsewhere(_)) && still_running {
@@ -821,7 +976,12 @@ impl AppState {
             // the next drain.
             if again && live.look_for_dialog().current.is_none() {
                 if let Ok(record) = self.session_record(id) {
-                    return match self.flush_outbox_once(id, self.agent_status(&record), false) {
+                    return match self.flush_outbox_once(
+                        id,
+                        self.agent_status(&record),
+                        false,
+                        notes,
+                    ) {
                         Drain::Pending => outcome,
                         other => other,
                     };
@@ -1192,34 +1352,78 @@ pub(crate) fn went_elsewhere_error_text(agent: AgentId) -> String {
     )
 }
 
-/// The `message_not_sent` notice for a message left unsent in `agent`'s input box: with `retry`, its
-/// submit key is still to be pressed once more where the box holds nothing but the message
-/// (`LiveSession::retry_unsent_submit`); without, it waits there for the user.
-pub(crate) fn unsent_notice(agent: AgentId, retry: bool) -> Notice {
-    if retry {
+/// The `message_left_in_part` notice for a message that went into `agent`'s input box only in part
+/// ([`Drain::LeftInPart`]): with `queued`, the whole message is back in the session's composer
+/// queue, to be sent again from there.
+pub(crate) fn left_in_part_notice(agent: AgentId, queued: bool) -> Notice {
+    let opening = format!(
+        "{} wrote only part of a message into this session's input box, so it was not sent.",
+        crate::APP_NAME
+    );
+    if queued {
+        Notice::new(
+            notice_code::MESSAGE_LEFT_IN_PART,
+            format!(
+                "{opening} The whole message is back in the queue as not delivered: remove any \
+                 part of it still in the input box, then send it again from the queue."
+            ),
+            &[("agent", agent.label()), ("queue", "back")],
+        )
+    } else {
+        Notice::new(
+            notice_code::MESSAGE_LEFT_IN_PART,
+            format!(
+                "{opening} Send the message again, and remove any part of it still in the input \
+                 box."
+            ),
+            &[("agent", agent.label())],
+        )
+    }
+}
+
+/// The `message_not_sent` notice for a message `agent` did not confirm sending, whose submit key is
+/// pressed once more where the box holds nothing but the message
+/// (`LiveSession::retry_unsent_submit`).
+pub(crate) fn unsent_retry_notice(agent: AgentId) -> Notice {
+    Notice::new(
+        notice_code::MESSAGE_NOT_SENT,
+        format!(
+            "{} wrote a message into this session, but {} has not confirmed sending it. After \
+             three seconds its submit key is pressed once more, without repeating the text, if \
+             the input box holds nothing but the message, and later messages may proceed. Answer \
+             pending dialogs first.",
+            crate::APP_NAME,
+            agent.label()
+        ),
+        &[("agent", agent.label()), ("submit_retry", "once")],
+    )
+}
+
+/// The `message_not_sent` notice for a message `agent` left unsent in its input box, its submit key
+/// not retried: what it left there is a draft to the next message, which is not held for it. With
+/// `queued`, the message is back in the session's composer queue as not delivered.
+pub(crate) fn unsent_notice(agent: AgentId, queued: bool) -> Notice {
+    let opening = format!(
+        "{} did not send a message {} wrote into this session,",
+        agent.label(),
+        crate::APP_NAME
+    );
+    if queued {
         Notice::new(
             notice_code::MESSAGE_NOT_SENT,
             format!(
-                "{} wrote a message into this session, but {} has not confirmed sending it. After \
-                 three seconds its submit key is pressed once more, without repeating the text, if \
-                 the input box holds nothing but the message, and later messages may proceed. \
-                 Answer pending dialogs first.",
-                crate::APP_NAME,
-                agent.label()
+                "{opening} so it is back in the queue as not delivered. Later messages are not \
+                 held for it. Send it again from the queue, and remove it from the input box if \
+                 it is still there."
             ),
-            &[("agent", agent.label()), ("submit_retry", "once")],
+            &[("agent", agent.label()), ("queue", "back")],
         )
     } else {
         Notice::new(
             notice_code::MESSAGE_NOT_SENT,
             format!(
-                "{} did not send a message {} wrote into this session, so it is waiting in the \
-                 session's input box. {} holds its next message for up to 30 seconds, waiting for \
-                 a prompt to be sent; after that, it writes the next message into the input box together \
-                 with what the box holds.",
-                agent.label(),
-                crate::APP_NAME,
-                crate::APP_NAME
+                "{opening} so it was not delivered. Later messages are not held for it. Send it \
+                 again, and remove it from the input box if it is still there."
             ),
             &[("agent", agent.label())],
         )
@@ -1364,6 +1568,7 @@ mod tests {
             HookPrompts {
                 state: &state,
                 live,
+                notes: &FlushNotes::default(),
             }
             .reports_prompt_when_queued()
         };
@@ -1387,9 +1592,10 @@ mod tests {
         let prompts = HookPrompts {
             state: &state,
             live: &live,
+            notes: &FlushNotes::default(),
         };
         live.note_told_lost(
-            ToldLost::NotTaken,
+            ToldLost::Untaken,
             Some(format!("{}:0", live.launch_id)),
             "two".into(),
         );
@@ -1424,6 +1630,56 @@ mod tests {
             "the report was already in"
         );
         QUEUED_REPORT_WAIT_OVERRIDE.with(|wait| wait.set(None));
+    }
+
+    /// A message the write left in the box whole is noted under the id the drain wrote it as, so
+    /// that a report of it sent later, found by its text, withdraws its `message_not_sent`, which
+    /// carries no text to narrow the withdrawal by, and tells its sender and composer queue that it
+    /// ran after all. One left in part is never found so.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_report_of_a_message_left_whole_in_the_box_withdraws_its_notice() {
+        let (state, dir) = app_state("left-whole-report");
+        insert_record(&state, &dir, "s", SessionStatus::Idle);
+        let live = fake_live_session("s", AgentId::TEST, 120, 40, "sleep 30");
+        state.register_live(live.clone());
+        let prompts = HookPrompts {
+            state: &state,
+            live: &live,
+            notes: &FlushNotes::default(),
+        };
+        prompts.note_left_in_box(5, "peer", true);
+        assert_eq!(
+            live.note_prompt_sent(Some("peer")).ran_after_all,
+            [(
+                ToldLost::Unsent,
+                Some(format!("{}:5", live.launch_id)),
+                "peer".to_string()
+            )]
+        );
+
+        let mut events = state.subscribe();
+        prompts.note_left_in_box(6, "again", true);
+        prompts.note_left_in_box(7, "part", false);
+        state.note_prompt_sent(&live, Some("part"));
+        state.note_prompt_sent(&live, Some("again"));
+        let withdrawn: Vec<_> = std::iter::from_fn(|| events.try_recv().ok())
+            .filter_map(|event| match event {
+                Event::SessionNoticeWithdrawn {
+                    session,
+                    code,
+                    detail,
+                } => Some((session, code, detail)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            withdrawn,
+            [(
+                "s".to_string(),
+                notice_code::MESSAGE_NOT_SENT,
+                None::<String>
+            )]
+        );
     }
 
     #[test]
@@ -2232,7 +2488,8 @@ mod tests {
     /// it leaves; left unsent, taken by a view, gone elsewhere or written only in part, it comes
     /// back as manual, not delivered, with the code of the notice about it; refused as it was
     /// written, it comes back as manual, refused, with the refusal's code. A message the agent
-    /// left unsent and reports sending after all leaves again.
+    /// left unsent while its submit key is retried leaves again on a prompt reported after it; one
+    /// left as a draft in the box only on a report of its own text, found by its id.
     #[test]
     fn what_a_drain_made_of_a_composers_message_is_placed_in_its_queue() {
         use crate::messaging::outbox::{ComposerLeft, RefusalKind, Refused};
@@ -2252,6 +2509,14 @@ mod tests {
             (
                 ComposerLeft::Unsent,
                 Some(("message_not_sent", not_delivered)),
+            ),
+            (
+                ComposerLeft::LeftWhole,
+                Some(("message_not_sent", not_delivered)),
+            ),
+            (
+                ComposerLeft::LeftInPart,
+                Some(("message_left_in_part", not_delivered)),
             ),
             (
                 ComposerLeft::Diverted,
@@ -2310,6 +2575,7 @@ mod tests {
             HookPrompts {
                 state: &state,
                 live: &live,
+                notes: &FlushNotes::default(),
             }
             .composer_outcome(ticket, left.clone());
             let queued = state.queued_messages("s").unwrap();
@@ -2331,17 +2597,348 @@ mod tests {
                 }
             }
         }
-        // The one the agent left unsent is sent after all.
+        let queued = |id: &str| {
+            state
+                .queued_messages("s")
+                .unwrap()
+                .iter()
+                .any(|message| message.id == id)
+        };
+        // The one the agent left unsent is sent after all; the one left whole as a draft is not
+        // taken out by that.
+        assert!(queued("m1") && queued("m2"));
+        state.composer_unsent_sent("s", 2);
+        assert!(!queued("m1"));
+        assert!(queued("m2"));
+        // A report of its own text takes it out.
+        state.tell_senders_of(
+            "s",
+            AgentId::CLAUDE,
+            SenderNote::RanAfterAll,
+            &[(Some(format!("{}:3", live.launch_id)), "m2".to_string())],
+        );
+        assert!(!queued("m2"));
+    }
+
+    /// A message left unsent whose submit key is no longer retried is forgotten as the one a
+    /// prompt reported next takes out of its queue: it stays back, as not delivered.
+    #[test]
+    fn a_composers_message_left_as_a_draft_once_its_retry_ends_stays_back_in_its_queue() {
+        use crate::protocol::{QueuedMessage, QueuedMessageState, QueuedMode};
+        use crate::state::composer::How;
+
+        let (state, dir) = app_state("state-composer-forget-unsent");
+        insert_record(&state, &dir, "s", SessionStatus::Idle);
+        let live = fake_live_session("s", AgentId::CLAUDE, 80, 24, "sleep 30");
+        state
+            .composer_add(
+                "s",
+                QueuedMessage {
+                    id: "m".into(),
+                    segments: crate::protocol::text_segments("m"),
+                    command: false,
+                    mode: QueuedMode::WhenIdle,
+                    state: QueuedMessageState::Waiting,
+                    failure: None,
+                    created_at: 1,
+                },
+                Vec::new(),
+            )
+            .unwrap();
+        state
+            .composer_begin_send("s", "m", How::Now, false)
+            .unwrap();
+        state.composer_note_ticket("m", 1);
+        HookPrompts {
+            state: &state,
+            live: &live,
+            notes: &FlushNotes::default(),
+        }
+        .composer_outcome(1, ComposerLeft::Unsent);
+        assert!(state.composer_forget_unsent("s", 1), "it was noted");
+        assert!(!state.composer_forget_unsent("s", 1), "once");
+        state.composer_unsent_sent("s", 1);
         assert!(state
             .queued_messages("s")
             .unwrap()
             .iter()
-            .any(|message| message.id == "m1"));
-        state.composer_unsent_sent("s");
-        assert!(!state
-            .queued_messages("s")
-            .unwrap()
+            .any(|message| message.id == "m"));
+    }
+
+    /// A notice of a composer's message says it is back in its queue exactly where its row was
+    /// marked by it: not a second time for a message already put back, nor for a ticket the queue
+    /// does not know, and a message told of by its sender note the same way.
+    #[test]
+    fn a_composers_notice_is_marked_back_only_where_its_row_was_marked() {
+        use crate::protocol::{QueuedMessage, QueuedMessageState, QueuedMode};
+        use crate::state::composer::How;
+
+        let (state, dir) = app_state("state-composer-marked-exactly");
+        insert_record(&state, &dir, "s", SessionStatus::Idle);
+        let live = fake_live_session("s", AgentId::CLAUDE, 80, 24, "sleep 30");
+        for (id, ticket) in [("m", 1), ("n", 2)] {
+            state
+                .composer_add(
+                    "s",
+                    QueuedMessage {
+                        id: id.into(),
+                        segments: crate::protocol::text_segments(id),
+                        command: false,
+                        mode: QueuedMode::WhenIdle,
+                        state: QueuedMessageState::Waiting,
+                        failure: None,
+                        created_at: 1,
+                    },
+                    Vec::new(),
+                )
+                .unwrap();
+            state.composer_begin_send("s", id, How::Now, false).unwrap();
+            state.composer_note_ticket(id, ticket);
+        }
+        let notes = FlushNotes::default();
+        let prompts = HookPrompts {
+            state: &state,
+            live: &live,
+            notes: &notes,
+        };
+        assert!(prompts.composer_outcome(1, ComposerLeft::LeftWhole));
+        assert!(notes.back(1));
+        assert!(
+            !prompts.composer_outcome(1, ComposerLeft::Diverted),
+            "already back"
+        );
+        assert!(
+            !prompts.composer_outcome(9, ComposerLeft::Unsent),
+            "unknown"
+        );
+        assert!(!notes.back(9));
+
+        let logical = |ticket: u64| Some(format!("{}:{ticket}", live.launch_id));
+        let told = |ticket: u64| {
+            state.tell_senders_of(
+                "s",
+                AgentId::CLAUDE,
+                SenderNote::NotTaken,
+                &[(logical(ticket), "n".to_string()), (None, "x".to_string())],
+            )
+        };
+        assert_eq!(told(2), [true, false], "marked once, never with no id");
+        assert_eq!(told(2), [false, false], "already back");
+    }
+
+    /// A message left in the input box only in part stays back in its queue when the agent then
+    /// reports a prompt sent: that prompt sent what the box held, its first pieces with whatever
+    /// went in after them, never the message. Its files count as written, the agent having had
+    /// their paths.
+    #[test]
+    fn a_composers_message_left_in_part_stays_back_after_a_prompt_is_sent() {
+        use crate::messaging::outbox::ComposerLeft;
+        use crate::protocol::{QueuedMessage, QueuedMessageState, QueuedMode};
+        use crate::state::composer::How;
+
+        let (state, dir) = app_state("state-composer-left-in-part");
+        insert_record(&state, &dir, "s", SessionStatus::Idle);
+        let live = fake_live_session("s", AgentId::CLAUDE, 80, 24, "sleep 30");
+        state
+            .composer_add(
+                "s",
+                QueuedMessage {
+                    id: "m".to_string(),
+                    segments: crate::protocol::text_segments("look at this"),
+                    command: false,
+                    mode: QueuedMode::WhenIdle,
+                    state: QueuedMessageState::Waiting,
+                    failure: None,
+                    created_at: 1,
+                },
+                Vec::new(),
+            )
+            .unwrap();
+        state
+            .composer_begin_send("s", "m", How::Idle, false)
+            .unwrap();
+        state.composer_note_ticket("m", 1);
+        HookPrompts {
+            state: &state,
+            live: &live,
+            notes: &FlushNotes::default(),
+        }
+        .composer_outcome(1, ComposerLeft::LeftInPart);
+        state.composer_unsent_sent("s", 1);
+        let queued = state.queued_messages("s").unwrap();
+        let message = queued
             .iter()
-            .any(|message| message.id == "m1"));
+            .find(|message| message.id == "m")
+            .expect("still back in its queue");
+        assert_eq!(message.mode, QueuedMode::Manual);
+        let failure = message.failure.as_ref().expect("a failure");
+        assert_eq!(failure.code, "message_left_in_part");
+        // Worded as back in the queue, to be sent again from there.
+        assert_eq!(
+            failure.params.get("queue").map(String::as_str),
+            Some("back")
+        );
+    }
+
+    /// The notice of a message left in the box in part says whether the whole message is back in
+    /// its composer queue, which its wording turns on.
+    #[test]
+    fn a_message_left_in_part_is_noticed_with_where_it_went_back_to() {
+        let queued = left_in_part_notice(AgentId::CODEX, true);
+        assert_eq!(queued.code, notice_code::MESSAGE_LEFT_IN_PART);
+        assert_eq!(queued.params.get("queue").map(String::as_str), Some("back"));
+        assert_eq!(
+            queued.params.get("agent").map(String::as_str),
+            Some("Codex")
+        );
+        let alone = left_in_part_notice(AgentId::CODEX, false);
+        assert_eq!(alone.code, notice_code::MESSAGE_LEFT_IN_PART);
+        assert!(!alone.params.contains_key("queue"), "{:?}", alone.params);
+    }
+
+    /// A message that went by a route of the agent's own and was not carried out is told as back
+    /// in its composer queue (`queue: "back"`) where the drain marked its row back, so a window
+    /// marks the row and raises no alert, and as the notice of any other sender's message where
+    /// not: a composer's message whose row was not marked by it included.
+    #[test]
+    fn a_message_that_went_elsewhere_is_noticed_as_back_only_where_a_composer_queue_holds_it() {
+        use crate::protocol::{QueuedMessage, QueuedMessageState, QueuedMode};
+        use crate::state::composer::How;
+
+        let (state, dir) = app_state("state-went-elsewhere-tag");
+        insert_record(&state, &dir, "s", SessionStatus::Idle);
+        let live = fake_live_session("s", AgentId::CLAUDE, 80, 24, "sleep 30");
+        state
+            .composer_add(
+                "s",
+                QueuedMessage {
+                    id: "row".to_string(),
+                    segments: crate::protocol::text_segments("row"),
+                    command: false,
+                    mode: QueuedMode::WhenIdle,
+                    state: QueuedMessageState::Waiting,
+                    failure: None,
+                    created_at: 1,
+                },
+                Vec::new(),
+            )
+            .unwrap();
+        state
+            .composer_begin_send("s", "row", How::Now, false)
+            .unwrap();
+        state.composer_note_ticket("row", 1);
+        let mut events = state.subscribe();
+        let notes = FlushNotes::default();
+        let prompts = HookPrompts {
+            state: &state,
+            live: &live,
+            notes: &notes,
+        };
+        // Told after the drain placed it, as `Outbox::drain` does.
+        assert!(prompts.composer_outcome(1, ComposerLeft::WentElsewhere("row".into())));
+        prompts.went_elsewhere(1, "row");
+        prompts.went_elsewhere(2, "direct");
+        // A composer's message whose row this flush did not mark.
+        prompts.went_elsewhere(3, "unmarked");
+        let queue_params: Vec<_> = std::iter::from_fn(|| events.try_recv().ok())
+            .filter_map(|event| match event {
+                Event::SessionNotice { code, params, .. }
+                    if code == notice_code::MESSAGE_NOT_DELIVERED =>
+                {
+                    Some(params.get("queue").cloned())
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(queue_params, [Some("back".to_string()), None, None]);
+    }
+
+    /// The notice of a message the agent left whole in the box, its submit key not retried, says
+    /// whether the message is back in its composer queue, which its wording turns on, and is never
+    /// the one that announces a retry of the submit key.
+    #[test]
+    fn a_message_left_whole_is_noticed_with_where_it_went_back_to() {
+        let queued = unsent_notice(AgentId::CLAUDE, true);
+        assert_eq!(queued.code, notice_code::MESSAGE_NOT_SENT);
+        assert_eq!(queued.params.get("queue").map(String::as_str), Some("back"));
+        assert_eq!(
+            queued.params.get("agent").map(String::as_str),
+            Some("Claude Code")
+        );
+        let alone = unsent_notice(AgentId::CLAUDE, false);
+        assert_eq!(alone.code, notice_code::MESSAGE_NOT_SENT);
+        assert!(!alone.params.contains_key("queue"), "{:?}", alone.params);
+        for notice in [&queued, &alone] {
+            assert!(!notice.params.contains_key("submit_retry"));
+        }
+        let retried = unsent_retry_notice(AgentId::CLAUDE);
+        assert_eq!(
+            retried.params.get("submit_retry").map(String::as_str),
+            Some("once")
+        );
+        assert!(!retried.params.contains_key("queue"));
+    }
+
+    /// A composer's message that comes back after being written only in part, left in the input
+    /// box or dropped with the queue behind it, keeps its files as written ones: the agent has
+    /// their paths, so neither a change of the message (which clears its failure) nor withdrawing
+    /// it then hands them over for removal.
+    #[test]
+    fn a_composers_message_written_in_part_keeps_its_files_once_back() {
+        use crate::messaging::outbox::ComposerLeft;
+        use crate::protocol::{MessageSegment, QueuedMessage, QueuedMessageState, QueuedMode};
+        use crate::state::composer::How;
+
+        let (state, dir) = app_state("state-composer-part-files");
+        insert_record(&state, &dir, "s", SessionStatus::Idle);
+        let live = fake_live_session("s", AgentId::CODEX, 80, 24, "sleep 30");
+        for (n, left) in [ComposerLeft::LeftInPart, ComposerLeft::Lost]
+            .into_iter()
+            .enumerate()
+        {
+            let id = format!("m{n}");
+            let image = format!("/composer/s/pasted/{id}.png");
+            state
+                .composer_add(
+                    "s",
+                    QueuedMessage {
+                        id: id.clone(),
+                        segments: vec![
+                            MessageSegment::Image {
+                                path: image.clone(),
+                            },
+                            MessageSegment::Text {
+                                text: "look at this".to_string(),
+                            },
+                        ],
+                        command: false,
+                        mode: QueuedMode::WhenIdle,
+                        state: QueuedMessageState::Waiting,
+                        failure: None,
+                        created_at: 1,
+                    },
+                    vec![image],
+                )
+                .unwrap();
+            state
+                .composer_begin_send("s", &id, How::Now, false)
+                .unwrap();
+            let ticket = 1 + n as u64;
+            state.composer_note_ticket(&id, ticket);
+            HookPrompts {
+                state: &state,
+                live: &live,
+                notes: &FlushNotes::default(),
+            }
+            .composer_outcome(ticket, left.clone());
+            state
+                .composer_update("s", &id, |message| {
+                    message.mode = QueuedMode::WhenIdle;
+                    Ok(())
+                })
+                .unwrap();
+            let (_, removable) = state.composer_withdraw("s", &id, |_| true).unwrap();
+            assert!(removable.is_empty(), "{left:?}: {removable:?}");
+        }
     }
 }

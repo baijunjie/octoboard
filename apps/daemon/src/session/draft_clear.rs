@@ -47,9 +47,9 @@ const UNSEEN_CLEAR_HOLD: Duration = Duration::from_secs(30);
 /// much the clears meanwhile took out: past it, the message goes into the box as the box stands and
 /// may be sent together with that text. A message is never to wait without end on a box Octoboard
 /// cannot empty; the stash and the clear are tried first on every attempt meanwhile. A message
-/// left unsent that waits for the user holds later ones as long, and a message held by a box that
-/// may be hidden behind a view only the user can close has the user told after as long. A new
-/// refusal or hold on a message's path gets this same bound, kept per message under
+/// held by a box that may be hidden behind a view only the user can close waits as long, a
+/// standing notice saying so meanwhile. A new refusal or hold on a message's path gets this same
+/// bound, kept per message under
 /// [`LiveSession::message_key`], never under its text, per session or per process; a test of a
 /// forced write also sends the next message and asserts it waits out its own grace and bound.
 pub(super) const UNCLEARABLE_DRAFT_WAIT: Duration = Duration::from_secs(30);
@@ -61,12 +61,19 @@ pub(super) enum WaitCause {
     Text,
     /// A hold on the session's input.
     InputHold,
-    /// A box that may be hidden behind a view only the user can close.
+    /// A box that may be hidden behind a view only the user can close: waited on for
+    /// [`UNCLEARABLE_DRAFT_WAIT`] only ([`LiveSession::hidden_box_wait_over`]).
     HiddenBox,
     /// No box recognised where the message is told apart by what the box holds before it
-    /// (`Tail::needs_box_before`).
+    /// (`Tail::needs_box_before`): waited on for [`UNCLEARABLE_DRAFT_WAIT`] only
+    /// ([`LiveSession::box_before_wait_over`]).
     BoxBefore,
 }
+
+/// Why a message is refused while it waits on an input box that may be hidden behind a view
+/// ([`WaitCause::HiddenBox`]).
+pub(super) const HIDDEN_BOX_REFUSAL: &str =
+    "the session's input box cannot be read after keys that may have put text in it";
 
 /// What the input box held when a message went in with it ([`LiveSession::report_sent_with_draft`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,8 +82,6 @@ pub(super) enum Held {
     Draft,
     /// Only the message Octoboard wrote before, left unsent.
     Message,
-    /// The message Octoboard wrote before, left unsent, with text typed after it.
-    MessageAndDraft,
 }
 
 /// What stood when a press clearing the input box was not seen to change it.
@@ -447,7 +452,6 @@ impl LiveSession {
                 prompt,
                 true,
                 BoxIs::Unclearable {
-                    unsent: false,
                     read_before: match &given_back {
                         Some(given_back) => given_back.draft.as_deref(),
                         None => Some(after_queued.as_deref().unwrap_or(&draft)),
@@ -489,10 +493,7 @@ impl LiveSession {
                     message,
                     prompt,
                     true,
-                    BoxIs::Unclearable {
-                        unsent: false,
-                        read_before: None,
-                    },
+                    BoxIs::Unclearable { read_before: None },
                     finish,
                 );
             }
@@ -717,7 +718,9 @@ impl LiveSession {
 
     /// Writes `message` into a box that holds text no key may clear now, as the box stands, once
     /// [`UNCLEARABLE_DRAFT_WAIT`] has passed for it; until then refuses it, for `reason`, to be
-    /// retried.
+    /// retried. A box that cannot be read after keys that may have put text in it nothing knows
+    /// of waits as one that may be hidden ([`WaitCause::HiddenBox`]), the standing notice saying
+    /// so from the first attempt.
     fn write_unclearable(
         &self,
         message: &[Input],
@@ -725,17 +728,29 @@ impl LiveSession {
         reason: &'static str,
         finish: super::Finish<'_>,
     ) -> Result<(), PartialWrite> {
-        if !self.unclearable_wait_over(prompt) {
+        let may_be_hidden = self.read_box().0.is_none()
+            && self
+                .draft
+                .lock()
+                .expect("draft lock poisoned")
+                .may_hold_unknown_text();
+        if may_be_hidden {
+            if !self.hidden_box_wait_over(prompt) {
+                return Err(self.refuse_waiting_on_box(
+                    prompt,
+                    WaitCause::HiddenBox,
+                    HIDDEN_BOX_REFUSAL,
+                    || {},
+                ));
+            }
+        } else if !self.unclearable_wait_over(prompt) {
             return Err(blocked(reason));
         }
         self.write_message_into_box(
             message,
             prompt,
             true,
-            BoxIs::Unclearable {
-                unsent: false,
-                read_before: None,
-            },
+            BoxIs::Unclearable { read_before: None },
             finish,
         )
     }
@@ -746,30 +761,47 @@ impl LiveSession {
     /// ([`LiveSession::message_key`]): one for another message starts afresh, and a message that
     /// went in ends it ([`Self::end_unclearable_wait`]).
     pub(super) fn unclearable_wait_over(&self, prompt: &str) -> bool {
-        self.wait_on_box(prompt, WaitCause::Text).0
+        self.wait_on_box(prompt, WaitCause::Text)
     }
 
     /// [`Self::unclearable_wait_over`] for a message that a hold on the session's input keeps out
     /// (`InputSwap`): the same wait, logged as what it is.
     pub(super) fn input_hold_wait_over(&self, prompt: &str) -> bool {
-        self.wait_on_box(prompt, WaitCause::InputHold).0
+        self.wait_on_box(prompt, WaitCause::InputHold)
+    }
+
+    /// [`Self::unclearable_wait_over`] for a message told apart by what the box holds before its
+    /// first paste (`Tail::needs_box_before`) while no box is recognised: the same wait, after
+    /// which the message is written all the same, with nothing known of what the box held. A part
+    /// of it the box is not then seen to take ends it in the box only in part
+    /// (`super::paste_apart::NotSubmitted::in_part`), which delivery keeps as not delivered: so it
+    /// neither waits without end nor is lost.
+    pub(super) fn box_before_wait_over(&self, prompt: &str) -> bool {
+        self.wait_on_box(prompt, WaitCause::BoxBefore)
+    }
+
+    /// [`Self::unclearable_wait_over`] for a message held by an input box that cannot be read
+    /// after keys that may have brought text into it, which a view such as a picker may be hiding
+    /// ([`WaitCause::HiddenBox`]): the same wait, a standing notice saying so meanwhile
+    /// ([`Self::settle_waits_on_input`]), after which the message is written as the box stands.
+    /// What a view does with its keys then is told as any write's outcome is: a dialog that
+    /// discards it has it written again, a message left unsent goes back to its queue.
+    pub(super) fn hidden_box_wait_over(&self, prompt: &str) -> bool {
+        self.wait_on_box(prompt, WaitCause::HiddenBox)
     }
 
     /// The wait of the message `prompt` on the box ([`Self::unclearable_wait_over`]), started where
-    /// it was not, for `cause`, as whether it is over and whether the user has been told of it
-    /// ([`Self::waits_on_input_due`]).
-    fn wait_on_box(&self, prompt: &str, cause: WaitCause) -> (bool, bool) {
+    /// it was not, for `cause`, as whether it is over.
+    fn wait_on_box(&self, prompt: &str, cause: WaitCause) -> bool {
         let key = self.message_key(prompt);
         let mut since = self
             .unclearable_since
             .lock()
             .expect("unclearable wait lock poisoned");
         match since.as_ref() {
-            Some((waiting, at, told)) if *waiting == key => {
-                (at.elapsed() >= UNCLEARABLE_DRAFT_WAIT, *told)
-            }
+            Some((waiting, at)) if *waiting == key => at.elapsed() >= UNCLEARABLE_DRAFT_WAIT,
             _ => {
-                *since = Some((key, Instant::now(), false));
+                *since = Some((key, Instant::now()));
                 match cause {
                     WaitCause::Text => tracing::warn!(
                         session = %self.id,
@@ -788,25 +820,28 @@ impl LiveSession {
                         session = %self.id,
                         wait_secs = UNCLEARABLE_DRAFT_WAIT.as_secs(),
                         "the session's input box cannot be read after keys that may have brought \
-                         text into it; the message waits, and the user is told after a while"
+                         text into it; the message waits, a standing notice saying so, then is \
+                         written as the box stands"
                     ),
                     WaitCause::BoxBefore => tracing::warn!(
                         session = %self.id,
                         wait_secs = UNCLEARABLE_DRAFT_WAIT.as_secs(),
                         "the session's input box is not recognised, and the message's later \
-                         pieces are told apart by what it holds; the message waits, and the user \
-                         is told after a while"
+                         pieces are told apart by what it holds; the message waits, then is \
+                         written all the same"
                     ),
                 }
-                (false, false)
+                false
             }
         }
     }
 
     /// Refuses the message `prompt`, which waits on a box it cannot go by, for `cause` (a box that
     /// may be hidden behind a view only the user can close, or no box recognised where the
-    /// message needs one): nothing is written, `release` lets go of the locks the write holds,
-    /// and the user is told once the wait has lasted ([`Self::waits_on_input_due`]).
+    /// message needs one): nothing is written, and `release` lets go of the locks the write holds.
+    /// A message refused for [`WaitCause::HiddenBox`] has the session's standing
+    /// `message_waits_on_input` raised ([`Self::settle_waits_on_input`]); one waiting for
+    /// [`WaitCause::BoxBefore`] does not. Either is refused only while its wait lasts.
     pub(super) fn refuse_waiting_on_box(
         &self,
         prompt: &str,
@@ -814,58 +849,12 @@ impl LiveSession {
         reason: &'static str,
         release: impl FnOnce(),
     ) -> PartialWrite {
-        let tell = self.waits_on_input_due(prompt, cause);
+        self.wait_on_box(prompt, cause);
         release();
-        if tell {
-            self.tell_waits_on_input(cause);
+        if matches!(cause, WaitCause::HiddenBox) {
+            self.note_waits_on_hidden_box();
         }
         blocked(reason)
-    }
-
-    /// Notes that the message `prompt` waits on a box only the user can bring into view, for
-    /// `cause` ([`WaitCause::HiddenBox`], [`WaitCause::BoxBefore`]), and says whether the user is
-    /// now to be told: once its wait has lasted [`UNCLEARABLE_DRAFT_WAIT`], once for that message.
-    pub(super) fn waits_on_input_due(&self, prompt: &str, cause: WaitCause) -> bool {
-        let (over, told) = self.wait_on_box(prompt, cause);
-        if !over || told {
-            return false;
-        }
-        if let Some((_, _, told)) = self
-            .unclearable_since
-            .lock()
-            .expect("unclearable wait lock poisoned")
-            .as_mut()
-        {
-            *told = true;
-        }
-        true
-    }
-
-    /// Tells every client about the session that a message waits on its input box, which may be
-    /// hidden behind a list or another view, until the user closes it or sends or clears what the
-    /// box holds: `message_waits_on_input`.
-    pub(super) fn tell_waits_on_input(&self, cause: WaitCause) {
-        match cause {
-            WaitCause::BoxBefore => tracing::warn!(
-                session = %self.id,
-                agent = %self.agent.label(),
-                "a message has waited on an input box that is not recognised, which it is told \
-                 apart by; the user is told"
-            ),
-            _ => tracing::warn!(
-                session = %self.id,
-                agent = %self.agent.label(),
-                "a message has waited on an input box that cannot be read after keys that may \
-                 have brought text into it; the user is told"
-            ),
-        }
-        self.broadcast_notice(Notice::new(
-            notice_code::MESSAGE_WAITS_ON_INPUT,
-            "A message waits on the session's input box, which cannot be read and may be hidden \
-             behind a list or another view. Close it, or send or clear what the input box holds, \
-             so the message can go in.",
-            &[("agent", self.agent.label())],
-        ));
     }
 
     /// Ends the wait of a message on text no key could clear, once a message has gone in.
@@ -903,19 +892,6 @@ impl LiveSession {
                      message. {UNSENT_CHECK}"
                 ),
                 &[("agent", agent), ("held", "message")],
-            ),
-            Some(text) if kind == Held::MessageAndDraft => Notice::new(
-                notice_code::MESSAGE_SENT_WITH_DRAFT,
-                format!(
-                    "The session's input box still held the message written before, unsent, with \
-                     text typed after it, so a message was written into it with its Enter and sent \
-                     together with both. {UNSENT_CHECK} The box held:\n{text}"
-                ),
-                &[
-                    ("agent", agent),
-                    ("detail", text),
-                    ("held", "message_and_draft"),
-                ],
             ),
             Some(text) => Notice::new(
                 notice_code::MESSAGE_SENT_WITH_DRAFT,
@@ -1046,18 +1022,23 @@ impl LiveSession {
             );
         }
         for message in lost.into_iter().rev() {
-            let notice = self.report_not_written_again(&message.text, presses, cleared);
-            // A composer's message comes back to its queue for the user to send again.
-            if let (Some(state), Some(id)) = (state.as_ref(), message.id.as_deref()) {
-                state.composer_logical_not_carried_out(&self.id, id, Some(&notice));
-            }
+            let notice = self.not_written_again_notice(&message.text, presses, cleared);
+            // A composer's message comes back to its queue for the user to send again, which the
+            // notice then says.
+            let queued = match (state.as_ref(), message.id.as_deref()) {
+                (Some(state), Some(id)) => {
+                    state.composer_logical_not_carried_out(&self.id, id, Some(&notice))
+                }
+                _ => false,
+            };
+            self.broadcast_notice(notice.back_in_queue(queued));
         }
     }
 
-    /// Tells every client that `message`, a message of Octoboard's the agent gave back at a
-    /// cancel and that was cleared from the input box, could not be written again, so it was not
-    /// carried out.
-    fn report_not_written_again(&self, message: &str, presses: usize, cleared: Cleared) -> Notice {
+    /// The notice that `message`, a message of Octoboard's the agent gave back at a cancel and
+    /// that was cleared from the input box, could not be written again, so it was not carried
+    /// out, for every client to be told once its composer queue has placed it.
+    fn not_written_again_notice(&self, message: &str, presses: usize, cleared: Cleared) -> Notice {
         tracing::warn!(
             session = %self.id,
             agent = %self.agent.label(),
@@ -1095,7 +1076,6 @@ impl LiveSession {
                 ],
             )
         };
-        self.broadcast_notice(notice.clone());
         notice
     }
 

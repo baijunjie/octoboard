@@ -79,10 +79,10 @@ pub(super) struct PastGraceRefusal {
     /// Whether it waits on text the box may hold that no key can clear, which it does only for
     /// [`super::draft_clear::UNCLEARABLE_DRAFT_WAIT`]; past that it goes in as the box stands.
     pub(super) unclearable: bool,
-    /// Whether it waits, with no bound, on the user: a box that cannot be read after keys whose
-    /// text is not all known, which a view such as a picker may be hiding, and which would take
-    /// the message's keys. The user is told once the wait has lasted
-    /// [`super::draft_clear::UNCLEARABLE_DRAFT_WAIT`] (`LiveSession::waits_on_input_due`).
+    /// Whether it waits on the user: a box that cannot be read after keys whose text is not all
+    /// known, which a view such as a picker may be hiding, and which would take the message's
+    /// keys. A standing notice says so while it waits (`LiveSession::settle_waits_on_input`), for
+    /// [`super::draft_clear::UNCLEARABLE_DRAFT_WAIT`] at most (`LiveSession::hidden_box_wait_over`).
     pub(super) waits_on_user: bool,
     /// Whether the box showed only the message Octoboard wrote last, with nothing typed since
     /// and no key unconfirmed (`LiveSession::holds_only_the_message_written_last`), which the agent
@@ -269,7 +269,8 @@ impl LiveSession {
     /// waits, the watch's retry coming back to it, while the box shows text; while the box cannot
     /// be read and any key typed into it is not yet confirmed ([`Draft::holds`]), whatever it
     /// typed or removed, or may have brought back text the mirror cannot know, such as a prompt
-    /// from history: an unreadable box cannot show that such keys left it empty; while the latest
+    /// from history: an unreadable box cannot show that such keys left it empty, for as long as the
+    /// wait for text no key can clear ([`PastGraceRefusal::unclearable`]); while the latest
     /// key may have put text in the box that is not drawn yet; and while a box read empty comes
     /// from a frame read in part, for [`TORN_FRAME_WAIT`] of retries at most, or, while the typing
     /// record knows of text typed into it that nothing since removed ([`Draft::knows_text`]),
@@ -281,16 +282,14 @@ impl LiveSession {
         // Any unconfirmed key, not only known text: the box cannot be read to show what it did.
         if composer.is_none() && (draft.holds() || draft.may_hold_unknown_text()) {
             // Keys that typed text, removed it or moved the cursor bring nothing the record cannot
-            // know, so the wait on them is bounded. After a key that may have brought text in
-            // (a prompt from history, a completion, a yank, an unknown key), the box may be hidden
-            // by a view such as a picker, which would take the message's keys, so the message
-            // waits for the user, who is told after a while.
-            let unclearable = !draft.may_hold_unknown_text();
+            // know. After a key that may have brought text in (a prompt from history, a
+            // completion, a yank, an unknown key), the box may be hidden by a view such as a
+            // picker, which would take the message's keys, so the message waits for the user,
+            // a standing notice saying so. Either wait is bounded.
             return Some(PastGraceRefusal {
-                reason: "the session's input box cannot be read after keys that may have put text \
-                         in it",
-                unclearable,
-                waits_on_user: !unclearable,
+                reason: super::draft_clear::HIDDEN_BOX_REFUSAL,
+                unclearable: true,
+                waits_on_user: draft.may_hold_unknown_text(),
                 message_shown: false,
             });
         }

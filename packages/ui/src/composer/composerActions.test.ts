@@ -8,6 +8,7 @@ import { agentStatus } from "../sessions/sessionStatus";
 import type { ClientRequestBody } from "../protocol";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { testDaemon } from "../test/testDaemon";
+import { onSendNowRefused } from "./queueRefusals";
 import {
   canSendDraft,
   chooseEditedMode,
@@ -381,6 +382,36 @@ describe("the requests on the queue", () => {
     const failing = setUp(refusing);
     await run(failing.context);
     expect(errorAlerts.getSnapshot()[0]?.title).toBe(t(title));
+  });
+});
+
+describe("a refused send now", () => {
+  // The daemon marks the row it put back with the refusal and says so (`queue: "back"`): the row is the only signal.
+  it("raises no alert for a refusal that left the message marked back in its queue", async () => {
+    const { context } = setUp(() => {
+      throw daemonError("session_waiting_for_user", { queue: "back" });
+    });
+    await sendQueuedNow(context, "s", "m1");
+    expect(errorAlerts.getSnapshot()).toEqual([]);
+  });
+
+  it("hands that refusal to its session's queue announcer instead, with its reason", async () => {
+    const told: [string, string, Record<string, string>][] = [];
+    const stop = onSendNowRefused((session, failure) => void told.push([session, failure.code, failure.params]));
+    const { context } = setUp(() => {
+      throw daemonError("session_waiting_for_user", { queue: "back" });
+    });
+    await sendQueuedNow(context, "s", "m1");
+    expect(told).toEqual([["s", "session_waiting_for_user", { queue: "back" }]]);
+    stop();
+  });
+
+  it("raises its alert for a refusal that left no mark, as one before the message was found", async () => {
+    const { context } = setUp(() => {
+      throw daemonError("queued_message_not_found", {});
+    });
+    await sendQueuedNow(context, "s", "m1");
+    expect(errorAlerts.getSnapshot()[0]?.title).toBe(t("composer.sendFailedTitle"));
   });
 });
 

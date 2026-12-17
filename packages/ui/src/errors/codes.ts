@@ -198,8 +198,11 @@ const CORE_CODES = {
   directory_unreachable: { origin: "daemon", recovery: "path", codeParams: ["path"], variants: { accountPermissions: { codeParams: ["path"] } }, variantOf: (_params, os) => notMacOS(os) },
   directory_unreadable: { origin: "daemon", recovery: "access", detailBlock: true, recoveryLine: true, codeParams: ["path"], variants: { accountPermissions: { codeParams: ["path"] } }, variantOf: (_params, os) => notMacOS(os) },
   draft_discarded: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, detailLabel: true, variantOf: (params) => (params.cleared === "part" ? "part" : undefined) },
-  draft_restore_unconfirmed: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true },
-  draft_save_unconfirmed: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true },
+  // Standing notices (the banner over the conversation view), not alerts: each stands while the draft protection waits
+  // on it and goes away by itself. The summary is the banner's line; what to do and when it goes away are under Details.
+  draft_restore_unconfirmed: { origin: "daemon", recovery: "none", recoveryLine: true },
+  // With no message waiting on the draft any more (`message: "none"`), only that the agent may still hold it aside.
+  draft_save_unconfirmed: { origin: "daemon", recovery: "none", recoveryLine: true, variantOf: (params) => (params.message === "none" ? "draft" : undefined) },
   // Files dropped on a terminal that the window refuses before sending anything (`terminal/droppedFiles.ts`): the alert says only why.
   dropped_file_empty: { origin: "ui", causeOnly: true, codeParams: ["name"] },
   dropped_file_folder: { origin: "ui", causeOnly: true, codeParams: ["name"] },
@@ -343,9 +346,16 @@ const CORE_CODES = {
   message_not_written: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, detailBlock: true },
   message_discarded_by_dialog: { origin: "daemon" },
   message_diverted_by_view: { origin: "daemon" },
-  message_not_sent: { origin: "daemon", recovery: "unsentMessage", failureNotice: true, alertTitle: true, variantOf: (params) => params.submit_retry === "once" ? "retry" : undefined },
-  message_sent_with_draft: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, detailLabel: true, variantOf: (params) => (params.held === "message" ? "previous" : params.held === "message_and_draft" ? "previousAndDraft" : params.detail ? undefined : "unread") },
-  message_waits_on_input: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true },
+  // Not sent: with its submit key still to be pressed once more (`submit_retry: "once"`), or left as a draft in the box, back
+  // in its composer queue as not delivered where it came from one (`queue: "back"`).
+  message_not_sent: { origin: "daemon", recovery: "unsentMessage", failureNotice: true, alertTitle: true, variantOf: (params) => (params.submit_retry === "once" ? "retry" : params.queue === "back" ? "queued" : undefined) },
+  // Only part of the message is in the box: the user clears it, then sends the message again, from the queue where it went
+  // back to one (`queue: "back"`).
+  message_left_in_part: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, variantOf: (params) => (params.queue === "back" ? "queued" : undefined) },
+  message_sent_with_draft: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, detailLabel: true, variantOf: (params) => (params.held === "message" ? "previous" : params.detail ? undefined : "unread") },
+  // A standing notice (the banner over the conversation view), not an alert: its summary is the banner's line, and its
+  // remedy, what to do to let the message in, is listed under Details.
+  message_waits_on_input: { origin: "daemon", recovery: "none", recoveryLine: true },
   message_cleared_after_cancel: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, detailLabel: true, variantOf: (params) => (params.cleared === "part" ? "part" : undefined) },
   // Never in the input box and nothing cleared, unlike `message_cleared_after_cancel`: the agent's own server or
   // extension channel took it, and the agent gave it back.
@@ -502,7 +512,8 @@ const CORE_CODES = {
   trust_not_waiting: { origin: "daemon", recovery: "session" },
   trust_path_not_absolute: { origin: "daemon", recovery: "trust", codeParams: ["path"] },
   typing_blocked: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true },
-  typing_held: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true },
+  // A standing notice, like `draft_save_unconfirmed`: it stands until the keys held back are typed in.
+  typing_held: { origin: "daemon", recovery: "none", recoveryLine: true },
   typing_lost: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true },
   unexpected_error: { origin: "ui" },
   unexpected_reply: { origin: "client" },
