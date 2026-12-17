@@ -2,7 +2,7 @@ import type { ConnectionState } from "../daemon-client";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
 import { accountKey, loginIsActive } from "../accounts/accountRecords";
 import { sameValue } from "../values/sameValue";
-import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type Event, type Page, type Project, type QueuedMessage, type ScheduledTask, type ScheduledTaskRun, type Settings, type ShellTerminal } from "../protocol";
+import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type Console, type Event, type Page, type Project, type QueuedMessage, type ScheduledTask, type ScheduledTaskRun, type Settings, type ShellTerminal } from "../protocol";
 import { CODE } from "../errors/codes";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
 import { unsentSettingsOf } from "./settingsOffered";
@@ -135,12 +135,14 @@ function withMember(held: ReadonlySet<string>, id: string, member: boolean): Rea
   return next;
 }
 
-/** The shell terminals of the projects still in `projects`. The daemon ends a removed project's
- * terminals and says so with a `shell_terminal_deleted` for each, but a client that kept them until
- * then would offer, for a moment, a terminal of a project that is gone. */
-function withoutRemovedProjectTerminals(terminals: Map<string, ShellTerminal>, projects: Map<string, Project>): Map<string, ShellTerminal> {
-  if (Array.from(terminals.values()).every((terminal) => projects.has(terminal.project_id))) return terminals;
-  return new Map(Array.from(terminals).filter(([, terminal]) => projects.has(terminal.project_id)));
+/** The shell terminals of the projects still in `projects` and the consoles still in `consoles`. The
+ * daemon ends a removed project's or console's terminals and says so with a `shell_terminal_deleted`
+ * for each, but a client that kept them until then would offer, for a moment, a terminal of one that
+ * is gone. */
+function withoutRemovedOwnerTerminals(terminals: Map<string, ShellTerminal>, projects: Map<string, Project>, consoles: Map<string, Console>): Map<string, ShellTerminal> {
+  const held = (terminal: ShellTerminal) => (terminal.project_id === null ? terminal.console_id === undefined || consoles.has(terminal.console_id) : projects.has(terminal.project_id));
+  if (Array.from(terminals.values()).every(held)) return terminals;
+  return new Map(Array.from(terminals).filter(([, terminal]) => held(terminal)));
 }
 
 /** `page` with the submission of `heard` when that is a later revision than its own, else `page` itself. The daemon raises
@@ -410,7 +412,7 @@ function reduce(state: State, action: Action): State {
             consoles,
             projects,
             gitStatuses,
-            shellTerminals: withoutRemovedProjectTerminals(state.shellTerminals, projects),
+            shellTerminals: withoutRemovedOwnerTerminals(state.shellTerminals, projects, consoles),
             ...tasksWithout(state, (task) => task.console_id === event.console),
           };
         }
@@ -447,7 +449,7 @@ function reduce(state: State, action: Action): State {
             ...withoutSessions(state, removed),
             projects,
             gitStatuses,
-            shellTerminals: withoutRemovedProjectTerminals(state.shellTerminals, projects),
+            shellTerminals: withoutRemovedOwnerTerminals(state.shellTerminals, projects, state.consoles),
             ...tasksWithout(state, (task) => task.project_id === event.project),
           };
         }

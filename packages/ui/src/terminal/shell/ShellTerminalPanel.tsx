@@ -24,41 +24,43 @@ import { dialogAround } from "../../components/dialog/dialogElement";
 import { RenameDialog } from "../../components/dialog/RenameDialog";
 import { isolate } from "../../i18n/isolate";
 import { Message, useT } from "../../i18n/react";
-import type { Project, ShellTerminal } from "../../protocol";
+import type { ShellTerminal } from "../../protocol";
 import { useDaemon } from "../../store";
 import { useHostPaths } from "../../components/hooks/useHostPaths";
 import { ringForAutomaticFocus } from "../../input/lastInput";
 import { RECOVERED_DISPLAY_MARK_ID, RecoveredDisplayMark } from "../RecoveredDisplayMark";
 import { registerShellTerminalBody } from "./shellTerminalGrid";
 import { shellTerminalTitle } from "./shellTerminalTitle";
-import { setActiveShellTerminal, startShellTerminal, takeShellTerminalFocus, useActiveShellTerminal, useProjectShellTerminals, useShellTerminalStarting } from "./shellTerminals";
+import { shellScopeKey, type ShellTerminalScope } from "./shellTerminalScope";
+import { setActiveShellTerminal, startShellTerminal, takeShellTerminalFocus, useActiveShellTerminal, useShellTerminals, useShellTerminalStarting } from "./shellTerminals";
 import { closeShellTerminal, revealInScroller, TabCloseMark, TabContextMenu } from "./shellTerminalTabs";
 import { ShellTerminalView, type ShellTerminalViewHandle } from "./ShellTerminalView";
 import { useShellTabFocus } from "./useShellTabFocus";
 
 /**
- * The Terminal panel's content: a project's shell terminals as tabs, with a header action that
+ * The Terminal panel's content: the shell terminals of a project, or of a console (user-level ones,
+ * started in the home directory), as tabs, with a header action that
  * starts another. The tab strip is HeroUI's, but the terminals are not in its tab panels, which
  * exist only while their tab is selected: every terminal's view stays mounted, hidden while its tab
  * is not the one shown, so it keeps its screen and its connection. The box holding them is named
  * the shown tab's panel by hand (`role="tabpanel"`, linked to the tab by `useTabPanelLink`).
  *
- * The caller mounts one per project (keyed by it), so switching projects shows that project's tabs;
+ * The caller mounts one per scope (keyed by it), so switching scopes shows that scope's tabs;
  * the daemon keeps the others' shells running, and coming back attaches to them again. Which tab is
- * shown is kept per project and per client (`setActiveShellTerminal`).
+ * shown is kept per scope and per client (`setActiveShellTerminal`).
  *
  * Closing a tab whose shell is running something asks first; an idle or exited one closes at once.
  * Tabs that arrive or go while the strip is shown move with the shared list motion.
  * Tabs sit below the header, with automatic path titles shortened to their last folder.
  */
 export function ShellTerminalPanel({
-  project,
+  scope,
   switching,
   resizing = false,
   onViewFile,
 }: {
-  project: Project;
-  /** The panel appears in a pane already on screen as the project changed under it: it fades in
+  scope: ShellTerminalScope;
+  /** The panel appears in a pane already on screen as the scope changed under it: it fades in
    * where it stands. Read once, as it mounts. */
   switching: boolean;
   /** The panel is being resized every frame: its views keep their size until this ends. */
@@ -69,15 +71,16 @@ export function ShellTerminalPanel({
   const daemon = useDaemon();
   const { style } = useHostPaths();
   const [fadesIn] = useState(switching);
-  const terminals = useProjectShellTerminals(project.id);
-  const starting = useShellTerminalStarting(project.id);
+  const scopeKey = shellScopeKey(scope);
+  const terminals = useShellTerminals(scope);
+  const starting = useShellTerminalStarting(scope);
   // The tab to show in place of each one closed from here, once it has gone: the tab after it,
   // or before it. The closed one stays shown until the daemon has ended it, so focus inside it is
   // handed on as it goes (`HandoffOnUnmount`) rather than lost to a hidden tab.
   const [replacements, setReplacements] = useState<ReadonlyMap<string, string>>(new Map());
-  const activeId = useActiveShellTerminal(project.id, terminals, replacements);
+  const activeId = useActiveShellTerminal(scope, terminals, replacements);
   useEffect(() => {
-    if (activeId !== undefined) setActiveShellTerminal(project.id, activeId);
+    if (activeId !== undefined) setActiveShellTerminal(scope, activeId);
   }, [activeId]);
   const activeTerminal = terminals.find((terminal) => terminal.id === activeId);
   const [closingIds, setClosingIds] = useState<ReadonlySet<string>>(new Set());
@@ -164,7 +167,7 @@ export function ShellTerminalPanel({
   const select = (id: string) => {
     const pointer = !latest.current.keyboard;
     if (pointer) pressedTab.current = id;
-    setActiveShellTerminal(project.id, id);
+    setActiveShellTerminal(scope, id);
     // A tab pressed with the pointer is for typing into; one reached with the arrow keys keeps
     // focus in the strip.
     if (pointer) requestAnimationFrame(() => views.current.get(id)?.focus());
@@ -178,7 +181,7 @@ export function ShellTerminalPanel({
     const none = terminals.length === 0;
     // The empty state's button goes as the start begins, and focus on it would fall to `<body>`.
     if (none) handFocusOff(bodyRef.current, newRef.current, latest.current.keyboard);
-    const id = await startShellTerminal(daemon, project.id, { ifNone: none });
+    const id = await startShellTerminal(daemon, scope, { ifNone: none });
     if (id === undefined) {
       focusShown();
       return;
@@ -237,7 +240,7 @@ export function ShellTerminalPanel({
   // this component again (`tabNodes`).
   useTabPanelLink(bodyRef, activeTab);
   // Where a new terminal's start size is measured (`shellTerminalStartSize`).
-  useLayoutEffect(() => (bodyRef.current ? registerShellTerminalBody(project.id, bodyRef.current) : undefined), [project.id]);
+  useLayoutEffect(() => (bodyRef.current ? registerShellTerminalBody(scopeKey, bodyRef.current) : undefined), [scopeKey]);
 
   const tabLabel = (terminal: ShellTerminal, title = shellTerminalTitle(terminal, style)) =>
     terminal.state === "exited" ? t("shellTerminal.tab.exited", { title: isolate(title) }) : title;
@@ -337,7 +340,7 @@ export function ShellTerminalPanel({
             <CenteredEmptyPanel
               icon={SquareTerminal}
               message={t("shellTerminal.none")}
-              description={t("shellTerminal.none.description")}
+              description={t(scope.kind === "project" ? "shellTerminal.none.description" : "shellTerminal.none.description.console")}
               action={{ label: t("shellTerminal.new"), icon: Plus, onPress: () => void start() }}
             />
           )}

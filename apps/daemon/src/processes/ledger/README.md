@@ -2,7 +2,7 @@
 
 `apps/daemon/src/processes/ledger/` owns attribution, persistence and cleanup of the processes an agent launch starts,
 including descendants that leave the agent's terminal session. It reads the system's process table through
-`apps/daemon/src/platform/proc_table/` (the macOS, Linux and Windows readers, shared with the project shell terminals'
+`apps/daemon/src/platform/proc_table/` (the macOS, Linux and Windows readers, shared with the shell terminals'
 busy check) and builds process trees for the request layer in `apps/daemon/src/coordinator/processes.rs`; the wire
 interface belongs to [`apps/daemon/PROTOCOL.md`](../../../PROTOCOL.md).
 

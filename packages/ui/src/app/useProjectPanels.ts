@@ -55,14 +55,14 @@ export function useProjectPanels({
     // Every session's processes, not those of the selected session the panel would follow.
     if (kind === "processes") showAllOf(project.id);
     showPanel({ kind: "project", project: project.id }, kind);
-    if (kind === "terminal") void startShellTerminal(daemon, project.id, { ifNone: true });
+    if (kind === "terminal") void startShellTerminal(daemon, { kind: "project", project: project.id }, { ifNone: true });
   };
 
   /** Shows a project's Terminal panel and starts a new shell terminal in the folder, which
    * becomes the shown tab and takes focus. */
   const openShellTerminal = ({ project, worktree, path }: HostPath) => {
     showPanel({ kind: "project", project }, "terminal");
-    void startShellTerminal(daemon, project, { place: { ...(worktree !== undefined && { worktree }), path }, focus: true });
+    void startShellTerminal(daemon, { kind: "project", project }, { place: { ...(worktree !== undefined && { worktree }), path }, focus: true });
   };
 
   const stableOpenProjectPanel = useStableHandler(openProjectPanel);

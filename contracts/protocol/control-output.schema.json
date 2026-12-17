@@ -4,7 +4,7 @@
   "title": "Octoboard control socket: daemon to client",
   "description": "One text frame the daemon sends on `/ws/control`. See `apps/daemon/PROTOCOL.md`.",
   "x-octoboard-protocol": {
-    "generation": 7,
+    "generation": 8,
     "channel": "control",
     "direction": "output"
   },
@@ -5300,7 +5300,7 @@
             "type",
             "shell_terminal"
           ],
-          "description": "A shell terminal was closed, or ended with its project or the daemon."
+          "description": "A shell terminal was closed, or ended with the removal of its project or console, or with the\ndaemon."
         },
         {
           "type": "object",
@@ -14405,7 +14405,7 @@
       "properties": {
         "auto_close_idle_shell_terminals": {
           "type": "boolean",
-          "description": "Whether explicitly closing a project Terminal panel closes its idle shell terminals.\nOff unless the user turns it on; running programs are kept."
+          "description": "Whether explicitly closing a project's or console's Terminal panel closes its idle shell\nterminals.\nOff unless the user turns it on; running programs are kept."
         },
         "auto_pull_repositories": {
           "type": "boolean"
@@ -14835,18 +14835,26 @@
           "type": "string"
         },
         "project_id": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The project the terminal belongs to; null on a console's terminal, which has `console_id`\ninstead. A record has exactly one of the two."
+        },
+        "console_id": {
+          "type": "string",
+          "description": "The console a console-level terminal belongs to; absent on a project's terminal."
         },
         "worktree": {
           "type": [
             "string",
             "null"
           ],
-          "description": "The worktree of the project's repository it was started in (`worktree` of the browse\nrequests); null for the project's own directory."
+          "description": "The worktree of the project's repository it was started in (`worktree` of the browse\nrequests); null for the project's own directory and for a console's terminal."
         },
         "cwd": {
           "type": "string",
-          "description": "The directory the shell was started in, with its symbolic links resolved. Where the shell\nis now is its own business: a `cd` in it changes nothing here."
+          "description": "The directory the shell was started in, with its symbolic links resolved: the project's, or\nthe home directory for a console's terminal. Where the shell is now is its own business: a\n`cd` in it changes nothing here."
         },
         "title": {
           "type": "string",
@@ -14866,7 +14874,7 @@
         "created_at": {
           "type": "integer",
           "format": "int64",
-          "description": "When it was created, in milliseconds since the epoch; a project's terminals are listed in\nthis order."
+          "description": "When it was created, in milliseconds since the epoch; a project's or console's terminals are\nlisted in this order."
         },
         "screen_inexact": {
           "type": "boolean",
@@ -14888,7 +14896,7 @@
         "busy",
         "created_at"
       ],
-      "description": "A plain shell the daemon runs in a project's directory, beside its agent sessions. Live state\nheld in memory, not stored in SQLite but for the name the user gave it: the record lasts as\nlong as the shell, which its holder keeps running across a restart of the daemon."
+      "description": "A plain shell the daemon runs in a project's directory, or in the home directory for a console,\nbeside its agent sessions. Live state held in memory, not stored in SQLite but for the name the\nuser gave it: the record lasts as long as the shell, which its holder keeps running across a\nrestart of the daemon."
     },
     "ShellTerminalState": {
       "oneOf": [

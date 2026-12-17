@@ -302,15 +302,16 @@ Where to start, by question:
 - [A terminal shown on several clients](product/terminals-on-several-clients.md) — which client counts as most
   recently active, how a terminal's size is decided while several clients show it, how clients are told the size, a
   client that only watches without sizing it, and where its colours come from.
-- [Terminal panel](product/terminal-panel.md) — the right pane's Terminal panel: tabs, actions and the shell terminal.
+- [Terminal panel](product/terminal-panel.md) — the right pane's Terminal panel of a project or a console: tabs,
+  actions and the shell terminal.
 - [Conversation view font size](product/terminal-font-size.md) — the conversation view's font size: the Appearance row,
   the shortcuts, how every open conversation view follows it and where it is kept (Terminal panel shells keep the code
   text size).
 - [Terminal scroll speed](product/terminal-scroll-speed.md) — the Appearance setting for wheel and trackpad scroll
   speed in every terminal: range, default, scrollback versus programs that take the wheel (line conversion), where it
   is kept.
-- [Shell terminals](product/shell-terminals.md) — plain shells the daemon runs for a project: ownership, title and
-  closing.
+- [Shell terminals](product/shell-terminals.md) — plain shells the daemon runs for a project or a console: ownership,
+  where they start, title and closing.
 - [Opening a project terminal](product/project-terminal.md) — which system terminal Open in › System terminal opens for a
   project and when it refuses.
 - [Project pane](product/project-pane.md) — the Files panel and file tree of a project.

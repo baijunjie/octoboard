@@ -581,7 +581,8 @@ mod tests {
     fn terminal(id: &str, state: ShellTerminalState, busy: bool) -> ShellTerminal {
         ShellTerminal {
             id: id.to_string(),
-            project_id: "p".to_string(),
+            project_id: Some("p".to_string()),
+            console_id: None,
             worktree: None,
             cwd: "/".to_string(),
             title: format!("shell {id}"),

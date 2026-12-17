@@ -11,8 +11,8 @@ the system terminal, worded from the refusal below.
 
 The terminal is not part of Octoboard's window. The request finishes once the terminal has been asked to open, not when
 the user closes it, and quitting Octoboard or the daemon does not close it. The shells the daemon itself runs for a
-project, shown in the window's Terminal panel, are a different thing (see `docs/product/shell-terminals.md` and
-`docs/product/terminal-panel.md`).
+project or a console, shown in the window's Terminal panel, are a different thing (see `docs/product/shell-terminals.md`
+and `docs/product/terminal-panel.md`).
 
 ## Which terminal opens
 

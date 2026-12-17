@@ -325,7 +325,7 @@ export function createPreviewScenario(
           shell.cwd,
           "",
           `${prompt}git branch --show-current`,
-          previewRepositories.get(shell.project_id)!.branch,
+          previewRepositories.get(shell.project_id!)!.branch,
           "",
           prompt,
         ].join("\r\n");

@@ -1,10 +1,10 @@
 # Shell terminals
 
-A shell terminal is a plain shell the daemon runs for a project, beside the project's agent sessions: the user's own
-login shell on a terminal of its own, with no agent behind it. It is not the system terminal that System terminal
-under "Open in" opens (see `docs/product/project-terminal.md`), and it is not a session.
+A shell terminal is a plain shell the daemon runs for a project, beside the project's agent sessions, or for a console:
+the user's own login shell on a terminal of its own, with no agent behind it. It is not the system terminal that System
+terminal under "Open in" opens (see `docs/product/project-terminal.md`), and it is not a session.
 
-Octoboard's window shows a project's shell terminals as tabs in the Terminal panel (see
+Octoboard's window shows the shell terminals of a project or of a console as tabs in the Terminal panel (see
 `docs/product/terminal-panel.md`). They exist in the daemon, and any client of the daemon can start one, type into it,
 rename it and close it; what that means for who can reach the daemon is in `docs/product/who-can-reach-the-daemon.md`.
 
@@ -21,27 +21,34 @@ same way a session's conversation view is attached to (see "Attaching and scroll
 own" below.
 
 Shell terminals are live state: they are held in memory, and only the name the user gave one is saved, until the
-terminal is closed or its project removed. A shell terminal's shell runs in a process holder, not in the daemon (see
-`docs/product/process-holders.md`): an ordinary stop of the daemon ends every shell terminal (see "Closing a shell
-terminal" below), but a daemon that goes down without stopping — a crash, an internal failure, a kill — or makes a
+terminal is closed or its project or console removed. A shell terminal's shell runs in a process holder, not in the
+daemon (see `docs/product/process-holders.md`): an ordinary stop of the daemon ends every shell terminal (see "Closing a
+shell terminal" below), but a daemon that goes down without stopping — a crash, an internal failure, a kill — or makes a
 planned stop (see "Planned restart and planned stop" in `docs/product/planned-restart-and-planned-stop.md`) leaves the
-shells running, and the next daemon start restores each terminal whose project is still on record, under "What a daemon
-start takes over" in `docs/product/process-holders.md`. A restored terminal keeps its directory, worktree, place in the
-order and the name the user gave it, and its first paint is rebuilt from the output its holder kept (see "The screen of
-a terminal taken over" in the same document), or, after a planned stop, is the screen it had, restored as the stopping
-daemon saved it (see "The screen of a terminal handed over" in the same document). While its holder runs but cannot be connected to, the terminal
-is kept, its shell running unreachable, and its record says so (see "A holder that cannot be connected to" in the same
-document).
+shells running, and the next daemon start restores each terminal whose project or console is still on record, under
+"What a daemon start takes over" in `docs/product/process-holders.md`. A restored terminal keeps its directory,
+worktree, place in the order and the name the user gave it, and its first paint is rebuilt from the output its holder
+kept (see "The screen of a terminal taken over" in the same document), or, after a planned stop, is the screen it had,
+restored as the stopping daemon saved it (see "The screen of a terminal handed over" in the same document). While its
+holder runs but cannot be connected to, the terminal is kept, its shell running unreachable, and its record says so
+(see "A holder that cannot be connected to" in the same document).
 
 A shell terminal and the processes in its terminal session are excluded from the agent background-process lists and
 cleanup (see "Automatic stopping and its boundaries" in `docs/product/background-processes.md`). Their lifecycle stays
 with the terminal under the rules below.
 
-A project may have any number of shell terminals. Each belongs to one project; a console has none of its own.
+Each shell terminal belongs to exactly one project or one console, and a project or a console may have any number. A
+console has one set of terminals, the same whichever of its console sessions shows them, and with none selected; a
+folder added to two consoles is two projects, each with terminals of its own. A console's terminal has no worktree.
 
 ## Starting a shell terminal
 
-**Where it starts.** A shell terminal starts in the project's directory, or, when a worktree of the project's
+**Where it starts.** A console's shell terminal starts in the home directory of the user the daemon runs as. The start
+is refused when the console does not exist (`unknown_console`; including one deleted while the shell was starting, whose
+terminal is then ended), when the home directory cannot be found or read (`directory_unreachable`, naming it), and when
+a worktree or a folder is named with it (`conflicting_fields`); a start must name exactly one project or console.
+
+A project's shell terminal starts in the project's directory, or, when a worktree of the project's
 repository is chosen, in the project's place in that worktree. When a folder below that place is named as well, it
 starts in that folder instead: the folder is named and checked as the paths File manager and Default application act on
 are (see "A row's actions" in `docs/product/project-pane.md`), so one that does not exist is refused with
@@ -51,7 +58,9 @@ shell starts in the folder it led to when the start was made. The start is refus
 (including one removed while the shell was starting, whose terminal is then ended), when the chosen worktree is not
 one of the project's repository's, when the project has no place in that worktree, when the path to that place goes
 through a symbolic link anywhere below the worktree's root, when what is at the directory's path is not a folder, and
-when the directory cannot be reached for another reason. In Octoboard's window a refusal of the directory raises an
+when the directory cannot be reached for another reason.
+
+In Octoboard's window a refusal of the directory raises an
 error alert whose remedy follows why it was refused (see "Recovery and unexpected errors" in
 `docs/product/error-alerts.md`). The directory is recorded with its symbolic links resolved. After that the shell goes
 wherever the user takes it; the recorded directory does not follow.
@@ -96,7 +105,7 @@ command ends, shows its name again rather than the finished command's title.
 **Renaming** gives the terminal the user's own title, stored trimmed; a blank title is refused. From then on the
 shell's titles no longer change it. The name is kept with the terminal: a daemon start that restores the terminal
 from its holder shows it again, and no title the shell set before or sets after takes its place. It is forgotten when
-the terminal is closed or its project removed.
+the terminal is closed or its project or console removed.
 
 ## Busy shells
 
@@ -147,9 +156,9 @@ already gone counts as a successful close. This is the close used by "Closing th
 
 The same ending happens, without anyone being asked, to:
 
-- **every shell terminal of a project that is removed** (see `docs/product/removing-projects.md`), and of every project
-  of a console that is deleted (see "Deleting a console" in `docs/product/consoles.md`). A running shell never holds
-  either up;
+- **every shell terminal of a project that is removed** (see `docs/product/removing-projects.md`), and, when a console
+  is deleted, every shell terminal of the console and of each of its projects (see "Deleting a console" in
+  `docs/product/consoles.md`). A running shell never holds either up;
 - **every shell terminal when the daemon stops**: on a quit, and on a termination signal when the daemon runs on its
   own (see "Quitting" in `docs/product/application-lifecycle.md` and "The daemon on its own" in
   `docs/product/server-form.md`). A daemon that goes down without stopping, or makes a planned stop, ends none (see "Who

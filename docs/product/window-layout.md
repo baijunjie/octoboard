@@ -6,8 +6,9 @@ width and, under it, a narrow **rail** down the window's left edge (its right ed
 right: the **sidebar**, showing one console's console sessions, projects and sessions (see `docs/product/sidebar.md`),
 the selected session's **conversation view**, which the archive view covers while it is open (see "The archive view" in
 `docs/product/archive-view.md`), and the **right pane**, a stack of panel cards belonging to its owner: a console
-session's **report panel** (see `docs/product/report-panel.md`), or a project's **Files panel** (see
-`docs/product/project-pane.md`) and its other panels (see `docs/product/right-pane-panels.md`). The right pane is not
+session's **report panel** (see `docs/product/report-panel.md`), a project's **Files panel** (see
+`docs/product/project-pane.md`), a console's **Terminal panel** (see `docs/product/terminal-panel.md`), and the
+owners' other panels (see `docs/product/right-pane-panels.md`). The right pane is not
 there at all while it has no owner or none of its owner's panels is open (see "What the right pane shows" below and
 `docs/product/right-pane-panels.md`). The connection banner, while the daemon connection is down, is a full-width strip
 along the window's bottom edge, under the rail and the content panel (see "Losing the daemon connection" in
@@ -424,17 +425,21 @@ first enabled control when the conversation view cannot take it.
 
 ## What the right pane shows
 
-The right pane has one **owner** at a time: a console session, whose report panel and Processes panel it holds, or a
-project, whose Terminal, Files and Processes panels it holds, together with the selected project session's report panel
-while that session has pages (see `docs/product/right-pane-panels.md`). With no owner there is no right pane at all, no
-panel toggle in the top bar, and its width goes to the conversation view. With an owner, the right pane is on screen while one of
-its owner's panels is open. The owner is set only by what the user does, never worked out from whatever else is on
-screen, so a project's Files panel can be shown with no session selected, or beside the conversation view of a session of another
-project.
+The right pane has one **owner** at a time: a console session, whose report panel, Terminal panel (the shell terminals
+of its console) and Processes panel it holds; a project, whose Terminal, Files and Processes panels it holds, together
+with the selected project session's report panel while that session has pages; or the current console, whose Terminal
+panel alone it holds (see `docs/product/right-pane-panels.md`). A project or a console session is the owner only when
+what the user does sets it, never worked out from whatever else is on screen, so a project's Files panel can be shown
+with no session selected, or beside the conversation view of a session of another project. **While no owner the user set
+is there** — no session selected and no project's panel opened, a console made current with no session to show, the
+owner gone — **the current console owns the right pane**, for its Terminal panel, following the current console as it
+changes. Only with no console at all is there no owner: then there is no right pane, no panel toggle in the top bar, and
+its width goes to the conversation view. With an owner, the right pane is on screen while one of its owner's panels is
+open.
 
-Each session has a **pane of its own**: a console session its report panel and Processes panel, a project session its
-project's Terminal, Files and Processes panels and, while it has pages, its own report panel (see "A project session's
-Report panel" in `docs/product/right-pane-panels.md`).
+Each session has a **pane of its own**: a console session its report panel, its console's Terminal panel and its
+Processes panel, a project session its project's Terminal, Files and Processes panels and, while it has pages, its own
+report panel (see "A project session's Report panel" in `docs/product/right-pane-panels.md`).
 
 - **Selecting a session** gives the right pane to the session's own owner, whatever the session is selected from (see
   "Selecting a session" in `docs/product/sidebar.md`), a session this window has just opened included. Selecting another
@@ -452,20 +457,23 @@ Report panel" in `docs/product/right-pane-panels.md`).
   and not submitted still there (see "Paging through the history" in `docs/product/report-panel.md`).
 - **Making another console the current one** — pressing its avatar on the rail, pressing inside the floating sidebar
   while it previews that console, or a console created from this window appearing — gives the right pane to the own
-  owner of the session the switch shows, the one last selected in that console; with no session shown there is no right
-  pane (see "What switching console shows" in `docs/product/console-switcher.md`). A press inside the floating sidebar
-  that gives the right pane to something itself, as Open panel does, keeps what it gave it. Only previewing a console
-  changes nothing here.
+  owner of the session the switch shows, the one last selected in that console; with no session shown the console
+  switched to owns it (see "What switching console shows" in `docs/product/console-switcher.md`). A press inside the
+  floating sidebar that gives the right pane to something itself, as Open panel does, keeps what it gave it. Only
+  previewing a console changes nothing here.
 - **Back and Forward** do not record the owner, which is not part of a place (see "What counts as a place" in
   `docs/product/navigation-history.md`). A move to another session gives the right pane to that session's own owner, as
   selecting it would; a move that keeps the selected session leaves the owner as it is. Either way, since the place
   moved to can have another current console than its session's, a project of any console other than the current one then
-  loses the right pane; when that leaves the right pane with no owner, the selected session's own owner comes back: a
-  console session at once, a project session's project only while that session's console is the current one.
-- **When the owner stops existing** — its project removed, its console session deleted — there is no right pane. Nothing
-  takes its place: not another project, and not the selected session's own owner.
+  loses the right pane; when that leaves the right pane with no owner set, the selected session's own owner comes back:
+  a console session at once, a project session's project only while that session's console is the current one, and
+  otherwise the current console owns it.
+- **When the owner stops existing** — its project removed, its console session deleted — the current console owns the
+  right pane. Nothing else takes its place: not another project, and not the selected session's own owner.
 
-When the owner changes while keyboard focus is inside the right pane, focus goes to the conversation view.
+When the owner changes while keyboard focus is inside the right pane, focus that was on something the change takes
+away goes to the conversation view. Focus on something that stays stays where it is, in particular inside a Terminal
+panel that goes on showing the same console's terminals (see "Tabs" in `docs/product/terminal-panel.md`).
 
 ## The window's minimum size
 

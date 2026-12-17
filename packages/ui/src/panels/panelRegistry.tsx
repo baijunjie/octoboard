@@ -10,6 +10,7 @@ import { ProcessesPanel } from "../process/ProcessesPanel";
 import type { Project } from "../protocol";
 import { ReportPanel } from "../report/ReportPanel";
 import { ShellTerminalPanel } from "../terminal/shell/ShellTerminalPanel";
+import type { ShellTerminalScope } from "../terminal/shell/shellTerminalScope";
 import { PANEL_META } from "./panelMeta";
 import type { PanelKind } from "../layout/panelKind";
 
@@ -19,6 +20,8 @@ export interface PanelContentProps {
   owner: AsideOwner;
   /** The project a project owner names, once the store has it. */
   project: Project | undefined;
+  /** Whose terminals the Terminal panel holds: the owner's project, or its console (`useOwnerTerminalScope`). */
+  terminalScope: ShellTerminalScope | undefined;
   /** Whether the panel is on screen (docked or floating in), so only then does it refresh on its
    * own. */
   active: boolean;
@@ -27,7 +30,7 @@ export interface PanelContentProps {
   /** The session whose pages the Report panel shows: the console session that owns the pane, or the
    * selected project session while it has pages. */
   reportSessionId: string | undefined;
-  /** The panel appears in a pane that is already on screen, as the owner changes under it; not when
+  /** The panel appears in a pane that is already on screen, as the content's key changes under it; not when
    * the pane itself docks or floats in. */
   switching: boolean;
   /** Where keyboard focus goes when what held it in the panel goes away. */
@@ -51,8 +54,9 @@ export interface PanelEntry {
   name: PlainMessageKey;
   /** The labels of the kind's toggle in the top bar, for what pressing it does. */
   toggle: { show: PlainMessageKey; hide: PlainMessageKey };
-  /** The panel's accessible name as a region. */
-  label: (t: Translate, project: Project | undefined) => string;
+  /** The panel's accessible name as a region. `consoleName` is the name of the console whose
+   * terminals the Terminal panel holds, when it holds a console's rather than a project's. */
+  label: (t: Translate, owner: AsideOwner, project: Project | undefined, consoleName: string | undefined) => string;
   /** Whether its header offers Maximize panel, which makes the docked card cover the agent terminal's
    * area (the sidebar and the other panels stay as they are) until it is restored. */
   maximizable?: boolean;
@@ -63,8 +67,10 @@ function FilesContent({ project, active, selectedSessionId, switching, focusTerm
   return project ? <LazyProjectBrowser project={project} active={active} selectedSessionId={selectedSessionId} switching={switching} focusTerminal={focusTerminal} onViewFile={onViewFile} /> : null;
 }
 
-function TerminalContent({ project, switching, resizing, onViewFile }: PanelContentProps): React.ReactElement | null {
-  return project ? <ShellTerminalPanel project={project} switching={switching} resizing={resizing} onViewFile={onViewFile} /> : null;
+function TerminalContent({ terminalScope: scope, project, switching, resizing, onViewFile }: PanelContentProps): React.ReactElement | null {
+  // A project owner's panel waits for the store to hold the project, as the file browser does.
+  if (!scope || (scope.kind === "project" && !project)) return null;
+  return <ShellTerminalPanel scope={scope} switching={switching} resizing={resizing} onViewFile={onViewFile} />;
 }
 
 function ReportContent({ reportSessionId }: PanelContentProps): React.ReactElement | null {
@@ -86,7 +92,7 @@ export const PANEL_ENTRIES: Record<PanelKind, PanelEntry> = {
   files: {
     ...PANEL_META.files,
     toggle: { show: "titleBar.files.show", hide: "titleBar.files.hide" },
-    label: (t, project) => t("browser.label", { project: isolate(project?.name ?? "") }),
+    label: (t, _owner, project) => t("browser.label", { project: isolate(project?.name ?? "") }),
     Content: FilesContent,
   },
   processes: {
@@ -98,7 +104,8 @@ export const PANEL_ENTRIES: Record<PanelKind, PanelEntry> = {
   terminal: {
     ...PANEL_META.terminal,
     toggle: { show: "titleBar.terminal.show", hide: "titleBar.terminal.hide" },
-    label: (t, project) => t("panel.terminal.label", { project: isolate(project?.name ?? "") }),
+    label: (t, owner, project, consoleName) =>
+      owner.kind === "project" ? t("panel.terminal.label", { project: isolate(project?.name ?? "") }) : t("panel.terminal.label.console", { console: isolate(consoleName ?? "") }),
     maximizable: true,
     Content: TerminalContent,
   },

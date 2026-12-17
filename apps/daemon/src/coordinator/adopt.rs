@@ -13,8 +13,8 @@
 //!   is gone, and the terminal is ended for it as for a server that dies while the session runs. A
 //!   terminal the welcome lists no companion with (an ordinary launch, or a holder that runs none)
 //!   is adopted without one, its messages going to the terminal.
-//! - A shell terminal whose project is still on record is put back among the shell terminals
-//!   ([`crate::terminal::shell::restore`]).
+//! - A shell terminal whose project or console is still on record is put back among the shell
+//!   terminals ([`crate::terminal::shell::restore`]).
 //! - Any other terminal is ended: the program is killed, what it started is swept and the terminal
 //!   released.
 //! - A holder outside the compatible range (see `crate::holder::compat`) is not looked into: the
@@ -371,12 +371,13 @@ fn classify(state: &AppState, meta: &Value, taken: &HashSet<String>) -> Kind {
             if taken.contains(&meta.id) || state.shell_terminals.process(&meta.id).is_some() {
                 return Kind::Unknown("a second terminal of the shell terminal");
             }
-            match state.store.get_project(&meta.project_id) {
-                Ok(Some(_)) => Kind::Shell(meta),
-                Ok(None) => Kind::Unknown("its project is not on record"),
+            let owner = meta.owner();
+            match owner.on_record(state) {
+                Ok(true) => Kind::Shell(meta),
+                Ok(false) => Kind::Unknown(owner.absent_reason()),
                 Err(err) => {
-                    tracing::warn!(project = %meta.project_id, %err, "reading the project failed");
-                    Kind::Unknown("its project could not be read")
+                    tracing::warn!(terminal = %meta.id, ?owner, %err, "reading the shell terminal's owner failed");
+                    Kind::Unknown(owner.unreadable_reason())
                 }
             }
         }

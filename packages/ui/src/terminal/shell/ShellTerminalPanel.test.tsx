@@ -15,12 +15,13 @@ import { isolate } from "../../i18n/isolate";
 import { currentLanguage, setLanguage } from "../../i18n/language";
 import { PanelFrameProvider, type PanelFrame } from "../../components/panel/PanelHeader";
 import { PlatformProvider } from "../../platform/react";
-import type { Event, Project, ClientRequestBody, ShellTerminal } from "../../protocol";
+import type { Event, ClientRequestBody, ShellTerminal } from "../../protocol";
 import { applyDaemonEvent, createStateStore, DaemonProvider, seedShellTerminal } from "../../store";
 import { FAKE_FRAME_MS, fakeTimers } from "../../test/clock";
 import { stubTerminalLayout } from "./shellTerminalGridTestSupport";
 import { testDaemon } from "../../test/testDaemon";
 import { ShellTerminalPanel } from "./ShellTerminalPanel";
+import type { ShellTerminalScope } from "./shellTerminalScope";
 import { activePreference, setActiveShellTerminal, startShellTerminal, takeShellTerminalFocus } from "./shellTerminals";
 import { BROWSER_HOST } from "../../test/hosts";
 
@@ -50,7 +51,8 @@ vi.mock("./ShellTerminalView", () => ({
   },
 }));
 
-const project = { id: "p", name: "Website" } as Project;
+const PROJECT: ShellTerminalScope = { kind: "project", project: "p" };
+const CONSOLE: ShellTerminalScope = { kind: "console", console: "c" };
 const shell = (id: string, created: number, extra: Partial<ShellTerminal> = {}): ShellTerminal => ({
   id, project_id: "p", worktree: null, cwd: "/p", title: `shell ${id}`, renamed: false, state: "running", busy: false, created_at: created, ...extra,
 });
@@ -74,14 +76,16 @@ afterEach(() => {
 // `eventFirst`: the broadcast of the new record arrives before the reply that names it; otherwise
 // it arrives after, as `lateEvent` releases it. The broadcast carries a newer title than the reply
 // does, as one that came after a rename would.
-function mount(terminals: ShellTerminal[], { holdCreate, eventFirst = true, frame }: { holdCreate?: Promise<void>; eventFirst?: boolean; frame?: PanelFrame } = {}) {
+function mount(terminals: ShellTerminal[], { holdCreate, eventFirst = true, frame, scope = PROJECT }: { holdCreate?: Promise<void>; eventFirst?: boolean; frame?: PanelFrame; scope?: ShellTerminalScope } = {}) {
+  // What a terminal started in the scope is: a console's has no project.
+  const owned: Partial<ShellTerminal> = scope.kind === "console" ? { project_id: null, console_id: scope.console } : {};
   const store = createStateStore({ shellTerminals: new Map(terminals.map((terminal) => [terminal.id, terminal])) });
-  const broadcast = () => applyDaemonEvent(store, { type: "shell_terminal_upserted", shell_terminal: shell("new", 99, { title: "newer" }) });
+  const broadcast = () => applyDaemonEvent(store, { type: "shell_terminal_upserted", shell_terminal: shell("new", 99, { ...owned, title: "newer" }) });
   const request = vi.fn(async (body: ClientRequestBody): Promise<Event> => {
     if (body.type === "create_shell_terminal") {
       await holdCreate;
       if (eventFirst) broadcast();
-      return { type: "shell_terminal_created", id: null, shell_terminal: shell("new", 99) };
+      return { type: "shell_terminal_created", id: null, shell_terminal: shell("new", 99, owned) };
     }
     return { type: "ack", id: null } as Event;
   });
@@ -93,7 +97,7 @@ function mount(terminals: ShellTerminal[], { holdCreate, eventFirst = true, fram
       <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}>
         <DaemonProvider value={daemon}>
           <PanelFrameProvider value={frame}>
-            <ShellTerminalPanel project={project} switching={false} />
+            <ShellTerminalPanel scope={scope} switching={false} />
           </PanelFrameProvider>
         </DaemonProvider>
       </PlatformProvider>,
@@ -143,6 +147,29 @@ it("mounts one view per terminal, so each terminal has one emulator and one conn
   expect([...mountedViews].sort()).toEqual(["a", "b"]);
 });
 
+it("holds a console's terminals alone, started with the console and no place, and says the shell runs in the home folder", async () => {
+  const consoleShell = (id: string, created: number) => shell(id, created, { project_id: null, console_id: "c", cwd: "/home/user" });
+  const panel = mount([consoleShell("c1", 1), shell("p1", 2), shell("other-console", 3, { project_id: null, console_id: "other" })], { scope: CONSOLE });
+  expect(panel.tabs().map((tab) => tab.textContent)).toEqual(["shell c1"]);
+  expect(panel.shown()).toBe("c1");
+  setGitModeWorktree("c", "w-side");
+  await act(async () => {
+    panel.container.querySelector<HTMLButtonElement>('button[aria-label="New terminal"]')!.click();
+  });
+  expect(panel.request).toHaveBeenCalledWith({ type: "create_shell_terminal", console: "c" });
+  expect(panel.shown()).toBe("new");
+  expect(panel.tabs().map((tab) => tab.textContent)).toEqual(["shell c1", "newer"]);
+});
+
+it("shows a console's empty state with the home folder line, and a project's with its own", () => {
+  const consolePanel = mount([shell("p1", 1)], { scope: CONSOLE });
+  expect(consolePanel.container.textContent).toContain("No terminals");
+  expect(consolePanel.container.textContent).toContain("A terminal runs your own shell for this console, in your home folder.");
+  cleanup?.();
+  const projectPanel = mount([]);
+  expect(projectPanel.container.textContent).toContain("A terminal runs your own shell for this project.");
+});
+
 it("starts a terminal in the worktree the Git mode shows, and shows it once the daemon has it", async () => {
   const panel = mount([shell("a", 1)]);
   setGitModeWorktree("p", "w-side");
@@ -187,7 +214,7 @@ it("shows a start in flight instead of the empty state, which would offer a seco
   const panel = mount([], { holdCreate: new Promise<void>((resolve) => (release = resolve)) });
   let started!: Promise<string | undefined>;
   act(() => {
-    started = startShellTerminal(panel.daemon, "p", { ifNone: true });
+    started = startShellTerminal(panel.daemon, PROJECT, { ifNone: true });
   });
   expect(panel.container.textContent).toContain("Starting terminal");
   expect(panel.container.querySelector(partSelector.spinner)).not.toBeNull();
@@ -200,10 +227,32 @@ it("shows a start in flight instead of the empty state, which would offer a seco
   expect(panel.shown()).toBe("new");
 });
 
+it("shows a console's start in flight on that console's panel only, not on one for a project's start", async () => {
+  let release!: () => void;
+  const panel = mount([], { scope: CONSOLE, holdCreate: new Promise<void>((resolve) => (release = resolve)) });
+  let projectStart!: Promise<string | undefined>;
+  act(() => {
+    projectStart = startShellTerminal(panel.daemon, PROJECT);
+  });
+  expect(panel.container.textContent).toContain("No terminals");
+  expect(panel.container.textContent).not.toContain("Starting terminal");
+  let consoleStart!: Promise<string | undefined>;
+  act(() => {
+    consoleStart = startShellTerminal(panel.daemon, CONSOLE, { ifNone: true });
+  });
+  expect(panel.container.textContent).toContain("Starting terminal");
+  expect(panel.container.textContent).not.toContain("No terminals");
+  await act(async () => {
+    release();
+    await Promise.all([projectStart, consoleStart]);
+  });
+  expect(panel.container.textContent).not.toContain("Starting terminal");
+});
+
 it.each([true, false])("ends the pending start only with the new record held, with the broadcast first: %s", async (eventFirst) => {
   const panel = mount([], { eventFirst });
   await act(async () => {
-    await startShellTerminal(panel.daemon, "p", { ifNone: true });
+    await startShellTerminal(panel.daemon, PROJECT, { ifNone: true });
   });
   // Whichever came first, the panel never shows the empty state between the reply and the record.
   expect(panel.container.textContent).not.toContain("No terminals");
@@ -223,7 +272,7 @@ it.each([true, false])("focuses the terminal a start from the panel made with th
 it("takes a focus request once its terminal is shown, so none is left to act on a later choice of that tab", async () => {
   const panel = mount([shell("a", 1)]);
   await act(async () => {
-    await startShellTerminal(panel.daemon, "p", { focus: true });
+    await startShellTerminal(panel.daemon, PROJECT, { focus: true });
   });
   await vi.waitFor(() => expect(focused).toEqual(["new"]));
   expect(takeShellTerminalFocus("new")).toBe(false);
@@ -232,7 +281,7 @@ it("takes a focus request once its terminal is shown, so none is left to act on 
 it("starts a terminal in the place given, and focuses it once shown when asked from outside the panel", async () => {
   const panel = mount([shell("a", 1)]);
   await act(async () => {
-    await startShellTerminal(panel.daemon, "p", { place: { worktree: "w", path: "src/ui" }, focus: true });
+    await startShellTerminal(panel.daemon, PROJECT, { place: { worktree: "w", path: "src/ui" }, focus: true });
   });
   expect(panel.request).toHaveBeenCalledWith({ type: "create_shell_terminal", project: "p", worktree: "w", path: "src/ui" });
   expect(panel.shown()).toBe("new");
@@ -249,7 +298,7 @@ it("starts a terminal at the grid the panel's body holds", async () => {
 it("starts a terminal in the project's own directory for an empty place, not in the Git mode's worktree", async () => {
   const panel = mount([shell("a", 1)]);
   await act(async () => {
-    await startShellTerminal(panel.daemon, "p", { place: {} });
+    await startShellTerminal(panel.daemon, PROJECT, { place: {} });
   });
   expect(panel.request).toHaveBeenCalledWith({ type: "create_shell_terminal", project: "p" });
 });
@@ -257,9 +306,9 @@ it("starts a terminal in the project's own directory for an empty place, not in 
 it("words a refused start in a folder as that folder being gone, and a refused start elsewhere by its own code", async () => {
   const gone = new CodedError("not a folder", "path_not_a_directory", { path: "/w/src" });
   const daemon = testDaemon({ request: vi.fn(async () => { throw gone; }) });
-  await startShellTerminal(daemon, "p", { place: { path: "src" } });
+  await startShellTerminal(daemon, PROJECT, { place: { path: "src" } });
   // The same failure without the folder's remedy is a second alert rather than a copy of the first.
-  await startShellTerminal(daemon, "p", { place: {} });
+  await startShellTerminal(daemon, PROJECT, { place: {} });
   expect(errorAlerts.getSnapshot().map((alert) => alert.recovery)).toEqual(["hostPathGone", undefined]);
 });
 
@@ -282,7 +331,7 @@ it("keeps one status region mounted for the starting state and hides the visible
   const panel = mount([], { holdCreate: new Promise<void>((resolve) => (release = resolve)) });
   const region = panel.container.querySelector<HTMLElement>("[role=status].sr-only")!;
   expect(region.textContent).toBe("");
-  act(() => void startShellTerminal(panel.daemon, "p", { ifNone: true }));
+  act(() => void startShellTerminal(panel.daemon, PROJECT, { ifNone: true }));
   expect(panel.container.querySelector("[role=status].sr-only")).toBe(region);
   await vi.waitFor(() => expect(region.textContent).toBe("Starting terminal…"));
   expect(Array.from(panel.container.querySelectorAll("[aria-hidden=true]")).some((el) => el.textContent?.includes("Starting terminal"))).toBe(true);
@@ -315,15 +364,15 @@ it("joins the earlier start still pending when the later one has already settled
   }));
   const daemon = testDaemon({ store, request });
   const created = (id: string) => ({ type: "shell_terminal_created", id: null, shell_terminal: shell(id, 1) }) as Event;
-  const first = startShellTerminal(daemon, "p");
-  const second = startShellTerminal(daemon, "p");
+  const first = startShellTerminal(daemon, PROJECT);
+  const second = startShellTerminal(daemon, PROJECT);
   // A start measures where its terminal will be shown before it asks the daemon, and with no panel for the project
   // gives it two frames to appear, so the requests come after them.
   await vi.advanceTimersByTimeAsync(2 * FAKE_FRAME_MS);
   expect(holds).toHaveLength(2);
   holds[1]!(created("second"));
   expect(await second).toBe("second");
-  const joined = startShellTerminal(daemon, "p", { ifNone: true });
+  const joined = startShellTerminal(daemon, PROJECT, { ifNone: true });
   expect(request).toHaveBeenCalledTimes(2);
   holds[0]!(created("first"));
   expect(await joined).toBe("first");
@@ -695,7 +744,7 @@ it("leaves the focus move for a tab pressed with the mouse to the next frame, an
 
 it("still hands focus to a terminal chosen from elsewhere while focus is in the one it replaces", () => {
   const panel = mountFocusedIn("a", [shell("a", 1), shell("b", 2)]);
-  act(() => setActiveShellTerminal("p", "b"));
+  act(() => setActiveShellTerminal(PROJECT, "b"));
   expect(panel.shown()).toBe("b");
   expect(focused).toEqual(["b"]);
   expect(document.activeElement).toBe(document.getElementById("shell-terminal-b"));
@@ -708,7 +757,7 @@ it("does not let a mouse press of one tab stop the handoff for a terminal chosen
   expect(panel.shown()).toBe("b");
   focused.length = 0;
   act(() => panel.container.querySelector<HTMLElement>("[data-view=b]")!.focus());
-  act(() => setActiveShellTerminal("p", "c"));
+  act(() => setActiveShellTerminal(PROJECT, "c"));
   expect(panel.shown()).toBe("c");
   expect(focused).toEqual(["c"]);
 });
@@ -717,7 +766,7 @@ it("hands focus to a terminal that arrives as the shown one while focus is in th
   const panel = mountFocusedIn("a", [shell("a", 1)]);
   act(() => {
     applyDaemonEvent(panel.store, { type: "shell_terminal_upserted", shell_terminal: shell("c", 3) });
-    setActiveShellTerminal("p", "c");
+    setActiveShellTerminal(PROJECT, "c");
   });
   expect(panel.shown()).toBe("c");
   expect(focused).toEqual(["c"]);
@@ -739,7 +788,7 @@ it("focuses a pressed tab's view only at the next frame when a start had asked f
     pressWithMouse(panel.tabs()[1]);
   }));
   await act(async () => {
-    await startShellTerminal(panel.daemon, "p", { focus: true });
+    await startShellTerminal(panel.daemon, PROJECT, { focus: true });
   });
   expect(pressed).toBe(true);
   expect(panel.shown()).toBe("b");

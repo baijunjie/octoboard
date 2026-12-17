@@ -398,7 +398,7 @@ fn an_envelope_id_never_shadows_what_a_request_acts_on() {
         (
             r#"{"type":"create_shell_terminal","id":"request-1","project":"project-7"}"#,
             |body| match body {
-                RequestBody::CreateShellTerminal { project, .. } => Some(project),
+                RequestBody::CreateShellTerminal { project, .. } => project,
                 _ => None,
             },
         ),

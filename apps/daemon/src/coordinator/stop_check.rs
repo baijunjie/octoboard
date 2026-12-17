@@ -186,7 +186,8 @@ mod tests {
                 .filter(|held| {
                     terminal_holds_quit(&ShellTerminal {
                         id: held.id.clone(),
-                        project_id: "p".to_owned(),
+                        project_id: Some("p".to_owned()),
+                        console_id: None,
                         worktree: None,
                         cwd: "/".to_owned(),
                         title: "zsh".to_owned(),

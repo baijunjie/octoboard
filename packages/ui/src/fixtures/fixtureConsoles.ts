@@ -59,7 +59,7 @@ export function createConsoleReplies({ store, fail, refuseLocked }: FixtureConte
       const sessions = new Map([...current.sessions].filter(([, session]) => session.console_id !== body.console));
       const pages = new Map([...current.pages].filter(([id]) => sessions.has(id)));
       const gitStatuses = new Map([...current.gitStatuses].filter(([id]) => projects.has(id)));
-      const shellTerminals = new Map([...current.shellTerminals].filter(([, terminal]) => projects.has(terminal.project_id)));
+      const shellTerminals = new Map([...current.shellTerminals].filter(([, terminal]) => (terminal.project_id === null ? terminal.console_id !== body.console : projects.has(terminal.project_id))));
       store.setState({ consoles, projects, sessions, pages, gitStatuses, shellTerminals });
       return { type: "ack", id: null };
     },

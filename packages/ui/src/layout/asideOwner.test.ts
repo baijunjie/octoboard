@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
-import { liveOwner, ownerAfterConsoleSwitch, ownerAfterMove, ownerForSession, type AsideOwner } from "./asideOwner";
+import { fallbackOwner, liveOwner, ownerAfterConsoleSwitch, ownerAfterMove, ownerForSession, ownerKey, type AsideOwner } from "./asideOwner";
 
 const main = consoleOf("c-1", "Main");
 const other = consoleOf("c-2", "Other");
@@ -30,6 +30,23 @@ describe("liveOwner", () => {
     expect(liveOwner(browser, projects, sessions)).toBe(browser);
     expect(liveOwner(browser, new Map(), sessions)).toBeUndefined();
     expect(liveOwner(report, projects, new Map([[worker.id, worker]]))).toBeUndefined();
+  });
+});
+
+describe("fallbackOwner", () => {
+  it("is the current console's, and nothing without a console", () => {
+    expect(fallbackOwner(main.id)).toEqual({ kind: "console", console: main.id });
+    expect(fallbackOwner(undefined)).toBeUndefined();
+  });
+
+  it("is never kept as an owner the user set", () => {
+    expect(liveOwner({ kind: "console", console: main.id }, projects, sessions)).toBeUndefined();
+  });
+
+  it("is told from a project's and a console session's owner by its key", () => {
+    expect(ownerKey(fallbackOwner(main.id))).toBe(`console:${main.id}`);
+    expect(ownerKey(fallbackOwner(main.id))).not.toBe(ownerKey(fallbackOwner(other.id)));
+    expect(new Set([ownerKey(browser), ownerKey(report), ownerKey(fallbackOwner(main.id))]).size).toBe(3);
   });
 });
 

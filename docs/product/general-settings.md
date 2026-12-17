@@ -169,7 +169,8 @@ switch.
 
 ## Close idle terminals when closing the panel
 
-A switch, **off to begin with**: whether explicitly closing a project's Terminal panel also closes its idle terminals.
+A switch, **off to begin with**: whether explicitly closing a Terminal panel, a project's or a console's, also closes
+its idle terminals.
 The description says what turning it on will do while it is off, and what happens while it is on; either way it says
 terminals with running programs stay open. Which closes count and which terminals are kept are in "Closing the panel"
 in `docs/product/terminal-panel.md`. Turning it on closes nothing at once; it applies to later panel closes.

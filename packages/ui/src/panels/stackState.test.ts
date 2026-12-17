@@ -2,8 +2,10 @@ import { expect, it } from "vitest";
 
 import {
   closePanel,
+  defaultStack,
   maximizedKind,
   openPanel,
+  OWNER_KINDS,
   parseStacks,
   resetBoundary,
   resizeBoundary,
@@ -126,18 +128,31 @@ it("lists a maximized panel's F6 region first, where it lies, and each open pane
 
 it("keeps the open kinds and shares of each owner across a reload but not the maximized panel", () => {
   const project = toggleMaximized(resizeBoundary(openPanel(openPanel(empty, "files", ORDER), "fake", ORDER), 0, 300, 1000, 100, ORDER), "fake");
-  const stacks = { project, report: { open: [], shares: {} } };
-  expect(parseStacks(serializeStacks(stacks))).toEqual({ project: { open: ["files"], shares: { files: 0.3 } }, report: { open: [], shares: {} } });
+  const stacks = { project, report: { open: [], shares: {} }, console: { open: ["terminal"], shares: {} } };
+  expect(parseStacks(serializeStacks(stacks))).toEqual({ project: { open: ["files"], shares: { files: 0.3 } }, report: { open: [], shares: {} }, console: { open: ["terminal"], shares: {} } });
 });
 
 it("falls back to the owner's default kinds open, leaving the Terminal panel closed, for an owner whose text is missing or bad, and carries a hidden old pane over as none open", () => {
-  for (const raw of [null, "{", "3", "{}"]) expect(parseStacks(raw)).toEqual({ project: { open: ["files"], shares: {} }, report: { open: ["report"], shares: {} } });
-  expect(parseStacks(null, true)).toEqual({ project: { open: [], shares: {} }, report: { open: [], shares: {} } });
+  for (const raw of [null, "{", "3", "{}"]) expect(parseStacks(raw)).toEqual({ project: { open: ["files"], shares: {} }, report: { open: ["report"], shares: {} }, console: { open: [], shares: {} } });
+  expect(parseStacks(null, true)).toEqual({ project: { open: [], shares: {} }, report: { open: [], shares: {} }, console: { open: [], shares: {} } });
   expect(parseStacks(JSON.stringify({ project: { open: ["report", "files"] }, report: { open: ["files"] } }))).toEqual({
     project: { open: ["files"], shares: {} },
     report: { open: [], shares: {} },
+    console: { open: [], shares: {} },
   });
   expect(parseStacks(JSON.stringify({ project: { open: ["terminal", "files"] }, report: { open: ["report"] } })).project.open).toEqual(["terminal", "files"]);
+});
+
+it("reads a stack stored before consoles had terminals: a console session's stack keeps its kinds and may now hold the Terminal panel, the console's is closed", () => {
+  const old = JSON.stringify({ project: { open: ["files"] }, report: { open: ["processes", "report"], shares: { report: 2 } } });
+  expect(parseStacks(old)).toEqual({ project: { open: ["files"], shares: {} }, report: { open: ["report", "processes"], shares: { report: 2 } }, console: { open: [], shares: {} } });
+  expect(parseStacks(JSON.stringify({ report: { open: ["terminal", "files"] }, console: { open: ["terminal", "files", "report"] } }))).toMatchObject({ report: { open: ["terminal"] }, console: { open: ["terminal"] } });
+});
+
+it("stacks a console session's Terminal panel between its Report and Processes panels, and a console's Terminal panel alone", () => {
+  expect(OWNER_KINDS.report).toEqual(["report", "terminal", "processes"]);
+  expect(OWNER_KINDS.console).toEqual(["terminal"]);
+  expect(openPanel(openPanel(defaultStack("report"), "processes", OWNER_KINDS.report), "terminal", OWNER_KINDS.report).open).toEqual(["report", "terminal", "processes"]);
 });
 
 it("evens out shares that are missing or not positive", () => {
@@ -148,7 +163,8 @@ it("evens out shares that are missing or not positive", () => {
 it("remembers each owner's column proportion through reloads and closing the last card", () => {
   const project = { ...openPanel(empty, "files"), columnShare: 0.65 };
   const report = { open: ["report"], shares: {}, columnShare: 0.4 };
-  expect(parseStacks(serializeStacks({ project, report }))).toEqual({ project, report });
+  const consoleStack = { open: ["terminal"], shares: {}, columnShare: 0.7 };
+  expect(parseStacks(serializeStacks({ project, report, console: consoleStack }))).toEqual({ project, report, console: consoleStack });
   const closed = closePanel(project, "files");
   expect(openPanel(closed, "terminal").columnShare).toBe(0.65);
   for (const columnShare of [0, 1, -1, null, "0.5", NaN, Infinity]) {

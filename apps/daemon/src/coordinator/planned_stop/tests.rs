@@ -54,6 +54,7 @@ async fn adopting(name: &str, session_script: &str, shell_script: &str) -> Adopt
     let shell_meta = ShellMeta {
         id: "t2".to_string(),
         project_id: "project-1".to_string(),
+        console_id: None,
         worktree: None,
         cwd: dir.to_string_lossy().into_owned(),
         created_at: 5,

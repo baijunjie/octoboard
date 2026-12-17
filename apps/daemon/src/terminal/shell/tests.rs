@@ -5,7 +5,8 @@ use std::time::Instant;
 use tokio::sync::broadcast;
 
 use super::{
-    close, close_all, close_all_ending, create, rename, shell_environment, start_size, ShellProcess,
+    close, close_all, close_all_ending, create, rename, shell_environment, start_size, Owner,
+    ShellMeta, ShellProcess, Target,
 };
 use crate::protocol::{error_code, Event, Request, ShellTerminal, ShellTerminalState};
 use crate::state::AppState;
@@ -65,9 +66,21 @@ async fn start_in(
 ) -> anyhow::Result<ShellTerminal> {
     create(
         state,
-        project.to_string(),
-        worktree,
-        path.to_string(),
+        Target::Project {
+            project: project.to_string(),
+            worktree,
+            path: path.to_string(),
+        },
+        pty::INITIAL_SIZE,
+    )
+    .await
+}
+
+/// [`start`] for `console`, in the home directory.
+async fn start_console(state: &Arc<AppState>, console: &str) -> anyhow::Result<ShellTerminal> {
+    create(
+        state,
+        Target::Console(console.to_string()),
         pty::INITIAL_SIZE,
     )
     .await
@@ -176,7 +189,8 @@ async fn a_terminal_runs_a_shell_in_its_project_that_takes_input_and_ends_when_c
 
     let created = start(&state, "p1").await.unwrap();
     let canonical = canonical(&project);
-    assert_eq!(created.project_id, "p1");
+    assert_eq!(created.project_id.as_deref(), Some("p1"));
+    assert_eq!(created.console_id, None);
     assert_eq!(created.worktree, None);
     assert_eq!(created.cwd, canonical.to_string_lossy());
     assert_eq!(
@@ -1016,4 +1030,180 @@ async fn a_shell_started_with_a_grid_runs_at_it_and_one_without_runs_at_the_defa
         output_containing(&shell, &format!("size:{expected}")).await;
         close(&state, &shell_terminal.id).await.unwrap();
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_console_terminal_starts_in_the_home_directory_and_carries_its_console() {
+    let (state, _dir, _project) = with_project("shell-console");
+
+    let created = start_console(&state, "console-1").await.unwrap();
+    assert_eq!(created.project_id, None);
+    assert_eq!(created.console_id.as_deref(), Some("console-1"));
+    assert_eq!(created.worktree, None);
+    let home = canonical(&crate::paths::home_dir());
+    assert_eq!(created.cwd, home.to_string_lossy());
+    let listed = state.shell_terminals.list();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].id, created.id);
+    assert_eq!(listed[0].cwd, created.cwd);
+    assert_eq!(listed[0].project_id, None);
+    assert_eq!(listed[0].console_id.as_deref(), Some("console-1"));
+    assert_eq!(listed[0].worktree, None);
+    close(&state, &created.id).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_console_terminal_request_names_exactly_one_of_project_and_console() {
+    let (state, _dir, _project) = with_project("shell-console-request");
+    // The code, params and message of each refusal.
+    let refused = |json: &'static str, code, params: &[(&str, &str)], message: &str| {
+        let state = state.clone();
+        let expected: crate::protocol::Params = params
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .collect();
+        let message = message.to_string();
+        async move {
+            let err = request(&state, json).await.unwrap_err();
+            assert_eq!(
+                crate::protocol::error_parts(&err),
+                (code, expected, message),
+                "{json}"
+            );
+        }
+    };
+
+    refused(
+        r#"{"type":"create_shell_terminal","project":"p1","console":"console-1"}"#,
+        error_code::CONFLICTING_FIELDS,
+        &[("first", "project"), ("second", "console")],
+        "`project` and `console` cannot both be given",
+    )
+    .await;
+    refused(
+        r#"{"type":"create_shell_terminal"}"#,
+        error_code::FIELD_REQUIRED,
+        &[("field", "project")],
+        "one of `project` and `console` is required",
+    )
+    .await;
+    refused(
+        r#"{"type":"create_shell_terminal","console":"console-1","worktree":"w"}"#,
+        error_code::CONFLICTING_FIELDS,
+        &[("first", "console"), ("second", "worktree")],
+        "`console` and `worktree` cannot both be given",
+    )
+    .await;
+    refused(
+        r#"{"type":"create_shell_terminal","console":"console-1","path":"src"}"#,
+        error_code::CONFLICTING_FIELDS,
+        &[("first", "console"), ("second", "path")],
+        "`console` and `path` cannot both be given",
+    )
+    .await;
+    refused(
+        r#"{"type":"create_shell_terminal","console":"console-9"}"#,
+        error_code::UNKNOWN_CONSOLE,
+        &[("console", "console-9")],
+        "unknown console console-9",
+    )
+    .await;
+    assert!(state.shell_terminals.list().is_empty());
+
+    let created = request(
+        &state,
+        r#"{"type":"create_shell_terminal","console":"console-1"}"#,
+    )
+    .await
+    .unwrap();
+    let Some(Event::ShellTerminalCreated { shell_terminal, .. }) = created else {
+        panic!("answered with shell_terminal_created");
+    };
+    assert_eq!(shell_terminal.console_id.as_deref(), Some("console-1"));
+    close(&state, &shell_terminal.id).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn deleting_a_console_ends_its_own_terminals_and_not_another_consoles() {
+    let (state, dir, _project) = with_project("shell-console-removal");
+    let mut second = console(&dir);
+    second.id = "console-2".to_string();
+    second.workdir = dir.join("workdir-2").to_string_lossy().into_owned();
+    state.store.insert_console(&second).unwrap();
+
+    let removed = start_console(&state, "console-2").await.unwrap();
+    let kept = start_console(&state, "console-1").await.unwrap();
+    let (removed_pid, kept_pid) = (process(&state, &removed).pid, process(&state, &kept).pid);
+
+    request(&state, r#"{"type":"delete_console","console":"console-2"}"#)
+        .await
+        .unwrap();
+    let left: Vec<String> = state
+        .shell_terminals
+        .list()
+        .into_iter()
+        .map(|record| record.id)
+        .collect();
+    assert_eq!(left, std::slice::from_ref(&kept.id));
+    assert_gone_by(removed_pid as i32, Instant::now() + PATIENCE);
+    assert!(is_running(kept_pid as i32));
+    close(&state, &kept.id).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn deleting_a_console_ends_its_console_terminals_and_those_of_its_projects_together() {
+    let (state, _dir, _project) = with_project("shell-console-both");
+
+    let of_project = start(&state, "p1").await.unwrap();
+    let of_console = start_console(&state, "console-1").await.unwrap();
+    let pids = [
+        process(&state, &of_project).pid,
+        process(&state, &of_console).pid,
+    ];
+
+    request(&state, r#"{"type":"delete_console","console":"console-1"}"#)
+        .await
+        .unwrap();
+    assert!(state.shell_terminals.list().is_empty());
+    for pid in pids {
+        assert_gone_by(pid as i32, Instant::now() + PATIENCE);
+    }
+}
+
+#[test]
+fn a_shell_meta_reads_with_or_without_a_console_and_names_a_console_terminal_by_an_empty_project() {
+    let read = |json: serde_json::Value| serde_json::from_value::<ShellMeta>(json).unwrap();
+    let older = read(serde_json::json!({
+        "id": "t1", "project_id": "p1", "cwd": "/w", "kind": "shell_terminal",
+    }));
+    assert_eq!(
+        (older.console_id.as_deref(), older.owner()),
+        (None, Owner::Project("p1".to_string()))
+    );
+
+    let console_meta = ShellMeta {
+        id: "t2".to_string(),
+        project_id: String::new(),
+        console_id: Some("c1".to_string()),
+        worktree: None,
+        cwd: "/home".to_string(),
+        created_at: 3,
+        shell_name: None,
+    };
+    let value = console_meta.to_value();
+    assert_eq!(value["project_id"], "");
+    assert_eq!(value["console_id"], "c1");
+    let back = read(value);
+    assert_eq!(back.owner(), Owner::Console("c1".to_string()));
+
+    let project_meta = ShellMeta {
+        project_id: "p1".to_string(),
+        console_id: None,
+        ..back
+    };
+    assert_eq!(
+        project_meta.owner(),
+        Owner::Project("p1".to_string()),
+        "a project's terminal has no console"
+    );
 }

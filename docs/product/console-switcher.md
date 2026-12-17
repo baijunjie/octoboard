@@ -66,8 +66,8 @@ switches the whole window to that console, not only the sidebar:
   empty state for that console (see "With no session selected" in
   `docs/product/conversation-view-with-no-session-selected.md`); a console just created always shows that.
 - **The right pane goes to that session's own owner** — a console session with its report panel, a project session's
-  project with its Files panel — and with nothing selected there is no right pane (see "What the right pane shows" in
-  `docs/product/window-layout.md`).
+  project with its Files panel — and with nothing selected to the console itself, with its Terminal panel (see "What the
+  right pane shows" in `docs/product/window-layout.md`).
 - **Focus mode is left**, and an **open archive view closes**.
 
 **The session last selected in each console is remembered per window, in memory only**: whichever way the session

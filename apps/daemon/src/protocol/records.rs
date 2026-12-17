@@ -794,19 +794,27 @@ pub enum ShellTerminalState {
     Exited,
 }
 
-/// A plain shell the daemon runs in a project's directory, beside its agent sessions. Live state
-/// held in memory, not stored in SQLite but for the name the user gave it: the record lasts as
-/// long as the shell, which its holder keeps running across a restart of the daemon.
+/// A plain shell the daemon runs in a project's directory, or in the home directory for a console,
+/// beside its agent sessions. Live state held in memory, not stored in SQLite but for the name the
+/// user gave it: the record lasts as long as the shell, which its holder keeps running across a
+/// restart of the daemon.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ShellTerminal {
     pub id: String,
-    pub project_id: String,
+    /// The project the terminal belongs to; null on a console's terminal, which has `console_id`
+    /// instead. A record has exactly one of the two.
+    pub project_id: Option<String>,
+    /// The console a console-level terminal belongs to; absent on a project's terminal.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub console_id: Option<String>,
     /// The worktree of the project's repository it was started in (`worktree` of the browse
-    /// requests); null for the project's own directory.
+    /// requests); null for the project's own directory and for a console's terminal.
     pub worktree: Option<String>,
-    /// The directory the shell was started in, with its symbolic links resolved. Where the shell
-    /// is now is its own business: a `cd` in it changes nothing here.
+    /// The directory the shell was started in, with its symbolic links resolved: the project's, or
+    /// the home directory for a console's terminal. Where the shell is now is its own business: a
+    /// `cd` in it changes nothing here.
     pub cwd: String,
     /// What a tab shows: the title the shell last set with an OSC 0 or 2 sequence, the shell's
     /// name when it has set none (or set an empty one), or the user's name for it once renamed.
@@ -818,8 +826,8 @@ pub struct ShellTerminal {
     /// shell's own, or the shell has a child process (a job sent to the background included).
     /// Always false once exited.
     pub busy: bool,
-    /// When it was created, in milliseconds since the epoch; a project's terminals are listed in
-    /// this order.
+    /// When it was created, in milliseconds since the epoch; a project's or console's terminals are
+    /// listed in this order.
     pub created_at: i64,
     /// The screen a client is first painted was rebuilt, after a restart of the daemon that left
     /// the shell running, from the last of the raw output a holder kept of it, rather than
@@ -882,7 +890,8 @@ mod tests {
     fn an_inexact_screen_is_sent_only_while_it_holds() {
         let mut terminal = ShellTerminal {
             id: "t1".to_string(),
-            project_id: "p1".to_string(),
+            project_id: Some("p1".to_string()),
+            console_id: None,
             worktree: None,
             cwd: "/work/p".to_string(),
             title: "zsh".to_string(),
@@ -916,7 +925,8 @@ mod tests {
     fn a_holder_that_cannot_be_reached_is_sent_only_while_it_cannot() {
         let mut terminal = ShellTerminal {
             id: "t1".to_string(),
-            project_id: "p1".to_string(),
+            project_id: Some("p1".to_string()),
+            console_id: None,
             worktree: None,
             cwd: "/work/p".to_string(),
             title: "zsh".to_string(),
@@ -951,7 +961,8 @@ mod tests {
     fn shell_terminals_travel_in_the_documented_shape() {
         let terminal = ShellTerminal {
             id: "t1".to_string(),
-            project_id: "p1".to_string(),
+            project_id: Some("p1".to_string()),
+            console_id: None,
             worktree: Some("w1".to_string()),
             cwd: "/work/p".to_string(),
             title: "zsh".to_string(),
@@ -966,6 +977,21 @@ mod tests {
             "id": "t1", "project_id": "p1", "worktree": "w1", "cwd": "/work/p", "title": "zsh",
             "renamed": false, "state": "exited", "busy": false, "created_at": 7,
         });
+        let console_terminal = ShellTerminal {
+            project_id: None,
+            console_id: Some("c1".to_string()),
+            worktree: None,
+            ..terminal.clone()
+        };
+        assert_eq!(
+            serde_json::to_value(&console_terminal).unwrap(),
+            serde_json::json!({
+                "id": "t1", "project_id": null, "console_id": "c1", "worktree": null,
+                "cwd": "/work/p", "title": "zsh", "renamed": false, "state": "exited",
+                "busy": false, "created_at": 7,
+            }),
+            "a console's terminal has a console and no project"
+        );
         let event = |event: Event| serde_json::to_value(event).unwrap();
         assert_eq!(
             event(Event::ShellTerminalUpserted {
@@ -1023,6 +1049,13 @@ mod tests {
             worktree(r#"{"type":"create_shell_terminal","project":"p"}"#),
             None
         );
+        assert!(matches!(
+            serde_json::from_str::<Request>(r#"{"type":"create_shell_terminal","console":"c"}"#)
+                .unwrap()
+                .body,
+            RequestBody::CreateShellTerminal { project: None, console: Some(console), .. }
+                if console == "c"
+        ));
         assert_eq!(
             worktree(r#"{"type":"create_shell_terminal","project":"p","worktree":"w"}"#),
             Some("w".to_string())

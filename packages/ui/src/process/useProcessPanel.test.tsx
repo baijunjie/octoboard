@@ -176,3 +176,14 @@ it("pauses while the document is hidden and asks at once when it is shown again"
   await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
   expect(calls()).toBe(before + 1);
 });
+
+it("asks for no processes while the console owns the aside, which has no Processes panel, and polls for none", async () => {
+  const panel = await mount(async () => ({ type: "processes_listed", id: null, trees: [tree("1")] }));
+  await panel.owner({ kind: "console", console: console_.id });
+  panel.request.mockClear();
+  await act(async () => void vi.advanceTimersByTime(3 * POLL_MS.live));
+  expect(panel.request).not.toHaveBeenCalled();
+  expect(panel.data().projectId).toBeUndefined();
+  expect(panel.data().sessionId).toBeUndefined();
+  expect(panel.data().trees).toBeUndefined();
+});

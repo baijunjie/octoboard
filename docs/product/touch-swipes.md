@@ -48,8 +48,8 @@ one moving left towards the start; under a right-to-left language the other way 
 **A swipe opens only a panel with something to show**: of the panels the top bar offers a toggle for, it skips the
 Processes panel once its list is known to be empty (see "Loading, refreshing and failures" in
 `docs/product/processes-panel.md`) — it still opens it while the list is not yet known or could not be read — and the
-Terminal panel while the project has no shell terminal, so a swipe never starts a shell. Their toggles still open
-them.
+Terminal panel while its project or console has no shell terminal, so a swipe never starts a shell. Their toggles still
+open them.
 
 A swipe opens and closes these as their toggles do, so the sidebar overlay and a floating panel are still never on
 screen together. With no console (the welcome screen, see `docs/product/welcome-screen.md`) there is neither a sidebar

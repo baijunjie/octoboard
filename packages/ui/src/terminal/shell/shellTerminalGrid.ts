@@ -19,18 +19,18 @@ export function shellTerminalFontSize(): number {
   return Number.isFinite(rootSize) && rootSize > 0 ? size * rootSize : fallback;
 }
 
-/** The body of each project's Terminal panel that is on screen, where its views are laid out. */
+/** The body of each Terminal panel that is on screen, by its scope's key (`shellScopeKey`), where its views are laid out. */
 const bodies = new Map<string, HTMLElement>();
-/** Starts waiting for a project's body to appear, each told once it does. */
+/** Starts waiting for a scope's body to appear, each told once it does. */
 const waiting = new Map<string, Set<() => void>>();
 
-/** Records `element` as the body of the project's Terminal panel, until the returned function is called. */
-export function registerShellTerminalBody(project: string, element: HTMLElement): () => void {
-  bodies.set(project, element);
-  for (const resolve of waiting.get(project) ?? []) resolve();
-  waiting.delete(project);
+/** Records `element` as the body of the Terminal panel of the scope with `key`, until the returned function is called. */
+export function registerShellTerminalBody(key: string, element: HTMLElement): () => void {
+  bodies.set(key, element);
+  for (const resolve of waiting.get(key) ?? []) resolve();
+  waiting.delete(key);
   return () => {
-    if (bodies.get(project) === element) bodies.delete(project);
+    if (bodies.get(key) === element) bodies.delete(key);
   };
 }
 
@@ -73,21 +73,21 @@ function twoFrames(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 }
 
-/** The grid a new shell terminal of the project will be shown at, for the shell to start at (`create_shell_terminal`'s
- * `cols` and `rows`): measured in the project's Terminal panel, waiting a little for the panel to appear when the start
+/** The grid a new shell terminal of the scope with `key` will be shown at, for the shell to start at
+ * (`create_shell_terminal`'s `cols` and `rows`): measured in the scope's Terminal panel, waiting a little for the panel to appear when the start
  * comes with its opening. Nothing when the panel does not appear by then or has no size, and the daemon's default
  * size stands. */
-export async function shellTerminalStartSize(project: string): Promise<{ cols: number; rows: number } | undefined> {
-  if (!bodies.has(project)) {
+export async function shellTerminalStartSize(key: string): Promise<{ cols: number; rows: number } | undefined> {
+  if (!bodies.has(key)) {
     let resolveShown!: () => void;
     const shown = new Promise<void>((resolve) => (resolveShown = resolve));
-    const set = waiting.get(project) ?? new Set();
-    waiting.set(project, set);
+    const set = waiting.get(key) ?? new Set();
+    waiting.set(key, set);
     set.add(resolveShown);
     await Promise.race([shown, twoFrames()]);
     set.delete(resolveShown);
-    if (set.size === 0 && waiting.get(project) === set) waiting.delete(project);
+    if (set.size === 0 && waiting.get(key) === set) waiting.delete(key);
   }
-  const body = bodies.get(project);
+  const body = bodies.get(key);
   return body?.isConnected ? measureGrid(body) : undefined;
 }

@@ -28,22 +28,29 @@ import {
   type PanelStack as Stack,
 } from "./stackState";
 import type { PanelKind } from "../layout/panelKind";
+import { shellScopeKey, type ShellTerminalScope } from "../terminal/shell/shellTerminalScope";
 import { usePanelStacks } from "./usePanelStacks";
 import { columnSplit, panelColumns } from "./panelColumns";
 
+/** What a card's content is keyed by: the owner, except for the Terminal panel, whose content is the
+ * terminals of a project or a console, so it stays through a change of owner that keeps them (one
+ * console session to another of the same console, or to no session). */
+export function contentKey(kind: PanelKind, owner: AsideOwner, terminalScope: ShellTerminalScope | undefined): string {
+  return kind === "terminal" ? `terminal:${terminalScope ? shellScopeKey(terminalScope) : ""}` : ownerKey(owner) ?? "";
+}
+
 /**
- * A card's content, keyed by owner so a panel drops whatever it read for the owner before. Once the
- * owner has changed from the one this card mounted with, the content appears because it changed
- * under a card that is already on screen, and slides in, going back to the first owner included;
- * what mounts for the first owner docks, floats or opens in with the card, however late (a lazily
- * loaded panel mounts when its chunk arrives). The card's own owner is what counts, so a panel
- * opened beside another after an owner change does not slide.
+ * A card's content, keyed by `contentKey` (the owner, or the Terminal panel's scope) so a panel drops whatever it
+ * read for the key before. Once the key has changed from the one this card mounted with, the content appears because
+ * it changed under a card that is already on screen, with the switch effect (a fade, not a slide), going back to the
+ * first key included; what mounts for the first key docks, floats or opens in with the card, however late (a lazily
+ * loaded panel mounts when its chunk arrives). The card's own key is what counts, so a panel
+ * opened beside another after a change of key does not fade.
  */
-function CardContent({ Content, ...props }: Omit<PanelContentProps, "switching"> & { Content: React.ComponentType<PanelContentProps> }): React.ReactElement {
-  const key = ownerKey(props.owner);
-  const [firstOwner] = useState(key);
+function CardContent({ Content, contentKey: key, ...props }: Omit<PanelContentProps, "switching"> & { Content: React.ComponentType<PanelContentProps>; contentKey: string }): React.ReactElement {
+  const [firstKey] = useState(key);
   const [moved, setMoved] = useState(false);
-  if (!moved && key !== firstOwner) setMoved(true);
+  if (!moved && key !== firstKey) setMoved(true);
   return <Content key={key} {...props} switching={moved} />;
 }
 
@@ -106,12 +113,14 @@ function cardHeights(container: HTMLElement): number[] {
  * change with it, so the agent terminal beside the pane is not resized by dragging one.
  *
  * With no kind open the stack shows only the kind whose toggle the pointer is on (`peekKind`), while
- * the pane floats in (`peek`), as a stack of its own that closing dismisses. Its contents are keyed by owner
+ * the pane floats in (`peek`), as a stack of its own that closing dismisses. Its contents are keyed by `contentKey`
  * (`CardContent`).
  */
 export function PanelStack({
   owner,
   project,
+  terminalScope,
+  terminalConsoleName,
   active,
   selectedSessionId,
   reportSessionId,
@@ -129,6 +138,10 @@ export function PanelStack({
 }: {
   owner: AsideOwner;
   project: Project | undefined;
+  /** Whose terminals the Terminal panel holds (`PanelContentProps`). */
+  terminalScope?: ShellTerminalScope;
+  /** The name of the console whose terminals the Terminal panel holds, when it holds a console's rather than a project's. */
+  terminalConsoleName?: string;
   active: boolean;
   selectedSessionId: string | undefined;
   /** The session whose pages the Report panel shows (`PanelContentProps`). */
@@ -311,7 +324,7 @@ export function PanelStack({
               data-panel-maximized={kind === maximized ? "" : undefined}
               data-region={panelRegion(kind as PanelKind)}
               role="region"
-              aria-label={entry.label(t, project)}
+              aria-label={entry.label(t, owner, project, terminalConsoleName)}
               style={covering
                 ? cardStyle(area, stacked.length > 0)
                 : {
@@ -333,7 +346,7 @@ export function PanelStack({
                   onClose: () => close(kind as PanelKind),
                 }}
               >
-                <CardContent Content={Content} owner={owner} project={project} active={active} selectedSessionId={selectedSessionId} reportSessionId={reportSessionId} focusTerminal={focusTerminal} onViewFile={onViewFile} resizing={covering && areaEasing} />
+                <CardContent Content={Content} contentKey={contentKey(kind as PanelKind, owner, terminalScope)} owner={owner} project={project} terminalScope={terminalScope} active={active} selectedSessionId={selectedSessionId} reportSessionId={reportSessionId} focusTerminal={focusTerminal} onViewFile={onViewFile} resizing={covering && areaEasing} />
               </PanelFrameProvider>
             </section>
           </React.Fragment>

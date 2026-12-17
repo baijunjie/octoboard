@@ -184,7 +184,7 @@ it("renders App and its children no more often than the baseline over a scripted
     ["opening its archive submenu", () => openSubmenu(menuItem("View archive")), bound(0, 0)],
     ["opening the archive", () => menuItem("View all").click(), bound(3, 3, { ...UNREACHED, ArchiveLayer: 5 })],
     ["closing the archive", () => found(document.querySelector<HTMLElement>("[data-region=archive] [aria-label=Close]")).click(), bound(2, 2, UNREACHED)],
-    ["switching the console from the rail", () => found(rail(second.name)).click(), bound(3, 2, { ...UNREACHED, TitleBar: 1, RightPane: 0, Sidebar: 1, ArchiveLayer: 1 })],
+    ["switching the console from the rail", () => found(rail(second.name)).click(), bound(3, 2, { ...UNREACHED, TitleBar: 1, RightPane: 1, Sidebar: 1, ArchiveLayer: 1 })],
   ];
   for (const [name, step, limit] of steps) {
     const counts = await rendersOf(step);

@@ -4,7 +4,7 @@
   "title": "Octoboard control socket: client to daemon",
   "description": "One text frame a client sends on `/ws/control`: a request, or a browse request, told apart by `type`. See `apps/daemon/PROTOCOL.md`.",
   "x-octoboard-protocol": {
-    "generation": 7,
+    "generation": 8,
     "channel": "control",
     "direction": "input"
   },
@@ -5308,6 +5308,9 @@
             "project": {
               "type": "string"
             },
+            "console": {
+              "type": "string"
+            },
             "worktree": {
               "type": "string"
             },
@@ -5332,10 +5335,9 @@
             }
           },
           "required": [
-            "type",
-            "project"
+            "type"
           ],
-          "description": "Starts a shell terminal in the project's directory, or with `worktree` in the project's\nplace in that worktree of its repository (the same scoped root as browsing). A non-empty\n`path`, a canonical wire path as in `reveal_project_path`, starts it in that folder below\nthere instead; a path that is not a folder is refused with `path_not_a_directory`. Answered\nwith `shell_terminal_created`, and broadcast as `shell_terminal_upserted`. `cols` and\n`rows`, given together, are the grid the client will show it at, which the shell starts\nat instead of the daemon's default; a size out of the supported range, or only one of the\ntwo, is ignored (a value outside `u16` fails to read, refusing the request)."
+          "description": "Starts a shell terminal for exactly one of `project` and `console` (both, or neither, is\nrefused: `conflicting_fields`, `field_required`). With `console` it is a console-level\nterminal, started in the home directory; `worktree` and a non-empty `path` are refused\nwith `conflicting_fields`, and an unknown console with `unknown_console`. With `project`\nit starts in the project's directory, or with `worktree` in the project's\nplace in that worktree of its repository (the same scoped root as browsing). A non-empty\n`path`, a canonical wire path as in `reveal_project_path`, starts it in that folder below\nthere instead; a path that is not a folder is refused with `path_not_a_directory`. Answered\nwith `shell_terminal_created`, and broadcast as `shell_terminal_upserted`. `cols` and\n`rows`, given together, are the grid the client will show it at, which the shell starts\nat instead of the daemon's default; a size out of the supported range, or only one of the\ntwo, is ignored (a value outside `u16` fails to read, refusing the request)."
         },
         {
           "type": "object",

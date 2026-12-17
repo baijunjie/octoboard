@@ -470,12 +470,13 @@ async fn a_terminal_the_daemon_has_no_use_for_is_ended() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_shell_terminal_is_put_back_with_its_project_and_ended_without_one() {
+async fn a_shell_terminal_is_put_back_with_its_project_or_console_and_ended_without_one() {
     let (state, dir) = console_with_project_and_accounts("adopt-shell");
-    let meta = |id: &str, project: &str| {
+    let meta = |id: &str, project: &str, console: Option<&str>| {
         ShellMeta {
             id: id.to_string(),
             project_id: project.to_string(),
+            console_id: console.map(str::to_string),
             worktree: None,
             cwd: dir.to_string_lossy().into_owned(),
             created_at: 5,
@@ -486,34 +487,56 @@ async fn a_shell_terminal_is_put_back_with_its_project_and_ended_without_one() {
     let pids = left_behind(
         &dir,
         vec![
-            ("kept", meta("kept", "project-1"), programs::sleep(60)),
+            ("kept", meta("kept", "project-1", None), programs::sleep(60)),
             (
                 "orphan",
-                meta("orphan", "no-such-project"),
+                meta("orphan", "no-such-project", None),
+                programs::sleep(60),
+            ),
+            (
+                "console-kept",
+                meta("console-kept", "", Some("console-1")),
+                programs::sleep(60),
+            ),
+            (
+                "console-orphan",
+                meta("console-orphan", "", Some("no-such-console")),
                 programs::sleep(60),
             ),
         ],
     );
     let _guard = KillOnDrop(pids.clone());
 
-    let (_next, found) = found_all(&dir, 2).await;
+    let (_next, found) = found_all(&dir, 4).await;
     let adopted = adopt_in_blocking(&state, found, dir.join("run")).await;
 
-    assert_eq!(adopted.shells, ["kept"]);
-    assert_eq!(adopted.ended, 1);
+    let mut shells = adopted.shells.clone();
+    shells.sort();
+    assert_eq!(shells, ["console-kept", "kept"]);
+    assert_eq!(adopted.ended, 2);
     let records = state.shell_terminals.list();
-    assert_eq!(records.len(), 1);
+    assert_eq!(records.len(), 2);
+    let record = |id: &str| records.iter().find(|record| record.id == id).unwrap();
+    let kept = record("kept");
     assert_eq!(
-        (records[0].id.as_str(), records[0].project_id.as_str()),
-        ("kept", "project-1")
+        (kept.project_id.as_deref(), kept.console_id.as_deref()),
+        (Some("project-1"), None)
     );
-    assert_eq!(records[0].created_at, 5);
-    assert_eq!(records[0].title, "sh");
+    let console_kept = record("console-kept");
+    assert_eq!(
+        (
+            console_kept.project_id.as_deref(),
+            console_kept.console_id.as_deref()
+        ),
+        (None, Some("console-1"))
+    );
+    assert_eq!(kept.created_at, 5);
+    assert_eq!(kept.title, "sh");
     assert!(
-        records[0].screen_inexact,
+        kept.screen_inexact,
         "a put back terminal's screen is rebuilt"
     );
-    wait_until_running(&pids, 1);
+    wait_until_running(&pids, 2);
     crate::terminal::shell::close_all(&state).await;
 }
 
@@ -1254,6 +1277,7 @@ async fn a_shell_terminals_user_name_is_kept_across_adoption_and_its_own_titles(
     let meta = ShellMeta {
         id: "t1".to_string(),
         project_id: "project-1".to_string(),
+        console_id: None,
         worktree: None,
         cwd: dir.to_string_lossy().into_owned(),
         created_at: 5,

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 
 import { useStableHandler } from "../components/hooks/useLatest";
 import type { AsideOwner } from "../layout/asideOwner";
@@ -14,7 +14,8 @@ import { useProcessPanel } from "../process/useProcessPanel";
 import type { Console, Session } from "../protocol";
 import { useProjectReportSession } from "../report/useProjectReportSession";
 import { useDaemon, useDaemonStore } from "../store";
-import { closeIdleShellTerminals, startShellTerminal } from "../terminal/shell/shellTerminals";
+import type { ShellTerminalScope } from "../terminal/shell/shellTerminalScope";
+import { closeIdleShellTerminals, shellTerminalsOf, startShellTerminal } from "../terminal/shell/shellTerminals";
 
 /**
  * The window's panes around the agent terminal: the sidebar, as a docked column, a drawer or a
@@ -25,6 +26,7 @@ import { closeIdleShellTerminals, startShellTerminal } from "../terminal/shell/s
  */
 export function usePaneLayout({
   asideOwner,
+  terminalScope,
   hasAside,
   asideProjectId,
   consoles,
@@ -35,6 +37,8 @@ export function usePaneLayout({
   sidebarWithoutConsole = false,
 }: {
   asideOwner: AsideOwner | undefined;
+  /** Whose terminals the owner's Terminal panel holds (`useOwnerTerminalScope`). */
+  terminalScope: ShellTerminalScope | undefined;
   hasAside: boolean;
   /** The aside owner's project, while it is a project the store holds. */
   asideProjectId: string | undefined;
@@ -67,7 +71,8 @@ export function usePaneLayout({
   const reportSessionId = asideOwner?.kind === "report" ? asideOwner.consoleSession : projectReportSession;
   // A session's kind has no toggle and no panel while its session has no pages to show.
   const unavailableKinds = unavailableKindsOf(ownerKind, reportSessionId);
-  const availableKinds = ownerKind ? OWNER_KINDS[ownerKind].filter((kind) => !unavailableKinds.includes(kind)) : [];
+  // Memoized: the top bar's toggles are rebuilt from it, and a new array each render would render the top bar again.
+  const availableKinds = useMemo(() => (ownerKind ? OWNER_KINDS[ownerKind].filter((kind) => !unavailableKinds.includes(kind)) : []), [ownerKind, unavailableKinds]);
   // At tablet width and below: one panel at a time floats over the agent
   // terminal, which keeps the whole width (`useAsideFloats`, `panels/useFloatingPanel.ts`). The
   // drawer's open state is kept here, as the floating panel has to know it before the pane toggles
@@ -76,18 +81,20 @@ export function usePaneLayout({
   const [asidePinned, setAsidePinned] = useDockedPanelVisible("aside");
   const [revealAside, setRevealAside] = useState(false);
   const drawer = useState(false);
-  const floating = useFloatingPanel({ floats: asideFloats, owner: ownerKind, stacks: panelStacks, drawerOpen: drawer[0], focusTerminal, unavailable: unavailableKinds });
-  const notePanelClosed = (kind: PanelKind) => {
-    if (kind === "terminal" && asideOwner?.kind === "project") void closeIdleShellTerminals(daemon, asideOwner.project);
-  };
-  const closeFloating = () => {
+  const drawerOpen = drawer[0];
+  const floating = useFloatingPanel({ floats: asideFloats, owner: ownerKind, stacks: panelStacks, drawerOpen, focusTerminal, unavailable: unavailableKinds });
+  // Stable handlers: the right pane takes them (`onPanelClose`, the floating panel's `onClose`), and a new function each render would render it again.
+  const notePanelClosed = useStableHandler((kind: PanelKind) => {
+    if (kind === "terminal" && terminalScope) void closeIdleShellTerminals(daemon, terminalScope);
+  });
+  const closeFloating = useStableHandler(() => {
     if (floating.kind !== undefined) notePanelClosed(floating.kind);
     floating.close();
-  };
+  });
   const floatingShown = floating.kind !== undefined;
   const storedStack = ownerKind ? panelStacks[ownerKind] : undefined;
   const ownerStack = asideFloats && ownerKind ? { open: floating.kind ? [floating.kind] : [], shares: {} } : storedStack;
-  const openPanels = ownerStack ? shownKinds(ownerStack, ownerOrder) as PanelKind[] : [];
+  const openPanels = useMemo(() => (ownerStack ? (shownKinds(ownerStack, ownerOrder) as PanelKind[]) : []), [ownerStack, ownerOrder]);
   const paneShown = openPanels.length > 0;
   const [sidebarRequested] = useDockedPanelVisible("sidebar");
   const dockedPanelCount = ownerStack ? stackedKinds(ownerStack, ownerOrder).length : 0;
@@ -133,7 +140,7 @@ export function usePaneLayout({
   const visibleProjectPanels = ownerProjectId === undefined ? undefined : { project: ownerProjectId, kinds: panelsKey === "" ? [] : panelsKey.split(",") };
   // Where the pane floats, the list is also kept up to date, slowly, for the swipe to know whether the panel has anything to show.
   const processPanel = useProcessPanel(asideOwner, selectedSessionId, panelsOnScreen.includes("processes") ? "live" : asideFloats ? "background" : "off");
-  const hasShellTerminals = useDaemonStore((s) => asideOwner?.kind === "project" && Array.from(s.shellTerminals.values()).some((terminal) => terminal.project_id === asideOwner.project));
+  const hasShellTerminals = useDaemonStore((s) => terminalScope !== undefined && shellTerminalsOf(s, terminalScope).length > 0);
   // A swipe opens only a panel with something to show: processes until the list is known to be empty, a terminal once there is one.
   const swipeable = (kind: PanelKind) => {
     if (kind === "processes") return processPanel.error !== undefined || processPanel.trees === undefined || processPanel.trees.length > 0;
@@ -146,7 +153,7 @@ export function usePaneLayout({
       panes.asidePeek.hide(false);
       if (floating.kind === kind) return closeFloating();
       openFloating(ownerKind, kind);
-      if (kind === "terminal" && asideOwner?.kind === "project") void startShellTerminal(daemon, asideOwner.project, { ifNone: true });
+      if (kind === "terminal" && terminalScope) void startShellTerminal(daemon, terminalScope, { ifNone: true });
       return;
     }
     if (asideOverlay) {
@@ -160,17 +167,17 @@ export function usePaneLayout({
       if (remaining.length === 0) panes.asidePeek.hide();
       else panes.asidePeek.reveal(true);
       if (!closing) floating.noteOpened(ownerKind, kind);
-      if (kind === "terminal" && opened && asideOwner?.kind === "project") void startShellTerminal(daemon, asideOwner.project, { ifNone: true });
+      if (kind === "terminal" && opened && terminalScope) void startShellTerminal(daemon, terminalScope, { ifNone: true });
       return;
     }
     panes.asidePeek.hide(false);
     const next = toggleKind(ownerStack, kind, ownerOrder);
     if (shownKinds(ownerStack, ownerOrder).includes(kind) && !shownKinds(next, ownerOrder).includes(kind)) notePanelClosed(kind);
     setPanelStack(ownerKind, next);
-    // Opening the Terminal panel on a project with no terminal starts one; floating it in does not.
+    // Opening the Terminal panel on a project or console with no terminal starts one; floating it in does not.
     const opened = !shownKinds(ownerStack, ownerOrder).includes(kind) && shownKinds(next, ownerOrder).includes(kind);
     if (opened) floating.noteOpened(ownerKind, kind);
-    if (kind === "terminal" && opened && asideOwner?.kind === "project") void startShellTerminal(daemon, asideOwner.project, { ifNone: true });
+    if (kind === "terminal" && opened && terminalScope) void startShellTerminal(daemon, terminalScope, { ifNone: true });
   };
   // A maximized panel is its owner kind's: once the pane passes to an owner of another kind (a
   // console session) or to none, it is restored, so coming back shows
@@ -239,6 +246,17 @@ export function usePaneLayout({
     }
     if (ownerKind && storedStack && maximizedKind(storedStack, ownerOrder) !== undefined) setPanelStack(ownerKind, restoreStack(storedStack), { persist: false });
   };
+  const stableToggleAsideDocked = useStableHandler(() => {
+    if (!asideDockable) {
+      if (!paneShown) return;
+      setPeekKind(openPanels[0]);
+      panes.asidePeek.reveal(true);
+      return;
+    }
+    setAsidePinned(!asidePinned);
+    if (asidePinned) setRevealAside(true);
+    else panes.asidePeek.hide(false);
+  });
   const stableToggleSidebar = useStableHandler(panes.toggleSidebar);
   const stableTogglePanel = useStableHandler(togglePanel);
   const stableHoverPanelToggle = useStableHandler(hoverPanelToggle);
@@ -258,17 +276,7 @@ export function usePaneLayout({
       floating.noteOpened(owner, kind);
       if (asideOverlay) panes.asidePeek.reveal(true);
     },
-    toggleAsideDocked: () => {
-      if (!asideDockable) {
-        if (!paneShown) return;
-        setPeekKind(openPanels[0]);
-        panes.asidePeek.reveal(true);
-        return;
-      }
-      setAsidePinned(!asidePinned);
-      if (asidePinned) setRevealAside(true);
-      else panes.asidePeek.hide(false);
-    },
+    toggleAsideDocked: stableToggleAsideDocked,
     floating: { ...floating, close: closeFloating },
     notePanelClosed,
     floatingShown,

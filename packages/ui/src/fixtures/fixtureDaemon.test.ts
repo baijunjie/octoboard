@@ -21,7 +21,7 @@ import { RESTORE_FILES, RESTORE_GIT, RESTORED_PROJECT } from "./restoreSample";
 import type { FixtureFile } from "./sampleFiles";
 import { SAMPLE_GIT } from "./sampleGit";
 import { quotaFailure, quotaOf, quotaWindow, resetCreditOf, resetCreditsOf } from "./quotas";
-import { accountOf, accountSharingOf, branchItemOf, broadcastErrorNotification, consoleOf, effectiveProviderSettings, gitStatusOf, keptOf, leftoverOf, markdownContent, pageOf, processTreeOf, projectOf, sessionNoticeNotification, sessionOf, shellTerminalOf, snapshotState, worktreeItemOf } from "./builders";
+import { accountOf, accountSharingOf, branchItemOf, broadcastErrorNotification, CONSOLE_SHELL_CWD, consoleOf, consoleShellTerminalOf, effectiveProviderSettings, gitStatusOf, keptOf, leftoverOf, markdownContent, pageOf, processTreeOf, projectOf, sessionNoticeNotification, sessionOf, shellTerminalOf, snapshotState, worktreeItemOf } from "./builders";
 import { DEFAULT_GIT_WORKFLOW, FOLLOWING_GIT_WORKFLOW } from "../git/gitWorkflow";
 
 /** A listener that adds each notification to `list`, a scenario's notifications being shown ones, never withdrawals. */
@@ -2686,6 +2686,27 @@ describe("the fixture daemon's shell terminals", () => {
     await daemon.request({ type: "create_shell_terminal", project: "p" });
     await daemon.request({ type: "delete_console", console: "c" });
     expect(daemon.store.getState().shellTerminals.size).toBe(0);
+  });
+
+  it("starts a console's terminal in the home directory, owned by the console, and refuses a console it does not hold", async () => {
+    const daemon = daemonWithProject();
+    const created = await daemon.request({ type: "create_shell_terminal", console: "c" });
+    if (created.type !== "shell_terminal_created") throw new Error("expected shell_terminal_created");
+    expect(created.shell_terminal).toMatchObject({ project_id: null, console_id: "c", worktree: null, cwd: CONSOLE_SHELL_CWD, title: "zsh", state: "running", busy: false });
+    expect(daemon.store.getState().shellTerminals.get(created.shell_terminal.id)).toEqual(created.shell_terminal);
+    await expect(daemon.request({ type: "create_shell_terminal", console: "missing" })).rejects.toMatchObject({ code: "unknown_console" });
+    await expect(daemon.request({ type: "create_shell_terminal" })).rejects.toMatchObject({ code: "field_required", params: { field: "project" } });
+    await expect(daemon.request({ type: "create_shell_terminal", project: "p", console: "c" })).rejects.toMatchObject({ code: "conflicting_fields", params: { first: "project", second: "console" } });
+    await expect(daemon.request({ type: "create_shell_terminal", console: "c", worktree: "w" })).rejects.toMatchObject({ code: "conflicting_fields", params: { first: "console", second: "worktree" } });
+    await expect(daemon.request({ type: "create_shell_terminal", console: "c", path: "src" })).rejects.toMatchObject({ code: "conflicting_fields", params: { first: "console", second: "path" } });
+  });
+
+  it("drops a deleted console's own terminals and keeps another console's", async () => {
+    const work = consoleOf("c", "Work");
+    const other = consoleOf("c2", "Other");
+    const daemon = createFixtureDaemon({ state: snapshotState({ consoles: [work, other], shellTerminals: [consoleShellTerminalOf("sh-1", work, "zsh", 0), consoleShellTerminalOf("sh-2", other, "zsh", 1)] }) });
+    await daemon.request({ type: "delete_console", console: "c" });
+    expect([...daemon.store.getState().shellTerminals.keys()]).toEqual(["sh-2"]);
   });
 
   it("points a shell terminal's socket at its own behaviour, an exited one at its last screen, and a session's at the scenario's", () => {

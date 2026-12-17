@@ -6,7 +6,7 @@ import { type ProjectAccount, type Project, type ClientRequestBody, type ShellTe
 import { scopeCause, type SourceUnavailableCause } from "../errors/causes";
 import { createGitReplies } from "./fixtureGit";
 import { refuseUnfillable } from "./banner";
-import { projectOf } from "./builders";
+import { CONSOLE_SHELL_CWD, projectOf } from "./builders";
 import { permissionDenied, sourceUnavailable, type FixtureError } from "./sampleFiles";
 import { genericListing } from "./fixtureFiles";
 import type { ProjectMemoryHooks } from "./fixtureMemory";
@@ -199,28 +199,43 @@ export function createProjectReplies({ scenario, store, fail, git, restored, sta
     detect_directory_agent: detectAgent,
     probe_git_remote: detectAgent,
     create_shell_terminal: (body) => {
-      const project = store.getState().projects.get(body.project);
-      if (!project) return fail({ code: "unknown_project", params: { project: body.project }, message: `unknown project ${body.project}` });
+      // The one owner a terminal belongs to: a project's, or a console's (the user-level terminal, in the home directory).
+      if (body.project !== undefined && body.console !== undefined) return fail({ code: "conflicting_fields", params: { first: "project", second: "console" }, message: "project and console cannot both be given" });
+      if (body.project === undefined && body.console === undefined) return fail({ code: "field_required", params: { field: "project" }, message: "project is required" });
+      // A console's terminal starts in the home directory, so a worktree or a folder to start in conflicts with it.
+      if (body.console !== undefined && body.worktree !== undefined) return fail({ code: "conflicting_fields", params: { first: "console", second: "worktree" }, message: "console and worktree cannot both be given" });
+      if (body.console !== undefined && body.path) return fail({ code: "conflicting_fields", params: { first: "console", second: "path" }, message: "console and path cannot both be given" });
+      const project = body.project === undefined ? undefined : store.getState().projects.get(body.project);
+      if (body.project !== undefined && !project) return fail({ code: "unknown_project", params: { project: body.project }, message: `unknown project ${body.project}` });
+      if (body.console !== undefined && !store.getState().consoles.has(body.console)) return fail({ code: "unknown_console", params: { console: body.console }, message: `unknown console ${body.console}` });
       if (scenario.shellTerminalStart === "pending") return neverReplied();
       if (scenario.shellTerminalStartError) return fail(scenario.shellTerminalStartError);
-      // A project's place in another worktree is that worktree's root joined with the repository's `scope`, as
-      // `get_project_source` builds the project's own: the refusal names that place, and a terminal started there starts in it.
-      const target = body.worktree === undefined ? undefined : git?.worktrees.find((worktree) => worktree.id === body.worktree);
-      if (body.worktree !== undefined && !target) return fail({ code: "worktree_unavailable", params: { worktree: body.worktree }, message: `worktree ${body.worktree} is gone` });
-      const placeIn = (worktree: { root: string }) => (git?.scope ? `${worktree.root}/${git.scope}` : worktree.root);
-      // `scope_present` is false when the project's folder in that worktree cannot be used; the worktree's `scope_cause`
-      // says why, and the refusal carries that cause with the daemon's own wording of it, as the daemon's one check gives both;
-      // a read the system denied is refused as `permission_denied` instead, with the path and the system's text.
-      if (target && !target.scope_present) {
-        const cause = scopeCause(target.scope_cause);
-        if (cause === "permission_denied") return fail(permissionDenied(placeIn(target), PERMISSION_DENIED_DETAIL));
-        return fail(sourceUnavailable(placeIn(target), cause, SCOPE_UNAVAILABLE[cause]));
+      let owner: Pick<ShellTerminal, "project_id" | "console_id" | "worktree" | "cwd">;
+      if (project) {
+        // A project's place in another worktree is that worktree's root joined with the repository's `scope`, as
+        // `get_project_source` builds the project's own: the refusal names that place, and a terminal started there starts in it.
+        const target = body.worktree === undefined ? undefined : git?.worktrees.find((worktree) => worktree.id === body.worktree);
+        if (body.worktree !== undefined && !target) return fail({ code: "worktree_unavailable", params: { worktree: body.worktree }, message: `worktree ${body.worktree} is gone` });
+        const placeIn = (worktree: { root: string }) => (git?.scope ? `${worktree.root}/${git.scope}` : worktree.root);
+        // `scope_present` is false when the project's folder in that worktree cannot be used; the worktree's `scope_cause`
+        // says why, and the refusal carries that cause with the daemon's own wording of it, as the daemon's one check gives both;
+        // a read the system denied is refused as `permission_denied` instead, with the path and the system's text.
+        if (target && !target.scope_present) {
+          const cause = scopeCause(target.scope_cause);
+          if (cause === "permission_denied") return fail(permissionDenied(placeIn(target), PERMISSION_DENIED_DETAIL));
+          return fail(sourceUnavailable(placeIn(target), cause, SCOPE_UNAVAILABLE[cause]));
+        }
+        owner = {
+          project_id: project.id,
+          worktree: body.worktree ?? null,
+          cwd: [target ? placeIn(target) : project.path, ...(body.path ? [body.path] : [])].join("/"),
+        };
+      } else {
+        owner = { project_id: null, console_id: body.console, worktree: null, cwd: CONSOLE_SHELL_CWD };
       }
       const shellTerminal: ShellTerminal = {
         id: `shell-gallery-${++createdShellTerminalCount}`,
-        project_id: project.id,
-        worktree: body.worktree ?? null,
-        cwd: [target ? placeIn(target) : project.path, ...(body.path ? [body.path] : [])].join("/"),
+        ...owner,
         title: "zsh",
         renamed: false,
         state: "running",

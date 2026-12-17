@@ -195,8 +195,9 @@ terminal or the button's release there. In a terminal one row high, the pointer 
     the agent happens to be working in — and need not stay inside them: `../sibling/a.ts` is found where it exists. It
     is a link only when exactly one of them has it; found in several, leading to different files or folders, it is no
     link.
-  - With no project to look in — a console session, or a project whose directory cannot be found — a relative path is
-    no link, while absolute paths and paths under the home directory are links wherever they lead.
+  - With no project to look in — a console session, a console's shell terminal, or a project whose directory cannot be
+    found — a relative path is no link, while absolute paths and paths under the home directory are links wherever they
+    lead.
 - **Network and device places are never looked at**, since looking would make the machine the daemon runs on connect
   to another machine or reach a device. A path is no link when it lies in such a place as written — its `.` and `..`
   folded, and a relative path joined to the project's directory or worktree place — and also when a symbolic link on

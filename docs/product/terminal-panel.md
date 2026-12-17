@@ -1,21 +1,28 @@
 # Terminal panel
 
 The **Terminal panel** is a kind of panel in the right pane's stack (see `docs/product/right-pane-panels.md`) that
-shows a project's shell terminals — the plain login shells the daemon runs for a project (see
-`docs/product/shell-terminals.md`) — as **tabs**, one tab per terminal. Only a project's stack has it: a console
-session has no Terminal panel and no Terminal toggle, since a shell needs a project's directory. It is **closed** until
-the user opens it; its place among other panels follows "Opening and closing panels" in
+shows the shell terminals of a project or of a console — the plain login shells the daemon runs for one of them (see
+`docs/product/shell-terminals.md`) — as **tabs**, one tab per terminal. Which terminals it shows follows the right
+pane's owner (see the table of owners and their kinds in `docs/product/right-pane-panels.md`):
+
+- **a project**: that project's terminals, whichever of its sessions is selected, and also while none is;
+- **a console session**: the terminals of the session's console;
+- **the current console**, which owns the right pane while nothing else does (see "What the right pane shows" in
+  `docs/product/window-layout.md`): that console's terminals.
+
+A console's Terminal panel works as a project's does, with the differences this doc names. It is **closed** until the
+user opens it; its place among other panels follows "Opening and closing panels" in
 `docs/product/right-pane-panels.md`.
 
 Its header's title is "Terminal" (see "A panel's header" in `docs/product/right-pane-panels.md`); for assistive
-technology the panel is a region named for the project's terminals.
+technology the panel is a region named for the project's terminals, or for the console's, naming it as a console.
 
 ## Starting a terminal
 
 **A shell is started only when the user asks for one**:
 
-- **opening the Terminal panel with its toggle** in the top bar while the project has no terminal (see "The panel
-  toggles in the top bar" in `docs/product/right-pane-panels.md`);
+- **opening the Terminal panel with its toggle** in the top bar while its project or console has no terminal (see "The
+  panel toggles in the top bar" in `docs/product/right-pane-panels.md`);
 - **Terminal under Open panel** in a project's action menu while the project has no terminal, which opens the panel as
   its toggle does (see "Opening a panel from a project's action menu" in `docs/product/right-pane-panels.md`);
 - **New terminal**, the "+" button on the tab row below the panel's header;
@@ -23,17 +30,19 @@ technology the panel is a region named for the project's terminals.
 - **Terminal under Open in on a folder's row** in the project pane (see "A row's actions" in
   `docs/product/project-pane.md`), which opens the project's Terminal panel too, as Open panel would.
 
-Nothing else starts one. While the project has no terminal and none is being started, the panel shows the empty state
-"No terminals", with a line saying a terminal runs the user's own shell for the project and a **New terminal** button.
-That is what a Terminal card floating in shows, what an open Terminal panel shows after a reload or after the right pane
-passes to a project with no terminal, and what is left when the project's last tab is closed: the panel stays open, and
-stays maximized if it was (see "Maximizing a panel" in `docs/product/right-pane-panels.md`).
+Open panel and a folder's row are a project's alone. Nothing else starts one. While the project or console has no
+terminal and none is being started, the panel shows the empty state "No terminals", with a line saying a terminal runs
+the user's own shell for the project — for a console, for the console, in the user's home folder — and a **New
+terminal** button. That is what a Terminal card floating in shows, what an open Terminal panel shows after a reload or
+after the right pane passes to an owner whose project or console has no terminal, and what is left when the last tab
+is closed: the panel stays open, and stays maximized if it was (see "Maximizing a panel" in
+`docs/product/right-pane-panels.md`).
 
-**While the first terminal of the project is being started**, the panel shows the grey spinner with "Starting terminal…" in
-place of the empty state, and assistive technology is told so. Opening the panel or pressing New terminal meanwhile
-joins that start rather than starting a second shell; a folder row's Terminal never joins one, and always starts a
-shell of its own. Once the project has a terminal, every press of New terminal starts another; a project may have any
-number.
+**While the first terminal of the project or console is being started**, the panel shows the grey spinner with
+"Starting terminal…" in place of the empty state, and assistive technology is told so. Opening the panel or pressing
+New terminal meanwhile joins that start rather than starting a second shell; a folder row's Terminal never joins one,
+and always starts a shell of its own. Once there is a terminal, every press of New terminal starts another; a project or
+a console may have any number.
 
 **A new terminal becomes the shown tab.** Started from the panel's own New terminal buttons, or from a folder's row, it
 also takes keyboard focus once the panel shows it; started by the toggle or by Open panel, it takes no focus of its
@@ -41,7 +50,8 @@ own, and focus is wherever opening the panel leaves it (see "The panel toggles i
 `docs/product/right-pane-panels.md`). A start the daemon refuses raises an error alert (see
 `docs/product/error-alerts.md`) and adds no tab.
 
-**Where a new shell starts**: in the project's place in the worktree whose uncommitted changes the project's Files
+**Where a new shell starts**: a console's, in the user's home directory on the daemon's host, with no worktree or folder
+to choose. A project's, in the project's place in the worktree whose uncommitted changes the project's Files
 panel shows in its Git mode (see "The repository and its worktrees" in `docs/product/project-pane-git-mode.md`), while
 that panel is in its Git mode; otherwise, and when no worktree has the Git mode's branch checked out, in the project's
 own directory. What counts is how this window's Files panel last showed the project: it holds after the Files panel is
@@ -53,7 +63,8 @@ directory afterwards, is in "Starting a shell terminal" in `docs/product/shell-t
 
 By default, closing the panel keeps every shell terminal. The application-wide **Close idle terminals when closing the
 panel** switch in Settings' General section changes this (see that section in
-`docs/product/general-settings.md`): while it is on, an explicit close also closes the project's idle and exited terminals, without confirmation. Busy terminals are kept. The panel
+`docs/product/general-settings.md`): while it is on, an explicit close also closes the idle and exited terminals of
+the panel's project or console, without confirmation. Busy terminals are kept. The panel
 closes at once; the terminals are checked and closed in the background, and any failure raises an error alert.
 
 An explicit close is the panel header's **Close panel**, its top bar toggle or its keyboard shortcut while it closes the
@@ -61,18 +72,20 @@ panel. At 768 px and below, dismissing the Terminal panel by pressing its dimmed
 closes the panel, or a closing swipe also counts (see "At 768 px and below: one panel floats over the conversation view" in
 `docs/product/right-pane-panels.md`). `Escape` inside the shell still goes to the shell and leaves the panel open.
 
-Only terminals of the project being closed that were already present at that close are considered. Which terminals
+Only the terminals the panel showed — those of its project or console — that were already present at that close are
+considered. Which terminals
 qualify is checked afresh under "Closing a shell terminal" in `docs/product/shell-terminals.md`. A terminal kept this
 time is not closed later
 when it becomes idle unless the user closes the panel again. A close removes the terminal for every client, with its
 output, under the same section.
 
-Merely hiding the floating group, switching projects, changing the window width, opening another
+Merely hiding the floating group, switching projects, sessions or consoles, changing the window width, opening another
 panel in a narrow window, opening the sidebar overlay or opening an archive view does not close terminals.
 
 ## Tabs
 
-The tabs sit in a separate row immediately below the panel's header, one per terminal of the project, **oldest first**.
+The tabs sit in a separate row immediately below the panel's header, one per terminal of the project or console,
+**oldest first**.
 The row uses the panel's width, separately from the title and controls above it. The tabs occupy its leading side;
 **New terminal** and then the shown terminal's actions menu stay fixed at its trailing end, outside the tabs' scrolling
 area. With no terminal, the row holds only New terminal at that end.
@@ -93,14 +106,18 @@ area. With no terminal, the row holds only New terminal at that end.
   keys move between the tabs, showing each one's terminal, and focus stays in the strip.
 - **Each tab keeps its screen and its connection while it is hidden**, so going back to it shows it as it was left.
 
-**Which tab is shown** is kept per project and per client, in that client's own browser storage, for up to 64
-projects, the ones set longest ago forgotten first: the one last shown while that terminal is still there, otherwise
-the newest.
+**Which tab is shown** is kept per project or console and per client, in that client's own browser storage, for up to
+64 projects and consoles together, the ones set longest ago forgotten first: the one last shown while that terminal is
+still there, otherwise the newest.
 
-**Terminals follow the project.** Switching the right pane to another project shows that project's tabs; the other
-projects' shells keep running, and coming back finds their tabs as they were. Since the daemon owns the terminals,
-reloading the window, or reopening it while the daemon kept running, restores every tab and its scrollback. Terminals
-started, renamed, exited or closed from another client show here as they happen. A removed project's tabs go with it.
+**Terminals follow the right pane's owner.** Switching the right pane to another project, or to a session or the view
+with no session selected of another console, shows that project's or console's tabs; the other shells keep running,
+and coming back finds their tabs as they were. Moving between owners that show the same terminals — two console
+sessions of one console, or a console session and its console's view with no session selected, while the Terminal
+panel is open for both — leaves the panel as it is: its tabs, their screens and connections, and keyboard focus inside
+it. Since the daemon owns the terminals, reloading the window, or reopening it while the daemon kept running, restores
+every tab and its scrollback. Terminals started, renamed, exited or closed from another client show here as they
+happen. A removed project's tabs, or a deleted console's, go with it.
 
 ## A terminal's actions
 
@@ -170,10 +187,11 @@ then sent away with its Close panel button or by moving the pointer away. In the
   however many clients show the terminal, most of them answered by Octoboard whether or not a client is attached, by
   the rules of `docs/product/terminal-queries.md`.
 - **Links**: web addresses and file paths in the output are links by the rules of `docs/product/terminal-links.md`, with
-  the terminal's project in the place of the session's. **A file opened in the file viewer from a shell terminal hands
-  keyboard focus back to that terminal** when the viewer closes, while its tab is still there and shown; otherwise focus
-  goes to the conversation view.
-- **Start size**: when this window starts a shell, it measures the project's Terminal panel and asks for the grid the
+  the terminal's project in the place of the session's; a console's terminal has no project to look in, as a console
+  session has none, so absolute paths and paths under the home directory are links and relative paths are not. **A file
+  opened in the file viewer from a shell terminal hands keyboard focus back to that terminal** when the viewer closes,
+  while its tab is still there and shown; otherwise focus goes to the conversation view.
+- **Start size**: when this window starts a shell, it measures the Terminal panel and asks for the grid the
   new terminal will be shown at, so the shell's first prompt is drawn for that width (see "Starting a shell terminal"
   in `docs/product/shell-terminals.md`). The measure keeps one column back, as it can come out a column wider than the
   terminal then fits, so the shell may start one column narrower than it is shown at and is widened by the terminal's

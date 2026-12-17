@@ -546,6 +546,21 @@ it("keeps the shell terminals a snapshot lists and the broadcasts change, and dr
   expect(daemon.store.getState().shellTerminals.size).toBe(0);
 });
 
+it("keeps a console's shell terminals through a removed project, and drops them with the console", () => {
+  const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+  const shell = (id: string, extra: Partial<ShellTerminal>): ShellTerminal => ({ id, project_id: null, worktree: null, cwd: "/home/user", title: "zsh", renamed: false, state: "running", busy: false, created_at: 1, ...extra });
+  const snapshot = {
+    type: "snapshot", hosts: [], consoles: [{ id: "c", name: "c" }, { id: "d", name: "d" }], projects: [{ id: "p", console_id: "c", name: "p" }], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false,
+    shell_terminals: [shell("c-shell", { console_id: "c" }), shell("d-shell", { console_id: "d" }), shell("p-shell", { project_id: "p" })],
+  } as unknown as Event;
+  client.onEvents!([snapshot]);
+  client.onEvents!([{ type: "project_deleted", project: "p" }]);
+  expect([...daemon.store.getState().shellTerminals.keys()]).toEqual(["c-shell", "d-shell"]);
+  client.onEvents!([{ type: "console_deleted", console: "c" }]);
+  expect([...daemon.store.getState().shellTerminals.keys()]).toEqual(["d-shell"]);
+});
+
 // Whether a project lies under a trusted directory is the daemon's call, made from where it really
 // is on disk, so the queue holds every prompt it sends and drops one only when that session stops
 // waiting at the confirmation, which the daemon shows as `waiting_user`.

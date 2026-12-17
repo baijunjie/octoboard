@@ -1,6 +1,6 @@
 # Process holders
 
-The agent sessions and the project shell terminals (see `docs/product/shell-terminals.md`) do not run inside the
+The agent sessions and the shell terminals (see `docs/product/shell-terminals.md`) do not run inside the
 daemon. Each runs on a terminal owned by a **process holder**: a separate background process, started by the daemon
 from its own build, that is the parent of every program it runs and keeps them running when the daemon is gone. The
 daemon speaks to each terminal through its holder. This holds for the desktop form on macOS and Windows, and for a
@@ -20,10 +20,9 @@ The files holders keep — their registry files, the copies of builds they run f
   holder the daemon gives up on is ended, and `daemon.log` gets a warning with the reason. Meanwhile a session being
   opened shows as *starting*, and a failed start fails its launch as any launch failure does (see "Starting the session"
   in `docs/product/opening-sessions.md`); a session being resumed at the daemon's start waits the same way, and one
-  whose resume fails is left *interrupted*. A project shell terminal waits the same way too. An ordinary stop of the
-  daemon gives up a start still waiting at once; a planned stop or restart lets it go on while it waits for what was
-  admitted before it (see "While the terminals are handed over" in
-  `docs/product/planned-restart-and-planned-stop.md`).
+  whose resume fails is left *interrupted*. A shell terminal being started waits the same way too. An ordinary stop of
+  the daemon gives up a start still waiting at once; a planned stop or restart lets it go on while it waits for what was
+  admitted before it (see "While the terminals are handed over" in `docs/product/planned-restart-and-planned-stop.md`).
 - Beside a Codex session's terminal, the holder also runs that session's private app server, started before the
   terminal and ended with it; a holder of an earlier build may not run one (see "Codex's private app server" in
   `docs/product/per-agent-launch-specifics.md`).
@@ -74,12 +73,13 @@ answer so that the start never waits long on a holder, and decides, for each ter
   preview of an earlier process is discarded. A Codex session's private app server, where the holder runs one beside
   the terminal, is linked to again (see "Codex's private app server" in
   `docs/product/per-agent-launch-specifics.md`).
-- **A shell terminal** whose project is still on record is **restored** among that project's shell terminals, with its
-  directory, worktree and place in the order, and with the name the user gave it, which is kept with the terminal; one
-  the user never named shows the shell's name until the shell sets a title again (see "Terminal title" in
-  `docs/product/shell-terminals.md`).
+- **A shell terminal** whose project or console is still on record is **restored** among that project's or console's
+  shell terminals, with its directory, worktree and place in the order, and with the name the user gave it, which is
+  kept with the terminal; one the user never named shows the shell's name until the shell sets a title again (see
+  "Terminal title" in `docs/product/shell-terminals.md`).
 - **Any other terminal is ended** — one whose session is archived, stored as interrupted or no longer on record, one
-  whose project is gone, a second terminal of a session or shell terminal already taken or already running, or one the
+  whose project or console is gone, a console's shell terminal found by a daemon of an earlier build, which knows no
+  console's terminals, a second terminal of a session or shell terminal already taken or already running, or one the
   daemon cannot read. Its program is killed and what it started is stopped.
 
 Then every session no holder runs is marked *interrupted*. Resume sessions on start resumes the interrupted

@@ -1,15 +1,25 @@
 import type { Project, Session } from "../protocol";
 
 /**
- * Who the aside belongs to: a console session, whose report panel it shows, or a project, whose
- * browser it shows. It is set by what the user does — selecting a session, opening a project's
- * files — and never derived from whatever else is on screen, so a project's browser can be open
- * with no session at all and a terminal of another project beside it. No owner, no aside. A
- * project's panels are the project's whichever of its sessions is selected, except the Report
- * panel, which is the selected project session's own (`panels/usePanelStacks.ts`), so the selected
- * session is not part of the owner.
+ * Who the aside belongs to: a console session, whose report panel it shows, a project, whose
+ * browser it shows, or a console, whose terminals it shows. The first two are set by what the user
+ * does — selecting a session, opening a project's files — and never derived from whatever else is
+ * on screen, so a project's browser can be open with no session at all and a terminal of another
+ * project beside it. A project's panels are the project's whichever of its sessions is selected,
+ * except the Report panel, which is the selected project session's own
+ * (`panels/usePanelStacks.ts`), so the selected session is not part of the owner.
+ *
+ * A console owns the aside only as the fallback `fallbackOwner` gives, when nothing else does, so
+ * the Terminal panel is there with no session or project to belong to. It is never set, and so
+ * never kept by the rules that keep the others.
  */
-export type AsideOwner = { kind: "report"; consoleSession: string } | { kind: "project"; project: string };
+export type AsideOwner = { kind: "report"; consoleSession: string } | { kind: "project"; project: string } | { kind: "console"; console: string };
+
+/** The owner of the aside while the user has set none, or what they set is gone: the current
+ * console, which shows its Terminal panel. None with no console. */
+export function fallbackOwner(consoleId: string | undefined): AsideOwner | undefined {
+  return consoleId === undefined ? undefined : { kind: "console", console: consoleId };
+}
 
 /** The owner selecting `session` gives the aside: a console session's report, a project
  * session's project. */
@@ -20,7 +30,7 @@ export function ownerForSession(session: Session | undefined): AsideOwner | unde
 }
 
 /** `owner` while what it names still exists, otherwise nothing: an owner is never replaced by
- * another project or session on its own. */
+ * another project or session on its own. A console owner is never kept (`fallbackOwner`). */
 export function liveOwner(
   owner: AsideOwner | undefined,
   projects: ReadonlyMap<string, Project>,
@@ -28,6 +38,7 @@ export function liveOwner(
 ): AsideOwner | undefined {
   if (!owner) return undefined;
   if (owner.kind === "project") return projects.has(owner.project) ? owner : undefined;
+  if (owner.kind === "console") return undefined;
   return sessions.get(owner.consoleSession)?.kind === "console" ? owner : undefined;
 }
 
@@ -67,7 +78,14 @@ export function ownerAfterMove(
 /** An owner's identity, as text: two owners are the same owner when their keys are equal. */
 export function ownerKey(owner: AsideOwner | undefined): string | undefined {
   if (!owner) return undefined;
-  return owner.kind === "report" ? `report:${owner.consoleSession}` : `project:${owner.project}`;
+  switch (owner.kind) {
+    case "report":
+      return `report:${owner.consoleSession}`;
+    case "project":
+      return `project:${owner.project}`;
+    case "console":
+      return `console:${owner.console}`;
+  }
 }
 
 export function sameOwner(a: AsideOwner | undefined, b: AsideOwner | undefined): boolean {

@@ -46,7 +46,8 @@ impl KeepAwakeWhen {
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize)]
 pub struct Settings {
-    /// Whether explicitly closing a project Terminal panel closes its idle shell terminals.
+    /// Whether explicitly closing a project's or console's Terminal panel closes its idle shell
+    /// terminals.
     /// Off unless the user turns it on; running programs are kept.
     pub auto_close_idle_shell_terminals: bool,
     pub auto_pull_repositories: bool,

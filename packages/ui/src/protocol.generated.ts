@@ -3,7 +3,7 @@
 // The UI imports it only through `protocol.ts`, which re-exports it.
 
 /** The protocol generation this file describes; see `hello`. */
-export const PROTOCOL_GENERATION = 7;
+export const PROTOCOL_GENERATION = 8;
 
 /**
  * A value of a string enum as the daemon sends it: one of the values of `T`, or one a newer daemon
@@ -7271,7 +7271,8 @@ export type Request = {
 }
   | {
   "type": "create_shell_terminal",
-  project: string,
+  project?: string,
+  console?: string,
   worktree?: string,
   path?: string,
   cols?: number,
@@ -8747,7 +8748,8 @@ export type RequestBody = {
 }
 | {
   "type": "create_shell_terminal",
-  project: string,
+  project?: string,
+  console?: string,
   worktree?: string,
   path?: string,
   cols?: number,
@@ -9761,7 +9763,8 @@ export type SettingKind = {
  */
 export type Settings = {
   /**
-   * Whether explicitly closing a project Terminal panel closes its idle shell terminals.
+   * Whether explicitly closing a project's or console's Terminal panel closes its idle shell
+   * terminals.
    * Off unless the user turns it on; running programs are kept.
    */
   auto_close_idle_shell_terminals: boolean,
@@ -10071,21 +10074,31 @@ export type SharingProgress = {
 };
 
 /**
- * A plain shell the daemon runs in a project's directory, beside its agent sessions. Live state
- * held in memory, not stored in SQLite but for the name the user gave it: the record lasts as
- * long as the shell, which its holder keeps running across a restart of the daemon.
+ * A plain shell the daemon runs in a project's directory, or in the home directory for a console,
+ * beside its agent sessions. Live state held in memory, not stored in SQLite but for the name the
+ * user gave it: the record lasts as long as the shell, which its holder keeps running across a
+ * restart of the daemon.
  */
 export type ShellTerminal = {
   id: string,
-  project_id: string,
+  /**
+   * The project the terminal belongs to; null on a console's terminal, which has `console_id`
+   * instead. A record has exactly one of the two.
+   */
+  project_id: string | null,
+  /**
+   * The console a console-level terminal belongs to; absent on a project's terminal.
+   */
+  console_id?: string,
   /**
    * The worktree of the project's repository it was started in (`worktree` of the browse
-   * requests); null for the project's own directory.
+   * requests); null for the project's own directory and for a console's terminal.
    */
   worktree: string | null,
   /**
-   * The directory the shell was started in, with its symbolic links resolved. Where the shell
-   * is now is its own business: a `cd` in it changes nothing here.
+   * The directory the shell was started in, with its symbolic links resolved: the project's, or
+   * the home directory for a console's terminal. Where the shell is now is its own business: a
+   * `cd` in it changes nothing here.
    */
   cwd: string,
   /**
@@ -10105,8 +10118,8 @@ export type ShellTerminal = {
    */
   busy: boolean,
   /**
-   * When it was created, in milliseconds since the epoch; a project's terminals are listed in
-   * this order.
+   * When it was created, in milliseconds since the epoch; a project's or console's terminals are
+   * listed in this order.
    */
   created_at: number,
   /**

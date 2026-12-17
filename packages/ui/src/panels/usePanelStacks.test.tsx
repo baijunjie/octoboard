@@ -37,6 +37,8 @@ it("opens every owner's kinds on a first load", async () => {
   const stacks = (await load())().stacks;
   expect(stacks.project.open).toEqual(["files"]);
   expect(stacks.report.open).toEqual(["report"]);
+  // The console's stack holds the Terminal panel alone, which is not open until the user opens it.
+  expect(stacks.console.open).toEqual([]);
 });
 
 it("carries a pane the old visibility preference hid over as no panel open, but only until a stack is stored", async () => {
@@ -44,6 +46,7 @@ it("carries a pane the old visibility preference hid over as no panel open, but 
   const latest = await load();
   expect(latest().stacks.project.open).toEqual([]);
   expect(latest().stacks.report.open).toEqual([]);
+  expect(latest().stacks.console.open).toEqual([]);
   act(() => latest().setStack("project", { open: ["files"], shares: {} }));
   vi.resetModules();
   expect((await load())().stacks.project.open).toEqual(["files"]);
@@ -57,6 +60,23 @@ it("keeps the stack of one owner when the other's changes, and writes it for the
   const next = (await load())().stacks;
   expect(next.report.open).toEqual([]);
   expect(next.project.open).toEqual(["files"]);
+});
+
+it("reads a stack stored before consoles had terminals, giving the console's stack closed and keeping the console session's", async () => {
+  localStorage.setItem(PREFERENCE_KEYS.panelStacks, JSON.stringify({ project: { open: ["files"], shares: {} }, report: { open: ["processes"], shares: {} } }));
+  const stacks = (await load())().stacks;
+  expect(stacks.report.open).toEqual(["processes"]);
+  expect(stacks.console.open).toEqual([]);
+});
+
+it("keeps a console's open Terminal panel apart from a console session's, for the next load", async () => {
+  const latest = await load();
+  act(() => latest().setStack("console", { open: ["terminal"], shares: {} }));
+  expect(latest().stacks.report.open).toEqual(["report"]);
+  vi.resetModules();
+  const next = (await load())().stacks;
+  expect(next.console.open).toEqual(["terminal"]);
+  expect(next.report.open).toEqual(["report"]);
 });
 
 it("carries a project session's Report panel in the project's stack, open until the user closes it for that session", async () => {

@@ -319,11 +319,11 @@ pub(super) async fn delete_console(state: &Arc<AppState>, id: String) -> Result<
     // Ended only while a planned stop still waits for this removal: once it no longer does, the
     // terminals may be handed over, and this daemon can no longer end them.
     if admission.still_covered().is_ok() {
-        crate::terminal::shell::close_projects(state, &project_ids).await;
+        crate::terminal::shell::close_console(state, &id, &project_ids).await;
         // Their processes, which no session owns, go with the projects.
         super::processes::stop_project_processes(state, &projects).await;
     } else {
-        tracing::warn!(console = %id, "the shell terminals and processes of the removed console's projects are left to the next daemon: a planned stop is handing the terminals over");
+        tracing::warn!(console = %id, "the shell terminals of the removed console and its projects, and the processes of its projects, are left to the next daemon: a planned stop is handing the terminals over");
     }
     // The working directory is Octoboard's own, under `~/.octoboard/consoles/`; no project
     // directory is ever touched by this.

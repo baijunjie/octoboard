@@ -9,7 +9,7 @@ import { useFloatingPanel, type FloatingPanel } from "./useFloatingPanel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const STACKS: PanelStacks = { project: { open: ["files", "terminal"], shares: {} }, report: defaultStack("report") };
+const STACKS: PanelStacks = { project: { open: ["files", "terminal"], shares: {} }, report: defaultStack("report"), console: defaultStack("console") };
 
 /** The hook with a card for the panel it floats, and a control outside it to hold focus. */
 function mount(props: { floats: boolean; drawerOpen?: boolean; owner?: "project" | "report"; loaded?: boolean; touch?: boolean; textLanding?: boolean; unavailable?: PanelKind[] }) {

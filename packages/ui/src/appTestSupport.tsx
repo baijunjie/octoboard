@@ -29,7 +29,7 @@ import { BROWSER_HOST } from "./test/hosts";
 /** Clearing localStorage alone leaves the window preferences held in module memory unchanged. */
 export function resetAppPreferences(): void {
   act(() => {
-    stacksPreference.set({ project: defaultStack("project"), report: defaultStack("report") });
+    stacksPreference.set({ project: defaultStack("project"), report: defaultStack("report"), console: defaultStack("console") });
     closedReportsPreference.set([]);
     consolePreference.set(undefined);
     remoteDevicePreference.set(undefined);

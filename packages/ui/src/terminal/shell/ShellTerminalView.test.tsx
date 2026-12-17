@@ -7,7 +7,7 @@ import { partSelector } from "../../primitives";
 import { AFTER_FOCUS_MOVE_DELAY_MS, READ_TIME_MS } from "../../components/announce/StatusAnnouncer";
 import { windowAttention } from "../../components/announce/windowTestSupport";
 import { currentLanguage, setLanguage } from "../../i18n/language";
-import type { ShellTerminal } from "../../protocol";
+import type { ClientRequestBody, Event, ShellTerminal } from "../../protocol";
 import type { Daemon, State } from "../../store";
 import { blurOnRemoval } from "../../test/blurOnRemoval";
 import { TestHost } from "../../test/TestHost";
@@ -38,7 +38,7 @@ const { FakeController } = vi.hoisted(() => {
     fits = 0;
     inputLabel: string | undefined;
     constructor(
-      readonly callbacks: { onStatusChange: (status: TermStatus) => void; pasteImage?: unknown; dropFiles?: unknown },
+      readonly callbacks: { onStatusChange: (status: TermStatus) => void; pasteImage?: unknown; dropFiles?: unknown; pathLinks?: { probe: (paths: string[]) => Promise<unknown> } },
       _theme: "light" | "dark",
       /** What the view built the controller with. */
       readonly options: { fontSize?: number; shiftEnterNewline?: boolean },
@@ -956,4 +956,17 @@ it("gives its controller no handler for dropped files, which a shell takes only 
   mount();
   expect(FakeController.last.callbacks.dropFiles).toBeUndefined();
   expect(FakeController.last.callbacks.pasteImage).toBeUndefined();
+});
+
+it.each([
+  ["a project's terminal asks about its paths for the project", terminal, "p"],
+  ["a console's terminal asks about its paths for no project, so only absolute and home paths can be links", { ...terminal, project_id: null, console_id: "c", cwd: "/home/user" }, undefined],
+])("%s", async (_, record, project) => {
+  const request = vi.fn(async (_body: ClientRequestBody): Promise<Event> => ({ type: "path_links", id: null, links: [] }) as Event);
+  daemon = testDaemon({ state: { connectionState: "open" }, terminalReconnectDelay: () => 0, request });
+  mount(true, record);
+  await FakeController.last.callbacks.pathLinks!.probe(["src/a.ts", "~/b.txt"]);
+  expect(request).toHaveBeenCalledTimes(1);
+  const [body] = request.mock.calls[0]!;
+  expect(body).toEqual({ type: "probe_path_links", paths: ["src/a.ts", "~/b.txt"], ...(project !== undefined && { project }) });
 });

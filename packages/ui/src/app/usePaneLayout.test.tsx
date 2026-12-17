@@ -7,7 +7,7 @@ import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { visibility } from "../layout/panelVisibility";
 import { DEFAULT_SETTINGS } from "../store";
-import type { ClientRequestBody, Console, ShellTerminal } from "../protocol";
+import type { ClientRequestBody, Console, Event, ShellTerminal } from "../protocol";
 import { usePaneLayout } from "./usePaneLayout";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -25,14 +25,20 @@ const shell = (id: string, extra: Partial<ShellTerminal> = {}): ShellTerminal =>
   state: "running", busy: false, created_at: 0, ...extra,
 });
 
-function mount(enabled: boolean, { floats = false, narrow = false, pinned = true, noHover = false } = {}) {
+function mount(enabled: boolean, { floats = false, narrow = false, pinned = true, noHover = false, consoleTerminals = true } = {}) {
   onTestFinished(resetAppPreferences);
   viewport.floats = floats;
   viewport.narrow = narrow;
   viewport.noHover = noHover;
   visibility.aside.set(pinned);
-  const request = vi.fn(async (_body: ClientRequestBody) => ({ type: "ack" as const, id: null }));
-  const terminals = [shell("idle"), shell("exited", { state: "exited" }), shell("busy", { busy: true }), shell("other", { project_id: "other" })];
+  const request = vi.fn(async (body: ClientRequestBody): Promise<Event> => {
+    if (body.type !== "create_shell_terminal") return { type: "ack", id: null };
+    return { type: "shell_terminal_created", id: null, shell_terminal: shell("started", { project_id: null, console_id: body.console }) };
+  });
+  const terminals = [
+    shell("idle"), shell("exited", { state: "exited" }), shell("busy", { busy: true }), shell("other", { project_id: "other" }),
+    ...(consoleTerminals ? [shell("console-idle", { project_id: null, console_id: "c" })] : []), shell("other-console", { project_id: null, console_id: "other" }),
+  ];
   const daemon = testDaemon({ state: {
     settings: { ...DEFAULT_SETTINGS, auto_close_idle_shell_terminals: enabled },
     shellTerminals: new Map(terminals.map((terminal) => [terminal.id, terminal])),
@@ -40,9 +46,10 @@ function mount(enabled: boolean, { floats = false, narrow = false, pinned = true
   let layout!: ReturnType<typeof usePaneLayout>;
   const owner = { kind: "project" as const, project: "p" };
   const currentConsole = { id: "c" } as Console;
-  function Probe({ project = "p", report = false }: { project?: string; report?: boolean }) {
+  function Probe({ project = "p", report = false, console: consoleOwner = false }: { project?: string; report?: boolean; console?: boolean }) {
     layout = usePaneLayout({
-      asideOwner: report ? { kind: "report", consoleSession: "s" } : { ...owner, project }, hasAside: true, asideProjectId: report ? undefined : project,
+      terminalScope: consoleOwner || report ? { kind: "console", console: "c" } : { kind: "project", project },
+      asideOwner: consoleOwner ? { kind: "console", console: "c" } : report ? { kind: "report", consoleSession: "s" } : { ...owner, project }, hasAside: true, asideProjectId: report || consoleOwner ? undefined : project,
       consoles: new Map([["c", currentConsole]]), currentConsole,
       selectedSession: undefined, selectedSessionId: undefined, focusTerminal: () => {},
     });
@@ -56,6 +63,7 @@ function mount(enabled: boolean, { floats = false, narrow = false, pinned = true
     layout: () => layout, request, daemon,
     render: (project = "p") => { host.render(<Probe project={project} />); },
     renderReport: () => { host.render(<Probe report />); },
+    renderConsole: () => { host.render(<Probe console />); },
   };
 }
 
@@ -68,6 +76,25 @@ it.each([false, true])("only cleans up on explicit closes when enabled: %s", asy
     { type: "close_shell_terminal", shell_terminal: "exited", only_if_idle: true },
     { type: "close_shell_terminal", shell_terminal: "busy", only_if_idle: true },
   ]);
+});
+
+it("opens a console's Terminal panel without starting a terminal while the console holds one, and on an explicit close cleans up only that console's", async () => {
+  const test = mount(true);
+  test.renderConsole();
+  act(() => test.layout().setPanelStack("console", { open: [], shares: {} }));
+  await act(async () => test.layout().togglePanel("terminal"));
+  expect(test.request).not.toHaveBeenCalled();
+  await act(async () => test.layout().togglePanel("terminal"));
+  expect(test.request.mock.calls.map(([body]) => body)).toEqual([{ type: "close_shell_terminal", shell_terminal: "console-idle", only_if_idle: true }]);
+});
+
+it("starts a terminal for the console when its Terminal panel opens and the console has none", async () => {
+  const test = mount(true, { consoleTerminals: false });
+  test.renderConsole();
+  act(() => test.layout().setPanelStack("console", { open: [], shares: {} }));
+  await act(async () => test.layout().togglePanel("terminal"));
+  await vi.waitFor(() => expect(test.request).toHaveBeenCalledWith(expect.objectContaining({ type: "create_shell_terminal", console: "c" })));
+  expect(test.request.mock.calls.map(([body]) => body).filter((body) => body.type === "create_shell_terminal")).toHaveLength(1);
 });
 
 it("cleans up on an explicit header close", async () => {

@@ -1,8 +1,8 @@
-//! Plain shell terminals the daemon runs for a project, beside its agent sessions: each is the
-//! user's login shell on a PTY of its own (`crate::terminal::pty`), held in memory with its record
-//! until a client closes it, its project is removed or the daemon exits. A shell that exits on its
-//! own leaves its record behind, exited, with its last screen still painted for a client that
-//! attaches.
+//! Plain shell terminals the daemon runs for a project, or for a console (in the home directory),
+//! beside its agent sessions: each is the user's login shell on a PTY of its own
+//! (`crate::terminal::pty`), held in memory with its record until a client closes it, its project
+//! or console is removed or the daemon exits. A shell that exits on its own leaves its record
+//! behind, exited, with its last screen still painted for a client that attaches.
 //!
 //! A shell terminal runs in a holder, so it outlives the daemon: the daemon that starts next puts
 //! it back from what its meta holds ([`ShellMeta`], [`restore`]), with the name the user gave it,
@@ -107,7 +107,12 @@ const CONTAINMENT_INSTANCE: &str = "shell-terminal";
 #[derive(Serialize, Deserialize)]
 pub struct ShellMeta {
     pub id: String,
+    /// Empty on a console's terminal, which an older build in the range reads as a project that
+    /// is not on record and ends: the field stays required for those readers.
     pub project_id: String,
+    /// The console of a console's terminal, which has an empty `project_id`.
+    #[serde(default)]
+    pub console_id: Option<String>,
     #[serde(default)]
     pub worktree: Option<String>,
     pub cwd: String,
@@ -121,6 +126,15 @@ pub struct ShellMeta {
 impl ShellMeta {
     /// The `kind` of a shell terminal's meta.
     pub const KIND: &'static str = "shell_terminal";
+
+    /// What the terminal belongs to: a console when `project_id` is empty beside a `console_id`,
+    /// else the project.
+    pub(crate) fn owner(&self) -> Owner {
+        match &self.console_id {
+            Some(console) if self.project_id.is_empty() => Owner::Console(console.clone()),
+            _ => Owner::Project(self.project_id.clone()),
+        }
+    }
 
     pub fn to_value(&self) -> serde_json::Value {
         let mut meta = serde_json::to_value(self).unwrap_or_default();
@@ -242,27 +256,167 @@ pub fn start_size(cols: Option<u16>, rows: Option<u16>) -> term::Size {
     }
 }
 
-/// Starts a shell terminal for `project`: in its directory, or with `worktree` in its place in that
-/// worktree of its repository, resolved as browsing resolves it. A non-empty wire `path` moves the
-/// start to that folder below it, and a path that is not a folder is refused. Broadcasts the new
-/// record and returns it.
+/// What a new shell terminal belongs to, and so where it starts.
+pub enum Target {
+    /// A project: its directory, or with `worktree` its place in that worktree of its repository,
+    /// resolved as browsing resolves it. A non-empty wire `path` moves the start to that folder
+    /// below it.
+    Project {
+        project: String,
+        worktree: Option<String>,
+        path: String,
+    },
+    /// A console: the home directory.
+    Console(String),
+}
+
+impl Target {
+    fn owner(&self) -> Owner {
+        match self {
+            Self::Project { project, .. } => Owner::Project(project.clone()),
+            Self::Console(console) => Owner::Console(console.clone()),
+        }
+    }
+
+    /// The worktree of a project's start.
+    fn worktree(&self) -> Option<String> {
+        match self {
+            Self::Project { worktree, .. } => worktree.clone(),
+            Self::Console(_) => None,
+        }
+    }
+
+    /// What `create_shell_terminal` asks for: exactly one of `project` and `console`, and for a
+    /// console neither a `worktree` nor a non-empty `path`.
+    pub fn from_request(
+        project: Option<String>,
+        console: Option<String>,
+        worktree: Option<String>,
+        path: String,
+    ) -> Result<Self> {
+        let conflict = |first: &str, second: &str| {
+            CodedError::raised(
+                error_code::CONFLICTING_FIELDS,
+                format!("`{first}` and `{second}` cannot both be given"),
+                &[("first", first), ("second", second)],
+            )
+        };
+        match (project, console) {
+            (Some(_), Some(_)) => Err(conflict("project", "console")),
+            (None, None) => Err(CodedError::raised(
+                error_code::FIELD_REQUIRED,
+                "one of `project` and `console` is required",
+                &[("field", "project")],
+            )),
+            (Some(project), None) => Ok(Self::Project {
+                project,
+                worktree,
+                path,
+            }),
+            (None, Some(_)) if worktree.is_some() => Err(conflict("console", "worktree")),
+            (None, Some(_)) if !path.is_empty() => Err(conflict("console", "path")),
+            (None, Some(console)) => Ok(Self::Console(console)),
+        }
+    }
+}
+
+/// What a shell terminal belongs to, and the one place its encoding in the record and in the
+/// meta is spelled out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Owner {
+    Project(String),
+    Console(String),
+}
+
+impl Owner {
+    /// The `project_id` and `console_id` of a record: exactly one is set.
+    fn record_ids(&self) -> (Option<String>, Option<String>) {
+        match self {
+            Self::Project(project) => (Some(project.clone()), None),
+            Self::Console(console) => (None, Some(console.clone())),
+        }
+    }
+
+    /// The `project_id` and `console_id` of a meta, whose `project_id` is empty for a console.
+    fn meta_ids(&self) -> (String, Option<String>) {
+        let (project, console) = self.record_ids();
+        (project.unwrap_or_default(), console)
+    }
+
+    /// Whether the store has the project or console. A store error is the caller's to read.
+    pub(crate) fn on_record(&self, state: &AppState) -> Result<bool> {
+        Ok(match self {
+            Self::Project(project) => state.store.get_project(project)?.is_some(),
+            Self::Console(console) => state.store.get_console(console)?.is_some(),
+        })
+    }
+
+    /// The refusal of a start whose project or console is not there.
+    fn unknown(&self) -> anyhow::Error {
+        match self {
+            Self::Project(project) => CodedError::unknown_project(project),
+            Self::Console(console) => CodedError::unknown_console(console),
+        }
+    }
+
+    /// Why a terminal of an owner that [`Self::on_record`] says is not there is ended.
+    pub(crate) fn absent_reason(&self) -> &'static str {
+        match self {
+            Self::Project(_) => "its project is not on record",
+            Self::Console(_) => "its console is not on record",
+        }
+    }
+
+    /// Why a terminal is ended when [`Self::on_record`] fails.
+    pub(crate) fn unreadable_reason(&self) -> &'static str {
+        match self {
+            Self::Project(_) => "its project could not be read",
+            Self::Console(_) => "its console could not be read",
+        }
+    }
+}
+
+/// The home directory a console's terminal starts in, resolved; refused with
+/// `directory_unreachable` when it cannot be found or read. **Blocks.**
+fn home_directory() -> Result<std::path::PathBuf> {
+    let unreachable = |home: &Path| {
+        let path = home.to_string_lossy();
+        CodedError::raised(
+            error_code::DIRECTORY_UNREACHABLE,
+            format!("the home directory `{path}` is not a directory the daemon can reach"),
+            &[("path", &path)],
+        )
+    };
+    let home =
+        crate::paths::known_home_dir().ok_or_else(|| unreachable(&crate::paths::home_dir()))?;
+    crate::hostfs::canonical(&home).map_err(|_| unreachable(&home))
+}
+
+/// Starts a shell terminal for `target`, at `size`. Broadcasts the new record and returns it.
 pub async fn create(
     state: &Arc<AppState>,
-    project: String,
-    worktree: Option<String>,
-    path: String,
+    target: Target,
     size: term::Size,
 ) -> Result<ShellTerminal> {
+    let (owner, worktree) = (target.owner(), target.worktree());
     let cwd = {
-        let (state, project, worktree) = (state.clone(), project.clone(), worktree.clone());
-        tokio::task::spawn_blocking(move || {
-            crate::browse::scope::resolve_project_directory(
+        let state = state.clone();
+        tokio::task::spawn_blocking(move || match target {
+            Target::Project {
+                project,
+                worktree,
+                path,
+            } => crate::browse::scope::resolve_project_directory(
                 &state,
                 &project,
                 worktree.as_deref(),
                 &path,
                 &|| state.host_tools.isolated_git(),
-            )
+            ),
+            Target::Console(console) => {
+                state.store.require_console(&console)?;
+                home_directory()
+            }
         })
         .await??
     };
@@ -273,7 +427,7 @@ pub async fn create(
     let display = DisplaySeed::new(state.display_fallback.clone(), None);
     let process = {
         let (id, cwd) = (id.clone(), cwd.clone());
-        let (project, worktree) = (project.clone(), worktree.clone());
+        let (meta_ids, worktree) = (owner.meta_ids(), worktree.clone());
         tokio::task::spawn_blocking(move || {
             // The agents' policy for the snapshot, but a shell does not need it to be of use: it
             // reads the user's profile itself as it starts.
@@ -290,7 +444,8 @@ pub async fn create(
             launch(
                 ShellMeta {
                     id: id.clone(),
-                    project_id: project,
+                    project_id: meta_ids.0,
+                    console_id: meta_ids.1,
                     worktree,
                     cwd: cwd.to_string_lossy().into_owned(),
                     created_at,
@@ -306,9 +461,11 @@ pub async fn create(
         .await??
     };
 
+    let (project_id, console_id) = owner.record_ids();
     let record = ShellTerminal {
         id: id.clone(),
-        project_id: project.clone(),
+        project_id,
+        console_id,
         worktree,
         cwd: cwd.to_string_lossy().into_owned(),
         title: String::new(),
@@ -321,12 +478,12 @@ pub async fn create(
     };
     register(state, &process, record);
 
-    // The project may have been removed while the shell started, after its removal ended the
-    // project's terminals; this one would then outlive it. A store error says nothing either way,
+    // The project or console may have been removed while the shell started, after its removal
+    // ended its terminals; this one would then outlive it. A store error says nothing either way,
     // so the terminal is kept on one.
-    if let Ok(None) = state.store.get_project(&project) {
+    if let Ok(false) = owner.on_record(state) {
         close(state, &id).await.ok();
-        return Err(CodedError::unknown_project(&project));
+        return Err(owner.unknown());
     }
     watch(state.clone(), process);
     state
@@ -418,7 +575,8 @@ fn launch(
 /// screen, and over a saved one marked inexact.
 /// A name the user gave it is read back from the store before it is registered, so no title the
 /// shell sets, in the tail or after, takes its place. Called by the daemon at start, or once a
-/// holder it could not link to then is, once the terminal's project is known to be on record.
+/// holder it could not link to then is, once the terminal's project (or console) is known to be on
+/// record.
 pub fn restore(
     state: &Arc<AppState>,
     meta: &ShellMeta,
@@ -468,9 +626,11 @@ pub fn restore(
         seed,
         DisplaySeed::new(state.display_fallback.clone(), None),
     );
+    let (project_id, console_id) = meta.owner().record_ids();
     let record = ShellTerminal {
         id: meta.id.clone(),
-        project_id: meta.project_id.clone(),
+        project_id,
+        console_id,
         worktree: meta.worktree.clone(),
         cwd: meta.cwd.clone(),
         renamed: user_title.is_some(),
@@ -671,17 +831,32 @@ pub async fn close_if_idle(state: &AppState, id: &str) {
 
 /// Ends every terminal of `project`, which is being removed. Returns once their shells are gone.
 pub async fn close_project(state: &AppState, project: &str) {
-    close_projects(state, &[project]).await;
+    close_matching(state, |record| {
+        record.project_id.as_deref() == Some(project)
+    })
+    .await;
 }
 
-/// Ends every terminal of each of `projects`, which are being removed, all at once. Returns once
-/// their shells are gone.
-pub async fn close_projects(state: &AppState, projects: &[&str]) {
+/// Ends the terminals of `console`, which is being removed, and of each of its `projects`, all at
+/// once. Returns once their shells are gone.
+pub async fn close_console(state: &AppState, console: &str, projects: &[&str]) {
+    close_matching(state, |record| {
+        record.console_id.as_deref() == Some(console)
+            || record
+                .project_id
+                .as_deref()
+                .is_some_and(|project| projects.contains(&project))
+    })
+    .await;
+}
+
+/// Ends every terminal whose record `matches`. Returns once their shells are gone.
+async fn close_matching(state: &AppState, matches: impl Fn(&ShellTerminal) -> bool) {
     let ids: Vec<String> = state
         .shell_terminals
         .lock()
         .values()
-        .filter(|entry| projects.contains(&entry.record.project_id.as_str()))
+        .filter(|entry| matches(&entry.record))
         .map(|entry| entry.record.id.clone())
         .collect();
     end_all(state, ids, |_| true).await;

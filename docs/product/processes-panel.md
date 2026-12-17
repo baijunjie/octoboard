@@ -2,12 +2,14 @@
 
 The **Processes panel** is a kind of panel in the right pane's stack (see `docs/product/right-pane-panels.md`) that
 lists the background process trees Octoboard follows (see `docs/product/background-processes.md`) and lets the user
-stop or keep them. Both kinds of owner have it:
+stop or keep them. A project and a console session have it; the current console, owning the right pane with nothing
+else, does not:
 
 - **a project's stack**, where it lists the trees of the project's running sessions and the project's processes, the
   trees of the project no session owns (see "Processes left behind in a project" in
   `docs/product/background-processes.md`); it is stacked under the Files panel and above the Terminal panel;
-- **a console session's stack**, where it lists the console session's own trees; it is stacked under the report panel.
+- **a console session's stack**, where it lists the console session's own trees; it is stacked under the report panel
+  and the Terminal panel.
 
 It is **closed** until the user opens it, from its toggle in the top bar, whose icon is a square with a pulse line
 across it and whose label is "Show processes panel" or "Hide processes panel" (see "The panel toggles in the top bar" in

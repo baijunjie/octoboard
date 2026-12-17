@@ -44,7 +44,7 @@ it("docks only the open columns, protects 400px and restores preferences after r
   let layout!: ReturnType<typeof usePaneLayout>;
   let widths!: ReturnType<typeof usePaneWidths>;
   function Probe() {
-    layout = usePaneLayout({ asideOwner: { kind: "project", project: "p" }, hasAside: true,
+    layout = usePaneLayout({ asideOwner: { kind: "project", project: "p" }, terminalScope: { kind: "project", project: "p" }, hasAside: true,
       asideProjectId: "p", consoles: new Map([["c", currentConsole]]), currentConsole,
       selectedSession: undefined, selectedSessionId: undefined, focusTerminal: () => {},
     });

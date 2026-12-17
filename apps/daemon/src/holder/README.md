@@ -1,6 +1,6 @@
 # Process holders
 
-`apps/daemon/src/holder/` is the mechanism that lets the programs the daemon runs on a PTY (agents and project shell
+`apps/daemon/src/holder/` is the mechanism that lets the programs the daemon runs on a PTY (agents and shell
 terminals) outlive the daemon. A holder is a process, the `octoboardd holder` CLI mode, that owns the PTYs and the
 programs on them; the daemon speaks to each terminal over one WebSocket link to a holder instead of holding the
 descriptor. A daemon that starts finds the holders of the previous run through their registry files and adopts what they

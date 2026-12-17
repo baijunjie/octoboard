@@ -14,7 +14,7 @@ import { consolePreference } from "./store";
 
 it("resets every window preference held in memory after storage alone has been cleared", () => {
   onTestFinished(() => localStorage.clear());
-  stacksPreference.set({ project: { open: [], shares: {} }, report: { open: [], shares: {} } });
+  stacksPreference.set({ project: { open: [], shares: {} }, report: { open: [], shares: {} }, console: { open: [], shares: {} } });
   closedReportsPreference.set(["closed-session"]);
   consolePreference.set("other-console");
   remoteDevicePreference.set("other-device");
@@ -24,7 +24,7 @@ it("resets every window preference held in memory after storage alone has been c
   visibility.aside.set(false);
   localStorage.clear();
   resetAppPreferences();
-  expect(stacksPreference.get()).toEqual({ project: defaultStack("project"), report: defaultStack("report") });
+  expect(stacksPreference.get()).toEqual({ project: defaultStack("project"), report: defaultStack("report"), console: defaultStack("console") });
   expect(closedReportsPreference.get()).toEqual([]);
   expect(consolePreference.get()).toBeUndefined();
   expect(remoteDevicePreference.get()).toBeUndefined();

@@ -39,7 +39,7 @@ another project's Open panel, shows that project's own pane.
 
 When the right pane passes to another project while the Files panel is on screen, its header and content fade in
 where they stand
-(see "Switching projects under an open panel" in `docs/product/right-pane-panels.md`).
+(see "Switching owners under an open panel" in `docs/product/right-pane-panels.md`).
 
 The Files panel has **one header row**, its panel header (see "A panel's header" in
 `docs/product/right-pane-panels.md`). At its leading side are the visible project name as the panel's title and, right

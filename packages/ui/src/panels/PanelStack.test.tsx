@@ -6,7 +6,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 
 import type { Project } from "../protocol";
 import { PanelHeader } from "../components/panel/PanelHeader";
-import { PanelStack } from "./PanelStack";
+import { contentKey, PanelStack } from "./PanelStack";
 import { usePanelStacks } from "./usePanelStacks";
 
 vi.mock("./panelRegistry", () => ({
@@ -14,7 +14,7 @@ vi.mock("./panelRegistry", () => ({
     files: {
       icon: FolderOpen,
       toggle: { show: "titleBar.files.show", hide: "titleBar.files.hide" },
-      label: (_t: unknown, project: Project) => `Files of ${project.name}`,
+      label: (_t: unknown, _owner: unknown, project: Project) => `Files of ${project.name}`,
       // Reads the flag once, as the real browser does.
       Content: ({ project, switching }: { project: Project; switching: boolean }) => {
         const [atMount] = useState(switching);
@@ -136,4 +136,17 @@ it.each([
   onTestFinished(() => { vi.restoreAllMocks(); });
   const { container } = mount();
   expect(container.querySelector("h2")!.classList.contains("overflow-hidden")).toBe(compact);
+});
+
+it("keys the Terminal panel's content by the terminals it holds, and every other panel's by its owner", () => {
+  const report = { kind: "report", consoleSession: "s1" } as const;
+  const sibling = { kind: "report", consoleSession: "s2" } as const;
+  const console1 = { kind: "console", console: "c" } as const;
+  const scope = { kind: "console", console: "c" } as const;
+  expect(contentKey("terminal", report, scope)).toBe(contentKey("terminal", sibling, scope));
+  expect(contentKey("terminal", report, scope)).toBe(contentKey("terminal", console1, scope));
+  expect(contentKey("terminal", report, scope)).not.toBe(contentKey("terminal", report, { kind: "console", console: "d" }));
+  expect(contentKey("terminal", { kind: "project", project: "c" }, { kind: "project", project: "c" })).not.toBe(contentKey("terminal", console1, scope));
+  expect(contentKey("report", report, scope)).not.toBe(contentKey("report", sibling, scope));
+  expect(contentKey("processes", report, scope)).not.toBe(contentKey("processes", console1, scope));
 });

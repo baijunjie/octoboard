@@ -222,6 +222,9 @@ export function sessionOf(
   };
 }
 
+/** The home directory a console-level shell terminal starts in, in the fixture. */
+export const CONSOLE_SHELL_CWD = "/home/user";
+
 /** A shell terminal of `project`, running and idle in the project's own directory, titled `title`
  * as the shell last set it. `created_at` follows `order`, so terminals are listed in the tab strip
  * in the order of `order`. */
@@ -231,6 +234,24 @@ export function shellTerminalOf(id: string, project: Project, title: string, ord
     project_id: project.id,
     worktree: null,
     cwd: project.path,
+    title,
+    renamed: false,
+    state: "running",
+    busy: false,
+    created_at: minutesAgo(60 - order),
+    ...extra,
+  };
+}
+
+/** A console-level shell terminal of `console`, the user-level terminal that starts in the daemon user's home
+ * directory: it belongs to the console, not to a project, so it has `console_id` and no `project_id`. */
+export function consoleShellTerminalOf(id: string, console: Console, title: string, order: number, extra: Partial<ShellTerminal> = {}): ShellTerminal {
+  return {
+    id,
+    project_id: null,
+    console_id: console.id,
+    worktree: null,
+    cwd: CONSOLE_SHELL_CWD,
     title,
     renamed: false,
     state: "running",

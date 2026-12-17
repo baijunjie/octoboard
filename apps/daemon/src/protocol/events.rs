@@ -343,7 +343,8 @@ pub enum Event {
     ShellTerminalUpserted {
         shell_terminal: ShellTerminal,
     },
-    /// A shell terminal was closed, or ended with its project or the daemon.
+    /// A shell terminal was closed, or ended with the removal of its project or console, or with the
+    /// daemon.
     ShellTerminalDeleted {
         shell_terminal: String,
     },

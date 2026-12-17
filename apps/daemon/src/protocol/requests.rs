@@ -2126,7 +2126,11 @@ pub enum RequestBody {
     RefreshProjectGitStatus {
         project: String,
     },
-    /// Starts a shell terminal in the project's directory, or with `worktree` in the project's
+    /// Starts a shell terminal for exactly one of `project` and `console` (both, or neither, is
+    /// refused: `conflicting_fields`, `field_required`). With `console` it is a console-level
+    /// terminal, started in the home directory; `worktree` and a non-empty `path` are refused
+    /// with `conflicting_fields`, and an unknown console with `unknown_console`. With `project`
+    /// it starts in the project's directory, or with `worktree` in the project's
     /// place in that worktree of its repository (the same scoped root as browsing). A non-empty
     /// `path`, a canonical wire path as in `reveal_project_path`, starts it in that folder below
     /// there instead; a path that is not a folder is refused with `path_not_a_directory`. Answered
@@ -2135,7 +2139,12 @@ pub enum RequestBody {
     /// at instead of the daemon's default; a size out of the supported range, or only one of the
     /// two, is ignored (a value outside `u16` fails to read, refusing the request).
     CreateShellTerminal {
-        project: String,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        project: Option<String>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        console: Option<String>,
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         worktree: Option<String>,

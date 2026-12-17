@@ -1674,6 +1674,7 @@ async fn handle_inner(
 
         RequestBody::CreateShellTerminal {
             project,
+            console,
             worktree,
             path,
             cols,
@@ -1683,8 +1684,9 @@ async fn handle_inner(
             // terminal started while the others are handed over would be no one's.
             let _admission = state.admit_change()?;
             let size = crate::terminal::shell::start_size(cols, rows);
-            let shell_terminal =
-                crate::terminal::shell::create(state, project, worktree, path, size).await?;
+            let target =
+                crate::terminal::shell::Target::from_request(project, console, worktree, path)?;
+            let shell_terminal = crate::terminal::shell::create(state, target, size).await?;
             Ok(Some(Event::ShellTerminalCreated {
                 id: request_id,
                 shell_terminal,

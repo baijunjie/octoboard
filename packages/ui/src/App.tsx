@@ -40,7 +40,7 @@ import { RemoteDevicePage } from "./remoteDaemons/RemoteDevicePage";
 import { RemoteDevicesProvider } from "./remoteDaemons/RemoteDevices";
 import { RemoteDevicesSidebar } from "./remoteDaemons/RemoteDevicesSidebar";
 import { remoteDaemonsOffered } from "./remoteDaemons/remoteDaemonsOffered";
-import { liveOwner, ownerKey, type AsideOwner } from "./layout/asideOwner";
+import { fallbackOwner, liveOwner, ownerKey, type AsideOwner } from "./layout/asideOwner";
 import { columnSpan, isDockEasing } from "./layout/paneDockMotion";
 import { useRemoteDevicesPage } from "./app/useRemoteDevicesPage";
 import { useScheduledTasksPage } from "./app/useScheduledTasksPage";
@@ -95,6 +95,7 @@ import { useOpenSessionInApp } from "./components/host/useOpenSessionInApp";
 import { useDaemonHostIsThisMachine } from "./components/host/useDaemonHostIsThisMachine";
 import { terminalEmptyState } from "./app/emptyState";
 import { TerminalPane } from "./terminal/TerminalPane";
+import { useOwnerTerminalScope } from "./terminal/shell/shellTerminalScope";
 import { SessionComposer, useComposerShown } from "./composer/SessionComposer";
 import { useHasQueuedMessages } from "./composer/messageQueue";
 import { COMPOSER_QUEUE_POPOVERS } from "./composer/SessionQueueButton";
@@ -171,9 +172,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   // names. Computed here (rather than where it is consumed below) because the pane toggles, the
   // region cycle and the panes' width clamps need it too.
   const [asideOwnerState, setAsideOwner] = useState<AsideOwner>();
-  const asideOwner = useDaemonStore((s) => liveOwner(asideOwnerState, s.projects, s.sessions));
-  const asideProject = asideOwner?.kind === "project" ? projects.get(asideOwner.project) : undefined;
-  const hasAside = asideOwner !== undefined;
+  const userOwner = useDaemonStore((s) => liveOwner(asideOwnerState, s.projects, s.sessions));
   const sidebarView = useSidebarView(consoleList);
   useGitStatusSchedule();
   useInterfaceLanguage();
@@ -181,6 +180,14 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   useStrayFileDrops();
 
   const currentConsole = sidebarView.currentConsole;
+  // With no owner set, the current console owns the aside, for its Terminal panel (`fallbackOwner`).
+  // Only what the user set is kept, moved and cleared (`useConsoleSwitch`, `useAppNavigation`).
+  const consoleOwner = useMemo(() => fallbackOwner(currentConsole?.id), [currentConsole?.id]);
+  const asideOwner = userOwner ?? consoleOwner;
+  const asideProject = asideOwner?.kind === "project" ? projects.get(asideOwner.project) : undefined;
+  const hasAside = asideOwner !== undefined;
+  const terminalScope = useOwnerTerminalScope(asideOwner);
+  const terminalConsoleName = terminalScope?.kind === "console" ? consoles.get(terminalScope.console)?.name : undefined;
   // The Remote devices page, in the application's own window (`useRemoteDevicesPage`): while it shows it takes the
   // content area's place, and the sidebar lists the saved devices in place of the console's sessions. The session UI is
   // hidden and not unmounted, so the terminals and everything else go on as they were.
@@ -275,6 +282,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     stableHoverAside,
   } = usePaneLayout({
     asideOwner,
+    terminalScope,
     hasAside,
     asideProjectId: asideProject?.id,
     consoles,
@@ -415,7 +423,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     selectedSession,
     setSelectedSessionId,
     asideOwnerState,
-    asideOwner,
+    asideOwner: userOwner,
     setAsideOwner,
     setArchiveScopeByUser,
     leavePage,
@@ -665,7 +673,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     revealArchive,
     consoles,
     projects,
-    asideOwner,
+    asideOwner: userOwner,
     setAsideOwner,
     confirm: leaveForm,
     holdForPress: followUp.holdForPress,
@@ -689,6 +697,34 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     focusTerminal,
   });
 
+  // One function for good, as the pane it is handed to is not to render again for the pane toggles being rebuilt.
+  const stableDismissAside = useStableHandler(() => panes.asidePeek.hide());
+  // Made apart from the process panel's provider it sits in, so its element is kept while its own props are, and it is
+  // not rendered again for the processes list being polled or the pane toggles being rebuilt.
+  const rightPane = asideOwner && (
+    <RightPane
+      owner={asideOwner}
+      project={asideProject}
+      terminalScope={terminalScope}
+      terminalConsoleName={terminalConsoleName}
+      layout={asideLayout}
+      active={asideOverlay ? panes.asidePeek.active : paneShown || panes.asidePeek.active}
+      selectedSessionId={selectedSessionId}
+      reportSessionId={reportSessionId}
+      focusTerminal={focusTerminal}
+      peekKind={peekKind}
+      onViewFile={viewLinkedFile}
+      onDismiss={stableDismissAside}
+      onPanelClose={notePanelClosed}
+      maximizeArea={agentAreaRef}
+      areaEasing={isDockEasing(sidebarColumnPhase)}
+      float={asideFloat}
+      overlay={asideOverlay}
+      onHoverChange={stableHoverAside}
+      resizeHandle={asideOverlay ? <PaneResizeHandle side="aside" paneWidth={asideWidth} floating region={panelRegion((stackedPanels[0] ?? peekKind) as PanelKind)} /> : undefined}
+      floating={asideFloats && ownerStack ? { stack: ownerStack, onClose: floating.close } : undefined}
+    />
+  );
   const waitingCount = useWaitingCount();
   // Handed to the memoised rows (the sidebar's, the rail's and the archive view's) and the top bar as
   // one function for good, so the rows are rendered again only for their own records.
@@ -1051,26 +1087,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                     {asideOwner && (
                       <OpenShellTerminal.Provider value={stableOpenShellTerminal}>
                         <ProcessPanelProvider value={processPanel}>
-                          <RightPane
-                            owner={asideOwner}
-                            project={asideProject}
-                            layout={asideLayout}
-                            active={asideOverlay ? panes.asidePeek.active : paneShown || panes.asidePeek.active}
-                            selectedSessionId={selectedSessionId}
-                            reportSessionId={reportSessionId}
-                            focusTerminal={focusTerminal}
-                            peekKind={peekKind}
-                            onViewFile={viewLinkedFile}
-                            onDismiss={() => panes.asidePeek.hide()}
-                            onPanelClose={notePanelClosed}
-                            maximizeArea={agentAreaRef}
-                            areaEasing={isDockEasing(sidebarColumnPhase)}
-                            float={asideFloat}
-                            overlay={asideOverlay}
-                            onHoverChange={stableHoverAside}
-                            resizeHandle={asideOverlay ? <PaneResizeHandle side="aside" paneWidth={asideWidth} floating region={panelRegion((stackedPanels[0] ?? peekKind) as PanelKind)} /> : undefined}
-                            floating={asideFloats && ownerStack ? { stack: ownerStack, onClose: floating.close } : undefined}
-                          />
+                          {rightPane}
                         </ProcessPanelProvider>
                       </OpenShellTerminal.Provider>
                     )}

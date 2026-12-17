@@ -1,7 +1,7 @@
 # Daemon structure (`apps/daemon/`)
 
 `octoboardd`: a headless Rust binary (edition 2021) that plays two roles in one process. The host role owns PTYs, agent
-processes and project shell terminals and works on the machine's files and repositories; the coordinator role stores
+processes and the shell terminals of projects and consoles and works on the machine's files and repositories; the coordinator role stores
 consoles, projects, sessions, report pages and agent accounts in SQLite, routes requests to the host role and carries
 the stored configuration between devices. Every client reaches it only through the WebSocket/HTTP protocol specified in
 [`PROTOCOL.md`](../../apps/daemon/PROTOCOL.md); the product behavior is described in the product docs, not here.
@@ -728,7 +728,7 @@ and deadline in `adapter/copilot/models.rs`.
   hold the two readings to the same titles over the captures, as `testdata/titles_before_drawing/<owner>.tsv` declares them) and the spinner glyphs they start with, `reply_route.rs`
   which client's answer to a query passed through to clients reaches the program, `query_log.rs` the log of how long the
   queries an agent's host waits on took to be answered, `input_class.rs` input that is only the terminal's own protocol
-  traffic, `plain_text.rs` output without its escape sequences, `shell/` project shell terminals).
+  traffic, `plain_text.rs` output without its escape sequences, `shell/` the shell terminals of projects and consoles).
 - `src/session/` — one running agent process (`LiveSession`; `LiveSession::host_renders` says whether its titles come
   off the parsed screen's title changes and a provider's placeholder reads as an empty input box), input and
   message-write gates (`LiveSession::takes_automatic_keys` is the one check an automatic key or message goes in under;

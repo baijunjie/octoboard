@@ -6,22 +6,29 @@ import { PANEL_KINDS, type PanelKind } from "../layout/panelKind";
  * the Report panel, which is not the project's but that of the project session selected, and so is
  * kept apart from the stack the project's sessions share (`SESSION_KINDS`, `usePanelStacks.ts`). */
 export type OwnerKind = AsideOwner["kind"];
-export const OWNER_KINDS: Record<OwnerKind, readonly PanelKind[]> = { project: ["report", "terminal", "files", "processes"], report: ["report", "processes"] };
+export const OWNER_KINDS: Record<OwnerKind, readonly PanelKind[]> = {
+  project: ["report", "terminal", "files", "processes"],
+  report: ["report", "terminal", "processes"],
+  console: ["terminal"],
+};
 
 /** The kinds of an owner's stack that belong to a session rather than to the owner: whether one is
  * open is kept per session, not in the stack every session of the owner shares. */
-export const SESSION_KINDS: Record<OwnerKind, readonly PanelKind[]> = { project: ["report"], report: [] };
+export const SESSION_KINDS: Record<OwnerKind, readonly PanelKind[]> = { project: ["report"], report: [], console: [] };
+
+const NO_KINDS: readonly string[] = [];
 
 /** The kinds of `owner` with nothing to show just now: its session kinds, while there is no session
- * to show them for (`reportSessionId` undefined: a project's selected session with no pages). */
+ * to show them for (`reportSessionId` undefined: a project's selected session with no pages). It returns shared arrays, so
+ * its result keeps its identity. */
 export function unavailableKinds(owner: OwnerKind | undefined, reportSessionId: string | undefined): readonly string[] {
-  return owner && reportSessionId === undefined ? SESSION_KINDS[owner] : [];
+  return owner && reportSessionId === undefined ? SESSION_KINDS[owner] : NO_KINDS;
 }
 
 /** The kinds open in an owner's stack until the user changes it. The Terminal panel is not among
- * them: opening it starts a shell when the project has none, which only the user's own opening
- * should do. */
-const DEFAULT_OPEN: Record<OwnerKind, readonly PanelKind[]> = { project: ["files"], report: ["report"] };
+ * them: opening it starts a shell when the project or console has none, which only the user's own
+ * opening should do; so a console's stack, which has nothing else, starts closed. */
+const DEFAULT_OPEN: Record<OwnerKind, readonly PanelKind[]> = { project: ["files"], report: ["report"], console: [] };
 
 /** The F6 region a kind's panel is: the `data-region` its card carries. */
 export type PanelRegion = `panel-${PanelKind}`;
@@ -195,13 +202,14 @@ export function parseStacks(raw: string | null, legacyHidden = false): PanelStac
   const defaults = (): PanelStacks => ({
     project: legacyHidden ? { open: [], shares: {} } : defaultStack("project"),
     report: legacyHidden ? { open: [], shares: {} } : defaultStack("report"),
+    console: defaultStack("console"),
   });
   if (raw === null) return defaults();
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null) return defaults();
     const record = value as Record<string, unknown>;
-    return { project: parseOne(record.project, "project"), report: parseOne(record.report, "report") };
+    return { project: parseOne(record.project, "project"), report: parseOne(record.report, "report"), console: parseOne(record.console, "console") };
   } catch {
     return defaults();
   }
@@ -210,7 +218,7 @@ export function parseStacks(raw: string | null, legacyHidden = false): PanelStac
 /** The text to store: each owner's open kinds and their shares, not the maximized one. */
 export function serializeStacks(stacks: PanelStacks): string {
   const one = ({ open, shares, columnShare }: PanelStack) => ({ open, shares, columnShare });
-  return JSON.stringify({ project: one(stacks.project), report: one(stacks.report) });
+  return JSON.stringify({ project: one(stacks.project), report: one(stacks.report), console: one(stacks.console) });
 }
 
 /** Which of the F6 regions the panels are, in the order F6 visits them: the open ones are shown. A
