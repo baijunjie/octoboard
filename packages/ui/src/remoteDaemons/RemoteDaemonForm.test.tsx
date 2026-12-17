@@ -507,7 +507,7 @@ it("shows why when the shell refuses the entry, and keeps what was typed", async
   fillNew();
   type(field("Name"), "Taken");
   await press("Save");
-  expect(errorAlerts.getSnapshot()[0]!.title).toBe("Could not save the remote daemon");
+  expect(errorAlerts.getSnapshot()[0]!.title).toBe("Could not save the remote device");
   expect(field("Name").value).toBe("Taken");
   expect(field("Host").value).toBe("box.example.com");
   expect(isDisabled("Save")).toBe(false);

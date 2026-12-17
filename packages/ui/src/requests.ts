@@ -167,6 +167,7 @@ export const REPLY_TYPES = {
   set_browser_access: "ack",
   rotate_owner_key: "ack",
   set_remote_access_port: "ack",
+  connection_details: "connection_details",
   get_project_source: "project_source",
   search_project_files: "project_file_matches",
   search_project_content: "ack",

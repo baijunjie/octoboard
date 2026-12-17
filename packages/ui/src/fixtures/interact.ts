@@ -260,7 +260,7 @@ export interface Ui {
    * control that every row of a list names alike, such as the icon-only Delete of an archived session's row; a row of the
    * same name elsewhere that holds none (the session's row in the sidebar) is passed over. */
   pressInRow: (row: Matcher, matcher: Matcher) => Promise<void>;
-  /** Presses the menu item named `matcher`, for a name an open menu shares with a control elsewhere on the page (the
+  /** Presses the menu item named `matcher` (a plain item or a choice: `menuitem` or `menuitemradio`), for a name an open menu shares with a control elsewhere on the page (the
    * Settings item of an account's menu, and the rail's Settings button). */
   pressMenuItem: (matcher: Matcher) => Promise<void>;
   /** Presses the tab named `matcher`, for a name a tab shares with a control before it in the page (the import review's
@@ -1668,7 +1668,7 @@ export function createUi(doc: Document, language: Language, daemon?: Daemon | Fi
       }, `Nothing to press matching ${String(matcher)} in a row matching ${String(row)}`);
     },
     async pressMenuItem(matcher) {
-      await clickWhenFound(() => findAll(matcher).find((element) => element.matches('[role="menuitem"]')), `No menu item matching ${String(matcher)}`);
+      await clickWhenFound(() => findAll(matcher).find((element) => element.matches(MENU_ITEM)), `No menu item matching ${String(matcher)}`);
     },
     async showPanel(kind) {
       const [show, hide] = [t(`titleBar.${kind}.show`), t(`titleBar.${kind}.hide`)];

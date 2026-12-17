@@ -128,5 +128,5 @@ it("stays open and shows why when the entry could not be saved", async () => {
   type(input(), "/opt/octoboardd");
   await press("Save and connect");
   expect(onClose).not.toHaveBeenCalled();
-  expect(errorAlerts.getSnapshot()[0]!.title).toBe("Could not save the remote daemon");
+  expect(errorAlerts.getSnapshot()[0]!.title).toBe("Could not save the remote device");
 });

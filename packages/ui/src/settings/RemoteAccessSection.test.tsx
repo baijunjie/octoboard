@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, type ComponentProps } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { remoteAccessOf } from "../fixtures/builders";
@@ -9,7 +9,7 @@ import { LanguageProvider } from "../i18n/react";
 import type { PlatformAdapter } from "../platform";
 import type { Event, RemoteAccess } from "../protocol";
 import { BROWSER_HOST, MAC_HOST, WINDOWS_HOST } from "../test/hosts";
-import { click } from "../test/dom";
+import { click, withoutIsolates } from "../test/dom";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { hasBrowserPort } from "./accessState";
@@ -19,23 +19,50 @@ import { SettingsSearchProvider } from "./settingsSearchFilter";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const request = vi.fn(async (_body: unknown): Promise<Event> => ({ type: "ack", id: null }));
+/** Acknowledges what is sent, and gives the connection details asked for the host's own line. */
+const acknowledge = async (body: unknown): Promise<Event> => {
+  const asked = body as { type: string; host?: string };
+  return asked.type === "connection_details" ? { type: "connection_details", id: null, connection: { text: `octoboard+ssh://me@${asked.host}:22`, qr: ["1"] } } : { type: "ack", id: null };
+};
+const request = vi.fn(acknowledge);
 const loginStatus = vi.fn(async (): Promise<boolean | undefined> => false);
 const openLoginSettings = vi.fn(async () => {});
 const openLink = vi.fn(async (_url: string) => {});
 beforeEach(() => {
   acknowledgeAllAlerts();
-  request.mockClear();
+  request.mockReset().mockImplementation(acknowledge);
   loginStatus.mockReset().mockResolvedValue(false);
   openLoginSettings.mockClear();
   openLink.mockClear();
+  target.mockReset().mockResolvedValue({ host: "10.1.2.3", port: 22 });
 });
+
+/** Makes the page an ordinary one again. */
+function leaveRemoteWindow() {
+  vi.unstubAllGlobals();
+  window.history.replaceState({}, "", "/");
+}
+afterEach(leaveRemoteWindow);
+
+/** Makes the page a remote device's window, as the desktop shell opens one (`windowKind`). */
+function inRemoteWindow() {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  window.history.replaceState({}, "", "/?remote=server&daemon=me%40server");
+}
 
 const DESKTOP: PlatformAdapter = {
   kind: "tauri",
   host: MAC_HOST,
   remoteLogin: { status: () => loginStatus(), openSystemSettings: () => openLoginSettings() },
   links: { open: openLink },
+};
+const target = vi.fn(async () => ({ host: "10.1.2.3", port: 22 }));
+/** A remote daemon's window: no Remote Login, the SSH connection its daemon is reached over. */
+const REMOTE: PlatformAdapter = {
+  kind: "tauri",
+  host: MAC_HOST,
+  links: { open: openLink },
+  remoteConnection: { retryNow: async () => {}, onUp: () => () => {}, target: () => target() },
 };
 const BROWSER: PlatformAdapter = { kind: "browser", host: BROWSER_HOST };
 const WINDOWS: PlatformAdapter = { ...DESKTOP, host: WINDOWS_HOST };
@@ -72,6 +99,8 @@ const PORT_TAKEN = remoteAccessOf({
 });
 
 async function mount(remoteAccess: RemoteAccess, platform: PlatformAdapter = DESKTOP, matches?: ComponentProps<typeof SettingsSearchProvider>["matches"]) {
+  if (platform.remoteConnection) inRemoteWindow();
+  else leaveRemoteWindow();
   const daemon = testDaemon({ request, state: { connectionState: "open", remoteAccess } });
   let container!: HTMLElement;
   await act(async () => {
@@ -128,8 +157,12 @@ it("tells a daemon that serves the browser at a port of its own from one that do
   expect(hasBrowserPort(null)).toBe(false);
 });
 
-it("is not offered in a remote daemon's window, whose adapter has no Remote Login as its daemon is not this computer's", () => {
+it("is offered in a remote device's window too (the shell opens it with the remote kind), which has no Remote Login, and never in a browser", () => {
+  expect(remoteAccessOffered(REMOTE, remoteAccessOf())).toBe(false);
   expect(remoteAccessOffered({ ...DESKTOP, remoteLogin: undefined }, remoteAccessOf())).toBe(false);
+  inRemoteWindow();
+  expect(remoteAccessOffered(REMOTE, remoteAccessOf())).toBe(true);
+  expect(remoteAccessOffered(REMOTE, null)).toBe(false);
 });
 
 it("asks before turning remote access on, and sends nothing when the confirmation is cancelled", async () => {
@@ -192,8 +225,8 @@ it("puts the SSH server first, then the switch, then the connection details and 
 
 it("leads with a sentence about another computer's app that does not mention the browser", async () => {
   const { container } = await mount(WITH_DETAILS);
-  const lead = [...container.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.startsWith("Use this computer's app"))!;
-  expect(lead.textContent).toContain("another computer's own app");
+  const lead = [...container.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.startsWith("Use this computer’s app"))!;
+  expect(lead.textContent).toContain("another computer’s own app");
   expect(lead.textContent).not.toMatch(/browser/i);
 });
 
@@ -209,7 +242,7 @@ it("holds nothing about the browser's own groups, rows or steps where the daemon
 it("shows the connection details as text and a QR code", async () => {
   const { container } = await mount(WITH_DETAILS);
   expect(container.textContent).toContain("Connection details");
-  expect(container.textContent).toContain("Add remote daemon");
+  expect(container.textContent).toContain("Add remote device");
   expect(container.textContent).toContain(DETAILS);
   const qr = container.querySelector("svg[role=img]")!;
   expect(qr.getAttribute("aria-label")).toBe("QR code of the connection details");
@@ -232,10 +265,10 @@ it("shows no connection details when the daemon gives none, or while off", async
   expect(rowsOf(off.container)).toEqual(["remote-access.remote-login", "remote-access.allow"]);
 });
 
-it("names the Add remote daemon and Fill in from connection details buttons as references", async () => {
+it("names the Add remote device and Fill in from connection details buttons as references", async () => {
   const { container } = await mount(WITH_DETAILS);
-  expect(chipsOf(container)).toEqual(expect.arrayContaining(["Add remote daemon", "Fill in from connection details…"]));
-  const description = [...container.querySelectorAll("[data-settings-search-id='remote-access.connection'] *")].find((node) => node.textContent?.startsWith("On the other computer"));
+  expect(chipsOf(container)).toEqual(expect.arrayContaining(["Add remote device", "Fill in from connection details…"]));
+  const description = [...container.querySelectorAll("[data-settings-search-id='remote-access.connection'] *")].find((node) => node.textContent?.startsWith("On the other device"));
   expect(description?.querySelectorAll("[data-inline-reference]")).toHaveLength(2);
 });
 
@@ -260,7 +293,7 @@ it("words Rotate key as shared with browser access where there is a browser port
   expect(appOnly.container.textContent).toContain("A new key disconnects the apps of other computers");
   expect(appOnly.container.textContent).not.toMatch(/browser/i);
   await act(async () => buttonNamed(appOnly.container, "Rotate key")!.click());
-  expect(dialog()?.textContent).toContain("The key that other computers' apps use is replaced.");
+  expect(dialog()?.textContent).toContain("The key that other computers’ apps use is replaced.");
   expect(dialog()?.textContent).not.toMatch(/browser/i);
   await act(async () => buttonNamed(dialog()!, "Cancel")!.click());
   appOnly.container.remove();
@@ -295,7 +328,7 @@ it("says why the Windows named pipe could not be opened", async () => {
 it("words a key failure and a socket failure for another computer's app, not a browser", async () => {
   for (const reason of ["socket_failed", "owner_key_failed"]) {
     const { container } = await mount(remoteAccessOf({ allowed: true, state: "failed", failure: { reason, detail: "d" } }));
-    expect(container.textContent).toContain("another computer's app");
+    expect(container.textContent).toContain("another computer’s app");
     expect(container.textContent).not.toMatch(/a browser/i);
     container.remove();
   }
@@ -307,7 +340,7 @@ it("says why remote access is not served, beside the daemon's own words", async 
   );
   expect(container.textContent).toContain("Remote access is on, but this computer cannot be reached");
   expect(container.textContent).toContain("is not private to your account");
-  expect(container.textContent).toContain("another computer's app connects through");
+  expect(container.textContent).toContain("another computer’s app connects through");
   expect(container.textContent).not.toMatch(/browser/i);
   // The daemon's own words are behind the alert's Details button.
   await act(async () => buttonNamed(container, "Details")!.click());
@@ -358,7 +391,7 @@ it("names OpenSSH Server on Windows, with the way to Settings while it is not ru
   const { container } = await mount(remoteAccessOf({ ...SERVING, browser_port: 3369 }), WINDOWS);
   expect(container.textContent).toContain("OpenSSH Server");
   expect(container.textContent).toContain("add OpenSSH Server under System > Optional features");
-  expect(container.textContent).toContain("Both another computer's app and a browser log in to this one over SSH");
+  expect(container.textContent).toContain("Both another computer’s app and a browser log in to this one over SSH");
   expect(container.textContent).not.toContain("Remote Login");
   await act(async () => buttonNamed(container, "Open Settings")!.click());
   expect(openLoginSettings).toHaveBeenCalled();
@@ -452,10 +485,10 @@ it("draws the QR code from the rows the daemon sent", async () => {
 
 it("leads with a sentence that names the browser, then the browser's group, the other computers' group and, last, the key's, where the daemon has a browser port", async () => {
   const { container } = await mount(BROWSER_SERVING, WINDOWS);
-  const lead = [...container.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.startsWith("Use this computer's app in a browser"))!;
-  expect(lead.textContent).toContain("that computer's own app");
+  const lead = [...container.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.startsWith("Use this computer’s app in a browser"))!;
+  expect(lead.textContent).toContain("that computer’s own app");
   expect(groupsOf(container).map(([key]) => key)).toEqual(["settings.remoteAccess.group.browser", "settings.remoteAccess.group.others", "settings.remoteAccess.group.key"]);
-  expect([...container.querySelectorAll("[data-settings-search-group] h3[id]")].map((heading) => heading.textContent)).toEqual(["This computer's browser", "Other computers", "Key"]);
+  expect([...container.querySelectorAll("[data-settings-search-group] h3[id]")].map((heading) => heading.textContent)).toEqual(["This computer’s browser", "Other computers", "Key"]);
   expect(tabLabels(container)).toEqual(["App", "Browser"]);
   expect(tabNamed(container, "App").getAttribute("aria-selected")).toBe("true");
 });
@@ -719,26 +752,27 @@ const withClipboard = (writeText: (text: string) => Promise<void>): PlatformAdap
 const copyButton = (container: HTMLElement, name: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
 
 const WITH_ADDRESSES = { ...BROWSER_SERVING, server_addresses: ["my-mac.local", "192.168.1.20", "fd00::20"] };
-const tokenOf = (container: HTMLElement) => container.querySelector<HTMLButtonElement>('button[aria-label*="This computer\'s address"]');
+const tokenOf = (container: HTMLElement) => container.querySelector<HTMLButtonElement>('button[aria-label^="Address: "]');
 const menuItems = () => Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitemradio"]'));
 const commandWith = (address: string) => BROWSER_SERVING.forward_command?.replace("<server>", address);
 
-it("shows the forward command as plain text, with its placeholder, where the daemon lists no address, and copies it", async () => {
+it("shows the forward command with its placeholder as the token where the daemon lists no address, whose menu only enters one, and copies it", async () => {
   const writeText = vi.fn(async (_text: string) => {});
   const { container } = await mountBrowserTab(BROWSER_SERVING, withClipboard(writeText));
-  expect(tokenOf(container)).toBeNull();
-  expect(container.textContent).toContain("Run it on the other computer, replacing");
+  expect(tokenOf(container)?.textContent).toBe("<server>");
+  expect(container.textContent).toContain("Press <server> to enter the address of the computer the command connects to.");
+  expect(container.textContent).not.toContain("Press the address to use another one.");
   expect(container.textContent).toContain(BROWSER_SERVING.forward_command);
-  const chip = [...container.querySelectorAll("[data-inline-reference]")].find((reference) => reference.textContent === "<server>")!;
-  expect(chip.querySelector("code")).not.toBeNull();
   await act(async () => copyButton(container, "Copy forward command").click());
   expect(writeText).toHaveBeenLastCalledWith(BROWSER_SERVING.forward_command);
+  await click(tokenOf(container));
+  expect(menuItems().map((item) => item.textContent)).toEqual(["Enter the address yourself"]);
 });
 
 it("treats a daemon that sends no list of addresses as one that lists none", async () => {
   const { server_addresses: _omitted, ...older } = BROWSER_SERVING;
   const { container } = await mountBrowserTab(older as RemoteAccess);
-  expect(tokenOf(container)).toBeNull();
+  expect(tokenOf(container)?.textContent).toBe("<server>");
   expect(container.textContent).toContain(BROWSER_SERVING.forward_command);
 });
 
@@ -746,9 +780,9 @@ it("puts the computer's name, the first address listed, in the command as a toke
   const writeText = vi.fn(async (_text: string) => {});
   const { container } = await mountBrowserTab(WITH_ADDRESSES, withClipboard(writeText));
   expect(tokenOf(container)?.textContent).toBe("my-mac.local");
-  expect(tokenOf(container)?.getAttribute("aria-label")).toContain("This computer's address");
+  expect(withoutIsolates(tokenOf(container)?.getAttribute("aria-label"))).toBe("Address: my-mac.local, change");
   expect(container.textContent).toContain(commandWith("my-mac.local"));
-  expect(container.textContent).toContain("press the address in it to choose");
+  expect(container.textContent).toContain("Press the address to use another one.");
   await act(async () => copyButton(container, "Copy forward command").click());
   expect(writeText).toHaveBeenLastCalledWith(commandWith("my-mac.local"));
 });
@@ -766,14 +800,80 @@ it("opens a menu of the addresses and a last item to enter it yourself, and show
   expect(writeText).toHaveBeenLastCalledWith(commandWith("fd00::20"));
 });
 
-it("puts the placeholder back, in the command and its copy, when the last item is chosen", async () => {
-  const writeText = vi.fn(async (_text: string) => {});
-  const { container } = await mountBrowserTab(WITH_ADDRESSES, withClipboard(writeText));
+/** Opens the address dialog from the forward command's token. */
+async function enterForwardAddress(container: HTMLElement) {
   await click(tokenOf(container));
   await click(menuItems().find((item) => item.textContent === "Enter the address yourself"));
-  expect(tokenOf(container)?.textContent).toBe("<server>");
+}
+const saveDialog = () => act(async () => buttonNamed(document.body, "Save")!.click());
+
+it("asks for an address in a dialog from the last item, and puts it in the command and its copy once saved, the last item checked", async () => {
+  const writeText = vi.fn(async (_text: string) => {});
+  const { container } = await mountBrowserTab(WITH_ADDRESSES, withClipboard(writeText));
+  await enterForwardAddress(container);
+  expect(textField().value).toBe("my-mac.local");
+  await typeInto(textField(), "  box.example.com ");
+  // Typed but not saved: the command is as it was.
+  expect(tokenOf(container)?.textContent).toBe("my-mac.local");
+  await saveDialog();
+  expect(document.body.querySelector("[role=dialog]")).toBeNull();
+  expect(tokenOf(container)?.textContent).toBe("box.example.com");
+  expect(container.textContent).toContain(commandWith("box.example.com"));
   await act(async () => copyButton(container, "Copy forward command").click());
-  expect(writeText).toHaveBeenLastCalledWith(BROWSER_SERVING.forward_command);
+  expect(writeText).toHaveBeenLastCalledWith(commandWith("box.example.com"));
+  await click(tokenOf(container));
+  expect(menuItems().map((item) => item.getAttribute("aria-checked"))).toEqual(["false", "false", "false", "true"]);
+  // Choosing a listed address takes the typed one back.
+  await click(menuItems().find((item) => item.textContent === "192.168.1.20"));
+  expect(tokenOf(container)?.textContent).toBe("192.168.1.20");
+});
+
+it("refuses a blank address and one over 253 characters under the field, and leaves the command alone when the dialog is cancelled", async () => {
+  const { container } = await mountBrowserTab(WITH_ADDRESSES);
+  await enterForwardAddress(container);
+  for (const wrong of ["   ", "a".repeat(254)]) {
+    await typeInto(textField(), wrong);
+    await saveDialog();
+    expect(document.body.textContent, wrong).toContain("Enter a host name or an address of up to 253 characters.");
+    expect(document.body.querySelector("[role=dialog]")).not.toBeNull();
+  }
+  await typeInto(textField(), "a".repeat(253));
+  await saveDialog();
+  expect(document.body.querySelector("[role=dialog]")).toBeNull();
+  await enterForwardAddress(container);
+  await typeInto(textField(), "other.example.com");
+  await act(async () => buttonNamed(document.body, "Cancel")!.click());
+  expect(tokenOf(container)?.textContent).toBe("a".repeat(253));
+});
+
+it("refuses a space or a character a shell reads as its own under the field, since the command is run as typed", async () => {
+  const { container } = await mountBrowserTab(WITH_ADDRESSES);
+  await enterForwardAddress(container);
+  for (const wrong of ["my mac", "box;reboot", "$(id)", "a|b", "box.example.com'", "a&b", "a\\b", "box>x"]) {
+    await typeInto(textField(), wrong);
+    await saveDialog();
+    expect(document.body.textContent, wrong).toContain("Use only letters, numbers and the characters . - _ : %.");
+    expect(document.body.querySelector("[role=dialog]")).not.toBeNull();
+  }
+  await typeInto(textField(), "my_box-1.example.com");
+  await saveDialog();
+  expect(document.body.querySelector("[role=dialog]")).toBeNull();
+  expect(tokenOf(container)?.textContent).toBe("my_box-1.example.com");
+});
+
+it("takes the brackets off an IPv6 address typed in the dialog, so that the command carries it bare", async () => {
+  const { container } = await mountBrowserTab(WITH_ADDRESSES);
+  await enterForwardAddress(container);
+  await typeInto(textField(), " [fd00::99] ");
+  await saveDialog();
+  expect(tokenOf(container)?.textContent).toBe("fd00::99");
+  expect(container.textContent).toContain(commandWith("fd00::99"));
+});
+
+it("starts the dialog empty where the command still has its placeholder", async () => {
+  const { container } = await mountBrowserTab(BROWSER_SERVING);
+  await enterForwardAddress(container);
+  expect(textField().value).toBe("");
 });
 
 it("opens its menu from the keyboard on the token", async () => {
@@ -796,15 +896,15 @@ it("falls back to the first address when the one chosen is no longer listed", as
   expect(tokenOf(container)?.textContent).toBe("my-mac.local");
 });
 
-it("keeps the chosen placeholder when the daemon's list changes, and marks that last item as the one chosen", async () => {
+it("keeps an address typed when the daemon's list changes, and marks the last item as the one chosen", async () => {
   const { container, daemon } = await mountBrowserTab(WITH_ADDRESSES);
-  await click(tokenOf(container));
-  await click(menuItems().find((item) => item.textContent === "Enter the address yourself"));
+  await enterForwardAddress(container);
+  await typeInto(textField(), "box.example.com");
+  await saveDialog();
   await act(async () => {
     daemon.store.setState({ remoteAccess: { ...WITH_ADDRESSES, server_addresses: ["other.local", "10.0.0.5"] } });
   });
-  expect(tokenOf(container)?.textContent).toBe("<server>");
-  expect(container.textContent).toContain(BROWSER_SERVING.forward_command);
+  expect(tokenOf(container)?.textContent).toBe("box.example.com");
   await click(tokenOf(container));
   expect(menuItems().map((item) => item.textContent)).toEqual(["other.local", "10.0.0.5", "Enter the address yourself"]);
   expect(menuItems().map((item) => item.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
@@ -825,4 +925,422 @@ it("shows a command with no placeholder in it as it is, whatever addresses are l
   const { container } = await mountBrowserTab({ ...WITH_ADDRESSES, forward_command: plain });
   expect(tokenOf(container)).toBeNull();
   expect(container.textContent).toContain(plain);
+});
+
+const PHONE_DETAILS = { text: "octoboard+ssh://me@10.1.2.3:2200?fingerprint=SHA256%3Aabc&name=my-mac", qr: ["11", "01"] };
+/** A daemon whose app and browser port both serve, as a remote window shows it. */
+const BOTH_SERVING = remoteAccessOf({
+  ...BROWSER_SERVING,
+  allowed: true,
+  state: "serving",
+  server_addresses: ["my-mac.local", "192.168.1.5"],
+  connection: { text: DETAILS, qr: ["1010", "0101", "1010", "0101"] },
+});
+
+/** The host in the connection details, a token that opens the menu of hosts. */
+const hostSelect = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-settings-search-id='remote-access.connection'] button[aria-label^='Host: ']");
+
+it("shows a remote window the access read-only: the states, no switch, no SSH server, no Rotate key, and the connection details", async () => {
+  const { container } = await mount(BOTH_SERVING, REMOTE);
+  expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(0);
+  expect(groupsOf(container)).toEqual([["settings.remoteAccess.group.others", ["remote-access.remote-state", "remote-access.connection", "remote-access.password"]]]);
+  expect(container.textContent).toContain("shown here for reading only");
+  expect(container.textContent).toContain("Change it on that computer");
+  expect(container.querySelector("[data-settings-search-id='remote-access.remote-state']")?.textContent).toContain("On");
+  expect(buttonNamed(container, "Rotate key")).toBeUndefined();
+  expect(buttonNamed(container, "Change port")).toBeUndefined();
+  expect(container.querySelector("[data-settings-search-id='remote-access.connection'] svg, [data-settings-search-id='remote-access.connection'] [aria-label='QR code of the connection details']")).not.toBeNull();
+});
+
+it("gives a remote window's Browser tab the browser's state, the forward command and the address itself with Copy, not a pointer to a Local address row", async () => {
+  const writeText = vi.fn(async (_text: string) => {});
+  const { container } = await mountBrowserTab(BOTH_SERVING, { ...REMOTE, clipboard: { writeText } } as PlatformAdapter);
+  expect(rowsOf(container)).toEqual(expect.arrayContaining(["remote-access.browser-state", "remote-access.browser-forward", "remote-access.browser-address"]));
+  expect(rowsOf(container)).not.toContain("remote-access.browser-local");
+  const step = container.querySelector("[data-settings-search-id='remote-access.browser-address']")!;
+  expect(step.textContent).toContain("http://127.0.0.1:3369/?key=abc");
+  expect(step.textContent).not.toContain("Local address");
+  expect(step.querySelector('button[aria-label="Open in browser"]')).toBeNull();
+  expect(step.querySelector('button[aria-label="Copy address"]')).not.toBeNull();
+});
+
+it("says a remote window's browser access is off in its state row alone, with no row that points at a switch above", async () => {
+  const off = await mountBrowserTab(remoteAccessOf({ browser_port: 3369, allowed: true, state: "serving", connection: { text: DETAILS, qr: ["1"] } }), REMOTE);
+  expect(rowsOf(off.container)).not.toContain("remote-access.browser-off");
+  const row = off.container.querySelector("[data-settings-search-id='remote-access.browser-state']")!;
+  expect(row.textContent).toContain("until browser access is enabled on that computer");
+  expect(row.textContent).not.toMatch(/\bon on\b/);
+  expect(off.container.textContent).not.toContain("above");
+  expect(off.container.textContent).not.toContain("this window is connected to the computer");
+});
+
+it("states a remote window's failed way in with the reason, and its off state", async () => {
+  const { container } = await mount(remoteAccessOf({ browser_port: 3369, allowed: true, state: "failed", failure: { reason: "pipe_failed", detail: "denied" } }), REMOTE);
+  expect(container.querySelector("[data-settings-search-id='remote-access.remote-state']")?.textContent).toContain("Not working");
+  expect(container.querySelector("[data-settings-search-id='remote-access.failed']")).not.toBeNull();
+});
+
+it("says a server's remote access is always reachable over SSH and how its browser access is changed there", async () => {
+  const { container } = await mount(remoteAccessOf({ remote_setting: false, browser_port: 3369, connection: { text: DETAILS, qr: ["1"] } }), REMOTE);
+  const row = container.querySelector("[data-settings-search-id='remote-access.remote-state']")!;
+  expect(row.textContent).toContain("Remote access");
+  expect(row.textContent).not.toContain("Allow remote access");
+  expect(row.textContent).toContain("always connect there over SSH");
+  expect(row.textContent).not.toMatch(/\bOn\b|\bOff\b/);
+  // Said in the row, not again in the lead.
+  expect(container.textContent!.match(/over SSH/g)).toHaveLength(1);
+  expect(chipsOf(container)).toEqual(expect.arrayContaining(["octoboardd browser on", "octoboardd browser off"]));
+  expect(rowsOf(container)).toContain("remote-access.connection");
+});
+
+it("offers the connection details of a remote window at the address it connects to first, and shows what the daemon answers", async () => {
+  request.mockImplementation(async (body) => (body as { type: string }).type === "connection_details" ? { type: "connection_details", id: null, connection: PHONE_DETAILS } : { type: "ack", id: null });
+  target.mockResolvedValue({ host: "10.1.2.3", port: 2200 });
+  const { container } = await mount(BOTH_SERVING, REMOTE);
+  expect(request).toHaveBeenCalledWith({ type: "connection_details", host: "10.1.2.3", ssh_port: 2200 });
+  expect(container.textContent).toContain(PHONE_DETAILS.text);
+  expect(container.textContent).not.toContain(DETAILS);
+  await click(hostSelect(container));
+  expect(optionTexts()).toEqual(["10.1.2.3", "my-mac.local", "192.168.1.5"]);
+});
+
+it("asks for the details again at the host picked, and copies what is shown", async () => {
+  const writeText = vi.fn(async (_text: string) => {});
+  request.mockImplementation(async (body) => {
+    const asked = body as { type: string; host?: string };
+    return asked.type === "connection_details" ? { type: "connection_details", id: null, connection: { text: `octoboard+ssh://me@${asked.host}:22`, qr: ["1"] } } : { type: "ack", id: null };
+  });
+  const { container } = await mount(BOTH_SERVING, { ...DESKTOP, clipboard: { writeText } } as PlatformAdapter);
+  // The first address is the host the snapshot's details carry, so nothing is asked for it.
+  expect(request).not.toHaveBeenCalled();
+  expect(container.textContent).toContain(DETAILS);
+  await click(hostSelect(container));
+  await click(menuItems().find((option) => option.textContent === "192.168.1.5"));
+  expect(request).toHaveBeenCalledWith({ type: "connection_details", host: "192.168.1.5" });
+  expect(container.textContent).toContain("octoboard+ssh://me@192.168.1.5:22");
+  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Copy connection details"]')!.click());
+  expect(writeText).toHaveBeenLastCalledWith("octoboard+ssh://me@192.168.1.5:22");
+});
+
+it("keeps the snapshot's details, puts the choice back on them and says so in an Alert under the line, with no dialog, when the daemon refuses the host", async () => {
+  request.mockImplementation(async () => { throw new Error("refused"); });
+  const { container } = await mount(BOTH_SERVING, REMOTE);
+  const row = container.querySelector("[data-settings-search-id='remote-access.connection']")!;
+  expect(row.textContent).toContain(DETAILS);
+  expect(row.textContent).toContain("Could not get the connection details for 10.1.2.3");
+  expect(errorAlerts.getSnapshot()).toHaveLength(0);
+  expect(hostSelect(container)?.textContent).toBe("my-mac.local");
+  await click(hostSelect(container));
+  expect(menuItems().filter((item) => item.getAttribute("aria-checked") === "true").map((item) => item.textContent)).toEqual(["my-mac.local"]);
+  expect(container.querySelector<HTMLButtonElement>('button[aria-label="Copy connection details"]')!.getAttribute("aria-disabled")).not.toBe("true");
+});
+
+it("puts a failed request back on the shown details' port too, so that the same host at the window's port can be asked for again", async () => {
+  target.mockResolvedValue({ host: "my-mac.local", port: 2200 });
+  let refuse = true;
+  request.mockImplementation(async (body) => {
+    const asked = body as { type: string; host?: string; ssh_port?: number };
+    if (refuse) throw new Error("refused");
+    return { type: "connection_details", id: null, connection: { text: `octoboard+ssh://me@${asked.host}:${asked.ssh_port}`, qr: ["1"] } } as Event;
+  });
+  const { container } = await mount(BOTH_SERVING, REMOTE);
+  const row = container.querySelector("[data-settings-search-id='remote-access.connection']")!;
+  expect(row.textContent).toContain("Could not get the connection details");
+  expect(row.textContent).toContain(DETAILS);
+  expect(row.querySelector("[aria-busy=true]")).toBeNull();
+  expect(row.querySelector<HTMLButtonElement>('button[aria-label="Copy connection details"]')!.getAttribute("aria-disabled")).not.toBe("true");
+  refuse = false;
+  await click(hostSelect(container));
+  await click(menuItems().find((option) => option.textContent === "my-mac.local"));
+  expect(row.textContent).not.toContain("Could not get the connection details");
+  expect(row.textContent).toContain("octoboard+ssh://me@my-mac.local:2200");
+});
+
+it("goes back to the details of a host answered earlier when another fails, asking nothing again, and names the host that failed", async () => {
+  const asked: string[] = [];
+  request.mockImplementation(async (body) => {
+    const host = (body as { host: string }).host;
+    asked.push(host);
+    if (host === "c.local") throw new Error("refused");
+    return { type: "connection_details", id: null, connection: { text: `octoboard+ssh://me@${host}:22`, qr: ["1"] } } as Event;
+  });
+  target.mockResolvedValue({ host: "build-host", port: 22 });
+  const { container } = await mount(BOTH_SERVING, REMOTE);
+  const row = container.querySelector("[data-settings-search-id='remote-access.connection']")!;
+  expect(row.textContent).toContain("octoboard+ssh://me@build-host:22");
+  await click(hostSelect(container));
+  await click(menuItems().find((item) => item.textContent === "Enter the address yourself"));
+  await typeInto(textField(), "c.local");
+  await saveDialog();
+  expect(row.textContent).toContain("Could not get the connection details for c.local");
+  expect(row.textContent).toContain("octoboard+ssh://me@build-host:22");
+  expect(hostSelect(container)?.textContent).toBe("build-host");
+  expect(asked).toEqual(["build-host", "c.local"]);
+});
+
+it("dims the line and turns Copy off while the details of the host chosen are awaited, so that Copy never copies another host's", async () => {
+  let settle!: (event: Event) => void;
+  request.mockImplementation(() => new Promise<Event>((resolve) => { settle = resolve; }));
+  const { container } = await mount(BOTH_SERVING, REMOTE);
+  const row = container.querySelector("[data-settings-search-id='remote-access.connection']")!;
+  const copy = () => row.querySelector<HTMLButtonElement>('button[aria-label="Copy connection details"]')!;
+  expect(row.querySelector("[aria-busy=true]")).not.toBeNull();
+  expect(copy().getAttribute("aria-disabled")).toBe("true");
+  expect(hostSelect(container)?.textContent).toBe("10.1.2.3");
+  await act(async () => settle({ type: "connection_details", id: null, connection: { text: "octoboard+ssh://me@10.1.2.3:22", qr: ["1"] } }));
+  expect(row.querySelector("[aria-busy=true]")).toBeNull();
+  expect(copy().getAttribute("aria-disabled")).not.toBe("true");
+});
+
+it("asks again for a host that failed when it is chosen again, once the choice is back on the details shown", async () => {
+  let refuse = true;
+  request.mockImplementation(async (body) => {
+    const asked = body as { type: string; host?: string };
+    if (refuse) throw new Error("refused");
+    return { type: "connection_details", id: null, connection: { text: `octoboard+ssh://me@${asked.host}:22`, qr: ["1"] } } as Event;
+  });
+  const { container } = await mount(BOTH_SERVING, REMOTE);
+  expect(container.textContent).toContain("Could not get the connection details for 10.1.2.3");
+  refuse = false;
+  await click(hostSelect(container));
+  await click(menuItems().find((option) => option.textContent === "10.1.2.3"));
+  expect(container.textContent).not.toContain("Could not get the connection details for 10.1.2.3");
+  expect(container.textContent).toContain("octoboard+ssh://me@10.1.2.3:22");
+  expect(hostSelect(container)?.textContent).toBe("10.1.2.3");
+});
+
+it("offers the host token with only the item that enters an address where the daemon lists one, and none where it predates the request", async () => {
+  request.mockClear();
+  const single = await mount({ ...BOTH_SERVING, server_addresses: ["my-mac.local"] });
+  expect(hostSelect(single.container)).not.toBeNull();
+  const { remote_setting: _omitted, ...older } = BOTH_SERVING;
+  const legacy = await mount(older as RemoteAccess, REMOTE);
+  expect(hostSelect(legacy.container)).toBeNull();
+  expect(legacy.container.textContent).toContain(DETAILS);
+  expect(request).not.toHaveBeenCalled();
+});
+
+/** The hosts the menu lists, without its last item that asks for one to be typed. */
+const optionTexts = () => menuItems().map((item) => item.textContent).filter((text) => text !== "Enter the address yourself");
+/** What the Nth `connection_details` request sent asks for. */
+const askedFor = (index = 0) => request.mock.calls.map(([body]) => body as { type: string; host?: string; ssh_port?: number }).filter((body) => body.type === "connection_details")[index];
+
+it("words a remote window's lead for reading, naming the app's Settings, and the commands only where remote access is no setting", async () => {
+  const app = await mount(BOTH_SERVING, REMOTE);
+  expect(app.container.textContent).toContain("shown here for reading only. Change it on that computer, in its app’s Settings.");
+  expect(chipsOf(app.container)).not.toContain("octoboardd browser on");
+  const server = await mount(remoteAccessOf({ remote_setting: false, connection: { text: DETAILS, qr: ["1"] } }), REMOTE);
+  expect(server.container.textContent).toContain("Change browser access on that computer with octoboardd browser on or octoboardd browser off in a terminal.");
+  // Without the connection details a daemon is not read as a server whatever it says of the setting.
+  const bare = await mount(remoteAccessOf({ remote_setting: false }), REMOTE);
+  expect(bare.container.textContent).toContain("Change it on that computer, in its app’s Settings.");
+  expect(chipsOf(bare.container)).not.toContain("octoboardd browser on");
+});
+
+it("shows a remote window's remote access as Off, with no connection details, while the daemon has it off", async () => {
+  const { container } = await mount(remoteAccessOf({ browser_port: 3369 }), REMOTE);
+  const row = container.querySelector("[data-settings-search-id='remote-access.remote-state']")!;
+  expect(row.textContent).toContain("Off");
+  expect(row.textContent).toContain("Another computer’s app cannot connect there.");
+  expect(rowsOf(container)).toEqual(["remote-access.remote-state"]);
+  expect(buttonNamed(container, "Rotate key")).toBeUndefined();
+});
+
+it("gives a remote window's Browser tab the state of browser access as On or Off, with the port it is open at while on", async () => {
+  const on = await mountBrowserTab(BOTH_SERVING, REMOTE);
+  const onRow = on.container.querySelector("[data-settings-search-id='remote-access.browser-state']")!;
+  expect(onRow.textContent).toContain("On");
+  expect(onRow.textContent).toContain("3369");
+  expect(on.container.querySelectorAll("input[type=checkbox]")).toHaveLength(0);
+  on.container.remove();
+  const off = await mountBrowserTab(remoteAccessOf({ browser_port: 3369, allowed: true, state: "serving", connection: { text: DETAILS, qr: ["1"] } }), REMOTE);
+  const offRow = off.container.querySelector("[data-settings-search-id='remote-access.browser-state']")!;
+  expect(offRow.textContent).toContain("Off");
+  expect(offRow.textContent).not.toContain("3369");
+});
+
+it("shows a remote window's browser access that could not open its port as Not working, with the reason as an alert worded for that computer and no line that points at a switch", async () => {
+  const { container } = await mountBrowserTab(PORT_TAKEN, REMOTE);
+  expect(container.querySelector("[data-settings-search-id='remote-access.browser-state']")?.textContent).toContain("Not working");
+  expect(container.querySelector("[data-settings-search-id='remote-access.browser-failed']")).not.toBeNull();
+  expect(container.querySelector("[data-settings-search-id='remote-access.browser-closed']")).toBeNull();
+  expect(rowsOf(container)).not.toContain("remote-access.browser-address");
+  expect(rowsOf(container)).not.toContain("remote-access.browser-allow");
+});
+
+it("has no browser group, port or key group in a remote window, but keeps them in the local one", async () => {
+  const remote = await mount(BOTH_SERVING, REMOTE);
+  expect(groupsOf(remote.container).map(([group]) => group)).toEqual(["settings.remoteAccess.group.others"]);
+  remote.container.remove();
+  const local = await mount(BOTH_SERVING);
+  expect(groupsOf(local.container).map(([group]) => group)).toEqual(["settings.remoteAccess.group.browser", "settings.remoteAccess.group.others", "settings.remoteAccess.group.key"]);
+});
+
+it("shows only the tab that holds what a search found in a remote window", async () => {
+  const state = { ids: new Set(["remote-access.browser-state" as const]), groups: new Set<never>() };
+  const found = await mount(BOTH_SERVING, REMOTE, state);
+  expect(tabNamed(found.container, "Browser").getAttribute("aria-selected")).toBe("true");
+  expect(tabNamed(found.container, "App").getAttribute("aria-disabled")).toBe("true");
+  expect(rowsOf(found.container)).toContain("remote-access.browser-state");
+  found.container.remove();
+  const remote = { ids: new Set(["remote-access.remote-state" as const]), groups: new Set<never>() };
+  const other = await mount(BOTH_SERVING, REMOTE, remote);
+  expect(tabNamed(other.container, "App").getAttribute("aria-selected")).toBe("true");
+  expect(tabNamed(other.container, "Browser").getAttribute("aria-disabled")).toBe("true");
+});
+
+it("asks for the details of the host a remote window connects to even where it is the only one offered", async () => {
+  target.mockResolvedValue({ host: "10.1.2.3", port: 22 });
+  const { container } = await mount({ ...BOTH_SERVING, server_addresses: [] }, REMOTE);
+  expect(hostSelect(container)).not.toBeNull();
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(askedFor()).toMatchObject({ type: "connection_details", host: "10.1.2.3" });
+  expect(askedFor()!.ssh_port).toBeUndefined();
+  expect(container.textContent).toContain("octoboard+ssh://me@10.1.2.3:22");
+  expect(container.textContent).not.toContain(DETAILS);
+});
+
+it("asks nothing where the host a remote window connects to is the one the snapshot's details name", async () => {
+  target.mockResolvedValue({ host: "my-mac.local", port: 22 });
+  const { container } = await mount(BOTH_SERVING, REMOTE);
+  expect(request).not.toHaveBeenCalled();
+  expect(container.textContent).toContain(DETAILS);
+  await click(hostSelect(container));
+  expect(optionTexts()).toEqual(["my-mac.local", "192.168.1.5"]);
+});
+
+it("lists the host a remote window connects to once, first, where the daemon lists it too", async () => {
+  target.mockResolvedValue({ host: "192.168.1.5", port: 22 });
+  const { container } = await mount(BOTH_SERVING, REMOTE);
+  await click(hostSelect(container));
+  expect(optionTexts()).toEqual(["192.168.1.5", "my-mac.local"]);
+});
+
+it("puts the SSH port a remote window connects to in what it asks for, whichever address is picked, and none where it is the default", async () => {
+  target.mockResolvedValue({ host: "10.1.2.3", port: 2200 });
+  const { container } = await mount(BOTH_SERVING, REMOTE);
+  expect(askedFor(0)).toMatchObject({ host: "10.1.2.3", ssh_port: 2200 });
+  await click(hostSelect(container));
+  await click(menuItems().find((option) => option.textContent === "my-mac.local"));
+  expect(askedFor(1)).toMatchObject({ host: "my-mac.local", ssh_port: 2200 });
+  container.remove();
+  request.mockClear();
+  target.mockResolvedValue({ host: "10.1.2.3", port: 22 });
+  const plain = await mount(BOTH_SERVING, REMOTE);
+  expect(askedFor(0)!.ssh_port).toBeUndefined();
+  expect(plain.container.textContent).toContain("octoboard+ssh://me@10.1.2.3:22");
+});
+
+it("offers a remote window the daemon's own addresses alone where the shell cannot say which host it connects to", async () => {
+  target.mockRejectedValue(new Error("no connection"));
+  const { container } = await mount(BOTH_SERVING, REMOTE);
+  expect(request).not.toHaveBeenCalled();
+  expect(container.textContent).toContain(DETAILS);
+  await click(hostSelect(container));
+  expect(optionTexts()).toEqual(["my-mac.local", "192.168.1.5"]);
+});
+
+it("asks for the host picked in the local window without a port, and shows the snapshot's details again when the first address is picked back", async () => {
+  const { container } = await mount(BOTH_SERVING);
+  await click(hostSelect(container));
+  await click(menuItems().find((option) => option.textContent === "192.168.1.5"));
+  expect(askedFor()).toMatchObject({ host: "192.168.1.5" });
+  expect(askedFor()!.ssh_port).toBeUndefined();
+  expect(container.textContent).toContain("octoboard+ssh://me@192.168.1.5:22");
+  await click(hostSelect(container));
+  await click(menuItems().find((option) => option.textContent === "my-mac.local"));
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toContain(DETAILS);
+});
+
+it("words the connection details row for pressing the host where the daemon offers hosts, and plainly where it does not", async () => {
+  const text = (mounted: { container: HTMLElement }) => mounted.container.querySelector("[data-settings-search-id='remote-access.connection']")?.textContent;
+  expect(text(await mount(BOTH_SERVING))).toContain("Press the host to use another address.");
+  expect(text(await mount(BOTH_SERVING, REMOTE))).toContain("Press the host to use another address.");
+  const { remote_setting: _omitted, ...older } = BOTH_SERVING;
+  const legacy = text(await mount(older as RemoteAccess));
+  expect(legacy).toContain("paste these details.");
+  expect(legacy).not.toContain("Press the host");
+});
+
+it("asks for the connection details at a host typed in the dialog, and keeps the details shown when it is cancelled", async () => {
+  const { container } = await mount(BOTH_SERVING);
+  await click(hostSelect(container));
+  await click(menuItems().find((item) => item.textContent === "Enter the address yourself"));
+  await typeInto(textField(), "box.example.com");
+  await act(async () => buttonNamed(document.body, "Cancel")!.click());
+  expect(request).not.toHaveBeenCalled();
+  expect(container.textContent).toContain(DETAILS);
+  await click(hostSelect(container));
+  await click(menuItems().find((item) => item.textContent === "Enter the address yourself"));
+  await typeInto(textField(), "box.example.com");
+  await saveDialog();
+  expect(askedFor()).toMatchObject({ host: "box.example.com" });
+  expect(container.textContent).toContain("octoboard+ssh://me@box.example.com:22");
+});
+
+const IPV6_DETAILS = "octoboard+ssh://me@[fd00::20]:22?name=my-mac";
+const IPV6 = { ...BOTH_SERVING, server_addresses: ["fd00::20", "my-mac.local"], connection: { text: IPV6_DETAILS, qr: ["1"] } };
+
+it("opens the connection details' address dialog on the host as chosen, not as written in the details, and asks for a typed IPv6 address without brackets", async () => {
+  const { container } = await mount(IPV6);
+  expect(hostSelect(container)?.textContent).toBe("[fd00::20]");
+  await click(hostSelect(container));
+  await click(menuItems().find((item) => item.textContent === "Enter the address yourself"));
+  expect(textField().value).toBe("fd00::20");
+  await typeInto(textField(), "[fd00::77]");
+  await saveDialog();
+  expect(askedFor()).toMatchObject({ host: "fd00::77" });
+  expect(container.textContent).toContain("octoboard+ssh://me@[fd00::77]:22");
+  expect(container.textContent).not.toContain("[[");
+  await click(hostSelect(container));
+  await click(menuItems().find((item) => item.textContent === "Enter the address yourself"));
+  expect(textField().value).toBe("fd00::77");
+});
+
+it("offers the host menu and the details of a server's owner socket in a remote window while its remote access is no setting", async () => {
+  const server = remoteAccessOf({ remote_setting: false, server_addresses: ["10.9.9.9"], connection: { text: "octoboard+ssh://me@10.9.9.9:22", qr: ["1"] } });
+  target.mockResolvedValue({ host: "build-host", port: 22 });
+  const { container } = await mount(server, REMOTE);
+  expect(askedFor()).toMatchObject({ host: "build-host" });
+  await click(hostSelect(container));
+  expect(optionTexts()).toEqual(["build-host", "10.9.9.9"]);
+});
+
+it("defaults a remote window's forward command to the host its SSH connection goes to, then the daemon's addresses, as the connection details do", async () => {
+  target.mockResolvedValue({ host: "10.1.2.3", port: 22 });
+  const writeText = vi.fn(async (_text: string) => {});
+  const { container } = await mountBrowserTab(BOTH_SERVING, { ...REMOTE, clipboard: { writeText } });
+  expect(tokenOf(container)?.textContent).toBe("10.1.2.3");
+  expect(withoutIsolates(tokenOf(container)?.getAttribute("aria-label"))).toBe("Address: 10.1.2.3, change");
+  await click(tokenOf(container));
+  expect(optionTexts()).toEqual(["10.1.2.3", "my-mac.local", "192.168.1.5"]);
+  expect(menuItems().map((item) => item.getAttribute("aria-checked"))).toEqual(["true", "false", "false", "false"]);
+  await click(menuItems().find((item) => item.textContent === "my-mac.local"));
+  await act(async () => copyButton(container, "Copy forward command").click());
+  expect(writeText).toHaveBeenLastCalledWith(BROWSER_SERVING.forward_command?.replace("<server>", "my-mac.local"));
+});
+
+it("draws a remote window's forward command only once the shell has said which host the connection goes to, so that its address does not jump", async () => {
+  let settle!: (answer: { host: string; port: number }) => void;
+  target.mockImplementation(() => new Promise((resolve) => { settle = resolve; }));
+  const { container } = await mountBrowserTab(BOTH_SERVING, REMOTE);
+  expect(tokenOf(container)).toBeNull();
+  expect(container.textContent).not.toContain("<server>");
+  await act(async () => settle({ host: "10.1.2.3", port: 22 }));
+  expect(tokenOf(container)?.textContent).toBe("10.1.2.3");
+});
+
+it("reaches the SSH port a remote window's connection goes to in the forward command, and leaves the default port out", async () => {
+  target.mockResolvedValue({ host: "10.1.2.3", port: 2200 });
+  const writeText = vi.fn(async (_text: string) => {});
+  const { container } = await mountBrowserTab(BOTH_SERVING, { ...REMOTE, clipboard: { writeText } });
+  const reaching = BROWSER_SERVING.forward_command?.replace("<server>", "10.1.2.3").replace(/^ssh /, "ssh -p 2200 ");
+  expect(container.textContent).toContain(reaching);
+  await act(async () => copyButton(container, "Copy forward command").click());
+  expect(writeText).toHaveBeenLastCalledWith(reaching);
+  container.remove();
+  target.mockResolvedValue({ host: "10.1.2.3", port: 22 });
+  const plain = await mountBrowserTab(BOTH_SERVING, REMOTE);
+  expect(plain.container.textContent).not.toContain("ssh -p");
 });

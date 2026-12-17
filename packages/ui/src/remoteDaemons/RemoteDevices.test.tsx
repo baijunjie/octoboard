@@ -292,7 +292,7 @@ it("asks before this computer's key is installed, naming the line, the file and 
   expect(question).toContain("Add this computer’s key");
   expect(question).toContain("A key of this computer’s own can be added to Staging");
   expect(question).toContain("Adding it writes one line to ~/.ssh/authorized_keys for deploy@staging.example.com: this computer’s public key, marked Octoboard on Desk.");
-  expect(question).toContain("Removing this remote daemon, or turning its key off, removes the line and the private key.");
+  expect(question).toContain("Removing this remote device, or turning its key off, removes the line and the private key.");
   expect(question).toContain("you are not asked again");
   // Its buttons are the two answers; the way out is the close button.
   expect(buttonNamed(modal()!, "Cancel")).toBeUndefined();
@@ -390,7 +390,7 @@ it("counts a key an earlier version installed as installed, though nothing says 
   expect(container.querySelector("main")!.textContent).toContain("Added for");
 });
 
-it("turns an installed key off only after asking, removing it from the server and keeping the remote daemon", async () => {
+it("turns an installed key off only after asking, removing it from the server and keeping the remote device", async () => {
   list.mockResolvedValue([INSTALLED]);
   setDeviceKey.mockResolvedValue(REMOVED);
   const container = await mount();
@@ -508,7 +508,7 @@ it("tells of both where the line stays on the server and the private key stays o
   expect(key.title).toBe("Could not remove this computer’s private key");
 });
 
-it("says removing a remote daemon with this computer's key removes the key too, and tells of a line left behind", async () => {
+it("says removing a remote device with this computer's key removes the key too, and tells of a line left behind", async () => {
   list.mockResolvedValue([INSTALLED]);
   // A key an earlier version installed: the shell does not know its file.
   remove.mockResolvedValue({ line: { ...LEFT_LINE, file: null }, privateKeyLeft: null });
@@ -521,10 +521,10 @@ it("says removing a remote daemon with this computer's key removes the key too, 
   expect(alert().title).toBe("Could not remove this computer’s key from the server");
   expect(leftMessage()).toContain("the line marked Octoboard on Desk may still be in the authorized keys of deploy there. If it is, delete it on the server");
   // The remote daemon is removed all the same.
-  expect(heading(container)).toBe("No remote daemons yet");
+  expect(heading(container)).toBe("No remote devices yet");
 });
 
-it("says nothing about a key when removing a remote daemon that has none", async () => {
+it("says nothing about a key when removing a remote device that has none", async () => {
   const container = await mount();
   await act(async () => rowButton(container, "Remove").click());
   expect(modal()!.textContent).toContain("The server and its daemon stay the same.");
@@ -736,8 +736,8 @@ it("asks before a restart that would interrupt work, listing the sessions, and r
   connect.mockResolvedValueOnce(WOULD_INTERRUPT).mockResolvedValueOnce({ outcome: "opened" });
   await press(modal()!, "Update daemon");
   const text = modal()!.textContent!;
-  expect(text).toContain("Restart the remote daemon");
-  expect(text).toContain("Version 2.0.0 is installed on Staging. Its daemon runs version 1.4.0 until it restarts.");
+  expect(text).toContain("Restart Octoboard on the remote device");
+  expect(text).toContain("Version 2.0.0 is installed on Staging. Octoboard there runs version 1.4.0 until it restarts.");
   expect(text).toContain("Fix the build");
   expect(text).toContain("and 1 more");
   expect(text).toContain("ends programs running in terminals");
@@ -759,15 +759,15 @@ it("leaves the version installed on Later, the dialog saying it waits for a rest
   connect.mockResolvedValueOnce(WOULD_INTERRUPT);
   await press(modal()!, "Restart daemon");
   expect(sentRequest()).toMatchObject({ action: "update" });
-  expect(modal()!.textContent).toContain("Restart the remote daemon");
+  expect(modal()!.textContent).toContain("Restart Octoboard on the remote device");
 });
 
 it("says why an update failed in an alert over the dialog, which keeps offering it", async () => {
   await mismatchOffered();
   connect.mockResolvedValueOnce(updateFailed("busy", "another update holds the lock"));
   await press(modal()!, "Update daemon");
-  expect(alert().title).toBe("Could not update the remote daemon");
-  expect(plain((alert().error as Error).message)).toBe("The daemon on Staging is already being updated. Try again once that update has finished.");
+  expect(alert().title).toBe("Could not update Octoboard on the remote device");
+  expect(plain((alert().error as Error).message)).toBe("Octoboard on Staging is already being updated. Try again once that update has finished.");
   expect((alert().error as ActionableError).detail).toBe("another update holds the lock");
   acknowledgeAllAlerts();
   expect(buttonNamed(dialogUnder(), "Update daemon")).toBeDefined();
@@ -777,16 +777,16 @@ it("stops offering the update once this app's version turns out to have no build
   await mismatchOffered();
   connect.mockResolvedValueOnce(updateFailed("no_release", "no archive"));
   await press(modal()!, "Update daemon");
-  expect(plain((alert().error as Error).message)).toBe("Version 2.0.0 has no build for servers, so the daemon on Staging cannot be updated to it from here. Update it on the server itself.");
+  expect(plain((alert().error as Error).message)).toBe("Version 2.0.0 has no build for servers, so Octoboard on Staging cannot be updated to it from here. Update it on the server itself.");
   acknowledgeAllAlerts();
   expect(buttonNamed(dialogUnder(), "Update daemon")).toBeUndefined();
   expect(buttonNamed(dialogUnder(), "Cancel")).toBeDefined();
 });
 
 it.each([
-  ["not_writable", "The daemon on Staging was not updated: this user cannot replace its octoboardd. Have the owner of the folder it is installed in update it with the command under Error details."],
-  ["lookup_failed", "Version 2.0.0 could not be downloaded to Staging, so its daemon was not updated. Try again."],
-  ["download_failed", "Version 2.0.0 could not be downloaded to Staging, so its daemon was not updated. Try again."],
+  ["not_writable", "Octoboard on Staging was not updated: this user cannot replace its octoboardd. Have the owner of the folder it is installed in update it with the command under Error details."],
+  ["lookup_failed", "Version 2.0.0 could not be downloaded to Staging, so Octoboard there was not updated. Try again."],
+  ["download_failed", "Version 2.0.0 could not be downloaded to Staging, so Octoboard there was not updated. Try again."],
 ])("says why an update that failed as %s did and what to do, the server and the version as chips, and keeps offering it", async (code, message) => {
   await mismatchOffered();
   connect.mockResolvedValueOnce(updateFailed(code, "exit 2"));
@@ -809,8 +809,8 @@ it.each(["unsupported", "failed", "replace_failed"])("says the daemon was not up
   await mismatchOffered();
   connect.mockResolvedValueOnce(updateFailed(code, "exit 2"));
   await press(modal()!, "Update daemon");
-  expect(alert().title).toBe("Could not update the remote daemon");
-  expect(plain((await alertBody()).textContent!)).toBe("The daemon on Staging was not updated, and still runs version 1.4.0.");
+  expect(alert().title).toBe("Could not update Octoboard on the remote device");
+  expect(plain((await alertBody()).textContent!)).toBe("Octoboard on Staging was not updated, and still runs version 1.4.0.");
   // Unexpected: no remedy is claimed, and the alert offers to report it with what the server said.
   expect(alert().error).not.toBeInstanceOf(ActionableError);
   // The report names the daemon's code ahead of what it said.
@@ -820,15 +820,15 @@ it.each(["unsupported", "failed", "replace_failed"])("says the daemon was not up
 });
 
 it.each([
-  ["restart_failed", "Version 2.0.0 is installed on Staging, but restarting its daemon into it failed.", false],
-  ["refused", "Version 2.0.0 is installed on Staging, but its daemon refused to restart and still runs version 1.4.0.", true],
+  ["restart_failed", "Version 2.0.0 is installed on Staging, but restarting Octoboard there into it failed.", false],
+  ["refused", "Version 2.0.0 is installed on Staging, but Octoboard there refused to restart and still runs version 1.4.0.", true],
 ])("says a restart that failed as %s left the version installed, under its own title, and keeps asking", async (code, message, actionable) => {
   await mismatchOffered();
   connect.mockResolvedValueOnce(WOULD_INTERRUPT);
   await press(modal()!, "Update daemon");
   connect.mockResolvedValueOnce(updateFailed(code, "did not come back"));
   await press(modal()!, "Restart");
-  expect(alert().title).toBe("Could not restart the remote daemon");
+  expect(alert().title).toBe("Could not restart Octoboard on the remote device");
   expect(plain((await alertBody()).textContent!)).toBe(message);
   // A refusal is told with its remedy; a restart that failed for a reason unknown is unexpected, reported with its code.
   expect(alert().error instanceof ActionableError).toBe(actionable);
@@ -854,7 +854,7 @@ it("asks a restart the shell handed back after the page was loaded again on its 
   await mount();
   await act(async () => handOver!([{ id: "staging", outcome: WOULD_INTERRUPT }]));
   const text = plain(modal()!.textContent!);
-  expect(text).toContain("Version 2.0.0 is installed on Staging. Its daemon runs version 1.4.0 until it restarts.");
+  expect(text).toContain("Version 2.0.0 is installed on Staging. Octoboard there runs version 1.4.0 until it restarts.");
   expect(text).toContain("Fix the build");
   connect.mockResolvedValueOnce({ outcome: "opened" });
   await press(modal()!, "Restart");
@@ -899,8 +899,8 @@ it("goes on with a handed-back restart once the passphrase the shell asks for is
 it("raises the alert of an update failure the shell handed back", async () => {
   await mount();
   await act(async () => handOver!([{ id: "staging", outcome: updateFailed("failed", "exit 1") }]));
-  expect(alert().title).toBe("Could not update the remote daemon");
-  expect(plain((await alertBody()).textContent!)).toBe("The daemon on Staging was not updated, and still runs version 1.4.0.");
+  expect(alert().title).toBe("Could not update Octoboard on the remote device");
+  expect(plain((await alertBody()).textContent!)).toBe("Octoboard on Staging was not updated, and still runs version 1.4.0.");
 });
 
 it("shows the new mismatch where the daemon is still of another generation once updated, offering the update again only where it is behind", async () => {
@@ -1047,7 +1047,7 @@ it("raises a failure the app does not recognise as unexpected, with the shell's 
   await pressTile(container);
   await type(firstInput(modal()!), "pw");
   await press(modal()!, "Connect");
-  expect(alert().title).toBe("Could not connect to the remote daemon");
+  expect(alert().title).toBe("Could not connect to the remote device");
   expect(alert().error).not.toBeInstanceOf(ActionableError);
   expect((alert().error as Error).message).toBe("odd");
 });
@@ -1056,7 +1056,7 @@ it("asks before removing an entry", async () => {
   const container = await mount();
   await act(async () => rowButton(container, "Remove").click());
   expect(remove).not.toHaveBeenCalled();
-  expect(modal()!.textContent).toContain("will be removed from the remote daemons");
+  expect(modal()!.textContent).toContain("will be removed from the remote devices");
   await press(modal()!, "Remove");
   expect(remove).toHaveBeenCalledWith("staging");
 });
@@ -1143,7 +1143,7 @@ it("raises an alert when the connect command itself fails, and lets the entry be
   await pressTile(container);
   await type(firstInput(modal()!), "pw");
   await press(modal()!, "Connect");
-  expect(alert().title).toBe("Could not connect to the remote daemon");
+  expect(alert().title).toBe("Could not connect to the remote device");
   expect(rowButton(container, "Connect to").disabled).toBe(false);
 });
 
@@ -1176,7 +1176,7 @@ it("leaves the entry in place when removing it is cancelled, and raises an alert
   remove.mockRejectedValueOnce(new Error("store locked"));
   await act(async () => rowButton(container, "Remove").click());
   await press(modal()!, "Remove");
-  expect(alert().title).toBe("Could not remove the remote daemon");
+  expect(alert().title).toBe("Could not remove the remote device");
 });
 
 it("shows a question the shell handed over, and sends what the owner gives with the retry", async () => {
@@ -1250,7 +1250,7 @@ it("holds a question handed over while the Remove confirmation is open", async (
   const container = await mount();
   await act(async () => rowButton(container, "Remove").click());
   await act(async () => handOver!([{ id: "staging", outcome: { outcome: "no_daemon" } }]));
-  expect(modal()!.textContent).toContain("will be removed from the remote daemons");
+  expect(modal()!.textContent).toContain("will be removed from the remote devices");
   await press(modal()!, "Cancel");
   expect(modal()!.textContent).toContain("No daemon is running on");
 });
@@ -1259,7 +1259,7 @@ it("draws neither the list nor the empty state until the list has been read", as
   let answer!: (entries: RemoteDaemonEntry[]) => void;
   list.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
   const container = await mount();
-  expect(container.textContent).not.toContain("No remote daemons yet");
+  expect(container.textContent).not.toContain("No remote devices yet");
   expect(container.querySelector("h1")).toBeNull();
   await act(async () => answer([STAGING]));
   expect(container.textContent).toContain("Staging");
@@ -1304,16 +1304,16 @@ const deviceRows = (container: ParentNode) => [...container.querySelectorAll<HTM
 const rowNamed = (container: ParentNode, name: string) => deviceRows(container).find((row) => row.textContent?.startsWith(name))!;
 const heading = (container: ParentNode) => container.querySelector("h1")?.textContent;
 const field = (label: string) => [...document.body.querySelectorAll<HTMLInputElement>("input")].find((input) => input.labels?.[0]?.textContent === label)!;
-const addFromSidebar = (container: ParentNode) => act(async () => byLabel(container, "Add remote daemon").click());
-const actionsOf = (root: ParentNode, name: string) => [...root.querySelectorAll<HTMLElement>("button[aria-label]")].find((one) => one.getAttribute("aria-label")!.replace(/[\u2068\u2069]/g, "") === `Actions for remote daemon ${name}`)!;
+const addFromSidebar = (container: ParentNode) => act(async () => byLabel(container, "Add remote device").click());
+const actionsOf = (root: ParentNode, name: string) => [...root.querySelectorAll<HTMLElement>("button[aria-label]")].find((one) => one.getAttribute("aria-label")!.replace(/[\u2068\u2069]/g, "") === `Actions for remote device ${name}`)!;
 const menuItem = (name: string) => [...document.body.querySelectorAll<HTMLElement>("[role=menuitem]")].find((item) => item.textContent?.trim() === name);
 const isDisabled = (element: HTMLElement) => (element as HTMLButtonElement).disabled || element.getAttribute("aria-disabled") === "true";
 
-it("heads the sidebar with Remote devices and Add remote daemon", async () => {
+it("heads the sidebar with Remote devices and Add remote device", async () => {
   const container = await mount();
   // The device's own page has its name for a heading, so this is the sidebar's.
   expect(container.querySelector("h2")?.textContent).toBe("Remote devices");
-  expect(byLabel(container, "Add remote daemon")).not.toBeNull();
+  expect(byLabel(container, "Add remote device")).not.toBeNull();
 });
 
 it("lists the saved devices in the order saved, each with its state where it is held, and the first one is shown", async () => {
@@ -1442,7 +1442,7 @@ it("removes a device from its row's menu after asking, though it is not the one 
   await act(async () => actionsOf(container, "Staging").click());
   await act(async () => menuItem("Remove")!.click());
   expect(remove).not.toHaveBeenCalled();
-  expect(modal()!.textContent).toContain("will be removed from the remote daemons");
+  expect(modal()!.textContent).toContain("will be removed from the remote devices");
   expect(modal()!.textContent).toContain("Staging");
   await press(modal()!, "Remove");
   expect(remove).toHaveBeenCalledWith("staging");
@@ -1476,34 +1476,34 @@ it("shows the empty state alone as the page, and a compact empty row in the side
   list.mockResolvedValue([]);
   const container = await mount();
   const headings = [...container.querySelectorAll("main :is(h1, h2, h3)")];
-  expect(headings.map((one) => [one.tagName, one.textContent])).toEqual([["H1", "No remote daemons yet"]]);
-  expect(container.textContent).toContain("A remote daemon is the daemon on another computer, reached over SSH.");
+  expect(headings.map((one) => [one.tagName, one.textContent])).toEqual([["H1", "No remote devices yet"]]);
+  expect(container.textContent).toContain("A remote device is another computer this app connects to over SSH.");
   expect(deviceRows(container)).toEqual([]);
   const guide = [...container.querySelectorAll("main a")].find((anchor) => anchor.textContent?.includes("SSH connection guide"));
   expect(guide?.getAttribute("href")).toBe("https://octoboard.dev/docs/remote-connections/");
   expect(container.querySelector("form")).toBeNull();
-  const emptyRow = [...container.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent?.includes("No remote daemons yet") && !one.closest("main"))!;
+  const emptyRow = [...container.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent?.includes("No remote devices yet") && !one.closest("main"))!;
   expect(emptyRow).toBeDefined();
   await act(async () => emptyRow.click());
-  expect(heading(container)).toBe("Add remote daemon");
+  expect(heading(container)).toBe("Add remote device");
   expect(container.querySelector("form")).not.toBeNull();
   // The row is there while the form is open too.
-  expect([...container.querySelectorAll("button")].some((one) => one.textContent?.includes("No remote daemons yet") && !one.closest("main"))).toBe(true);
+  expect([...container.querySelectorAll("button")].some((one) => one.textContent?.includes("No remote devices yet") && !one.closest("main"))).toBe(true);
 });
 
 it("starts Add from the page's empty state too", async () => {
   list.mockResolvedValue([]);
   const container = await mount();
-  await act(async () => buttonNamed(container.querySelector("main")!, "Add remote daemon")!.click());
-  expect(heading(container)).toBe("Add remote daemon");
+  await act(async () => buttonNamed(container.querySelector("main")!, "Add remote device")!.click());
+  expect(heading(container)).toBe("Add remote device");
 });
 
-it("shows a blank form titled Add remote daemon, with no device selected, and Cancel returns to the device shown before", async () => {
+it("shows a blank form titled Add remote device, with no device selected, and Cancel returns to the device shown before", async () => {
   list.mockResolvedValue([KEYED, STAGING]);
   const container = await mount();
   await act(async () => rowNamed(container, "Staging").click());
   await addFromSidebar(container);
-  expect(heading(container)).toBe("Add remote daemon");
+  expect(heading(container)).toBe("Add remote device");
   expect(field("Host").value).toBe("");
   expect(field("SSH port").value).toBe("");
   expect(deviceRows(container).some((row) => row.getAttribute("aria-current") === "true")).toBe(false);
@@ -1517,7 +1517,7 @@ it("returns to the empty state when Add is cancelled with nothing saved", async 
   const container = await mount();
   await addFromSidebar(container);
   await press(container, "Cancel");
-  expect(heading(container)).toBe("No remote daemons yet");
+  expect(heading(container)).toBe("No remote devices yet");
 });
 
 it("saves a new device and shows it selected", async () => {
@@ -1579,7 +1579,7 @@ it("shows the other device once Discard is answered, and the new device's blank 
   await type(field("User"), "ops");
   await addFromSidebar(container);
   await answerQuestion("Discard");
-  expect(heading(container)).toBe("Add remote daemon");
+  expect(heading(container)).toBe("Add remote device");
   expect(field("Host").value).toBe("");
 });
 
@@ -1634,7 +1634,7 @@ it("shows a hand-over's question over a form with changes not saved, without sel
   await type(field("Host"), "box");
   await act(async () => handOver!([{ id: "keyed", outcome: { outcome: "no_daemon" } }]));
   expect(onSelect).not.toHaveBeenCalled();
-  expect(heading(container)).toBe("Add remote daemon");
+  expect(heading(container)).toBe("Add remote device");
   expect(modal()!.textContent).toContain("No daemon is running on");
   expect(modal()!.textContent).not.toContain("have not been saved");
   await act(async () => buttonNamed(modal()!, "Cancel")!.click());
@@ -1671,7 +1671,7 @@ it("selects a device that was added only once the list holds it, and selects not
   // Saved, and the list is being read again: the form is still what shows, and nothing was selected.
   expect(save).toHaveBeenCalledOnce();
   expect(onSelect).not.toHaveBeenCalled();
-  expect(heading(container)).toBe("Add remote daemon");
+  expect(heading(container)).toBe("Add remote device");
   await act(async () => answer([STAGING, KEYED, CREATED]));
   expect(onSelect).toHaveBeenCalledExactlyOnceWith("new");
   expect(heading(container)).toBe("box.example.com");
@@ -1687,7 +1687,7 @@ it("keeps a new device's form as it is while its save is in flight, cancelling a
   await act(async () => rowNamed(container, "Keyed").click());
   expect(asking()).toBeNull();
   expect(onSelect).not.toHaveBeenCalled();
-  expect(heading(container)).toBe("Add remote daemon");
+  expect(heading(container)).toBe("Add remote device");
   await act(async () => answer([STAGING, KEYED, CREATED]));
   expect(onSelect.mock.calls).toEqual([["new"]]);
   expect(heading(container)).toBe("box.example.com");
@@ -1720,7 +1720,7 @@ it("keeps a device that is changed, not added, where it is, and reads the list o
 it("shows the empty state only when nothing is saved, whichever device is selected", async () => {
   list.mockResolvedValue([STAGING]);
   const container = await mount();
-  expect(container.textContent).not.toContain("No remote daemons yet");
+  expect(container.textContent).not.toContain("No remote devices yet");
   expect(heading(container)).toBe("Staging");
 });
 

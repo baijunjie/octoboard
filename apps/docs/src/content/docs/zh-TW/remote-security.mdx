@@ -16,7 +16,7 @@ import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
 - <strong>核對主機身分：</strong>第一次成功連線後，應用程式會記住主機的身分標識（主機金鑰），之後標識改變時就拒絕連線並提醒你。
 - <strong>不儲存密碼：</strong>應用程式從不儲存你的密碼。第一次用密碼或貼上的私密金鑰登入後，它會詢問是否為這台電腦加入一把專用的 SSH 金鑰，供之後登入使用；只有你選擇<strong>加入金鑰</strong>，它才會把金鑰加入主機。
-- <strong>隨時收回權限：</strong>在那台電腦上，到<strong>遠端裝置</strong>中該背景服務的頁面關閉<strong>本機金鑰</strong>，或者移除這個已儲存的背景服務，應用程式就會把它的金鑰從主機允許登入的 SSH 金鑰清單中刪除；如果連不上主機，應用程式會告訴你，這時那一行可能還在。你也可以自己在主機上的這份清單裡（Linux 和 macOS 上是 <code dir="ltr">{commands.authorizedKeys}</code> 檔案）刪除這台電腦對應的那一行。這把金鑰就不能再登入了；已經建立的連線不受影響，直到它自行中斷。
+- <strong>隨時收回權限：</strong>在那台電腦上，到<strong>遠端裝置</strong>中該裝置的頁面關閉<strong>本機金鑰</strong>，或者移除這個已儲存的遠端裝置，應用程式就會把它的金鑰從主機允許登入的 SSH 金鑰清單中刪除；如果連不上主機，應用程式會告訴你，這時那一行可能還在。你也可以自己在主機上的這份清單裡（Linux 和 macOS 上是 <code dir="ltr">{commands.authorizedKeys}</code> 檔案）刪除這台電腦對應的那一行。這把金鑰就不能再登入了；已經建立的連線不受影響，直到它自行中斷。
 - <strong>SSH 可從外部連入：</strong>如果能從本地網路之外連到 SSH，請[關閉密碼登入](#關閉密碼登入)，讓只有金鑰才能登入。
 
 ## 關閉密碼登入
@@ -102,7 +102,7 @@ import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
 </Steps>
 
-關閉密碼之後，不要再修改那個已儲存背景服務的<strong>主機</strong>、<strong>SSH 連接埠</strong>或<strong>使用者</strong>：儲存修改時應用程式會從舊位址收回它的金鑰，之後應用程式只能用金鑰檔案進入，或在主機上重新開啟密碼。
+關閉密碼之後，不要再修改那個已儲存遠端裝置的<strong>主機</strong>、<strong>SSH 連接埠</strong>或<strong>使用者</strong>：儲存修改時應用程式會從舊位址收回它的金鑰，之後應用程式只能用金鑰檔案進入，或在主機上重新開啟密碼。
 
 ### 如何復原
 
@@ -153,11 +153,11 @@ SSH 對每項設定採用它最先讀到的值。檔名以 <code dir="ltr">{sshA
 
    主機是 Windows 時，改為手動加入 <code dir="ltr">.pub</code> 檔案中的那一行（即使從 Mac 或 Linux 電腦操作，<code dir="ltr">ssh-copy-id</code> 也可能對 Windows 不起作用）：系統管理員帳號加入 <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>（只應允許 Administrators 和 SYSTEM 寫入），其他帳號加入 <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>。
 
-3. 仍在同一個網路裡，在<strong>遠端裝置</strong>中把主機加入為已儲存的遠端背景服務，<strong>登入</strong>選<strong>私密金鑰檔案</strong>，私密金鑰填 <code dir="ltr">{sshAccess.keyFile}</code>。連線，並確認不用密碼就能登入。
+3. 仍在同一個網路裡，在<strong>遠端裝置</strong>中把主機加入為已儲存的遠端裝置，<strong>登入</strong>選<strong>私密金鑰檔案</strong>，私密金鑰填 <code dir="ltr">{sshAccess.keyFile}</code>。連線，並確認不用密碼就能登入。
 4. 依[關閉密碼登入](#關閉密碼登入)在主機上關閉密碼登入，並檢查結果。
 5. 確保你仍能直接在主機上操作，以防出問題。
 6. 到這一步才在路由器上設定，把某個連接埠轉送到主機的 <code dir="ltr">{sshAccess.port}</code> 連接埠。
-7. 在那個已儲存的遠端背景服務裡，把<strong>主機</strong>改為公開位址或動態網域名稱，把<strong>SSH 連接埠</strong>改為轉送的連接埠，然後儲存並連線。這個背景服務上應用程式沒有自己的金鑰，所以不會收回任何東西。
+7. 在那個已儲存的遠端裝置裡，把<strong>主機</strong>改為公開位址或動態網域名稱，把<strong>SSH 連接埠</strong>改為轉送的連接埠，然後儲存並連線。這台裝置上應用程式沒有自己的金鑰，所以不會收回任何東西。
 
 </Steps>
 

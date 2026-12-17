@@ -5,7 +5,7 @@ import type { RemoteDaemonsFixture } from "./scenario";
 const NEVER = new Promise<never>(() => {});
 
 /** The shell's answer when an entry was removed while its page was open (`REMOVED` in `saved.rs`). */
-const REMOVED = "This remote daemon has been removed.";
+const REMOVED = "This remote device has been removed.";
 
 const NOT_INSTALLED: RemoteDeviceKeyRemoval = { line: { result: "not_installed" }, privateKeyLeft: null };
 const REMOVED_KEY: RemoteDeviceKeyRemoval = { line: { result: "removed" }, privateKeyLeft: null };

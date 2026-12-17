@@ -60,14 +60,14 @@ it("is absent in a browser", async () => {
   expect(container.innerHTML).toBe("");
 });
 
-it("is absent in a remote daemon's window, which has the capability too", async () => {
+it("is absent in a remote device's window, which has the capability too", async () => {
   window.history.replaceState({}, "", "/?remote=server");
   onTestFinished(() => window.history.replaceState({}, "", "/"));
   const container = await mount();
   expect(container.innerHTML).toBe("");
 });
 
-it("is always there while remote daemons are offered, named Remote devices, with no badge while nothing is connected", async () => {
+it("is always there while remote devices are offered, named Remote devices, with no badge while nothing is connected", async () => {
   const container = await mount();
   expect(button(container).getAttribute("aria-label")).toBe("Remote devices");
   // The glyph alone: no count.

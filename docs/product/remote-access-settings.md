@@ -8,9 +8,11 @@ access** and **Allow remote access**, which are independent: either can be on wi
 opens, and to whom, is in "Remote access to the desktop application's daemon" in
 `docs/product/who-can-reach-the-daemon.md`.
 
-**Only the main window of the macOS and Windows applications has the section**, for the daemon the application runs
-itself. A browser never has it, since it would be changing the very access it came in through, and the daemon refuses
-such a change from a browser anyway; nor does a remote window, whose daemon is another machine's.
+**The main window of the macOS and Windows applications has the section**, for the daemon the application runs itself,
+and everything below is about it unless said otherwise. **A remote window has it too, read-only**, for the access of
+the remote device it is connected to, where that device's daemon reports its access (the desktop application's daemon
+and the server form do): see "In a remote window" below. A browser never has it, since it would be changing the very
+access it came in through, and the daemon refuses such a change from a browser anyway.
 
 Its opening paragraph says that the section lets the owner use this computer's application in a browser on this
 computer, or from another computer through an SSH connection to this one, in a browser or in that computer's own
@@ -151,18 +153,34 @@ access is served meanwhile; the rest of the daemon, browser access included, run
 
 ### Connection details
 
-One row, while remote access serves: the line another computer's application is set up from, as `octoboardd connection`
+One row, while remote access serves: the line another device's application is set up from, as `octoboardd connection`
 prints it (see "Printing the connection details" in `docs/product/daemon-command-line.md`), with a copy action, and its
-QR code below it. The host is the name this computer announces on its network (on macOS its Bonjour name,
-`<LocalHostName>.local`; on Linux its host name and on Windows its computer name, as the system reports them), the port
-the default SSH port, the fingerprint that of this computer's SSH host key where it can be read, and the path of
-`octoboardd` the application's own. Its description says that on the other computer **Add remote daemon** is chosen and
-then **Fill in from connection details…**, and the details pasted (see "Saved remote daemons" in `docs/product/remote-daemons.md`);
-that the host is this computer's name on its local network, which at best works only from the same network; and that
-where it does not reach this computer, the host there, and the SSH port if needed, is changed to an address that does,
-such as one from a VPN or a port mapping. It names no particular product. Under the QR code is a link, **Connecting
-from another network**, to the documentation site's guide on it (see "Links from the application" in
+QR code below it. The daemon gives the line and draws its QR code. The host is, to begin with, the name this computer
+announces on its network (on macOS its Bonjour name, `<LocalHostName>.local`; on Linux its host name and on Windows its
+computer name, as the system reports them), the port the default SSH port, the fingerprint that of this computer's SSH
+host key where it can be read, and the path of `octoboardd` the application's own. Its description says that on the
+other device **Add remote device** is chosen and then **Fill in from connection details…**, and the details pasted (see
+"Saved remote devices" in `docs/product/remote-daemons.md`). Under the QR code is a link, **Connecting from another
+network**, to the documentation site's guide on it (see "Links from the application" in
 `docs/product/documentation-site.md`).
+
+**The host in the line is an address token** (see "The address token" below), and the description adds that the host is
+pressed to use another address. Its menu lists the machine's names and addresses as the daemon lists them (this
+computer's name first, then its IPv4 and then its IPv6 addresses, with the same exclusions as the forward command's, see
+"The Browser tab"), the first chosen to begin with; with none listed it holds **Enter the address yourself** alone. The
+line and the QR code shown are always those of the host the token shows:
+
+- **Choosing another host asks the daemon** for the details at that host (the `connection_details` request: a blank host
+  is refused, as is one longer than 253 characters); a host whose details are already shown asks nothing. The name of
+  the machine is carried in the line only where it is not the host itself.
+- **While the answer is awaited**, the token already shows the host chosen, the rest of the line and the QR code are
+  faded, and Copy is unavailable, so that what is copied is always the details of the host the token shows.
+- **A request that fails** puts the choice back on the host (and SSH port) of the details shown before, and an error
+  alert under the line, titled that the connection details for the host chosen (named) could not be got, stays until
+  the next choice. Choosing the same host again tries again.
+
+A daemon from before the host could be chosen gives the line with no token, and the description says nothing of
+pressing the host.
 
 ### SSH password sign-in
 
@@ -180,16 +198,17 @@ Only where the daemon has a browser port. It depends on Allow browser access:
 - **While the browser port is open**, two steps:
   - **Step 1: SSH forward**: the command that forwards a port on the other computer to the browser port, with a copy
     action, `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:<port>:127.0.0.1:<port> <user>@<server>`, `<user>` being
-    this computer's login name; its description says to run it on the other computer and leave it running while the
-    browser is in use, and that it connects a port there to this computer over SSH. It names no other tool, and reaching
-    the port with a tool such as `tailscale serve` is described on the documentation site. Where the daemon lists the
+    this computer's login name; its description says to run it on the other computer and keep it running while the
+    browser is in use. It names no other tool, and reaching the port with a tool such as `tailscale serve` is described
+    on the documentation site. Where the daemon lists the
     names and addresses another computer can reach this one by (this computer's name first, its IPv4 and then its IPv6
     addresses after; loopback, unspecified, multicast and link-local addresses, `localhost` names, deprecated,
     tentative and failed addresses, and on Linux temporary IPv6 addresses are left out), the `<server>` in the command
-    is a pressable token showing the first of them, so that the command is ready to copy. Pressing it opens a menu of
-    those and a last item, **Enter the address yourself**, which puts `<server>` back for the owner to replace; what is
-    chosen is in the command and in what the copy action copies. With none listed the command is plain text and its
-    description says to replace `<server>` with this computer's address.
+    is an address token (see "The address token" below) showing the first of them, so that the command is ready to
+    copy; what is chosen is in the command and in what the copy action copies, and the description says to press the
+    address to use another one. With none listed the token shows `<server>` itself, its menu holds **Enter the address
+    yourself** alone, and the description says to press `<server>` to enter the address of the computer the command
+    connects to.
   - **Step 2: Open the address**: it does not repeat the address, and says to open the address above, the local
     address of This computer's browser, in a browser on the other computer once step 1 is running.
 - **While Allow browser access is off**, one row, **Browser access is off**, saying to turn on Allow browser access above
@@ -209,3 +228,66 @@ reconnect with the new key by themselves, and that the pages have to be opened a
 in a confirmation saying the same; **Rotate** replaces the key, as `octoboardd address --rotate` does (see "The owner
 key" in `docs/product/who-can-reach-the-daemon.md`), cutting off every connection the old key opened (see "Revoking it"
 there), and the local address shows the new one. A rotation that fails is an error alert.
+
+## The address token
+
+The host of the connection details and the `<server>` of the forward command are each an **address token**: a part of
+the monospace text that reads as pressable, named for assistive technology by the address it shows and that it changes
+it, reached and opened from the keyboard. Pressing it opens a menu of the addresses offered, the one chosen checked, and
+a last item, **Enter the address yourself**, checked while a typed address stands. An IPv6 address is shown in brackets.
+A pick the daemon stops listing falls back to the first address listed; a typed address stays.
+
+**Enter the address yourself** opens a dialog, **Enter the address**, with one field, starting from the address chosen,
+for a host name or an IP address. From the first Save on, it refuses under the field an address that is blank or longer
+than 253 characters, and one with a character other than letters, digits and `.` `-` `_` `:` `%`. One pair of brackets
+around the whole address is taken off, so an IPv6 address may be typed in them. Save makes the address the choice;
+Cancel changes nothing.
+
+## In a remote window
+
+A remote window shows the access of the remote device it is connected to, for reading only. **Nothing in it changes
+that access**: the window is connected with that daemon's owner key, over which the daemon refuses any change of the
+access and a rotation of the key (see "The owner key" in `docs/product/who-can-reach-the-daemon.md`), and turning
+remote access off would cut the window itself. The opening paragraph says that this is the access of the computer the
+window is connected to, shown for reading only, and that it is changed on that computer in its application's Settings;
+for a daemon whose remote access is always on (the Linux server form, below), that browser access is changed there with
+`octoboardd browser on` or `off` in a terminal (see `docs/product/daemon-command-line.md`).
+
+Only the **Other computers** group is shown: no This computer's browser group, no SSH server row (the window's own
+connection is one), no switch, browser port or local address, and no Key group. Where the daemon has a browser port it
+has the App and Browser tabs as in the main window, searched the same way.
+
+**The App tab** opens with a **Remote access** row whose badge is the daemon's state in place of the switch: **On**,
+**Off** or **Not working** (a state this build does not know shows no badge). Its description says, while it is on, that
+another computer's application can do everything the owner can there, and, while it is off, that such an application
+cannot connect there. While it is not working the row has no description, and the alert under it, titled that remote
+access is on but other computers' applications cannot connect there, gives the reason as in "When remote access cannot
+be served", worded for that computer and with no remedy that would need changing a setting here. Where the daemon
+always serves remote access and it is no setting there (the server form, which says so in its state), the row has no
+badge and its description says that another computer's application can always connect there over SSH and that remote
+access is not a setting on that computer. Then, while the daemon gives them (while remote access serves, and on the
+server form while it holds its owner key), the connection details, as in "Connection details", so that another device
+can be set up for that computer from what this window shows; and the SSH password sign-in row, its description worded
+for that computer.
+
+The hosts the connection details offer begin with **the host this window's SSH connection goes to**, as the SSH
+configuration resolves the saved device's host, chosen to begin with, then the addresses the daemon lists, each once;
+where that connection's SSH port is not 22, the details at every host carry that port. The token is offered once the
+window has learnt that host.
+
+**The Browser tab** opens with a **Browser access** row, its badge the daemon's browser state as above. Its description
+says, while it is on, that a browser that reaches the browser port with the key can do everything the owner can there,
+with the port, and, while it is off, that a browser cannot open the application there until browser access is turned on
+on that computer. While the port could not be opened the row has no description, and the alert under it gives the
+reason as in "Allow browser access", worded for that computer and without the advice to change the port. While the port
+is open, the steps follow:
+
+- **Step 1: SSH forward**, as in the main window, but its address token offers the host this window's SSH connection
+  goes to first, chosen to begin with, then the addresses the daemon lists; where that connection's SSH port is not 22,
+  the command carries `-p <port>` after `ssh`, so that it works as copied from this computer. The command is shown once
+  the window has learnt that host.
+- **Step 2: Open the address** gives the address itself, `http://127.0.0.1:<port>/?key=<owner key>`, with Copy, there
+  being no Local address row to point at; its description says to open it in a browser on the other computer once step
+  1 is running, and that the key in it signs the browser in.
+
+There is no line saying to turn browser access on, nor one pointing at the alert: the badge and the alert say it.

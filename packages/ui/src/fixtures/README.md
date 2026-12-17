@@ -23,7 +23,7 @@ It is excluded from the production type check and from release verification, and
   project's text files as the daemon does through `fixtureContentSearch.ts`, streaming its events to the listener of
   the search; it is in `FILE_REQUESTS` like the other reads, so a page that routes those to a daemon per project, as
   the website preview does, sends it there too and listens for its events on every daemon), `fixtureProcesses.ts` (the process ledger), `fixtureLifecycle.ts` (what a restart into an update would not
-  carry over) and `fixtureScheduledTasks.ts` (the daemon's scheduled tasks and their runs, which a scenario gives as
+  carry over), `fixtureRemoteAccess.ts` (the Access section's connection details at the host the client chose, made from the ones the state holds) and `fixtureScheduledTasks.ts` (the daemon's scheduled tasks and their runs, which a scenario gives as
   `scheduledTasks` and the requests change: the window learns of them from the replies and broadcasts as from a daemon;
   a run started by Run now is acknowledged at once and recorded afterwards, opening its session through the sessions
   module's `open_session`, so a refusal there is a failed run; the next run is computed without the daylight saving

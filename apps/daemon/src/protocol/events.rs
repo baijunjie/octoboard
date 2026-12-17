@@ -48,7 +48,7 @@ use super::records::{
     AgentAvailability, Console, DirEntry, GitStatus, Host, Page, Project, PullOutcome, Session,
     SessionKind, SessionStatus, ShellTerminal,
 };
-use super::remote_access::RemoteAccess;
+use super::remote_access::{ConnectionDetails, RemoteAccess};
 use super::scheduled_tasks::{ScheduledTask, ScheduledTaskAsked, ScheduledTaskRun};
 use super::session_branches::SessionBranchItem;
 use super::settings::Settings;
@@ -1226,6 +1226,12 @@ pub enum Event {
         sessions: Vec<String>,
         shell_terminals: Vec<String>,
         unreached_shell_terminals: Vec<String>,
+    },
+    /// The reply to `connection_details`: the connection details of this daemon at the host and
+    /// port the request named, with no secret in them.
+    ConnectionDetails {
+        id: Option<String>,
+        connection: ConnectionDetails,
     },
     /// A failure, with a stable `code` and the `params` that fill it. A client words the failure from
     /// them in its own language and branches on the code where it has to act rather than just show;

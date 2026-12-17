@@ -254,7 +254,7 @@ const CORE_CODES = {
   // A pasted callback address nothing on the daemon's host answered.
   sign_in_callback_not_answered: { origin: "daemon", recovery: "none" },
   field_required: { origin: "daemon", unexpected: "the window always sends the fields a request needs", codeParams: ["field"] },
-  field_too_long: { origin: "daemon", unexpected: "the forms that send a project's name and description hold them to the daemon's limits", codeParams: ["field"], variantOf: (params) => params.field === "name" || params.field === "description" ? params.field : undefined },
+  field_too_long: { origin: "daemon", unexpected: "the forms that send a project's name and description, and the address dialog of the Access section (`HOST_ADDRESS_LIMIT`), hold them to the daemon's limits", codeParams: ["field"], variantOf: (params) => params.field === "name" || params.field === "description" ? params.field : undefined },
   file_not_found: { origin: "daemon", recovery: "path", hostPathGone: true, codeParams: ["path"] },
   git_clone_failed: { origin: "daemon", recovery: "gitFailure", detailBlock: true, codeParams: ["cloneCommand"], uiParams: { git: "Git", cloneCommand: "git clone" } },
   git_failed: { origin: "daemon", recovery: "gitFailure", detailBlock: true, uiParams: { git: "Git" } },

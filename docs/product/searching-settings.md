@@ -23,8 +23,8 @@ also empties the field.
 
 ## What a query matches
 
-A query is matched in the current language of the window, ignoring case and the spaces around it; a query of spaces
-alone searches for nothing. It is split into words at spaces, and **a setting matches when every word is found
+A query is matched in the current language of the window, ignoring case and the spaces around it, a straight
+apostrophe (`'`) and a typographic one (`’`) matching each other; a query of spaces alone searches for nothing. It is split into words at spaces, and **a setting matches when every word is found
 somewhere in its text**, each word on its own and in any order. A setting's text is:
 
 - its name;

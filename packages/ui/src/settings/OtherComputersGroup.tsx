@@ -4,7 +4,6 @@ import { CircleCheck } from "lucide-react";
 import { raiseError } from "../components/alerts/raiseError";
 import { CopyCommand } from "../components/controls/CopyBox";
 import { ExternalLink } from "../components/text/ExternalLink";
-import { QrCode } from "../components/qr/QrCode";
 import { StatusBadge } from "../components/status/StatusBadge";
 import { TextTabStrip } from "../components/tabs/TextTabStrip";
 import { useDocsUrl } from "../components/hooks/useDocsUrl";
@@ -21,7 +20,10 @@ import type { RemoteAccess } from "../protocol";
 import { AccessFailureAlert } from "./AccessFailureAlert";
 import { AccessSwitchRow } from "./AccessSwitchRow";
 import { browserPortFailed, hasBrowserPort, servedBrowserAddress, servedConnection, servedForwardCommand } from "./accessState";
+import { ConnectionDetailsRow } from "./ConnectionDetailsRow";
 import { ForwardCommand } from "./ForwardCommand";
+import { connectionHosts, targetPort, useConnectionTarget } from "./connectionTarget";
+import { ReadOnlyAppRows, ReadOnlyBrowserRows } from "./ReadOnlyAccessRows";
 import { SettingRow } from "./SettingRow";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsTabPanel } from "./SettingsTabPanel";
@@ -42,31 +44,42 @@ type WayIn = "app" | "browser";
  * the application's first (`WayIn`); without a browser port there are no tabs, just the application's rows. The
  * application's tab: the Allow remote access switch for another computer's application, why remote access could not
  * serve (while it could not), and, while it serves, the connection details another device's application fills its Add
- * remote daemon form from (the text to copy and its QR code). The Browser tab: while browser access serves, step 1 the
+ * remote device form from (the text to copy and its QR code). The Browser tab: while browser access serves, step 1 the
  * forward command to copy (its address is a token that opens a menu of the ones the daemon lists for this computer, its
- * name first, with a last item that leaves `<server>` to fill in; with none listed the command is plain text and the
- * owner fills it in) and step 2 pointing at the local address in the browser group; while it is off, a line that says to
+ * name first, with a last item that asks for an address to type, `ForwardCommand`; with none listed the token shows
+ * `<server>` and its menu holds that item alone) and step 2 pointing at the local address in the browser group; while it is off, a line that says to
  * turn it on; while it is on but the port could not be opened, a line that says the port is not open and points at the
  * alert in the browser group. A search that finds rows in one tab only shows that tab. `announce` is for a failure that
  * appears after the section has painted.
+ *
+ * With `readOnly`, in a remote window, which shows the access of the computer it is connected to and changes none of it,
+ * the SSH server row (the connection proves it is on) and the switch are left out: the application's tab opens with the
+ * state of remote access as a badge (`ReadOnlyAppRows`), and the Browser tab with the state of browser access
+ * (`ReadOnlyBrowserRows`), whose reasons are worded for reading (the lines that point at the browser group, or say to
+ * turn browser access on, are left out, since the badge and the alert say it). Where the port serves, step 2 gives the
+ * address itself with Copy (there is no Local address row to point at). Step 1's command is drawn once the shell has said
+ * which host this window connects to.
  */
-export function OtherComputersGroup({ remoteAccess, loginOn, announce }: { remoteAccess: RemoteAccess; loginOn: boolean | undefined; announce: boolean }): React.ReactElement {
+export function OtherComputersGroup({ remoteAccess, loginOn, announce, readOnly }: { remoteAccess: RemoteAccess; loginOn: boolean | undefined; announce: boolean; readOnly: boolean }): React.ReactElement {
   const t = useT();
-  const fromAnotherNetworkUrl = useDocsUrl(DOCS_LINKS.fromAnotherNetwork);
   const turnOffPasswordUrl = useDocsUrl(DOCS_LINKS.turnOffPasswordSignIn);
-  const { remoteLogin } = usePlatform();
-  // The section is in the local window only, so the daemon whose section it is runs on this computer.
+  const { remoteLogin, remoteConnection } = usePlatform();
+  // The SSH server words are for the computer the daemon runs on, which in a remote window shows no such row.
   const sshServer = sshServerWords(daemonOs());
   const [tab, setTab] = useState<WayIn>("app");
   const { shows } = useSettingsSearchFilter();
   const { allowed, failure, browser_allowed: browserAllowed } = remoteAccess;
   const browserPort = hasBrowserPort(remoteAccess);
-  // A daemon that predates the list sends none.
-  const addresses: readonly string[] = remoteAccess.server_addresses ?? [];
+  // The host this window's SSH connection goes to, in a remote window: what the connection details and the forward
+  // command name the computer by first. A daemon that predates the list of addresses sends none.
+  const target = useConnectionTarget(remoteConnection);
+  const forwardHosts = connectionHosts(target ?? null, remoteAccess.server_addresses ?? []);
   const connection = servedConnection(remoteAccess);
   const forwardCommand = servedForwardCommand(remoteAccess);
-  const portServed = servedBrowserAddress(remoteAccess) !== null;
   const portFailed = browserPortFailed(remoteAccess);
+  const browserFailed = remoteAccess.browser_failure != null;
+  const servedAddress = servedBrowserAddress(remoteAccess);
+  const portServed = servedAddress !== null;
 
   // The SSH server sentences' names and path, as chips and a breadcrumb where they show, as text where they are read
   // out (the error's message). Every sentence is given the same names, which the one that has no use for a name ignores.
@@ -94,48 +107,34 @@ export function OtherComputersGroup({ remoteAccess, loginOn, announce }: { remot
   // failure, the connection details) and a browser (the steps, or the line to turn browser access on).
   const appRows = (
     <>
-      <AccessSwitchRow
-        searchId="remote-access.allow"
-        label={t("settings.remoteAccess.allow.label")}
-        description={t(allowed ? "settings.remoteAccess.allow.ways.on" : "settings.remoteAccess.allow.ways.off")}
-        allowed={allowed}
-        setting="set_remote_access"
-        failedTitle={t("settings.remoteAccess.allow.failedTitle")}
-        confirmTitle={t("settings.remoteAccess.confirm.title")}
-        confirmMessage={
-          <>
-            <p>{t("settings.remoteAccess.confirm.access")}</p>
-            <p>{t("settings.remoteAccess.confirm.keyApp")}</p>
-            <p>{t("settings.remoteAccess.confirm.ssh")}</p>
-            <p>{t("settings.remoteAccess.confirm.password")}</p>
-          </>
-        }
-      />
-      {failure && <AccessFailureAlert id="remote-access.failed" title={t("settings.remoteAccess.failed.titleWays")} failure={failure} way="remote" announce={announce} />}
-      {connection && (
-        <SettingRow
-          searchId="remote-access.connection"
-          label={t("settings.remoteAccess.connection.label")}
-          description={
-            <Message
-              id="settings.remoteAccess.connection.description"
-              params={{ addRemoteDaemon: <InlineReference>{t("remoteDaemons.add")}</InlineReference>, fillIn: <InlineReference>{t("remoteDaemons.form.details.fill")}</InlineReference> }}
-            />
-          }
-          below={
-            <div className="flex flex-col gap-3">
-              <CopyCommand text={connection.text} copyText={t("settings.remoteAccess.connection.copy")} failedText={t("settings.remoteAccess.connection.copyFailed")} />
-              <QrCode rows={connection.qr} label={t("settings.remoteAccess.connection.qr")} />
-              <p className="text-sm">
-                <ExternalLink href={fromAnotherNetworkUrl}>{t("docs.fromAnotherNetwork")}</ExternalLink>
-              </p>
-            </div>
-          }
-        />
+      {readOnly ? (
+        <ReadOnlyAppRows remoteAccess={remoteAccess} announce={announce} />
+      ) : (
+        <>
+          <AccessSwitchRow
+            searchId="remote-access.allow"
+            label={t("settings.remoteAccess.allow.label")}
+            description={t(allowed ? "settings.remoteAccess.allow.ways.on" : "settings.remoteAccess.allow.ways.off")}
+            allowed={allowed}
+            setting="set_remote_access"
+            failedTitle={t("settings.remoteAccess.allow.failedTitle")}
+            confirmTitle={t("settings.remoteAccess.confirm.title")}
+            confirmMessage={
+              <>
+                <p>{t("settings.remoteAccess.confirm.access")}</p>
+                <p>{t("settings.remoteAccess.confirm.keyApp")}</p>
+                <p>{t("settings.remoteAccess.confirm.ssh")}</p>
+                <p>{t("settings.remoteAccess.confirm.password")}</p>
+              </>
+            }
+          />
+          {failure && <AccessFailureAlert id="remote-access.failed" title={t("settings.remoteAccess.failed.titleWays")} failure={failure} way="remote" announce={announce} />}
+        </>
       )}
+      {connection && <ConnectionDetailsRow remoteAccess={remoteAccess} connection={connection} target={target} />}
       {/* Where this computer's SSH can be reached from outside its network, its account password can be tried by anyone. */}
       {connection && (
-        <SettingRow searchId="remote-access.password" label={t("settings.remoteAccess.password.label")} description={t("settings.remoteAccess.password.description")}>
+        <SettingRow searchId="remote-access.password" label={t("settings.remoteAccess.password.label")} description={t(readOnly ? "settings.remoteAccess.password.descriptionThere" : "settings.remoteAccess.password.description")}>
           <ExternalLink href={turnOffPasswordUrl} appearance="button" size="sm">{t("settings.remoteAccess.password.guide")}</ExternalLink>
         </SettingRow>
       )}
@@ -143,27 +142,23 @@ export function OtherComputersGroup({ remoteAccess, loginOn, announce }: { remot
   );
   const browserRows = (
     <>
+      {readOnly && <ReadOnlyBrowserRows remoteAccess={remoteAccess} announce={announce} />}
       {forwardCommand !== null && (
         <SettingRow
           searchId="remote-access.browser-forward"
           label={t("settings.remoteAccess.forward.label")}
-          description={
-            addresses.length === 0
-              ? <Message id="settings.remoteAccess.forward.description" params={{ server: <InlineReference monospace>{"<server>"}</InlineReference> }} />
-              : (
-                <Message
-                  id="settings.remoteAccess.forward.descriptionPick"
-                  params={{ manual: <InlineReference>{t("settings.remoteAccess.forward.address.manual")}</InlineReference>, server: <InlineReference monospace>{"<server>"}</InlineReference> }}
-                />
-              )
-          }
+          description={target !== undefined && forwardHosts.length === 0 ? <Message id="settings.remoteAccess.forward.descriptionNone" params={{ server: <InlineReference monospace>&lt;server&gt;</InlineReference> }} /> : t("settings.remoteAccess.forward.description")}
           below={
-            <ForwardCommand
-              command={forwardCommand}
-              addresses={addresses}
-              copyText={t("settings.remoteAccess.forward.copy")}
-              failedText={t("settings.remoteAccess.forward.copyFailed")}
-            />
+            // Not drawn until the shell has said which host this window connects to, so that the address in it does not change.
+            target !== undefined && (
+              <ForwardCommand
+                command={forwardCommand}
+                addresses={forwardHosts}
+                port={targetPort(target)}
+                copyText={t("settings.remoteAccess.forward.copy")}
+                failedText={t("settings.remoteAccess.forward.copyFailed")}
+              />
+            )
           }
         />
       )}
@@ -171,18 +166,19 @@ export function OtherComputersGroup({ remoteAccess, loginOn, announce }: { remot
         <SettingRow
           searchId="remote-access.browser-address"
           label={t("settings.remoteAccess.address.labelAbove")}
-          description={<Message id="settings.remoteAccess.address.descriptionAbove" params={{ localAddress: <InlineReference>{t("settings.remoteAccess.local.label")}</InlineReference> }} />}
+          description={readOnly ? t("settings.remoteAccess.address.descriptionHere") : <Message id="settings.remoteAccess.address.descriptionAbove" params={{ localAddress: <InlineReference>{t("settings.remoteAccess.local.label")}</InlineReference> }} />}
+          below={readOnly && portServed && <CopyCommand text={servedAddress} copyText={t("settings.remoteAccess.address.copy")} failedText={t("settings.remoteAccess.address.copyFailed")} />}
         />
       )}
       {/* While browser access is on but its port is not open, the alert in the browser group says why, and this line points at it. */}
-      {portFailed && (
+      {portFailed && !readOnly && (
         <SettingRow
           searchId="remote-access.browser-closed"
           label={t("settings.remoteAccess.browserClosed.label")}
           description={<Message id="settings.remoteAccess.browserClosed.description" params={{ allowBrowserAccess: <InlineReference>{t("settings.remoteAccess.browserAccess.label")}</InlineReference> }} />}
         />
       )}
-      {!browserAllowed && (
+      {!browserAllowed && !readOnly && (
         <SettingRow
           searchId="remote-access.browser-off"
           label={t("settings.remoteAccess.openInBrowser.label")}
@@ -192,8 +188,8 @@ export function OtherComputersGroup({ remoteAccess, loginOn, announce }: { remot
     </>
   );
   // What each way in shows, so that a search can tell which tab holds what it found.
-  const appShown = shows("remote-access.allow") || (failure != null && shows("remote-access.failed")) || (connection !== null && (shows("remote-access.connection") || shows("remote-access.password")));
-  const browserShown = (forwardCommand !== null && shows("remote-access.browser-forward")) || (portServed && shows("remote-access.browser-address")) || (portFailed && shows("remote-access.browser-closed")) || (browserPort && !browserAllowed && shows("remote-access.browser-off"));
+  const appShown = shows(readOnly ? "remote-access.remote-state" : "remote-access.allow") || (failure != null && shows("remote-access.failed")) || (connection !== null && (shows("remote-access.connection") || shows("remote-access.password")));
+  const browserShown = (readOnly && browserPort && (shows("remote-access.browser-state") || (browserFailed && shows("remote-access.browser-failed")))) || (forwardCommand !== null && shows("remote-access.browser-forward")) || (portServed && shows("remote-access.browser-address")) || (!readOnly && portFailed && shows("remote-access.browser-closed")) || (!readOnly && browserPort && !browserAllowed && shows("remote-access.browser-off"));
   // The tabs are there only where the daemon has a browser port, and while a search finds something in one of them.
   const tabbed = browserPort && (appShown || browserShown);
   // A search that finds rows in one tab only shows that one, whichever the user left selected.
@@ -204,8 +200,8 @@ export function OtherComputersGroup({ remoteAccess, loginOn, announce }: { remot
 
   return (
     <SettingsGroup title="settings.remoteAccess.group.others">
-      {/* First, since the way in logs in over SSH. */}
-      <SettingRow
+      {/* First, since the way in logs in over SSH. A remote window's connection is itself one, so it has no row for it. */}
+      {!readOnly && <SettingRow
         compact
         searchId="remote-access.remote-login"
         label={t(sshServer.label)}
@@ -224,7 +220,7 @@ export function OtherComputersGroup({ remoteAccess, loginOn, announce }: { remot
             {t("settings.remoteAccess.remoteLogin.openSettings")}
           </Button>
         )}
-      </SettingRow>
+      </SettingRow>}
       {tabbed ? (
         <Tabs variant="underline" selectedKey={shownTab} disabledKeys={disabledTabs} onSelectionChange={(key) => setTab(key as WayIn)} className="gap-0">
           <TextTabStrip

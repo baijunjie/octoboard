@@ -16,7 +16,7 @@ Seule une personne qui peut atteindre {productName} par la redirection SSH peut 
 
 - <strong>Vérifiez quelle machine vous atteignez :</strong> l’app mémorise la clé d’hôte, l’identité SSH de la machine, lors de la première connexion réussie et bloque la connexion avec une alerte si cette identité change par la suite.
 - <strong>Aucun mot de passe enregistré :</strong> l’app n’enregistre jamais votre mot de passe. Après votre première connexion avec un mot de passe ou une clé privée collée, elle demande s’il faut ajouter une clé SSH distincte, propre à cet ordinateur, pour les connexions suivantes, et ne l’ajoute à l’hôte que si vous sélectionnez <strong>Ajouter la clé</strong>.
-- <strong>Retirer l’accès d’un ordinateur :</strong> sur cet ordinateur, désactivez <strong>Clé de cet ordinateur</strong> sur la page du service dans <strong>Appareils distants</strong>, ou retirez le service enregistré ; l’app retire alors sa clé de la liste des clés SSH autorisées de l’hôte, et vous prévient si elle n’a pas pu joindre l’hôte, auquel cas l’entrée s’y trouve peut-être encore. Vous pouvez aussi supprimer vous-même l’entrée de cet ordinateur dans cette liste sur l’hôte (<code dir="ltr">{commands.authorizedKeys}</code> sous Linux et macOS). Cette clé ne pourra plus se connecter ; une connexion déjà ouverte reste active jusqu’à sa fin.
+- <strong>Retirer l’accès d’un ordinateur :</strong> sur cet ordinateur, désactivez <strong>Clé de cet ordinateur</strong> sur la page de l’appareil dans <strong>Appareils distants</strong>, ou retirez l’appareil enregistré ; l’app retire alors sa clé de la liste des clés SSH autorisées de l’hôte, et vous prévient si elle n’a pas pu joindre l’hôte, auquel cas l’entrée s’y trouve peut-être encore. Vous pouvez aussi supprimer vous-même l’entrée de cet ordinateur dans cette liste sur l’hôte (<code dir="ltr">{commands.authorizedKeys}</code> sous Linux et macOS). Cette clé ne pourra plus se connecter ; une connexion déjà ouverte reste active jusqu’à sa fin.
 - <strong>SSH joignable de l’extérieur :</strong> si SSH est joignable depuis l’extérieur de votre réseau local, [désactivez la connexion par mot de passe](#désactiver-la-connexion-par-mot-de-passe) pour que seules les clés puissent se connecter.
 
 ## Désactiver la connexion par mot de passe
@@ -102,7 +102,7 @@ Avant de commencer :
 
 </Steps>
 
-Une fois les mots de passe désactivés, ne modifiez plus ensuite <strong>Hôte</strong>, <strong>Port SSH</strong> ni <strong>Utilisateur</strong> de ce service enregistré : en enregistrant la modification, l’app retire sa clé de l’ancienne adresse, et seul un fichier de clé, ou la réactivation des mots de passe sur l’hôte, lui permet alors d’entrer.
+Une fois les mots de passe désactivés, ne modifiez plus ensuite <strong>Hôte</strong>, <strong>Port SSH</strong> ni <strong>Utilisateur</strong> de cet appareil enregistré : en enregistrant la modification, l’app retire sa clé de l’ancienne adresse, et seul un fichier de clé, ou la réactivation des mots de passe sur l’hôte, lui permet alors d’entrer.
 
 ### Annuler
 
@@ -153,11 +153,11 @@ N’y recourez que si vous ne pouvez utiliser ni Tailscale ni UU Remote. Cela ou
 
    Sur un hôte Windows, ajoutez plutôt à la main la ligne du fichier <code dir="ltr">.pub</code> (<code dir="ltr">ssh-copy-id</code> peut ne pas fonctionner avec Windows, même depuis un Mac ou un ordinateur Linux) : pour un compte administrateur, dans <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, que seuls les administrateurs et SYSTEM devraient pouvoir écrire ; pour tout autre compte, dans <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
 
-3. Toujours sur le même réseau, ajoutez l’hôte comme service distant enregistré dans <strong>Appareils distants</strong>, avec <strong>Authentification</strong> réglée sur <strong>Fichier de clé privée</strong> et la clé privée <code dir="ltr">{sshAccess.keyFile}</code>. Connectez-vous et vérifiez que la connexion se fait sans mot de passe.
+3. Toujours sur le même réseau, ajoutez l’hôte comme appareil distant enregistré dans <strong>Appareils distants</strong>, avec <strong>Authentification</strong> réglée sur <strong>Fichier de clé privée</strong> et la clé privée <code dir="ltr">{sshAccess.keyFile}</code>. Connectez-vous et vérifiez que la connexion se fait sans mot de passe.
 4. Désactivez la connexion par mot de passe sur l’hôte et vérifiez-le, comme dans [Désactiver la connexion par mot de passe](#désactiver-la-connexion-par-mot-de-passe).
 5. Assurez-vous de pouvoir toujours travailler sur l’hôte lui-même, au cas où quelque chose tournerait mal.
 6. Seulement maintenant, configurez votre routeur pour rediriger un port vers le port <code dir="ltr">{sshAccess.port}</code> de l’hôte.
-7. Dans ce service distant enregistré, changez <strong>Hôte</strong> en adresse publique ou nom DNS dynamique et <strong>Port SSH</strong> en port redirigé, puis enregistrez et connectez-vous. L’app n’a pas de clé propre sur ce service, donc rien n’est retiré.
+7. Dans cet appareil distant enregistré, changez <strong>Hôte</strong> en adresse publique ou nom DNS dynamique et <strong>Port SSH</strong> en port redirigé, puis enregistrez et connectez-vous. L’app n’a pas de clé propre sur ce service, donc rien n’est retiré.
 
 </Steps>
 

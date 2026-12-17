@@ -434,3 +434,11 @@ async fn the_address_names_the_browser_port_only_while_it_is_open() {
     drop(taken);
     drop(state.remote_access.close());
 }
+
+/// Where the host has an owner socket, Allow remote access is a setting.
+#[tokio::test]
+async fn remote_access_is_a_setting_where_the_host_has_a_socket() {
+    let (state, _data, _private, _dir) = both_ways_daemon("remote-access-setting-socket");
+    assert!(state.remote_access.info(&state).unwrap().remote_setting);
+    drop(state.remote_access.close());
+}

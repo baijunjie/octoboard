@@ -519,6 +519,20 @@ async fn handle_inner(
             Ok(None)
         }
 
+        RequestBody::ConnectionDetails { host, ssh_port } => {
+            let state = state.clone();
+            let connection = tokio::task::spawn_blocking(move || {
+                state
+                    .remote_access
+                    .connection_for(&state, &host, ssh_port.map(|port| port.get()))
+            })
+            .await??;
+            Ok(Some(Event::ConnectionDetails {
+                id: request_id,
+                connection,
+            }))
+        }
+
         RequestBody::RestartDaemon => {
             crate::self_update::restart_requested(state)?;
             Ok(None)

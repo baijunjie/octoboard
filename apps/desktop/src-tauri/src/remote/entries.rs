@@ -211,7 +211,7 @@ pub fn upsert(
     let input = validated(input)?;
     let id = match input.id {
         Some(id) if entries.iter().any(|entry| entry.id == id) => id,
-        Some(_) => return Err("This remote daemon has been removed.".into()),
+        Some(_) => return Err("This remote device has been removed.".into()),
         None => new_id(),
     };
     let mut entry = Entry {

@@ -97,7 +97,7 @@ it("raises an alert when the list cannot be read, and leaves the list as it was"
   await mount();
   list.mockRejectedValueOnce(new Error("store unreadable"));
   await act(async () => changed!());
-  expect(errorAlerts.getSnapshot()[0]!.title).toBe("Could not read the remote daemons");
+  expect(errorAlerts.getSnapshot()[0]!.title).toBe("Could not read the remote devices");
   expect(latest.entries).toEqual([STAGING]);
 });
 
@@ -110,7 +110,7 @@ it("leaves the connection states as they were, with no alert, when only their re
   expect(latest.statuses).toEqual([{ id: "staging", state: "connected", via: "window" }]);
 });
 
-it("has no entries and reads nothing where the platform has no remote daemons", async () => {
+it("has no entries and reads nothing where the platform has no remote devices", async () => {
   await mount(null);
   expect(latest).toMatchObject({ entries: [], statuses: [] });
   expect(list).not.toHaveBeenCalled();

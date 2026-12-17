@@ -16,7 +16,7 @@ Chỉ ai truy cập được {productName} qua chuyển tiếp SSH mới dùng �
 
 - <strong>Kiểm tra bạn đang tới máy nào:</strong> ứng dụng ghi nhớ khóa máy chủ, tức danh tính SSH của máy, ở lần kết nối thành công đầu tiên, và chặn kết nối kèm cảnh báo nếu danh tính đó sau này thay đổi.
 - <strong>Không lưu mật khẩu:</strong> ứng dụng không bao giờ lưu mật khẩu của bạn. Sau khi bạn đăng nhập lần đầu bằng mật khẩu hoặc khóa riêng đã dán, ứng dụng hỏi có thêm một khóa SSH riêng của máy tính này cho các lần đăng nhập sau hay không, và chỉ thêm khóa vào máy đích nếu bạn chọn <strong>Thêm khóa</strong>.
-- <strong>Thu hồi quyền truy cập của một máy tính:</strong> trên máy tính đó, hãy tắt <strong>Khóa của máy tính này</strong> trên trang của daemon trong <strong>Thiết bị từ xa</strong>, hoặc gỡ bỏ daemon đã lưu; khi đó ứng dụng sẽ xóa khóa của nó khỏi danh sách khóa SSH được phép trên máy đích, và báo cho bạn nếu không kết nối được với máy đích, khi ấy mục đó có thể vẫn còn. Bạn cũng có thể tự xóa mục của máy tính đó khỏi danh sách trên máy đích (<code dir="ltr">{commands.authorizedKeys}</code> trên Linux và macOS). Khóa đó sẽ không đăng nhập lại được; kết nối đang mở vẫn còn cho đến khi kết thúc.
+- <strong>Thu hồi quyền truy cập của một máy tính:</strong> trên máy tính đó, hãy tắt <strong>Khóa của máy tính này</strong> trên trang của thiết bị trong <strong>Thiết bị từ xa</strong>, hoặc gỡ bỏ thiết bị đã lưu; khi đó ứng dụng sẽ xóa khóa của nó khỏi danh sách khóa SSH được phép trên máy đích, và báo cho bạn nếu không kết nối được với máy đích, khi ấy mục đó có thể vẫn còn. Bạn cũng có thể tự xóa mục của máy tính đó khỏi danh sách trên máy đích (<code dir="ltr">{commands.authorizedKeys}</code> trên Linux và macOS). Khóa đó sẽ không đăng nhập lại được; kết nối đang mở vẫn còn cho đến khi kết thúc.
 - <strong>SSH truy cập được từ bên ngoài:</strong> nếu SSH truy cập được từ ngoài mạng cục bộ của bạn, hãy [tắt đăng nhập bằng mật khẩu](#tắt-đăng-nhập-bằng-mật-khẩu) để chỉ khóa mới đăng nhập được.
 
 ## Tắt đăng nhập bằng mật khẩu
@@ -102,7 +102,7 @@ Trước khi bắt đầu:
 
 </Steps>
 
-Khi đã tắt mật khẩu, đừng đổi <strong>Máy chủ</strong>, <strong>Cổng SSH</strong> hay <strong>Người dùng</strong> của daemon đã lưu đó về sau: lưu thay đổi khiến ứng dụng lấy lại khóa của nó từ địa chỉ cũ, và sau đó ứng dụng chỉ vào được bằng tệp khóa, hoặc bằng cách bật lại mật khẩu trên máy đích.
+Khi đã tắt mật khẩu, đừng đổi <strong>Máy chủ</strong>, <strong>Cổng SSH</strong> hay <strong>Người dùng</strong> của thiết bị đã lưu đó về sau: lưu thay đổi khiến ứng dụng lấy lại khóa của nó từ địa chỉ cũ, và sau đó ứng dụng chỉ vào được bằng tệp khóa, hoặc bằng cách bật lại mật khẩu trên máy đích.
 
 ### Cách hoàn tác
 
@@ -153,11 +153,11 @@ Chỉ dùng khi bạn không thể dùng Tailscale hay UU Remote. Cách này m�
 
    Trên máy đích Windows, hãy tự thêm dòng trong tệp <code dir="ltr">.pub</code> (<code dir="ltr">ssh-copy-id</code> có thể không dùng được với Windows, kể cả từ máy Mac hay Linux): với tài khoản quản trị viên thì thêm vào <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, tệp mà chỉ Administrators và SYSTEM nên ghi được; với tài khoản khác thì thêm vào <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
 
-3. Vẫn trong cùng mạng, thêm máy đích làm daemon từ xa đã lưu trong <strong>Thiết bị từ xa</strong>, với <strong>Đăng nhập</strong> là <strong>Tệp khóa riêng</strong> và khóa riêng <code dir="ltr">{sshAccess.keyFile}</code>. Kết nối và kiểm tra đăng nhập được mà không cần mật khẩu.
+3. Vẫn trong cùng mạng, thêm máy đích làm thiết bị từ xa đã lưu trong <strong>Thiết bị từ xa</strong>, với <strong>Đăng nhập</strong> là <strong>Tệp khóa riêng</strong> và khóa riêng <code dir="ltr">{sshAccess.keyFile}</code>. Kết nối và kiểm tra đăng nhập được mà không cần mật khẩu.
 4. Tắt đăng nhập bằng mật khẩu trên máy đích và kiểm tra, như trong [Tắt đăng nhập bằng mật khẩu](#tắt-đăng-nhập-bằng-mật-khẩu).
 5. Đảm bảo bạn vẫn thao tác được ngay trên máy đích, phòng khi có sự cố.
 6. Đến lúc này mới cấu hình router để chuyển tiếp một cổng tới cổng <code dir="ltr">{sshAccess.port}</code> của máy đích.
-7. Trong daemon từ xa đã lưu đó, đổi <strong>Máy chủ</strong> thành địa chỉ công khai hoặc tên DNS động và <strong>Cổng SSH</strong> thành cổng đã chuyển tiếp, rồi lưu và kết nối. Ứng dụng không có khóa riêng trên daemon này, nên không có gì bị lấy lại.
+7. Trong thiết bị từ xa đã lưu đó, đổi <strong>Máy chủ</strong> thành địa chỉ công khai hoặc tên DNS động và <strong>Cổng SSH</strong> thành cổng đã chuyển tiếp, rồi lưu và kết nối. Ứng dụng không có khóa riêng trên thiết bị này, nên không có gì bị lấy lại.
 
 </Steps>
 

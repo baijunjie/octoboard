@@ -209,7 +209,7 @@ The application links to these guides and sections, opening them in the system b
 | Link | Address | Linked from |
 |---|---|---|
 | Connect directly over SSH | `remote-connections/` | The Remote devices page's empty state (see "With none saved" in `docs/product/remote-devices-page.md`) |
-| From another network | `remote-connections/#from-another-network` | The Access section's connection details (see "Connection details" in `docs/product/remote-access-settings.md`) and the remote daemon form's Host (see "The form" in `docs/product/remote-devices-page.md`) |
+| From another network | `remote-connections/#from-another-network` | The Access section's connection details (see "Connection details" in `docs/product/remote-access-settings.md`) and the remote device form's Host (see "The form" in `docs/product/remote-devices-page.md`) |
 | Turn off password sign-in | `remote-connections/#turn-off-password-sign-in` | The Access section's SSH password sign-in row (see "SSH password sign-in" in `docs/product/remote-access-settings.md`) |
 
 A link opens the page in the language the application shows, under `/docs/` of the website's address

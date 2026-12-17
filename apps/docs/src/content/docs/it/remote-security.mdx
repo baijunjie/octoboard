@@ -16,7 +16,7 @@ Solo chi può raggiungere {productName} tramite l’inoltro SSH può usare quest
 
 - <strong>Controlla quale macchina raggiungi:</strong> l’app ricorda la chiave host, l’identità SSH della macchina, alla prima connessione riuscita e blocca la connessione con un avviso se quell’identità cambia in seguito.
 - <strong>Nessuna password salvata:</strong> l’app non salva mai la tua password. Dopo il tuo primo accesso con una password o con una chiave privata incollata, chiede se aggiungere una chiave SSH separata, propria di questo computer, per gli accessi futuri, e la aggiunge all’host solo se selezioni <strong>Aggiungi chiave</strong>.
-- <strong>Revocare l’accesso a un computer:</strong> su quel computer, disattiva <strong>Chiave di questo computer</strong> nella pagina del servizio in <strong>Dispositivi remoti</strong>, oppure rimuovi il servizio salvato; l’app toglie allora la sua chiave dall’elenco delle chiavi SSH autorizzate dell’host, e ti avvisa se non è riuscita a raggiungere l’host, nel qual caso la voce potrebbe essere ancora lì. Puoi anche rimuovere tu la voce di quel computer dall’elenco sull’host (<code dir="ltr">{commands.authorizedKeys}</code> su Linux e macOS). Quella chiave non potrà più accedere; una connessione già aperta resta fino alla sua fine.
+- <strong>Revocare l’accesso a un computer:</strong> su quel computer, disattiva <strong>Chiave di questo computer</strong> nella pagina del dispositivo in <strong>Dispositivi remoti</strong>, oppure rimuovi il dispositivo salvato; l’app toglie allora la sua chiave dall’elenco delle chiavi SSH autorizzate dell’host, e ti avvisa se non è riuscita a raggiungere l’host, nel qual caso la voce potrebbe essere ancora lì. Puoi anche rimuovere tu la voce di quel computer dall’elenco sull’host (<code dir="ltr">{commands.authorizedKeys}</code> su Linux e macOS). Quella chiave non potrà più accedere; una connessione già aperta resta fino alla sua fine.
 - <strong>SSH raggiungibile da fuori:</strong> se l’SSH è raggiungibile da fuori della tua rete locale, [disattiva l’accesso con password](#disattivare-laccesso-con-password), così possono accedere solo le chiavi.
 
 ## Disattivare l’accesso con password
@@ -102,7 +102,7 @@ Prima di iniziare:
 
 </Steps>
 
-Con le password disattivate, non cambiare poi <strong>Host</strong>, <strong>Porta SSH</strong> o <strong>Utente</strong> di quel servizio salvato: salvando la modifica l’app ritira la sua chiave dal vecchio indirizzo, e poi solo un file di chiave, o la riattivazione delle password sull’host, la fa entrare.
+Con le password disattivate, non cambiare poi <strong>Host</strong>, <strong>Porta SSH</strong> o <strong>Utente</strong> di quel dispositivo salvato: salvando la modifica l’app ritira la sua chiave dal vecchio indirizzo, e poi solo un file di chiave, o la riattivazione delle password sull’host, la fa entrare.
 
 ### Annullare
 
@@ -153,11 +153,11 @@ Usalo solo se non puoi usare né Tailscale né UU Remote. Apre SSH a tutta inter
 
    Su un host Windows aggiungi invece a mano la riga del file <code dir="ltr">.pub</code> (<code dir="ltr">ssh-copy-id</code> può non funzionare con Windows, anche da un Mac o da Linux): per un account amministratore in <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, che solo Administrators e SYSTEM dovrebbero poter scrivere; per qualsiasi altro account in <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
 
-3. Sempre sulla stessa rete, aggiungi l’host come servizio remoto salvato in <strong>Dispositivi remoti</strong>, con <strong>Accesso</strong> impostata su <strong>File della chiave privata</strong> e la chiave privata <code dir="ltr">{sshAccess.keyFile}</code>. Connettiti e verifica che acceda senza password.
+3. Sempre sulla stessa rete, aggiungi l’host come dispositivo remoto salvato in <strong>Dispositivi remoti</strong>, con <strong>Accesso</strong> impostata su <strong>File della chiave privata</strong> e la chiave privata <code dir="ltr">{sshAccess.keyFile}</code>. Connettiti e verifica che acceda senza password.
 4. Disattiva l’accesso con password sull’host e verificalo, come in [Disattivare l’accesso con password](#disattivare-laccesso-con-password).
 5. Assicurati di poter ancora lavorare sull’host stesso, in caso qualcosa vada storto.
 6. Solo ora imposta il router per inoltrare una porta alla porta <code dir="ltr">{sshAccess.port}</code> dell’host.
-7. In quel servizio remoto salvato, cambia <strong>Host</strong> nell’indirizzo pubblico o nel nome DNS dinamico e <strong>Porta SSH</strong> nella porta inoltrata, poi salva e connettiti. L’app non ha una chiave propria su questo servizio, quindi non viene ritirato nulla.
+7. In quel dispositivo remoto salvato, cambia <strong>Host</strong> nell’indirizzo pubblico o nel nome DNS dinamico e <strong>Porta SSH</strong> nella porta inoltrata, poi salva e connettiti. L’app non ha una chiave propria su questo dispositivo, quindi non viene ritirato nulla.
 
 </Steps>
 

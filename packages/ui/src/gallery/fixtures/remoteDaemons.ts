@@ -133,7 +133,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     group: RAIL_GROUP,
     category: "normal",
     title: "Rail with the Remote devices button, nothing connected",
-    description: "Remote daemons are saved but none is connected: the button is there all the same, under the Scheduled tasks button, the consoles and a groove, with no badge, and the Scheduled tasks button has none either, since no task is enabled.",
+    description: "Remote devices are saved but none is connected: the button is there all the same, under the Scheduled tasks button, the consoles and a groove, with no badge, and the Scheduled tasks button has none either, since no task is enabled.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: SAVED },
@@ -155,9 +155,9 @@ export const remoteDaemonsScenarios: Scenario[] = [
     id: "remote-devices-list",
     group: GROUP,
     category: "normal",
-    title: "Remote devices page with saved remote daemons",
+    title: "Remote devices page with saved remote devices",
     description:
-      "The Remote devices page, a page of the main window like a console's sessions: the rail's button is drawn as the current item, a filled circle (a console button shows the current one the same way, behind its avatar), and the top bar's breadcrumb reads Remote devices, then the selected device. The sidebar lists the saved remote daemons as session-style rows: the Server glyph, the name and, where one is connected, a status glyph with a tooltip (a green chain link for Connected, a green browser window for Opened in browser, and a grey spinner for Reconnecting); the long-named relay is cut off at the row's end. The first, Staging, is selected, with its settings form in the content area: the header with its name, badge, address in monospace and Open (it is connected), the form in cards, Connection (details, name, then user, host and SSH port on one row), Sign-in (a line saying connections sign in with this computer's key, in place of the sign-in choice, since this computer's key is added to Staging's server) and Advanced (the path of octoboardd, the pinned host key with Clear), then Save and Revert, which stay disabled until something is changed, and under them the cards of This computer's key (its switch on, with the line saying it is added for the user and host) and Remove. Choose a narrow width to see the sidebar become a drawer that the top bar's toggle opens.",
+      "The Remote devices page, a page of the main window like a console's sessions: the rail's button is drawn as the current item, a filled circle (a console button shows the current one the same way, behind its avatar), and the top bar's breadcrumb reads Remote devices, then the selected device. The sidebar lists the saved remote devices as session-style rows: the Server glyph, the name and, where one is connected, a status glyph with a tooltip (a green chain link for Connected, a green browser window for Opened in browser, and a grey spinner for Reconnecting); the long-named relay is cut off at the row's end. The first, Staging, is selected, with its settings form in the content area: the header with its name, badge, address in monospace and Open (it is connected), the form in cards, Connection (details, name, then user, host and SSH port on one row), Sign-in (a line saying connections sign in with this computer's key, in place of the sign-in choice, since this computer's key is added to Staging's server) and Advanced (the path of octoboardd, the pinned host key with Clear), then Save and Revert, which stay disabled until something is changed, and under them the cards of This computer's key (its switch on, with the line saying it is added for the user and host) and Remove. Choose a narrow width to see the sidebar become a drawer that the top bar's toggle opens.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: SAVED, status: [...CONNECTED] },
@@ -209,7 +209,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "normal",
     title: "Remote device signing in with a key file",
     description:
-      "Home lab, which signs in with a key file, selected, in the desktop application's local window: the Private key file path field in the Sign-in card has the secondary Browse button as its trailing control, with no description of its own (the Private key file option says what it is) and the default key as its placeholder, with no “Ex.” prefix. Browse opens the system's open dialog and shows its pending state until the dialog answers. A browser, or a window of a remote daemon, has no Browse button. The page has no This computer's key card under the form, as for an automatic entry: a key file is a key the host already accepts, so this computer's key is never offered for it.",
+      "Home lab, which signs in with a key file, selected, in the desktop application's local window: the Private key file path field in the Sign-in card has the secondary Browse button as its trailing control, with no description of its own (the Private key file option says what it is) and the default key as its placeholder, with no “Ex.” prefix. Browse opens the system's open dialog and shows its pending state until the dialog answers. A browser, or a window of a remote device, has no Browse button. The page has no This computer's key card under the form, as for an automatic entry: a key file is a key the host already accepts, so this computer's key is never offered for it.",
     state,
     desktopApp: true,
     systemPickers: true,
@@ -237,7 +237,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "normal",
     title: "Remote devices page with no console",
     description:
-      "Nothing but the Remote devices page to show, as before a first console exists: it still has its device sidebar listing the saved remote daemons, with the first one selected and its form in the content area, as it does beside consoles.",
+      "Nothing but the Remote devices page to show, as before a first console exists: it still has its device sidebar listing the saved remote devices, with the first one selected and its form in the content area, as it does beside consoles.",
     state: noConsoleState,
     desktopApp: true,
     remoteDaemons: { entries: SAVED, status: [...CONNECTED] },
@@ -260,9 +260,9 @@ export const remoteDaemonsScenarios: Scenario[] = [
     id: "remote-devices-empty",
     group: GROUP,
     category: "normal",
-    title: "Remote devices page with no remote daemons",
+    title: "Remote devices page with no remote devices",
     description:
-      "With nothing saved the content area shows the empty state alone, centred in it: the glyph, No remote daemons yet, the line saying what a remote daemon is, and Add remote daemon as the panel's action with the SSH connection guide link beside it. The sidebar keeps its header with the add button and holds one compact empty row in the list's place, whose press starts Add remote daemon too. The breadcrumb has no device after Remote devices.",
+      "With nothing saved the content area shows the empty state alone, centred in it: the glyph, No remote devices yet, the line saying what a remote device is, and Add remote device as the panel's action with the SSH connection guide link beside it. The sidebar keeps its header with the add button and holds one compact empty row in the list's place, whose press starts Add remote device too. The breadcrumb has no device after Remote devices.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [] },
@@ -273,9 +273,9 @@ export const remoteDaemonsScenarios: Scenario[] = [
     id: "remote-devices-add-blank",
     group: GROUP,
     category: "normal",
-    title: "Add remote daemon form, blank",
+    title: "Add remote device form, blank",
     description:
-      "The blank form Add remote daemon opens in the content area, titled Add remote daemon, with none of the saved devices selected in the sidebar: the Connection heading has the small Fill in from connection details… button at its trailing end, and the card holds the Name field, which has focus, and the User, Host and SSH port row, and then the cards for the sign-in and the advanced settings (in the Connection card's User, Host and SSH port row, the Host field carries a one-line description under it, saying that it may be a name from the SSH config, and a help tip beside its label whose popover holds how to reach the host (naming SSH port as a chip, closed by the Connecting from another network guide link) and what a blank user or port stands for; the Sign-in card has Automatic selected, with its one-line description, and no Private key file path field until Private key file is chosen, which shows it with the Browse button), Save and Cancel and no Remove card. The connection details are not a field of the form: the button opens a dialog for them (see the dialog's own scenario).",
+      "The blank form Add remote device opens in the content area, titled Add remote device, with none of the saved devices selected in the sidebar: the Connection heading has the small Fill in from connection details… button at its trailing end, and the card holds the Name field, which has focus, and the User, Host and SSH port row, and then the cards for the sign-in and the advanced settings (in the Connection card's User, Host and SSH port row, the Host field carries a one-line description under it, saying that it may be a name from the SSH config, and a help tip beside its label whose popover holds how to reach the host (naming SSH port as a chip, closed by the Connecting from another network guide link) and what a blank user or port stands for; the Sign-in card has Automatic selected, with its one-line description, and no Private key file path field until Private key file is chosen, which shows it with the Browse button), Save and Cancel and no Remove card. The connection details are not a field of the form: the button opens a dialog for them (see the dialog's own scenario).",
     state,
     desktopApp: true,
     systemPickers: true,
@@ -303,7 +303,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     id: "remote-devices-add",
     group: GROUP,
     category: "normal",
-    title: "Add remote daemon form after Fill in",
+    title: "Add remote device form after Fill in",
     description:
       "Fill in was pressed in the connection details dialog holding the line `octoboardd connection` prints: the dialog has closed and the form shows the name, user, host and port the line carries, and the host key to pin kept for the first connection (shown as pinned, with Clear). The form holds no field for the details themselves, and the form is not saved yet.",
     state,
@@ -357,7 +357,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "normal",
     title: "Remote devices page asking to add this computer's key",
     description:
-      "A password sign-in that worked on a server that has none of this computer's key: the Add this computer's key dialog stands over the page, saying what is written (one line to the authorized keys file, for the user and host as chips, marked with this computer's name, which is drawn as a monospace literal), that the private key is kept in this computer's credential store and removed again with the remote daemon or the key's switch, and that declining means no further asking. The footer has no Cancel; the close button ends the connection. Add key is the primary action, with Do not add beside it.",
+      "A password sign-in that worked on a server that has none of this computer's key: the Add this computer's key dialog stands over the page, saying what is written (one line to the authorized keys file, for the user and host as chips, marked with this computer's name, which is drawn as a monospace literal), that the private key is kept in this computer's credential store and removed again with the remote device or the key's switch, and that declining means no further asking. The footer has no Cancel; the close button ends the connection. Add key is the primary action, with Do not add beside it.",
     state,
     desktopApp: true,
     remoteDaemons: {
@@ -386,7 +386,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     id: "remote-devices-remove",
     group: GROUP,
     category: "normal",
-    title: "Remove remote daemon",
+    title: "Remove remote device",
     description: "Remove at the bottom of Home lab's page asks first, in a destructive confirmation naming the entry over the page; nothing else is touched: the daemon itself and any window or browser tab open on it are not affected.",
     state,
     desktopApp: true,
@@ -398,7 +398,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     id: "remote-devices-remove-device-key",
     group: GROUP,
     category: "normal",
-    title: "Remove remote daemon that has this computer's key",
+    title: "Remove remote device that has this computer's key",
     description: "Remove at the bottom of Staging's page, whose key is added to its server, asks first in the destructive confirmation naming the entry, and its message also says that this computer's key is removed from the server and its private key from this computer; the server and its daemon otherwise stay the same. Nothing is taken back until Remove is confirmed.",
     state,
     desktopApp: true,
@@ -436,7 +436,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "normal",
     title: "Remote devices page asking before an update restarts the daemon",
     description:
-      "Update daemon was pressed and the new version is installed on the server, but restarting the daemon into it would interrupt work: the Restart the remote daemon dialog names the server and both versions as chips, says that restarting interrupts the sessions below and the shell terminals, and lists the sessions one to a line as the app's own restart confirmation does, each with its status glyph and its agent's mark, the long title cut off at its end, the last line counting those it does not name. A further line says that terminals it could not ask may end too. Restart (destructive) restarts it all the same; Later, the close button and Escape leave the version installed. Focus starts on the dialog, not on Restart.",
+      "Update daemon was pressed and the new version is installed on the server, but restarting the daemon into it would interrupt work: the Restart Octoboard on the remote device dialog names the server and both versions as chips, says that restarting interrupts the sessions below and the shell terminals, and lists the sessions one to a line as the app's own restart confirmation does, each with its status glyph and its agent's mark, the long title cut off at its end, the last line counting those it does not name. A further line says that terminals it could not ask may end too. Restart (destructive) restarts it all the same; Later, the close button and Escape leave the version installed. Focus starts on the dialog, not on Restart.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [staging], outcomes: { staging: behind }, updates: { staging: restartInterrupts } },
@@ -595,7 +595,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "exceptional",
     title: "Remote devices page after a failed update of a daemon",
     description:
-      "Update daemon was pressed and the server could not install the version: the alert titled Could not update the remote daemon stands over the version mismatch dialog, saying that this user cannot replace the server's octoboardd and that the owner of the folder it is installed in updates it with the command under Error details; the server's name, octoboardd and Error details are chips. Error details holds the daemon's message with the install command on a line of its own. There is no Report issue. The dialog stays as it was, with Update daemon to try again.",
+      "Update daemon was pressed and the server could not install the version: the alert titled Could not update Octoboard on the remote device stands over the version mismatch dialog, saying that this user cannot replace the server's octoboardd and that the owner of the folder it is installed in updates it with the command under Error details; the server's name, octoboardd and Error details are chips. Error details holds the daemon's message with the install command on a line of its own. There is no Report issue. The dialog stays as it was, with Update daemon to try again.",
     state,
     desktopApp: true,
     remoteDaemons: {
@@ -659,7 +659,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "exceptional",
     title: "Remote devices page after a connection failed unexpectedly",
     description:
-      "The shell ended the connection with a failure the application has no wording for: the alert is the unexpected-failure one, titled Could not connect to the remote daemon, saying only that something unexpected went wrong with the Report issue guidance, and the shell's own words behind Error details, closed here. Report issue sits before OK in the footer.",
+      "The shell ended the connection with a failure the application has no wording for: the alert is the unexpected-failure one, titled Could not connect to the remote device, saying only that something unexpected went wrong with the Report issue guidance, and the shell's own words behind Error details, closed here. Report issue sits before OK in the footer.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [staging], outcomes: { staging: { outcome: "failed", detail: "ssh: unexpected packet type 97 in the key exchange" } } },

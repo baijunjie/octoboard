@@ -151,6 +151,11 @@ impl Link {
         self.remote.shell.is_windows()
     }
 
+    /// The host and port the SSH connection is made to, as the SSH configuration resolved them.
+    pub(super) fn address(&self) -> (&str, u16) {
+        (&self.target.host, self.target.port)
+    }
+
     /// Follows whether the SSH connection is up: it is while the window's connections can be
     /// carried, and is not from when it is seen dropped until it is made again.
     pub fn live(&self) -> watch::Receiver<bool> {
@@ -831,6 +836,13 @@ mod tests {
         link.retry_now().await;
         assert!(link.reach(Pace::Asked(Instant::now())).await.is_none());
         assert_eq!(server.connections(), 3);
+    }
+
+    #[tokio::test]
+    async fn the_link_gives_the_address_it_connects_to() {
+        let server = TestServer::start(Behaviour::default()).await;
+        let (link, _) = linked(&server, target(&server)).await;
+        assert_eq!(link.address(), ("127.0.0.1", server.port));
     }
 
     #[tokio::test]

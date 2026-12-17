@@ -26,9 +26,23 @@ export function servedForwardCommand(remoteAccess: RemoteAccess | null): string 
   return servedBrowserAddress(remoteAccess) !== null ? (remoteAccess?.forward_command ?? null) : null;
 }
 
-/** The connection details another computer's app fills its Add remote daemon form from, while remote access serves. */
+/** The connection details another computer's app fills its Add remote device form from, while remote access serves, or
+ * where its owner socket always does (`remoteIsAlwaysOn`: the server form, whose `state` stays off). */
 export function servedConnection(remoteAccess: RemoteAccess | null): ConnectionDetails | null {
-  return remoteAccess?.state === "serving" ? remoteAccess.connection : null;
+  return remoteAccess !== null && (remoteAccess.state === "serving" || remoteAccess.remote_setting === false) ? remoteAccess.connection : null;
+}
+
+/** Whether the daemon always serves its owner socket, so that Allow remote access is no setting of it (the Linux server
+ * form): the daemon says it is not a setting (`remote_setting`) and holds the connection details. A daemon that
+ * predates the field omits it and is never read as this. */
+export function remoteIsAlwaysOn(remoteAccess: RemoteAccess | null): boolean {
+  return remoteAccess !== null && remoteAccess.remote_setting === false && remoteAccess.connection !== null;
+}
+
+/** Whether the daemon can give the connection details at a host of the client's choosing (`connection_details`). It
+ * says so by sending `remote_setting`, which the request came with; an older daemon omits both. */
+export function offersConnectionHosts(remoteAccess: RemoteAccess | null): boolean {
+  return remoteAccess !== null && remoteAccess.remote_setting !== undefined;
 }
 
 /** Whether the daemon serves anything a key opens right now: remote access or browser access. */

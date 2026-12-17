@@ -32,6 +32,7 @@ import type {
   RemoteForward,
   RemoteFilesCapability,
   RemoteConnectionCapability,
+  RemoteConnectionTarget,
   RemoteForwardsCapability,
   RemoteDaemonStatus,
   RemoteDeviceKeyRemoval,
@@ -574,6 +575,12 @@ function tauriRemoteConnection(): RemoteConnectionCapability {
     async retryNow() {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("remote_connection_retry");
+    },
+    async target() {
+      const { invoke } = await import("@tauri-apps/api/core");
+      const target = await invoke<RemoteConnectionTarget | null>("remote_connection_target");
+      if (target === null) throw new Error("This window holds no SSH connection.");
+      return target;
     },
     onUp: (listener) => listenTo("remote-connection-up", listener),
   };

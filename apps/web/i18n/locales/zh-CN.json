@@ -199,7 +199,7 @@
   "heroPlatformsWindowsArm": "macOS（Apple 芯片与 Intel）· Windows（x64 与 arm64）· Linux 服务器（x86_64 与 aarch64）· Beta 版",
   "workspaceSeoSummary": "在开源的 macOS 和 Windows 工作台以及 Linux 服务器中管理 Claude Code、Codex、Grok Build、Antigravity CLI、GitHub Copilot CLI、OpenCode、Qwen Code 和 Pi 多个账号，监控用量、切换账号，并协调编程智能体跨项目协作。",
   "faqRemoteHostsAnswer": "可以。智能体可在 Linux 服务器或另一台运行 {appName} 的 Mac 或 Windows 电脑上运行。你可以在桌面应用或浏览器中通过 SSH 连接。",
-  "privacyRemoteHostsBody": "通过 SSH 连接由你管理的 Linux 服务器或另一台电脑时，智能体会话在主机上运行，相关数据也保存在主机上。界面通过你的 SSH 连接传输，无需中继。桌面应用在本地保存已添加的远程守护进程和下载的文件副本。登录之后，应用会先询问是否添加本设备自己的密钥：只有你同意，它才会将设备的 SSH 私钥保存到 macOS 登录钥匙串或 Windows 凭据管理器，并将公钥添加到主机上远程用户的 authorized_keys 文件；关闭该密钥、移除已保存的远程守护进程，或更改它的主机、端口或用户时，两者都会被移除；如果当时连不上主机，应用会说明公钥可能仍留在主机上。应用不保存你的 SSH 密码。",
+  "privacyRemoteHostsBody": "通过 SSH 连接由你管理的 Linux 服务器或另一台电脑时，智能体会话在主机上运行，相关数据也保存在主机上。界面通过你的 SSH 连接传输，无需中继。桌面应用在本地保存已添加的远程设备和下载的文件副本。登录之后，应用会先询问是否添加本设备自己的密钥：只有你同意，它才会将设备的 SSH 私钥保存到 macOS 登录钥匙串或 Windows 凭据管理器，并将公钥添加到主机上远程用户的 authorized_keys 文件；关闭该密钥、移除已保存的远程设备，或更改它的主机、端口或用户时，两者都会被移除；如果当时连不上主机，应用会说明公钥可能仍留在主机上。应用不保存你的 SSH 密码。",
   "downloadSeoTitle": "下载 {appName}：macOS、Windows 和 Linux",
   "downloadSeoDescription": "下载 macOS 或 Windows 版 {appName} 应用，或用一条命令安装 Linux 服务器。免费，以 MIT 许可证开源。",
   "downloadPageTitle": "下载 {appName}",

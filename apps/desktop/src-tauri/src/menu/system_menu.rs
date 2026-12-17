@@ -71,7 +71,7 @@ pub fn items(labels: &HashMap<String, String>, entries: &[(String, String)]) -> 
     let mut items = vec![Item::Separator, devices, Item::Separator];
     if entries.is_empty() {
         items.push(command(
-            label(labels, "menu.noRemoteDaemons", "No remote daemons"),
+            label(labels, "menu.noRemoteDaemons", "No remote devices"),
             None,
         ));
     }
@@ -299,7 +299,7 @@ mod tests {
         let items = items(&HashMap::new(), &[]);
         let lines = commands(&items);
         assert_eq!(lines.len(), 3);
-        assert_eq!(lines[1].1, "No remote daemons");
+        assert_eq!(lines[1].1, "No remote devices");
         assert_eq!(lines[1].2, None);
         assert_eq!(action_for(&items, lines[1].0 as usize), None);
     }
@@ -309,17 +309,14 @@ mod tests {
         let labels = HashMap::from([
             ("menu.remoteDevices".to_owned(), "远程设备".to_owned()),
             ("menu.openMainWindow".to_owned(), "打开本机窗口".to_owned()),
-            (
-                "menu.noRemoteDaemons".to_owned(),
-                "没有远程守护进程".to_owned(),
-            ),
+            ("menu.noRemoteDaemons".to_owned(), "没有远程设备".to_owned()),
         ]);
         let items = items(&labels, &[]);
         let texts: Vec<&str> = commands(&items)
             .into_iter()
             .map(|(_, text, _)| text)
             .collect();
-        assert_eq!(texts, ["远程设备", "没有远程守护进程", "打开本机窗口"]);
+        assert_eq!(texts, ["远程设备", "没有远程设备", "打开本机窗口"]);
     }
 
     #[test]

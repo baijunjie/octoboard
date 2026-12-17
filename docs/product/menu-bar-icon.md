@@ -10,8 +10,8 @@ to start — and whatever the user chose about keeping Octoboard running when th
 window" in `docs/product/application-lifecycle.md`), unless the user has hidden it (see "Hiding the icon" below). The
 Windows application puts the same icon, with the same menu, in the taskbar's notification area, drawn and behaving as
 the system's notification area items do; what differs there is in "The notification-area icon on Windows" below. A
-browser has no such icon. Connecting to a remote daemon is not offered here: that is the Remote menu's and the other
-places "Where remote daemons are reached from" in `docs/product/remote-daemons.md` lists.
+browser has no such icon. Connecting to a remote device is not offered here: that is the Remote menu's and the other
+places "Where remote devices are reached from" in `docs/product/remote-daemons.md` lists.
 
 ## The icon's look
 
@@ -253,7 +253,7 @@ A separator sets the sessions off from the quota submenus, and those from Check 
 sessions or no quota submenus has no separator for them, so the menu never starts with a separator, under the row of
 tabs or without it, and never shows two in a row. The open entry names the board rather than repeating the application
 name; the quit entry makes clear that it ends the whole application, including background operation. The menu offers
-no way to connect to a remote daemon.
+no way to connect to a remote device.
 
 In English the menu is capitalized as macOS menus are: every line it shows is in title case — its items, the quota
 submenus' titles, the status groups' headings, the line saying there are no sessions to show, the "N More…" line, and

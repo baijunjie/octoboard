@@ -21,7 +21,8 @@
 //!
 //! The server form's daemon (`RemoteAccess::begin_server`) keeps browser access alone: its owner
 //! socket and the owner key are its own from the start, and serve whatever the setting says; it
-//! has no Allow remote access. Turning browser access off there closes the port and every
+//! has no Allow remote access, and sends its connection details and server addresses while it
+//! holds the key, for a window connected over that socket to show. Turning browser access off there closes the port and every
 //! connection made through it, and leaves the socket, the key and the connections through the
 //! socket as they are; only a rotation changes the key.
 //!
@@ -60,6 +61,10 @@ mod server_tests;
 mod socket_tests;
 #[cfg(test)]
 mod test_support;
+
+/// The longest host `connection_for` takes, in characters: a DNS name's limit, which keeps the
+/// details' text well within a QR code.
+const MAX_HOST_LENGTH: usize = 253;
 
 /// The port a browser's machine forwards the owner socket to, in the address and the forward
 /// command, and the browser port's default until the user sets another: the same at every launch,
@@ -279,16 +284,11 @@ impl RemoteAccess {
     /// Where the two settings stand, for the snapshot; `None` where they are not offered.
     pub fn info(&self, state: &AppState) -> Option<RemoteAccessInfo> {
         let data = self.data.get()?;
-        // Whether a way in can be serving: the owner key is held (the server form's always is, so
-        // its setting stands for it). Only then are the server addresses read, and before the lock
-        // is taken: reading them asks the system (a process on macOS), which nothing holding a lock
+        // Whether a way in can be serving: the owner key is held (the server form's always is, and
+        // its owner socket then serves, so its connection details are sent). Only then are the
+        // server addresses read, and before the lock is taken: reading them asks the system (a process on macOS), which nothing holding a lock
         // waits on.
-        let wanted = if self.is_server() {
-            self.browser_allowed(state)
-        } else {
-            state.owner_key.current().is_some()
-        };
-        let addresses = if wanted {
+        let addresses = if state.owner_key.is_held() {
             crate::platform::net::server_addresses()
         } else {
             Vec::new()
@@ -298,7 +298,7 @@ impl RemoteAccess {
     }
 
     /// The state as `inner` stands, with `server_addresses` as read for it (given only while a way
-    /// in serves).
+    /// in serves or the server form's socket does).
     fn info_of(
         &self,
         state: &AppState,
@@ -322,9 +322,14 @@ impl RemoteAccess {
         let socket_served =
             remote_serving && self.way_in.get().is_some_and(|way_in| way_in.has_socket());
         let reachable = served_port.is_some() || socket_served;
+        // The server form serves its owner socket, over which a remote window connects, for as
+        // long as it holds the owner key: its connection details are for that, whatever the
+        // settings say.
+        let server_socket = self.is_server() && key.is_some();
         let port = served_port.unwrap_or(DEFAULT_BROWSER_PORT);
         RemoteAccessInfo {
             allowed,
+            remote_setting: self.remote_offered(),
             state: remote_state,
             browser_allowed,
             browser_state,
@@ -336,17 +341,55 @@ impl RemoteAccess {
                 Some(port) => Some(browser::forward::to_port_for_account(port)),
                 None => socket_served.then(|| browser::forward::to_socket_in(port, data)),
             },
-            server_addresses: if serving {
+            server_addresses: if serving || server_socket {
                 server_addresses
             } else {
                 Vec::new()
             },
             failure,
             browser_failure,
-            connection: remote_serving
+            connection: (remote_serving || server_socket)
                 .then(|| connection_details(octoboardd))
                 .flatten(),
         }
+    }
+
+    /// The connection details at `host` and `ssh_port` (the default SSH port where `None`), as
+    /// `octoboardd connection --host` prints them: the entry's name is the machine's own, left out
+    /// where it is the host. They carry no secret, so this is answered over any connection.
+    pub fn connection_for(
+        &self,
+        state: &AppState,
+        host: &str,
+        ssh_port: Option<u16>,
+    ) -> Result<ConnectionDetails> {
+        let host = host.trim();
+        if host.is_empty() {
+            return Err(CodedError::raised(
+                error_code::FIELD_REQUIRED,
+                "`host` is required",
+                &[("field", "host")],
+            ));
+        }
+        if host.chars().count() > MAX_HOST_LENGTH {
+            return Err(CodedError::raised(
+                error_code::FIELD_TOO_LONG,
+                "`host` is too long",
+                &[("field", "host"), ("limit", &MAX_HOST_LENGTH.to_string())],
+            ));
+        }
+        let name = crate::platform::net::host_name().filter(|name| name != host);
+        let octoboardd = Path::new(&state.install_exe);
+        let details = crate::connection_details::of_this_machine_at(
+            host.to_owned(),
+            ssh_port.unwrap_or(crate::connection_details::DEFAULT_SSH_PORT),
+            name,
+            Some(octoboardd),
+        )
+        .ok_or_else(|| {
+            anyhow::anyhow!("the name of the user the daemon runs as could not be read")
+        })?;
+        wire_details(&details)
     }
 
     /// Turns Allow remote access on or off, as the user asked over a connection the owner key did
@@ -534,11 +577,17 @@ impl RemoteAccess {
 /// when they cannot be told (the user's or the machine's name unreadable), or the QR code cannot be
 /// made of them.
 fn connection_details(octoboardd: &Path) -> Option<ConnectionDetails> {
-    let text = crate::connection_details::of_this_machine(Some(octoboardd))?.to_text();
-    let modules = crate::connection_details::qr_modules(&text)
+    let details = crate::connection_details::of_this_machine(Some(octoboardd))?;
+    wire_details(&details)
         .map_err(|err| tracing::warn!(%err, "no QR code of the connection details"))
-        .ok()?;
-    let qr = modules
+        .ok()
+}
+
+/// `details` as the protocol carries them: their text and its QR code as rows of `1` and `0`.
+/// Fails where the text is too long for a QR code.
+fn wire_details(details: &crate::connection_details::Details) -> Result<ConnectionDetails> {
+    let text = details.to_text();
+    let qr = crate::connection_details::qr_modules(&text)?
         .iter()
         .map(|row| {
             row.iter()
@@ -546,7 +595,7 @@ fn connection_details(octoboardd: &Path) -> Option<ConnectionDetails> {
                 .collect()
         })
         .collect();
-    Some(ConnectionDetails { text, qr })
+    Ok(ConnectionDetails { text, qr })
 }
 
 fn unavailable(message: &str) -> anyhow::Error {

@@ -24,6 +24,42 @@ function decoded(text: string): string | undefined {
   }
 }
 
+/** Where the parts of the authority of connection details sit in their text: the user starts at `userStart`, the host
+ * (an IPv6 one with its brackets) runs from `hostStart` to `hostEnd`, and what follows it (`:<port>`) up to
+ * `authorityEnd`. */
+export interface ConnectionAuthority {
+  userStart: number;
+  hostStart: number;
+  hostEnd: number;
+  authorityEnd: number;
+}
+
+/** The authority of the details in `text` (the `<user>@<host>:<port>` after the scheme), or undefined where `text` has no
+ * such authority or an empty host. The one place that tells the host from the rest, for the parse below and for a
+ * control that takes the host out of the line to edit it. */
+export function connectionAuthority(text: string): ConnectionAuthority | undefined {
+  const scheme = text.indexOf("://");
+  if (scheme < 0) return undefined;
+  const userStart = scheme + 3;
+  const stop = text.slice(userStart).search(/[?/#]/);
+  const authorityEnd = stop < 0 ? text.length : userStart + stop;
+  const at = text.slice(userStart, authorityEnd).lastIndexOf("@");
+  if (at < 0) return undefined;
+  const hostStart = userStart + at + 1;
+  const hostPort = text.slice(hostStart, authorityEnd);
+  let hostLength: number;
+  if (hostPort.startsWith("[")) {
+    const close = hostPort.indexOf("]");
+    if (close < 0) return undefined;
+    hostLength = close + 1;
+  } else {
+    const colon = hostPort.lastIndexOf(":");
+    hostLength = colon < 0 ? hostPort.length : colon;
+  }
+  if (hostLength === 0) return undefined;
+  return { userStart, hostStart, hostEnd: hostStart + hostLength, authorityEnd };
+}
+
 /**
  * The connection details in `text`, as `octoboardd connection` prints them —
  * `octoboard+ssh://<user>@<host>:<port>?fingerprint=…&octoboardd=…&name=…` — or undefined when `text` is not such
@@ -33,30 +69,21 @@ function decoded(text: string): string | undefined {
 export function parseConnectionDetails(text: string): ConnectionDetails | undefined {
   const trimmed = text.trim();
   if (trimmed.slice(0, SCHEME.length).toLowerCase() !== SCHEME) return undefined;
-  const rest = trimmed.slice(SCHEME.length);
-  const queryStart = rest.indexOf("?");
-  const authority = (queryStart < 0 ? rest : rest.slice(0, queryStart)).replace(/\/$/, "");
-  const query = queryStart < 0 ? "" : rest.slice(queryStart + 1);
+  const authority = connectionAuthority(trimmed);
+  if (!authority) return undefined;
+  const tail = trimmed.slice(authority.authorityEnd);
+  if (tail !== "" && tail !== "/" && !tail.startsWith("?")) return undefined;
+  const query = tail.startsWith("?") ? tail.slice(1) : "";
 
-  const at = authority.lastIndexOf("@");
-  if (at < 0) return undefined;
-  const user = decoded(authority.slice(0, at));
-  const hostPort = authority.slice(at + 1);
-  let hostText: string;
+  const user = decoded(trimmed.slice(authority.userStart, authority.hostStart - 1));
+  const hostText = trimmed.slice(authority.hostStart, authority.hostEnd);
+  const after = trimmed.slice(authority.hostEnd, authority.authorityEnd);
   let portText: string | undefined;
-  if (hostPort.startsWith("[")) {
-    const close = hostPort.indexOf("]");
-    if (close < 0) return undefined;
-    hostText = hostPort.slice(1, close);
-    const after = hostPort.slice(close + 1);
-    if (after && !after.startsWith(":")) return undefined;
-    portText = after ? after.slice(1) : undefined;
-  } else {
-    const colon = hostPort.lastIndexOf(":");
-    hostText = colon < 0 ? hostPort : hostPort.slice(0, colon);
-    portText = colon < 0 ? undefined : hostPort.slice(colon + 1);
+  if (after) {
+    if (!after.startsWith(":")) return undefined;
+    portText = after.slice(1);
   }
-  const host = decoded(hostText);
+  const host = decoded(hostText.startsWith("[") ? hostText.slice(1, -1) : hostText);
   if (!user || !host || /\s/.test(user) || /\s/.test(host)) return undefined;
   const port = portText === undefined ? DEFAULT_SSH_PORT : /\s/.test(portText) ? undefined : parsePort(portText);
   if (port === undefined) return undefined;

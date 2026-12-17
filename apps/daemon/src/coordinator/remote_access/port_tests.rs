@@ -676,3 +676,12 @@ async fn nothing_is_opened_once_the_daemon_has_closed() {
         RemoteAccessState::Off
     );
 }
+
+/// Allow remote access is a setting only where the host has an owner pipe, beside the port.
+#[tokio::test]
+async fn remote_access_is_a_setting_where_the_host_has_a_way_for_it() {
+    let (state, _dir) = port_daemon("remote-access-setting-port");
+    let info = state.remote_access.info(&state).unwrap();
+    assert_eq!(info.remote_setting, crate::platform::owner_pipe::AVAILABLE);
+    drop(state.remote_access.close());
+}

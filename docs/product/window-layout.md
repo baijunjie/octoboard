@@ -311,7 +311,7 @@ not move anything.
 maximise and close buttons, above the top bar; snapping, maximising and moving the window are the system's, by that
 title bar. The top bar is then like a browser's: it starts at the window's left edge, keeps no space for window
 buttons, and dragging it moves nothing. The system menu of the title bar's icon holds the Remote items after the
-system's own (see "Where remote daemons are reached from" in `docs/product/remote-daemons.md`). There is no menu bar and
+system's own (see "Where remote devices are reached from" in `docs/product/remote-daemons.md`). There is no menu bar and
 no application menu: Settings, its About section
 included, opens from the rail's Settings button and from its shortcut (see "Opening and closing Settings" in
 `docs/product/settings.md`), and Octoboard is quit from the notification-area icon's menu (see

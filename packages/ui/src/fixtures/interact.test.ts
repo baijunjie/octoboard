@@ -162,6 +162,28 @@ it("press names a menu item by its label without its keyboard hint", async () =>
   expect(pressed).toHaveBeenCalledOnce();
 });
 
+it.each(["menuitem", "menuitemradio"])("pressMenuItem presses a %s by its label, not the control of the same name before it", async (role) => {
+  document.body.innerHTML = `<button id="rail">Settings</button><div role="menu"><div role="${role}" id="item"><span><label data-slot="label"><span>Settings</span></label></span><kbd slot="keyboard">⌘,</kbd></div></div>`;
+  const pressed: string[] = [];
+  document.addEventListener("click", (event) => pressed.push((event.target as Element).id));
+  const done = createUi(document, "en").pressMenuItem("Settings");
+  await settle(done);
+  expect(pressed).toEqual(["item"]);
+});
+
+it.each([
+  ["button", '<button id="other">Read-only</button>'],
+  ["tab", '<button role="tab" id="other">Read-only</button>'],
+  ["radio", '<label><input type="radio" id="other"> Read-only</label>'],
+])("pressMenuItem does not press a %s of the item's name outside a menu", async (_kind, markup) => {
+  document.body.innerHTML = markup;
+  const pressed = vi.fn();
+  document.addEventListener("click", pressed);
+  const rejected = expect(createUi(document, "en").pressMenuItem("Read-only")).rejects.toThrow(/No menu item matching Read-only/);
+  await settle(rejected);
+  expect(pressed).not.toHaveBeenCalled();
+});
+
 it("pressEach presses every control of that name once, in document order", async () => {
   document.body.innerHTML = "<button id=\"a\">Details</button><button id=\"b\">Details</button><button id=\"c\">Other</button>";
   const pressed: string[] = [];

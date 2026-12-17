@@ -2,18 +2,20 @@
 
 The macOS and Windows applications show, besides their own daemon, the daemons of other machines the owner reaches over
 SSH: a Linux server's (see `docs/product/server-form.md`) or another of the owner's desktops' (see "Remote access to
-the desktop application's daemon" in `docs/product/who-can-reach-the-daemon.md`). Each such **remote daemon** is shown
-in a window of its own, a **remote window**, used as the local daemon's window is; the local daemon's window is the
-**main window**. The remote daemons the owner has saved are listed, added and connected to on the main window's
-**Remote devices page** (see `docs/product/remote-devices-page.md`). How the application signs in to a remote daemon's
-host is in `docs/product/signing-in-to-remote-daemons.md`, and the key of its own it can add there in
+the desktop application's daemon" in `docs/product/who-can-reach-the-daemon.md`). Such a machine is a **remote
+device**, the word the application uses for it throughout, and the daemon on it its **remote daemon**; the application's
+own words say daemon only of the daemon process itself (its version, updating or restarting it). Each remote daemon is
+shown in a window of its own, a **remote window**, used as the local daemon's window is; the local daemon's window is
+the **main window**. The remote devices the owner has saved are listed, added and connected to on the main window's
+**Remote devices page** (see `docs/product/remote-devices-page.md`). How the application signs in to a remote device
+is in `docs/product/signing-in-to-remote-daemons.md`, and the key of its own it can add there in
 `docs/product/this-computers-key-on-remote-hosts.md`. What reaching a daemon over SSH means for its security is in
 `docs/product/who-can-reach-the-daemon.md`. A browser has none of this.
 
 ## One window per daemon
 
 Every daemon the application shows has one window, and no daemon has two: the main window for the local daemon, and one
-remote window for each connected remote daemon. Two saved remote daemons that name the same SSH destination (the same
+remote window for each connected remote daemon. Two saved remote devices that name the same SSH destination (the same
 user, host and SSH port, as each names them: a User or SSH port left blank counts as blank, whatever the SSH
 configuration fills it in with) are the same daemon. Each window shows only its own daemon's consoles, projects, sessions and
 notifications, and is independent of the others.
@@ -30,10 +32,10 @@ language is the daemon's: each window shows the one its own daemon holds (see `d
 window's size and position are remembered on their own (see "The window's size and position across launches" in
 `docs/product/window-size-and-position.md`).
 
-## Where remote daemons are reached from
+## Where remote devices are reached from
 
-The Remote devices page, and the saved remote daemons, are offered in these places, each listing the same items in
-the same order: **Remote Devices**; then each saved remote daemon by its name, in the order they were saved, or, with
+The Remote devices page, and the saved remote devices, are offered in these places, each listing the same items in
+the same order: **Remote Devices**; then each saved remote device by its name, in the order they were saved, or, with
 none saved, a line that cannot be chosen saying there are none; then **Open This Mac's Window** (on Windows, this
 PC's).
 
@@ -41,16 +43,16 @@ PC's).
   the open windows the system lists there (macOS places an application's own Dock menu items there).
 - **On Windows, the system menu of every window** (the menu the title bar's icon and `Alt+Space` open), after the
   system's own items and a separator, and the **taskbar's jump list**: Remote devices and this PC's window as its
-  tasks, and the saved remote daemons in a category of their own named after the Remote menu. Windows labels them in
+  tasks, and the saved remote devices in a category of their own named after the Remote menu. Windows labels them in
   sentence case, as its own menus are. A jump list item starts the application when it is not running, and reaches the
   running one otherwise. Once the clean-up before uninstalling has removed the jump list, the application does not
   write it again until it next starts (see `docs/product/clean-up-before-uninstalling.md`).
 
-They are worded in the main window's language and follow a change of it, and of the saved remote daemons, at once.
+They are worded in the main window's language and follow a change of it, and of the saved remote devices, at once.
 
 - **Remote Devices** shows and focuses the main window, bringing it back from the background or from being hidden,
   with its Remote devices page shown (see `docs/product/remote-devices-page.md`).
-- **A saved remote daemon** brings forward its window where it has one, or opens the system's browser at it again where
+- **A saved remote device** brings forward its window where it has one, or opens the system's browser at it again where
   its connection is held for the browser (see "Opening a remote daemon in the browser" below). Otherwise it connects to
   that daemon at once, as Connect on the Remote devices page does, and the daemon's window opens once it is connected.
   Nothing is shown while it connects. Where the connection has something to ask or report — a password, a host key to
@@ -68,9 +70,9 @@ no such button.
 The menu bar icon's menu has a tab for each connected remote daemon (see `docs/product/menu-bar-icon.md`); it offers no
 way to connect, add, edit or remove one, nor shows the Remote devices page.
 
-## Saved remote daemons
+## Saved remote devices
 
-The application keeps the remote daemons the owner has added, for each: a name, the SSH host, the SSH port and the user
+The application keeps the remote devices the owner has added, for each: a name, the SSH host, the SSH port and the user
 where given, how it signs in (and a private key file's path where one is given), the host key fingerprint pinned for it,
 the path of `octoboardd` on that machine where it is not found by itself, and what it knows of this computer's key
 there: whether the owner said no to it or turned it off, and, for a key it installed, the file its line was added to and
@@ -79,7 +81,7 @@ what the line is marked with (see `docs/product/this-computers-key-on-remote-hos
 configuration export carries them. **No password, passphrase or pasted private key is ever stored**, there or anywhere:
 one is asked for when a connection needs it, and kept in memory only for that connection's reconnections.
 
-A new remote daemon and a saved one are filled in on the same form, on the Remote devices page (see "The form" in
+A new remote device and a saved one are filled in on the same form, on the Remote devices page (see "The form" in
 `docs/product/remote-devices-page.md`), whose fields are, in this order:
 
 - **Name**: what the remote window, its tab, the menus and the Remote devices page show for it. Left blank, it is the
@@ -283,8 +285,9 @@ differences:
 - **Settings are the remote daemon's.** Every setting the daemon keeps is that daemon's, the language included, so the
   window shows, and its Settings change, the language the remote daemon holds (see "The language the daemon holds" in
   `docs/product/language.md`). What is the application's own is not offered there: Launch at login, Keep running in the
-  background and Show menu bar icon in General (see `docs/product/general-settings.md`), the Permissions section, the
-  Access section, and the application's updates (below). Cleanup's Clean up before uninstalling row has no action there
+  background and Show menu bar icon in General (see `docs/product/general-settings.md`), the Permissions section and the
+  application's updates (below). The Access section shows the remote device's access read-only (see "In a remote
+  window" in `docs/product/remote-access-settings.md`). Cleanup's Clean up before uninstalling row has no action there
   and only says where the clean-up is done (see "Which installation it speaks for" in
   `docs/product/clean-up-before-uninstalling.md`). The settings the client keeps for itself — Appearance, Sorting, the
   conversation view font size, the terminals' scroll speed, the message composer and its send key, the keyboard

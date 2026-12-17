@@ -16,7 +16,7 @@ The browser address contains a key that controls {productName}. History and book
 
 - <strong>Check which machine you reach:</strong> the app remembers the host key, the machine's SSH identity, on the first successful connection and blocks the connection with an alert if that identity later changes.
 - <strong>No password stored:</strong> the app never saves your password. After you first sign in with a password or a pasted private key, it asks whether to add a separate SSH key of this computer's for future sign-ins, and adds it to the host only if you select <strong>Add key</strong>.
-- <strong>Take away a computer's access:</strong> on that computer, turn off <strong>This computer's key</strong> on the daemon's page in <strong>Remote devices</strong>, or remove the saved daemon; the app then takes its key out of the host's list of allowed SSH keys, and tells you if it could not reach the host, in which case the entry may still be there. You can also remove that computer's entry from the list on the host yourself (<code dir="ltr">{commands.authorizedKeys}</code> on Linux and macOS). That key then can't sign in again; a connection already open stays until it ends.
+- <strong>Take away a computer's access:</strong> on that computer, turn off <strong>This computer's key</strong> on the device's page in <strong>Remote devices</strong>, or remove the saved device; the app then takes its key out of the host's list of allowed SSH keys, and tells you if it could not reach the host, in which case the entry may still be there. You can also remove that computer's entry from the list on the host yourself (<code dir="ltr">{commands.authorizedKeys}</code> on Linux and macOS). That key then can't sign in again; a connection already open stays until it ends.
 - <strong>SSH reachable from outside:</strong> if SSH can be reached from outside your local network, [turn off password sign-in](#turn-off-password-sign-in), so that only keys can sign in.
 
 ## Turn off password sign-in
@@ -102,7 +102,7 @@ Before you start:
 
 </Steps>
 
-With passwords off, don't change the <strong>Host</strong>, <strong>SSH port</strong> or <strong>User</strong> of that saved daemon later: saving the change makes the app take its key back from the old address, and then only a key file, or turning passwords back on at the host, gets the app in.
+With passwords off, don't change the <strong>Host</strong>, <strong>SSH port</strong> or <strong>User</strong> of that saved device later: saving the change makes the app take its key back from the old address, and then only a key file, or turning passwords back on at the host, gets the app in.
 
 ### To undo
 
@@ -153,11 +153,11 @@ Use this only when you can't use Tailscale or UU Remote. It opens SSH to the who
 
    On a Windows host, add the line of the <code dir="ltr">.pub</code> file by hand instead (<code dir="ltr">ssh-copy-id</code> may not work against Windows, even from a Mac or Linux computer): for an administrator account, to <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, which only Administrators and SYSTEM should be able to write; for any other account, to <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
 
-3. Still on the same network, add the host as a saved remote daemon in <strong>Remote devices</strong> with <strong>Private key file</strong> chosen under <strong>Sign-in</strong> and the private key <code dir="ltr">{sshAccess.keyFile}</code>. Connect, and check that it signs in without a password.
+3. Still on the same network, add the host as a saved remote device in <strong>Remote devices</strong> with <strong>Private key file</strong> chosen under <strong>Sign-in</strong> and the private key <code dir="ltr">{sshAccess.keyFile}</code>. Connect, and check that it signs in without a password.
 4. Turn off password sign-in on the host and check it, as in [Turn off password sign-in](#turn-off-password-sign-in).
 5. Make sure you can still work at the host itself, in case something goes wrong.
 6. Only now set your router to forward a port to the host's port <code dir="ltr">{sshAccess.port}</code>.
-7. In that saved remote daemon, change <strong>Host</strong> to the public address or dynamic DNS name and <strong>SSH port</strong> to the forwarded port, then save and connect. The app has no key of its own on this daemon, so nothing is taken back.
+7. In that saved remote device, change <strong>Host</strong> to the public address or dynamic DNS name and <strong>SSH port</strong> to the forwarded port, then save and connect. The app has no key of its own on this device, so nothing is taken back.
 
 </Steps>
 

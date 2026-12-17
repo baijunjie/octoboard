@@ -35,7 +35,7 @@ The clean-up is run only on the machine itself, never from another one, so the a
 Everywhere else the row is a single sentence, with no status and no button, and nothing is listed, read or cleared from
 there:
 
-- **A remote window of the desktop application**: the sentence says that this window shows a remote daemon, that the
+- **A remote window of the desktop application**: the sentence says that this window shows a remote device, that the
   clean-up before uninstalling Octoboard from this computer is done in Settings of this computer's own window, and that
   a daemon on a server is cleaned up when it is uninstalled, on that server (see "The server form's uninstall" below). A
   remote daemon's items are therefore never counted or listed in another computer's window, whatever kind of
@@ -124,8 +124,8 @@ Where an item is and how it is undone alone are not on its line; they are stated
 
 | Item | Listed while | Its fact | Where it is | Undone alone by |
 |---|---|---|---|---|
-| **This computer's key**, one per saved remote daemon | the saved daemon has this computer's key installed | the key's user and host, as `user@host` | a line in the authorized keys of its user on its host, and its private key in this computer's credential store | turning the key off at Remote devices > the saved daemon's name > This computer's key (see "Taking the key back" in `docs/product/this-computers-key-on-remote-hosts.md`) |
-| **This computer's key**, private key only, one per saved remote daemon | the saved daemon no longer signs in with this computer's key, but the credential store still holds the key's private half, which it did not remove when the key was taken back | `user@host`, with the qualifier **Private key only** | this computer's credential store, kept for the saved daemon's user on its host | nothing: it has no switch of its own |
+| **This computer's key**, one per saved remote device | the saved daemon has this computer's key installed | the key's user and host, as `user@host` | a line in the authorized keys of its user on its host, and its private key in this computer's credential store | turning the key off at Remote devices > the saved daemon's name > This computer's key (see "Taking the key back" in `docs/product/this-computers-key-on-remote-hosts.md`) |
+| **This computer's key**, private key only, one per saved remote device | the saved daemon no longer signs in with this computer's key, but the credential store still holds the key's private half, which it did not remove when the key was taken back | `user@host`, with the qualifier **Private key only** | this computer's credential store, kept for the saved daemon's user on its host | nothing: it has no switch of its own |
 | **Launch at login** | the system holds the login entry: on, waiting for approval, or (Windows) turned off in Task Manager's Startup apps with its entry still there | none; the qualifier **Turned off, still there** where it is turned off in the system's own list | the system's list of apps opened at login | General > Launch at login (see `docs/product/launch-at-login.md`); an entry turned off in the system's own list by turning the switch on and then off |
 | **Command-line tool** | a link of the application's is there, whatever copy it leads to | the link's path | the link's path | Remove in General > Command-line tool (see "Command-line tool" in `docs/product/general-settings.md`) |
 | **Shared default configuration**, one per account | the account shares its agent's default configuration, or its last change of sharing is incomplete | the account's agent and the account's name | the account's directory, whose entries link into the default account's directory | the account's Share default configuration switch in Agent accounts (see `docs/product/sharing-the-default-configuration.md`) |
@@ -134,7 +134,7 @@ Where an item is and how it is undone alone are not on its line; they are stated
 The first four are the desktop application's (the command-line tool only in the macOS application, which alone has
 it); the last two are this computer's daemon's, which the application asks that daemon to list and clear.
 
-The credential store is asked about each saved remote daemon, so a private key it kept for a remote daemon that is no
+The credential store is asked about each saved remote device, so a private key it kept for a remote device that is no
 longer saved (one removed while the store refused to delete its key) is neither listed nor removed; `docs/product/what-remains-after-uninstalling.md` says
 where to delete it by hand.
 
@@ -293,8 +293,8 @@ say that it is undoing what Octoboard changed outside its own folders, while the
 clears what **Remove all** clears, in the same order and each as described in "Once confirmed" above:
 
 1. this computer's keys on remote servers, each key's line in the server's authorized keys and its private key in the
-   credential store, and the private keys the credential store kept from keys taken back earlier, for remote daemons
-   still saved (one kept for a remote daemon since removed stays, as "Remove all" leaves it);
+   credential store, and the private keys the credential store kept from keys taken back earlier, for remote devices
+   still saved (one kept for a remote device since removed stays, as "Remove all" leaves it);
 2. Launch at login;
 3. the command-line link, which the Windows application never has;
 4. this computer's daemon's items, the accounts that share their agent's default configuration and the connectors'
@@ -371,7 +371,7 @@ setup runs in place included, which runs no clean-up but has the executable remo
   (`account_sharing_failed`), by a line saying that the account's directory may be left half-changed and how to
   restore it by hand: delete each link into the agent's default directory and rename its backup,
   `<entry>.bak-<stamp>`, back to `<entry>`; for a part that could not tell what it has, why (this computer's daemon not
-  starting, say, or the file of the saved remote daemons being unreadable, in which case no key is taken back).
+  starting, say, or the file of the saved remote devices being unreadable, in which case no key is taken back).
   Where clearing ran out of time, a line says so, and that what follows was still in effect then and some of it may
   have been removed since it was read; what was still in effect follows, or that it could not be read, with the same
   line on restoring an account's directory by hand after the accounts, where any is listed: its change may have been

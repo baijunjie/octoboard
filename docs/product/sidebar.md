@@ -16,7 +16,7 @@ first console is made (see `docs/product/welcome-screen.md`).
 
 **While a page of the window shows**, the sidebar lists that page's items in place of a console, whether or not there
 is one, and keeps what it holds of the console for when the page is left: the scheduled tasks on the Scheduled tasks
-page (see "The list of tasks" in `docs/product/scheduled-tasks-page.md`), and the saved remote daemons on the main
+page (see "The list of tasks" in `docs/product/scheduled-tasks-page.md`), and the saved remote devices on the main
 window's Remote devices page in the desktop application (see "The list of devices" in
 `docs/product/remote-devices-page.md`).
 

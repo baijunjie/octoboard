@@ -27,7 +27,7 @@ import WindowsUninstaller from "../../../snippets/zh-TW/windows-uninstaller.mdx"
 
 ### 關閉功能即可還原
 
-- <strong>遠端伺服器上的本機金鑰。</strong>用密碼或貼上的私密金鑰登入某個已儲存的遠端背景服務之後，應用程式會先詢問再加入：<strong>加入本機金鑰</strong>對話框會寫明是哪個檔案、哪一行。選擇<strong>加入金鑰</strong>後，應用程式會在那台伺服器上你的使用者所允許的 SSH 金鑰中加入一行（Linux 和 macOS 上是 <code dir="ltr">{commands.authorizedKeys}</code>），標記為 <code dir="ltr">{system.keyMark}</code>，並把私密金鑰儲存在本機的憑證儲存區中（macOS 上是登入鑰匙圈，Windows 上是認證管理員）。選擇<strong>不加入</strong>則什麼都不加入，之後也不再詢問。要還原，請在<strong>遠端裝置</strong>中該背景服務的頁面關閉<strong>本機金鑰</strong>，或者移除這個已儲存的背景服務：應用程式會把那一行從檔案中刪除，並移除私密金鑰。變更已儲存背景服務的主機、連接埠或使用者時，應用程式也會這樣做。如果連不上伺服器，那一行可能會留下，應用程式會告訴你，需要你到伺服器上自行刪除。
+- <strong>遠端伺服器上的本機金鑰。</strong>用密碼或貼上的私密金鑰登入某個已儲存的遠端裝置之後，應用程式會先詢問再加入：<strong>加入本機金鑰</strong>對話框會寫明是哪個檔案、哪一行。選擇<strong>加入金鑰</strong>後，應用程式會在那台伺服器上你的使用者所允許的 SSH 金鑰中加入一行（Linux 和 macOS 上是 <code dir="ltr">{commands.authorizedKeys}</code>），標記為 <code dir="ltr">{system.keyMark}</code>，並把私密金鑰儲存在本機的憑證儲存區中（macOS 上是登入鑰匙圈，Windows 上是認證管理員）。選擇<strong>不加入</strong>則什麼都不加入，之後也不再詢問。要還原，請在<strong>遠端裝置</strong>中該裝置的頁面關閉<strong>本機金鑰</strong>，或者移除這個已儲存的遠端裝置：應用程式會把那一行從檔案中刪除，並移除私密金鑰。變更已儲存遠端裝置的主機、連接埠或使用者時，應用程式也會這樣做。如果連不上伺服器，那一行可能會留下，應用程式會告訴你，需要你到伺服器上自行刪除。
 - <strong>登入時啟動</strong>（Windows，以及 macOS 13 或以上版本）。<strong>設定 › 一般 › 登入時啟動</strong>會把 {productName} 加入系統在登入時開啟的應用程式清單，這一列的說明裡寫明了這一點。要把它從該清單中拿掉，關閉這個開關即可。
 - <strong>命令列工具</strong>（macOS）。在<strong>設定 › 一般 › 命令列工具</strong>下選擇<strong>安裝</strong>，會在 <code dir="ltr">{system.cliDir}</code> 中加入一個名為 <code dir="ltr">{system.cliName}</code> 的連結；如果系統不允許，則加入到 <code dir="ltr">{system.cliFallbackDir}</code>。安裝之前，這一列就寫明了這一點。選擇<strong>移除</strong>會刪除該連結。
 - <strong>共用預設組態。</strong><strong>設定 › 代理程式帳號</strong>下某個帳號設定中的<strong>共用預設組態</strong>，會把該帳號檔案夾裡可共用的部分換成指向預設帳號檔案夾的連結，把帳號自己的組態當作備份留在旁邊，並把它的對話歷史移入預設帳號的檔案夾。開啟之前，這一列就寫明了這些。關閉後，連結會被移除，備份會還原，該帳號自己的工作階段的對話也會移回來。<strong>有一樣東西會留下：</strong>其餘已移走的對話歷史仍留在預設帳號的檔案夾裡，因為移除它會讓你失去對話。詳見 [共用組態](../features/shared-configuration/)。
@@ -79,7 +79,7 @@ import WindowsUninstaller from "../../../snippets/zh-TW/windows-uninstaller.mdx"
 - <strong>以服務方式執行的 Linux 伺服器程式。</strong>把它安裝為服務（見 [Linux 伺服器](../install/linux/)）時，會在你的 systemd 組態檔案夾中寫入一個 systemd 使用者服務；如果你的使用者原先沒有開啟 lingering，還會把它開啟。要還原，請用下文的解除安裝指令。
 
 <Aside>
-在 Windows 上，應用程式還會維護工作列按鈕的跳躍清單，其中列有你儲存的遠端背景服務。它沒有開關：下文所說的<strong>全部移除</strong>會移除它，解除安裝程式也會。
+在 Windows 上，應用程式還會維護工作列按鈕的跳躍清單，其中列有你儲存的遠端裝置。它沒有開關：下文所說的<strong>全部移除</strong>會移除它，解除安裝程式也會。
 </Aside>
 
 ## 解除安裝之前
@@ -88,7 +88,7 @@ import WindowsUninstaller from "../../../snippets/zh-TW/windows-uninstaller.mdx"
 
 - <strong>它會先請你確認。</strong>確認對話框會寫明將移除多少項（清單收合在這個數目下面），以及會保留什麼。只有輸入<strong>移除</strong>之後才會繼續。
 - <strong>它會顯示結果。</strong>完成後會列出哪些已移除、哪些沒有。對沒能移除的項目（例如連不上的伺服器上的金鑰），會寫明留下了什麼、在哪裡。
-- <strong>它只在那台電腦上應用程式自己的視窗裡。</strong>在裝有桌面應用程式的電腦上的瀏覽器中，以及在顯示遠端背景服務的視窗中，這一列只說明清理在哪裡做。在瀏覽器中開啟 Linux 伺服器時，它會說明在伺服器上解除安裝時會先做清理，並顯示 <code dir="ltr">{system.uninstall}</code> 和<strong>複製解除安裝指令</strong>，供你在伺服器上執行。無法從那裡移除任何東西。
+- <strong>它只在那台電腦上應用程式自己的視窗裡。</strong>在裝有桌面應用程式的電腦上的瀏覽器中，以及在顯示遠端裝置的視窗中，這一列只說明清理在哪裡做。在瀏覽器中開啟 Linux 伺服器時，它會說明在伺服器上解除安裝時會先做清理，並顯示 <code dir="ltr">{system.uninstall}</code> 和<strong>複製解除安裝指令</strong>，供你在伺服器上執行。無法從那裡移除任何東西。
 - <strong>只在解除安裝時使用。</strong>如果只想還原其中一項並繼續使用 {productName}，請改為關閉對應的功能。
 - <strong>它會保留你的資料。</strong>{productName} 自己的檔案夾會留下，因共用而移走的對話歷史也會留下。
 

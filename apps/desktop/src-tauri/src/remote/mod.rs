@@ -343,6 +343,33 @@ pub async fn remote_connection_retry(app: AppHandle, webview_window: tauri::Webv
     }
 }
 
+/// The SSH host and port the calling remote window's connection is made to, as the SSH configuration
+/// resolves the entry's host, for the window's Access section to name the machine by; none where the
+/// window holds no connection.
+#[tauri::command]
+pub fn remote_connection_target(
+    app: AppHandle,
+    webview_window: tauri::WebviewWindow,
+) -> Option<ConnectionTarget> {
+    let link = app
+        .state::<RemoteState>()
+        .windows()
+        .get(webview_window.label())
+        .and_then(|live| live.link.clone())?;
+    let (host, port) = link.address();
+    Some(ConnectionTarget {
+        host: host.to_owned(),
+        port,
+    })
+}
+
+/// Where a remote window's SSH connection goes (`remote_connection_target`).
+#[derive(serde::Serialize, Debug, PartialEq, Eq)]
+pub struct ConnectionTarget {
+    host: String,
+    port: u16,
+}
+
 /// Shows and focuses the local daemon's window.
 #[tauri::command]
 pub fn main_window_show(app: AppHandle) {
@@ -628,6 +655,19 @@ fn live(identity: &str, entry_id: &str, order: u64, via: Via) -> (Live, watch::R
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The window reads the target as `{host, port}`, the two the SSH connection is made to.
+    #[test]
+    fn the_connection_target_reaches_the_window_as_a_host_and_a_port() {
+        let target = ConnectionTarget {
+            host: "10.1.2.3".into(),
+            port: 2200,
+        };
+        assert_eq!(
+            serde_json::to_value(target).unwrap(),
+            serde_json::json!({"host": "10.1.2.3", "port": 2200})
+        );
+    }
 
     #[test]
     fn ending_a_window_s_connection_stops_it_and_lets_it_go_once() {

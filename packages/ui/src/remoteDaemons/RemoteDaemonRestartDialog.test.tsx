@@ -55,8 +55,8 @@ const press = (name: string) => act(async () => buttonNamed(name)!.click());
 describe("the question a restart that would interrupt work asks", () => {
   it("names the server and both versions, lists the sessions by title and says the terminals end", async () => {
     mount({ sessions: ["Fix the build", "Write the docs"], shellTerminals: ["make"] });
-    expect(shown()).toContain("Restart the remote daemon");
-    expect(shown()).toContain("Version 2.0.0 is installed on Staging. Its daemon runs version 1.4.0 until it restarts.");
+    expect(shown()).toContain("Restart Octoboard on the remote device");
+    expect(shown()).toContain("Version 2.0.0 is installed on Staging. Octoboard there runs version 1.4.0 until it restarts.");
     expect(shown()).toContain("interrupts the sessions below and ends programs running in terminals");
     expect(rows()).toEqual(["Fix the build", "Write the docs"]);
   });
@@ -151,7 +151,7 @@ describe("answering it", () => {
     onRestart.mockRejectedValueOnce(new Error("the daemon did not come back"));
     mount({ sessions: ["Fix the build"] });
     await press("Restart");
-    expect(errorAlerts.getSnapshot()[0].title).toBe("Could not update the remote daemon");
+    expect(errorAlerts.getSnapshot()[0].title).toBe("Could not update Octoboard on the remote device");
     expect((errorAlerts.getSnapshot()[0].error as Error).message).toBe("the daemon did not come back");
     acknowledgeAllAlerts();
     expect(buttonNamed("Restart")).toBeDefined();

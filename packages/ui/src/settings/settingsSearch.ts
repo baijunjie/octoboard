@@ -56,7 +56,8 @@ export interface SettingsSearchEntry<Id extends string = string> {
   id: Id;
   label: SearchText;
   description?: readonly SearchText[];
-  group?: PlainMessageKey;
+  /** The heading of the group the entry sits in, or the one its context puts it in. */
+  group?: PlainMessageKey | ((context: SettingsSearchContext) => PlainMessageKey);
   shown?: (context: SettingsSearchContext) => boolean;
 }
 
@@ -247,11 +248,12 @@ const INDEX = {
       shown: ({ platform, reads }) => platform.macosPermissions !== undefined && reads.macosPermissionsUnreadable,
     },
   ],
-  // Listed only in the application's window for a daemon that offers it (`remoteAccessOffered`), so the section's own
+  // Listed only in the application's windows for a daemon that offers it (`remoteAccessOffered`), so the section's own
   // entries need no `shown` for that; the browser port decides the This computer's browser group and the Open in a
-  // browser block, and what the daemon is doing the rest.
+  // browser block, and what the daemon is doing the rest. A remote window's read-only section (`windowKind`) has
+  // no browser group, SSH server row, switch, port or local address, and states the ways in instead.
   "remote-access": [
-    { id: "remote-access.browser-allow", label: "settings.remoteAccess.browserAccess.label", description: ["settings.remoteAccess.browserAccess.on", "settings.remoteAccess.browserAccess.off"], group: BROWSER, shown: ({ remoteAccess }) => hasBrowserPort(remoteAccess) },
+    { id: "remote-access.browser-allow", label: "settings.remoteAccess.browserAccess.label", description: ["settings.remoteAccess.browserAccess.on", "settings.remoteAccess.browserAccess.off"], group: BROWSER, shown: ({ remoteAccess }) => windowKind() !== "remote" && hasBrowserPort(remoteAccess) },
     // What the section says in place of the address when the browser port could not be served, found by its reasons.
     {
       id: "remote-access.browser-failed",
@@ -261,20 +263,23 @@ const INDEX = {
         "settings.remoteAccess.failed.ownerKeyFailed",
         "settings.remoteAccess.failed.portInUse",
         "settings.remoteAccess.failed.portIsDaemons",
+        "settings.remoteAccess.failed.portInUseThere",
+        "settings.remoteAccess.failed.portIsDaemonsThere",
         "settings.remoteAccess.failed.portFailed",
       ],
-      group: BROWSER,
+      // Under the browser group's port in the window that has one, under Other computers in a remote window, which has not.
+      group: () => (windowKind() === "remote" ? OTHER_COMPUTERS : BROWSER),
       shown: ({ remoteAccess }) => remoteAccess?.browser_failure != null,
     },
     // The current port is the row's value, not searched.
-    { id: "remote-access.browser-port", label: "settings.remoteAccess.port.label", description: ["settings.browserAccess.port.description"], group: BROWSER, shown: ({ remoteAccess }) => hasBrowserPort(remoteAccess) },
+    { id: "remote-access.browser-port", label: "settings.remoteAccess.port.label", description: ["settings.browserAccess.port.description"], group: BROWSER, shown: ({ remoteAccess }) => windowKind() !== "remote" && hasBrowserPort(remoteAccess) },
     // The address for a browser on this computer, shown where the daemon serves the browser at its own port.
     {
       id: "remote-access.browser-local",
       label: "settings.remoteAccess.local.label",
       description: ["settings.remoteAccess.local.description"],
       group: BROWSER,
-      shown: ({ remoteAccess }) => servedBrowserAddress(remoteAccess) !== null,
+      shown: ({ remoteAccess }) => windowKind() !== "remote" && servedBrowserAddress(remoteAccess) !== null,
     },
     // Worded by the system's name for its SSH server; the daemon whose section it is runs on this computer.
     {
@@ -286,18 +291,29 @@ const INDEX = {
         (t) => t(sshServerWords(daemonOs()).descriptionBoth, sshServerNames((key) => t(key))),
       ],
       group: OTHER_COMPUTERS,
+      shown: () => windowKind() !== "remote",
     },
-    { id: "remote-access.allow", label: "settings.remoteAccess.allow.label", description: ["settings.remoteAccess.allow.ways.on", "settings.remoteAccess.allow.ways.off"], group: OTHER_COMPUTERS },
+    { id: "remote-access.allow", label: "settings.remoteAccess.allow.label", description: ["settings.remoteAccess.allow.ways.on", "settings.remoteAccess.allow.ways.off"], group: OTHER_COMPUTERS, shown: () => windowKind() !== "remote" },
+    // The state of remote access in a remote window, in place of the switch.
+    {
+      id: "remote-access.remote-state",
+      label: "settings.remoteAccess.readOnly.remote.label",
+      description: ["settings.remoteAccess.readOnly.remote.on", "settings.remoteAccess.readOnly.remote.off", "settings.remoteAccess.readOnly.remote.always"],
+      group: OTHER_COMPUTERS,
+      shown: () => windowKind() === "remote",
+    },
     // What the section says in place of the connection details when remote access could not serve, found by its reasons.
     {
       id: "remote-access.failed",
-      label: "settings.remoteAccess.failed.titleWays",
+      label: (t) => t(windowKind() === "remote" ? "settings.remoteAccess.failed.titleWaysThere" : "settings.remoteAccess.failed.titleWays"),
       description: [
         "settings.remoteAccess.failed.noUi",
         "settings.remoteAccess.failed.notPrivateApp",
+        "settings.remoteAccess.failed.notPrivateThere",
         "settings.remoteAccess.failed.socketFailedApp",
         "settings.remoteAccess.failed.ownerKeyFailedApp",
         "settings.remoteAccess.failed.pipeFailed",
+        "settings.remoteAccess.failed.pipeFailedThere",
       ],
       group: OTHER_COMPUTERS,
       shown: ({ remoteAccess }) => remoteAccess?.failure != null,
@@ -305,25 +321,31 @@ const INDEX = {
     {
       id: "remote-access.connection",
       label: "settings.remoteAccess.connection.label",
-      description: [(t) => t("settings.remoteAccess.connection.description", { addRemoteDaemon: t("remoteDaemons.add"), fillIn: t("remoteDaemons.form.details.fill") })],
+      // Said with the host as a token to press, and without it for a daemon that cannot give the details at another host.
+      description: (["description", "descriptionPick"] as const).map((wording) => (t: Translate) => t(`settings.remoteAccess.connection.${wording}`, { addRemoteDaemon: t("remoteDaemons.add"), fillIn: t("remoteDaemons.form.details.fill") })),
       group: OTHER_COMPUTERS,
       shown: ({ remoteAccess }) => servedConnection(remoteAccess) !== null,
     },
     {
       id: "remote-access.password",
       label: "settings.remoteAccess.password.label",
-      description: ["settings.remoteAccess.password.description"],
+      description: ["settings.remoteAccess.password.description", "settings.remoteAccess.password.descriptionThere"],
       group: OTHER_COMPUTERS,
       shown: ({ remoteAccess }) => servedConnection(remoteAccess) !== null,
+    },
+    // The state of browser access in a remote window, in place of its switch and port.
+    {
+      id: "remote-access.browser-state",
+      label: "settings.remoteAccess.readOnly.browser.label",
+      description: ["settings.remoteAccess.readOnly.browser.on", "settings.remoteAccess.readOnly.browser.off"],
+      group: OTHER_COMPUTERS,
+      shown: ({ remoteAccess }) => windowKind() === "remote" && hasBrowserPort(remoteAccess),
     },
     {
       id: "remote-access.browser-forward",
       label: "settings.remoteAccess.forward.label",
-      // Said with no address token where the daemon lists no address of this computer, with it otherwise.
-      description: [
-        (t) => t("settings.remoteAccess.forward.description", { server: "<server>" }),
-        (t) => t("settings.remoteAccess.forward.descriptionPick", { manual: t("settings.remoteAccess.forward.address.manual"), server: "<server>" }),
-      ],
+      // Said with another address to press, and where there is none listed, with `<server>` to press.
+      description: ["settings.remoteAccess.forward.description", (t) => t("settings.remoteAccess.forward.descriptionNone", { server: "<server>" })],
       group: OTHER_COMPUTERS,
       shown: ({ remoteAccess }) => servedForwardCommand(remoteAccess) !== null,
     },
@@ -331,7 +353,8 @@ const INDEX = {
     {
       id: "remote-access.browser-address",
       label: "settings.remoteAccess.address.labelAbove",
-      description: [(t) => t("settings.remoteAccess.address.descriptionAbove", { localAddress: t("settings.remoteAccess.local.label") })],
+      // A remote window has no Local address row to point at, so it words the step with the address itself.
+      description: [(t) => t("settings.remoteAccess.address.descriptionAbove", { localAddress: t("settings.remoteAccess.local.label") }), "settings.remoteAccess.address.descriptionHere"],
       group: OTHER_COMPUTERS,
       shown: ({ remoteAccess }) => servedBrowserAddress(remoteAccess) !== null,
     },
@@ -341,7 +364,7 @@ const INDEX = {
       label: "settings.remoteAccess.browserClosed.label",
       description: [(t) => t("settings.remoteAccess.browserClosed.description", { allowBrowserAccess: t("settings.remoteAccess.browserAccess.label") })],
       group: OTHER_COMPUTERS,
-      shown: ({ remoteAccess }) => browserPortFailed(remoteAccess),
+      shown: ({ remoteAccess }) => windowKind() !== "remote" && browserPortFailed(remoteAccess),
     },
     // What the block says in place of the steps while browser access is off.
     {
@@ -349,7 +372,7 @@ const INDEX = {
       label: "settings.remoteAccess.openInBrowser.label",
       description: [(t) => t("settings.remoteAccess.openInBrowser.off", { allowBrowserAccess: t("settings.remoteAccess.browserAccess.label") })],
       group: OTHER_COMPUTERS,
-      shown: ({ remoteAccess }) => hasBrowserPort(remoteAccess) && remoteAccess?.browser_allowed === false,
+      shown: ({ remoteAccess }) => windowKind() !== "remote" && hasBrowserPort(remoteAccess) && remoteAccess?.browser_allowed === false,
     },
     // The owner key is shared by the two ways in, so the row is there while either serves.
     {
@@ -358,7 +381,7 @@ const INDEX = {
       // Said for another computer's app alone where the daemon has no browser port.
       description: ["settings.remoteAccess.rotate.descriptionShared", "settings.remoteAccess.rotate.descriptionApp"],
       group: KEY,
-      shown: ({ remoteAccess }) => anyServing(remoteAccess),
+      shown: ({ remoteAccess }) => windowKind() !== "remote" && anyServing(remoteAccess),
     },
   ],
   // Its description is where notifications stand, not what the setting does, so it is not searched.
@@ -451,9 +474,14 @@ export interface SectionMatches {
   groups: ReadonlySet<PlainMessageKey>;
 }
 
+/** `text` with the typographic apostrophe as the ASCII one, so that a query typed either way finds either. */
+function foldApostrophes(text: string): string {
+  return text.replaceAll("’", "'");
+}
+
 /** The words of a query, folded for comparison: every one must be found in an entry's text for it to match. */
 export function queryWords(query: string, language: Language): string[] {
-  return query.trim().toLocaleLowerCase(language).split(/\s+/).filter((word) => word !== "");
+  return foldApostrophes(query.trim().toLocaleLowerCase(language)).split(/\s+/).filter((word) => word !== "");
 }
 
 /** The entries of `section` that are shown in `context` and match every one of `words` (see `queryWords`), with the
@@ -465,11 +493,12 @@ export function sectionMatches(section: SettingsSectionId, sectionLabel: PlainMe
   const groups = new Set<PlainMessageKey>();
   for (const entry of SETTINGS_SEARCH_INDEX[section]) {
     if (entry.shown && !entry.shown(context)) continue;
-    const parts = [t(sectionLabel), entry.group ? t(entry.group) : "", word(entry.label), ...(entry.description ?? []).map(word)];
-    const text = parts.join("\n").toLocaleLowerCase(language);
+    const group = typeof entry.group === "function" ? entry.group(context) : entry.group;
+    const parts = [t(sectionLabel), group ? t(group) : "", word(entry.label), ...(entry.description ?? []).map(word)];
+    const text = foldApostrophes(parts.join("\n").toLocaleLowerCase(language));
     if (!words.every((query) => text.includes(query))) continue;
     ids.add(entry.id);
-    if (entry.group) groups.add(entry.group);
+    if (group) groups.add(group);
   }
   return { ids, groups };
 }

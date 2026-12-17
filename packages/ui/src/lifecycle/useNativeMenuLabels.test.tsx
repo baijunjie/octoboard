@@ -58,7 +58,7 @@ it("gives the Windows jump list the Remote menu's labels under its keys, in Wind
   expect(setJumpListLabels).toHaveBeenCalledExactlyOnceWith({
     "menu.remote": "Remote",
     "menu.remoteDevices": "Remote devices",
-    "menu.noRemoteDaemons": "No remote daemons",
+    "menu.noRemoteDaemons": "No remote devices",
     "menu.openMainWindow": "Open this PC’s window",
   });
 });
@@ -69,7 +69,7 @@ it("hands the jump list the labels again in the new language", async () => {
   await flushPromises();
   expect(setJumpListLabels).toHaveBeenCalledTimes(2);
   expect(setJumpListLabels.mock.lastCall![0]["menu.remote"]).toBe("远程连接");
-  expect(setJumpListLabels.mock.lastCall![0]["menu.noRemoteDaemons"]).toBe("没有远程守护进程");
+  expect(setJumpListLabels.mock.lastCall![0]["menu.noRemoteDaemons"]).toBe("没有远程设备");
 });
 
 it("hands the menu nothing where the platform has no menu bar, and the jump list nothing where it has none", async () => {

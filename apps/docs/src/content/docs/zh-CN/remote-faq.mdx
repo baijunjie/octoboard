@@ -23,7 +23,7 @@ import { commands, productName, sshAccess } from "../../../commands.ts";
 ## 按错误提示排查
 
 - <strong>提示“无法连接到服务器”，或 SSH 命令提示“Connection refused”、超时：</strong>主机上的 SSH 登录没有开启，或地址、SSH 端口不对。请确认<strong>远程登录</strong>或 <strong>OpenSSH 服务器</strong>已开启，并且能用 <code dir="ltr">ssh</code> 命令登录。
-- <strong>提示“找不到主机”，详情里有“failed to lookup address information”或“nodename nor servname provided”或“No such host is known. (os error 11001)”：</strong>这台电脑按这个名称找不到主机。以 <code dir="ltr">.local</code> 结尾的名称只在同一网络中有效。请按[从另一个网络连接](../remote-connections/#从另一个网络连接)的说明另添加一个远程守护进程，保留原来的连接。直接修改原地址或端口时，应用会先尝试从原主机收回本机密钥。
+- <strong>提示“找不到主机”，详情里有“failed to lookup address information”或“nodename nor servname provided”或“No such host is known. (os error 11001)”：</strong>这台电脑按这个名称找不到主机。以 <code dir="ltr">.local</code> 结尾的名称只在同一网络中有效。请按[从另一个网络连接](../remote-connections/#从另一个网络连接)的说明另添加一个远程设备，保留原来的连接。直接修改原地址或端口时，应用会先尝试从原主机收回本机密钥。
 - <strong>提示“无法登录”，或“Permission denied”：</strong>用户名、密码或密钥文件不对；或者使用<strong>自动</strong>时，服务器不接受 SSH 代理或密钥文件中的任何密钥；或者主机上的密码登录已关闭，或这台电脑的密钥已从主机上删除。
 - <strong>提示“无法读取私钥”：</strong>密钥文件不存在或无法打开，无法解码密钥，或密码短语不正确。
 - <strong>提示“没有可用于登录的用户”：</strong><strong>用户</strong>为空，<code dir="ltr">&#126;/.ssh/config</code> 中也没有指定，而且无法得知这台电脑的用户名。请填写<strong>用户</strong>。

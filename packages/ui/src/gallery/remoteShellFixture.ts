@@ -1,5 +1,5 @@
 // Imports nothing that reads a stored preference as it loads: `frame.tsx` imports this before `prepareStorage` has run.
-import type { RemoteFilesCapability, RemoteForward, RemoteForwardsCapability } from "../platform";
+import type { RemoteConnectionCapability, RemoteConnectionTarget, RemoteFilesCapability, RemoteForward, RemoteForwardsCapability } from "../platform";
 
 /** The ports a remote window's shell forwards, as a scenario lists them: the rail's entry and its popover drive them as
  * they drive the desktop app's. Stop lets a port go and tells the listener, as the shell does. */
@@ -30,4 +30,14 @@ export function fixtureRemoteFiles(): RemoteFilesCapability {
     open: async () => {},
     discard: async () => {},
   };
+}
+
+/** The host and port a remote window's connection goes to unless a scenario says another: those of the `staging` entry of
+ * `fixtures/remoteDaemons.ts`, the daemon the remote window scenarios are open on. */
+const DEFAULT_TARGET: RemoteConnectionTarget = { host: "staging.example.com", port: 22 };
+
+/** The window's SSH connection as the shell holds it: up for good, so that a retry is immediate and a drop is never
+ * reported, and going to `target`. */
+export function fixtureRemoteConnection(target: RemoteConnectionTarget = DEFAULT_TARGET): RemoteConnectionCapability {
+  return { retryNow: async () => {}, target: async () => ({ ...target }), onUp: () => () => {} };
 }

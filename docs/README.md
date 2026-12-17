@@ -410,7 +410,8 @@ Where to start, by question:
 - [Access settings](product/remote-access-settings.md) — Settings' Access
   section: its groups (This computer's browser, Other computers, Key), the two switches and their confirmations,
   failures, the browser port, the local address, the SSH server row, the connection details with QR, the SSH steps for a
-  browser on another computer and Rotate key.
+  browser on another computer, the address token that picks their host, Rotate key, and the read-only section of a
+  remote window.
 - [Files Octoboard owns](product/files-octoboard-owns.md) — every file Octoboard writes under `~/.octoboard` and the
   desktop app's own state files, and the database's schema version check.
 - [Process holders](product/process-holders.md) — the processes that run sessions and shell terminals so they outlive

@@ -897,7 +897,7 @@ const SHELL_FILE_INCOMPLETE: ShellSystemChangeResult[] = [
 /** This computer's daemon not answering when its accounts are read, and when they are changed. */
 const DAEMON_LIST_FAILED = { kind: "daemon", detail: "the accounts could not be read" } as const satisfies ShellSystemChangesFailure;
 /** A feature of the application that cannot tell what it has: the saved remote daemons' file could not be read. */
-const DEVICE_KEYS_LIST_FAILED = { kind: "device_key", detail: "the saved remote daemons could not be read: Permission denied (os error 13)" } as const satisfies ShellSystemChangesFailure;
+const DEVICE_KEYS_LIST_FAILED = { kind: "device_key", detail: "the saved remote devices could not be read: Permission denied (os error 13)" } as const satisfies ShellSystemChangesFailure;
 const DAEMON_CLEAR_FAILED = { kind: "daemon", detail: "the accounts could not be changed" } as const satisfies ShellSystemChangesFailure;
 
 /** A daemon that runs on its own on a Linux server, as a browser meets it: it says it is not a desktop application's own
@@ -1351,7 +1351,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Cleanup, before uninstalling, the app and the daemon cannot be read",
-    description: "The desktop app's own window where one of the app's features (the saved remote daemons) cannot tell what it has and this computer's daemon does not answer, while the app lists Launch at login and the command-line link. Remove all was pressed and the modal has asked the shell again. Under its one sentence stand two compact red alerts, \"Could not read what the app added on this computer\" and then \"Could not read what the daemon added\", each saying these items are not listed below and that Remove all, in a chip, still tries to remove them, each with a Details button; only the second, the last, has Try again, which reads both again. Below them the closed disclosure \"2 items will be removed\", the muted sentence on what happens to the idle sessions of an account that is sharing, and the line on what is kept, which speaks of the conversation history that sharing moved. The field \"Type REMOVE to confirm\" is empty with the red Remove all unavailable until it is typed.",
+    description: "The desktop app's own window where one of the app's features (the saved remote devices) cannot tell what it has and this computer's daemon does not answer, while the app lists Launch at login and the command-line link. Remove all was pressed and the modal has asked the shell again. Under its one sentence stand two compact red alerts, \"Could not read what the app added on this computer\" and then \"Could not read what the daemon added\", each saying these items are not listed below and that Remove all, in a chip, still tries to remove them, each with a Details button; only the second, the last, has Try again, which reads both again. Below them the closed disclosure \"2 items will be removed\", the muted sentence on what happens to the idle sessions of an account that is sharing, and the line on what is kept, which speaks of the conversation history that sharing moved. The field \"Type REMOVE to confirm\" is empty with the red Remove all unavailable until it is typed.",
     state,
     host: MAC_HOST,
     desktopApp: true,

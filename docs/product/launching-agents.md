@@ -174,7 +174,7 @@ Outside the agents' configuration, the desktop application and the server form p
   user changes (see `docs/product/this-computers-key-on-remote-hosts.md`);
 - with the server form's updates: `octoboardd.previous` beside its executable (see
   `docs/product/files-octoboard-owns.md`);
-- by itself: the Windows taskbar's jump list of the remote daemons (see "Where remote daemons are reached from" in
+- by itself: the Windows taskbar's jump list of the remote devices (see "Where remote devices are reached from" in
   `docs/product/remote-daemons.md`).
 
 Claude Code's folder trust and Codex's permission preset affect what Octoboard can promise for a session (see

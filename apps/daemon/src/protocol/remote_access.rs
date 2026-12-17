@@ -19,6 +19,12 @@ pub struct RemoteAccess {
     /// user's alone: no agent's settings tool reads or changes it, and no configuration export
     /// carries it.
     pub allowed: bool,
+    /// Whether Allow remote access is a setting of this daemon, the switch `allowed` reports:
+    /// false in the server form's daemon, whose owner socket serves always, and where the host has
+    /// neither an owner socket nor an owner pipe. Where false, `allowed` is always false, and a
+    /// client words the access as not a setting rather than as off. A daemon that predates the
+    /// field omits it.
+    pub remote_setting: bool,
     /// What the daemon does with remote access right now.
     pub state: RemoteAccessState,
     /// The Allow browser access setting, as the user left it: whether the daemon serves the browser
@@ -51,7 +57,7 @@ pub struct RemoteAccess {
     /// `localhost` names are left out, as are deprecated, tentative and failed addresses where the
     /// system says so (Linux, Windows) and temporary IPv6 addresses on Linux (they are kept on
     /// macOS and Windows). Read when the state is; set while `state` or `browser_state` is
-    /// `serving`, empty otherwise, and empty while the computer reports none.
+    /// `serving`, or `connection` is set, empty otherwise, and empty while the computer reports none.
     pub server_addresses: Vec<String>,
     /// Why the daemon could not serve remote access though the setting is on; set while `state` is
     /// `failed`, null otherwise.
@@ -60,8 +66,10 @@ pub struct RemoteAccess {
     /// `browser_state` is `failed`, null otherwise.
     pub browser_failure: Option<RemoteAccessFailure>,
     /// The connection details another device's application sets itself up from to reach this
-    /// daemon over the computer's SSH server, as `octoboardd connection` prints them on a server;
-    /// set while `state` is `serving`, null otherwise.
+    /// daemon over the computer's SSH server, as `octoboardd connection` prints them on a server,
+    /// with this computer's name as the host; set while `state` is `serving`, and in the server
+    /// form's daemon while it serves its owner socket (whatever `state` is), null otherwise.
+    /// `connection_details` asks for them with another host.
     pub connection: Option<ConnectionDetails>,
 }
 
@@ -146,6 +154,7 @@ mod tests {
     fn serving() -> RemoteAccess {
         RemoteAccess {
             allowed: true,
+            remote_setting: true,
             state: RemoteAccessState::Serving,
             browser_allowed: true,
             browser_state: RemoteAccessState::Serving,
@@ -170,6 +179,7 @@ mod tests {
             serde_json::to_value(serving()).unwrap(),
             serde_json::json!({
                 "allowed": true,
+                "remote_setting": true,
                 "state": "serving",
                 "browser_allowed": true,
                 "browser_state": "serving",
@@ -184,6 +194,7 @@ mod tests {
         );
         let off = RemoteAccess {
             allowed: false,
+            remote_setting: false,
             state: RemoteAccessState::Off,
             browser_allowed: false,
             browser_state: RemoteAccessState::Off,
@@ -255,5 +266,23 @@ mod tests {
         assert_eq!(json["remote_access"]["state"], "serving");
         assert_eq!(json["remote_access"]["browser_port"], 3369);
         assert!(json.get("id").is_none());
+    }
+
+    /// The reply to `connection_details` is the details under `connection`, with the request's id.
+    #[test]
+    fn the_connection_details_reply_carries_the_details_and_the_request_id() {
+        let json = serde_json::to_value(Event::ConnectionDetails {
+            id: Some("r".to_owned()),
+            connection: serving().connection.unwrap(),
+        })
+        .unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "type": "connection_details",
+                "id": "r",
+                "connection": {"text": "octoboard+ssh://me@host:22", "qr": ["101", "010"]},
+            })
+        );
     }
 }

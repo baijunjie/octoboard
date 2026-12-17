@@ -22,8 +22,9 @@ export const COPY_AND_ACTION_INSET = "pe-[4.5rem]";
  * and `failedText` the error alert's title when the copy fails: the caller words both, since what is copied is its own.
  * `action` is one more icon button for what is done with the text (opening an address), drawn on the same backing
  * beside the copy button, on its inner side; the box then reserves `COPY_AND_ACTION_INSET` at its end.
- * Copying is not editing, so the button works on a page that is read-only, in history or submitted. */
-export function CopyBox({ text, copyText, failedText, dir, surface, tint, action, children }: {
+ * Copying is not editing, so the button works on a page that is read-only, in history or submitted. `unavailable` turns
+ * the button off, for text that is not yet what it is to copy. */
+export function CopyBox({ text, copyText, failedText, dir, surface, tint, action, unavailable, children }: {
   text: string;
   copyText: string;
   failedText: string;
@@ -31,6 +32,7 @@ export function CopyBox({ text, copyText, failedText, dir, surface, tint, action
   surface: string;
   tint?: string;
   action?: React.ReactNode;
+  unavailable?: boolean;
   children: React.ReactNode;
 }): React.ReactElement {
   return (
@@ -45,6 +47,7 @@ export function CopyBox({ text, copyText, failedText, dir, surface, tint, action
           failedText={failedText}
           variant="ghost"
           size="xs"
+          unavailable={unavailable}
           className={`relative ${ROW_ICON_BUTTON_CLASS}`}
         />
       </span>
@@ -66,8 +69,8 @@ const SECONDARY = { style: { backgroundColor: "var(--surface-secondary)" }, surf
  * the text wraps below it. The text never runs under the button. It wraps at any width by default, so a long command is
  * read in full; with `wrap: false` it scrolls sideways instead, in a region named `scrollLabel`. `dir` is the text's
  * (`ltr` for a command). `content` is what the box shows in place of `text` where part of the text is a control of its own;
- * `text` is still what the button copies. */
-export function CopyCommand({ text, content, variant = "secondary", dir = "ltr", copyText, failedText, action, ...wrapping }: {
+ * `text` is still what the button copies, and `unavailable` turns the button off while it is not yet the text to copy. */
+export function CopyCommand({ text, content, variant = "secondary", dir = "ltr", copyText, failedText, action, unavailable, ...wrapping }: {
   text: string;
   content?: React.ReactNode;
   variant?: CopyCommandVariant;
@@ -75,6 +78,7 @@ export function CopyCommand({ text, content, variant = "secondary", dir = "ltr",
   copyText: string;
   failedText: string;
   action?: React.ReactNode;
+  unavailable?: boolean;
 } & ({ wrap?: true } | { wrap: false; scrollLabel: string })): React.ReactElement {
   const { style, surface, boxClass } = variant === "secondary" ? SECONDARY : variant;
   const textClass = `py-2 ps-3 ${action ? COPY_AND_ACTION_INSET : COPY_BUTTON_INSET} align-match-parent font-mono text-xs leading-5`;
@@ -89,5 +93,5 @@ export function CopyCommand({ text, content, variant = "secondary", dir = "ltr",
         <pre dir={dir} className={`whitespace-pre-wrap [overflow-wrap:anywhere] ${textClass}`}>{content ?? text}</pre>
       </div>
     );
-  return <CopyBox text={text} copyText={copyText} failedText={failedText} dir={dir} surface={surface} action={action}>{box}</CopyBox>;
+  return <CopyBox text={text} copyText={copyText} failedText={failedText} dir={dir} surface={surface} action={action} unavailable={unavailable}>{box}</CopyBox>;
 }

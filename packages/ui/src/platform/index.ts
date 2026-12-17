@@ -726,11 +726,20 @@ export interface RemoteForward {
   localAddress: string;
 }
 
+/** The SSH host and port a remote window's connection is made to, as the user's SSH configuration resolves them. */
+export interface RemoteConnectionTarget {
+  host: string;
+  port: number;
+}
+
 export interface RemoteConnectionCapability {
   /** Lets the window's next connection make the SSH connection again at once, whatever pause a failed attempt left (a
    * host that turned the connection down is otherwise asked again only after a long one); settles once it may, after
    * an attempt still under way has ended. */
   retryNow(): Promise<void>;
+  /** The host and port the SSH connection goes to, for naming the computer the window is connected to by an address
+   * another device can reach it at. Rejects where the window holds no connection. */
+  target(): Promise<RemoteConnectionTarget>;
   /** Calls `listener` each time the SSH connection is up again after it dropped. Returns the unsubscribe. */
   onUp(listener: () => void): () => void;
 }

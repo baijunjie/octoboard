@@ -16,7 +16,7 @@ Bu adresi yalnızca SSH yönlendirmesi üzerinden {productName} uygulamasına ul
 
 - <strong>Hangi makineye ulaştığınızı denetleyin:</strong> uygulama, ilk başarılı bağlantıda ana makine anahtarını, yani makinenin SSH kimliğini hatırlar ve bu kimlik sonradan değişirse bağlantıyı bir uyarıyla engeller.
 - <strong>Parola saklanmaz:</strong> uygulama parolanızı asla kaydetmez. İlk kez bir parolayla veya yapıştırdığınız özel anahtarla oturum açtıktan sonra, sonraki oturum açmalar için bu bilgisayara ait ayrı bir SSH anahtarı eklenip eklenmeyeceğini sorar ve onu ana makineye yalnızca <strong>Anahtarı ekle</strong> seçeneğini seçerseniz ekler.
-- <strong>Bir bilgisayarın erişimini kaldırın:</strong> o bilgisayarda, <strong>Uzak cihazlar</strong> içindeki hizmetin sayfasında <strong>Bu bilgisayarın anahtarı</strong> ayarını kapatın veya kayıtlı hizmeti kaldırın; uygulama o zaman anahtarını ana makinenin izin verilen SSH anahtarları listesinden çıkarır ve ana makineye ulaşamadıysa bunu size bildirir; bu durumda girdi hâlâ orada olabilir. O bilgisayarın girdisini ana makinedeki listeden kendiniz de silebilirsiniz (Linux ve macOS’te <code dir="ltr">{commands.authorizedKeys}</code>). O anahtar bir daha oturum açamaz; zaten açık olan bir bağlantı sona erene kadar kalır.
+- <strong>Bir bilgisayarın erişimini kaldırın:</strong> o bilgisayarda, <strong>Uzak cihazlar</strong> içindeki cihazın sayfasında <strong>Bu bilgisayarın anahtarı</strong> ayarını kapatın veya kayıtlı cihazı kaldırın; uygulama o zaman anahtarını ana makinenin izin verilen SSH anahtarları listesinden çıkarır ve ana makineye ulaşamadıysa bunu size bildirir; bu durumda girdi hâlâ orada olabilir. O bilgisayarın girdisini ana makinedeki listeden kendiniz de silebilirsiniz (Linux ve macOS’te <code dir="ltr">{commands.authorizedKeys}</code>). O anahtar bir daha oturum açamaz; zaten açık olan bir bağlantı sona erene kadar kalır.
 - <strong>SSH’ye dışarıdan ulaşılabiliyorsa:</strong> SSH’ye yerel ağınızın dışından ulaşılabiliyorsa [parolayla oturum açmayı kapatın](#parolayla-oturum-açmayı-kapatın); böylece yalnızca anahtarlar oturum açabilir.
 
 ## Parolayla oturum açmayı kapatın
@@ -102,7 +102,7 @@ Başlamadan önce:
 
 </Steps>
 
-Parola kapalıyken o kayıtlı hizmetin <strong>Ana makine</strong>, <strong>SSH bağlantı noktası</strong> ya da <strong>Kullanıcı</strong> değerini sonradan değiştirmeyin: değişikliği kaydetmek, uygulamanın anahtarını eski adresten geri almasına yol açar ve ardından uygulama yalnızca bir anahtar dosyasıyla ya da ana makinede parolayı yeniden açarak içeri girebilir.
+Parola kapalıyken o kayıtlı cihazın <strong>Ana makine</strong>, <strong>SSH bağlantı noktası</strong> ya da <strong>Kullanıcı</strong> değerini sonradan değiştirmeyin: değişikliği kaydetmek, uygulamanın anahtarını eski adresten geri almasına yol açar ve ardından uygulama yalnızca bir anahtar dosyasıyla ya da ana makinede parolayı yeniden açarak içeri girebilir.
 
 ### Geri alma
 
@@ -153,11 +153,11 @@ Bunu yalnızca ne Tailscale’i ne de UU Remote’u kullanabiliyorsanız kullan�
 
    Windows ana makinesinde bunun yerine <code dir="ltr">.pub</code> dosyasındaki satırı elle ekleyin (<code dir="ltr">ssh-copy-id</code>, bir Mac ya da Linux bilgisayardan bile olsa Windows'ta çalışmayabilir): yönetici hesabı için <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code> dosyasına, ki yalnızca Administrators ve SYSTEM yazabilmeli; diğer hesaplar için <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code> dosyasına.
 
-3. Hâlâ aynı ağdayken ana makineyi <strong>Uzak cihazlar</strong> içinde kayıtlı uzak hizmet olarak ekleyin; <strong>Oturum açma</strong> alanını <strong>Özel anahtar dosyası</strong> yapın ve özel anahtar olarak <code dir="ltr">{sshAccess.keyFile}</code> girin. Bağlanın ve parolasız oturum açtığını doğrulayın.
+3. Hâlâ aynı ağdayken ana makineyi <strong>Uzak cihazlar</strong> içinde kayıtlı uzak cihaz olarak ekleyin; <strong>Oturum açma</strong> alanını <strong>Özel anahtar dosyası</strong> yapın ve özel anahtar olarak <code dir="ltr">{sshAccess.keyFile}</code> girin. Bağlanın ve parolasız oturum açtığını doğrulayın.
 4. [Parolayla oturum açmayı kapatın](#parolayla-oturum-açmayı-kapatın) bölümündeki gibi ana makinede parolayla oturum açmayı kapatın ve denetleyin.
 5. Bir şey ters giderse diye ana makinenin kendisinde çalışabildiğinizden emin olun.
 6. Ancak şimdi yönlendiricinizi, bir bağlantı noktasını ana makinenin <code dir="ltr">{sshAccess.port}</code> bağlantı noktasına yönlendirecek şekilde ayarlayın.
-7. O kayıtlı uzak hizmette <strong>Ana makine</strong> alanını herkese açık adres ya da dinamik DNS adı, <strong>SSH bağlantı noktası</strong> alanını yönlendirilen bağlantı noktası yapın, sonra kaydedip bağlanın. Bu hizmette uygulamanın kendi anahtarı yoktur, bu yüzden geri alınacak bir şey olmaz.
+7. O kayıtlı uzak cihazda <strong>Ana makine</strong> alanını herkese açık adres ya da dinamik DNS adı, <strong>SSH bağlantı noktası</strong> alanını yönlendirilen bağlantı noktası yapın, sonra kaydedip bağlanın. Bu cihazda uygulamanın kendi anahtarı yoktur, bu yüzden geri alınacak bir şey olmaz.
 
 </Steps>
 

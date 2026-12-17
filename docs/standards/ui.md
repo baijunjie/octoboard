@@ -26,6 +26,10 @@ The documentation site (`apps/docs/`) is bound by only part of this document, as
   whatever only repeats it: a lone field's visible label (hidden with `hideLabel`, kept as the accessible name), a
   heading, or an opening sentence (an error alert's body then starts with what the title leaves unexplained, or the
   remedy, as `docs/product/error-alerts.md` describes).
+- **Copy calls another machine the app connects to a remote device, never a remote daemon**: the user adds and
+  connects to a computer, and the daemon behind it is not something they know. Code identifiers keep their names, and
+  copy about the daemon process itself (starting or reaching it, its version, the update and restart actions) may
+  still say daemon.
 - **A kept exception is marked at its code and needs the user**: a comment with its figures; leave a marked one as it
   is and add none without the user's say.
 

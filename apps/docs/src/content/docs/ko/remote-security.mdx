@@ -16,7 +16,7 @@ SSH 포워드로 {productName}에 접속할 수 있는 사람만 이 주소를 �
 
 - <strong>어느 컴퓨터에 접속하는지 확인:</strong> 앱은 처음 연결에 성공할 때 호스트 키(그 컴퓨터의 SSH 신원)를 기억해 두고, 나중에 그 신원이 바뀌면 경고를 띄우고 연결을 차단합니다.
 - <strong>비밀번호를 저장하지 않음:</strong> 앱은 비밀번호를 저장하지 않습니다. 처음에 비밀번호나 붙여넣은 개인 키로 로그인하고 나면, 앞으로 로그인할 때 쓸 이 컴퓨터 전용의 별도 SSH 키를 추가할지 묻고, <strong>키 추가</strong>를 선택한 경우에만 호스트에 추가합니다.
-- <strong>컴퓨터의 접속 권한 없애기:</strong> 그 컴퓨터에서 <strong>원격 기기</strong>에 있는 해당 데몬의 페이지에서 <strong>이 컴퓨터의 키</strong>를 끄거나 저장된 데몬을 제거하세요. 그러면 앱이 호스트의 허용된 SSH 키 목록에서 그 키를 지웁니다. 호스트에 연결하지 못하면 앱이 이를 알려 주며, 이때는 항목이 아직 남아 있을 수 있습니다. 호스트에서 그 목록(Linux와 macOS에서는 <code dir="ltr">{commands.authorizedKeys}</code>)에 있는 그 컴퓨터의 항목을 직접 지워도 됩니다. 그러면 그 키로는 다시 로그인할 수 없고, 이미 열린 연결은 끝날 때까지 유지됩니다.
+- <strong>컴퓨터의 접속 권한 없애기:</strong> 그 컴퓨터에서 <strong>원격 기기</strong>에 있는 해당 기기의 페이지에서 <strong>이 컴퓨터의 키</strong>를 끄거나 저장된 기기을 제거하세요. 그러면 앱이 호스트의 허용된 SSH 키 목록에서 그 키를 지웁니다. 호스트에 연결하지 못하면 앱이 이를 알려 주며, 이때는 항목이 아직 남아 있을 수 있습니다. 호스트에서 그 목록(Linux와 macOS에서는 <code dir="ltr">{commands.authorizedKeys}</code>)에 있는 그 컴퓨터의 항목을 직접 지워도 됩니다. 그러면 그 키로는 다시 로그인할 수 없고, 이미 열린 연결은 끝날 때까지 유지됩니다.
 - <strong>밖에서 SSH에 닿는 경우:</strong> 로컬 네트워크 밖에서 SSH에 닿는다면 [비밀번호 로그인을 꺼서](#비밀번호-로그인-끄기) 키로만 로그인할 수 있게 하세요.
 
 ## 비밀번호 로그인 끄기
@@ -102,7 +102,7 @@ SSH에 닿을 수 있는 사람은 누구나 계정 비밀번호를 시도할 �
 
 </Steps>
 
-비밀번호를 끈 뒤에는 그 저장된 데몬의 <strong>호스트</strong>, <strong>SSH 포트</strong>, <strong>사용자</strong>를 바꾸지 마세요. 변경을 저장하면 앱이 이전 주소에서 그 키를 거두고, 그 뒤에는 키 파일을 쓰거나 호스트에서 비밀번호를 다시 켜야만 앱이 들어갈 수 있습니다.
+비밀번호를 끈 뒤에는 그 저장된 기기의 <strong>호스트</strong>, <strong>SSH 포트</strong>, <strong>사용자</strong>를 바꾸지 마세요. 변경을 저장하면 앱이 이전 주소에서 그 키를 거두고, 그 뒤에는 키 파일을 쓰거나 호스트에서 비밀번호를 다시 켜야만 앱이 들어갈 수 있습니다.
 
 ### 되돌리기
 
@@ -153,11 +153,11 @@ Tailscale도 UU Remote도 쓸 수 없을 때만 쓰세요. SSH가 인터넷 전�
 
    호스트가 Windows이면 대신 <code dir="ltr">.pub</code> 파일의 한 줄을 직접 추가하세요(Mac이나 Linux 컴퓨터에서도 <code dir="ltr">ssh-copy-id</code>는 Windows에서 안 될 수 있습니다). 관리자 계정이면 <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>에(이 파일은 Administrators와 SYSTEM만 쓸 수 있어야 합니다), 그 밖의 계정이면 <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>에 추가합니다.
 
-3. 같은 네트워크에서 <strong>원격 기기</strong>에 호스트를 저장된 원격 데몬으로 추가하고, <strong>로그인</strong>을 <strong>개인 키 파일</strong>로, 개인 키를 <code dir="ltr">{sshAccess.keyFile}</code>로 지정합니다. 연결해서 비밀번호 없이 로그인되는지 확인하세요.
+3. 같은 네트워크에서 <strong>원격 기기</strong>에 호스트를 저장된 원격 기기로 추가하고, <strong>로그인</strong>을 <strong>개인 키 파일</strong>로, 개인 키를 <code dir="ltr">{sshAccess.keyFile}</code>로 지정합니다. 연결해서 비밀번호 없이 로그인되는지 확인하세요.
 4. [비밀번호 로그인 끄기](#비밀번호-로그인-끄기)처럼 호스트에서 비밀번호 로그인을 끄고 확인합니다.
 5. 문제가 생길 때를 대비해 호스트 자체를 조작할 수 있는지 확인해 두세요.
 6. 이제서야 공유기에서 어떤 포트를 호스트의 포트 <code dir="ltr">{sshAccess.port}</code>로 전달하도록 설정합니다.
-7. 그 저장된 원격 데몬에서 <strong>호스트</strong>를 공개 주소나 동적 DNS 이름으로, <strong>SSH 포트</strong>를 전달한 포트로 바꾸고 저장해 연결합니다. 이 데몬에는 앱 자체의 키가 없으므로 거둬 갈 것이 없습니다.
+7. 그 저장된 원격 기기에서 <strong>호스트</strong>를 공개 주소나 동적 DNS 이름으로, <strong>SSH 포트</strong>를 전달한 포트로 바꾸고 저장해 연결합니다. 이 기기에는 앱 자체의 키가 없으므로 거둬 갈 것이 없습니다.
 
 </Steps>
 

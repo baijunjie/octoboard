@@ -268,6 +268,7 @@ mod tests {
         let own = reachable("remote-window.json");
         for command in [
             "remote_connection_retry",
+            "remote_connection_target",
             "remote_link_address",
             "remote_forwards_list",
             "remote_forward_stop",
@@ -441,6 +442,7 @@ mod tests {
         // The forwarding and file commands act on a remote window's own connection, which the local window has none of.
         let remote_only = [
             "remote_connection_retry",
+            "remote_connection_target",
             "remote_link_address",
             "remote_forwards_list",
             "remote_forward_stop",

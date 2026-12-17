@@ -76,7 +76,8 @@ their cascade order does not depend on which screen opened first.
   selection modifier and Android's virtual pointer convention; the optional `fileDrop` capability (the local daemon's
   window only, from the shell's drag-and-drop event, whose positions `HostFacts.fileDropPositions` says are physical pixels or
   logical points) reports the absolute paths of files dragged in from the system, and
-  where it is absent the page gets the files as `File` objects instead;
+  where it is absent the page gets the files as `File` objects instead; the optional `remoteConnection` capability (a remote
+  window's own SSH connection: `retryNow`, `onUp` and `target`, the host and port the connection goes to);
   `useAppVersion.ts` the hook that asks the shell for the running application's version (`PlatformAdapter.appVersion`, the one source of it, which the updater's `currentVersion` is too; present in a remote daemon's window, which has no updater); `reloadPage.ts` the one way the
   page reloads itself (`reloadPage`, and `isReloading` for what must not run on a page already unloading);
   `windowKind.ts` which window of the desktop application the page is, as the shell puts it on the URL (`windowKind`:
@@ -215,7 +216,7 @@ their cascade order does not depend on which screen opened first.
   `RemoteDaemonPrompts.tsx` (the prompts), `RemoteDaemonMismatchDialog.tsx` (the version mismatch dialog: open in the browser, update the daemon from here, or leave it), `RemoteDaemonRestartDialog.tsx` (what updating would interrupt on the remote daemon, asked before its restart), `useLaunchNotice.ts` (the system notice of the remote windows a launch left behind for a version mismatch, and what choosing it shows), `RemoteDeviceKeyCard.tsx` (the card that says whether this computer's key is installed on a saved device's server and turns it on or off) and `deviceKeyRemoval.tsx` (telling the owner what taking the key back left behind, which the line stays on a host and which private key stays), `useRemoteForwards.ts` and
   `ForwardedPorts.tsx` (a remote window's forwarded ports, read from the shell, and the list drawn with Stop), `callbackForwards.ts` (forwarding the loopback callback of an account's login or a connector's sign-in in a remote window, to the same port number on this computer, when its page is opened: the state of each sign-in's forward is the store's `callbackForwards`, which `useCallbackForward` reads, and `CallbackForwardReleaser`, mounted in `App.tsx`, lets a forward go when its sign-in ends),
   `connectionDetails.ts` (reading the
-  `octoboard+ssh://` line that fills the form), `ConnectionDetailsDialog.tsx` (the dialog that takes a line `octoboardd connection` printed and fills the form from it), `connectionState.ts`, `sshDestination.ts` (the SSH defaults and paths the form and alerts name, kept the same as the shell's, and the helpers that write an entry's destination), and `remoteDaemonsOffered.ts` (the rail has
+  `octoboard+ssh://` line that fills the form, and `connectionAuthority`, where its host sits, which the Access section's connection details use to make the host pressable), `ConnectionDetailsDialog.tsx` (the dialog that takes a line `octoboardd connection` printed and fills the form from it), `connectionState.ts`, `sshDestination.ts` (the SSH defaults and paths the form and alerts name, kept the same as the shell's, and the helpers that write an entry's destination), and `remoteDaemonsOffered.ts` (the rail has
   the group only in the application's own window). No secret is held here: the shell never returns one to a page.
 - `src/scheduledTasks/` — the Scheduled tasks page, on every window of a daemon, over the daemon's scheduled tasks
   (`ScheduledTasks.tsx`: `ScheduledTasksProvider` and `useScheduledTasks`, mounted around the whole `App` like the
@@ -286,7 +287,7 @@ their cascade order does not depend on which screen opened first.
   `useAccountQuota` gives such an account only its sign-in reading. `quotaCopy.tsx` words a window's name, with `LinePiece` for the pieces of the one-line meter headline that fade at their end instead of wrapping.
 - `src/settings/` — the settings modal and its sections (`sections.ts` holds the section ids and `SettingsNavigation`).
   The modal's search field filters sections and rows: `settingsSearch.ts` holds the static search index
-  (`SETTINGS_SEARCH_INDEX`, one entry per row or block of each section, its `SettingsSearchId` type) and the matching,
+  (`SETTINGS_SEARCH_INDEX`, one entry per row or block of each section, its `SettingsSearchId` type; an entry's group may depend on the window) and the matching,
   `useSettingsQuery.ts` the dialog's query state, per-section matches and which section is on screen (`initialId`, `select`), `settingsSearchFilter.tsx` hands a section's
   matches to the rows and groups inside it (`SettingsSearchProvider`, `useSettingsSearchFilter`; `SettingsSearchBlock`
   wraps a section's own block that has an index entry), and `useFocusRescue.ts` hands focus on when a re-match hides
@@ -308,12 +309,16 @@ their cascade order does not depend on which screen opened first.
   whether the SSH server is on (`useRemoteLogin.ts`, `sshServerWords.ts`), then, with a browser port, two tabs (`SettingsTabPanel.tsx`
   being a tab's panel): the application's, with the switch and, while served, the connection details with copy and QR, and the browser's,
   with the numbered steps from another computer while the port is open, `ForwardCommand.tsx` being the SSH forward with its address as a
-  token that opens a menu of this computer's names and addresses; with no browser port the application's rows alone) and Key
+  token that opens a menu of this computer's names and addresses (`AddressToken.tsx`, with `useAddressChoice` and the typed-address
+  dialog `AddressDialog.tsx`, which `ConnectionDetailsRow.tsx` uses for the host in the connection details too, asking the daemon for
+  the details at it through `useConnectionDetails.ts`; `connectionTarget.ts` gives the host and port a remote window's SSH connection
+  goes to); with no browser port the application's rows alone) and Key
   (`RotateKeyRow.tsx`, the row and confirmation that rotate the one owner key). The two switches are `AccessSwitchRow.tsx` (the
   confirmation before turning on, the request), a way's failure `AccessFailureAlert.tsx`, and what the daemon is doing is read through
   `accessState.ts` (`hasBrowserPort`, `servedBrowserAddress`, `servedConnection`, `anyServing`, ...), which the search index uses too;
-  offered only in the application's own window for a daemon that offers it (`remoteAccessOffered.ts`), and wording a daemon's failure through
-  `remoteAccessFailure.ts`;
+  the section is offered, in the application's own window and in a remote window, for a daemon that offers it (`remoteAccessOffered.ts`), and a daemon's failure is worded through `remoteAccessFailure.ts`. In a
+  remote window (`windowKind`) the section is read-only: the state rows of each tab are `ReadOnlyAccessRows.tsx` (`ReadOnlyAppRows`, `ReadOnlyBrowserRows`) over `ReadOnlyAccessRow.tsx`, with
+  no SSH server row, switches, browser group or Key group;
   `CommandLineSetting.tsx` the General section's command-line row (macOS only, `PlatformAdapter.commandLine`): the state in the row, a
   pending button for the change out, and a failed change as an alert in the row worded by the shell's `CommandLineError` code
   (`src/platform/commandLineError.ts`), its outcome announced through `AttendedStatusAnnouncer`;
@@ -379,7 +384,7 @@ their cascade order does not depend on which screen opened first.
 
 ### Dev-only and website-facing
 
-- [`src/fixtures/`](../../packages/ui/src/fixtures/README.md) — the fixtures runtime (fixture daemon with its per-domain reply modules, among them `fixtureMemory.ts` for the memory requests, `fixtureCallbacks.ts` for the daemon's refusal of a pasted sign-in callback address and `fixtureComposer.ts` for the composer queue's and the skill listing's (its sample is `sampleSkills.ts`), fake terminal,
+- [`src/fixtures/`](../../packages/ui/src/fixtures/README.md) — the fixtures runtime (fixture daemon with its per-domain reply modules, among them `fixtureMemory.ts` for the memory requests, `fixtureCallbacks.ts` for the daemon's refusal of a pasted sign-in callback address, `fixtureRemoteAccess.ts` for the Access section's connection details at a chosen host (with the sample QR codes in `connectionQr.ts`) and `fixtureComposer.ts` for the composer queue's and the skill listing's (its sample is `sampleSkills.ts`), fake terminal,
   builders, `memoryBuilders.ts` for memory entries and changes, step driver, sample data) shared by the gallery, the website preview and the application tests.
 - [`src/gallery/`](../../packages/ui/src/gallery/README.md) — the UI state gallery: pages, the `Scenario` type and the
   scenarios under `fixtures/` (the memory dialogs' are `consoleMemory.ts` and `projectMemory.ts`); its README also holds the conventions for writing scenarios, sweeping the gallery and
@@ -648,6 +653,7 @@ are the helper list; the rules that go beyond "use helper X" are in `docs/standa
 | Select all and Deselect all with the count chosen, over a list of checkboxes | `SelectionSummary` (`src/components/form/SelectionSummary.tsx`), the header row's toggle and count, as the export's project picker and the import dialog use it |
 | A note line marked by the circled `i` | `ToneLine` (`src/components/text/ToneLine.tsx`) |
 | Move focus to a subject when it appears (its `preventScroll` for one that appears while its dialog still changes size) | `useFocusWhenShown` (`src/components/dialog/dialogHooks.ts`) |
+| An address in a sentence that the user presses to choose another of this computer's names and addresses or to type one | `AddressToken` with `useAddressChoice` and `AddressChoiceDialog` (`src/settings/AddressToken.tsx`), as the SSH forward command and the connection details both use it |
 | A time of day, a date or a date and time in a form | `TimeOfDayInput` and `DateTimeInput` (`src/components/form/`) over `TimeField`, `DatePicker` and `SegmentedInput` (`src/primitives/`; the values are plain `HH:MM`, `YYYY-MM-DD` and `YYYY-MM-DDTHH:MM` strings, `dateText.ts` the conversions). The browser's native date and time pickers are not used: `TextField` takes only the types text and password |
 | The card a page form's controls sit on | `FormCard` (`src/components/card/FormCard.tsx`) |
 | The text of a failure the daemon reported inside a result (as a run's failed start) | `useFailureNode` (`src/components/alerts/failureNode.ts`) |

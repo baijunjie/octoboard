@@ -8246,6 +8246,30 @@
                 "null"
               ]
             },
+            "connection": {
+              "$ref": "#/$defs/ConnectionDetails"
+            },
+            "type": {
+              "type": "string",
+              "const": "connection_details"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "connection"
+          ],
+          "description": "The reply to `connection_details`: the connection details of this daemon at the host and\nport the request named, with no secret in them."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "code": {
               "type": "string"
             },
@@ -12621,6 +12645,10 @@
           "type": "boolean",
           "description": "The Allow remote access setting, as the user left it: whether another computer's\napplication, or a browser forwarding to the socket, may reach this daemon over the owner\nsocket (Linux, macOS) or the owner pipe (Windows). Off unless the user turned it on, and\nalways off in the server form's daemon, whose socket serves whatever the setting. It is the\nuser's alone: no agent's settings tool reads or changes it, and no configuration export\ncarries it."
         },
+        "remote_setting": {
+          "type": "boolean",
+          "description": "Whether Allow remote access is a setting of this daemon, the switch `allowed` reports:\nfalse in the server form's daemon, whose owner socket serves always, and where the host has\nneither an owner socket nor an owner pipe. Where false, `allowed` is always false, and a\nclient words the access as not a setting rather than as off. A daemon that predates the\nfield omits it."
+        },
         "state": {
           "$ref": "#/$defs/RemoteAccessState",
           "description": "What the daemon does with remote access right now."
@@ -12662,7 +12690,7 @@
           "items": {
             "type": "string"
           },
-          "description": "What another computer can reach this one by, for the owner to put in the forward's\n`<server>`, in the order Settings offers them: this computer's name (on macOS the Bonjour\n`<name>.local`, elsewhere the host name as the system reports it), then its IPv4 and then\nits IPv6 addresses, each as text that `ssh` takes after `user@` as it is. Loopback, unspecified, multicast and link-local addresses and\n`localhost` names are left out, as are deprecated, tentative and failed addresses where the\nsystem says so (Linux, Windows) and temporary IPv6 addresses on Linux (they are kept on\nmacOS and Windows). Read when the state is; set while `state` or `browser_state` is\n`serving`, empty otherwise, and empty while the computer reports none."
+          "description": "What another computer can reach this one by, for the owner to put in the forward's\n`<server>`, in the order Settings offers them: this computer's name (on macOS the Bonjour\n`<name>.local`, elsewhere the host name as the system reports it), then its IPv4 and then\nits IPv6 addresses, each as text that `ssh` takes after `user@` as it is. Loopback, unspecified, multicast and link-local addresses and\n`localhost` names are left out, as are deprecated, tentative and failed addresses where the\nsystem says so (Linux, Windows) and temporary IPv6 addresses on Linux (they are kept on\nmacOS and Windows). Read when the state is; set while `state` or `browser_state` is\n`serving`, or `connection` is set, empty otherwise, and empty while the computer reports none."
         },
         "failure": {
           "anyOf": [
@@ -12695,11 +12723,12 @@
               "type": "null"
             }
           ],
-          "description": "The connection details another device's application sets itself up from to reach this\ndaemon over the computer's SSH server, as `octoboardd connection` prints them on a server;\nset while `state` is `serving`, null otherwise."
+          "description": "The connection details another device's application sets itself up from to reach this\ndaemon over the computer's SSH server, as `octoboardd connection` prints them on a server,\nwith this computer's name as the host; set while `state` is `serving`, and in the server\nform's daemon while it serves its owner socket (whatever `state` is), null otherwise.\n`connection_details` asks for them with another host."
         }
       },
       "required": [
         "allowed",
+        "remote_setting",
         "state",
         "browser_allowed",
         "browser_state",

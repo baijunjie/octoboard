@@ -1317,6 +1317,34 @@ fn only_the_remote_access_requests_change_remote_access() {
     assert!(changes(r#"{"type":"set_remote_access_port","port":3369}"#));
     assert!(!changes(r#"{"type":"ping"}"#));
     assert!(!changes(r#"{"type":"shutdown"}"#));
+    // The connection details carry no secret, so a connection the owner key opened may ask for them.
+    assert!(!changes(r#"{"type":"connection_details","host":"h"}"#));
+}
+
+/// `connection_details` reads its host, and an SSH port that may be left out; a missing
+/// host, or a port that is none (0, beyond 65535, not a number) is no request.
+#[test]
+fn a_connection_details_request_reads_its_host_and_optional_port() {
+    let read = |json: &str| serde_json::from_str::<Request>(json);
+    assert!(matches!(
+        read(r#"{"type":"connection_details","id":"r","host":"my-mac.local"}"#).unwrap().body,
+        RequestBody::ConnectionDetails { host, ssh_port: None } if host == "my-mac.local"
+    ));
+    assert!(matches!(
+        read(r#"{"type":"connection_details","host":"10.0.0.2","ssh_port":2222}"#).unwrap().body,
+        RequestBody::ConnectionDetails { ssh_port: Some(port), .. } if port.get() == 2222
+    ));
+    assert!(read(r#"{"type":"connection_details"}"#).is_err());
+    assert!(read(r#"{"type":"connection_details","host":5}"#).is_err());
+    for port in ["0", "65536", "-1", r#""22""#] {
+        assert!(
+            read(&format!(
+                r#"{{"type":"connection_details","host":"h","ssh_port":{port}}}"#
+            ))
+            .is_err(),
+            "{port}"
+        );
+    }
 }
 
 /// The four requests that change remote access or browser access read the fields the protocol

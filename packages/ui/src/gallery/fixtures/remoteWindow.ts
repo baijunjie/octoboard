@@ -51,8 +51,8 @@ const remoteState = snapshotState({
 const titleBarState = snapshotState({ consoles: [console_], projects: [web, api], sessions, ...LINUX_MACHINE });
 
 /** What every scenario of a remote daemon's window says of the window: the shell's facts of such a window, the desktop
- * platform kind, and the daemon it is open on. */
-const REMOTE_WINDOW = {
+ * platform kind, and the daemon it is open on (Staging, unless a scenario gives another `remoteWindow` and `remoteDaemons`). */
+export const REMOTE_WINDOW = {
   host: REMOTE_WINDOW_HOST,
   desktopApp: true,
   remoteWindow: { name: staging.name },
@@ -121,9 +121,9 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "settings-general-remote-window",
     group: "Settings",
     category: "normal",
-    title: "General settings in a remote daemon's window",
+    title: "General settings in a remote device's window",
     description:
-      "Settings of the window opened on Staging, a Linux server. The section opens on the Language row, which is the remote daemon's own setting: a remote window shows the language its daemon holds and changes that daemon's. Under it come Sorting, Conversation (the Message composer switch and the Send key select, this device's own choices), Terminals and Startup (only Resume sessions on start), the daemon's own settings apart from that switch. The application's own groups (Launch at login, Window, Command line, and Power, which a Linux server cannot offer) are absent, and so are the Permissions, Access and Updates sections in the list on the left.",
+      "Settings of the window opened on Staging, a Linux server. The section opens on the Language row, which is the remote device's own setting: a remote window shows the language its daemon holds and changes that daemon's. Under it come Sorting, Conversation (the Message composer switch and the Send key select, this device's own choices), Terminals and Startup (only Resume sessions on start), the daemon's own settings apart from that switch. The application's own groups (Launch at login, Window, Command line, and Power, which a Linux server cannot offer) are absent, and so are the Permissions and Updates sections in the list on the left; Access is absent too, as this daemon reports no remote access.",
     state: remoteState,
     host: REMOTE_WINDOW_HOST,
     desktopApp: true,
@@ -135,9 +135,9 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "settings-cleanup-remote-window",
     group: "Settings",
     category: "normal",
-    title: "Cleanup in a remote daemon's window",
+    title: "Cleanup in a remote device's window",
     description:
-      "Settings > Cleanup of the window opened on Staging. Under the automatic-deletion row (the remote daemon's own setting), the \"Clean up before uninstalling\" row holds only its label and one sentence saying this window shows a remote daemon, that the cleanup before uninstalling the app from this computer is run in Settings of its own window here, and that a daemon on a server is cleaned up when it is uninstalled, on that server. It has no status line, no Remove all, and the daemon is asked nothing.",
+      "Settings > Cleanup of the window opened on Staging. Under the automatic-deletion row (the remote device's own setting), the \"Clean up before uninstalling\" row holds only its label and one sentence saying this window shows a remote device, that the cleanup before uninstalling the app from this computer is run in Settings of its own window here, and that a daemon on a server is cleaned up when it is uninstalled, on that server. It has no status line, no Remove all, and the daemon is asked nothing.",
     state: remoteState,
     ...REMOTE_WINDOW,
     steps: [(ui) => ui.press(ui.t("rail.settings")), (ui) => ui.press(ui.t("settings.section.cleanup"))],
@@ -146,7 +146,7 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "settings-account-login-callback-forwarded",
     group: "Settings",
     category: "normal",
-    title: "Account login in a remote daemon's window, callback forwarded",
+    title: "Account login in a remote device's window, callback forwarded",
     description:
       "Work's login on Staging waits at a loopback address whose port this window forwards to this computer, so the browser's redirect is expected to come through: the modal shows no field, only the closed disclosure \"Page did not open after authorizing?\" under the waiting line, opened here, with the field and Send inside it and the line to paste the address if the page did not open.",
     state: {
@@ -171,7 +171,7 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "settings-extensions-connector-paste-address-forwarded",
     group: "Settings",
     category: "normal",
-    title: "Connector sign-in in a remote daemon's window, callback forwarded",
+    title: "Connector sign-in in a remote device's window, callback forwarded",
     description:
       "Sign in was pressed on notion in the window opened on Staging, and the sign-in's loopback port was forwarded to this computer, so the redirect is expected to come through: Paste address stands before Cancel as the quieter tertiary button, in place of the secondary one of a window where the callback is not forwarded.",
     state: remoteState,
@@ -184,7 +184,7 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "remote-window-title-bar",
     group: "Window layout",
     category: "normal",
-    title: "Remote daemon's window, title bar",
+    title: "Remote device's window, title bar",
     description:
       "The window opened on Staging on Windows. The title bar names the daemon in a small green chip with the Server glyph (a success-tinted fill, green text and a hairline edge, as the bordered success status badge is, in both themes), in the start segment, at its end against the sidebar's edge, so windows of several daemons can be told apart; the breadcrumb (console, project, selected session) starts directly over the main area. It has no Remote menu button, as the Remote items are in the window's system menu (the title bar icon's, or Alt+Space), which the shell draws. The rail has no Remote devices button, and none of the application's own settings are offered. Hide the sidebar to see Back, Forward, the sidebar toggle, the chip and the breadcrumb follow one another, the chip at its whole width, with the breadcrumb moving over to make room.",
     state: titleBarState,
@@ -198,7 +198,7 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "remote-window-title-bar-long-name",
     group: "Window layout",
     category: "normal",
-    title: "Remote daemon's window, title bar with a long name",
+    title: "Remote device's window, title bar with a long name",
     description:
       "The window opened on a daemon with a long name: the chip sits at the end of the start segment, against the sidebar's edge, and shows the whole name while the room allows. Narrow the docked sidebar until the name no longer fits: the chip shrinks and the name fades at its end instead of being cut off. Rest the mouse on it to see the name run as a marquee and, after a moment, in full in a tooltip. Hide the sidebar and the chip follows the buttons at its whole width, never truncated, with the breadcrumb moving over.",
     state: titleBarState,
@@ -212,7 +212,7 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "remote-window-settings-updates",
     group: "Settings",
     category: "normal",
-    title: "Updates settings in a remote daemon's window",
+    title: "Updates settings in a remote device's window",
     description:
       "Settings of the window opened on Staging, whose daemon updates itself, runs an older version than this application and has found the application's own version. The Updates section has three rows. Version says that the version is available and which the daemon is running, and that it can also be installed by running the update command on the daemon's computer, since the button beside it installs the same version. Under the sentence is a group labelled Update command holding a copy box with octoboardd update. At the row's end are the What is new link button, pointing to that version, and the primary Update to button, which has the daemon install this application's own version. Then come the daemon's two settings of its updates, Check for updates automatically (described as the daemon checking in the background) and Update channel, which stay editable here. There is no Check for updates button, and the window shows no update notice: checking is done on the server itself.",
     state: remoteUpdatesState(OFFERED),
@@ -223,7 +223,7 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "remote-window-settings-updates-downloading",
     group: "Settings",
     category: "normal",
-    title: "Updates settings in a remote daemon's window while the daemon downloads",
+    title: "Updates settings in a remote device's window while the daemon downloads",
     description:
       "Update to 2.1.0 was pressed and the daemon began downloading: the Version row's sentence says the daemon is downloading version 2.1.0, and under it a progress bar named by the sentence is filled to 45% with the percentage at its end. What is new stays, and the Update to button stays beside it, showing its pending spinner; the command group is gone, and the preference rows below stay editable.",
     state: remoteUpdatesState(OFFERED),
@@ -234,9 +234,9 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "remote-window-settings-updates-installed",
     group: "Settings",
     category: "normal",
-    title: "Updates settings in a remote daemon's window after the daemon installed the version",
+    title: "Updates settings in a remote device's window after the daemon installed the version",
     description:
-      "The daemon installed the version and waits for a restart: the Version row says the version takes effect after the daemon restarts, and has What is new, for the installed version, and the primary Restart now at its end. After an install this window asked for, the daemon restarts by itself, asking first in the restart confirmation titled Restart the remote daemon when it would interrupt sessions or terminals; choosing Later there leaves the row as here.",
+      "The daemon installed the version and waits for a restart: the Version row says the version takes effect after the daemon restarts, and has What is new, for the installed version, and the primary Restart now at its end. After an install this window asked for, the daemon restarts by itself, asking first in the restart confirmation titled Restart Octoboard on the remote device when it would interrupt sessions or terminals; choosing Later there leaves the row as here.",
     state: remoteUpdatesState(daemonUpdateOf({ phase: "installed", installed: { version: APP_VERSION, holder_floor: "2.0.0" } })),
     ...REMOTE_UPDATES_WINDOW,
     steps: openUpdates,
@@ -245,7 +245,7 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "remote-window-terminal-path-links",
     group: "Terminal",
     category: "normal",
-    title: "File paths in a remote daemon's terminal",
+    title: "File paths in a remote device's terminal",
     description:
       "The conversation view of the window opened on Staging names the same paths as on this computer, found on the daemon's machine: the project's files and the temp-folder image are in the accent text colour, and so is the address on the last line. docs/plans/summary-layout is plain text here, since it has no README or index file to show and the window has no file manager for the daemon's machine. " +
       "The right-click was made on src/summary/Summary.tsx:42:7: the menu is only Copy, Paste and Select all, with no Open in, since the daemon's file manager and applications are not this computer's. A click on a path opens it in the viewer: see the next scenario.",
@@ -269,7 +269,7 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "remote-window-forwarded-ports",
     group: "Window layout",
     category: "normal",
-    title: "Forwarded ports of a remote daemon's window",
+    title: "Forwarded ports of a remote device's window",
     description:
       "The window opened on Staging holds two forwards, so its rail has a Forwarded ports button, a plug glyph with a green count of 2, directly below the Processes button with the same even gap to its neighbours. Its popover is open, with the Forwarded ports heading and a line saying what the ports are, then a row for each: localhost:3000 over Port 3000 on Staging, and localhost:52871 over Port 8080 on Staging, which another program of this computer held at 8080. Each row has a danger-toned Stop at its end, and the first row has focus, its tooltip naming the address as written on the daemon's machine. Pressing a row opens its address again; Stop lets the port go and takes the row out, and stopping the last one takes the button and the popover with it.",
     state: titleBarState,
@@ -285,7 +285,7 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "remote-window-forward-nothing-listening",
     group: "Terminal",
     category: "exceptional",
-    title: "An address in a remote daemon's terminal that nothing serves",
+    title: "An address in a remote device's terminal that nothing serves",
     description:
       "Clicking http://localhost:5176/gallery.html in the conversation view of the window opened on Staging, where nothing listens on port 5176, opened the error alert titled \"Could not open the link\" and saying nothing is listening on that port on Staging. The browser stays shut, and there is no address to open by hand: as written it would lead to this computer. The sentence has no remedy line.",
     ...REMOTE_PATH_LINKS,
@@ -296,7 +296,7 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "remote-window-forward-refused",
     group: "Terminal",
     category: "exceptional",
-    title: "An address in a remote daemon's terminal whose server forbids forwarding",
+    title: "An address in a remote device's terminal whose server forbids forwarding",
     description:
       "Clicking http://localhost:5176/gallery.html in the conversation view of the window opened on Staging, whose SSH server does not allow port forwarding, opened the error alert titled \"Could not open the link\" and saying so, with the remedy line under it: allow TCP forwarding in that server's settings or open the address on that computer. " +
       "The alert for a connection that is down is laid out the same, with its own sentence (the connection to Staging is down) and the connection remedy.",
@@ -308,7 +308,7 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "remote-window-reconnecting",
     group: "Startup and connection",
     category: "exceptional",
-    title: "Remote daemon's window reconnecting after a drop",
+    title: "Remote device's window reconnecting after a drop",
     description:
       "The window opened on Staging lost its connection to the daemon and keeps the last known sessions on screen. The banner along the bottom says it is disconnected and reconnecting, with Try again beside the line: a remote window retries without end, so Try again is there all the while, not only once attempts are spent as in a local window (`daemon-reconnecting`, `daemon-lost`).",
     ...REMOTE_WINDOW,
@@ -319,7 +319,7 @@ export const remoteWindowScenarios: Scenario[] = [
     id: "remote-window-reconnecting-before-snapshot",
     group: "Startup and connection",
     category: "exceptional",
-    title: "Remote daemon's window that has not connected yet",
+    title: "Remote device's window that has not connected yet",
     description:
       "The window opened on Staging has never received a snapshot and its first connection keeps failing. Nothing to show yet, so the content area holds only the line saying the daemon is not answering, as a local window's does once its attempts are spent (`daemon-closed-before-snapshot`), with the title bar naming Staging, and the banner along the bottom offers Try again beside the reconnecting line. A local window has neither until its attempts are spent.",
     ...REMOTE_WINDOW,

@@ -1,6 +1,6 @@
 # This computer's key on remote hosts
 
-**The application can sign in to a saved remote daemon with a key of this computer's own** (what a remote daemon is and
+**The application can sign in to a saved remote device with a key of this computer's own** (what a remote device is and
 what is saved of one are in `docs/product/remote-daemons.md`), so later connections sign in without asking for a
 password or a private key. It is offered only to a saved daemon that signs in with **Password** or **Private key text**
 (see `docs/product/signing-in-to-remote-daemons.md`): never to one that signs in **Automatic**ally, which asks for
@@ -12,7 +12,7 @@ remote host's files.
 
 - The key is an Ed25519 key pair made for that saved daemon. The private key is kept in the system's credential store —
   the login keychain on macOS, the Credential Manager on Windows — and never leaves the computer; only the public key is
-  sent. Nothing else of the remote daemons is kept there.
+  sent. Nothing else of the remote devices is kept there.
 - Its line is the public key, marked `Octoboard on <this computer's name>`, so it can be told apart there. It goes in
   the remote user's authorized keys: `~/.ssh/authorized_keys` on a Linux or macOS host; on a Windows host the file that
   user's login reads, for an administrator `%ProgramData%\ssh\administrators_authorized_keys`, and for any other user
@@ -39,7 +39,7 @@ has been written on the host. The question, **Add this computer's key**, names t
 - where: the file, for that user on that host — `~/.ssh/authorized_keys` on a Linux or macOS host, and on a Windows
   host the full path of the file that user's login reads, which the host is asked for without anything being written;
 - what it does: later connections from this computer sign in with it without asking for a password or passphrase;
-- that the private key is kept in the system's credential store, and that removing the remote daemon or turning its key
+- that the private key is kept in the system's credential store, and that removing the remote device or turning its key
   off removes the line and the private key;
 - that without it connections keep signing in as they do, the question is not asked again, and the key can be turned on
   later on the daemon's page.
@@ -79,7 +79,7 @@ handed to the page" in `docs/product/remote-devices-page.md`).
   keeps the file and the mark of its line.
 - **An install that fails leaves nothing behind**: a key the host does not accept is taken out of its file again, and
   a key pair made for that attempt is removed from the credential store. A key installed for a saved daemon that can
-  no longer record it — one removed or pointed elsewhere meanwhile, or whose saved remote daemons cannot be written —
+  no longer record it — one removed or pointed elsewhere meanwhile, or whose saved remote devices cannot be written —
   is taken back at once, over the connection still open. Either way the window opens all the same, and the next
   connection asks again.
 - **A key the host no longer accepts** (its line was removed there): a connection already open lasts until it drops.

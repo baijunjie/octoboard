@@ -16,7 +16,7 @@ Só quem consegue alcançar o {productName} pelo encaminhamento SSH pode usar es
 
 - <strong>Confira a que máquina você chega:</strong> o app memoriza a chave do host, a identidade SSH da máquina, na primeira conexão bem-sucedida e bloqueia a conexão com um alerta se essa identidade mudar depois.
 - <strong>Nenhuma senha armazenada:</strong> o app nunca salva a sua senha. Depois que você faz login pela primeira vez com uma senha ou com uma chave privada colada, ele pergunta se deve adicionar uma chave SSH separada, própria deste computador, para os próximos logins, e só a adiciona ao host se você selecionar <strong>Adicionar chave</strong>.
-- <strong>Retire o acesso de um computador:</strong> nesse computador, desative <strong>Chave deste computador</strong> na página do daemon em <strong>Dispositivos remotos</strong>, ou remova o daemon salvo; o app então retira a chave dele da lista de chaves SSH permitidas do host, e avisa se não conseguiu alcançar o host, caso em que a entrada talvez ainda esteja lá. Você também pode remover por conta própria a entrada desse computador da lista no host (<code dir="ltr">{commands.authorizedKeys}</code> no Linux e no macOS). Essa chave não consegue mais fazer login; uma conexão já aberta continua até terminar.
+- <strong>Retire o acesso de um computador:</strong> nesse computador, desative <strong>Chave deste computador</strong> na página do dispositivo em <strong>Dispositivos remotos</strong>, ou remova o dispositivo salvo; o app então retira a chave dele da lista de chaves SSH permitidas do host, e avisa se não conseguiu alcançar o host, caso em que a entrada talvez ainda esteja lá. Você também pode remover por conta própria a entrada desse computador da lista no host (<code dir="ltr">{commands.authorizedKeys}</code> no Linux e no macOS). Essa chave não consegue mais fazer login; uma conexão já aberta continua até terminar.
 - <strong>SSH acessível de fora:</strong> se o SSH puder ser alcançado de fora da sua rede local, [desative o login com senha](#desativar-o-login-com-senha) para que só chaves possam entrar.
 
 ## Desativar o login com senha
@@ -102,7 +102,7 @@ Antes de começar:
 
 </Steps>
 
-Com as senhas desativadas, não altere depois <strong>Host</strong>, <strong>Porta SSH</strong> nem <strong>Usuário</strong> desse daemon salvo: ao salvar a alteração, o app retira a chave dele do endereço antigo, e então só um arquivo de chave, ou reativar as senhas no host, deixa o app entrar.
+Com as senhas desativadas, não altere depois <strong>Host</strong>, <strong>Porta SSH</strong> nem <strong>Usuário</strong> desse dispositivo salvo: ao salvar a alteração, o app retira a chave dele do endereço antigo, e então só um arquivo de chave, ou reativar as senhas no host, deixa o app entrar.
 
 ### Desfazer
 
@@ -153,11 +153,11 @@ Use só se não puder usar nem o Tailscale nem o UU Remote. Isso abre o SSH para
 
    Num host Windows, adicione à mão a linha do arquivo <code dir="ltr">.pub</code> (<code dir="ltr">ssh-copy-id</code> pode não funcionar com o Windows, mesmo a partir de um Mac ou Linux): para uma conta de administrador, em <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, que só Administradores e SYSTEM deveriam poder gravar; para qualquer outra conta, em <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
 
-3. Ainda na mesma rede, adicione o host como daemon remoto salvo em <strong>Dispositivos remotos</strong>, com <strong>Início de sessão</strong> em <strong>Arquivo de chave privada</strong> e a chave privada <code dir="ltr">{sshAccess.keyFile}</code>. Conecte e confira se entra sem senha.
+3. Ainda na mesma rede, adicione o host como dispositivo remoto salvo em <strong>Dispositivos remotos</strong>, com <strong>Início de sessão</strong> em <strong>Arquivo de chave privada</strong> e a chave privada <code dir="ltr">{sshAccess.keyFile}</code>. Conecte e confira se entra sem senha.
 4. Desative o login com senha no host e confira, como em [Desativar o login com senha](#desativar-o-login-com-senha).
 5. Garanta que você ainda consegue trabalhar no próprio host, caso algo dê errado.
 6. Só agora configure o roteador para encaminhar uma porta para a porta <code dir="ltr">{sshAccess.port}</code> do host.
-7. Nesse daemon remoto salvo, mude <strong>Host</strong> para o endereço público ou o nome de DNS dinâmico e <strong>Porta SSH</strong> para a porta encaminhada, depois salve e conecte. O app não tem chave própria neste daemon, então nada é retirado.
+7. Nesse dispositivo remoto salvo, mude <strong>Host</strong> para o endereço público ou o nome de DNS dinâmico e <strong>Porta SSH</strong> para a porta encaminhada, depois salve e conecte. O app não tem chave própria neste dispositivo, então nada é retirado.
 
 </Steps>
 

@@ -103,14 +103,18 @@ export function useFocusLeavingWhenDisabled(
   }, [disabled]);
 }
 
+/** What a field's own check found: its message (a name in it as an `InlineReference`), or a kind of problem the field
+ * words itself; undefined when nothing is wrong. */
+type FieldMessage = string | React.ReactElement;
+
 /** Holds back what a dialog's own checks found until the user has tried to submit, so a field is
  * not marked before it has been filled in. From then on the message follows what is typed, and
  * correcting the field takes it away. */
 export function useSubmitValidation(): {
   /** `message` once a submit has found something wanting, nothing before that. */
-  shown: <T extends string>(message: T | undefined) => T | undefined;
+  shown: <T extends FieldMessage>(message: T | undefined) => T | undefined;
   /** Records the attempt and answers whether the dialog may go ahead with it. */
-  attempt: (...messages: (string | undefined)[]) => boolean;
+  attempt: (...messages: (FieldMessage | undefined)[]) => boolean;
   /** Forgets the attempt, for a form that stays open and empties its fields once what it sent went through. */
   clear: () => void;
 } {

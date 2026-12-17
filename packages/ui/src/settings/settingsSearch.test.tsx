@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { remoteAccessOffered } from "./remoteAccessOffered";
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { translatorFor } from "../i18n/catalog";
 import { LanguageProvider } from "../i18n/react";
 import { click } from "../test/dom";
 import type { PlatformAdapter } from "../platform";
 import { ThemeProvider } from "../preferences/theme";
-import type { ClientRequestBody, Event, Settings } from "../protocol";
+import type { ClientRequestBody, Event, RemoteAccess, Settings } from "../protocol";
 import type { State } from "../store";
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 import { flushPromises } from "../test/clock";
@@ -66,7 +66,7 @@ const CASES: { name: string; platform: PlatformAdapter; state: Partial<State> }[
     state: {
       host: { ...HOST, keep_awake: true, application: true, export_projects: true },
       settings: { ...DEFAULT_SETTINGS, keep_awake: true, git_workflow: { ...DEFAULT_SETTINGS.git_workflow, development: "worktree" } },
-      remoteAccess: { allowed: true, state: "serving", browser_allowed: false, browser_state: "off", browser_port: null, address: "http://127.0.0.1:3369/?key=k", forward_command: "ssh -N -L 127.0.0.1:3369:/s u@<server>", server_addresses: [], connection: null, failure: null, browser_failure: null },
+      remoteAccess: { allowed: true, remote_setting: true, state: "serving", browser_allowed: false, browser_state: "off", browser_port: null, address: "http://127.0.0.1:3369/?key=k", forward_command: "ssh -N -L 127.0.0.1:3369:/s u@<server>", server_addresses: [], connection: null, failure: null, browser_failure: null },
     },
   },
   {
@@ -90,13 +90,15 @@ async function mountSection(section: SettingsSectionId, platform: PlatformAdapte
   // A listing is answered as the daemon answers it (the memory section lists what removed projects left behind, the
   // extensions section the library and its marketplaces); every other request is acknowledged.
   const request = async (body: ClientRequestBody): Promise<Event> =>
-    body.type === "list_orphaned_memories"
-      ? { type: "orphaned_memory_list", id: null, places: [] }
-      : body.type === "list_extensions"
-        ? { type: "extension_list", id: null, extensions: [] }
-        : body.type === "list_extension_marketplaces"
-          ? { type: "extension_marketplace_list", id: null, marketplaces: [] }
-          : { type: "ack", id: null };
+    body.type === "connection_details"
+      ? { type: "connection_details", id: null, connection: { text: `octoboard+ssh://me@${body.host}:22`, qr: ["1"] } }
+      : body.type === "list_orphaned_memories"
+        ? { type: "orphaned_memory_list", id: null, places: [] }
+        : body.type === "list_extensions"
+          ? { type: "extension_list", id: null, extensions: [] }
+          : body.type === "list_extension_marketplaces"
+            ? { type: "extension_marketplace_list", id: null, marketplaces: [] }
+            : { type: "ack", id: null };
   const daemon = testDaemon({ state: { connectionState: "open", ...state }, request: request as never });
   mountHost(
     <LanguageProvider>
@@ -127,7 +129,7 @@ describe.each(CASES)("in $name", ({ platform, state }) => {
     expect(rendered.map((element) => element.dataset.settingsSearchId)).toEqual(entries.map((entry) => entry.id));
     for (const [index, entry] of entries.entries()) {
       const element = rendered[index]!;
-      expect(element.closest<HTMLElement>("[data-settings-search-group]")?.dataset.settingsSearchGroup).toBe(entry.group);
+      expect(element.closest<HTMLElement>("[data-settings-search-group]")?.dataset.settingsSearchGroup).toBe(typeof entry.group === "function" ? entry.group(context) : entry.group);
       // A row shows its entry's name and one of its description's wordings; a block is found by a name of the
       // section's own and is left out.
       if (element.hasAttribute("data-settings-search-block")) continue;
@@ -139,6 +141,44 @@ describe.each(CASES)("in $name", ({ platform, state }) => {
       const description = withoutIsolates(element.querySelector("[data-setting-description]")?.textContent ?? "");
       const wordings = entry.description.map(worded);
       expect(wordings.some((wording) => description.startsWith(wording)), `"${description}" is none of ${JSON.stringify(wordings)}`).toBe(true);
+    }
+  });
+});
+
+describe("in a remote device's window", () => {
+  beforeEach(() => {
+    vi.stubGlobal("__TAURI_INTERNALS__", {});
+    window.history.replaceState({}, "", "/?remote=server");
+  });
+  afterEach(() => {
+    window.history.replaceState({}, "", "/");
+    vi.unstubAllGlobals();
+  });
+  const platform: PlatformAdapter = { kind: "tauri", host: MAC_HOST, remoteConnection: { retryNow: async () => {}, onUp: () => () => {}, target: async () => ({ host: "10.1.2.3", port: 22 }) } };
+  const connection = { text: "octoboard+ssh://me@my-mac.local:22", qr: ["1"] };
+  const remoteAccess = (parts: Partial<RemoteAccess>): RemoteAccess => ({ allowed: false, remote_setting: true, state: "off", browser_allowed: false, browser_state: "off", browser_port: null, address: null, forward_command: null, server_addresses: [], connection: null, failure: null, browser_failure: null, ...parts });
+
+  it.each([
+    ["an application's daemon with remote access serving", remoteAccess({ allowed: true, state: "serving", connection })],
+    ["an application's daemon with remote access off", remoteAccess({})],
+    ["an application's daemon whose remote access failed", remoteAccess({ allowed: true, state: "failed", failure: { reason: "pipe_failed", detail: "denied" } })],
+    ["a server's daemon", remoteAccess({ remote_setting: false, connection })],
+  ])("the Access section renders exactly the entries the search index shows for %s, each in its group and worded as indexed", async (_name, access) => {
+    expect(remoteAccessOffered(platform, access)).toBe(true);
+    const { panel, reads } = await mountSection("remote-access", platform, { host: { ...HOST, keep_awake: false, application: false, export_projects: true }, settings: DEFAULT_SETTINGS, remoteAccess: access });
+    const context: SettingsSearchContext = { platform, keepAwake: false, settings: DEFAULT_SETTINGS, unsentSettings: [], remoteAccess: access, reads };
+    const rendered = [...panel.querySelectorAll<HTMLElement>("[data-settings-search-id]")];
+    const entries = SETTINGS_SEARCH_INDEX["remote-access"].filter((entry) => !entry.shown || entry.shown(context));
+    expect(rendered.map((element) => element.dataset.settingsSearchId)).toEqual(entries.map((entry) => entry.id));
+    for (const [index, entry] of entries.entries()) {
+      const element = rendered[index]!;
+      expect(element.closest<HTMLElement>("[data-settings-search-group]")?.dataset.settingsSearchGroup).toBe(typeof entry.group === "function" ? entry.group(context) : entry.group);
+      if (element.hasAttribute("data-settings-search-block") || !entry.description) continue;
+      // A row that says why the way in failed shows no description of its own, the alert under it does.
+      const descriptionElement = element.querySelector("[data-setting-description]");
+      if (descriptionElement === null && access.failure) continue;
+      const description = withoutIsolates(descriptionElement?.textContent ?? "");
+      expect(entry.description.map(worded).some((wording) => description.startsWith(wording)), `"${description}"`).toBe(true);
     }
   });
 });

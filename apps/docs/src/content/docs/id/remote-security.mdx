@@ -16,7 +16,7 @@ Hanya orang yang dapat menjangkau {productName} melalui penerusan SSH yang dapat
 
 - <strong>Periksa mesin mana yang Anda jangkau:</strong> aplikasi mengingat kunci host, identitas SSH mesin itu, pada koneksi pertama yang berhasil dan memblokir koneksi dengan peringatan jika identitas itu kemudian berubah.
 - <strong>Tanpa kata sandi tersimpan:</strong> aplikasi tidak pernah menyimpan kata sandi Anda. Setelah Anda pertama kali masuk dengan kata sandi atau kunci privat yang ditempel, aplikasi bertanya apakah akan menambahkan kunci SSH terpisah milik komputer ini untuk login berikutnya, dan hanya menambahkannya ke host jika Anda memilih <strong>Tambahkan kunci</strong>.
-- <strong>Cabut akses sebuah komputer:</strong> di komputer itu, matikan <strong>Kunci komputer ini</strong> di halaman daemon dalam <strong>Perangkat jarak jauh</strong>, atau lepas daemon tersimpan itu; aplikasi lalu menghapus kuncinya dari daftar kunci SSH yang diizinkan di host, dan memberi tahu Anda jika host tidak dapat dijangkau, yang berarti entri itu mungkin masih ada. Anda juga dapat menghapus sendiri entri komputer itu dari daftar di host (<code dir="ltr">{commands.authorizedKeys}</code> di Linux dan macOS). Kunci itu lalu tidak dapat masuk lagi; koneksi yang sudah terbuka tetap berjalan sampai berakhir.
+- <strong>Cabut akses sebuah komputer:</strong> di komputer itu, matikan <strong>Kunci komputer ini</strong> di halaman perangkat dalam <strong>Perangkat jarak jauh</strong>, atau lepas perangkat tersimpan itu; aplikasi lalu menghapus kuncinya dari daftar kunci SSH yang diizinkan di host, dan memberi tahu Anda jika host tidak dapat dijangkau, yang berarti entri itu mungkin masih ada. Anda juga dapat menghapus sendiri entri komputer itu dari daftar di host (<code dir="ltr">{commands.authorizedKeys}</code> di Linux dan macOS). Kunci itu lalu tidak dapat masuk lagi; koneksi yang sudah terbuka tetap berjalan sampai berakhir.
 - <strong>SSH bisa dijangkau dari luar:</strong> jika SSH bisa dijangkau dari luar jaringan lokal Anda, [matikan login dengan kata sandi](#matikan-login-dengan-kata-sandi) agar hanya kunci yang bisa masuk.
 
 ## Matikan login dengan kata sandi
@@ -102,7 +102,7 @@ Sebelum mulai:
 
 </Steps>
 
-Setelah kata sandi dimatikan, jangan ubah <strong>Host</strong>, <strong>Port SSH</strong>, atau <strong>Pengguna</strong> daemon tersimpan itu: saat perubahan disimpan, aplikasi mengambil kembali kuncinya dari alamat lama, dan setelah itu aplikasi hanya bisa masuk dengan berkas kunci, atau dengan mengaktifkan kembali kata sandi di host.
+Setelah kata sandi dimatikan, jangan ubah <strong>Host</strong>, <strong>Port SSH</strong>, atau <strong>Pengguna</strong> perangkat tersimpan itu: saat perubahan disimpan, aplikasi mengambil kembali kuncinya dari alamat lama, dan setelah itu aplikasi hanya bisa masuk dengan berkas kunci, atau dengan mengaktifkan kembali kata sandi di host.
 
 ### Cara membatalkan
 
@@ -153,11 +153,11 @@ Pakai hanya jika Anda tidak bisa memakai Tailscale maupun UU Remote. Cara ini me
 
    Di host Windows, tambahkan sendiri baris dari file <code dir="ltr">.pub</code> (<code dir="ltr">ssh-copy-id</code> mungkin tidak berfungsi terhadap Windows, bahkan dari Mac atau Linux): untuk akun administrator ke <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, yang hanya boleh bisa ditulis Administrators dan SYSTEM; untuk akun lain ke <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
 
-3. Masih di jaringan yang sama, tambahkan host sebagai daemon jarak jauh tersimpan di <strong>Perangkat jarak jauh</strong>, dengan <strong>Masuk</strong> diatur ke <strong>File kunci privat</strong> dan kunci privat <code dir="ltr">{sshAccess.keyFile}</code>. Hubungkan, lalu pastikan masuk tanpa kata sandi.
+3. Masih di jaringan yang sama, tambahkan host sebagai perangkat jarak jauh tersimpan di <strong>Perangkat jarak jauh</strong>, dengan <strong>Masuk</strong> diatur ke <strong>File kunci privat</strong> dan kunci privat <code dir="ltr">{sshAccess.keyFile}</code>. Hubungkan, lalu pastikan masuk tanpa kata sandi.
 4. Matikan login dengan kata sandi di host dan periksa, seperti di [Matikan login dengan kata sandi](#matikan-login-dengan-kata-sandi).
 5. Pastikan Anda masih bisa bekerja langsung di host, kalau ada yang salah.
 6. Baru sekarang atur router untuk meneruskan satu port ke port <code dir="ltr">{sshAccess.port}</code> milik host.
-7. Di daemon jarak jauh tersimpan itu, ubah <strong>Host</strong> menjadi alamat publik atau nama DNS dinamis dan <strong>Port SSH</strong> menjadi port yang diteruskan, lalu simpan dan hubungkan. Aplikasi tidak punya kunci sendiri di daemon ini, jadi tidak ada yang diambil kembali.
+7. Di perangkat jarak jauh tersimpan itu, ubah <strong>Host</strong> menjadi alamat publik atau nama DNS dinamis dan <strong>Port SSH</strong> menjadi port yang diteruskan, lalu simpan dan hubungkan. Aplikasi tidak punya kunci sendiri di perangkat ini, jadi tidak ada yang diambil kembali.
 
 </Steps>
 

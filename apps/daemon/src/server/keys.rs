@@ -485,6 +485,27 @@ mod tests {
         );
     }
 
+    /// The connection details carry no secret: over the owner key a remote window or a browser
+    /// asks for those of a host of its choice and gets them, a port 0 reading as no request.
+    #[tokio::test]
+    async fn the_owner_key_may_ask_for_the_connection_details_of_a_host() {
+        let (port, _state, dir) = serve_with_owner_key("server-owner-key-connection").await;
+        let owner = crate::owner_key::read_in(&dir).expect("the owner key");
+        let request =
+            r#"{"type":"connection_details","id":"r","host":"192.0.2.7","ssh_port":2200}"#;
+        let reply = control_reply(port, &owner, request).await;
+        assert_eq!(reply["type"], "connection_details", "{reply}");
+        let text = reply["connection"]["text"].as_str().unwrap();
+        assert!(text.contains("@192.0.2.7:2200"), "{text}");
+        assert!(!reply["connection"]["qr"].as_array().unwrap().is_empty());
+        let blank = r#"{"type":"connection_details","id":"r","host":" "}"#;
+        let refused = control_reply(port, &owner, blank).await;
+        assert_eq!(refused["code"], "field_required", "{refused}");
+        let zero = r#"{"type":"connection_details","id":"r","host":"h","ssh_port":0}"#;
+        let unread = control_reply(port, &owner, zero).await;
+        assert_eq!(unread["code"], "unreadable_request", "{unread}");
+    }
+
     /// What a `401` at the TCP port says: that a browser reaches the daemon at another endpoint
     /// only while the daemon holds an owner key, as it does while remote access is on, and the
     /// plain refusal otherwise; remote access turned on and off while the daemon runs changes it.

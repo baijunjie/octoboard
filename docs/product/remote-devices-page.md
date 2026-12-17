@@ -1,10 +1,10 @@
 # The Remote devices page
 
-The main window of the macOS and Windows applications has a **Remote devices page**, where the remote daemons the
+The main window of the macOS and Windows applications has a **Remote devices page**, where the remote devices the
 owner has saved are listed, added, changed, removed and connected to. It is a page of the main window as a console's
-sessions are, and takes their place while it shows: the sidebar lists the saved remote daemons instead of a console,
+sessions are, and takes their place while it shows: the sidebar lists the saved remote devices instead of a console,
 and the content area shows the selected one's settings instead of a session. A remote window and a browser have no
-such page. What a remote daemon is, what is saved of one and what connecting to one does are in
+such page. What a remote device is, what is saved of one and what connecting to one does are in
 `docs/product/remote-daemons.md`.
 
 ## Opening and leaving the page
@@ -17,7 +17,7 @@ The page is opened by:
   with a filled circle behind its glyph and tells assistive technology it is the current item, and no console's avatar is
   marked current. Its tooltip, and its name, are Remote devices, followed while any connection is held by how many
   are connected;
-- the **Remote Devices** item of the application's menus (see "Where remote daemons are reached from" in
+- the **Remote Devices** item of the application's menus (see "Where remote devices are reached from" in
   `docs/product/remote-daemons.md`), which brings the main window forward, back from the background or from being
   hidden, showing the page;
 - a question or a failure of a connection that the page has to show (see "Connecting from the page" and "What is handed
@@ -38,7 +38,7 @@ is passed over.
 **Which device the page shows when it opens**: the one last chosen on it, remembered across launches, while it is still
 saved, else the first saved one.
 
-**Leaving the page, choosing another device or starting Add remote daemon while the form holds changes not saved asks
+**Leaving the page, choosing another device or starting Add remote device while the form holds changes not saved asks
 first**, and a change the user did not make keeps the form (see `docs/product/leaving-a-form-with-unsaved-changes.md`).
 
 ## What the page shows
@@ -47,16 +47,16 @@ The top bar keeps **Back**, **Forward** and the sidebar toggle, which reads **Sh
 devices**. Its breadcrumb is **Remote devices** followed by the shown device's name, or Remote devices alone while a new
 device is being added or none is saved. There are no panel toggles and no right pane on the page.
 
-Nothing but the frame is drawn, in the sidebar and in the content area, until the saved remote daemons have been read.
+Nothing but the frame is drawn, in the sidebar and in the content area, until the saved remote devices have been read.
 
 ### The list of devices
 
-The sidebar lists the saved remote daemons. It is the sessions' sidebar, docked, resized, hidden, floating and opened as
+The sidebar lists the saved remote devices. It is the sessions' sidebar, docked, resized, hidden, floating and opened as
 a drawer as that one is (see `docs/product/pane-docking.md` and `docs/product/sidebar-drawer.md`), and it is there even
 with no console at all. To assistive technology it is named Remote devices.
 
-- **Its header** reads **Remote devices**, with a **+** button, Add remote daemon.
-- **One row for each saved remote daemon**, in the order they were saved: a server glyph, its name, and where it is
+- **Its header** reads **Remote devices**, with a **+** button, Add remote device.
+- **One row for each saved remote device**, in the order they were saved: a server glyph, its name, and where it is
   connected a status glyph. A green chain link means **Connected**, a green browser window means
   **Opened in browser**, and the grey spinner means **Reconnecting**. The spinner holds still with reduced motion. A
   device not connected whose window a launch could not bring back for a version mismatch (see "Bringing remote windows
@@ -65,12 +65,12 @@ with no console at all. To assistive technology it is named Remote devices.
   The row of the device the content area shows is marked as the selected one, and choosing a row shows that device.
 - **A row's ⋮ menu**, also opened by a right-click on the row, holds **Connect** (**Open** for one that is connected)
   and, after a separator, **Remove**. Connect and Open are unavailable while another device is being connected.
-- **With none saved**, one compact empty row says there are no remote daemons yet; pressing it starts Add remote daemon
+- **With none saved**, one compact empty row says there are no remote devices yet; pressing it starts Add remote device
   (see "The compact row" in `docs/product/empty-states.md`). It stays while a new device's form is open.
 
 While the page shows, resting the mouse on a console's avatar does not float the sidebar in. In a window too narrow
 for the sidebar to dock, pressing the Remote devices button inside the open drawer leaves the drawer open, now listing
-the devices; choosing a device, or starting Add remote daemon, closes the drawer, as choosing a session does. The
+the devices; choosing a device, or starting Add remote device, closes the drawer, as choosing a session does. The
 dimmed area behind the drawer is named Close remote devices.
 
 ### A saved device
@@ -83,12 +83,12 @@ warning badge, pairs a spinner in the badge's text colour with its status text. 
 left behind for a version mismatch has a warning badge, **Versions do not match**, in its place; its Connect shows the
 version mismatch dialog where the mismatch is still there. Under the header is the device's form (see "The form" below), then
 the **This computer's key** card (see "This computer's key" below), and last, in a card of its own, the **Remove remote
-daemon** row with **Remove**. The This computer's key card is not shown for a device saved to sign in **Automatic**ally
+device** row with **Remove**. The This computer's key card is not shown for a device saved to sign in **Automatic**ally
 or with a **Private key file**, for which the key is never offered (see
 `docs/product/this-computers-key-on-remote-hosts.md`).
 
-**Remove**, from this row or from the row's menu in the sidebar, asks first, in a confirmation saying the daemon is
-removed from the remote daemons and the server and its daemon stay the same; where this computer's key is added for
+**Remove**, from this row or from the row's menu in the sidebar, asks first, in a confirmation saying the device is
+removed from the remote devices and the server and its daemon stay the same; where this computer's key is added for
 it, the confirmation says instead that the key is removed from the server and its private key from this computer, the
 server and its daemon otherwise staying the same. Confirmed, it takes the key back where one is added, which may
 take seconds, and removes the saved daemon (see "Taking the key back" in
@@ -121,22 +121,22 @@ key in the credential store, is done all the same and raises the alerts "Taking 
 
 ### Adding a device
 
-**Add remote daemon** — the sidebar header's **+**, the empty row or the empty state's button — shows a blank form in
-the content area, headed **Add remote daemon**, with focus in its first field. Its **Save** saves the new device and
+**Add remote device** — the sidebar header's **+**, the empty row or the empty state's button — shows a blank form in
+the content area, headed **Add remote device**, with focus in its first field. Its **Save** saves the new device and
 then shows it, once the list holds it. **Cancel** returns to the device shown before, or to the empty state. Leaving
 the page drops the form, asking first once anything in it was changed.
 
 ### With none saved
 
-With no remote daemon saved, the content area shows only the empty state, centred (see "The full panel" in
-`docs/product/empty-states.md`): a server glyph, the heading **No remote daemons yet**, as the page's heading, a line
-saying that a remote daemon is the daemon on another computer, reached over SSH, **Add remote daemon** as its
+With no remote device saved, the content area shows only the empty state, centred (see "The full panel" in
+`docs/product/empty-states.md`): a server glyph, the heading **No remote devices yet**, as the page's heading, a line
+saying that a remote device is another computer this application connects to over SSH, **Add remote device** as its
 action, and a button-styled link, **SSH connection guide**, to the documentation site's direct SSH guide (see
 "Links from the application" in `docs/product/documentation-site.md`).
 
 ## The form
 
-The form holds the fields of a saved remote daemon, whose meaning and rules are in "Saved remote daemons" in
+The form holds the fields of a saved remote device, whose meaning and rules are in "Saved remote devices" in
 `docs/product/remote-daemons.md`, in three cards:
 
 - **Connection**: its heading row ends with **Fill in from connection details…** (see "Filling in from connection
@@ -174,7 +174,7 @@ Under the cards are **Save** and **Revert** for a saved device, and **Save** and
   nothing is changed or while a save is under way. Two inputs that save the same count as no change: text is saved
   without the spaces around it, a host in brackets without them, a blank name as the host, the port as a number or, left
   blank, none, and a private key file's path only where Private key file is the way to sign in. A save that fails is
-  an error alert titled that the remote daemon could not be saved, and leaves the form as it was. A save that changes
+  an error alert titled that the remote device could not be saved, and leaves the form as it was. A save that changes
   the host, port or user of a device whose key is added takes the key back first, which may take seconds (see "Taking
   the key back" in `docs/product/this-computers-key-on-remote-hosts.md`).
 - **Revert** drops what was changed, and is disabled while nothing is or while a save is under way.
@@ -192,7 +192,7 @@ to the first of them.
 **Fill in from connection details…**, a small button at the end of the Connection card's heading row, for a new device
 and a saved one alike, opens the **Connection details** dialog. It holds one monospace text area, whose placeholder is
 an example line and whose description says to run `octoboardd connection` on the server and paste what it prints, and
-a **Paste** button at its end. **Fill in** fills the form from the line (what it fills is in "Saved remote daemons" in
+a **Paste** button at its end. **Fill in** fills the form from the line (what it fills is in "Saved remote devices" in
 `docs/product/remote-daemons.md`) and closes the dialog; the form then holds those changes, not saved yet. Text that
 is not connection details fills nothing: pressing Fill in says under the text area that these are not connection
 details and to paste the whole line the command printed, and the dialog stays. **Cancel**, and the close button,
@@ -224,13 +224,13 @@ it is.
 
 ## What is handed to the page
 
-A question or a failure of a connection made from a menu's item for a saved daemon (see "Where remote daemons are
+A question or a failure of a connection made from a menu's item for a saved daemon (see "Where remote devices are
 reached from" in `docs/product/remote-daemons.md`) is handed to the page, and so is, when the notification of the
 windows a launch could not bring back for a version mismatch is chosen, the version mismatch of each daemon still
 marked then (see "Bringing remote windows back at launch" in `docs/product/remote-daemons.md`): the main
 window is shown and focused, and
 the page shows it, selecting its device — except while a page's form holds changes not saved, when its dialog opens over
-the window with the page, and the device it shows, left as they are. What is handed over waits until the saved remote daemons have been read, no
+the window with the page, and the device it shows, left as they are. What is handed over waits until the saved remote devices have been read, no
 connection from the page is under way and none of the page's dialogs is open, and is then shown one at a time, in the
 order it came; only the latest one of each saved daemon is kept. One for a daemon no longer saved is dropped, and so is
 a question for a daemon that has been connected since; a failure is still shown.
@@ -260,16 +260,16 @@ consoles, sessions and everything else it last read, with the connection banner 
 
 ## Keyboard and assistive technology
 
-- **Opening the page moves keyboard focus into it**, once the saved remote daemons have been read: to a new device's
+- **Opening the page moves keyboard focus into it**, once the saved remote devices have been read: to a new device's
   first field while one is being added, otherwise to the page's first control. It does not while a dialog is open, nor
   where focus is already in the page, nor while the narrow window's drawer is open over it, where focus moves in once
   the drawer closes. A page opened with the mouse shows no focus ring there.
 - **The content area is a region of its own** in the `F6` cycle, right after the sidebar (see "Moving focus between
   regions with F6" in `docs/product/moving-focus-between-regions.md`), named by the page's heading: the device's name,
-  Add remote daemon, or the empty state's heading. Where the window would hand focus to the conversation view, it hands it to
+  Add remote device, or the empty state's heading. Where the window would hand focus to the conversation view, it hands it to
   the page.
 - **Each button and menu is named with its daemon**: "Connect to Staging", "Open Staging", "Remove Staging", and the
-  row's ⋮ "Actions for remote daemon Staging". A row is named by the daemon's name and, where it is connected, the
+  row's ⋮ "Actions for remote device Staging". A row is named by the daemon's name and, where it is connected, the
   state its glyph shows. Tapping the glyph selects the row.
 - **Focus mode's shortcuts do nothing** while the page shows (see "The focus mode shortcuts" in
   `docs/product/focus-mode.md`).

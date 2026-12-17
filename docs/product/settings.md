@@ -18,9 +18,9 @@ behavior**, **Agent accounts**, **Memory**, **Extensions**, **Git**, **Trusted f
 was asked to open on another section. **Permissions** is there in the macOS application's main window and in a browser
 running on a Mac, an iPhone or an iPad — judged from the platform the browser reports, not from the system the daemon
 runs on; the desktop application on any other system, its remote windows and a browser on any other system leave it
-out. **Access** is there only in the main window of the macOS and Windows applications (see
-`docs/product/remote-access-settings.md`); its browser rows only where the daemon serves the browser at a port of its
-own. **Updates** is there only where something updates itself: the desktop
+out. **Access** is there in the main window of the macOS and Windows applications, and, read-only, in a remote window
+whose daemon reports its access (see `docs/product/remote-access-settings.md`); its browser rows only where the daemon
+serves the browser at a port of its own. **Updates** is there only where something updates itself: the desktop
 application's main window, a browser open on a daemon that updates itself, and a remote window whose daemon updates
 itself, there about that daemon (see `docs/product/update-settings.md`).
 
@@ -333,7 +333,9 @@ port (Allow browser access, with the port), and, while it is open, the address f
 computers: whether the computer's SSH server is on, then, in two tabs where there is a browser port, the App tab (whether the
 application's own daemon may be reached from another computer's application over SSH, Allow remote access, and, while it is,
 the connection details with their QR code) and the Browser tab (the SSH steps for a browser on another computer). Key: the rotation of the one key
-both ways in share. What the section shows, and what each row does, are in `docs/product/remote-access-settings.md`.
+both ways in share. A remote window shows the remote device's access read-only, in the Other computers group alone,
+each way in with its state in place of its switch. What the section shows, and what each row does, are in
+`docs/product/remote-access-settings.md`.
 
 ## Notifications
 

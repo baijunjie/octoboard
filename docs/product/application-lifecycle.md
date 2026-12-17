@@ -272,7 +272,7 @@ and position it had — the window the user focused last, else the main window, 
 
 - the menu bar icon's menu, while the icon is shown: a tab's entry for opening the board or one of its sessions, which
   bring back that daemon's window (see "Clicking the icon" and "The icon's menu" in `docs/product/menu-bar-icon.md`);
-- the Remote menu's and the Dock menu's items, and on Windows the jump list's (see "Where remote daemons are reached
+- the Remote menu's and the Dock menu's items, and on Windows the jump list's (see "Where remote devices are reached
   from" in `docs/product/remote-daemons.md`);
 - opening Octoboard again while it runs — on macOS from the Finder, Spotlight or `open`; on Windows any launch of it,
   such as from the Start menu, which starts no second Octoboard but brings the running one's window forward (once its

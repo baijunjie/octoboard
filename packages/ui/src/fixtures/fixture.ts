@@ -339,6 +339,10 @@ export interface Fixture {
    * update that began after the press); the window holds Restart now back for one it already knows of. Left out, the
    * restart is acknowledged. */
   daemonRestartError?: FixtureError;
+  /** A refusal of `connection_details` for each host named here (compared without regard to case); any other host is
+   * answered. The real daemon's failure does not depend on the host (the user name cannot be read, or the text is too long
+   * for a QR code), so a refusal per host stands in for it, to show the alert against the host the user chose. */
+  connectionDetailsErrors?: Record<string, FixtureError>;
   /** A refusal to save a provider setting (a `set_provider_setting`: an agent's permission approval or its Claude compatibility); successful requests update settings. */
   accountApprovalError?: FixtureError;
   /** A refusal of `update_agent_cli` for what the window could not have seen coming (`agent_cli_update_unsupported` when the

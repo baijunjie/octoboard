@@ -69,10 +69,10 @@ A development build of the site never loads Google Analytics, whatever the answe
 ## Remote connections and data
 
 The privacy page describes remote use of a Linux server or another computer the user manages. Sessions and their data
-stay on the host and the interface travels directly over SSH. The desktop app keeps its saved remote daemons and
+stay on the host and the interface travels directly over SSH. The desktop app keeps its saved remote devices and
 downloaded file copies locally. After the user signs in, it asks before adding a key of the device's own: only if the
 user agrees does it keep the device's private SSH key in the macOS login keychain or Windows Credential Manager and add
 the public key to the remote user's authorized keys on the host, and turning that key off, removing the saved remote
-daemon or changing its host, port or user removes both; if the host cannot be reached then, the page says the app tells
+device or changing its host, port or user removes both; if the host cannot be reached then, the page says the app tells
 the user that the public key may still be on it. It does not store the SSH password. See
 `docs/product/remote-daemons.md` and `docs/product/links-and-files-in-a-remote-window.md`.

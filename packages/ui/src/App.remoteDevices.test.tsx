@@ -310,8 +310,8 @@ it("keeps Back, Forward and the sidebar's toggle in the top bar, and names the p
 it("names only the page in the breadcrumb while a new device is being added, and while none is saved", async () => {
   await mountDesktop();
   await showPage();
-  await pressElement(document.querySelector("[data-region=sidebar] [aria-label='Add remote daemon']") as HTMLElement);
-  expect(heading()).toBe("Add remote daemon");
+  await pressElement(document.querySelector("[data-region=sidebar] [aria-label='Add remote device']") as HTMLElement);
+  expect(heading()).toBe("Add remote device");
   expect(topBar().textContent).toContain("Remote devices");
   expect(topBar().textContent).not.toContain("Keyed");
 });
@@ -321,7 +321,7 @@ it("names only the page in the breadcrumb when no device is saved", async () => 
   await mountDesktop();
   await showPage();
   expect(topBar().textContent).toContain("Remote devices");
-  expect(heading()).toBe("No remote daemons yet");
+  expect(heading()).toBe("No remote devices yet");
 });
 
 it("lists the devices in the sidebar in place of the sessions, which come back when the page is left", async () => {
@@ -428,7 +428,7 @@ it("selects the device a hand-over is for, and shows its question over the page"
 
 const asking = () => document.body.querySelector<HTMLElement>('[role="alertdialog"]');
 const answer = (name: string) => pressElement([...asking()!.querySelectorAll<HTMLElement>("button")].find((one) => one.textContent === name));
-const addDevice = () => pressElement(document.querySelector("[data-region=sidebar] [aria-label='Add remote daemon']") as HTMLElement);
+const addDevice = () => pressElement(document.querySelector("[data-region=sidebar] [aria-label='Add remote device']") as HTMLElement);
 
 it("asks before what was changed and not saved is dropped when the page is left, and keeps the page and the form on Keep editing", async () => {
   await mountDesktop();
@@ -485,7 +485,7 @@ it("asks nothing for the page's own button, or for a page with nothing changed",
   await showPage();
   expect(asking()).toBeNull();
   expect(page()).not.toBeNull();
-  await pressElement(document.querySelector("[data-region=sidebar] [aria-label='Add remote daemon']") as HTMLElement);
+  await pressElement(document.querySelector("[data-region=sidebar] [aria-label='Add remote device']") as HTMLElement);
   await answer("Discard");
   await leavePage();
   expect(asking()).toBeNull();
@@ -526,7 +526,7 @@ it("keeps a page opened without the daemon, with a form holding changes, when th
 it("leaves the page for a console's avatar even while a new device's form is open", async () => {
   await mountDesktop();
   await showPage();
-  await pressElement(document.querySelector("[data-region=sidebar] [aria-label='Add remote daemon']") as HTMLElement);
+  await pressElement(document.querySelector("[data-region=sidebar] [aria-label='Add remote device']") as HTMLElement);
   await pressElement(railConsole(second.name));
   expect(page()).toBeNull();
   expect(isCurrent(railConsole(second.name))).toBe(true);
@@ -551,7 +551,7 @@ it("gives the page of a window with no console its device sidebar in place of th
   expect(welcome()).toBeNull();
   expect(sidebar()!.getAttribute("aria-label")).toBe("Remote devices");
   expect(sidebar()!.textContent).toContain("Remote devices");
-  expect(sidebar()!.querySelector("[aria-label='Add remote daemon']")).not.toBeNull();
+  expect(sidebar()!.querySelector("[aria-label='Add remote device']")).not.toBeNull();
   expect(sidebarRows().map((one) => one.textContent)).toEqual(["Keyed", "Second box"]);
   // The list switches devices.
   await pressElement(deviceRow("Second box"));
@@ -570,12 +570,12 @@ it("gives a window with no console and no device saved the compact empty row, wh
   saved = [];
   await mountDesktop(1400, DESKTOP, noConsoles);
   await showPage();
-  expect(heading()).toBe("No remote daemons yet");
-  const emptyRow = [...sidebar()!.querySelectorAll<HTMLElement>("button")].find((one) => one.textContent?.includes("No remote daemons yet"))!;
+  expect(heading()).toBe("No remote devices yet");
+  const emptyRow = [...sidebar()!.querySelectorAll<HTMLElement>("button")].find((one) => one.textContent?.includes("No remote devices yet"))!;
   expect(emptyRow).toBeDefined();
   await pressElement(emptyRow);
-  expect(heading()).toBe("Add remote daemon");
-  expect([...sidebar()!.querySelectorAll("button")].some((one) => one.textContent?.includes("No remote daemons yet"))).toBe(true);
+  expect(heading()).toBe("Add remote device");
+  expect([...sidebar()!.querySelectorAll("button")].some((one) => one.textContent?.includes("No remote devices yet"))).toBe(true);
 });
 
 it("docks, hides and shows the device sidebar of a window with no console as it does a console's", async () => {
@@ -631,20 +631,20 @@ it("closes a narrow window's drawer when a new device's form is asked for", asyn
   await openDrawer();
   await pressElement(remoteButton());
   expect(topBarButton("Hide remote devices")).not.toBeNull();
-  await pressElement(document.querySelector("[data-region=sidebar] [aria-label='Add remote daemon']") as HTMLElement);
-  expect(heading()).toBe("Add remote daemon");
+  await pressElement(document.querySelector("[data-region=sidebar] [aria-label='Add remote device']") as HTMLElement);
+  expect(heading()).toBe("Add remote device");
   expect(topBarButton("Show remote devices")).not.toBeNull();
   expect(topBarButton("Hide remote devices")).toBeNull();
 });
 
 const pressFocusKey = (code: "ArrowRight" | "ArrowLeft") => act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { code, key: code, altKey: true, metaKey: true, ctrlKey: false, bubbles: true, cancelable: true })));
-const addButton = () => document.querySelector<HTMLElement>("[data-region=sidebar] [aria-label='Add remote daemon']");
+const addButton = () => document.querySelector<HTMLElement>("[data-region=sidebar] [aria-label='Add remote device']");
 
 it("reads the list of devices once at start, and raises one alert where that read fails", async () => {
   listRead.mockRejectedValueOnce(new Error("store unreadable"));
   await mountDesktop();
   expect(listRead).toHaveBeenCalledTimes(1);
-  expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual(["Could not read the remote daemons"]);
+  expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual(["Could not read the remote devices"]);
 });
 
 it("makes saving a new device one step of Back and Forward: Back returns to the device before it", async () => {
@@ -914,7 +914,7 @@ it("keeps the focus in the first field of a new device's form added from the nar
   await openDrawer();
   await pressElement(remoteButton());
   await pressElement(addButton());
-  expect(heading()).toBe("Add remote daemon");
+  expect(heading()).toBe("Add remote device");
   // The drawer has closed, and the form's opening field (its name), which the drawer kept its autofocus from, has the focus.
   expect(topBarButton("Show remote devices")).not.toBeNull();
   expect(document.activeElement).toBe(field("Name"));

@@ -371,7 +371,7 @@ export function daemonUpdateOf(parts: Partial<DaemonUpdateStatus> = {}): DaemonU
 
 /** Remote access and browser access switched off, over which `parts` lay what a scenario differs in. */
 export function remoteAccessOf(parts: Partial<RemoteAccess> = {}): RemoteAccess {
-  return { allowed: false, state: "off", browser_allowed: false, browser_state: "off", browser_port: null, address: null, forward_command: null, server_addresses: [], connection: null, failure: null, browser_failure: null, ...parts };
+  return { allowed: false, remote_setting: true, state: "off", browser_allowed: false, browser_state: "off", browser_port: null, address: null, forward_command: null, server_addresses: [], connection: null, failure: null, browser_failure: null, ...parts };
 }
 
 /** A connected window's state after its first snapshot, over which a scenario lays what it differs

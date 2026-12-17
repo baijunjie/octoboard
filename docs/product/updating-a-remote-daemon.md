@@ -64,8 +64,8 @@ does, then restarts the daemon into it where the restart interrupts nothing on t
 
 Where restarting the daemon into the version installed would interrupt sessions or shell terminals running on the
 server, or may (the daemon cannot tell which it carries over), the command installs the version and leaves the restart
-for later, and the dialog asks in its place. The question, titled as a restart of the remote daemon, says that the
-version is installed on the server and that its daemon runs its own version until it restarts, and says what the
+for later, and the dialog asks in its place. The question, titled as a restart of Octoboard on the remote device, says
+that the version is installed on the server and that Octoboard there runs its own version until it restarts, and says what the
 restart interrupts as the application's own restart confirmation does (see "Restarting" in
 `docs/product/application-lifecycle.md`): the sessions it names by title, up to five, or four followed by "and N more",
 those without a title counted there; each with its status glyph (its place left empty for a status the application
@@ -88,7 +88,8 @@ dialog: Restart as above, and Later closes it.
 
 ### When the update fails
 
-A failed update raises an error alert over the dialog, which stays as it was, so that the update can be tried again.
+A failed update raises an error alert over the dialog, titled that Octoboard on the remote device could not be
+updated; the dialog stays as it was, so that the update can be tried again.
 The alert names the server, and the versions as monospace literals; what the server said is under its **Error
 details**. The daemon runs the version it did.
 
@@ -100,8 +101,8 @@ Failures of a known cause say what to do, and offer no report:
 - **The remote user cannot replace the daemon's `octoboardd`**: the owner of the folder it is installed in is to update
   it with the command Error details gives.
 - **The download failed**, or the release's files could not be read: try again.
-- **The daemon refused to restart** (an agent's CLI being updated, say): titled that the remote daemon could not be
-  restarted, saying the version is installed but the daemon still runs its own; the daemon's reason is under Error
+- **The daemon refused to restart** (an agent's CLI being updated, say): titled that Octoboard on the remote device
+  could not be restarted, saying the version is installed but Octoboard there still runs its own; the daemon's reason is under Error
   details.
 
 A restart that was made and did not bring a daemon back is titled the same, saying the version is installed but
@@ -150,7 +151,7 @@ check as the application's own restart after its update (see "Restarting to appl
 `docs/product/in-app-updates.md`): it asks the daemon what the restart would interrupt, judged by the version installed
 and its holder floor, and goes ahead where that is nothing. Where it would interrupt sessions or shell terminals, or may,
 it asks first, in the application's restart confirmation (see "Restarting" in `docs/product/application-lifecycle.md`)
-titled as a restart of the remote daemon:
+titled as a restart of Octoboard on the remote device:
 
 - **Restart** restarts the daemon.
 - **Later** leaves the version installed and the daemon running its own; the Version row says the version is

@@ -16,7 +16,7 @@ Nur wer {productName} über die SSH-Weiterleitung erreicht, kann diese Adresse v
 
 - <strong>Prüfe, welchen Rechner du erreichst:</strong> Die App merkt sich beim ersten erfolgreichen Verbinden den Host-Schlüssel, die SSH-Identität des Rechners, und blockiert die Verbindung mit einer Meldung, wenn sich diese Identität später ändert.
 - <strong>Kein Passwort gespeichert:</strong> Die App speichert dein Passwort nie. Nachdem du dich zum ersten Mal mit einem Passwort oder einem eingefügten privaten Schlüssel angemeldet hast, fragt sie, ob sie einen eigenen SSH-Schlüssel dieses Computers für künftige Anmeldungen hinzufügen soll, und fügt ihn dem Host nur hinzu, wenn du <strong>Schlüssel hinzufügen</strong> wählst.
-- <strong>Einem Computer den Zugriff entziehen:</strong> Schalte auf diesem Computer <strong>Schlüssel dieses Computers</strong> auf der Seite des Hintergrunddienstes unter <strong>Remote-Geräte</strong> aus oder entferne den gesicherten Hintergrunddienst; die App nimmt seinen Schlüssel dann aus der Liste der erlaubten SSH-Schlüssel des Hosts und sagt dir, wenn sie den Host nicht erreichen konnte; der Eintrag kann dann noch dort sein. Du kannst den Eintrag dieses Computers auch selbst auf dem Host aus der Liste entfernen (<code dir="ltr">{commands.authorizedKeys}</code> unter Linux und macOS). Dieser Schlüssel kann sich dann nicht mehr anmelden; eine bereits geöffnete Verbindung bleibt bestehen, bis sie endet.
+- <strong>Einem Computer den Zugriff entziehen:</strong> Schalte auf diesem Computer <strong>Schlüssel dieses Computers</strong> auf der Seite des Remote-Geräts unter <strong>Remote-Geräte</strong> aus oder entferne das gesicherte Remote-Gerät; die App nimmt seinen Schlüssel dann aus der Liste der erlaubten SSH-Schlüssel des Hosts und sagt dir, wenn sie den Host nicht erreichen konnte; der Eintrag kann dann noch dort sein. Du kannst den Eintrag dieses Computers auch selbst auf dem Host aus der Liste entfernen (<code dir="ltr">{commands.authorizedKeys}</code> unter Linux und macOS). Dieser Schlüssel kann sich dann nicht mehr anmelden; eine bereits geöffnete Verbindung bleibt bestehen, bis sie endet.
 - <strong>SSH von außen erreichbar:</strong> Ist SSH von außerhalb deines lokalen Netzwerks erreichbar, [schalte die Passwort-Anmeldung aus](#passwort-anmeldung-ausschalten), damit nur Schlüssel sich anmelden können.
 
 ## Passwort-Anmeldung ausschalten
@@ -102,7 +102,7 @@ Bevor du anfängst:
 
 </Steps>
 
-Ändere bei ausgeschalteten Passwörtern später nicht <strong>Host</strong>, <strong>SSH-Port</strong> oder <strong>Benutzer</strong> dieses gespeicherten Hintergrunddienstes: Beim Speichern lässt die App seinen Schlüssel von der alten Adresse zurücknehmen, und danach kommt sie nur noch mit einer Schlüsseldatei hinein oder wenn du am Host die Passwörter wieder einschaltest.
+Ändere bei ausgeschalteten Passwörtern später nicht <strong>Host</strong>, <strong>SSH-Port</strong> oder <strong>Benutzer</strong> dieses gespeicherten Remote-Geräts: Beim Speichern lässt die App seinen Schlüssel von der alten Adresse zurücknehmen, und danach kommt sie nur noch mit einer Schlüsseldatei hinein oder wenn du am Host die Passwörter wieder einschaltest.
 
 ### Rückgängig machen
 
@@ -153,11 +153,11 @@ Nutze das nur, wenn du weder Tailscale noch UU Remote nutzen kannst. Es öffnet 
 
    Füge bei einem Windows-Host stattdessen die Zeile der <code dir="ltr">.pub</code>-Datei von Hand ein (<code dir="ltr">ssh-copy-id</code> funktioniert gegenüber Windows womöglich nicht, auch nicht von einem Mac oder Linux-Computer aus): bei einem Administratorkonto in <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, die nur Administratoren und SYSTEM schreiben können sollten; bei jedem anderen Konto in <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
 
-3. Lege den Host weiterhin im selben Netzwerk als gespeicherten Hintergrunddienst in <strong>Remote-Geräte</strong> an, mit <strong>Anmeldung</strong> auf <strong>Datei des privaten Schlüssels</strong> und dem privaten Schlüssel <code dir="ltr">{sshAccess.keyFile}</code>. Verbinde dich und prüfe, dass die Anmeldung ohne Passwort klappt.
+3. Lege den Host weiterhin im selben Netzwerk als gespeichertes Remote-Gerät in <strong>Remote-Geräte</strong> an, mit <strong>Anmeldung</strong> auf <strong>Datei des privaten Schlüssels</strong> und dem privaten Schlüssel <code dir="ltr">{sshAccess.keyFile}</code>. Verbinde dich und prüfe, dass die Anmeldung ohne Passwort klappt.
 4. Schalte die Passwort-Anmeldung auf dem Host aus und prüfe sie, wie unter [Passwort-Anmeldung ausschalten](#passwort-anmeldung-ausschalten).
 5. Stelle sicher, dass du weiter am Host selbst arbeiten kannst, falls etwas schiefgeht.
 6. Richte erst jetzt im Router die Weiterleitung eines Ports auf den Port <code dir="ltr">{sshAccess.port}</code> des Hosts ein.
-7. Ändere in diesem gespeicherten Hintergrunddienst <strong>Host</strong> auf die öffentliche Adresse oder den DNS-Namen und <strong>SSH-Port</strong> auf den weitergeleiteten Port, speichere und verbinde. Die App hat bei diesem Dienst keinen eigenen Schlüssel, daher wird nichts zurückgenommen.
+7. Ändere in diesem gespeicherten Remote-Gerät <strong>Host</strong> auf die öffentliche Adresse oder den DNS-Namen und <strong>SSH-Port</strong> auf den weitergeleiteten Port, speichere und verbinde. Die App hat bei diesem Dienst keinen eigenen Schlüssel, daher wird nichts zurückgenommen.
 
 </Steps>
 

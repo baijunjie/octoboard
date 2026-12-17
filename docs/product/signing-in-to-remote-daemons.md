@@ -1,6 +1,6 @@
 # Signing in to remote daemons
 
-The application signs in to a saved remote daemon's host over SSH itself, without running the `ssh` program. Where it
+The application signs in to a saved remote device's host over SSH itself, without running the `ssh` program. Where it
 connects, as which user, and how it proves who it is are set on the daemon's form (see "The form" in
 `docs/product/remote-devices-page.md`). What else a connection does is in "Connecting" in
 `docs/product/remote-daemons.md`, and what each failure reports is in "What a connection asks or reports" there.

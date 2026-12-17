@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { booleanSetting } from "../configuration/booleanSettings";
 import { remoteAccessOf } from "../fixtures/builders";
@@ -51,6 +51,11 @@ function find(section: SettingsSectionId, query: string, given: SettingsSearchCo
 }
 
 describe("queryWords", () => {
+  it("folds the typographic apostrophe into the ASCII one, so that a query typed either way matches text written either way (the text is folded the same, see the Access cases)", () => {
+    expect(queryWords("computer’s", "en")).toEqual(["computer's"]);
+    expect(queryWords("computer's", "en")).toEqual(["computer's"]);
+  });
+
   it("trims the query, folds its case and splits it into words", () => {
     expect(queryWords("  Git   WORKFLOW\t", "en")).toEqual(["git", "workflow"]);
   });
@@ -322,7 +327,7 @@ describe("sectionMatches", () => {
   });
 });
 
-describe("the Updates section in a remote daemon's window", () => {
+describe("the Updates section in a remote device's window", () => {
   const inRemoteWindow = () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
     window.history.replaceState({}, "", "/?remote=server");
@@ -419,7 +424,7 @@ describe("the Access section", () => {
     expect(idsOf("allow browser access")).toContain("remote-access.browser-allow");
     expect(idsOf("ssh forward")).toEqual(expect.arrayContaining(["remote-access.browser-forward", "remote-access.browser-port"]));
     // Step 2 names the local address it points at.
-    expect(idsOf("local address")).toEqual(["remote-access.browser-local", "remote-access.connection", "remote-access.browser-address"]);
+    expect(idsOf("local address")).toEqual(["remote-access.browser-local", "remote-access.browser-address"]);
     expect(idsOf("allow remote access")).toContain("remote-access.allow");
     expect(idsOf("connection details")).toEqual(["remote-access.connection"]);
   });
@@ -432,14 +437,15 @@ describe("the Access section", () => {
   });
 
   it("finds a whole group by its heading", () => {
+    expect(idsOf("this computer’s browser")).toEqual(expect.arrayContaining(["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local"]));
     expect(idsOf("this computer's browser")).toEqual(expect.arrayContaining(["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local"]));
     expect(idsOf("other computers")).toEqual(expect.arrayContaining(["remote-access.remote-login", "remote-access.allow", "remote-access.connection", "remote-access.browser-forward", "remote-access.browser-address"]));
-    expect(find("remote-access", "this computer's browser", context({ platform: DESKTOP, remoteAccess: serving })).groups).toContain("settings.remoteAccess.group.browser");
+    expect(find("remote-access", "this computer’s browser", context({ platform: DESKTOP, remoteAccess: serving })).groups).toContain("settings.remoteAccess.group.browser");
   });
 
   it("finds Rotate key, by the words that say the key is shared, under its own group", () => {
     expect(idsOf("rotate key")).toEqual(["remote-access.rotate"]);
-    expect(idsOf("other computers' apps")).toEqual(["remote-access.rotate"]);
+    expect(idsOf("other computers’ apps")).toEqual(["remote-access.rotate"]);
     expect(find("remote-access", "key", context({ platform: DESKTOP, remoteAccess: serving })).groups).toContain("settings.remoteAccess.group.key");
   });
 
@@ -467,17 +473,98 @@ describe("the Access section", () => {
   });
 });
 
+describe("the Access section in a remote device's window", () => {
+  const REMOTE: PlatformAdapter = { ...DESKTOP, remoteConnection: { retryNow: async () => {}, onUp: () => () => {}, target: async () => ({ host: "h", port: 22 }) } };
+  const serving = remoteAccessOf({
+    allowed: true,
+    state: "serving",
+    browser_allowed: true,
+    browser_state: "serving",
+    browser_port: 3369,
+    address: "http://127.0.0.1:3369/?key=k",
+    forward_command: "ssh -N -L 127.0.0.1:3369:127.0.0.1:3369 u@<server>",
+    connection: { text: "octoboard+ssh://u@h", qr: ["1"] },
+  });
+  beforeEach(() => {
+    vi.stubGlobal("__TAURI_INTERNALS__", {});
+    window.history.replaceState({}, "", "/?remote=server");
+  });
+  afterEach(() => {
+    window.history.replaceState({}, "", "/");
+    vi.unstubAllGlobals();
+  });
+  const given = (remoteAccess: typeof serving) => context({ platform: REMOTE, remoteAccess });
+  const shownIds = (remoteAccess: typeof serving) => SETTINGS_SEARCH_INDEX["remote-access"].filter((entry) => !entry.shown || entry.shown(given(remoteAccess))).map((entry) => entry.id);
+  const idsOf = (query: string, remoteAccess = serving) => [...find("remote-access", query, given(remoteAccess)).ids];
+
+  it("lists the states of the ways in, the connection details and the steps, and none of the rows that change the access or the computer's own SSH server", () => {
+    expect(shownIds(serving)).toEqual([
+      "remote-access.remote-state",
+      "remote-access.connection",
+      "remote-access.password",
+      "remote-access.browser-state",
+      "remote-access.browser-forward",
+      "remote-access.browser-address",
+    ]);
+    for (const hidden of ["remote-access.browser-allow", "remote-access.browser-port", "remote-access.browser-local", "remote-access.remote-login", "remote-access.allow", "remote-access.rotate"]) {
+      expect(shownIds(serving)).not.toContain(hidden);
+    }
+  });
+
+  it("lists the state of remote access alone where the daemon has no browser port and nothing serves", () => {
+    expect(shownIds(remoteAccessOf())).toEqual(["remote-access.remote-state"]);
+    expect(shownIds(remoteAccessOf({ browser_port: 3369 }))).toEqual(["remote-access.remote-state", "remote-access.browser-state"]);
+  });
+
+  it("finds the state rows by their names and words, and not the rows a remote window does not show", () => {
+    expect(idsOf("remote access")).toContain("remote-access.remote-state");
+    expect(idsOf("allow remote access")).toEqual([]);
+    expect(idsOf("browser access")).toContain("remote-access.browser-state");
+    expect(idsOf("can do everything you can there")).toEqual(expect.arrayContaining(["remote-access.remote-state", "remote-access.browser-state"]));
+    expect(idsOf("browser port")).not.toContain("remote-access.browser-port");
+    expect(idsOf("rotate key")).toEqual([]);
+    expect(idsOf("remote login")).toEqual([]);
+  });
+
+  it("finds a server's remote access by what is said of it always being reachable", () => {
+    const server = remoteAccessOf({ remote_setting: false, browser_port: 3369, connection: { text: "octoboard+ssh://u@h", qr: ["1"] } });
+    expect(idsOf("always connect there over ssh", server)).toEqual(["remote-access.remote-state"]);
+    // Every wording of a row is searched, whatever the daemon's state, so that a state change never takes it out from under the user.
+    expect(idsOf("always connect there over ssh")).toEqual(["remote-access.remote-state"]);
+  });
+
+  it("finds the connection details row by the sentence about pressing the host, and the step for the address as it is said in a remote window", () => {
+    expect(idsOf("press the host to use another address")).toEqual(["remote-access.connection"]);
+    expect(idsOf("signs the browser in")).toContain("remote-access.browser-address");
+    const off = remoteAccessOf({ browser_port: 3369 });
+    expect(idsOf("until browser access is enabled on that computer", off)).toEqual(["remote-access.browser-state"]);
+    expect(idsOf("turn on allow browser access above", off)).toEqual([]);
+  });
+
+  it("puts the failure of the browser port in the group it renders in: Other computers here, where there is no browser group", () => {
+    const failed = remoteAccessOf({ browser_port: 3369, browser_allowed: true, browser_state: "failed", browser_failure: { reason: "port_failed", detail: "denied" } });
+    expect(find("remote-access", "could not listen on the browser port", given(failed)).groups).toEqual(new Set(["settings.remoteAccess.group.others"]));
+    vi.unstubAllGlobals();
+    expect(find("remote-access", "could not listen on the browser port", context({ platform: DESKTOP, remoteAccess: failed })).groups).toEqual(new Set(["settings.remoteAccess.group.browser"]));
+  });
+
+  it("is found by the group of the ways in from other computers", () => {
+    expect(idsOf("other computers")).toEqual(expect.arrayContaining(["remote-access.remote-state", "remote-access.connection", "remote-access.browser-state"]));
+    expect(find("remote-access", "this computer's browser", given(serving)).groups).not.toContain("settings.remoteAccess.group.browser");
+  });
+});
+
 describe("the clean-up row", () => {
   const SHELL: PlatformAdapter = { ...DESKTOP, systemChanges: { list: async () => ({ changes: [], failed: [] }), clearAll: async () => ({ results: [], failed: [] }) } };
   const found = (query: string, given: SettingsSearchContext) => find("cleanup", query, given).ids.has("cleanup.uninstall");
 
   it.each([
     { window: "the desktop app's own window", given: context({ platform: SHELL }), shown: "to undo just one" },
-    { window: "a remote daemon's window", given: context({ platform: DESKTOP }), shown: "this window shows a remote daemon" },
+    { window: "a remote device's window", given: context({ platform: DESKTOP }), shown: "this window shows a remote device" },
     { window: "a browser on a desktop app's daemon", given: context({ applicationDaemon: true }), shown: "open settings in the app’s own window" },
     { window: "a browser on a server's daemon", given: context({ applicationDaemon: false }), shown: "run this on the server itself" },
   ])("is found in $window by the sentence shown there alone", ({ given, shown }) => {
-    const sentences = ["to undo just one", "this window shows a remote daemon", "open settings in the app’s own window", "run this on the server itself"];
+    const sentences = ["to undo just one", "this window shows a remote device", "open settings in the app’s own window", "run this on the server itself"];
     for (const sentence of sentences) expect(found(sentence, given), sentence).toBe(sentence === shown);
     expect(found("clean up before uninstalling", given)).toBe(true);
   });

@@ -31,7 +31,7 @@ changed. **While a save of the form is under way, an action that would leave it 
   into (see "Selecting and copying" in `docs/product/file-viewer.md`); kept, the page stays and nothing else is undone:
   the quote is written and the dialog it came from is closed;
 - choosing the notification of a scheduled task run's outcome (see "The notification of a run's outcome" in
-  `docs/product/scheduled-tasks.md`), and the menus' Remote Devices item (see "Where remote daemons are reached from" in
+  `docs/product/scheduled-tasks.md`), and the menus' Remote Devices item (see "Where remote devices are reached from" in
   `docs/product/remote-daemons.md`);
 - **quitting**, a close of the window that quits, and **restarting** — for an update, or from the notice that the daemon
   exited or the screen for a daemon of another version. The question comes first, before anything a quit or restart asks

@@ -25,7 +25,7 @@ use super::key_removal::{take_back, KeyRemoval, KeyReport};
 use crate::diagnostics::diagnostic;
 
 /// What a change is refused with when its entry is no longer saved.
-const REMOVED: &str = "This remote daemon has been removed.";
+const REMOVED: &str = "This remote device has been removed.";
 
 /// A saved daemon as it was saved, and what became of the device key the save gave up.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -511,7 +511,7 @@ mod tests {
         for enabled in [true, false] {
             assert_eq!(
                 saved.set_device_key("gone", enabled).await,
-                Err("This remote daemon has been removed.".to_owned())
+                Err("This remote device has been removed.".to_owned())
             );
         }
     }

@@ -236,7 +236,7 @@ pub(super) fn remote_items(labels: &Labels, entries: &[(String, String)]) -> Vec
     if entries.is_empty() {
         items.push(item(
             "remote-window-none".to_owned(),
-            labels.get("menu.noRemoteDaemons", "No Remote Daemons"),
+            labels.get("menu.noRemoteDaemons", "No Remote Devices"),
             false,
         ));
     }
@@ -315,14 +315,11 @@ mod tests {
     #[test]
     fn an_empty_remote_menu_says_so_with_a_line_that_cannot_be_chosen() {
         let mut labels = HashMap::new();
-        labels.insert(
-            "menu.noRemoteDaemons".to_owned(),
-            "没有远程守护进程".to_owned(),
-        );
+        labels.insert("menu.noRemoteDaemons".to_owned(), "没有远程设备".to_owned());
         let items = remote_items(&Labels(labels), &[]);
         assert!(items.contains(&RemoteItem::Item {
             id: "remote-window-none".to_owned(),
-            text: "没有远程守护进程".to_owned(),
+            text: "没有远程设备".to_owned(),
             enabled: false,
         }));
         assert_eq!(crate::remote::menu_action("remote-window-none"), None);
@@ -375,7 +372,7 @@ mod tests {
             [
                 Some(("Remote Devices", true)),
                 None,
-                Some(("No Remote Daemons", false)),
+                Some(("No Remote Devices", false)),
                 None,
                 Some(("Open This Mac’s Window", true)),
             ]

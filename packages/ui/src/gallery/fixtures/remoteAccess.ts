@@ -1,107 +1,27 @@
+import { QR_ROWS_A, QR_ROWS_B } from "../../fixtures/connectionQr";
 import type { Step } from "../../fixtures/interact";
 import { MACOS_MACHINE, remoteAccessOf, SAMPLE, snapshotState, WINDOWS_MACHINE } from "../../fixtures/builders";
 import { MAC_HOST, WINDOWS_HOST } from "../../test/hosts";
 import type { Scenario } from "../scenario";
+import { buildServer, homeLab } from "./remoteDaemons";
+import { REMOTE_WINDOW } from "./remoteWindow";
 
 const GROUP = "Settings";
 
 const { console: console_, web, api, sessions } = SAMPLE;
 
-/** The connection details of the Mac as `octoboardd connection` prints them, with the QR code of the text (a real one,
- * one string per row of modules), which the section offers to copy and draws. */
+/** The connection details of the Mac as `octoboardd connection` prints them, with the QR code of the text, which the
+ * section offers to copy and draws. The host is the first of the Mac's addresses, which the section's host token begins
+ * with, so that the details need no request. */
 const MAC_CONNECTION = {
-  text: "octoboard+ssh://dev@studio-mac.local:22?fingerprint=SHA256:Qm9vcHNjb25zdGFudGZpbmdlcnByaW50Zm9yZ2FsbGVyeQ&name=Studio%20Mac",
-  qr: [
-    "11111110111000010110001110111000001111111",
-    "10000010110010000011111010101111001000001",
-    "10111010100101000111011000010100101011101",
-    "10111010111010110010000101000010001011101",
-    "10111010001000100110000111001001001011101",
-    "10000010101100101011110001101101101000001",
-    "11111110101010101010101010101010101111111",
-    "00000000011110011110111100111101100000000",
-    "11001110011011001101010000010000100101111",
-    "01000000100111010110011111111110011110111",
-    "11101011101100010010000101010100010010001",
-    "11000001100110110110011000010110110111001",
-    "01010111101111100111111101011101110111010",
-    "01100000011001001110010001111010011111011",
-    "11000110010000001010100111010100111010101",
-    "00101000001010100100110110111101000001000",
-    "01101110110110011101011000110101110001000",
-    "10000001010100110000000111110000011010011",
-    "10111110000101111110011101110100111101111",
-    "00100101111011001111010110000111111001010",
-    "11110111101101000111011110011000110011000",
-    "00010100011010100000000100010000001110101",
-    "01010010000110110110000111110000011100001",
-    "11001101001100101100111100010110100001000",
-    "10010011110010101111011110010100110001111",
-    "01110100011001010000010101111000101111111",
-    "10011011101100010000110111010010111110111",
-    "10100001001100111100110100111111110101010",
-    "10000111111111100111011000010110110001000",
-    "10010100010000011100010100111000001110101",
-    "00100110000000010110111100111110010001101",
-    "00011100100010111111010010001100111001000",
-    "11101111000110000001111010010101111111101",
-    "00000000101000001000000101111001100010001",
-    "11111110010111111100110111011111101011101",
-    "10000010110001011101110000010110100011010",
-    "10111010110001010001010001001111111111001",
-    "10111010010011111011011000101001000100111",
-    "10111010010111110000100111111110100000101",
-    "10000010111100010110111010111110100001011",
-    "11111110100010010000111010000100110010010",
-  ],
+  text: "octoboard+ssh://dev@Devs-MacBook.local:22?fingerprint=SHA256:Qm9vcHNjb25zdGFudGZpbmdlcnByaW50Zm9yZ2FsbGVyeQ&name=Studio%20Mac",
+  qr: QR_ROWS_A,
 };
 
 /** The same for the Windows PC. */
 const WINDOWS_CONNECTION = {
-  text: "octoboard+ssh://dev@studio-pc.local:22?fingerprint=SHA256:aGFsbGVyeWZpbmdlcnByaW50Zm9ycHJvZHVjdGlvbg&name=Studio%20PC",
-  qr: [
-    "11111110010111001011101110001101101111111",
-    "10000010100001110010111011110010101000001",
-    "10111010011001000010011110110000101011101",
-    "10111010100100101001111001110100101011101",
-    "10111010000100010110101110011011101011101",
-    "10000010111000011100001001010100101000001",
-    "11111110101010101010101010101010101111111",
-    "00000000001110110010011000111010000000000",
-    "11111011100100111100001001011001010101010",
-    "10000100000110000001110111001011101111011",
-    "01010010110100010110000010111110011100000",
-    "11010001010000101001011110011000100001010",
-    "01000011001010010010101011100000100100110",
-    "10001001010000111011011101101011011110001",
-    "11011010000111100000001001110010110000100",
-    "01100100001100101011010000000010101011001",
-    "11100011110110101110101101100101000000110",
-    "11100100110101000101110110000101101011101",
-    "01010010101001111100011011111010110011100",
-    "10111001010011011110010110001011100111011",
-    "00101110001100111000101111100001000010111",
-    "01000101001010010111001101001011100111111",
-    "11010111111001111000110000110110010001000",
-    "11111001010010010000111010001001001101001",
-    "00110011101001111000101001110101000000101",
-    "01110100010100100001110110001101011110000",
-    "11101011010010010010011011011110100000100",
-    "01100101100100100001011000010011101011001",
-    "10110010011010010010001111101101110000100",
-    "10000101000000111001000101011000101111011",
-    "10100110100111000110101011110000011100000",
-    "10100101100100101001110100110010010011000",
-    "10111110010101101001101111100100111110100",
-    "00000000101001000111110100001000100011100",
-    "11111110110001111100111001110101101011100",
-    "10000010010101010110110010111010100011000",
-    "10111010110000111000001011010000111110100",
-    "10111010110010010111110100011000110101101",
-    "10111010101001011010101011010000101110000",
-    "10000010110010010010011100100001100111010",
-    "11111110111010110001001011100100000010100",
-  ],
+  text: "octoboard+ssh://dev@STUDIO-PC:22?fingerprint=SHA256:aGFsbGVyeWZpbmdlcnByaW50Zm9ycHJvZHVjdGlvbg&name=Studio%20PC",
+  qr: QR_ROWS_B,
 };
 
 const baseState = { consoles: [console_], projects: [web, api], sessions };
@@ -191,6 +111,68 @@ const windowsPipeFailed = snapshotState({
   }),
 });
 
+/** The Mac a remote window is open on (Home lab), over its mDNS name: the window's SSH connection goes to `lab.local`, the
+ * name its entry holds, while the Mac names itself by another, so that the host token's menu begins with the window's own. */
+const LAB_ADDRESSES = ["Labs-Mac-Studio.local", "192.168.1.40", "100.101.102.110", "fd7a:115c:a1e0::2"];
+/** An address of the Mac that the details cannot be made at, in the scenario that shows that. */
+const LAB_UNREACHABLE_ADDRESS = LAB_ADDRESSES[1];
+const LAB_CONNECTION = {
+  text: "octoboard+ssh://dev@Labs-Mac-Studio.local:22?fingerprint=SHA256:aGFsbGVyeWZpbmdlcnByaW50Zm9ycHJvZHVjdGlvbg&name=Labs%20Mac%20Studio",
+  qr: QR_ROWS_B,
+};
+
+/** The remote window's mocks: the daemon's access as it reports it, the same as for the application's own window
+ * (`remoteAccessOf`) with the daemon on another computer. */
+const labState = (parts: Parameters<typeof remoteAccessOf>[0]) => snapshotState({ ...baseState, ...MACOS_MACHINE, remoteAccess: remoteAccessOf({ browser_port: 3369, server_addresses: LAB_ADDRESSES, ...parts }) });
+
+/** Remote access and browser access on and serving. */
+const labServing = labState({
+  allowed: true,
+  state: "serving",
+  browser_allowed: true,
+  browser_state: "serving",
+  address: PORT_ADDRESS,
+  forward_command: portForward(3369),
+  connection: LAB_CONNECTION,
+});
+
+/** Both off. */
+const labOff = labState({});
+
+/** Remote access on but its socket could not be opened, browser access on and serving. */
+const labSocketFailed = labState({
+  allowed: true,
+  state: "failed",
+  failure: { reason: "socket_failed", detail: "bind /Users/dev/.octoboard/owner.sock: Address already in use (os error 48)" },
+});
+
+/** Browser access on but its port taken by another program, remote access off. */
+const labBrowserPortInUse = labState({
+  browser_allowed: true,
+  browser_state: "failed",
+  browser_failure: { reason: "port_in_use", detail: "listening on 127.0.0.1:3369: Address already in use (os error 48)" },
+});
+
+/** The Linux server's daemon in the form without a setting of remote access (`remote_setting` false): its owner socket
+ * always serves, and the connection details are sent while it holds the owner key; the browser is the daemon's own
+ * command's (`octoboardd browser on`), so it has no browser port. */
+const BUILD_CONNECTION = {
+  text: "octoboard+ssh://ci@build-01:22?fingerprint=SHA256:Qm9vcHNjb25zdGFudGZpbmdlcnByaW50Zm9yZ2FsbGVyeQ&name=Build%20server",
+  qr: QR_ROWS_A,
+};
+const buildServerAlwaysOn = snapshotState({
+  ...baseState,
+  host: { os: "linux", path_style: "unix", file_links: true, trash: "trash", settings: "settings", keep_awake: false, application: false, export_projects: true },
+  homeDir: "/home/ci",
+  remoteAccess: remoteAccessOf({ remote_setting: false, server_addresses: ["build-01", "10.0.4.17", "172.16.8.3"], connection: BUILD_CONNECTION }),
+});
+
+/** The window of a remote device: Home lab (a Mac), its connection going to the host its entry holds. */
+const LAB_WINDOW = { ...REMOTE_WINDOW, remoteWindow: { name: homeLab.name, target: { host: homeLab.host, port: homeLab.port ?? 22 } }, remoteDaemons: { entries: [homeLab, buildServer], status: [{ id: homeLab.id, state: "connected", via: "window" }] } } as const satisfies Partial<Scenario>;
+
+/** The window of the Build server, whose SSH port is not the default one. */
+const BUILD_WINDOW = { ...REMOTE_WINDOW, remoteWindow: { name: buildServer.name, target: { host: buildServer.host, port: buildServer.port ?? 22 } }, remoteDaemons: { entries: [homeLab, buildServer], status: [{ id: buildServer.id, state: "connected", via: "window" }] } } as const satisfies Partial<Scenario>;
+
 const OPEN_REMOTE_ACCESS: Step[] = [(ui) => ui.press(ui.t("rail.settings")), (ui) => ui.press(ui.t("settings.section.access"))];
 
 /** The section with the Browser tab of Other computers chosen, the other of its two ways in. */
@@ -203,7 +185,7 @@ export const remoteAccessScenarios: Scenario[] = [
     category: "normal",
     title: "Access on macOS, both serving",
     description:
-      "The Access section of the Mac application with both switches on, under its lead, in three groups. This computer's browser: the Allow browser access switch, on; the Browser port row (Port 3369, Change port); the Local address field, its address with Open in browser and Copy icon buttons at the field's end. Other computers: Remote Login, with its On badge, since the Mac's SSH server is running and the way in logs in through it, above a strip of two tabs, the App tab (selected) and Browser (the next scenario); the App tab holds the Allow remote access switch, on, and the connection details, whose short description names the Add remote daemon button and Fill in from connection details… as chips, as one line of text with Copy connection details and, beneath it, their QR code on a white square (it stays black on white in the dark theme) and the Connecting from another network guide link under the code; SSH password sign-in, its description warning that anyone who can reach this computer's SSH can try its password, with the How to turn off password sign-in guide link as a button at the row's end. Key: Rotate key, whose description says the key is shared by browser and remote access. The page is long: Other computers and Key are below the fold of a short window.",
+      "The Access section of the Mac application with both switches on, under its lead, in three groups. This computer's browser: the Allow browser access switch, on; the Browser port row (Port 3369, Change port); the Local address field, its address with Open in browser and Copy icon buttons at the field's end. Other computers: Remote Login, with its On badge, since the Mac's SSH server is running and the way in logs in through it, above a strip of two tabs, the App tab (selected) and Browser (the next scenario); the App tab holds the Allow remote access switch, on, and the connection details, whose short description names the Add remote device button and Fill in from connection details… as chips and says to press the host in the details to choose an address or enter one, the details as one line of text whose host is a pressable dotted-underline token (its menu lists this computer's name first, then its addresses, an IPv6 one among them, and a last item, Enter the address yourself, which asks for one in a small dialog; choosing another has the details name it), with Copy connection details and, beneath it, their QR code on a white square (it stays black on white in the dark theme) and the Connecting from another network guide link under the code; SSH password sign-in, its description warning that anyone who can reach this computer's SSH can try its password, with the How to turn off password sign-in guide link as a button at the row's end. Key: Rotate key, whose description says the key is shared by browser and remote access. The page is long: Other computers and Key are below the fold of a short window.",
     state: macServing,
     host: MAC_HOST,
     desktopApp: true,
@@ -271,7 +253,7 @@ export const remoteAccessScenarios: Scenario[] = [
     category: "normal",
     title: "Access, choosing the forward's address",
     description:
-      "Pressing the address token in the SSH forward command of the Browser tab opens the standard dropdown menu under it, listing this computer's names and addresses (Devs-MacBook.local with its check, then 192.168.1.20, 100.101.102.103 and an IPv6 address, each with a network glyph) and a last item, Enter the address yourself, with a pencil, which puts the <server> placeholder back. Choosing an item closes the menu and the token and the command show it.",
+      "Pressing the address token in the SSH forward command of the Browser tab opens the standard dropdown menu under it, listing this computer's names and addresses (Devs-MacBook.local with its check, then 192.168.1.20, 100.101.102.103 and two IPv6 addresses, the longer fading out at the menu's edge, each with a network glyph) and a last item, Enter the address yourself, with a pencil, which opens a small dialog for typing an address (a single Address field and Save, Cancel); once saved the typed address is in the command and takes the check. Choosing an item closes the menu and the token and the command show it.",
     state: macServing,
     host: MAC_HOST,
     desktopApp: true,
@@ -342,5 +324,91 @@ export const remoteAccessScenarios: Scenario[] = [
     desktopApp: true,
     remoteLogin: "on",
     steps: OPEN_BROWSER_TAB,
+  },
+  {
+    id: "settings-remote-access-remote-window",
+    group: GROUP,
+    category: "normal",
+    title: "Access in a remote window, a Mac",
+    description:
+      "The Access section of the window opened on another computer (Home lab, a Mac), where it is read-only: the lead says this is that computer's access, shown for reading, and that it is changed there, in its app's Settings. Other computers has no SSH server row and no switch; its App tab (selected, beside Browser) opens with Remote access as a row with an On badge at its end and what it allows (another computer's app can do everything you can there), then the connection details, the details as one line whose host is a pressable token (its menu lists the address this window's SSH connection goes to, lab.local, chosen first, then the computer's own name and addresses, then Enter the address yourself), with Copy connection details, their QR code and the Connecting from another network guide link, then the SSH password sign-in row. There is no This computer's browser group and no Key group.",
+    state: labServing,
+    ...LAB_WINDOW,
+    clipboard: { text: "" },
+    steps: OPEN_REMOTE_ACCESS,
+  },
+  {
+    id: "settings-remote-access-remote-window-browser",
+    group: GROUP,
+    category: "normal",
+    title: "Access in a remote window, Browser tab",
+    description:
+      "The Browser tab of Other computers in the window of a Mac, read-only: Browser access as a row with an On badge and what it allows, with the port in use (Port 3369) under it; then Step 1: SSH forward with its command (the address in it a token whose menu, as the connection details' host does, lists the address this window's SSH connection goes to first, then the computer's own names and addresses; an SSH port other than 22 is in the command as -p) and Step 2: Open the address, which here gives the address itself with a Copy address button, there being no Local address field in this window to point at.",
+    state: labServing,
+    ...LAB_WINDOW,
+    clipboard: { text: "" },
+    steps: OPEN_BROWSER_TAB,
+  },
+  {
+    id: "settings-remote-access-remote-window-server",
+    group: GROUP,
+    category: "normal",
+    title: "Access in a remote window, a Linux server",
+    description:
+      "The window of a Linux server, whose daemon has no setting of remote access: the lead says this is the access of the computer the window is connected to, shown for reading, and that browser access is changed on it with octoboardd browser on or off in a terminal (both as code). There are no tabs and no switch: Remote access is a row with no badge, saying another computer’s app can always connect there over SSH, and that remote access is not a setting on that computer (said here and not in the lead), then the connection details, the details' host a pressable token that begins with this window's address and port (10.0.4.17, whose SSH port is 2222, which the details carry; its menu then lists the computer's name and addresses and Enter the address yourself), the details' QR code and the SSH password sign-in row.",
+    state: buildServerAlwaysOn,
+    ...BUILD_WINDOW,
+    clipboard: { text: "" },
+    steps: OPEN_REMOTE_ACCESS,
+  },
+  {
+    id: "settings-remote-access-remote-window-off",
+    group: GROUP,
+    category: "normal",
+    title: "Access in a remote window, Browser tab while both are off",
+    description:
+      "Remote access and browser access both off on a Mac, in its window: the Browser tab (selected) has Browser access as a row with an Off badge and a sentence saying a browser cannot open the app there at its browser port until browser access is enabled on that computer, and no separate line in place of the SSH steps. The App tab holds only Remote access with an Off badge, and no connection details.",
+    state: labOff,
+    ...LAB_WINDOW,
+    steps: OPEN_BROWSER_TAB,
+  },
+  {
+    id: "settings-remote-access-remote-window-failed",
+    group: GROUP,
+    category: "exceptional",
+    title: "Access in a remote window, remote access not working",
+    description:
+      "The window of a Mac whose remote access is on but could not be served: in the App tab Remote access has a red Not working badge (no sentence of what it allows) with an error alert under it, titled Remote access is on, but other computers’ apps cannot connect there, whose Details button holds the system's words (os error 48). There are no connection details; the Browser tab's own failure is its own scenario. Nothing in the window offers to retry or change it.",
+    state: labSocketFailed,
+    ...LAB_WINDOW,
+    steps: OPEN_REMOTE_ACCESS,
+  },
+  {
+    id: "settings-remote-access-remote-window-browser-failed",
+    group: GROUP,
+    category: "exceptional",
+    title: "Access in a remote window, browser port in use",
+    description:
+      "The Browser tab of the window of a Mac whose browser access is on but whose port another program holds: Browser access has a red Not working badge (no sentence of what it allows) with an error alert under it, titled Browser access is on, but the browser port is not open, which says the port is in use on that computer and offers no remedy (changing the port is done there), with the system's words (os error 48) behind its Details button. There are no SSH steps, no address and no line pointing at the Allow browser access switch, which this window does not have.",
+    state: labBrowserPortInUse,
+    ...LAB_WINDOW,
+    steps: OPEN_BROWSER_TAB,
+  },
+  {
+    id: "settings-remote-access-remote-window-details-failed",
+    group: GROUP,
+    category: "exceptional",
+    title: "Access in a remote window, connection details not available for a host",
+    description:
+      "The App tab of the window of a Mac after the host in the connection details was changed to 192.168.1.40, which the computer could not make the details at: an error alert under the details' QR code, titled Could not get the connection details for 192.168.1.40, and the host token and the details back on lab.local, the host they were last given at (the window's own, chosen first). Pressing the host again offers the same hosts; the alert goes once another is chosen.",
+    state: labServing,
+    ...LAB_WINDOW,
+    connectionDetailsErrors: { [LAB_UNREACHABLE_ADDRESS]: { code: "internal_error", params: {}, message: "The daemon could not make the connection details." } },
+    clipboard: { text: "" },
+    steps: [
+      ...OPEN_REMOTE_ACCESS,
+      (ui) => ui.press(ui.t("settings.remoteAccess.connection.hostChange", { address: homeLab.host })),
+      (ui) => ui.pressMenuItem(LAB_UNREACHABLE_ADDRESS),
+    ],
   },
 ];

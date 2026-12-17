@@ -30,8 +30,8 @@ switches are held" in `docs/product/notification-settings.md`), nor either form'
 `docs/product/update-settings.md`) — nor does a choice a client keeps elsewhere, such as a project's
 focus mode (see `docs/product/focus-mode.md`). Nor does anything of the Access section, Allow remote access,
 Allow browser access and the browser port included, so that no import can open a machine to remote use (see
-`docs/product/remote-access-settings.md`), nor the saved remote daemons of the desktop application (see "Saved remote
-daemons" in `docs/product/remote-daemons.md`). The library of skills, plugins and connectors is not a setting either:
+`docs/product/remote-access-settings.md`), nor the saved remote devices of the desktop application (see "Saved remote
+devices" in `docs/product/remote-daemons.md`). The library of skills, plugins and connectors is not a setting either:
 its connectors travel in a region of their own and its skills and plugins not at all (see "The connectors" in
 `docs/product/configuration-export-and-import.md`).
 

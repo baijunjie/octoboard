@@ -1,9 +1,9 @@
-# A custom permission for the app's own command that lets a remote window's Try again make the SSH connection again
-# at once; see `exit-lifecycle.toml` for why an app-defined command needs a file like this. Named in the remote
+# A custom permission for the app's own commands that let a remote window's Try again make the SSH connection again
+# at once and tell the host and port the connection goes to; see `exit-lifecycle.toml` for why an app-defined command needs a file like this. Named in the remote
 # capability alone: the local daemon's window has no SSH connection.
 "$schema" = "./schemas/schema.json"
 
 [[permission]]
 identifier = "allow-remote-connection"
-description = "Allows a remote window to have its SSH connection made again at its next connection, whatever pause a failed attempt left."
-commands.allow = ["remote_connection_retry"]
+description = "Allows a remote window to have its SSH connection made again at its next connection, whatever pause a failed attempt left, and to read the host and port that connection goes to."
+commands.allow = ["remote_connection_retry", "remote_connection_target"]

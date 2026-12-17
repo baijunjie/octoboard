@@ -29,7 +29,7 @@ These items are each undone at their own feature's switch, before the applicatio
 - **Launch at login**: turning the switch off removes the login entry (see `docs/product/launch-at-login.md`).
 - **The command-line tool** (macOS): **Remove** in Settings removes the link (see "Command-line tool" in
   `docs/product/general-settings.md`).
-- **This computer's key on a remote host**: turning a saved remote daemon's key off, or removing the saved daemon,
+- **This computer's key on a remote host**: turning a saved remote device's key off, or removing the saved daemon,
   takes the key's line off the host and its private half out of the credential store (see "Taking the key back" in
   `docs/product/this-computers-key-on-remote-hosts.md`).
 - **Sharing the default configuration**: turning an account's sharing off removes its links into the default directory
@@ -51,7 +51,7 @@ the machine itself, never from a browser or a remote window, and acts on the ins
   that says how many of the items are in effect and has one action, **Remove all**, which counts them in its
   confirmation, on the application's items and on this computer's daemon's: it takes every installed key back from its
   host and from the credential store, removes a private half the credential store kept from a key taken back earlier
-  for a remote daemon that is still saved (one kept for a remote daemon since removed is not looked for, and stays),
+  for a remote device that is still saved (one kept for a remote device since removed is not looked for, and stays),
   turns Launch at login off (removing an entry turned off in the system's own list too), removes the command-line link
   and turns sharing off for every account that shares or whose last change of sharing is incomplete, the last through
   this computer's daemon. It also removes the Windows taskbar's jump list, which the application does not write again
@@ -74,7 +74,7 @@ runs" in `docs/product/clean-up-before-uninstalling.md`).
 
 Where it has removed everything, what the "What else stays" sections below list of those items — the command-line
 link, the login entry, this computer's keys on remote hosts and their private halves, private halves left from keys
-taken back earlier for remote daemons still saved, and the jump list unless the application was started again — does not stay, and of "What stays
+taken back earlier for remote devices still saved, and the jump list unless the application was started again — does not stay, and of "What stays
 among the agents' files" an account's links into the default directory and its backups do not either. On the server
 form, the rest of `octoboardd uninstall`, not the clean-up, removes what "The server form" lists under "What
 uninstalling removes". What its result names as not removed (for the Windows uninstaller's clean-up, its message box
@@ -129,11 +129,11 @@ Nothing runs when it is deleted, so nothing else is removed. Quit Octoboard firs
   holding its private half sign in to that host as that user. To remove it, delete the line with that mark from the file
   on the host (`~/.ssh/authorized_keys` on a Linux or macOS host; on a Windows host the file named there).
 - **The private half of each such key**, in the login keychain: a generic password whose service is
-  `dev.octoboard.desktop.remote-daemon-key` and whose account is the saved daemon's id, one per saved remote daemon
+  `dev.octoboard.desktop.remote-daemon-key` and whose account is the saved daemon's id, one per saved remote device
   whose key is installed. When taking a key back, Octoboard asks Keychain to delete the private half even if the
   remote host cannot be reached. If Keychain reports a deletion error, Octoboard reports the item's service and
   account so it can be removed in Keychain Access; the private half then stays, and the clean-up before uninstalling
-  removes it later only while that remote daemon is still saved. Moving the application to the Trash does not perform
+  removes it later only while that remote device is still saved. Moving the application to the Trash does not perform
   a Keychain clean-up.
 - **The secrets of the daemon's connectors**, in the login keychain: one generic password per connector environment
   variable or request header whose value is a secret that is set, per OAuth client secret, and per connector signed in
@@ -169,7 +169,7 @@ The application is uninstalled with its uninstaller (see "Uninstalling" in
 
 - on an uninstall proper, everything the clean-up before uninstalling clears, which it has the application clear first:
   this computer's keys on remote servers and their private halves, private halves left from keys taken back earlier
-  for remote daemons still saved, the login entry, the links of accounts that share their agent's default configuration (with their backups restored)
+  for remote devices still saved, the login entry, the links of accounts that share their agent's default configuration (with their backups restored)
   and the jump list (see "The Windows uninstaller's clean-up" in `docs/product/clean-up-before-uninstalling.md`). What
   it could not clear stays, as "What else stays" below and "What stays among the agents'
   files" describe it, and is named at the end of an interactive uninstall and in
@@ -229,7 +229,7 @@ data" box is ticked; otherwise both stay. Where one stays, delete the folder.
   removes it.
 - **The taskbar's jump list**, where the uninstaller did not run, and the clean-up before uninstalling did not remove it
   (or the application was started again after it did): the tasks Remote devices and Open this PC's window,
-  and one line per saved remote daemon (see "Where remote daemons are reached from" in
+  and one line per saved remote device (see "Where remote devices are reached from" in
   `docs/product/remote-daemons.md`). The shell writes it whenever it builds its menu; there is no switch for it.
   Windows keeps it outside the application's folders, as
   `%APPDATA%\Microsoft\Windows\Recent\CustomDestinations\c553eab74fb82b0f.customDestinations-ms`; its lines start the
@@ -244,10 +244,10 @@ data" box is ticked; otherwise both stay. Where one stays, delete the folder.
   uninstaller's clean-up did not run or could not take it back. Where it could not (a host that did not answer, say),
   its message box and log name the line's mark, file, user and host.
 - **The private half of each such key**, where neither took it out, in the Credential Manager: a generic credential named
-  `dev.octoboard.desktop.remote-daemon-key:<saved daemon id>`, one per saved remote daemon whose key is installed,
+  `dev.octoboard.desktop.remote-daemon-key:<saved daemon id>`, one per saved remote device whose key is installed,
   and one for a saved daemon whose key was taken back where the Credential Manager did not remove its private half
-  then; the clean-up before uninstalling removes such a one only while that remote daemon is still saved, so one kept
-  for a remote daemon removed since stays. Nothing uses it once the application is gone. To remove it, delete it under Windows Credentials in the Credential
+  then; the clean-up before uninstalling removes such a one only while that remote device is still saved, so one kept
+  for a remote device removed since stays. Nothing uses it once the application is gone. To remove it, delete it under Windows Credentials in the Credential
   Manager.
 - **The secrets of the daemon's connectors**, as on macOS, in the Credential Manager: one generic credential named
   `dev.octoboard.connector-secret:<reference>` per connector secret that is set, OAuth client secret and OAuth

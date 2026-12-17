@@ -93,7 +93,7 @@ export const trayFlyoutScenarios: Scenario[] = [
     id: "tray-flyout",
     title: "Flyout with a tab for each daemon",
     description:
-      "The flyout the notification-area icon opens on Windows, 300 to 420px wide at the top left of the window: a strip of tabs, This PC first and then Staging and Build server in connection order, with the underline on the chosen one. Staging carries a warning dot on its tab (a session of it is waiting for the user); This PC does not. Below the strip, This PC's own lines: its sessions under their status heading (Done) with the agent's mark and a row for each agent's usage with its remaining-quota bars at the end and a chevron. A divider, then the update line (Check for updates (current version 0.2.1)), This PC's Open board, and after another divider Quit completely. The flyout offers no way to connect to a remote daemon: that is the Remote menu's, in the title bar and the jump list. Compare with the macOS menu: the same lines in the same order, the tabs being the macOS menu's tab row.",
+      "The flyout the notification-area icon opens on Windows, 300 to 420px wide at the top left of the window: a strip of tabs, This PC first and then Staging and Build server in connection order, with the underline on the chosen one. Staging carries a warning dot on its tab (a session of it is waiting for the user); This PC does not. Below the strip, This PC's own lines: its sessions under their status heading (Done) with the agent's mark and a row for each agent's usage with its remaining-quota bars at the end and a chevron. A divider, then the update line (Check for updates (current version 0.2.1)), This PC's Open board, and after another divider Quit completely. The flyout offers no way to connect to a remote device: that is the Remote menu's, in the title bar and the jump list. Compare with the macOS menu: the same lines in the same order, the tabs being the macOS menu's tab row.",
     trayFlyout: { tabs: [thisPc, staging, buildServer], currentVersion: RUNNING },
   },
   {
@@ -108,9 +108,9 @@ export const trayFlyoutScenarios: Scenario[] = [
   {
     ...common,
     id: "tray-flyout-remote-tab",
-    title: "Flyout on a remote daemon's tab",
+    title: "Flyout on a remote device's tab",
     description:
-      "The flyout opened on Staging, a remote daemon in a window of its own: its tab is the chosen one and keeps its warning dot. The panel is Staging's own: the waiting session under its heading, its sessions awaiting instructions and its usage rows; after the divider, the update line, then Staging's Open board and Disconnect, which closes the daemon's window and keeps the application running. This PC's lines are not shown.",
+      "The flyout opened on Staging, a remote device in a window of its own: its tab is the chosen one and keeps its warning dot. The panel is Staging's own: the waiting session under its heading, its sessions awaiting instructions and its usage rows; after the divider, the update line, then Staging's Open board and Disconnect, which closes the daemon's window and keeps the application running. This PC's lines are not shown.",
     trayFlyout: { tabs: [thisPc, staging, buildServer], chosen: 1, currentVersion: RUNNING },
   },
   {
@@ -124,9 +124,9 @@ export const trayFlyoutScenarios: Scenario[] = [
   {
     ...common,
     id: "tray-flyout-this-pc-only",
-    title: "Flyout with no remote daemon connected and an update known",
+    title: "Flyout with no remote device connected and an update known",
     description:
-      "No remote daemon is connected, so there is no strip of tabs, only This PC's lines; the keyboard focus starts on the first line. The update line names the newer version a check found (Version 0.3.0 available) in place of the running version it otherwise shows; a download in progress words it the same way, in one line.",
+      "No remote device is connected, so there is no strip of tabs, only This PC's lines; the keyboard focus starts on the first line. The update line names the newer version a check found (Version 0.3.0 available) in place of the running version it otherwise shows; a download in progress words it the same way, in one line.",
     trayFlyout: { tabs: [thisPc], currentVersion: RUNNING, updateVersion: "0.3.0" },
   },
   {

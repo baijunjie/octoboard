@@ -432,7 +432,7 @@ it.each([
   ["the application's window, for a daemon with a browser port", { remoteAccess: remoteAccessOf({ browser_port: 3369 }), remoteLogin: true }, true],
   ["a browser, whose adapter has none of the shell's capabilities", { remoteAccess: remoteAccessOf() }, false],
   ["a daemon that offers none", { remoteLogin: true }, false],
-] as const)("lists the Access section, between Permissions and Notifications, only where it is the application's own: %s", async (_name, updating, listed) => {
+] as const)("lists the Access section, between Permissions and Notifications, in the application's own window for a daemon that offers remote access, and never in a browser: %s", async (_name, updating, listed) => {
   mount({ nonce: 1, section: "general", addAgent: false }, 1440, MAC_HOST, updating as Updating);
   await act(async () => {});
   const tabs = [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
@@ -445,15 +445,19 @@ it.each([
   }
 });
 
-it("lists neither Access nor Permissions in the window of a daemon elsewhere, whose settings are that daemon's alone", async () => {
+it.each([
+  ["a daemon that offers remote access", { remoteAccess: remoteAccessOf({ browser_port: 3369 }) }, true],
+  ["a daemon that offers none", {}, false],
+] as const)("lists the Access section, without Permissions and right before Notifications, in the window of a daemon elsewhere only where that daemon offers remote access: %s", async (_name, updating, listed) => {
   inRemoteWindow();
   // As the shell gives it: no Remote Login in a remote daemon's window.
-  mount({ nonce: 1, section: "general", addAgent: false }, 1440, MAC_HOST, { remoteAccess: remoteAccessOf({ browser_port: 3369 }) });
+  mount({ nonce: 1, section: "general", addAgent: false }, 1440, MAC_HOST, updating as Updating);
   await act(async () => {});
   const tabs = [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
-  expect(tabs).not.toContain("Access");
+  expect(tabs.includes("Access")).toBe(listed);
   expect(tabs).not.toContain("Permissions");
   expect(tabs).toContain("General");
   expect(tabs).toContain("Notifications");
+  if (listed) expect(tabs.indexOf("Notifications")).toBe(tabs.indexOf("Access") + 1);
   onTestFinished(() => void vi.unstubAllGlobals());
 });

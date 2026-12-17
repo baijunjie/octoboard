@@ -3418,6 +3418,11 @@ export type Event = {
   unreached_shell_terminals: Array<string>,
 }
 | {
+  "type": "connection_details",
+  id: string | null,
+  connection: ConnectionDetails,
+}
+| {
   "type": "error",
   id: string | null,
   code: string,
@@ -5869,6 +5874,14 @@ export type RemoteAccess = {
    */
   allowed: boolean,
   /**
+   * Whether Allow remote access is a setting of this daemon, the switch `allowed` reports:
+   * false in the server form's daemon, whose owner socket serves always, and where the host has
+   * neither an owner socket nor an owner pipe. Where false, `allowed` is always false, and a
+   * client words the access as not a setting rather than as off. A daemon that predates the
+   * field omits it.
+   */
+  remote_setting: boolean,
+  /**
    * What the daemon does with remote access right now.
    */
   state: Received<RemoteAccessState>,
@@ -5913,7 +5926,7 @@ export type RemoteAccess = {
    * `localhost` names are left out, as are deprecated, tentative and failed addresses where the
    * system says so (Linux, Windows) and temporary IPv6 addresses on Linux (they are kept on
    * macOS and Windows). Read when the state is; set while `state` or `browser_state` is
-   * `serving`, empty otherwise, and empty while the computer reports none.
+   * `serving`, or `connection` is set, empty otherwise, and empty while the computer reports none.
    */
   server_addresses: Array<string>,
   /**
@@ -5928,8 +5941,10 @@ export type RemoteAccess = {
   browser_failure: RemoteAccessFailure | null,
   /**
    * The connection details another device's application sets itself up from to reach this
-   * daemon over the computer's SSH server, as `octoboardd connection` prints them on a server;
-   * set while `state` is `serving`, null otherwise.
+   * daemon over the computer's SSH server, as `octoboardd connection` prints them on a server,
+   * with this computer's name as the host; set while `state` is `serving`, and in the server
+   * form's daemon while it serves its owner socket (whatever `state` is), null otherwise.
+   * `connection_details` asks for them with another host.
    */
   connection: ConnectionDetails | null,
 };
@@ -7255,6 +7270,11 @@ export type Request = {
   | {
   "type": "set_remote_access_port",
   port: number,
+}
+  | {
+  "type": "connection_details",
+  host: string,
+  ssh_port?: number,
 }
   | {
   "type": "refresh_git_status",
@@ -8732,6 +8752,11 @@ export type RequestBody = {
 | {
   "type": "set_remote_access_port",
   port: number,
+}
+| {
+  "type": "connection_details",
+  host: string,
+  ssh_port?: number,
 }
 | {
   "type": "refresh_git_status",

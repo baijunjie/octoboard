@@ -782,6 +782,16 @@ describe("the forwarded ports", () => {
     expect(listeners.has("remote-connection-up")).toBe(false);
   });
 
+  it("asks the shell for the host and port the SSH connection goes to", async () => {
+    openAs("&daemon=me%40host&remote=host");
+    const { remoteConnection } = tauriPlatform();
+    invoke.mockResolvedValueOnce({ host: "10.1.2.3", port: 2200 });
+    expect(await remoteConnection!.target()).toEqual({ host: "10.1.2.3", port: 2200 });
+    expect(invoke).toHaveBeenLastCalledWith("remote_connection_target");
+    invoke.mockResolvedValueOnce(null);
+    await expect(remoteConnection!.target()).rejects.toThrow();
+  });
+
   it("are listed and stopped by the shell's commands, and the shell's event is heard in this window", async () => {
     openAs("&daemon=me%40host&remote=host");
     const forward = { remotePort: 3000, localPort: 3000, address: "http://localhost:3000/", localAddress: "http://localhost:3000/" };

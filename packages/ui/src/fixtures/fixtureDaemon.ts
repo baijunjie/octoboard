@@ -21,6 +21,7 @@ import { createExtensionReplies } from "./fixtureExtensions";
 import { createMemoryReplies } from "./fixtureMemory";
 import { createProcessLedger, createProcessReplies } from "./fixtureProcesses";
 import { createProjectReplies } from "./fixtureProjects";
+import { createRemoteAccessReplies } from "./fixtureRemoteAccess";
 import { createScheduledTaskReplies, createScheduledTaskRunListeners } from "./fixtureScheduledTasks";
 import { createSessionReplies } from "./fixtureSessions";
 import { createSettingsReplies, keepProviderSettingsInEffect } from "./fixtureSettings";
@@ -126,6 +127,7 @@ export function createFixtureDaemon(scenario: Fixture): FixtureDaemon {
     createFileReplies(context, contentSearches.deliver),
     createProcessReplies(context, ledger),
     createLifecycleReplies(context),
+    createRemoteAccessReplies(context),
     createComposerReplies(context),
     memory.replies,
     createExtensionReplies(context, extensionListeners.deliver),

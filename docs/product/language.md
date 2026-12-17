@@ -103,7 +103,7 @@ What follows the current language:
 - in the macOS application, the application menu: every item Octoboard defines in it — the Octoboard menu's About,
   Settings…, Services, Hide, Hide Others, Show All, Restart App and Quit, and the Edit, View, Remote and Window menus with their
   items — and the Remote items of the Dock icon's menu; in the Windows application, the Remote items of every window's
-  system menu and of the taskbar's jump list (see "Where remote daemons are reached from" in
+  system menu and of the taskbar's jump list (see "Where remote devices are reached from" in
   `docs/product/remote-daemons.md`). These are the application's, so they are worded in the main window's language,
   whichever window is in front; a change of the main window's language relabels them at once, on every screen the window
   shows. The product name in the labels is never translated. At launch the menu is English until the main window's UI

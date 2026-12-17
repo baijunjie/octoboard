@@ -2089,6 +2089,21 @@ pub enum RequestBody {
     SetRemoteAccessPort {
         port: std::num::NonZeroU16,
     },
+    /// Asks for the connection details another device reaches this daemon with at `host` (a
+    /// machine name or an address, one of `remote_access.server_addresses` or any other the owner
+    /// types) and `ssh_port` (absent is 22), as `octoboardd connection --host <host> --ssh-port
+    /// <port>` prints them: the details of `remote_access.connection` with that host and port. The
+    /// `name` of the entry is left out where it is the host. Answered with `connection_details`.
+    /// They carry no secret, so it is answered on every connection, the ones the owner key opened
+    /// included. Refused with `field_required` (`field` is `host`) for a blank host and
+    /// `field_too_long` (`field` is `host`, `limit` 253) for a longer one; port 0 does not read as a
+    /// request. Not offered to agents' settings tools.
+    ConnectionDetails {
+        host: String,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        ssh_port: Option<std::num::NonZeroU16>,
+    },
     /// Checks every project of this console's current git status against its remote, concurrently.
     /// Answered with `ack` at once; the statuses follow as `project_git_status` broadcasts, one per
     /// project as its check finishes. A project already being checked — by an earlier call this
@@ -2582,6 +2597,7 @@ impl RequestBody {
             | Self::Shutdown
             | Self::PlannedStop
             | Self::HandoverCheck { .. }
+            | Self::ConnectionDetails { .. }
             | Self::SavePastedImage { .. }
             | Self::CreatePastedImageUpload { .. }
             | Self::WritePastedImagePart { .. }

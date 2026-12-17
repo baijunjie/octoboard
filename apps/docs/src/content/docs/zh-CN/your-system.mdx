@@ -27,7 +27,7 @@ import WindowsUninstaller from "../../../snippets/zh-CN/windows-uninstaller.mdx"
 
 ### 关闭功能即可撤销
 
-- <strong>远程服务器上的本机密钥。</strong>用密码或粘贴的私钥登录某个已保存的远程守护进程之后，应用会先询问再添加：<strong>添加本机密钥</strong>对话框会写明是哪个文件、哪一行。选择<strong>添加密钥</strong>后，应用在那台服务器上你的用户所允许的 SSH 密钥中添加一行（Linux 和 macOS 上是 <code dir="ltr">{commands.authorizedKeys}</code>），标记为 <code dir="ltr">{system.keyMark}</code>，并把私钥保存在本机的凭据存储中（macOS 上是登录钥匙串，Windows 上是凭据管理器）。选择<strong>不添加</strong>则什么都不添加，以后也不再询问。要撤销，请在<strong>远程设备</strong>中该守护进程的页面关闭<strong>本机密钥</strong>，或者移除这个已保存的守护进程：应用会把那一行从文件中删除，并移除私钥。更改已保存守护进程的主机、端口或用户时，应用也会这样做。如果连不上服务器，那一行可能会留下，应用会告诉你，需要你到服务器上自行删除。
+- <strong>远程服务器上的本机密钥。</strong>用密码或粘贴的私钥登录某个已保存的远程设备之后，应用会先询问再添加：<strong>添加本机密钥</strong>对话框会写明是哪个文件、哪一行。选择<strong>添加密钥</strong>后，应用在那台服务器上你的用户所允许的 SSH 密钥中添加一行（Linux 和 macOS 上是 <code dir="ltr">{commands.authorizedKeys}</code>），标记为 <code dir="ltr">{system.keyMark}</code>，并把私钥保存在本机的凭据存储中（macOS 上是登录钥匙串，Windows 上是凭据管理器）。选择<strong>不添加</strong>则什么都不添加，以后也不再询问。要撤销，请在<strong>远程设备</strong>中该设备的页面关闭<strong>本机密钥</strong>，或者移除这个已保存的远程设备：应用会把那一行从文件中删除，并移除私钥。更改已保存远程设备的主机、端口或用户时，应用也会这样做。如果连不上服务器，那一行可能会留下，应用会告诉你，需要你到服务器上自行删除。
 - <strong>登录时启动</strong>（Windows，以及 macOS 13 或更高版本）。<strong>设置 › 通用 › 登录时启动</strong>会把 {productName} 加入系统在登录时打开的应用列表，这一行的说明里写明了这一点。要把它从该列表中去掉，关闭这个开关即可。
 - <strong>命令行工具</strong>（macOS）。在<strong>设置 › 通用 › 命令行工具</strong>下选择<strong>安装</strong>，会在 <code dir="ltr">{system.cliDir}</code> 中添加一个名为 <code dir="ltr">{system.cliName}</code> 的链接；如果系统不允许，则添加到 <code dir="ltr">{system.cliFallbackDir}</code>。安装之前，这一行就写明了这一点。选择<strong>移除</strong>会删除该链接。
 - <strong>共享默认配置。</strong><strong>设置 › 智能体账户</strong>下某个账户设置中的<strong>共享默认配置</strong>，会把该账户文件夹里可共享的部分替换成指向默认账户文件夹的链接，把账户自己的配置作为备份留在旁边，并把它的对话历史移入默认账户的文件夹。开启之前，这一行就写明了这些。关闭后，链接会被移除，备份会恢复，该账户自己的会话的对话也会移回来。<strong>有一样东西会留下：</strong>其余已移走的对话历史仍留在默认账户的文件夹里，因为移除它会让你丢失对话。详见[共享配置](../features/shared-configuration/)。
@@ -78,7 +78,7 @@ import WindowsUninstaller from "../../../snippets/zh-CN/windows-uninstaller.mdx"
 - <strong>作为服务运行的 Linux 服务器程序。</strong>把它安装为服务（见 [Linux 服务器](../install/linux/)）时，会在你的 systemd 配置文件夹中写入一个 systemd 用户服务；如果你的用户原先没有开启 lingering，还会把它开启。要撤销，用下文的卸载命令。
 
 <Aside>
-在 Windows 上，应用还会维护任务栏按钮的跳转列表，其中列有你保存的远程守护进程。它没有开关：下文所说的<strong>全部移除</strong>会移除它，卸载程序也会。
+在 Windows 上，应用还会维护任务栏按钮的跳转列表，其中列有你保存的远程设备。它没有开关：下文所说的<strong>全部移除</strong>会移除它，卸载程序也会。
 </Aside>
 
 ## 卸载之前
@@ -87,7 +87,7 @@ import WindowsUninstaller from "../../../snippets/zh-CN/windows-uninstaller.mdx"
 
 - <strong>它会先请你确认。</strong>确认对话框会写明将移除多少项（清单折叠在这个数目下面），以及会保留什么。只有输入<strong>移除</strong>之后才会继续。
 - <strong>它会显示结果。</strong>完成后会列出哪些已移除、哪些没有。对没能移除的项目（例如连不上的服务器上的密钥），会写明留下了什么、在哪里。
-- <strong>它只在那台电脑上应用自己的窗口里。</strong>在装有桌面应用的电脑上的浏览器中，以及在显示远程守护进程的窗口中，这一行只说明清理在哪里做。在浏览器中打开 Linux 服务器时，它会说明在服务器上卸载时会先做清理，并显示 <code dir="ltr">{system.uninstall}</code> 和<strong>复制卸载命令</strong>，供你在服务器上运行。无法从那里移除任何东西。
+- <strong>它只在那台电脑上应用自己的窗口里。</strong>在装有桌面应用的电脑上的浏览器中，以及在显示远程设备的窗口中，这一行只说明清理在哪里做。在浏览器中打开 Linux 服务器时，它会说明在服务器上卸载时会先做清理，并显示 <code dir="ltr">{system.uninstall}</code> 和<strong>复制卸载命令</strong>，供你在服务器上运行。无法从那里移除任何东西。
 - <strong>只在卸载时使用。</strong>如果只想撤销其中一项并继续使用 {productName}，请改为关闭对应的功能。
 - <strong>它会保留你的数据。</strong>{productName} 自己的文件夹会留下，因共享而移走的对话历史也会留下。
 

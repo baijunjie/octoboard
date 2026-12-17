@@ -978,7 +978,7 @@ it("holds where remote access stands from the snapshot and follows remote_access
   } as unknown as Event;
   client.onEvents!([snapshot]);
   expect(daemon.store.getState().remoteAccess).toEqual(off);
-  const serving = { allowed: true, state: "serving", browser_allowed: false, browser_state: "off", browser_port: null, address: "http://127.0.0.1:3369/?key=k", forward_command: "ssh", server_addresses: [] as string[], connection: null, failure: null, browser_failure: null } as const;
+  const serving = { allowed: true, remote_setting: true, state: "serving", browser_allowed: false, browser_state: "off", browser_port: null, address: "http://127.0.0.1:3369/?key=k", forward_command: "ssh", server_addresses: [] as string[], connection: null, failure: null, browser_failure: null } as const;
   client.onEvents!([{ type: "remote_access_updated", remote_access: serving }]);
   expect(daemon.store.getState().remoteAccess).toEqual(serving);
   const held = daemon.store.getState().remoteAccess;

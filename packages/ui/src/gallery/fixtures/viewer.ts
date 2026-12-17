@@ -1370,7 +1370,7 @@ export const viewerScenarios: Scenario[] = [
     id: "viewer-remote-too-large",
     group: GROUP,
     category: "normal",
-    title: "A file too large to display, in a remote daemon's window",
+    title: "A file too large to display, in a remote device's window",
     description: "The 48 MB screen recording on Staging stands in as a panel saying it is too large to display, with its size and a Download and open button, where this computer's window has Open in default application. The header ends with the same Download and open as an icon button, in place of File manager and Default application, which act on the daemon's machine. Pressing either copies the file to this computer and opens the copy: see the next scenario for the copy part-way.",
     ...REMOTE_VIEWER,
     viewer: { subjects: async () => [file(RECORDING_PATH, { kind: "tooLarge", size: RECORDING_BYTES })] },

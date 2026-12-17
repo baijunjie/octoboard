@@ -90,8 +90,8 @@ or billing terms of the providers you choose. If your agent supports a self-host
 | iOS app | Planned |
 | Android app | Planned |
 
-The desktop app can open its local daemon and remote daemons in separate windows. Connect over SSH to a Linux
-server or to another Mac or Windows PC running Octoboard. You can also reach a remote daemon from a browser over
+The desktop app can open its local daemon and remote devices in separate windows. Connect over SSH to a Linux
+server or to another Mac or Windows PC running Octoboard. You can also reach a remote device from a browser over
 an SSH forward. Projects and agents run on the machine hosting their daemon. Each daemon is for its owner.
 
 ### Installing on Windows
@@ -174,7 +174,7 @@ beyond the server's SSH: whoever can log in over SSH as the daemon's user can us
    the same line. No client scans it yet.
 2. In the app, open the **Remote devices** page: the Remote devices button in the main window's rail, or **Remote
    Devices** (macOS: the **Remote** menu or the Dock menu; Windows: the window's system menu, opened from its title bar
-   icon or with Alt+Space, or the taskbar icon's jump list). Press **Add remote daemon** and paste the line into
+   icon or with Alt+Space, or the taskbar icon's jump list). Press **Add remote device** and paste the line into
    **Connection details** (its Paste button reads the clipboard): it fills the host, port, user, name and the path of
    `octoboardd`, and pins the host key, so a server that shows another key is refused. Choose a password or one of your
    SSH key files, save, and connect; that daemon then opens in a window of its own. Without the
@@ -183,7 +183,7 @@ beyond the server's SSH: whoever can log in over SSH as the daemon's user can us
    server. After the first sign-in the app asks whether to add an SSH key of its own for this device, naming the line
    and the file it would add it to; if you agree it signs in with that key from then on, and if you do not it keeps
    signing in as you chose and does not ask again. No password is stored.
-3. **Removing a device**: a device is let in by the SSH key it signs in with. Removing the remote daemon in the app,
+3. **Removing a device**: a device is let in by the SSH key it signs in with. Removing the remote device in the app,
    or turning **This computer's key** off on its page, takes the app's key out of the server's file and off the
    device; where the server cannot be reached, the app names the line for you to delete. To shut a device out from the
    server itself, delete its line from `~/.ssh/authorized_keys` of the daemon's user; a key the app installed ends
@@ -201,7 +201,7 @@ Another computer's macOS or Windows app can be a host too, the same way, through
    is on, the section shows the connection details, as text and as a QR code, with the path of the app's own
    `octoboardd`. The host in them is the computer's own name: correct it on the other device if that device reaches
    the computer at another name or address.
-2. On the other device, paste the details into **Connection details** when adding a remote daemon, as for a server.
+2. On the other device, paste the details into **Connection details** when adding a remote device, as for a server.
    A Windows host's default SSH shell may be the command prompt or PowerShell; either works.
 3. The host's daemon runs only while its app does: keep the app running on the host (it may run in the background).
    Removing a device is removing its key, as for a server; on a Windows host the key of an administrator is in

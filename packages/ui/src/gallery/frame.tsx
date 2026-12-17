@@ -25,7 +25,7 @@ import { looseRequestSender } from "../requests";
 import type { ClientRequestBody } from "../protocol";
 import { LIVE_CHANGE_EVENT } from "./scenario";
 import { fixtureRemoteDaemons } from "./remoteDaemonsFixture";
-import { fixtureRemoteFiles, fixtureRemoteForwards } from "./remoteShellFixture";
+import { fixtureRemoteConnection, fixtureRemoteFiles, fixtureRemoteForwards } from "./remoteShellFixture";
 import { FIXTURE_APP_VERSION, fixtureUpdater } from "./updaterFixture";
 
 const lazyReadiness = observeLazyReadiness();
@@ -117,7 +117,7 @@ const localDesktopWindow = !!scenario && !scenario.remoteWindow && (!!scenario.d
  * its `exitFailure`), the daemon exiting by itself for a scenario that says `daemonExited`, and the updater for a
  * scenario that has one (`updater`), with that same exit capability, since a restart goes through it, the remote
  * daemons list for a scenario that gives `remoteDaemons`, Remote Login for one that gives `remoteLogin`, and the
- * flyout's own capability for one that gives `trayFlyout`; for a remote window, the ports its shell forwards
+ * flyout's own capability for one that gives `trayFlyout`; for a remote window, its SSH connection (`remoteWindow.target`, the host the Access section names the computer by), the ports its shell forwards
  * (`remoteForwards`), the copy of a remote file it stores and opens (`remoteFiles`) and a link opener that fails as the
  * shell's forwarding does (`forwardFailure`). Nothing else native; `chrome=1` alone keeps the browser
  * platform kind. */
@@ -161,6 +161,7 @@ function galleryPlatform(): ReturnType<typeof selectPlatform> {
     // The shell's system dialogs, opened and never answered.
     ...(scenario?.systemPickers && { directoryPicker: { pick: () => new Promise<never>(() => {}) }, archivePicker: { pick: () => new Promise<never>(() => {}) }, filePicker: { pick: () => new Promise<never>(() => {}) } }),
     ...(scenario?.remoteDaemons && { remoteDaemons: fixtureRemoteDaemons(scenario.remoteDaemons) }),
+    ...(scenario?.remoteWindow && { remoteConnection: fixtureRemoteConnection(scenario.remoteWindow.target) }),
     ...(scenario?.remoteForwards && { remoteForwards: fixtureRemoteForwards(scenario.remoteForwards) }),
     ...(scenario?.remoteFiles && { remoteFiles: fixtureRemoteFiles() }),
     ...(scenario?.remoteLogin && {

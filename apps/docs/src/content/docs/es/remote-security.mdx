@@ -16,7 +16,7 @@ Solo quien pueda acceder a {productName} a través del reenvío SSH puede usar e
 
 - <strong>Comprueba a qué máquina accedes:</strong> la app recuerda la clave de host, la identidad SSH de la máquina, en la primera conexión correcta y bloquea la conexión con una alerta si esa identidad cambia más tarde.
 - <strong>Sin contraseña guardada:</strong> la app nunca guarda tu contraseña. Después de que inicies sesión por primera vez con una contraseña o con una clave privada pegada, pregunta si añade una clave SSH independiente, propia de este equipo, para los inicios de sesión posteriores, y solo la añade al host si seleccionas <strong>Añadir clave</strong>.
-- <strong>Quitar el acceso a un equipo:</strong> en ese equipo, desactiva <strong>Clave de este equipo</strong> en la página del servicio en <strong>Dispositivos remotos</strong>, o quita el servicio guardado; la app elimina entonces su clave de la lista de claves SSH permitidas del host, y te avisa si no pudo llegar al host, en cuyo caso la entrada puede seguir ahí. También puedes eliminar tú la entrada de ese equipo de la lista en el host (<code dir="ltr">{commands.authorizedKeys}</code> en Linux y macOS). Esa clave ya no podrá iniciar sesión; una conexión que ya esté abierta seguirá hasta que termine.
+- <strong>Quitar el acceso a un equipo:</strong> en ese equipo, desactiva <strong>Clave de este equipo</strong> en la página del dispositivo en <strong>Dispositivos remotos</strong>, o quita el dispositivo guardado; la app elimina entonces su clave de la lista de claves SSH permitidas del host, y te avisa si no pudo llegar al host, en cuyo caso la entrada puede seguir ahí. También puedes eliminar tú la entrada de ese equipo de la lista en el host (<code dir="ltr">{commands.authorizedKeys}</code> en Linux y macOS). Esa clave ya no podrá iniciar sesión; una conexión que ya esté abierta seguirá hasta que termine.
 - <strong>SSH accesible desde fuera:</strong> si se puede llegar a SSH desde fuera de tu red local, [desactiva el inicio de sesión con contraseña](#desactivar-el-inicio-de-sesión-con-contraseña) para que solo puedan entrar las claves.
 
 ## Desactivar el inicio de sesión con contraseña
@@ -102,7 +102,7 @@ Antes de empezar:
 
 </Steps>
 
-Con las contraseñas desactivadas, no cambies después <strong>Host</strong>, <strong>Puerto SSH</strong> ni <strong>Usuario</strong> de ese servicio guardado: al guardar el cambio, la app retira su clave de la dirección antigua, y entonces solo un archivo de clave, o volver a activar las contraseñas en el host, deja entrar a la app.
+Con las contraseñas desactivadas, no cambies después <strong>Host</strong>, <strong>Puerto SSH</strong> ni <strong>Usuario</strong> de ese dispositivo guardado: al guardar el cambio, la app retira su clave de la dirección antigua, y entonces solo un archivo de clave, o volver a activar las contraseñas en el host, deja entrar a la app.
 
 ### Deshacerlo
 
@@ -153,11 +153,11 @@ SSH usa el primer valor que lee de cada ajuste. El nombre del archivo empieza po
 
    En un host Windows, añade en cambio a mano la línea del archivo <code dir="ltr">.pub</code> (<code dir="ltr">ssh-copy-id</code> puede no funcionar con Windows, ni siquiera desde un Mac o Linux): para una cuenta de administrador, en <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, que solo Administradores y SYSTEM deberían poder escribir; para cualquier otra cuenta, en <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
 
-3. Aún en la misma red, añade el host como servicio remoto guardado en <strong>Dispositivos remotos</strong>, con <strong>Inicio de sesión</strong> en <strong>Archivo de clave privada</strong> y la clave privada <code dir="ltr">{sshAccess.keyFile}</code>. Conecta y comprueba que inicia sesión sin contraseña.
+3. Aún en la misma red, añade el host como dispositivo remoto guardado en <strong>Dispositivos remotos</strong>, con <strong>Inicio de sesión</strong> en <strong>Archivo de clave privada</strong> y la clave privada <code dir="ltr">{sshAccess.keyFile}</code>. Conecta y comprueba que inicia sesión sin contraseña.
 4. Desactiva el inicio de sesión con contraseña en el host y compruébalo, como en [Desactivar el inicio de sesión con contraseña](#desactivar-el-inicio-de-sesión-con-contraseña).
 5. Asegúrate de poder seguir trabajando en el propio host, por si algo sale mal.
 6. Solo ahora configura el router para reenviar un puerto al puerto <code dir="ltr">{sshAccess.port}</code> del host.
-7. En ese servicio remoto guardado, cambia <strong>Host</strong> a la dirección pública o al nombre de DNS dinámico y <strong>Puerto SSH</strong> al puerto reenviado, guarda y conecta. La app no tiene clave propia en este servicio, así que no se retira nada.
+7. En ese dispositivo remoto guardado, cambia <strong>Host</strong> a la dirección pública o al nombre de DNS dinámico y <strong>Puerto SSH</strong> al puerto reenviado, guarda y conecta. La app no tiene clave propia en este dispositivo, así que no se retira nada.
 
 </Steps>
 

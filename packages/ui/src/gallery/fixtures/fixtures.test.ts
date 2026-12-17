@@ -226,7 +226,7 @@ describe("gallery scenarios", () => {
     }
   });
 
-  it("say the same of the daemon's machine as of the host a scenario gives, unless it is a remote daemon's window, so paths are spelt as that machine writes them", () => {
+  it("say the same of the daemon's machine as of the host a scenario gives, unless it is a remote device's window, so paths are spelt as that machine writes them", () => {
     const hosted = SCENARIOS.filter((scenario) => scenario.host);
     expect(hosted.map(({ id }) => id)).toContain("settings-notifications-windows");
     for (const { id, host, state, remoteWindow } of hosted) {

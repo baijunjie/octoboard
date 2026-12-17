@@ -5251,6 +5251,29 @@
         {
           "type": "object",
           "properties": {
+            "host": {
+              "type": "string"
+            },
+            "ssh_port": {
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "type": {
+              "type": "string",
+              "const": "connection_details"
+            }
+          },
+          "required": [
+            "type",
+            "host"
+          ],
+          "description": "Asks for the connection details another device reaches this daemon with at `host` (a\nmachine name or an address, one of `remote_access.server_addresses` or any other the owner\ntypes) and `ssh_port` (absent is 22), as `octoboardd connection --host <host> --ssh-port\n<port>` prints them: the details of `remote_access.connection` with that host and port. The\n`name` of the entry is left out where it is the host. Answered with `connection_details`.\nThey carry no secret, so it is answered on every connection, the ones the owner key opened\nincluded. Refused with `field_required` (`field` is `host`) for a blank host and\n`field_too_long` (`field` is `host`, `limit` 253) for a longer one; port 0 does not read as a\nrequest. Not offered to agents' settings tools."
+        },
+        {
+          "type": "object",
+          "properties": {
             "console": {
               "type": "string"
             },

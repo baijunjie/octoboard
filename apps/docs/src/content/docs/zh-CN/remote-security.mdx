@@ -16,7 +16,7 @@ import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
 - <strong>核对主机身份：</strong>首次成功连接后，应用会记住主机的身份标识（主机密钥），以后标识变了就拒绝连接并提醒你。
 - <strong>不保存密码：</strong>应用从不保存你的密码。首次用密码或粘贴的私钥登录后，它会询问是否为这台电脑添加一把专用的 SSH 密钥，供以后登录使用；只有你选择<strong>添加密钥</strong>，它才会把密钥添加到主机上。
-- <strong>随时收回权限：</strong>在发起连接的电脑上，到<strong>远程设备</strong>中该守护进程的页面关闭<strong>本机密钥</strong>，或者移除这个已保存的守护进程，应用就会把它的密钥从主机允许登录的 SSH 密钥列表中删除；如果连不上主机，应用会告诉你，这时那一行可能还在。你也可以自己在主机上的这个列表里（Linux 和 macOS 上是 <code dir="ltr">{commands.authorizedKeys}</code> 文件）删掉这台电脑对应的一行。这把密钥就不能再登录了；已经建立的连接不受影响，直到它自行断开。
+- <strong>随时收回权限：</strong>在发起连接的电脑上，到<strong>远程设备</strong>中该设备的页面关闭<strong>本机密钥</strong>，或者移除这个已保存的远程设备，应用就会把它的密钥从主机允许登录的 SSH 密钥列表中删除；如果连不上主机，应用会告诉你，这时那一行可能还在。你也可以自己在主机上的这个列表里（Linux 和 macOS 上是 <code dir="ltr">{commands.authorizedKeys}</code> 文件）删掉这台电脑对应的一行。这把密钥就不能再登录了；已经建立的连接不受影响，直到它自行断开。
 - <strong>SSH 可从外部访问：</strong>如果能从本地网络之外访问 SSH，请[关闭密码登录](#关闭密码登录)，让只有密钥才能登录。
 
 ## 关闭密码登录
@@ -102,7 +102,7 @@ import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
 </Steps>
 
-关闭密码之后，不要再修改那个已保存守护进程的<strong>主机</strong>、<strong>SSH 端口</strong>或<strong>用户</strong>：保存修改时应用会从旧地址收回它的密钥，之后应用只能用密钥文件进入，或在主机上重新开启密码。
+关闭密码之后，不要再修改那个已保存远程设备的<strong>主机</strong>、<strong>SSH 端口</strong>或<strong>用户</strong>：保存修改时应用会从旧地址收回它的密钥，之后应用只能用密钥文件进入，或在主机上重新开启密码。
 
 ### 如何撤销
 
@@ -153,11 +153,11 @@ SSH 对每项设置采用它最先读到的值。文件名以 <code dir="ltr">{s
 
    主机是 Windows 时，改为手动添加 <code dir="ltr">.pub</code> 文件中的那一行（即使从 Mac 或 Linux 电脑操作，<code dir="ltr">ssh-copy-id</code> 也可能对 Windows 不起作用）：管理员账户添加到 <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>（只应允许 Administrators 和 SYSTEM 写入），其他账户添加到 <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>。
 
-3. 仍在同一个网络里，在<strong>远程设备</strong>中把主机添加为已保存的远程守护进程，<strong>登录</strong>选<strong>私钥文件</strong>，私钥填 <code dir="ltr">{sshAccess.keyFile}</code>。连接，并确认不用密码就能登录。
+3. 仍在同一个网络里，在<strong>远程设备</strong>中把主机添加为已保存的远程设备，<strong>登录</strong>选<strong>私钥文件</strong>，私钥填 <code dir="ltr">{sshAccess.keyFile}</code>。连接，并确认不用密码就能登录。
 4. 按[关闭密码登录](#关闭密码登录)在主机上关闭密码登录，并检查结果。
 5. 确保你仍能直接在主机上操作，以防出问题。
 6. 到这一步才在路由器上设置，把某个端口转发到主机的 <code dir="ltr">{sshAccess.port}</code> 端口。
-7. 在那个已保存的远程守护进程里，把<strong>主机</strong>改为公网地址或动态域名，把<strong>SSH 端口</strong>改为转发的端口，然后保存并连接。这个守护进程上应用没有自己的密钥，所以不会收回任何东西。
+7. 在那个已保存的远程设备里，把<strong>主机</strong>改为公网地址或动态域名，把<strong>SSH 端口</strong>改为转发的端口，然后保存并连接。这台设备上应用没有自己的密钥，所以不会收回任何东西。
 
 </Steps>
 

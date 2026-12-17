@@ -721,7 +721,7 @@ pub(super) async fn connect(
     let (entry, _making) = saved
         .hold(&request.id)
         .await
-        .ok_or_else(|| "This remote daemon has been removed.".to_owned())?;
+        .ok_or_else(|| "This remote device has been removed.".to_owned())?;
     // Before anything else can end this: the answer is the owner's whatever becomes of the request.
     let entry = record_answer(&saved, entry, &request);
     let outcome = match show_existing(app, &entry.identity()) {

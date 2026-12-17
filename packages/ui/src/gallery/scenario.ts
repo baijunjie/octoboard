@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 import type { ThirdPartyLicenses } from "../about/thirdPartyLicenses";
 import type { StartupCause } from "../daemon";
 import type { Language } from "../i18n/languages";
-import type { AvailableUpdate, CommandLineError, CommandLineState, HostFacts, LaunchAtLoginStatus, LinkForwardError, MacosPermissionsStatus, RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonLeftBehind, RemoteDaemonStatus, RemoteDeviceKeyRemoval, RemoteForward, ShellSystemChange, ShellSystemChangeResult, ShellSystemChangesFailure, UpdateProgress } from "../platform";
+import type { AvailableUpdate, CommandLineError, CommandLineState, HostFacts, LaunchAtLoginStatus, LinkForwardError, MacosPermissionsStatus, RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonLeftBehind, RemoteDaemonStatus, RemoteConnectionTarget, RemoteDeviceKeyRemoval, RemoteForward, ShellSystemChange, ShellSystemChangeResult, ShellSystemChangesFailure, UpdateProgress } from "../platform";
 import type { Fixture } from "../fixtures/fixture";
 import type { Step } from "../fixtures/interact";
 import type { Preferences } from "../fixtures/preferences";
@@ -277,7 +277,12 @@ export interface Scenario extends Fixture {
    * window (`REMOTE_WINDOW_HOST` of `fixtures/remoteWindow.ts`) and leave out the capabilities a remote window is not
    * given (`backgroundRun`, `menuBarIcon`, `launchAtLogin`, `commandLine`, `shellSystemChanges`, `updater`). The daemon's host is its own, as `state.host`
    * says. */
-  remoteWindow?: { name: string };
+  remoteWindow?: {
+    name: string;
+    /** The SSH host and port the window's connection goes to, which the shell reports (`remoteConnection.target`): the
+     * Access section names the computer by it first, in the menu of the connection details' host. Without it, the `staging` entry's. */
+    target?: RemoteConnectionTarget;
+  };
   /** The ports of this computer the remote window's shell forwards to its daemon's machine, in the order they were made:
    * the rail has its Forwarded ports entry while there is one, and Stop lets a port go. Only for a `remoteWindow`. */
   remoteForwards?: RemoteForward[];

@@ -131,3 +131,101 @@ async fn a_server_daemon_that_serves_no_browser_has_no_setting() {
     let refused = state.remote_access.set_browser(&state, true).unwrap_err();
     assert_eq!(code_of(&refused), error_code::REMOTE_ACCESS_UNAVAILABLE);
 }
+
+/// The server form serves its owner socket whenever it holds the owner key, so its record sends
+/// the connection details (and says Allow remote access is no setting there) with every setting
+/// off, and its addresses are read; a daemon that lets the key go sends none.
+#[tokio::test]
+async fn the_server_form_sends_its_connection_details_while_it_holds_the_key() {
+    let (state, _data, _dir) = server_daemon("remote-access-server-connection");
+    let info = state.remote_access.info(&state).expect("offered");
+    assert!(!info.remote_setting);
+    assert_eq!(
+        (info.allowed, info.state, info.browser_state),
+        (false, RemoteAccessState::Off, RemoteAccessState::Off)
+    );
+    let connection = info.connection.expect("the connection details");
+    assert!(connection.text.starts_with("octoboard+ssh://"));
+    assert!(!connection.qr.is_empty());
+    assert_eq!(
+        info.server_addresses,
+        crate::platform::net::server_addresses()
+    );
+    state.owner_key.disable();
+    let released = state.remote_access.info(&state).unwrap();
+    assert_eq!(released.connection, None);
+    assert!(released.server_addresses.is_empty());
+    drop(state.remote_access.close());
+}
+
+/// The details at a chosen host: the host and port replaced, the entry's name the machine's own
+/// and left out where it is the host, the text and its QR code made as the snapshot's are.
+#[tokio::test]
+async fn the_connection_details_of_a_chosen_host_replace_its_host_and_port() {
+    let (state, _data, _dir) = server_daemon("remote-access-connection-for");
+    let at = |host: &str, port: Option<u16>| state.remote_access.connection_for(&state, host, port);
+    let chosen = at(" 192.0.2.7 ", Some(2222)).unwrap();
+    assert!(
+        chosen.text.starts_with("octoboard+ssh://") && chosen.text.contains("@192.0.2.7:2222"),
+        "{}",
+        chosen.text
+    );
+    assert!(!chosen.qr.is_empty());
+    assert!(at("192.0.2.7", None)
+        .unwrap()
+        .text
+        .contains("@192.0.2.7:22"));
+    if let Some(machine) = crate::platform::net::host_name() {
+        let named = at(&machine, None).unwrap().text;
+        assert!(!named.contains("name="), "{named}");
+        assert!(chosen.text.contains("name="), "{}", chosen.text);
+    }
+    assert_eq!(
+        code_of(&at("  ", None).unwrap_err()),
+        crate::protocol::error_code::FIELD_REQUIRED
+    );
+    assert_eq!(
+        code_of(&at(&"a".repeat(254), None).unwrap_err()),
+        crate::protocol::error_code::FIELD_TOO_LONG
+    );
+    assert!(at(&"a".repeat(253), None).is_ok());
+    drop(state.remote_access.close());
+}
+
+/// The coordinator answers `connection_details` with the details of the host asked for, under
+/// the request's own id, and refuses a blank or over-long host with the field it names.
+#[tokio::test]
+async fn the_coordinator_answers_the_connection_details_of_a_host() {
+    use crate::protocol::{Event, RequestBody};
+    let (state, _data, _dir) = server_daemon("remote-access-connection-request");
+    let ask = |host: &str, ssh_port: Option<u16>| {
+        crate::coordinator::handle(
+            &state,
+            Some("c1".to_owned()),
+            RequestBody::ConnectionDetails {
+                host: host.to_owned(),
+                ssh_port: ssh_port.and_then(std::num::NonZeroU16::new),
+            },
+        )
+    };
+    let reply = ask("192.0.2.9", Some(2022)).await.unwrap();
+    let Some(Event::ConnectionDetails {
+        id,
+        connection: details,
+    }) = reply
+    else {
+        panic!("answered with connection_details: {reply:?}");
+    };
+    assert_eq!(id.as_deref(), Some("c1"));
+    assert!(details.text.contains("@192.0.2.9:2022"), "{}", details.text);
+    assert!(!details.qr.is_empty());
+    assert_eq!(
+        code_of(&ask(" ", None).await.unwrap_err()),
+        crate::protocol::error_code::FIELD_REQUIRED
+    );
+    assert_eq!(
+        code_of(&ask(&"h".repeat(254), None).await.unwrap_err()),
+        crate::protocol::error_code::FIELD_TOO_LONG
+    );
+    drop(state.remote_access.close());
+}

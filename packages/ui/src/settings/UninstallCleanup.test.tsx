@@ -706,11 +706,11 @@ it("in a browser on a desktop application's own daemon, the row only says where 
   expect(sent).toHaveLength(0);
 });
 
-it("in a remote daemon's window, the row says to clean up in this computer's own window and asks the daemon nothing", async () => {
+it("in a remote device's window, the row says to clean up in this computer's own window and asks the daemon nothing", async () => {
   const { container, sent } = mount({ kind: "tauri" });
   await settle();
   expect(container.textContent).toContain("Clean up before uninstalling");
-  expect(container.textContent).toContain("This window shows a remote daemon.");
+  expect(container.textContent).toContain("This window shows a remote device.");
   expect(container.textContent).toContain("open Settings in its own window here");
   expect(container.textContent).toContain("A daemon on a server is cleaned up when it is uninstalled, on that server.");
   expect(container.textContent).not.toContain("octoboardd");
