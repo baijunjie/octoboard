@@ -177,6 +177,37 @@ fn submission_events(
     seen
 }
 
+/// A page stored with a question before questions moved to the Questions panel is still the newest
+/// page of its session and still takes its submission, as a page form's: the agent that pushed it may
+/// be waiting for the answer across the upgrade. Its answers go under the page header, not the
+/// Questions panel's.
+#[tokio::test]
+async fn a_stored_page_with_a_question_still_takes_its_submission() {
+    let (state, _dir, live) = submitting_state("submit-stored-question", AgentId::CLAUDE, true);
+    state
+        .store
+        .insert_page(&crate::protocol::Page {
+            content: crate::test_support::test_question_set("set", "owner", 2).content,
+            ..crate::test_support::test_page("ask", "owner", 2)
+        })
+        .unwrap();
+
+    submit_page(&state, "ask", 0, serde_json::json!({ "q": "b" }))
+        .await
+        .unwrap();
+
+    let heard = output_containing(&live, "q: b");
+    assert!(heard.contains("page ask"), "{heard}");
+    assert!(!heard.contains("Questions panel answers"), "{heard}");
+    assert!(state
+        .store
+        .get_page("ask")
+        .unwrap()
+        .unwrap()
+        .submission
+        .is_some());
+}
+
 /// A form is submitted once: the submission is stored with the page and announced, the session
 /// gets one message with the fields in order and an array joined, and a second submission, with
 /// the same data or other, is refused as already submitted and delivers nothing.

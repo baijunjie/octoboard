@@ -6317,6 +6317,41 @@
         {
           "type": "object",
           "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "session": {
+              "type": "string"
+            },
+            "question_set": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/QuestionSet"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "question_set"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "session",
+            "question_set"
+          ],
+          "description": "The reply to `get_question_set`: the session's unanswered set, or `null` when it has none.\nThere is no broadcast of its own: every change of a session's pending set is told by\n`session_upserted`, whose record carries the set's id."
+        },
+        {
+          "type": "object",
+          "properties": {
             "page": {
               "$ref": "#/$defs/Page"
             },
@@ -11541,6 +11576,23 @@
       ],
       "description": "A prompt the session's agent is showing the user, recognised from its hooks and its screen\ntogether, which a client can answer with `answer_interaction`."
     },
+    "PendingQuestionSet": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The set's id, as `QuestionSet.id` has it. A client holding another set of the session drops\nit when this changes."
+        },
+        "status_beneath": {
+          "description": "The status the session would show without the set, present only while the set alone makes\nthe session `waiting_user`. A client keeps what it decides about the agent (whether a\nmessage can be sent now, whether the session is busy) on this.",
+          "$ref": "#/$defs/SessionStatus"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "description": "The unanswered question set a session has, as its record carries it\n(`Session.pending_question_set`). The set itself is asked for with `get_question_set`."
+    },
     "PermissionChoice": {
       "type": "object",
       "properties": {
@@ -12362,6 +12414,24 @@
       ],
       "description": "One question."
     },
+    "QuestionImage": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "The image as a `data:` address, embedded when the question was asked."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the image shows: its accessible name."
+        }
+      },
+      "required": [
+        "url",
+        "description"
+      ],
+      "description": "An image a question shows."
+    },
     "QuestionOption": {
       "type": "object",
       "properties": {
@@ -12396,6 +12466,43 @@
         "dismissible"
       ],
       "description": "Questions from the agent's own ask-the-user tool, answered together."
+    },
+    "QuestionSet": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string",
+          "description": "The session that asked and receives the answers."
+        },
+        "content": {
+          "$ref": "#/$defs/PageContent",
+          "description": "The questions as a page, for the client to draw one per page, with a Submit of its own in\nplace of the `submit` component. For each question in the order asked: a required `radio`\n(a `checkboxes` for a multiple choice) named for the question, whose last option is the\ngenerated Other (`other: true`, value `__other__`); a `textarea` `<name>_note`, labelled\nwith the question's note label, shown while a preset is chosen; and a required `textarea`\n`<name>_answer`, shown while Other is chosen. A page has no title here."
+        },
+        "images": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/QuestionImage"
+            }
+          },
+          "description": "The images each question shows, by the question's `name`, in the order asked for; a question\nwith none is left out, and so is the whole field when no question has any."
+        },
+        "created_at": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "id",
+        "session_id",
+        "content",
+        "created_at"
+      ],
+      "description": "A session's unanswered set of decision questions, as `ask_questions` stored it. A session has at\nmost one: asking again replaces it under a new `id`, and the set's content never changes under\nits `id`."
     },
     "QueuedMessage": {
       "type": "object",
@@ -13789,6 +13896,10 @@
         "interaction": {
           "description": "What the session's agent is asking the user, while the session is shown waiting on them\nand the daemon has recognised the prompt from the agent's hooks and its screen together;\nanswered with `answer_interaction`. Absent otherwise, the prompt then answered in the\nterminal. Never stored: it is filled in on the record a client receives\n(`AppState::wire_session`).",
           "$ref": "#/$defs/PendingInteraction"
+        },
+        "pending_question_set": {
+          "description": "The session's unanswered set of questions, present for every session that has one and is not\narchived (`ask_questions`; the set is asked for with `get_question_set` and answered with\n`submit_question_set`). While the set alone makes the session wait for the user, `status` is\n`waiting_user` and `pending_question_set.status_beneath` the status it would show without\nit, `paused`, `background_tasks` and `at_usage_limit` being those of that status. A session\nshown `starting`, `interrupted` or `archived` keeps that status, and one already\n`waiting_user` for another reason has no `status_beneath`. Never stored: it is filled in on\nthe record a client receives (`AppState::wire_session`), and absent otherwise.",
+          "$ref": "#/$defs/PendingQuestionSet"
         },
         "standing_notices": {
           "type": "array",

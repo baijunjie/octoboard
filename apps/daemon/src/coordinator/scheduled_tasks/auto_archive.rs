@@ -6,8 +6,9 @@
 //! What counts as the end of the first turn is read from the generic session state and never from
 //! the agent: a turn of the session has ended ([`AppState::turn_ends`]), and the status a client is
 //! shown is at the prompt, not waiting on the user. A turn that ended abnormally (the usage limit
-//! included: it leaves the session paused) or leaves a usage-limit dialog up is not archived, and
-//! neither is a later turn, since the first end settles the watch either way.
+//! included: it leaves the session paused), leaves a usage-limit dialog up or leaves questions
+//! (`ask_questions`) waiting for the user's answers is not archived, and neither is a later turn,
+//! since the first end settles the watch either way.
 
 use std::sync::Arc;
 
@@ -81,6 +82,8 @@ fn judge(state: &Arc<AppState>, id: &str) -> Verdict {
     }
     match state.shown_status(&session) {
         SessionStatus::Idle if session.paused => Verdict::Leave,
+        // Questions waiting for the user's answers are left for them, as a paused turn is.
+        SessionStatus::Idle if state.pending_question_set_id(id).is_some() => Verdict::Leave,
         SessionStatus::Idle => Verdict::Archive,
         // A prompt or a question: the turn's end is the one that follows the answer. A usage-limit
         // dialog is also shown as waiting, over a turn that has ended.

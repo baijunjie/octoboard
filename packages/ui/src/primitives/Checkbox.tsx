@@ -14,11 +14,13 @@ import { UNAVAILABLE_FADE, useInputAriaDisabled, useUnavailable } from "./unavai
  * box, which takes the hover, not to the label text and not to the hidden input that takes focus. `description` is drawn under the label, indented with
  * it, and describes the checkbox ahead of `describedBy`. `contentClassName` is the class of the row holding the box
  * and the label (what a press lands on), `labelClassName` the label's. */
-export function Checkbox({ selected, onSelectedChange, readOnly, unavailable, tooltip, tooltipPlacement, describedBy, dir, variant, className, contentClassName, labelClassName, description, children }: {
+export function Checkbox({ selected, onSelectedChange, readOnly, disabled, unavailable, tooltip, tooltipPlacement, describedBy, dir, variant, className, contentClassName, labelClassName, description, children }: {
   selected: boolean;
   onSelectedChange: (selected: boolean) => void;
   /** Shows the state and takes no press, yet keeps the box focusable. */
   readOnly?: boolean;
+  /** Disables the checkbox: dimmed and out of the tab order. */
+  disabled?: boolean;
   /** Why the checkbox is unavailable, or `true` for no reason; `undefined` or `""` when it is available. */
   unavailable?: React.ReactNode;
   /** The checkbox's own tooltip while it is available, which the reason replaces while it is unavailable. */
@@ -46,7 +48,7 @@ export function Checkbox({ selected, onSelectedChange, readOnly, unavailable, to
       className={className}
       isSelected={selected}
       onChange={onSelectedChange}
-      isDisabled={useDisabled()}
+      isDisabled={useDisabled(disabled)}
       isReadOnly={readOnly || frozen}
       aria-describedby={why.id ?? describedBy}
     >

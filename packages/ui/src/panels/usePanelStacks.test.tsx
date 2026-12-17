@@ -13,11 +13,11 @@ beforeEach(() => {
 });
 
 /** Loads the module afresh, as a page load does, since it reads storage as it is evaluated. */
-async function load(reportSession?: string) {
+async function load(reportSession?: string, questions?: { owner: "project" | "report"; set: string | undefined }) {
   const { usePanelStacks } = await import("./usePanelStacks");
   let latest!: ReturnType<typeof usePanelStacks>;
   function Probe({ session }: { session: string | undefined }) {
-    latest = usePanelStacks(session);
+    latest = usePanelStacks(session, questions);
     return null;
   }
   const container = document.body.appendChild(document.createElement("div"));
@@ -124,4 +124,88 @@ it("remembers only the most recent closed Report panels", async () => {
   expect(closed).toHaveLength(200);
   expect(closed.at(-1)).toBe("session-204");
   expect(closed).not.toContain("session-0");
+});
+
+const stored = async () => (await import("./usePanelStacks")).stacksPreference.get();
+
+it("has the Questions panel open and maximized in the owner's stack while its set is offered and not closed, with nothing stored for it", async () => {
+  const latest = await load(undefined, { owner: "project", set: "q1" });
+  expect(latest().stacks.project.open).toEqual(["questions", "files"]);
+  expect(latest().stacks.project.maximized).toBe("questions");
+  expect(latest().questionsOpen).toBe(true);
+  expect(latest().stacks.report.open).toEqual(["report"]);
+  expect((await stored()).project.open).toEqual(["files"]);
+  expect((await stored()).project.maximized).toBeUndefined();
+});
+
+it("has no Questions panel for no set, and closes and opens it for its set through the closed list alone", async () => {
+  expect((await load(undefined, { owner: "project", set: undefined }))().stacks.project.open).toEqual(["files"]);
+  const latest = await load(undefined, { owner: "report", set: "q1" });
+  expect(latest().stacks.report.open).toEqual(["questions", "report"]);
+  act(() => latest().closeQuestions());
+  expect(latest().stacks.report.open).toEqual(["report"]);
+  expect(latest().questionsOpen).toBe(false);
+  act(() => latest().openQuestions());
+  expect(latest().stacks.report.open).toEqual(["questions", "report"]);
+  expect((await stored()).report.open).toEqual(["report"]);
+});
+
+it("keeps a set closed for good, and opens a replacing set by itself", async () => {
+  const closed = await import("./closedQuestionSets");
+  closed.closeQuestionSet("q1");
+  expect((await load(undefined, { owner: "project", set: "q1" }))().questionsOpen).toBe(false);
+  expect((await load(undefined, { owner: "project", set: "q2" }))().questionsOpen).toBe(true);
+});
+
+it("stores a stack without the Questions kind, its share included, and leaves the set open for any other write", async () => {
+  const latest = await load(undefined, { owner: "project", set: "q1" });
+  act(() => latest().setStack("project", { open: ["questions", "files", "processes"], shares: { questions: 0.5, files: 0.25, processes: 0.25 }, maximized: "questions" }));
+  expect((await stored()).project).toMatchObject({ open: ["files", "processes"], shares: { files: 0.25, processes: 0.25 } });
+  expect((await stored()).project.maximized).toBeUndefined();
+  expect(latest().questionsOpen).toBe(true);
+});
+
+it("closes the Questions panel for its set, and stores the maximization, when another panel is maximized while it is open", async () => {
+  const latest = await load(undefined, { owner: "project", set: "q1" });
+  act(() => latest().setStack("project", { open: ["questions", "files"], shares: {}, maximized: "files" }, { persist: false }));
+  expect(latest().questionsOpen).toBe(false);
+  expect((await stored()).project.maximized).toBe("files");
+  expect(latest().stacks.project.maximized).toBe("files");
+  expect((await import("./closedQuestionSets")).closedQuestionSetsPreference.get()).toEqual(["q1"]);
+});
+
+it("keeps a maximization stored while the Questions panel is open under the panel, and does not close it for a write that restores", async () => {
+  const latest = await load(undefined, { owner: "project", set: "q1" });
+  const { stacksPreference } = await import("./usePanelStacks");
+  act(() => stacksPreference.set({ ...stacksPreference.get(), project: { open: ["files", "terminal"], shares: {}, maximized: "terminal" } }, { persist: false }));
+  expect(latest().stacks.project.maximized).toBe("questions");
+  expect(latest().stored.project.maximized).toBe("terminal");
+  act(() => latest().setStack("project", { ...latest().stored.project, maximized: undefined }, { persist: false }));
+  expect(latest().questionsOpen).toBe(true);
+  expect((await stored()).project.maximized).toBeUndefined();
+});
+
+it("keeps the stored console stack, unchanged, while a Report panel or an open Questions set is carried into the stacks", async () => {
+  const plain = await load();
+  act(() => plain().setStack("console", { open: ["terminal"], shares: { terminal: 1 } }));
+
+  vi.resetModules();
+  const withReport = await load("session-a");
+  expect(withReport().stacks.project.open).toEqual(["report", "files"]);
+  expect(withReport().stacks.console).toEqual({ open: ["terminal"], shares: { terminal: 1 } });
+  expect(withReport().stacks.console).toBe(withReport().stored.console);
+
+  vi.resetModules();
+  const withQuestions = await load(undefined, { owner: "project", set: "q1" });
+  expect(withQuestions().stacks.project.open).toEqual(["questions", "files"]);
+  expect(withQuestions().stacks.console).toEqual({ open: ["terminal"], shares: { terminal: 1 } });
+
+  vi.resetModules();
+  const withBoth = await load("session-a", { owner: "report", set: "q1" });
+  expect(withBoth().stacks.console).toEqual({ open: ["terminal"], shares: { terminal: 1 } });
+});
+
+it("has a console stack while a Report panel or an open Questions set is carried, even with nothing stored for it", async () => {
+  const stacks = (await load("session-a", { owner: "project", set: "q1" }))().stacks;
+  expect(stacks.console).toEqual({ open: [], shares: {} });
 });

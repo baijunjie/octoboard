@@ -714,6 +714,73 @@ fn taking_a_queue_to_forward_leaves_out_and_counts_the_shaped_messages() {
     assert_eq!(outbox.len("s"), 0);
 }
 
+/// The pieces of an answer with images, as the outbox keeps it: its text, and its files in the
+/// composer directory by their paths.
+fn answers_with_an_image() -> Vec<Piece> {
+    vec![
+        Piece::Text("head q: ".to_string()),
+        Piece::Image("/composer/it's a.png".to_string()),
+        Piece::Text(" tail".to_string()),
+    ]
+}
+
+/// A message of Octoboard's own with images, whose files outlast the session's process, is saved
+/// for the next daemon as text, its pieces in order and each image as its quoted path, in its
+/// place among the messages around it; any other shaped message is dropped as before.
+#[test]
+fn sealing_carries_an_octoboards_message_with_images_as_text() {
+    let outbox = Outbox::default();
+    outbox.push("s", "one").expect("accepted");
+    let carried = outbox
+        .push_octoboards_shaped("s", "head q:  tail", answers_with_an_image())
+        .expect("accepted");
+    outbox
+        .push_shaped("s", "", Shape::Images(answers_with_an_image()), false)
+        .expect("accepted");
+    outbox.push("s", "two").expect("accepted");
+    assert!(outbox.shape_of(carried).is_some());
+    let sealed = outbox.seal(Duration::ZERO);
+    let texts: Vec<&str> = sealed[0]
+        .1
+        .iter()
+        .map(|(_, text, _)| text.as_str())
+        .collect();
+    assert_eq!(
+        texts,
+        ["one", "head q: '/composer/it'\\''s a.png' tail", "two"]
+    );
+    assert_eq!(outbox.shape_of(carried), None);
+}
+
+/// What a hold forwards as text carries such a message with its paths too, and counts only the
+/// messages it drops.
+#[test]
+fn a_hold_forwards_an_octoboards_message_with_images_as_text() {
+    let outbox = Outbox::default();
+    outbox
+        .push_octoboards_shaped("s", "head q:  tail", answers_with_an_image())
+        .expect("accepted");
+    outbox
+        .push_shaped("s", "/status", Shape::Command, true)
+        .expect("accepted");
+    let (taken, dropped) = outbox.take_counting_shaped("s");
+    let texts: Vec<String> = taken.into_iter().map(|(text, _)| text).collect();
+    assert_eq!(texts, ["head q: '/composer/it'\\''s a.png' tail"]);
+    assert_eq!(dropped, 1);
+    assert_eq!(outbox.len("s"), 0);
+}
+
+/// Such a message is held by a hold for the usage limit as any of Octoboard's messages is: it is
+/// not one the user's own go past.
+#[test]
+fn an_octoboards_message_with_images_is_held_by_the_usage_limit() {
+    let outbox = Outbox::default();
+    let ticket = outbox
+        .push_octoboards_shaped("s", "x", answers_with_an_image())
+        .expect("accepted");
+    assert!(!outbox.past_usage_limit.lock().unwrap().contains(&ticket));
+}
+
 /// A message the agent's own queue refused outright fails alone: it is not written again, its
 /// sender can be told why, and the queue behind it goes on.
 #[test]

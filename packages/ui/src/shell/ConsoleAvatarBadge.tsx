@@ -1,11 +1,8 @@
-import { Hand } from "lucide-react";
 import React from "react";
 
-import { HAND_SHIFT, shiftedViewBox } from "../components/status/opticalCentring";
-import { textDirection } from "../i18n/languages";
-import { useCurrentLanguage, useT } from "../i18n/react";
-import { Badge } from "../primitives";
+import { useT } from "../i18n/react";
 import { RailCountBadge } from "./RailCountBadge";
+import { WavingHandBadge } from "./WavingHandBadge";
 
 /** A console avatar's decorative badge, on its top end corner as the rail's other counts are: the waving hand while
  * any of the console's sessions waits for the user, otherwise how many of its sessions are not archived; nothing when
@@ -17,14 +14,7 @@ export function ConsoleAvatarBadge({ waiting, count }: {
   count: number;
 }): React.ReactElement | null {
   const t = useT();
-  const rtl = textDirection(useCurrentLanguage()) === "rtl";
-  if (waiting) {
-    return (
-      <Badge color="warning" placement={rtl ? "top-left" : "top-right"}>
-        <Hand strokeWidth={2.5} viewBox={shiftedViewBox(HAND_SHIFT)} size={10} className="motion-safe:animate-status-wave" />
-      </Badge>
-    );
-  }
+  if (waiting) return <WavingHandBadge />;
   if (count === 0) return null;
   return <RailCountBadge count={count} overflowLabel={t("rail.countBadgeOverflow")} color="success" />;
 }

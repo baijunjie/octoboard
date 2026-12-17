@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
-import { accountOf, markdownContent, pageOf, sessionOf } from "../fixtures/builders";
+import { accountOf, markdownContent, pageOf, questionSetOf, sessionOf } from "../fixtures/builders";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
 import { offersCatchUp, offersScriptStep, offersSetting } from "./settingsOffered";
 import { BRIEF_RECONNECT, ENDLESS_RECONNECT, type ConnectionState, type ReconnectPolicy } from "../daemon-client";
@@ -587,6 +587,79 @@ it("drops a trust prompt when its own session stops waiting, and only then", () 
   expect(queued()).toEqual(["b"]);
   client.onEvents!([{ type: "session_upserted", session: sessionOf("b", "c", "p", "B", "interrupted") }]);
   expect(queued()).toEqual([]);
+});
+
+it("keeps the trust prompt of a session whose hand only questions raise as long as the agent beneath it waits for the prompt", () => {
+  const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+  const prompt: Event = { type: "trust_prompt", session: "s", agent: "claude", project: "p", path: "/work/app", trust_dir: null };
+  const asking = (beneath: "idle" | "waiting_user") => sessionOf("s", "c", "p", "S", "waiting_user", { pending_question_set: { id: "q", status_beneath: beneath === "idle" ? "idle" : undefined } });
+  client.onEvents!([{ type: "session_upserted", session: sessionOf("s", "c", "p", "S", "working") }, prompt]);
+  client.onEvents!([{ type: "session_upserted", session: asking("waiting_user") }]);
+  expect(daemon.store.getState().trustPrompts.map((p) => p.session)).toEqual(["s"]);
+  client.onEvents!([{ type: "session_upserted", session: asking("idle") }]);
+  expect(daemon.store.getState().trustPrompts).toEqual([]);
+});
+
+describe("the question sets this window has read", () => {
+  const asking = (id: string | undefined, session = "s") => sessionOf(session, "c", "p", "S", id ? "waiting_user" : "idle", id ? { pending_question_set: { id, status_beneath: "idle" } } : {});
+  const read = (id: string, session = "s"): Event => ({ type: "question_set", id: null, session, question_set: questionSetOf(id, session) });
+  const held = (daemon: ReturnType<typeof createDaemon>) => [...daemon.store.getState().questionSets].map(([session, set]) => [session, set.id]);
+  const open = () => createDaemon({ origin: "http://localhost:1234", key: "k" });
+  const snapshotOf = (sessions: Session[]) => ({
+    type: "snapshot", hosts: [], consoles: [], projects: [], sessions, trusted_directories: [], settings: {}, git_statuses: [],
+    agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
+  }) as unknown as Event;
+
+  it("holds the set of a reply for the session whose record names its id", () => {
+    const daemon = open();
+    client.onEvents!([{ type: "session_upserted", session: asking("q1") }, read("q1")]);
+    expect(held(daemon)).toEqual([["s", "q1"]]);
+  });
+
+  it("does not hold a reply for a set the record no longer names, which a replacing upsert overtook", () => {
+    const daemon = open();
+    client.onEvents!([{ type: "session_upserted", session: asking("q2") }, read("q1")]);
+    expect(held(daemon)).toEqual([]);
+  });
+
+  it("drops a held set when the record names another id or none, and keeps it while the id is the same", () => {
+    const daemon = open();
+    client.onEvents!([{ type: "session_upserted", session: asking("q1") }, read("q1")]);
+    client.onEvents!([{ type: "session_upserted", session: { ...asking("q1"), title: "Renamed" } }]);
+    expect(held(daemon)).toEqual([["s", "q1"]]);
+    client.onEvents!([{ type: "session_upserted", session: asking("q2") }]);
+    expect(held(daemon)).toEqual([]);
+    client.onEvents!([read("q2")]);
+    expect(held(daemon)).toEqual([["s", "q2"]]);
+    client.onEvents!([{ type: "session_upserted", session: asking(undefined) }]);
+    expect(held(daemon)).toEqual([]);
+  });
+
+  it("drops the set a reply says the session no longer has", () => {
+    const daemon = open();
+    client.onEvents!([{ type: "session_upserted", session: asking("q1") }, read("q1")]);
+    client.onEvents!([{ type: "question_set", id: null, session: "s", question_set: null }]);
+    expect(held(daemon)).toEqual([]);
+  });
+
+  it("drops the sets of sessions a snapshot no longer lists or whose record names another id, and keeps the others without reading again", () => {
+    const daemon = open();
+    client.onEvents!([
+      { type: "session_upserted", session: asking("q1", "kept") }, { type: "session_upserted", session: asking("q1", "replaced") }, { type: "session_upserted", session: asking("q1", "gone") },
+      read("q1", "kept"), read("q1", "replaced"), read("q1", "gone"),
+    ]);
+    const kept = daemon.store.getState().questionSets.get("kept");
+    client.onEvents!([snapshotOf([asking("q1", "kept"), asking("q2", "replaced")])]);
+    expect(held(daemon)).toEqual([["kept", "q1"]]);
+    expect(daemon.store.getState().questionSets.get("kept")).toBe(kept);
+  });
+
+  it("drops the set of a deleted session", () => {
+    const daemon = open();
+    client.onEvents!([{ type: "session_upserted", session: asking("q1") }, read("q1")]);
+    client.onEvents!([{ type: "session_deleted", session: "s" }]);
+    expect(held(daemon)).toEqual([]);
+  });
 });
 
 it("holds the prompt a snapshot's repeat brings back, until the session stops waiting", () => {

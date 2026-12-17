@@ -31,7 +31,8 @@ order:
 11. the message composer below the conversation view, only while it shows and the conversation view is a stop. Its
    queue button is reached by tabbing within the composer (see `docs/product/message-composer.md`);
 12. the right pane's panels, each a region of its own, in stacking order, except that a maximized panel comes first among
-   them (see "Panels and keyboard focus" in `docs/product/right-pane-panels.md`);
+   them (see "Panels and keyboard focus" in `docs/product/right-pane-panels.md`), the Questions panel, always maximized,
+   first while it is open (see "Keyboard focus" in `docs/product/questions-panel.md`);
 13. the update notice, only while it is shown (see "The update notice" in `docs/product/in-app-updates.md`);
 14. the connection banner, only while it is shown;
 15. the toasts, only while at least one toast is shown.

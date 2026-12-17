@@ -374,6 +374,13 @@ pub mod error_code {
     pub const PAGE_NOT_CURRENT: Code = Code("page_not_current");
     /// The page's form was already submitted: it takes one submission, whichever window sent it.
     pub const PAGE_ALREADY_SUBMITTED: Code = Code("page_already_submitted");
+    /// No unanswered question set has that id: it was answered, replaced by a new one or withdrawn
+    /// with its session's archive. `params` names it as `question_set`.
+    pub const UNKNOWN_QUESTION_SET: Code = Code("unknown_question_set");
+    /// Another submission of the question set is being delivered: a set takes one answer,
+    /// whichever window sent it, and is kept unless the delivery certainly fails. `params` names
+    /// it as `question_set`.
+    pub const QUESTION_SET_ALREADY_SUBMITTED: Code = Code("question_set_already_submitted");
     /// A memory has no entry of that id. `params` names it as `memory`.
     pub const UNKNOWN_MEMORY: Code = Code("unknown_memory");
     /// A memory entry's summary is blank, longer than `limit` characters, or more than one

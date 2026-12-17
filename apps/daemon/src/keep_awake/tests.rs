@@ -267,3 +267,28 @@ async fn a_refused_hold_is_reported_not_held_and_is_not_asked_for_again_meanwhil
     assert!(next_held(&mut events).await);
     assert_eq!(holds.taken.load(Ordering::SeqCst), 2);
 }
+
+/// A session shown waiting only for the answers to its questions is as much at work as the
+/// status beneath says: the work does not stop for the user's reading.
+#[test]
+fn a_session_waiting_only_for_answers_is_as_working_as_the_status_beneath() {
+    let waiting = |beneath| Session {
+        pending_question_set: Some(crate::protocol::PendingQuestionSet {
+            id: "set".to_string(),
+            status_beneath: beneath,
+        }),
+        ..working_session("s", SessionStatus::WaitingUser)
+    };
+    for (beneath, working) in [
+        (Some(SessionStatus::Working), true),
+        (Some(SessionStatus::Dormant), true),
+        (Some(SessionStatus::Idle), false),
+        (None, false),
+    ] {
+        assert_eq!(
+            session_is_working(&waiting(beneath)),
+            working,
+            "{beneath:?}"
+        );
+    }
+}

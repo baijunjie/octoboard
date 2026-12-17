@@ -14,7 +14,9 @@ use crate::protocol::MessageSegment;
 /// the blank line, so the two stay in one quote but in separate paragraphs. Lines are put only in
 /// text segments: a line break another segment writes (a quoted path holding one) is counted, and
 /// that segment kept as it is.
-pub(super) fn with_paragraph_breaks(segments: &[MessageSegment]) -> Vec<MessageSegment> {
+pub(in crate::coordinator) fn with_paragraph_breaks(
+    segments: &[MessageSegment],
+) -> Vec<MessageSegment> {
     let text: String = segments.iter().map(MessageSegment::sent).collect();
     let breaks = breaks_between(&text);
     if breaks.iter().all(Option::is_none) {

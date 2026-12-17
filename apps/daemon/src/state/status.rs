@@ -4,7 +4,7 @@
 use anyhow::Result;
 
 use super::AppState;
-use crate::protocol::{Session, SessionStatus};
+use crate::protocol::{PendingQuestionSet, Session, SessionStatus};
 use crate::session::LiveSession;
 
 impl AppState {
@@ -128,7 +128,45 @@ impl AppState {
             };
         session.terminal_title = self.resolved_title(&session, &std::cell::OnceCell::new());
         session.standing_notices = self.standing_notices_of(&session.id);
+        // The last step, after every field derived from the status shown: the hand is only what a
+        // client is shown, over the status beneath, which stays what the daemon decides by.
+        self.raise_hand_for_questions(&mut session);
         session
+    }
+
+    /// The id of the question set the session has not had answered (`ask_questions`). A failed
+    /// read is logged and counts as none: it only decides what a client is shown, and the set is
+    /// still stored.
+    pub(crate) fn pending_question_set_id(&self, id: &str) -> Option<String> {
+        match self.store.pending_question_set_id(id) {
+            Ok(pending) => pending,
+            Err(err) => {
+                tracing::warn!(session = %id, %err, "reading a session's question set failed");
+                None
+            }
+        }
+    }
+
+    /// Sets `pending_question_set` on the wire record of a session with an unanswered question
+    /// set, and, over a `working`, `idle` or `dormant` status, raises the hand: `status` becomes
+    /// `waiting_user` and the status moves to `status_beneath`, with `paused`, `background_tasks`
+    /// and `at_usage_limit` left as that status gave them. `starting` and `interrupted` stay what
+    /// they are (the agent is not up to ask for the answers, or has none to wait for them), and so
+    /// does a session already waiting on the user for another reason, which has no status beneath
+    /// to tell. An archived session has no set to show; the store is not read for it.
+    fn raise_hand_for_questions(&self, session: &mut Session) {
+        if session.status == SessionStatus::Archived {
+            return;
+        }
+        let Some(id) = self.pending_question_set_id(&session.id) else {
+            return;
+        };
+        let status_beneath = matches!(
+            session.status,
+            SessionStatus::Working | SessionStatus::Idle | SessionStatus::Dormant
+        )
+        .then(|| std::mem::replace(&mut session.status, SessionStatus::WaitingUser));
+        session.pending_question_set = Some(PendingQuestionSet { id, status_beneath });
     }
 
     /// Whether a client is shown the session as paused: the stored record `session` says its last
@@ -1067,5 +1105,108 @@ mod tests {
             state.session_record("s").unwrap().status,
             SessionStatus::Working
         );
+    }
+
+    /// A session with an unanswered question set is shown `waiting_user` over a status that is
+    /// working, idle or dormant, with the status beneath named; a status without a process to ask
+    /// from, or one that already waits, is left alone; and what the daemon decides by, the stored
+    /// status and the agent's own, never changes.
+    #[test]
+    fn an_unanswered_question_set_raises_the_hand_over_the_status_beneath() {
+        let (state, dir) = app_state("question-hand");
+        for (id, stored, shown, beneath) in [
+            (
+                "w",
+                SessionStatus::Working,
+                SessionStatus::WaitingUser,
+                Some(SessionStatus::Working),
+            ),
+            (
+                "i",
+                SessionStatus::Idle,
+                SessionStatus::WaitingUser,
+                Some(SessionStatus::Idle),
+            ),
+            (
+                "d",
+                SessionStatus::Dormant,
+                SessionStatus::WaitingUser,
+                Some(SessionStatus::Dormant),
+            ),
+            ("s", SessionStatus::Starting, SessionStatus::Starting, None),
+            (
+                "x",
+                SessionStatus::Interrupted,
+                SessionStatus::Interrupted,
+                None,
+            ),
+            (
+                "u",
+                SessionStatus::WaitingUser,
+                SessionStatus::WaitingUser,
+                None,
+            ),
+        ] {
+            insert_record(&state, &dir, id, stored);
+            let shown_without = state.shown_status(&state.session_record(id).unwrap());
+            state
+                .store
+                .replace_question_set(&crate::test_support::test_question_set(
+                    &format!("set-{id}"),
+                    id,
+                    1,
+                ))
+                .unwrap();
+            let record = state.session_record(id).unwrap();
+            let wire = state.wire_session(record.clone());
+            assert_eq!(wire.status, shown, "{id}");
+            let pending = wire.pending_question_set.clone().expect("the set is named");
+            assert_eq!(pending.id, format!("set-{id}"));
+            assert_eq!(pending.status_beneath, beneath, "{id}");
+            assert_eq!(state.agent_status(&record), stored, "{id}");
+            assert_eq!(state.shown_status(&record), shown_without, "{id}");
+            assert_eq!(state.session_record(id).unwrap().status, stored, "{id}");
+            assert_eq!(
+                wire.status_without_questions(),
+                beneath.unwrap_or(stored),
+                "{id}"
+            );
+        }
+        // Nothing asked, nothing named; and an archived session has no set to show.
+        insert_record(&state, &dir, "plain", SessionStatus::Idle);
+        let plain = state.wire_session(state.session_record("plain").unwrap());
+        assert_eq!(
+            (plain.status, plain.pending_question_set),
+            (SessionStatus::Idle, None)
+        );
+        insert_record(&state, &dir, "a", SessionStatus::Idle);
+        state
+            .store
+            .replace_question_set(&crate::test_support::test_question_set("set-a", "a", 1))
+            .unwrap();
+        let mut archived = state.session_record("a").unwrap();
+        archived.status = SessionStatus::Archived;
+        let wire = state.wire_session(archived);
+        assert_eq!(wire.status, SessionStatus::Archived);
+        assert!(wire.pending_question_set.is_none());
+    }
+
+    /// What is derived from the status stays that of the status beneath: an idle session's
+    /// pause shows through the hand.
+    #[test]
+    fn the_hand_for_questions_keeps_what_the_status_beneath_derived() {
+        let (state, dir) = app_state("question-hand-derived");
+        insert_record(&state, &dir, "p", SessionStatus::Idle);
+        let mut record = state.session_record("p").unwrap();
+        record.paused = true;
+        state.save_session(&record).unwrap();
+        assert!(state.wire_session(record.clone()).paused);
+        state
+            .store
+            .replace_question_set(&crate::test_support::test_question_set("set-p", "p", 1))
+            .unwrap();
+        let wire = state.wire_session(record);
+        assert_eq!(wire.status, SessionStatus::WaitingUser);
+        assert!(wire.paused);
     }
 }

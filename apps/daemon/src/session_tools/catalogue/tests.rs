@@ -113,6 +113,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "list_memories",
             "read_memory",
             "delete_memory",
+            "ask_questions",
             "extensions_guide",
             "list_extensions",
             "list_extension_files",
@@ -172,6 +173,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "update_page",
             "page_guide",
             "delete_pages",
+            "ask_questions",
             "save_memory",
             "list_memories",
             "read_memory",
@@ -242,6 +244,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "update_page",
             "page_guide",
             "delete_pages",
+            "ask_questions",
             "extensions_guide",
             "list_extensions",
             "list_extension_files",
@@ -280,6 +283,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
         "list_projects",
         "list_archived_sessions",
         "list_agents",
+        "ask_questions",
         "extensions_guide",
         "list_extensions",
         "list_extension_files",
@@ -879,4 +883,66 @@ fn the_scheduled_task_tools_take_the_catch_up_window_and_the_yearly_schedule() {
             assert!(tool.description.contains("catch_up_hours"), "{name}");
         }
     }
+}
+
+/// `ask_questions` is offered to every role, waits on nothing (so neither withdrawn on cancel nor
+/// run on the call), and its description says what an agent has to know to use it: where the
+/// questions show, what the app adds, that the call returns at once, the header and lines of the
+/// answers, replacement, withdrawal on archive and the rules of its images.
+#[test]
+fn ask_questions_is_offered_to_every_role_and_describes_what_an_agent_needs() {
+    for (kind, worker) in [
+        (SessionKind::Console, false),
+        (SessionKind::Project, false),
+        (SessionKind::Project, true),
+    ] {
+        assert!(
+            tool_by_name(kind, worker, "ask_questions").is_some(),
+            "{kind:?} {worker}"
+        );
+    }
+    assert!(!WITHDRAWN_ON_CANCEL.contains(&"ask_questions"));
+    assert!(!runs_on_the_call("ask_questions"));
+
+    let tool = tool_by_name(SessionKind::Project, true, "ask_questions").unwrap();
+    for part in [
+        "Questions panel",
+        "one question to a page",
+        "waiting for the user",
+        "returns at once",
+        crate::messaging::texts::QUESTION_ANSWERS_OPENING,
+        "`<name>_note`",
+        "`<name>_answer`",
+        "replaces it",
+        "`replaced`",
+        "withdrawn when this session is",
+        "`recommended: true`",
+        "`__other__`",
+        "absolute path",
+        "2 MiB",
+    ] {
+        assert!(tool.description.contains(part), "{part}");
+    }
+    let schema = (tool.schema)();
+    assert_eq!(schema["required"], json!(["questions"]));
+    let question = &schema["properties"]["questions"]["items"];
+    assert_eq!(
+        question["required"],
+        json!(["name", "label", "options", "note_label"])
+    );
+    for property in [
+        "name",
+        "label",
+        "description",
+        "options",
+        "multiple",
+        "note_label",
+        "images",
+    ] {
+        assert!(question["properties"][property].is_object(), "{property}");
+    }
+    for absent in ["type", "visible_when", "default", "required"] {
+        assert!(question["properties"][absent].is_null(), "{absent}");
+    }
+    assert_eq!(question["properties"]["options"]["minItems"], 2);
 }

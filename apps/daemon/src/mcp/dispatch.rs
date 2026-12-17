@@ -36,7 +36,7 @@ use super::tools::sessions::{
 use super::tools::settings::add_project;
 use super::tools::{
     account_switch, agents, bindings, claim_branches, extensions, handoff, history, memory, models,
-    pages, project_branches, project_changes, reads, resume_request, scheduled_tasks,
+    pages, project_branches, project_changes, questions, reads, resume_request, scheduled_tasks,
     session_branches, session_model, settings, transfer,
 };
 
@@ -154,6 +154,7 @@ async fn dispatch(
         "page_guide" => pages::page_guide(arguments),
         "list_pages" => pages::list_pages(state, &session, arguments),
         "delete_pages" => pages::delete_pages(state, &session, arguments),
+        "ask_questions" => questions::ask_questions(state, &session, arguments).await,
         "report" => report(state, &session, arguments).await,
         "list_sessions" => reads::list_sessions(state, &session, arguments).await,
         "list_session_branches" => {

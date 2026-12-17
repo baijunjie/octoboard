@@ -26,9 +26,10 @@ maximized is in `docs/product/right-pane-panels.md`, and how wide the pane is an
 
 A page is a tree of components the session builds from a fixed catalogue — Markdown, callouts, tables, charts, form
 fields and the rest — which Octoboard draws with its own interface components, for anything better shown than typed
-into the conversation view: a table, a comparison, a report, a set of choices, a question with a form. The catalogue is in
+into the conversation view: a table, a comparison, a report, a form. The catalogue is in
 `docs/product/report-page-components.md`. A page may carry a form, and what the user submits comes back into the
-session as a message, once.
+session as a message, once. A decision with options is not a page: a session asks it in the Questions panel (see
+`docs/product/questions-panel.md`).
 
 ## Pushing a page
 
@@ -65,8 +66,7 @@ A new decision after submission needs a new page.
 
 - An edit survives a revision when the field keeps its name and its entire definition, even if it moves.
   A new or changed field starts at its default. Removing a field discards its draft even if a later revision
-  restores it. This applies while the panel is closed too. A question's choice, note and written answer
-  each follow this rule independently (see "Decision questions" in `docs/product/report-page-components.md`).
+  restores it. This applies while the panel is closed too.
 - A live update to the page in view is announced to assistive technology. If it replaces edits in fields still
   shown, the announcement names those fields. If the focused control disappears, focus moves to the start of
   the Report panel.

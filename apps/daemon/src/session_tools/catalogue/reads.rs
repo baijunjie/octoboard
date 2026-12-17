@@ -50,9 +50,11 @@ macro_rules! session_record_fields {
          whose last turn ended abnormally (cancelled, declined, stopped on a usage limit, failed, \
          or cut short by its process ending mid-turn, which a resume brings back): it takes \
          messages like any idle session. `idle_after_report` is true for a session with a parent \
-         that sits idle, with nothing running or queued for it, after its last report, its own or \
-         synthesised, reached that parent: it is not awaiting instructions but finished or \
-         stalled, so check it and archive it if its work is over. `account` is the account the \
+         that sits idle, with nothing running or queued for it and no questions pending, after \
+         its last report, its own or synthesised, reached that parent: it is not awaiting \
+         instructions but finished or stalled, so check it and archive it if its work is over. \
+         `questions_pending` is true while the user has not yet answered the questions the \
+         session asked with `ask_questions`; its `status` stays the agent's own. `account` is the account the \
          session runs on, an account's id or `default` for the agent's default account as \
          `list_agents` lists them, with its `account_name`; `switch_session_account` refuses the \
          account a session is on already. `observed_model` and `observed_effort` are what the \

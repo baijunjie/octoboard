@@ -1511,6 +1511,36 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(type = "unknown"))]
         data: serde_json::Value,
     },
+    /// The unanswered question set of a session, which `ask_questions` stored. Answered with
+    /// `question_set`; refused with `unknown_session` for a session that does not exist. A client
+    /// asks when `Session.pending_question_set` shows an id it holds no set for, and need not ask
+    /// again for that id: a set never changes under its id.
+    GetQuestionSet {
+        session: String,
+    },
+    /// What a question set was answered with: the user's answers, delivered to the session that
+    /// asked as a message and the set taken off the session, which is no longer waiting for them.
+    /// `data` is an object as `submit_page`'s, read against the set's `content`. Answered with
+    /// `ack`. A set takes one answer: the daemon marks it as being delivered before it writes the
+    /// message, and of several submissions racing for it exactly one is.
+    ///
+    /// `segments`, optional, gives a written answer as the composer's message segments
+    /// ([`super::MessageSegment`]) by the name of its text area in the set, with files and
+    /// images saved for the session. A field given there stands in `data` as its text, each image
+    /// as its path, and is written to the agent as a composer message is: images as images for a
+    /// provider that declares `message_images`, at most ten over all the fields. Refused, with the
+    /// set left answerable, with `unreadable_request` (`field: segments`) for a key that is no text
+    /// area of the set, an image that is not one saved for the session or more than ten images,
+    /// and with `provider_unsupported` for images to a provider that takes none. Absent or empty,
+    /// the request is as it was without it.
+    SubmitQuestionSet {
+        question_set: String,
+        #[cfg_attr(test, ts(type = "unknown"))]
+        data: serde_json::Value,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        segments: Option<std::collections::BTreeMap<String, Vec<super::MessageSegment>>>,
+    },
     /// The user's answer to a `trust_prompt`: Octoboard may press that session's trust
     /// confirmation. `remember` also records the project's consent, so a later confirmation of any
     /// agent in the project is pressed without asking; `trust_parent_dir` records the project's
@@ -2543,6 +2573,8 @@ impl RequestBody {
             | Self::DeleteOrphanedMemory { .. }
             | Self::DeleteOrphanedMemories
             | Self::SubmitPage { .. }
+            | Self::GetQuestionSet { .. }
+            | Self::SubmitQuestionSet { .. }
             | Self::ConfirmTrust { .. }
             | Self::RemoveTrustedDirectory { .. }
             | Self::AnswerSessionRequest { .. }

@@ -146,6 +146,9 @@ const CONSOLE_SESSION_INSTRUCTIONS_AFTER_MEMORY_TOOLS: &str =
          - `show_page` — push a page to the report panel beside you, for anything better \
            shown than typed (a table, a comparison, a form); read `page_guide` first; it also \
            covers `update_page` to revise an existing page, `list_pages` and `delete_pages`.\n\
+         - `ask_questions` — ask the user decision questions in the Questions panel, \
+           one to a page; the call returns at once, the answers arrive as a message, and until \
+           then the session shows as waiting for the user. Read its description.\n\
          \n\
          ## Working with sessions\n\
          \n\
@@ -303,7 +306,7 @@ pub fn console_session_instructions(user_prompt: Option<&str>, options: &RoleOpt
     );
     if options.ask_as_choices {
         builtin.push_str("\n\n");
-        builtin.push_str(&super::role::asking_guidance(None, true));
+        builtin.push_str(&super::role::asking_guidance(None));
     }
     if let Some(guidance) = options
         .user_language
@@ -501,7 +504,7 @@ mod tests {
         let close = text.find("</console_memory>").unwrap();
         let user = text.find("## The user's instructions").unwrap();
         assert!(
-            text.find(&super::super::role::asking_guidance(None, true))
+            text.find(&super::super::role::asking_guidance(None))
                 .unwrap()
                 < memory
         );
@@ -914,7 +917,8 @@ mod tests {
             }
         }
         assert!(on.contains("numbering the questions and lettering their options"));
-        assert!(on.contains("prefer the report panel"));
+        assert!(on.contains("call `ask_questions`"));
+        assert!(on.contains("When that tool is unavailable"));
 
         let custom = console_session_instructions(
             Some("Be brief."),

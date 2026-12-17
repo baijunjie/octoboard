@@ -11,7 +11,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use uuid::Uuid;
 
-use super::messages::{checked_command, MAX_IMAGES};
+use super::messages::{checked_command, require_message_images};
 use crate::messaging::delivery;
 use crate::protocol::{
     error_code, normalised_segments, segments_files, segments_images, segments_text,
@@ -498,19 +498,7 @@ fn checked_content(state: &Arc<AppState>, session: &str, content: Content) -> Re
     {
         return Err(delivery::blank_text("segments"));
     }
-    if !images.is_empty() && !capabilities.message_images {
-        return Err(CodedError::provider_unsupported(
-            agent,
-            ProviderOperation::MessageImages,
-        ));
-    }
-    if images.len() > MAX_IMAGES {
-        return Err(CodedError::raised(
-            error_code::UNREADABLE_REQUEST,
-            format!("a message takes at most {MAX_IMAGES} images"),
-            &[("field", "segments")],
-        ));
-    }
+    require_message_images(agent, images.len())?;
     Ok(Content { segments, command })
 }
 
@@ -563,7 +551,7 @@ pub(crate) fn after_drain(state: &Arc<AppState>, id: &str) {
     }
 }
 
-mod paragraph_breaks;
+pub(super) mod paragraph_breaks;
 
 #[cfg(all(test, unix))]
 mod tests;

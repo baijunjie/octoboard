@@ -237,7 +237,7 @@ Where to start, by question:
   sessions, background run, menu bar icon, Prevent sleep, closing idle terminals, sorting.
 - [Git settings](product/git-settings.md) — the Git section's rows: default clone directory, automatic pull,
   Development and Protection.
-- [Agent behavior settings](product/agent-behavior-settings.md) — the auto-approval switches and Ask in the Report panel.
+- [Agent behavior settings](product/agent-behavior-settings.md) — the auto-approval switches and Ask in the Questions panel.
 - [Extensions settings](product/skills-and-plugins-settings.md) — the Extensions section: its tabs (Connectors ·
   Skills · Plugins · Marketplace) and actions, the rows and their status badges, Update all, and its dialogs (connector
   and plugin server editors, Import MCP JSON, Import, Add marketplace, Files, Rules, Versions, Support by agent, the
@@ -330,6 +330,9 @@ Where to start, by question:
 - [Zooming images in the file viewer](product/zooming-images-in-the-file-viewer.md) — the zoom bar, keys, wheel,
   pinch and double-click, zoom limits and steps, panning, crisp pixels past 100%, and how an image change's two sides
   zoom and scroll as one.
+- [Questions panel](product/questions-panel.md) — how a session asks decision questions (`ask_questions`), its one
+  unanswered question set per session and the waiting status it causes, where the panel shows and its toggle, paging,
+  images, the rich-text written field, submitting, the answers message, and keyboard focus.
 - [Report panel](product/report-panel.md) — the panel where a console session, or a project session that faces the
   user, pushes, withdraws and pages through its pages and receives form submissions, each page submitted at most once.
 - [Report page components](product/report-page-components.md) — what a report page is built from: the component

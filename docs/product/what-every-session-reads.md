@@ -387,8 +387,8 @@ Each record also carries `idle_after_report`, which tells a child session that i
 instructions. It is `true` while all of these hold, and `false` otherwise:
 
 - the session has a parent;
-- its `status` is `idle` — `paused` or not — with no `background_tasks` entry that is not standing, and nothing is
-  queued for it;
+- its `status` is `idle` — `paused` or not — with no `background_tasks` entry that is not standing, nothing is
+  queued for it, and no questions it asked are waiting for the user's answers (`questions_pending` false);
 - for a coordinator, no session bound to it has a process;
 - a report of it, its own or synthesised (see "When a session does not report" in
   `docs/product/reporting-to-owners.md`), has been accepted for its parent — delivered, queued, or kept for an
@@ -403,6 +403,10 @@ memory and goes with the session's process: once that process has ended — so a
 again on another account, model or effort, and after Octoboard restarts — it reads `false` until a report from the new
 process reaches the parent. Its parent is also sent a notice once it has read `true` for 10 minutes (see "Notices to an
 owner" in `docs/product/reporting-to-owners.md`). Session records sent to windows do not carry it.
+
+Each record also carries `questions_pending`: `true` while the session has asked the user questions with
+`ask_questions` that are not answered yet, `false` otherwise. Its `status` stays the agent's own meanwhile, while the user
+sees the session waiting for them (see "The session waits for the user" in `docs/product/questions-panel.md`).
 
 Each of these records also carries `context`, the session's context size as the window shows it (see "Session context
 size" in `docs/product/session-context.md`): an object with `tokens`, plus `window` and `used_percent` — the share of

@@ -19,7 +19,6 @@ use crate::time::now_millis;
 use crate::mcp::lookup::{optional_bool, optional_string, optional_string_list, required_str};
 
 mod images;
-mod questions;
 
 pub(in crate::mcp) async fn show_page(
     state: &Arc<AppState>,
@@ -406,253 +405,95 @@ mod tests {
         assert!(events.try_recv().is_err());
     }
 
-    fn question(name: &str) -> Value {
-        json!({
-            "type": "question", "name": name, "label": "Which format?", "note_label": "Details",
+    /// A body item typed `question` is refused wherever it sits, with one sentence that names
+    /// `ask_questions` as the caller's agent shows it, and nothing is stored: for a push and an
+    /// update alike.
+    #[tokio::test]
+    async fn a_page_takes_no_question() {
+        let (state, _dir) = peer_state("peer-page-no-question");
+        let question = json!({
+            "type": "question", "name": "format", "label": "Which format?", "note_label": "Details",
             "options": [
-                {"value": "pdf", "label": "PDF", "description": "Preserves layout."},
-                {"value": "txt", "label": "Text", "description": "Easy to edit.", "recommended": true}
+                {"value": "pdf", "label": "PDF", "description": "Preserves layout.", "recommended": true},
+                {"value": "txt", "label": "Text", "description": "Easy to edit."}
             ]
-        })
+        });
+        let pushed = call(&state, "a", "show_page", &arguments(page("kept")))
+            .await
+            .unwrap();
+        let id = pushed["page"].as_str().unwrap();
+        let bodies = [
+            json!([question, {"type": "submit"}]),
+            json!([{"type": "section", "children": [question]}, {"type": "submit"}]),
+            json!([{"type": "tabs", "tabs": [
+                {"label": "One", "children": [question]},
+                {"label": "Two", "children": [{"type": "markdown", "text": "x"}]},
+            ]}]),
+        ];
+        let tool = crate::session_tools::catalogue::qualified_tool_name(
+            crate::protocol::AgentId::CLAUDE,
+            "ask_questions",
+        );
+        for body in bodies {
+            for (tool_name, extra) in [
+                ("show_page", json!({})),
+                ("update_page", json!({"page": id})),
+            ] {
+                let mut args = json!({ "body": body });
+                args.as_object_mut()
+                    .unwrap()
+                    .extend(extra.as_object().unwrap().clone());
+                let error = call(&state, "a", tool_name, &arguments(args))
+                    .await
+                    .expect_err("a page with a question")
+                    .to_string();
+                assert!(error.contains(&format!("`{tool}`")), "{error}");
+                assert!(error.contains("Questions panel"), "{error}");
+            }
+        }
+        assert_eq!(state.store.list_pages("a").unwrap().len(), 1);
+        assert_eq!(
+            state.store.get_page(id).unwrap().unwrap().content_revision,
+            0
+        );
     }
 
-    async fn question_form(body: Value) -> crate::protocol::PageContent {
-        let (state, _dir) = peer_state("peer-questions");
-        let args = arguments(json!({"body": body}));
-        let result = call(&state, "a", "show_page", &args).await.unwrap();
+    /// A page stored before decisions moved out of pages still lists and reads back in full, and a
+    /// push of what it read back, whose radio carries the generated Other, is refused as a
+    /// question is.
+    #[tokio::test]
+    async fn a_stored_page_with_a_question_is_read_back_and_not_pushed_again() {
+        let (state, _dir) = peer_state("peer-stored-question");
+        let stored = crate::test_support::test_question_set("set", "a", 1).content;
         state
             .store
-            .get_page(result["page"].as_str().unwrap())
-            .unwrap()
-            .unwrap()
-            .content
-    }
+            .insert_page(&crate::protocol::Page {
+                content: stored,
+                ..crate::test_support::test_page("old", "a", 1)
+            })
+            .unwrap();
 
-    #[tokio::test]
-    async fn each_question_has_an_optional_note_and_a_required_answer_for_other() {
-        let single = question("primary");
-        let mut multiple = question("copies");
-        multiple["multiple"] = json!(true);
-        let content = question_form(json!([single, multiple, {"type": "submit"}])).await;
-        let body = serde_json::to_value(&content.body).unwrap();
-        assert_eq!(body.as_array().unwrap().len(), 7);
-        for (i, kind, name) in [(0usize, "radio", "primary"), (3, "checkboxes", "copies")] {
-            let field = &body[i];
-            assert_eq!(field["type"], kind);
-            assert_eq!(field["name"], name);
-            assert_eq!(field["label"], single["label"]);
-            assert_eq!(field["required"], true);
-            let mut options = single["options"].clone();
-            options
-                .as_array_mut()
-                .unwrap()
-                .push(json!({"value": "__other__", "other": true}));
-            assert_eq!(field["options"], options);
-            assert!(field["default"].is_null());
-            let note = &body[i + 1];
-            assert_eq!(note["type"], "textarea");
-            assert_eq!(note["name"], format!("{name}_note"));
-            assert_eq!(note["label"], single["note_label"]);
-            assert_ne!(note["required"], true);
-            let answer = &body[i + 2];
-            assert_eq!(answer["type"], "textarea");
-            assert_eq!(answer["name"], format!("{name}_answer"));
-            assert_eq!(answer["label"], single["label"]);
-            assert_eq!(answer["required"], true);
-            assert_eq!(
-                answer["visible_when"],
-                json!({"field": name, "equals": "__other__"})
-            );
-        }
-        assert_eq!(body[6]["type"], "submit");
-        for answers in [
-            json!({"primary": "pdf", "primary_note": "For print", "copies": ["pdf", "txt"]}),
-            json!({"primary": "txt", "copies": ["pdf"], "copies_note": "Two copies"}),
-            json!({"primary": "__other__", "primary_answer": "HTML", "copies": ["__other__"], "copies_answer": "CSV"}),
-        ] {
-            assert_eq!(
-                Value::Object(content.check_submission(&answers).unwrap()),
-                answers
-            );
-        }
-    }
-
-    #[tokio::test]
-    async fn a_question_triggered_by_empty_text_still_checks_other_when_the_text_is_omitted() {
-        let mut item = question("q");
-        item["visible_when"] = json!({"field": "x", "equals": ""});
-        let content = question_form(json!([
-            {"type": "text", "name": "x", "label": "Details"},
-            item,
-            {"type": "submit"}
-        ]))
-        .await;
-
-        for data in [json!({}), json!({"q": "__other__", "q_answer": "OK"})] {
-            assert_eq!(
-                Value::Object(content.check_submission(&data).unwrap()),
-                data
-            );
-        }
-        let error = content
-            .check_submission(&json!({"q": "__other__"}))
-            .expect_err("Other without its answer");
-        assert!(error.contains("`q_answer`"), "{error}");
-    }
-
-    #[tokio::test]
-    async fn other_is_exclusive_and_requires_an_answer_instead_of_a_note() {
-        for multiple in [false, true] {
-            let mut item = question("format");
-            item["multiple"] = json!(multiple);
-            let content = question_form(json!([item, {"type": "submit"}])).await;
-            let choice = |value: &str| {
-                if multiple {
-                    json!([value])
-                } else {
-                    json!(value)
-                }
-            };
-            let other = choice("__other__");
-            let mut invalid = vec![
-                (json!({}), "format"),
-                (json!({"format": choice("missing")}), "format"),
-                (json!({"format": other}), "format_answer"),
-                (
-                    json!({"format": other, "format_answer": "  "}),
-                    "format_answer",
-                ),
-                (
-                    json!({"format": other, "format_answer": "HTML", "format_note": "Hidden"}),
-                    "format_note",
-                ),
-                (
-                    json!({"format": choice("pdf"), "format_answer": "Hidden"}),
-                    "format_answer",
-                ),
-            ];
-            if multiple {
-                invalid.push((
-                    json!({"format": ["txt", "__other__"], "format_answer": "HTML"}),
-                    "format",
-                ));
-            }
-            for (data, field) in invalid {
-                let error = content
-                    .check_submission(&data)
-                    .expect_err("invalid question response");
-                assert!(error.contains(&format!("`{field}`")), "{data}: {error}");
-            }
-        }
-    }
-
-    #[tokio::test]
-    async fn questions_need_complete_options_one_recommendation_and_distinct_field_names() {
-        let (state, _dir) = peer_state("peer-invalid-questions");
-        let refused = |body: Value| {
-            let state = state.clone();
-            async move {
-                call(&state, "a", "show_page", &arguments(json!({"body": body})))
-                    .await
-                    .expect_err("invalid question form")
-                    .to_string()
-            }
-        };
-        let form = |item: Value| json!([item, {"type": "submit"}]);
-        for key in ["name", "label", "note_label", "options"] {
-            let mut item = question("format");
-            item.as_object_mut().unwrap().remove(key);
-            let error = refused(form(item)).await;
-            assert!(
-                error.contains(&format!("`body[0]`: missing required property `{key}`")),
-                "{error}"
-            );
-        }
-        for key in ["value", "label", "description"] {
-            let mut item = question("format");
-            item["options"][1].as_object_mut().unwrap().remove(key);
-            let error = refused(form(item)).await;
-            assert!(
-                error.contains(&format!(
-                    "`body[0].options[1]`: missing required property `{key}`"
-                )),
-                "{error}"
-            );
-        }
-        for recommended in [false, true] {
-            let mut item = question("format");
-            for option in item["options"].as_array_mut().unwrap() {
-                option["recommended"] = json!(recommended);
-            }
-            let error = refused(form(item)).await;
-            assert!(
-                error.contains("`body[0].options`: mark exactly one option"),
-                "{error}"
-            );
-        }
-        let error = refused(json!([question("format")])).await;
-        assert!(error.contains("needs a `submit` or `choices`"), "{error}");
-        for name in ["format_note", "format_answer"] {
-            let error =
-                refused(json!([question("format"), question(name), {"type": "submit"}])).await;
-            assert!(
-                error.contains(&format!("`{name}` is already the name of the input field")),
-                "{error}"
-            );
-        }
-        let mut reserved = question("format");
-        reserved["options"][0]["value"] = json!("__other__");
-        let error = refused(form(reserved)).await;
-        assert!(
-            error.contains("__other__") && error.contains("reserved"),
-            "{error}"
-        );
-        let error = refused(form(
-            json!({"type": "section", "children": [question("format")]}),
-        ))
-        .await;
-        assert!(
-            error.contains("`body[0].children[0].type`: \"question\" is not a kind of component"),
-            "{error}"
-        );
-        assert!(state.store.list_pages("a").unwrap().is_empty());
-    }
-
-    #[tokio::test]
-    async fn question_errors_name_the_original_component_and_its_input_schema() {
-        let (state, _dir) = peer_state("peer-question-paths");
-        let mut duplicate = question("copies");
-        duplicate["options"][1]["value"] = json!("pdf");
-        for (item, path, reason, kind) in [
-            (
-                json!({"type": "markdown"}),
-                "body[1]",
-                "missing required property `text`",
-                "markdown",
-            ),
-            (
-                duplicate,
-                "body[1].options[1].value",
-                "used by an earlier option",
-                "question",
-            ),
-        ] {
-            let args = arguments(json!({"body": [question("primary"), item, {"type": "submit"}]}));
-            let error = call(&state, "a", "show_page", &args)
-                .await
-                .expect_err("invalid second component")
-                .to_string();
-            assert!(error.contains(&format!("`{path}`")), "{error}");
-            assert!(error.contains(reason), "{error}");
-            let (_, schema) = error
-                .split_once(&format!("The schema of the `{kind}` component:\n"))
-                .unwrap_or_else(|| panic!("{error}"));
-            let schema: Value = serde_json::from_str(schema).unwrap();
-            assert_eq!(schema["properties"]["type"]["const"], kind);
-            if kind == "question" {
-                assert!(schema["properties"]["note_label"].is_object());
-            }
-        }
+        let listed = call(&state, "a", "list_pages", &Map::new()).await.unwrap();
+        assert_eq!(listed["pages"][0]["page"], "old");
+        let read = call(
+            &state,
+            "a",
+            "list_pages",
+            &arguments(json!({"page": "old"})),
+        )
+        .await
+        .unwrap();
+        let error = call(
+            &state,
+            "a",
+            "show_page",
+            &arguments(read["content"].clone()),
+        )
+        .await
+        .expect_err("the page holds a question")
+        .to_string();
+        assert!(error.contains("ask_questions"), "{error}");
+        assert_eq!(state.store.list_pages("a").unwrap().len(), 1);
     }
 
     /// A page that breaks the schemas is refused with the path of the failing part and the schema

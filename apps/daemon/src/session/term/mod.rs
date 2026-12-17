@@ -1171,9 +1171,10 @@ fn through_transport(
 
 /// How a queued message is written besides its text: the messages of the user's composer that
 /// are more than a paste and an Enter. Kept beside the message's place in the outbox by ticket
-/// (`crate::messaging::outbox`), and never carried to another process or daemon as plain text:
-/// an image file goes with its session's scratch directory, and a command written as text would
-/// reach the model.
+/// (`crate::messaging::outbox`), and never carried to another process or daemon as plain text,
+/// except a message with images that Octoboard wrote itself with its files outside the session's
+/// scratch directory (`Outbox::push_octoboards_shaped`): an image file goes with its session's
+/// scratch directory, and a command written as text would reach the model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Shape {
     /// With images: the message's pieces in the order the user placed them, its texts adding up
@@ -1183,6 +1184,19 @@ pub enum Shape {
     /// As a slash command of the agent's own: the text is the command line, written without the
     /// guard a message's leading slash gets, and always through the terminal.
     Command,
+}
+
+/// The pieces of a message with images as text, for where its files outlast the session's
+/// process: in order, each image as its path, quoted where it holds whitespace as a dropped
+/// file's is.
+pub fn pieces_as_text(pieces: &[Piece]) -> String {
+    pieces
+        .iter()
+        .map(|piece| match piece {
+            Piece::Text(text) => text.clone(),
+            Piece::Image(path) => crate::protocol::quoted_path(path),
+        })
+        .collect()
 }
 
 /// One piece of a message with images ([`Shape::Images`]).

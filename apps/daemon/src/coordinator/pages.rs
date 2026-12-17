@@ -159,7 +159,7 @@ fn not_current() -> anyhow::Error {
 /// Whether the message may have reached the session though the write failed: its agent's own queue
 /// did not confirm taking it, or the blocking task that wrote it did not come back, and may have
 /// written it before it did not.
-fn may_have_written(err: &anyhow::Error) -> bool {
+pub(super) fn may_have_written(err: &anyhow::Error) -> bool {
     delivery::acceptance_uncertain(err) || err.downcast_ref::<tokio::task::JoinError>().is_some()
 }
 

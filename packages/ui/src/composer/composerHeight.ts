@@ -3,9 +3,15 @@ import { useSyncExternalStore } from "react";
 import { createPersistedPreference, LAYOUT_SCOPE } from "../preferences/persistedPreference";
 import { PREFERENCE_KEYS } from "../preferences/preferenceKeys";
 
+/** The height of an editor `rows` lines tall, frame included: 28px a line, and 8px of padding and 1px of border above and
+ * below. */
+export function editorHeightOfRows(rows: number): number {
+  return rows * 28 + 18;
+}
+
 /** The editor's smallest height: one line of text in the field (28px a line, 8px of padding and 1px of border above
  * and below). */
-export const COMPOSER_MIN_HEIGHT = 46;
+export const COMPOSER_MIN_HEIGHT = editorHeightOfRows(1);
 
 /** The editor's height before the user drags it: three lines. */
 export const COMPOSER_DEFAULT_HEIGHT = 102;

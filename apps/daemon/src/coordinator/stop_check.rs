@@ -154,6 +154,8 @@ mod tests {
             background: bool,
             #[serde(default)]
             standing: bool,
+            #[serde(default)]
+            beneath: Option<SessionStatus>,
         }
         #[derive(serde::Deserialize)]
         struct TerminalCase {
@@ -175,6 +177,12 @@ mod tests {
                 .filter(|held| {
                     let mut record = session(held.status, held.background, held.standing);
                     record.id = held.id.clone();
+                    record.pending_question_set =
+                        held.beneath
+                            .map(|status_beneath| crate::protocol::PendingQuestionSet {
+                                id: "set".to_owned(),
+                                status_beneath: Some(status_beneath),
+                            });
                     holds_quit(&record)
                 })
                 .map(|held| held.id.clone())

@@ -1,21 +1,14 @@
 import { raiseError } from "../components/alerts/raiseError";
-import { BROWSE_SLOTS, droppedImageLane } from "../browse/budget";
-import { ActionableError } from "../errors/actionableError";
 import { CodedError } from "../errors/codedError";
 import { CODE } from "../errors/codes";
-import { droppedFilesParams } from "../errors/droppedFileEntries";
-import { basename, join, split, type PathStyle } from "../format/hostPath";
-import { isolate } from "../i18n/isolate";
+import { basename, type PathStyle } from "../format/hostPath";
 import type { Translate } from "../i18n/catalog";
 import type { MessageSegment, QueuedMessage, QueuedMode, SendMode } from "../protocol";
 import type { RequestSender } from "../requests";
 import type { Daemon } from "../store";
-import { isSavedAsIs, MAX_PASTED_IMAGE_BYTES, pastedImageFile, savedImageTypeOfName } from "../terminal/pastedImage";
-import type { DroppedFile } from "../terminal/fileDrag";
-import { uploadFiles, type UploadContext } from "../terminal/droppedFiles";
-import { bytesOf } from "../viewer/download/downloadFile";
-import { draftOfShown, expandSegments, placedAttachmentIds, segmentsOfMessage, segmentsOfText, tokenMarker, wireSegments, type PlacedPath } from "./draftSegments";
-import { composerDraft, markEditKeptUntold, placeInComposer, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
+import { draftHasContent, draftsHeldBack, messageText, nextAttachmentId, placedAttachments, segmentsOfDraft } from "./attachments";
+import { draftOfShown, expandSegments, segmentsOfMessage, segmentsOfText } from "./draftSegments";
+import { composerDraft, markEditKeptUntold, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
 import { isLoneSlashCommand, queuedMode } from "./messageQueue";
 
 /** What the composer's actions need of the window: the daemon's store and requests, and the language to word a
@@ -26,55 +19,19 @@ export interface ComposerContext {
   t: Translate;
 }
 
-let attachmentCount = 0;
-
-function nextAttachmentId(): string {
-  attachmentCount += 1;
-  return `attachment-${attachmentCount}`;
-}
-
-/** The text a draft's message carries: leading blank lines and trailing whitespace dropped, indentation kept. Its tokens'
- * markers (`draftSegments`) are neither, so this trims a draft's text as it trims what it sends. */
-export function messageText(text: string): string {
-  return text.replace(/^(?:[^\S\n]*\n)+/, "").trimEnd();
-}
-
-/** The most images one message carries: the daemon refuses more (`MAX_IMAGES` in
- * `apps/daemon/src/coordinator/messages.rs`), and the composer holds a message with more back from being sent. */
-export const MAX_MESSAGE_IMAGES = 10;
-
-/** The attachments `draft`'s message carries: those whose token is in its text, in the order they stand there. One whose
- * token was deleted stays with the draft, for an undo to bring back, but is not sent. */
-export function placedAttachments(draft: { text: string; attachments: readonly ComposerAttachment[] }): ComposerAttachment[] {
-  const byId = new Map(draft.attachments.map((attachment) => [attachment.id, attachment]));
-  return placedAttachmentIds(draft.text).flatMap((id) => {
-    const attachment = byId.get(id);
-    return attachment ? [attachment] : [];
-  });
-}
-
-/** How many images `draft`'s message would carry. */
-export function draftImageCount(draft: ComposerDraft): number {
-  return placedAttachments(draft).filter((attachment) => attachment.image).length;
-}
-
 /** Whether `draft` holds anything to send, none of its placed attachments still being sent to the daemon, and no more
  * images than a message takes. */
 export function canSendDraft(draft: ComposerDraft): boolean {
-  const placed = placedAttachments(draft);
-  if (placed.some((attachment) => attachment.path === undefined)) return false;
-  if (placed.filter((attachment) => attachment.image).length > MAX_MESSAGE_IMAGES) return false;
-  return placed.length > 0 || messageText(expandSegments(segmentsOfText(draft.text))) !== "";
+  return draftsHeldBack([draft]) === undefined && draftHasContent(draft);
 }
 
 /** The queued message `draft` stands for: its segments in order (text, mentions, and each placed attachment an image or
  * a file by its path), and whether it is a lone slash command, which goes as a command where the session's agent takes
  * slash commands (`slashCommands`) and as text otherwise. */
 export function messageOfDraft(draft: ComposerDraft, slashCommands: boolean): { segments: MessageSegment[]; command: boolean } {
-  const placed = placedAttachments(draft);
   const trimmed = messageText(draft.text);
-  const command = slashCommands && placed.length === 0 && isLoneSlashCommand(expandSegments(segmentsOfText(trimmed)));
-  return { segments: wireSegments(segmentsOfText(command ? trimmed.trim() : trimmed), placed), command };
+  const command = slashCommands && placedAttachments(draft).length === 0 && isLoneSlashCommand(expandSegments(segmentsOfText(trimmed)));
+  return { segments: segmentsOfDraft(draft, command ? trimmed.trim() : trimmed), command };
 }
 
 /** The text left once `sent` has gone out of `current`: none where it is unchanged; what was added after it where it
@@ -98,7 +55,7 @@ function leftAfterSending(current: { text: string; attachments: readonly Compose
   };
 }
 
-/** The mode a message is sent in while the session has `status`, given the `mode` chosen: a session waiting for the user
+/** The mode a message is sent in while the session's agent has `status` (`agentStatus`), given the `mode` chosen: a session waiting for the user
  * refuses a message sent now (the daemon puts it back with a failure), so one sent now queues for when the agent is
  * idle, which it is once the user has answered. The mode the user chose is left as it is. */
 export function sendModeForStatus(mode: SendMode | undefined, status: string): SendMode | undefined {
@@ -235,206 +192,6 @@ export async function saveEdit(context: ComposerContext, session: string, slashC
   const joined = left.text === "" ? set.text : set.text === "" ? left.text : `${set.text}${set.text.endsWith("\n") ? "" : "\n"}${left.text}`;
   setComposerDraft(store, session, { text: joined, attachments: [...set.attachments, ...left.attachments] });
   return true;
-}
-
-/** The image at `path` on the daemon host as a file the page can send, read through the daemon
- * (`read_file_range`, in parts as the daemon answers, one read at a time in the window's lane for it); `undefined` where it is not one the daemon saves as an image
- * (by its extension and size) or could not be read. */
-async function readHostImage(path: string | undefined, style: PathStyle, request: RequestSender): Promise<File | undefined> {
-  if (!path) return undefined;
-  const name = basename(path, style);
-  const type = savedImageTypeOfName(name);
-  if (type === undefined) return undefined;
-  try {
-    const file = { kind: "path_link" as const, path };
-    const read = (offset: number, length: number, version?: string) =>
-      droppedImageLane.send(() => request({ type: "read_file_range", file, offset, length, ...(version !== undefined && { version }), slot: BROWSE_SLOTS.droppedImage }));
-    const first = await read(0, 0);
-    if (first.size === 0 || first.size > MAX_PASTED_IMAGE_BYTES) return undefined;
-    const parts: Uint8Array<ArrayBuffer>[] = [];
-    for (let received = 0; received < first.size;) {
-      const reply = await read(received, first.size - received, first.version);
-      const bytes = bytesOf(reply.data);
-      if (bytes.length === 0) return undefined;
-      parts.push(bytes);
-      received += bytes.length;
-    }
-    return new File(parts, name, { type });
-  } catch {
-    return undefined;
-  }
-}
-
-/** Adds files the platform gave as absolute paths on this computer (a drop in the desktop application's own window, whose
- * daemon runs on the same computer) to `session`'s composer. An image the daemon saves as it is, for a session whose
- * agent takes images, shows at once waiting for its path, as a picked one does, while it is read through the daemon and
- * saved as an image of the message (`attachFiles`); where it could not be read, its tag becomes a file attached by its
- * own path. Any other file is attached by its own path as a file the message names, with nothing uploaded. */
-export function attachLocalPaths(store: Daemon["store"], session: string, paths: readonly string[], style: PathStyle, latest: UploadContext): void {
-  if (paths.length === 0) return;
-  attachHostPaths(store, session, paths.map((path) => ({ path, kind: savedImageTypeOfName(basename(path, style)) ? "image" : "file" })), style, latest, "drop");
-}
-
-/** The editor inserts the tokens itself, interleaved with the copied text and mentions. Each pasted image needs its
- * own saved path even within one session: queuing a message moves the file and refuses duplicate paths. */
-export function attachCopiedPaths(store: Daemon["store"], session: string, paths: readonly PlacedPath[], style: PathStyle, latest: UploadContext): ComposerAttachment[] {
-  return attachHostPaths(store, session, paths, style, latest, "paste");
-}
-
-/** Clipboard data can come from outside the editor. Only read paths shaped like the daemon's saved images. */
-function savedImagePath(path: string, style: PathStyle, home: string | null | undefined): boolean {
-  if (!home) return false;
-  const { names } = split(path, style);
-  const directory = names.at(-4);
-  const session = names.at(-3);
-  const name = names.at(-1);
-  if (directory !== "run" && directory !== "composer") return false;
-  if (!session || !/^[\w-]+$/.test(session) || !name || !/^paste-\d+(?:-\d+)*\.[a-z]+$/i.test(name)) return false;
-  return path === join(home, `.octoboard/${directory}/${session}/pasted/${name}`, style);
-}
-
-function reportUnreadableImages(t: Translate, session: string, attachments: ComposerAttachment[]): void {
-  const entries = attachments.map(({ name }) => ({ name, code: CODE.dropped_file_unreadable, params: { name }, message: t("daemon.dropped_file_unreadable", { name: isolate(name) }) }));
-  if (entries.length === 1) {
-    const entry = entries[0]!;
-    raiseError(new ActionableError(entry.message, "fileRead", { code: entry.code, params: entry.params }), { title: t("terminal.pasteImageFailedTitle"), session });
-  } else {
-    raiseError(new ActionableError(t("daemon.dropped_files_refused"), "none", { code: CODE.dropped_files_refused, params: droppedFilesParams(entries) }), { title: t("terminal.dropFilesFailedTitle"), session });
-  }
-}
-
-function attachHostPaths(store: Daemon["store"], session: string, paths: readonly PlacedPath[], style: PathStyle, latest: UploadContext, source: "drop" | "paste"): ComposerAttachment[] {
-  const { request, takesImages, t } = latest();
-  const takes = takesImages(session);
-  const reading: Array<{ path: string; attachment: ComposerAttachment }> = [];
-  const attachments = paths.map(({ path, kind }): ComposerAttachment => {
-    const name = basename(path, style);
-    if (takes && kind === "image") {
-      const attachment = { id: nextAttachmentId(), name, image: true };
-      reading.push({ path, attachment });
-      return attachment;
-    }
-    return { id: nextAttachmentId(), name, image: false, path };
-  });
-  if (source === "drop") place(store, session, attachments);
-  else updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: [...draft.attachments, ...attachments] }));
-  if (reading.length === 0) return attachments;
-  void (async () => {
-    const placed = new Map<DroppedFile, ComposerAttachment>();
-    const failed = new Set<string>();
-    for (const { path, attachment } of reading) {
-      const allowed = source === "drop" || savedImagePath(path, style, store.getState().homeDir);
-      const image = await readHostImage(allowed ? path : undefined, style, request);
-      if (!holdsAttachment(composerDraft(store, session), attachment.id)) continue;
-      if (image) placed.set({ file: image, folder: false }, attachment);
-      else if (source === "paste") failed.add(attachment.id);
-      else updateComposerDraft(store, session, (draft) => mapAttachments(draft, (list) => list.map((one) => (one.id === attachment.id ? { ...one, image: false, path } : one))));
-    }
-    if (failed.size > 0) {
-      updateComposerDraft(store, session, (draft) => withoutAttachments(draft, failed));
-      reportUnreadableImages(t, session, attachments.filter((one) => failed.has(one.id)));
-    }
-    if (placed.size > 0) sendPlaced(store, session, [...placed.keys()], latest, placed);
-  })();
-  return attachments;
-}
-
-/** Adds the image `read` finds on the platform's clipboard to `session`'s composer, for a paste that carried no file (a
- * desktop webview gives none for a copied image). Its tag shows at once, waiting for its path, and is sent as
- * `attachFiles` sends a pasted image; a clipboard holding no image takes the tag back, and one that could not be read
- * raises the clipboard paste alert, as a failed paste in a terminal does. */
-export function attachClipboardImage(store: Daemon["store"], session: string, read: () => Promise<Blob | undefined>, latest: UploadContext): void {
-  const { t, takesImages } = latest();
-  const attachment: ComposerAttachment = { id: nextAttachmentId(), name: "image.png", image: takesImages(session) };
-  place(store, session, [attachment]);
-  const drop = () => updateComposerDraft(store, session, (draft) => withoutAttachments(draft, new Set([attachment.id])));
-  void new Promise<Blob | undefined>((resolve) => resolve(read())).then(
-    (blob) => {
-      if (!blob || !holdsAttachment(composerDraft(store, session), attachment.id)) return drop();
-      const file = pastedImageFile(blob);
-      updateComposerDraft(store, session, (draft) => mapAttachments(draft, (list) => list.map((one) => (one.id === attachment.id ? { ...one, name: file.name, image: takesImages(session) && isSavedAsIs(file) } : one))));
-      const dropped: DroppedFile = { file, folder: false };
-      sendPlaced(store, session, [dropped], latest, new Map([[dropped, attachment]]));
-    },
-    (cause: unknown) => {
-      drop();
-      raiseError(new ActionableError(t("terminal.pasteFailed"), "clipboardPaste", { cause }), { title: t("terminal.pasteFailedTitle"), session });
-    },
-  );
-}
-
-/** Adds files the page read (picked, pasted or dropped) to `session`'s composer, sending each to the daemon as a pasted
- * or dropped file goes (`uploadFiles`): an image the agent takes as one is saved as an image of the message, anything
- * else attached as a file. Each shows at once, waiting for its path; one refused or cancelled leaves again, its failure
- * told as a drop's is. One removed meanwhile stops the files after it. */
-export function attachFiles(store: Daemon["store"], session: string, files: DroppedFile[], latest: UploadContext): void {
-  if (files.length === 0) return;
-  const { takesImages } = latest();
-  const takes = takesImages(session);
-  const placed = new Map(files.map((dropped) => [dropped, { id: nextAttachmentId(), name: dropped.file.name, image: takes && isSavedAsIs(dropped.file) }] as const));
-  place(store, session, [...placed.values()]);
-  sendPlaced(store, session, files, latest, placed);
-}
-
-/** Sends `files`, each already in `session`'s composer as the attachment `placed` maps it to (still waiting for its
- * path), and fills in each path as it arrives; what does not arrive leaves the composer. */
-function sendPlaced(store: Daemon["store"], session: string, files: DroppedFile[], latest: UploadContext, placed: Map<DroppedFile, ComposerAttachment>): void {
-  const ids = new Set([...placed.values()].map((attachment) => attachment.id));
-  const stillWanted = () => [...ids].some((id) => holdsAttachment(composerDraft(store, session), id));
-  void uploadFiles(files, session, latest, {
-    wanted: stillWanted,
-    onUploaded: ({ file, path, image }) => {
-      const id = placed.get(file)?.id;
-      updateComposerDraft(store, session, (draft) => mapAttachments(draft, (list) => list.map((attachment) => (attachment.id === id ? { ...attachment, path, image } : attachment))));
-    },
-  }).finally(() => {
-    // What did not arrive (refused, cancelled, or no longer wanted) leaves the composer, its token with it.
-    updateComposerDraft(store, session, (draft) => {
-      const all = [...draft.attachments, ...(draft.editing?.set.attachments ?? [])];
-      const gone = new Set(all.filter((attachment) => ids.has(attachment.id) && attachment.path === undefined).map((attachment) => attachment.id));
-      return gone.size === 0 ? draft : withoutAttachments(draft, gone);
-    });
-  });
-}
-
-/** `draft` with `change` applied to its attachments and, while a queued message is being edited, to those of the message
- * set aside: an attachment still on its way when the edit began is among the latter, and still has to be resolved. The
- * same draft where `change` leaves every list as it was. */
-function mapAttachments(draft: ComposerDraft, change: (list: readonly ComposerAttachment[]) => readonly ComposerAttachment[]): ComposerDraft {
-  const attachments = change(draft.attachments);
-  const set = draft.editing && change(draft.editing.set.attachments);
-  if (attachments === draft.attachments && (!draft.editing || set === draft.editing.set.attachments)) return draft;
-  return { ...draft, attachments, ...(draft.editing && set && { editing: { ...draft.editing, set: { ...draft.editing.set, attachments: set } } }) };
-}
-
-/** Whether `draft` holds the attachment `id`, in the editor or in the message set aside by an edit. */
-function holdsAttachment(draft: ComposerDraft, id: string): boolean {
-  return draft.attachments.some((attachment) => attachment.id === id) || (draft.editing?.set.attachments.some((attachment) => attachment.id === id) ?? false);
-}
-
-/** Adds `attachments` to `session`'s composer and places their tokens at its caret, one after another. */
-function place(store: Daemon["store"], session: string, attachments: readonly ComposerAttachment[]): void {
-  updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: [...draft.attachments, ...attachments] }));
-  placeInComposer(store, session, attachments.map((attachment) => tokenMarker({ kind: "attachment", id: attachment.id })).join(""));
-}
-
-/** `text` with the tokens of the attachments `ids` taken out. */
-function withoutTokens(text: string, ids: ReadonlySet<string>): string {
-  let left = text;
-  for (const id of ids) left = left.replaceAll(tokenMarker({ kind: "attachment", id }), "");
-  return left;
-}
-
-/** `draft` with the attachments `ids` and their tokens taken out, from the editor and from the message set aside by an
- * edit. */
-function withoutAttachments(draft: ComposerDraft, ids: ReadonlySet<string>): ComposerDraft {
-  const keep = (list: readonly ComposerAttachment[]) => list.filter((attachment) => !ids.has(attachment.id));
-  return {
-    ...draft,
-    text: withoutTokens(draft.text, ids),
-    attachments: keep(draft.attachments),
-    ...(draft.editing && { editing: { ...draft.editing, set: { text: withoutTokens(draft.editing.set.text, ids), attachments: keep(draft.editing.set.attachments) } } }),
-  };
 }
 
 /** Sets `session`'s default send mode, which the composer's selector shows. */

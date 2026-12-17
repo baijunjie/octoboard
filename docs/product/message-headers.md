@@ -17,6 +17,7 @@ on it is the model's own call (see "This boundary is framing, not enforcement" i
 | An instruction from its parent session, sent with `instruct_session` or as `resume_session`'s `text` | "Instruction from your parent session", see "A parent session's instruction" below | "The console session's tools" in `docs/product/hub-orchestration.md` |
 | A report from a session under it | "Report from your child session", naming the reporting session and its project | "The report as the owner reads it" in `docs/product/reporting-to-owners.md` |
 | A report panel form submission | "Report panel form submission", naming the page | "Submitting a form back to the session" in `docs/product/report-panel.md` |
+| The answers to the questions it asked in the Questions panel | "Questions panel answers", naming the question set | "The answers message" in `docs/product/questions-panel.md` |
 | Information another session shared with it | "Information from your parent session", "Information from your child session" or "Information from another session", by what the sender is to the receiver, naming the sender | "Information as the receiver reads it" in `docs/product/information-between-sessions.md` |
 | The copy of information shared with one of its sessions | "Copy of information shared with your child session", naming the receiving session, then the sender and what it is to the owner | "Information as the receiver reads it" in `docs/product/information-between-sessions.md` |
 | A notice from Octoboard | "Message from Octoboard:" | with the event it tells of |

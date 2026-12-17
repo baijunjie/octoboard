@@ -31,7 +31,6 @@ The kinds, by what they do:
 - **layout**: `section`, `columns`, `tabs`, `divider` (see "Layout" below);
 - **content**: `markdown`, `callout`, `key_values`, `stat`, `code`, `diff`, `copyable` (see "Content" below), `table`
   (see "Tables" below) and `chart` (see "Charts" below);
-- **decision questions**: top-level `question` shorthand for three fields (see "Decision questions" below).
 - **input fields**: `text`, `textarea`, `number`, `date`, `time`, `datetime`, `radio`, `select`, `checkboxes`, `toggle`
   and `slider` (see "Input fields" below);
 - **submitters**: `submit` and `choices` (see "Submitters" below).
@@ -46,7 +45,7 @@ console session's tools" and "Project coordinators' tools" in `docs/product/hub-
 | Topic | Covers |
 |---|---|
 | `pages` | the page object, `section`, `markdown`, conditional display, local image attachments, reading, updating and withdrawing pages |
-| `forms` | `question`, the input fields and their checks, `submit` and `choices`, the one-submission rule and what a submission message looks like |
+| `forms` | the input fields and their checks, `submit` and `choices`, the one-submission rule and what a submission message looks like; it says that a decision with options is asked with `ask_questions` instead |
 | `report-components` | `columns`, `tabs`, `divider`, `callout`, `key_values`, `stat`, `code`, `diff`, `copyable` and `table` |
 | `charts` | `chart` and the part of an ECharts option it takes |
 
@@ -80,7 +79,9 @@ integer. Beyond the schemas it refuses a page unless:
   "Conditional display" below);
 - a tab holds no input field and no submitter, at any depth, and `columns` has 2 to 4 children;
 - a table row has one cell per column;
-- a chart's option stays within the subset and its cross-checks (see "Charts" below).
+- a chart's option stays within the subset and its cross-checks (see "Charts" below);
+- no component, at any depth, is of type `question`, and no choice has an Other option: the refusal says that decision
+  questions are asked with `ask_questions` (see `docs/product/questions-panel.md`).
 
 A page that fails is refused and nothing is stored or announced; the refusal is described in "Pushing a page" in
 `docs/product/report-panel.md`. A window shows nothing for a component whose kind it does not know.
@@ -177,7 +178,7 @@ not a folder. The supported formats are PNG, JPEG, GIF, WebP, BMP, ICO, AVIF and
 SVG requires a root element in the SVG namespace and excludes documents with a DOCTYPE.
 
 A push or update accepts up to 30 file bindings across all blocks. The page must fit the **2 MiB** request limit
-with questions expanded and images embedded. The daemon stores the images as Markdown reference definitions with typed data URLs. The historical page
+with its images embedded. The daemon stores the images as Markdown reference definitions with typed data URLs. The historical page
 continues to show the same image after the file changes or is deleted. A failed attachment refuses the whole page.
 
 ## Tables
@@ -210,48 +211,25 @@ both. Disabling sorting or filtering clears that setting even if a later update 
 
 ## Decision questions
 
-`show_page` and `update_page` accept `question` directly in `body`. A nested question is refused. For several
-decisions, the guide recommends one question per decision followed by a single `submit`.
+A page no longer takes decision questions: `show_page` and `update_page` refuse them (see "Checking a page when it is
+pushed" above), and a session asks them in the Questions panel (see `docs/product/questions-panel.md`). **Pages stored
+with questions before keep showing them**, and the newest of a session's pages, while unsubmitted, still takes its
+submission, so an answer the agent waits for is not stranded.
 
-```json
-{
-  "body": [
-    {
-      "type": "question", "name": "backup", "label": "When should backups run?",
-      "options": [
-        { "value": "nightly", "label": "Every night", "recommended": true,
-          "description": "Runs outside working hours and limits data loss to one day." },
-        { "value": "manual", "label": "On demand",
-          "description": "Saves storage, but you have to remember to run each backup." }
-      ],
-      "note_label": "Anything else about the schedule? (optional)"
-    },
-    { "type": "submit" }
-  ]
-}
-```
+On such a page each question is three fields, named for the question's `name`:
 
-Supply a nonblank `name`, `label` and `note_label`, and at least two presets. Each preset needs a distinct
-nonblank `value`, a nonblank `label` and a nonblank `description`. Mark exactly one with `recommended: true`.
-The question may have its own `description`. Neither `default` nor `required` is accepted. Octoboard adds
-**Other** last. Its value `__other__` and the `other` flag are reserved.
+- **Choice** (`<name>`), a required `radio`, or `checkboxes` for a multiple choice, whose presets carry descriptions
+  and one Recommended badge, and whose last option is **Other** (value `__other__`), in the UI's language. Nothing is
+  preselected. Choosing Other clears all presets; choosing a preset clears Other, even with multiple selection.
+- **Optional note** (`<name>_note`), a two-row `textarea` labelled with the question's note label, shown only while at
+  least one preset is chosen.
+- **Written answer** (`<name>_answer`), a two-row `textarea` shown only for Other, requiring nonblank text, labelled in
+  the UI's language with the question added to its accessible name.
 
-`list_pages` returns three fields in order. Reserve all three names on the page.
-
-- **Choice** (`<name>`) is a required `radio`, or `checkboxes` with `multiple: true`. Nothing is preselected.
-  Choosing Other clears all presets. Choosing a preset clears Other, even with multiple selection.
-- **Optional note** (`<name>_note`) is a two-row `textarea` labelled with `note_label`, shown only when at least
-  one preset is selected.
-- **Written answer** (`<name>_answer`) is a two-row `textarea` shown only for Other. It requires nonblank text.
-  The Other option and answer label use the UI language. The answer's accessible name also includes the question.
-
-Switching between presets and Other preserves the two text drafts separately. Only the visible one is sent,
-and a blank note is omitted. A question hidden by `visible_when` sends none of its fields. In the example, Other
-sends `backup: "__other__"` and `backup_answer`. With multiple selection the choice is `["__other__"]`.
-
-The daemon checks the selection and its accompanying text before accepting the form. It refuses missing,
-unknown, repeated or incompatible choices, a missing or blank written answer for Other, a non-text note or
-fields from the inactive choice or a hidden question with `unreadable_request`.
+Switching between presets and Other keeps the two texts apart. Only the one shown is sent, and a blank note is
+omitted; a question hidden by `visible_when` sends none of its fields. The daemon refuses, with `unreadable_request`,
+missing, unknown, repeated or incompatible choices, a missing or blank written answer for Other, a note that is not
+text, and fields from the choice not taken or from a hidden question.
 
 ## Input fields
 
@@ -275,7 +253,7 @@ the page gives one, except the drop-down's, which has a default of its own.
 In `radio` and `checkboxes`, the group's `description` appears between the group label and the options. Each option
 can also carry a `description` shown below its own label and a boolean `recommended`. A true value adds a localized
 badge without selecting the option or changing what is submitted.
-The one-recommendation rule applies only to `question`.
+A page puts no limit on how many options are recommended.
 
 What is left out of a submission — an empty optional field, a hidden field — is in "Submitting a form back to the
 session" in `docs/product/report-panel.md`.

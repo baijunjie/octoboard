@@ -158,10 +158,12 @@ fn working_sessions(state: &AppState) -> HashSet<String> {
 }
 
 /// Whether `session`, as a client is shown it, is at work: starting, working or dormant, or idle
-/// with work left running in the background (a standing task is none). Mirrors the UI's
-/// `sessionIsWorking`; the two must stay in step.
+/// with work left running in the background (a standing task is none). An agent still at work
+/// behind its unanswered questions counts: they are judged by the status beneath
+/// ([`Session::status_without_questions`]). Mirrors the UI's `sessionIsWorking`; the two must stay
+/// in step.
 pub(crate) fn session_is_working(session: &Session) -> bool {
-    match session.status {
+    match session.status_without_questions() {
         SessionStatus::Starting | SessionStatus::Working | SessionStatus::Dormant => true,
         SessionStatus::Idle => session.background_tasks.iter().any(|task| !task.standing),
         SessionStatus::WaitingUser | SessionStatus::Interrupted | SessionStatus::Archived => false,

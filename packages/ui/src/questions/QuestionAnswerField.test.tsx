@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { expect, it } from "vitest";
+
+import { questionSetContent, sessionOf, snapshotState } from "../fixtures/builders";
+import { createFixtureDaemon } from "../fixtures/fixtureDaemon";
+import { PageFormContext, type PageFormState } from "../report/page/PageFormContext";
+import type { Component } from "../protocol";
+import { editorField, typeInEditor } from "../test/composerEditor";
+import { BROWSER_HOST } from "../test/hosts";
+import { mountHost } from "../test/mountHost";
+import { QuestionAnswerField } from "./QuestionAnswerField";
+import { heldQuestionDraft } from "./questionDrafts";
+
+const ANSWER = questionSetContent([{ name: "color", label: "Which color?", options: [{ value: "red" }] }]).body.find((component) => component.type === "textarea" && component.name === "color_answer") as Extract<Component, { type: "textarea" }>;
+
+/** The field in a form of its own: `state` overrides what the form says, `written` records what the user typed. */
+function setUp(state: Partial<PageFormState> = {}, component: Extract<Component, { type: "textarea" }> = ANSWER, takesImages = true) {
+  const base = snapshotState({ sessions: [sessionOf("s", "c", "p", "Work", "idle")] });
+  const providers = base.providers!.map((provider) => ({ ...provider, capabilities: { ...provider.capabilities, message_images: takesImages } }));
+  const daemon = createFixtureDaemon({ state: { ...base, providers } });
+  const written: string[] = [];
+  const form: PageFormState = {
+    values: {},
+    setValue: (_name, value) => void written.push(String(value)),
+    issues: new Map(),
+    locked: false,
+    pending: false,
+    pressed: undefined,
+    submitKeys: new Map(),
+    submission: null,
+    isShown: () => true,
+    answerNames: new Set(["color_answer"]),
+    press: () => {},
+    checkPattern: () => {},
+    ...state,
+  };
+  const session = daemon.store.getState().sessions.get("s")!;
+  const container = mountHost(
+    <PageFormContext.Provider value={form}>
+      <QuestionAnswerField component={component} session={session} setId="q1" />
+    </PageFormContext.Provider>,
+    { daemon, platform: { kind: "browser", host: BROWSER_HOST } },
+  );
+  return { container, written, field: () => editorField(container), daemon };
+}
+
+it("names the editor by the visible label, which also names the question for assistive technology, and describes it", () => {
+  const { container, field } = setUp({}, { ...ANSWER, description: "Say it in your own words." });
+  const label = container.querySelector(`[id="${field().getAttribute("aria-labelledby")}"]`)!;
+  expect(label.textContent).toContain("Your answer");
+  expect(label.textContent).toContain("Which color?");
+  expect(field().getAttribute("aria-required")).toBe("true");
+  const description = container.querySelector(`[id="${field().getAttribute("aria-describedby")}"]`)!;
+  expect(description.textContent).toBe("Say it in your own words.");
+});
+
+it("describes the editor by its error and marks it invalid while the form says the field is", () => {
+  const { container, field } = setUp({ issues: new Map([["color_answer", { kind: "required" }]]) });
+  expect(field().getAttribute("aria-invalid")).toBe("true");
+  const error = container.querySelector(`[id="${field().getAttribute("aria-describedby")}"]`)!;
+  expect(error.textContent).toBe("Enter a value.");
+});
+
+it("is as tall as the component's rows, none resizable, and reports the user's edits as the field's value", () => {
+  const { container, written, field } = setUp({}, { ...ANSWER, rows: 6 });
+  expect(container.querySelector<HTMLElement>(".composer-editor")!.style.height).toBe("186px");
+  typeInEditor(field(), "Teal");
+  expect(written).toEqual(["Teal"]);
+});
+
+it("is disabled with the form's other fields, taking no paste", () => {
+  const { container, field, daemon } = setUp({ disabled: true });
+  expect(field().getAttribute("aria-disabled")).toBe("true");
+  expect(container.querySelector("button")!.hasAttribute("disabled")).toBe(true);
+  const event = new Event("paste", { bubbles: true, cancelable: true }) as ClipboardEvent;
+  Object.defineProperty(event, "clipboardData", { value: { files: [new File(["x"], "a.txt")], getData: () => "" } });
+  act(() => {
+    field().dispatchEvent(event);
+  });
+  expect(heldQuestionDraft(daemon.store, "q1").attachments).toEqual({});
+});
+
+it("attaches an image as an image where the agent takes images, and as a file where it takes none", async () => {
+  for (const takesImages of [true, false]) {
+    const { field, daemon } = setUp({}, ANSWER, takesImages);
+    const event = new Event("paste", { bubbles: true, cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(event, "clipboardData", { value: { files: [new File([new Uint8Array([137, 80, 78, 71])], "shot.png", { type: "image/png" })], getData: () => "" } });
+    act(() => {
+      field().dispatchEvent(event);
+    });
+    const [attachment] = heldQuestionDraft(daemon.store, "q1").attachments.color_answer ?? [];
+    expect(attachment?.image).toBe(takesImages);
+  }
+});
+
+it("puts focus in the editor when the visible label is pressed, unless the form is disabled", () => {
+  const { container, field } = setUp();
+  const label = container.querySelector("label")!;
+  act(() => label.click());
+  expect(document.activeElement).toBe(field());
+  const off = setUp({ disabled: true });
+  (document.activeElement as HTMLElement).blur();
+  act(() => off.container.querySelector("label")!.click());
+  expect(document.activeElement).not.toBe(off.field());
+});
+
+it("hints that a note or files can be added where the agent gave no placeholder, by what the field is", () => {
+  setUp();
+  expect(document.body.textContent).toContain("Write your answer or attach files");
+  const note = { ...ANSWER, name: "color_note", label: "Add a note (optional)", required: false };
+  setUp({ answerNames: new Set() }, note);
+  expect(document.body.textContent).toContain("Add a note or attach files");
+  setUp({}, { ...ANSWER, placeholder: "Say it" });
+  expect(document.body.textContent).toContain("Say it");
+});

@@ -1,8 +1,8 @@
 # Message delivery
 
 How Octoboard writes into a running session everything it has to put there — an instruction from an owner, a report,
-information shared by another session, a report panel form submission, a client's own message — and when it holds one
-back. A slash command or a message with images a client sends goes through the same queue and holds; what is particular
+information shared by another session, a report panel form submission, the answers to a question set, a client's own
+message — and when it holds one back. A slash command or a message with images a client sends goes through the same queue and holds; what is particular
 to them is in `docs/product/slash-commands-and-image-messages.md`. A message from a session's composer queue is handed
 to this delivery in the same way; the queue in front of it, and what becomes of a message delivery reports back, are in
 `docs/product/composer-queue.md`.
@@ -231,7 +231,10 @@ keeps it up until the agent's next event, which for a granted permission prompt 
 unless Octoboard published that prompt and sees it leave the screen (see "When the prompt leaves the screen" in
 `docs/product/pending-interactions.md`). While a client's answer to a published prompt is being pressed, nothing queued
 for the session is written into it. A Codex action title also holds messages; when it clears, delivery resumes if the
-last hook-reported status permits it (see "The raised hand" in `docs/product/session-statuses.md`).
+last hook-reported status permits it (see "The raised hand" in `docs/product/session-statuses.md`). A session shown
+waiting for the user only because the user has not answered its questions is not waiting in this sense: what is
+written to it goes in as to any session in its agent's own status (see "The session waits for the user" in
+`docs/product/questions-panel.md`).
 
 A message for a session with no process running is refused outright: a resume starts the agent at
 its prompt and replays nothing. The exceptions are information shared with an interrupted session, and the reports and

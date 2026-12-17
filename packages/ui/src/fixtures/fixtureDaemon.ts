@@ -3,7 +3,7 @@ import { CodedError } from "../errors/codedError";
 import { daemonMessage } from "../errors/daemonMessage";
 import type { Translate } from "../i18n/catalog";
 import { currentLanguage, t } from "../i18n/language";
-import type { Event, ClientRequestBody, Session, StandingNotice } from "../protocol";
+import type { Event, ClientRequestBody, QuestionSet, Session, StandingNotice } from "../protocol";
 import { createContentSearchListeners, createExtensionListeners, createImportProgressListeners, createMemoryListeners, type Daemon, type MemoryChangeEvent, type WindowNotification } from "../store";
 import { broadcastNotification, errorNotification } from "../store/notifications";
 import type { Fixture, NotificationFixture } from "./fixture";
@@ -23,6 +23,7 @@ import { createProcessLedger, createProcessReplies } from "./fixtureProcesses";
 import { createProjectReplies } from "./fixtureProjects";
 import { createRemoteAccessReplies } from "./fixtureRemoteAccess";
 import { createScheduledTaskReplies, createScheduledTaskRunListeners } from "./fixtureScheduledTasks";
+import { createQuestionReplies } from "./fixtureQuestions";
 import { createSessionReplies } from "./fixtureSessions";
 import { createSettingsReplies, keepProviderSettingsInEffect } from "./fixtureSettings";
 
@@ -38,6 +39,9 @@ export type FixtureDaemon = Daemon & {
   /** A change a session made to a memory while the window shows something: applied to what the daemon holds and
    * broadcast to the window, as the connection delivers `memory_saved`, `memories_deleted` and `orphaned_memory_list`. */
   readonly deliverMemoryChange: (event: MemoryChangeEvent) => void;
+  /** Gives a session a question set, or replaces its set with another (a new id), as `ask_questions` does: the session
+   * is published with the hand and the set's id. */
+  readonly askQuestions: (set: QuestionSet) => void;
 };
 
 /** The requests that read what a project's folder holds, which a page showing several repositories behind one daemon
@@ -116,9 +120,11 @@ export function createFixtureDaemon(scenario: Fixture): FixtureDaemon {
   const guards = createAccountGuards(context);
   const ledger = createProcessLedger(context);
   const sessionReplies = createSessionReplies(context, guards, ledger);
+  const questions = createQuestionReplies(context);
   const scheduledRuns = createScheduledTaskRunListeners();
   const replies = mergeHandlers(
     sessionReplies,
+    questions.replies,
     createConsoleReplies(context),
     createAccountReplies(context),
     createAgentCliReplies(context),
@@ -138,6 +144,7 @@ export function createFixtureDaemon(scenario: Fixture): FixtureDaemon {
     store,
     scenarioNotificationsRaised,
     deliverMemoryChange: memory.hear,
+    askQuestions: questions.ask,
     request: looseRequestSender(async (body: ClientRequestBody): Promise<Event> => {
       if (body.type === "get_project_source") {
         const result = scenario.projectSources?.[body.project];

@@ -8,7 +8,7 @@ import { Description, type FieldVariant } from "./Field";
  * `hideLabel` leaves off the screen while it still names the group. HeroUI gives every radio in a vertical group a top
  * margin, the spacing between radios; the first one's only becomes a gap when the label is screen-reader-only, as it
  * stays the preceding sibling, so the group cancels it then. */
-export function RadioGroup({ label, labelDir, labelClassName, hideLabel, value, onChange, readOnly, invalid, required, variant, className, children }: {
+export function RadioGroup({ label, labelDir, labelClassName, hideLabel, value, onChange, readOnly, disabled, invalid, required, variant, className, children }: {
   label: React.ReactNode;
   /** `auto` for a label that is a page's or a user's text, not the app's. */
   labelDir?: "auto";
@@ -20,6 +20,8 @@ export function RadioGroup({ label, labelDir, labelClassName, hideLabel, value, 
   onChange: (value: string) => void;
   /** Shows the choice and takes no change, yet keeps the group focusable. */
   readOnly?: boolean;
+  /** Disables the group and its radios: dimmed and out of the tab order. */
+  disabled?: boolean;
   /** Marks the group invalid, which shows the `FieldError` among its children. */
   invalid?: boolean;
   /** Says the group needs a choice (`aria-required`). HeroUI draws a required mark after the group's label and its
@@ -31,7 +33,7 @@ export function RadioGroup({ label, labelDir, labelClassName, hideLabel, value, 
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <HeroRadioGroup variant={variant} value={value === "" ? null : value} onChange={onChange} isReadOnly={readOnly} isInvalid={invalid} isRequired={required} validationBehavior="aria" isDisabled={useDisabled()} className={[className, required && "[&_.label]:after:content-none", hideLabel && "[&>[data-slot=label]+*]:!mt-0"].filter(Boolean).join(" ") || undefined}>
+    <HeroRadioGroup variant={variant} value={value === "" ? null : value} onChange={onChange} isReadOnly={readOnly} isInvalid={invalid} isRequired={required} validationBehavior="aria" isDisabled={useDisabled(disabled)} className={[className, required && "[&_.label]:after:content-none", hideLabel && "[&>[data-slot=label]+*]:!mt-0"].filter(Boolean).join(" ") || undefined}>
       <HeroLabel dir={labelDir} className={hideLabel ? "sr-only" : labelClassName}>{label}</HeroLabel>
       {children}
     </HeroRadioGroup>

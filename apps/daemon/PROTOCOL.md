@@ -462,6 +462,8 @@ The terminal socket has no heartbeat of its own.
 | `run_scheduled_task` | `task` | Runs a scheduled task once now, whatever its schedule and whether it is enabled, leaving its schedule alone; answered with `ack` once the task is found, and the run is announced with `scheduled_task_run_added` once its launch has settled. Refused with `unknown_scheduled_task`, and with `daemon_shutting_down` once the daemon has begun to stop. See "Scheduled tasks" |
 | `list_scheduled_task_runs` | `task` | The task's kept runs, most recent first. Answered with `scheduled_task_runs_listed` on the asking socket. Refused with `unknown_scheduled_task` |
 | `submit_page` | `page`, `content_revision?`, `data` | The revision shown to the user (default 0) must still match when the daemon records the submission. A report panel form submission; `data` is an object of the submitted fields: one key per input field and, for the submitter pressed, its `name`, each value a string, a number, a boolean or an array of strings (a multiple choice, in its options' order). Each key must name an input field or submitter of the page, and the client validates the values and omits hidden fields. For decision questions the daemon also checks the selected options, forbids combining Other with a preset, requires a nonblank written answer for Other and rejects text from the inactive branch; anything else is refused with `unreadable_request`. Written into the session that pushed the page, found from the page itself, as a user message naming the page, one `key: value` line per field in the order sent with an array joined by `, `; held rather than refused while that session is `waiting_user`, since the session is not the one who has to answer that prompt. Refused with `unreadable_request` when the page has no submitter, and so no form; refused when `page` is not its session's newest page — history pages are read-only — and, as an unknown page, when its session has the worker role and so no tool to read the submission (its pages are withdrawn when it becomes one, below). **A page takes one submission**: the daemon marks the page submitted (stored as `Page.submission`) in one step that also checks that it is the newest and not yet submitted, broadcasts `page_submission` with the submission, and only then delivers the message, so that of several submissions racing for a page, from one window or from several, exactly one is delivered and the others are refused with `page_already_submitted`. Each change of the mark raises `Page.submission_revision` in the same store write and is broadcast with the revision the store gave it. A delivery that certainly failed (the session is not running, the daemon is stopping, or the message was refused, as `send_message` is with `message_refused` when a Codex session's own queue refuses it) takes that mark off again — only that one, named by its revision, so a late clearing never takes off a later mark — and broadcasts `page_submission` with a `null` `submission`, and the error is returned, so the form can be submitted again. One whose acceptance is unconfirmed (`message_acceptance_unconfirmed`, when a Codex session's queue did not confirm taking it, or the writing task did not come back) keeps the mark: the message may already be there, and the error is returned |
+| `get_question_set` | `session` | Reads the question set the session has asked and the user has not answered (see "Question sets" below). Answered with `question_set`, whose `question_set` is `null` when the session has none. Refused with `unknown_session` |
+| `submit_question_set` | `question_set` (the set's `id`), `data`, `segments?` | The user's answers to a question set, in the Questions panel. `data` is an object of the set's fields, as for `submit_page`: the daemon checks it against the set with the page rules (each question's selection, Other exclusive with the presets, a nonblank written answer for Other, no text from the inactive branch; a value that does not fit is refused with `unreadable_request`). `segments` (optional; an object by the name of a text area of the set, each a `MessageSegment[]` as `send_message` takes, in the order the user wrote them) gives a written answer with its formatting, mentions and attachments; see "Question sets" below for how it is checked and written. Absent or empty, the request is as it was without it. Written into the session that asked, as a user message headed `Questions panel answers — question set <id>`, one `key: value` line per field in the order sent with an array joined by `, `, held rather than refused while that session is `waiting_user`, as for `submit_page`. **A set takes one submission**: the daemon marks the set as being delivered in one step that also checks that it is still there, so that of several submissions racing for a set exactly one is delivered and the others are refused with `question_set_already_submitted`. A delivered answer, or one whose acceptance is unconfirmed (it may already be written, so it is not tried again), deletes the set and publishes the session without its `pending_question_set`; a delivery that certainly failed (the session is not running, the daemon is stopping, or the message was refused) takes the mark off again, keeps the set and returns the error, so the answers can be sent again. Refused with `unknown_question_set` when no set has that id (answered, replaced or withdrawn) |
 | `list_extensions` | — | The extension library (see "The extension library"): every package with every version it has stored, a plugin's `skills` being those `extension_list` describes. Answered with `extension_list` on the asking socket, at once and from the login shell's environment as last captured; where that capture is over a minute old and a package's listing depends on it, a fresh one is taken in the background, and `extension_list` is broadcast if it changes anything (see "A plugin's MCP servers") |
 | `import_extension` | `path` | Imports a skill or plugin package from `path` as a package of origin `import`: a folder or a zip archive on the daemon's host (absolute, or starting with `~`), or a git source, which the daemon shallow-clones with the user's `git` (as it does a marketplace's repository, without the clone's `.git`) and imports as the folder it holds. A git source is a git URL (`https://`, `ssh://`, `file://` or scp-like `user@host:path`, never `http://` or `git://`), a GitHub repository as `owner/repo`, a folder inside one as `owner/repo/<path>`, a repository's `https://github.com/owner/repo` URL, or `https://github.com/owner/repo/tree/<ref>/<path>` (the first segment after `tree/` is the branch or tag, the rest, which may be left out, the folder); a `path` that is none of these and not absolute is refused with `path_not_absolute`. A git source's clone is the one `inspect_extension_source` keeps (below). A `plugin.json` (at the package's top, in `.claude-plugin/` or in `.codex-plugin/`) makes a plugin, else a `SKILL.md` at its top makes a skill; where the folder or archive has neither but holds a single folder at its top, that folder is the package. Its name is the manifest's `name` (a skill's from the `SKILL.md` front matter), else the folder's or archive's name (a git source's: its folder's in the repository, else the repository's); its version the manifest's `version`, else none. The package is copied into the library, checked, then recorded with the default rule (see "The extension library"); a refused import leaves nothing behind. Refused with `path_not_absolute` or `path_not_found`, `extension_not_recognised` for no package, `extension_manifest_invalid` for a manifest that cannot be read or a name or version breaking the rules, `extension_archive_unreadable` for a file that is no readable zip archive, `extension_package_unsafe` for an entry landing outside the package (an absolute path, a `..`, a name with a backslash or starting with a drive such as `C:`, a link leading out, anything but a file, a directory or a link to a file inside the package), `extension_too_large` past 64 MiB or 10,000 entries unpacked, `extension_marketplace_fetch_failed` (naming the repository as `source`) for a git source that cannot be cloned, and `extension_name_taken` while the library holds an imported package of the same name, compared without regard to case. Answered with `extension_imported`; every client hears of the library from `extension_list` |
 | `inspect_extension_source` | `source` | Looks at what `source` holds before it is imported: a folder, a zip archive or a git source, in any form `import_extension`'s `path` takes. A git source is cloned once (keyed by its URL and reference) and the clone kept in the library's staging area for 10 minutes, shared by every request that follows on the same source, then removed once no request still uses it (and at daemon start). Where the source, or the folder inside the repository it names, is itself a package, as `import_extension` would accept (same manifest rules), the reply's `package` names it and `skills` is empty. Otherwise `skills` lists every folder below it holding a `SKILL.md` and no plugin manifest, sorted by `path`: found recursively at most 6 folders deep (a skill's own folder counts), never inside a hidden folder, `node_modules` or another skill, never through a link, at most the first 500 by path; a skill whose manifest cannot be read is left out. The search looks at no more than 20,000 entries and runs no longer than 10 seconds: where either stops it, the reply carries `truncated` true and lists what was found, possibly nothing, and is not refused with `extension_not_recognised`; `truncated` is also true where the list was cut at the first 500 by path. `marketplace` is true where the top of the source holds the catalogue of a plugin marketplace in the format of any registered provider and the source as given is one `add_extension_marketplace` takes: a folder, or a git repository at its top (no folder inside it as `owner/repo/<path>` or a `tree/` URL names, no reference), never a zip archive (the client may hint to add it as a marketplace). Refused as `import_extension` is for a source that cannot be read, and with `extension_not_recognised` where the source is neither a package nor holds a skill nor a marketplace's catalogue it may report (see `marketplace`); a source that is only a marketplace is answered with no `package`, empty `skills` and `marketplace` true (`import_extension` refuses it as before). Answered with `extension_source_inspected` |
@@ -629,6 +631,7 @@ The terminal socket has no heartbeat of its own.
 | `page_created` | `page` — the whole record. A session pushed a page with `show_page` |
 | `page_updated` | `page` — the whole revised record, in the same history position |
 | `page_submission` | `session_id` (the session that pushed the page), `page`, `submission`, `submission_revision` — `submission` is an object while the page's form is submitted, sent when the daemon accepts the submission for delivery, before the message is written, and `null` when the delivery certainly failed and the page can be submitted again (see `submit_page`); `submission_revision` is the page's revision of it as the store gave it (`Page.submission_revision`). A client applies it only over an earlier revision, so it is idempotent and a late one does not undo a later change; one naming a page the client does not hold yet, in a session whose `list_pages` it has asked for or whose pages it holds, is kept until that page's `page_created` or `page_list` arrives, and applied to it the same way |
+| `question_set` | `session`, `question_set` — the reply to `get_question_set`: the session's unanswered `QuestionSet`, or `null` when it has none |
 | `pages_deleted` | `session_id` (the session that pushed them), `pages` — the ids withdrawn with `delete_pages`, or by the daemon when the session took the worker role (see "MCP tools"), never empty. A client drops them from its list for that session, and applies it idempotently: it may name an id the client does not hold, one it already dropped or one whose `page_created` has not arrived yet (a later `pages_deleted` then drops that one) |
 | `extension_list` | `id`, `extensions` — the extension library, every package (`ExtensionPackage`: `id`, `kind` `skill`, `plugin` or `connector`, `origin` `marketplace`, `import`, `built_in` or, for a connector, `created`, `name`, `description?`, `skills` (the skills the current version holds, read from the package when it was stored: a skill package's one skill, or a plugin's, which are those of its `skills/` directory (one level, `skills/<name>/SKILL.md`) and those its manifest's `skills` names (a path or a list of paths below the plugin, each a skill's directory or a directory of skill directories; a path that is absolute, climbs out with `..` or leads out through a link is ignored, and a directory found twice counts once), each `{ name, dir, description? }`, `name` and `description` as its `SKILL.md` states them, the name else its directory's, and `dir` the skill's directory below the package, `/`-separated (empty for a skill package's skill, at the package's top; absent from a daemon that predates it); empty for a plugin with none), `version?` (the current version's), `auto_update`, `enabled` (false for a package turned off, which reaches no session), `disabled_skills?` (the names of a plugin's skills turned off on their own; absent where none is), `servers?` (the names of the MCP servers a plugin's current version declares, read when it was stored, sorted; absent where it declares none, and for a skill package or a connector), `disabled_servers?` (the names of a plugin's MCP servers turned off on their own, sorted, kept across its updates; absent where none is), `created_at`, `current_version` (a version's id; empty for a connector), `versions` (empty for a connector), each `{ id, version?, path, installed_at }` with `path` the version's directory on the daemon's host, `marketplace?` (the id of the recorded marketplace it was installed from) and `marketplace_name?` (that marketplace's name, kept after it is removed), `connector?` (a connector's server, as `create_connector` takes it; absent for a skill or a plugin), `connector_revision?` (how many times a connector has been changed with `update_connector`, from 0, which a client names as the `base_revision` of its next `update_connector`; absent for any other package and from a daemon that predates it), `connector_sign_in?` (for a connector whose server signs in with OAuth, `{ state, signed_in_at?, error?, expiry?, address_changed_through?, waiting_run? }`: `waiting_run` is the run (the `run` of `connector_sign_in_started`) of the browser sign-in that waits for its answer now, whatever the `state`, and absent when none waits, so a client that reads the library afresh knows which run to go on waiting for; `state` `signed_out`, `signed_in` or `expired` (its token could not be refreshed, or the server no longer takes it; a client reads an unknown one as `signed_out`), `signed_in_at` when the last sign-in finished, `error` why it expired in the server's own words or the system's (never one the daemon wrote), and `expiry` where the daemon expired it itself: `address_changed`, with `address_changed_through` `variable` (a value given to a variable), `update` (the plugin's update) or `environment` (the login shell's environment), which a client words itself; an unknown `expiry` reads as expired for a reason it cannot word; absent for any other package and from a daemon that predates it), `connector_missing_variables?` (for a connector, the variables its `env` values name that a launch would find missing, which leaves it out: the names with no default that the login shell's environment, as the daemon last captured it, does not hold, sorted, as a `PluginServer`'s `missing_variables` are; absent where there are none, while nothing was captured yet, for any other package and from a daemon that predates it), `overridden_by?` (for a connector, and on each `PluginServer` with no connector of its name: the agents whose current configuration would take precedence over this server, each `{ agent, account?, source, project? }` with `source` `account_config` or `project_config`, `project` set for `project_config` only; each listing rechecks the configuration paths and library server names offered by the latest launch of each agent, account and project, matched by server name; a configuration that cannot be read does not confirm a conflict; providers that can make the library's server win report none), `connection?` (the latest connection test, see `test_connector`), `plugin_servers?` (for a plugin whose current version declares MCP servers, one `PluginServer` per name of `servers`, in that order, with its definition and what the user gave it, see "A plugin's MCP servers"; absent for any other package and from a daemon that predates it)), built-in packages first, then a marketplace's, then imported ones, then connectors, each by name: the reply to `list_extensions`, and broadcast with no `id` whenever a package is imported, installed, updated, deleted, a connector created or changed, a plugin's MCP server configured, has its automatic updates, itself or one of its skills or MCP servers turned on or off or an old version removed, or its marketplace removed, and whenever a connector's or a plugin's MCP server's browser sign-in starts (or replaces one) or ends (finished, failed, cancelled, timed out, or ended by a change, the clean-up or the connector's deletion), so that `waiting_run` is current, and whenever a new capture of the login shell's environment changes a `missing_variables`, a `connector_missing_variables` or a sign-in's `state`. The library is not in `snapshot`; a client that keeps it asks again after every `snapshot` |
 | `extension_imported` | `id`, `extension` — the reply to `import_extension`: the package as recorded |
@@ -857,6 +860,8 @@ A client also branches on some codes, instead of only showing them:
 | `message_not_written` | `agent`, `detail` | A message with images or a slash command queued for the session could not be written as it was sent, through no fault of the agent's: its images are gone, or a command could only have gone beside text the input box holds and that could not be cleared. It was not sent; `detail` is the English reason. The session is also sent a `session_notice` of the same code |
 | `page_not_current` | — | A form can be submitted only from the current revision of its session's newest page |
 | `page_already_submitted` | — | The page's form was already submitted: a page takes one submission, whichever window sent it, and the mark stays unless the delivery certainly failed (see `submit_page`) |
+| `unknown_question_set` | `question_set` | `submit_question_set` for a set that is not there: it was answered, replaced by a newer one or withdrawn when its session was archived |
+| `question_set_already_submitted` | `question_set` | The set's answers are being delivered: a set takes one submission, whichever window sent it, and the mark stays unless the delivery certainly failed (see `submit_question_set`) |
 | `unknown_memory` | `memory` | The memory has no entry whose id is `memory` (never one deleted: an id is not given again) |
 | `invalid_memory_summary` | `limit` | An entry's summary is blank, longer than `limit` characters after trimming, or more than one line |
 | `memory_content_empty` | — | An entry's content is blank |
@@ -1186,6 +1191,7 @@ Session { id, agent, agent_session_id?, console_id, project_id?, host_id,
                                               // order raised; absent when there are none
           interaction?: PendingInteraction,   // only with status "waiting_user": the prompt the agent shows, as the
                                               // daemon recognised it, to answer with `answer_interaction`
+          pending_question_set?: { id, status_beneath?: SessionStatus },   // while the session has an unanswered question set
           has_conversation, bound_to?, colour?: "<family>", ordinal?,
           account_id?, config_dir?, model?: string|null, effort?: string|null,
           compatibility: { <setting id>: bool },   // only the switches the session holds; empty while it follows
@@ -1314,6 +1320,56 @@ arrive in any order (a list computed before a change can land after its `page_su
 one page can land in the opposite order to the changes), so it keeps, per page, whichever it has heard with the higher
 revision; it remembers a `page_submission` for a page it does not hold yet, in a session it has asked to list or holds
 the pages of, until the page arrives, and forgets it on `snapshot`.
+
+#### Question sets
+
+A session asks the user decision questions with the `ask_questions` tool (see the Octoboard MCP tools). The daemon keeps
+at most one unanswered set per session, a `QuestionSet`:
+
+```
+QuestionSet { id, session_id, content: PageContent, images?: { [question name]: { url, description }[] }, created_at }
+```
+
+`content` is the set expanded as a page: per question a required `radio` (`checkboxes` for a multiple choice) named by
+the question whose last option is `{ value: "__other__", other: true }`, the optional `<name>_note` textarea (labelled
+with the question's `note_label`, for the presets) and the required `<name>_answer` textarea shown only while Other is
+chosen (`visible_when`), then one `submit`. A client localizes the Other option and renders the set by the page rules,
+one question to a page. `images` holds the files the agent attached to each question, embedded as `data:image/…` URLs
+with their descriptions, in order; absent when none. Questions are not pages: a set is not in `page_list`, and `show_page`
+and `update_page` refuse a body that holds a question or an Other option.
+
+`Session.pending_question_set` is present while the session has an unanswered set: its `id`, and, when the session's
+status was moved to show it, `status_beneath`. A client reads the user's hand from the session, not from the set:
+while the field is present the daemon shows the session as `waiting_user`, except in `starting`, `interrupted` and
+`archived`, which it leaves as they are. When it moved the status, `status_beneath` is the status the session would
+show without the set (`working`, `idle` or `dormant`), and `paused`, `background_tasks` and `at_usage_limit` are those of
+that status; absent when the session already waits for the user in its own right (a prompt of its agent) or when the
+status was left alone. `status_beneath` serves only to tell what the agent itself is doing (whether a message can be
+sent at once, busy, keep-awake); counts and quit confirmation read `status`. The agent's own status, which holds and
+refusals read (`send_message` is not refused for a session that waits only on questions), is untouched by the field. A set is published with the session
+whenever it is asked, replaced, answered or withdrawn (a `session_upserted` and a `snapshot` carry the field); a client
+fetches the set with `get_question_set` when it first sees an `id` and drops one it holds when the `id` changes or the
+field goes. Asking again replaces the set, so a client never shows two. Archiving the session withdraws its set; the
+daemon also drops any mark of a set being delivered when it starts.
+
+A written answer (the `<name>_note` and `<name>_answer` text areas, the only text a set takes) may be given to
+`submit_question_set` as `segments`, by the field's name, as a composer message is. They are normalised as a queued
+message's are and a field left with none counts as not given; a key that is no text area of the set is refused with
+`unreadable_request` (`field: segments`). Images go as images, so a provider that declares no `message_images` is
+refused with `provider_unsupported`, and more than ten images over all the fields together, or an image that is not
+one saved for the session (`save_pasted_image`), or a path named more than once, is refused with `unreadable_request`
+(`field: segments`); these refusals come before the set is marked, so it stays answerable. A field given as segments
+stands in `data` as its text, each image and file as its path, in place of what `data` held for it, and the submission
+is then checked as always: an attachment alone is an answer, a blank text is not. The files are moved into the session's
+composer directory once the set is marked, and moved back where the delivery certainly failed (see "Files" in
+"The composer queue"). The message is the header and a blank line, then each field of the submission in its order as
+`key: ` and its value, one line break between fields; a field given as segments is written as those segments with the
+blank lines between blocks a composer message gets, applied to that field alone, and, with images, in the shape of a
+composer message with images (its pieces in order, images handed to the provider). With no field given as segments the
+message is the one `data` alone gives. Answers with images are held by every hold on the session's writes, as the other
+answers are, and queued when the session cannot take them; at a planned stop or a handover they are carried as text, each
+image as its path.
+
 
 `Session.default_title` is the fixed suffix. Display the editable `title` when different from the suffix, then the
 trimmed `terminal_title` when nonempty and different from both names after trimming, then the suffix, joining the
@@ -2096,7 +2152,7 @@ agent's settings. Quick create fails only after this search finds no usable choi
 `request_session` in another console.
 
 `ask_questions_as_choices` (default `true`) is whether the instructions every session is launched with ask it to put
-decisions with meaningful options in the report panel when available. Each question has descriptions, one
+decisions with meaningful options in the Questions panel (`ask_questions`) when available. Each question has descriptions, one
 recommendation, optional notes for presets and an exclusive Other option requiring a written answer. The session falls back to its own choice tool and then to numbered questions
 with lettered options in its reply. It asks directly for missing information with no meaningful choices.
 Permission requests stay in the native approval flow. A project session is given this in its
@@ -4567,7 +4623,9 @@ MessageSegment { kind: "text", text }
   withdrawn message's files, and those an edit drops, are deleted, but only the ones its own create or update moved in
   (which the daemon keeps with the stored message, across a restart),
   and none of a message that was written already (one back as `not_delivered`), whose files the agent may still read;
-  the files of a sent message stay, and the directory goes when the session is deleted.
+  the files of a sent message stay, and the directory goes when the session is deleted. The files of a question set's
+  written answers (`submit_question_set`) are moved there in the same way, and belong to no queued message: they stay
+  once the answers are delivered, queued or may have been written, and are moved back where the delivery certainly failed.
 - **Transfer.** `transfer_queued_message` moves a waiting message to another session's queue; where the message is
   held by delivery unwritten it is taken out as `withdraw_queued_message` takes it. A `when_idle` message goes at the
   target's idle, as one queued there does. Its images and files in the source's composer directory are copied into the
@@ -4580,7 +4638,10 @@ MessageSegment { kind: "text", text }
   interruption, a message `sending` at a restart coming back `waiting`, and `when_idle` messages go again once the
   session is resumed and idle. Archiving the session drops its queue and hands each message's content back in a
   `queued_message_discarded` notice. At a planned stop, a queued message delivery has not yet written comes back to
-  the queue rather than being carried to the next daemon as text.
+  the queue rather than being carried to the next daemon as text. A question set's answers with images that are still
+  in the daemon's own outbox at a planned stop or a handover are the one exception to dropping a message with images:
+  their files are in the composer directory, so they are carried and forwarded as text, their pieces in order with each
+  image as its path (quoted where it holds whitespace).
 
 A daemon that predates the queue sends no `message_queues` in its `snapshot` and refuses the requests with
 `unreadable_request`; a client then offers no queue.
@@ -6274,6 +6335,7 @@ release keeps them as they are.
 | `settings_guide`, `add_project`, `update_project`, `get_console`, `update_console`, `get_settings`, `update_settings` | yes | — | — |
 | `save_memory`, `list_memories`, `read_memory`, `delete_memory` | yes, its console's memory | yes, its project's place's memory | yes, its project's place's memory |
 | `show_page`, `update_page`, `page_guide`, `list_pages`, `delete_pages` | yes | yes, with or without a parent | — |
+| `ask_questions` | yes | yes | yes |
 | `open_session`, `instruct_session`, `interrupt_session`, `archive_session`, `resume_session`, `rename_session`, `set_session_pinned` | yes | yes | — |
 | `get_session`, `list_sessions`, `read_session_history`, `list_session_branches`, `list_project_changes`, `list_project_branches`, `read_project_diff`, `list_agent_models`, `list_consoles`, `list_projects`, `list_archived_sessions`, `inform_session`, `list_agents` | yes | yes | yes |
 | `archive_self` | yes | offered; accepted only without a parent | — |
@@ -6802,17 +6864,27 @@ directory.
   window are listed with no `plan`, no `windows` and `exhausted` false: they have no quota to weigh. The result also carries `auto_select_account`, the
   setting of that name, read-only, so a session that cannot read `get_settings` knows whether an account it leaves out
   is chosen for it. See `docs/product/listing-agents-from-a-session.md`.
+- `ask_questions` is offered to every role (a console session, a project coordinator with or without a parent, and a
+  project worker). It takes `questions`, 1 to 20 items, each `{ name, label, description?, options, multiple?,
+  note_label, images? }`: `options` are at least two `{ value, label, description, recommended? }` with distinct
+  values, exactly one marked `recommended: true` and none valued `__other__`; `multiple: true` makes a multiple choice;
+  `images` are `{ file, description }`, local files read as for a page's `image_files` (see below), at most 30 over the
+  whole set and within the 2 MiB of a request. A question name is unique over the set, notes and answers included. The
+  daemon expands each question as `QuestionSet.content` describes, validates it with the page rules and stores it
+  under the session, returning `{ "question_set": id }`, with `replaced: id` when it took the place of an unanswered
+  set. A refusal (`the questions were not asked: …`) names the question by its path, quotes the question's schema, and
+  leaves the session's set as it was; nothing is stored before every file has been read. The call returns at once:
+  the answers arrive later as a message headed `Questions panel answers — question set <id>` with one `key: value`
+  line per field (see `submit_question_set`). Until then the session is shown as waiting for the user (see
+  `Session.pending_question_set`); it is withdrawn, unanswered, when the session is archived. The parent of a worker
+  does not answer it: the worker says in its report that it waits for the user.
 - `show_page`, `update_page`, `page_guide`, `list_pages` and `delete_pages` are the report panel's tools, offered to a console session
   and to a project coordinator, with or without a parent; a project worker has none. Pages are kept per session.
   `show_page` takes `title?` and `body`. `update_page` also takes `page`, the id of an unsubmitted page owned by
   the caller. It replaces the full content (omitting the title clears it), returns the same `{ "page": id }`
   and broadcasts `page_updated`. A refused update leaves the existing page intact.
-  Both accept a top-level `question` in the body. Supply `name`, `label`, `note_label` and at least two options,
-  each with a value, label and description. Mark exactly one with `recommended: true`. The daemon expands each
-  question into a required `radio` (`checkboxes` for `multiple: true`) with a final, exclusive `{ value: "__other__", other: true }` option.
-  The client localizes that option and the required `<name>_answer` textarea shown only for that choice.
-  Presets show the optional `<name>_note` textarea instead. Only the active text field can be submitted.
-  Both text fields follow the question’s visibility. Add a `submit` to send the choices and notes together.
+  Both refuse a body that holds an item of type `question` (at any depth) or a choice with an Other option, with a pointer
+  to `ask_questions`; pages stored before that still list and take their submissions.
   A `markdown` or `callout` block can bind Markdown reference labels to file paths with
   `"image_files": {"shot": "screenshots/build.png"}`, and refer to them in its text with `![Build screenshot][shot]`.
   Bindings are local to the block. An absolute path, or one starting with `~/`, names a file anywhere on the daemon's
@@ -6877,12 +6949,14 @@ directory.
   `observed_effort` (what the agent's records show, `null` until reported) and `default_effort` (the effort the agent
   runs the observed model at by itself, `null` when the records name an effort or no model, or the catalogue gives
   none); `pinned`; `locked`; `idle_after_report` (true while a session with a parent is shown `idle`, has no
-  `background_tasks` that is not `standing`, nothing queued for it and, for a coordinator, no session bound to it with a process, and its last
+  `background_tasks` that is not `standing`, nothing queued for it, no question set pending and, for a coordinator, no session bound to it with a process, and its last
   report — its own or synthesised — was accepted for its parent (delivered, queued or kept, not left unsent) since a
   turn of it last opened, a turn Octoboard started with something of its own that needs no report back (such as a
   session request's outcome) not counting; false otherwise, and for a session with no parent; the parent is also sent
   one notice once this has held for 10 minutes, see `docs/product/reporting-to-owners.md`); and `branches`, the plain
-  names of the git branches the session is responsible for (empty for none, and for a console session). It also carries
+  names of the git branches the session is responsible for (empty for none, and for a console session); and
+  `questions_pending` (true while the user has not yet answered that session's questions, `ask_questions`; its `status`
+  stays the agent's own). It also carries
   `display_title` (the full name the session list shows, composed as described under `Session.default_title`), `agent_session_id` (the agent's conversation id,
   `null` until known; `request_resume_session` takes it as its `conversation`, and only when the user asked for that
   conversation), `origin` (`console` for a session started with the `open_session` tool; `user` for the user's own and

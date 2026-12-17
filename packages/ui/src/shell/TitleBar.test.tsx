@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Folder } from "lucide-react";
+import { Folder, MessageCircleQuestionMark } from "lucide-react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { setInteractionModality } from "react-aria";
@@ -118,6 +118,50 @@ it("leaves focus alone when a toggle goes away while focus is elsewhere", () => 
   const { render } = mount({ panelToggles: [toggle(false, () => {})], focusTerminal });
   render({ panelToggles: [], focusTerminal });
   expect(focusTerminal).not.toHaveBeenCalled();
+});
+
+const questions = (open: boolean, waiting: boolean, onPress: () => void = () => {}) => ({
+  kind: "questions",
+  label: open ? "Hide questions panel" : waiting ? "Show questions panel (waiting for your answer)" : "Show questions panel",
+  Icon: MessageCircleQuestionMark,
+  waiting,
+  open,
+  regionId: open ? "panel-questions" : undefined,
+  onPress,
+  onHoverChange: () => {},
+});
+const questionsButton = (container: HTMLElement) => container.querySelector<HTMLButtonElement>("#panel-toggle-questions");
+
+it("has the Questions toggle immediately left of the dock or float toggle, carrying its expanded state", () => {
+  const onPress = vi.fn();
+  const { container } = mount({ onToggleAsideDocked: () => {}, asidePinned: true, panelToggles: [questions(true, false, onPress), toggle(false, () => {})] });
+  const labels = Array.from(container.querySelectorAll(".title-bar-end button")).map((b) => b.getAttribute("aria-label"));
+  expect(labels).toEqual(["Hide questions panel", "Float panels", "Show files panel"]);
+  const button = questionsButton(container)!;
+  expect(button.getAttribute("aria-expanded")).toBe("true");
+  expect(button.getAttribute("aria-controls")).toBe("panel-questions");
+  act(() => void button.click());
+  expect(onPress).toHaveBeenCalledOnce();
+});
+
+it("marks a closed Questions toggle that questions wait behind with the waving hand, and names that in its label", () => {
+  const { container, render } = mount({ panelToggles: [questions(false, true)] });
+  const button = questionsButton(container)!;
+  expect(button.getAttribute("aria-label")).toBe("Show questions panel (waiting for your answer)");
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+  expect(button.hasAttribute("aria-controls")).toBe(false);
+  expect(button.parentElement!.querySelector("svg.lucide-hand")).not.toBeNull();
+  render({ panelToggles: [questions(true, false)] });
+  expect(questionsButton(container)!.parentElement!.querySelector("svg.lucide-hand")).toBeNull();
+});
+
+it("hands focus to the terminal when the Questions toggle that holds it goes away", () => {
+  const focusTerminal = vi.fn();
+  const { container, render } = mount({ panelToggles: [questions(true, false), toggle(false, () => {})], focusTerminal });
+  act(() => questionsButton(container)!.focus());
+  render({ panelToggles: [toggle(false, () => {})], focusTerminal });
+  expect(focusTerminal).toHaveBeenCalledOnce();
+  expect(questionsButton(container)).toBeNull();
 });
 
 const RECOVERED = "Recovered terminal display";
@@ -389,4 +433,10 @@ it.each([
   const names = Array.from(container.querySelectorAll("button")).map((button) => button.getAttribute("aria-label"));
   expect(names).toContain(label);
   expect(names.filter((name) => /^(Hide|Show) (sessions|remote devices)$/.test(name ?? ""))).toEqual([label]);
+});
+
+it("keeps the Questions toggle where the panel toggles start when there is no dock or float toggle", () => {
+  const { container } = mount({ panelToggles: [questions(true, false), toggle(false, () => {})] });
+  const labels = Array.from(container.querySelectorAll(".title-bar-end button")).map((b) => b.getAttribute("aria-label"));
+  expect(labels).toEqual(["Hide questions panel", "Show files panel"]);
 });

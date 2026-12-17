@@ -43,6 +43,7 @@ function emptyDaemonReply(body: ClientRequestBody): ReplyOf<RequestType> | undef
   if (body.type === "list_agent_models") return { type: "agent_models", id: null, agent: body.agent, account: body.account ?? null, models: [], unavailable: null };
   if (body.type === "read_session_history") return { type: "session_history", id: null, session: body.session, messages: [] };
   if (body.type === "list_memories") return { type: "memory_list", id: null, scope: body.console !== undefined ? { kind: "console", console_id: body.console } : { kind: "place", host_id: "", path: "" }, memories: [] };
+  if (body.type === "get_question_set") return { type: "question_set", id: null, session: body.session, question_set: null };
   if (body.type === "list_pages") return { type: "page_list", id: null, pages: [], session_id: body.session };
   return EMPTY_REPLIES[body.type];
 }

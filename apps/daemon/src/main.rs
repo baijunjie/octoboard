@@ -513,6 +513,11 @@ async fn run_daemon(
     if let Err(err) = coordinator::pages::withdraw_stray_pages(&state) {
         tracing::warn!(%err, "withdrawing the pages of bound sessions failed");
     }
+    // Marks of answers that were being delivered when the previous daemon stopped, and sets of
+    // sessions archived without withdrawing theirs.
+    if let Err(err) = coordinator::questions::settle_at_start(&state) {
+        tracing::warn!(%err, "settling the question sets failed");
+    }
 
     // Installed before the owner record is written: whoever finds the daemon through the record
     // may stop it at once, and a termination signal before the handlers exist would end it

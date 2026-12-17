@@ -1,3 +1,4 @@
+import type React from "react";
 import { createContext, useContext } from "react";
 
 import type { Component } from "../../protocol";
@@ -24,6 +25,10 @@ export interface PageFormState {
   issues: ReadonlyMap<string, FieldIssue>;
   /** The form cannot be edited or submitted: the page is a history page, is submitted, or its submission is out. */
   locked: boolean;
+  /** The form's choice and text fields are disabled outright: drawn as a disabled control is, dimmed and out of the tab
+   * order, with nothing of the locked look. The Questions panel sets it while its set is being sent and after; a page
+   * never does, so a locked page draws as before. */
+  disabled?: boolean;
   /** A submission this window sent is out. */
   pending: boolean;
   /** The key of the button whose submission is out. */
@@ -37,6 +42,9 @@ export interface PageFormState {
   answerNames: ReadonlySet<string>;
   /** Submits the form, with the pressed button's `name: value` added where it has one. */
   press: (pressed: Pressed) => void;
+  /** What a choice question draws under its description and before its options, by the field's name: the images of a
+   * question of the Questions panel. A stored page gives none. */
+  fieldExtras?: (name: string) => React.ReactNode;
   /** Checks the field's value against its `pattern`, which is tested when the user leaves the field and when the form is
    * submitted, not as they type. */
   checkPattern: (name: string) => void;

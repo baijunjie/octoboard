@@ -5,7 +5,9 @@ images, files and mentions in it, and sends it in one piece, at once or onto the
 Octoboard or another session writes into the conversation view meanwhile getting in the way. The queue a message goes
 onto, shared by every client, how and when the daemon sends what is on it, and how its messages are managed, are in
 `docs/product/composer-queue.md`. The `@` picker and the skill picker are in
-`docs/product/composer-mentions-and-skills.md`.
+`docs/product/composer-mentions-and-skills.md`. The same editor, with its pickers and Attach files but without the
+send controls, is the written field of a question in the Questions panel (see "The written field" in
+`docs/product/questions-panel.md`).
 
 ## Turning the composer on
 

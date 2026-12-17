@@ -420,6 +420,7 @@ async fn begin_open(
         screen_inexact: false,
         holder_link: None,
         interaction: None,
+        pending_question_set: None,
         standing_notices: Vec::new(),
         default_effort: None,
         context: None,

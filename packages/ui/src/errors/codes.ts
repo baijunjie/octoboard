@@ -381,6 +381,8 @@ const CORE_CODES = {
   owner_cannot_own: { origin: "daemon", recovery: "none", recordIds: ["owner"], nameParams: ["owner"] },
   page_already_submitted: { origin: "daemon", recovery: "refresh" },
   page_not_current: { origin: "daemon", recovery: "refresh" },
+  // The Questions panel shows what waits now, and each sentence says what happened and what to do.
+  question_set_already_submitted: { origin: "daemon", recovery: "none" },
   path_already_exists: { origin: "daemon", recovery: "pathExists", codeParams: ["path"] },
   // A path link the daemon will not open; its `cause` picks the remedy (`PATH_LINK_REFUSED_RECOVERY`), which is
   // none for the causes whose sentence says it all.
@@ -513,6 +515,7 @@ const CORE_CODES = {
   unknown_marketplace_plugin: { origin: "daemon", recovery: "none", codeParams: ["plugin"] },
   unknown_memory: { origin: "daemon", recovery: "none" },
   unknown_page: { origin: "daemon", recovery: "refresh", recordIds: ["page"], nameParams: ["page"] },
+  unknown_question_set: { origin: "daemon", recovery: "none" },
   unknown_scheduled_task: { origin: "daemon", recovery: "refresh" },
   scheduled_time_passed: { origin: "daemon", recovery: "none" },
   // Only a scheduled task run's record carries these two, shown on the run's failure mark; each sentence says what to do.

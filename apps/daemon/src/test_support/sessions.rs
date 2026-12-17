@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use super::move_modification_time_back;
 use crate::protocol::{
-    AgentId, Component, Markdown, Origin, Page, PageContent, Role, Session, SessionKind,
-    SessionStatus,
+    AgentId, Component, Markdown, Origin, Page, PageContent, QuestionSet, Role, Session,
+    SessionKind, SessionStatus,
 };
 
 pub(crate) fn project_session(id: &str, agent: AgentId, status: SessionStatus) -> Session {
@@ -44,6 +44,7 @@ pub(crate) fn bare_session(id: &str, kind: SessionKind) -> Session {
         screen_inexact: false,
         holder_link: None,
         interaction: None,
+        pending_question_set: None,
         standing_notices: Vec::new(),
         default_effort: None,
         role: Role::Coordinator,
@@ -187,6 +188,31 @@ pub(crate) fn test_page(id: &str, session_id: &str, created_at: i64) -> Page {
         submission: None,
         content_revision: 0,
         submission_revision: 0,
+        created_at,
+    }
+}
+
+/// An unanswered question set of one question, `q`, with two presets, as `ask_questions` stores it.
+pub(crate) fn test_question_set(id: &str, session_id: &str, created_at: i64) -> QuestionSet {
+    QuestionSet {
+        id: id.to_string(),
+        session_id: session_id.to_string(),
+        content: PageContent::parse(&serde_json::json!({
+            "body": [
+                { "type": "radio", "name": "q", "label": "Which?", "required": true,
+                  "options": [
+                      { "value": "a", "label": "A", "description": "First", "recommended": true },
+                      { "value": "b", "label": "B", "description": "Second" },
+                      { "value": "__other__", "other": true },
+                  ] },
+                { "type": "textarea", "name": "q_note", "label": "Why?", "rows": 2 },
+                { "type": "textarea", "name": "q_answer", "label": "Which?", "required": true,
+                  "rows": 2, "visible_when": { "field": "q", "equals": "__other__" } },
+                { "type": "submit" },
+            ],
+        }))
+        .expect("a valid question set"),
+        images: Default::default(),
         created_at,
     }
 }

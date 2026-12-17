@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { focusTopBar } from "../components/focus/regionFocus";
+import { isMaximizedOnly } from "../layout/panelKind";
 import { landInPanel } from "./panelLanding";
 import { OWNER_KINDS, shownKinds, type OwnerKind, type PanelStacks } from "./stackState";
 import type { PanelKind } from "../layout/panelKind";
@@ -22,6 +23,16 @@ export interface FloatingPanel {
   lastOpened: (owner: OwnerKind) => PanelKind | undefined;
 }
 
+/** A panel that floats whenever it is open, in place of the one kept: the Questions panel, open for its set. */
+export interface ForcedPanel {
+  owner: OwnerKind;
+  kind: PanelKind;
+  /** Whether the panel is open. */
+  open: boolean;
+  /** Closes it for good (for its set), so it does not float again by itself. */
+  close: () => void;
+}
+
 /**
  * The one panel that floats over the agent terminal in a window too narrow to dock the right pane
  * (`floats`, from `useAsideFloats`), per owner kind. It is kept apart from the stacks (`stacks`), so
@@ -29,6 +40,11 @@ export interface FloatingPanel {
  * one: the stacks only seed it, as the window narrows, with the panel the user opened last in the
  * docked pane (`noteOpened`, or floated since: `open`) if it is still open, else the stack's top one.
  * `lastOpened` also tells a swipe which panel to bring back (`paneSwipe.ts`).
+ *
+ * A panel that is open for something outside this hook (`forced`, the Questions panel while its set is open) is the one
+ * that floats in place of the one kept, so a new set floats it and so does narrowing the window. It is never kept: floating
+ * another panel in its place, and every way a floating panel is closed, close it for good through `forced.close`, and the
+ * panel kept before is not floated again by that.
  *
  * The sidebar's drawer and a floating panel are never on screen together: opening the drawer closes
  * the panel of every owner kind, the window narrowing while the drawer is open floats none, and no
@@ -47,6 +63,7 @@ export function useFloatingPanel({
   drawerOpen,
   focusTerminal,
   unavailable = [],
+  forced,
 }: {
   floats: boolean;
   owner: OwnerKind | undefined;
@@ -56,11 +73,12 @@ export function useFloatingPanel({
   /** Kinds of `owner` with no panel just now (a project's Report panel while the selected session
    * has no pages): one that was floating floats no more, and stays closed when its panel comes back. */
   unavailable?: readonly string[];
+  forced?: ForcedPanel;
 }): FloatingPanel {
   const [lastOpened, setLastOpened] = useState<Kinds>({});
   const seeded = (): Kinds =>
     Object.fromEntries((Object.keys(OWNER_KINDS) as OwnerKind[]).map((kind) => {
-      const open = shownKinds(stacks[kind], OWNER_KINDS[kind]) as PanelKind[];
+      const open = (shownKinds(stacks[kind], OWNER_KINDS[kind]) as PanelKind[]).filter((candidate) => !isMaximizedOnly(candidate));
       const last = lastOpened[kind];
       return [kind, last !== undefined && open.includes(last) ? last : open[0]];
     }));
@@ -75,11 +93,12 @@ export function useFloatingPanel({
       setKinds({});
     } else if (floats && !seen.floats) setKinds(drawerOpen ? {} : seeded());
   }
-  const floating = floats && owner && !drawerOpen ? kinds[owner] : undefined;
+  const forcedKind = forced?.open && forced.owner === owner ? forced.kind : undefined;
+  const floating = floats && owner && !drawerOpen ? (forcedKind ?? kinds[owner]) : undefined;
   const kind = floating !== undefined && !unavailable.includes(floating) ? floating : undefined;
   // A kind that went unavailable is no longer the one floating: it is not floated again by itself
   // when it comes back, which would drop focus into a panel the user did not open.
-  if (owner && floating !== undefined && kind === undefined) setKinds((current) => ({ ...current, [owner]: undefined }));
+  if (owner && floating !== undefined && kind === undefined && forcedKind === undefined) setKinds((current) => ({ ...current, [owner]: undefined }));
 
   // Each `open` asks once, whether or not the kind it floats was already floating.
   const [focusRequest, setFocusRequest] = useState<{ kind: PanelKind }>();
@@ -87,6 +106,13 @@ export function useFloatingPanel({
 
   const shown = kind !== undefined;
   const layout = useRef({ shown, floats });
+  // A panel that floats in by itself (`forced`) takes only the focus that was left in what it made inert, in the commit
+  // that does it, before the browser drops it; the user's own opening is `open`'s request.
+  useLayoutEffect(() => {
+    const appeared = shown && !layout.current.shown && layout.current.floats === floats;
+    if (!appeared || kind === undefined || kind !== forcedKind || !document.activeElement?.closest("[inert]")) return;
+    return landInPanel(kind);
+  }, [shown]);
   useEffect(() => {
     const before = layout.current;
     layout.current = { shown, floats };
@@ -105,16 +131,29 @@ export function useFloatingPanel({
   return {
     kind,
     open: (ownerKind, next) => {
+      if (forced && forced.owner === ownerKind) {
+        // The forced panel is opened by the caller, for its set; another panel takes its place for good.
+        if (next === forced.kind) return setFocusRequest({ kind: next });
+        if (forced.open) forced.close();
+      }
       setLastOpened((current) => ({ ...current, [ownerKind]: next }));
       setKinds((current) => ({ ...current, [ownerKind]: next }));
       setFocusRequest({ kind: next });
     },
     close: () => {
+      if (forcedKind !== undefined && kind === forcedKind) {
+        forced?.close();
+        // The panel kept before is not what is left on screen once it is closed.
+        if (owner) setKinds((current) => ({ ...current, [owner]: undefined }));
+        return;
+      }
       // A panel seeded as the window narrowed was never opened, but it was the one on screen.
       if (owner && kind !== undefined) setLastOpened((current) => ({ ...current, [owner]: kind }));
       if (owner) setKinds((current) => ({ ...current, [owner]: undefined }));
     },
-    noteOpened: (ownerKind, opened) => setLastOpened((current) => ({ ...current, [ownerKind]: opened })),
+    noteOpened: (ownerKind, opened) => {
+      if (!isMaximizedOnly(opened)) setLastOpened((current) => ({ ...current, [ownerKind]: opened }));
+    },
     lastOpened: (ownerKind) => lastOpened[ownerKind],
   };
 }

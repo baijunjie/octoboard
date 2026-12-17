@@ -105,7 +105,18 @@ export interface ComposerEditorProps {
   onPaste?: (event: ClipboardEvent) => boolean;
   onBlur?: () => void;
   readOnly?: boolean;
-  label: string;
+  /** Takes no edit and leaves the tab order, drawn as a disabled text area is (`aria-disabled`). */
+  disabled?: boolean;
+  /** The accessible name, for an editor with no visible label; one of `label` and `labelledBy` is given. */
+  label?: string;
+  /** The id of the visible label that names the editor, in place of `label`. */
+  labelledBy?: string;
+  /** The ids of the elements that describe the editor. */
+  describedBy?: string;
+  /** Marks the editor as one a value is required of (`aria-required`). */
+  required?: boolean;
+  /** Marks the editor as holding an invalid value (`aria-invalid`, the frame's danger outline). */
+  invalid?: boolean;
   placeholder?: string;
   /** The editor's height in px, frame included. */
   height: number;
@@ -126,7 +137,7 @@ export interface ComposerEditorProps {
  * key an input method is composing with stays the method's. Drawn in a bordered text area's frame
  * (`composerEditor.css`).
  */
-export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACHMENTS, historyKey, onOpenAttachment, onAttachPaths, clipboardOrigin, onChange, onSelectionChange, onKeyDown, onPaste, onBlur, readOnly = false, label, placeholder, height, landing, suggestions }: ComposerEditorProps): React.ReactElement {
+export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACHMENTS, historyKey, onOpenAttachment, onAttachPaths, clipboardOrigin, onChange, onSelectionChange, onKeyDown, onPaste, onBlur, readOnly = false, disabled = false, label, labelledBy, describedBy, required = false, invalid = false, placeholder, height, landing, suggestions }: ComposerEditorProps): React.ReactElement {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [chipHost] = useState(() => new ChipHost());
@@ -142,9 +153,15 @@ export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACH
 
   const attributes = (): Record<string, string> => {
     // In the tab order as a text area is (a content-editable element is anyway in a browser; said for every engine).
-    const values: Record<string, string> = { "aria-label": label, tabindex: "0" };
+    const values: Record<string, string> = { tabindex: disabled ? "-1" : "0" };
+    if (label !== undefined) values["aria-label"] = label;
+    if (labelledBy) values["aria-labelledby"] = labelledBy;
+    if (describedBy) values["aria-describedby"] = describedBy;
+    if (required) values["aria-required"] = "true";
+    if (invalid) values["aria-invalid"] = "true";
+    if (disabled) values["aria-disabled"] = "true";
     if (landing) values["data-region-landing"] = "true";
-    if (readOnly) values["aria-readonly"] = "true";
+    if (readOnly || disabled) values["aria-readonly"] = "true";
     if (suggestions) {
       values["aria-autocomplete"] = "list";
       if (suggestions.expanded) {
@@ -201,7 +218,7 @@ export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACH
           liveMarkdown(),
           compartments.labels.of(labels()),
           chips(chipHost),
-          compartments.readOnly.of(EditorState.readOnly.of(readOnly)),
+          compartments.readOnly.of(EditorState.readOnly.of(readOnly || disabled)),
           compartments.placeholder.of(placeholder ? placeholderText(placeholder) : []),
           compartments.attributes.of(EditorView.contentAttributes.of(attributes())),
           EditorView.updateListener.of((update) => {
@@ -265,13 +282,13 @@ export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACH
   useLayoutEffect(() => {
     viewRef.current?.dispatch({
       effects: [
-        compartments.readOnly.reconfigure(EditorState.readOnly.of(readOnly)),
+        compartments.readOnly.reconfigure(EditorState.readOnly.of(readOnly || disabled)),
         compartments.placeholder.reconfigure(placeholder ? placeholderText(placeholder) : []),
         compartments.attributes.reconfigure(EditorView.contentAttributes.of(attributes())),
         compartments.labels.reconfigure(labels()),
       ],
     });
-  }, [readOnly, placeholder, label, landing, suggestions?.list, suggestions?.expanded, suggestions?.active, t]);
+  }, [readOnly, disabled, placeholder, label, labelledBy, describedBy, required, invalid, landing, suggestions?.list, suggestions?.expanded, suggestions?.active, t]);
 
   useImperativeHandle(ref, () => ({
     value: () => viewRef.current?.state.doc.toString() ?? "",
@@ -304,6 +321,8 @@ export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACH
       ref={hostRef}
       style={{ height }}
       data-focused={focused || undefined}
+      data-invalid={invalid ? "true" : undefined}
+      data-disabled={disabled ? "true" : undefined}
       // A text area's frame, the editor inside it (`composerEditor.css` sets the field's colours).
       className={`composer-editor ${textAreaFrameClassName} flex flex-col`}
       onMouseDown={(event) => {

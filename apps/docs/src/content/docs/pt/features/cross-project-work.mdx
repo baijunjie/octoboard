@@ -17,7 +17,7 @@ Se você precisar alterar o front-end, o back-end e a documentação juntos, por
 
 - <strong>A sessão de console identifica os projetos a que a solicitação se refere.</strong> Ela procura entre os projetos agrupados no próprio console. Um console pode executar várias sessões de console ao mesmo tempo.
 - <strong>As sessões que ela inicia são sessões de projeto comuns.</strong> Elas aparecem sob seus projetos na barra lateral, marcadas com um ponto na cor da sessão de console. Você pode abrir qualquer uma e escrever para ela ([Status da sessão e intervenção](../session-intervention/)).
-- <strong>As sessões entregam relatórios.</strong> Uma sessão iniciada por uma sessão de console envia a ela um relatório indicando se o trabalho foi concluído, falhou ou precisa de uma decisão. A sessão de console mostra o resultado em sua própria visualização da conversa e no painel de relatório, que pode conter tabelas, gráficos e formulários.
+- <strong>As sessões entregam relatórios.</strong> Uma sessão iniciada por uma sessão de console envia a ela um relatório indicando se o trabalho foi concluído, falhou ou precisa de uma decisão. A sessão de console mostra o resultado em sua própria visualização da conversa e no painel de relatório, que pode conter tabelas, gráficos e formulários. Quando precisa de uma decisão, ela pergunta no painel de perguntas.
 - <strong>As sessões podem trocar informações.</strong> Qualquer sessão pode ver as outras sessões em execução e enviar informações a elas. A sessão responsável pela que recebe a informação recebe uma cópia.
 
 <Aside type="caution" title="Limites">
@@ -40,14 +40,15 @@ Se você precisar alterar o front-end, o back-end e a documentação juntos, por
    Uma linha para a nova sessão aparece em <strong>Sessões de console</strong>, com seu ícone de status e o ícone do agente.
 2. Descreva a solicitação em linguagem natural na visualização da conversa da sessão de console. Se souber quais são os projetos, informe os nomes. Caso contrário, a sessão identifica a quais projetos a solicitação pertence.
 3. Acompanhe a distribuição do trabalho. As sessões iniciadas aparecem sob seus respectivos projetos. Enquanto houver trabalho delegado em andamento, a sessão de console exibe <strong>Sessões subordinadas em atividade</strong>.
-4. Abra o painel pela opção <strong>Mostrar painel de relatório</strong> na barra superior. A sessão de console coloca os resumos ali. Se uma página tiver um formulário, preencha-o e envie uma vez. A resposta chega à sessão de console em uma única mensagem.
-5. Para trabalhar diretamente com um projeto, selecione sua sessão na barra lateral e escreva para ela. Para iniciar uma sessão sua ao lado das iniciadas pela sessão de console, escolha <strong>Nova sessão</strong> no projeto. Na caixa de diálogo, use <strong>Reportar a</strong> para escolher a sessão de console à qual a nova sessão deve responder.
+4. Abra o painel pela opção <strong>Mostrar painel de relatório</strong> na barra superior. A sessão de console coloca os resumos ali.
+5. Quando a sessão de console precisa de uma decisão, o painel <strong>Perguntas</strong> abre sozinho e a sessão mostra <strong>Esperando por você</strong> até você responder. Enquanto o painel está fechado e há uma pergunta sem resposta, o botão dele na barra superior, logo antes do que acopla ou flutua os painéis, mostra uma mão acenando. As perguntas vêm uma por página: escolha uma opção, ou escolha <strong>Outra opção</strong> e escreva sua própria resposta, acrescente uma nota ou anexe arquivos se quiser e selecione <strong>Avançar</strong> (<strong>Voltar</strong> retorna). Na última página, selecione <strong>Enviar</strong>. Suas respostas chegam à sessão de console em uma única mensagem e o painel se fecha.
+6. Para trabalhar diretamente com um projeto, selecione sua sessão na barra lateral e escreva para ela. Para iniciar uma sessão sua ao lado das iniciadas pela sessão de console, escolha <strong>Nova sessão</strong> no projeto. Na caixa de diálogo, use <strong>Reportar a</strong> para escolher a sessão de console à qual a nova sessão deve responder.
 
 </Steps>
 
 Quando as sessões subordinadas terminam, o resumo da sessão de console aparece na visualização da conversa ou no painel de relatório, e seu status volta a indicar repouso.
 
-<Screenshot id="report-interactive" alt="O painel de relatório de uma sessão de console com uma página que apresenta uma pergunta e opções de resposta." />
+<Screenshot id="questions-panel" alt="O painel de perguntas de uma sessão de console mostrando uma pergunta com suas opções e um campo de nota." />
 
 ### Ajustes relacionados
 

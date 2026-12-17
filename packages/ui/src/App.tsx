@@ -63,6 +63,8 @@ import { useStatusItemMenu } from "./statusItem/useStatusItemMenu";
 import { useWaitingNotifications } from "./lifecycle/useWaitingNotifications";
 import { sessionDisplayTitle } from "./sessions/sessionLabel";
 import { PANEL_ENTRIES } from "./panels/panelRegistry";
+import { QuestionsAnnouncer } from "./questions/QuestionsAnnouncer";
+import { QuestionsCard } from "./questions/QuestionsCard";
 import { useProcessJump } from "./app/useProcessJump";
 import { ProcessPanelProvider } from "./process/useProcessPanel";
 import { RightPane } from "./panels/RightPane";
@@ -258,6 +260,11 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     panelsOnScreen,
     paneShown,
     covered,
+    areaCovered,
+    questionSet,
+    questionsCovering,
+    regionStack,
+    closeQuestions,
     stackedPanels,
     columnShown,
     panes,
@@ -324,10 +331,6 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     // A drawer (a narrow window) has done what it was opened for, as it has for a session.
     if (panes.sidebarOpen) panes.closeSidebar();
   });
-  // A maximized panel (`covered`) or a floating one over it takes the agent area out of reach: inert, so its
-  // regions are not pressable and their status text is lost until it is exposed again.
-  const agentAreaInert = covered || floatingShown;
-
   const {
     archiveScope,
     setArchiveScopeByUser,
@@ -343,6 +346,12 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     onArchiveViewState,
     stableOpenArchive,
   } = useArchiveView({ consoles, projects, revealArchive, sidebarOpen: panes.sidebarOpen, closeSidebar: panes.closeSidebar, handOffToTerminal });
+
+  // A maximized panel or the Questions panel (`areaCovered`), or a floating one over it, takes the agent area out of reach:
+  // inert, so its regions are not pressable and their status text is lost until it is exposed again.
+  const agentAreaInert = areaCovered || floatingShown;
+  // The panel's card above 768 px is drawn beside the area, not in the stack's column (`QuestionsCard`).
+  const questionsCardShown = questionsCovering && !pageShown;
 
   // The archive is closed with `setArchiveScopeByUser`, not `closeArchive`, which is itself a `flushSync`: this runs inside one.
   const quoteTarget = useTerminalQuoteTarget(terminalRef, focusTerminal, () =>
@@ -393,7 +402,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
       banner: connectionState === "reconnecting" || connectionState === "closed",
       update: updateNoticeShown,
     },
-    panels: pageShown ? {} : shownPanelRegions(asideOverlay && !panes.asidePeek.active ? undefined : ownerStack, ownerKind),
+    panels: pageShown ? {} : shownPanelRegions(regionStack, ownerKind),
     focusTerminal,
   });
 
@@ -405,7 +414,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     stackedPanelKinds: stackedPanels,
     columnShare: ownerStack?.columnShare,
     panelWidthKey: ownerKey(asideOwner),
-    maximized: covered,
+    maximized: areaCovered,
     asideOverlay,
     asideDocked,
     paneShown,
@@ -711,6 +720,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
       active={asideOverlay ? panes.asidePeek.active : paneShown || panes.asidePeek.active}
       selectedSessionId={selectedSessionId}
       reportSessionId={reportSessionId}
+      questionSet={questionSet}
       focusTerminal={focusTerminal}
       peekKind={peekKind}
       onViewFile={viewLinkedFile}
@@ -904,10 +914,13 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
           const entry = PANEL_ENTRIES[kind];
           const open = panelsOnScreen.includes(kind);
           const count = kind === "report" && !open ? unseenPages?.size : undefined;
+          // Questions wait behind a Questions panel that is not on screen: the waving hand, and the label that says so.
+          const waiting = kind === "questions" && !open;
           return {
             kind,
-            label: count ? t("titleBar.report.showNew", { count }) : t(open ? entry.toggle.hide : entry.toggle.show),
+            label: count ? t("titleBar.report.showNew", { count }) : waiting ? t("titleBar.questions.showWaiting") : t(open ? entry.toggle.hide : entry.toggle.show),
             count,
+            waiting,
             Icon: entry.icon,
             open,
             regionId: open ? panelId(kind) : undefined,
@@ -1091,6 +1104,10 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                         </ProcessPanelProvider>
                       </OpenShellTerminal.Provider>
                     )}
+                    {/* The Questions panel's card above 768 px, beside the area it covers, not inside it: the area is inert beneath
+                        the card. Always mounted, after the area, so that the card's handoff on going away runs once the area
+                        is no longer inert. */}
+                    <QuestionsCard shown={questionsCardShown} session={selectedSession} setId={questionSet} area={agentAreaRef} columnShown={asideDocked} onClose={closeQuestions} focusTerminal={focusTerminal} onViewFile={viewLinkedFile} />
                   </ContentMain>
                   {asideOwner && asideDocked && (
                     <>
@@ -1131,6 +1148,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
       {!offline && (
         <div ref={announcementRef}>
           <AttendedStatusAnnouncer text={announcementText} />
+          <QuestionsAnnouncer session={selectedSession?.id} set={selectedSession?.pending_question_set?.id} />
         </div>
       )}
       {settingsOpen && !offline && <SettingsDialog navigation={settingsNavigation} onClose={closeSettings} />}

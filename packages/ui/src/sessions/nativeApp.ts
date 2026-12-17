@@ -12,7 +12,7 @@ import { holdsOnlyStandingTasks, sessionIsBusy } from "./sessionStatus";
  * blocks (a switch, a start). */
 export function openInAppBlock(
   t: Translate,
-  session: Pick<Session, "status" | "has_conversation" | "agent_session_id" | "background_tasks" | "at_usage_limit" | "locked">,
+  session: Pick<Session, "status" | "pending_question_set" | "has_conversation" | "agent_session_id" | "background_tasks" | "at_usage_limit" | "locked">,
   { switching = false }: { switching?: boolean } = {},
 ): { detail: string; state?: string } | undefined {
   if (session.locked && session.status !== "archived") return { detail: t("sidebar.session.openInApp.locked"), state: t("accountChoice.sessionLocked.reason") };

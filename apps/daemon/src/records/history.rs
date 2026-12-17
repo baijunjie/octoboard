@@ -27,7 +27,7 @@ use crate::state::AppState;
 
 /// How the messages Octoboard writes into a session begin, by what wrote them. The notices are
 /// worded at several places and all begin alike.
-const OCTOBOARD_OPENINGS: [&str; 14] = [
+const OCTOBOARD_OPENINGS: [&str; 15] = [
     texts::NOTICE_PREFIX,
     texts::INSTRUCTION_OPENING,
     texts::REQUEST_OPENING,
@@ -36,6 +36,7 @@ const OCTOBOARD_OPENINGS: [&str; 14] = [
     texts::REPORT_OPENING,
     texts::LEGACY_REPORT_OPENING,
     texts::PAGE_SUBMISSION_OPENING,
+    texts::QUESTION_ANSWERS_OPENING,
     sharing::INFO_PARENT_OPENING,
     sharing::INFO_CHILD_OPENING,
     sharing::INFO_OTHER_OPENING,
@@ -528,5 +529,17 @@ mod tests {
         assert!(read(AgentId::CLAUDE, &[Stretch { path, cut: None }])
             .unwrap()
             .is_empty());
+    }
+
+    /// The answers a user gave in the Questions panel are told from the user's own words as the
+    /// page submissions are, by their opening.
+    #[test]
+    fn question_answers_are_told_from_the_users_own_words() {
+        let answers = crate::messaging::texts::render_question_set_answers(
+            "set-1",
+            &crate::protocol::Submission::new(),
+        );
+        assert!(from_octoboard(&answers));
+        assert!(!from_octoboard("Questions about the panel"));
     }
 }

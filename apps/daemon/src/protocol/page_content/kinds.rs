@@ -238,7 +238,7 @@ fn field_options() -> Value {
     let properties = &mut schema["items"]["properties"];
     properties["description"] = string("Help text shown below this option.");
     properties["recommended"] = flag("Mark this option as recommended without selecting it.");
-    properties["other"] = flag("Reserved for a question's generated Other option. Use a question to offer a free-text answer.");
+    properties["other"] = flag("Reserved for the generated Other option of a question asked with `ask_questions`; a page that holds one is refused.");
     schema
 }
 

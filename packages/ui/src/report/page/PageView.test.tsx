@@ -410,6 +410,21 @@ it("draws a locked text field, textarea and select as a value to read: a plain b
   }
 });
 
+it("keeps a locked page's choice and text fields read-only, never disabled, as the Questions panel draws its own while sending", async () => {
+  const { host } = await render({
+    body: [
+      ...questionFields("radio", "backup", "When should backups run?"),
+      ...questionFields("checkboxes", "verify", "When should verification run?"),
+      { type: "textarea", name: "free", label: "Free text" },
+    ],
+  }, { history: true });
+  const controls = [...host.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[type=radio], input[type=checkbox], textarea")];
+  expect(controls.length).toBeGreaterThan(3);
+  expect(controls.some((control) => control.disabled)).toBe(false);
+  expect(host.querySelectorAll("[data-disabled]")).toHaveLength(0);
+  expect(field(host, "Free text").readOnly).toBe(true);
+});
+
 const WHEN: PageContent["body"] = [
   { type: "date", name: "day", label: "Day", default: "2026-11-20" },
   { type: "time", name: "at", label: "At", default: "07:05" },

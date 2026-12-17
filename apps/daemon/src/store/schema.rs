@@ -19,7 +19,7 @@ use rusqlite::Connection;
 /// result with a fresh one. A version is released once a `desktop-v*` tag is on a commit that carries
 /// it; prerelease tags count. The number is also stated in docs/product/files-octoboard-owns.md's
 /// "The database's schema version" section.
-pub(super) const SCHEMA_VERSION: i64 = 13;
+pub(super) const SCHEMA_VERSION: i64 = 14;
 
 /// The `application_id` of an Octoboard database, "OCTB" in ASCII, written into the file's header
 /// when it is created, so that a SQLite file of another program is told apart from one of ours.
@@ -521,6 +521,14 @@ CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
     // 12 to 13: form revisions and a session's immutable default name.
     "ALTER TABLE pages ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE sessions ADD COLUMN default_title TEXT;",
+    // 13 to 14: the unanswered question set of a session (see `SCHEMA`).
+    "CREATE TABLE question_sets (
+         session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+         id         TEXT NOT NULL UNIQUE,
+         content    TEXT NOT NULL,
+         submitting INTEGER NOT NULL DEFAULT 0 CHECK (submitting IN (0, 1)),
+         created_at INTEGER NOT NULL
+     );",
 ];
 
 /// Every table, index and trigger of the current schema.
@@ -760,6 +768,17 @@ CREATE TABLE pages (
     created_at INTEGER NOT NULL
     , content_revision INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX pages_session_id ON pages (session_id);
+-- A session's unanswered question set, at most one (`ask_questions`; see `Store::replace_question_set`).
+-- `id` is the set's own, new with each replacement. `content` is the JSON of the set's page
+-- content and its images (`QuestionSet`). `submitting` marks a submission being delivered, so that
+-- of several answers racing for the set exactly one is. Deleting the session takes its set.
+CREATE TABLE question_sets (
+    session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    id         TEXT NOT NULL UNIQUE,
+    content    TEXT NOT NULL,
+    submitting INTEGER NOT NULL DEFAULT 0 CHECK (submitting IN (0, 1)),
+    created_at INTEGER NOT NULL
+);
 -- Messages for a session that was interrupted (shared information, and the reports and
 -- notices for an owner), held to be written into it once it is resumed
 -- (`Store::add_kept_message`), oldest first by `id`. Deleting the session takes its rows.
@@ -1593,6 +1612,7 @@ mod tests {
         include_str!("schema/v10.sql"),
         include_str!("schema/v11.sql"),
         include_str!("schema/v12.sql"),
+        include_str!("schema/v13.sql"),
     ];
 
     /// The files next to `path` that are backups from before a migration.

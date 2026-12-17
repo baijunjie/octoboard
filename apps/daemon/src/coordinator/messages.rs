@@ -40,20 +40,7 @@ pub(super) async fn send_message(
         delivery::write_users_message_off_runtime(state, id, text).await?;
         return Ok(());
     };
-    let agent = state.session_record(id)?.agent;
-    if !agent.descriptor().capabilities.message_images {
-        return Err(CodedError::provider_unsupported(
-            agent,
-            ProviderOperation::MessageImages,
-        ));
-    }
-    if images.len() > MAX_IMAGES {
-        return Err(CodedError::raised(
-            error_code::UNREADABLE_REQUEST,
-            format!("a message takes at most {MAX_IMAGES} images"),
-            &[("field", "segments")],
-        ));
-    }
+    require_message_images(state.session_record(id)?.agent, images.len())?;
     let checking = state.clone();
     let session = id.to_string();
     tokio::task::spawn_blocking(move || {
@@ -61,6 +48,29 @@ pub(super) async fn send_message(
     })
     .await??;
     delivery::write_users_shaped_off_runtime(state, id, text, shape).await?;
+    Ok(())
+}
+
+/// Refuses `count` images in a message to `agent`: `provider_unsupported` where its provider
+/// declares no `message_images`, `unreadable_request` (`field: segments`) for more than
+/// [`MAX_IMAGES`]. Nothing is refused for no image.
+pub(super) fn require_message_images(agent: crate::protocol::AgentId, count: usize) -> Result<()> {
+    if count == 0 {
+        return Ok(());
+    }
+    if !agent.descriptor().capabilities.message_images {
+        return Err(CodedError::provider_unsupported(
+            agent,
+            ProviderOperation::MessageImages,
+        ));
+    }
+    if count > MAX_IMAGES {
+        return Err(CodedError::raised(
+            error_code::UNREADABLE_REQUEST,
+            format!("a message takes at most {MAX_IMAGES} images"),
+            &[("field", "segments")],
+        ));
+    }
     Ok(())
 }
 

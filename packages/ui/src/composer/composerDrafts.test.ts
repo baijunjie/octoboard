@@ -3,9 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import { sessionOf, snapshotState } from "../fixtures/builders";
 import { testDaemon } from "../test/testDaemon";
+import { tokenMarker } from "./draftSegments";
 import {
   appendToComposer,
   composerDraft,
+  composerSlot,
+  type ComposerAttachment,
   EMPTY_DRAFT,
   focusComposer,
   placeInComposer,
@@ -143,5 +146,79 @@ describe("quoteIntoComposer", () => {
     expect(composerDraft(store, "a").text).toBe("see\n> first\n> second\n");
     quoteIntoComposer(store, "a", " \n ");
     expect(composerDraft(store, "a").text).toBe("see\n> first\n> second\n");
+  });
+});
+
+describe("a session's draft as a slot for the attachment pipeline", () => {
+  const attachment = (id: string, path?: string): ComposerAttachment => ({ id, name: `${id}.txt`, image: false, ...(path !== undefined && { path }) });
+  const mark = (id: string) => tokenMarker({ kind: "attachment", id });
+
+  it("names the session, adds attachments with no token, and places them at the end of the draft's text with no editor on screen", () => {
+    const store = storeWith("a");
+    const slot = composerSlot(store, "a");
+    expect(slot.session).toBe("a");
+    setComposerDraft(store, "a", { text: "see ", attachments: [] });
+    slot.add([attachment("x")]);
+    expect(composerDraft(store, "a")).toMatchObject({ text: "see ", attachments: [attachment("x")] });
+    slot.place([attachment("y"), attachment("z")]);
+    expect(composerDraft(store, "a").text).toBe(`see ${mark("y")}${mark("z")}`);
+    expect(composerDraft(store, "a").attachments.map((one) => one.id)).toEqual(["x", "y", "z"]);
+  });
+
+  it("places the tokens at the caret of the composer on screen, not at the end of the text", () => {
+    const store = storeWith("a");
+    const editor = { focus: vi.fn(), place: vi.fn() };
+    registerComposerEditor(store, "a", editor);
+    composerSlot(store, "a").place([attachment("y")]);
+    expect(editor.place).toHaveBeenCalledWith(mark("y"));
+    expect(composerDraft(store, "a").attachments).toEqual([attachment("y")]);
+    expect(composerDraft(store, "a").text).toBe("");
+  });
+
+  it("holds an attachment of the draft or of the message an edit set aside, and no other", () => {
+    const store = storeWith("a");
+    const slot = composerSlot(store, "a");
+    setComposerDraft(store, "a", { text: "", attachments: [attachment("x")], editing: { message: "m", set: { text: "", attachments: [attachment("w")] } } });
+    expect([slot.holds("x"), slot.holds("w"), slot.holds("nope")]).toEqual([true, true, false]);
+  });
+
+  it("changes the attachments of the draft and of the message set aside, and leaves the draft itself where nothing changes", () => {
+    const store = storeWith("a");
+    const slot = composerSlot(store, "a");
+    setComposerDraft(store, "a", { text: "t", attachments: [attachment("x")], editing: { message: "m", set: { text: "", attachments: [attachment("w")] } } });
+    const before = composerDraft(store, "a");
+    slot.change((list) => list);
+    expect(composerDraft(store, "a")).toBe(before);
+    slot.change((list) => list.map((one) => ({ ...one, path: `/${one.id}.txt` })));
+    const after = composerDraft(store, "a");
+    expect(after.attachments).toEqual([attachment("x", "/x.txt")]);
+    expect(after.editing?.set.attachments).toEqual([attachment("w", "/w.txt")]);
+  });
+
+  it("takes attachments out with their tokens, from the draft and from the message set aside", () => {
+    const store = storeWith("a");
+    const slot = composerSlot(store, "a");
+    setComposerDraft(store, "a", {
+      text: `a${mark("x")}b${mark("k")}`,
+      attachments: [attachment("x"), attachment("k")],
+      editing: { message: "m", set: { text: `c${mark("x")}`, attachments: [attachment("x")] } },
+    });
+    slot.remove(new Set(["x"]));
+    const draft = composerDraft(store, "a");
+    expect(draft.text).toBe(`ab${mark("k")}`);
+    expect(draft.attachments.map((one) => one.id)).toEqual(["k"]);
+    expect(draft.editing?.set).toEqual({ text: "c", attachments: [] });
+  });
+
+  it("takes out only those of the given attachments that have no path yet", () => {
+    const store = storeWith("a");
+    const slot = composerSlot(store, "a");
+    setComposerDraft(store, "a", { text: `${mark("wait")}${mark("done")}`, attachments: [attachment("wait"), attachment("done", "/done.txt")] });
+    slot.removeWaiting(new Set(["wait", "done"]));
+    expect(composerDraft(store, "a").text).toBe(mark("done"));
+    expect(composerDraft(store, "a").attachments).toEqual([attachment("done", "/done.txt")]);
+    const settled = composerDraft(store, "a");
+    slot.removeWaiting(new Set(["done"]));
+    expect(composerDraft(store, "a")).toBe(settled);
   });
 });

@@ -42,6 +42,7 @@ use super::page_content::SubmittedValue;
 use super::path_links::PathLink;
 use super::processes::{ProcessCount, ProcessTree, UnstoppedProcess};
 use super::providers::ProviderInfo;
+use super::questions::QuestionSet;
 use super::quotas::{AccountQuota, ResetCreditOutcome};
 use super::records::StandingNotice;
 use super::records::{
@@ -696,6 +697,14 @@ pub enum Event {
         id: Option<String>,
         session_id: String,
         pages: Vec<Page>,
+    },
+    /// The reply to `get_question_set`: the session's unanswered set, or `null` when it has none.
+    /// There is no broadcast of its own: every change of a session's pending set is told by
+    /// `session_upserted`, whose record carries the set's id.
+    QuestionSet {
+        id: Option<String>,
+        session: String,
+        question_set: Option<QuestionSet>,
     },
     /// A page a session just pushed. The panel showing that session refreshes to it.
     PageCreated {

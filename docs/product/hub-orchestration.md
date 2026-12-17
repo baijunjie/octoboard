@@ -13,6 +13,9 @@ relationship** says whether they answer directly to the user or report to a pare
 | Coordinator | Reports to a console session | Keeps those capabilities and reports its work to that console session. A session a console session opens with `open_session`, or that is opened with a console session as its **Report to** choice in the session dialog, starts as one. |
 | Worker | Reports to a console or project session | Works in its project and reports to its parent; cannot create or manage child sessions and has no report panel tools. |
 
+Every session, whatever its role, can ask the user decision questions in the Questions panel with `ask_questions` (see
+`docs/product/questions-panel.md`).
+
 A coordinator does not need to have children. Having a parent alone does not make a session a worker: the role follows
 who the parent is. A session a console session opens is a coordinator, so it can open sessions of its own when its task
 needs them; a session a project coordinator opens is a worker. A worker always has a parent; releasing it makes it an
@@ -158,6 +161,7 @@ Besides the reads in `docs/product/what-every-session-reads.md`:
 | `page_guide` | `topic` | The catalogue of a page's components, by topic, with each kind's JSON Schema; to be read before the first page. See "The page guide" in `docs/product/report-page-components.md`. |
 | `list_pages` | `page?` | Lists the pages the caller pushed, or reads one of them back in full. See "Reading back the pages pushed" in `docs/product/report-panel.md`. |
 | `delete_pages` | `pages?`, `all?` | Withdraws pages the caller pushed, for good: the ids named, or every one. Answers with the ids deleted. See "Withdrawing pages" in `docs/product/report-panel.md`. |
+| `ask_questions` | `questions` | Asks the user decision questions in the Questions panel, replacing the caller's unanswered set; returns the set's id at once, and the answers arrive later as a message. See `docs/product/questions-panel.md`. |
 | `settings_guide`, `session_moves_guide`, `scheduled_tasks_guide`, `extensions_guide` | — | The guides of the settings tools, the tools that move a session or what it holds, the scheduled task tools and the skill and plugin tools. See "The guides of the tool families" below. |
 | `refresh_extension_marketplace`, `check_extension_updates`, `test_connector`, `add_extension_marketplace`, `remove_extension_marketplace`, `install_marketplace_plugin`, `import_extension`, `install_extension_update`, `set_extension_auto_update`, `set_extension_enabled`, `delete_extension`, `set_extension_rules`, `create_connector`, `update_connector`, `update_plugin_server` | see `docs/product/skill-and-plugin-tools.md` | Read a marketplace again or check for updates without asking, and change Octoboard's library of skills, plugins and connectors once the user approves, unless they have chosen to have such changes approved without asking. See "Changing the library" and "The user's approval of a change" in `docs/product/skill-and-plugin-tools.md`. |
 
@@ -218,6 +222,7 @@ a console session. Besides the reads in `docs/product/what-every-session-reads.m
 | `inform_session` | see `docs/product/information-between-sessions.md` | As for every session. |
 | `get_project` | `refresh?` | Its own project's settings, read-only, as for every project session (see "A project's settings" in `docs/product/agent-settings-tools.md`), optionally with its git status checked first (see "Reading the status from a session" in `docs/product/project-git-status.md`). |
 | `show_page`, `update_page`, `page_guide`, `list_pages`, `delete_pages` | as the console session's | As the console session's: it is the project session that faces the user, and its pages show in its own report panel in its project's right pane (see `docs/product/report-panel.md`). |
+| `ask_questions` | as the console session's | As the console session's; its questions show in its project's right pane. |
 | `save_memory`, `list_memories`, `read_memory`, `delete_memory` | see `docs/product/memory.md` | As the console session's, but on the memory of its project's place, without `local` (see "Project memory" in `docs/product/memory.md`). |
 | `session_moves_guide`, `scheduled_tasks_guide` | — | As the console session's, for what the coordinator is offered. See "The guides of the tool families" below. |
 
@@ -235,7 +240,7 @@ session or to another project session, the caller itself, or a console session. 
 A child session that a project coordinator creates with `open_session` is a worker (one that a console session creates
 is a coordinator, see "Coordinators with a parent session" below): it is offered `report`, the reads in
 `docs/product/what-every-session-reads.md`, `inform_session`, `get_project`, `request_session`,
-`request_resume_session`, `claim_branches` and, while Octoboard's memory was on at its launch, the memory tools on its project's place's
+`request_resume_session`, `claim_branches`, `ask_questions` and, while Octoboard's memory was on at its launch, the memory tools on its project's place's
 memory, as a coordinator is, and cannot create or manage child sessions. It has no report panel tools. It reports to the
 session that started it; see `docs/product/reporting-to-owners.md`.
 

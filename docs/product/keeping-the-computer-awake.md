@@ -33,7 +33,8 @@ While Prevent sleep is on, the daemon keeps the computer awake according to When
   does one otherwise at its prompt, and a background task that is standing, such as a server the session started, is
   no work here (see "Standing background tasks" in `docs/product/background-tasks.md`) — so this is the set that holds
   a quit up (see "Quitting" in `docs/product/application-lifecycle.md`) without the sessions waiting for the user and
-  those whose background tasks all stand. Once no session counts, the
+  those whose background tasks all stand. A session shown waiting only for the answers to its questions counts by what
+  its agent is doing beneath (see "The session waits for the user" in `docs/product/questions-panel.md`). Once no session counts, the
   computer is left to sleep by the system's own settings.
 
 The hold is the daemon's own: it is taken from the daemon's start, with no window open and no client connected, and

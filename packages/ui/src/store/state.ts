@@ -2,7 +2,7 @@ import { createStore, type StoreApi } from "zustand";
 
 import type { ConnectionState } from "../daemon-client";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
-import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentAvailability, type AgentCliStatus, type AttachmentLimits, type Console, type DaemonUpdateStatus, type GitStatus, type Host, type HostInfo, type LoopbackCallback, type Page, type Project, type ProviderInfo, type QueuedMessage, type RemoteAccess, type ScheduledTask, type ScheduledTaskRun, type Session, type Settings, type ShellTerminal } from "../protocol";
+import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentAvailability, type AgentCliStatus, type AttachmentLimits, type Console, type DaemonUpdateStatus, type GitStatus, type Host, type HostInfo, type LoopbackCallback, type Page, type Project, type ProviderInfo, type QueuedMessage, type QuestionSet, type RemoteAccess, type ScheduledTask, type ScheduledTaskRun, type Session, type Settings, type ShellTerminal } from "../protocol";
 import { NO_RANK_ENTRIES, type RankEntries } from "../sessions/order";
 import type { SessionRequest } from "./sessionRequests";
 
@@ -102,6 +102,12 @@ export interface State {
   pagesListing: ReadonlySet<string>;
   /** A push or edit alone only fills a partial history until the first listing after a snapshot. */
   listedPages: ReadonlySet<string>;
+  /** The unanswered question sets this window has read (`get_question_set`), by the id of the session that asked.
+   * A set's content never changes under its id, so a held one whose id is the one the session record carries
+   * (`Session.pending_question_set`) is current and never fetched again. A set goes when its session's record
+   * carries another id or none, with the session, and on a `snapshot` for a session that is gone or whose record carries
+   * another id. */
+  questionSets: Map<string, QuestionSet>;
   /** The daemon's scheduled tasks, keyed by id, oldest first as `scheduled_tasks_listed` names them and then as created;
    * `undefined` until this window has listed them. They are left out of `snapshot` (see `list_scheduled_tasks` in
    * apps/daemon/PROTOCOL.md), so a window lists them once connected and again after every snapshot
@@ -264,6 +270,7 @@ const initialState: State = {
   projects: new Map(),
   sessions: new Map(),
   pages: new Map(),
+  questionSets: new Map(),
   unseenPages: new Map(),
   deletedPages: new Map(),
   earlySubmissions: new Map(),

@@ -388,7 +388,7 @@ export const reportScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Questions with recommendations and custom answers",
-    description: "Each question has a short explanation between its title and its choices. Choose one schedule and one or more storage locations. You can add an optional note to preset choices. Choosing Other clears those choices, even for multiple selections, and requires a written answer in place of the note. Change the backup time under Live changes to update the schedule above the questions while your answers stay in place. Send both answers together.",
+    description: "A stored report page with questions: the agent no longer pushes questions to the Report panel (they go to the Questions panel), but a page that already holds them still draws and can be answered. Each question has a short explanation between its title and its choices. Choose one schedule and one or more storage locations. You can add an optional note to preset choices. Choosing Other clears those choices, even for multiple selections, and requires a written answer in place of the note. Change the backup time under Live changes to update the schedule above the questions while your answers stay in place. Send both answers together.",
     state: snapshotState({ consoles: [console_], sessions: [questionsHub], pages: { [questionsHub.id]: [questionsPage] } }),
     steps: [openForm(questionsHub.title)],
     liveChanges: [

@@ -54,7 +54,7 @@ use std::time::{Duration, Instant};
 
 use crate::platform::term::PartialWrite;
 use crate::session::dialogs::Sighting;
-use crate::session::term::{self, Route, Shape};
+use crate::session::term::{self, pieces_as_text, Piece, Route, Shape};
 use crate::session::LiveSession;
 
 mod redelivery;
@@ -310,9 +310,14 @@ pub struct Outbox {
     /// sent from a client.
     past_usage_limit: Mutex<HashSet<Ticket>>,
     /// How the messages that are more than text are written, by ticket (images, a slash command;
-    /// see [`Shape`]). Such a message is never carried across processes or daemons as plain text:
-    /// [`Self::seal`] and [`Self::take`] drop it, and say so in the log.
+    /// see [`Shape`]). Such a message is never carried across processes or daemons as plain text,
+    /// except those [`Self::push_octoboards_shaped`] marked: [`Self::seal`] and [`Self::take`]
+    /// drop the others, and say so in the log.
     shapes: Mutex<HashMap<Ticket, Shape>>,
+    /// The shaped messages that are carried across processes and daemons as text anyway, by
+    /// ticket ([`Self::push_octoboards_shaped`]): their files are in the composer directory, which
+    /// outlasts the session's scratch directory, so each image can go as its path.
+    carried_as_text: Mutex<HashSet<Ticket>>,
     /// The instruction a relaunch after a restart put at the front of the session's held queue
     /// ([`Outbox::push_relaunch_instruction`]), by session: withdrawn if the relaunch fails, as a
     /// restore of the session after that gives none.
@@ -539,7 +544,7 @@ impl Outbox {
     /// hold: written as soon as nothing else holds the session, ahead of the messages that hold
     /// keeps back, which stay in their order behind it.
     pub fn push_past_usage_limit(&self, id: &str, text: &str) -> Option<Ticket> {
-        self.push_unsealed(id, text, true, None, false)
+        self.push_unsealed(id, text, true, None, false, false)
     }
 
     /// [`Self::push_unless_sealed`] for a message handed over from a session's composer queue,
@@ -553,7 +558,7 @@ impl Outbox {
         shape: Option<Shape>,
         past_usage_limit: bool,
     ) -> Option<Ticket> {
-        self.push_unsealed(id, text, past_usage_limit, shape, true)
+        self.push_unsealed(id, text, past_usage_limit, shape, true, false)
     }
 
     /// The instruction a relaunch gives a session whose queue a restart holds
@@ -740,7 +745,7 @@ impl Outbox {
     /// then `None`, and nothing is queued. Judged under the queues' lock, so a message either is
     /// among those sealed or is refused.
     pub fn push_unless_sealed(&self, id: &str, text: &str) -> Option<Ticket> {
-        self.push_unsealed(id, text, false, None, false)
+        self.push_unsealed(id, text, false, None, false, false)
     }
 
     /// [`Self::push_unless_sealed`] for a message of the given `shape` (`past_usage_limit` as
@@ -753,12 +758,26 @@ impl Outbox {
         shape: Shape,
         past_usage_limit: bool,
     ) -> Option<Ticket> {
-        self.push_unsealed(id, text, past_usage_limit, Some(shape), false)
+        self.push_unsealed(id, text, past_usage_limit, Some(shape), false, false)
+    }
+
+    /// [`Self::push_shaped`] for a message of Octoboard's own with images that is held by every
+    /// hold on the session's writes, and whose files outlast the session's process: marked in the
+    /// same step as one that is carried over a planned stop and forwarded by a hold as text, its
+    /// `pieces` in order and each image as its quoted path ([`pieces_as_text`]), where any other
+    /// shaped message is dropped. Only a message with images can be, not a command.
+    pub fn push_octoboards_shaped(
+        &self,
+        id: &str,
+        text: &str,
+        pieces: Vec<Piece>,
+    ) -> Option<Ticket> {
+        self.push_unsealed(id, text, false, Some(Shape::Images(pieces)), false, true)
     }
 
     /// [`Self::push_unless_sealed`], marking the message as going past a hold for the account's
     /// usage limit when `past_usage_limit`, noting its `shape`, and marking it as the composer's
-    /// when `composer`.
+    /// when `composer`, and as carried as text when `carried_as_text`.
     fn push_unsealed(
         &self,
         id: &str,
@@ -766,6 +785,7 @@ impl Outbox {
         past_usage_limit: bool,
         shape: Option<Shape>,
         composer: bool,
+        carried_as_text: bool,
     ) -> Option<Ticket> {
         let mut queues = self.queues.lock().expect("outbox lock poisoned");
         if self.sealed.load(Ordering::Acquire) {
@@ -780,6 +800,12 @@ impl Outbox {
                 .lock()
                 .expect("outbox shapes lock poisoned")
                 .insert(ticket, shape);
+        }
+        if carried_as_text {
+            self.carried_as_text
+                .lock()
+                .expect("outbox carried lock poisoned")
+                .insert(ticket);
         }
         if past_usage_limit {
             self.past_usage_limit
@@ -810,7 +836,9 @@ impl Outbox {
     /// in no particular order. Once the queues are taken, [`Self::push`] refuses too. A message of a
     /// [`Shape`] (images, a slash command) is dropped, with a warning in the log, and not saved: it
     /// cannot be saved as text, the image files go with the session's scratch directory, and a
-    /// command written as text would reach the model. **Blocks** for up to `drains`.
+    /// command written as text would reach the model. A message [`Self::push_octoboards_shaped`]
+    /// marked, whose files are not in that directory, is saved as text. **Blocks** for up to
+    /// `drains`.
     pub fn seal(&self, drains: Duration) -> Vec<SealedQueue> {
         {
             let _queues = self.queues.lock().expect("outbox lock poisoned");
@@ -848,16 +876,21 @@ impl Outbox {
                         if let Some(row) = row {
                             kept.tickets.remove(&row);
                         }
-                        let shaped = self
+                        let shape = self
                             .shapes
                             .lock()
                             .expect("outbox shapes lock poisoned")
-                            .remove(&ticket)
-                            .is_some();
-                        if shaped {
-                            tracing::warn!(session = %id, "a queued message with images or a slash command cannot be carried to the next daemon as text; it is dropped");
-                            return None;
-                        }
+                            .remove(&ticket);
+                        let text = match shape {
+                            None => text,
+                            Some(Shape::Images(pieces)) if self.carries_as_text(ticket) => {
+                                pieces_as_text(&pieces)
+                            }
+                            Some(_) => {
+                                tracing::warn!(session = %id, "a queued message with images or a slash command cannot be carried to the next daemon as text; it is dropped");
+                                return None;
+                            }
+                        };
                         Some((ticket, text, row))
                     })
                     .collect();
@@ -1114,6 +1147,10 @@ impl Outbox {
             .lock()
             .expect("outbox usage limit lock poisoned");
         let mut shapes = self.shapes.lock().expect("outbox shapes lock poisoned");
+        let mut carried = self
+            .carried_as_text
+            .lock()
+            .expect("outbox carried lock poisoned");
         let mut held = self
             .held_back
             .lock()
@@ -1127,6 +1164,7 @@ impl Outbox {
             restarted.remove(&ticket);
             past.remove(&ticket);
             shapes.remove(&ticket);
+            carried.remove(&ticket);
             held.remove(&ticket);
             redeliveries.remove(&ticket);
             dropped.remove(&ticket);
@@ -1623,13 +1661,15 @@ impl Outbox {
 
     /// Removes and returns what is queued for this session, oldest first, each with the row it is
     /// kept in, if it is. A message of a [`Shape`] is dropped, with a warning in the log, and not
-    /// returned: whoever forwards what is returned writes it as text.
+    /// returned: whoever forwards what is returned writes it as text. One
+    /// [`Self::push_octoboards_shaped`] marked is returned as text.
     #[cfg(test)]
     pub fn take(&self, id: &str) -> Vec<(String, Option<i64>)> {
         self.take_counting_shaped(id).0
     }
 
-    /// [`Self::take`], also counting the messages of a [`Shape`] it dropped.
+    /// [`Self::take`], also counting the messages of a [`Shape`] it dropped. A message
+    /// [`Self::push_octoboards_shaped`] marked is returned as text, with its images as paths.
     pub fn take_counting_shaped(&self, id: &str) -> (Vec<(String, Option<i64>)>, usize) {
         let mut queue = self
             .queues
@@ -1654,25 +1694,45 @@ impl Outbox {
             .map(|(ticket, _, _)| kept.queued.get(ticket).copied())
             .collect();
         drop(kept);
-        let shaped: HashSet<Ticket> = {
+        // What is forwarded is the text; a message of Octoboard's own whose files outlast the
+        // session's process is forwarded with each image as its path.
+        let (shaped, forwarded): (HashSet<Ticket>, HashMap<Ticket, String>) = {
             let shapes = self.shapes.lock().expect("outbox shapes lock poisoned");
-            queue
-                .iter()
-                .map(|(ticket, _, _)| *ticket)
-                .filter(|ticket| shapes.contains_key(ticket))
-                .collect()
+            let mut dropped = HashSet::new();
+            let mut as_text = HashMap::new();
+            for (ticket, _, _) in &queue {
+                match shapes.get(ticket) {
+                    Some(Shape::Images(pieces)) if self.carries_as_text(*ticket) => {
+                        as_text.insert(*ticket, pieces_as_text(pieces));
+                    }
+                    Some(_) => {
+                        dropped.insert(*ticket);
+                    }
+                    None => {}
+                }
+            }
+            (dropped, as_text)
         };
         self.unkeep(queue.iter().map(|(ticket, _, _)| *ticket));
         if !shaped.is_empty() {
             tracing::warn!(session = %id, dropped = shaped.len(), "queued messages with images or a slash command cannot be forwarded as text; they are dropped");
         }
+        let mut forwarded = forwarded;
         let messages = queue
             .into_iter()
             .zip(rows)
             .filter(|((ticket, _, _), _)| !shaped.contains(ticket))
-            .map(|((_, text, _), row)| (text, row))
+            .map(|((ticket, text, _), row)| (forwarded.remove(&ticket).unwrap_or(text), row))
             .collect();
         (messages, shaped.len())
+    }
+
+    /// Whether the shaped message `ticket` is carried over as text ([`Self::push_octoboards_shaped`]).
+    fn carries_as_text(&self, ticket: Ticket) -> bool {
+        self.carried_as_text
+            .lock()
+            .expect("outbox carried lock poisoned")
+            .contains(&ticket)
     }
 
     /// How the message `ticket`, still queued, is written besides its text, if it is shaped.

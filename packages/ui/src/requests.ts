@@ -82,6 +82,8 @@ export const REPLY_TYPES = {
   release_session: "ack",
   bind_session: "ack",
   list_pages: "page_list",
+  get_question_set: "question_set",
+  submit_question_set: "ack",
   list_session_skills: "session_skills_listed",
   list_scheduled_tasks: "scheduled_tasks_listed",
   create_scheduled_task: "scheduled_task_saved",

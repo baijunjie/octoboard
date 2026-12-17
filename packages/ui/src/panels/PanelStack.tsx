@@ -12,6 +12,7 @@ import { PanelFrameProvider } from "../components/panel/PanelHeader";
 import { PANEL_ENTRIES, type PanelContentProps } from "./panelRegistry";
 import {
   closePanel,
+  columnStack,
   restoreStack,
   maximizedKind,
   MIN_PANEL_HEIGHT,
@@ -31,6 +32,7 @@ import type { PanelKind } from "../layout/panelKind";
 import { shellScopeKey, type ShellTerminalScope } from "../terminal/shell/shellTerminalScope";
 import { usePanelStacks } from "./usePanelStacks";
 import { columnSplit, panelColumns } from "./panelColumns";
+import { backdropStyle, coverStyle, MAXIMIZED_LAYER_CLASS, useAreaBox } from "./areaCover";
 
 /** What a card's content is keyed by: the owner, except for the Terminal panel, whose content is the
  * terminals of a project or a console, so it stays through a change of owner that keeps them (one
@@ -52,42 +54,6 @@ function CardContent({ Content, contentKey: key, ...props }: Omit<PanelContentPr
   const [moved, setMoved] = useState(false);
   if (!moved && key !== firstKey) setMoved(true);
   return <Content key={key} {...props} switching={moved} />;
-}
-
-/** Where the agent terminal's area is in the row they share (`main` in `App.tsx`, the containing
- * block of the cards' absolute positions), in px, and which way the row runs. */
-interface AreaBox {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  rtl: boolean;
-}
-
-function measureArea(area: HTMLElement): AreaBox {
-  return { left: area.offsetLeft, top: area.offsetTop, width: area.offsetWidth, height: area.offsetHeight, rtl: getComputedStyle(area).direction === "rtl" };
-}
-
-/** Over the agent terminal's area and what is in it (`z-1` at the breakpoint), under the pane's
- * width handle (`z-10`) and every overlay (the floating cards and the sidebar's drawer, `z-40`). */
-const MAXIMIZED_LAYER_CLASS = "absolute z-5";
-
-/** The backdrop covers the whole terminal, including its scrollbar, while a card is maximized. */
-function backdropStyle(box: AreaBox): React.CSSProperties {
-  return { left: box.left, top: box.top, width: box.width, height: box.height };
-}
-
-/** The maximized card keeps the window's edge gaps and the card gap beside any remaining column,
- * whose padding overlaps the terminal's area. */
-function cardStyle(box: AreaBox, columnShown: boolean): React.CSSProperties {
-  const gap = "var(--peek-gap)";
-  const end = columnShown ? "var(--panel-stack-gap)" : gap;
-  return {
-    top: `calc(${box.top}px + ${gap})`,
-    height: `calc(${box.height}px - 2 * ${gap})`,
-    left: `calc(${box.left}px + ${box.rtl ? end : gap})`,
-    width: `calc(${box.width}px - ${gap} - ${end})`,
-  };
 }
 
 /** The heights, in px, of the cards `container` holds, top to bottom. */
@@ -135,6 +101,7 @@ export function PanelStack({
   floatOnly = false,
   floating,
   overlay = false,
+  questionSet,
 }: {
   owner: AsideOwner;
   project: Project | undefined;
@@ -146,6 +113,8 @@ export function PanelStack({
   selectedSessionId: string | undefined;
   /** The session whose pages the Report panel shows (`PanelContentProps`). */
   reportSessionId?: string;
+  /** The question set the Questions panel is offered for (`PanelContentProps`). */
+  questionSet?: string;
   focusTerminal: () => void;
   /** The floating pane's hover reveal; `undefined` while the pane is docked. */
   peek: PanePeek | undefined;
@@ -173,7 +142,7 @@ export function PanelStack({
   const t = useT();
   const order = OWNER_KINDS[owner.kind];
   // A project's stack carries the Report panel of the selected session while it has pages.
-  const { stacks, setStack: setStackOf, persist } = usePanelStacks(owner.kind === "project" ? reportSessionId : undefined);
+  const { stacks, setStack: setStackOf, persist } = usePanelStacks(owner.kind === "project" ? reportSessionId : undefined, { owner: owner.kind, set: questionSet });
   // A panel floating over the terminal is kept while it fades away after closing (`AsidePane.tsx`
   // unmounts the stack once it has gone), unless a hover's card has taken the pane meanwhile.
   const floatingKind = floating ? shownKinds(floating.stack, order)[0] : undefined;
@@ -183,10 +152,12 @@ export function PanelStack({
   // A session's kind with no session to show (the Report panel, once the last page is deleted) has no
   // content left to show, floating in or fading away: its card goes at once, and hands its focus on
   // (`HandoffOnUnmount` below).
-  const sessionGone = (kind: string) => unavailableKinds(owner.kind, reportSessionId).includes(kind);
+  const sessionGone = (kind: string) => unavailableKinds(owner.kind, reportSessionId, questionSet).includes(kind);
   // Another owner's card is never shown for this one (Back or Forward while the pane fades away).
   const keep = floating && floatingKind === undefined && leaving !== undefined && leaving.owner === ownerId && !peek?.active && !sessionGone(leaving.kind) ? leaving.kind : undefined;
-  const base = floating ? (keep !== undefined ? { open: [keep], shares: {} } : floating.stack) : overlay ? restoreStack(stacks[owner.kind]) : stacks[owner.kind];
+  // The column and the floating group never hold the Questions panel, which is only shown maximized over the area
+  // (`QuestionsCard`); a pane floating one panel at 768 px and below draws it as any other kind.
+  const base = floating ? (keep !== undefined ? { open: [keep], shares: {} } : floating.stack) : columnStack(overlay ? restoreStack(stacks[owner.kind]) : stacks[owner.kind]);
   const setStack = (next: Stack, options?: { persist?: boolean }) => setStackOf(owner.kind, next, options);
   const open = floatOnly ? [] : shownKinds(base, order);
   // The kind a floating pane shows is taken while it floats in, and kept while it floats out, so a
@@ -227,22 +198,8 @@ export function PanelStack({
     for (const card of container.querySelectorAll("[data-panel-card]")) observer.observe(card);
     return () => observer.disconnect();
   }, [stacked.join("\0")]);
-  // Where the area a maximized card covers is, measured as it changes size (with the window, the
-  // sidebar or the pane's width) and laid out before the frame is painted.
-  const [area, setArea] = useState<AreaBox>();
-  useLayoutEffect(() => {
-    const element = maximized === undefined ? null : maximizeArea.current;
-    if (!element) return setArea(undefined);
-    const measure = () => setArea(measureArea(element));
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    // The offsets are against `main`, which can move the area without resizing it (the row running
-    // the other way, as in RTL, puts the pane's column on the other side).
-    if (element.offsetParent) observer.observe(element.offsetParent);
-    return () => observer.disconnect();
-  }, [maximized, maximizeArea]);
+  // Where the area a maximized card covers is, measured as it changes size.
+  const area = useAreaBox(maximizeArea, maximized !== undefined);
   // Maximizing covers the agent terminal's area, and the press that does it does not move focus,
   // which may sit there: it goes, before the area turns inert, to where F6 would land in the card.
   // Restoring uncovers and moves nothing.
@@ -326,7 +283,7 @@ export function PanelStack({
               role="region"
               aria-label={entry.label(t, owner, project, terminalConsoleName)}
               style={covering
-                ? cardStyle(area, stacked.length > 0)
+                ? coverStyle(area, stacked.length > 0)
                 : {
                   ...placement,
                   height: column.length < 2 || index < 0 ? "100%" : index === 0 ? split : `calc(100% - var(--panel-stack-gap) - ${split})`,
@@ -346,7 +303,7 @@ export function PanelStack({
                   onClose: () => close(kind as PanelKind),
                 }}
               >
-                <CardContent Content={Content} contentKey={contentKey(kind as PanelKind, owner, terminalScope)} owner={owner} project={project} terminalScope={terminalScope} active={active} selectedSessionId={selectedSessionId} reportSessionId={reportSessionId} focusTerminal={focusTerminal} onViewFile={onViewFile} resizing={covering && areaEasing} />
+                <CardContent Content={Content} contentKey={contentKey(kind as PanelKind, owner, terminalScope)} owner={owner} project={project} terminalScope={terminalScope} active={active} selectedSessionId={selectedSessionId} reportSessionId={reportSessionId} questionSet={questionSet} focusTerminal={focusTerminal} onViewFile={onViewFile} resizing={covering && areaEasing} />
               </PanelFrameProvider>
             </section>
           </React.Fragment>

@@ -1,7 +1,7 @@
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 import { FOLLOWING_GIT_WORKFLOW, GIT_WORKFLOW_ITEM_KEYS } from "../git/gitWorkflow";
 import type { PlainMessageKey, Translate } from "../i18n/catalog";
-import { PROTOCOL_GENERATION, type Account, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type AgentCliUpdate, type AttachmentLimits, type Console, type DaemonUpdateStatus, type DocumentAgentSettings, type FileContent, type Launch, type GitStatus, type Host, type HostInfo, type InspectedAgentSettings, type Page, type PageContent, type PerAgent, type ProcessTree, type Project, type ProviderInfo, type QueuedMessage, type Received, type RemoteAccess, type Session, type SessionBranchItem, type SessionBranchState, type SessionContext, type SessionStatus, type Settings, type ShellTerminal, type StandingNotice } from "../protocol";
+import { PROTOCOL_GENERATION, type Account, type AccountQuota, type Component, type AccountSharing, type Agent, type AgentCliStatus, type AgentCliUpdate, type AttachmentLimits, type Console, type DaemonUpdateStatus, type DocumentAgentSettings, type FileContent, type Launch, type GitStatus, type Host, type HostInfo, type InspectedAgentSettings, type Page, type PageContent, type PerAgent, type ProcessTree, type Project, type ProviderInfo, type QueuedMessage, type QuestionSet, type Received, type RemoteAccess, type Session, type SessionBranchItem, type SessionBranchState, type SessionContext, type SessionStatus, type Settings, type ShellTerminal, type StandingNotice } from "../protocol";
 import { type MessageParams } from "../errors/codedError";
 import type { SessionRequest, State, TrustPrompt } from "../store";
 import type { NotificationFixture } from "./fixture";
@@ -333,6 +333,43 @@ export function markdownContent(text: string, title?: string): PageContent {
  * once, so it is revision 1 (a page never marked is 0). */
 export function pageOf(id: string, sessionId: string, content: PageContent, minutes: number, submission: Page["submission"] = null): Page {
   return { id, session_id: sessionId, content, submission, submission_revision: submission === null ? 0 : 1, created_at: minutesAgo(minutes) };
+}
+
+/** One question of a set as its author writes it. */
+export interface QuestionSpec {
+  name: string;
+  label: string;
+  description?: string;
+  multiple?: boolean;
+  /** The preset options; the generated Other follows them. */
+  options: { value: string; label?: string; description?: string; recommended?: boolean }[];
+}
+
+/** The page the daemon expands questions into (`QuestionSet.content`): per question a required choice field named for it
+ * whose last option is the generated Other, its optional note and its required written answer, shown while Other is
+ * chosen, then the `submit` the client replaces with a Submit of its own. */
+export function questionSetContent(questions: QuestionSpec[]): PageContent {
+  return {
+    body: [
+      ...questions.flatMap(({ name, label, description, multiple, options }): Component[] => {
+        const choices = [...options, { value: "__other__", other: true }];
+        return [
+          multiple
+            ? { type: "checkboxes", name, label, description, required: true, options: choices }
+            : { type: "radio", name, label, description, required: true, options: choices },
+          { type: "textarea", name: `${name}_note`, label: "Add a note (optional)" },
+          { type: "textarea", name: `${name}_answer`, label: label, required: true, visible_when: { field: name, equals: "__other__" } },
+        ];
+      }),
+      { type: "submit" },
+    ],
+  };
+}
+
+/** A session's unanswered question set `minutes` ago, with `content` as the daemon stores it, a page of the questions (a
+ * test or a scenario that needs a set and not its questions leaves it empty). */
+export function questionSetOf(id: string, sessionId: string, content: PageContent = { body: [] }, extra: Partial<QuestionSet> = {}): QuestionSet {
+  return { id, session_id: sessionId, content, created_at: minutesAgo(1), ...extra };
 }
 
 export function gitStatusOf(projectId: string, extra: Partial<GitStatus> = {}): GitStatus {

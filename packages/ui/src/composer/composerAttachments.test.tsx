@@ -20,7 +20,7 @@ import { mountHost } from "../test/mountHost";
 import { editApart, editorField, editorOf, editorValue, setEditorSelection, typeInEditor } from "../test/composerEditor";
 import { encodeBase64, fileRangeReply, sampleBytes } from "../test/fileRange";
 import { testDaemon } from "../test/testDaemon";
-import { MAX_MESSAGE_IMAGES } from "./composerActions";
+import { MAX_MESSAGE_IMAGES } from "./attachments";
 import { composerDraft, setComposerDraft } from "./composerDrafts";
 import { tokenMarker } from "./draftSegments";
 import { sessionChoiceTitle } from "../sessions/sessionLabel";

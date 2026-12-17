@@ -135,13 +135,16 @@ function noteGlyph(state: MentionPaths["state"] | SessionSkills["state"]): React
  * editor's active descendant (`ComposerEditor`'s `suggestions`). A press on a row picks it without taking focus from
  * the editor; the pointer moves the highlight.
  */
-export function MentionList({ id, options, source, active, onActive, onPick }: {
+export function MentionList({ id, options, source, active, onActive, onPick, floating }: {
   id: string;
   options: readonly MentionOption[];
   source: MentionSource;
   active: number;
   onActive: (index: number) => void;
   onPick: (index: number) => void;
+  /** Where the list stands, in the window's own coordinates, where it is drawn outside the editor's box (a portal to the
+   * body, for an editor inside a scroller that would clip it); without it the list stands above the editor, in its box. */
+  floating?: React.CSSProperties;
 }): React.ReactElement {
   const t = useT();
   const activeId = options.length > 0 ? mentionOptionId(id, active) : undefined;
@@ -201,7 +204,10 @@ export function MentionList({ id, options, source, active, onActive, onPick }: {
   const listLabel = t(skills === undefined ? "composer.mention.label" : "composer.mention.skills");
   return (
     // A floating surface, as a menu's or a select's list is, so that in the dark theme it stands above the panel.
-    <div className="floating-surface absolute inset-x-0 bottom-full z-20 mb-1 flex min-h-0 flex-col rounded-lg bg-overlay shadow-lg">
+    <div
+      className={`floating-surface flex min-h-0 flex-col rounded-lg bg-overlay shadow-lg ${floating ? "fixed z-50" : "absolute inset-x-0 bottom-full z-20 mb-1"}`}
+      {...(floating && { style: floating })}
+    >
       <FadedScroller className="max-h-64 p-1">
         <StatusAnnouncer text={failed ? undefined : noteText} />
         {failed && <SearchFailureAnnouncement text={noteText} />}

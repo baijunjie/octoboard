@@ -322,8 +322,8 @@ included, opens from the rail's Settings button and from its shortcut (see "Open
 **Each toggle is there only while what it controls exists**: the sidebar toggle while there is a console for the
 sidebar to show (see `docs/product/welcome-screen.md`) or a page's list in it, the panel toggles
 while the right pane has an owner (see "What the right pane shows" below). A toggle with nothing to control is left out
-rather than shown disabled. The right pane has its own docking toggle beside its panel toggles (see
-`docs/product/right-pane-panels.md`).
+rather than shown disabled. The right pane has its own docking toggle beside its panel toggles, the Questions panel's
+toggle before it and the others after it (see `docs/product/right-pane-panels.md`).
 
 The sidebar toggle is at the top bar's start. What it does depends on whether the sidebar can dock: see "Hiding the
 sidebar" in `docs/product/pane-docking.md` and "When the sidebar cannot dock" in `docs/product/sidebar-drawer.md`. Its

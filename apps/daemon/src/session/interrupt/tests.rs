@@ -616,6 +616,41 @@ async fn a_session_held_for_the_usage_limit_can_be_interrupted() {
     assert_eq!(fixture.keys_after_marker(), ESC);
 }
 
+/// A session shown the hand only for its unanswered question set is working underneath, so the
+/// user's interrupt of its turn is not refused.
+#[tokio::test]
+async fn a_session_waiting_only_for_answers_to_questions_can_be_interrupted() {
+    let fixture = working("claude-questions-pending", AgentId::CLAUDE);
+    draw(&fixture.live, CLEARED);
+    fixture
+        .state
+        .store
+        .replace_question_set(&crate::test_support::test_question_set("set", "s", 1))
+        .unwrap();
+    let shown = fixture
+        .state
+        .wire_session(fixture.state.session_record("s").unwrap());
+    assert_eq!(shown.status, SessionStatus::WaitingUser);
+    let live = fixture.live();
+    let back = back_at_prompt(&fixture.state);
+    let agent = respond(
+        &fixture,
+        vec![(
+            ESC,
+            Box::new(move || {
+                live.on_output(CLAUDE_AT_PROMPT_TITLE);
+                back();
+            }),
+        )],
+    );
+
+    let result = interrupt_session(&fixture.state, "s").await.unwrap();
+    agent.join().unwrap();
+
+    assert!(result.interrupted, "{result:?}");
+    assert_eq!(fixture.keys_after_marker(), ESC);
+}
+
 /// A faint placeholder in the box before the Esc is no text of the user's: the prompt Claude Code
 /// puts back is cleared as from an empty box.
 #[tokio::test]

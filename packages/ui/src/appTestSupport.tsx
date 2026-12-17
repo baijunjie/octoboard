@@ -10,6 +10,7 @@ import { consolePreference } from "./store";
 import { isolate } from "./i18n/isolate";
 import { defaultStack } from "./panels/stackState";
 import { closedReportsPreference, stacksPreference } from "./panels/usePanelStacks";
+import { closedQuestionSetsPreference } from "./panels/closedQuestionSets";
 import { visibility } from "./layout/panelVisibility";
 import type { PlatformAdapter } from "./platform";
 import { PlatformProvider } from "./platform/react";
@@ -31,6 +32,7 @@ export function resetAppPreferences(): void {
   act(() => {
     stacksPreference.set({ project: defaultStack("project"), report: defaultStack("report"), console: defaultStack("console") });
     closedReportsPreference.set([]);
+    closedQuestionSetsPreference.set([]);
     consolePreference.set(undefined);
     remoteDevicePreference.set(undefined);
     scheduledTaskPreference.set(undefined);

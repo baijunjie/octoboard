@@ -2,6 +2,8 @@ import { useSyncExternalStore } from "react";
 
 import type { Daemon } from "../store";
 import { quotedText } from "../terminal/quotedText";
+import { tokenMarker } from "./draftSegments";
+import type { DraftSlot } from "./draftSlot";
 
 /** A file attached to the message being written, placed in its text by an attachment token (`draftSegments`). `path` is
  * where the daemon holds it (or, for a file dropped in the desktop application's own window, its own path on this
@@ -179,4 +181,60 @@ export function focusComposer(store: Daemon["store"], session: string): boolean 
   const editor = held.get(store)?.editors.get(session);
   editor?.focus();
   return editor !== undefined;
+}
+
+/** `draft` with `change` applied to its attachments and, while a queued message is being edited, to those of the message
+ * set aside: an attachment still on its way when the edit began is among the latter, and still has to be resolved. The
+ * same draft where `change` leaves every list as it was. */
+function mapAttachments(draft: ComposerDraft, change: (list: readonly ComposerAttachment[]) => readonly ComposerAttachment[]): ComposerDraft {
+  const attachments = change(draft.attachments);
+  const set = draft.editing && change(draft.editing.set.attachments);
+  if (attachments === draft.attachments && (!draft.editing || set === draft.editing.set.attachments)) return draft;
+  return { ...draft, attachments, ...(draft.editing && set && { editing: { ...draft.editing, set: { ...draft.editing.set, attachments: set } } }) };
+}
+
+/** Whether `draft` holds the attachment `id`, in the editor or in the message set aside by an edit. */
+function holdsAttachment(draft: ComposerDraft, id: string): boolean {
+  return draft.attachments.some((attachment) => attachment.id === id) || (draft.editing?.set.attachments.some((attachment) => attachment.id === id) ?? false);
+}
+
+/** `text` with the tokens of the attachments `ids` taken out. */
+export function withoutTokens(text: string, ids: ReadonlySet<string>): string {
+  let left = text;
+  for (const id of ids) left = left.replaceAll(tokenMarker({ kind: "attachment", id }), "");
+  return left;
+}
+
+/** `draft` with the attachments `ids` and their tokens taken out, from the editor and from the message set aside by an
+ * edit. */
+function withoutAttachments(draft: ComposerDraft, ids: ReadonlySet<string>): ComposerDraft {
+  const keep = (list: readonly ComposerAttachment[]) => list.filter((attachment) => !ids.has(attachment.id));
+  return {
+    ...draft,
+    text: withoutTokens(draft.text, ids),
+    attachments: keep(draft.attachments),
+    ...(draft.editing && { editing: { ...draft.editing, set: { text: withoutTokens(draft.editing.set.text, ids), attachments: keep(draft.editing.set.attachments) } } }),
+  };
+}
+
+/** `session`'s composer draft as a slot for the attachment pipeline, the message set aside by an edit included. */
+export function composerSlot(store: Daemon["store"], session: string): DraftSlot {
+  const add = (attachments: readonly ComposerAttachment[]) => updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: [...draft.attachments, ...attachments] }));
+  const remove = (ids: ReadonlySet<string>) => updateComposerDraft(store, session, (draft) => withoutAttachments(draft, ids));
+  return {
+    session,
+    holds: (id) => holdsAttachment(composerDraft(store, session), id),
+    add,
+    place: (attachments) => {
+      add(attachments);
+      placeInComposer(store, session, attachments.map((attachment) => tokenMarker({ kind: "attachment", id: attachment.id })).join(""));
+    },
+    change: (change) => updateComposerDraft(store, session, (draft) => mapAttachments(draft, change)),
+    remove,
+    removeWaiting: (ids) => updateComposerDraft(store, session, (draft) => {
+      const all = [...draft.attachments, ...(draft.editing?.set.attachments ?? [])];
+      const gone = new Set(all.filter((attachment) => ids.has(attachment.id) && attachment.path === undefined).map((attachment) => attachment.id));
+      return gone.size === 0 ? draft : withoutAttachments(draft, gone);
+    }),
+  };
 }

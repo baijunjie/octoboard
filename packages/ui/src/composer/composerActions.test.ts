@@ -4,20 +4,18 @@ import { afterEach, describe, expect, it } from "vitest";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { queuedMessage, sessionOf, snapshotState } from "../fixtures/builders";
 import { t } from "../i18n/language";
+import { agentStatus } from "../sessions/sessionStatus";
 import type { ClientRequestBody } from "../protocol";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { testDaemon } from "../test/testDaemon";
 import {
-  attachLocalPaths,
   canSendDraft,
   chooseEditedMode,
   editedModeOf,
   editQueuedMessage,
   endEdit,
   keepEditAsNew,
-  MAX_MESSAGE_IMAGES,
   messageOfDraft,
-  messageText,
   moveQueued,
   saveEdit,
   sendDraft,
@@ -28,7 +26,8 @@ import {
   transferQueued,
   withdrawQueued,
 } from "./composerActions";
-import { composerDraft, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
+import { attachLocalPaths, MAX_MESSAGE_IMAGES, messageText } from "./attachments";
+import { composerDraft, composerSlot, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
 import { tokenMarker, type MentionChip } from "./draftSegments";
 import { daemonError } from "../test/daemonError";
 import { flushPromises } from "../test/clock";
@@ -341,26 +340,26 @@ describe("attachments", () => {
   const noImages = () => ({ t, request: () => Promise.reject(new Error("no daemon")), attachmentLimits: null, takesImages: () => false });
   it("adds files given by their own paths, each named by its file name and as a file", () => {
     const { store } = setUp();
-    attachLocalPaths(store, "s", ["/Users/u/Desktop/report.pdf", "/Users/u/shot.png"], "unix", noImages);
+    attachLocalPaths(composerSlot(store, "s"), ["/Users/u/Desktop/report.pdf", "/Users/u/shot.png"], "unix", noImages);
     expect(composerDraft(store, "s").attachments.map(({ name, image, path }) => ({ name, image, path }))).toEqual([
       { name: "report.pdf", image: false, path: "/Users/u/Desktop/report.pdf" },
       { name: "shot.png", image: false, path: "/Users/u/shot.png" },
     ]);
     const before = composerDraft(store, "s");
-    attachLocalPaths(store, "s", [], "unix", noImages);
+    attachLocalPaths(composerSlot(store, "s"), [], "unix", noImages);
     expect(composerDraft(store, "s")).toBe(before);
   });
 
   it("names a file by a Windows path's last part where the host is Windows", () => {
     const { store } = setUp();
-    attachLocalPaths(store, "s", ["C:\\Users\\u\\report.pdf"], "windows", noImages);
+    attachLocalPaths(composerSlot(store, "s"), ["C:\\Users\\u\\report.pdf"], "windows", noImages);
     expect(composerDraft(store, "s").attachments[0]?.name).toBe("report.pdf");
   });
 
   it("places each one's token in the text, after the text where no composer is on screen", () => {
     const { store } = setUp();
     setComposerDraft(store, "s", draftOf("see "));
-    attachLocalPaths(store, "s", ["/a.txt", "/b.txt"], "unix", noImages);
+    attachLocalPaths(composerSlot(store, "s"), ["/a.txt", "/b.txt"], "unix", noImages);
     const draft = composerDraft(store, "s");
     expect(draft.text).toBe(`see ${mark(draft.attachments[0]!)}${mark(draft.attachments[1]!)}`);
   });
@@ -418,6 +417,11 @@ describe("the mode a message is sent in for a session's status", () => {
 
   it.each(["idle", "running", "interrupted", "starting"])("leaves a message sent now as it is while the session is %s", (status) => {
     expect(sendModeForStatus("now", status)).toBe("now");
+  });
+
+  it("is given the agent's status, so a session whose hand only questions raise sends now as one that is not waiting", () => {
+    const asking = sessionOf("s", "c", "p", "T", "waiting_user", { pending_question_set: { id: "q", status_beneath: "idle" } });
+    expect(sendModeForStatus("now", agentStatus(asking))).toBe("now");
   });
 });
 

@@ -2977,6 +2977,12 @@ export type Event = {
   pages: Array<Page>,
 }
 | {
+  "type": "question_set",
+  id: string | null,
+  session: string,
+  question_set: QuestionSet | null,
+}
+| {
   "type": "page_created",
   page: Page,
 }
@@ -5156,6 +5162,24 @@ export type PendingInteraction = {
 } & QuestionPrompt);
 
 /**
+ * The unanswered question set a session has, as its record carries it
+ * (`Session.pending_question_set`). The set itself is asked for with `get_question_set`.
+ */
+export type PendingQuestionSet = {
+  /**
+   * The set's id, as `QuestionSet.id` has it. A client holding another set of the session drops
+   * it when this changes.
+   */
+  id: string,
+  /**
+   * The status the session would show without the set, present only while the set alone makes
+   * the session `waiting_user`. A client keeps what it decides about the agent (whether a
+   * message can be sent now, whether the session is busy) on this.
+   */
+  status_beneath?: Received<SessionStatus>,
+};
+
+/**
  * One value for each registered provider: a map keyed by [`AgentId`] that always holds an entry
  * for every one of them, serialised as `{"<provider id>": …, …}` in the registry's order. Reading
  * one, a key left out is the default value and a key naming no registered provider is ignored.
@@ -5680,6 +5704,20 @@ export type QuestionAnswer = {
 };
 
 /**
+ * An image a question shows.
+ */
+export type QuestionImage = {
+  /**
+   * The image as a `data:` address, embedded when the question was asked.
+   */
+  url: string,
+  /**
+   * What the image shows: its accessible name.
+   */
+  description: string,
+};
+
+/**
  * One option of a question.
  */
 export type QuestionOption = {
@@ -5697,6 +5735,36 @@ export type QuestionPrompt = {
    * `dismiss`).
    */
   dismissible: boolean,
+};
+
+/**
+ * A session's unanswered set of decision questions, as `ask_questions` stored it. A session has at
+ * most one: asking again replaces it under a new `id`, and the set's content never changes under
+ * its `id`.
+ */
+export type QuestionSet = {
+  id: string,
+  /**
+   * The session that asked and receives the answers.
+   */
+  session_id: string,
+  /**
+   * The questions as a page, for the client to draw one per page, with a Submit of its own in
+   * place of the `submit` component. For each question in the order asked: a required `radio`
+   * (a `checkboxes` for a multiple choice) named for the question, whose last option is the
+   * generated Other (`other: true`, value `__other__`); a `textarea` `<name>_note`, labelled
+   * with the question's note label, shown while a preset is chosen; and a required `textarea`
+   * `<name>_answer`, shown while Other is chosen. A page has no title here.
+   */
+  content: PageContent,
+  /**
+   * The images each question shows, by the question's `name`, in the order asked for; a question
+   * with none is left out, and so is the whole field when no question has any.
+   */
+  images?: {
+    [key in string]: Array<QuestionImage>
+  },
+  created_at: number,
 };
 
 /**
@@ -7009,6 +7077,18 @@ export type Request = {
    */
   content_revision?: number,
   data: unknown,
+}
+  | {
+  "type": "get_question_set",
+  session: string,
+}
+  | {
+  "type": "submit_question_set",
+  question_set: string,
+  data: unknown,
+  segments?: {
+    [key in string]: Array<MessageSegment>
+  },
 }
   | {
   "type": "confirm_trust",
@@ -8493,6 +8573,18 @@ export type RequestBody = {
   data: unknown,
 }
 | {
+  "type": "get_question_set",
+  session: string,
+}
+| {
+  "type": "submit_question_set",
+  question_set: string,
+  data: unknown,
+  segments?: {
+    [key in string]: Array<MessageSegment>
+  },
+}
+| {
   "type": "confirm_trust",
   session: string,
   remember: boolean,
@@ -9494,6 +9586,17 @@ export type Session = {
    * (`AppState::wire_session`).
    */
   interaction?: PendingInteraction,
+  /**
+   * The session's unanswered set of questions, present for every session that has one and is not
+   * archived (`ask_questions`; the set is asked for with `get_question_set` and answered with
+   * `submit_question_set`). While the set alone makes the session wait for the user, `status` is
+   * `waiting_user` and `pending_question_set.status_beneath` the status it would show without
+   * it, `paused`, `background_tasks` and `at_usage_limit` being those of that status. A session
+   * shown `starting`, `interrupted` or `archived` keeps that status, and one already
+   * `waiting_user` for another reason has no `status_beneath`. Never stored: it is filled in on
+   * the record a client receives (`AppState::wire_session`), and absent otherwise.
+   */
+  pending_question_set?: PendingQuestionSet,
   /**
    * The standing notices of the session's running launch, in the order they were raised:
    * the conditions of that launch the user is told of for as long as they hold. Never stored:

@@ -126,3 +126,22 @@ fn a_hold_for_a_view_the_person_opened_is_explained_as_the_view() {
     let question = write_hold_explanation(dialog(DialogKind::Question));
     assert!(question.contains("only the user can answer"), "{question}");
 }
+
+/// A description says whether the session has questions the user has not answered.
+#[test]
+fn a_description_says_whether_questions_are_pending() {
+    let (state, _dir) = peer_state("mcp-exec-describe-questions");
+    let caller = console_session("a");
+    let session = state.session_record("starter").unwrap();
+    let pending = || {
+        describe_session(&state, &session, &caller, &HashMap::new(), &HashMap::new()).unwrap()
+            ["questions_pending"]
+            .clone()
+    };
+    assert_eq!(pending(), json!(false));
+    state
+        .store
+        .replace_question_set(&crate::test_support::test_question_set("set", "starter", 1))
+        .unwrap();
+    assert_eq!(pending(), json!(true));
+}

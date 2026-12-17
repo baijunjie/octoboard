@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { sessionOf } from "../fixtures/builders";
 import type { Session, SessionStatus } from "../protocol";
 import type { ShownStatusKind } from "./sessionStatus";
-import { delegatingSessionIds, hasBackgroundTasks, hasNoProcess, holdsAccountSwitch, holdsOnlyStandingTasks, isLive, isSummaryStatus, runsInBackground, sessionIsBusy, sessionRunsSomething, sessionIsWorking, sessionStopsAHandoff, sessionShownStatusKind, sessionStatusKind, showsSwitching, SUMMARY_STATUSES } from "./sessionStatus";
+import { agentStatus, delegatingSessionIds, hasBackgroundTasks, hasNoProcess, holdsAccountSwitch, holdsOnlyStandingTasks, isLive, isSummaryStatus, runsInBackground, sessionIsBusy, sessionRunsSomething, sessionIsWorking, sessionStopsAHandoff, sessionShownStatusKind, sessionStatusKind, showsSwitching, SUMMARY_STATUSES } from "./sessionStatus";
 
 const NONE: ReadonlySet<string> = new Set();
 const kindOf = (status: SessionStatus, extra: Partial<Session> = {}, delegating: ReadonlySet<string> = NONE) =>
@@ -313,6 +313,57 @@ describe("sessionStopsAHandoff", () => {
 
   it("does not count a session that is still starting, which the handoff check refuses on its own", () => {
     expect(sessionStopsAHandoff(sessionOf("s", "c", "p", "T", "starting"))).toBe(false);
+  });
+});
+
+/** A session the daemon shows with the hand because questions alone make it wait: `status_beneath` is what it would show
+ * without them, which is where `status` and the lists it reads from are moved to the hand (`Session.pending_question_set`). */
+const asking = (beneath: SessionStatus | undefined, extra: Partial<Session> = {}) =>
+  sessionOf("s", "c", "p", "T", "waiting_user", { pending_question_set: { id: "q", status_beneath: beneath }, ...extra });
+
+describe("agentStatus", () => {
+  it("is the status beneath the hand while questions alone make the session wait, and the status otherwise", () => {
+    expect(agentStatus(asking("working"))).toBe("working");
+    expect(agentStatus(asking("idle"))).toBe("idle");
+    expect(agentStatus(sessionOf("s", "c", "p", "T", "waiting_user"))).toBe("waiting_user");
+    // Waiting for its own prompt as well: no status beneath.
+    expect(agentStatus(asking(undefined))).toBe("waiting_user");
+    // A session the daemon leaves as it is, with questions pending.
+    expect(agentStatus(sessionOf("s", "c", "p", "T", "interrupted", { pending_question_set: { id: "q" } }))).toBe("interrupted");
+  });
+
+  it("ignores a status beneath that this client does not know, as it does a status of its own", () => {
+    expect(agentStatus(asking("from_a_newer_daemon" as SessionStatus))).toBe("waiting_user");
+  });
+});
+
+describe("the readers that decide about the agent, for a session whose hand is raised by questions alone", () => {
+  it("reads the work beneath the hand", () => {
+    expect(sessionIsWorking(asking("working"))).toBe(true);
+    expect(sessionIsWorking(asking("idle"))).toBe(false);
+    expect(sessionRunsSomething(asking("working"))).toBe(true);
+    expect(sessionRunsSomething(asking("idle"))).toBe(false);
+    expect(sessionIsBusy(asking("working"))).toBe(true);
+    expect(sessionIsBusy(asking("idle"))).toBe(false);
+    expect(sessionStopsAHandoff(asking("working"))).toBe(true);
+    expect(sessionStopsAHandoff(asking("idle"))).toBe(false);
+  });
+
+  it("reads the background tasks of the status beneath", () => {
+    const task = { background_tasks: [{ id: "t" }] };
+    expect(hasBackgroundTasks(asking("idle", task))).toBe(true);
+    expect(runsInBackground(asking("idle", task))).toBe(true);
+    expect(sessionIsWorking(asking("idle", task))).toBe(true);
+    expect(sessionRunsSomething(asking("idle", task))).toBe(true);
+    expect(hasBackgroundTasks(asking("working", task))).toBe(false);
+    const standing = { background_tasks: [{ id: "s", standing: true }] };
+    expect(holdsOnlyStandingTasks(asking("idle", standing))).toBe(true);
+    expect(sessionIsBusy(asking("idle", standing))).toBe(true);
+  });
+
+  it("keeps the displayed status the hand: the display readers still read `status`", () => {
+    expect(sessionStatusKind(asking("working"), NONE)).toBe("waiting_user");
+    expect(sessionShownStatusKind(asking("idle"), NONE, NONE)).toBe("waiting_user");
   });
 });
 

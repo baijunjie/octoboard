@@ -1,6 +1,7 @@
 //! The coordinator's SQLite storage: hosts, accounts, consoles and their memory, projects, sessions,
-//! report-panel pages, trusted directories, the information held for interrupted sessions, branch
-//! origins, the application settings, and where the holders run the daemon's terminals.
+//! report-panel pages, the question sets sessions are waiting to have answered, trusted
+//! directories, the information held for interrupted sessions, branch origins, the application
+//! settings, and where the holders run the daemon's terminals.
 //!
 //! `Store` is one `Mutex<Connection>`; each table family has a file of its own holding its methods
 //! as a further `impl Store` block, and [`schema`] holds the schema and what opening an existing
@@ -45,6 +46,7 @@ mod pages;
 mod plugin_servers;
 mod projects;
 mod provider_settings;
+mod questions;
 mod queued_messages;
 mod rows;
 mod scheduled_tasks;
@@ -76,6 +78,7 @@ pub use held_terminals::{HeldKind, HeldTerminalRecord};
 pub use memory::MemorySave;
 pub use pages::PageMark;
 pub use plugin_servers::{plugin_server_changed, PluginServerChange, PluginServerGiven};
+pub use questions::{QuestionSetMark, QuestionSetStored};
 pub use scheduled_tasks::ScheduledTaskEdit;
 pub use sessions::{cuts_turn_short, RecordUpdate};
 

@@ -308,3 +308,24 @@ async fn a_session_that_lost_its_process_before_its_first_turn_ended_is_never_ar
 
     assert!(stays(&state, &id).await);
 }
+
+/// A first turn that ends at its prompt with questions waiting for the user's answers is not
+/// archived: the user has yet to answer, and the answers start the next turn.
+#[tokio::test]
+async fn a_session_with_unanswered_questions_is_not_archived() {
+    let (state, id, _dir) = started(
+        "auto-archive-questions",
+        true,
+        ReportsTo::User,
+        AgentId::CLAUDE,
+    )
+    .await;
+    state
+        .store
+        .replace_question_set(&crate::test_support::test_question_set("set", &id, 1))
+        .unwrap();
+
+    turn_ends_at_prompt(&state, &id);
+
+    assert!(stays(&state, &id).await);
+}

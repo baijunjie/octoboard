@@ -13,6 +13,7 @@ use super::interaction::PendingInteraction;
 #[cfg(test)]
 use super::page_content::SubmittedValue;
 use super::page_content::{PageContent, Submission};
+use super::questions::PendingQuestionSet;
 
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -595,6 +596,17 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub interaction: Option<PendingInteraction>,
+    /// The session's unanswered set of questions, present for every session that has one and is not
+    /// archived (`ask_questions`; the set is asked for with `get_question_set` and answered with
+    /// `submit_question_set`). While the set alone makes the session wait for the user, `status` is
+    /// `waiting_user` and `pending_question_set.status_beneath` the status it would show without
+    /// it, `paused`, `background_tasks` and `at_usage_limit` being those of that status. A session
+    /// shown `starting`, `interrupted` or `archived` keeps that status, and one already
+    /// `waiting_user` for another reason has no `status_beneath`. Never stored: it is filled in on
+    /// the record a client receives (`AppState::wire_session`), and absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub pending_question_set: Option<PendingQuestionSet>,
     /// The standing notices of the session's running launch, in the order they were raised:
     /// the conditions of that launch the user is told of for as long as they hold. Never stored:
     /// it is filled in on the record a client receives (`AppState::wire_session`), and absent
@@ -676,6 +688,16 @@ pub struct Session {
 impl Session {
     pub fn is_worker(&self) -> bool {
         self.role == Role::Worker
+    }
+
+    /// The status the session shows without its unanswered question set: `status_beneath` where
+    /// the set raised the hand, else `status`. What the daemon decides about the agent from a wire
+    /// record reads this.
+    pub fn status_without_questions(&self) -> SessionStatus {
+        self.pending_question_set
+            .as_ref()
+            .and_then(|pending| pending.status_beneath)
+            .unwrap_or(self.status)
     }
 }
 

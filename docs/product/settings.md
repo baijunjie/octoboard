@@ -269,7 +269,7 @@ The range, the steps, the default, what the speed applies to and where it is kep
 ## Agent behavior
 
 What a session may do without asking the user first, and how it asks the user: seven switches that approve a session's
-requests automatically, then **Ask in the Report panel** and **Keep sessions to their own project**. The section and its rows are in
+requests automatically, then **Ask in the Questions panel** and **Keep sessions to their own project**. The section and its rows are in
 `docs/product/agent-behavior-settings.md`.
 
 ## Agent accounts

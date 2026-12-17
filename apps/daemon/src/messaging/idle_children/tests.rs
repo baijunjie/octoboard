@@ -357,3 +357,26 @@ fn a_held_message_alone_leaves_a_session_idle_after_its_report() {
     state.queue_message("worker", "next");
     assert_eq!(idle_after_report(&state, &worker(&state)), None);
 }
+
+/// A session with questions for the user is not finished: it is not idle after its report, so
+/// its owner is not told to look at it, until the questions are answered.
+#[test]
+fn a_session_with_unanswered_questions_is_not_idle_after_its_report() {
+    let (state, _dir, _hub) = team_state(
+        "idle-after-report-questions",
+        &[("worker", "hub", false, SessionStatus::Idle)],
+    );
+    state
+        .note_report_accepted("worker", false, state.turn_opened("worker"))
+        .unwrap();
+    assert!(idle_after_report(&state, &worker(&state)).is_some());
+
+    state
+        .store
+        .replace_question_set(&crate::test_support::test_question_set("set", "worker", 1))
+        .unwrap();
+    assert_eq!(idle_after_report(&state, &worker(&state)), None);
+
+    state.store.delete_question_set("set").unwrap();
+    assert!(idle_after_report(&state, &worker(&state)).is_some());
+}

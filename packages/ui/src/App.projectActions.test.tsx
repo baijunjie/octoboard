@@ -1031,7 +1031,8 @@ it("keeps a reply unheard and unexpired while a FileViewer covers the status reg
       <FileViewer subject={{ key: "file", path: "test.bin", content: { state: "file", body: { kind: "binary", size: 1 } } }} onClose={close} />
     </DaemonProvider></ThemeProvider></PlatformProvider>,
   ));
-  const status = Array.from(app.querySelectorAll('[role="status"]')).at(-1)!;
+  // The window's announcements come first in their wrapper, the Questions panel's two after it.
+  const status = Array.from(app.querySelectorAll('[role="status"]')).at(-1)!.parentElement!.querySelector('[role="status"]')!;
   expect(status.closest('[inert], [aria-hidden="true"]')).not.toBeNull();
   await act(async () => reply());
   await passTime(AFTER_FOCUS_MOVE_DELAY_MS + ANNOUNCEMENT_MS);

@@ -1,9 +1,11 @@
+import type { ComposerAttachment } from "../composer/composerDrafts";
 import type { ErrorRecovery } from "../errors/errorRecovery";
 import type { Translate } from "../i18n/catalog";
 import type { ReplyOf } from "../requests";
 import type { Imported } from "../configuration/ImportResult";
 import type { Inspection } from "../configuration/importPlan";
-import type { AccountMcpInventory, ConnectorServer, AccountTrashOutcome, McpServerAuthOutcome, Agent, AgentModel, ConversationLocation, DirEntry, GitStatus, HistoryMessage, MemoryEntry, ImportFailure, ImportItem, LoopbackCallback, ModelsUnavailable, PathLinkKind, PathLinkView, ProcessTree, PullOutcome, QuotaUnavailable, ResetCreditOutcome, ScheduledTask, ScheduledTaskRun, SessionBranchItem, SessionRecordPresence, SessionSkill, UnstoppedReason } from "../protocol";
+import type { AccountMcpInventory, ConnectorServer, AccountTrashOutcome, McpServerAuthOutcome, Agent, AgentModel, ConversationLocation, DirEntry, GitStatus, HistoryMessage, MemoryEntry, ImportFailure, ImportItem, LoopbackCallback, ModelsUnavailable, PathLinkKind, PathLinkView, ProcessTree, PullOutcome, QuestionSet, QuotaUnavailable, ResetCreditOutcome, ScheduledTask, ScheduledTaskRun, SessionBranchItem, SessionRecordPresence, SessionSkill, UnstoppedReason } from "../protocol";
+import type { FormValues } from "../report/page/formModel";
 import type { MessageParams } from "../errors/codedError";
 import type { PathLinkRefusedCause } from "../errors/causes";
 import type { State } from "../store";
@@ -294,6 +296,22 @@ export interface Fixture {
    * failed, so the mark is taken off again and the error refuses the request; `{ error, delivered: true }` is one
    * whose acceptance is unconfirmed, which keeps the mark. Without it the submission is delivered. */
   pageSubmit?: "pending" | { error: FixtureError; delivered: boolean };
+  /** The question sets the daemon holds from the start, one per session: each session's record carries the hand and
+   * its set's id, as the daemon publishes it (`fixtureQuestions.ts`). `FixtureDaemon.askQuestions` gives or replaces
+   * one later. */
+  questionSets?: QuestionSet[];
+  /** What the user has already entered into a question set, by set id: the form's values over the set's defaults (a
+   * written field's text holds each chip as its token marker, `tokenMarker`), the files attached to written fields by
+   * the field's name (one without a `path` is still being attached) and the question the panel is on. The draft the
+   * window holds for the set starts as this; it is kept as the user's own entries are. */
+  questionDrafts?: Record<string, { values?: FormValues; attachments?: Record<string, ComposerAttachment[]>; index?: number }>;
+  /** A failure the daemon answers every `get_question_set` with, so a session's card cannot load its set. */
+  questionSetError?: FixtureError;
+  /** How the daemon ends a `submit_question_set` it accepted: `"pending"` never answers, and the set stays marked as
+   * being delivered, so another submission is refused as already submitted; `{ error, delivered: false }` is a delivery
+   * that certainly failed, so the mark is taken off and the set kept; `{ error, delivered: true }` is one whose
+   * acceptance is unconfirmed, which answers the set as delivered and withdrawn. Without it the answers are delivered. */
+  questionSetSubmit?: "pending" | { error: FixtureError; delivered: boolean };
   /** Sessions whose `resume_session` is never answered, so a resume stays in flight and the terminal
    * keeps its "Resuming session…" cover. Other sessions resume at once. */
   sessionResumes?: Record<string, "pending">;

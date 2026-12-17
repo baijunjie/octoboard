@@ -2,7 +2,7 @@ import type { ConnectionState } from "../daemon-client";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
 import { accountKey, loginIsActive } from "../accounts/accountRecords";
 import { sameValue } from "../values/sameValue";
-import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type Console, type Event, type Page, type Project, type QueuedMessage, type ScheduledTask, type ScheduledTaskRun, type Settings, type ShellTerminal } from "../protocol";
+import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type Console, type Event, type Page, type Project, type QueuedMessage, type QuestionSet, type Session, type ScheduledTask, type ScheduledTaskRun, type Settings, type ShellTerminal } from "../protocol";
 import { CODE } from "../errors/codes";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
 import { unsentSettingsOf } from "./settingsOffered";
@@ -10,6 +10,7 @@ import type { CallbackForward, ConnectorSignInNote, ConnectorSignInRun, PageSubm
 import { sessionRequestOf, withRequest } from "./sessionRequests";
 import { trackRankEntries } from "../sessions/order";
 import { indexSessions } from "../sessions/sessionIndex";
+import { agentStatus } from "../sessions/sessionStatus";
 import { standingNoticeSession } from "./standingNotices";
 
 export type Action =
@@ -189,7 +190,7 @@ function withEarlySubmissionsOf(state: State, session: string, early: ReadonlyMa
   return earlySubmissions;
 }
 
-/** `state` without the sessions in `ids` and what is held for them: their pages, the pages they had
+/** `state` without the sessions in `ids` and what is held for them: their pages, their question sets, the pages they had
  * deleted, and any confirmation, request or account switch of theirs, none of which anyone can act
  * on once the session is gone. The daemon announces a session's deletion through one event for the
  * session itself, and through only the console's or the project's when that takes its sessions
@@ -200,6 +201,7 @@ function withoutSessions(state: State, ids: ReadonlySet<string>): State {
     ...state,
     sessions: new Map(Array.from(state.sessions).filter(kept)),
     pages: new Map(Array.from(state.pages).filter(kept)),
+    questionSets: new Map(Array.from(state.questionSets).filter(kept)),
     unseenPages: new Map(Array.from(state.unseenPages).filter(kept)),
     deletedPages: new Map(Array.from(state.deletedPages).filter(kept)),
     earlySubmissions: new Map(Array.from(state.earlySubmissions).filter(kept)),
@@ -210,6 +212,13 @@ function withoutSessions(state: State, ids: ReadonlySet<string>): State {
     dismissedStandingNotices: new Set(Array.from(state.dismissedStandingNotices).filter((key) => !ids.has(standingNoticeSession(key)))),
     messageQueues: state.messageQueues && new Map(Array.from(state.messageQueues).filter(kept)),
   };
+}
+
+/** `sets` without the set of a session whose record does not carry that set's id as its pending question set: one it
+ * carries another id or none of, or one no longer held. The same map where nothing goes. */
+function withoutStaleQuestionSets(sets: Map<string, QuestionSet>, sessions: ReadonlyMap<string, Session>): Map<string, QuestionSet> {
+  const kept = [...sets].filter(([id, set]) => sessions.get(id)?.pending_question_set?.id === set.id);
+  return kept.length === sets.size ? sets : new Map(kept);
 }
 
 /** The queues a snapshot names (`message_queues`), each kept as `previous` holds it where it is the same; null for a
@@ -332,19 +341,21 @@ function reduce(state: State, action: Action): State {
       switch (event.type) {
         case "hello":
           return { ...state, daemon: { version: event.daemon_version, generation: event.generation }, daemonUpdateStale: true, restartAwaited: false };
-        case "snapshot":
+        case "snapshot": {
+          const sessions = keepSame(state.sessions, event.sessions, (s) => s.id);
           return {
             ...state,
             hosts: new Map(event.hosts.map((h) => [h.id, h])),
             consoles: keepSame(state.consoles, event.consoles, (c) => c.id),
             projects: keepSame(state.projects, event.projects, (p) => p.id),
-            sessions: keepSame(state.sessions, event.sessions, (s) => s.id),
+            sessions,
             // A snapshot means either first connect or a lag recovery, and carries no pages either
             // way (see `page_list` in apps/daemon/PROTOCOL.md). Cleared rather than kept, because a console session
             // that was deleted while this client was behind would otherwise go on holding its
             // pages forever — nothing else ever removes an entry for a session the snapshot no
             // longer lists.
             pages: new Map(),
+            questionSets: withoutStaleQuestionSets(state.questionSets, sessions),
             unseenPages: new Map(event.sessions.flatMap(({ id }) => {
               const unseen = state.unseenPages.get(id);
               return unseen ? [[id, unseen] as const] : [];
@@ -379,6 +390,7 @@ function reduce(state: State, action: Action): State {
             remoteAccess: sameValue(state.remoteAccess, event.remote_access) ? state.remoteAccess : event.remote_access,
             shellTerminals: keepSame(state.shellTerminals, event.shell_terminals, (t) => t.id),
           };
+        }
         case "trusted_directories_updated":
           // The prompts queued are left alone: whether a project's directory really lies under a
           // trusted one is the daemon's call, and it tells this client through the session, whose
@@ -503,15 +515,31 @@ function reduce(state: State, action: Action): State {
           // The daemon shows a session at its trust confirmation as `waiting_user`, and publishes
           // that before it broadcasts the prompt, so a status that is anything else, which a session
           // that no longer runs has too, means the confirmation is no longer waiting for an answer
-          // here (answered, covered by a permission or a trusted directory, or gone). A prompt not
+          // here (answered, covered by a permission or a trusted directory, or gone). The agent's own
+          // status is read: the hand that questions alone raise is no confirmation. A prompt not
           // yet queued is untouched, and one that is is dropped only by its own session's upsert.
-          const trustPrompts = event.session.status === "waiting_user"
+          const trustPrompts = agentStatus(event.session) === "waiting_user"
             ? state.trustPrompts
             : state.trustPrompts.filter((p) => p.session !== event.session.id);
-          return { ...state, sessions, trustPrompts };
+          // A held set the record no longer names is replaced, answered or withdrawn.
+          return { ...state, sessions, trustPrompts, questionSets: withoutStaleQuestionSets(state.questionSets, sessions) };
         }
         case "session_deleted":
           return withoutSessions(state, new Set([event.session]));
+        case "question_set": {
+          // The reply to a `get_question_set` request, and requests and broadcasts are not ordered against each other,
+          // so a set that a `session_upserted` has already replaced is no longer the record's and is not kept. A
+          // reply with no set says the session has none.
+          const { question_set: set } = event;
+          if (set === null) {
+            if (!state.questionSets.has(event.session)) return state;
+            const questionSets = new Map(state.questionSets);
+            questionSets.delete(event.session);
+            return { ...state, questionSets };
+          }
+          if (state.sessions.get(event.session)?.pending_question_set?.id !== set.id || state.questionSets.get(event.session)?.id === set.id) return state;
+          return { ...state, questionSets: new Map(state.questionSets).set(event.session, set) };
+        }
         case "session_message_queue": {
           // A broadcast from a daemon that serves the queue, so a store that took none from the snapshot (one that
           // predates the queue would send no such event) starts holding them here.

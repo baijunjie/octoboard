@@ -68,7 +68,7 @@ that rule. What is the user's alone is never changed through these tools, by any
 - reading or changing whether sessions are switched to another account at the usage limit (see "Automatically switch
   accounts at the usage limit" in `docs/product/automatic-account-switch.md`), since that ends sessions' processes and spends another
   account's quota without asking;
-- reading or changing whether sessions are asked to put their questions as choices (see "Ask in the Report panel" in
+- reading or changing whether sessions are asked to put their questions as choices (see "Ask in the Questions panel" in
   `docs/product/agent-behavior-settings.md`), since that shapes what sessions are told, and a session could otherwise switch off the
   rule it is given;
 - reading or changing whether sessions are kept to their own project (see "Keep sessions to their own project" in

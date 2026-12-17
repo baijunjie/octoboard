@@ -17,7 +17,7 @@ Por ejemplo, si tienes que cambiar el frontend, el backend y la documentación, 
 
 - <strong>La sesión de consola determina a qué proyectos corresponde la solicitud.</strong> Elige entre los proyectos que agrupa su propia consola. Una consola puede tener varias sesiones de consola activas a la vez.
 - <strong>Las sesiones que inicia son sesiones de proyecto normales.</strong> Aparecen bajo sus proyectos en la barra lateral con un pequeño punto del color de la sesión de consola. Puedes abrir cualquiera y escribirle (consulta [Estado de las sesiones e intervención](../session-intervention/)).
-- <strong>Las sesiones informan del resultado.</strong> Una sesión iniciada por otra de consola le envía un informe con el resultado del trabajo: completado, fallido o pendiente de una decisión. La sesión de consola te lo muestra en su propia vista de conversación y en el panel de informes, que puede incluir tablas, gráficos y formularios.
+- <strong>Las sesiones informan del resultado.</strong> Una sesión iniciada por otra de consola le envía un informe con el resultado del trabajo: completado, fallido o pendiente de una decisión. La sesión de consola te lo muestra en su propia vista de conversación y en el panel de informes, que puede incluir tablas, gráficos y formularios. Cuando necesita una decisión, te pregunta en el panel de preguntas.
 - <strong>Las sesiones pueden compartir información entre ellas.</strong> Cualquier sesión puede ver las otras sesiones en ejecución y enviarles información. La sesión responsable de la destinataria recibe una copia.
 
 <Aside type="caution" title="Límites">
@@ -40,15 +40,16 @@ Por ejemplo, si tienes que cambiar el frontend, el backend y la documentación, 
    Aparece una fila en <strong>Sesiones de consola</strong> con el icono de estado y el del agente.
 2. Describe la solicitud con tus propias palabras en la vista de conversación de la sesión de consola. Si sabes qué proyectos intervienen, nómbralos. Si no, la sesión los determinará.
 3. Observa cómo se reparte el trabajo. Las sesiones que inicia aparecen bajo sus proyectos. Mientras sigue en marcha el trabajo que les encargó, la sesión de consola muestra <strong>Sesiones secundarias trabajando</strong>.
-4. Abre el panel de informes con <strong>Mostrar panel de informes</strong> en la barra superior. Allí aparecen los resúmenes de la sesión de consola. Si una página tiene un formulario, rellénalo y envíalo una vez. Tu respuesta llega a la sesión de consola en un solo mensaje.
-5. Para trabajar directamente con un proyecto, selecciona su sesión en la barra lateral y escríbele. Para iniciar una sesión propia en paralelo, selecciona <strong>Nueva sesión</strong> bajo el proyecto y, en el diálogo, elige en <strong>Informar a</strong> la sesión de consola a la que debe responder.
+4. Abre el panel de informes con <strong>Mostrar panel de informes</strong> en la barra superior. Allí aparecen los resúmenes de la sesión de consola.
+5. Cuando la sesión de consola necesita una decisión, el panel <strong>Preguntas</strong> se abre solo y la sesión muestra <strong>Te está esperando</strong> hasta que respondas. Mientras el panel está cerrado y queda una pregunta sin responder, su botón en la barra superior, justo antes del que acopla o flota los paneles, muestra una mano que saluda. Las preguntas van de una en una por página: elige una opción, o elige <strong>Otra opción</strong> y escribe tu propia respuesta, añade una nota o adjunta archivos si quieres y selecciona <strong>Siguiente</strong> (<strong>Atrás</strong> vuelve). En la última página, selecciona <strong>Enviar</strong>. Tus respuestas llegan a la sesión de consola en un solo mensaje y el panel se cierra.
+6. Para trabajar directamente con un proyecto, selecciona su sesión en la barra lateral y escríbele. Para iniciar una sesión propia en paralelo, selecciona <strong>Nueva sesión</strong> bajo el proyecto y, en el diálogo, elige en <strong>Informar a</strong> la sesión de consola a la que debe responder.
 
 </Steps>
 
 
 Sabrás que ha funcionado cuando aparezca el resumen de la sesión de consola en su vista de conversación o en el panel de informes y vuelva a un estado de reposo al terminar las sesiones a su cargo.
 
-<Screenshot id="report-interactive" alt="El panel de informes de una sesión de consola muestra una página con una pregunta y opciones de respuesta." />
+<Screenshot id="questions-panel" alt="El panel de preguntas de una sesión de consola muestra una pregunta con sus opciones y un campo de nota." />
 
 ### Ajustes relacionados
 

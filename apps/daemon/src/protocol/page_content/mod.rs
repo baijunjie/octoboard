@@ -39,6 +39,42 @@ impl PageContent {
         Ok(content)
     }
 
+    /// Whether the page holds a decision question as `ask_questions` expands one: a `radio` or
+    /// `checkboxes` with the generated Other option. A page stored before decisions moved to
+    /// question sets has them, and so does a question set's content.
+    pub fn holds_question(&self) -> bool {
+        fn any(items: &[Component]) -> bool {
+            items.iter().any(|item| {
+                let options = match item {
+                    Component::Radio { component } => Some(&component.options),
+                    Component::Checkboxes { component } => Some(&component.options),
+                    _ => None,
+                };
+                options
+                    .is_some_and(|options| options.iter().any(|option| option.other == Some(true)))
+                    || item.children().iter().any(|(_, children)| any(children))
+            })
+        }
+        any(&self.body)
+    }
+
+    /// The names of the page's `textarea` fields, at any depth, in the order they are laid out.
+    pub fn textarea_names(&self) -> Vec<&str> {
+        fn gather<'a>(items: &'a [Component], names: &mut Vec<&'a str>) {
+            for item in items {
+                if let Component::Textarea { component } = item {
+                    names.push(&component.name);
+                }
+                for (_, children) in item.children() {
+                    gather(children, names);
+                }
+            }
+        }
+        let mut names = Vec::new();
+        gather(&self.body, &mut names);
+        names
+    }
+
     /// What a form on this page may be submitted with: `data` must be an object whose keys are
     /// names of the page's input fields and submitters and whose values are strings, numbers,
     /// booleans or arrays of strings.

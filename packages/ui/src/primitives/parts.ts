@@ -113,6 +113,8 @@ export const partSelector = {
   tooltipSurface: ".tooltip",
   /** The visible box of a `Switch` (its track) or a `Checkbox`, which the hidden input behind it is not. */
   toggleBox: ".switch__control, .checkbox__control",
+  /** The box of a radio or a checkbox option (`Radio`, `Checkbox`), which carries the disabled state. */
+  optionControl: "[data-slot=radio], [data-slot=checkbox]",
   /** The region the toasts are stacked in (`ToastRegion`), and one toast in it. */
   toastRegion: "[data-slot=toast-region]",
   toast: "[data-slot=toast]",

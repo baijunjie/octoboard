@@ -1184,6 +1184,7 @@ pub(super) fn read_session(row: &Row<'_>) -> rusqlite::Result<Option<Session>> {
         screen_inexact: false,
         holder_link: None,
         interaction: None,
+        pending_question_set: None,
         standing_notices: Vec::new(),
         default_effort: None,
         role: enum_from_row::<Role>(row, 19)?,

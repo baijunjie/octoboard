@@ -1,4 +1,5 @@
 import type { ScheduledTask, Session } from "../protocol";
+import { agentStatus } from "../sessions/sessionStatus";
 import { useDaemonStore } from "../store";
 
 /** Whether `task` is at work (shown as Running; not `useScheduledTasks().running`, which is Run now being asked for): a run of it is executing its script (`script_running`), or a session one of its runs started
@@ -7,7 +8,8 @@ import { useDaemonStore } from "../store";
 export function isTaskAtWork(task: Pick<ScheduledTask, "script_running" | "run_sessions">, sessions: ReadonlyMap<string, Session>): boolean {
   if (task.script_running) return true;
   return task.run_sessions.some((id) => {
-    const status = sessions.get(id)?.status;
+    const session = sessions.get(id);
+    const status = session && agentStatus(session);
     return status === "starting" || status === "working";
   });
 }

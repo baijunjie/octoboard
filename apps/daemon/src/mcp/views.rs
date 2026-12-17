@@ -148,6 +148,9 @@ pub(super) fn describe_session_shown(
         // instructions by it. False for a session with no owner.
         "idle_after_report": idle_children::idle_after_report_shown(state, session, shown)
             .is_some(),
+        // Whether the session has asked the user questions (`ask_questions`) that are not
+        // answered yet. `status` stays the agent's own: the user sees the session as waiting.
+        "questions_pending": state.pending_question_set_id(&session.id).is_some(),
         // The session this one reports to. Null for a project session means unbound: the user
         // opened it themselves and kept it outside the orchestration. It is also null for a
         // console session, which is never bound, so `kind` is what tells the two apart. Only a

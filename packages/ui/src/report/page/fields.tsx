@@ -1,7 +1,8 @@
 // The input components of a page, each drawn with the application's own form controls. They read the page's form
 // (`PageFormContext.tsx`) for the value, what is wrong with it and whether it may be edited, and write the value back; a
 // field that may not be edited is read-only where its control has that state, and disabled where it does not (a
-// select, a slider), and drawn as a value to read (`locked`).
+// select, a slider), and drawn as a value to read (`locked`). The radio, checkboxes and text area views also draw
+// disabled outright when the form says so (`disabled`), which is not the locked look.
 import React, { useId } from "react";
 
 import { FieldErrorMessage } from "../../components/form/FieldErrorMessage";
@@ -25,14 +26,14 @@ function Field({ component, children }: { component: InputComponent; children: R
 const ALIGN = "align-match-parent";
 
 /** The message under a field, for the field to hold: its error while it is invalid. */
-function useIssueText(component: InputComponent): string | undefined {
+export function useIssueText(component: InputComponent): string | undefined {
   const t = useT();
   const language = useCurrentLanguage();
   const issue = usePageForm().issues.get(component.name);
   return issue && issueText(t, language, issue);
 }
 
-function textValue(value: unknown): string {
+export function textValue(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
@@ -130,6 +131,7 @@ export function TextareaFieldView({ component }: { component: Of<"textarea"> }):
         onChange={(value) => form.setValue(component.name, value)}
         readOnly={form.locked}
         locked={form.locked}
+        disabled={form.disabled}
         invalid={error !== undefined}
         onBlur={() => form.checkPattern(component.name)}
       >
@@ -175,10 +177,12 @@ export function RadioFieldView({ component }: { component: Of<"radio"> }): React
         value={textValue(form.values[component.name])}
         onChange={(value) => form.setValue(component.name, value)}
         readOnly={form.locked}
+        disabled={form.disabled}
         invalid={error !== undefined}
         required={component.required}
       >
         {component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
+        {form.fieldExtras?.(component.name)}
         {component.options.map((option) => (
           <Radio key={option.value} value={option.value} description={optionDescription(option)}>
             <OptionLabel option={option} />
@@ -223,12 +227,14 @@ export function CheckboxesFieldView({ component }: { component: Of<"checkboxes">
   return (
     <Field component={component}>
       <LabelledGroup label={component.label} description={component.description} descriptionPlacement="before" dir="auto" errorMessage={error} errorId={errorId}>
+        {form.fieldExtras?.(component.name)}
         {component.options.map((option) => (
           <Checkbox
             key={option.value}
             selected={chosen.includes(option.value)}
             description={optionDescription(option)}
             readOnly={form.locked}
+            disabled={form.disabled}
             describedBy={error ? errorId : undefined}
             onSelectedChange={(selected) => form.setValue(component.name, changeSelection(component.options, chosen, option, selected))}
           >

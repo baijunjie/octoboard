@@ -32,9 +32,9 @@ const LOOK_EVERY: Duration = Duration::from_secs(30);
 /// The last report of `session` when the session is idle after it: it has a parent, the report
 /// (its own or synthesised) was accepted for that parent since a turn of its own last opened (see
 /// [`AppState::turn_opened`]), it is shown idle with no work left in the background (a standing
-/// task is none), nothing is queued for it, and no session bound to it has a process. `None`
-/// otherwise — working, waiting for the user, dormant, with a message on its way, a turn of its
-/// own started since, or no process.
+/// task is none), nothing is queued for it, it has no unanswered question set, and no session
+/// bound to it has a process. `None` otherwise — working, waiting for the user, dormant, with a
+/// message on its way, with questions pending, a turn of its own started since, or no process.
 pub(crate) fn idle_after_report(state: &Arc<AppState>, session: &Session) -> Option<LastReport> {
     idle_after_report_shown(state, session, state.shown_status(session))
 }
@@ -55,6 +55,8 @@ pub(crate) fn idle_after_report_shown(
             .any(|task| !task.standing)
         // A message held until the next one is written keeps nobody busy.
         || state.outbox.takeable(&session.id) > 0
+        // Waiting for the user's answers is not finished: nothing is left for the owner to do.
+        || state.pending_question_set_id(&session.id).is_some()
     {
         return None;
     }

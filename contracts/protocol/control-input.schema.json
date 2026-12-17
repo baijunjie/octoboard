@@ -4327,6 +4327,51 @@
             "session": {
               "type": "string"
             },
+            "type": {
+              "type": "string",
+              "const": "get_question_set"
+            }
+          },
+          "required": [
+            "type",
+            "session"
+          ],
+          "description": "The unanswered question set of a session, which `ask_questions` stored. Answered with\n`question_set`; refused with `unknown_session` for a session that does not exist. A client\nasks when `Session.pending_question_set` shows an id it holds no set for, and need not ask\nagain for that id: a set never changes under its id."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "question_set": {
+              "type": "string"
+            },
+            "data": true,
+            "segments": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/MessageSegment"
+                }
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "submit_question_set"
+            }
+          },
+          "required": [
+            "type",
+            "question_set",
+            "data"
+          ],
+          "description": "What a question set was answered with: the user's answers, delivered to the session that\nasked as a message and the set taken off the session, which is no longer waiting for them.\n`data` is an object as `submit_page`'s, read against the set's `content`. Answered with\n`ack`. A set takes one answer: the daemon marks it as being delivered before it writes the\nmessage, and of several submissions racing for it exactly one is.\n\n`segments`, optional, gives a written answer as the composer's message segments\n([`super::MessageSegment`]) by the name of its text area in the set, with files and\nimages saved for the session. A field given there stands in `data` as its text, each image\nas its path, and is written to the agent as a composer message is: images as images for a\nprovider that declares `message_images`, at most ten over all the fields. Refused, with the\nset left answerable, with `unreadable_request` (`field: segments`) for a key that is no text\narea of the set, an image that is not one saved for the session or more than ten images,\nand with `provider_unsupported` for images to a provider that takes none. Absent or empty,\nthe request is as it was without it."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "session": {
+              "type": "string"
+            },
             "remember": {
               "type": "boolean"
             },

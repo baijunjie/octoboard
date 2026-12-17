@@ -312,7 +312,8 @@ anything below, bringing the window forward to ask; Keep editing ends the quit t
 version (see "A daemon of another version" above).
 
 - **While any session is *starting*, *working*, *waiting for the user*, *dormant* or *working in background*, quitting
-  asks for confirmation.** One working in background counts because the quit would also end the work it left running
+  asks for confirmation.** A session shown waiting only for the answers to its questions counts as waiting, whatever its
+  agent is doing beneath (see "The session waits for the user" in `docs/product/questions-panel.md`). One working in background counts because the quit would also end the work it left running
   (see "Working in background" in `docs/product/session-statuses.md`), and so does any other session at its prompt that
   still has background tasks listed, a *paused* one or one whose tasks are all standing, such as a server it started,
   which the quit stops too (see "Standing background tasks" in `docs/product/background-tasks.md`); a dormant one

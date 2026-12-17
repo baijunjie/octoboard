@@ -277,6 +277,8 @@ pub(super) fn archive_record(state: &Arc<AppState>, id: &str) -> Result<()> {
     ensure_unlocked([state.session_record(id)?])?;
     state.archive_session_record(id)?;
     state.forget_left_for_limit(id);
+    // An archived session has no one to answer for, and its record shows no set any more.
+    super::questions::withdraw(state, id);
     if let Some(live) = state.live_session(id) {
         // Ending the process waits out the graceful period, which the caller should not.
         stop_process(state, live);

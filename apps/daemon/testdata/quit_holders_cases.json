@@ -1,5 +1,5 @@
 {
-  "description": "What holds a quit of the application, or an `octoboardd stop`, up: the daemon's stop check (coordinator/stop_check.rs, holds_quit and terminal_holds_quit) and a window's quit confirmation (packages/ui/src/lifecycle/useAppExit.ts, quitHolders) both read the sessions with the status a client is shown. A Rust test and a UI test both run every case, so that the two copies of the rule stay in step. `background` is whether the session has work left running in the background; `standing` is whether it has only a task that stands (a server nobody waits on), which the quit stops too.",
+  "description": "What holds a quit of the application, or an `octoboardd stop`, up: the daemon's stop check (coordinator/stop_check.rs, holds_quit and terminal_holds_quit) and a window's quit confirmation (packages/ui/src/lifecycle/useAppExit.ts, quitHolders) both read the sessions with the status a client is shown. A Rust test and a UI test both run every case, so that the two copies of the rule stay in step. `background` is whether the session has work left running in the background; `standing` is whether it has only a task that stands (a server nobody waits on), which the quit stops too. `beneath` is the status a session shown `waiting_user` only for the answers to its questions has beneath (`pending_question_set.status_beneath`).",
   "cases": [
     {
       "name": "starting, working and dormant sessions hold it up",
@@ -17,6 +17,16 @@
       "sessions": [{ "id": "waiting", "status": "waiting_user" }],
       "shellTerminals": [],
       "holdingSessions": ["waiting"],
+      "holdingShellTerminals": []
+    },
+    {
+      "name": "a session waiting only for answers to its questions holds it up, whatever it is doing beneath",
+      "sessions": [
+        { "id": "asked-idle", "status": "waiting_user", "beneath": "idle" },
+        { "id": "asked-working", "status": "waiting_user", "beneath": "working" }
+      ],
+      "shellTerminals": [],
+      "holdingSessions": ["asked-idle", "asked-working"],
       "holdingShellTerminals": []
     },
     {

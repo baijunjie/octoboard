@@ -54,7 +54,8 @@ documents in the file viewer does not change the history's typography (see "Mark
 
 **Messages Octoboard wrote into the session are hidden**: the brief a session was started with, an instruction from
 its parent session (sent with `instruct_session`, or as `resume_session`'s `text`), a report from a session under it, a
-report panel form submission, information shared with the session (or the copy of what it shared), a notice that
+report panel form submission, the answers to a question set (see "The answers message" in
+`docs/product/questions-panel.md`), information shared with the session (or the copy of what it shared), a notice that
 begins "Message from Octoboard", and the opening prompt of a session started at another session's request, of one
 handed branches by the session that started it, or of one taking over a handed-off session (see
 `docs/product/handing-off-sessions.md`). This hides only those messages from the history view; the original

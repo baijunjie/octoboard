@@ -577,6 +577,21 @@ impl AppState {
         Some(ticket)
     }
 
+    /// [`Self::queue_message_unless_sealed`] for a message of Octoboard's own of the given
+    /// pieces whose files outlast the session's process: held by every hold, and carried over as
+    /// text (see [`super::outbox::Outbox::push_octoboards_shaped`]).
+    pub(crate) fn queue_octoboards_shaped(
+        &self,
+        id: &str,
+        text: &str,
+        pieces: Vec<crate::session::term::Piece>,
+    ) -> Option<Ticket> {
+        self.cancel_recoveries_for_queued(id);
+        let ticket = self.outbox.push_octoboards_shaped(id, text, pieces)?;
+        self.note_activity(id);
+        Some(ticket)
+    }
+
     /// [`Self::queue_users_message`] for a message of the given `shape`: images, or a slash
     /// command (see [`crate::session::term::Shape`]).
     pub(crate) fn queue_users_shaped(

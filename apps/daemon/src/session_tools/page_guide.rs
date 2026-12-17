@@ -27,11 +27,9 @@ pub(crate) const TOPICS: &[Topic] = &[
     },
     Topic {
         name: "forms",
-        summary: "decision questions, input fields, validation, submit buttons and choices, and what a submission \
-                  looks like",
+        summary: "input fields, validation, submit buttons and choices, and what a submission looks like",
         guide: FORMS,
         schemas: &[
-            "question",
             "text",
             "textarea",
             "number",
@@ -150,30 +148,8 @@ const FORMS: &str = "\
 # Forms
 
 A page with input fields is a form, and it needs a submitter: a `submit` or a `choices`. Fields and \
-submitters can sit anywhere in the body, inside sections too. A page with neither is a plain report.
-
-## Decision questions
-
-For a user decision put one top-level `question` per question in the same `body`, then one `submit`. \
-Give each option a short label and a concrete description of what changes, who it suits and \
-its trade-off. Mark exactly one with `recommended: true` and explain why in its description. \
-The app draws a localized badge. Do not type the badge in the label or preselect an answer. \
-Use the user's language throughout, including `note_label` for the optional note shown after choosing a preset.
-
-    {\"body\":[
-      {\"type\":\"question\",\"name\":\"backup\",\"label\":\"When should backups run?\",
-       \"options\":[
-         {\"value\":\"nightly\",\"label\":\"Every night\",\"description\":\"Limits data loss to one day and runs outside working hours.\",\"recommended\":true},
-         {\"value\":\"manual\",\"label\":\"On demand\",\"description\":\"Uses storage only when you choose, but you must remember to start each backup.\"}],
-       \"note_label\":\"Anything else about the schedule? (optional)\"},
-      {\"type\":\"submit\",\"label\":\"Send answers\"}]}
-
-Each question expands to a required `radio` (or `checkboxes` with `multiple: true`). The app adds
-an exclusive Other option. Do not add it yourself or use its reserved value `__other__`. Choosing
-it clears the presets and requires a written answer in `<name>_answer`. Choosing presets instead
-allows an optional `<name>_note`. Reserve both field names. Only the active text field is sent
-alongside the selection, and an empty note is omitted. \
-Use `update_page` for corrections while waiting, since another page would lock this form.
+submitters can sit anywhere in the body, inside sections too. A page with neither is a plain report. \
+A decision with options is not a form of a page: ask it with `ask_questions`.
 
 ## Input fields
 
@@ -200,7 +176,8 @@ options' order.
 - `slider`: `min` and `max` (both required, `min` below `max`), `step`, `default`. Submitted as a \
 number.
 
-On `radio` and `checkboxes`, each option can also carry `description` and `recommended` as above.
+On `radio` and `checkboxes`, each option can also carry `description` (help text under it) and \
+`recommended` (a badge; it never preselects the option).
 
 The user is told what is wrong with a field before the form is sent, so a value that breaks a \
 `required`, `pattern`, length, bound or selection limit never reaches you.
@@ -332,52 +309,23 @@ both its axes must be `\"type\": \"category\"`. Every `xAxisIndex`, `yAxisIndex`
           { \"type\": \"bar\", \"name\": \"Failed\", \"stack\": \"all\", \"data\": [4, 3, 5, 2] }
         ] } }";
 
+/// Why a page takes no decision questions and what to do instead, where `tool` is the caller's own
+/// name of `ask_questions`.
+pub(crate) fn questions_moved(tool: &str) -> String {
+    format!(
+        "a page holds no decision questions; ask them with `{tool}`, which shows them in the \
+         Questions panel and returns the answers as a message"
+    )
+}
+
 /// The topic called `name`.
 pub(crate) fn topic(name: &str) -> Option<&'static Topic> {
     TOPICS.iter().find(|topic| topic.name == name)
 }
 
-/// A decision uses the same option properties as a radio field, with a stricter contract.
-pub(crate) fn question_schema() -> Value {
-    let mut schema = schema_named("radio").expect("radio is a report field");
-    schema["description"] = json!("A decision with one recommendation. Presets allow a note. The built-in Other option requires a written answer.");
-    let props = schema["properties"]
-        .as_object_mut()
-        .expect("field properties");
-    props.remove("default");
-    props.remove("required");
-    props["type"]["const"] = json!("question");
-    props.insert("multiple".into(), json!({ "type": "boolean" }));
-    props.insert(
-        "note_label".into(),
-        json!({ "type": "string", "minLength": 1 }),
-    );
-    props["options"]["minItems"] = json!(2);
-    let option = &mut props["options"]["items"];
-    option["properties"]
-        .as_object_mut()
-        .expect("option properties")
-        .remove("other");
-    option["required"] = json!(["value", "label", "description"]);
-    for key in ["label", "description"] {
-        option["properties"][key]["minLength"] = json!(1);
-    }
-    schema["required"] = json!(["type", "name", "label", "options", "note_label"]);
-    schema
-}
-
-/// The input schema also covers shorthand and file bindings consumed before storage.
+/// The input schema also covers the file bindings consumed before storage.
 pub(crate) fn input_schema(name: &str) -> Option<Value> {
-    if name == "question" {
-        return Some(question_schema());
-    }
     let mut schema = schema_named(name)?;
-    if name == "page" {
-        schema["properties"]["body"]["items"]["properties"]["type"]["enum"]
-            .as_array_mut()
-            .expect("page component kinds")
-            .push(json!("question"));
-    }
     if matches!(name, "markdown" | "callout") {
         schema["properties"]["image_files"] = json!({
                 "type": "object",
@@ -452,7 +400,7 @@ mod tests {
         let guide = forms["guide"].as_str().unwrap();
         assert!(guide.contains("One submission"));
         assert!(guide.contains("topics: rust, sqlite"));
-        assert_eq!(forms["schemas"].as_object().unwrap().len(), 14);
+        assert_eq!(forms["schemas"].as_object().unwrap().len(), 13);
 
         let report = read(topic("report-components").unwrap());
         assert_eq!(report["schemas"].as_object().unwrap().len(), 10);

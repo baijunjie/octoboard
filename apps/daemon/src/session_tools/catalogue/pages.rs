@@ -36,9 +36,8 @@ pub(super) const SHOW_PAGE: ToolDef = ToolDef {
     name: "show_page",
     description: "Push a page to the report panel the user sees beside this session, for \
                   anything better shown than typed into the terminal: a table, a comparison, a \
-                  set of choices, a question with a form. For decisions see `page_guide` \
-                  (topic `forms`) for the `question` component with option descriptions, a \
-                  recommendation badge, optional notes and a built-in Other option for written answers. Use `update_page` to revise an \
+                  report, a form. A decision with options is not a page: ask it with \
+                  `ask_questions`. Use `update_page` to revise an \
                   unsubmitted page in place. A page is a tree of components, \
                   `body`, with an optional `title`; the app draws it, so there is no HTML or \
                   styling to write. Read `page_guide` before the first use: it has the \

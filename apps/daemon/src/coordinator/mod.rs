@@ -80,6 +80,7 @@ pub mod pages;
 pub mod planned_stop;
 pub mod processes;
 pub mod projects;
+pub mod questions;
 pub mod remote_access;
 pub mod restart;
 pub mod resume;
@@ -143,6 +144,7 @@ use projects::{
     add_project, delete_project, detect_project_agent, inspect_project_removal, refresh_git_status,
     update_project_checked, AddProjectRequest, NewProjectSettings, ProjectChanges,
 };
+use questions::{get_question_set, submit_question_set};
 use resume::{locate_conversation, resume_session};
 use scheduled_tasks::{
     create_scheduled_task, delete_scheduled_task, list_scheduled_task_runs, list_scheduled_tasks,
@@ -1200,6 +1202,8 @@ async fn handle_inner(
 
         RequestBody::ListPages { session } => list_pages(state, request_id, session),
 
+        RequestBody::GetQuestionSet { session } => get_question_set(state, request_id, session),
+
         RequestBody::ListExtensions => {
             let state = state.clone();
             tokio::task::spawn_blocking(move || extensions::list(&state, request_id)).await?
@@ -1544,6 +1548,15 @@ async fn handle_inner(
             data,
         } => {
             submit_page(state, &page_id, content_revision, data).await?;
+            Ok(None)
+        }
+
+        RequestBody::SubmitQuestionSet {
+            question_set,
+            data,
+            segments,
+        } => {
+            submit_question_set(state, &question_set, data, segments.unwrap_or_default()).await?;
             Ok(None)
         }
 

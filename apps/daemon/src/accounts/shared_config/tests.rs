@@ -2975,6 +2975,40 @@ async fn claimed_and_down(fixture: &Fixture, id: &str) -> crate::state::AccountS
     lock
 }
 
+/// The answers of a question set with an image, written while the session's process is down for a
+/// sharing change, are held for the resume as text-carried messages: a planned stop's seal keeps
+/// them, each image as its path, where it drops any other message with images. The set is gone
+/// by then, so a drop would lose the answers.
+#[tokio::test]
+async fn answers_with_images_held_for_a_restart_survive_a_seal_as_text() {
+    use crate::messaging::delivery::{write_shaped_off_runtime, Delivery, WhenBlocked};
+    use crate::session::term::{Piece, Shape};
+    let fixture = Fixture::new();
+    claude_setup(&fixture);
+    let _lock = claimed_and_down(&fixture, "idle").await;
+
+    let shape = Shape::Images(vec![
+        Piece::Text("answers ".to_string()),
+        Piece::Image("/composer/pasted/paste-1.png".to_string()),
+    ]);
+    let delivery = write_shaped_off_runtime(
+        &fixture.state,
+        "idle",
+        "answers ".to_string(),
+        shape,
+        WhenBlocked::Queue,
+    )
+    .await;
+    assert_eq!(delivery.unwrap(), Delivery::Queued);
+
+    let sealed = fixture.state.outbox.seal(std::time::Duration::ZERO);
+    let kept: Vec<&str> = sealed
+        .iter()
+        .flat_map(|(_, messages)| messages.iter().map(|(_, text, _)| text.as_str()))
+        .collect();
+    assert_eq!(kept, ["answers /composer/pasted/paste-1.png"]);
+}
+
 #[tokio::test]
 async fn messages_sent_once_the_process_is_down_are_held_for_the_resume() {
     use crate::messaging::delivery::{write_message, Delivery, WhenBlocked};

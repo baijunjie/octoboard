@@ -18,7 +18,7 @@ import type { Launch, Session } from "../protocol";
 import type { AcknowledgementView } from "../components/alerts/errorAlerts";
 import { sessionDisplayTitle } from "../sessions/sessionLabel";
 import { runningLaunch, type SessionModelChange } from "../sessions/sessionModel";
-import { isLive } from "../sessions/sessionStatus";
+import { agentStatus, isLive } from "../sessions/sessionStatus";
 import { useAccountSwitchHeld, useDaemonStore, useProviders } from "../store";
 import { Dialog } from "../components/dialog/Dialog";
 import { dialogAround } from "../components/dialog/dialogElement";
@@ -170,8 +170,8 @@ function SessionModelForm({
       <p className="text-sm">
         <Message id="dialog.sessionModel.subjectLaunch" params={{ title: <InlineReference dir="auto" wrap>{sessionDisplayTitle(t, session)}</InlineReference> }} />
         {`${t("common.sentenceSeparator")}${t(running ? restart : "dialog.sessionModel.nextResume")}`}
-        {running && session.status === "waiting_user" ? `${t("common.sentenceSeparator")}${t("dialog.sessionModel.restartPrompt")}` : null}
-        {running && session.status === "dormant" ? `${t("common.sentenceSeparator")}${t("dialog.sessionModel.restartDormant")}` : null}
+        {running && agentStatus(session) === "waiting_user" ? `${t("common.sentenceSeparator")}${t("dialog.sessionModel.restartPrompt")}` : null}
+        {running && agentStatus(session) === "dormant" ? `${t("common.sentenceSeparator")}${t("dialog.sessionModel.restartDormant")}` : null}
       </p>
       {held && (
         <ErrorAlert

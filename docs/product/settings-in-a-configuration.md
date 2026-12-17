@@ -119,9 +119,9 @@ language only when the daemon holds one; every other one is in every document wh
 - **Automatically approve scheduled task changes** (see the same section), under
   `auto_approve_scheduled_task_changes`. The review's line for turning it on says that a session's request to create,
   change, enable or disable, delete or run a scheduled task is then approved without asking first.
-- **Ask in the Report panel** (see that section in `docs/product/agent-behavior-settings.md`), under `ask_questions_as_choices`. The
-  review's line for turning it on says that Octoboard then asks sessions started afterwards to put a question that needs
-  the user's decision as options to pick from.
+- **Ask in the Questions panel** (see that section in `docs/product/agent-behavior-settings.md`), under `ask_questions_as_choices`. The
+  review's line for turning it on says that Octoboard then asks sessions started afterwards to put a decision to the
+  user as options to pick from in the Questions panel.
 - **Keep sessions to their own project** (see that section in `docs/product/agent-behavior-settings.md`), under
   `keep_sessions_in_own_project`. The review's line for turning it on says what the switch's own description says while
   it is on: a project session that edits or commits in another project is stopped and asked to hand the work to a

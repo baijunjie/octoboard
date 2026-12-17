@@ -23,6 +23,7 @@ import { projectFilesScenarios } from "./projectFiles";
 import { projectGitScenarios } from "./projectGit";
 import { projectMemoryScenarios } from "./projectMemory";
 import { noticeScenarios } from "./notices";
+import { questionsScenarios } from "./questions";
 import { quotaGatingScenarios } from "./quotaGating";
 import { railQuotaScenarios } from "./railQuota";
 import { remoteAccessScenarios } from "./remoteAccess";
@@ -74,6 +75,7 @@ export const SCENARIOS: Scenario[] = [
   ...reportScenarios,
   ...reportVisualScenarios,
   ...reportChartScenarios,
+  ...questionsScenarios,
   ...projectFilesScenarios,
   ...projectContentSearchScenarios,
   ...projectGitScenarios,

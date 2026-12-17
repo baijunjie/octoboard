@@ -17,7 +17,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 - <strong>Konsol oturumu isteğin hangi projeleri ilgilendirdiğini belirler.</strong> Bunlar, projeleri bir araya getiren kendi konsolunun projeleridir. Bir konsol aynı anda birden çok konsol oturumu çalıştırabilir.
 - <strong>Başlattığı oturumlar normal proje oturumlarıdır.</strong> Kenar çubuğunda kendi projelerinin altında, konsol oturumunun renginde küçük bir noktayla işaretlenirler. Dilediğinizi açıp doğrudan yazabilirsiniz. Bkz. [Oturum durumu ve müdahale](../session-intervention/).
-- <strong>Oturumlar sonuçlarını raporlar.</strong> Bir konsol oturumunun başlattığı oturum, işin tamamlandığını, başarısız olduğunu veya bir karar gerektiğini bildiren bir rapor yollar. Konsol oturumu sonucu hem kendi terminalinde hem de tablo, grafik ve form içerebilen rapor panelinde gösterir.
+- <strong>Oturumlar sonuçlarını raporlar.</strong> Bir konsol oturumunun başlattığı oturum, işin tamamlandığını, başarısız olduğunu veya bir karar gerektiğini bildiren bir rapor yollar. Konsol oturumu sonucu hem kendi terminalinde hem de tablo, grafik ve form içerebilen rapor panelinde gösterir. Bir karar gerektiğinde bunu soru panelinde sorar.
 - <strong>Oturumlar birbirine bilgi aktarabilir.</strong> Her oturum diğer çalışan oturumları görebilir ve onlara bilgi gönderebilir. Alıcı oturumun sahibine de bir kopya gider.
 
 <Aside type="caution" title="Sınırlar">
@@ -40,14 +40,15 @@ import Screenshot from "../../../../components/Screenshot.astro";
    <strong>Konsol oturumları</strong> altında yeni oturumun satırı, durum simgesi ve ajanının simgesiyle birlikte görünür.
 2. İsteğinizi konsol oturumunun terminalinde kendi sözlerinizle anlatın. İlgili projeleri biliyorsanız adlarını yazın. Yazmazsanız hangi projelerin ilgili olduğunu oturum belirler.
 3. İşin nasıl dağıtıldığını izleyin. Başlatılan oturumlar kendi projelerinin altında görünür. Dağıtılan işler sürerken konsol oturumunda <strong>Alt oturumlar çalışıyor</strong> yazar.
-4. Üst çubuktaki <strong>Rapor panelini göster</strong> seçeneğiyle paneli açın. Konsol oturumu özetlerini buraya koyar. Sayfada bir form varsa doldurup bir kez gönderin. Yanıtınız konsol oturumuna tek mesaj olarak ulaşır.
-5. Bir projeyle doğrudan çalışmak için kenar çubuğunda o projenin oturumunu seçip yazın. Konsol oturumunun başlattıklarının yanında kendiniz de bir oturum başlatmak isterseniz projenin altında <strong>Yeni oturum</strong> seçeneğini seçin. Açılan pencerede <strong>Rapor alıcısı</strong> olarak yanıt vermesi gereken konsol oturumunu seçin.
+4. Üst çubuktaki <strong>Rapor panelini göster</strong> seçeneğiyle paneli açın. Konsol oturumu özetlerini buraya koyar.
+5. Konsol oturumu bir karar gerektirdiğinde <strong>Sorular</strong> paneli kendiliğinden açılır ve siz yanıtlayana kadar oturum <strong>Sizi bekliyor</strong> olarak görünür. Panel kapalıyken ve yanıtsız bir soru varken, üst çubukta panelleri yerleştiren veya yüzdüren düğmenin hemen önündeki panel düğmesi el sallayan bir el gösterir. Sorular sayfa başına bir tane gelir: bir seçenek seçin ya da <strong>Diğer</strong>’i seçip kendi yanıtınızı yazın, isterseniz not ekleyin veya dosya ekleyin, ardından <strong>İleri</strong>’yi seçin (<strong>Geri</strong> önceki soruya döner). Son sayfada <strong>Gönder</strong>’i seçin. Yanıtlarınız konsol oturumuna tek mesaj olarak ulaşır ve panel kapanır.
+6. Bir projeyle doğrudan çalışmak için kenar çubuğunda o projenin oturumunu seçip yazın. Konsol oturumunun başlattıklarının yanında kendiniz de bir oturum başlatmak isterseniz projenin altında <strong>Yeni oturum</strong> seçeneğini seçin. Açılan pencerede <strong>Rapor alıcısı</strong> olarak yanıt vermesi gereken konsol oturumunu seçin.
 
 </Steps>
 
 Konsol oturumunun özeti terminalde veya rapor panelinde göründüğünde ve altındaki oturumlar bitince durumu yeniden boşta olduğunu gösterdiğinde işlem tamamlanır.
 
-<Screenshot id="report-interactive" alt="Konsol oturumunun rapor panelinde kullanıcıya bir soru ve seçenekler sunan sayfa." />
+<Screenshot id="questions-panel" alt="Bir konsol oturumunun soru paneli, bir soruyu, seçeneklerini ve not alanını gösteriyor." />
 
 ### İlgili ayarlar
 

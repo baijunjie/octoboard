@@ -2,27 +2,19 @@
 //! definition becomes part of the block's Markdown before storage, so paging back needs only
 //! the stored bytes and the ordinary untrusted Markdown renderer.
 
-use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde_json::{Map, Value};
 
-use crate::browse::budget::{self, READ_RESERVATION};
-use crate::browse::{live, report_images};
+use crate::mcp::tools::local_images::{envelope_bytes, ImageSource, MAX_FILES};
 use crate::protocol::{PageContent, PageContentError, Session};
 use crate::request_body::REQUEST_BODY_LIMIT;
+use crate::session_tools::catalogue::qualified_tool_name;
+use crate::session_tools::page_guide::questions_moved;
 use crate::state::AppState;
 
-use super::questions::{self, Expansion};
 use super::refused_page;
-
-/// Shared across the blocks of a page, including blocks hidden by a form.
-const MAX_FILES: usize = 30;
-/// Bytes around the arguments in the MCP forwarder's compact JSON request. Reserve them so even
-/// the largest snapshot can be passed back to `show_page` through its ordinary transport.
-const PUSH_ENVELOPE_BYTES: usize = r#"{"tool":"show_page","arguments":}"#.len();
 
 struct ImageBlock {
     text_pointer: String,
@@ -65,12 +57,7 @@ fn bindings(files: Value, at: &str, kind: &'static str) -> Result<Vec<(String, S
 
 /// Removes only the upload-time bindings; a field that does not belong to the kind stays for
 /// the page validator to refuse. JSON pointers contain only known property names and indices.
-fn take_blocks(
-    list: &mut Value,
-    pointer: &str,
-    blocks: &mut Vec<ImageBlock>,
-    expansion: &Expansion,
-) -> Result<()> {
+fn take_blocks(list: &mut Value, pointer: &str, blocks: &mut Vec<ImageBlock>) -> Result<()> {
     let Some(items) = list.as_array_mut() else {
         return Ok(());
     };
@@ -87,29 +74,23 @@ fn take_blocks(
                     .as_object_mut()
                     .and_then(|obj| obj.remove("image_files"))
                 {
-                    let source_path = expansion.attachment_path(&at);
                     blocks.push(ImageBlock {
                         text_pointer: format!("{at}/text"),
-                        files: bindings(files, &source_path, kind)?,
-                        source_path,
+                        files: bindings(files, &at, kind)?,
+                        source_path: at,
                     });
                 }
             }
             Some("section" | "columns") => {
                 if let Some(children) = item.get_mut("children") {
-                    take_blocks(children, &format!("{at}/children"), blocks, expansion)?;
+                    take_blocks(children, &format!("{at}/children"), blocks)?;
                 }
             }
             Some("tabs") => {
                 if let Some(tabs) = item.get_mut("tabs").and_then(Value::as_array_mut) {
                     for (j, tab) in tabs.iter_mut().enumerate() {
                         if let Some(children) = tab.get_mut("children") {
-                            take_blocks(
-                                children,
-                                &format!("{at}/tabs/{j}/children"),
-                                blocks,
-                                expansion,
-                            )?;
+                            take_blocks(children, &format!("{at}/tabs/{j}/children"), blocks)?;
                         }
                     }
                 }
@@ -127,59 +108,62 @@ pub(super) async fn content(
 ) -> Result<PageContent> {
     let mut page = Value::Object(arguments);
     let mut blocks = Vec::new();
-    let expansion = if let Some(body) = page.get_mut("body") {
-        let expansion = questions::expand(body)?;
-        take_blocks(body, "/body", &mut blocks, &expansion)?;
-        expansion
-    } else {
-        Expansion::default()
-    };
-    // A question can expand beyond the request limit even without any image bindings.
-    let remaining = (REQUEST_BODY_LIMIT - PUSH_ENVELOPE_BYTES)
+    if let Some(body) = page.get_mut("body") {
+        if holds_question_item(body) {
+            return Err(refused_questions(session));
+        }
+        take_blocks(body, "/body", &mut blocks)?;
+    }
+    // The page as given may already fill the request, leaving no room to embed a file.
+    let remaining = (REQUEST_BODY_LIMIT - envelope_bytes("show_page"))
         .checked_sub(serde_json::to_vec(&page)?.len())
         .ok_or_else(too_large)?;
-    if blocks.is_empty() {
-        return expansion.parse(&page);
-    }
     // Validate the page, including the text at each pointer, before issuing file reads.
-    expansion.parse(&page)?;
+    let content = PageContent::parse(&page).map_err(refused_page)?;
+    // A stored page read back and pushed again carries the questions it was asked with.
+    if content.holds_question() {
+        return Err(refused_questions(session));
+    }
+    if blocks.is_empty() {
+        return Ok(content);
+    }
     ensure!(
         blocks.iter().map(|block| block.files.len()).sum::<usize>() <= MAX_FILES,
         "a report page can attach at most {MAX_FILES} local images"
     );
-    let images = ImageSource {
-        state: Arc::clone(state),
-        project: session.project_id.clone(),
-        working_directory: state.store.session_working_directory(session)?,
+    ImageSource::of(state, session)?
+        .run(move |images| {
+            embed_files(&mut page, blocks, images, remaining)?;
+            PageContent::parse(&page).map_err(refused_page)
+        })
+        .await
+}
+
+/// Whether a list of components holds an item typed `question`, at any depth: decision questions
+/// were once a component of a page, which an agent may still write by habit.
+fn holds_question_item(list: &Value) -> bool {
+    let Some(items) = list.as_array() else {
+        return false;
     };
-    let admission = state.browse_gate.admit(READ_RESERVATION).await;
-    tokio::task::spawn_blocking(move || {
-        let _admission = admission;
-        embed_files(&mut page, blocks, &images, remaining)?;
-        expansion.parse(&page)
+    items.iter().any(|item| {
+        item.get("type").and_then(Value::as_str) == Some("question")
+            || item.get("children").is_some_and(holds_question_item)
+            || item
+                .get("tabs")
+                .and_then(Value::as_array)
+                .is_some_and(|tabs| {
+                    tabs.iter()
+                        .any(|tab| tab.get("children").is_some_and(holds_question_item))
+                })
     })
-    .await?
 }
 
-/// Where a session's attached images are read from: any local file, found by the same rules as a
-/// path link in the session's terminal (see `docs/product/terminal-links.md`, "File paths"), so a
-/// network or device path is refused before it is touched and every look has a deadline. A
-/// relative path starts at the session's working directory rather than being looked for in each
-/// worktree.
-struct ImageSource {
-    state: Arc<AppState>,
-    project: Option<String>,
-    working_directory: PathBuf,
-}
-
-impl ImageSource {
-    fn read(&self, path: &str, max_bytes: usize) -> Result<String> {
-        let spelled = crate::path_links::joined_to(&self.working_directory, path);
-        let resolved = crate::path_links::locate(&self.state, self.project.as_deref(), &spelled)?;
-        let limit = max_bytes.min(budget::MAX_FILE_BYTES);
-        let file = live::read_resolved(&resolved.path, path, limit, &AtomicBool::new(false))?;
-        report_images::data_url(&file.bytes)
-    }
+/// A page is no longer given decision questions: they are asked with `ask_questions`.
+fn refused_questions(session: &Session) -> anyhow::Error {
+    anyhow!(
+        "the page was not pushed: {}",
+        questions_moved(&qualified_tool_name(session.agent, "ask_questions"))
+    )
 }
 
 fn too_large() -> anyhow::Error {

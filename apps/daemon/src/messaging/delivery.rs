@@ -374,6 +374,13 @@ fn write_message_inner(
                 (shape, Some(_)) => state.queue_if_restarting_with(id, || {
                     state.outbox.push_composer(id, text, shape.cloned(), false)
                 }),
+                // Octoboard's own shaped message is carried as text like the one queued below.
+                (Some(Shape::Images(pieces)), None) if origin == Origin::Automatic => state
+                    .queue_if_restarting_with(id, || {
+                        state
+                            .outbox
+                            .push_octoboards_shaped(id, text, pieces.clone())
+                    }),
                 (Some(shape), None) => state.queue_if_restarting_with(id, || {
                     state.outbox.push_shaped(id, text, shape.clone(), false)
                 }),
@@ -443,9 +450,12 @@ fn write_message_inner(
             None => state.queue_users_message(id, text),
         }
         .ok_or_else(outbox_saved)?,
-        None => state
-            .queue_message_unless_sealed(id, text)
-            .ok_or_else(outbox_saved)?,
+        None => match shape {
+            Some(Shape::Images(pieces)) => state.queue_octoboards_shaped(id, text, pieces),
+            // No other automatic message has a shape, as none ever did.
+            _ => state.queue_message_unless_sealed(id, text),
+        }
+        .ok_or_else(outbox_saved)?,
     };
     // Noted before the drain: what tells the sender later finds it by ticket, whichever drain
     // writes the message.
@@ -632,6 +642,38 @@ pub async fn write_message_off_runtime(
     let state = state.clone();
     let id = id.to_string();
     tokio::task::spawn_blocking(move || write_message(&state, &id, &text, when_blocked)).await?
+}
+
+/// [`write_message_off_runtime`] for a message of Octoboard's own with images, the `shape` it is
+/// written as (the text is the message as text, each image left out). Held by every hold on the
+/// session's writes as any of Octoboard's messages is, and, unlike another message of a shape,
+/// carried over a planned stop and forwarded by a hold as text, each image as its path: the caller
+/// has put its files where they outlast the session's process (`crate::session::queued_files`).
+pub async fn write_shaped_off_runtime(
+    state: &Arc<AppState>,
+    id: &str,
+    text: String,
+    shape: Shape,
+    when_blocked: WhenBlocked,
+) -> Result<Delivery> {
+    let state = state.clone();
+    let id = id.to_string();
+    tokio::task::spawn_blocking(move || {
+        write_message_inner(
+            &state,
+            &id,
+            &text,
+            None,
+            Write {
+                when_blocked,
+                origin: Origin::Automatic,
+                shape: Some(shape),
+                sender: None,
+                queued: None,
+            },
+        )
+    })
+    .await?
 }
 
 /// [`write_message_from`] for a caller on the runtime, as [`write_message_off_runtime`] is.
@@ -1296,6 +1338,55 @@ mod tests {
         }
         assert!(server.offered().is_empty(), "{:?}", server.offered());
         assert_eq!(state.outbox.len("s"), 2);
+    }
+
+    /// A session whose only wait is for answers to its question set still has an agent free to read:
+    /// what another session or Octoboard writes into it goes in at once, under either policy, while the
+    /// agent's own wait for the user still refuses it.
+    #[test]
+    fn a_session_waiting_only_for_answers_to_questions_is_written_to_as_any_other() {
+        for status in [SessionStatus::Idle, SessionStatus::Working] {
+            for when_blocked in [WhenBlocked::Queue, WhenBlocked::Refuse] {
+                let (state, dir) = crate::test_support::app_state("delivery-questions-pending");
+                crate::state::test_support::insert_record(&state, &dir, "s", status);
+                let server = crate::test_support::AcceptingServer::new();
+                let live = crate::test_support::idle_stand_in("s").with_transport(server.clone());
+                state.register_live(live.clone());
+                state
+                    .store
+                    .replace_question_set(&crate::test_support::test_question_set("set", "s", 1))
+                    .unwrap();
+                // The client is shown the hand.
+                let shown = state.wire_session(state.session_record("s").unwrap());
+                assert_eq!(shown.status, SessionStatus::WaitingUser, "{status:?}");
+
+                let delivery = write_message(&state, "s", "from the owner", when_blocked)
+                    .unwrap_or_else(|error| panic!("{status:?} {when_blocked:?}: {error}"));
+                assert_ne!(delivery, Delivery::Queued, "{status:?} {when_blocked:?}");
+                assert_eq!(
+                    server.offered(),
+                    ["from the owner"],
+                    "{status:?} {when_blocked:?}"
+                );
+            }
+        }
+
+        let (state, dir) = crate::test_support::app_state("delivery-own-wait-with-questions");
+        crate::state::test_support::insert_record(&state, &dir, "s", SessionStatus::WaitingUser);
+        let server = crate::test_support::AcceptingServer::new();
+        let live = crate::test_support::idle_stand_in("s").with_transport(server.clone());
+        state.register_live(live.clone());
+        state
+            .store
+            .replace_question_set(&crate::test_support::test_question_set("set", "s", 1))
+            .unwrap();
+        let refused =
+            write_message(&state, "s", "from the owner", WhenBlocked::Refuse).unwrap_err();
+        assert_eq!(
+            crate::test_support::code_of(&refused),
+            error_code::SESSION_WAITING_FOR_USER
+        );
+        assert!(server.offered().is_empty());
     }
 
     /// The user's own message from a client is written past that hold, ahead of what it keeps back,

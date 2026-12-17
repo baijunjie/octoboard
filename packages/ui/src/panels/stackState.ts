@@ -1,5 +1,5 @@
 import type { AsideOwner } from "../layout/asideOwner";
-import { PANEL_KINDS, type PanelKind } from "../layout/panelKind";
+import { isMaximizedOnly, PANEL_KINDS, type PanelKind } from "../layout/panelKind";
 
 /** Who owns the right pane (`layout/asideOwner.ts`'s kinds): each owner has a stack of its own kinds,
  * in stacking order, which is also the order of their toggles in the top bar. A project's includes
@@ -7,22 +7,36 @@ import { PANEL_KINDS, type PanelKind } from "../layout/panelKind";
  * kept apart from the stack the project's sessions share (`SESSION_KINDS`, `usePanelStacks.ts`). */
 export type OwnerKind = AsideOwner["kind"];
 export const OWNER_KINDS: Record<OwnerKind, readonly PanelKind[]> = {
-  project: ["report", "terminal", "files", "processes"],
-  report: ["report", "terminal", "processes"],
+  project: ["questions", "report", "terminal", "files", "processes"],
+  report: ["questions", "report", "terminal", "processes"],
   console: ["terminal"],
 };
 
 /** The kinds of an owner's stack that belong to a session rather than to the owner: whether one is
- * open is kept per session, not in the stack every session of the owner shares. */
-export const SESSION_KINDS: Record<OwnerKind, readonly PanelKind[]> = { project: ["report"], report: [], console: [] };
+ * open is kept per session (or per question set), not in the stack every session of the owner shares,
+ * and the stored stack never holds one. */
+export const SESSION_KINDS: Record<OwnerKind, readonly PanelKind[]> = { project: ["questions", "report"], report: ["questions"], console: [] };
 
 const NO_KINDS: readonly string[] = [];
 
+/** `unavailableKinds`' answers, one per owner and per whether a report session and a question set
+ * exist, built once so the result keeps its identity. */
+const UNAVAILABLE_KINDS: Record<OwnerKind, readonly (readonly (readonly PanelKind[])[])[]> = {
+  project: unavailableTable("project"),
+  report: unavailableTable("report"),
+  console: unavailableTable("console"),
+};
+
+function unavailableTable(owner: OwnerKind): (readonly PanelKind[])[][] {
+  return [false, true].map((hasSession) => [false, true].map((hasQuestions) => SESSION_KINDS[owner].filter((kind) => !(kind === "questions" ? hasQuestions : hasSession))));
+}
+
 /** The kinds of `owner` with nothing to show just now: its session kinds, while there is no session
- * to show them for (`reportSessionId` undefined: a project's selected session with no pages). It returns shared arrays, so
+ * to show them for (`reportSessionId` undefined: a project's selected session with no pages) or, for
+ * the Questions panel, no question set offered (`questionSet` undefined). It returns shared arrays, so
  * its result keeps its identity. */
-export function unavailableKinds(owner: OwnerKind | undefined, reportSessionId: string | undefined): readonly string[] {
-  return owner && reportSessionId === undefined ? SESSION_KINDS[owner] : NO_KINDS;
+export function unavailableKinds(owner: OwnerKind | undefined, reportSessionId: string | undefined, questionSet: string | undefined): readonly string[] {
+  return owner ? UNAVAILABLE_KINDS[owner][Number(reportSessionId !== undefined)][Number(questionSet !== undefined)] : NO_KINDS;
 }
 
 /** The kinds open in an owner's stack until the user changes it. The Terminal panel is not among
@@ -86,6 +100,14 @@ export function shownKinds(stack: PanelStack, order: Order = PANEL_KINDS): strin
 /** The open kind that is maximized, if one is. */
 export function maximizedKind(stack: PanelStack, order: Order = PANEL_KINDS): string | undefined {
   return stack.maximized !== undefined && shownKinds(stack, order).includes(stack.maximized) ? stack.maximized : undefined;
+}
+
+/** The stack as the pane's column and the floating group hold it: without the kinds that are only shown maximized
+ * (they lie over the conversation view's area, not in the column), and with no maximization that was theirs. */
+export function columnStack(stack: PanelStack): PanelStack {
+  const hasMaximizedOnly = stack.open.some(isMaximizedOnly) || isMaximizedOnly(stack.maximized);
+  if (!hasMaximizedOnly) return stack;
+  return { ...stack, open: stack.open.filter((kind) => !isMaximizedOnly(kind)), maximized: isMaximizedOnly(stack.maximized) ? undefined : stack.maximized };
 }
 
 /** The open kinds laid out in the pane's column, in stacking order: all but the maximized one. */

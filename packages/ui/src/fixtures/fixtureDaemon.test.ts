@@ -7,7 +7,7 @@ import { currentLanguage, t } from "../i18n/language";
 import type { NotificationRequest, SessionRequest, State, WindowNotification } from "../store";
 import { broadcastNotification } from "../store/notifications";
 
-import type { Agent, ClientRequestBody, PageContent, Session, Settings, SettingsSection } from "../protocol";
+import type { Agent, ClientRequestBody, MessageSegment, PageContent, Session, Settings, SettingsSection } from "../protocol";
 import { exportedDocument } from "./fixtureConfiguration";
 import { SAMPLE_CLAUDE_MODELS, SAMPLE_CLAUDE_MODELS_PRO } from "./agentModels";
 import { fakeTimers } from "../test/clock";
@@ -21,7 +21,8 @@ import { RESTORE_FILES, RESTORE_GIT, RESTORED_PROJECT } from "./restoreSample";
 import type { FixtureFile } from "./sampleFiles";
 import { SAMPLE_GIT } from "./sampleGit";
 import { quotaFailure, quotaOf, quotaWindow, resetCreditOf, resetCreditsOf } from "./quotas";
-import { accountOf, accountSharingOf, branchItemOf, broadcastErrorNotification, CONSOLE_SHELL_CWD, consoleOf, consoleShellTerminalOf, effectiveProviderSettings, gitStatusOf, keptOf, leftoverOf, markdownContent, pageOf, processTreeOf, projectOf, sessionNoticeNotification, sessionOf, shellTerminalOf, snapshotState, worktreeItemOf } from "./builders";
+import { accountOf, accountSharingOf, branchItemOf, broadcastErrorNotification, CONSOLE_SHELL_CWD, consoleOf, consoleShellTerminalOf, effectiveProviderSettings, gitStatusOf, keptOf, leftoverOf, markdownContent, pageOf, processTreeOf, projectOf, questionSetContent, questionSetOf, sessionNoticeNotification, sessionOf, shellTerminalOf, snapshotState, worktreeItemOf } from "./builders";
+import { heldQuestionDraft } from "../questions/questionDrafts";
 import { DEFAULT_GIT_WORKFLOW, FOLLOWING_GIT_WORKFLOW } from "../git/gitWorkflow";
 
 /** A listener that adds each notification to `list`, a scenario's notifications being shown ones, never withdrawals. */
@@ -233,6 +234,138 @@ describe("the fixture daemon's listings that the scenario refuses", () => {
     await expect(daemon.request({ type: "list_pages", session: hub.id })).rejects.toMatchObject({ code: "permission_denied" });
     expect(daemon.store.getState().pages.has(hub.id)).toBe(false);
     await expect(daemon.request({ type: "list_pages", session: other.id })).resolves.toMatchObject({ type: "page_list", pages: [] });
+  });
+});
+
+describe("the fixture daemon's question sets", () => {
+  const session = (status: Session["status"] = "idle") => sessionOf("s", "c", "p", "Work", status);
+  const daemonWith = (status: Session["status"] = "idle", extra: Partial<Parameters<typeof createFixtureDaemon>[0]> = {}) =>
+    createFixtureDaemon({ state: snapshotState({ sessions: [session(status)] }), ...extra });
+  const record = (daemon: ReturnType<typeof createFixtureDaemon>) => daemon.store.getState().sessions.get("s")!;
+  const submit = (daemon: ReturnType<typeof createFixtureDaemon>, id = "q1") => daemon.request({ type: "submit_question_set", question_set: id, data: {} });
+
+  it("refuses the segments of a submission as the daemon does, before it marks the set", async () => {
+    const content = questionSetContent([{ name: "color", label: "Color?", options: [{ value: "red" }] }]);
+    const daemon = daemonWith("idle", { questionSets: [questionSetOf("q1", "s", content)] });
+    const send = (segments: Record<string, MessageSegment[]>) => daemon.request({ type: "submit_question_set", question_set: "q1", data: {}, segments });
+    const image = (path: string): MessageSegment => ({ kind: "image", path });
+    await expect(send({ color: [{ kind: "text", text: "x" }] })).rejects.toMatchObject({ code: "unreadable_request" });
+    await expect(send({ color_note: Array.from({ length: 11 }, (_, index) => image(`/i${index}.png`)) })).rejects.toMatchObject({ code: "unreadable_request" });
+    await expect(send({ color_note: [image("/a.png"), { kind: "file", path: "/a.png" }] })).rejects.toMatchObject({ code: "unreadable_request" });
+    expect(record(daemon).pending_question_set?.id).toBe("q1");
+    await expect(send({ color_note: [image("/a.png")], color_answer: [{ kind: "file", path: "/b.txt" }] })).resolves.toMatchObject({ type: "ack" });
+    expect(record(daemon).pending_question_set).toBeUndefined();
+  });
+
+  it("refuses images for an agent whose provider takes none", async () => {
+    const state = snapshotState({ sessions: [session()] });
+    const providers = state.providers!.map((provider) => ({ ...provider, capabilities: { ...provider.capabilities, message_images: false } }));
+    const content = questionSetContent([{ name: "color", label: "Color?", options: [{ value: "red" }] }]);
+    const daemon = createFixtureDaemon({ state: { ...state, providers }, questionSets: [questionSetOf("q1", "s", content)] });
+    await expect(daemon.request({ type: "submit_question_set", question_set: "q1", data: {}, segments: { color_note: [{ kind: "image", path: "/a.png" }] } })).rejects.toMatchObject({ code: "provider_unsupported" });
+    await expect(daemon.request({ type: "submit_question_set", question_set: "q1", data: {}, segments: { color_note: [{ kind: "file", path: "/a.txt" }] } })).resolves.toMatchObject({ type: "ack" });
+  });
+
+  it("starts the window's draft of a set as the scenario seeds it, over the set's defaults", () => {
+    const content = questionSetContent([{ name: "color", label: "Color?", options: [{ value: "red" }] }, { name: "size", label: "Size?", options: [{ value: "s" }] }]);
+    const attachment = { id: "a1", name: "shot.png", image: true };
+    const daemon = daemonWith("idle", {
+      questionSets: [questionSetOf("q1", "s", content)],
+      questionDrafts: { q1: { values: { color: "red" }, attachments: { color_note: [attachment] }, index: 1 } },
+    });
+    expect(heldQuestionDraft(daemon.store, "q1")).toMatchObject({ values: { color: "red", size: "" }, attachments: { color_note: [attachment] }, index: 1, phase: "editing" });
+    expect(() => daemonWith("idle", { questionDrafts: { q1: {} } })).toThrow("does not hold");
+  });
+
+  it("answers get_question_set with the session's set, or null, and refuses a session it does not hold", async () => {
+    const daemon = daemonWith();
+    await expect(daemon.request({ type: "get_question_set", session: "s" })).resolves.toMatchObject({ type: "question_set", session: "s", question_set: null });
+    daemon.askQuestions(questionSetOf("q1", "s"));
+    await expect(daemon.request({ type: "get_question_set", session: "s" })).resolves.toMatchObject({ question_set: { id: "q1" } });
+    await expect(daemon.request({ type: "get_question_set", session: "nowhere" })).rejects.toMatchObject({ code: "unknown_session" });
+  });
+
+  it("refuses get_question_set with the scenario's failure, the session still showing its hand", async () => {
+    const error = { code: "internal", params: {}, message: "The daemon could not read the set." };
+    const daemon = daemonWith("idle", { questionSets: [questionSetOf("q1", "s")], questionSetError: error });
+    await expect(daemon.request({ type: "get_question_set", session: "s" })).rejects.toMatchObject({ code: "internal" });
+    expect(record(daemon).pending_question_set?.id).toBe("q1");
+  });
+
+  it("publishes the session with the hand over its status, and the set's id, where questions alone make it wait", async () => {
+    const daemon = daemonWith("working");
+    daemon.askQuestions(questionSetOf("q1", "s"));
+    expect(record(daemon)).toMatchObject({ status: "waiting_user", pending_question_set: { id: "q1", status_beneath: "working" } });
+    // A replacing set keeps the status beneath rather than reading the hand as the agent's own.
+    daemon.askQuestions(questionSetOf("q2", "s"));
+    expect(record(daemon)).toMatchObject({ status: "waiting_user", pending_question_set: { id: "q2", status_beneath: "working" } });
+  });
+
+  it("leaves a starting, interrupted or archived session's status as it is, with only the set's id", () => {
+    for (const status of ["starting", "interrupted", "archived"] as const) {
+      const daemon = daemonWith(status);
+      daemon.askQuestions(questionSetOf("q1", "s"));
+      expect(record(daemon)).toMatchObject({ status, pending_question_set: { id: "q1" } });
+      expect(record(daemon).pending_question_set).not.toHaveProperty("status_beneath");
+    }
+  });
+
+  it("holds the sets a scenario starts with", async () => {
+    const daemon = daemonWith("idle", { questionSets: [questionSetOf("q1", "s")] });
+    expect(record(daemon).pending_question_set).toEqual({ id: "q1", status_beneath: "idle" });
+    await expect(daemon.request({ type: "get_question_set", session: "s" })).resolves.toMatchObject({ question_set: { id: "q1" } });
+  });
+
+  it("delivers a submission: the set is gone and the session is published as it was beneath the hand", async () => {
+    const daemon = daemonWith("idle");
+    daemon.askQuestions(questionSetOf("q1", "s"));
+    await expect(submit(daemon)).resolves.toMatchObject({ type: "ack" });
+    expect(record(daemon).status).toBe("idle");
+    expect(record(daemon).pending_question_set).toBeUndefined();
+    await expect(daemon.request({ type: "get_question_set", session: "s" })).resolves.toMatchObject({ question_set: null });
+    await expect(submit(daemon)).rejects.toMatchObject({ code: "unknown_question_set" });
+  });
+
+  it("refuses a set it does not hold, and one a replacing set has overtaken", async () => {
+    const daemon = daemonWith();
+    daemon.askQuestions(questionSetOf("q1", "s"));
+    daemon.askQuestions(questionSetOf("q2", "s"));
+    await expect(submit(daemon, "q1")).rejects.toMatchObject({ code: "unknown_question_set" });
+    await expect(submit(daemon, "nowhere")).rejects.toMatchObject({ code: "unknown_question_set" });
+    expect(record(daemon).pending_question_set?.id).toBe("q2");
+  });
+
+  it("refuses a submission for a session with no running process, keeping the set", async () => {
+    const daemon = daemonWith("interrupted");
+    daemon.askQuestions(questionSetOf("q1", "s"));
+    await expect(submit(daemon)).rejects.toMatchObject({ code: "session_not_running" });
+    expect(record(daemon).pending_question_set?.id).toBe("q1");
+  });
+
+  it("refuses a second submission while the first is being delivered", async () => {
+    const daemon = daemonWith("idle", { questionSetSubmit: "pending" });
+    daemon.askQuestions(questionSetOf("q1", "s"));
+    void submit(daemon);
+    await expect(submit(daemon)).rejects.toMatchObject({ code: "question_set_already_submitted" });
+    expect(record(daemon).pending_question_set?.id).toBe("q1");
+  });
+
+  it("takes the mark off again when the delivery certainly failed, so the set can be submitted again", async () => {
+    const refusal = { code: "session_not_running", params: { session: "s" }, message: "This session is not running." };
+    const daemon = daemonWith("idle", { questionSetSubmit: { error: refusal, delivered: false } });
+    daemon.askQuestions(questionSetOf("q1", "s"));
+    await expect(submit(daemon)).rejects.toMatchObject({ code: "session_not_running" });
+    await expect(submit(daemon)).rejects.toMatchObject({ code: "session_not_running" });
+    expect(record(daemon).pending_question_set?.id).toBe("q1");
+  });
+
+  it("withdraws the set when the delivery's acceptance is unconfirmed, though the request fails", async () => {
+    const refusal = { code: "session_not_running", params: { session: "s" }, message: "unconfirmed" };
+    const daemon = daemonWith("idle", { questionSetSubmit: { error: refusal, delivered: true } });
+    daemon.askQuestions(questionSetOf("q1", "s"));
+    await expect(submit(daemon)).rejects.toMatchObject({ code: "session_not_running" });
+    expect(record(daemon).pending_question_set).toBeUndefined();
+    expect(record(daemon).status).toBe("idle");
   });
 });
 

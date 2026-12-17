@@ -18,6 +18,7 @@ export const PREFERENCE_KEYS = {
   asideWidth: "octoboard.reportWidth",
   panelStacks: "octoboard.panelStacks",
   closedReportPanels: "octoboard.closedReportPanels",
+  closedQuestionSets: "octoboard.closedQuestionSets",
   activeShellTerminals: "octoboard.activeShellTerminals",
   sidebarConsole: "octoboard.sidebarConsole",
   projectFocusIncludeConsoleSessions: "octoboard.projectFocusIncludeConsoleSessions",

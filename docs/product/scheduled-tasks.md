@@ -211,6 +211,8 @@ deletions remove them" in `docs/product/branch-and-worktree-cleanup.md`).
   account's usage limit — the session shown paused (see "Paused" in `docs/product/session-statuses.md`) — or that ends
   with a usage-limit dialog up. The session is left for the user, and no later turn archives it: the first turn's end
   settles it either way.
+- **A first turn that ends with questions waiting for the user's answers** (see `docs/product/questions-panel.md`) is
+  not archived either, which would withdraw them; as above, no later turn archives the session.
 - **A session that reports to a console session** — a project task's Report to, where that session took it — is not
   archived by this; it archives itself when it reports done with nothing left open, as any coordinator with a parent
   does (see "Automatic archiving" in `docs/product/reporting-to-owners.md`). A session started independent because its

@@ -46,3 +46,14 @@ it("counts every waiting session for the app icon, leaving out one whose process
   const { holder_link: _link, ...reached } = pending;
   expect(countWaiting([waiting, reached])).toBe(2);
 });
+
+it("counts a session whose hand is raised by questions alone as waiting for the user", () => {
+  const main = consoleOf("c-1", "Main");
+  const web = projectOf("p-web", main.id, "Website");
+  const asking = sessionOf("asking", main.id, web.id, "Asking", "waiting_user", { pending_question_set: { id: "q", status_beneath: "idle" } });
+  const consoles = new Map([[main.id, main]]);
+  const projects = new Map([[web.id, web]]);
+  expect(countWaiting([asking])).toBe(1);
+  expect(countWaitingInTree(consoles, projects, new Map([[asking.id, asking]]))).toBe(1);
+  expect(waitingSessionsInTreeOrder([main], [web], [asking], NO_RANKING, DEFAULT_SESSION_ORDER).map((s) => s.id)).toEqual(["asking"]);
+});

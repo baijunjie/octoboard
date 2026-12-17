@@ -29,7 +29,7 @@ const PASTED_IMAGE = "/Users/dev/.octoboard/composer/s-web-2/paste-1.png";
 
 /** What the daemon's host holds at the paths of attachments, which the viewer reads as it reads a terminal's path link: a
  * picture for an image, a short Markdown document for a Markdown file, a line of text for any other. */
-function attachmentFiles(...paths: string[]): NonNullable<Scenario["pathLinks"]> {
+export function attachmentFiles(...paths: string[]): NonNullable<Scenario["pathLinks"]> {
   return Object.fromEntries(
     paths.map((path) => {
       const name = path.slice(path.lastIndexOf("/") + 1);

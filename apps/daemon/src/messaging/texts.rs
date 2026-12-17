@@ -16,7 +16,7 @@ use crate::branch_origin::transfer::{
     branch_noun_and_pronoun, named_branches_with_targets, BranchTransfer,
 };
 use crate::messaging::naming;
-use crate::protocol::{ProcessTree, Session};
+use crate::protocol::{MessageSegment, ProcessTree, Session};
 
 /// How every notice Octoboard writes into a session begins, worded after it at several places. A
 /// macro so that a constant can be built on it with `concat!`.
@@ -48,6 +48,9 @@ pub(crate) const LEGACY_REPORT_OPENING: &str = "Report from session ";
 
 /// How [`render_page_submission`] begins.
 pub(crate) const PAGE_SUBMISSION_OPENING: &str = "Report panel form submission";
+
+/// How [`render_question_set_answers`] begins.
+pub(crate) const QUESTION_ANSWERS_OPENING: &str = "Questions panel answers";
 
 /// What a session is handed as its opening prompt, rendered from the console session's `brief`.
 ///
@@ -108,27 +111,36 @@ pub(crate) fn takeover_prompt(original: &Session, package: &Path, note: Option<&
 }
 
 /// What a report panel form submission is written into the console session as. Plain prose, like
-/// a report: a header line naming the page, then the submitted data.
-///
-/// `submission` is what the page's form sent: one `key: value` line per field, in the order sent, a
-/// multiple choice joined by `, ` and a boolean or a number as its JSON text. An object holding
-/// anything else, nested data included, which a checked submission never does, falls back to
-/// pretty-printed JSON rather than a guessed layout.
+/// a report: a header line naming the page, then the submitted data (see [`render_submission`]).
 pub(crate) fn render_page_submission(
     page_id: &str,
     submission: &crate::protocol::Submission,
 ) -> String {
-    let mut message = format!("{PAGE_SUBMISSION_OPENING} — page {page_id}\n\n");
-    let shown = |value: &serde_json::Value| match value {
-        serde_json::Value::String(text) => Some(text.clone()),
-        serde_json::Value::Array(items) => items
-            .iter()
-            .map(|item| item.as_str().map(str::to_string))
-            .collect::<Option<Vec<_>>>()
-            .map(|items| items.join(", ")),
-        serde_json::Value::Object(_) => None,
-        other => Some(other.to_string()),
-    };
+    render_submission(
+        &format!("{PAGE_SUBMISSION_OPENING} — page {page_id}"),
+        submission,
+    )
+}
+
+/// What the answers to a question set are written into the session that asked as: a header line
+/// naming the set, then the answers as a page's submission is written (see
+/// [`render_submission`]).
+pub(crate) fn render_question_set_answers(
+    set_id: &str,
+    submission: &crate::protocol::Submission,
+) -> String {
+    render_submission(
+        &format!("{QUESTION_ANSWERS_OPENING} — question set {set_id}"),
+        submission,
+    )
+}
+
+/// `header`, a blank line, then the submitted data: one `key: value` line per field, in the order
+/// sent, a multiple choice joined by `, ` and a boolean or a number as its JSON text. An object
+/// holding anything else, nested data included, which a checked submission never does, falls back
+/// to pretty-printed JSON rather than a guessed layout.
+fn render_submission(header: &str, submission: &crate::protocol::Submission) -> String {
+    let mut message = format!("{header}\n\n");
     let lines: Option<Vec<String>> = submission
         .iter()
         .map(|(key, value)| shown(value).map(|shown| format!("{key}: {shown}")))
@@ -140,6 +152,57 @@ pub(crate) fn render_page_submission(
         ),
     }
     message.trim_end().to_string()
+}
+
+/// How a submitted value reads on its line: a string as it is, a multiple choice joined by `, `,
+/// anything else as its JSON text; `None` for an object, which a checked submission never holds.
+fn shown(value: &serde_json::Value) -> Option<String> {
+    match value {
+        serde_json::Value::String(text) => Some(text.clone()),
+        serde_json::Value::Array(items) => items
+            .iter()
+            .map(|item| item.as_str().map(str::to_string))
+            .collect::<Option<Vec<_>>>()
+            .map(|items| items.join(", ")),
+        serde_json::Value::Object(_) => None,
+        other => Some(other.to_string()),
+    }
+}
+
+/// [`render_question_set_answers`] for answers some of whose written fields were given as
+/// segments (`answers`, by field name, already spaced as a composer message is): the header and a
+/// blank line, then each field of the submission in its order as `key: ` and its value, for a
+/// field given as segments those segments, one line break between fields. A submission that
+/// holds an object, which a checked one never does, is the plain rendering as one text.
+pub(crate) fn question_set_answers_segments(
+    set_id: &str,
+    submission: &crate::protocol::Submission,
+    answers: &std::collections::BTreeMap<String, Vec<MessageSegment>>,
+) -> Vec<MessageSegment> {
+    let text = |text: String| MessageSegment::Text { text };
+    let mut segments = vec![text(format!(
+        "{QUESTION_ANSWERS_OPENING} — question set {set_id}\n\n"
+    ))];
+    for (at, (key, value)) in submission.iter().enumerate() {
+        let Some(shown_value) = shown(value) else {
+            return vec![text(render_question_set_answers(set_id, submission))];
+        };
+        if at > 0 {
+            segments.push(text("\n".to_string()));
+        }
+        match answers.get(key) {
+            Some(given) => {
+                segments.push(text(format!("{key}: ")));
+                segments.extend(given.iter().cloned());
+            }
+            None => segments.push(text(format!("{key}: {shown_value}"))),
+        }
+    }
+    let mut segments = crate::protocol::normalised_segments(segments);
+    if let Some(MessageSegment::Text { text }) = segments.last_mut() {
+        text.truncate(text.trim_end().len());
+    }
+    segments
 }
 
 /// The session title a dispatched brief earns, taken from its goal. Several sessions dispatched
@@ -779,5 +842,95 @@ mod tests {
             "{waived}"
         );
         assert!(!waived.contains("with the user's approval"), "{waived}");
+    }
+
+    /// The answers of a question set are written as a page's submission is, under a header that
+    /// names the set.
+    #[test]
+    fn question_set_answers_render_under_their_header() {
+        let rendered = render_question_set_answers(
+            "set-7",
+            &submission(serde_json::json!({ "q": "a", "q_note": "Because", "m": ["x", "y"] })),
+        );
+        assert_eq!(
+            rendered,
+            "Questions panel answers — question set set-7\n\n\
+             q: a\nq_note: Because\nm: x, y"
+        );
+    }
+
+    /// Answers with no field given as segments are today's message, byte for byte, as segments
+    /// too; one that is gets the segments in place of its line, the others staying lines.
+    #[test]
+    fn answers_as_segments_keep_the_lines_and_put_a_written_answer_in_its_place() {
+        use crate::protocol::MessageSegment::{File, Image, Text};
+        let sent = submission(serde_json::json!({ "q": "a", "q_note": "x", "m": ["p", "q"] }));
+        let plain = question_set_answers_segments("set-7", &sent, &Default::default());
+        assert_eq!(
+            plain,
+            vec![Text {
+                text: render_question_set_answers("set-7", &sent)
+            }]
+        );
+        let written: std::collections::BTreeMap<_, _> = [(
+            "q_note".to_string(),
+            vec![
+                Text {
+                    text: "see ".into(),
+                },
+                File {
+                    path: "/a b.md".into(),
+                },
+                Text {
+                    text: "\n\nthen ".into(),
+                },
+                Image {
+                    path: "/i.png".into(),
+                },
+                Text { text: " \n".into() },
+            ],
+        )]
+        .into();
+        let segments = question_set_answers_segments("set-7", &sent, &written);
+        assert_eq!(
+            segments,
+            vec![
+                Text {
+                    text: "Questions panel answers — question set set-7\n\nq: a\nq_note: see "
+                        .into()
+                },
+                File {
+                    path: "/a b.md".into()
+                },
+                Text {
+                    text: "\n\nthen ".into()
+                },
+                Image {
+                    path: "/i.png".into()
+                },
+                Text {
+                    text: " \n\nm: p, q".into()
+                },
+            ]
+        );
+    }
+
+    /// The segments of a field are written as they are given (already spaced inside the field
+    /// by the caller), and the line breaks between fields stay single.
+    #[test]
+    fn a_written_answers_blocks_are_spaced_inside_the_field_only() {
+        let spaced = vec![MessageSegment::Text {
+            text: "one\n\ntwo".into(),
+        }];
+        let written = [("a".to_string(), spaced)].into();
+        let sent = submission(serde_json::json!({ "a": "", "b": "next" }));
+        let text: String = question_set_answers_segments("s", &sent, &written)
+            .iter()
+            .map(|segment| segment.sent().into_owned())
+            .collect();
+        assert_eq!(
+            text,
+            "Questions panel answers — question set s\n\na: one\n\ntwo\nb: next"
+        );
     }
 }
