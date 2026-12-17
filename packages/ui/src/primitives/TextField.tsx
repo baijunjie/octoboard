@@ -148,7 +148,7 @@ export function Input({
   return (
     <HeroInputGroup {...definedProps({ dir, variant, fullWidth, className: [className, ltrGroupClass].filter(Boolean).join(" ") || undefined, onHoverChange, isDisabled: disabled })}>
       {start !== undefined && <HeroInputGroup.Prefix>{start}</HeroInputGroup.Prefix>}
-      <HeroInputGroup.Input ref={ref} {...inputProps} {...definedProps({ className: [DISABLED_TEXT_CLASS, inputClassName].filter(Boolean).join(" ") })} />
+      <HeroInputGroup.Input ref={ref} {...inputProps} {...definedProps({ className: ["min-w-0", DISABLED_TEXT_CLASS, inputClassName].filter(Boolean).join(" ") })} />
       {end !== undefined && <HeroInputGroup.Suffix>{end}</HeroInputGroup.Suffix>}
     </HeroInputGroup>
   );
