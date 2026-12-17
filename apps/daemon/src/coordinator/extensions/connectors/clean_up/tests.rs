@@ -21,6 +21,7 @@ async fn signed_in_connector(state: &Arc<AppState>) -> ExtensionPackage {
         state,
         Some("r".to_string()),
         RequestBody::CreateConnector {
+            detect_oauth: false,
             name: "remote".to_string(),
             description: None,
             server: ConnectorServerInput::Remote {

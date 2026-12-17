@@ -2840,6 +2840,7 @@ export const de: Translation<"one" | "other"> = {
   "settings.extensions.connector.secret.keep": "Ersetzen abbrechen",
   "settings.extensions.connector.oauth.title": "Mit OAuth autorisieren",
   "settings.extensions.connector.oauth.description.on": "Die App meldet sich einmal in deinem Browser bei diesem Server an. Jede Sitzung, jeder Agent und jedes Konto nutzt diese Anmeldung dann gemeinsam. Nach dem Speichern des Konnektors meldest du dich in seiner Zeile an.",
+  "settings.extensions.connector.oauth.description.auto": "Nachdem du den Konnektor erstellt hast, prüft die App, ob der Server OAuth erfordert, und schaltet diese Option bei Bedarf ein. Du entscheidest, wann du dich anmeldest.",
   "settings.extensions.connector.oauth.description.off": "Die Definition des Servers geht unverändert an jeden Agenten. Verlangt der Server eine Anmeldung, meldet sich jeder Agent selbst an, pro Konto, und manche Agenten können das nicht.",
   "settings.extensions.connector.oauth.tokenNote": "Nicht für einen Server, der dir ein Token oder einen API-Schlüssel gegeben hat: Lass die Option aus und sende es als {secret} in einem {header}-Header.",
   "settings.extensions.connector.oauth.sseUnavailable": "Nur ein Server über Streamable HTTP kann sich mit OAuth autorisieren.",

@@ -194,15 +194,17 @@ Editing a saved connector, the dialog lists the agents that use their own server
   sessions; with none it says no session is then given the connector. The **Environment variables** section sets the variables passed to the server at startup.
 - **A remote server**: the **URL** (http or https) and its **Transport** (**Streamable HTTP** or **SSE**), then the
   **Headers** and **Sign-in** tabs. The Headers tab sets the request headers sent to the server. Sign-in holds the
-  **Sign in with OAuth** switch with a "?" help tip beside its title. The help tip says that while the switch is on the app
-  signs in to the server once, in the browser, and every session, agent and account shares that sign-in through the
-  app, signed in from the connector's row once saved; that while it is off the definition goes to each agent as it is,
-  so a server that needs a sign-in is signed in to by each agent itself, per account, and some agents cannot; that it
-  is not for a server that gave the user a token or API key (leave it off and send the token in an `Authorization`
-  header as a Secret); and, while it is on, that the **Client ID** is usually left blank, to be entered only when the
-  server's operator asked for an app to be registered and gave a client ID. The switch is unavailable over SSE, the
-  reason (only a server over Streamable HTTP can sign in with OAuth) standing under it, said once: the switch carries no tooltip repeating it, and the "?" does not either. While it is on, an optional
-  **Client ID** and, once one is typed, its **Client secret**, a secret kept as a header's is (Set, Clear, Replace).
+  **Sign in with OAuth** switch with a "?" help tip beside its title. For a new connector eligible for automatic
+  detection, the switch starts off. The tip explains that the app checks after creation and may turn it on, leaving
+  the user to start sign-in (see "Connectors that sign in with OAuth" in `docs/product/skills-and-plugins.md`).
+  Turning it on and back off keeps it off. With the switch explicitly off or detection unavailable, the tip explains
+  that each agent receives the server definition as it is and signs in per account if it can. With the switch on,
+  the tip explains that the user signs in from the saved connector's row once, in the browser, for all sessions,
+  agents and accounts. It says to leave **Client ID** blank unless the server's operator issued one. For a token or
+  API key, the tip advises leaving OAuth off and sending the token in an `Authorization` header as a Secret.
+  Over SSE the switch is unavailable. The reason appears only below it, explaining that OAuth needs Streamable HTTP.
+  Turning the switch on shows the optional **Client ID** and, once one is typed, its **Client secret**, kept as a
+  header's secret is (Set, Clear, Replace).
 
 Both editors show a short explanation above the entries. Each row has a labelled **Environment variable name** or
 **Header name** and **Value type**, with **Value** or **Secret value** below. The "?" beside the section heading
@@ -277,7 +279,8 @@ value. The field also carries this explanation for assistive technology.
   place of the fixed name (a blank or ill-formed name says so under it at Save, and drives the tab's warning mark and
   the focus), then the kind select and the value, and an icon-only X Remove button named "Remove" with the name (an entry with no name yet reads "New entry", its button "Remove the new entry"). One
   given earlier that the plugin no longer declares is shown as such a row.
-- **Sign-in** tab: **Sign in with OAuth** is a switch, off to begin with, with a "?" help tip beside its title that says that while it is on the app signs in to the server
+- **Sign-in** tab: **Sign in with OAuth** may already be on after the installation check (see "Connectors that sign
+  in with OAuth" in `docs/product/skills-and-plugins.md`). The "?" beside the switch says that while it is on the app signs in to the server
   once for every session, agent and account, and that while it is off each agent signs in on its own (and the rest of the
   connector editor's help). While it is on
   it has the optional **Client ID** and **Client secret** of the connector editor; the sign-in itself is made from the

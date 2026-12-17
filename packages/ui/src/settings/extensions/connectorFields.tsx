@@ -197,10 +197,11 @@ export function SecretField({ label, valueLabel, newValueLabel, entry, onChange 
  * unavailable with `unavailable` as the reason (an SSE server, say), said once, in the line under it; `onDescription` words what turning it
  * on does. `help` is more for the "?" and `notice` a short line that stands under the title where something blocks the
  * sign-in. */
-export function OAuthFields({ draft, unavailable, onDescription, help, notice, onChange }: {
+export function OAuthFields({ draft, unavailable, onDescription, autoDetect, help, notice, onChange }: {
   draft: OAuthDraft;
   unavailable: string | undefined;
   onDescription: PlainMessageKey;
+  autoDetect?: boolean;
   help?: React.ReactNode;
   notice?: React.ReactNode;
   onChange: (changed: Partial<OAuthDraft>) => void;
@@ -217,7 +218,7 @@ export function OAuthFields({ draft, unavailable, onDescription, help, notice, o
           <h3 id={headingId} className="text-sm font-semibold text-foreground">{t("settings.extensions.connector.oauth.title")}</h3>
           <HelpTip label={t("settings.extensions.connector.oauth.helpLabel")}>
             <div className="flex max-w-80 flex-col gap-2">
-              <p>{t(on ? onDescription : "settings.extensions.connector.oauth.description.off")}</p>
+              <p>{t(on ? onDescription : autoDetect ? "settings.extensions.connector.oauth.description.auto" : "settings.extensions.connector.oauth.description.off")}</p>
               {available && (
                 <p>
                   <Message

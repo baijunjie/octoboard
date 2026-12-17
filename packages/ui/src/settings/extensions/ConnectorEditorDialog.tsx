@@ -63,6 +63,7 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
   // Until the first edit the draft is the connector as the library holds it now; an edit keeps the revision it began
   // from, so a change made elsewhere meanwhile is told, never replaced unseen.
   const [edits, setEdits] = useState<{ draft: ConnectorDraft; revision: number | undefined }>();
+  const [oauthTouched, setOauthTouched] = useState(false);
   const [refused, setRefused] = useState(false);
   const stored = editing?.connector ? draftOf(editing.name, editing.description, editing.connector) : undefined;
   const draft = edits?.draft ?? stored ?? started;
@@ -82,6 +83,7 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
   };
   const browse = useDirectoryBrowse(draft.cwd, (cwd) => change({ cwd }));
 
+  const detect = !editing && draft.type === "remote" && draft.transport === "streamable_http" && !draft.oauth && !oauthTouched;
   const name = draft.name;
   const nameFault = nameProblem(name);
   const nameError = nameFault && t(`settings.extensions.connector.${nameFault}`);
@@ -120,7 +122,7 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
         else setRefused(true);
         return;
       }
-      const reply = await request({ type: "create_connector", name, ...(description !== "" && { description }), server });
+      const reply = await request({ type: "create_connector", ...(detect && { detect_oauth: true }), name, ...(description !== "" && { description }), server });
       onSaved(reply.extension);
     });
   };
@@ -228,8 +230,12 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
             oauth={<OAuthFields
               draft={draft}
               unavailable={draft.transport === "streamable_http" ? undefined : t("settings.extensions.connector.oauth.sseUnavailable")}
+              autoDetect={detect && draft.headers.length === 0 && !/[?@]/u.test(draft.url) && !draft.url.includes("${") && /^(https:\/\/|http:\/\/(localhost|127(?:\.\d+){3}|\[::1\])(?=[:/]|$))/iu.test(draft.url)}
               onDescription="settings.extensions.connector.oauth.description.on"
-              onChange={change}
+              onChange={(patch) => {
+                if (patch.oauth !== undefined) setOauthTouched(true);
+                change(patch);
+              }}
             />}
             note={missingVariables.length > 0 ? <p className="text-sm text-(--tint-warning-fg)"><MissingVariables pluginServer={false} names={missingVariables} /></p> : undefined}
             onChange={(key, card) => setEntries(entries.map((entry) => entry.key === key ? card.entry : entry))}

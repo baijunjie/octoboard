@@ -447,6 +447,45 @@ fn update_blocking(
     base_revision: Option<i64>,
 ) -> Result<()> {
     let _writes = lock_library_writes();
+    update_locked(state, extension, server, given, base_revision)
+}
+
+pub(super) fn enable_detected(
+    state: &Arc<AppState>,
+    extension: &str,
+    server: &str,
+    version: &str,
+) -> Result<()> {
+    let _writes = lock_library_writes();
+    let package = state.store.require_extension(extension)?;
+    // Replacing the definition need not move the revision of the user's settings.
+    if package.current_version != version
+        || !package.enabled
+        || package.disabled_servers.iter().any(|name| name == server)
+    {
+        return Ok(());
+    }
+    update_locked(
+        state,
+        extension,
+        server,
+        Given {
+            variables: None,
+            env: None,
+            headers: None,
+            oauth: Some(Some(ConnectorOAuthInput::default())),
+        },
+        Some(0),
+    )
+}
+
+fn update_locked(
+    state: &Arc<AppState>,
+    extension: &str,
+    server: &str,
+    given: Given,
+    base_revision: Option<i64>,
+) -> Result<()> {
     let package = state.store.require_extension(extension)?;
     let definition = require_server(&package, server)?;
     check(

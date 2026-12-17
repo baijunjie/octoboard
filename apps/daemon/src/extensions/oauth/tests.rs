@@ -150,3 +150,45 @@ async fn a_server_with_no_metadata_is_its_own_authorization_server_at_the_defaul
     );
     assert_eq!(endpoints.scope, None);
 }
+
+#[tokio::test]
+async fn detection_needs_both_a_challenge_and_real_metadata() {
+    let public = test_server::serve().await;
+    public.seen.lock().unwrap().anonymous = true;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let bare = format!("http://{}/mcp", listener.local_addr().unwrap());
+    let app = axum::Router::new().route(
+        "/mcp",
+        axum::routing::post(|| async {
+            (
+                axum::http::StatusCode::UNAUTHORIZED,
+                [(axum::http::header::WWW_AUTHENTICATE, "Bearer")],
+            )
+        }),
+    );
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let url = public.mcp_url();
+    tokio::task::spawn_blocking(move || {
+        let net = Net {
+            env: &HashMap::new(),
+            deadline: None,
+        };
+        let challenge = probe(&net, &url);
+        assert!(
+            !requires_oauth(&net, &url, challenge.as_deref()),
+            "public even though the origin offers OAuth"
+        );
+        let challenge = probe(&net, &bare);
+        assert!(
+            !requires_oauth(&net, &bare, challenge.as_deref()),
+            "no authorization server metadata"
+        );
+        assert!(
+            discover(&net, &bare).is_ok(),
+            "manual sign-in still supports legacy discovery"
+        );
+    })
+    .await
+    .unwrap();
+    assert_eq!(public.seen.lock().unwrap().mcp_authorizations, [""]);
+}

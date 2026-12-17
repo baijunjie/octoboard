@@ -94,6 +94,7 @@ async fn create(
         state,
         Some("r".to_string()),
         RequestBody::CreateConnector {
+            detect_oauth: false,
             name: name.to_string(),
             description: Some("  Acme's tools. ".to_string()),
             server,

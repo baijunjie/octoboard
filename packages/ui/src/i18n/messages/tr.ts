@@ -3035,6 +3035,7 @@ export const tr: Translation<"one" | "other"> = {
   "settings.extensions.connector.secret.keep": "Değiştirmeyi iptal et",
   "settings.extensions.connector.oauth.title": "OAuth ile yetkilendir",
   "settings.extensions.connector.oauth.description.on": "Uygulama bu sunucuda tarayıcınızda bir kez oturum açar. Sonra tüm oturumlar, ajanlar ve hesaplar bu girişi paylaşır. Bağlayıcıyı kaydettikten sonra satırından oturum açın.",
+  "settings.extensions.connector.oauth.description.auto": "Bağlayıcıyı oluşturduğunuzda uygulama sunucunun OAuth gerektirip gerektirmediğini kontrol eder ve gerekirse bu seçeneği açar. Ne zaman oturum açacağınıza siz karar verirsiniz.",
   "settings.extensions.connector.oauth.description.off": "Sunucunun tanımı her ajana olduğu gibi gider. Sunucu oturum açmayı gerektiriyorsa her ajan hesap başına kendisi açar; bazı ajanlar açamaz.",
   "settings.extensions.connector.oauth.tokenNote": "Size bir belirteç veya API anahtarı veren sunucu için değil: kapalı bırakın ve onu {secret} olarak bir {header} üst bilgisinde gönderin.",
   "settings.extensions.connector.oauth.sseUnavailable": "Yalnızca Streamable HTTP üzerinden bağlanan bir sunucu OAuth ile yetkilendirilebilir.",

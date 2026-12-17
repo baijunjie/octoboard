@@ -70,7 +70,7 @@ pub enum Answer {
         session_id: Option<String>,
     },
     /// `401`: the token is not, or no longer, taken.
-    Unauthorized,
+    Unauthorized(Option<String>),
     /// `404` to a request that named a session: the server ended the session.
     SessionGone,
     /// Any other status of 400 or more, with what the server said.
@@ -175,7 +175,9 @@ pub fn send(env: &HashMap<String, String>, outgoing: &Outgoing<'_>) -> Result<An
     exchange_typed(outgoing.url, proxy, &request, ANSWER_LIMIT, |head, body| {
         let status = head.status;
         if status == 401 {
-            return Ok(Answer::Unauthorized);
+            return Ok(Answer::Unauthorized(
+                head.header("www-authenticate").map(str::to_owned),
+            ));
         }
         if status == 404 && outgoing.session_id.is_some() {
             return Ok(Answer::SessionGone);

@@ -75,11 +75,21 @@ pub async fn test(
     extension: &str,
     server: Option<&str>,
 ) -> Result<ConnectionCheck> {
+    test_with_default(state, extension, server, None).await
+}
+
+pub(super) async fn test_with_default(
+    state: &Arc<AppState>,
+    extension: &str,
+    server: Option<&str>,
+    installed_version: Option<&str>,
+) -> Result<ConnectionCheck> {
     // Refused before it waits for anything; what the test runs on is read again once it has its
     // turn.
     tested_package(state, extension, server).await?;
     let subject = Subject::new(extension, server.map(str::to_string));
     let key = subject.key();
+    let mut retry_challenge = installed_version.is_some();
     let started = loop {
         match state.begin_connection_test(&key) {
             // A test that ends without a result (its task was cancelled or panicked) releases its
@@ -87,6 +97,12 @@ pub async fn test(
             // request fails, never answers an empty result.
             Test::Joined(mut joined) => {
                 return match joined.recv().await {
+                    // A shared result never publishes the challenge. Only a refusal needs
+                    // another initialize, and only the initial discovery may retry it.
+                    Ok(check) if retry_challenge && check.status == Some(401) => {
+                        retry_challenge = false;
+                        continue;
+                    }
                     Ok(check) => Ok(check),
                     Err(_) => state
                         .connection_check(&key)
@@ -105,6 +121,24 @@ pub async fn test(
     let _turn = state.connection_test_turn().await;
     started.reads_now();
     let package = tested_package(state, extension, server).await?;
+    let target = if let Some(version) = installed_version {
+        if !package.enabled
+            || package.current_version != version
+            || server.is_some_and(|name| {
+                package
+                    .disabled_servers
+                    .iter()
+                    .any(|disabled| disabled == name)
+            })
+        {
+            anyhow::bail!("the new server is no longer active");
+        }
+        // A test requested by a later edit may already have joined this one.
+        // Test the current configuration, but never apply defaults to the edit.
+        super::auto_oauth::unchanged(&package, server, version).map(|url| (url.to_owned(), version))
+    } else {
+        None
+    };
     let env = {
         let state = state.clone();
         tokio::task::spawn_blocking(move || environment(&state))
@@ -116,9 +150,17 @@ pub async fn test(
         run(state, &subject, package, env),
     )
     .await;
-    let check = outcome.unwrap_or_else(|_| check_of(Err(Fail::timed_out())));
+    let mut outcome = outcome.unwrap_or_else(|_| Err(Fail::timed_out()));
+    let challenge = outcome
+        .as_mut()
+        .err()
+        .and_then(|fail| fail.challenge.take());
+    let check = check_of(outcome);
     state.finish_connection_test(started, &check);
     announce_off_thread(state).await;
+    if let (Some((url, version)), Some(challenge)) = (target, challenge) {
+        super::auto_oauth::confirm(state, subject, url, version.to_owned(), challenge).await;
+    }
     Ok(check)
 }
 
@@ -277,6 +319,7 @@ struct Fail {
     status: Option<u16>,
     exit_code: Option<i32>,
     message: Option<String>,
+    challenge: Option<String>,
 }
 
 impl Fail {
@@ -288,6 +331,7 @@ impl Fail {
             status: None,
             exit_code: None,
             message: None,
+            challenge: None,
         }
     }
 
@@ -305,6 +349,7 @@ impl Fail {
             status: None,
             exit_code: None,
             message: None,
+            challenge: None,
         }
     }
 
@@ -442,13 +487,13 @@ async fn run(
     subject: &Subject,
     package: ExtensionPackage,
     env: HashMap<String, String>,
-) -> ConnectionCheck {
+) -> Outcome {
     let deadline = Instant::now() + TEST_TIMEOUT;
     let plan = {
         let (state, subject, env) = (state.clone(), subject.clone(), env.clone());
         tokio::task::spawn_blocking(move || plan_of(&state, &subject, &package, &env)).await
     };
-    let outcome = match plan {
+    match plan {
         Err(err) => Err(Fail::internal(err)),
         Ok(Plan::LeftOut(reason)) => Err(Fail::left_out(reason)),
         Ok(Plan::Local {
@@ -475,8 +520,7 @@ async fn run(
             signed_in,
             ..
         }) => test_streamable(state, subject, &url, &headers, signed_in, &env, deadline).await,
-    };
-    check_of(outcome)
+    }
 }
 
 /// The server settled as a launch would give it, or why a launch would leave it out.
@@ -678,6 +722,7 @@ async fn test_streamable(
             );
             async move {
                 let timeout = remaining(deadline)?;
+                let initializing = body["method"] == "initialize";
                 let body = body.to_string().into_bytes();
                 let mut session = session;
                 if signed_in {
@@ -718,7 +763,13 @@ async fn test_streamable(
                             }
                             Ok((messages, session))
                         }
-                        Answer::Unauthorized => Err(Fail::refused(401)),
+                        Answer::Unauthorized(challenge) => {
+                            let mut fail = Fail::refused(401);
+                            if initializing {
+                                fail.challenge = challenge;
+                            }
+                            Err(fail)
+                        }
                         Answer::SessionGone => Err(Fail::new(
                             ConnectionResult::Failed,
                             ConnectionFailure::SessionEnded,

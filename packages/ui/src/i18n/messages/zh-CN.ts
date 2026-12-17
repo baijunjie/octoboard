@@ -3016,6 +3016,7 @@ export const zhCN: Translation<"other"> = {
   "settings.extensions.connector.secret.keep": "取消替换",
   "settings.extensions.connector.oauth.title": "使用 OAuth 授权",
   "settings.extensions.connector.oauth.description.on": "应用会在浏览器中对该服务器授权一次，之后所有会话、所有智能体和账户都共用这次授权。保存连接器后，在它所在行完成授权。",
+  "settings.extensions.connector.oauth.description.auto": "创建连接器后，应用会检测服务器是否需要 OAuth 授权。如果需要，应用会自动打开此开关，授权仍由你手动发起。",
   "settings.extensions.connector.oauth.description.off": "服务器的定义会原样交给每个智能体。服务器若需要授权，由各智能体自行授权，按账户分别进行，部分智能体还做不到。",
   "settings.extensions.connector.oauth.tokenNote": "服务器给了你令牌或 API 密钥时不要开启：保持关闭，把它作为{secret}放进 {header} 请求头。",
   "settings.extensions.connector.oauth.sseUnavailable": "只有通过 Streamable HTTP 连接的服务器才能使用 OAuth 授权。",

@@ -2810,6 +2810,7 @@ export const id: Translation<"other"> = {
   "settings.extensions.connector.secret.keep": "Batalkan penggantian",
   "settings.extensions.connector.oauth.title": "Otorisasi dengan OAuth",
   "settings.extensions.connector.oauth.description.on": "Aplikasi masuk ke server ini sekali, di browser Anda. Setelah itu semua sesi, agen, dan akun berbagi login itu. Setelah konektor disimpan, masuk dari barisnya.",
+  "settings.extensions.connector.oauth.description.auto": "Setelah Anda membuat konektor, aplikasi memeriksa apakah server memerlukan OAuth dan mengaktifkan opsi ini jika perlu. Anda menentukan kapan akan masuk.",
   "settings.extensions.connector.oauth.description.off": "Definisi server diteruskan apa adanya ke setiap agen. Jika server memerlukan login, tiap agen masuk sendiri, per akun, dan sebagian agen tidak bisa.",
   "settings.extensions.connector.oauth.tokenNote": "Bukan untuk server yang memberi Anda token atau kunci API: biarkan nonaktif dan kirim sebagai {secret} di header {header}.",
   "settings.extensions.connector.oauth.sseUnavailable": "Hanya server melalui Streamable HTTP yang dapat diotorisasi dengan OAuth.",

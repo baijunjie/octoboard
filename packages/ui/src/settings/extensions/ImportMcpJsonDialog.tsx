@@ -42,7 +42,9 @@ async function createInOrder(request: ReturnType<typeof useDaemon>["request"], p
   let created = 0;
   try {
     for (const parsed of picked) {
-      await request({ type: "create_connector", name: parsed.name, server: serverInputOf(parsed.server!) });
+      const server = serverInputOf(parsed.server!);
+      const detect = server.type === "remote" && server.transport === "streamable_http" && !server.oauth;
+      await request({ type: "create_connector", name: parsed.name, server, ...(detect && { detect_oauth: true }) });
       created += 1;
     }
   } catch (error: unknown) {

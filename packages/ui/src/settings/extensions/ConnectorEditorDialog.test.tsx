@@ -166,6 +166,20 @@ it("keeps a remote connector's OAuth sign-in, its client id and stored client se
   });
 });
 
+it.each(["untouched", "turned back off"] as const)("creates a remote connector with the OAuth switch %s", async (choice) => {
+  const server: ConnectorServer = { type: "remote", url: "https://atlas.example.com/mcp", transport: "streamable_http", headers: {} };
+  const { dialog, sent } = mount({ kind: "new", name: "atlas", server });
+  await click(tab(dialog, "Sign-in"));
+  if (choice === "turned back off") {
+    const toggle = () => dialog.querySelector<HTMLInputElement>('input[aria-label="Sign in with OAuth"]')!;
+    await click(toggle());
+    await click(toggle());
+    expect(toggle().checked).toBe(false);
+  }
+  await submit(dialog);
+  expect(sent).toEqual([{ type: "create_connector", name: "atlas", server, ...(choice === "untouched" && { detect_oauth: true }) }]);
+});
+
 it("turns OAuth on for a remote server over streamable HTTP, with a client id and its secret, and offers none over SSE", async () => {
   const { dialog, sent } = mount({ kind: "new" });
   type(inputLabelled("Name", dialog), "atlas");
@@ -369,6 +383,7 @@ it("has no header note on a local command, whose entries are environment variabl
 it("says in the OAuth help, in either state of the switch, what it does and that it is not for a token, and asks for a client ID only while on", async () => {
   const { dialog } = mount({ kind: "new", name: "atlas", server: { type: "remote", url: "https://atlas.example.com/mcp", transport: "streamable_http", headers: {} } });
   await click(tab(dialog, "Sign-in"));
+  const automatic = "After you create the connector, the app checks whether the server requires OAuth and turns this on if it does. You still choose when to sign in.";
   const off = "The server’s definition goes to each agent as it is. If the server needs a sign-in, each agent signs in on its own, per account, and some agents cannot.";
   const tokenNote = "Not for a server that gave you a token or API key: leave this off and send it in an Authorization header as a Secret.";
   const clientNote = "Usually leave blank. Enter one only when the server’s operator asked you to register an app and gave you a client ID.";
@@ -376,7 +391,8 @@ it("says in the OAuth help, in either state of the switch, what it does and that
   expect(switchOf().checked).toBe(false);
   expect(dialog.textContent).not.toContain(off);
   const closed = await helpPopover(dialog, "About OAuth sign-in");
-  expect(closed.popover.textContent).toContain(off);
+  expect(closed.popover.textContent).toContain(automatic);
+  expect(closed.popover.textContent).not.toContain(off);
   expect(closed.popover.textContent).toContain(tokenNote);
   expect(closed.popover.textContent).not.toContain(clientNote);
   await closed.close();
@@ -384,6 +400,7 @@ it("says in the OAuth help, in either state of the switch, what it does and that
 
   await click(switchOf());
   const open = await helpPopover(dialog, "About OAuth sign-in");
+  expect(open.popover.textContent).not.toContain(automatic);
   expect(open.popover.textContent).not.toContain(off);
   expect(open.popover.textContent).toContain("The app signs in to this server once, in your browser.");
   expect(open.popover.textContent).toContain("Once the connector is saved, sign in from its row.");
@@ -396,6 +413,13 @@ it("says in the OAuth help, in either state of the switch, what it does and that
 
   type(inputLabelled("Client ID", dialog), "octoboard-app");
   expect(inputLabelled("Client secret", dialog)).toBeDefined();
+
+  await click(switchOf());
+  const disabled = await helpPopover(dialog, "About OAuth sign-in");
+  expect(disabled.popover.textContent).toContain(off);
+  expect(disabled.popover.textContent).not.toContain(automatic);
+  expect(disabled.popover.textContent).toContain(tokenNote);
+  await disabled.close();
 });
 
 it("keeps a stored secret and discards what was typed to replace it when Cancel replacing, an icon-only button, is pressed", async () => {

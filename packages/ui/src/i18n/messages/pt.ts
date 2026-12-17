@@ -2809,6 +2809,7 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "settings.extensions.connector.secret.keep": "Cancelar substituição",
   "settings.extensions.connector.oauth.title": "Autorizar com OAuth",
   "settings.extensions.connector.oauth.description.on": "O app entra uma vez neste servidor, no seu navegador. Depois, todas as sessões, agentes e contas compartilham essa autenticação. Depois de salvar o conector, entre pela linha dele.",
+  "settings.extensions.connector.oauth.description.auto": "Depois que você cria o conector, o aplicativo verifica se o servidor exige OAuth e ativa esta opção se necessário. Você decide quando entrar.",
   "settings.extensions.connector.oauth.description.off": "A definição do servidor vai como está para cada agente. Se o servidor exigir autenticação, cada agente entra por conta própria, por conta de usuário, e alguns agentes não conseguem.",
   "settings.extensions.connector.oauth.tokenNote": "Não é para um servidor que deu a você um token ou uma chave de API: deixe desativado e envie-o como {secret} em um cabeçalho {header}.",
   "settings.extensions.connector.oauth.sseUnavailable": "Só um servidor por Streamable HTTP pode se autorizar com OAuth.",

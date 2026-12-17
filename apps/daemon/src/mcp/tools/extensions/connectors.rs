@@ -54,8 +54,15 @@ pub(in crate::mcp) fn create_connector<'a>(
             SessionRequestAction::CreateConnector,
             asked,
             async move {
-                match extensions::create_connector(&state_for_run, None, name, description, server)
-                    .await?
+                match extensions::create_connector(
+                    &state_for_run,
+                    None,
+                    name,
+                    description,
+                    server,
+                    false,
+                )
+                .await?
                 {
                     Some(Event::ConnectorCreated { extension, .. }) => {
                         added(&state_for_run, &extension, rules, "Created").await

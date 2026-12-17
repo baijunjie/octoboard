@@ -1327,6 +1327,10 @@ pub enum RequestBody {
     /// name, compared without regard to case, is in the library. Answered with `connector_created`;
     /// every client hears of the library from `extension_list` first.
     CreateConnector {
+        /// Check once after creation whether this server requires OAuth and enable it if confirmed.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional = nullable))]
+        detect_oauth: bool,
         name: String,
         /// A description of what the server offers; absent or blank for none.
         #[serde(default)]

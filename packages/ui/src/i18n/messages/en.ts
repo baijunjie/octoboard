@@ -3211,6 +3211,7 @@ export const en = {
   "settings.extensions.connector.secret.keep": "Cancel replacing",
   "settings.extensions.connector.oauth.title": "Sign in with OAuth",
   "settings.extensions.connector.oauth.description.on": "The app signs in to this server once, in your browser. Every session, agent and account then shares that sign-in. Once the connector is saved, sign in from its row.",
+  "settings.extensions.connector.oauth.description.auto": "After you create the connector, the app checks whether the server requires OAuth and turns this on if it does. You still choose when to sign in.",
   "settings.extensions.connector.oauth.description.off": "The server’s definition goes to each agent as it is. If the server needs a sign-in, each agent signs in on its own, per account, and some agents cannot.",
   "settings.extensions.connector.oauth.tokenNote": "Not for a server that gave you a token or API key: leave this off and send it in an {header} header as a {secret}.",
   "settings.extensions.connector.oauth.sseUnavailable": "Only a server over Streamable HTTP can sign in with OAuth.",

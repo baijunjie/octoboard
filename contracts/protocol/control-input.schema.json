@@ -4031,6 +4031,10 @@
         {
           "type": "object",
           "properties": {
+            "detect_oauth": {
+              "type": "boolean",
+              "description": "Check once after creation whether this server requires OAuth and enable it if confirmed."
+            },
             "name": {
               "type": "string"
             },

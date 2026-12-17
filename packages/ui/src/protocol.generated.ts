@@ -6892,6 +6892,10 @@ export type Request = {
 }
   | {
   "type": "create_connector",
+  /**
+   * Check once after creation whether this server requires OAuth and enable it if confirmed.
+   */
+  detect_oauth?: boolean,
   name: string,
   /**
    * A description of what the server offers; absent or blank for none.
@@ -8364,6 +8368,10 @@ export type RequestBody = {
 }
 | {
   "type": "create_connector",
+  /**
+   * Check once after creation whether this server requires OAuth and enable it if confirmed.
+   */
+  detect_oauth?: boolean,
   name: string,
   /**
    * A description of what the server offers; absent or blank for none.

@@ -72,6 +72,7 @@ async fn connector(state: &Arc<AppState>, name: &str, server: ConnectorServerInp
         state,
         None,
         RequestBody::CreateConnector {
+            detect_oauth: false,
             name: name.to_string(),
             description: None,
             server,
@@ -87,7 +88,7 @@ async fn connector(state: &Arc<AppState>, name: &str, server: ConnectorServerInp
 
 async fn tested(state: &Arc<AppState>, id: &str, env: HashMap<String, String>) -> ConnectionCheck {
     let package = state.store.require_extension(id).unwrap();
-    run(state, &Subject::new(id, None), package, env).await
+    check_of(run(state, &Subject::new(id, None), package, env).await)
 }
 
 fn path_env() -> HashMap<String, String> {
@@ -472,6 +473,90 @@ async fn a_waiting_test_reads_the_server_once_its_turn_comes() {
     assert_eq!(check.tools, Some(2));
     assert_eq!(joiner.await.unwrap().unwrap(), check);
     assert_eq!(state.connection_check(&key), Some(check));
+}
+
+fn anonymous(url: String) -> ConnectorServerInput {
+    ConnectorServerInput::Remote {
+        url,
+        transport: ConnectorTransport::StreamableHttp,
+        headers: BTreeMap::new(),
+        oauth: None,
+    }
+}
+
+#[tokio::test]
+async fn queued_discovery_tests_an_edit_for_joiners_without_applying_a_default() {
+    let (state, _dir) = app_state("connection-test-queued-discovery");
+    let (initial, original_requests) = serve().await;
+    let replacement = crate::extensions::oauth::test_server::serve().await;
+    let id = connector(&state, "docs", anonymous(initial)).await;
+    let key = Subject::new(&id, None).key();
+    let turns = state.take_connection_test_turns().await;
+    let discovery = tokio::spawn({
+        let (state, id) = (state.clone(), id.clone());
+        async move { test_with_default(&state, &id, None, Some("")).await }
+    });
+    assert!(
+        within(PATIENCE, {
+            let (state, key) = (state.clone(), key.clone());
+            move || state.connection_test_read(&key) == Some(false)
+        })
+        .await
+    );
+    handle(
+        &state,
+        None,
+        RequestBody::UpdateConnector {
+            extension: id.clone(),
+            name: None,
+            description: None,
+            server: Some(anonymous(replacement.mcp_url())),
+            base_revision: Some(0),
+        },
+    )
+    .await
+    .unwrap();
+    let joiner = tokio::spawn({
+        let (state, id) = (state.clone(), id.clone());
+        async move { test(&state, &id, None).await }
+    });
+    assert!(listening(&state, &key, 1).await);
+    drop(turns);
+
+    let check = discovery.await.unwrap().unwrap();
+    assert_eq!(check.status, Some(401));
+    assert_eq!(joiner.await.unwrap().unwrap(), check);
+    assert!(original_requests.lock().unwrap().is_empty());
+    assert_eq!(replacement.seen.lock().unwrap().mcp_authorizations, [""]);
+    let edited = state.store.require_extension(&id).unwrap();
+    assert_eq!(edited.connector_revision, Some(1));
+    assert!(edited.connector_sign_in.is_none());
+}
+
+#[tokio::test]
+async fn discovery_that_joins_a_401_retries_once_for_the_private_challenge() {
+    let (state, _dir) = app_state("connection-test-joined-discovery");
+    let server = crate::extensions::oauth::test_server::serve().await;
+    let id = connector(&state, "docs", anonymous(server.mcp_url())).await;
+    let key = Subject::new(&id, None).key();
+    let Test::Started(started) = state.begin_connection_test(&key) else {
+        panic!("expected a fresh connection test");
+    };
+    started.reads_now();
+    let discovery = tokio::spawn({
+        let (state, id) = (state.clone(), id.clone());
+        async move { test_with_default(&state, &id, None, Some("")).await }
+    });
+    assert!(listening(&state, &key, 1).await);
+    state.finish_connection_test(started, &check_of(Err(Fail::refused(401))));
+
+    let check = discovery.await.unwrap().unwrap();
+    assert_eq!(check.status, Some(401));
+    assert!(check.message.is_none());
+    assert_eq!(server.seen.lock().unwrap().mcp_authorizations, [""]);
+    let detected = state.store.require_extension(&id).unwrap();
+    assert_eq!(detected.connector_revision, Some(1));
+    assert!(detected.connector_sign_in.is_some());
 }
 
 /// Whether `listeners` requests wait on the test of the server `key` within [`PATIENCE`].

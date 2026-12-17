@@ -258,11 +258,11 @@ async fn send_signed_in(
                     session: learned,
                 });
             }
-            Answer::Unauthorized if !refreshed && grant.refresh_token.is_some() => {
+            Answer::Unauthorized(_) if !refreshed && grant.refresh_token.is_some() => {
                 refreshed = true;
                 grant = current_grant(state, target, true).await?;
             }
-            Answer::Unauthorized => {
+            Answer::Unauthorized(_) => {
                 let reason = "the server no longer takes the sign-in";
                 if expire_when_refused {
                     expire(state, target, reason).await;

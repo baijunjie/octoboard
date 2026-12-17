@@ -16,6 +16,8 @@ use serde_json::{json, Value};
 /// What the stand-in saw and decides by.
 #[derive(Default)]
 pub struct Seen {
+    /// The number of client registration requests.
+    pub registrations: usize,
     /// The query of the last sign-in page asked for.
     pub authorization: HashMap<String, String>,
     /// The forms of the token requests, in order.
@@ -24,6 +26,8 @@ pub struct Seen {
     pub mcp_authorizations: Vec<String>,
     /// The `Mcp-Session-Id` headers of the MCP requests, in order (empty for none).
     pub mcp_sessions: Vec<String>,
+    /// Whether the MCP endpoint also accepts anonymous requests.
+    pub anonymous: bool,
     /// The access token the MCP endpoint takes.
     pub valid_token: Option<String>,
     /// How many tokens were issued.
@@ -101,7 +105,8 @@ async fn server_metadata(State((base, seen)): State<Shared>) -> Json<Value> {
     Json(metadata)
 }
 
-async fn register(Json(body): Json<Value>) -> Response {
+async fn register(State((_, seen)): State<Shared>, Json(body): Json<Value>) -> Response {
+    seen.lock().unwrap().registrations += 1;
     if body["redirect_uris"][0].as_str().is_none() {
         return StatusCode::BAD_REQUEST.into_response();
     }
@@ -189,7 +194,7 @@ async fn mcp(
         .valid_token
         .as_ref()
         .is_some_and(|token| authorization == format!("Bearer {token}"));
-    if !valid {
+    if !(valid || seen.anonymous && authorization.is_empty()) {
         let challenge = format!(
             "Bearer resource_metadata=\"{base}/.well-known/oauth-protected-resource/mcp\", scope=\"read\""
         );

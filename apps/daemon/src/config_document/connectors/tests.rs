@@ -52,6 +52,7 @@ async fn create(state: &Arc<AppState>, name: &str, server: ConnectorServerInput)
         state,
         None,
         RequestBody::CreateConnector {
+            detect_oauth: false,
             name: name.to_string(),
             description: Some(format!("{name}'s tools")),
             server,

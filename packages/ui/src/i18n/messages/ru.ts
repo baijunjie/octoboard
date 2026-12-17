@@ -2810,6 +2810,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "settings.extensions.connector.secret.keep": "Отменить замену",
   "settings.extensions.connector.oauth.title": "Авторизоваться через OAuth",
   "settings.extensions.connector.oauth.description.on": "Приложение один раз входит на этот сервер в вашем браузере. После этого все сеансы, агенты и аккаунты используют этот вход совместно. После сохранения коннектора войдите из его строки.",
+  "settings.extensions.connector.oauth.description.auto": "После создания коннектора приложение проверит, требует ли сервер OAuth, и при необходимости включит эту настройку. Вы сами решаете, когда войти.",
   "settings.extensions.connector.oauth.description.off": "Определение сервера передаётся каждому агенту как есть. Если серверу нужен вход, каждый агент входит сам, отдельно для каждого аккаунта, а некоторые агенты так не умеют.",
   "settings.extensions.connector.oauth.tokenNote": "Не для сервера, который выдал вам токен или API-ключ: оставьте выключенным и отправляйте его как {secret} в заголовке {header}.",
   "settings.extensions.connector.oauth.sseUnavailable": "Авторизоваться через OAuth может только сервер с Streamable HTTP.",

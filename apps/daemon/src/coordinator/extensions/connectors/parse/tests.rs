@@ -49,6 +49,7 @@ async fn pasted_json_lists_every_server_marking_taken_names_and_forms_a_launch_c
         &state,
         None,
         RequestBody::CreateConnector {
+            detect_oauth: false,
             name: "Kept".to_string(),
             description: None,
             server: ConnectorServerInput::Local {

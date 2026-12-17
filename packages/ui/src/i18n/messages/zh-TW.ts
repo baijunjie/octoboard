@@ -2962,6 +2962,7 @@ export const zhTW: Translation<"other"> = {
   "settings.extensions.connector.secret.keep": "取消取代",
   "settings.extensions.connector.oauth.title": "使用 OAuth 授權",
   "settings.extensions.connector.oauth.description.on": "應用程式會在瀏覽器中對此伺服器授權一次，之後所有工作階段、所有代理程式和帳戶都共用這次授權。儲存連接器後，在它所在列完成授權。",
+  "settings.extensions.connector.oauth.description.auto": "建立連接器後，應用程式會檢查伺服器是否需要 OAuth 授權。如果需要，就會自動開啟此選項。你可以自行決定何時授權。",
   "settings.extensions.connector.oauth.description.off": "伺服器的定義會原樣交給每個代理程式。伺服器若需要授權，由各代理程式自行授權，依帳號分別進行，部分代理程式還做不到。",
   "settings.extensions.connector.oauth.tokenNote": "伺服器給了你權杖或 API 金鑰時不要開啟：保持關閉，把它當作{secret}放進 {header} 請求標頭。",
   "settings.extensions.connector.oauth.sseUnavailable": "只有透過 Streamable HTTP 連線的伺服器才能使用 OAuth 授權。",

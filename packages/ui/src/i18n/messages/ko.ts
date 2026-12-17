@@ -2962,6 +2962,7 @@ export const ko: Translation<"other"> = {
   "settings.extensions.connector.secret.keep": "교체 취소",
   "settings.extensions.connector.oauth.title": "OAuth로 인증",
   "settings.extensions.connector.oauth.description.on": "앱이 이 서버에 브라우저에서 한 번 로그인하면, 이후 모든 세션과 에이전트, 계정이 그 로그인을 함께 사용합니다. 커넥터를 저장한 뒤 해당 행에서 로그인하세요.",
+  "settings.extensions.connector.oauth.description.auto": "커넥터를 만들면 앱이 서버에 OAuth가 필요한지 확인하고 필요한 경우 이 설정을 켭니다. 로그인 시점은 직접 선택할 수 있습니다.",
   "settings.extensions.connector.oauth.description.off": "서버의 정의가 각 에이전트에 그대로 전달됩니다. 서버가 로그인을 요구하면 각 에이전트가 계정별로 직접 로그인하며, 로그인할 수 없는 에이전트도 있습니다.",
   "settings.extensions.connector.oauth.tokenNote": "서버에서 토큰이나 API 키를 받았다면 켜지 마세요. 끈 채로 {secret}(으)로 {header} 헤더에 넣어 보내세요.",
   "settings.extensions.connector.oauth.sseUnavailable": "Streamable HTTP로 연결하는 서버만 OAuth로 인증할 수 있습니다.",

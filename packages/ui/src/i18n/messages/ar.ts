@@ -2810,6 +2810,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "settings.extensions.connector.secret.keep": "إلغاء الاستبدال",
   "settings.extensions.connector.oauth.title": "التفويض عبر OAuth",
   "settings.extensions.connector.oauth.description.on": "يسجّل التطبيق الدخول إلى هذا الخادم مرة واحدة في متصفحك. بعد ذلك تشترك كل الجلسات وكل الوكلاء وكل الحسابات في تسجيل الدخول هذا. بعد حفظ الموصّل، سجّل الدخول من صفّه.",
+  "settings.extensions.connector.oauth.description.auto": "بعد إنشاء الموصل، يتحقق التطبيق مما إذا كان الخادم يتطلب OAuth ويفعّل هذا الخيار عند الحاجة. يمكنك اختيار وقت تسجيل الدخول.",
   "settings.extensions.connector.oauth.description.off": "يصل تعريف الخادم إلى كل وكيل كما هو. إذا كان الخادم يتطلب تسجيل الدخول، يسجّل كل وكيل الدخول بنفسه لكل حساب، وبعض الوكلاء لا يستطيعون ذلك.",
   "settings.extensions.connector.oauth.tokenNote": "ليس لخادم أعطاك رمزًا أو مفتاح API: اتركه معطّلًا وأرسله بوصفه {secret} في ترويسة {header}.",
   "settings.extensions.connector.oauth.sseUnavailable": "لا يمكن التفويض عبر OAuth إلا لخادم يعمل عبر Streamable HTTP.",

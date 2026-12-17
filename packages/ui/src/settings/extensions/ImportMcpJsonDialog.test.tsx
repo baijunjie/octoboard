@@ -91,6 +91,18 @@ it("creates the chosen servers one after another, as the JSON gave them", async 
   expect(onCreated).toHaveBeenCalledWith(1);
 });
 
+it("requests OAuth detection only for Streamable HTTP when creating connectors from JSON", async () => {
+  const remote: ParsedMcpServer = { name: "docs", server: { type: "remote", url: "https://docs.example.com/mcp", transport: "streamable_http", headers: {} } };
+  const { dialog, sent } = mount({ parsed: [remote, PARSED[1]] });
+  type(field(dialog), "{}");
+  await submit(dialog);
+  await submit(dialog);
+  expect(sent.slice(1)).toEqual([
+    { type: "create_connector", name: "docs", server: remote.server, detect_oauth: true },
+    { type: "create_connector", name: "linear", server: PARSED[1].server },
+  ]);
+});
+
 it("stops at a refusal, and reads the JSON again so what was created reads as taken", async () => {
   const { dialog, sent, onCreated } = mount({ refuseCreate: "linear" });
   type(field(dialog), "{}");

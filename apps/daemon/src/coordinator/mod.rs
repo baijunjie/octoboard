@@ -1285,7 +1285,11 @@ async fn handle_inner(
             name,
             description,
             server,
-        } => extensions::create_connector(state, request_id, name, description, server).await,
+            detect_oauth,
+        } => {
+            extensions::create_connector(state, request_id, name, description, server, detect_oauth)
+                .await
+        }
 
         RequestBody::UpdateConnector {
             extension,

@@ -2960,6 +2960,7 @@ export const th: Translation<"other"> = {
   "settings.extensions.connector.secret.keep": "ยกเลิกการแทนที่",
   "settings.extensions.connector.oauth.title": "อนุญาตด้วย OAuth",
   "settings.extensions.connector.oauth.description.on": "แอปจะลงชื่อเข้าใช้เซิร์ฟเวอร์นี้ครั้งเดียวในเบราว์เซอร์ของคุณ จากนั้นทุกเซสชัน ทุกเอเจนต์ และทุกบัญชีจะใช้การลงชื่อเข้าใช้นั้นร่วมกัน หลังบันทึกคอนเนคเตอร์แล้ว ให้ลงชื่อเข้าใช้จากแถวของมัน",
+  "settings.extensions.connector.oauth.description.auto": "เมื่อสร้างคอนเนคเตอร์แล้ว แอปจะตรวจสอบว่าเซิร์ฟเวอร์ต้องใช้ OAuth หรือไม่ และเปิดตัวเลือกนี้หากจำเป็น คุณเลือกได้ว่าจะลงชื่อเข้าใช้เมื่อใด",
   "settings.extensions.connector.oauth.description.off": "คำจำกัดความของเซิร์ฟเวอร์จะส่งให้แต่ละเอเจนต์ตามเดิม หากเซิร์ฟเวอร์ต้องลงชื่อเข้าใช้ แต่ละเอเจนต์จะลงชื่อเข้าใช้เองแยกตามบัญชี และบางเอเจนต์ทำไม่ได้",
   "settings.extensions.connector.oauth.tokenNote": "ไม่ใช้กับเซิร์ฟเวอร์ที่ให้โทเค็นหรือคีย์ API มา ให้ปิดไว้ แล้วส่งเป็น{secret}ในส่วนหัว {header}",
   "settings.extensions.connector.oauth.sseUnavailable": "เฉพาะเซิร์ฟเวอร์ที่ใช้ Streamable HTTP เท่านั้นที่อนุญาตด้วย OAuth ได้",

@@ -240,9 +240,11 @@ pub async fn import(
         })
         .await?
     };
+    let extension = replied(state, imported);
+    auto_oauth::installed(state, &extension);
     Ok(Some(Event::ExtensionImported {
         id: request_id,
-        extension: replied(state, imported),
+        extension,
     }))
 }
 
@@ -639,6 +641,7 @@ pub(crate) async fn announce_off_thread(state: &Arc<AppState>) {
     }
 }
 
+mod auto_oauth;
 pub mod built_in;
 mod connection_test;
 mod connectors;

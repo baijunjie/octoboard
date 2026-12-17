@@ -2809,6 +2809,7 @@ export const vi: Translation<"other"> = {
   "settings.extensions.connector.secret.keep": "Hủy thay thế",
   "settings.extensions.connector.oauth.title": "Ủy quyền bằng OAuth",
   "settings.extensions.connector.oauth.description.on": "Ứng dụng đăng nhập vào máy chủ này một lần, trong trình duyệt của bạn. Sau đó mọi phiên, tác tử và tài khoản dùng chung lần đăng nhập đó. Sau khi lưu trình kết nối, hãy đăng nhập từ hàng của nó.",
+  "settings.extensions.connector.oauth.description.auto": "Sau khi bạn tạo trình kết nối, ứng dụng sẽ kiểm tra xem máy chủ có yêu cầu OAuth hay không và bật tùy chọn này nếu cần. Bạn quyết định khi nào đăng nhập.",
   "settings.extensions.connector.oauth.description.off": "Định nghĩa của máy chủ được chuyển nguyên trạng cho từng tác tử. Nếu máy chủ cần đăng nhập, từng tác tử tự đăng nhập, theo từng tài khoản, và một số tác tử không làm được.",
   "settings.extensions.connector.oauth.tokenNote": "Không dùng cho máy chủ đã cấp cho bạn mã thông báo hoặc khóa API: hãy để tắt và gửi nó dưới dạng {secret} trong tiêu đề {header}.",
   "settings.extensions.connector.oauth.sseUnavailable": "Chỉ máy chủ qua Streamable HTTP mới ủy quyền được bằng OAuth.",

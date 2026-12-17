@@ -250,9 +250,11 @@ pub async fn install(
         install_blocking(&owned, &marketplace, &plugin, pace)
     })
     .await?;
+    let extension = super::replied(state, extension);
+    super::auto_oauth::installed(state, &extension);
     Ok(Some(Event::ExtensionInstalled {
         id: request_id,
-        extension: super::replied(state, extension),
+        extension,
     }))
 }
 

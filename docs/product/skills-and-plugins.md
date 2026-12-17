@@ -269,6 +269,17 @@ A remote connector over streamable HTTP can be marked as signing in with OAuth. 
 itself, once for the whole application, rather than each agent account signing in on its own; the sign-in holds for
 every session the connector is given to, whatever its agent and account, and whatever the agent's own OAuth support.
 
+- **Automatic detection.** Octoboard checks once in the background when the user creates a connector in the app
+  (including a copy from an account or an import from MCP JSON) or a plugin is imported or installed from a
+  marketplace. Each enabled Streamable HTTP server is eligible if it has no custom headers or OAuth settings and
+  uses a fixed HTTPS or loopback HTTP URL without variables, user information or a query. Changing the OAuth switch
+  in the new connector editor, even turning it on and back off, skips detection. Connectors created by a console
+  session's tool or restored from a configuration document keep the supplied settings.
+  The first connection test must receive a 401 Bearer challenge to an anonymous `initialize`, and the authorization
+  server must publish both authorization and token endpoints. If confirmed, Octoboard turns on OAuth with the client
+  ID blank. The server stays signed out until the user chooses **Sign in**. A timeout or inconclusive result leaves
+  the setting alone. The result cannot overwrite a saved edit or apply to a disabled server or a different plugin
+  version. Later connection tests and plugin updates do not choose the setting again.
 - **Settings.** The connector's editor has the OAuth switch, and for a server that offers no dynamic client registration
   a client id the server's operator issued and its optional client secret, kept as the connector's other
   secrets are; a client secret needs a client id. A server over SSE, or at an `http` address other
@@ -354,8 +365,8 @@ header the plugin leaves to the environment without declaring it.
   to start as before. A value that reaches the server as written and holds `${` (a plain one, a variable's) leaves the
   server out of the launches it would leave a connector out of, and out of a plugin's copy, since an agent reads a
   `${` in a plugin's files as a variable of its own.
-- **Octoboard signs in to it** only where the user turns that on, server by server. It is off to begin with, and the
-  agent then signs in to the server on its own where it can, each agent and account for itself. It can be turned on
+- **Octoboard signs in to it** when OAuth is on for that server, whether detected at installation or chosen by the
+  user. With OAuth off, each agent signs in on its own where it can, separately for each account. OAuth is available
   for a remote server over Streamable HTTP whose address is `https`, or `http` at a loopback address, as a
   connector's has to be. Turned on, the server is signed in to as a connector that signs in with OAuth is (see
   "Connectors that sign in with OAuth" above): once for the whole application, with an optional client id and client
@@ -425,8 +436,9 @@ A server a launch would leave out (a variable with no value, a secret not set) i
 - **At start**, the daemon tests in the background every connector that is on and every MCP server of a plugin that is
   on, the server itself not turned off, that has no result yet, within the same limit of four at once; a server that
   got a result meanwhile is skipped. A daemon started for a clean-up run tests none.
-- A test also runs by itself after a connector is created or changed, a plugin server's configuration changes, and a
-  sign-in finishes. Whatever started it, the result reaches clients with the listing.
+- A test also runs after a connector is created or changed, a plugin server's configuration changes, or a sign-in
+  finishes. Importing or installing a plugin also tests its servers eligible for automatic OAuth detection (see
+  "Connectors that sign in with OAuth" above). Whatever started it, the result reaches clients with the listing.
 - **When the Extensions section of Settings opens** (each time it is shown), the app, once the listing is in, tests
   again, once, every connector that is on and every MCP server of a plugin that is on, the server itself not turned
   off, whose latest test did not connect (auth required, unreachable, failed, left out) or that has no result. These

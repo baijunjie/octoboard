@@ -251,14 +251,33 @@ pub fn canonical_resource(server_url: &str) -> String {
 /// at its origin, as earlier versions of the specification have it.
 pub fn discover(net: &Net<'_>, server_url: &str) -> Result<Endpoints, String> {
     check_endpoint(server_url)?;
+    discover_endpoints(net, server_url, probe(net, server_url).as_deref(), false)
+}
+
+/// A default needs evidence of both a protected resource and a usable authorization server.
+/// Never register a client or use the legacy guessed endpoints during this check.
+pub fn requires_oauth(net: &Net<'_>, server_url: &str, challenge: Option<&str>) -> bool {
+    discover_endpoints(net, server_url, challenge, true).is_ok()
+}
+
+fn discover_endpoints(
+    net: &Net<'_>,
+    server_url: &str,
+    challenge: Option<&str>,
+    detecting: bool,
+) -> Result<Endpoints, String> {
+    check_endpoint(server_url)?;
     let (origin, path) =
         origin_and_path(server_url).ok_or_else(|| format!("{server_url} is no URL"))?;
-    let challenge = probe(net, server_url);
-    let mut metadata_urls = Vec::new();
-    if let Some(url) = challenge
-        .as_deref()
-        .and_then(|header| auth_param(header, "resource_metadata"))
+    if detecting
+        && !challenge
+            .and_then(|value| value.split_whitespace().next())
+            .is_some_and(|scheme| scheme.eq_ignore_ascii_case("bearer"))
     {
+        return Err("the server did not require a bearer token".into());
+    }
+    let mut metadata_urls = Vec::new();
+    if let Some(url) = challenge.and_then(|header| auth_param(header, "resource_metadata")) {
         metadata_urls.push(url);
     }
     if !path.is_empty() {
@@ -276,7 +295,6 @@ pub fn discover(net: &Net<'_>, server_url: &str) -> Result<Endpoints, String> {
         .and_then(Value::as_str)
         .map(str::to_string);
     let scope = challenge
-        .as_deref()
         .and_then(|header| auth_param(header, "scope"))
         .or_else(|| {
             let scopes = resource_metadata
@@ -325,7 +343,7 @@ pub fn discover(net: &Net<'_>, server_url: &str) -> Result<Endpoints, String> {
                 scope,
             }
         }
-        None if resource_metadata.is_none() => {
+        None if !detecting && resource_metadata.is_none() => {
             let base = origin_and_path(&issuer)
                 .map(|(origin, _)| origin)
                 .unwrap_or(origin);
@@ -348,6 +366,16 @@ pub fn discover(net: &Net<'_>, server_url: &str) -> Result<Endpoints, String> {
     check_endpoint(&endpoints.token_endpoint)?;
     if let Some(registration) = &endpoints.registration_endpoint {
         check_endpoint(registration)?;
+    }
+    if detecting {
+        for endpoint in [&endpoints.authorization_endpoint, &endpoints.token_endpoint] {
+            if !endpoint
+                .parse::<hyper::Uri>()
+                .is_ok_and(|uri| uri.host().is_some())
+            {
+                return Err("invalid OAuth endpoint".into());
+            }
+        }
     }
     Ok(endpoints)
 }

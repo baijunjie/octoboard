@@ -2809,6 +2809,7 @@ export const hi: Translation<"one" | "other"> = {
   "settings.extensions.connector.secret.keep": "बदलना रद्द करें",
   "settings.extensions.connector.oauth.title": "OAuth से अनुमति दें",
   "settings.extensions.connector.oauth.description.on": "ऐप इस सर्वर में ब्राउज़र में एक बार साइन इन करता है। इसके बाद सभी सेशन, एजेंट और खाते उस साइन-इन को साझा करते हैं। कनेक्टर सहेजने के बाद उसकी पंक्ति से साइन इन करें।",
+  "settings.extensions.connector.oauth.description.auto": "कनेक्टर बनाने के बाद ऐप जाँचता है कि सर्वर के लिए OAuth ज़रूरी है या नहीं। ज़रूरी होने पर ऐप यह विकल्प चालू कर देता है। साइन इन कब करना है, यह आप तय करते हैं।",
   "settings.extensions.connector.oauth.description.off": "सर्वर की परिभाषा हर एजेंट को जैसी है वैसी ही जाती है। अगर सर्वर को साइन-इन चाहिए, तो हर एजेंट खाते के हिसाब से खुद साइन इन करता है, और कुछ एजेंट ऐसा नहीं कर सकते।",
   "settings.extensions.connector.oauth.tokenNote": "ऐसे सर्वर के लिए नहीं जिसने आपको टोकन या API कुंजी दी हो: इसे बंद रखें और उसे {secret} के रूप में {header} हेडर में भेजें।",
   "settings.extensions.connector.oauth.sseUnavailable": "केवल Streamable HTTP वाला सर्वर ही OAuth से अनुमति ले सकता है।",

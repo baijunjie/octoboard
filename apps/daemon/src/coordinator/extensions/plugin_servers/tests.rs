@@ -919,3 +919,32 @@ async fn a_new_version_that_moves_the_address_expires_the_sign_in_through_the_up
     );
     assert!(state.secrets.memory().items().is_empty());
 }
+
+#[tokio::test]
+async fn stale_detection_never_overwrites_a_version_change_or_a_saved_choice() {
+    let (state, _dir) = app_state("plugin-server-stale-detection");
+    let package = plugin(&state);
+    enable_detected(&state, "p", "docs", "old-version").unwrap();
+    assert_eq!(server_of(&state, "docs").revision, 0);
+    update(
+        &state,
+        "p".into(),
+        "docs".into(),
+        None,
+        None,
+        None,
+        Some(None),
+        Some(0),
+    )
+    .await
+    .unwrap();
+    let saved = server_of(&state, "docs");
+    assert!(saved.oauth.is_none());
+    assert_eq!(saved.revision, 1);
+    let error = enable_detected(&state, "p", "docs", &package.current_version).unwrap_err();
+    assert_eq!(
+        crate::test_support::code_of(&error),
+        crate::protocol::error_code::PLUGIN_SERVER_CHANGED
+    );
+    assert_eq!(server_of(&state, "docs"), saved);
+}

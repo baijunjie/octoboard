@@ -38,6 +38,7 @@ async fn create(state: &Arc<AppState>, server: ConnectorServerInput) -> Extensio
         state,
         Some("r".to_string()),
         RequestBody::CreateConnector {
+            detect_oauth: false,
             name: "remote".to_string(),
             description: None,
             server,
@@ -1029,6 +1030,7 @@ async fn a_sign_in_is_cancelled_and_a_connector_without_oauth_or_registration_is
         &state,
         Some("r".to_string()),
         RequestBody::CreateConnector {
+            detect_oauth: false,
             name: "plain".to_string(),
             description: None,
             server: ConnectorServerInput::Remote {
@@ -1108,6 +1110,7 @@ async fn oauth_is_refused_over_sse_in_the_clear_and_with_a_secret_of_another_kin
             &state,
             None,
             RequestBody::CreateConnector {
+                detect_oauth: false,
                 name: "x".to_string(),
                 description: None,
                 server,
@@ -1122,6 +1125,7 @@ async fn oauth_is_refused_over_sse_in_the_clear_and_with_a_secret_of_another_kin
         &state,
         None,
         RequestBody::CreateConnector {
+            detect_oauth: false,
             name: "local".to_string(),
             description: None,
             server: attempt(

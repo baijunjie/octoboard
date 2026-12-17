@@ -77,7 +77,7 @@ async fn connector_with_secret(state: &Arc<AppState>, name: &str) -> ExtensionPa
         ]),
         oauth: None,
     };
-    match extensions::create_connector(state, None, name.to_string(), None, server)
+    match extensions::create_connector(state, None, name.to_string(), None, server, false)
         .await
         .unwrap()
     {

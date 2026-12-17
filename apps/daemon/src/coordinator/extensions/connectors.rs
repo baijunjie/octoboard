@@ -39,25 +39,25 @@ pub async fn create(
     name: String,
     description: Option<String>,
     server: ConnectorServerInput,
+    detect_oauth: bool,
 ) -> Result<Option<Event>> {
     let owned = state.clone();
     let created = tokio::task::spawn_blocking(move || {
-        create_blocking(&owned, &name, description.as_deref(), server)
+        create_with(
+            &owned,
+            &name,
+            description.as_deref(),
+            server,
+            true,
+            None,
+            detect_oauth,
+        )
     })
     .await??;
     Ok(Some(Event::ConnectorCreated {
         id: request_id,
         extension: super::replied(state, created),
     }))
-}
-
-fn create_blocking(
-    state: &Arc<AppState>,
-    name: &str,
-    description: Option<&str>,
-    server: ConnectorServerInput,
-) -> Result<ExtensionPackage> {
-    create_with(state, name, description, server, true, None)
 }
 
 /// Creates a connector a configuration import carries, as `create_connector` does and refused as
@@ -73,7 +73,15 @@ pub(crate) fn create_imported(
     enabled: bool,
     rules: &[ExtensionRule],
 ) -> Result<ExtensionPackage> {
-    create_with(state, name, description, server, enabled, Some(rules))
+    create_with(
+        state,
+        name,
+        description,
+        server,
+        enabled,
+        Some(rules),
+        false,
+    )
 }
 
 /// Records a connector turned on or off as `enabled` says, with `rules`, or the default rules where
@@ -86,6 +94,7 @@ fn create_with(
     server: ConnectorServerInput,
     enabled: bool,
     rules: Option<&[ExtensionRule]>,
+    detect_oauth: bool,
 ) -> Result<ExtensionPackage> {
     let name = checked_name(name)?;
     let description = checked_description(description)?;
@@ -148,7 +157,17 @@ fn create_with(
             }
         }
     }
-    super::connection_test::test_in_background(state, &package.id, None);
+    if detect_oauth
+        && package
+            .connector
+            .as_ref()
+            .and_then(super::auto_oauth::candidate)
+            .is_some()
+    {
+        super::auto_oauth::installed(state, &package);
+    } else {
+        super::connection_test::test_in_background(state, &package.id, None);
+    }
     announce(state);
     Ok(package)
 }
@@ -166,9 +185,27 @@ pub async fn update(
 ) -> Result<()> {
     let state = state.clone();
     tokio::task::spawn_blocking(move || {
-        update_blocking(&state, &extension, name, description, server, base_revision)
+        update_blocking(
+            &state,
+            &extension,
+            name,
+            description,
+            server,
+            base_revision,
+            false,
+        )
     })
     .await?
+}
+
+pub(super) fn enable_detected(state: &Arc<AppState>, id: &str, url: String) -> Result<()> {
+    let server = ConnectorServerInput::Remote {
+        url,
+        transport: ConnectorTransport::StreamableHttp,
+        headers: BTreeMap::new(),
+        oauth: Some(ConnectorOAuthInput::default()),
+    };
+    update_blocking(state, id, None, None, Some(server), Some(0), true)
 }
 
 fn update_blocking(
@@ -178,6 +215,7 @@ fn update_blocking(
     description: Option<Option<String>>,
     server: Option<ConnectorServerInput>,
     base_revision: Option<i64>,
+    detected: bool,
 ) -> Result<()> {
     let name = name.as_deref().map(checked_name).transpose()?;
     let description = description
@@ -186,6 +224,9 @@ fn update_blocking(
     let server = server.map(checked_server).transpose()?;
     let _writes = lock_library_writes();
     let package = state.store.require_extension(extension)?;
+    if detected && !package.enabled {
+        return Ok(());
+    }
     let Some(current) = package
         .connector
         .filter(|_| package.kind == ExtensionKind::Connector)

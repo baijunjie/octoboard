@@ -399,6 +399,9 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   shell's environment (`on_capture_changed` is hooked here); `connection_test.rs` the connection test of a connector's or a
   plugin's server (`test_connector`), which connects as an agent would and keeps the outcome in `state/connection_checks.rs`, and
   `spawn_start_tests`, the daemon task `main.rs` starts (`StartWork::ConnectionTests`) to test each enabled server with no result yet;
+  `auto_oauth.rs` the OAuth default for a new connector (`create_connector` with `detect_oauth`) or a newly installed
+  plugin's server. It takes the first connection test's authentication challenge from `connection_test.rs`, checks the
+  published endpoints through `extensions/oauth.rs` and applies the default through `connectors.rs` or `plugin_servers.rs`;
   `marketplaces.rs`
   the plugin marketplaces and what is installed from them: add, refresh and remove a marketplace, list its plugins, install
   one, check for and install updates, and the removal of a version no unarchived session was launched with, with every fetch

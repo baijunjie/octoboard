@@ -2961,6 +2961,7 @@ export const ja: Translation<"other"> = {
   "settings.extensions.connector.secret.keep": "置き換えをキャンセル",
   "settings.extensions.connector.oauth.title": "OAuth で認証",
   "settings.extensions.connector.oauth.description.on": "アプリがこのサーバーへのサインインをブラウザーで 1 回行い、以後はすべてのセッション、エージェント、アカウントがそのサインインを共有します。コネクタを保存したら、その行からサインインしてください。",
+  "settings.extensions.connector.oauth.description.auto": "コネクタの作成後に、サーバーで OAuth 認証が必要かどうかを確認し、必要な場合はこの設定を自動でオンにします。サインインするタイミングは自分で選べます。",
   "settings.extensions.connector.oauth.description.off": "サーバーの定義はそのまま各エージェントに渡されます。サーバーにサインインが必要な場合は、各エージェントがアカウントごとに自分でサインインします。それができないエージェントもあります。",
   "settings.extensions.connector.oauth.tokenNote": "サーバーからトークンや API キーを渡された場合はオンにしません。オフのまま、{secret}として {header} ヘッダーで送ってください。",
   "settings.extensions.connector.oauth.sseUnavailable": "OAuth で認証できるのは Streamable HTTP で接続するサーバーだけです。",
