@@ -1608,6 +1608,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "git.changes.prompt": "Ветка не выбрана",
   "git.changes.prompt.description": "Выберите ветку, чтобы увидеть незакоммиченные изменения и коммиты, сделанные после её ответвления.",
   "git.changes.empty": "Нет изменений",
+  "git.changes.atFork": "В точке ответвления от {base} ({baseCommit})",
   "git.changes.base": "Ответвилась от {base} на {baseCommit}, сейчас на {tip}",
   "git.changes.noRemote": "У {branch} нет удалённой ветки, поэтому показаны все её коммиты.",
   "git.changes.unborn": "Коммитов пока нет.",

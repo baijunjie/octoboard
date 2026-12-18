@@ -1650,6 +1650,7 @@ export const zhTW: Translation<"other"> = {
   "git.changes.prompt": "未選擇分支",
   "git.changes.prompt.description": "選擇一個分支，檢視它未提交的更改，以及分叉以來提交的內容。",
   "git.changes.empty": "沒有更改",
+  "git.changes.atFork": "目前位於與 {base} 的分叉點 {baseCommit}",
   "git.changes.base": "自 {base} 的 {baseCommit} 分叉，目前位於 {tip}",
   "git.changes.noRemote": "{branch} 沒有遠端分支，因此列出它的全部提交。",
   "git.changes.unborn": "尚無提交。",

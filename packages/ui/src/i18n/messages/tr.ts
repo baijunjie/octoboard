@@ -1668,6 +1668,7 @@ export const tr: Translation<"one" | "other"> = {
   "git.changes.prompt": "Dal seçilmedi",
   "git.changes.prompt.description": "İşlenmemiş değişiklikleri ve ayrıldığı andan bu yana oluşturduğu işlemeleri görmek için bir dal seçin.",
   "git.changes.empty": "Değişiklik yok",
+  "git.changes.atFork": "Şu anda {base} dalından ayrılma noktasında ({baseCommit})",
   "git.changes.base": "{base} dalından {baseCommit} işlemesinde ayrıldı, şu anda {tip} konumunda",
   "git.changes.noRemote": "{branch} dalının uzak dalı olmadığından tüm işlemeleri listeleniyor.",
   "git.changes.unborn": "Henüz işleme yok.",

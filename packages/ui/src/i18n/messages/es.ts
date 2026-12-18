@@ -1608,6 +1608,7 @@ export const es: Translation<"one" | "many" | "other"> = {
   "git.changes.prompt": "No se ha elegido ninguna rama",
   "git.changes.prompt.description": "Elige una rama para ver sus cambios sin commit y los commits que ha creado desde que se bifurcó.",
   "git.changes.empty": "No hay cambios",
+  "git.changes.atFork": "En el punto de bifurcación con {base} ({baseCommit})",
   "git.changes.base": "Bifurcada de {base} en {baseCommit}, ahora en {tip}",
   "git.changes.noRemote": "{branch} no tiene una rama remota, por lo que se enumeran todos sus commits.",
   "git.changes.unborn": "Aún no hay commits.",

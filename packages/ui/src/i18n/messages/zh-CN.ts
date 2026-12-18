@@ -1694,6 +1694,7 @@ export const zhCN: Translation<"other"> = {
   "git.changes.prompt": "未选择分支",
   "git.changes.prompt.description": "选择一个分支，查看它未提交的更改，以及分叉以来提交的内容。",
   "git.changes.empty": "没有更改",
+  "git.changes.atFork": "当前位于与 {base} 的分叉点 {baseCommit}",
   "git.changes.base": "自 {base} 的 {baseCommit} 分叉，当前位于 {tip}",
   "git.changes.noRemote": "{branch} 没有远程分支，因此列出它的全部提交。",
   "git.changes.unborn": "尚无提交。",

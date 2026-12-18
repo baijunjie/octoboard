@@ -1608,6 +1608,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "git.changes.prompt": "لم يُختر فرع",
   "git.changes.prompt.description": "اختر فرعاً لرؤية تغييراته غير المودعة وما أودعه منذ تفرعه.",
   "git.changes.empty": "لا توجد تغييرات",
+  "git.changes.atFork": "عند نقطة التفرع من {base} ({baseCommit})",
   "git.changes.base": "تفرع من {base} عند {baseCommit}، والآن عند {tip}",
   "git.changes.noRemote": "ليس لدى {branch} فرع بعيد، لذا تُعرض جميع إيداعاته.",
   "git.changes.unborn": "لا توجد إيداعات بعد.",

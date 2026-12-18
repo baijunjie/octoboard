@@ -1608,6 +1608,7 @@ export const it: Translation<"one" | "many" | "other"> = {
   "git.changes.prompt": "Nessun branch scelto",
   "git.changes.prompt.description": "Scegli un branch per vedere le modifiche senza commit e i commit creati dalla sua diramazione.",
   "git.changes.empty": "Nessuna modifica",
+  "git.changes.atFork": "Al punto di diramazione da {base} ({baseCommit})",
   "git.changes.base": "Diramato da {base} in {baseCommit}, ora in {tip}",
   "git.changes.noRemote": "{branch} non ha un branch remoto, quindi sono elencati tutti i suoi commit.",
   "git.changes.unborn": "Ancora nessun commit.",

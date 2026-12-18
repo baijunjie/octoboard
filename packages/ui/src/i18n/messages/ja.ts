@@ -1649,6 +1649,7 @@ export const ja: Translation<"other"> = {
   "git.changes.prompt": "ブランチが選択されていません",
   "git.changes.prompt.description": "ブランチを選択すると、未コミットの変更と、分岐以降のコミットを確認できます。",
   "git.changes.empty": "変更はありません",
+  "git.changes.atFork": "現在は {base} との分岐点 {baseCommit} にあります",
   "git.changes.base": "{base} の {baseCommit} から分岐、現在は {tip}",
   "git.changes.noRemote": "{branch} にはリモートブランチがないため、すべてのコミットを表示しています。",
   "git.changes.unborn": "コミットはまだありません。",

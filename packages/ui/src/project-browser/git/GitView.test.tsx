@@ -460,6 +460,22 @@ it("marks the committed changes and the commits that were cut short on the Commi
   expect(container.querySelector("p.groove-t")).toBeNull();
 });
 
+it("shows the fork commit just once when the selected branch is still at the fork", () => {
+  const fork = "a12a0940000";
+  const { container } = mountPartFailure({
+    uncommitted: { state: "notCheckedOut", branch: "feature" },
+    items: [],
+    committed: {
+      state: "compare", branch: "feature", base: "main", baseKind: "local",
+      comparison: { state: "loaded", left: { branch: "main", commit: "c1" }, right: { branch: "feature", commit: fork }, base: fork, items: [], complete: true, receivedAt: 0 },
+      commits: undefined,
+    },
+  });
+  const line = Array.from(container.querySelectorAll("p")).find((p) => p.textContent?.includes("a12a094"));
+  expect(line?.textContent).toBe("At the fork point with main (a12a094)");
+  expect(Array.from(line!.querySelectorAll("[data-inline-reference]"), (ref) => ref.textContent)).toEqual(["main", "a12a094"]);
+});
+
 /** A comparison of `feature` with `main` made at time 0, shown while the branch list is read again at time 1. */
 function mountGoneComparison() {
   const both = [{ name: "main", commit: "c1" }, { name: "feature", commit: "c2" }];

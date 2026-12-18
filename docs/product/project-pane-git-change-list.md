@@ -151,8 +151,10 @@ The comparison:
 A line above the list says what the committed part is:
 
 - **Forked from** the base **at** the fork's commit, **now at** the branch's tip, each commit by its first seven
-  characters, once the comparison is in; **Comparing with** the base while it is made with none on screen. A remote
-  branch, the remote default branch included, is named with its remote — `origin/main`, say.
+  characters, once the comparison is in. If the tip is the fork commit itself, the line says the branch is at the
+  fork with the base and shows the commit only once. While the comparison is being made with none on screen, the line
+  says **Comparing with** the base. A remote branch, the remote default branch included, is named with its remote —
+  `origin/main`, say.
 - **No remote branch** — the main working copy's branch listed with its whole history, there being no remote default
   branch either: the line says the branch has no remote branch, so all of its commits are listed, in place of the two
   above, while the comparison is made too.

@@ -1608,6 +1608,7 @@ export const id: Translation<"other"> = {
   "git.changes.prompt": "Belum ada cabang yang dipilih",
   "git.changes.prompt.description": "Pilih cabang untuk melihat perubahan yang belum di-commit dan commit yang dibuat sejak percabangan.",
   "git.changes.empty": "Tidak ada perubahan",
+  "git.changes.atFork": "Saat ini di titik percabangan dari {base} ({baseCommit})",
   "git.changes.base": "Bercabang dari {base} pada {baseCommit}, kini di {tip}",
   "git.changes.noRemote": "{branch} tidak memiliki cabang remote, sehingga semua commit-nya dicantumkan.",
   "git.changes.unborn": "Belum ada commit.",

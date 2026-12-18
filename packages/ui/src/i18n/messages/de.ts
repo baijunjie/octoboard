@@ -1638,6 +1638,7 @@ export const de: Translation<"one" | "other"> = {
   "git.changes.prompt": "Kein Branch ausgewählt",
   "git.changes.prompt.description": "Wähle einen Branch, um seine uncommitteten Änderungen und seine Commits seit der Abzweigung anzuzeigen.",
   "git.changes.empty": "Keine Änderungen",
+  "git.changes.atFork": "Am Abzweigpunkt von {base} ({baseCommit})",
   "git.changes.base": "Von {base} bei {baseCommit} abgezweigt, jetzt bei {tip}",
   "git.changes.noRemote": "{branch} hat keinen Remote-Branch. Daher werden alle seine Commits aufgeführt.",
   "git.changes.unborn": "Noch keine Commits.",

@@ -1608,6 +1608,7 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "git.changes.prompt": "Aucune branche choisie",
   "git.changes.prompt.description": "Choisissez une branche pour voir ses modifications non commitées et les commits réalisés depuis sa création.",
   "git.changes.empty": "Aucune modification",
+  "git.changes.atFork": "Au point de divergence avec {base} ({baseCommit})",
   "git.changes.base": "Créée depuis {base} à {baseCommit}, maintenant à {tip}",
   "git.changes.noRemote": "{branch} n’a pas de branche distante. Tous ses commits sont donc répertoriés.",
   "git.changes.unborn": "Aucun commit pour le moment.",

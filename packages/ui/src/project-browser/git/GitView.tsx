@@ -208,17 +208,15 @@ function Notice({ notice, projectRoots, goneBranches }: { notice: ChangesNotice;
       return <>{t("git.changes.noBase")}</>;
     case "comparing":
       return <Message id="git.changes.comparing" params={{ base: code(notice.base) }} />;
-    case "base":
-      return (
-        <Message
-          id="git.changes.base"
-          params={{
-            base: <>{code(notice.base)}{goneBranches.includes(notice.base) && <BranchGoneMark name={notice.base} />}</>,
-            baseCommit: code(notice.baseCommit),
-            tip: code(notice.tip),
-          }}
-        />
-      );
+    case "base": {
+      const params = {
+        base: <>{code(notice.base)}{goneBranches.includes(notice.base) && <BranchGoneMark name={notice.base} />}</>,
+        baseCommit: code(notice.baseCommit),
+      };
+      return notice.tip === null
+        ? <Message id="git.changes.atFork" params={params} />
+        : <Message id="git.changes.base" params={{ ...params, tip: code(notice.tip) }} />;
+    }
     case "listingCommits":
       return <>{t("git.changes.listingCommits")}</>;
   }

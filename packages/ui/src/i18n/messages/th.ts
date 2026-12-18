@@ -1648,6 +1648,7 @@ export const th: Translation<"other"> = {
   "git.changes.prompt": "ยังไม่ได้เลือกแบรนช์",
   "git.changes.prompt.description": "เลือกแบรนช์เพื่อดูการเปลี่ยนแปลงที่ยังไม่คอมมิต และคอมมิตตั้งแต่แยกออกมา",
   "git.changes.empty": "ไม่มีการเปลี่ยนแปลง",
+  "git.changes.atFork": "ขณะนี้อยู่ที่จุดแยกจาก {base} ({baseCommit})",
   "git.changes.base": "แยกจาก {base} ที่ {baseCommit} ปัจจุบันอยู่ที่ {tip}",
   "git.changes.noRemote": "{branch} ไม่มีแบรนช์ระยะไกล จึงแสดงคอมมิตทั้งหมด",
   "git.changes.unborn": "ยังไม่มีคอมมิต",

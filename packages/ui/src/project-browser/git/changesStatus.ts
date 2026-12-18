@@ -20,7 +20,7 @@ export type ChangesNotice =
   | { id: "noRemote"; branch: string }
   | { id: "noBase" }
   | { id: "comparing"; base: string }
-  | { id: "base"; base: string; baseCommit: string; tip: string }
+  | { id: "base"; base: string; baseCommit: string; tip: string | null }
   | { id: "listingCommits" };
 
 /** A part of the list that could not be read: the panel's title when the list has nothing else to
@@ -106,7 +106,7 @@ export function changesStatus({
           id: "base",
           base: displayWirePath(comparison.left.branch),
           baseCommit: shortCommit(comparison.base),
-          tip: shortCommit(comparison.right.commit),
+          tip: comparison.base === comparison.right.commit ? null : shortCommit(comparison.right.commit),
         });
       }
       if (commits?.state === "loading") listingCommits = true;

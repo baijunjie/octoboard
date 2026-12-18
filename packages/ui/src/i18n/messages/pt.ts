@@ -1607,6 +1607,7 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "git.changes.prompt": "Nenhuma branch escolhida",
   "git.changes.prompt.description": "Escolha uma branch para ver suas alterações sem commit e os commits feitos desde a ramificação.",
   "git.changes.empty": "Nenhuma alteração",
+  "git.changes.atFork": "No ponto de divergência com {base} ({baseCommit})",
   "git.changes.base": "Ramificada de {base} em {baseCommit}, agora em {tip}",
   "git.changes.noRemote": "{branch} não tem uma branch remota, portanto todos os seus commits estão listados.",
   "git.changes.unborn": "Nenhum commit ainda.",

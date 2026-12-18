@@ -1822,6 +1822,7 @@ export const en = {
   "git.changes.prompt": "No branch chosen",
   "git.changes.prompt.description": "Choose a branch to see its uncommitted changes and what it has committed since it forked.",
   "git.changes.empty": "No changes",
+  "git.changes.atFork": "At the fork point with {base} ({baseCommit})",
   "git.changes.base": "Forked from {base} at {baseCommit}, now at {tip}",
   "git.changes.noRemote": "{branch} has no remote branch, so all of its commits are listed.",
   "git.changes.unborn": "No commits yet.",

@@ -1607,6 +1607,7 @@ export const vi: Translation<"other"> = {
   "git.changes.prompt": "Chưa chọn nhánh",
   "git.changes.prompt.description": "Chọn nhánh để xem các thay đổi chưa commit và những gì đã commit kể từ khi tách nhánh.",
   "git.changes.empty": "Không có thay đổi",
+  "git.changes.atFork": "Hiện ở điểm tách từ {base} ({baseCommit})",
   "git.changes.base": "Tách từ {base} tại {baseCommit}, hiện ở {tip}",
   "git.changes.noRemote": "{branch} không có nhánh từ xa nên toàn bộ commit được liệt kê.",
   "git.changes.unborn": "Chưa có commit.",

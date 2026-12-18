@@ -81,6 +81,13 @@ it("says what the committed part is while it is read, and what it is made of onc
   ]);
 });
 
+it("keeps the tip when only its abbreviated commit matches the fork", () => {
+  const comparison = { ...loadedComparison(), base: "a12a0940000", right: { branch: "topic", commit: "a12a0941111" } };
+  expect(status(listed(), compare(comparison)).notices).toEqual([
+    { id: "base", base: "main", baseCommit: "a12a094", tip: "a12a094" },
+  ]);
+});
+
 it("names another branch's worktree before the comparison notices", () => {
   const other = listed("loaded", { own: false });
   expect(status(other, compare(loadedComparison(), { state: "loading" })).notices).toEqual([

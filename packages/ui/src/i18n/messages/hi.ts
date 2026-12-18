@@ -1607,6 +1607,7 @@ export const hi: Translation<"one" | "other"> = {
   "git.changes.prompt": "कोई ब्रांच नहीं चुनी गई",
   "git.changes.prompt.description": "बिना कमिट किए बदलाव और अलग होने के बाद किए गए कमिट देखने के लिए ब्रांच चुनें।",
   "git.changes.empty": "कोई बदलाव नहीं",
+  "git.changes.atFork": "अभी {base} से अलग होने के बिंदु {baseCommit} पर है",
   "git.changes.base": "{base} से {baseCommit} पर अलग हुई, अब {tip} पर है",
   "git.changes.noRemote": "{branch} की कोई रिमोट ब्रांच नहीं है, इसलिए इसके सभी कमिट सूची में हैं।",
   "git.changes.unborn": "अभी कोई कमिट नहीं है।",

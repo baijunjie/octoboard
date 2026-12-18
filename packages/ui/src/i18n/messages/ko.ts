@@ -1650,6 +1650,7 @@ export const ko: Translation<"other"> = {
   "git.changes.prompt": "선택한 브랜치가 없습니다",
   "git.changes.prompt.description": "브랜치를 선택하면 커밋하지 않은 변경 사항과 분기 이후의 커밋을 볼 수 있습니다.",
   "git.changes.empty": "변경 사항이 없습니다",
+  "git.changes.atFork": "현재 {base} 브랜치와의 분기점 {baseCommit}에 있습니다",
   "git.changes.base": "{base}의 {baseCommit}에서 분기, 현재 {tip}",
   "git.changes.noRemote": "{branch}에 원격 브랜치가 없어 모든 커밋을 표시합니다.",
   "git.changes.unborn": "아직 커밋이 없습니다.",
