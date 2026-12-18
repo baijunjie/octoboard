@@ -382,6 +382,7 @@ async fn settling_at_start_drops_marks_and_orphans() {
 
 /// A session `s` of the test provider, running an agent of its own, with the set `set` asked: the
 /// answers of a set can carry images to it.
+#[cfg(unix)]
 fn rich_state(
     name: &str,
     running: bool,
@@ -406,6 +407,7 @@ fn rich_state(
     (state, agent, dir)
 }
 
+#[cfg(unix)]
 fn saved_image(state: &Arc<AppState>) -> String {
     crate::session::pasted_image::save_bytes(state, "s", b"\x89PNG\r\n\x1a\nrest of the image")
         .unwrap()
@@ -413,24 +415,28 @@ fn saved_image(state: &Arc<AppState>) -> String {
         .into_owned()
 }
 
+#[cfg(unix)]
 fn text_of(text: &str) -> MessageSegment {
     MessageSegment::Text {
         text: text.to_string(),
     }
 }
 
+#[cfg(unix)]
 fn image_of(path: &str) -> MessageSegment {
     MessageSegment::Image {
         path: path.to_string(),
     }
 }
 
+#[cfg(unix)]
 fn given(field: &str, segments: Vec<MessageSegment>) -> BTreeMap<String, Vec<MessageSegment>> {
     [(field.to_string(), segments)].into()
 }
 
 /// What is refused of the segments is refused before the set is marked, naming `segments`, and the
 /// set stays answerable, with nothing written and every file where it was.
+#[cfg(unix)]
 #[tokio::test]
 async fn refused_segments_leave_the_set_answerable() {
     let (state, agent, _dir) = rich_state("segments-refused", true);
@@ -493,6 +499,7 @@ async fn refused_segments_leave_the_set_answerable() {
 }
 
 /// Images for a provider that takes none are refused as a message's are.
+#[cfg(unix)]
 #[tokio::test]
 async fn images_are_refused_for_a_provider_that_takes_none() {
     let (state, agent, _dir) = rich_state("segments-no-images", true);
@@ -514,6 +521,7 @@ async fn images_are_refused_for_a_provider_that_takes_none() {
 /// An answer of one attachment alone is an answer: where the choice is Other, a written answer that
 /// is one image stands. The image is moved into the composer directory, the agent is given it as
 /// an image in its place among the text, and the set is used up.
+#[cfg(unix)]
 #[tokio::test]
 async fn an_attachment_alone_answers_and_is_moved_and_written_as_an_image() {
     let (state, agent, _dir) = rich_state("segments-image", true);
@@ -550,6 +558,7 @@ async fn an_attachment_alone_answers_and_is_moved_and_written_as_an_image() {
 
 /// Formatted text with a file in it is written as one message: the file as its path, the blocks
 /// of the answer spaced as a composer message's are, and the other fields as a plain line.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_written_answer_is_written_as_a_composer_message_is() {
     let (state, agent, _dir) = rich_state("segments-text", true);
@@ -580,6 +589,7 @@ async fn a_written_answer_is_written_as_a_composer_message_is() {
 
 /// A delivery that certainly failed moves the files back where they were, takes the mark off and
 /// keeps the set, so the same answers can be sent again; one that goes through keeps them moved.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_certain_failure_moves_the_files_back_and_a_second_submit_moves_nothing() {
     let (state, _agent, _dir) = rich_state("segments-retry", true);
@@ -631,6 +641,7 @@ async fn a_certain_failure_moves_the_files_back_and_a_second_submit_moves_nothin
 /// Answers with an image given while the session is blocked are queued, not refused, and the set
 /// is used up; nothing is written until the session can take them, and the queued answers survive
 /// a planned stop as text naming the image by its path in the composer directory.
+#[cfg(unix)]
 #[tokio::test]
 async fn answers_with_an_image_are_queued_while_the_session_is_blocked_and_carried_as_text() {
     let (state, agent, _dir) = rich_state("segments-blocked", true);
@@ -677,6 +688,7 @@ async fn answers_with_an_image_are_queued_while_the_session_is_blocked_and_carri
 
 /// A set whose second question holds several fields, in a section: a required text of at most 5
 /// characters, a number from 1 to 3, and a text area of at most 3 characters.
+#[cfg(unix)]
 fn fields_set(id: &str, session_id: &str) -> QuestionSet {
     let mut set = test_question_set(id, session_id, 1);
     let mut body = serde_json::to_value(&set.content.body).unwrap();
@@ -696,6 +708,7 @@ fn fields_set(id: &str, session_id: &str) -> QuestionSet {
 /// Every shown field of a question of several fields is checked against its field before the set
 /// is marked, a text area's length counting its text alone; the answers that fit are delivered in
 /// the set's order, whatever order they were sent in.
+#[cfg(unix)]
 #[tokio::test]
 async fn every_field_is_checked_and_the_answers_read_in_the_set_order() {
     let (state, agent, _dir) = rich_state("fields-checked", true);
@@ -736,6 +749,7 @@ async fn every_field_is_checked_and_the_answers_read_in_the_set_order() {
 
 /// A set whose second question is skipped unless `q` is `b`, and holds a toggle, a text only shown
 /// while it is on, and a text with a pattern.
+#[cfg(unix)]
 fn conditional_set(id: &str, session_id: &str) -> QuestionSet {
     let mut set = test_question_set(id, session_id, 1);
     let mut body = serde_json::to_value(&set.content.body).unwrap();
@@ -757,6 +771,7 @@ fn conditional_set(id: &str, session_id: &str) -> QuestionSet {
 /// A value for a hidden field or for a skipped question is refused as unreadable before the set is
 /// marked, so that the set stays answerable and nothing is written; the same values are delivered
 /// once their field is shown, and a text's pattern is not the daemon's to test.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_value_for_a_hidden_field_or_a_skipped_question_is_refused_not_delivered() {
     let (state, agent, _dir) = rich_state("hidden-refused", true);
@@ -799,6 +814,7 @@ async fn a_value_for_a_hidden_field_or_a_skipped_question_is_refused_not_deliver
 }
 
 /// A skipped question's answers are not required: the set is delivered with only what is shown.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_skipped_question_is_delivered_without_its_fields() {
     let (state, agent, _dir) = rich_state("skipped-delivered", true);
