@@ -1114,6 +1114,7 @@ export const tr: Translation<"one" | "other"> = {
   "titleBar.devices.hide": "Uzak cihazları gizle",
   "titleBar.devices.show": "Uzak cihazları göster",
   "titleBar.report.hide": "Rapor panelini gizle",
+  "titleBar.report.hideNew": { one: "Rapor panelini gizle ({count} okunmamış sayfa)", other: "Rapor panelini gizle ({count} okunmamış sayfa)" },
   "titleBar.report.show": "Rapor panelini göster",
   "titleBar.report.showNew": { one: "Rapor panelini göster ({count} okunmamış sayfa)", other: "Rapor panelini göster ({count} okunmamış sayfa)" },
   "titleBar.questions.hide": "Soru panelini gizle",

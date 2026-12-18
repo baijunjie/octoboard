@@ -30,16 +30,19 @@ vi.mock("./terminal/shell/shellTerminals", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./terminal/shell/shellTerminals")>();
   return { ...actual, startShellTerminal: vi.fn(async () => undefined) };
 });
-// The panel states whose pages it is given, which is what a project session's Report panel is about.
-vi.mock("./report/ReportPanel", () => ({
-  ReportPanel: ({ sessionId }: { sessionId: string }) => (
-    <>
-      <PanelHeader title="Report" />
-      <span data-report-session={sessionId} />
-      <button type="button" data-in-report>inside</button>
-    </>
-  ),
-}));
+// The real panel, with markers saying whose pages it is given, which is what a project session's Report panel is about.
+vi.mock("./report/ReportPanel", async (importOriginal) => {
+  const { ReportPanel } = await importOriginal<typeof import("./report/ReportPanel")>();
+  return {
+    ReportPanel: ({ sessionId }: { sessionId: string }) => (
+      <>
+        <ReportPanel sessionId={sessionId} />
+        <span data-report-session={sessionId} />
+        <button type="button" data-in-report>inside</button>
+      </>
+    ),
+  };
+});
 vi.mock("./terminal/TerminalController", () => ({
   TerminalController: class {
     constructor() {
@@ -80,7 +83,9 @@ function mountApp(narrow = false) {
       agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], daemon_update: null, home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false, application: true, export_projects: true }, keep_awake_held: false, shell_terminals: [], remote_access: null, attachments: { max_bytes: 104857600, max_part_bytes: 1048576 },
     });
   };
-  const push = (session: string, id: string) => receive({ type: "page_created", page: pageOf(id, session, markdownContent(id), 0) });
+  // Each page is newer than the one before, as the daemon stamps them, so the newest is the last pushed.
+  let pushed = 0;
+  const push = (session: string, id: string) => receive({ type: "page_created", page: pageOf(id, session, markdownContent(id), -pushed++) });
   return { request, receive, push, resnapshot };
 }
 
@@ -155,10 +160,12 @@ it("keeps Files and Terminal shared across a project's sessions and the Report p
   expect(reportSession()).toBe("s-one");
 });
 
-it("counts only unseen pages while Report is closed, keeping focus and clearing the badge on open", async () => {
+it("counts only unseen pages, keeping focus, and leaves the pages not yet shown counted once Report opens", async () => {
   const { push, receive } = mountApp();
   await pressElement(row("First work"));
   await push("s-one", "first");
+  // The panel is on screen showing it, so it is seen at once.
+  expect(toggle("Hide report panel")).not.toBeNull();
   await pressElement(toggle("Hide report panel"));
   const button = toggle("Show report panel")!;
   act(() => button.focus());
@@ -182,15 +189,64 @@ it("counts only unseen pages while Report is closed, keeping focus and clearing 
   expect(badge.getAttribute("aria-hidden")).toBe("true");
   expect(badge.textContent).toBe("2");
 
+  // Opening shows the newest page, which is seen; the other is still unseen, so the count stays, on the open panel's toggle.
   await pressElement(button);
   expect(reportSession()).toBe("s-one");
+  const open = toggle("Hide report panel (1 unseen page)")!;
+  expect(open).toBe(button);
+  expect(open.closest(partSelector.badgeAnchor)!.lastElementChild!.textContent).toBe("1");
+
+  // The page shown is revised, and another pushed while following the newest: both seen at once.
   await edit("second", 2);
   await push("s-one", "third");
-  await pressElement(toggle("Hide report panel"));
-  expect(toggle("Show report panel")!.closest(partSelector.badgeAnchor)!.textContent).toBe("");
+  expect(toggle("Hide report panel (1 unseen page)")).toBe(button);
 });
 
-it("keeps unseen pages per session and drops only the pages deleted before opening Report", async () => {
+it("shows how many of the reports an agent wrote at once are unseen, taking one off for each page the user reads", async () => {
+  const { push } = mountApp();
+  await pressElement(row("First work"));
+  await push("s-one", "r1");
+  await pressElement(toggle("Hide report panel"));
+  for (const id of ["r2", "r3", "r4", "r5", "r6"]) await push("s-one", id);
+  expect(toggle("Show report panel (5 unseen pages)")).not.toBeNull();
+
+  // Opening shows the newest of them only.
+  await pressElement(toggle("Show report panel (5 unseen pages)"));
+  expect(toggle("Hide report panel (4 unseen pages)")).not.toBeNull();
+  expect(reportCard()!.textContent).toContain("6 / 6");
+
+  const previous = () => pressElement(byLabel("Previous page", reportCard()!));
+  await previous();
+  expect(toggle("Hide report panel (3 unseen pages)")).not.toBeNull();
+  await previous();
+  await previous();
+  expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
+  await previous();
+  expect(toggle("Hide report panel")).not.toBeNull();
+  expect(toggle("Hide report panel")!.closest(partSelector.badgeAnchor)!.textContent).toBe("");
+
+  // Closing and reopening it later shows nothing more to read.
+  await pressElement(toggle("Hide report panel"));
+  expect(toggle("Show report panel")).not.toBeNull();
+});
+
+it("keeps the pages counted while the Report pane is hidden, and counts down those it shows once it is back", async () => {
+  const { push } = mountApp();
+  await pressElement(row("First work"));
+  await push("s-one", "page-1");
+  expect(toggle("Hide report panel")).not.toBeNull();
+  await pressElement(toggle("Hide files panel"));
+  act(() => visibility.aside.set(false));
+  onTestFinished(() => act(() => visibility.aside.set(true)));
+  await push("s-one", "page-2");
+  await push("s-one", "page-3");
+  expect(toggle("Show report panel (2 unseen pages)")).not.toBeNull();
+
+  act(() => visibility.aside.set(true));
+  expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
+});
+
+it("keeps unseen pages per session and drops the pages deleted while Report is closed", async () => {
   const { push, receive } = mountApp();
   for (const [session, title] of [["s-one", "First work"], ["s-two", "Second work"]] as const) {
     await push(session, session);
@@ -201,7 +257,9 @@ it("keeps unseen pages per session and drops only the pages deleted before openi
   await push("s-one", "b");
   await push("s-two", "c");
   expect(toggle("Show report panel (1 unseen page)")).not.toBeNull();
+  // Opening one session's panel shows its only unseen page, and leaves the other session's count alone.
   await pressElement(toggle("Show report panel (1 unseen page)"));
+  expect(toggle("Hide report panel")).not.toBeNull();
   await pressElement(row("First work"));
   expect(toggle("Show report panel (2 unseen pages)")).not.toBeNull();
   await receive({ type: "pages_deleted", session_id: "s-one", pages: ["a"] });
@@ -224,6 +282,8 @@ it("follows a deletion live: the pager's pages go, and the panel and its toggle 
   await push("s-one", "page-2");
   await pressElement(row("First work"));
   expect(reportSession()).toBe("s-one");
+  // The newest page is shown; the other is not yet seen.
+  expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
 
   await receive({ type: "pages_deleted", session_id: "s-one", pages: ["page-1"] });
   expect(reportSession()).toBe("s-one");

@@ -1114,6 +1114,7 @@ export const de: Translation<"one" | "other"> = {
   "titleBar.devices.hide": "Remote-Geräte ausblenden",
   "titleBar.devices.show": "Remote-Geräte einblenden",
   "titleBar.report.hide": "Berichtsbereich ausblenden",
+  "titleBar.report.hideNew": { one: "Berichtsbereich ausblenden ({count} ungelesene Seite)", other: "Berichtsbereich ausblenden ({count} ungelesene Seiten)" },
   "titleBar.report.show": "Berichtsbereich einblenden",
   "titleBar.report.showNew": { one: "Berichtsbereich einblenden ({count} ungelesene Seite)", other: "Berichtsbereich einblenden ({count} ungelesene Seiten)" },
   "titleBar.questions.hide": "Fragenbereich ausblenden",

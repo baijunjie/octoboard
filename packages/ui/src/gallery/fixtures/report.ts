@@ -345,7 +345,7 @@ export const reportScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "New pages while the project report is closed",
-    description: "The Report toggle shows a yellow badge for the two new pages. The two earlier pages do not count. Switch sessions and back to see that the count stays with this session. Delete the newest page under Live changes to reduce the count, or open Report to clear it.",
+    description: "The Report toggle shows a yellow badge for the two new pages. The two earlier pages do not count. Switch sessions and back to see that the count stays with this session. Open Report: only the page it shows, the newest, is seen, so the badge stays on the toggle, now reading 1 and labelled \"Hide report panel (1 unseen page)\"; press Previous page to reach the other new page and the badge goes. Deleting the newest page under Live changes before opening Report also reduces the count.",
     state: projectSessions,
     preferences: { closedReportPanels: [withReport.id] },
     steps: [

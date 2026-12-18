@@ -1084,6 +1084,7 @@ export const es: Translation<"one" | "many" | "other"> = {
   "titleBar.devices.hide": "Ocultar dispositivos remotos",
   "titleBar.devices.show": "Mostrar dispositivos remotos",
   "titleBar.report.hide": "Ocultar panel de informes",
+  "titleBar.report.hideNew": { one: "Ocultar panel de informes ({count} página sin leer)", other: "Ocultar panel de informes ({count} páginas sin leer)", many: "Ocultar panel de informes ({count} páginas sin leer)" },
   "titleBar.report.show": "Mostrar panel de informes",
   "titleBar.report.showNew": { one: "Mostrar panel de informes ({count} página sin leer)", other: "Mostrar panel de informes ({count} páginas sin leer)", many: "Mostrar panel de informes ({count} páginas sin leer)" },
   "titleBar.questions.hide": "Ocultar panel de preguntas",

@@ -1106,6 +1106,7 @@ export const ko: Translation<"other"> = {
   "titleBar.devices.hide": "원격 기기 목록 가리기",
   "titleBar.devices.show": "원격 기기 목록 표시",
   "titleBar.report.hide": "보고서 패널 가리기",
+  "titleBar.report.hideNew": { other: "보고서 패널 가리기 (읽지 않은 페이지 {count}개)" },
   "titleBar.report.show": "보고서 패널 표시",
   "titleBar.report.showNew": { other: "보고서 패널 표시 (읽지 않은 페이지 {count}개)" },
   "titleBar.questions.hide": "질문 패널 가리기",

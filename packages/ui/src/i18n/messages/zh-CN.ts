@@ -1143,6 +1143,7 @@ export const zhCN: Translation<"other"> = {
   "titleBar.devices.hide": "隐藏远程设备列表",
   "titleBar.devices.show": "显示远程设备列表",
   "titleBar.report.hide": "隐藏报告面板",
+  "titleBar.report.hideNew": { other: "隐藏报告面板（有 {count} 页更新）" },
   "titleBar.report.show": "显示报告面板",
   "titleBar.report.showNew": { other: "显示报告面板（有 {count} 页更新）" },
   "titleBar.questions.hide": "隐藏提问面板",

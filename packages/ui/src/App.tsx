@@ -68,6 +68,7 @@ import { QuestionsCard } from "./questions/QuestionsCard";
 import { useProcessJump } from "./app/useProcessJump";
 import { ProcessPanelProvider } from "./process/useProcessPanel";
 import { RightPane } from "./panels/RightPane";
+import { ReportShownContext } from "./report/reportShown";
 import { panelId, panelRegion, shownPanelRegions } from "./panels/stackState";
 import type { PanelKind } from "./layout/panelKind";
 import { LoginPageOpener } from "./settings/accounts/AccountLogin";
@@ -92,7 +93,7 @@ import { indexSessions, NO_SESSIONS, sessionsOf } from "./sessions/sessionIndex"
 import { isKnownSessionStatus } from "./sessions/sessionStatus";
 import { Sidebar } from "./sidebar/Sidebar";
 import { useSidebarView } from "./sidebar/sidebarView";
-import { markReportSeen, useDaemon, useDaemonStore, useDaemonStoreEqual, useNativeAppsRefresh, useProviders } from "./store";
+import { useDaemon, useDaemonStore, useDaemonStoreEqual, useNativeAppsRefresh, useProviders } from "./store";
 import { useOpenSessionInApp } from "./components/host/useOpenSessionInApp";
 import { useDaemonHostIsThisMachine } from "./components/host/useDaemonHostIsThisMachine";
 import { terminalEmptyState } from "./app/emptyState";
@@ -303,10 +304,8 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     sidebarWithoutConsole: pageShown,
   });
   const unseenPages = useDaemonStore((s) => reportSessionId === undefined ? undefined : s.unseenPages.get(reportSessionId));
+  // Only the page the panel shows while on screen is seen (`ReportPanel.tsx`): the rest stay counted on its toggle.
   const reportShown = !pageShown && panelsOnScreen.includes("report");
-  useLayoutEffect(() => {
-    if (reportShown && reportSessionId !== undefined && unseenPages) markReportSeen(store, reportSessionId);
-  }, [store, reportSessionId, reportShown, unseenPages]);
 
   // A session chosen with a page shown (`openSessionFromElsewhere`), and the terminal a quote brings back (`uncoverTerminal`, once
   // its leave of the page has run), are given the focus once the page is gone: `focusTerminal` would otherwise find it
@@ -717,30 +716,32 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   // Made apart from the process panel's provider it sits in, so its element is kept while its own props are, and it is
   // not rendered again for the processes list being polled or the pane toggles being rebuilt.
   const rightPane = asideOwner && (
-    <RightPane
-      owner={asideOwner}
-      project={asideProject}
-      terminalScope={terminalScope}
-      terminalConsoleName={terminalConsoleName}
-      layout={asideLayout}
-      active={asideOverlay ? panes.asidePeek.active : paneShown || panes.asidePeek.active}
-      selectedSessionId={selectedSessionId}
-      reportSessionId={reportSessionId}
-      questionSet={questionSet}
-      focusTerminal={focusTerminal}
-      peekKind={peekKind}
-      flashes={panelFlashes}
-      onViewFile={viewLinkedFile}
-      onDismiss={stableDismissAside}
-      onPanelClose={notePanelClosed}
-      maximizeArea={agentAreaRef}
-      areaEasing={isDockEasing(sidebarColumnPhase)}
-      float={asideFloat}
-      overlay={asideOverlay}
-      onHoverChange={stableHoverAside}
-      resizeHandle={asideOverlay ? <PaneResizeHandle side="aside" paneWidth={asideWidth} floating region={panelRegion((stackedPanels[0] ?? peekKind) as PanelKind)} /> : undefined}
-      floating={asideFloats && ownerStack ? { stack: ownerStack, onClose: floating.close } : undefined}
-    />
+    <ReportShownContext.Provider value={reportShown}>
+      <RightPane
+        owner={asideOwner}
+        project={asideProject}
+        terminalScope={terminalScope}
+        terminalConsoleName={terminalConsoleName}
+        layout={asideLayout}
+        active={asideOverlay ? panes.asidePeek.active : paneShown || panes.asidePeek.active}
+        selectedSessionId={selectedSessionId}
+        reportSessionId={reportSessionId}
+        questionSet={questionSet}
+        focusTerminal={focusTerminal}
+        peekKind={peekKind}
+        flashes={panelFlashes}
+        onViewFile={viewLinkedFile}
+        onDismiss={stableDismissAside}
+        onPanelClose={notePanelClosed}
+        maximizeArea={agentAreaRef}
+        areaEasing={isDockEasing(sidebarColumnPhase)}
+        float={asideFloat}
+        overlay={asideOverlay}
+        onHoverChange={stableHoverAside}
+        resizeHandle={asideOverlay ? <PaneResizeHandle side="aside" paneWidth={asideWidth} floating region={panelRegion((stackedPanels[0] ?? peekKind) as PanelKind)} /> : undefined}
+        floating={asideFloats && ownerStack ? { stack: ownerStack, onClose: floating.close } : undefined}
+      />
+    </ReportShownContext.Provider>
   );
   const waitingCount = useWaitingCount();
   // Handed to the memoised rows (the sidebar's, the rail's and the archive view's) and the top bar as
@@ -920,12 +921,13 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
         panelToggles={ownerKind && !pageShown ? availableKinds.map((kind) => {
           const entry = PANEL_ENTRIES[kind];
           const open = panelsOnScreen.includes(kind);
-          const count = kind === "report" && !open ? unseenPages?.size : undefined;
+          // The pages not yet shown stay counted with the panel open, as the user may be reading another page.
+          const count = kind === "report" ? unseenPages?.size : undefined;
           // Questions wait behind a Questions panel that is not on screen: the waving hand, and the label that says so.
           const waiting = kind === "questions" && !open;
           return {
             kind,
-            label: count ? t("titleBar.report.showNew", { count }) : waiting ? t("titleBar.questions.showWaiting") : t(open ? entry.toggle.hide : entry.toggle.show),
+            label: count ? t(open ? "titleBar.report.hideNew" : "titleBar.report.showNew", { count }) : waiting ? t("titleBar.questions.showWaiting") : t(open ? entry.toggle.hide : entry.toggle.show),
             count,
             waiting,
             Icon: entry.icon,

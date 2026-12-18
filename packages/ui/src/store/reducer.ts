@@ -25,7 +25,7 @@ export type Action =
   | { kind: "track_callback_forward"; key: string; forward: CallbackForward }
   | { kind: "drop_callback_forwards"; entries: readonly (readonly [string, CallbackForward])[] }
   | { kind: "reconcile_connector_sign_ins"; waitingRuns: ReadonlyMap<string, number>; epoch: number }
-  | { kind: "report_seen"; session: string }
+  | { kind: "page_seen"; session: string; page: string }
   | { kind: "track_pages_listing"; session: string; listing: boolean }
   | { kind: "dismiss_account_login"; login: AccountLogin }
   | { kind: "queue_account_switches"; ids: readonly string[]; queued: boolean }
@@ -260,11 +260,9 @@ function reduce(state: State, action: Action): State {
       if (held === action.tracked) return state;
       return { ...state, loginsStartedHere: action.tracked ? [...state.loginsStartedHere, action.key] : state.loginsStartedHere.filter((key) => key !== action.key) };
     }
-    case "report_seen": {
-      if (!state.unseenPages.has(action.session)) return state;
-      const unseenPages = new Map(state.unseenPages);
-      unseenPages.delete(action.session);
-      return { ...state, unseenPages };
+    case "page_seen": {
+      const unseenPages = remainingUnseen(state, action.session, (id) => id !== action.page);
+      return unseenPages === state.unseenPages ? state : { ...state, unseenPages };
     }
     case "track_pages_listing": {
       const pagesListing = withMember(state.pagesListing, action.session, action.listing);

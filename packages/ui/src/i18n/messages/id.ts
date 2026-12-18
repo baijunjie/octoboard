@@ -1084,6 +1084,7 @@ export const id: Translation<"other"> = {
   "titleBar.devices.hide": "Sembunyikan perangkat jarak jauh",
   "titleBar.devices.show": "Tampilkan perangkat jarak jauh",
   "titleBar.report.hide": "Sembunyikan panel laporan",
+  "titleBar.report.hideNew": { other: "Sembunyikan panel laporan ({count} halaman belum dibaca)" },
   "titleBar.report.show": "Tampilkan panel laporan",
   "titleBar.report.showNew": { other: "Tampilkan panel laporan ({count} halaman belum dibaca)" },
   "titleBar.questions.hide": "Sembunyikan panel pertanyaan",

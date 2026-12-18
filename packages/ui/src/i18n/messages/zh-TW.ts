@@ -1106,6 +1106,7 @@ export const zhTW: Translation<"other"> = {
   "titleBar.devices.hide": "隱藏遠端裝置清單",
   "titleBar.devices.show": "顯示遠端裝置清單",
   "titleBar.report.hide": "隱藏報告面板",
+  "titleBar.report.hideNew": { other: "隱藏報告面板（有 {count} 頁更新）" },
   "titleBar.report.show": "顯示報告面板",
   "titleBar.report.showNew": { other: "顯示報告面板（有 {count} 頁更新）" },
   "titleBar.questions.hide": "隱藏提問面板",

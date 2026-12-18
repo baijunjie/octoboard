@@ -1083,6 +1083,7 @@ export const vi: Translation<"other"> = {
   "titleBar.devices.hide": "Ẩn các thiết bị từ xa",
   "titleBar.devices.show": "Hiển thị các thiết bị từ xa",
   "titleBar.report.hide": "Ẩn bảng báo cáo",
+  "titleBar.report.hideNew": { other: "Ẩn bảng báo cáo ({count} trang chưa đọc)" },
   "titleBar.report.show": "Hiển thị bảng báo cáo",
   "titleBar.report.showNew": { other: "Hiển thị bảng báo cáo ({count} trang chưa đọc)" },
   "titleBar.questions.hide": "Ẩn bảng câu hỏi",

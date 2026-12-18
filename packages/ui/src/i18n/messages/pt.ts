@@ -1083,6 +1083,7 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "titleBar.devices.hide": "Ocultar dispositivos remotos",
   "titleBar.devices.show": "Mostrar dispositivos remotos",
   "titleBar.report.hide": "Ocultar painel de relatório",
+  "titleBar.report.hideNew": { one: "Ocultar painel de relatório ({count} página não lida)", other: "Ocultar painel de relatório ({count} páginas não lidas)", many: "Ocultar painel de relatório ({count} páginas não lidas)" },
   "titleBar.report.show": "Mostrar painel de relatório",
   "titleBar.report.showNew": { one: "Mostrar painel de relatório ({count} página não lida)", other: "Mostrar painel de relatório ({count} páginas não lidas)", many: "Mostrar painel de relatório ({count} páginas não lidas)" },
   "titleBar.questions.hide": "Ocultar painel de perguntas",

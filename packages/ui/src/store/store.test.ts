@@ -10,7 +10,7 @@ import { TEST_PROVIDERS } from "../test/testProviders";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
 import { liveSessions } from "../sessions/order";
 import { fakeTimers } from "../test/clock";
-import { createDaemon, dismissAccountLogin, dropCallbackForwards, reconcileConnectorSignIns, setAccountSwitchesQueued, trackAccountLogin, trackAgentCliUpdate, trackCallbackForward, trackConnectionTest, trackConnectorSignIn, trackPagesListing, sessionRankingOf, type CallbackForward } from ".";
+import { createDaemon, dismissAccountLogin, dropCallbackForwards, markPageSeen, reconcileConnectorSignIns, setAccountSwitchesQueued, trackAccountLogin, trackAgentCliUpdate, trackCallbackForward, trackConnectionTest, trackConnectorSignIn, trackPagesListing, sessionRankingOf, type CallbackForward } from ".";
 
 const client = vi.hoisted(() => ({
   onEvent: undefined as ((event: Event) => void) | undefined,
@@ -792,6 +792,63 @@ it("keeps an edit heard before creation in chronological order and ignores a lat
   ]);
   expect(daemon.store.getState().pages.get("s")).toEqual([second]);
   expect(daemon.store.getState().unseenPages.get("s")).toEqual(new Set(["b"]));
+});
+
+describe("page_seen", () => {
+  const unseen = (daemon: ReturnType<typeof createDaemon>, session = "s") => daemon.store.getState().unseenPages.get(session);
+  const pushPages = (daemon: ReturnType<typeof createDaemon>, ...ids: string[]) => {
+    ids.forEach((id, i) => client.onEvents!([{ type: "page_created", page: pageOf(id, "s", markdownContent(id), ids.length - i) }]));
+    expect(unseen(daemon)).toEqual(new Set(ids));
+  };
+
+  it("takes only the page it names off the session's unseen count", () => {
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    pushPages(daemon, "a", "b", "c");
+    markPageSeen(daemon.store, "s", "b");
+    expect(unseen(daemon)).toEqual(new Set(["a", "c"]));
+    markPageSeen(daemon.store, "s", "a");
+    expect(unseen(daemon)).toEqual(new Set(["c"]));
+  });
+
+  it("forgets the session once its last unseen page is seen, and leaves the pages themselves", () => {
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    pushPages(daemon, "a");
+    markPageSeen(daemon.store, "s", "a");
+    expect(unseen(daemon)).toBeUndefined();
+    expect(daemon.store.getState().pages.get("s")?.map((page) => page.id)).toEqual(["a"]);
+  });
+
+  it("leaves other sessions' unseen pages alone, even those with the same page id", () => {
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    client.onEvents!([
+      { type: "page_created", page: pageOf("a", "s", markdownContent("1"), 2) },
+      { type: "page_created", page: pageOf("a", "other", markdownContent("1"), 1) },
+    ]);
+    markPageSeen(daemon.store, "s", "a");
+    expect(unseen(daemon)).toBeUndefined();
+    expect(unseen(daemon, "other")).toEqual(new Set(["a"]));
+  });
+
+  it("keeps the state, and does not notify, for a page that is not unseen or a session with none", () => {
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    pushPages(daemon, "a");
+    const before = daemon.store.getState();
+    const notified = vi.fn();
+    daemon.store.subscribe(notified);
+    markPageSeen(daemon.store, "s", "missing");
+    markPageSeen(daemon.store, "nobody", "a");
+    expect(daemon.store.getState()).toBe(before);
+    expect(notified).not.toHaveBeenCalled();
+  });
+
+  it("counts a page again when it is revised after being seen", () => {
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    const page = pageOf("a", "s", markdownContent("1"), 1);
+    client.onEvents!([{ type: "page_created", page }]);
+    markPageSeen(daemon.store, "s", "a");
+    client.onEvents!([{ type: "page_updated", page: { ...page, content: markdownContent("2"), content_revision: 1 } }]);
+    expect(unseen(daemon)).toEqual(new Set(["a"]));
+  });
 });
 
 it("sets and clears a page's submission from page_submission in every window's store, for the page it names only", () => {

@@ -1250,6 +1250,7 @@ export const en = {
   "titleBar.devices.hide": "Hide remote devices",
   "titleBar.devices.show": "Show remote devices",
   "titleBar.report.hide": "Hide report panel",
+  "titleBar.report.hideNew": { one: "Hide report panel ({count} unseen page)", other: "Hide report panel ({count} unseen pages)" },
   "titleBar.report.show": "Show report panel",
   "titleBar.report.showNew": { one: "Show report panel ({count} unseen page)", other: "Show report panel ({count} unseen pages)" },
   "titleBar.questions.hide": "Hide questions panel",

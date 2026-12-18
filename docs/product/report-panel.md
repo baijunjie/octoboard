@@ -68,13 +68,25 @@ position. The pager stays on the page the user was reading.
 
 ## Unseen pages on the Report toggle
 
-Each window counts distinct pages pushed or updated while their session's Report panel is off screen, including
-while another session is selected or the floating group is hidden. Repeated updates to one page count once.
-The **Report toggle** shows the selected session's count in an amber badge. Above 99 the badge reads **99+**,
-and the tooltip and accessible name give the full count. At zero there is no badge.
+Each window counts, per session, the distinct pages pushed or updated that the user has not yet seen there. Repeated
+updates to one page count once.
 
-Showing the panel clears that session's whole count in this window, even if the user is reading an older page.
-Withdrawing a counted page removes it from the count. Pages loaded from history add nothing.
+**A page is seen only when it is the page the Report panel displays while the panel is on screen** (when a panel is
+on screen is in "The panel toggles in the top bar" in `docs/product/right-pane-panels.md`). A panel that is open but not on screen —
+in a hidden floating group, or with a page such as Remote devices covering the window — and a session not selected
+mark nothing as seen.
+
+- **Opening the panel shows the newest page, so only that page leaves the count**; the other counted pages stay counted
+  until the user pages to each of them.
+- A page pushed or updated while the panel is on screen and displays it, following the newest page, never counts. One
+  pushed or updated while the user is reading another page counts until the user pages to it.
+- Withdrawing a counted page removes it from the count. Pages loaded from history add nothing.
+
+The **Report toggle** shows the selected session's count in an amber badge, whether the panel is open or not. Its
+label, which is also its tooltip and accessible name, adds the count to what pressing it will do: show the report
+panel while it is not on screen, hide it while it is, each with the number of unseen pages. Above 99 the badge reads
+**99+**, while the label gives the full count. At zero there is no badge and the label is the toggle's plain one.
+
 On reconnect, the window keeps its counts and drops withdrawn pages as it refreshes each session's page list.
 Reloading the window clears all counts.
 

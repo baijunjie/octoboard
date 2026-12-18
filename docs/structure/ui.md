@@ -257,7 +257,9 @@ their cascade order does not depend on which screen opened first.
 - `src/forms/` — the editable form machinery the Questions panel draws its fields with: `formModel.ts` (the values, visibility, issues and submission of a page's input components; `questionFields` identifies the generated note and answer fields, `pageVisibility` controls which one appears, and `changeSelection` keeps Other exclusive in a checkbox group), `PageFormContext.tsx` (what the components of a form read of it: values, issues, `locked`, `disabled`; provided by `PageView` and by the Questions panel), `fields.tsx` (the input fields, locked or disabled as the form says, including option descriptions, recommendation badges and localized labels for Other and its answer; `FIELD_VIEWS`, the view of each input kind, and `FieldView`, which draws one input while its `visible_when` holds), `issueText.ts` (a field issue's text), and `patternCheck.ts` with `patternWorker.ts` and `patternTest.ts` (the `pattern` test, run in a Web Worker with a time limit). The report renderers in `src/report/page/` read the same context, and `COMPONENT_RENDERERS` spreads `FIELD_VIEWS`.
 - `src/report/` — a session's report panel, read-only: a page takes no input and nothing is submitted from it (the
   daemon refuses `submit_page`, and a form is asked with `ask_questions`, drawn by `src/questions/`). `ReportPanel.tsx`
-  owns the pager, header badges and change announcements (`PageChange`). `listPages.ts` and
+  owns the pager, header badges and change announcements (`PageChange`), and marks the page it shows as seen while the panel
+  is on screen, not merely mounted (`reportShown.ts`: `ReportShownContext`, provided by `App.tsx` around the right pane).
+  `listPages.ts` and
   `useProjectReportSession.ts` handle listing and panel selection. `src/store/reducer.ts` merges listings with
   broadcasts by independent content and submission revisions (`mergePage`, for a page stored with a submission) and
   tracks which sessions have a full listing (`listedPages`). `pageTime.ts` formats timestamps.

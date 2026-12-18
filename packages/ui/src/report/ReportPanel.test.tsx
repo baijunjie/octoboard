@@ -4,7 +4,7 @@ import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
-import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { partSelector } from "../primitives";
 import { windowAttention } from "../components/announce/windowTestSupport";
@@ -15,11 +15,12 @@ import { errorAlerts } from "../components/alerts/errorAlerts";
 import { PanelFrameProvider } from "../components/panel/PanelHeader";
 import { focusLanding, focusLandingWithoutText } from "../components/focus/regionFocus";
 import { PlatformProvider } from "../platform/react";
-import type { Page, PageContent } from "../protocol";
+import type { Event, Page, PageContent } from "../protocol";
 import { applyDaemonEvent, createStateStore, DaemonProvider, type Daemon } from "../store";
 import { click, type, withoutIsolates } from "../test/dom";
 import { testDaemon } from "../test/testDaemon";
 import { ReportPanel } from "./ReportPanel";
+import { ReportShownContext } from "./reportShown";
 import { BROWSER_HOST } from "../test/hosts";
 import { fakeTimers } from "../test/clock";
 
@@ -43,8 +44,9 @@ const formContent = (label: string): PageContent => ({
 
 /** Mounts the report panel of `sessionId` over `daemon`, in the providers and strict mode the app renders it in, in a
  * section of its own that is removed when the test finishes. `close` unmounts it sooner, as closing the panel or
- * switching to another session does. */
-function mountPanel(daemon: Daemon, sessionId: string) {
+ * switching to another session does. `shown` is whether the panel is on screen (`ReportShownContext`), which `show`
+ * changes while it stays mounted, as hiding or revealing its pane does. */
+function mountPanel(daemon: Daemon, sessionId: string, shown = false) {
   const container = document.body.appendChild(document.createElement("section"));
   container.dataset.region = "panel-report";
   const root = createRoot(container);
@@ -56,18 +58,21 @@ function mountPanel(daemon: Daemon, sessionId: string) {
     container.remove();
   };
   onTestFinished(close);
-  act(() => root.render(
+  const render = (onScreen: boolean) => act(() => root.render(
     <StrictMode>
       <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}>
         <DaemonProvider value={daemon}>
-          <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
-            <ReportPanel key={sessionId} sessionId={sessionId} />
-          </PanelFrameProvider>
+          <ReportShownContext.Provider value={onScreen}>
+            <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
+              <ReportPanel key={sessionId} sessionId={sessionId} />
+            </PanelFrameProvider>
+          </ReportShownContext.Provider>
         </DaemonProvider>
       </PlatformProvider>
     </StrictMode>,
   ));
-  return { container, close };
+  render(shown);
+  return { container, close, show: render };
 }
 
 function renderReport(pageCount = 2) {
@@ -449,4 +454,111 @@ it("puts the page's timestamp and its Submitted badge after the pager in the pan
   await click(container.querySelector('[aria-label="Previous page"]'));
   expect(follows(next, find("11/10/2026, 9:07 PM"))).toBe(true);
   expect(header.textContent).not.toContain("Submitted");
+});
+
+describe("seen pages", () => {
+  const SESSION = "seen-session";
+  /** A panel over a session whose pages were all listed (so none is unseen), shown or not. Pages pushed afterwards are
+   * what the user has not seen. */
+  function mountSeen(shown: boolean) {
+    const store = createStateStore({ pages: new Map([[SESSION, [pageOf("old", SESSION, markdownContent("Old"), 9)]]]) });
+    const daemon = testDaemon({ store, request: vi.fn(), showNotice: vi.fn() });
+    const { container, show } = mountPanel(daemon, SESSION, shown);
+    const send = (event: Event) => act(async () => { applyDaemonEvent(store, event); });
+    /** Pushes pages `ids` in order, each newer than the last. */
+    let pushed = 0;
+    const push = async (...ids: string[]) => {
+      for (const id of ids) await send({ type: "page_created", page: pageOf(id, SESSION, markdownContent(id), 8 - pushed++) });
+    };
+    const revise = (id: string, revision: number, minutes: number) =>
+      send({ type: "page_updated", page: { ...pageOf(id, SESSION, markdownContent(`${id} ${revision}`), minutes), content_revision: revision } });
+    const unseen = () => store.getState().unseenPages.get(SESSION) ?? new Set<string>();
+    const previous = () => click(container.querySelector('[aria-label="Previous page"]'));
+    const next = () => click(container.querySelector('[aria-label="Next page"]'));
+    const position = () => container.querySelector("[dir=ltr]")?.textContent;
+    return { container, show, send, push, revise, unseen, previous, next, position };
+  }
+
+  it("marks only the page it shows when it comes on screen, then takes an older page off the count once it is paged to", async () => {
+    const { push, show, unseen, previous, next, position } = mountSeen(false);
+    await push("a", "b", "c");
+    show(true);
+    expect(position()).toBe("4 / 4");
+    // Coming on screen marks only the page it shows, the newest.
+    expect(unseen()).toEqual(new Set(["a", "b"]));
+    await previous();
+    expect(position()).toBe("3 / 4");
+    expect(unseen()).toEqual(new Set(["a"]));
+    await previous();
+    expect(position()).toBe("2 / 4");
+    expect(unseen()).toEqual(new Set());
+    // Paging on past the pages already seen, and back, changes nothing.
+    await previous();
+    await next();
+    expect(unseen()).toEqual(new Set());
+  });
+
+  it("counts nothing for a page paged to while the panel is not on screen, until it comes on screen", async () => {
+    const { push, show, unseen, previous, position } = mountSeen(true);
+    await push("a", "b");
+    expect(unseen()).toEqual(new Set());
+    show(false);
+    await push("c", "d");
+    await previous();
+    expect(position()).toBe("4 / 5");
+    expect(unseen()).toEqual(new Set(["c", "d"]));
+    show(true);
+    expect(unseen()).toEqual(new Set(["d"]));
+  });
+
+  it("sees a page pushed at once while the panel is on screen and following the newest", async () => {
+    const { push, unseen, position } = mountSeen(true);
+    await push("a");
+    expect(position()).toBe("2 / 2");
+    expect(unseen()).toEqual(new Set());
+    await push("b");
+    expect(position()).toBe("3 / 3");
+    expect(unseen()).toEqual(new Set());
+  });
+
+  it("keeps a page pushed while the user reads an older page counted, until they page to it", async () => {
+    const { push, unseen, previous, next, position } = mountSeen(true);
+    await push("a");
+    await previous();
+    expect(position()).toBe("1 / 2");
+    await push("b", "c");
+    // Still on the first page.
+    expect(position()).toBe("1 / 4");
+    expect(unseen()).toEqual(new Set(["b", "c"]));
+    await next();
+    expect(unseen()).toEqual(new Set(["b", "c"]));
+    await next();
+    expect(position()).toBe("3 / 4");
+    expect(unseen()).toEqual(new Set(["c"]));
+    await next();
+    expect(unseen()).toEqual(new Set());
+  });
+
+  it("does not leave a revision of the page it shows counted, but counts a revision of one it does not show", async () => {
+    const { push, revise, unseen, previous } = mountSeen(true);
+    await push("a", "b");
+    await previous();
+    expect(unseen()).toEqual(new Set());
+    // `b` (the newest) is revised while `a` is read.
+    await revise("b", 1, 7);
+    expect(unseen()).toEqual(new Set(["b"]));
+    // `a` is the page shown: revised, it is seen again at once.
+    await revise("a", 1, 8);
+    expect(unseen()).toEqual(new Set(["b"]));
+  });
+
+  it("counts a revision of the page it shows as unseen only while the panel is not on screen", async () => {
+    const { push, revise, show, unseen } = mountSeen(true);
+    await push("a");
+    show(false);
+    await revise("a", 1, 8);
+    expect(unseen()).toEqual(new Set(["a"]));
+    show(true);
+    expect(unseen()).toEqual(new Set());
+  });
 });

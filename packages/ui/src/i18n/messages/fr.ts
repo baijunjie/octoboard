@@ -1084,6 +1084,7 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "titleBar.devices.hide": "Masquer les appareils distants",
   "titleBar.devices.show": "Afficher les appareils distants",
   "titleBar.report.hide": "Masquer le panneau des rapports",
+  "titleBar.report.hideNew": { one: "Masquer le panneau des rapports ({count} page non lue)", other: "Masquer le panneau des rapports ({count} pages non lues)", many: "Masquer le panneau des rapports ({count} pages non lues)" },
   "titleBar.report.show": "Afficher le panneau des rapports",
   "titleBar.report.showNew": { one: "Afficher le panneau des rapports ({count} page non lue)", other: "Afficher le panneau des rapports ({count} pages non lues)", many: "Afficher le panneau des rapports ({count} pages non lues)" },
   "titleBar.questions.hide": "Masquer le panneau des questions",

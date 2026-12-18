@@ -18,8 +18,10 @@ export function trackPagesListing(store: StoreApi<State>, session: string, listi
   store.setState((state) => reducer(state, { kind: "track_pages_listing", session, listing }));
 }
 
-export function markReportSeen(store: StoreApi<State>, session: string): void {
-  store.setState((state) => reducer(state, { kind: "report_seen", session }));
+/** Notes that `session`'s page `page` has been on screen in its Report panel, which takes it off the session's unseen
+ * count in this window. */
+export function markPageSeen(store: StoreApi<State>, session: string, page: string): void {
+  store.setState((state) => reducer(state, { kind: "page_seen", session, page }));
 }
 
 /** Notes that this window asked for an update of `agent`'s CLI, `from` being the `started_at` of the update its status

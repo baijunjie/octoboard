@@ -86,7 +86,8 @@ export interface State {
    * session the window's own, to know whether its Report panel has anything to show
    * (`report/useProjectReportSession.ts`). */
   pages: Map<string, Page[]>;
-  /** Pages pushed or revised in this window since it last showed each session's report. */
+  /** Pages pushed or revised in this window that its session's Report panel has not shown on screen since
+   * (`markPageSeen`, from `report/ReportPanel.tsx`). */
   unseenPages: Map<string, ReadonlySet<string>>;
   /** The ids of the pages each session has had deleted, kept so that a `page_list` reply computed
    * before a deletion but applied after it does not bring them back. Cleared on a `snapshot`,

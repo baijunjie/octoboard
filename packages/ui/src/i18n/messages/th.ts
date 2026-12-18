@@ -1104,6 +1104,7 @@ export const th: Translation<"other"> = {
   "titleBar.devices.hide": "ซ่อนรายการอุปกรณ์ระยะไกล",
   "titleBar.devices.show": "แสดงรายการอุปกรณ์ระยะไกล",
   "titleBar.report.hide": "ซ่อนแผงรายงาน",
+  "titleBar.report.hideNew": { other: "ซ่อนแผงรายงาน (ยังไม่ได้อ่าน {count} หน้า)" },
   "titleBar.report.show": "แสดงแผงรายงาน",
   "titleBar.report.showNew": { other: "แสดงแผงรายงาน (ยังไม่ได้อ่าน {count} หน้า)" },
   "titleBar.questions.hide": "ซ่อนแผงคำถาม",

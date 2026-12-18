@@ -1083,6 +1083,7 @@ export const hi: Translation<"one" | "other"> = {
   "titleBar.devices.hide": "रिमोट डिवाइस छिपाएँ",
   "titleBar.devices.show": "रिमोट डिवाइस दिखाएँ",
   "titleBar.report.hide": "रिपोर्ट पैनल छिपाएँ",
+  "titleBar.report.hideNew": { one: "रिपोर्ट पैनल छिपाएँ ({count} अपठित पेज)", other: "रिपोर्ट पैनल छिपाएँ ({count} अपठित पेज)" },
   "titleBar.report.show": "रिपोर्ट पैनल दिखाएँ",
   "titleBar.report.showNew": { one: "रिपोर्ट पैनल दिखाएँ ({count} अपठित पेज)", other: "रिपोर्ट पैनल दिखाएँ ({count} अपठित पेज)" },
   "titleBar.questions.hide": "सवाल पैनल छिपाएँ",

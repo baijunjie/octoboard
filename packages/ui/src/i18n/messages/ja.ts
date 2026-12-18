@@ -1105,6 +1105,7 @@ export const ja: Translation<"other"> = {
   "titleBar.devices.hide": "リモートデバイス一覧を非表示",
   "titleBar.devices.show": "リモートデバイス一覧を表示",
   "titleBar.report.hide": "レポートパネルを非表示",
+  "titleBar.report.hideNew": { other: "レポートパネルを非表示（未読 {count} ページ）" },
   "titleBar.report.show": "レポートパネルを表示",
   "titleBar.report.showNew": { other: "レポートパネルを表示（未読 {count} ページ）" },
   "titleBar.questions.hide": "質問パネルを非表示",

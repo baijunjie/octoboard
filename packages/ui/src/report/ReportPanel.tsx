@@ -1,6 +1,6 @@
 import { errorPresentation, type ErrorPresentation } from "../errors/errorPresentation";
 import { FileText } from "lucide-react";
-import React, { useEffect, useId, useState } from "react";
+import React, { useContext, useEffect, useId, useLayoutEffect, useState } from "react";
 
 import { PagerButton } from "../components/controls/PagerButton";
 import { PaneFailure } from "../components/alerts/PaneFailure";
@@ -16,10 +16,11 @@ import { FadedScroller, useFadeRegion } from "../components/scroll/scrollFade";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { useCurrentLanguage, useT } from "../i18n/react";
 import type { Page } from "../protocol";
-import { useDaemon, useDaemonStore } from "../store";
+import { markPageSeen, useDaemon, useDaemonStore } from "../store";
 import { listPages } from "./listPages";
 import { formatPageTime } from "./pageTime";
 import { PageView } from "./page/PageView";
+import { ReportShownContext } from "./reportShown";
 
 /**
  * A session's report panel: the Report panel of the right pane (`panels/panelRegistry.tsx`) while
@@ -187,7 +188,7 @@ export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactEl
             )}
           </div>
         </PanelHeader>
-        <PageSection key={page.id} page={page} />
+        <PageSection key={page.id} sessionId={sessionId} page={page} />
       </>
     );
   };
@@ -217,9 +218,16 @@ function FailureGoes({ className, children }: { className: string; children: Rea
 }
 
 /** One page's content, in a scroller of its own. Keyed by `page.id` at the call site, so another page starts with a view
- * of its own. */
-function PageSection({ page }: { page: Page }): React.ReactElement {
+ * of its own. While the panel is on screen, the page it shows is seen, again after each revision counted while
+ * it is in view: the other pages stay counted on the Report toggle until they are paged to. */
+function PageSection({ sessionId, page }: { sessionId: string; page: Page }): React.ReactElement {
   const t = useT();
+  const { store } = useDaemon();
+  const shown = useContext(ReportShownContext);
+  const unseen = useDaemonStore((s) => s.unseenPages.get(sessionId)?.has(page.id) ?? false);
+  useLayoutEffect(() => {
+    if (shown && unseen) markPageSeen(store, sessionId, page.id);
+  }, [store, sessionId, page.id, shown, unseen]);
   const pageId = useId();
   const epoch = useDaemonStore((s) => s.snapshotEpoch);
   const region = useFadeRegion({ label: page.content.title ?? t("panel.report.name") });
