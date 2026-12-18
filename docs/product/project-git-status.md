@@ -173,7 +173,9 @@ again until its next check, or until its refs change (see "Following changes to 
   offline, authentication, a host key that has never been accepted — records its message for the badge but does not
   stop this read, so the branch and the counts still show.
 - Finally the branch may be pulled; see "Automatically pulling repositories" below and "Pulling the current branch"
-  in `docs/product/project-git-actions.md`.
+  in `docs/product/project-git-actions.md`. In a round's check with **Automatically pull repositories** on, the
+  repository's other local branches are pulled after that, once the check's result is out (see "The repository's other
+  local branches" below).
 
 A check that finds no `git` to run (see "Where `git` is found" below) runs none of these steps: it records that failure
 for the badge, with no branch and no counts read, so the badge shows the failure mark alone.
@@ -234,9 +236,9 @@ The counts are as fresh as the last check, so they may be stale by `checked_seco
 "A project's settings" in `docs/product/agent-settings-tools.md`). With it, the projects the answer lists are checked
 first, as the window's checks do (see "What one check does" above): the same one-minute floor and the same claim on a
 check already running or waiting, so a project checked less than a minute ago, or being checked, is not started again,
-and with **Automatically pull repositories** on a branch that is behind and has not diverged is fast-forwarded as
-in any check (see "Automatically pulling repositories" below). The checks take their turn among the four that may run
-at once, and are made whichever console the window shows. The call waits up
+and with **Automatically pull repositories** on the repository's local branches that are behind and have not diverged
+are fast-forwarded as in any round's check (see "Automatically pulling repositories" below). The checks take their turn
+among the four that may run at once, and are made whichever console the window shows. The call waits up
 to **30 seconds** for each check to complete, a project the floor skipped counting as complete, then reads the
 statuses, and its answer carries `git_refresh` — at the top of `list_projects`' answer, in the project's entry for
 `get_project`:
@@ -383,21 +385,47 @@ repositories**, **off** to begin with. It is stored by the daemon, so every wind
 value and it survives a restart.
 
 Off and on alike, the check above runs and the branch and the counts stay accurate. The switch governs what happens
-beyond reporting: with it on, a branch that is **behind its upstream and has no commits of its own** is pulled —
-at the end of each check, and once immediately when the switch is turned on (see "Turning the switch on" below) —
-and the badge shows the pull in flight. **Pulling** a branch here always means fast-forwarding it to its upstream,
-nothing more, and a branch it does not fast-forward is passed over without a word. With the switch off, only **Pull
-current branch** pulls, which also tells the user what it did and can merge a diverged branch once the user confirms
-(see "Pulling the current branch" in `docs/product/project-git-actions.md`). The automatic pull:
+beyond reporting: with it on, every local branch of a project's repository that is **behind its upstream and has no
+commits of its own** is pulled — at the end of each check, and once immediately when the switch is turned on (see
+"Turning the switch on" below). For the project's own branch, the one checked out in its directory, the badge shows the
+pull in flight; the repository's other local branches are pulled as "The repository's other local branches" below
+describes. **Pulling** a branch here always means fast-forwarding it to its upstream, nothing more, and a branch it does
+not fast-forward is passed over without a word. With the switch off, only **Pull current branch** pulls, which also
+tells the user what it did and can merge a diverged branch once the user confirms (see "Pulling the current branch" in
+`docs/product/project-git-actions.md`). The automatic pull:
 
 - **never pushes**, and never merges anything that is not a fast-forward. A push happens only when the user
   chooses **Push current branch**, and it is never part of this pull (see "Pushing the current branch"
   in `docs/product/project-git-actions.md`).
 - A branch that is ahead of its upstream, whether or not it is also behind, is left alone. So are a branch with no
-  upstream and a detached `HEAD`.
-- Whether the project has a running agent session makes no difference: the working tree can move under an agent that
-  is working in that project.
-- A fast-forward `git` refuses records its message for the badge, as a failed fetch does.
+  upstream, a branch whose upstream is gone and a detached `HEAD`.
+- Whether a running agent session works on the branch makes no difference: the working tree can move under an agent
+  that is working in that project, or in a worktree of its own (see "The repository's other local branches" below).
+- A fast-forward `git` refuses of the project's own branch records its message for the badge, as a failed fetch does.
+
+### The repository's other local branches
+
+With the switch on, the local branches of the project's repository other than the project's own are pulled under the
+same rule, each where it is:
+
+- A branch checked out in another worktree of the repository — an agent session's worktree among them — is
+  fast-forwarded in that worktree, so that worktree's files move with it, as the project's own do. It is left alone if
+  that worktree no longer has it checked out by then, and `git` refuses rather than overwrite local changes in the way.
+- A branch checked out in the directory of another project Octoboard holds, in any console, is left to that project's
+  own checks.
+- A branch checked out nowhere has only the branch itself moved, onto its upstream; no files change anywhere.
+
+This happens in a round's check (see "When a project is checked" above), after the check has published its result, so
+the badge does not wait for it; and in the pass that turning the switch on starts (see "Turning the switch on" below).
+A round's check first fetches the remotes these branches' upstreams are on, other than the one the check itself
+fetched (see "What one check does" above), unless the check's own fetch or its read of the remotes failed; the pass
+fetches nothing. **Pull current
+branch** never pulls the other branches, and neither does **Try again**, except where it takes the place of a round's
+check that was waiting its turn (see "Checking again after Git was not found" above).
+
+None of this reaches the badge, which describes the project's own branch alone: no pull in flight is shown for these
+branches, and a branch `git` refuses to fast-forward, or a remote that cannot be fetched, is passed over without a word
+and the next branch is still pulled.
 
 Pulling a branch — with the switch on, or by Pull current branch — moves that branch's working tree, and a merge the
 user confirms after Pull current branch also adds a merge commit to the branch. Pushing the current branch does not: it
@@ -411,27 +439,32 @@ Octoboard itself does in a project is summed up in "What Octoboard never modifie
 
 ### Turning the switch on
 
-Turning the switch on takes effect at once: the branches already known to be behind their upstream are fast-forwarded
-there and then, instead of waiting for the next check. Setting the switch to the value it already has does nothing.
+Turning the switch on takes effect at once: the local branches already behind their upstream are fast-forwarded there
+and then, instead of waiting for the next check. Setting the switch to the value it already has does nothing.
 
-This pass **never goes to the remote** — nothing is fetched. The statuses Octoboard is already holding only pick which
-projects are worth visiting: every project that has a status at all is visited, across all consoles, including
-projects whose status came only from a local re-read (see "Following changes to the repository's
-refs" above). A project with no status is not visited — nothing is known to fast-forward it to.
+This pass **never goes to the remote** — nothing is fetched, and branches are fast-forwarded onto the remote branches
+fetched earlier. The statuses Octoboard is already holding only pick which projects to visit: every project whose
+status says it is a git repository is visited, across all consoles, including projects whose status came only from a
+local re-read (see "Following changes to the repository's refs" above), whether or not its own branch is behind, since
+another of its repository's branches may be. A project with no status is not visited — nothing is known to
+fast-forward it to.
 
-Before anything moves, each project's repository is read again — locally, still no network — and the same rule applied
-to what it says now, because an arbitrary amount of time may have passed since the status was filled in. So a project
-whose branch has been switched, whose `HEAD` has been detached, which has commits of its own, or whose directory is no
-longer a git repository is left alone; and so is one whose local re-read fails, since nothing is fast-forwarded on a
-rule that could not be checked.
+Before the project's own branch moves, its repository is read again — locally, still no network — and the same rule
+applied to what it says now, because an arbitrary amount of time may have passed since the status was filled in. So a
+branch that has been switched away from, a detached `HEAD`, a branch with commits of its own, and a directory no longer
+a git repository are left alone; and so is a branch whose local re-read fails, since nothing is fast-forwarded on a
+rule that could not be checked. The repository's other local branches are then pulled as "The repository's other local
+branches" above describes, each by what the repository says of it at that moment; a directory no longer a git
+repository has none pulled.
 
 The one-minute floor between checks (see "When a project is checked" above) does not apply to this pass, which goes
 nowhere near the remote; the four at once does, shared with the checks. A project whose check is in flight or waiting
 its turn is skipped and left to that check, which reads the switch itself.
 
-The badge shows the pull in flight exactly as during a check, and a fast-forward `git` refuses records its
-message for the badge the same way. A failure the last check left stays on the badge: it stands for that check
-against the remote, which a local fast-forward says nothing about. An error this pass records stays until a later
-check succeeds, whichever console is current. A status is dropped only when the project or its console is deleted.
+For the project's own branch, the badge shows the pull in flight exactly as during a check, and a fast-forward `git`
+refuses records its message for the badge the same way; the other branches stay off the badge, as in a check. A failure
+the last check left stays on the badge: it stands for that check against the remote, which a local fast-forward says
+nothing about. An error this pass records stays until a later check succeeds, whichever console is current. A status is
+dropped only when the project or its console is deleted.
 
 Turning the switch **off** undoes nothing and triggers nothing: branches already fast-forwarded stay where they are.

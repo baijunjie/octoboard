@@ -2050,7 +2050,8 @@ Timestamps are epoch milliseconds (the UI formats them). `Settings` is the app-w
 plus the account list — already a record that grows without a new request shape or a new event for every addition, which
 is where `accounts` belongs too. `auto_pull_repositories` (default `false`) governs step 5 below: off, the periodic
 check still fetches the remote and reports how far ahead or behind the branch is, but never moves it; on, a branch that
-is behind and can fast-forward is fast-forwarded. It never pushes, and it never merges non-fast-forward. Turning it on
+is behind and can fast-forward is fast-forwarded, and so are the repository's other local branches that are (step 7
+below). It never pushes, and it never merges non-fast-forward. Turning it on
 also fast-forwards straight away, without waiting for the next check — see "Fast-forwarding when the setting is turned
 on" below.
 `resume_sessions_on_start` (default `false`) is the application-wide choice to bring back, when the daemon starts, every
@@ -3779,6 +3780,21 @@ runs until a client asks, and a project already checked within the last minute i
    requests waiting on it. Only that pull stops at a failed fetch; steps 4 and 6 still run, so the status still carries
    the numbers read.
 6. Set `activity` to `idle` and broadcast.
+7. If step 5's setting and request conditions held (whatever the project's own branch was), the repository's other local
+   branches are fast-forwarded, after step 6's broadcast and still under the check's claim. Unless step 3 recorded an
+   `error` (its read of the remotes or its fetch failed), each remote that one of their upstreams is on, other than the
+   one step 3 fetched, is fetched first with `git fetch --quiet --no-write-fetch-head <remote>`. Then the branches are
+   listed with `git for-each-ref refs/heads`, and each one other than the project's own that has an upstream, is behind
+   it and is not ahead of it (an upstream that is gone, or none, leaves it alone) is fast-forwarded where it is:
+   - checked out in another worktree that is not the directory of a stored project (of any console): in that
+     worktree, `git merge --ff-only @{upstream}`, once its `HEAD` is confirmed still to be that branch, so its working
+     tree moves (`git` refuses rather than overwrite local changes);
+   - checked out in a stored project's directory: skipped, left to that project's own check;
+   - checked out nowhere: `git fetch --quiet --no-write-fetch-head . <upstream>:<branch>`, which moves the ref only
+     and only as a fast-forward.
+
+   Nothing of this step is broadcast or recorded in the status: a failed fetch or a refused fast-forward is logged and
+   the next branch is still tried. `FETCH_HEAD` stays as step 3 wrote it.
 
 ### Re-reading the branch header when refs change
 
@@ -3808,16 +3824,18 @@ platform drops without saying so, the project is left to the client's poll.
 
 ### Fast-forwarding when the setting is turned on
 
-An `update_settings` that actually turns `auto_pull_repositories` on fast-forwards, concurrently and right away, every
-project already known to be behind its upstream, rather than leaving them to the next `refresh_git_status`. The
+An `update_settings` that actually turns `auto_pull_repositories` on fast-forwards, concurrently and right away, the
+local branches of every project's repository that are already behind their upstream, rather than leaving them to the
+next `refresh_git_status`. The
 request is acked as soon as the work is started; what each project ends up at follows as `project_git_status`
 broadcasts.
 
 - **Nothing is fetched**: no step here goes to the remote. The `GitStatus` records the daemon holds are used only to
-  pick which projects are worth visiting, so this pass is **not scoped to one console** the way
-  `refresh_git_status` is: every project the daemon currently holds a status for is visited, including projects of
-  consoles that are not currently shown. A project with no status yet has never been checked and is
-  skipped — nothing is known to fast-forward it to.
+  pick which projects to visit, so this pass is **not scoped to one console** the way `refresh_git_status` is: every
+  project the daemon currently holds a status with `repository: true` for is visited, whatever its own branch's
+  numbers say (another of its repository's branches may be behind), including projects of consoles that are not
+  currently shown. A project with no status yet has never been checked and is skipped — nothing is known to
+  fast-forward it to.
 - The **one-minute floor** on checks does not apply, since nothing contacts the remote, and the pass counts as no
   check of its own, so it never holds the next `refresh_git_status` off a project. The rule that a project is never
   worked on twice at once still holds across both: a project whose check is already running is skipped here and
@@ -3825,13 +3843,16 @@ broadcasts.
   not started either.
 - For each project visited, the gate is **re-read from the repository** before anything moves: step 4's local
   `git status` is run again and `upstream` set, `behind > 0`, `ahead == 0` re-applied to its fresh output, and the
-  directory is confirmed to still be a git repository. A project failing any of those, and one whose re-read fails
-  at all, is left alone with no broadcast — the previous check's `repository`, numbers and `error` stay as they
-  were, for the next `refresh_git_status` to correct.
+  directory is confirmed to still be a git repository. A project's own branch failing any of those, and one whose
+  re-read fails at all, is left alone with no broadcast — the previous check's `repository`, numbers and `error` stay
+  as they were, for the next `refresh_git_status` to correct. A directory that is no longer a git repository has
+  nothing else done either.
 - Otherwise `activity` goes to `pulling` and is broadcast, `git merge --ff-only <upstream>` runs, step 4 is redone,
   and `activity` goes back to `idle` and is broadcast — as in step 5, including a refused merge recording `error`.
   An `error` the last check left is **not** cleared: it came from a step that contacted the remote, which this pass
   does not do.
+- Then, whether or not the project's own branch moved, the repository's other local branches are fast-forwarded as
+  in step 7, without its fetch: onto the remote-tracking refs fetched earlier. Nothing of that is broadcast.
 
 Because a status is dropped only when its project or console is deleted, an `error` this pass records for a project
 of a console no client is showing stays in the daemon's status for it until that console is refreshed again.
@@ -6450,12 +6471,12 @@ directory.
   re-reads gave, and in any case they may be stale by that age. A call starts a check only with `refresh`, an optional
   boolean of `list_projects` and `get_project` (default false) that runs what `refresh_git_status` runs for the projects
   the answer lists — the same one-minute floor and in-flight claim, so a project checked within the last minute, or
-  being checked, is not started again, and with `auto_pull_repositories` on a branch that is behind and has not diverged
-  is fast-forwarded as in any check — and waits up to 30 seconds for each of them to complete (one the floor skipped
-  counts as complete) before reading the statuses. The answer then carries `git_refresh`, at the top for `list_projects`
-  and in the project's entry for `get_project`: `{ finished: true }`, or `{ finished: false, unfinished, note }` with
-  the ids of the projects whose check had not completed, which go on running. `refresh` is refused for another console's
-  projects, which carry no status.
+  being checked, is not started again, and with `auto_pull_repositories` on the local branches that are behind and have
+  not diverged are fast-forwarded as in any such check (steps 5 and 7) — and waits up to 30 seconds for each of them to
+  complete (one the floor skipped counts as complete) before reading the statuses. The answer then carries
+  `git_refresh`, at the top for `list_projects` and in the project's entry for `get_project`: `{ finished: true }`, or
+  `{ finished: false, unfinished, note }` with the ids of the projects whose check had not completed, which go on
+  running. `refresh` is refused for another console's projects, which carry no status.
 - `add_project` takes `tags`, `description`, `accounts`, `launch`, `pinned` and `git_workflow` besides its location
   (`git_workflow` as in `update_project`, except that an item absent or `null` follows the application-wide value, there
   being nothing to leave alone; every project a `parent` source adds takes the same values). A `git`
@@ -6489,8 +6510,8 @@ directory.
   other refused), `default_clone_dir` (blank resets it), `agent_tags` (an object of agent to list of strings, replacing
   that agent's tags, the rest left alone; checked and normalised like the control request) and `git_workflow` (an object
   of any of the five items, the rest left alone; a bad `development` or `delivery` or an unknown key is refused by the
-  tool) through the function `update_settings` runs, so enabling the automatic pull fast-forwards the projects already
-  behind at once.
+  tool) through the function `update_settings` runs, so enabling the automatic pull fast-forwards the projects' local
+  branches already behind at once.
 - `open_session` takes `title`, `agent`, `account` (id or name, `default`), `model` and `effort` besides the brief; the
   account is read among the accounts of the agent the session will be of. A `model` or `effort` left out is the
   project's, else the console's project session value. The result carries `session`, `agent`, `account` (the id, or

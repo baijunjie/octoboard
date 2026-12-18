@@ -34,6 +34,8 @@
 //! - [`git`]: the environment a test's `git` runs in together with the repositories it builds
 //!   with it, the state a read must leave untouched and the stale stat that makes a read want to
 //!   write.
+//! - [`tracked_repo`]: a repository cloned from a bare remote that a second clone moves on, for
+//!   the tests of a branch behind its upstream.
 //! - [`programs`]: the small programs a test starts (sleep, echo, hold stdin, ignore the hang-up,
 //!   print a variable), spelled for each host; named as `programs::sleep`, not re-exported.
 //! - [`sessions`]: session records, Codex rollout chains and report pages, the tool calls the hooks
@@ -70,6 +72,7 @@ pub(crate) mod screens;
 pub(crate) mod sessions;
 pub(crate) mod stand_in;
 pub(crate) mod test_provider;
+pub(crate) mod tracked_repo;
 
 pub(crate) use app::*;
 #[cfg(unix)]

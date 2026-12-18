@@ -97,7 +97,7 @@ edges: a console session, a project coordinator reporting to it, and a worker re
 - **The project Git actions: pushing, switching branch, restoring changes, pulling.** A session runs git itself, under
   its own agent's permission prompts, so the project pane's actions are not duplicated for it; restoring changes
   discards work, and that stays with the user's confirmation. (`list_projects` and `get_project` with `refresh` only
-  check the git status, and fast-forward a branch under the user's `auto_pull_repositories` setting.)
+  check the git status, and fast-forward branches under the user's `auto_pull_repositories` setting.)
 - **Shell terminals.** A session has its own terminal and runs commands through its agent, under that agent's
   permission prompts; the shell terminals of the Terminal panel are the user's.
 - **Exporting the configuration.** An export carries what the settings tools deliberately do not expose (a console's

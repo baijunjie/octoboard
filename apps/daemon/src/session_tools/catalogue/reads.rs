@@ -204,10 +204,11 @@ pub(super) const LIST_PROJECTS: ToolDef = ToolDef {
                                     remotes before answering. The call then waits, for 30 \
                                     seconds at most; a project checked within the last minute \
                                     or being checked already is not started again. Like the \
-                                    application's own check, it fast-forwards a branch that is \
-                                    behind its upstream and has not diverged while \
-                                    `auto_pull_repositories` is on. Not for another console's \
-                                    projects, which carry no git status. Defaults to false; \
+                                    application's own check, it fast-forwards the repository's \
+                                    local branches that are behind their upstream and have not \
+                                    diverged while `auto_pull_repositories` is on. Not for \
+                                    another console's projects, which carry no git status. \
+                                    Defaults to false; \
                                     ask only when a status is too old to decide on.",
                 },
             }),
@@ -578,8 +579,9 @@ pub(super) const GET_PROJECT: ToolDef = ToolDef {
                                     answering. The call then waits, for 30 seconds at most; a \
                                     project checked within the last minute or being checked \
                                     already is not started again. Like the application's own \
-                                    check, it fast-forwards a branch that is behind its upstream \
-                                    and has not diverged while `auto_pull_repositories` is on. \
+                                    check, it fast-forwards the repository's local branches that \
+                                    are behind their upstream and have not diverged while \
+                                    `auto_pull_repositories` is on. \
                                     Defaults to false; ask only when the status is too old to \
                                     decide on.",
                 },

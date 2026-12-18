@@ -241,16 +241,18 @@ pub(super) const UPDATE_SETTINGS: ToolDef = ToolDef {
     name: "update_settings",
     description: "Change application-wide settings; what is omitted is left as it is. \
                   Returns them as `get_settings` gives them. Turning `auto_pull_repositories` \
-                  on fast-forwards the projects already known to be behind at once, which \
-                  changes files in the user's repositories. These are the user's settings: \
+                  on fast-forwards the projects' local branches already behind their upstream \
+                  at once, which changes files in the user's repositories and worktrees. \
+                  These are the user's settings: \
                   change one only when they asked you to.",
     schema: || {
         object_schema(
             json!({
                 "auto_pull_repositories": {
                     "type": "boolean",
-                    "description": "Whether projects behind their upstream are pulled \
-                                    (fast-forwarded) automatically.",
+                    "description": "Whether the local branches of projects' repositories \
+                                    that are behind their upstream are pulled (fast-forwarded) \
+                                    automatically.",
                 },
                 "auto_close_idle_shell_terminals": {
                     "type": "boolean",

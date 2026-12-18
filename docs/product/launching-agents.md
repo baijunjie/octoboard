@@ -32,7 +32,10 @@ outside that promise; the first point below says what Octoboard itself does ther
   confirmed, **Switch branch** or **Restore file changes**, and does not push except at the user's word. A branch that
   is behind its upstream and has no commits of its own is fast-forwarded, which moves its working tree — on its own once
   **Automatically pull repositories** has been turned on (see "Automatically pulling repositories" in
-  `docs/product/project-git-status.md`), or for one project when the user chooses **Pull current branch**. A branch that
+  `docs/product/project-git-status.md`), or for one project when the user chooses **Pull current branch**. With that
+  setting on, the repository's other local branches are fast-forwarded under the same rule, and one checked out in
+  another worktree, an agent session's included, moves that worktree's files (see "The repository's other local
+  branches" in `docs/product/project-git-status.md`). A branch that
   has diverged from its upstream is changed only by Pull current branch, and only once the user confirms: its upstream
   is merged in, which creates a merge commit on the branch and moves its working tree (see "Pulling the current branch"
   in `docs/product/project-git-actions.md`). Separately, **Push current branch** pushes that one branch. That updates

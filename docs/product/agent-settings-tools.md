@@ -232,7 +232,7 @@ working directory. Neither the avatar itself nor the console's console session i
 | Field | Contents |
 |---|---|
 | `auto_close_idle_shell_terminals` | Whether explicitly closing a Terminal panel closes its idle terminals (see "Closing the panel" in `docs/product/terminal-panel.md`). |
-| `auto_pull_repositories` | Whether projects behind their upstream are pulled (fast-forwarded) on their own (see "Automatically pulling repositories" in `docs/product/project-git-status.md`). |
+| `auto_pull_repositories` | Whether the local branches of projects' repositories that are behind their upstream are pulled (fast-forwarded) on their own (see "Automatically pulling repositories" in `docs/product/project-git-status.md`). |
 | `auto_delete_unresumable_archives` | Whether archived sessions whose conversation is gone are deleted on their own (see "Deleting archived sessions whose conversation is gone" in `docs/product/deleting-sessions.md`). |
 | `resume_sessions_on_start` | Whether, when the daemon starts, the interrupted sessions are resumed on their own (see "Resume sessions on start" in `docs/product/general-settings.md` and "Resuming the interrupted sessions at start" in `docs/product/archiving-and-resuming-sessions.md`). |
 | `keep_awake` | Prevent sleep: whether the daemon keeps the computer it runs on awake (see "Prevent sleep" in `docs/product/general-settings.md`). |
@@ -269,8 +269,8 @@ unapplied too. An `auto_approve_session_requests`, `auto_approve_resume_requests
 `auto_start_quota_windows`, `auto_switch_on_usage_limit`, `ask_questions_as_choices`,
 `keep_sessions_in_own_project`, `auto_select_account`, `provider_settings` or `agent_tags` argument is ignored,
 whatever its value — the setting stays as it is and the rest of the call applies as usual; `get_settings` lists only the last three, read-only. Turning
-`auto_pull_repositories` on fast-forwards the projects already known to be behind at once, as turning the switch on in
-Settings does, which changes files in the user's repositories. Turning `auto_delete_unresumable_archives` on deletes
+`auto_pull_repositories` on fast-forwards the projects' local branches already behind at once, as turning the switch on
+in Settings does, which changes files in the user's repositories. Turning `auto_delete_unresumable_archives` on deletes
 nothing at once, and turning it off stops a deletion pass under way, exactly as the switch in Settings does. The call
 answers as `get_settings` does. Changing `auto_close_idle_shell_terminals` closes nothing at once; it applies when
 a user next explicitly closes the Terminal panel. Changing `resume_sessions_on_start` resumes nothing at once; it is

@@ -41,13 +41,14 @@ section carries it, and an import asked to apply that section sets it unless the
 
 ## Automatically pull repositories
 
-A switch, off to begin with: whether a project's branch is pulled (fast-forwarded) on its own when it is behind its
-upstream, rather than only reported as behind. The row's line of text follows the switch — while it is off, what
-turning it on will do; while it is on, what is happening now — and either way says that a branch is pulled when it is
-behind its upstream and can be fast-forwarded, that nothing is pushed, and that a branch with commits of its own is
-left alone; a "?" at the end of its name says that the remote is checked every few minutes whichever way the switch is
-set, so the branch always shows how far ahead or behind it is. What it does, what it never does and where the value is
-kept are in "Automatically pulling repositories" in `docs/product/project-git-status.md`.
+A switch, off to begin with: whether each local branch of a project's repository is pulled (fast-forwarded) on its own
+when it is behind its upstream, rather than only reported as behind. The row's line of text follows the switch — while
+it is off, what turning it on will do; while it is on, what is happening now — and either way says that each local
+branch of a project's repository is pulled when it is behind its upstream and can be fast-forwarded, that nothing is
+pushed, and that a branch with commits of its own is left alone; a "?" at the end of its name says that the remote is
+checked every few minutes whichever way the switch is set, so the branch always shows how far ahead or behind it is.
+What it does, what it never does and where the value is kept are in "Automatically pulling repositories" in
+`docs/product/project-git-status.md`.
 
 ## Development
 

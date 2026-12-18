@@ -162,12 +162,12 @@ it("splits the rows into Repository, Development and Protection under h3 heading
 });
 
 it.each([
-  { name: "what turning it on does while it is off", on: false, shown: "Once this is on, a project's branch is pulled" },
-  { name: "what is happening now while it is on", on: true, shown: "A project's branch is pulled" },
+  { name: "what turning it on does while it is off", on: false, shown: "Once this is on, each local branch of a project's repository is pulled" },
+  { name: "what is happening now while it is on", on: true, shown: "Each local branch of a project's repository is pulled" },
 ])("describes automatic pulling by $name", ({ on, shown }) => {
   const container = mount({ autoPull: on });
   expect(container.textContent).toContain(shown);
-  expect(container.textContent?.includes("Once this is on, a project's branch is pulled")).toBe(!on);
+  expect(container.textContent?.includes("Once this is on, each local branch of a project's repository is pulled")).toBe(!on);
 });
 
 it("bases a workflow change on the version of its own item in the store", async () => {

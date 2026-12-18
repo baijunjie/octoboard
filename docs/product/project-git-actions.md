@@ -30,7 +30,8 @@ Choosing it closes the menu at once and runs that project's check right away (se
 It pulls whether or not **Automatically pull repositories** is on; choosing it is the consent the switch would otherwise
 give. Unlike the automatic pull, which only fast-forwards and passes over a branch it cannot fast-forward without a
 word (see "Automatically pulling repositories" in `docs/product/project-git-status.md`), it is never silent, and it
-merges a diverged branch once the user confirms.
+merges a diverged branch once the user confirms. It pulls only the current branch, never the repository's other local
+branches, even where it takes the place of a check that would have.
 
 The one-minute floor between checks does not apply, and the check does not wait its turn behind the four at once (see
 "When a project is checked" in `docs/product/project-git-status.md`). If a check of the project is only waiting its turn

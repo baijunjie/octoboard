@@ -592,7 +592,9 @@ and deadline in `adapter/copilot/models.rs`.
   ref watch (`watch.rs`), the re-read after a session's git moves refs (`ref_moves.rs`), clone; `debounced.rs` is the
   scheduler `watch.rs` and `ref_moves.rs` share. `status.rs` holds the checks; `pull.rs` is the manual pull
   (`pull_project_branch`: its plan, the fast-forward, the confirmed merge, and the refusals), which `status.rs` calls
-  into, and `mod.rs` holds the helpers pull, push and switch share (`not_a_repository`, `no_git_or`).
+  into, `other_branches.rs` the automatic pull of the repository's other local branches (`fast_forward_other_branches`,
+  which `status.rs` calls after a check and when the setting is turned on), and `mod.rs` holds the helpers pull, push
+  and switch share (`not_a_repository`, `no_git_or`).
 - `src/browse/` — project-browsing reads for the control socket and the MCP read tools; `mod.rs`'s `serve` is the entry,
   with `budget.rs` (including `ChangeBudget`, the one cut of a change listing, and the sizes of a reply's parts) and
   `lane.rs` the limits every read is held to, which also holds a reply too large for one frame for the client to read in
@@ -1627,5 +1629,6 @@ The helpers tests use rather than a hand-rolled version (the rules are in `docs/
 | A free port | `test_support::ClosedPort` (`closed_port::let_go`, `platform::proc_table::listening_ports`) | Binding port 0 and dropping the listener leaves a child's copy until its `exec` |
 | Skipping for a missing cgroup or old git | `cgroups::skip`, `grouped_launch`, `ChildCgroup::new`, `init_reftable`, `skip_without_reftable` | They fail under `OCTOBOARD_REQUIRE_CGROUP=1` / `OCTOBOARD_TEST_REQUIRE_REFTABLE` in CI; never a bare `eprintln!("skipped")` |
 | Holders | `holder::client::test_holders` | Code a test reaches takes the data directory from its caller |
+| A repository tracking a remote, with its upstream moved on (a bare `origin`, a project clone, a pusher clone; extra remotes, tracking branches, worktrees) | `test_support::tracked_repo::TrackedRepo`, `rev` | The remote, the clones and the worktrees are set up in one place with the same layout in every test |
 | Git read-only check fixtures | `test_support/git.rs` (`move_modification_time_back`, `git_dir_state`), `git_has_show_ref_exists` | Stale stat information plus a positive control |
 | Windows host paths and stand-ins | `host_path`, `commit_holding`, `tree_holding`, `stand_in_launch_echoing`, `stand_in_running_steps`, `idle_stand_in`, `console_writer` | Windows `git` cannot hold some fixture names; Git Bash scripts are not native stand-ins |

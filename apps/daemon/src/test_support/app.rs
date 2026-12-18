@@ -201,8 +201,17 @@ pub(crate) fn console(dir: &Path) -> crate::protocol::Console {
 
 /// The local project `p1` of [`console`]'s console, at `path`, inserted into `state`'s store.
 pub(crate) fn insert_project(state: &AppState, path: &Path) -> crate::protocol::Project {
+    insert_project_with_id(state, "p1", path)
+}
+
+/// The local project `id` of [`console`]'s console, at `path`, inserted into `state`'s store.
+pub(crate) fn insert_project_with_id(
+    state: &AppState,
+    id: &str,
+    path: &Path,
+) -> crate::protocol::Project {
     let project = serde_json::from_value(serde_json::json!({
-        "id": "p1", "console_id": "console-1", "host_id": crate::store::LOCAL_HOST_ID,
+        "id": id, "console_id": "console-1", "host_id": crate::store::LOCAL_HOST_ID,
         "name": "Project", "path": path, "source": "local",
         "trust_consent": false, "pinned": false, "tags": [],
     }))

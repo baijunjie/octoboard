@@ -3874,9 +3874,9 @@ export const en = {
   "settings.git.group.protection": "Protection",
   "settings.git.autoPull.label": "Automatically pull repositories",
   "settings.git.autoPull.description.off":
-    "Once this is on, a project's branch is pulled when it is behind its upstream and can be fast-forwarded. Nothing is pushed, and a branch with commits of its own is left alone.",
+    "Once this is on, each local branch of a project's repository is pulled when it is behind its upstream and can be fast-forwarded. Nothing is pushed, and a branch with commits of its own is left alone.",
   "settings.git.autoPull.description.on":
-    "A project's branch is pulled when it is behind its upstream and can be fast-forwarded. Nothing is pushed, and a branch with commits of its own is left alone.",
+    "Each local branch of a project's repository is pulled when it is behind its upstream and can be fast-forwarded. Nothing is pushed, and a branch with commits of its own is left alone.",
   "settings.git.autoPull.help": "About automatic pulling",
   "settings.git.autoPull.remoteCheck":
     "The remote is checked every few minutes whichever way this is set, so the branch always shows how far ahead or behind it is.",

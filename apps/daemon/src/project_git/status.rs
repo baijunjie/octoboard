@@ -28,6 +28,7 @@ use crate::git::layout::is_git_repo;
 use crate::git::run::{Runner, WorkDir};
 use crate::host_tools::Pace;
 use crate::project_git::header::{read_and_apply_header, read_branch_header};
+use crate::project_git::other_branches::{fast_forward_other_branches, Fetch};
 use crate::project_git::pull::{self, CheckRead};
 use crate::project_git::remote::{self, Remote};
 use crate::project_git::{not_a_repository, project_git, StepFailure};
@@ -329,12 +330,18 @@ pub(crate) fn check_project(state: &Arc<AppState>, project: &Project, asked: Ask
     // keep apart, goes with the `git` and the ssh they ran with; without a `git` it is the reason.
     let tried = match project_git(state, pace) {
         Ok(git) => {
-            let ssh = fetch_remote_of(state, &git, &project.id, &path, &mut status);
+            let (ssh, fetched) = fetch_remote_of(state, &git, &project.id, &path, &mut status);
             let fetch_error = status.error.clone();
+            // After a fetch that failed, likely offline, the other remotes are not tried either.
+            let others = match &fetch_error {
+                None => Fetch::OthersThan(fetched),
+                Some(_) => Fetch::No,
+            };
             let header = read_and_apply_header(&git, &path, &mut status);
             Ok((
                 git,
                 ssh,
+                others,
                 CheckRead {
                     header,
                     fetch_error,
@@ -352,10 +359,10 @@ pub(crate) fn check_project(state: &Arc<AppState>, project: &Project, asked: Ask
 
     // A manual pull is carried out below, with its own rules and its own answer.
     let (ran, pull) = match tried {
-        Ok((git, ssh, read)) => {
+        Ok((git, ssh, others, read)) => {
             let pull = (asked == Asked::Pull)
                 .then(|| pull::pull_checked(state, &git, &path, &mut status, &ssh, read));
-            (Some((git, ssh)), pull)
+            (Some((git, ssh, others)), pull)
         }
         Err(err) => (None, (asked == Asked::Pull).then(|| Err(pull::no_git(err)))),
     };
@@ -363,8 +370,11 @@ pub(crate) fn check_project(state: &Arc<AppState>, project: &Project, asked: Ask
         Asked::Sweep | Asked::RecheckedSweep => auto_pull_enabled(state),
         Asked::Pull | Asked::Recheck => false,
     };
-    if let Some((git, ssh)) = ran.filter(|_| pulls && pullable(&status)) {
-        fast_forward(state, &git, &path, &mut status, &ssh);
+    let ran = ran.filter(|_| pulls);
+    if let Some((git, ssh, _)) = &ran {
+        if pullable(&status) {
+            fast_forward(state, git, &path, &mut status, ssh);
+        }
     }
 
     status.activity = GitActivity::Idle;
@@ -373,6 +383,11 @@ pub(crate) fn check_project(state: &Arc<AppState>, project: &Project, asked: Ask
     // reinserted right after `publish_git_status` just cleared it.
     state.record_git_check_completed(&project.id);
     state.publish_git_status(status.clone());
+    // The other local branches are pulled under the same setting and rule once the project's own
+    // result is out, so the badge does not wait for them, and still under the check's claim.
+    if let Some((git, ssh, others)) = ran {
+        fast_forward_other_branches(state, &git, &path, &ssh, others);
+    }
     Checked { status, pull }
 }
 
@@ -387,14 +402,14 @@ pub(crate) struct Checked {
 /// message on `status`, as a failed fast-forward does: a remote configuration that cannot be read
 /// is no repository without a remote, and the badge must not show it as a check that succeeded.
 /// Returns what that read says of `core.sshCommand`, for the check's later `git` that may reach the
-/// remote.
+/// remote, and the name of the remote fetched, when one was named.
 fn fetch_remote_of(
     state: &AppState,
     git: &Runner,
     project_id: &str,
     path: &Path,
     status: &mut GitStatus,
-) -> SshConfiguration {
+) -> (SshConfiguration, Option<String>) {
     // The remotes are read with their URLs by the same call that tells which one to fetch, so
     // keeping the recorded URL current costs the check no `git` of its own.
     let run = remote::runner(git, path);
@@ -405,11 +420,11 @@ fn fetch_remote_of(
         Err(err) => {
             tracing::debug!(%err, "reading the remotes failed");
             StepFailure::from(err.to_string()).record(status);
-            return SshConfiguration::Unknown;
+            return (SshConfiguration::Unknown, None);
         }
     };
     if inspection.remotes.is_empty() {
-        return inspection.ssh;
+        return (inspection.ssh, None);
     }
     let remote = fetch_remote(&inspection.remotes, inspection.upstream());
     let mut args = vec!["fetch", "--quiet"];
@@ -420,7 +435,7 @@ fn fetch_remote_of(
         tracing::debug!(%err, "fetching the remote failed");
         StepFailure::from(err.to_string()).record(status);
     }
-    inspection.ssh
+    (inspection.ssh, remote)
 }
 
 /// The in-flight status of a check, published only if the check is still running after the delay
@@ -478,20 +493,23 @@ impl Drop for DelayedChecking {
     }
 }
 
-/// Fast-forwards every project already behind its upstream, at most `SWEEP_WIDTH` at a time — what turning
-/// **Automatically pull repositories** on does right away, instead of leaving the branches to wait
-/// for the client's next five-minute sweep. The statuses held in `AppState` only pick which
-/// projects are worth visiting, and nothing here goes to the remote: a fetch would duplicate the
-/// one the next sweep makes anyway, and the branch is already behind refs that were fetched
-/// earlier. A project whose check is in flight is left to that check, which reads the setting
-/// itself; a project with no status yet has never been checked, so nothing is known to
-/// fast-forward it to. Fire-and-forget, like `refresh`.
+/// Fast-forwards the local branches of every project's repository that are already behind their
+/// upstream, at most `SWEEP_WIDTH` projects at a time — what turning **Automatically pull
+/// repositories** on does right away, instead of leaving the branches to wait for the client's
+/// next five-minute sweep. The statuses held in `AppState` only pick which projects are
+/// repositories, and nothing here goes to the remote: a fetch would duplicate the one the next
+/// sweep makes anyway, and the branches are already behind refs that were fetched earlier. A
+/// project whose check is in flight is left to that check, which reads the setting itself; a
+/// project with no status yet has never been checked, so nothing is known to fast-forward it to.
+/// Fire-and-forget, like `refresh`.
 ///
 /// Only the caller has established that the setting is on. The fast-forward writes to the
 /// repository, so a caller that has not must not call it.
 pub fn pull_behind_projects(state: &Arc<AppState>) {
     for status in state.git_statuses() {
-        if !pullable(&status) {
+        // Any repository may hold another local branch behind its upstream, which the cached
+        // status, describing the project's own branch alone, cannot tell.
+        if !status.repository {
             continue;
         }
         // Both an outright store error and a project that is genuinely gone mean skip: the branch
@@ -541,7 +559,8 @@ async fn pull_when_placed(
     drop(slot);
 }
 
-/// One project's immediate fast-forward. The cached `status` picked the project out, but the gate
+/// One project's immediate fast-forward, of the branch checked out in its directory and of its
+/// repository's other local branches. The cached `status` picked the project out, but the gate
 /// is read again from the repository before anything moves, because an arbitrary amount of time
 /// may have passed since the check that filled it: the user may have switched branch, detached
 /// `HEAD`, committed, or taken the directory out of git entirely, and `git merge --ff-only` acts on
@@ -566,22 +585,24 @@ fn pull_project(state: &AppState, project: &Project, mut status: GitStatus) {
         return;
     };
     read_branch_header(&git, &path, &mut status);
-    if !pullable(&status) {
-        // Nothing to report, whether the branch genuinely moved on since its last check or the
-        // re-read above failed and left the gate blank: either way that check's own numbers stay
-        // on the badge until the next sweep replaces them.
-        return;
-    }
-    // Any `error` the cached status carries is left on it rather than cleared: it is the last
-    // check against the remote that failed, which is exactly what the badge's failure mark stands for
-    // (see "The branch badge" in `docs/product/project-git-status.md`), and a local fast-forward
-    // says nothing about whether that fetch would succeed now.
     let ssh = git.git().ssh_configuration(&path);
-    fast_forward(state, &git, &path, &mut status, &ssh);
-    status.activity = GitActivity::Idle;
-    // No `record_git_check_completed` here, unlike `check_project`: nothing above went to the
-    // remote, so the next sweep's own check must not be held off on this project's account.
-    state.publish_git_status(status);
+    // Nothing to report when the branch is not pullable, whether it genuinely moved on since its
+    // last check or the re-read above failed and left the gate blank: either way that check's own
+    // numbers stay on the badge until the next sweep replaces them.
+    if pullable(&status) {
+        // Any `error` the cached status carries is left on it rather than cleared: it is the last
+        // check against the remote that failed, which is exactly what the badge's failure mark
+        // stands for (see "The branch badge" in `docs/product/project-git-status.md`), and a local
+        // fast-forward says nothing about whether that fetch would succeed now.
+        fast_forward(state, &git, &path, &mut status, &ssh);
+        status.activity = GitActivity::Idle;
+        // No `record_git_check_completed` here, unlike `check_project`: nothing above went to the
+        // remote, so the next sweep's own check must not be held off on this project's account.
+        state.publish_git_status(status);
+    }
+    // Nothing goes to the remote here either: the other branches move onto the remote refs
+    // fetched earlier, as the project's own does.
+    fast_forward_other_branches(state, &git, &path, &ssh, Fetch::No);
 }
 
 /// Whether the **Automatically pull repositories** setting is on; a store that cannot be read
@@ -667,7 +688,10 @@ mod tests {
     use super::*;
     use crate::host_tools::Tools;
     use crate::protocol::error_code;
-    use crate::test_support::{app_state, checked_project, git, git_not_found, repo_with};
+    use crate::test_support::tracked_repo::TrackedRepo;
+    use crate::test_support::{
+        app_state, checked_project, git, git_not_found, repo_with, within, PATIENCE,
+    };
 
     /// A sweep's check on a machine without `git` records the failure with its code, for the badge
     /// to word, and takes no fresh snapshot to look again.
@@ -1023,5 +1047,300 @@ mod tests {
         fetch_remote_of(&state, &git, "project-1", &plain, &mut status);
         let error = status.error.expect("the failure is recorded");
         assert!(error.contains("not a git repository"), "{error}");
+    }
+
+    /// A repository with a branch of each kind the automatic pull meets, every upstream there is
+    /// moved on past what `project` has fetched. `aa-worktree` is checked out in another
+    /// worktree (named first, so a failure there comes before the others), `zz-loose` nowhere.
+    struct Branches {
+        repo: TrackedRepo,
+        worktree: PathBuf,
+        main: String,
+        worktree_branch: String,
+        loose: String,
+        /// What `ahead`, `diverged`, `no-upstream` and `gone` name before anything runs.
+        untouched: Vec<(&'static str, String)>,
+    }
+
+    const WORKTREE_BRANCH: &str = "aa-worktree";
+    const LOOSE: &str = "zz-loose";
+
+    impl Branches {
+        /// `main_behind`: whether the project's own branch is behind its upstream too.
+        fn new(label: &str, main_behind: bool) -> Self {
+            let repo = TrackedRepo::new(label);
+            for branch in [WORKTREE_BRANCH, LOOSE, "ahead", "diverged"] {
+                repo.track("origin", branch);
+            }
+            let worktree = repo.worktree("wt", WORKTREE_BRANCH);
+            repo.commit_on("ahead", "own.txt");
+            repo.commit_on("diverged", "own.txt");
+            git(&repo.project, &["branch", "-q", "no-upstream", "main"]);
+            git(&repo.project, &["branch", "-q", "gone", "origin/main"]);
+            git(
+                &repo.project,
+                &["config", "branch.gone.merge", "refs/heads/vanished"],
+            );
+            let main = if main_behind {
+                repo.advance("origin", "main", "m.txt", "main\n")
+            } else {
+                repo.tip("main")
+            };
+            let worktree_branch = repo.advance("origin", WORKTREE_BRANCH, "w.txt", "remote\n");
+            let loose = repo.advance("origin", LOOSE, "l.txt", "loose\n");
+            repo.advance("origin", "ahead", "a.txt", "remote\n");
+            repo.advance("origin", "diverged", "d.txt", "remote\n");
+            let untouched = ["ahead", "diverged", "no-upstream", "gone"]
+                .map(|branch| (branch, repo.tip(branch)))
+                .to_vec();
+            Self {
+                repo,
+                worktree,
+                main,
+                worktree_branch,
+                loose,
+                untouched,
+            }
+        }
+
+        fn assert_untouched(&self) {
+            for (branch, tip) in &self.untouched {
+                assert_eq!(&self.repo.tip(branch), tip, "{branch} stayed where it was");
+            }
+        }
+    }
+
+    fn setting_on(state: &AppState) {
+        state.store.set_auto_pull_repositories(true).unwrap();
+    }
+
+    /// The cached status of a project whose own branch is `behind` its upstream.
+    fn cached(behind: u32) -> GitStatus {
+        GitStatus {
+            project: "p1".to_string(),
+            repository: true,
+            branch: Some("main".to_string()),
+            detached: false,
+            upstream: Some("origin/main".to_string()),
+            ahead: 0,
+            behind,
+            activity: GitActivity::Idle,
+            error: None,
+            error_code: None,
+        }
+    }
+
+    /// A sweep with the setting on fast-forwards every other local branch that is behind its
+    /// upstream with nothing of its own, the branch checked out in another worktree there, with its
+    /// files, and one checked out nowhere by its ref; the rest are left alone, and none of it
+    /// reaches the badge.
+    #[test]
+    fn a_sweep_fast_forwards_every_other_branch_that_is_only_behind() {
+        let (state, dir) = app_state("git-status-other-branches");
+        let fixture = Branches::new("git-status-other-branches-repo", true);
+        let project = checked_project(&state, &dir, &fixture.repo.project);
+        setting_on(&state);
+
+        check_project(&state, &project, Asked::Sweep);
+
+        let repo = &fixture.repo;
+        assert_eq!(repo.tip("main"), fixture.main);
+        assert_eq!(repo.tip(WORKTREE_BRANCH), fixture.worktree_branch);
+        assert_eq!(
+            std::fs::read_to_string(fixture.worktree.join("w.txt")).unwrap(),
+            "remote\n",
+            "the worktree's files moved with its branch"
+        );
+        assert_eq!(repo.tip(LOOSE), fixture.loose);
+        assert!(
+            !repo.project.join("w.txt").exists(),
+            "the project's own directory holds only its own branch"
+        );
+        fixture.assert_untouched();
+        let status = state.git_status("p1").expect("the check published");
+        assert_eq!((status.error, status.error_code), (None, None));
+        assert_eq!((status.behind, status.ahead), (0, 0));
+    }
+
+    /// Git refusing one branch's fast-forward (an untracked file in the way, in its worktree) is
+    /// not the badge's failure and does not stop the branches after it.
+    #[test]
+    fn a_worktree_git_refuses_is_left_alone_and_the_rest_still_move() {
+        let (state, dir) = app_state("git-status-other-branches-refused");
+        let fixture = Branches::new("git-status-other-branches-refused-repo", true);
+        let project = checked_project(&state, &dir, &fixture.repo.project);
+        setting_on(&state);
+        let before = fixture.repo.tip(WORKTREE_BRANCH);
+        std::fs::write(fixture.worktree.join("w.txt"), "mine\n").unwrap();
+
+        check_project(&state, &project, Asked::Sweep);
+
+        let repo = &fixture.repo;
+        assert_eq!(repo.tip(WORKTREE_BRANCH), before);
+        assert_eq!(
+            std::fs::read_to_string(fixture.worktree.join("w.txt")).unwrap(),
+            "mine\n"
+        );
+        assert_eq!(repo.tip(LOOSE), fixture.loose, "the branch after it moved");
+        assert_eq!(repo.tip("main"), fixture.main);
+        let status = state.git_status("p1").expect("the check published");
+        assert_eq!((status.error, status.error_code), (None, None));
+    }
+
+    /// The other branches are pulled only by a sweep's check with the setting on: not with it off,
+    /// not by the user's pull, not by a re-check.
+    #[test]
+    fn the_other_branches_are_left_alone_unless_a_sweep_pulls_with_the_setting_on() {
+        for (asked, on) in [
+            (Asked::Sweep, false),
+            (Asked::Pull, true),
+            (Asked::Recheck, true),
+        ] {
+            let label = format!("git-status-other-branches-{asked:?}");
+            let (state, dir) = app_state(&label);
+            let fixture = Branches::new(&format!("{label}-repo"), true);
+            let project = checked_project(&state, &dir, &fixture.repo.project);
+            if on {
+                setting_on(&state);
+            }
+            let before = (fixture.repo.tip(WORKTREE_BRANCH), fixture.repo.tip(LOOSE));
+
+            check_project(&state, &project, asked);
+
+            let after = (fixture.repo.tip(WORKTREE_BRANCH), fixture.repo.tip(LOOSE));
+            assert_eq!(after, before, "{asked:?} with the setting on: {on}");
+            assert!(!fixture.worktree.join("w.txt").exists(), "{asked:?}");
+            fixture.assert_untouched();
+        }
+    }
+
+    /// A branch whose upstream is on a remote other than the one the check fetched is brought
+    /// current by a fetch of that remote, and a remote that cannot be fetched is the badge's
+    /// business no more than a branch that cannot be moved.
+    #[test]
+    fn the_remotes_of_other_branches_are_fetched_and_their_failures_stay_off_the_badge() {
+        let (state, dir) = app_state("git-status-other-remotes");
+        let fixture = Branches::new("git-status-other-remotes-repo", false);
+        let repo = &fixture.repo;
+        repo.add_remote("second");
+        repo.track("second", "other");
+        let other = repo.advance("second", "other", "o.txt", "second\n");
+        git(
+            &repo.project,
+            &["remote", "add", "broken", "/nonexistent/remote"],
+        );
+        git(&repo.project, &["branch", "-q", "stuck", "main"]);
+        for (key, value) in [
+            ("branch.stuck.remote", "broken"),
+            ("branch.stuck.merge", "refs/heads/stuck"),
+        ] {
+            git(&repo.project, &["config", key, value]);
+        }
+        let project = checked_project(&state, &dir, &repo.project);
+        setting_on(&state);
+
+        check_project(&state, &project, Asked::Sweep);
+
+        assert_eq!(repo.tip("other"), other);
+        let status = state.git_status("p1").expect("the check published");
+        assert_eq!((status.error, status.error_code), (None, None));
+    }
+
+    /// A check whose own fetch failed, most likely offline, does not try the other remotes either,
+    /// but still fast-forwards the other branches onto the refs fetched earlier.
+    #[test]
+    fn a_failed_fetch_of_the_checks_remote_leaves_the_other_remotes_unfetched() {
+        let (state, dir) = app_state("git-status-other-remotes-offline");
+        let fixture = Branches::new("git-status-other-remotes-offline-repo", false);
+        let repo = &fixture.repo;
+        repo.add_remote("second");
+        repo.track("second", "other");
+        let other = repo.tip("other");
+        repo.advance("second", "other", "o.txt", "second\n");
+        repo.fetch("origin");
+        git(
+            &repo.project,
+            &["remote", "set-url", "origin", "/nonexistent/origin"],
+        );
+        let project = checked_project(&state, &dir, &repo.project);
+        setting_on(&state);
+
+        check_project(&state, &project, Asked::Sweep);
+
+        let status = state.git_status("p1").expect("the check published");
+        assert!(status.error.is_some(), "the check's own fetch failed");
+        assert_eq!(repo.tip("other"), other, "the other remote was not fetched");
+        assert_eq!(repo.tip(LOOSE), fixture.loose, "refs fetched earlier moved");
+        assert_eq!(repo.tip(WORKTREE_BRANCH), fixture.worktree_branch);
+    }
+
+    /// The immediate pull of the setting being turned on moves every branch onto the remote refs
+    /// fetched earlier, and the project's own with them, without fetching anything new.
+    #[test]
+    fn the_pull_on_turning_the_setting_on_moves_every_branch_without_fetching() {
+        let (state, dir) = app_state("git-status-pull-project-others");
+        let fixture = Branches::new("git-status-pull-project-others-repo", true);
+        let repo = &fixture.repo;
+        repo.fetch("origin");
+        // Moved on after the fetch: a pull that fetched would land on these instead.
+        repo.advance("origin", LOOSE, "later.txt", "later\n");
+        repo.advance("origin", "main", "later.txt", "later\n");
+        let project = checked_project(&state, &dir, &repo.project);
+
+        pull_project(&state, &project, cached(1));
+
+        assert_eq!(repo.tip("main"), fixture.main);
+        assert_eq!(repo.tip(WORKTREE_BRANCH), fixture.worktree_branch);
+        assert!(fixture.worktree.join("w.txt").exists());
+        assert_eq!(repo.tip(LOOSE), fixture.loose);
+        fixture.assert_untouched();
+        let status = state
+            .git_status("p1")
+            .expect("the own branch's pull published");
+        assert_eq!((status.behind, status.error), (0, None));
+    }
+
+    /// With the project's own branch current there is nothing for the badge to say, but the other
+    /// branches are pulled all the same.
+    #[test]
+    fn the_pull_on_turning_the_setting_on_publishes_nothing_for_other_branches_alone() {
+        let (state, dir) = app_state("git-status-pull-project-quiet");
+        let fixture = Branches::new("git-status-pull-project-quiet-repo", false);
+        fixture.repo.fetch("origin");
+        let project = checked_project(&state, &dir, &fixture.repo.project);
+
+        pull_project(&state, &project, cached(0));
+
+        assert_eq!(fixture.repo.tip(LOOSE), fixture.loose);
+        assert_eq!(fixture.repo.tip(WORKTREE_BRANCH), fixture.worktree_branch);
+        assert!(state.git_status("p1").is_none());
+    }
+
+    /// Turning the setting on visits every project known to be a repository, one whose own branch
+    /// is current as much as one that is behind.
+    #[tokio::test]
+    async fn turning_the_setting_on_pulls_the_other_branches_of_a_current_project() {
+        let (state, dir) = app_state("git-status-pull-behind-others");
+        let fixture = Branches::new("git-status-pull-behind-others-repo", false);
+        fixture.repo.fetch("origin");
+        checked_project(&state, &dir, &fixture.repo.project);
+        state.publish_git_status(cached(0));
+        setting_on(&state);
+
+        pull_behind_projects(&state);
+
+        let project = fixture.repo.project.clone();
+        let tips = [
+            (LOOSE, fixture.loose.clone()),
+            (WORKTREE_BRANCH, fixture.worktree_branch.clone()),
+        ];
+        let moved = within(PATIENCE, move || {
+            tips.iter().all(|(branch, tip)| {
+                crate::test_support::tracked_repo::rev(&project, &format!("refs/heads/{branch}"))
+                    == *tip
+            })
+        })
+        .await;
+        assert!(moved, "both other branches were fast-forwarded");
     }
 }

@@ -379,8 +379,8 @@ pub(crate) fn update_settings(state: &Arc<AppState>, changes: SettingsChanges) -
         state.daemon_update.check_again();
     }
     // Turning the automatic pull on takes effect at once rather than at the client's next
-    // five-minute sweep: the branches already known to be behind are fast-forwarded now (see
-    // `project_git::status::pull_behind_projects`).
+    // five-minute sweep: the local branches of every project's repository that are already behind
+    // their upstream are fast-forwarded now (see `project_git::status::pull_behind_projects`).
     if pull_turned_on {
         project_git::status::pull_behind_projects(state);
     }

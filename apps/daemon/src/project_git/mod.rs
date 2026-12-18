@@ -10,6 +10,7 @@
 pub mod clone;
 pub mod debounced;
 pub mod header;
+pub mod other_branches;
 pub mod pull;
 pub mod push;
 pub mod ref_moves;
