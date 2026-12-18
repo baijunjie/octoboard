@@ -195,7 +195,10 @@ Each page shows one question, top to bottom:
   assistive technology. A field's own label and description, in a question with a title, are drawn with the field, the
   description in the normal text colour.
 
-The question shown moves only by Back and Next, and the panel remembers it with what was entered.
+The question shown moves only by Back and Next, and the panel remembers it with what was entered. **Enter in a field
+neither moves to the next question nor submits**: in a `text` or `number` field it does nothing, in a date or time field
+it does nothing more than settle a value left partly typed as empty (see "Date and time fields" in
+`docs/product/question-fields.md`), and in a written field it starts a new line (see "The written field" below).
 
 **Questions skipped by a condition** (see "Conditional display" in `docs/product/question-fields.md`) are passed over
 by Back and Next and left out of `n / total`, which follows the answers as they change; the first question is always
@@ -230,8 +233,10 @@ and is two lines tall.
 The editor is the message composer's own rich text input, the same one, not a copy: Markdown as it is typed, chips, the
 `@` picker and the skill picker (their list above the editor where there is room, else below), and **Attach files**,
 with files picked, pasted or dropped attached as the composer attaches them (see "Attaching files" in
-`docs/product/message-composer.md` and `docs/product/composer-mentions-and-skills.md`). It has no send key, no queue
-button, no When to send and no send button, and cannot be resized.
+`docs/product/message-composer.md` and `docs/product/composer-mentions-and-skills.md`). It has no send key: Enter and
+Shift+Enter start a new line and no key sends or submits the answers, while Enter still picks from the `@` picker or the
+skill picker when it offers choices, as in the composer. It has no queue button, no When to send and no send button,
+and cannot be resized.
 
 - **Text or an attachment alone is an answer**; a text of only blanks is not. Length limits count only the text.
 - **At most 10 images** go with all of a set's answers together, as with one message. While more are attached, or while

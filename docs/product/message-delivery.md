@@ -200,7 +200,8 @@ relaunching a session does not preserve messages held only in its running proces
    punctuation or already in backticks is not touched. Codex and Grok Build have not been measured for this.
 
 This holds for everything Octoboard writes into a running session — an instruction, a report, information shared by
-another session, the instruction `resume_session` hands over, the prompt to continue after an account switch — because all of them can be model-authored and none is reviewed first.
+another session, the answers to a question set, the instruction `resume_session` hands over, the prompt to continue
+after an account switch — because all of them can carry model-authored text and none is reviewed first.
 
 **An instruction `resume_session` hands a Claude Code session that resumes a conversation is not written at all**, nor
 is the prompt to continue that an account switch sends one (see "Continuing after a switch" in
@@ -289,8 +290,8 @@ messages" in `docs/product/slash-commands-and-image-messages.md`).
 the agent's own folder-trust confirmation (see `docs/product/folder-trust.md`) — accepting it, and so trusting the
 folder, at Codex's and Grok Build's, and declining it, which exits the agent, at Claude Code's. So from every launch of
 a session, a resume included, everything Octoboard writes into it — an instruction, a report, information shared by
-another session, the instruction `resume_session` hands over or the prompt to continue after an account switch when it
-is not the launch prompt — is queued as above until the confirmation can no longer be
+another session, the answers to a question set, the instruction `resume_session` hands over or the prompt to continue
+after an account switch when it is not the launch prompt — is queued as above until the confirmation can no longer be
 on screen and, for Claude Code, until the agent is reading its input:
 
 - for Claude Code, until both of two things have happened, whichever comes last releasing the queue: the session's
@@ -679,9 +680,10 @@ status it shows there, not mid-turn — it waits up to about three seconds for t
 a prompt sent (`UserPromptSubmit`). On a Windows daemon host the first message of a launch — a new session's, a resumed
 one's or a relaunch's, written before the agent has reported any prompt in that launch — is given three times as long,
 about nine seconds, since the launch's first hook starts cold there; later messages get the usual wait. This applies to every message Octoboard writes: an owner's instruction, a report,
-shared information, the instruction `resume_session` hands over or the prompt to continue after an account switch when it is written rather than given as the launch prompt, the messages of a
-transfer or a handoff, and a client's own `send_message` request. A message that was queued is checked the same way
-when it is finally written. When several queued messages are written in one go, the agent's status at each write
+shared information, the answers to a question set, with images or without, the instruction `resume_session` hands over
+or the prompt to continue after an account switch when it is written rather than given as the launch prompt, the
+messages of a transfer or a handoff, and a client's own `send_message` request. A message that was queued is checked
+the same way when it is finally written. When several queued messages are written in one go, the agent's status at each write
 determines which check applies. Once the agent reads as working, the mid-turn queue report wait in "Messages held
 until a session can take them" applies to later text writes. If the agent is already back at its prompt when the next
 message is written, that message gets the prompt check described here.

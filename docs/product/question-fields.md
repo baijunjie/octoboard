@@ -42,6 +42,14 @@ In `radio` and `checkboxes`, each option can also carry a `description`, shown b
 `recommended`, which adds a localized Recommended badge without selecting the option or changing the answer; any number
 of options may be recommended.
 
+**A `select`'s clear button.** While a `select` holds a value, a clear button (×, named Clear) stands inside its end,
+before the arrow; while it holds none the button is not shown. Pressing it, or Backspace or Delete on the focused
+drop-down, empties the field: its placeholder shows again, focus is on the drop-down, and the field is answered as no
+option chosen, a `select` given a `default` included. A required one emptied so is wrong as any empty required field
+is, and as with every field its error shows only once Submit has been pressed (see "Checking the answers in the panel"
+below). The button is unavailable while the answers are being sent. A `select` on a stored report page has none (see "Pages stored with a
+form" in `docs/product/report-page-components.md`).
+
 A `textarea`'s length limits count only its text, not what is attached to it. A `text` stays a plain one-line input, so
 its `pattern` keeps its meaning.
 
@@ -119,8 +127,9 @@ length, bound or selection limit therefore never reaches the session.
 
 What a field can be told, by kind:
 
-- an empty required field: to enter a value, or for a choice to choose an option, or for `checkboxes` to choose at least
-  one (a choice's written answer, required while Other is chosen, is such a field);
+- an empty required field: to enter a value; for a `radio`, a `select` or a single choice, to choose an option; for
+  `checkboxes` or a multiple choice, to choose at least one (a choice's written answer, required while Other is chosen,
+  is a field to enter a value in);
 - `text` and `textarea`: that the value does not match the format the field asks for, that it could not be checked
   against that format (below), or the least or most number of characters;
 - `number`: that the value is not a number, the least or most it may be, or the step its values go in, counted from
