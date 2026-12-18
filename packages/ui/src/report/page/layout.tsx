@@ -5,7 +5,7 @@ import React from "react";
 
 import { useT } from "../../i18n/react";
 import { Tab, TabList, TabListContainer, TabPanel, Tabs } from "../../primitives";
-import { usePageForm } from "./PageFormContext";
+import { usePageForm } from "../../forms/PageFormContext";
 import { type ComponentProps, Components } from "./registry";
 
 /** The columns' layout by their count: side by side from the width of the page that gives each column room, one under

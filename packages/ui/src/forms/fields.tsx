@@ -5,16 +5,16 @@
 // so (`disabled`), which is not the locked look.
 import React, { useId } from "react";
 
-import { FieldErrorMessage } from "../../components/form/FieldErrorMessage";
-import { LabelledGroup } from "../../components/form/LabelledGroup";
-import { OptionSelect } from "../../components/form/OptionSelect";
-import { StatusBadge } from "../../components/status/StatusBadge";
-import { useCurrentLanguage, useT } from "../../i18n/react";
-import { Checkbox, DatePicker, DatePickerInput, Description, Input, Label, Radio, RadioGroup, Slider, Switch, TextArea, TextField, TimeField, TimeInput } from "../../primitives";
-import type { Component, FieldOption } from "../../protocol";
+import { FieldErrorMessage } from "../components/form/FieldErrorMessage";
+import { LabelledGroup } from "../components/form/LabelledGroup";
+import { OptionSelect } from "../components/form/OptionSelect";
+import { StatusBadge } from "../components/status/StatusBadge";
+import { useCurrentLanguage, useT } from "../i18n/react";
+import { Checkbox, DatePicker, DatePickerInput, Description, Input, Label, Radio, RadioGroup, Slider, Switch, TextArea, TextField, TimeField, TimeInput } from "../primitives";
+import type { Component, FieldOption } from "../protocol";
 import { usePageForm } from "./PageFormContext";
 import { issueText } from "./issueText";
-import { changeSelection, type InputComponent } from "./formModel";
+import { changeSelection, type InputComponent, type InputType } from "./formModel";
 
 type Of<K extends InputComponent["type"]> = Extract<Component, { type: K }>;
 
@@ -305,4 +305,27 @@ export function SliderFieldView({ component }: { component: Of<"slider"> }): Rea
       </div>
     </Field>
   );
+}
+
+/** The view of every kind of input component. */
+export const FIELD_VIEWS: { [K in InputType]: React.ComponentType<{ component: Of<K> }> } = {
+  text: TextFieldView,
+  textarea: TextareaFieldView,
+  number: NumberFieldView,
+  date: DateFieldView,
+  time: TimeFieldView,
+  datetime: DatetimeFieldView,
+  radio: RadioFieldView,
+  select: SelectFieldView,
+  checkboxes: CheckboxesFieldView,
+  toggle: ToggleFieldView,
+  slider: SliderFieldView,
+};
+
+/** One input through its kind's view, or nothing while its `visible_when` is not met. */
+export function FieldView({ component }: { component: InputComponent }): React.ReactElement | null {
+  const form = usePageForm();
+  if (!form.isShown(component)) return null;
+  const View = FIELD_VIEWS[component.type] as React.ComponentType<{ component: InputComponent }>;
+  return <View component={component} />;
 }

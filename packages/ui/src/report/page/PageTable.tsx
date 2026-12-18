@@ -14,7 +14,7 @@ import type { CellValue, Component } from "../../protocol";
 import { sameValue } from "../../values/sameValue";
 import { useCellText } from "./cells";
 import { BlockLabel } from "./copyable";
-import { walkComponents } from "./formModel";
+import { walkComponents } from "../../forms/formModel";
 import type { ComponentProps } from "./registry";
 
 type Cell = CellValue | null;

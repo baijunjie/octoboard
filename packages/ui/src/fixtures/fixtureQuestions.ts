@@ -2,7 +2,7 @@
 // it, and the sets a scenario or a test gives sessions, which the session records carry as the daemon publishes them
 // (the hand, and the status beneath it).
 import { takesMessageImages } from "../agents/providers";
-import { defaultValues, inputsOf } from "../report/page/formModel";
+import { defaultValues, inputsOf } from "../forms/formModel";
 import { updateQuestionDraft } from "../questions/questionDrafts";
 import { isLive } from "../sessions/sessionStatus";
 import { type MessageSegment, type QuestionSet, type Session } from "../protocol";

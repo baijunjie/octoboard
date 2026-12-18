@@ -5,7 +5,7 @@ import React, { useId } from "react";
 import { useT } from "../../i18n/react";
 import { Button, Label } from "../../primitives";
 import type { Component } from "../../protocol";
-import { usePageForm } from "./PageFormContext";
+import { usePageForm } from "../../forms/PageFormContext";
 
 type Of<K extends "submit" | "choices"> = Extract<Component, { type: K }>;
 

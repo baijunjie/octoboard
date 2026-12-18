@@ -9,16 +9,14 @@ import { LoadingState } from "../components/panel/LoadingState";
 import { FadedScroller, useFadeRegion } from "../components/scroll/scrollFade";
 import { MAX_MESSAGE_IMAGES } from "../composer/attachments";
 import { CodedError } from "../errors/codedError";
+import { CheckboxesFieldView, FieldView, RadioFieldView, type ChoiceHeading } from "../forms/fields";
+import { defaultValues, pageVisibility, patternTargets, questionFields, submissionOf, type FieldValue, type FormValues, type PatternFinding } from "../forms/formModel";
+import { PageFormContext, usePageForm, type PageFormState } from "../forms/PageFormContext";
+import { checkPattern } from "../forms/patternCheck";
 import { useT } from "../i18n/react";
 import { Button } from "../primitives";
 import type { Component, PageContent, QuestionSet, Session } from "../protocol";
-import { PageFormContext, usePageForm, type PageFormState } from "../report/page/PageFormContext";
-import { CheckboxesFieldView, RadioFieldView, type ChoiceHeading } from "../report/page/fields";
-import { defaultValues, pageVisibility, patternTargets, questionFields, submissionOf, type FieldValue, type FormValues, type PatternFinding } from "../report/page/formModel";
-import { HeadingLevelContext } from "../report/page/headingLevel";
 import { PageMarkdown } from "../report/page/PageMarkdown";
-import { checkPattern } from "../report/page/patternCheck";
-import { ComponentView } from "../report/page/registry";
 import { useDaemon } from "../store";
 import type { ViewedFile } from "../viewer/viewedFile";
 import { noteAnswersSent } from "./answersSent";
@@ -286,17 +284,15 @@ function QuestionPageBody({ page, session, setId, onViewFile }: { page: Question
         {shortDescription !== undefined && <p id={descriptionId} dir="auto" className="text-sm leading-normal text-app-muted align-match-parent [overflow-wrap:anywhere]">{shortDescription}</p>}
         <QuestionImages images={page.images} />
       </div>
-      <HeadingLevelContext.Provider value={3}>
-        {page.fields.map((field) =>
-          field.kind === "choice" ? (
-            <ChoiceField key={field.choice.name} field={field} {...(field === short && heading && { heading })} session={session} setId={setId} {...(onViewFile && { onViewFile })} />
-          ) : field.input.type === "textarea" ? (
-            isShown(field.input) && <QuestionAnswerField key={field.input.name} component={field.input} session={session} setId={setId} {...(onViewFile && { onViewFile })} />
-          ) : (
-            <ComponentView key={field.input.name} component={field.input} />
-          ),
-        )}
-      </HeadingLevelContext.Provider>
+      {page.fields.map((field) =>
+        field.kind === "choice" ? (
+          <ChoiceField key={field.choice.name} field={field} {...(field === short && heading && { heading })} session={session} setId={setId} {...(onViewFile && { onViewFile })} />
+        ) : field.input.type === "textarea" ? (
+          isShown(field.input) && <QuestionAnswerField key={field.input.name} component={field.input} session={session} setId={setId} {...(onViewFile && { onViewFile })} />
+        ) : (
+          <FieldView key={field.input.name} component={field.input} />
+        ),
+      )}
     </>
   );
 }

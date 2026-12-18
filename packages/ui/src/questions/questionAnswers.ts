@@ -1,7 +1,7 @@
 import { draftsHeldBack, segmentsOfDraft, type RichDraft } from "../composer/attachments";
 import { expandText, TOKEN_MARKER } from "../composer/draftSegments";
 import type { Component, MessageSegment, PageContent } from "../protocol";
-import { inputsOf, issuesOf, type FieldIssue, type FormValues, type PatternFinding } from "../report/page/formModel";
+import { inputsOf, issuesOf, type FieldIssue, type FormValues, type PatternFinding } from "../forms/formModel";
 import type { ComposerAttachment } from "../composer/composerDrafts";
 
 /** The files of each written field of a set, by the field's name (`QuestionDraft.attachments`). */

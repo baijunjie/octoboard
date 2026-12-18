@@ -5,7 +5,7 @@ import { withoutTokens } from "../composer/composerDrafts";
 import { tokenMarker } from "../composer/draftSegments";
 import type { DraftSlot } from "../composer/draftSlot";
 import type { Daemon } from "../store";
-import type { FormValues } from "../report/page/formModel";
+import type { FormValues } from "../forms/formModel";
 
 /** What the user has entered into a question set, which question they were on, and how its submission stands. `values` is
  * `undefined` while nothing has been entered, which the form's defaults stand for; a written field's value is the

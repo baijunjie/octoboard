@@ -7,8 +7,8 @@ import { RichTextInput, type RichTextInputHandle } from "../composer/RichTextInp
 import { useT } from "../i18n/react";
 import { Description, Label, TextField } from "../primitives";
 import type { Component, Session } from "../protocol";
-import { usePageForm } from "../report/page/PageFormContext";
-import { textValue, useIssueText } from "../report/page/fields";
+import { usePageForm } from "../forms/PageFormContext";
+import { textValue, useIssueText } from "../forms/fields";
 import { useDaemon } from "../store";
 import type { ViewedFile } from "../viewer/viewedFile";
 import { questionSlot, registerQuestionEditor, useQuestionDraft } from "./questionDrafts";

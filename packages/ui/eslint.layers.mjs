@@ -218,6 +218,7 @@ export default [
   ...layer("about", ["components", ...PURE_LAYERS], `about/ imports, outside itself, only components/ and ${PURE_MESSAGE}.`, []),
   ...layer("updates", ["components", ...PURE_LAYERS], `updates/ imports, outside itself, only components/ and ${PURE_MESSAGE}, apart from protocol, requests, appConfig and the platform and store barrels.`, ["platform", "protocol", "requests", "appConfig", "store"]),
   ...layer("layout", ["components", ...PURE_LAYERS], `layout/ imports, outside itself, only components/ and ${PURE_MESSAGE}, apart from protocol.`, ["protocol"]),
+  ...layer("forms", ["components", ...PURE_LAYERS], `forms/ imports, outside itself, only components/ and ${PURE_MESSAGE}, apart from protocol and the primitives barrel: report/ and questions/ build on it, never the other way.`, ["protocol", "primitives"]),
   ...layer("quota", ["components", "accounts", ...PURE_LAYERS], `quota/ imports, outside itself, only components/, accounts/, ${PURE_MESSAGE}, and the shared root files.`),
   ...layer("statusItem", ["components", "accounts", "quota", ...PURE_LAYERS], `statusItem/ imports, outside itself, only components/, accounts/, quota/, ${PURE_MESSAGE}, protocol and the store and platform barrels.`, ["protocol", "store", "platform"]),
   // The project browser builds on the viewer and on no other feature.

@@ -5,7 +5,7 @@ import type { ReplyOf } from "../requests";
 import type { Imported } from "../configuration/ImportResult";
 import type { Inspection } from "../configuration/importPlan";
 import type { AccountMcpInventory, ConnectorServer, AccountTrashOutcome, McpServerAuthOutcome, Agent, AgentModel, ConversationLocation, DirEntry, GitStatus, HistoryMessage, MemoryEntry, ImportFailure, ImportItem, LoopbackCallback, ModelsUnavailable, PathLinkKind, PathLinkView, ProcessTree, PullOutcome, QuestionSet, QuotaUnavailable, ResetCreditOutcome, ScheduledTask, ScheduledTaskRun, SessionBranchItem, SessionRecordPresence, SessionSkill, UnstoppedReason } from "../protocol";
-import type { FormValues } from "../report/page/formModel";
+import type { FormValues } from "../forms/formModel";
 import type { MessageParams } from "../errors/codedError";
 import type { PathLinkRefusedCause } from "../errors/causes";
 import type { State } from "../store";

@@ -1,7 +1,7 @@
 // The form a page's components make: the values its input fields hold, which components are shown, what is wrong with
 // a value, and the submission the values come to. Pure, so every rule is testable without a rendered page; the
 // components that draw the fields are in `fields.tsx`.
-import type { Component, FieldOption, PageContent, SubmittedValue, VisibleEquals } from "../../protocol";
+import type { Component, FieldOption, PageContent, SubmittedValue, VisibleEquals } from "../protocol";
 import type { PatternResult } from "./patternCheck";
 
 /** The kinds of component that are an input field: each has a `name`, holds a value and is submitted with it. */

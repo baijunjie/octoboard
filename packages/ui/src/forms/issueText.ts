@@ -1,5 +1,5 @@
-import type { Translate } from "../../i18n/catalog";
-import { isolate } from "../../i18n/isolate";
+import type { Translate } from "../i18n/catalog";
+import { isolate } from "../i18n/isolate";
 import type { FieldIssue } from "./formModel";
 
 /** A limit a date, time or date and time field gave, as its control's value (`YYYY-MM-DD`, `HH:MM` or

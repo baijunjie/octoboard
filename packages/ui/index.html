@@ -57,8 +57,8 @@
         here since the one `fetch` this page makes is the key check (`/key-check`, in
         `daemon.ts`), on the page's own origin, which `'self'` admits, and nothing issues an
         `XMLHttpRequest`, `EventSource`, or `sendBeacon` call.
-      - `worker-src 'self'`: a report page's text field `pattern` is tested in a Web Worker
-        (`src/report/page/patternWorker.ts`), as the pattern is the agent's and must never run on the
+      - `worker-src 'self'`: a question's text field `pattern` is tested in a Web Worker
+        (`src/forms/patternWorker.ts`), as the pattern is the agent's and must never run on the
         window's own thread. The worker's script is served from this origin, which is all this
         admits. `script-src` would admit it as a fallback; the directive is spelled out so the
         worker's admission does not ride on that fallback.

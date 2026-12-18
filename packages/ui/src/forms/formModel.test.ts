@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Component, PageContent } from "../../protocol";
+import type { Component, PageContent } from "../protocol";
 import { childrenOf, defaultValues, inputsOf, issueOf, issuesOf, pageVisibility, parseNumber, patternTargets, submissionOf, valuesOfSubmission, walkComponents, type InputComponent, type PatternFinding } from "./formModel";
 
 const input = <T extends InputComponent["type"]>(type: T, extra: Record<string, unknown>) =>

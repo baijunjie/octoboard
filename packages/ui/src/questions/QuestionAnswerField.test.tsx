@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 import { questionSetContent, sessionOf, snapshotState } from "../fixtures/builders";
 import { createFixtureDaemon } from "../fixtures/fixtureDaemon";
-import { PageFormContext, type PageFormState } from "../report/page/PageFormContext";
+import { PageFormContext, type PageFormState } from "../forms/PageFormContext";
 import type { Component } from "../protocol";
 import { editorField, typeInEditor } from "../test/composerEditor";
 import { BROWSER_HOST } from "../test/hosts";

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import type { Translate } from "../../i18n/catalog";
+import type { Translate } from "../i18n/catalog";
 import { issueText } from "./issueText";
 
 /** A translation that shows the key and the parameters it was given. */

@@ -1,5 +1,5 @@
 import type { Component, QuestionImage, QuestionSet } from "../protocol";
-import { isInput, questionFields, walkComponents, type InputComponent } from "../report/page/formModel";
+import { isInput, questionFields, walkComponents, type InputComponent } from "../forms/formModel";
 
 type Of<K extends Component["type"]> = Extract<Component, { type: K }>;
 

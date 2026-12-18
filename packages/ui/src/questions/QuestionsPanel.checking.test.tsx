@@ -5,12 +5,12 @@ import "../input/focusGuard";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
-import type { PatternResult } from "../report/page/patternCheck";
+import type { PatternResult } from "../forms/patternCheck";
 import { click, type } from "../test/dom";
 import { buttonNamed, fieldError, mount, settle } from "./questionsPanelTestSupport";
 
 const checks: Array<(result: PatternResult) => void> = [];
-vi.mock("../report/page/patternCheck", () => ({
+vi.mock("../forms/patternCheck", () => ({
   checkPattern: () => new Promise<PatternResult>((resolve) => checks.push(resolve)),
 }));
 

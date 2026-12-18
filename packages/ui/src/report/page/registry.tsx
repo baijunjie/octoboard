@@ -1,16 +1,15 @@
-// The renderers are keyed by component type. Every new protocol `Component` needs a renderer here.
+// The renderers are keyed by component type. A new protocol `Component` that is an input goes into `InputType` and
+// `INPUT_TYPES` (`forms/formModel.ts`) and `FIELD_VIEWS` (`forms/fields.tsx`), which `COMPONENT_RENDERERS` spreads;
+// every other kind goes into `COMPONENT_RENDERERS`.
 import React from "react";
 
 import type { Component } from "../../protocol";
-import { isInput } from "./formModel";
+import { isInput } from "../../forms/formModel";
 import { ChartView } from "./ChartView";
 import { HeadingLevelContext, useChildHeadingLevel } from "./headingLevel";
-import { usePageForm } from "./PageFormContext";
+import { usePageForm } from "../../forms/PageFormContext";
 import { PageMarkdown } from "./PageMarkdown";
-import {
-  CheckboxesFieldView, DateFieldView, DatetimeFieldView, NumberFieldView, RadioFieldView, SelectFieldView, SliderFieldView,
-  TextareaFieldView, TextFieldView, TimeFieldView, ToggleFieldView,
-} from "./fields";
+import { FIELD_VIEWS } from "../../forms/fields";
 import { ChoicesView, SubmitView } from "./submitters";
 import { CalloutView, CodeView, DiffView, KeyValuesView, StatView } from "./content";
 import { CopyableView } from "./copyable";
@@ -48,17 +47,7 @@ function MarkdownView({ component }: ComponentProps<"markdown">): React.ReactEle
 export const COMPONENT_RENDERERS: { [K in ComponentType]: React.ComponentType<ComponentProps<K>> } = {
   section: SectionView,
   markdown: MarkdownView,
-  text: TextFieldView,
-  textarea: TextareaFieldView,
-  number: NumberFieldView,
-  date: DateFieldView,
-  time: TimeFieldView,
-  datetime: DatetimeFieldView,
-  radio: RadioFieldView,
-  select: SelectFieldView,
-  checkboxes: CheckboxesFieldView,
-  toggle: ToggleFieldView,
-  slider: SliderFieldView,
+  ...FIELD_VIEWS,
   submit: SubmitView,
   choices: ChoicesView,
   columns: ColumnsView,

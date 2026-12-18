@@ -2,10 +2,10 @@ import React, { useMemo } from "react";
 
 import type { Component, Page, PageContent } from "../../protocol";
 import { HeadingLevelContext } from "./headingLevel";
-import { PageFormContext, type PageFormState } from "./PageFormContext";
+import { PageFormContext, type PageFormState } from "../../forms/PageFormContext";
 import { PageTablesContext, tableNumbers } from "./PageTable";
 import { Components } from "./registry";
-import { defaultValues, questionFields, pageVisibility, valuesOfSubmission } from "./formModel";
+import { defaultValues, questionFields, pageVisibility, valuesOfSubmission } from "../../forms/formModel";
 
 /** The kinds that submit a form, which a page that was never submitted no longer draws. */
 const SUBMITTERS: ReadonlySet<Component["type"]> = new Set(["submit", "choices"]);

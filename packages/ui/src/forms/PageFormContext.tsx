@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-import type { Component } from "../../protocol";
+import type { Component } from "../protocol";
 import type { FieldIssue, FieldValue, FormValues } from "./formModel";
 
 /** What the components of a form read of it and act on: the values the fields show, what is wrong with them, and
