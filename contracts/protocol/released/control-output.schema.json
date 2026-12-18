@@ -4,7 +4,7 @@
   "title": "Octoboard control socket: daemon to client",
   "description": "One text frame the daemon sends on `/ws/control`. See `apps/daemon/PROTOCOL.md`.",
   "x-octoboard-protocol": {
-    "generation": 7,
+    "generation": 8,
     "channel": "control",
     "direction": "output"
   },
@@ -5300,7 +5300,7 @@
             "type",
             "shell_terminal"
           ],
-          "description": "A shell terminal was closed, or ended with its project or the daemon."
+          "description": "A shell terminal was closed, or ended with the removal of its project or console, or with the\ndaemon."
         },
         {
           "type": "object",
@@ -6317,6 +6317,41 @@
         {
           "type": "object",
           "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "session": {
+              "type": "string"
+            },
+            "question_set": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/QuestionSet"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "question_set"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "session",
+            "question_set"
+          ],
+          "description": "The reply to `get_question_set`: the session's unanswered set, or `null` when it has none.\nThere is no broadcast of its own: every change of a session's pending set is told by\n`session_upserted`, whose record carries the set's id."
+        },
+        {
+          "type": "object",
+          "properties": {
             "page": {
               "$ref": "#/$defs/Page"
             },
@@ -6382,7 +6417,7 @@
             "submission",
             "submission_revision"
           ],
-          "description": "A page's form was submitted, or the submission was taken back. `submission` is what it was\nsubmitted with, sent when the daemon accepts it for delivery to the session, before the\nmessage is written; `null` when the delivery certainly failed and the page can be submitted\nagain. `submission_revision` is the page's revision of it (`Page::submission_revision`):\nannouncements of one page can arrive out of order, and a client keeps whichever of this and\nwhat it holds has the higher revision, including for a page whose `page_list` it is still\nwaiting for."
+          "description": "A page's form was submitted, or the submission was taken back. `submission` is what it was\nsubmitted with, sent when the daemon accepts it for delivery to the session, before the\nmessage is written; `null` when the delivery certainly failed and the page can be submitted\nagain. `submission_revision` is the page's revision of it (`Page::submission_revision`):\nannouncements of one page can arrive out of order, and a client keeps whichever of this and\nwhat it holds has the higher revision, including for a page whose `page_list` it is still\nwaiting for. No longer sent: no page takes a submission now (`submit_page`). Kept, as the\nprotocol only grows, for what an older daemon sends."
         },
         {
           "type": "object",
@@ -8236,6 +8271,30 @@
             "unreached_shell_terminals"
           ],
           "description": "The reply to `handover_check`: the running sessions and shell terminals, by id, that the\nplanned stop would not carry over. `known` is false when the request did not give a floor\nand target version that read, so the lists hold everything running rather than a proven\nanswer. `unreached_shell_terminals` are those of a pending holder that would not be\ncarried over: not registered with the daemon, their busy state unknown."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "connection": {
+              "$ref": "#/$defs/ConnectionDetails"
+            },
+            "type": {
+              "type": "string",
+              "const": "connection_details"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "connection"
+          ],
+          "description": "The reply to `connection_details`: the connection details of this daemon at the host and\nport the request named, with no secret in them."
         },
         {
           "type": "object",
@@ -11517,6 +11576,23 @@
       ],
       "description": "A prompt the session's agent is showing the user, recognised from its hooks and its screen\ntogether, which a client can answer with `answer_interaction`."
     },
+    "PendingQuestionSet": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The set's id, as `QuestionSet.id` has it. A client holding another set of the session drops\nit when this changes."
+        },
+        "status_beneath": {
+          "description": "The status the session would show without the set, present only while the set alone makes\nthe session `waiting_user`. A client keeps what it decides about the agent (whether a\nmessage can be sent now, whether the session is busy) on this.",
+          "$ref": "#/$defs/SessionStatus"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "description": "The unanswered question set a session has, as its record carries it\n(`Session.pending_question_set`). The set itself is asked for with `get_question_set`."
+    },
     "PermissionChoice": {
       "type": "object",
       "properties": {
@@ -12338,6 +12414,24 @@
       ],
       "description": "One question."
     },
+    "QuestionImage": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "The image as a `data:` address, embedded when the question was asked."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the image shows: its accessible name."
+        }
+      },
+      "required": [
+        "url",
+        "description"
+      ],
+      "description": "An image a question shows."
+    },
     "QuestionOption": {
       "type": "object",
       "properties": {
@@ -12372,6 +12466,43 @@
         "dismissible"
       ],
       "description": "Questions from the agent's own ask-the-user tool, answered together."
+    },
+    "QuestionSet": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string",
+          "description": "The session that asked and receives the answers."
+        },
+        "content": {
+          "$ref": "#/$defs/PageContent",
+          "description": "The questions as a page, for the client to draw one per page, with a Submit of its own in\nplace of the `submit` component. A question is either of:\n\n- one decision: a required `radio` (a `checkboxes` for a multiple choice) at the top of the\n  page, named for the question and labelled with it, whose last option is the generated\n  Other (`other: true`, value `__other__`); a `textarea` `<name>_note`, labelled with the\n  question's note label, shown while a preset is chosen; and a required `textarea`\n  `<name>_answer`, shown while Other is chosen;\n- a `section` at the top of the page, whose `heading` is the question's title, whose first\n  child is a `markdown` with the question's description where it has one, and whose other\n  children are its fields: input fields of a page, and decisions as above.\n\nA question may be skipped, and a field hidden, by a `visible_when` with a page's meaning: a\nquestion's is on its `section`, or on a decision's choice and note; it names a field of an\nearlier question, and a field's one of an earlier question or of its own. A question whose\ncondition is not met is skipped; a hidden field or a skipped question is neither checked\nnor answered.\n\nA page has no title here."
+        },
+        "images": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/QuestionImage"
+            }
+          },
+          "description": "The images each question shows, by the name of the question's first field (a decision's\nown name), in the order asked for; a question with none is left out, and so is the whole\nfield when no question has any."
+        },
+        "created_at": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "id",
+        "session_id",
+        "content",
+        "created_at"
+      ],
+      "description": "A session's unanswered set of questions, as `ask_questions` stored it. A session has at\nmost one: asking again replaces it under a new `id`, and the set's content never changes under\nits `id`."
     },
     "QueuedMessage": {
       "type": "object",
@@ -12621,6 +12752,10 @@
           "type": "boolean",
           "description": "The Allow remote access setting, as the user left it: whether another computer's\napplication, or a browser forwarding to the socket, may reach this daemon over the owner\nsocket (Linux, macOS) or the owner pipe (Windows). Off unless the user turned it on, and\nalways off in the server form's daemon, whose socket serves whatever the setting. It is the\nuser's alone: no agent's settings tool reads or changes it, and no configuration export\ncarries it."
         },
+        "remote_setting": {
+          "type": "boolean",
+          "description": "Whether Allow remote access is a setting of this daemon, the switch `allowed` reports:\nfalse in the server form's daemon, whose owner socket serves always, and where the host has\nneither an owner socket nor an owner pipe. Where false, `allowed` is always false, and a\nclient words the access as not a setting rather than as off. A daemon that predates the\nfield omits it."
+        },
         "state": {
           "$ref": "#/$defs/RemoteAccessState",
           "description": "What the daemon does with remote access right now."
@@ -12662,7 +12797,7 @@
           "items": {
             "type": "string"
           },
-          "description": "What another computer can reach this one by, for the owner to put in the forward's\n`<server>`, in the order Settings offers them: this computer's name (on macOS the Bonjour\n`<name>.local`, elsewhere the host name as the system reports it), then its IPv4 and then\nits IPv6 addresses, each as text that `ssh` takes after `user@` as it is. Loopback, unspecified, multicast and link-local addresses and\n`localhost` names are left out, as are deprecated, tentative and failed addresses where the\nsystem says so (Linux, Windows) and temporary IPv6 addresses on Linux (they are kept on\nmacOS and Windows). Read when the state is; set while `state` or `browser_state` is\n`serving`, empty otherwise, and empty while the computer reports none."
+          "description": "What another computer can reach this one by, for the owner to put in the forward's\n`<server>`, in the order Settings offers them: this computer's name (on macOS the Bonjour\n`<name>.local`, elsewhere the host name as the system reports it), then its IPv4 and then\nits IPv6 addresses, each as text that `ssh` takes after `user@` as it is. Loopback, unspecified, multicast and link-local addresses and\n`localhost` names are left out, as are deprecated, tentative and failed addresses where the\nsystem says so (Linux, Windows) and temporary IPv6 addresses on Linux (they are kept on\nmacOS and Windows). Read when the state is; set while `state` or `browser_state` is\n`serving`, or `connection` is set, empty otherwise, and empty while the computer reports none."
         },
         "failure": {
           "anyOf": [
@@ -12695,11 +12830,12 @@
               "type": "null"
             }
           ],
-          "description": "The connection details another device's application sets itself up from to reach this\ndaemon over the computer's SSH server, as `octoboardd connection` prints them on a server;\nset while `state` is `serving`, null otherwise."
+          "description": "The connection details another device's application sets itself up from to reach this\ndaemon over the computer's SSH server, as `octoboardd connection` prints them on a server,\nwith this computer's name as the host; set while `state` is `serving`, and in the server\nform's daemon while it serves its owner socket (whatever `state` is), null otherwise.\n`connection_details` asks for them with another host."
         }
       },
       "required": [
         "allowed",
+        "remote_setting",
         "state",
         "browser_allowed",
         "browser_state",
@@ -13761,6 +13897,10 @@
           "description": "What the session's agent is asking the user, while the session is shown waiting on them\nand the daemon has recognised the prompt from the agent's hooks and its screen together;\nanswered with `answer_interaction`. Absent otherwise, the prompt then answered in the\nterminal. Never stored: it is filled in on the record a client receives\n(`AppState::wire_session`).",
           "$ref": "#/$defs/PendingInteraction"
         },
+        "pending_question_set": {
+          "description": "The session's unanswered set of questions, present for every session that has one and is not\narchived (`ask_questions`; the set is asked for with `get_question_set` and answered with\n`submit_question_set`). While the set alone makes the session wait for the user, `status` is\n`waiting_user` and `pending_question_set.status_beneath` the status it would show without\nit, `paused`, `background_tasks` and `at_usage_limit` being those of that status. A session\nshown `starting`, `interrupted` or `archived` keeps that status, and one already\n`waiting_user` for another reason has no `status_beneath`. Never stored: it is filled in on\nthe record a client receives (`AppState::wire_session`), and absent otherwise.",
+          "$ref": "#/$defs/PendingQuestionSet"
+        },
         "standing_notices": {
           "type": "array",
           "items": {
@@ -14405,7 +14545,7 @@
       "properties": {
         "auto_close_idle_shell_terminals": {
           "type": "boolean",
-          "description": "Whether explicitly closing a project Terminal panel closes its idle shell terminals.\nOff unless the user turns it on; running programs are kept."
+          "description": "Whether explicitly closing a project's or console's Terminal panel closes its idle shell\nterminals.\nOff unless the user turns it on; running programs are kept."
         },
         "auto_pull_repositories": {
           "type": "boolean"
@@ -14835,18 +14975,26 @@
           "type": "string"
         },
         "project_id": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The project the terminal belongs to; null on a console's terminal, which has `console_id`\ninstead. A record has exactly one of the two."
+        },
+        "console_id": {
+          "type": "string",
+          "description": "The console a console-level terminal belongs to; absent on a project's terminal."
         },
         "worktree": {
           "type": [
             "string",
             "null"
           ],
-          "description": "The worktree of the project's repository it was started in (`worktree` of the browse\nrequests); null for the project's own directory."
+          "description": "The worktree of the project's repository it was started in (`worktree` of the browse\nrequests); null for the project's own directory and for a console's terminal."
         },
         "cwd": {
           "type": "string",
-          "description": "The directory the shell was started in, with its symbolic links resolved. Where the shell\nis now is its own business: a `cd` in it changes nothing here."
+          "description": "The directory the shell was started in, with its symbolic links resolved: the project's, or\nthe home directory for a console's terminal. Where the shell is now is its own business: a\n`cd` in it changes nothing here."
         },
         "title": {
           "type": "string",
@@ -14866,7 +15014,7 @@
         "created_at": {
           "type": "integer",
           "format": "int64",
-          "description": "When it was created, in milliseconds since the epoch; a project's terminals are listed in\nthis order."
+          "description": "When it was created, in milliseconds since the epoch; a project's or console's terminals are\nlisted in this order."
         },
         "screen_inexact": {
           "type": "boolean",
@@ -14888,7 +15036,7 @@
         "busy",
         "created_at"
       ],
-      "description": "A plain shell the daemon runs in a project's directory, beside its agent sessions. Live state\nheld in memory, not stored in SQLite but for the name the user gave it: the record lasts as\nlong as the shell, which its holder keeps running across a restart of the daemon."
+      "description": "A plain shell the daemon runs in a project's directory, or in the home directory for a console,\nbeside its agent sessions. Live state held in memory, not stored in SQLite but for the name the\nuser gave it: the record lasts as long as the shell, which its holder keeps running across a\nrestart of the daemon."
     },
     "ShellTerminalState": {
       "oneOf": [

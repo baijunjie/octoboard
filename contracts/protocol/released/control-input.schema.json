@@ -4,7 +4,7 @@
   "title": "Octoboard control socket: client to daemon",
   "description": "One text frame a client sends on `/ws/control`: a request, or a browse request, told apart by `type`. See `apps/daemon/PROTOCOL.md`.",
   "x-octoboard-protocol": {
-    "generation": 7,
+    "generation": 8,
     "channel": "control",
     "direction": "input"
   },
@@ -4031,6 +4031,10 @@
         {
           "type": "object",
           "properties": {
+            "detect_oauth": {
+              "type": "boolean",
+              "description": "Check once after creation whether this server requires OAuth and enable it if confirmed."
+            },
             "name": {
               "type": "string"
             },
@@ -4315,7 +4319,52 @@
             "page",
             "data"
           ],
-          "description": "What a report panel form was submitted with. Only the current content of the session's\nnewest page accepts a submission, delivered to the session that pushed it."
+          "description": "What a report panel form was submitted with. No page takes a submission any more: a page\nis a report, and the user is asked with question sets. Kept, as the protocol only grows,\nand refused for every page: `page_not_current`, or `unknown_page` for one that does not\nexist."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "session": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "get_question_set"
+            }
+          },
+          "required": [
+            "type",
+            "session"
+          ],
+          "description": "The unanswered question set of a session, which `ask_questions` stored. Answered with\n`question_set`; refused with `unknown_session` for a session that does not exist. A client\nasks when `Session.pending_question_set` shows an id it holds no set for, and need not ask\nagain for that id: a set never changes under its id."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "question_set": {
+              "type": "string"
+            },
+            "data": true,
+            "segments": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/MessageSegment"
+                }
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "submit_question_set"
+            }
+          },
+          "required": [
+            "type",
+            "question_set",
+            "data"
+          ],
+          "description": "What a question set was answered with: the user's answers, delivered to the session that\nasked as a message and the set taken off the session, which is no longer waiting for them.\n`data` is an object as `submit_page`'s, read against the set's `content`. Answered with\n`ack`. A set takes one answer: the daemon marks it as being delivered before it writes the\nmessage, and of several submissions racing for it exactly one is.\n\n`segments`, optional, gives a written answer as the composer's message segments\n([`super::MessageSegment`]) by the name of its text area in the set, with files and\nimages saved for the session. A field given there stands in `data` as its text, each image\nas its path, and is written to the agent as a composer message is: images as images for a\nprovider that declares `message_images`, at most ten over all the fields. Refused, with the\nset left answerable, with `unreadable_request` (`field: segments`) for a key that is no text\narea of the set, an image that is not one saved for the session or more than ten images,\nand with `provider_unsupported` for images to a provider that takes none. Absent or empty,\nthe request is as it was without it."
         },
         {
           "type": "object",
@@ -5247,6 +5296,29 @@
         {
           "type": "object",
           "properties": {
+            "host": {
+              "type": "string"
+            },
+            "ssh_port": {
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "type": {
+              "type": "string",
+              "const": "connection_details"
+            }
+          },
+          "required": [
+            "type",
+            "host"
+          ],
+          "description": "Asks for the connection details another device reaches this daemon with at `host` (a\nmachine name or an address, one of `remote_access.server_addresses` or any other the owner\ntypes) and `ssh_port` (absent is 22), as `octoboardd connection --host <host> --ssh-port\n<port>` prints them: the details of `remote_access.connection` with that host and port. The\n`name` of the entry is left out where it is the host. Answered with `connection_details`.\nThey carry no secret, so it is answered on every connection, the ones the owner key opened\nincluded. Refused with `field_required` (`field` is `host`) for a blank host and\n`field_too_long` (`field` is `host`, `limit` 253) for a longer one; port 0 does not read as a\nrequest. Not offered to agents' settings tools."
+        },
+        {
+          "type": "object",
+          "properties": {
             "console": {
               "type": "string"
             },
@@ -5304,6 +5376,9 @@
             "project": {
               "type": "string"
             },
+            "console": {
+              "type": "string"
+            },
             "worktree": {
               "type": "string"
             },
@@ -5328,10 +5403,9 @@
             }
           },
           "required": [
-            "type",
-            "project"
+            "type"
           ],
-          "description": "Starts a shell terminal in the project's directory, or with `worktree` in the project's\nplace in that worktree of its repository (the same scoped root as browsing). A non-empty\n`path`, a canonical wire path as in `reveal_project_path`, starts it in that folder below\nthere instead; a path that is not a folder is refused with `path_not_a_directory`. Answered\nwith `shell_terminal_created`, and broadcast as `shell_terminal_upserted`. `cols` and\n`rows`, given together, are the grid the client will show it at, which the shell starts\nat instead of the daemon's default; a size out of the supported range, or only one of the\ntwo, is ignored (a value outside `u16` fails to read, refusing the request)."
+          "description": "Starts a shell terminal for exactly one of `project` and `console` (both, or neither, is\nrefused: `conflicting_fields`, `field_required`). With `console` it is a console-level\nterminal, started in the home directory; `worktree` and a non-empty `path` are refused\nwith `conflicting_fields`, and an unknown console with `unknown_console`. With `project`\nit starts in the project's directory, or with `worktree` in the project's\nplace in that worktree of its repository (the same scoped root as browsing). A non-empty\n`path`, a canonical wire path as in `reveal_project_path`, starts it in that folder below\nthere instead; a path that is not a folder is refused with `path_not_a_directory`. Answered\nwith `shell_terminal_created`, and broadcast as `shell_terminal_upserted`. `cols` and\n`rows`, given together, are the grid the client will show it at, which the shell starts\nat instead of the daemon's default; a size out of the supported range, or only one of the\ntwo, is ignored (a value outside `u16` fails to read, refusing the request)."
         },
         {
           "type": "object",
