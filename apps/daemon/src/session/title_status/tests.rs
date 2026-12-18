@@ -92,6 +92,20 @@ async fn reaches(state: &Arc<AppState>, status: SessionStatus) -> bool {
     .await
 }
 
+async fn assert_title_ended_turn(state: &Arc<AppState>) {
+    // The store starts at Idle and publishes Idle again before the turn's end is recorded.
+    let observed = state.clone();
+    assert!(
+        within(crate::test_support::PATIENCE, move || observed
+            .turn_ends("s")
+            == 1)
+        .await,
+        "the title settles and ends the turn"
+    );
+    assert_eq!(status(state), Some(SessionStatus::Idle));
+    assert!(!state.turn_is_open("s"));
+}
+
 /// A turn whose title keeps its spinner through a tool call reads working throughout, as one turn
 /// opened by the title with no prompt attributed to it.
 #[tokio::test]
@@ -131,16 +145,7 @@ async fn a_turn_end_reads_idle_with_no_report_and_no_pause() {
     let _settle = without_settle();
     draw_prompt(&fixture.live);
     replay(&fixture.live, GROK_TURN_END_TITLES);
-    // The store starts at Idle and publishes Idle again before the turn's end is recorded.
-    let state = fixture.state.clone();
-    assert!(
-        within(crate::test_support::PATIENCE, move || state.turn_ends("s")
-            == 1)
-        .await,
-        "the title settles and ends the turn"
-    );
-    assert_eq!(status(&fixture.state), Some(SessionStatus::Idle));
-    assert!(!fixture.state.turn_is_open("s"));
+    assert_title_ended_turn(&fixture.state).await;
     assert_eq!(fixture.state.turn_ends("s"), 1);
     assert!(
         !fixture.state.last_turn_abnormal("s"),
@@ -170,7 +175,7 @@ async fn a_grok_title_at_the_prompt_closes_the_turn_only_with_its_composer_drawn
     assert_eq!(status(&fixture.state), Some(SessionStatus::Working));
     assert!(fixture.state.turn_is_open("s"));
     draw_prompt(&fixture.live);
-    assert!(reaches(&fixture.state, SessionStatus::Idle).await);
+    assert_title_ended_turn(&fixture.state).await;
 }
 
 /// A cancel reads idle the same way, not paused: the title cannot tell it from an end.
@@ -180,8 +185,7 @@ async fn a_cancel_reads_idle_and_is_not_paused() {
     let _settle = without_settle();
     draw_prompt(&fixture.live);
     replay(&fixture.live, GROK_CANCEL_TITLES);
-    assert!(reaches(&fixture.state, SessionStatus::Idle).await);
-    assert!(!fixture.state.turn_is_open("s"));
+    assert_title_ended_turn(&fixture.state).await;
     assert!(!fixture.state.last_turn_abnormal("s"));
 }
 
@@ -192,7 +196,7 @@ async fn a_running_title_after_a_closed_turn_opens_another() {
     let _settle = without_settle();
     draw_prompt(&fixture.live);
     replay(&fixture.live, GROK_TURN_END_TITLES);
-    assert!(reaches(&fixture.state, SessionStatus::Idle).await);
+    assert_title_ended_turn(&fixture.state).await;
     replay(&fixture.live, GROK_TOOL_TITLES);
     assert!(reaches(&fixture.state, SessionStatus::Working).await);
     assert!(fixture.state.turn_is_open("s"));
@@ -213,7 +217,7 @@ async fn a_prompt_on_the_screen_keeps_the_turn_open() {
     assert!(fixture.state.turn_is_open("s"));
 
     draw_prompt(&fixture.live);
-    assert!(reaches(&fixture.state, SessionStatus::Idle).await);
+    assert_title_ended_turn(&fixture.state).await;
     assert!(!fixture.state.last_turn_abnormal("s"));
 }
 
@@ -225,8 +229,8 @@ async fn the_first_status_report_takes_over() {
     let _settle = without_settle();
     replay(&fixture.live, GROK_TOOL_TITLES);
     assert!(reaches(&fixture.state, SessionStatus::Working).await);
-    fixture.live.on_output(b"\x1b]7501;state=done\x07");
-    assert!(reaches(&fixture.state, SessionStatus::Idle).await);
+    crate::test_support::reports_applied(&fixture.live, b"\x1b]7501;state=done\x07").await;
+    assert_eq!(status(&fixture.state), Some(SessionStatus::Idle));
     assert!(!fixture.live.title_gives_status());
     assert!(
         !fixture.state.turn_is_open("s"),
@@ -319,6 +323,5 @@ async fn a_reader_of_the_input_box_closes_the_turn_only_with_the_box_drawn() {
         "no input box on the screen"
     );
     fixture.live.on_output(b"\x1b[2J\x1b[HINPUT> \r\n");
-    assert!(reaches(&fixture.state, SessionStatus::Idle).await);
-    assert!(!fixture.state.turn_is_open("s"));
+    assert_title_ended_turn(&fixture.state).await;
 }
