@@ -128,7 +128,8 @@ the application's. From top to bottom:
      in that daemon's window orders them (see "Choosing the sort" in `docs/product/order-of-projects-and-sessions.md`). Every
      console is included, not only the one the sidebar shows.
    - Each session reads as its title and where it is — the project it runs in, or the console whose console session it
-     is — worded as its system notification names it (see "The raised hand" in `docs/product/session-statuses.md`). A
+     is — worded as its system notification names it (see "When one is raised" in
+     `docs/product/waiting-session-notifications.md`). A
      session whose editable name or fixed default matches the current project name omits the separate project
      label. The terminal title omits the glyphs an agent animates at its start (see "Leading activity glyphs" in
      `docs/product/session-titles.md`).

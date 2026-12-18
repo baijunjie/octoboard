@@ -267,10 +267,18 @@ recorded, so a change applies from the next run. Each open window of the daemon 
 notification settings and, in a browser, only once the browser allows notifications (see
 `docs/product/notification-settings.md`); a notification that cannot be shown is not reported.
 
+**A run's notification takes the place of the earlier one for the same task**, whatever either's outcome, and alerts
+again with a banner, rather than adding another; in the macOS application that includes one an earlier window on the
+same daemon left. Otherwise it is never taken back: it stays until the user dismisses it or the task's next notified run
+replaces it. Where it can be replaced is as for a waiting session's notification (see "What each client
+can take back" in `docs/product/waiting-session-notifications.md`): in the Windows application it never is, and in a
+browser only one this page itself showed is.
+
 **Choosing it brings forward the window that raised it and opens its Scheduled tasks page on that task**, asking first
 where a page form holds changes not saved (see `docs/product/leaving-a-form-with-unsaved-changes.md`). Where that window
 has closed since, the main window comes forward and nothing is opened. When and where a click on a notification is seen
-is the same as for the raised hand (see "The raised hand" in `docs/product/session-statuses.md`).
+is the same as for a waiting session's notification (see "Choosing one" in
+`docs/product/waiting-session-notifications.md`).
 
 ## Saving a task
 

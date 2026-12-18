@@ -85,7 +85,9 @@ their cascade order does not depend on which screen opened first.
   outside the shell is a local one), with a remote window's daemon name and identity, read by everything that
   differs by window instead of the URL; `shellFailure.ts`, `linkForwardError.ts` and `remoteFileError.ts` the typed
   failures of the shell's commands for forwarding a remote port (`LinkForwardError`, and `CallbackForwardError` for a sign-in's callback, which adds a port taken on this computer) and copying a remote file
-  (`RemoteFileError`), which callers word in their own language.
+  (`RemoteFileError`), which callers word in their own language. The `notifications` capability shows a system notification
+  and, where the platform can, takes them back (`withdraw`, by target; the browser adapter closes its own, the desktop shell
+  also those an earlier window on the same daemon left).
 - `src/preferences/` — the `localStorage` key of every persisted preference (`PREFERENCE_KEYS`, `preferenceKeys.ts`), the
   guarded store behind them (`createPersistedPreference`, `persistedPreference.ts`), and the window's theme and accent.
   `ThemeProvider` (`theme.tsx`) applies `themeChoice` and `accentColor` to the page. `accentColor.ts` owns the latter
@@ -197,7 +199,7 @@ their cascade order does not depend on which screen opened first.
 - `src/navigation/` — Back and Forward through the locations the content area has shown, the Remote devices page (`devices`), the Scheduled tasks page (`tasks`) and the offline window's status (`offline`) among them; a move can be put behind a confirmation (`confirm`), which is how the unsaved-changes guard asks before one.
 - `src/lifecycle/` — hooks and parts tying the UI to the platform: exit flow (`useAppExit.ts`, which asks through the unsaved-changes guard before quitting or restarting and also
   restarts a daemon that updated itself where there is no shell to relaunch, `exitFailure.tsx` the alerts of a failed
-  exit or restart, the refusal of a daemon restart coming from `src/updates/restartFailure.tsx`, its confirmation `ExitConfirmDialog.tsx`, whose `restartInterruptions` words what a restart interrupts for the remote daemon's update dialog too), notifications, native menu, native window theme, the two settings the desktop
+  exit or restart, the refusal of a daemon restart coming from `src/updates/restartFailure.tsx`, its confirmation `ExitConfirmDialog.tsx`, whose `restartInterruptions` words what a restart interrupts for the remote daemon's update dialog too), notifications (`useWaitingNotifications.ts`: a waiting session's system notification, taken back once the session stops waiting or is on screen), native menu, native window theme, the two settings the desktop
   shell holds in its own file, run in background and menu bar icon visibility (`shellSettings.ts`: the store behind both
   preferences, started from the window's `settings` query, pushing changes through the platform capabilities,
   `connectShellSettings` called in `main.tsx`), keep awake (the daemon holds the computer awake itself;

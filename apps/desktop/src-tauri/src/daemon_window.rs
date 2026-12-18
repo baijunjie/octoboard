@@ -15,7 +15,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Manager, Url, WebviewWindow};
 
 use crate::MAIN_WINDOW_LABEL;
 
@@ -112,14 +112,25 @@ pub fn another_visible(app: &AppHandle, except: &str) -> bool {
         .any(|(label, window)| label != except && window.is_visible().unwrap_or(false))
 }
 
+/// The query parameter of a remote window's address that holds its daemon's identity.
+const DAEMON_PARAM: &str = "daemon";
+
 /// The query parameters that tell a remote window which daemon it shows: `daemon`, the identity
 /// what it remembers is kept under, and `remote`, the name to show, both percent-encoded.
 pub fn remote_params(remote: &RemoteDaemon) -> String {
     format!(
-        "daemon={}&remote={}",
+        "{DAEMON_PARAM}={}&remote={}",
         crate::percent_encode_query_value(&remote.identity),
         crate::percent_encode_query_value(&remote.name)
     )
+}
+
+/// The identity of the daemon a window's address names (`remote_params`), which only a remote
+/// window's does.
+pub fn daemon_identity_in(url: &Url) -> Option<String> {
+    url.query_pairs()
+        .find(|(key, _)| key == DAEMON_PARAM)
+        .map(|(_, value)| value.into_owned())
 }
 
 /// The title of the window that shows `remote`.
@@ -146,6 +157,33 @@ mod tests {
             "daemon=me%40host%3A22&remote=host%20%26%20co"
         );
         assert_eq!(remote_title("Octoboard", &remote), "host & co — Octoboard");
+    }
+
+    #[test]
+    fn a_window_s_address_gives_back_the_identity_of_the_daemon_it_names() {
+        let url =
+            |query: &str| Url::parse(&format!("http://localhost:1420/index.html?{query}")).unwrap();
+        // Whatever `remote_params` encodes comes back whole.
+        let remote = RemoteDaemon {
+            identity: "me@host:22/a b&c=d%".into(),
+            name: "host & co".into(),
+            port: 1,
+            key: "aa".into(),
+        };
+        assert_eq!(
+            daemon_identity_in(&url(&remote_params(&remote))),
+            Some(remote.identity)
+        );
+        assert_eq!(
+            daemon_identity_in(&url("name=Work&daemon=abc123")).as_deref(),
+            Some("abc123")
+        );
+        // The main window's address names none.
+        assert_eq!(daemon_identity_in(&url("name=Work")), None);
+        assert_eq!(
+            daemon_identity_in(&Url::parse("http://localhost:1420/index.html").unwrap()),
+            None
+        );
     }
 
     #[test]
@@ -360,6 +398,7 @@ mod tests {
             "set_window_theme",
             "menu_appearance",
             "show_notification",
+            "withdraw_notifications",
             "set_menu_labels",
             "reveal_main_window",
             "open_notification_settings",

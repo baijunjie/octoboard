@@ -3,7 +3,7 @@
 Settings' **Notifications** section (see "Notifications" in `docs/product/settings.md`): whether Octoboard may show a
 system notification at all, in its **System notifications** row, together with the rail's **Turn on notifications**
 button, which asks a browser the same thing; in its **Sessions** group, whether a session that starts waiting for the
-user raises one (see "The raised hand" in `docs/product/session-statuses.md`); and, in its **Scheduled tasks** group,
+user raises one (see `docs/product/waiting-session-notifications.md`); and, in its **Scheduled tasks** group,
 which outcomes of a scheduled task's run raise one (see "The notification of a run's outcome" in
 `docs/product/scheduled-tasks.md`).
 
@@ -47,8 +47,8 @@ with the same buttons as macOS's.
 
 Below the System notifications row, under the group heading **Sessions** (see "Group headings" in
 `docs/product/settings.md`), one switch, **Notify when a session is waiting for you**, on by default, daemon setting
-`notify_session_waiting`, chooses whether a session that starts waiting for the user raises a notification (see "The
-raised hand" in `docs/product/session-statuses.md`). Off, that notification is not raised; everything else the raised
+`notify_session_waiting`, chooses whether a session that starts waiting for the user raises a notification (see "When
+one is raised" in `docs/product/waiting-session-notifications.md`). Off, that notification is not raised; everything else the raised
 hand makes findable stays as it is: the raised hand on the session's row, its project and its console's avatar, the
 rail's count, the Dock badge and the menu bar icon. The switch is read as each session starts waiting, so a session
 already waiting when it is turned on is not notified for that wait. Its line of text says what it notifies about,

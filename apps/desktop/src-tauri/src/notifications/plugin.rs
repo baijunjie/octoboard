@@ -5,6 +5,8 @@
 use tauri::AppHandle;
 use tauri_plugin_notification::NotificationExt;
 
+use super::{Raiser, Withdrawal};
+
 /// The key of a notification's extra payload that holds the label of the window that raised it.
 const WINDOW_KEY: &str = "window";
 
@@ -37,7 +39,7 @@ pub fn show(
     app: &AppHandle,
     title: String,
     body: String,
-    label: &str,
+    raiser: &Raiser,
     target: Option<String>,
 ) -> Result<(), String> {
     let mut builder = app
@@ -45,11 +47,17 @@ pub fn show(
         .builder()
         .title(title)
         .body(body)
-        .extra(WINDOW_KEY, label);
+        .extra(WINDOW_KEY, raiser.label);
     if let Some(target) = target {
         builder = builder.extra(TARGET_KEY, target);
     }
     builder.show().map_err(|err| err.to_string())
+}
+
+/// Takes back nothing: the plugin keeps no handle on a notification it showed, and on Windows a
+/// toast's tag, by which it could be removed, is not one it lets be set.
+pub fn withdraw(_owner: &str, _which: &Withdrawal) -> Result<(), String> {
+    Ok(())
 }
 
 /// The label of the window a notification's extra payload names.

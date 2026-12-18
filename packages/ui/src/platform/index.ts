@@ -164,6 +164,12 @@ export interface ExitCapability {
 
 export type NotificationPermissionStatus = "granted" | "denied" | "undecided";
 
+/** Which notifications `NotificationCapability.withdraw` takes back: those carrying one of `targets`, or those whose
+ * target starts with `prefix` except those carrying one of `except`. */
+export type NotificationWithdrawal =
+  | { readonly kind: "targets"; readonly targets: readonly string[] }
+  | { readonly kind: "allBut"; readonly prefix: string; readonly except: readonly string[] };
+
 export interface NotificationCapability {
   /** Whether notifications may be shown. Where `permissionPrompt` is present this only reads the
    * answer and never asks; otherwise it asks the user if that has not happened yet. */
@@ -175,8 +181,13 @@ export interface NotificationCapability {
     request(): Promise<void>;
   };
   /** Shows a notification. `target` is what choosing it should open, as the window spells it; a click on one that
-   * carries a target brings the window forward and hands the target to the `onChosen` listeners. */
+   * carries a target brings the window forward and hands the target to the `onChosen` listeners. Where the platform
+   * can, it takes the place of the window's earlier notification with the same target rather than adding another. */
   notify(notification: { title: string; body: string; target?: string }): Promise<void>;
+  /** Takes back the notifications that `which` covers by their target, on screen or left in the system's list: those
+   * of this window, and where the desktop shell shows them, those an earlier window on the same daemon left. Does
+   * nothing where the system cannot take one back. Absent where no notification can be taken back. */
+  withdraw?(which: NotificationWithdrawal): Promise<void>;
   /** Calls `listener` with the target of each notification of this window's the user chooses (clicks), until the
    * returned unsubscribe is called. Absent where a click on a notification cannot be heard. */
   onChosen?(listener: (target: string) => void): () => void;

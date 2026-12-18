@@ -10,6 +10,12 @@
 //! list, a synchronous call to the notification service, for as long as the notification stays in
 //! Notification Center; done from the main thread for every notification left there, it leaves the
 //! main thread no time for input.
+//!
+//! The user info also carries the window's owner (`super::Raiser`), by which the shell takes a
+//! notification back: a withdrawal, and a notification about to be delivered for the target of one
+//! already there, read the delivered list once and remove the ones of that owner it covers. The
+//! earlier one is removed rather than replaced by a shared identifier, which would update it in
+//! place with no banner.
 
 // `UNUserNotificationCenter`, which replaces `NSUserNotificationCenter`, refuses a process outside an
 // app bundle, which a development build is; the notification plugin stays on the older API too.
@@ -24,8 +30,14 @@ use objc2_foundation::{
 };
 use tauri::AppHandle;
 
+use super::{Raiser, Withdrawal};
+use crate::MAIN_WINDOW_LABEL;
+
 /// The user info key holding the label of the window that raised the notification.
 const WINDOW_KEY: &str = "window";
+
+/// The user info key holding the owner of the window that raised the notification.
+const OWNER_KEY: &str = "owner";
 
 /// The user info key holding the target the notification carries for that window.
 const TARGET_KEY: &str = "target";
@@ -92,41 +104,79 @@ pub fn install(app: &AppHandle) {
     std::mem::forget(delegate);
 }
 
-/// Delivers the notification, marked with the asking window's label and the target it carries
-/// for that window, and returns at once.
+/// Delivers the notification, marked with the asking window's label and owner and the target it
+/// carries for that window, in place of the owner's earlier one for the same target, and returns
+/// at once.
 pub fn show(
     app: &AppHandle,
     title: String,
     body: String,
-    label: &str,
+    raiser: &Raiser,
     target: Option<String>,
 ) -> Result<(), String> {
     // Set once for the process, on the first notification: the bundle identifier hook it installs
     // stays out of everything that runs before one is shown.
     set_application(app);
+    if let Some(target) = &target {
+        withdraw(
+            raiser.owner,
+            &Withdrawal::Targets {
+                targets: vec![target.clone()],
+            },
+        )?;
+    }
     NSUserNotificationCenter::defaultUserNotificationCenter().deliverNotification(&notification(
         &title,
         &body,
-        label,
+        raiser,
         target.as_deref(),
     ));
     Ok(())
 }
 
-/// A notification with `title` and `body`, carrying `label`, and `target` when given, in its user
-/// info.
+/// Removes the delivered notifications of `owner` that `which` covers.
+pub fn withdraw(owner: &str, which: &Withdrawal) -> Result<(), String> {
+    let center = NSUserNotificationCenter::defaultUserNotificationCenter();
+    for notification in center.deliveredNotifications().iter() {
+        if withdrawn(&notification, owner, which) {
+            center.removeDeliveredNotification(&notification);
+        }
+    }
+    Ok(())
+}
+
+/// Whether `which` takes back `notification` for `owner`.
+fn withdrawn(notification: &NSUserNotification, owner: &str, which: &Withdrawal) -> bool {
+    owner_of(notification).as_deref() == Some(owner)
+        && target_of(notification).is_some_and(|target| which.covers(&target))
+}
+
+/// The owner of the window that raised `notification`. One an earlier version of the app left
+/// carries none: the main window's, by its label, is the main window's owner, and any other's is
+/// unknown.
+fn owner_of(notification: &NSUserNotification) -> Option<String> {
+    string_of(notification, OWNER_KEY).or_else(|| {
+        (label_of(notification).as_deref() == Some(MAIN_WINDOW_LABEL)).then(String::new)
+    })
+}
+
+/// A notification with `title` and `body`, carrying the raising window's label and owner, and
+/// `target` when given, in its user info.
 fn notification(
     title: &str,
     body: &str,
-    label: &str,
+    raiser: &Raiser,
     target: Option<&str>,
 ) -> Retained<NSUserNotification> {
     let notification = NSUserNotification::new();
-    let entries: Vec<(Retained<NSString>, Retained<NSString>)> =
-        [(WINDOW_KEY, Some(label)), (TARGET_KEY, target)]
-            .into_iter()
-            .filter_map(|(key, value)| Some((NSString::from_str(key), NSString::from_str(value?))))
-            .collect();
+    let entries: Vec<(Retained<NSString>, Retained<NSString>)> = [
+        (WINDOW_KEY, Some(raiser.label)),
+        (OWNER_KEY, Some(raiser.owner)),
+        (TARGET_KEY, target),
+    ]
+    .into_iter()
+    .filter_map(|(key, value)| Some((NSString::from_str(key), NSString::from_str(value?))))
+    .collect();
     let keys: Vec<&NSString> = entries
         .iter()
         .map(|(key, _)| -> &NSString { key })
@@ -189,6 +239,11 @@ mod tests {
     use super::*;
     use objc2_foundation::NSNumber;
 
+    /// The window `label` raises notifications for `owner` through.
+    fn by<'a>(label: &'a str, owner: &'a str) -> Raiser<'a> {
+        Raiser { label, owner }
+    }
+
     /// A notification whose user info holds `value` under `key`.
     fn with_user_info(key: &str, value: &AnyObject) -> Retained<NSUserNotification> {
         let notification = NSUserNotification::new();
@@ -213,7 +268,12 @@ mod tests {
 
     #[test]
     fn a_notification_carries_its_title_and_body() {
-        let notification = notification("Build finished", "All 12 checks passed", "main", None);
+        let notification = notification(
+            "Build finished",
+            "All 12 checks passed",
+            &by("main", ""),
+            None,
+        );
         assert_eq!(
             notification
                 .title()
@@ -232,14 +292,14 @@ mod tests {
 
     #[test]
     fn a_notification_has_no_action_button() {
-        let notification = notification("title", "body", "main", None);
+        let notification = notification("title", "body", &by("main", ""), None);
         assert!(!notification.hasActionButton());
     }
 
     #[test]
     fn a_notification_gives_back_the_label_it_was_made_with() {
         for label in ["main", "session-3", "窗口-ウィンドウ", ""] {
-            let notification = notification("title", "body", label, None);
+            let notification = notification("title", "body", &by(label, ""), None);
             assert_eq!(label_of(&notification).as_deref(), Some(label));
             assert_eq!(target_of(&notification), None);
         }
@@ -247,7 +307,8 @@ mod tests {
 
     #[test]
     fn a_notification_gives_back_the_target_it_carries() {
-        let notification = notification("title", "body", "main", Some("scheduled-task:t-1"));
+        let notification =
+            notification("title", "body", &by("main", ""), Some("scheduled-task:t-1"));
         assert_eq!(label_of(&notification).as_deref(), Some("main"));
         assert_eq!(
             target_of(&notification).as_deref(),
@@ -272,5 +333,82 @@ mod tests {
         let number = NSNumber::new_i32(7);
         let notification = with_user_info(WINDOW_KEY, &number);
         assert_eq!(label_of(&notification), None);
+    }
+
+    #[test]
+    fn a_notification_gives_back_the_owner_it_was_made_with() {
+        for owner in ["daemon-a", "窗口-ウィンドウ", ""] {
+            let notification = notification("title", "body", &by("daemon-2", owner), None);
+            assert_eq!(owner_of(&notification).as_deref(), Some(owner));
+        }
+    }
+
+    #[test]
+    fn a_notification_an_earlier_version_left_is_the_main_windows_alone_by_its_label() {
+        let main = NSString::from_str(MAIN_WINDOW_LABEL);
+        assert_eq!(
+            owner_of(&with_user_info(WINDOW_KEY, &main)).as_deref(),
+            Some("")
+        );
+        let remote = NSString::from_str("daemon-2");
+        assert_eq!(owner_of(&with_user_info(WINDOW_KEY, &remote)), None);
+        assert_eq!(owner_of(&NSUserNotification::new()), None);
+    }
+
+    #[test]
+    fn a_notification_is_withdrawn_only_for_its_own_owner_and_a_target_the_withdrawal_covers() {
+        // The label differs from window to window of a daemon; the owner is what they share.
+        let notification = notification(
+            "title",
+            "body",
+            &by("daemon-2", "daemon-a"),
+            Some("session:s-1"),
+        );
+        let covering = Withdrawal::Targets {
+            targets: vec!["session:s-0".to_owned(), "session:s-1".to_owned()],
+        };
+        assert!(withdrawn(&notification, "daemon-a", &covering));
+        assert!(!withdrawn(&notification, "daemon-b", &covering));
+        assert!(!withdrawn(&notification, "", &covering));
+        let other = Withdrawal::Targets {
+            targets: vec!["session:s-2".to_owned()],
+        };
+        assert!(!withdrawn(&notification, "daemon-a", &other));
+        let all_but = Withdrawal::AllBut {
+            prefix: "session:".to_owned(),
+            except: vec!["session:s-2".to_owned()],
+        };
+        assert!(withdrawn(&notification, "daemon-a", &all_but));
+    }
+
+    #[test]
+    fn a_notification_of_the_main_window_without_an_owner_is_withdrawn_by_the_main_window() {
+        let main = NSString::from_str(MAIN_WINDOW_LABEL);
+        let target = NSString::from_str("session:s-1");
+        let notification = NSUserNotification::new();
+        let user_info = NSDictionary::<NSString, AnyObject>::from_slices(
+            &[
+                &*NSString::from_str(WINDOW_KEY),
+                &*NSString::from_str(TARGET_KEY),
+            ],
+            &[&*main, &*target],
+        );
+        // SAFETY: the user info is only read back in memory, never archived.
+        unsafe { notification.setUserInfo(Some(&user_info)) };
+        let which = Withdrawal::Targets {
+            targets: vec!["session:s-1".to_owned()],
+        };
+        assert!(withdrawn(&notification, "", &which));
+        assert!(!withdrawn(&notification, "daemon-a", &which));
+    }
+
+    #[test]
+    fn a_notification_without_a_target_is_never_withdrawn() {
+        let notification = notification("title", "body", &by("main", ""), None);
+        let which = Withdrawal::AllBut {
+            prefix: String::new(),
+            except: vec![],
+        };
+        assert!(!withdrawn(&notification, "", &which));
     }
 }

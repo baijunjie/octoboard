@@ -572,7 +572,9 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
       if (pageShown) terminalFocusPending.current = true;
       else focusTerminal();
     });
-  useWaitingNotifications(hosts !== undefined, openSessionFromElsewhere);
+  // The session the user sees: its terminal on screen, as the `terminal` region above has it.
+  const sessionOnScreen = archiveOpen || agentAreaInert || pageShown ? undefined : selectedSessionId;
+  useWaitingNotifications(hosts !== undefined, sessionOnScreen, openSessionFromElsewhere);
   // A failed run of a scheduled task notifies; choosing the notification opens the page on that task.
   useScheduledRunNotifications((taskId) => {
     if (tasksShown && !tasks.adding && tasks.task === taskId) return;

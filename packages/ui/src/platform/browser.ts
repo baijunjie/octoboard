@@ -120,6 +120,13 @@ async function readClipboardImage(): Promise<Blob | undefined> {
 
 function webNotifications(): NonNullable<PlatformAdapter["notifications"]> {
   const chosenListeners = new Set<(target: string) => void>();
+  // The notifications this page showed, by target, so one can be closed when it is taken back or another takes its
+  // place. Closed rather than replaced through a shared `tag`, which would update it without alerting.
+  const shown = new Map<string, Notification>();
+  const close = (target: string) => {
+    shown.get(target)?.close();
+    shown.delete(target);
+  };
   return {
     // Never asks: a browser ignores or denies a request made without a user gesture, and Chrome
     // would ask again for every newly waiting session while the answer is undecided.
@@ -136,13 +143,25 @@ function webNotifications(): NonNullable<PlatformAdapter["notifications"]> {
       },
     },
     async notify({ title, body, target }) {
+      if (target !== undefined) close(target);
       const notification = new Notification(title, { body });
       if (target === undefined) return;
+      shown.set(target, notification);
+      notification.onclose = () => {
+        if (shown.get(target) === notification) shown.delete(target);
+      };
       notification.onclick = () => {
         window.focus();
         notification.close();
         for (const listener of chosenListeners) listener(target);
       };
+    },
+    async withdraw(which) {
+      const covered =
+        which.kind === "targets"
+          ? which.targets
+          : [...shown.keys()].filter((target) => target.startsWith(which.prefix) && !which.except.includes(target));
+      for (const target of covered) close(target);
     },
     onChosen(listener) {
       chosenListeners.add(listener);

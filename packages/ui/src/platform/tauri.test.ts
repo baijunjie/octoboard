@@ -556,6 +556,20 @@ it("reports the window's share of the badge and raises a notification through th
   expect(invoke).toHaveBeenLastCalledWith("show_notification", { title: "Failed", body: "Morning report", target: "scheduled-task:t-1" });
 });
 
+it("takes back the notifications a withdrawal covers through the shell, which knows the window", async () => {
+  invoke.mockResolvedValue(undefined);
+  const { withdraw } = tauriPlatform().notifications!;
+  await withdraw!({ kind: "targets", targets: ["session:s-1", "session:s-2"] });
+  expect(invoke).toHaveBeenLastCalledWith("withdraw_notifications", { which: { kind: "targets", targets: ["session:s-1", "session:s-2"] } });
+  await withdraw!({ kind: "allBut", prefix: "session:", except: ["session:s-1"] });
+  expect(invoke).toHaveBeenLastCalledWith("withdraw_notifications", { which: { kind: "allBut", prefix: "session:", except: ["session:s-1"] } });
+});
+
+it("lets a failed withdrawal reach the caller", async () => {
+  invoke.mockRejectedValue(new Error("no permission"));
+  await expect(tauriPlatform().notifications!.withdraw!({ kind: "targets", targets: ["session:s-1"] })).rejects.toThrow("no permission");
+});
+
 it("listens to the shell's events on its own window, so what is sent to another window does not reach it", async () => {
   const handler = vi.fn();
   const undo = tauriPlatform().appMenu!.onSettingsRequested(handler);

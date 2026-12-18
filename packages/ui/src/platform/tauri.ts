@@ -388,6 +388,11 @@ function tauriNotifications(host: HostFacts): NotificationCapability {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("show_notification", { title, body, target: target ?? null });
     },
+    async withdraw(which) {
+      // The shell goes by the daemon the window shows, so a window also reaches what an earlier one on it left.
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("withdraw_notifications", { which });
+    },
     onChosen(listener) {
       return listenTo<string>("notification-chosen", listener);
     },

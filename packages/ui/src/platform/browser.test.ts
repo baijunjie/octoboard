@@ -204,10 +204,11 @@ describe("the host facts", () => {
 describe("the notification capability", () => {
   /** The notifications a stand-in `Notification` was asked to show, with the click and close of each. */
   function stubNotification(permission: NotificationPermission) {
-    const shown: { title: string; body?: string; onclick: (() => void) | null; close: ReturnType<typeof vi.fn> }[] = [];
+    const shown: { title: string; body?: string; onclick: (() => void) | null; onclose: (() => void) | null; close: ReturnType<typeof vi.fn> }[] = [];
     class FakeNotification {
       static permission = permission;
       onclick: (() => void) | null = null;
+      onclose: (() => void) | null = null;
       close = vi.fn();
       constructor(
         public title: string,
@@ -253,6 +254,56 @@ describe("the notification capability", () => {
     shown[0]!.onclick!();
     expect(first).toHaveBeenCalledTimes(2);
     expect(second).toHaveBeenCalledOnce();
+  });
+
+  it("closes this page's earlier notification for a target before showing a new one, so the new one alerts again", async () => {
+    const shown = stubNotification("granted");
+    const { notify } = browserPlatform().notifications!;
+    await notify({ title: "Waiting", body: "first", target: "session:s-1" });
+    await notify({ title: "Waiting", body: "other", target: "session:s-2" });
+    await notify({ title: "Waiting", body: "untargeted" });
+    expect(shown.map((notification) => notification.close.mock.calls.length)).toEqual([0, 0, 0]);
+
+    await notify({ title: "Waiting", body: "second", target: "session:s-1" });
+    expect(shown).toHaveLength(4);
+    expect(shown.map((notification) => notification.close.mock.calls.length)).toEqual([1, 0, 0, 0]);
+  });
+
+  it("closes the notification of each target a withdrawal names, and leaves the others", async () => {
+    const shown = stubNotification("granted");
+    const { notify, withdraw } = browserPlatform().notifications!;
+    for (const target of ["session:s-1", "session:s-2", "session:s-3"]) await notify({ title: "Waiting", body: target, target });
+    await withdraw!({ kind: "targets", targets: ["session:s-1", "session:s-2", "session:s-never"] });
+    expect(shown.map((notification) => notification.close.mock.calls.length)).toEqual([1, 1, 0]);
+
+    // Forgotten once withdrawn: a second withdrawal closes nothing again.
+    await withdraw!({ kind: "targets", targets: ["session:s-1"] });
+    expect(shown[0]!.close).toHaveBeenCalledOnce();
+  });
+
+  it("closes every notification whose target has the prefix but is not excepted, when a withdrawal is all but some", async () => {
+    const shown = stubNotification("granted");
+    const { notify, withdraw } = browserPlatform().notifications!;
+    for (const target of ["session:s-1", "session:s-2", "session:s-3", "scheduled-task:t-1"]) await notify({ title: "Waiting", body: target, target });
+    await withdraw!({ kind: "allBut", prefix: "session:", except: ["session:s-2"] });
+    expect(shown.map((notification) => notification.close.mock.calls.length)).toEqual([1, 0, 1, 0]);
+  });
+
+  it("forgets a notification that closes on its own only while it is the newest for its target", async () => {
+    const shown = stubNotification("granted");
+    const { notify, withdraw } = browserPlatform().notifications!;
+    await notify({ title: "Old", body: "1", target: "session:s-1" });
+    await notify({ title: "New", body: "2", target: "session:s-1" });
+    // The replaced one closing late leaves the newest withdrawable.
+    shown[0]!.onclose!();
+    await withdraw!({ kind: "targets", targets: ["session:s-1"] });
+    expect(shown[1]!.close).toHaveBeenCalledOnce();
+
+    await notify({ title: "Third", body: "3", target: "session:s-2" });
+    // The newest closing itself leaves nothing to take back.
+    shown[2]!.onclose!();
+    await withdraw!({ kind: "targets", targets: ["session:s-2"] });
+    expect(shown[2]!.close).not.toHaveBeenCalled();
   });
 
   it("is allowed to notify only while the permission is granted, and never asks for it itself", async () => {

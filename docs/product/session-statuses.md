@@ -507,22 +507,10 @@ switch-strip chips.
   `docs/product/console-switcher.md` and "Project rows" in `docs/product/sidebar-project-rows.md`). In a console
   session's focus mode, a console session's chip in the switch strip shows one too while it or a session bound to it is
   waiting (see "The switch strip" in `docs/product/focus-mode.md`).
-- A system notification fires once as a session enters that state, naming the session by its title and the project it
-  runs in — or the console whose console session it is. A session that is answered and later waits again notifies again.
-  It fires only while **Notify when a session is waiting for you** is on (on unless the user turned it off; see "The
-  Sessions group" in `docs/product/notification-settings.md`); with it off, the rest of this section holds as it is.
-  The macOS application asks for no notification permission, and macOS showed no prompt for one. The banner has been
-  seen while Octoboard was not the frontmost application, and not while it was. A notification that cannot be shown is
-  not reported as having failed — the sidebar's own marker carries the same signal. In the desktop application each
-  window notifies for its own daemon's sessions, a remote window's included (see `docs/product/remote-daemons.md`), and
-  a click on the notification brings forward the window that raised it and opens that session there, as choosing it in
-  the menu bar icon's menu does (see "Choosing a session" in `docs/product/menu-bar-icon.md`): the sidebar follows it to
-  its console, whichever console was shown, a page shown in the window is left — asking first where its form holds
-  changes not saved (see `docs/product/leaving-a-form-with-unsaved-changes.md`) — and keyboard focus goes to its
-  conversation view. A session gone by then only brings the window forward, and where the window that raised it has closed
-  since, the main window comes forward and nothing is opened. In a browser, the click asks the browser to focus the tab
-  and opens the session the same way. On Windows the click is seen only while the notification is on screen, not once
-  it is in the notification centre.
+- A system notification is raised as a session enters that state, unless the user is looking at that session, and is
+  taken back once nobody needs to answer it: when, what it says, what choosing it does and when it is taken back are in
+  `docs/product/waiting-session-notifications.md`. With its switch off (see "The Sessions group" in
+  `docs/product/notification-settings.md`), the rest of this section holds as it is.
 - In the macOS application the Dock badge carries how many sessions are waiting, counted across every console of every
   daemon the application shows — the sum of every window's count, a closed remote window's going with it — and clears
   when none is; the Windows application puts no count on its icon. While the window is closed into the
@@ -543,9 +531,8 @@ for it (see "Dormant" above).
 A session shown *reconnecting* is not shown waiting either, even when its stored status is *waiting for the user*: its
 row shows the spinner, it is in neither the Dock badge nor the rail's count, pressing the rail's count never selects
 it, and the menu bar icon neither lists it nor lights its dot for it. Once its process is reached again it counts by its
-status as before. The system notification follows the stored status alone: it fires as that status enters *waiting for
-the user*, whatever is shown, and a session whose process is reached again does not notify again for a wait it already
-notified.
+status as before. The system notification follows the stored status alone (see "When one is raised" in
+`docs/product/waiting-session-notifications.md`).
 
 **Where the hand is the agent's own, the user answers in the session's conversation view**, or, for a prompt Octoboard
 publishes, from a client (see `docs/product/pending-interactions.md`), and the status leaves *waiting for the user* on

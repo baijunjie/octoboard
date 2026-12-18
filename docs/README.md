@@ -23,8 +23,11 @@ Where to start, by question:
 - [Opening a session](product/opening-sessions.md) — the session dialog and how the agent, account, model and effort of
   a new session are chosen.
 - [Session statuses](product/session-statuses.md) — what each status and its glyph means (Paused and Dormant included),
-  what it is derived from, the top status a project, chip or avatar shows, and the raised hand: the notification, Dock
-  badge and rail count for a session waiting on the user.
+  what it is derived from, the top status a project, chip or avatar shows, and the raised hand: the markers, Dock badge
+  and rail count for a session waiting on the user.
+- [Waiting-session notifications](product/waiting-session-notifications.md) — the system notification of a session
+  waiting for the user: when it is raised and when not (the user looking at the session), what choosing it does, when
+  it is taken back or replaced, and what each client can take back.
 - [Turns the agents' hooks do not report](product/turns-hooks-do-not-report.md) — the turn endings no hook event
   announces and how the status copes.
 - [Program status reports](product/program-status-reports.md) — OSC 7501 reports a program in a session's terminal
@@ -396,7 +399,7 @@ Where to start, by question:
   questions and failures handed to it, and using it while the local daemon cannot be used.
 - [Scheduled tasks](product/scheduled-tasks.md) — having Octoboard start a session at a set time: what a task holds,
   the schedule kinds and the daemon machine's time zone, due runs, the per-task window within which one missed run is caught up, Run now, the
-  account fallback, automatic archiving of the sessions a run starts, run records, the failed-run notification, what saving checks, and what deleting a console, project
+  account fallback, automatic archiving of the sessions a run starts, run records, the notification of a run's outcome (each replacing the task's earlier one), what saving checks, and what deleting a console, project
   or account does to tasks.
 - [The Scheduled tasks page](product/scheduled-tasks-page.md) — the page for listing, adding, editing, running and
   deleting scheduled tasks: the rail button and its count of enabled tasks, the task list in the sidebar, the header, the

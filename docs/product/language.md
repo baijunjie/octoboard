@@ -85,8 +85,8 @@ What follows the current language:
 - every piece of text the UI itself shows: labels, tooltips, accessible names, dialogs, toasts, status labels and
   Settings;
 - the default name when the UI creates a session (see "The session dialog" in `docs/product/opening-sessions.md`);
-- the text of the system notifications the UI composes, such as the one for a session waiting for the user (see "The
-  raised hand" in `docs/product/session-statuses.md`);
+- the text of the system notifications the UI composes, such as the one for a session waiting for the user (see
+  `docs/product/waiting-session-notifications.md`);
 - the errors and notices the daemon reports. The daemon reports each as a stable code with its details, and the UI words
   it in the current language whenever it has a sentence for the code and the report carries every detail that sentence
   shows (a detail sent empty counts as missing); a sentence that shows no detail is always worded so. A console,

@@ -240,7 +240,7 @@ leaves them (see "Archiving, interruption and resuming" in `docs/product/archivi
 **With the switch on, closing the window closes it into the background**: the window is hidden — on macOS Octoboard
 leaves the Dock and the focus passes to the application used before it; on Windows the window leaves the taskbar. The
 daemon, every session and its agent process keep running, and so does the UI behind the hidden window: a session that
-raises its hand still notifies (see "The raised hand" in `docs/product/session-statuses.md`), on macOS the Dock
+raises its hand still notifies (see `docs/product/waiting-session-notifications.md`), on macOS the Dock
 badge's count is kept up to date for when Octoboard returns to the Dock, and the menu bar icon's menu — the
 notification-area icon's on Windows — keeps following the sessions (see `docs/product/menu-bar-icon.md`).
 

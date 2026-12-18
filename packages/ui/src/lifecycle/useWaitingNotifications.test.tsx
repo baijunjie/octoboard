@@ -1,15 +1,20 @@
 // @vitest-environment jsdom
 // The system notification of a session that starts waiting for the user, and the app icon's badge count: raised once per
-// transition into waiting, after the first snapshot only, and choosing a notification opens the session it names.
+// transition into waiting, after the first snapshot only, and choosing a notification opens the session it names. A
+// notification is taken back once its session stops waiting or the window shows it to the user, and is not raised for a
+// session that starts waiting while the window shows it to the user.
+// Loaded first, as `main.tsx` loads it, so a guard that swallows the window's focus events fails these tests.
+import "../input/focusGuard";
 import { act } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { consoleOf, sessionOf } from "../fixtures/builders";
 import { setLanguage, t } from "../i18n/language";
-import type { PlatformAdapter } from "../platform";
+import type { NotificationWithdrawal, PlatformAdapter } from "../platform";
 import type { Session, Settings } from "../protocol";
 import { DEFAULT_SETTINGS } from "../store";
 import { applyDaemonEvent } from "../store";
+import { windowAttention } from "../components/announce/windowTestSupport";
 import { withoutIsolates } from "../test/dom";
 import { flushPromises } from "../test/clock";
 import { BROWSER_HOST } from "../test/hosts";
@@ -27,24 +32,31 @@ const waiting = (session: Session): Session => ({ ...session, status: "waiting_u
 
 beforeEach(() => setLanguage("en"));
 
-function Probe({ ready, onOpen }: { ready: boolean; onOpen: (session: Session) => void }): null {
-  useWaitingNotifications(ready, onOpen);
+type ProbeProps = { ready: boolean; shown?: string; onOpen: (session: Session) => void };
+
+function Probe({ ready, shown, onOpen }: ProbeProps): null {
+  useWaitingNotifications(ready, shown, onOpen);
   return null;
 }
 
 type Notification = { title: string; body: string; target?: string };
 
-function mount({ sessions = [fix, triage], ready = true, withChosen = true, settings = {} }: { sessions?: Session[]; ready?: boolean; withChosen?: boolean; settings?: Partial<Settings> } = {}) {
+type Withdraw = "resolves" | "rejects" | "absent";
+
+function mount({ sessions = [fix, triage], ready = true, withChosen = true, settings = {}, shown, withdrawing = "resolves" }: { sessions?: Session[]; ready?: boolean; withChosen?: boolean; settings?: Partial<Settings>; shown?: string; withdrawing?: Withdraw } = {}) {
+  const attend = windowAttention();
   let choose!: (target: string) => void;
   const unsubscribe = vi.fn();
   const notify = vi.fn((_: Notification) => Promise.resolve());
   const setBadge = vi.fn((_: number) => Promise.resolve());
+  const withdraw = vi.fn((_: NotificationWithdrawal) => (withdrawing === "rejects" ? Promise.reject(new Error("cannot take back")) : Promise.resolve()));
   const platform: PlatformAdapter = {
     kind: "browser",
     host: BROWSER_HOST,
     notifications: {
       ensurePermission: () => Promise.resolve(true),
       notify,
+      ...(withdrawing === "absent" ? {} : { withdraw }),
       ...(withChosen
         ? {
           onChosen: (listener: (target: string) => void) => {
@@ -58,16 +70,20 @@ function mount({ sessions = [fix, triage], ready = true, withChosen = true, sett
   };
   const daemon = testDaemon({ state: { consoles: new Map([main, second].map((c) => [c.id, c])), sessions: new Map(sessions.map((s) => [s.id, s])), settings: { ...DEFAULT_SETTINGS, ...settings } } });
   const onOpen = vi.fn<(session: Session) => void>();
-  const host = mountHost(<Probe ready={ready} onOpen={onOpen} />, { daemon, platform });
+  const host = mountHost(<Probe ready={ready} shown={shown} onOpen={onOpen} />, { daemon, platform });
   const settled = () => act(async () => void (await flushPromises()));
   return {
     daemon,
     notify,
     setBadge,
+    withdraw,
+    attend: (attended: boolean) => {
+      attend(attended);
+    },
     onOpen,
     unsubscribe,
     settled,
-    render: (props: { ready: boolean; onOpen: (session: Session) => void }) => host.render(<Probe {...props} />),
+    render: (props: ProbeProps) => host.render(<Probe {...props} />),
     unmount: () => host.render(null),
     change: async (session: Session) => {
       await act(async () => applyDaemonEvent(daemon.store, { type: "session_upserted", session }));
@@ -194,4 +210,156 @@ it("still notifies where the platform cannot hear a notification chosen", async 
   await change(waiting(fix));
   expect(notify).toHaveBeenCalledTimes(1);
   expect(notify.mock.calls[0]![0].target).toBe(`session:${fix.id}`);
+});
+
+const targetOf = (session: Session) => `session:${session.id}`;
+/** The withdrawal of the notifications carrying exactly these sessions' targets. */
+const targetsOf = (...sessions: Session[]): NotificationWithdrawal => ({ kind: "targets", targets: sessions.map(targetOf) });
+
+describe("a session that starts waiting while the window shows it to the user", () => {
+  it("is not notified, but one the window does not show, or shows while it is not attended, is", async () => {
+    const { notify, setBadge, change, attend } = mount({ shown: fix.id });
+    await change(waiting(fix));
+    expect(notify).not.toHaveBeenCalled();
+    expect(setBadge).toHaveBeenLastCalledWith(1);
+    await change(waiting(triage));
+    expect(notify.mock.calls.map(([shownNotification]) => shownNotification.target)).toEqual([targetOf(triage)]);
+
+    await change(fix);
+    attend(false);
+    await change(waiting(fix));
+    expect(notify.mock.calls.map(([shownNotification]) => shownNotification.target)).toEqual([targetOf(triage), targetOf(fix)]);
+  });
+});
+
+describe("taking back a notification", () => {
+  /** Mounted with the first snapshot's own withdrawal already seen, so what a test asserts is what its steps caused. */
+  async function mountSettled(options: Parameters<typeof mount>[0] = {}) {
+    const mounted = mount(options);
+    await mounted.settled();
+    mounted.withdraw.mockClear();
+    return mounted;
+  }
+
+  it.each(["answered", "removed"] as const)("withdraws a notified session's target once it is %s, and once only", async (how) => {
+    const { withdraw, change, remove } = await mountSettled();
+    await change(waiting(triage));
+    expect(withdraw).not.toHaveBeenCalled();
+
+    if (how === "answered") await change(triage);
+    else await remove(triage.id);
+    expect(withdraw).toHaveBeenCalledExactlyOnceWith(targetsOf(triage));
+    await change({ ...fix, title: "Renamed" });
+    expect(withdraw).toHaveBeenCalledOnce();
+  });
+
+  it("withdraws the sessions answered together in one call, and a session notified again is withdrawn again", async () => {
+    const { withdraw, daemon, change, settled } = await mountSettled();
+    await change(waiting(fix));
+    await change(waiting(triage));
+    await act(async () => {
+      applyDaemonEvent(daemon.store, { type: "session_upserted", session: fix });
+      applyDaemonEvent(daemon.store, { type: "session_upserted", session: triage });
+    });
+    await settled();
+    expect(withdraw).toHaveBeenCalledExactlyOnceWith(targetsOf(fix, triage));
+
+    await change(waiting(fix));
+    await change(fix);
+    expect(withdraw).toHaveBeenCalledTimes(2);
+    expect(withdraw).toHaveBeenLastCalledWith(targetsOf(fix));
+  });
+
+  it("withdraws nothing for a session that stops waiting without having been notified", async () => {
+    const { withdraw, change } = await mountSettled({ shown: fix.id });
+    await change(waiting(fix));
+    await change(fix);
+    expect(withdraw).not.toHaveBeenCalled();
+  });
+
+  it("withdraws the shown session's notification once the window is attended, and not again", async () => {
+    const { withdraw, change, render, onOpen, settled } = await mountSettled({ sessions: [fix, waiting(triage)] });
+    await change(waiting(fix));
+    render({ ready: true, shown: fix.id, onOpen });
+    await settled();
+    expect(withdraw).toHaveBeenCalledExactlyOnceWith(targetsOf(fix));
+
+    // No longer pending: showing another session and coming back takes nothing back a second time.
+    render({ ready: true, shown: undefined, onOpen });
+    render({ ready: true, shown: fix.id, onOpen });
+    await settled();
+    expect(withdraw).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the shown session's notification while the window is not attended, and withdraws it when the user comes back", async () => {
+    const { withdraw, change, render, onOpen, attend, settled } = await mountSettled();
+    await change(waiting(fix));
+    attend(false);
+    render({ ready: true, shown: fix.id, onOpen });
+    await settled();
+    expect(withdraw).not.toHaveBeenCalled();
+
+    attend(true);
+    await settled();
+    expect(withdraw).toHaveBeenCalledExactlyOnceWith(targetsOf(fix));
+  });
+
+  it("leaves the notification of a session the window does not show", async () => {
+    const { withdraw, change, render, onOpen, settled } = await mountSettled();
+    await change(waiting(triage));
+    render({ ready: true, shown: fix.id, onOpen });
+    await settled();
+    expect(withdraw).not.toHaveBeenCalled();
+  });
+});
+
+describe("the first snapshot", () => {
+  const other = sessionOf("s-other", second.id, undefined, "Other", "idle");
+
+  it.each([
+    ["some sessions wait", [waiting(fix), triage, waiting(other)], [fix, other]],
+    ["every session waits", [waiting(fix), waiting(triage)], [fix, triage]],
+    ["no session waits", [fix, triage], []],
+    ["there are no sessions", [], []],
+  ])("takes back every session notification but those of the sessions waiting, in one call, when %s", async (_, sessions, waitingNow) => {
+    const { withdraw, notify, settled } = mount({ sessions });
+    await settled();
+    expect(notify).not.toHaveBeenCalled();
+    expect(withdraw).toHaveBeenCalledExactlyOnceWith({ kind: "allBut", prefix: "session:", except: waitingNow.map(targetOf) });
+  });
+
+  it("withdraws nothing before the snapshot has arrived", async () => {
+    const { withdraw, render, onOpen, settled } = mount({ sessions: [fix, triage], ready: false });
+    await settled();
+    expect(withdraw).not.toHaveBeenCalled();
+    render({ ready: true, onOpen });
+    await settled();
+    expect(withdraw).toHaveBeenCalledOnce();
+  });
+
+  it("treats a session already waiting as one that may have a notification, withdrawing it when it is answered", async () => {
+    const { withdraw, change, settled } = mount({ sessions: [waiting(fix), triage] });
+    await settled();
+    withdraw.mockClear();
+    await change(fix);
+    expect(withdraw).toHaveBeenCalledExactlyOnceWith(targetsOf(fix));
+  });
+
+  it("withdraws the notification an earlier window left for the session this one shows, once attended", async () => {
+    const { withdraw, settled } = mount({ sessions: [waiting(fix), triage], shown: fix.id });
+    await settled();
+    expect(withdraw).toHaveBeenCalledWith(targetsOf(fix));
+  });
+});
+
+describe("withdrawing is best-effort", () => {
+  it.each<Withdraw>(["absent", "rejects"])("goes on notifying and badging where withdraw is %s", async (withdrawing) => {
+    const { notify, setBadge, change, settled, remove } = mount({ sessions: [waiting(fix), triage], withdrawing });
+    await settled();
+    await change(waiting(triage));
+    expect(notify).toHaveBeenCalledOnce();
+    await change(triage);
+    await remove(triage.id);
+    expect(setBadge).toHaveBeenLastCalledWith(1);
+  });
 });

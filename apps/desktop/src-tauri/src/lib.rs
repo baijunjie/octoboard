@@ -155,6 +155,7 @@ pub fn run() {
             appearance::set_window_theme,
             appearance::menu_appearance,
             notifications::show_notification,
+            notifications::withdraw_notifications,
             launch_at_login::launch_at_login_status,
             launch_at_login::set_launch_at_login,
             launch_at_login::open_login_items_settings,
