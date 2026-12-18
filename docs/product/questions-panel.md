@@ -1,30 +1,50 @@
 # Questions panel
 
-A session asks the user decision questions with its `ask_questions` tool, and the user answers them in the **Questions
-panel**, a panel of the right pane that is only ever shown maximized, over the selected session's conversation view. The
-panel shows the set one question to a page; the answers go back into the session as one message. While the questions
-wait for an answer the session shows *waiting for the user*, the raised hand, without the session itself being held.
+A session asks the user for everything it needs from them — decisions to make and values to fill in — with its
+`ask_questions` tool, and the user answers in the **Questions panel**, a panel of the right pane that is only ever shown
+maximized, over the selected session's conversation view. The panel shows the set one question to a page; the answers
+go back into the session as one message. While the questions wait for an answer the session shows *waiting for the
+user*, the raised hand, without the session itself being held.
 
-Report panel pages no longer carry decision questions; pages stored with them before still show (see "Decision
-questions" in `docs/product/report-page-components.md`).
+A report page takes no input: the Report panel only shows reports, and a page stored with a form before shows it read-only
+(see "Pages stored with a form" in `docs/product/report-page-components.md`).
 
 ## Asking: the `ask_questions` tool
 
 Every session is offered `ask_questions`: a console session, a project coordinator, independent or with a parent, and a
 worker (see "The console session's tools" and "Project coordinators' tools" in `docs/product/hub-orchestration.md`). It
-takes `questions`, **1 to 20** of them, in the order the user answers them, each:
+takes `questions`, in the order the user answers them, each a **question**: a title, a description and images over one
+or more fields the user fills in together on the question's page.
 
 | Property | What it is |
 |---|---|
-| `name` | The key the answer comes back under. Unique over the set, and not the name of another question's note or written answer (`<name>_note`, `<name>_answer`). |
-| `label` | The question the user reads. |
-| `description` | Optional; shown under the question. |
-| `options` | At least two presets, each `{ value, label, description, recommended? }`, with distinct nonblank values and a nonblank label and description. Exactly one is `recommended: true`. `__other__` is reserved. |
-| `multiple` | Optional; `true` lets several presets be chosen. |
-| `note_label` | Required; the label of the optional note the user may write after choosing a preset. |
+| `title` | The question the user reads, drawn as its page's heading. |
+| `description` | Optional; Markdown under the title, the context the user needs to answer. |
 | `images` | Optional; `{ file, description }` items, the images shown with the question, in order. |
+| `visible_when` | Optional; shows the question only for the answers that need it (see "Conditional display" in `docs/product/question-fields.md`). |
+| `fields` | One or more fields, in the order the user fills them in: a `choice`, or any of the report form's input fields, `text`, `textarea`, `number`, `date`, `time`, `datetime`, `radio`, `select`, `checkboxes`, `toggle` and `slider` (see `docs/product/question-fields.md`). |
 
-Octoboard adds an exclusive **Other** option last to every question, with a required written answer.
+**A question that is a single choice** can also be given in a **short form**, without `title` and `fields`: the
+choice's own properties (see "The choice field" in `docs/product/question-fields.md`) with no `type`, its `label` being
+the question the user reads, plus the question's `images` and `visible_when`.
+
+```json
+{ "questions": [
+  { "name": "backup", "label": "How often should backups run?", "note_label": "Anything to add?",
+    "options": [
+      { "value": "nightly", "label": "Nightly", "description": "One copy a day; the default for most projects.", "recommended": true },
+      { "value": "hourly", "label": "Hourly", "description": "More copies, more disk." } ] },
+  { "title": "Release", "description": "The release this backup policy ships in.",
+    "fields": [
+      { "type": "text", "name": "version", "label": "Version", "pattern": "\\d+\\.\\d+\\.\\d+", "required": true },
+      { "type": "select", "name": "channel", "label": "Channel",
+        "options": [{ "value": "stable" }, { "value": "beta" }], "default": "stable" } ] }
+] }
+```
+
+A set holds **1 to 50** questions and at most **200** fields over all its questions, a choice field and a question in
+the short form each counting as one; there is no limit on the fields of one question. Field names are unique over the whole set (see "Every field" in
+`docs/product/question-fields.md`).
 
 **Images** are local files on the daemon's host, read and embedded when the set is asked, so a later change to the file
 shows nothing new. A file is found and checked by the rules of a page's local image files (an absolute path, one under
@@ -33,13 +53,17 @@ files" in `docs/product/report-page-components.md`). A set holds at most **30** 
 in the **2 MiB** of a request, images embedded. The `description` is the image's caption and its accessible name.
 
 The call **returns at once** with `{ "question_set": <id> }`; the answers arrive later as a message (see "The answers
-message" below). A call that breaks a rule, or names a file that cannot be read, is refused as a whole: the refusal names
-the question by its path and quotes the question's schema, and the session's set is left as it was. An archived
+message" below). A call that breaks a rule (see "Checking a set when it is asked" in `docs/product/question-fields.md`),
+or names a file that cannot be read, is refused as a whole: the refusal names the place by its path, such as
+`questions[1].fields[0].pattern`, and quotes the schema of the part it is wrong in — a question, a question in the short
+form or the field's kind — and the session's set is left as it was. An archived
 session cannot ask.
 
 The tool's description and the guidance on asking the user (see "The guidance on asking the user" in
-`docs/product/launching-agents.md`) tell the session to tell the user briefly in the conversation that the questions are
-in the Questions panel, to wait for the answers as a message, and to put every open question into one call. A session
+`docs/product/launching-agents.md`) tell the session to collect every input from the user with it, to give each decision
+a question of its own and put related values in one, to ask what several buttons would have asked (approve or reject,
+say) as one single-choice question, to tell the user briefly in the conversation that the questions are in the
+Questions panel, to wait for the answers as a message, and to put every open question into one call. A session
 that reports to a parent is told, where a round of work ends with its questions unanswered, to say so in its report and
 list it as an open item, so that the report does not archive it and withdraw them; its parent does not answer them.
 
@@ -109,8 +133,8 @@ shown, as no right pane is.
 **The panel is always maximized, at every width.** Its card covers the conversation view's area, or the archive view in
 its place, as a maximized panel's card does (see "Maximizing a panel" in `docs/product/right-pane-panels.md`): **8 px**
 in from the area's edges (**4 px** at 768 px and below), **10 px** from a docked column of other panels beside it, the
-area unusable beneath it. Its header has Close panel and no Maximize panel or Restore panel size. Below its header the
-card takes the conversation view's own background (see "The panel cards" in `docs/product/right-pane-panels.md`).
+area unusable beneath it. Its header has Close panel and no Maximize panel or Restore panel size. The card
+takes the sidebar's background, as every panel card does (see "The panel cards" in `docs/product/right-pane-panels.md`).
 
 - **The other open panels stay docked** beside it; with none, the card reaches the window's end.
 - **One maximized panel**: opening the Questions panel, by itself or by its toggle, restores a Report or Terminal panel
@@ -144,10 +168,10 @@ of the panel toggles. The panel counts as on screen whenever it is open, a float
 
 | The panel | Label and tooltip | Badge |
 |---|---|---|
-| Not on screen | Show questions panel (waiting for your answer) | a waving hand, in the warning colour, at the toggle's top end corner |
+| Not on screen | Show questions panel (waiting for your answer) | a dot in the warning colour at the toggle's top end corner |
 | On screen | Hide questions panel | none |
 
-The hand waves where the system allows motion and is still where it asks for reduced motion. Pressing the toggle opens
+The dot does not move. Pressing the toggle opens
 or closes the panel for its set: above 768 px it does nothing else, no floating group being revealed or sent away; at
 768 px and below, opening it also closes the panel floating there.
 
@@ -155,15 +179,28 @@ Once the set is answered or withdrawn, the panel and its toggle go, in every win
 
 ## A question to a page
 
-The panel's header holds its title, **Questions**, then, for a set of more than one question, the position, `n / total`,
-written left to right whatever the interface direction, then Close panel. A footer holds **Back** (from the second
-question on) at the start and **Next** at the end, or **Submit** on the last question. The question and the footer share
-a column of readable width, centred in a wide card.
+The panel's header holds its title, **Questions**, then, while more than one question is shown, the position,
+`n / total`, written left to right whatever the interface direction, then Close panel. A footer holds **Back** (from the
+second shown question on) at the start and **Next** at the end, or **Submit** on the last shown question. The question
+and the footer share a column of readable width, centred in a wide card.
 
-Each page shows one question, top to bottom: its label, its description, its images, its options (each with its
-description, the Recommended badge on the recommended one, and Other last), and, once an option is chosen, its written
-field. Nothing is preselected. Choosing Other clears every preset; choosing a preset clears Other, a multiple choice
-included. The question shown moves only by Back and Next, and the panel remembers it with what was entered.
+Each page shows one question, top to bottom:
+
+- **one heading**: a question's `title`, or, for a question in the short form, its choice's `label`;
+- **the description**, one step quieter than the heading, in the muted text colour: a question's Markdown `description`,
+  or the short form's `description`;
+- **its images** (see "Images" below);
+- **its fields**, in order (see `docs/product/question-fields.md`). A short form's choice draws neither its label nor its
+  description again: the heading names its group of options and the description above describes it, also to
+  assistive technology. A field's own label and description, in a question with a title, are drawn with the field, the
+  description in the normal text colour.
+
+The question shown moves only by Back and Next, and the panel remembers it with what was entered.
+
+**Questions skipped by a condition** (see "Conditional display" in `docs/product/question-fields.md`) are passed over
+by Back and Next and left out of `n / total`, which follows the answers as they change; the first question is always
+shown. When an answer hides the question being shown, the panel moves to the nearest shown question, the earlier one
+when two are as near. Fields hidden by a condition, within a shown question, are not drawn.
 
 While the set is being read the panel shows its header and a loading state; a set that cannot be read shows a failure
 card with Try again, and a set this version cannot read at all says so and asks the user to have the agent ask again.
@@ -178,36 +215,41 @@ show them.
 
 ### The written field
 
-One editor below the options serves the question's two written fields:
+A **written field** is a `textarea` field, labelled with its `label`, as tall as its `rows`, with its `placeholder`
+only where it gives one; or a choice's note or written answer. One editor below a choice's options serves the choice's
+two written fields:
 
-- **while a preset is chosen**, the optional **note**, labelled with the question's `note_label`, sent as `<name>_note`;
+- **while a preset is chosen**, the optional **note**, labelled with the choice's `note_label`, sent as `<name>_note`;
 - **while Other is chosen**, the required **written answer**, labelled "Your answer" (its accessible name adding the
-  question), sent as `<name>_answer`.
+  choice's label), sent as `<name>_answer`.
 
 What is written, text and attachments, stays in the editor as the choice moves between a preset and Other, and is sent
-as the field then shown; only that field is sent. Each has a default placeholder inviting a note or an answer, or files.
+as the field then shown; only that field is sent. Each has a default placeholder inviting a note or an answer, or files,
+and is two lines tall.
 
 The editor is the message composer's own rich text input, the same one, not a copy: Markdown as it is typed, chips, the
 `@` picker and the skill picker (their list above the editor where there is room, else below), and **Attach files**,
 with files picked, pasted or dropped attached as the composer attaches them (see "Attaching files" in
 `docs/product/message-composer.md` and `docs/product/composer-mentions-and-skills.md`). It has no send key, no queue
-button, no When to send and no send button; it is two lines tall and cannot be resized.
+button, no When to send and no send button, and cannot be resized.
 
-- **Text or an attachment alone is an answer**; a text of only blanks is not.
+- **Text or an attachment alone is an answer**; a text of only blanks is not. Length limits count only the text.
 - **At most 10 images** go with all of a set's answers together, as with one message. While more are attached, or while
   a file is still being attached, Submit is unavailable, saying why.
 - **Attachments are saved for the session** as a composer message's are, and are lost if the session's process ends
   before the answers are sent, and Submit is then refused.
 
-**What is entered is the window's own**: kept per set for as long as the set is pending, while the panel is closed and
-while the user is in other sessions, but not across a reload, and no other window sees it. It is dropped once the set is
-answered, replaced or withdrawn.
+**What is entered is the window's own**, in every field: kept per set for as long as the set is pending, while the panel
+is closed and while the user is in other sessions, and in hidden fields and skipped questions too, but not across a
+reload, and no other window sees it. It is dropped once the set is answered, replaced or withdrawn.
 
 ## Submitting
 
-**Submit first checks every question.** No error shows before the first press; a press with a question unanswered (no
-option chosen, or Other with no written answer) moves to the first such question and puts focus on its control, and
-from then on each question's error follows its fields as they change.
+**Submit first checks every shown field of every shown question** (see "Checking the answers in the panel" in
+`docs/product/question-fields.md`). No error shows before the first press, except a `pattern` result shown on leaving its
+field; a press with a field wrong moves to the first question holding one and puts focus on that field's control, and
+from then on each field's error follows it as it changes. The daemon checks the answers again (see "Checking the
+answers in the daemon" in `docs/product/question-fields.md`).
 
 **While the answers are being sent**, every field of the panel is shown disabled, uniformly translucent, the written
 fields' attachments and Attach files included; Submit shows that it is under way, Back and Next are unavailable, and
@@ -230,15 +272,19 @@ arrives for the selected session, and when its set is replaced.
 ## The answers message
 
 The answers are written into the session that asked, whichever session the user is looking at, as a user message: a
-header naming the set, a blank line, then one `key: value` line per field sent, in the set's order — the question's
-`name` with the chosen value (an Other choice as `__other__`, a multiple choice's values joined by `, `), then its note
-or its written answer where one was given. A note left empty is not sent.
+header naming the set, a blank line, then one `key: value` line per field answered, in the set's order, keyed by the
+field's `name`: a choice's chosen value (Other as `__other__`), then its note or its written answer where one was given;
+a multiple choice's or a `checkboxes` field's values joined by `, `; a `toggle` as `true` or `false`; a number as its
+plain figure; any other value as its text. A field hidden, in a skipped question or left empty has no line (see "The
+kinds" in `docs/product/question-fields.md`). A set with no field answered is the header alone.
 
 ```text
 Questions panel answers — question set 6b1e…
 
 backup: nightly
 backup_note: Keep a week of copies.
+version: 2.4.0
+channel: stable
 format: __other__
 format_answer: Plain CSV
 ```

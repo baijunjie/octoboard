@@ -110,7 +110,9 @@ function unlayeredStyle(): string {
 // components layer the sheets are imported into, whatever their selectors' specificity.
 it("stops every imported overlay's enter and exit animation under reduced motion, outside the cascade layers", () => {
   const style = unlayeredStyle();
-  const animated = imported.filter((name) => /\[data-(entering|exiting)="true"\][^{]*\{[^}]*animate-(in|out)/.test(readFileSync(new URL(`${name}.css`, STYLES_DIST), "utf8")));
+  // An overlay animates in or out with tw-animate-css's `animate-in`/`animate-out` or its own `animation` (HeroUI's
+  // `heroui-overlay-*` keyframes, `base/overlay-motion.css`).
+  const animated = imported.filter((name) => /\[data-(entering|exiting)="true"\][^{]*\{[^}]*(animate-(in|out)|animation(-name)?\s*:)/.test(readFileSync(new URL(`${name}.css`, STYLES_DIST), "utf8")));
   expect(animated, "imported sheets that animate an overlay in or out").not.toEqual([]);
   const reduced = [...style.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map((match) => match[1]);
   expect(reduced.some((block) => /\[data-entering="true"\],\s*\[data-exiting="true"\]\s*\{\s*animation: none;\s*\}/.test(block))).toBe(true);

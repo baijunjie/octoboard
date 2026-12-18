@@ -60,8 +60,6 @@ export interface PanelEntry {
   /** Whether its header offers Maximize panel, which makes the docked card cover the agent terminal's
    * area (the sidebar and the other panels stay as they are) until it is restored. */
   maximizable?: boolean;
-  /** Whether its card takes the session view's surface below the header (`PANEL_CONTENT_CARD_CLASS`). */
-  contentSurface?: boolean;
   Content: React.ComponentType<PanelContentProps>;
 }
 
@@ -97,7 +95,6 @@ export const PANEL_ENTRIES: Record<PanelKind, PanelEntry> = {
     toggle: { show: "titleBar.report.show", hide: "titleBar.report.hide" },
     label: (t) => t("panel.report.name"),
     maximizable: true,
-    contentSurface: true,
     Content: ReportContent,
   },
   files: {

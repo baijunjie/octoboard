@@ -527,3 +527,18 @@ it("draws a ghost select without the fixed width of an inline one, and an inline
   // A ghost select is inline, so its label is the accessible name, not a visible one.
   expect(container.textContent).not.toContain("Ghost");
 });
+
+it("draws no clear button on a locked select holding a value, which offers no clear action, and keeps it on an unlocked one", () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const render = (locked: boolean) => act(() => root.render(
+    <OptionSelect label="Region" value="eu" onChange={() => {}} options={[{ value: "eu", label: "Europe" }]} placeholder="" isDisabled={locked} locked={locked} />,
+  ));
+  const buttons = () => container.querySelectorAll("button");
+  render(true);
+  expect(container.querySelector(partSelector.selectTrigger)!.textContent).toBe("Europe");
+  expect(buttons()).toHaveLength(1);
+  render(false);
+  expect(buttons()).toHaveLength(2);
+});

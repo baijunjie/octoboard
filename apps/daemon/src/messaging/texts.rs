@@ -46,7 +46,8 @@ pub(crate) const REPORT_OPENING: &str = "Report from your child session, ";
 /// histories hold such messages, so it is still told as Octoboard's.
 pub(crate) const LEGACY_REPORT_OPENING: &str = "Report from session ";
 
-/// How [`render_page_submission`] begins.
+/// How a report panel form submission written into its session began, before forms moved to
+/// question sets. Archived histories hold such messages, so it is still told as Octoboard's.
 pub(crate) const PAGE_SUBMISSION_OPENING: &str = "Report panel form submission";
 
 /// How [`render_question_set_answers`] begins.
@@ -110,21 +111,8 @@ pub(crate) fn takeover_prompt(original: &Session, package: &Path, note: Option<&
     )
 }
 
-/// What a report panel form submission is written into the console session as. Plain prose, like
-/// a report: a header line naming the page, then the submitted data (see [`render_submission`]).
-pub(crate) fn render_page_submission(
-    page_id: &str,
-    submission: &crate::protocol::Submission,
-) -> String {
-    render_submission(
-        &format!("{PAGE_SUBMISSION_OPENING} — page {page_id}"),
-        submission,
-    )
-}
-
 /// What the answers to a question set are written into the session that asked as: a header line
-/// naming the set, then the answers as a page's submission is written (see
-/// [`render_submission`]).
+/// naming the set, then the answers (see [`render_submission`]).
 pub(crate) fn render_question_set_answers(
     set_id: &str,
     submission: &crate::protocol::Submission,
@@ -738,12 +726,13 @@ mod tests {
         value.as_object().expect("an object").clone()
     }
 
-    /// The normal case: a form submits an object of fields, rendered as readable `key: value`
-    /// lines, a multiple choice joined by `, ` and a number or a boolean as its JSON text.
+    /// A question set's answers are written under a header that names the set, as readable
+    /// `key: value` lines, a multiple choice joined by `, ` and a number or a boolean as its JSON
+    /// text.
     #[test]
-    fn a_submission_renders_as_key_value_lines() {
-        let rendered = render_page_submission(
-            "page-7",
+    fn question_set_answers_render_as_key_value_lines_under_their_header() {
+        let rendered = render_question_set_answers(
+            "set-7",
             &submission(serde_json::json!({
                 "name": "Ada",
                 "age": 30,
@@ -754,45 +743,45 @@ mod tests {
         );
         assert_eq!(
             rendered,
-            "Report panel form submission — page page-7\n\n\
+            "Questions panel answers — question set set-7\n\n\
              name: Ada\nage: 30\nratio: 0.5\nsubscribe: true\ntopics: rust, sqlite"
         );
     }
 
-    /// A form's field order is the author's reading order, not alphabetical — `serde_json` is
-    /// built with `preserve_order` for exactly this, so a submission's fields must come out in the
-    /// order they were sent, not in whatever order a `BTreeMap` would impose.
+    /// The fields' order is the author's reading order, not alphabetical — `serde_json` is built
+    /// with `preserve_order` for exactly this, so the answers must come out in the order they were
+    /// sent, not in whatever order a `BTreeMap` would impose.
     #[test]
-    fn a_submission_keeps_the_fields_in_their_sent_order() {
-        let rendered = render_page_submission(
-            "page-1",
-            &submission(serde_json::json!({ "who": "Ada", "page": "page-1" })),
+    fn question_set_answers_keep_their_sent_order() {
+        let rendered = render_question_set_answers(
+            "set-1",
+            &submission(serde_json::json!({ "who": "Ada", "about": "x" })),
         );
         let who_at = rendered
             .find("who: Ada")
             .expect("the who field is rendered");
-        let page_at = rendered
-            .find("page: page-1")
-            .expect("the page field is rendered");
+        let about_at = rendered
+            .find("about: x")
+            .expect("the about field is rendered");
         assert!(
-            who_at < page_at,
-            "`who` was sent before `page` and must render before it: {rendered}"
+            who_at < about_at,
+            "`who` was sent before `about` and must render before it: {rendered}"
         );
     }
 
-    /// Anything a checked submission never holds (nested data, an array of non-strings) falls back
-    /// to pretty-printed JSON rather than a guessed layout. A submission of no field, from a form
-    /// whose fields were all hidden and whose submitter has no name, is the opening line alone.
+    /// Anything checked answers never hold (nested data, an array of non-strings) falls back to
+    /// pretty-printed JSON rather than a guessed layout. Answers of no field, from a set whose
+    /// questions were all skipped, are the opening line alone.
     #[test]
-    fn a_submission_of_nested_data_falls_back_to_pretty_json() {
-        let rendered = render_page_submission(
-            "page-7",
+    fn question_set_answers_of_nested_data_fall_back_to_pretty_json() {
+        let rendered = render_question_set_answers(
+            "set-7",
             &submission(serde_json::json!({ "answers": { "a": 1 }, "n": [1] })),
         );
         assert!(rendered.contains('{'));
         assert!(rendered.contains("\"answers\""));
-        let empty = render_page_submission("page-7", &submission(serde_json::json!({})));
-        assert_eq!(empty, "Report panel form submission — page page-7");
+        let empty = render_question_set_answers("set-7", &submission(serde_json::json!({})));
+        assert_eq!(empty, "Questions panel answers — question set set-7");
     }
 
     /// Several sessions in one project have to be told apart in the menu, and the goal is the only
@@ -842,21 +831,6 @@ mod tests {
             "{waived}"
         );
         assert!(!waived.contains("with the user's approval"), "{waived}");
-    }
-
-    /// The answers of a question set are written as a page's submission is, under a header that
-    /// names the set.
-    #[test]
-    fn question_set_answers_render_under_their_header() {
-        let rendered = render_question_set_answers(
-            "set-7",
-            &submission(serde_json::json!({ "q": "a", "q_note": "Because", "m": ["x", "y"] })),
-        );
-        assert_eq!(
-            rendered,
-            "Questions panel answers — question set set-7\n\n\
-             q: a\nq_note: Because\nm: x, y"
-        );
     }
 
     /// Answers with no field given as segments are today's message, byte for byte, as segments

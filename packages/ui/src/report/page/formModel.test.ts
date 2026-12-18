@@ -184,10 +184,6 @@ describe("submissionOf", () => {
     expect(submissionOf(form, values, () => true)).toEqual({ t: "hello", n: 2.5, s: 4, on: false, pick: "b", many: ["a", "c"] });
   });
 
-  it("adds the pressed submitter's name and value", () => {
-    expect(submissionOf({ body: [] }, {}, () => true, { name: "action", value: "approve" })).toEqual({ action: "approve" });
-  });
-
   it("reads a stored submission back as the values the fields show", () => {
     const submitted = { t: "hello", n: 2.5, s: 7, on: true, pick: "b", many: ["a", "c"] };
     expect(valuesOfSubmission(form, submitted)).toEqual({ t: "hello", empty: "", n: "2.5", blank: "", s: 7, on: true, pick: "b", many: ["a", "c"], none: [] });

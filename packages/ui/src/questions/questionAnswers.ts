@@ -1,7 +1,7 @@
 import { draftsHeldBack, segmentsOfDraft, type RichDraft } from "../composer/attachments";
-import { expandText } from "../composer/draftSegments";
+import { expandText, TOKEN_MARKER } from "../composer/draftSegments";
 import type { Component, MessageSegment, PageContent } from "../protocol";
-import { inputsOf, type FormValues } from "../report/page/formModel";
+import { inputsOf, issuesOf, type FieldIssue, type FormValues, type PatternFinding } from "../report/page/formModel";
 import type { ComposerAttachment } from "../composer/composerDrafts";
 
 /** The files of each written field of a set, by the field's name (`QuestionDraft.attachments`). */
@@ -26,6 +26,25 @@ export function sentValues(content: PageContent, values: FormValues, attachments
     if (typeof values[name] === "string") sent[name] = expandText(values[name], attachments[name] ?? []);
   }
   return sent;
+}
+
+/** What is wrong with each shown field of the answers, by name, in the order the fields are drawn (`issuesOf`), each
+ * written field checked as the text it sends (`sentValues`), so that an attachment alone answers a required one, and its
+ * length limits counting its text alone, without its chips (files, images, mentions), as the daemon counts them. */
+export function answerIssues(
+  content: PageContent,
+  values: FormValues,
+  attachments: AttachmentsByField,
+  isShown: (component: Component) => boolean,
+  findings?: ReadonlyMap<string, PatternFinding>,
+): Map<string, FieldIssue> {
+  const written = new Set(writtenFields(content));
+  // A written field's text without its chips: what it holds in the editor, less the markers its chips stand at.
+  const ownLength = (name: string) => {
+    const own = values[name];
+    return written.has(name) && typeof own === "string" ? Array.from(own.replaceAll(TOKEN_MARKER, "")).length : undefined;
+  };
+  return issuesOf(content, sentValues(content, values, attachments), isShown, findings, ownLength);
 }
 
 /** The written fields that are shown, as drafts. */

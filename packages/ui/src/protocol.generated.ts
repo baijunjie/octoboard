@@ -5738,7 +5738,7 @@ export type QuestionPrompt = {
 };
 
 /**
- * A session's unanswered set of decision questions, as `ask_questions` stored it. A session has at
+ * A session's unanswered set of questions, as `ask_questions` stored it. A session has at
  * most one: asking again replaces it under a new `id`, and the set's content never changes under
  * its `id`.
  */
@@ -5750,16 +5750,30 @@ export type QuestionSet = {
   session_id: string,
   /**
    * The questions as a page, for the client to draw one per page, with a Submit of its own in
-   * place of the `submit` component. For each question in the order asked: a required `radio`
-   * (a `checkboxes` for a multiple choice) named for the question, whose last option is the
-   * generated Other (`other: true`, value `__other__`); a `textarea` `<name>_note`, labelled
-   * with the question's note label, shown while a preset is chosen; and a required `textarea`
-   * `<name>_answer`, shown while Other is chosen. A page has no title here.
+   * place of the `submit` component. A question is either of:
+   *
+   * - one decision: a required `radio` (a `checkboxes` for a multiple choice) at the top of the
+   *   page, named for the question and labelled with it, whose last option is the generated
+   *   Other (`other: true`, value `__other__`); a `textarea` `<name>_note`, labelled with the
+   *   question's note label, shown while a preset is chosen; and a required `textarea`
+   *   `<name>_answer`, shown while Other is chosen;
+   * - a `section` at the top of the page, whose `heading` is the question's title, whose first
+   *   child is a `markdown` with the question's description where it has one, and whose other
+   *   children are its fields: input fields of a page, and decisions as above.
+   *
+   * A question may be skipped, and a field hidden, by a `visible_when` with a page's meaning: a
+   * question's is on its `section`, or on a decision's choice and note; it names a field of an
+   * earlier question, and a field's one of an earlier question or of its own. A question whose
+   * condition is not met is skipped; a hidden field or a skipped question is neither checked
+   * nor answered.
+   *
+   * A page has no title here.
    */
   content: PageContent,
   /**
-   * The images each question shows, by the question's `name`, in the order asked for; a question
-   * with none is left out, and so is the whole field when no question has any.
+   * The images each question shows, by the name of the question's first field (a decision's
+   * own name), in the order asked for; a question with none is left out, and so is the whole
+   * field when no question has any.
    */
   images?: {
     [key in string]: Array<QuestionImage>

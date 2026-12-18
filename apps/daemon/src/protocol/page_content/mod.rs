@@ -27,6 +27,72 @@ pub use check::PageContentError;
 pub use kinds::kind_names;
 pub use kinds::schema_named;
 
+/// The kinds of input field: what a question's field may be, besides a choice. `rules::FormPart`
+/// reads each of them as an input, which a test pins.
+pub const INPUT_KINDS: [&str; 11] = [
+    "text",
+    "textarea",
+    "number",
+    "date",
+    "time",
+    "datetime",
+    "radio",
+    "select",
+    "checkboxes",
+    "toggle",
+    "slider",
+];
+
+/// The kinds of component that make a form: the input fields and the submitters. A report page
+/// takes none of them (`show_page` refuses a page holding one); a question set's content holds
+/// them.
+pub const FORM_KINDS: [&str; INPUT_KINDS.len() + 2] = {
+    let mut kinds = [""; INPUT_KINDS.len() + 2];
+    let mut at = 0;
+    while at < INPUT_KINDS.len() {
+        kinds[at] = INPUT_KINDS[at];
+        at += 1;
+    }
+    kinds[at] = "submit";
+    kinds[at + 1] = "choices";
+    kinds
+};
+
+/// The path of the first component of one of `kinds` in `page` as an agent sent it, such as
+/// `body[1].children[0]`, at any depth of sections, columns and tabs; `None` when it holds none.
+/// Read from the JSON before it is checked, so that a page is told it takes no form (the
+/// [`FORM_KINDS`]) or no decision question (`question`, once a component) before it is told what
+/// its form lacks.
+pub fn first_item_of_kind(page: &Value, kinds: &[&str]) -> Option<String> {
+    fn walk(list: &Value, path: &str, kinds: &[&str]) -> Option<String> {
+        list.as_array()?.iter().enumerate().find_map(|(at, item)| {
+            let here = check::index(path, at);
+            let kind = item.get("type").and_then(Value::as_str);
+            if kind.is_some_and(|kind| kinds.contains(&kind)) {
+                return Some(here);
+            }
+            if let Some(found) = item
+                .get("children")
+                .and_then(|children| walk(children, &check::join(&here, "children"), kinds))
+            {
+                return Some(found);
+            }
+            item.get("tabs")?
+                .as_array()?
+                .iter()
+                .enumerate()
+                .find_map(|(tab, entry)| {
+                    walk(
+                        entry.get("children")?,
+                        &check::join(&here, &format!("tabs[{tab}].children")),
+                        kinds,
+                    )
+                })
+        })
+    }
+    walk(page.get("body")?, "body", kinds)
+}
+
 impl PageContent {
     /// Reads `value`, the page as an agent sent it, into a page: refused, with the location and the
     /// kind whose schema it breaks, when it does not match the schemas of its kinds or breaks a
@@ -75,11 +141,17 @@ impl PageContent {
         names
     }
 
-    /// What a form on this page may be submitted with: `data` must be an object whose keys are
-    /// names of the page's input fields and submitters and whose values are strings, numbers,
-    /// booleans or arrays of strings.
-    pub fn check_submission(&self, data: &Value) -> Result<Submission, String> {
-        submission::check_submission(self, data)
+    /// What a question set's answers on this page may be: an object of the page's input fields,
+    /// each a string, a number, a boolean or an array of strings, whose every shown field holds a
+    /// value its field takes. `text_lengths` gives, by field name, the length a written field
+    /// counts for its limits where that is not its value's. Answers the submission in the order
+    /// of the page's fields.
+    pub fn check_answers(
+        &self,
+        data: &Value,
+        text_lengths: &std::collections::BTreeMap<String, usize>,
+    ) -> Result<Submission, String> {
+        submission::check_answers(self, data, text_lengths)
     }
 }
 

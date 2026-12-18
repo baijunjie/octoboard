@@ -1500,15 +1500,19 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional))]
         server: Option<String>,
     },
-    /// What a report panel form was submitted with. Only the current content of the session's
-    /// newest page accepts a submission, delivered to the session that pushed it.
+    /// What a report panel form was submitted with. No page takes a submission any more: a page
+    /// is a report, and the user is asked with question sets. Kept, as the protocol only grows,
+    /// and refused for every page: `page_not_current`, or `unknown_page` for one that does not
+    /// exist.
     SubmitPage {
         page: String,
         /// The version the user filled in. Omission names the original version (zero).
         #[serde(default)]
         #[cfg_attr(test, ts(optional = nullable))]
+        #[allow(dead_code)]
         content_revision: usize,
         #[cfg_attr(test, ts(type = "unknown"))]
+        #[allow(dead_code)]
         data: serde_json::Value,
     },
     /// The unanswered question set of a session, which `ask_questions` stored. Answered with

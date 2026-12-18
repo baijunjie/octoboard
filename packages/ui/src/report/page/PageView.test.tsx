@@ -7,7 +7,7 @@ import { accessibleName, framesAsTimers, settleFrames } from "../../components/d
 import type { PageContent } from "../../protocol";
 import { fakeTimersKeepingFrames } from "../../test/clock";
 import { BROWSER_HOST } from "../../test/hosts";
-import { click, clearSegment, segmentOf, type, typeSegment } from "../../test/dom";
+import { click, segmentOf, typeSegment } from "../../test/dom";
 import { LAZY_IMPORT_TIMEOUT_MS, settleLazyImport } from "../../test/lazyImport";
 import { testDaemon } from "../../test/testDaemon";
 import { load, stubScrollerLayout } from "../../viewer/image/zoomTestSupport";
@@ -37,7 +37,6 @@ const outlineIs = (host: ParentNode, expected: string[]) => vi.waitFor(async () 
   expect(outline(host)).toEqual(expected);
 }, { timeout: LAZY_IMPORT_TIMEOUT_MS });
 const slot = (host: ParentNode, name: string) => host.querySelector<HTMLElement>(`[data-page-field="${name}"]`)!;
-const field_error = (host: ParentNode, name: string) => host.querySelector(`[data-page-field="${name}"] [role=alert]`)?.textContent;
 
 const EVERY_KIND: PageContent = {
   title: "Release survey",
@@ -63,13 +62,24 @@ const EVERY_KIND: PageContent = {
   ],
 };
 
-it("draws every kind of component with the application's own controls and no light surface of its own", async () => {
+it("draws a stored date and time in the application's own segments, read-only, the day with its calendar button", async () => {
+  const { host } = await render(EVERY_KIND, { submission: { day: "2027-01-09", at: "07:45", when: "2027-01-09T07:45" } });
+  expect(slot(host, "day").querySelectorAll("[role=spinbutton]")).toHaveLength(3);
+  expect(slot(host, "at").querySelectorAll("[role=spinbutton]")).toHaveLength(3);
+  expect(slot(host, "when").querySelectorAll("[role=spinbutton]")).toHaveLength(6);
+  expect(slot(host, "day").querySelector("button")).not.toBeNull();
+  expect(slot(host, "at").querySelector("button")).toBeNull();
+  expect(slot(host, "day").textContent).not.toContain("mm");
+});
+
+it("draws every kind of component with the application's own controls, read-only, with no submitter and no light surface of its own", async () => {
   const { host } = await render(EVERY_KIND);
   await markdownDrawn(host, "strong");
   expect(host.querySelector("h3")?.textContent).toBe("Release survey");
   expect(host.querySelector("h4")?.textContent).toBe("Details");
   expect(host.querySelector("strong")?.textContent).toBe("bold");
-  expect(field(host, "Name").placeholder).toBe("Ada");
+  // A stored page's fields are values to read, with no prompt to fill them in.
+  expect(field(host, "Name").placeholder).toBe("");
   expect(host.textContent).toContain("Your full name");
   expect(field(host, "Story").tagName).toBe("TEXTAREA");
   expect((field(host, "Story") as HTMLTextAreaElement).rows).toBe(3);
@@ -80,32 +90,42 @@ it("draws every kind of component with the application's own controls and no lig
     expect(hidden.tabIndex).toBe(-1);
     expect(hidden.getAttribute("form")).toBe("");
   }
-  expect(slot(host, "day").querySelectorAll("[role=spinbutton]")).toHaveLength(3);
-  expect(slot(host, "at").querySelectorAll("[role=spinbutton]")).toHaveLength(3);
-  expect(slot(host, "when").querySelectorAll("[role=spinbutton]")).toHaveLength(6);
-  expect(slot(host, "day").querySelector("button")).not.toBeNull();
-  expect(slot(host, "at").querySelector("button")).toBeNull();
+  // An empty date or time shows nothing, not its segments' placeholders: a stored page has no prompt to fill it in.
+  for (const [name, label] of [["day", "Day"], ["at", "At"], ["when", "When"]]) {
+    expect(slot(host, name).querySelectorAll("[role=spinbutton]"), name).toHaveLength(0);
+    expect(slot(host, name).textContent, name).toBe(label);
+    expect(field(host, label).value, name).toBe("");
+    expect(field(host, label).readOnly, name).toBe(true);
+  }
   expect(host.querySelector('[role="radiogroup"]')?.textContent).toContain("Small");
   expect((host.querySelector('input[type=radio][value="s"]') as HTMLInputElement).checked).toBe(true);
-  expect(host.querySelector('[data-page-field="color"] button')?.textContent).toContain("Choose an option");
+  // The page's select is locked and keeps its label (its strength is `Select`'s, tested there).
+  expect(host.querySelector<HTMLButtonElement>('[data-page-field="color"] button')?.disabled).toBe(true);
+  expect(host.querySelector(`[data-page-field="color"] ${partSelector.fieldLabel}`)?.textContent).toBe("Color");
+  // An unanswered select shows no "Choose an option" prompt on a stored page.
+  expect(host.querySelector('[data-page-field="color"] button')).not.toBeNull();
+  expect(host.querySelector('[data-page-field="color"] button')?.textContent).not.toContain("Choose an option");
   expect(host.querySelector('[data-page-field=tags] [role="group"]')?.textContent).toContain("Alpha");
   expect(checkbox(host, "Beta").checked).toBe(true);
   expect(checkbox(host, "Alpha").checked).toBe(false);
   expect(host.querySelector('[role="switch"]')?.getAttribute("aria-label")).toBe("Urgent");
   expect(host.querySelector('[role="slider"], input[type=range]')).not.toBeNull();
-  expect(button(host, "Submit")).toBeDefined();
-  expect(button(host, "Yes")).toBeDefined();
-  expect(button(host, "no")).toBeDefined();
+  expect(field(host, "Name").readOnly).toBe(true);
+  expect(field(host, "Story").readOnly).toBe(true);
+  // A page that was never submitted draws no submitter: there is nothing to press.
+  expect(host.querySelector("form")).toBeNull();
+  expect(host.textContent).not.toContain("Verdict");
+  for (const name of ["Submit", "Yes", "no"]) expect(button(host, name)).toBeUndefined();
   // The surface is the panel's, in both appearances: nothing here paints its own.
   expect(host.querySelector(".bg-white, [style*=background]")).toBeNull();
 });
 
-it("describes recommended radio and checkbox options without preselecting them and submits the optional note with the answers", async () => {
+it("describes recommended radio and checkbox options without preselecting them", async () => {
   const options = [
     { value: "night", label: "Nightly", description: "Runs outside working hours.", recommended: true },
     { value: "manual", label: "Manual", description: "Start each backup yourself." },
   ];
-  const { host, onSubmit } = await render({
+  const { host } = await render({
     body: [
       { type: "radio", name: "schedule", label: "Backup", required: true, options },
       { type: "textarea", name: "schedule_note", label: "Extra instructions" },
@@ -124,11 +144,7 @@ it("describes recommended radio and checkbox options without preselecting them a
     const manual = inputs[1]!.closest("label")!;
     expect(document.getElementById(inputs[1]!.getAttribute("aria-describedby")!)?.textContent).toBe("Start each backup yourself.");
     expect(manual.querySelector(partSelector.chip)).toBeNull();
-    await click(name === "schedule" ? inputs[1]! : inputs[0]!);
   }
-  type(field(host, "Extra instructions"), "After the release");
-  await click(button(host, "Submit"));
-  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ schedule: "manual", schedule_note: "After the release", checks: ["night"] });
 });
 
 function questionFields(kind: "radio" | "checkboxes", name: string, label: string, description?: string): PageContent["body"] {
@@ -150,17 +166,12 @@ function questionFields(kind: "radio" | "checkboxes", name: string, label: strin
 }
 
 async function renderQuestion(kind: "radio" | "checkboxes", description?: string) {
-  const { host, onSubmit } = await render({
+  const { host } = await render({
     body: [...questionFields(kind, "backup", "When should backups run?", description), { type: "submit" }],
   });
   const options = slot(host, "backup").querySelectorAll<HTMLInputElement>("input[type=radio], input[type=checkbox]");
   expect(options).toHaveLength(3);
-  return {
-    host, onSubmit, night: options[0]!, manual: options[1]!, other: options[2]!,
-    note: () => field(host, "Optional note"),
-    answer: () => field(host, "Your answer (required) When should backups run?"),
-    submit: () => click(button(host, "Submit")),
-  };
+  return { host, night: options[0]!, other: options[2]! };
 }
 
 it.each([
@@ -183,157 +194,24 @@ it.each([
   expect(other.closest("label")!.textContent).toBe("Other");
 });
 
-it("names each written answer with its question when several questions have Other selected", async () => {
-  const { host } = await render({
-    body: [
-      ...questionFields("radio", "backup", "When should backups run?"),
-      ...questionFields("checkboxes", "verify", "When should verification run?"),
-      { type: "submit" },
-    ],
-  });
-  await click(slot(host, "backup").querySelector('input[value="__other__"]'));
-  await click(checkbox(slot(host, "verify"), "Other"));
-  const names = [...host.querySelectorAll("textarea")].map((input) =>
-    input.hasAttribute("aria-labelledby") ? accessibleName(input) : input.labels[0]?.textContent,
-  );
-  expect(names).toEqual([
-    "Your answer (required) When should backups run?",
-    "Your answer (required) When should verification run?",
-  ]);
-});
-
-it.each(["radio", "checkboxes"] as const)("requires a written answer for Other in a %s question and submits only the active draft", async (kind) => {
-  const { host, onSubmit, manual, other, note, answer, submit } = await renderQuestion(kind);
-  expect(other.closest("label")!.textContent).toBe("Other");
-  expect(host.querySelector("textarea")).toBeNull();
-  await click(manual);
-  type(note(), "Keep this note");
-  expect(answer()).toBeUndefined();
-
-  await click(other);
-  expect(note()).toBeUndefined();
-  expect(manual.checked).toBe(false);
-  type(answer(), "   ");
-  await submit();
-  expect(onSubmit).not.toHaveBeenCalled();
-  expect(field_error(host, "backup_answer")).toBe("Enter a value.");
-  expect(document.activeElement).toBe(answer());
-  type(answer(), "Every Friday");
-  await click(manual);
-  expect(note().value).toBe("Keep this note");
-  expect(answer()).toBeUndefined();
-  await click(other);
-  expect(answer().value).toBe("Every Friday");
-  await submit();
-  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ backup: kind === "radio" ? "__other__" : ["__other__"], backup_answer: "Every Friday" });
-});
-
-it("replaces all checked presets with Other and replaces Other with the next preset, submitting only its note", async () => {
-  const { night, manual, other, answer, note, submit, onSubmit } = await renderQuestion("checkboxes");
-  const selected = () => [night.checked, manual.checked, other.checked];
-  await click(night);
-  await click(manual);
-  expect(selected()).toEqual([true, true, false]);
-  await click(other);
-  expect(selected()).toEqual([false, false, true]);
-  type(answer(), "Every Friday");
-  await click(night);
-  expect(selected()).toEqual([true, false, false]);
-  type(note(), "After midnight");
-  await submit();
-  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ backup: ["night"], backup_note: "After midnight" });
-});
-
-it("accepts a preset with no note and no written answer", async () => {
-  const { manual, note, submit, onSubmit } = await renderQuestion("radio");
-  await click(manual);
-  expect(note().value).toBe("");
-  await submit();
-  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ backup: "manual" });
-});
-
-it("shows a component only while its visible_when holds, and sends nothing of a hidden field", async () => {
-  const { host, onSubmit } = await render({
+it("shows a component only while its visible_when holds for the values shown", async () => {
+  const content: PageContent = {
     body: [
       { type: "radio", name: "kind", label: "Kind", options: [{ value: "bug" }, { value: "idea" }] },
       { type: "text", name: "steps", label: "Steps", visible_when: { field: "kind", equals: "bug" } },
       { type: "submit" },
     ],
-  });
+  };
+  const { host, rerender } = await render(content);
   expect(field(host, "Steps")).toBeUndefined();
-  await click(host.querySelector('input[type=radio][value="bug"]'));
-  type(field(host, "Steps"), "open the app");
-  await click(host.querySelector('input[type=radio][value="idea"]'));
+  await rerender({ submission: { kind: "bug", steps: "open the app" } });
+  expect(field(host, "Steps").value).toBe("open the app");
+  await rerender({ submission: { kind: "idea" } });
   expect(field(host, "Steps")).toBeUndefined();
-  await click(button(host, "Submit"));
-  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ kind: "idea" });
 });
 
-it("refuses a submit with a wrong field, says what is wrong under it, focuses it and sends nothing; fixing it clears the message", async () => {
-  const { host, onSubmit } = await render({
-    body: [
-      { type: "text", name: "email", label: "Email", required: true, pattern: ".+@.+" },
-      { type: "number", name: "age", label: "Age", min: 18 },
-      { type: "checkboxes", name: "tags", label: "Tags", options: [{ value: "a" }, { value: "b" }], required: true },
-      { type: "select", name: "pick", label: "Pick", options: [{ value: "a" }], required: true },
-      { type: "radio", name: "r", label: "R", options: [{ value: "a" }], required: true },
-      { type: "submit" },
-    ],
-  });
-  await click(button(host, "Submit"));
-  expect(onSubmit).not.toHaveBeenCalled();
-  expect(field_error(host, "email")).toBe("Enter a value.");
-  expect(field_error(host, "tags")).toBe("Choose at least one option.");
-  expect(field_error(host, "pick")).toBe("Choose an option.");
-  expect(field_error(host, "r")).toBe("Choose an option.");
-  expect(document.activeElement).toBe(field(host, "Email"));
-
-  // The pattern is tested when the field is left, not as it is typed into.
-  type(field(host, "Email"), "nope");
-  expect(field_error(host, "email")).toBeUndefined();
-  await act(async () => field(host, "Email").dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
-  expect(field_error(host, "email")).toBe("The value does not match the format this field asks for.");
-  type(field(host, "Email"), "a@b.c");
-  expect(field_error(host, "email")).toBeUndefined();
-  type(field(host, "Age"), "17");
-  expect(field_error(host, "age")).toBe("Enter \u206818\u2069 or more.");
-});
-
-it("sends the values as strings, numbers, a boolean and a selection in option order, with the pressed button's name and value", async () => {
-  const { host, onSubmit } = await render({
-    body: [
-      { type: "text", name: "name", label: "Name" },
-      { type: "number", name: "count", label: "Count" },
-      { type: "toggle", name: "urgent", label: "Urgent" },
-      { type: "checkboxes", name: "tags", label: "Tags", options: [{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }] },
-      { type: "text", name: "skipped", label: "Skipped" },
-      { type: "choices", name: "verdict", options: [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }] },
-    ],
-  });
-  type(field(host, "Name"), "Ada");
-  type(field(host, "Count"), "3");
-  await click(host.querySelector('[role="switch"] input, input[role="switch"]'));
-  await click(checkbox(host, "Beta"));
-  await click(checkbox(host, "Alpha"));
-  await click(button(host, "No"));
-  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ name: "Ada", count: 3, urgent: true, tags: ["a", "b"], verdict: "no" });
-});
-
-it("submits on Enter in a single-line field through the first submit button, with its name and value", async () => {
-  const { host, onSubmit } = await render({
-    body: [
-      { type: "text", name: "name", label: "Name" },
-      { type: "submit", label: "Approve", name: "action", value: "approve" },
-      { type: "submit", label: "Reject", name: "action", value: "reject" },
-    ],
-  });
-  type(field(host, "Name"), "Ada");
-  await act(async () => void field(host, "Name").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
-  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ name: "Ada", action: "approve" });
-});
-
-it("shows what a stored submission holds, read-only, whatever the user could have entered, with no way to submit again", async () => {
-  const { host, onSubmit } = await render(
+it("shows what a stored submission holds, read-only, with the pressed submitter marked and none pressable", async () => {
+  const { host } = await render(
     {
       body: [
         { type: "text", name: "name", label: "Name", default: "Default" },
@@ -350,50 +228,20 @@ it("shows what a stored submission holds, read-only, whatever the user could hav
   expect(checkbox(host, "Alpha").checked).toBe(false);
   expect(button(host, "No").getAttribute("aria-current")).toBe("true");
   for (const name of ["Yes", "No", "Submit"]) expect(button(host, name).disabled).toBe(true);
-  await click(button(host, "No"));
-  expect(onSubmit).not.toHaveBeenCalled();
 });
 
-it("keeps a history page read-only: its fields hold their defaults and its buttons do nothing", async () => {
-  const { host, onSubmit } = await render(
-    { body: [{ type: "text", name: "name", label: "Name", default: "Ada" }, { type: "submit" }] },
-    { history: true },
-  );
-  expect(field(host, "Name").readOnly).toBe(true);
-  expect(button(host, "Submit").disabled).toBe(true);
-  await click(button(host, "Submit"));
-  expect(onSubmit).not.toHaveBeenCalled();
-});
-
-it("locks the form while a submission is out, keeping what was entered, with the pressed button pending and a second press doing nothing", async () => {
-  const { host, onSubmit, rerender } = await render({
-    body: [{ type: "text", name: "name", label: "Name" }, { type: "submit" }, { type: "choices", name: "verdict", options: [{ value: "yes", label: "Yes" }] }],
+it("shows a page that was never submitted read-only, its fields holding their defaults, and draws none of its submitters", async () => {
+  const { host } = await render({
+    body: [
+      { type: "text", name: "name", label: "Name", default: "Ada" },
+      { type: "submit" },
+      { type: "choices", name: "verdict", label: "Verdict", options: [{ value: "yes", label: "Yes" }] },
+    ],
   });
-  type(field(host, "Name"), "Ada");
-  await click(button(host, "Submit"));
-  expect(onSubmit).toHaveBeenCalledTimes(1);
-  await rerender({ pending: true });
   expect(field(host, "Name").value).toBe("Ada");
   expect(field(host, "Name").readOnly).toBe(true);
-  expect(button(host, "Submit").getAttribute("aria-busy")).toBe("true");
-  expect(button(host, "Yes").disabled).toBe(true);
-  await click(button(host, "Submit"));
-  await click(button(host, "Yes"));
-  expect(onSubmit).toHaveBeenCalledTimes(1);
-  // A failure that certainly did not deliver unlocks it, with the value kept.
-  await rerender({ pending: false });
-  expect(field(host, "Name").readOnly).toBe(false);
-  expect(field(host, "Name").value).toBe("Ada");
-  await click(button(host, "Yes"));
-  expect(onSubmit).toHaveBeenLastCalledWith({ name: "Ada", verdict: "yes" });
-});
-
-it("marks only the pressed one of several submit buttons with no name as pending", async () => {
-  const { host, rerender } = await render({ body: [{ type: "submit", label: "First" }, { type: "submit", label: "Second" }] });
-  await click(button(host, "Second"));
-  await rerender({ pending: true });
-  expect(button(host, "Second").getAttribute("aria-busy")).toBe("true");
-  expect(button(host, "First").getAttribute("aria-busy")).not.toBe("true");
+  expect(host.querySelectorAll("button")).toHaveLength(0);
+  expect(host.textContent).not.toContain("Verdict");
 });
 
 it("draws a locked text field, textarea and select as a value to read: a plain border and no fill", async () => {
@@ -403,7 +251,7 @@ it("draws a locked text field, textarea and select as a value to read: a plain b
       { type: "textarea", name: "a", label: "A" },
       { type: "select", name: "s", label: "S", options: [{ value: "x" }] },
     ],
-  }, { history: true });
+  });
   for (const control of [field(host, "T"), field(host, "A"), host.querySelector("[data-page-field=s] button")!]) {
     expect(control.className).toContain("border-separator");
     expect(control.className).toContain("bg-transparent");
@@ -417,7 +265,7 @@ it("keeps a locked page's choice and text fields read-only, never disabled, as t
       ...questionFields("checkboxes", "verify", "When should verification run?"),
       { type: "textarea", name: "free", label: "Free text" },
     ],
-  }, { history: true });
+  });
   const controls = [...host.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[type=radio], input[type=checkbox], textarea")];
   expect(controls.length).toBeGreaterThan(3);
   expect(controls.some((control) => control.disabled)).toBe(false);
@@ -433,90 +281,25 @@ const WHEN: PageContent["body"] = [
 ];
 const segmentTexts = (scope: ParentNode) => [...scope.querySelectorAll("[role=spinbutton]")].map((segment) => segment.textContent).join(" ");
 
-it("holds a date, a time and a date and time as YYYY-MM-DD, HH:MM and YYYY-MM-DDTHH:MM, from the page's defaults to what is submitted", async () => {
-  const { host, onSubmit } = await render({ body: WHEN });
+it("reads a date, a time and a date and time as YYYY-MM-DD, HH:MM and YYYY-MM-DDTHH:MM, from the page's defaults and from what was submitted", async () => {
+  const { host, rerender } = await render({ body: WHEN });
   expect(segmentTexts(slot(host, "day"))).toBe("11 20 2026");
   expect(segmentTexts(slot(host, "at"))).toBe("7 05 AM");
   expect(segmentTexts(slot(host, "when"))).toBe("11 20 2026 9 30 PM");
-  await click(button(host, "Submit"));
-  expect(onSubmit).toHaveBeenLastCalledWith({ day: "2026-11-20", at: "07:05", when: "2026-11-20T21:30" });
-  typeSegment(segmentOf(slot(host, "day"), "day"), "3");
-  typeSegment(segmentOf(slot(host, "at"), "hour"), "11");
-  typeSegment(segmentOf(slot(host, "when"), "month"), "12");
-  await click(button(host, "Submit"));
-  expect(onSubmit).toHaveBeenLastCalledWith({ day: "2026-11-03", at: "11:05", when: "2026-12-20T21:30" });
+  await rerender({ submission: { day: "2026-11-03", at: "11:05", when: "2026-12-20T21:30" } });
+  expect(segmentTexts(slot(host, "day"))).toBe("11 3 2026");
+  expect(segmentTexts(slot(host, "at"))).toBe("11 05 AM");
+  expect(segmentTexts(slot(host, "when"))).toBe("12 20 2026 9 30 PM");
 });
 
-it("sends a date, a time and a date and time left empty as nothing, and a half-filled one as empty once focus leaves it", async () => {
-  const { host, onSubmit } = await render({ body: [...WHEN.slice(0, 3).map((component) => ({ ...component, default: undefined })), { type: "submit" }] as PageContent["body"] });
-  await click(button(host, "Submit"));
-  expect(onSubmit).toHaveBeenLastCalledWith({});
-  const day = slot(host, "day");
-  typeSegment(segmentOf(day, "month"), "12");
-  typeSegment(segmentOf(day, "day"), "3");
-  await act(async () => void segmentOf(day, "year").focus());
-  await act(async () => void segmentOf(day, "year").blur());
-  await click(button(host, "Submit"));
-  expect(onSubmit).toHaveBeenLastCalledWith({});
-  const at = slot(host, "at");
-  typeSegment(segmentOf(at, "hour"), "9");
-  typeSegment(segmentOf(at, "minute"), "15");
-  clearSegment(segmentOf(at, "minute"));
-  await act(async () => void segmentOf(at, "minute").blur());
-  await click(button(host, "Submit"));
-  expect(onSubmit).toHaveBeenLastCalledWith({});
-});
-
-it("refuses a submit with a required date, time or date and time left empty, or outside its min and max, and focuses its first segment", async () => {
-  const { host, onSubmit } = await render({
-    body: [
-      { type: "date", name: "day", label: "Day", required: true },
-      { type: "time", name: "at", label: "At", min: "09:00", max: "17:00", default: "18:30" },
-      { type: "datetime", name: "when", label: "When", max: "2026-11-20T10:00", default: "2026-11-21T10:00" },
-      { type: "submit" },
-    ],
-  });
-  await click(button(host, "Submit"));
-  expect(onSubmit).not.toHaveBeenCalled();
-  expect(field_error(host, "day")).toBe("Enter a value.");
-  expect(field_error(host, "at")).toBeDefined();
-  expect(field_error(host, "when")).toBeDefined();
-  expect(slot(host, "day").querySelector("[role=spinbutton]")?.getAttribute("aria-required")).toBe("true");
-  expect(document.activeElement).toBe(slot(host, "day").querySelector("[role=spinbutton]"));
-  typeSegment(segmentOf(slot(host, "day"), "month"), "12");
-  typeSegment(segmentOf(slot(host, "day"), "day"), "3");
-  typeSegment(segmentOf(slot(host, "day"), "year"), "2026");
-  expect(field_error(host, "day")).toBeUndefined();
-});
-
-it("shows a date and time field's description and label, and takes the day from the calendar its button opens", async () => {
-  const { host, onSubmit } = await render({ body: [{ type: "datetime", name: "when", label: "When", description: "Local time", default: "2026-11-20T21:30" }, { type: "submit" }] });
+it("shows a date and time field's description and label", async () => {
+  const { host } = await render({ body: [{ type: "datetime", name: "when", label: "When", description: "Local time", default: "2026-11-20T21:30" }, { type: "submit" }] });
   expect(host.textContent).toContain("Local time");
   expect(slot(host, "when").querySelector(partSelector.fieldLabel)?.textContent).toBe("When");
-  await click(slot(host, "when").querySelector("button"));
-  const cell = [...document.body.querySelectorAll<HTMLElement>("[role=gridcell] [role=button]")].find((candidate) => candidate.textContent === "5")!;
-  await click(cell);
-  await click(button(host, "Submit"));
-  expect(onSubmit).toHaveBeenLastCalledWith({ when: "2026-11-05T21:30" });
-});
-
-it("submits on Enter in a segment of a date, time or date and time field", async () => {
-  const { host, onSubmit } = await render({ body: WHEN });
-  await act(async () => void segmentOf(slot(host, "at"), "hour").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
-  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ day: "2026-11-20", at: "07:05", when: "2026-11-20T21:30" });
-});
-
-it("submits nothing of a required time field with a segment cleared when Enter is pressed in a segment, and shows its required error instead", async () => {
-  const { host, onSubmit } = await render({ body: [{ type: "time", name: "at", label: "At", required: true, default: "10:30" }, { type: "submit" }] });
-  const at = slot(host, "at");
-  clearSegment(segmentOf(at, "minute"));
-  await act(async () => void segmentOf(at, "minute").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
-  expect(onSubmit).not.toHaveBeenCalled();
-  expect(field_error(host, "at")).toBe("Enter a value.");
 });
 
 it("draws a locked date, time and date and time field as a value to read, with no edit and no calendar", async () => {
-  const { host, onSubmit } = await render({ body: WHEN }, { history: true });
+  const { host } = await render({ body: WHEN });
   for (const name of ["day", "at", "when"]) {
     const group = slot(host, name).querySelector(`${partSelector.dateInputGroup}, [role=group]`)!;
     expect(group.className).toContain("border-separator");
@@ -526,41 +309,6 @@ it("draws a locked date, time and date and time field as a value to read, with n
   expect(slot(host, "day").querySelector("button")?.disabled).toBe(true);
   typeSegment(segmentOf(slot(host, "at"), "hour"), "11");
   expect(segmentTexts(slot(host, "at"))).toBe("7 05 AM");
-  expect(onSubmit).not.toHaveBeenCalled();
-});
-
-const dayCell = (label: string) => [...document.body.querySelectorAll<HTMLElement>("[role=gridcell] [role=button]")].find((candidate) => candidate.textContent === label)!;
-
-it("greys out the calendar's days outside a date field's min and max, and a datetime field's only when the whole day is out", async () => {
-  const { host } = await render({
-    body: [
-      { type: "date", name: "day", label: "Day", default: "2026-11-15", min: "2026-11-10", max: "2026-11-20" },
-      { type: "datetime", name: "when", label: "When", default: "2026-11-15T10:00", min: "2026-11-10T12:00", max: "2026-11-20T09:00" },
-    ],
-  });
-  await click(slot(host, "day").querySelector("button"));
-  expect(dayCell("9").getAttribute("aria-disabled")).toBe("true");
-  expect(dayCell("10").getAttribute("aria-disabled")).toBeNull();
-  expect(dayCell("20").getAttribute("aria-disabled")).toBeNull();
-  expect(dayCell("21").getAttribute("aria-disabled")).toBe("true");
-  await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-  await click(slot(host, "when").querySelector("button"));
-  expect(dayCell("9").getAttribute("aria-disabled")).toBe("true");
-  expect(dayCell("10").getAttribute("aria-disabled")).toBeNull();
-  expect(dayCell("20").getAttribute("aria-disabled")).toBeNull();
-  expect(dayCell("21").getAttribute("aria-disabled")).toBe("true");
-});
-
-it("still holds a typed out-of-range date and refuses it on submit with the form's own message, marking nothing invalid before", async () => {
-  const { host, onSubmit } = await render({ body: [{ type: "date", name: "day", label: "Day", default: "2026-11-15", max: "2026-11-20" }, { type: "submit" }] });
-  const day = slot(host, "day");
-  typeSegment(segmentOf(day, "day"), "25");
-  expect(day.querySelector("[aria-invalid=true], [data-invalid=true]")).toBeNull();
-  expect(field_error(host, "day")).toBeUndefined();
-  await click(button(host, "Submit"));
-  expect(onSubmit).not.toHaveBeenCalled();
-  expect(field_error(host, "day")).toContain("20");
-  expect(day.querySelectorAll("[role=alert]")).toHaveLength(1);
 });
 
 const MARKDOWN_PAGE = (text: string): PageContent => ({ body: [{ type: "markdown", text }] });
@@ -683,9 +431,12 @@ it("marks a required text field, textarea and radio group as required for assist
       { type: "date", name: "e", label: "E", required: true },
       { type: "time", name: "f", label: "F", required: true },
       { type: "datetime", name: "g", label: "G", required: true },
+      { type: "date", name: "h", label: "H", required: true },
     ],
-  });
+  }, { submission: { e: "2027-01-09", f: "07:45", g: "2027-01-09T07:45" } });
   for (const name of ["e", "f", "g"]) expect(slot(host, name).querySelector("[role=spinbutton]")?.getAttribute("aria-required")).toBe("true");
+  // An empty one is drawn as an empty locked text field, required as one.
+  expect(field(host, "H").getAttribute("aria-required")).toBe("true");
   expect(field(host, "A").getAttribute("aria-required")).toBe("true");
   expect(field(host, "B").getAttribute("aria-required")).toBe("true");
   expect(field(host, "C").hasAttribute("aria-required")).toBe(false);
@@ -705,7 +456,7 @@ it("gives what is drawn for a person's text the direction of that text", async (
       { type: "toggle", name: "t", label: "T2" },
       { type: "choices", name: "c", options: [{ value: "y" }] },
     ],
-  });
+  }, { submission: { c: "y" } });
   expect(field(host, "A").getAttribute("dir")).toBe("auto");
   expect(field(host, "B").getAttribute("dir")).toBe("auto");
   for (const label of ["A", "B", "R", "X", "T2"]) {
@@ -729,7 +480,7 @@ it("keeps the outline in order: the title is an h3, a section's heading an h4, a
 });
 
 it("leaves no wrapper for a column whose content is hidden, and the columns left share the width", async () => {
-  const { host } = await render({
+  const { host, rerender } = await render({
     body: [
       { type: "toggle", name: "more", label: "More" },
       { type: "columns", children: [{ type: "text", name: "a", label: "A" }, { type: "text", name: "b", label: "B", visible_when: { field: "more", equals: true } }] },
@@ -738,18 +489,8 @@ it("leaves no wrapper for a column whose content is hidden, and the columns left
   const grid = host.querySelector("[data-page-field=a]")!.parentElement!.parentElement!;
   expect(grid.children).toHaveLength(1);
   expect(grid.className).not.toContain("grid-cols-2");
-  await click(host.querySelector('input[role="switch"]'));
+  await rerender({ submission: { more: true } });
   expect(grid.children).toHaveLength(2);
-});
-
-it("does not run a pattern on every keystroke: it is tested when the field is left, and the error goes as the value is edited", async () => {
-  const { host } = await render({ body: [{ type: "text", name: "e", label: "E", pattern: "\\d+" }] });
-  type(field(host, "E"), "abc");
-  expect(field_error(host, "e")).toBeUndefined();
-  await act(async () => field(host, "E").dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
-  expect(field_error(host, "e")).toBe("The value does not match the format this field asks for.");
-  type(field(host, "E"), "abcd");
-  expect(field_error(host, "e")).toBeUndefined();
 });
 
 it("shows block and inline raw HTML of a Markdown block as text, around the Markdown it has between the tags, and leaves code as it was", async () => {

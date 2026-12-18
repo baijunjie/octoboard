@@ -10,21 +10,20 @@ import { PanelStack } from "./PanelStack";
 import { stacksPreference } from "./usePanelStacks";
 
 vi.mock("./panelRegistry", () => {
-  const entry = (name: string, contentSurface: boolean) => ({
+  const entry = (name: string) => ({
     icon: FolderClosed,
     name: "panel.files.name",
     toggle: { show: "titleBar.files.show", hide: "titleBar.files.hide" },
     label: () => name,
-    contentSurface,
     Content: () => <PanelHeader title={name} />,
   });
   return {
     PANEL_ENTRIES: {
-      questions: entry("Questions", true),
-      report: entry("Report", true),
-      terminal: entry("Terminal", false),
-      files: entry("Files", false),
-      processes: entry("Processes", false),
+      questions: entry("Questions"),
+      report: entry("Report"),
+      terminal: entry("Terminal"),
+      files: entry("Files"),
+      processes: entry("Processes"),
     },
   };
 });
@@ -64,19 +63,12 @@ function mount(props: Partial<React.ComponentProps<typeof PanelStack>> = {}) {
   return { container, card, flash, render };
 }
 
-it("gives the Report card the session view's surface and every other card the sidebar's, with the header on the sidebar's colour in both", () => {
+it("gives every card the sidebar's colour, the Report card included", () => {
   const { card } = mount();
-  expect(card("report").classList.contains("bg-panel")).toBe(true);
-  expect(card("report").classList.contains("bg-panel-sidebar")).toBe(false);
-  expect(card("terminal").classList.contains("bg-panel-sidebar")).toBe(true);
-  expect(card("terminal").classList.contains("bg-panel")).toBe(false);
-  for (const kind of ["report", "terminal"]) expect(card(kind).querySelector("h2")!.closest(".bg-panel-sidebar"), kind).not.toBeNull();
-});
-
-it("lifts the fields of the cards that take the session view's surface in dark, and of no other card", () => {
-  const { card } = mount();
-  expect(card("report").classList.contains("content-card-fills")).toBe(true);
-  expect(card("terminal").classList.contains("content-card-fills")).toBe(false);
+  for (const kind of ["report", "terminal"]) {
+    expect(card(kind).classList.contains("bg-panel-sidebar"), kind).toBe(true);
+    expect(card(kind).classList.contains("bg-panel"), kind).toBe(false);
+  }
 });
 
 it("draws the flash on the card whose kind has a token, and on no other", () => {

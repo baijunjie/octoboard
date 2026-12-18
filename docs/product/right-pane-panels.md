@@ -6,8 +6,8 @@ are depends on the pane's owner:
 
 | Owner | Kinds |
 |---|---|
-| A project | **Questions**, the **Questions panel**: the selected project session's unanswered decision questions, only while it has some, always maximized (see `docs/product/questions-panel.md`); **Report**, the **report panel**: the pages the selected project session pushed, only while it has some (see "A project session's Report panel" below and `docs/product/report-panel.md`); **Terminal**, the **Terminal panel**: the project's shell terminals as tabs (see `docs/product/terminal-panel.md`); **Files**, the **Files panel**: the project's files and its repository's changes (see `docs/product/project-pane.md`); **Processes**, the **Processes panel**: the background processes of the project's sessions and the project's own (see `docs/product/processes-panel.md`) |
-| A console session | **Questions**, the **Questions panel**: the console session's unanswered decision questions, only while it has some, always maximized (see `docs/product/questions-panel.md`); **Report**, the **report panel**: the pages the console session pushed (see `docs/product/report-panel.md`); **Terminal**, the **Terminal panel**: the shell terminals of the session's console; **Processes**, the **Processes panel**: the console session's background processes (see `docs/product/processes-panel.md`) |
+| A project | **Questions**, the **Questions panel**: the selected project session's unanswered questions, only while it has some, always maximized (see `docs/product/questions-panel.md`); **Report**, the **report panel**: the pages the selected project session pushed, only while it has some (see "A project session's Report panel" below and `docs/product/report-panel.md`); **Terminal**, the **Terminal panel**: the project's shell terminals as tabs (see `docs/product/terminal-panel.md`); **Files**, the **Files panel**: the project's files and its repository's changes (see `docs/product/project-pane.md`); **Processes**, the **Processes panel**: the background processes of the project's sessions and the project's own (see `docs/product/processes-panel.md`) |
+| A console session | **Questions**, the **Questions panel**: the console session's unanswered questions, only while it has some, always maximized (see `docs/product/questions-panel.md`); **Report**, the **report panel**: the pages the console session pushed (see `docs/product/report-panel.md`); **Terminal**, the **Terminal panel**: the shell terminals of the session's console; **Processes**, the **Processes panel**: the console session's background processes (see `docs/product/processes-panel.md`) |
 | The current console, while nothing else owns the pane (see "What the right pane shows" in `docs/product/window-layout.md`) | **Terminal**, the **Terminal panel**: the console's shell terminals |
 
 A project's Terminal, Files and Processes panels are the project's own, the same whichever of its sessions is selected;
@@ -33,10 +33,8 @@ in `docs/product/pane-docking.md`.
 
 The right pane has **no frame or surface of its own**: it is its cards. Each card looks exactly like the sidebar's
 floating card (see "A hidden pane floats in on hover" in `docs/product/pane-docking.md`): rounded corners, the hairline
-edge, the light card shadow and the sidebar's background, docked and floating alike. The Report and Questions panels'
-cards keep the sidebar's background in their header only: below it they take the conversation view's own background. In the dark appearance the fields on those two cards — a
-page's input fields, the Questions panel's written field — are filled a step lighter than the card, at rest and under the
-pointer; in the light appearance they keep their usual fill. Above 768 px the cards keep **8
+edge, the light card shadow and the sidebar's background, docked and floating alike, the Report and Questions panels'
+cards included. Above 768 px the cards keep **8
 px** from the top bar, from the window's end edge and from its bottom (or the connection banner), and **10 px** from
 each other. A floating group also keeps an **8 px** gap on its conversation view side, holding its width grip. Docked cards add
 no spacing beyond the conversation view's existing **14 px** gutter. The right pane's width grip sits outside the
@@ -169,7 +167,7 @@ while the current console does, and none while nothing owns it (see "The top bar
 
 - **The label says what pressing it will do**, and is also its tooltip. When the Report toggle carries a badge,
   its label includes the unseen page count (see "Unseen pages on the Report toggle" in `docs/product/report-panel.md`).
-  The Questions toggle carries a waving hand while its panel is not on screen.
+  The Questions toggle carries a dot in the warning colour while its panel is not on screen.
 - **The icon stays the same whatever the state.** A toggle whose panel is on screen is drawn with the pressed fill, the
   same fill the rail's Scheduled tasks or Remote devices button has while its page shows, which it keeps under the
   pointer and while pressed.
@@ -378,8 +376,8 @@ handed to the conversation view — a panel holding focus closing, a floating pa
 in the maximized panel instead.
 
 **Restore panel size** in its header puts the card back in the docked layout, with the height weights preserved.
-Maximizing or restoring does not restart its content: a report page keeps its form input and a terminal keeps its
-connections. `Escape` never restores it. The panel is also restored:
+Maximizing or restoring does not restart its content: a terminal keeps its connections. `Escape` never restores it.
+The panel is also restored:
 
 - when it is closed, from its header or its toggle, after which keyboard focus that was in it goes to the conversation
   view;

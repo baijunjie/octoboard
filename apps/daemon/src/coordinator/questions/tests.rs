@@ -674,3 +674,148 @@ async fn answers_with_an_image_are_queued_while_the_session_is_blocked_and_carri
         "{carried:?}"
     );
 }
+
+/// A set whose second question holds several fields, in a section: a required text of at most 5
+/// characters, a number from 1 to 3, and a text area of at most 3 characters.
+fn fields_set(id: &str, session_id: &str) -> QuestionSet {
+    let mut set = test_question_set(id, session_id, 1);
+    let mut body = serde_json::to_value(&set.content.body).unwrap();
+    let submit = body.as_array_mut().unwrap().pop().unwrap();
+    body.as_array_mut().unwrap().extend([
+        serde_json::json!({ "type": "section", "heading": "Release", "children": [
+            { "type": "text", "name": "version", "label": "Version", "required": true, "max_length": 5 },
+            { "type": "number", "name": "count", "label": "Count", "min": 1, "max": 3 },
+            { "type": "textarea", "name": "notes", "label": "Notes", "max_length": 3 },
+        ] }),
+        submit,
+    ]);
+    set.content = PageContent::parse(&serde_json::json!({ "body": body })).unwrap();
+    set
+}
+
+/// Every shown field of a question of several fields is checked against its field before the set
+/// is marked, a text area's length counting its text alone; the answers that fit are delivered in
+/// the set's order, whatever order they were sent in.
+#[tokio::test]
+async fn every_field_is_checked_and_the_answers_read_in_the_set_order() {
+    let (state, agent, _dir) = rich_state("fields-checked", true);
+    state
+        .store
+        .replace_question_set(&fields_set("fields", "s"))
+        .unwrap();
+    for data in [
+        serde_json::json!({ "q": "a" }),
+        serde_json::json!({ "q": "a", "version": "  " }),
+        serde_json::json!({ "q": "a", "version": "1.2.3.4" }),
+        serde_json::json!({ "q": "a", "version": 12 }),
+        serde_json::json!({ "q": "a", "version": "1.2", "count": 4 }),
+        serde_json::json!({ "q": "a", "version": "1.2", "count": "2" }),
+        serde_json::json!({ "q": "a", "version": "1.2", "notes": "abcd" }),
+    ] {
+        let refused = submit_question_set(&state, "fields", data.clone(), Default::default())
+            .await
+            .expect_err(&data.to_string());
+        assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST, "{data}");
+    }
+    assert!(agent.logged().is_empty());
+    let image = saved_image(&state);
+    submit_question_set(
+        &state,
+        "fields",
+        serde_json::json!({ "notes": "x", "count": 2, "version": "1.2", "q": "b" }),
+        given("notes", vec![text_of("abc"), image_of(&image)]),
+    )
+    .await
+    .unwrap();
+    let heard = agent.logged().join("\n");
+    assert!(
+        heard.contains("q: b\\nversion: 1.2\\ncount: 2\\nnotes: abc"),
+        "{heard}"
+    );
+}
+
+/// A set whose second question is skipped unless `q` is `b`, and holds a toggle, a text only shown
+/// while it is on, and a text with a pattern.
+fn conditional_set(id: &str, session_id: &str) -> QuestionSet {
+    let mut set = test_question_set(id, session_id, 1);
+    let mut body = serde_json::to_value(&set.content.body).unwrap();
+    let submit = body.as_array_mut().unwrap().pop().unwrap();
+    body.as_array_mut().unwrap().extend([
+        serde_json::json!({ "type": "section", "heading": "Release",
+            "visible_when": { "field": "q", "equals": "b" }, "children": [
+            { "type": "text", "name": "version", "label": "Version", "pattern": "^\\d+$" },
+            { "type": "toggle", "name": "notify", "label": "Notify" },
+            { "type": "text", "name": "channel", "label": "Channel",
+              "visible_when": { "field": "notify", "equals": true } },
+        ] }),
+        submit,
+    ]);
+    set.content = PageContent::parse(&serde_json::json!({ "body": body })).unwrap();
+    set
+}
+
+/// A value for a hidden field or for a skipped question is refused as unreadable before the set is
+/// marked, so that the set stays answerable and nothing is written; the same values are delivered
+/// once their field is shown, and a text's pattern is not the daemon's to test.
+#[tokio::test]
+async fn a_value_for_a_hidden_field_or_a_skipped_question_is_refused_not_delivered() {
+    let (state, agent, _dir) = rich_state("hidden-refused", true);
+    state
+        .store
+        .replace_question_set(&conditional_set("cond", "s"))
+        .unwrap();
+    for data in [
+        serde_json::json!({ "q": "a", "version": "12" }),
+        serde_json::json!({ "q": "a", "notify": true }),
+        serde_json::json!({ "q": "b", "channel": "stable" }),
+        serde_json::json!({ "q": "b", "notify": false, "channel": "stable" }),
+    ] {
+        let refused = submit_question_set(&state, "cond", data.clone(), Default::default())
+            .await
+            .expect_err(&data.to_string());
+        assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST, "{data}");
+        assert!(
+            format!("{refused:#}").contains("hidden"),
+            "{data}: {refused:#}"
+        );
+    }
+    assert!(agent.logged().is_empty());
+    assert!(state.store.question_set("cond").unwrap().is_some());
+
+    // Skipping needs no value for what it skips; showing it takes the values it asks for.
+    submit_question_set(
+        &state,
+        "cond",
+        serde_json::json!({ "q": "b", "version": "not a number", "notify": true, "channel": "stable" }),
+        Default::default(),
+    )
+    .await
+    .unwrap();
+    let heard = agent.logged().join("\n");
+    assert!(
+        heard.contains("q: b\\nversion: not a number\\nnotify: true\\nchannel: stable"),
+        "{heard}"
+    );
+}
+
+/// A skipped question's answers are not required: the set is delivered with only what is shown.
+#[tokio::test]
+async fn a_skipped_question_is_delivered_without_its_fields() {
+    let (state, agent, _dir) = rich_state("skipped-delivered", true);
+    state
+        .store
+        .replace_question_set(&conditional_set("cond", "s"))
+        .unwrap();
+    submit_question_set(
+        &state,
+        "cond",
+        serde_json::json!({ "q": "a" }),
+        Default::default(),
+    )
+    .await
+    .unwrap();
+    let heard = agent.logged().join("\n");
+    assert!(heard.contains("q: a"), "{heard}");
+    assert!(!heard.contains("version"), "{heard}");
+    assert!(!heard.contains("notify"), "{heard}");
+}

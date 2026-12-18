@@ -1,28 +1,15 @@
 // @vitest-environment jsdom
 import "../input/focusGuard";
-import { act, StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { expect, it, onTestFinished, vi } from "vitest";
+import { act } from "react";
+import { expect, it, vi } from "vitest";
 
-import { CodedError } from "../errors/codedError";
-import { t } from "../i18n/language";
 import { errorAlerts } from "../components/alerts/errorAlerts";
-import { PanelFrameProvider } from "../components/panel/PanelHeader";
-import { createFixtureDaemon } from "../fixtures/fixtureDaemon";
-import type { Fixture } from "../fixtures/fixture";
-import { questionSetContent, questionSetOf, sessionOf, snapshotState, type QuestionSpec } from "../fixtures/builders";
-import { PlatformProvider } from "../platform/react";
-import type { ClientRequestBody, QuestionImage, Session } from "../protocol";
-import { DaemonProvider } from "../store";
+import { type FieldsQuestionSpec, type QuestionSpec } from "../fixtures/builders";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { editorField, typeInEditor } from "../test/composerEditor";
 import { click } from "../test/dom";
-import { BROWSER_HOST } from "../test/hosts";
-import { fakeTimers } from "../test/clock";
-import { stubWindow } from "../appTestSupport";
-import { useDaemonStore } from "../store";
 import { partSelector } from "../primitives/parts";
-import { QuestionsPanel } from "./QuestionsPanel";
+import { buttonNamed, mount, option, position, settle, shownQuestion, text } from "./questionsPanelTestSupport";
 import { tokenMarker } from "../composer/draftSegments";
 import { heldQuestionDraft, setQuestionPhase, updateQuestionDraft } from "./questionDrafts";
 
@@ -37,73 +24,6 @@ const COLOR: QuestionSpec = {
 const SIZE: QuestionSpec = { name: "size", label: "Which size?", options: [{ value: "s", label: "Small" }, { value: "l", label: "Large" }] };
 const TOPPINGS: QuestionSpec = { name: "toppings", label: "Which toppings?", multiple: true, options: [{ value: "ham", label: "Ham" }, { value: "egg", label: "Egg" }] };
 
-/** The panel while the session's record names its set, as the card shows it, so it goes when the record loses it. */
-function Card({ session }: { session: Session }) {
-  const id = useDaemonStore((state) => state.sessions.get(session.id)?.pending_question_set?.id);
-  return id === undefined ? null : <QuestionsPanel session={session} setId={id} />;
-}
-
-/** The panel of a daemon holding a set of `questions` for session `s`, in the providers and strict mode the app renders it
- * in, with the requests it sends recorded. */
-function mount(questions: QuestionSpec[], { images, refuseLoad = false, ...scenario }: Partial<Fixture> & { images?: Record<string, QuestionImage[]>; refuseLoad?: boolean } = {}) {
-  fakeTimers();
-  stubWindow();
-  const daemon = createFixtureDaemon({ state: snapshotState({ sessions: [sessionOf("s", "c", "p", "Work", "idle")] }), ...scenario });
-  daemon.askQuestions(questionSetOf("q1", "s", questionSetContent(questions), { images }));
-  const sent: ClientRequestBody[] = [];
-  const request = daemon.request;
-  const control = { refuseLoad };
-  daemon.request = ((body: ClientRequestBody) => {
-    sent.push(body);
-    return control.refuseLoad && body.type === "get_question_set" ? Promise.reject(new CodedError(t("connection.error.connectionIsClosed"), "connection_closed", {})) : request(body);
-  }) as typeof daemon.request;
-  const session = daemon.store.getState().sessions.get("s")!;
-  /** Renders the panel in a card of its own, as opening the Questions panel does; `close` unmounts it. */
-  const show = () => {
-    const container = document.body.appendChild(document.createElement("section"));
-    container.dataset.region = "panel-questions";
-    const card = container.appendChild(document.createElement("div"));
-    const root = createRoot(card);
-    let open = true;
-    const close = () => {
-      if (!open) return;
-      open = false;
-      act(() => root.unmount());
-      container.remove();
-    };
-    onTestFinished(close);
-    act(() => root.render(
-      <StrictMode>
-        <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}>
-          <DaemonProvider value={daemon}>
-            <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
-              <Card session={session} />
-            </PanelFrameProvider>
-          </DaemonProvider>
-        </PlatformProvider>
-      </StrictMode>,
-    ));
-    return { card, close };
-  };
-  const { card, close } = show();
-  onTestFinished(() => act(() => { while (errorAlerts.getSnapshot().length > 0) errorAlerts.acknowledge(); }));
-  return {
-    daemon,
-    control,
-    card,
-    close,
-    show,
-    sent,
-    submits: () => sent.filter((body) => body.type === "submit_question_set"),
-  };
-}
-
-const settle = () => act(async () => { await Promise.resolve(); });
-const buttonNamed = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === name || button.getAttribute("aria-label") === name);
-const option = (label: string) => [...document.querySelectorAll<HTMLInputElement>("input[type=radio], input[type=checkbox]")].find((input) => input.closest("label")?.textContent?.startsWith(label))!;
-const text = () => document.body.textContent ?? "";
-const shownQuestion = () => document.querySelector("[data-question-page] [data-page-field]")?.getAttribute("data-page-field");
-const position = () => document.querySelector<HTMLElement>("span[dir=ltr]")?.textContent;
 
 it("loads the set and shows the first question: label, description and the options with the recommended badge, no pager for one question", async () => {
   const panel = mount([COLOR]);
@@ -118,6 +38,29 @@ it("loads the set and shows the first question: label, description and the optio
   expect(buttonNamed("Back")).toBeUndefined();
   expect(buttonNamed("Next")).toBeUndefined();
   expect(buttonNamed("Submit")).toBeDefined();
+});
+
+it("draws a short question as the page's heading, with its description quieter under it, and names and describes its options by them", async () => {
+  mount([COLOR, TOPPINGS, { title: "Form", fields: [{ type: "text", name: "note", label: "Note" }] }]);
+  await settle();
+  const heading = document.querySelector<HTMLElement>("[data-question-page] h3")!;
+  expect(heading.textContent).toBe("Which color?");
+  expect(heading.className).toContain("text-lg font-semibold");
+  // The question's text is drawn once, as the heading: the options' group has no label of its own.
+  expect([...document.querySelectorAll("[data-question-page] *")].filter((element) => element.children.length === 0 && element.textContent === "Which color?")).toEqual([heading]);
+  const group = document.querySelector<HTMLElement>('[data-question-page] [role="radiogroup"]')!;
+  expect(group.getAttribute("aria-labelledby")).toBe(heading.id);
+  const description = document.getElementById(group.getAttribute("aria-describedby")!.split(" ")[0]!)!;
+  expect(description.textContent).toBe("Pick the theme color.");
+  expect(description.classList.contains("text-app-muted")).toBe(true);
+  expect(heading.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(description.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // A short question of several selections in a set that mixes in a question of fields, the same.
+  await click(buttonNamed("Next"));
+  const multiple = document.querySelector<HTMLElement>("[data-question-page] h3")!;
+  expect(multiple.textContent).toBe("Which toppings?");
+  expect(document.querySelector('[data-question-page] [role="group"]')?.getAttribute("aria-labelledby")).toBe(multiple.id);
+  expect([...document.querySelectorAll("[data-question-page] *")].filter((element) => element.children.length === 0 && element.textContent === "Which toppings?")).toEqual([multiple]);
 });
 
 it("pages one question at a time with the footer's Back, Next and Submit and the header's position, never validating on a move", async () => {
@@ -166,7 +109,7 @@ it("draws a question's images as thumbnails that open in the image dialog, and a
   expect(document.querySelector('button[aria-label="A remote picture"]')).toBeNull();
   expect(document.querySelectorAll("img")).toHaveLength(1);
   // Between the description and the options.
-  const group = document.querySelector("[data-page-field=color]")!;
+  const group = document.querySelector("[data-question-page]")!;
   expect(group.textContent!.indexOf("Pick the theme color.")).toBeLessThan(group.textContent!.indexOf("The current layout"));
   expect(group.textContent!.indexOf("The current layout")).toBeLessThan(group.textContent!.indexOf("Red"));
   await click(thumbnail);
@@ -540,4 +483,97 @@ it("keeps every field disabled once the answers are sent, until the panel closes
   expect(frame?.getAttribute("data-disabled")).toBe("true");
   expect(document.querySelector(`[data-question-page] :is(${partSelector.optionControl})`)?.hasAttribute("data-disabled")).toBe(true);
   expect(document.querySelector("[data-page-field=color_note] button")?.hasAttribute("disabled")).toBe(true);
+});
+
+/** A question of several fields holding every field type a question takes. */
+const RELEASE: FieldsQuestionSpec = {
+  title: "Release",
+  description: "Pick what ships **next**.",
+  fields: [
+    { type: "text", name: "version", label: "Version", required: true, pattern: "\\d+\\.\\d+" },
+    { type: "choice", name: "channel", label: "Channel", options: [{ value: "beta", label: "Beta", recommended: true }, { value: "stable", label: "Stable" }] },
+    { type: "number", name: "count", label: "Count", required: true, min: 1, max: 10, step: 1 },
+    { type: "date", name: "day", label: "Day" },
+    { type: "time", name: "at", label: "At" },
+    { type: "datetime", name: "stamp", label: "Stamp" },
+    { type: "radio", name: "mode", label: "Mode", required: true, options: [{ value: "fast", label: "Fast" }, { value: "safe", label: "Safe" }] },
+    { type: "select", name: "region", label: "Region", options: [{ value: "eu" }, { value: "us" }] },
+    { type: "checkboxes", name: "extras", label: "Extras", max_selected: 1, options: [{ value: "docs", label: "Docs" }, { value: "logs", label: "Logs" }] },
+    { type: "toggle", name: "notify", label: "Notify" },
+    { type: "slider", name: "level", label: "Level", min: 0, max: 4 },
+    { type: "textarea", name: "notes", label: "Release notes", max_length: 5 },
+  ],
+};
+
+/** Sets what the user entered into set `q1`, as the fields themselves would. */
+const enter = (panel: ReturnType<typeof mount>, values: Record<string, unknown>) =>
+  act(() => updateQuestionDraft(panel.daemon.store, "q1", (held) => ({ ...held, values: { ...(held.values ?? {}), ...values } as never })));
+
+it("draws a question of several fields under its title, description and images, every field type with the report form's views and the text area as a rich text input", async () => {
+  const image = { url: "data:image/png;base64,AAAA", description: "The plan" };
+  mount([COLOR, RELEASE], { images: { version: [image] } });
+  await settle();
+  await click(buttonNamed("Next"));
+  const page = document.querySelector("[data-question-page]")!;
+  expect(page.querySelector("h3")?.textContent).toBe("Release");
+  expect(page.textContent).toContain("Pick what ships");
+  // The description reads one step quieter than the title, the colour on the Markdown's own root, not a wrapper's.
+  const markdown = [...page.querySelectorAll(".text-app-muted")].find((element) => element.textContent?.includes("Pick what ships"));
+  expect(markdown).toBeDefined();
+  expect(markdown!.classList.contains("report-markdown") || markdown!.tagName === "P").toBe(true);
+  // A field's choice keeps its label: only a short question's choice draws its question as the heading.
+  expect(page.querySelector("[data-page-field=channel]")?.textContent).toContain("Channel");
+  expect(page.querySelector('button[aria-label="The plan"]')).not.toBeNull();
+  const names = [...page.querySelectorAll("[data-page-field]")].map((field) => field.getAttribute("data-page-field"));
+  expect(names).toEqual(["version", "channel", "count", "day", "at", "stamp", "mode", "region", "extras", "notify", "level", "notes"]);
+  expect(page.querySelector("[data-page-field=notes] .cm-content")).not.toBeNull();
+  expect(page.querySelector("[data-page-field=notes] textarea")).toBeNull();
+  // The decision's note shows under it once a preset is chosen.
+  await click(option("Beta"));
+  expect([...page.querySelectorAll("[data-page-field]")].map((field) => field.getAttribute("data-page-field"))).toContain("channel_note");
+});
+
+it("checks every field of a question of several fields before sending, then sends one answer per field in the set's order", async () => {
+  const panel = mount([COLOR, RELEASE]);
+  await settle();
+  await click(option("Red"));
+  await click(buttonNamed("Next"));
+  enter(panel, { channel: "stable", count: "20", mode: "safe", extras: ["docs", "logs"] });
+  await click(buttonNamed("Submit"));
+  expect(panel.submits()).toHaveLength(0);
+  expect(text()).toContain("Enter a value.");
+  expect(text()).toMatch(/Enter \u2068?10\u2069? or less\./);
+  expect(text()).toContain("Choose 1 or fewer.");
+  expect(document.activeElement?.closest("[data-page-field]")?.getAttribute("data-page-field")).toBe("version");
+  // A pattern that cannot be tested here (no worker) counts as not matching.
+  enter(panel, { version: "1.2", count: "3", extras: ["logs"], day: "2026-12-24", notify: true, level: 2, notes: "Hi" });
+  await click(buttonNamed("Submit"));
+  await settle();
+  expect(panel.submits()).toHaveLength(0);
+  expect(text()).toContain("The value could not be checked against the expected format.");
+});
+
+it("sends a question of several fields once its pattern is gone, every answer in the set's order and the text area as segments", async () => {
+  const release = { ...RELEASE, fields: RELEASE.fields.map((field) => (field.name === "version" ? { type: "text" as const, name: "version", label: "Version", required: true } : field)) };
+  const panel = mount([COLOR, release]);
+  await settle();
+  await click(option("Red"));
+  await click(buttonNamed("Next"));
+  enter(panel, { version: "1.2", channel: "stable", count: "3", mode: "safe", extras: ["logs"], day: "2026-12-24", notify: true, level: 2 });
+  typeInEditor(editorField(document.querySelector("[data-page-field=notes]")!), "Hi");
+  await click(buttonNamed("Submit"));
+  const [request] = panel.submits() as Array<{ data: Record<string, unknown>; segments: unknown }>;
+  expect(Object.keys(request.data)).toEqual(["color", "version", "channel", "count", "day", "mode", "extras", "notify", "level", "notes"]);
+  expect(request.data).toMatchObject({ count: 3, notify: true, level: 2, extras: ["logs"], notes: "Hi" });
+  expect(request.segments).toEqual({ notes: [{ kind: "text", text: "Hi" }] });
+});
+
+it("counts only the text of a text area against its length limits, not the files attached to it", async () => {
+  const panel = mount([{ title: "Notes", fields: [{ type: "textarea", name: "notes", label: "Notes", max_length: 3 }] }]);
+  await settle();
+  pasteInto("notes", new File(["hello"], "a-rather-long-file-name.txt", { type: "text/plain" }));
+  await arrived(panel.daemon.store, 1);
+  await click(buttonNamed("Submit"));
+  expect(text()).not.toContain("Enter at most 3 characters.");
+  expect(panel.submits()).toHaveLength(1);
 });

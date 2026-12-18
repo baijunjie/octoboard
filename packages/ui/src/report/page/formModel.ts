@@ -113,11 +113,12 @@ function holds(input: InputComponent, value: FieldValue | undefined, equals: Vis
 
 type Question = Extract<InputComponent, { type: "radio" | "checkboxes" }>;
 
-/** Only expanded questions carry the marker. Ordinary forms may use the same names and option values. */
+/** Only expanded questions carry the marker. Ordinary forms may use the same names and option values. A question sits at
+ * the top of the page, or in a section at the top of it, as a question set holds one of several fields. */
 export function questionFields(content: PageContent): { notes: ReadonlyMap<string, Question>; answers: ReadonlySet<string> } {
   const notes = new Map<string, Question>();
   const answers = new Set<string>();
-  for (const field of content.body) {
+  for (const field of content.body.flatMap((component) => (component.type === "section" ? [component, ...component.children] : [component]))) {
     if (field.type !== "radio" && field.type !== "checkboxes") continue;
     if (!field.options.some((option) => option.other)) continue;
     notes.set(`${field.name}_note`, field);
@@ -203,8 +204,9 @@ export function patternTargets(content: PageContent, values: FormValues, visible
 const characters = (text: string) => Array.from(text).length;
 
 /** The first thing wrong with `value` as the value of `input`, if anything. An empty optional field is never wrong.
- * `found` is what testing the field's `pattern` came to, where it was tested. */
-export function issueOf(input: InputComponent, value: FieldValue | undefined, found?: PatternResult): FieldIssue | undefined {
+ * `found` is what testing the field's `pattern` came to, where it was tested; `length` is the length a text counts for
+ * its limits where that is not its value's (a written answer's text without its chips), as the daemon's `text_lengths`. */
+export function issueOf(input: InputComponent, value: FieldValue | undefined, found?: PatternResult, length?: number): FieldIssue | undefined {
   switch (input.type) {
     case "text":
     case "textarea": {
@@ -212,8 +214,9 @@ export function issueOf(input: InputComponent, value: FieldValue | undefined, fo
       if (text.trim() === "") return input.required ? { kind: "required" } : undefined;
       if (found === "mismatch") return { kind: "pattern" };
       if (found === "unchecked") return { kind: "patternUnchecked" };
-      if (input.min_length !== undefined && characters(text) < input.min_length) return { kind: "minLength", count: input.min_length };
-      if (input.max_length !== undefined && characters(text) > input.max_length) return { kind: "maxLength", count: input.max_length };
+      const counted = length ?? characters(text);
+      if (input.min_length !== undefined && counted < input.min_length) return { kind: "minLength", count: input.min_length };
+      if (input.max_length !== undefined && counted > input.max_length) return { kind: "maxLength", count: input.max_length };
       return undefined;
     }
     case "number": {
@@ -255,14 +258,21 @@ export function issueOf(input: InputComponent, value: FieldValue | undefined, fo
 }
 
 /** What is wrong with each visible field, by name, in the order the fields are drawn; `findings` hold what testing the
- * fields' `pattern` came to, each for the value it was found for. */
-export function issuesOf(content: PageContent, values: FormValues, visible: (component: Component) => boolean, findings: ReadonlyMap<string, PatternFinding> = new Map()): Map<string, FieldIssue> {
+ * fields' `pattern` came to, each for the value it was found for, and `textLengths` the length a text field counts for its
+ * limits, by name, where that is not its value's (`issueOf`). */
+export function issuesOf(
+  content: PageContent,
+  values: FormValues,
+  visible: (component: Component) => boolean,
+  findings: ReadonlyMap<string, PatternFinding> = new Map(),
+  textLengths?: (name: string) => number | undefined,
+): Map<string, FieldIssue> {
   const issues = new Map<string, FieldIssue>();
   for (const input of inputsOf(content)) {
     if (!visible(input)) continue;
     const value = values[input.name];
     const finding = findings.get(input.name);
-    const issue = issueOf(input, value, finding !== undefined && finding.value === value ? finding.result : undefined);
+    const issue = issueOf(input, value, finding !== undefined && finding.value === value ? finding.result : undefined, textLengths?.(input.name));
     if (issue) issues.set(input.name, issue);
   }
   return issues;
@@ -291,13 +301,11 @@ export function submittedValue(input: InputComponent, value: FieldValue | undefi
   }
 }
 
-/** The submission: each visible field's value and, for a pressed submitter that has a name, `name: value`. A hidden
- * field is not in it. */
+/** The submission: each visible field's value. A hidden field is not in it. */
 export function submissionOf(
   content: PageContent,
   values: FormValues,
   visible: (component: Component) => boolean,
-  submitter?: { name: string; value: string },
 ): Record<string, SubmittedValue> {
   const submission: Record<string, SubmittedValue> = {};
   for (const input of inputsOf(content)) {
@@ -305,23 +313,5 @@ export function submissionOf(
     const value = submittedValue(input, values[input.name]);
     if (value !== undefined) submission[input.name] = value;
   }
-  if (submitter) submission[submitter.name] = submitter.value;
   return submission;
-}
-
-/** The key of each `submit` button, by its place among the page's `submit` buttons (counted from 0 in the order they are
- * drawn, shown or not). A button with no name has nothing but its place to be told from another by, which also holds
- * when the page is listed anew and its components are new objects. A `choices` button is keyed by its `name: value`
- * (`choiceKey`). */
-export function submitterKeys(content: PageContent): Map<Component, string> {
-  const keys = new Map<Component, string>();
-  for (const component of walkComponents(content.body)) {
-    if (component.type === "submit") keys.set(component, `submit:${keys.size}`);
-  }
-  return keys;
-}
-
-/** The key of one button of a `choices` component. */
-export function choiceKey(name: string, value: string): string {
-  return `choice:${JSON.stringify([name, value])}`;
 }

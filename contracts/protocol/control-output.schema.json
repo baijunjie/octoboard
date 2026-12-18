@@ -6417,7 +6417,7 @@
             "submission",
             "submission_revision"
           ],
-          "description": "A page's form was submitted, or the submission was taken back. `submission` is what it was\nsubmitted with, sent when the daemon accepts it for delivery to the session, before the\nmessage is written; `null` when the delivery certainly failed and the page can be submitted\nagain. `submission_revision` is the page's revision of it (`Page::submission_revision`):\nannouncements of one page can arrive out of order, and a client keeps whichever of this and\nwhat it holds has the higher revision, including for a page whose `page_list` it is still\nwaiting for."
+          "description": "A page's form was submitted, or the submission was taken back. `submission` is what it was\nsubmitted with, sent when the daemon accepts it for delivery to the session, before the\nmessage is written; `null` when the delivery certainly failed and the page can be submitted\nagain. `submission_revision` is the page's revision of it (`Page::submission_revision`):\nannouncements of one page can arrive out of order, and a client keeps whichever of this and\nwhat it holds has the higher revision, including for a page whose `page_list` it is still\nwaiting for. No longer sent: no page takes a submission now (`submit_page`). Kept, as the\nprotocol only grows, for what an older daemon sends."
         },
         {
           "type": "object",
@@ -12479,7 +12479,7 @@
         },
         "content": {
           "$ref": "#/$defs/PageContent",
-          "description": "The questions as a page, for the client to draw one per page, with a Submit of its own in\nplace of the `submit` component. For each question in the order asked: a required `radio`\n(a `checkboxes` for a multiple choice) named for the question, whose last option is the\ngenerated Other (`other: true`, value `__other__`); a `textarea` `<name>_note`, labelled\nwith the question's note label, shown while a preset is chosen; and a required `textarea`\n`<name>_answer`, shown while Other is chosen. A page has no title here."
+          "description": "The questions as a page, for the client to draw one per page, with a Submit of its own in\nplace of the `submit` component. A question is either of:\n\n- one decision: a required `radio` (a `checkboxes` for a multiple choice) at the top of the\n  page, named for the question and labelled with it, whose last option is the generated\n  Other (`other: true`, value `__other__`); a `textarea` `<name>_note`, labelled with the\n  question's note label, shown while a preset is chosen; and a required `textarea`\n  `<name>_answer`, shown while Other is chosen;\n- a `section` at the top of the page, whose `heading` is the question's title, whose first\n  child is a `markdown` with the question's description where it has one, and whose other\n  children are its fields: input fields of a page, and decisions as above.\n\nA question may be skipped, and a field hidden, by a `visible_when` with a page's meaning: a\nquestion's is on its `section`, or on a decision's choice and note; it names a field of an\nearlier question, and a field's one of an earlier question or of its own. A question whose\ncondition is not met is skipped; a hidden field or a skipped question is neither checked\nnor answered.\n\nA page has no title here."
         },
         "images": {
           "type": "object",
@@ -12489,7 +12489,7 @@
               "$ref": "#/$defs/QuestionImage"
             }
           },
-          "description": "The images each question shows, by the question's `name`, in the order asked for; a question\nwith none is left out, and so is the whole field when no question has any."
+          "description": "The images each question shows, by the name of the question's first field (a decision's\nown name), in the order asked for; a question with none is left out, and so is the whole\nfield when no question has any."
         },
         "created_at": {
           "type": "integer",
@@ -12502,7 +12502,7 @@
         "content",
         "created_at"
       ],
-      "description": "A session's unanswered set of decision questions, as `ask_questions` stored it. A session has at\nmost one: asking again replaces it under a new `id`, and the set's content never changes under\nits `id`."
+      "description": "A session's unanswered set of questions, as `ask_questions` stored it. A session has at\nmost one: asking again replaces it under a new `id`, and the set's content never changes under\nits `id`."
     },
     "QueuedMessage": {
       "type": "object",

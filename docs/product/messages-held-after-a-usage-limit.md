@@ -30,7 +30,7 @@ again for up to 4 seconds when it does not say so yet (see "When a session is sw
 ## While the hold lasts
 
 - **Everything Octoboard writes into the session is queued**, never refused: an owner's instruction, information
-  shared by another session, a report, Octoboard's notices to the session as an owner, a report panel form submission,
+  shared by another session, a report, Octoboard's notices to the session as an owner, the answers to a question set,
   the retry of a turn stopped at its model's capacity. Each sender is told its message was queued, as for any session
   that cannot take one, and must not send it again. The queue keeps the order messages were sent in.
 - **Neither the session's status nor its hand changes.** The hold is no wait for the user.

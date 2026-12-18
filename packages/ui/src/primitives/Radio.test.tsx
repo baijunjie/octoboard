@@ -59,3 +59,21 @@ it("keeps a hidden label as the group's accessible name", () => {
   expect(name.textContent).toBe("Route");
   expect(name.className).toContain("sr-only");
 });
+
+it("draws no label of its own when a heading elsewhere names the group, and starts its first radio at the group's top", () => {
+  const { container } = mount(
+    <>
+      <h3 id="question">Which route?</h3>
+      <RadioGroup labelledBy="question" describedBy="question" value="" onChange={() => {}}>
+        <Radio value="a">A</Radio>
+        <Radio value="b">B</Radio>
+      </RadioGroup>
+    </>,
+  );
+  const group = container.querySelector<HTMLElement>('[role="radiogroup"]')!;
+  expect(group.getAttribute("aria-labelledby")).toBe("question");
+  expect(group.querySelector(":scope > .label, :scope > [data-slot=label]")).toBeNull();
+  // HeroUI gives every radio of a vertical group a top margin, which with no label before it would add to the gap above.
+  expect(group.firstElementChild?.getAttribute("data-slot")).toBe("radio");
+  expect(group.className).toContain("[&>[data-slot=radio]:first-child]:!mt-0");
+});

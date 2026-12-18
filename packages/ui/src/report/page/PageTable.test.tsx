@@ -195,9 +195,8 @@ describe("the alignment of a column", () => {
 });
 
 describe.each<[string, PageOptions]>([
-  ["a history page", { history: true }],
+  ["a page with a form", {}],
   ["a submitted page", { submission: {} }],
-  ["a page whose submission is out", { pending: true }],
 ])("on %s", (_, options) => {
   it("still sorts and filters", async () => {
     const { host } = await renderTable(NUMBERS, options);

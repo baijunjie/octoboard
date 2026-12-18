@@ -17,8 +17,8 @@ function measureArea(area: HTMLElement): AreaBox {
 /**
  * Where the area `area` holds is while `covered`, measured as it changes size (with the window, the sidebar or the
  * pane's width) and laid out before the frame is painted; `undefined` while nothing covers it. What covers the area is
- * a card over it (a maximized panel's, the Questions panel's): `coverStyle` places it, `backdropStyle` hides the area
- * beneath it.
+ * a card over it (a maximized panel's, the Questions panel's): `coverStyle` places it. Beneath a maximized panel's card
+ * `backdropStyle` hides the area; the Questions card's backdrop is drawn in the area itself (`App.tsx`).
  */
 export function useAreaBox(area: RefObject<HTMLElement | null>, covered: boolean): AreaBox | undefined {
   const [box, setBox] = useState<AreaBox>();
@@ -43,7 +43,7 @@ export function useAreaBox(area: RefObject<HTMLElement | null>, covered: boolean
  * sidebar's drawer, `z-40`). */
 export const MAXIMIZED_LAYER_CLASS = "absolute z-5";
 
-/** The backdrop covers the whole area, including the terminal's scrollbar, while a card covers it. */
+/** A maximized panel's backdrop covers the whole area, including the terminal's scrollbar, while its card covers it. */
 export function backdropStyle(box: AreaBox): CSSProperties {
   return { left: box.left, top: box.top, width: box.width, height: box.height };
 }

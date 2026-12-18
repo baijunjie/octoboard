@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 
 use super::kinds::KINDS;
+use super::submission::check_submission;
 use super::*;
 
 fn parse(page: Value) -> Result<PageContent, PageContentError> {
@@ -920,6 +921,33 @@ fn full_examples() -> Vec<(&'static str, Value)> {
     ]
 }
 
+/// The input kinds are exactly the kinds the form reads as an input field, and the form kinds are
+/// those and the two submitters: a kind added to `Component` is read by `FormPart::of`, whose match
+/// names every kind, and lands in one list or neither here.
+#[test]
+fn the_input_kinds_are_the_form_inputs() {
+    use super::rules::FormPart;
+    for (name, example) in full_examples() {
+        let page = json!({ "body": [
+            { "type": "text", "name": "other", "label": "Other" },
+            example,
+            { "type": "submit" },
+        ] });
+        let content = parse(page).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let part = FormPart::of(&content.body[1]);
+        assert_eq!(
+            matches!(part, FormPart::Input { .. }),
+            INPUT_KINDS.contains(&name),
+            "{name}"
+        );
+        assert_eq!(
+            !matches!(part, FormPart::Other),
+            FORM_KINDS.contains(&name),
+            "{name}"
+        );
+    }
+}
+
 /// Every kind of the table is accepted with every property its schema lists, and the schema lists
 /// exactly the properties the example has, so a property cannot be added to a type or a schema
 /// alone, and the kinds of the table are the kinds of `Component`, each of which names itself
@@ -975,9 +1003,9 @@ fn schemas_are_served_by_kind_and_for_the_page() {
     assert!(schema_named("video").is_none());
 }
 
-/// A submission is an object of the page's fields and submitters, each a string, a number, a
-/// boolean or an array of strings; anything else, or any submission of a page with no submitter,
-/// is refused, and the order sent is kept.
+/// A submission is an object of the page's input fields, each a string, a number, a boolean or an
+/// array of strings; anything else, a submitter's name among them, or any submission of a page
+/// with no submitter, is refused, and the order sent is kept.
 #[test]
 fn a_submission_is_checked_against_the_page() {
     let content = parse(json!({ "body": [
@@ -989,21 +1017,34 @@ fn a_submission_is_checked_against_the_page() {
         { "type": "submit", "name": "alt", "value": "x" },
     ] }))
     .unwrap();
-    let sent = json!({ "topics": ["a"], "who": "Ada", "action": "ok", "n": 1 });
-    let error = content.check_submission(&sent).expect_err("n is no field");
-    assert!(error.contains("`n` is not a field of this page"), "{error}");
-
-    let sent = json!({ "topics": ["a"], "who": "Ada", "action": "ok", "alt": "x" });
-    let checked = content.check_submission(&sent).expect("a submission");
-    assert_eq!(
-        checked.keys().collect::<Vec<_>>(),
-        ["topics", "who", "action", "alt"]
+    let sent = json!({ "topics": ["a"], "who": "Ada", "n": 1 });
+    let error = check_submission(&content, &sent)
+        .err()
+        .expect("n is no field");
+    assert!(
+        error.ends_with("`n` is not a field of this page; its fields are `topics`, `who`"),
+        "{error}"
     );
-    content
-        .check_submission(&json!({}))
-        .expect("a submission of nothing");
+    for submitter in ["action", "alt"] {
+        let mut sent = json!({ "who": "Ada" });
+        sent[submitter] = json!("x");
+        let error = check_submission(&content, &sent).err().expect(submitter);
+        assert!(
+            error.ends_with(&format!(
+                "`{submitter}` is not a field of this page; its fields are `topics`, `who`"
+            )),
+            "{error}"
+        );
+    }
+
+    let sent = json!({ "topics": ["a"], "who": "Ada" });
+    let checked = check_submission(&content, &sent).expect("a submission").1;
+    assert_eq!(checked.keys().collect::<Vec<_>>(), ["topics", "who"]);
+    check_submission(&content, &json!({})).expect("a submission of nothing");
     let report = parse(json!({ "body": [{ "type": "markdown", "text": "x" }] })).unwrap();
-    let error = report.check_submission(&json!({})).expect_err("no form");
+    let error = check_submission(&report, &json!({}))
+        .err()
+        .expect("no form");
     assert!(error.contains("no form"), "{error}");
 
     for (data, fragment) in [
@@ -1017,9 +1058,9 @@ fn a_submission_is_checked_against_the_page() {
         (json!({ "topics": [1] }), "`topics` must be a string"),
         (json!({ "topics": [["a"]] }), "`topics` must be a string"),
     ] {
-        let error = content
-            .check_submission(&data)
-            .expect_err(&data.to_string());
+        let error = check_submission(&content, &data)
+            .err()
+            .unwrap_or_else(|| panic!("{data} is refused"));
         assert!(error.contains(fragment), "{data}: {error}");
     }
     for ok in [
@@ -1027,7 +1068,7 @@ fn a_submission_is_checked_against_the_page() {
         json!({ "who": true }),
         json!({ "who": 2.5 }),
     ] {
-        content.check_submission(&ok).expect("a scalar");
+        check_submission(&content, &ok).expect("a scalar");
     }
 }
 
@@ -1051,8 +1092,7 @@ fn a_form_can_be_laid_out_in_columns() {
     ] });
     let content = parse(page.clone()).expect("a form in columns");
     assert_eq!(serde_json::to_value(&content).unwrap(), page);
-    content
-        .check_submission(&json!({ "first": "Ada", "more": true }))
+    check_submission(&content, &json!({ "first": "Ada", "more": true }))
         .expect("a submission carries the fields inside columns");
 
     let error = parse(json!({ "body": [
@@ -1351,5 +1391,71 @@ fn a_table_row_has_a_cell_for_every_column() {
         );
         assert!(error.message.contains('2'), "{rows}: {error}");
         assert_eq!(error.schema(), schema_named("table").unwrap());
+    }
+}
+
+/// The place of the first input field or submitter of a page, read from the JSON as sent: every
+/// such kind is found, at any depth of sections, columns and tabs, in document order with a
+/// section's children before what follows it; a page of reports, or of shapes that are not
+/// components, has none.
+#[test]
+fn the_first_form_item_is_found_at_any_depth_in_document_order() {
+    for kind in FORM_KINDS {
+        let item = json!({ "type": kind, "name": "x" });
+        let found = |body: Value| first_item_of_kind(&json!({ "body": body }), &FORM_KINDS);
+        assert_eq!(found(json!([item])).as_deref(), Some("body[0]"), "{kind}");
+        assert_eq!(
+            found(json!([{"type": "markdown", "text": "x"}, item])).as_deref(),
+            Some("body[1]"),
+            "{kind}"
+        );
+        assert_eq!(
+            found(json!([{"type": "section", "children": [item]}])).as_deref(),
+            Some("body[0].children[0]"),
+            "{kind}"
+        );
+        assert_eq!(
+            found(json!([{"type": "columns", "children": [
+                {"type": "markdown", "text": "x"},
+                {"type": "section", "children": [{"type": "markdown", "text": "y"}, item]},
+            ]}]))
+            .as_deref(),
+            Some("body[0].children[1].children[1]"),
+            "{kind}"
+        );
+        assert_eq!(
+            found(json!([{"type": "tabs", "tabs": [
+                {"label": "One", "children": [{"type": "markdown", "text": "x"}]},
+                {"label": "Two", "children": [item]},
+            ]}]))
+            .as_deref(),
+            Some("body[0].tabs[1].children[0]"),
+            "{kind}"
+        );
+    }
+
+    // Depth first: a section's form item comes before a later top-level one.
+    let both = json!({ "body": [
+        { "type": "section", "children": [{ "type": "toggle", "name": "on", "label": "On" }] },
+        { "type": "text", "name": "who", "label": "Who" },
+    ] });
+    assert_eq!(
+        first_item_of_kind(&both, &FORM_KINDS).as_deref(),
+        Some("body[0].children[0]")
+    );
+
+    for page in [
+        json!({ "body": [] }),
+        json!({ "body": [
+            { "type": "markdown", "text": "x" },
+            { "type": "section", "children": [{ "type": "callout", "text": "y" }] },
+            { "type": "tabs", "tabs": [{ "label": "A", "children": [{ "type": "markdown", "text": "z" }] }] },
+        ] }),
+        json!({}),
+        json!({ "body": "text" }),
+        json!({ "body": [1, null, "x", { "type": 5 }, { "type": "section", "children": "none" }] }),
+        json!({ "body": [{ "type": "tabs", "tabs": [{ "label": "A" }, "x"] }] }),
+    ] {
+        assert_eq!(first_item_of_kind(&page, &FORM_KINDS), None, "{page}");
     }
 }

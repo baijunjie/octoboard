@@ -53,13 +53,14 @@ export function Tree<T extends object>({ ref, label, items, expandedKeys, onExpa
         onExpandedChange={(keys) => onExpandedChange(new Set([...keys].map(String)))}
         onAction={(key) => onAction(String(key))}
         render={(props) => <div {...props} onKeyDown={(event) => {
-          props.onKeyDown?.(event);
-          // React Aria moves focus but leaves these keys' default scrolling enabled without selection. WebKit's
-          // native keyboard scroll then conflicts with the virtualizer's scroll, leaving its painted offset behind.
-          if (["Home", "End", "PageUp", "PageDown"].includes(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey &&
-            !(event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))) {
-            event.preventDefault();
-          }
+          const paging = ["Home", "End", "PageUp", "PageDown"].includes(event.key);
+          const editable = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null;
+          // These keys move the caret in a field inside a row, so they are not the collection's there: React Aria would
+          // take them to move between rows, cancelling their default.
+          if (!(paging && editable)) props.onKeyDown?.(event);
+          // React Aria moves focus but may leave these keys' default scrolling enabled. WebKit's native keyboard scroll
+          // then conflicts with the virtualizer's scroll, leaving its painted offset behind.
+          if (paging && !event.metaKey && !event.ctrlKey && !event.altKey && !editable) event.preventDefault();
           onKeyDown?.(event);
         }} />}
         {...definedProps({ dependencies, className: sectioned ? `${className ?? ""} ${STICKY_SECTION_SCROLL_CLASS}` : className })}

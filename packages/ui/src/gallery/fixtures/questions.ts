@@ -2,7 +2,7 @@ import { tokenMarker } from "../../composer/draftSegments";
 import type { QuestionImage } from "../../protocol";
 import type { Preferences } from "../../fixtures/preferences";
 import type { Ui } from "../../fixtures/interact";
-import { consoleOf, markdownContent, pageOf, projectOf, questionSetContent, questionSetOf, sessionOf, shellTerminalOf, snapshotState, type QuestionSpec } from "../../fixtures/builders";
+import { consoleOf, markdownContent, pageOf, projectOf, questionSetContent, questionSetOf, sessionOf, shellTerminalOf, snapshotState, type FieldsQuestionSpec, type QuestionSpec } from "../../fixtures/builders";
 import type { Scenario } from "../scenario";
 import { attachmentFiles } from "./composer";
 
@@ -145,6 +145,93 @@ const floatingSet = questionSetOf("qs-floating", floatingSession.id, questionSet
 const hub = sessionOf("s-q-hub", console_.id, undefined, "Release hub", "idle", { colour: "teal" });
 const hubSet = questionSetOf("qs-hub", hub.id, questionSetContent(retryQuestions.slice(0, 2)));
 
+// A set whose question pages, between them, show every kind of field a question can hold: the first three pages the
+// report form's input fields (text, text area, number, then date, time and date and time, then radio, select,
+// checkboxes, toggle and slider), the last a decision among them (presets, Other, a note) and a short question after it.
+// The first question carries a description and pictures, keyed by its first field.
+const fieldsSession = sessionOf("s-q-fields", console_.id, project.id, "Prepare the 1.4.0 release", "idle");
+const platforms = [{ value: "macos", label: "macOS" }, { value: "windows", label: "Windows" }, { value: "linux", label: "Linux" }];
+const fieldQuestions: Array<QuestionSpec | FieldsQuestionSpec> = [
+  {
+    title: "Describe the release",
+    description: "The candidate passed its checks. **Name the version** and say what changed; the pictures show the dashboard as it looks now.\n\nThe notes go into the changelog as written.",
+    fields: [
+      { type: "text", name: "version", label: "Version", description: "The version the tag is cut as.", default: "1.4.0", placeholder: "1.4.0", required: true },
+      { type: "textarea", name: "summary", label: "What changed?", description: "Mention anything users will notice.", rows: 4 },
+      { type: "number", name: "retries", label: "Retries", description: "Between 0 and 10.", default: 3, min: 0, max: 10 },
+    ],
+  },
+  {
+    title: "Schedule the rollout",
+    description: "Dates and times are in the local time zone.",
+    fields: [
+      { type: "date", name: "freeze", label: "Code freeze", description: "From the 8th to the 23rd of December.", default: "2026-12-15", min: "2026-12-08", max: "2026-12-23" },
+      { type: "time", name: "window", label: "Daily window", default: "09:30" },
+      { type: "datetime", name: "launch", label: "Launch", default: "2026-12-17T10:00" },
+    ],
+  },
+  {
+    title: "Choose how to ship",
+    fields: [
+      { type: "radio", name: "channel", label: "Channel", description: "Where the build is published first.", default: "beta", options: [{ value: "stable", label: "Stable" }, { value: "beta", label: "Beta" }] },
+      { type: "select", name: "region", label: "Region", placeholder: "Choose an option", options: [{ value: "eu", label: "Europe" }, { value: "us", label: "United States" }, { value: "ap", label: "Asia Pacific" }] },
+      { type: "checkboxes", name: "platforms", label: "Platforms", description: "At least one.", default: ["macos", "windows"], options: platforms, min_selected: 1 },
+      { type: "toggle", name: "notify", label: "Notify subscribers", default: true },
+      { type: "slider", name: "rollout", label: "Rollout", description: "Share of users reached first.", min: 0, max: 100, step: 5, default: 25 },
+    ],
+  },
+  {
+    title: "Plan the rollback",
+    description: "Decide what happens if the release has to be pulled.",
+    fields: [
+      {
+        type: "choice",
+        name: "rollback",
+        label: "How should a rollback be done?",
+        description: "The previous build stays available for a week.",
+        options: [
+          { value: "automatic", label: "Automatically", description: "Roll back as soon as the error rate passes its limit.", recommended: true },
+          { value: "manual", label: "By hand", description: "An engineer decides when to roll back." },
+        ],
+      },
+      { type: "text", name: "contact", label: "On-call contact" },
+    ],
+  },
+  { name: "announce", label: "Should the release be announced?", options: [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }] },
+];
+const fieldsSet = questionSetOf("qs-fields", fieldsSession.id, questionSetContent(fieldQuestions), {
+  images: {
+    version: [
+      sketch("Dashboard before the release", "#4f7cff", "#ffd166", 480, 300),
+      sketch("Dashboard after the release", "#2a9d8f", "#e9c46a", 480, 300),
+    ],
+  },
+});
+
+// Three questions in which later parts wait for an answer: a field under the first, and a whole question after the
+// second. Nothing is chosen yet.
+const conditionSession = sessionOf("s-q-conditions", console_.id, project.id, "Deploy the search index", "idle");
+const conditionSet = questionSetOf(
+  "qs-conditions",
+  conditionSession.id,
+  questionSetContent([
+    {
+      title: "Where should it go?",
+      fields: [
+        { type: "radio", name: "target", label: "Target", options: [{ value: "staging", label: "Staging" }, { value: "production", label: "Production" }] },
+        { type: "text", name: "approver", label: "Approver", description: "Who signs off on a production deploy.", required: true, visible_when: { field: "target", equals: "production" } },
+      ],
+    },
+    { name: "region", label: "Which region first?", options: [{ value: "eu", label: "Europe", recommended: true }, { value: "us", label: "United States" }] },
+    {
+      name: "rollback",
+      label: "How should a production deploy roll back?",
+      visible_when: { field: "target", equals: "production" },
+      options: [{ value: "auto", label: "Automatically", recommended: true }, { value: "manual", label: "By hand" }],
+    },
+  ]),
+);
+
 const failedSession = sessionOf("s-q-failed", console_.id, project.id, "Trim the dependency list", "idle");
 const failedSet = questionSetOf("qs-failed", failedSession.id, questionSetContent(retryQuestions.slice(0, 1)));
 
@@ -162,7 +249,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "Questions panel over the conversation view, Files docked beside it",
     description:
-      "The agent's questions came in while this session was open, so the Questions panel opened by itself, maximized over the whole conversation view's area, while the Files panel stays docked in the column beside it. It has no Maximize button; its header shows the name, the position (1 / 3) with no arrows, and Close. In the top bar its toggle is pressed and sits immediately before the toggle that docks or floats the pane, ahead of the other panel toggles. The question reads label, then description, then its options, each with its own description; one carries a Recommended badge. The recommended option is chosen, which shows the optional note field under the options (an editor with its default placeholder and an Attach button). Paging is in the footer only: Next alone on the first page. The sidebar row shows the raised hand. At Tablet portrait (768px) or narrower there is no docked column: the step opens Files as the one floating card above the Questions panel, which stays maximized beneath it, as an arriving set leaves it. In the dark theme the answer fields (the text fields, the note's editor and the radios) sit one step lighter than the card, at rest and on hover.",
+      "The agent's questions came in while this session was open, so the Questions panel opened by itself, maximized over the whole conversation view's area, while the Files panel stays docked in the column beside it. It has no Maximize button; its header shows the name, the position (1 / 3) with no arrows, and Close. In the top bar its toggle is pressed and sits immediately before the toggle that docks or floats the pane, ahead of the other panel toggles. A short question like this one draws its text once, as the page heading (the same style as a general question's title), then its description in the muted text colour, one step quieter than the heading, then its options, each with its own description; one carries a Recommended badge. The recommended option is chosen, which shows the optional note field under the options (an editor with its default placeholder and an Attach button). Paging is in the footer only: Next alone on the first page. The sidebar row shows the raised hand. At Tablet portrait (768px) or narrower there is no docked column: the step opens Files as the one floating card above the Questions panel, which stays maximized beneath it, as an arriving set leaves it. The card is on the sidebar's colour, as every panel card is. The radios keep their outline on it in both themes; the note's editor does too in light, while in dark its border has no visible edge on the card and it reads by its darker fill.",
     state: stateOf([retrySession]),
     questionSets: [retrySet],
     questionDrafts: { [retrySet.id]: { values: { strategy: "backoff" } } },
@@ -175,7 +262,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "A question with several pictures, one opened",
     description:
-      "The first question shows three pictures of different shapes between its description and its options, in dark gray tiles of one size with a one-line caption under each (the third is too long and fades out at the end, its full text in a tooltip on hover or focus); a tile is a button named by its caption. The first is pressed: the image dialog lies over the panel showing the picture with its zoom and pan as in the file viewer, titled by the caption. Close it to see the tiles under it.",
+      "The first question is a short question: its text is the page heading, followed by its muted description, then three pictures of different shapes, then its options. The pictures are in dark gray tiles of one size with a one-line caption under each (the third is too long and fades out at the end, its full text in a tooltip on hover or focus); a tile is a button named by its caption. The first is pressed: the image dialog lies over the panel showing the picture with its zoom and pan as in the file viewer, titled by the caption. Close it to see the tiles under it.",
     state: stateOf([illustrationSession]),
     questionSets: [illustrationSet],
     preferences: FILES_ONLY,
@@ -224,12 +311,50 @@ export const questionsScenarios: Scenario[] = [
     steps: [openSession(attachSession.title)],
   },
   {
+    id: "questions-fields",
+    group: GROUP,
+    category: "normal",
+    title: "A set whose questions hold every kind of field",
+    description:
+      "Five questions, paged with Next. The first has a title, a Markdown description, two pictures and then its fields (text, text area, number); the second date, time and date and time; the third radio, select, checkboxes, toggle and slider; the fourth a decision among a question's fields (presets with descriptions and a Recommended badge, and an Other option; the recommended one is chosen, which shows the optional note under them) above a text field; the fifth is a short question, one decision with no title, whose text is the page heading. Look at each field's label, description, spacing and width under the question's title, description and pictures; check that the first question's Markdown description, like the second and the fourth's, reads in the muted text colour, one step quieter than the title, while a field's own description (Version, Retries, the rollback decision) keeps its usual colour; and that every field sits on the card's sidebar colour, as on every panel card, each with a clear outline in both themes except the rich-text answer field in dark, whose border has no visible edge on the card and which reads by its darker fill.",
+    state: stateOf([fieldsSession]),
+    questionSets: [fieldsSet],
+    questionDrafts: { [fieldsSet.id]: { values: { rollback: "automatic" } } },
+    preferences: FILES_ONLY,
+    steps: [openSession(fieldsSession.title)],
+  },
+  {
+    id: "questions-date-calendar",
+    group: GROUP,
+    category: "normal",
+    title: "Date field with its calendar open",
+    description:
+      "The calendar button of Code freeze, on the second question, was pressed: its popover opens over the Questions panel on the floating surface, on December 2026, with the 15th marked as selected. The question asks for a day from the 8th to the 23rd: the days before and after are greyed out and struck through and cannot be picked, though the field itself takes a day typed outside the range, and both month arrows are disabled since the whole range lies in this month. The arrows show no tooltip while disabled.",
+    state: stateOf([fieldsSession]),
+    questionSets: [fieldsSet],
+    questionDrafts: { [fieldsSet.id]: { values: {}, index: 1 } },
+    preferences: FILES_ONLY,
+    steps: [openSession(fieldsSession.title), (ui) => ui.press(ui.t("calendar.open"))],
+  },
+  {
+    id: "questions-conditions",
+    group: GROUP,
+    category: "normal",
+    title: "A field and a question that wait for an answer",
+    description:
+      "Nothing is chosen yet: the first question shows only its Target radios, with no Approver field under them, and the position reads 1 / 2 because the third question, about rolling back a production deploy, is skipped. Press Production: the Approver field appears under the radios and the position reads 1 / 3; press Staging again and both go. Next reaches the rollback question only while Production is chosen. The second and the rollback question are short questions: their text is the page heading, with the options straight under it.",
+    state: stateOf([conditionSession]),
+    questionSets: [conditionSet],
+    preferences: FILES_ONLY,
+    steps: [openSession(conditionSession.title)],
+  },
+  {
     id: "questions-closed",
     group: GROUP,
     category: "normal",
     title: "Panel closed while the questions wait",
     description:
-      "The user closed the panel without answering. The Questions toggle, before the float toggle, is not pressed and carries a waving hand at its top corner, named \"Show questions panel (waiting for your answer)\"; the session's row in the sidebar and its status in the top bar still show the raised hand. The conversation view is whole and usable, with Files docked beside it. Pressing the toggle brings the panel back on the page it was on, inside an accent frame that fades out within about a second. At 768px and narrower, open Files first, which floats as one card, then press the toggle: that card closes, the Questions panel shows beneath it and focus moves into the panel.",
+      "The user closed the panel without answering. The Questions toggle, before the float toggle, is not pressed and carries a warning-coloured dot at its top corner, named \"Show questions panel (waiting for your answer)\"; the session's row in the sidebar and its status in the top bar still show the raised hand. The conversation view is whole and usable, with Files docked beside it. Pressing the toggle brings the panel back on the page it was on, inside an accent frame that fades out within about a second. At 768px and narrower, open Files first, which floats as one card, then press the toggle: that card closes, the Questions panel shows beneath it and focus moves into the panel.",
     state: stateOf([closedSession]),
     questionSets: [closedSet],
     preferences: { ...FILES_ONLY, closedQuestionSets: [closedSet.id] },
@@ -243,7 +368,7 @@ export const questionsScenarios: Scenario[] = [
     // Maximize needs a docked one-column group beside the rail, sidebar and 400px terminal.
     minWidth: 984,
     description:
-      "The Terminal panel was maximized over the conversation view's area, and then the agent asked: the Terminal panel is restored to the column at once, and the Questions panel takes the area the terminal covered. Both toggles are pressed. Maximizing the Terminal again closes the Questions panel for this set, and the Questions toggle then carries its waving hand.",
+      "The Terminal panel was maximized over the conversation view's area, and then the agent asked: the Terminal panel is restored to the column at once, and the Questions panel takes the area the terminal covered. Both toggles are pressed. Maximizing the Terminal again closes the Questions panel for this set, and the Questions toggle then carries its warning-coloured dot.",
     state: stateOf([terminalSession], { shellTerminals: [shellTerminalOf("sh-q-1", project, "zsh", 0)] }),
     preferences: TERMINAL_ONLY,
     steps: [openSession(terminalSession.title), (ui) => ui.pressInPanel("terminal", ui.t("panel.maximize")), setArrives],

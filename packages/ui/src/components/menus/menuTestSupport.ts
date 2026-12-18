@@ -57,7 +57,9 @@ export function holdExitAnimations(): void {
   const target = HTMLElement.prototype as unknown as { getAnimations?: () => unknown[] };
   const global = globalThis as { CSSTransition?: unknown };
   const never = new Promise<void>(() => {});
-  target.getAnimations = () => [{ finished: never }];
+  // A running animation on the document timeline, as a browser reports an exit animation in progress; React Aria waits only
+  // for running ones.
+  target.getAnimations = () => [{ playState: "running", timeline: typeof DocumentTimeline === "undefined" ? null : document.timeline, finished: never }];
   global.CSSTransition = class {};
   onTestFinished(() => {
     delete target.getAnimations;

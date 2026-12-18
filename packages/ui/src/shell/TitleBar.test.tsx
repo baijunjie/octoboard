@@ -144,15 +144,30 @@ it("has the Questions toggle immediately left of the dock or float toggle, carry
   expect(onPress).toHaveBeenCalledOnce();
 });
 
-it("marks a closed Questions toggle that questions wait behind with the waving hand, and names that in its label", () => {
+it("marks a closed Questions toggle that questions wait behind with a warning-coloured dot, and names that in its label", () => {
   const { container, render } = mount({ panelToggles: [questions(false, true)] });
   const button = questionsButton(container)!;
   expect(button.getAttribute("aria-label")).toBe("Show questions panel (waiting for your answer)");
   expect(button.getAttribute("aria-expanded")).toBe("false");
   expect(button.hasAttribute("aria-controls")).toBe(false);
-  expect(button.parentElement!.querySelector("svg.lucide-hand")).not.toBeNull();
+  const dot = button.parentElement!.querySelector(".badge--warning")!;
+  expect(dot.getAttribute("aria-hidden")).toBe("true");
+  expect(dot.classList.contains("badge--top-right")).toBe(true);
+  expect(dot.textContent).toBe("");
+  expect(dot.querySelector("svg")).toBeNull();
   render({ panelToggles: [questions(true, false)] });
-  expect(questionsButton(container)!.parentElement!.querySelector("svg.lucide-hand")).toBeNull();
+  expect(questionsButton(container)!.parentElement!.querySelector(".badge--warning")).toBeNull();
+});
+
+it("puts the Questions toggle's dot on the other top corner under right-to-left, with no hand drawn", () => {
+  const before = currentLanguage();
+  setLanguage("ar");
+  onTestFinished(() => setLanguage(before));
+  const { container } = mount({ panelToggles: [questions(false, true)] });
+  const dot = questionsButton(container)!.parentElement!.querySelector(".badge--warning")!;
+  expect(dot.classList.contains("badge--top-left")).toBe(true);
+  expect(dot.classList.contains("badge--top-right")).toBe(false);
+  expect(dot.querySelector("svg")).toBeNull();
 });
 
 it("hands focus to the terminal when the Questions toggle that holds it goes away", () => {

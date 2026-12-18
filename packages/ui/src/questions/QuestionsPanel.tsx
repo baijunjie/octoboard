@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { PaneFailure } from "../components/alerts/PaneFailure";
 import { raiseError } from "../components/alerts/raiseError";
@@ -11,18 +11,22 @@ import { MAX_MESSAGE_IMAGES } from "../composer/attachments";
 import { CodedError } from "../errors/codedError";
 import { useT } from "../i18n/react";
 import { Button } from "../primitives";
-import type { QuestionSet, Session } from "../protocol";
-import { PageFormContext, type PageFormState } from "../report/page/PageFormContext";
-import { CheckboxesFieldView, RadioFieldView } from "../report/page/fields";
-import { defaultValues, issuesOf, pageVisibility, questionFields, submissionOf, type FieldValue } from "../report/page/formModel";
+import type { Component, PageContent, QuestionSet, Session } from "../protocol";
+import { PageFormContext, usePageForm, type PageFormState } from "../report/page/PageFormContext";
+import { CheckboxesFieldView, RadioFieldView, type ChoiceHeading } from "../report/page/fields";
+import { defaultValues, pageVisibility, patternTargets, questionFields, submissionOf, type FieldValue, type FormValues, type PatternFinding } from "../report/page/formModel";
+import { HeadingLevelContext } from "../report/page/headingLevel";
+import { PageMarkdown } from "../report/page/PageMarkdown";
+import { checkPattern } from "../report/page/patternCheck";
+import { ComponentView } from "../report/page/registry";
 import { useDaemon } from "../store";
 import type { ViewedFile } from "../viewer/viewedFile";
 import { noteAnswersSent } from "./answersSent";
 import { QuestionAnswerField } from "./QuestionAnswerField";
 import { QuestionImages } from "./QuestionImages";
 import { carryWritten, setQuestionPhase, updateQuestionDraft, useQuestionDraft } from "./questionDrafts";
-import { answerSegments, answersHeldBack, sentValues } from "./questionAnswers";
-import { questionPages, type QuestionPage } from "./questionPages";
+import { answerIssues, answerSegments, answersHeldBack, sentValues } from "./questionAnswers";
+import { nearestShown, questionPages, type QuestionChoice, type QuestionPage } from "./questionPages";
 import { useQuestionSet } from "./useQuestionSet";
 
 /** Shows a file in the window's file viewer, focus going back to `returnFocus`'s element as it closes. */
@@ -98,13 +102,23 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
   const draft = useQuestionDraft(store, set.id);
   const { content } = set;
   const values = useMemo(() => draft.values ?? defaultValues(content), [draft.values, content]);
-  const index = Math.min(draft.index, pages.length - 1);
-  const page = pages[index];
-  const last = index === pages.length - 1;
   const questions = useMemo(() => questionFields(content), [content]);
-  const isShown = useMemo(() => pageVisibility(content, values, questions), [content, values, questions]);
-  // A written field is checked and sent as the text it sends, so an attachment alone answers it.
+  // A written field is sent as the text it sends, so an attachment alone answers it, and a condition reads that text,
+  // as the daemon does, not the editor's with the markers its chips stand at.
   const sent = useMemo(() => sentValues(content, values, draft.attachments), [content, values, draft.attachments]);
+  const isShown = useMemo(() => pageVisibility(content, sent, questions), [content, sent, questions]);
+  // The questions shown, by their place among all the set's: one whose condition is not met is skipped by Back and Next
+  // and left out of the position, which follows the answers. The first question names no earlier answer, so one is
+  // always shown.
+  const shownPages = useMemo(() => {
+    const kept = pages.flatMap((candidate, at) => (isShown(candidate.anchor) ? [at] : []));
+    return kept.length > 0 ? kept : [0];
+  }, [pages, isShown]);
+  const index = nearestShown(shownPages, Math.min(draft.index, pages.length - 1));
+  const page = pages[index];
+  const place = shownPages.indexOf(index);
+  const last = place === shownPages.length - 1;
+  const choices = useMemo(() => pages.flatMap((candidate) => candidate.fields.filter((field): field is QuestionChoice => field.kind === "choice")), [pages]);
   const hold = answersHeldBack(content, values, draft.attachments, isShown);
   const heldBack = hold === "attaching" ? t("questions.attaching") : hold === "tooManyImages" ? t("composer.tooManyImages", { count: MAX_MESSAGE_IMAGES }) : undefined;
   // No error shows before the first press on Submit; from then on each question shows its own as its fields change.
@@ -112,8 +126,13 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
   // `sending`: the request is out. `sent`: the daemon took the set, and the fields stay disabled until the session's record
   // arrives without it and the panel goes. Held with the draft, so a panel closed and opened mid-send comes back disabled.
   const { phase } = draft;
-  const disabled = phase !== "editing";
-  const issues = useMemo(() => (attempted ? issuesOf(content, sent, isShown) : new Map()), [attempted, content, sent, isShown]);
+  const { findings, checking, checkField, checkAll } = usePatternFindings(content, values, isShown);
+  const disabled = phase !== "editing" || checking;
+  const issues = useMemo(() => {
+    const found = answerIssues(content, values, draft.attachments, isShown, findings);
+    // Until a press on Submit has failed, only what leaving a field turned up is shown.
+    return attempted ? found : new Map([...found].filter(([, issue]) => issue.kind === "pattern" || issue.kind === "patternUnchecked"));
+  }, [attempted, content, values, draft.attachments, isShown, findings]);
   const formRef = useRef<HTMLFormElement>(null);
   // Where focus goes once the question `index` is on screen: the control named, else the question's first. Read after
   // every commit, since the move is written to the draft store and lands in a commit of its own.
@@ -140,7 +159,13 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
 
   const submit = () => {
     if (disabled || heldBack !== undefined) return;
-    const wrong = issuesOf(content, sent, isShown);
+    checkAll(send);
+  };
+
+  // Sends the answers, or shows the first question with a field that is wrong, `tests` holding what testing the text
+  // fields' patterns came to.
+  const send = (tests: ReadonlyMap<string, PatternFinding>) => {
+    const wrong = answerIssues(content, values, draft.attachments, isShown, tests);
     if (wrong.size > 0) {
       setAttempted(true);
       const first = wrong.keys().next().value as string;
@@ -170,10 +195,10 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
     setValue: (name: string, value: FieldValue) => {
       updateQuestionDraft(store, set.id, (held) => {
         const next = { ...(held.values ?? defaultValues(content)), [name]: value };
-        const changed = pages.find((candidate) => candidate.choice.name === name);
+        const changed = choices.find((candidate) => candidate.choice.name === name);
         if (!changed) return { ...held, values: next };
         // One editor serves the note and the written answer: what was written moves to the one the new selection shows.
-        const shown = pageVisibility(content, next, questions);
+        const shown = pageVisibility(content, sentValues(content, next, held.attachments), questions);
         const active = changed.answer && shown(changed.answer) ? changed.answer.name : changed.note && shown(changed.note) ? changed.note.name : undefined;
         return carryWritten(held, next, { note: changed.note?.name, answer: changed.answer?.name }, active);
       });
@@ -183,30 +208,22 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
     // locked look a submitted page has.
     locked: false,
     disabled,
-    pending: phase === "sending",
-    pressed: undefined,
-    submitKeys: new Map(),
     submission: null,
     isShown,
     answerNames: questions.answers,
-    press: () => {},
-    checkPattern: () => {},
-    fieldExtras: (name) => <QuestionImages images={pages.find((candidate) => candidate.choice.name === name)?.images ?? []} />,
+    checkPattern: checkField,
   };
   const region = useFadeRegion({ label: t("panel.questions.name") });
-  // The one editor of the question: the written answer while Other is chosen, else the note while a preset is.
-  const editor = page.answer && isShown(page.answer) ? page.answer : page.note && isShown(page.note) ? page.note : undefined;
-  const ChoiceView = page.choice.type === "radio" ? RadioFieldView : CheckboxesFieldView;
 
   return (
     <PageFormContext.Provider value={form}>
       <StatusAnnouncer text={phase === "sending" ? t("questions.submitting") : undefined} />
       <PanelHeader title={t("panel.questions.name")} growChildren>
-        {pages.length > 1 && (
+        {shownPages.length > 1 && (
           <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-app-muted">
             {/* A position is a range written with `/`, which reads left to right whatever the interface direction is. The
                 question moves only by the footer's Back and Next. */}
-            <span dir="ltr" className="whitespace-nowrap">{t("questions.position", { index: index + 1, total: pages.length })}</span>
+            <span dir="ltr" className="whitespace-nowrap">{t("questions.position", { index: place + 1, total: shownPages.length })}</span>
           </div>
         )}
       </PanelHeader>
@@ -216,18 +233,17 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
         <HandoffOnUnmount from={`[data-question-page="${index}"]`} to={focusRoot} />
         <FadedScroller region={region} className="min-h-0 flex-1 px-(--pane-inset) pt-2 pb-3">
           <form ref={formRef} data-question-page={index} noValidate onSubmit={(event) => event.preventDefault()} className={`${COLUMN_CLASS} gap-6`}>
-            <ChoiceView component={page.choice as never} />
-            {editor && <QuestionAnswerField key={page.choice.name} component={editor} siblings={page.names.filter((name) => name !== editor.name && name !== page.choice.name)} session={session} setId={set.id} {...(onViewFile && { onViewFile })} />}
+            <QuestionPageBody page={page} session={session} setId={set.id} {...(onViewFile && { onViewFile })} />
           </form>
         </FadedScroller>
       </React.Fragment>
       <div className="px-(--pane-inset) pt-2 pb-3">
         <div className={`${COLUMN_CLASS} flex-row! items-center justify-between gap-2`}>
           <div>
-            {index > 0 && (
+            {place > 0 && (
               <>
                 <HandoffOnUnmount from="#questions-back" to={focusRoot} />
-                <Button id="questions-back" variant="secondary" disabled={disabled} onPress={() => goTo(index - 1, {})}>{t("questions.back")}</Button>
+                <Button id="questions-back" variant="secondary" disabled={disabled} onPress={() => goTo(shownPages[place - 1], {})}>{t("questions.back")}</Button>
               </>
             )}
           </div>
@@ -240,11 +256,106 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
           ) : (
             <React.Fragment key="next">
               <HandoffOnUnmount from="#questions-next" to={focusRoot} />
-              <Button id="questions-next" variant="primary" disabled={disabled} onPress={() => goTo(index + 1, {})}>{t("questions.nextButton")}</Button>
+              <Button id="questions-next" variant="primary" disabled={disabled} onPress={() => goTo(shownPages[place + 1], {})}>{t("questions.nextButton")}</Button>
             </React.Fragment>
           )}
         </div>
       </div>
     </PageFormContext.Provider>
+  );
+}
+
+/** What a question's page shows: its question as the page's heading, a general question's title or a short question's
+ * choice, with the question's description one step quieter under it and its images, then its fields. A short question's
+ * choice draws neither its label nor its description, which the heading and the description above stand for and name
+ * and describe it by. */
+function QuestionPageBody({ page, session, setId, onViewFile }: { page: QuestionPage; session: Session; setId: string; onViewFile?: ViewFile }): React.ReactElement {
+  const { isShown } = usePageForm();
+  const headingId = useId();
+  const descriptionId = useId();
+  const short = page.title === undefined ? page.fields.find((field): field is QuestionChoice => field.kind === "choice") : undefined;
+  const title = page.title ?? short?.choice.label;
+  const shortDescription = short?.choice.description;
+  const heading = short && { labelledBy: headingId, ...(shortDescription !== undefined && { describedBy: descriptionId }) };
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <h3 id={headingId} className="text-lg font-semibold align-match-parent [overflow-wrap:anywhere]" dir="auto">{title}</h3>
+        {/* One step quieter than the heading, as an image's caption is. */}
+        {page.description !== undefined && <PageMarkdown text={page.description} muted />}
+        {shortDescription !== undefined && <p id={descriptionId} dir="auto" className="text-sm leading-normal text-app-muted align-match-parent [overflow-wrap:anywhere]">{shortDescription}</p>}
+        <QuestionImages images={page.images} />
+      </div>
+      <HeadingLevelContext.Provider value={3}>
+        {page.fields.map((field) =>
+          field.kind === "choice" ? (
+            <ChoiceField key={field.choice.name} field={field} {...(field === short && heading && { heading })} session={session} setId={setId} {...(onViewFile && { onViewFile })} />
+          ) : field.input.type === "textarea" ? (
+            isShown(field.input) && <QuestionAnswerField key={field.input.name} component={field.input} session={session} setId={setId} {...(onViewFile && { onViewFile })} />
+          ) : (
+            <ComponentView key={field.input.name} component={field.input} />
+          ),
+        )}
+      </HeadingLevelContext.Provider>
+    </>
+  );
+}
+
+/** What testing each text field's `pattern` came to, for the value it held when the user left it (`checkField`) or
+ * pressed Submit (`checkAll`, which hands the findings on once every shown field is tested), and whether a press on
+ * Submit waits for the tests, which disables the form as a submission out does. */
+function usePatternFindings(content: PageContent, values: FormValues, isShown: (component: Component) => boolean): {
+  findings: ReadonlyMap<string, PatternFinding>;
+  checking: boolean;
+  checkField: (name: string) => void;
+  checkAll: (then: (findings: ReadonlyMap<string, PatternFinding>) => void) => void;
+} {
+  const [findings, setFindings] = useState<ReadonlyMap<string, PatternFinding>>(new Map());
+  const [checking, setChecking] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const checkField = (name: string) => {
+    const target = patternTargets(content, values, isShown).get(name);
+    if (target === undefined) return;
+    void checkPattern(target.pattern, target.text).then((result) => {
+      if (alive.current) setFindings((held) => new Map(held).set(name, { value: target.text, result }));
+    });
+  };
+  const checkAll = (then: (findings: ReadonlyMap<string, PatternFinding>) => void) => {
+    const targets = patternTargets(content, values, isShown);
+    if (targets.size === 0) {
+      then(findings);
+      return;
+    }
+    setChecking(true);
+    void Promise.all([...targets].map(async ([name, { pattern, text }]): Promise<[string, PatternFinding]> => [name, { value: text, result: await checkPattern(pattern, text) }])).then((tested) => {
+      if (!alive.current) return;
+      const tests = new Map([...findings, ...tested]);
+      setFindings(tests);
+      setChecking(false);
+      then(tests);
+    });
+  };
+  return { findings, checking, checkField, checkAll };
+}
+
+/** A decision among a question's fields: its choice, and under it the one editor of its note and its written answer: the
+ * written answer while Other is chosen, else the note while a preset is. */
+function ChoiceField({ field, heading, session, setId, onViewFile }: { field: QuestionChoice; heading?: ChoiceHeading; session: Session; setId: string; onViewFile?: ViewFile }): React.ReactElement | null {
+  const { isShown } = usePageForm();
+  const { choice, note, answer } = field;
+  if (!isShown(choice)) return null;
+  const editor = answer && isShown(answer) ? answer : note && isShown(note) ? note : undefined;
+  const siblings = [note?.name, answer?.name].filter((name): name is string => name !== undefined && name !== editor?.name);
+  return (
+    <>
+      {choice.type === "radio" ? <RadioFieldView component={choice} {...(heading && { heading })} /> : <CheckboxesFieldView component={choice} {...(heading && { heading })} />}
+      {editor && <QuestionAnswerField key={choice.name} component={editor} siblings={siblings} decision session={session} setId={setId} {...(onViewFile && { onViewFile })} />}
+    </>
   );
 }

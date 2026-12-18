@@ -34,15 +34,21 @@ export function OutsideFieldParts({ children }: { children: React.ReactNode }): 
   return <ButtonContext.Provider value={{}}>{children}</ButtonContext.Provider>;
 }
 
+/** A locked field's label at full strength where HeroUI would dim it under `[data-disabled=true] .label`: a select is
+ * locked by being disabled, and its label reads as the name of a value, as a locked text field's does. */
+const LOCKED_LABEL_CLASS = "in-data-[disabled=true]:opacity-100";
+
 /** HeroUI's label: a field's visible name, which names the field it sits in, or, given an `id`, whatever points to it.
- * Inside a menu or list item it is the item's name. */
+ * Inside a menu or list item it is the item's name. Inside a `locked` field it is never dimmed (`LOCKED_LABEL_CLASS`). */
 export function Label({ id, dir, className, children }: {
   id?: string;
   dir?: "auto" | "ltr";
   className?: string;
   children: React.ReactNode;
 }): React.ReactElement {
-  return <HeroLabel {...definedProps({ id, dir, className })}>{children}</HeroLabel>;
+  const locked = useFieldLocked();
+  const classes = locked ? (className === undefined ? LOCKED_LABEL_CLASS : `${className} ${LOCKED_LABEL_CLASS}`) : className;
+  return <HeroLabel {...definedProps({ id, dir, className: classes })}>{children}</HeroLabel>;
 }
 
 /** Props that make the element they go on, a group of controls around a `Label` that sits outside the controls, read as

@@ -4,7 +4,7 @@ import { HandoffOnUnmount } from "../components/focus/HandoffOnUnmount";
 import { focusLanding } from "../components/focus/regionFocus";
 import { ResizeSeparator } from "../components/panel/ResizeSeparator";
 import { useT } from "../i18n/react";
-import { PANEL_CARD_CLASS, PANEL_CONTENT_CARD_CLASS } from "../layout/paneOverlay";
+import { PANEL_CARD_CLASS } from "../layout/paneOverlay";
 import { ownerKey, type AsideOwner } from "../layout/asideOwner";
 import type { PanePeek } from "../layout/usePaneToggles";
 import type { Project } from "../protocol";
@@ -300,7 +300,7 @@ export function PanelStack({
                   minHeight: MIN_PANEL_HEIGHT,
                   alignSelf: "start",
                 }}
-              className={`control-fills pointer-events-auto flex min-w-0 flex-col ${entry.contentSurface ? PANEL_CONTENT_CARD_CLASS : PANEL_CARD_CLASS} ${covering ? MAXIMIZED_LAYER_CLASS : "relative"}`}
+              className={`control-fills pointer-events-auto flex min-w-0 flex-col ${PANEL_CARD_CLASS} ${covering ? MAXIMIZED_LAYER_CLASS : "relative"}`}
             >
               <PanelFrameProvider
                 value={{

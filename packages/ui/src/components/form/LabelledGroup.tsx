@@ -16,6 +16,8 @@ import { Description, disabledGroupProps, GroupFieldError, Label } from "../../p
  * and loses its description while the message shows, as HeroUI hides a field's description while it is invalid. */
 export function LabelledGroup({
   label,
+  labelledBy,
+  describedBy,
   hideLabel,
   help,
   description,
@@ -25,8 +27,17 @@ export function LabelledGroup({
   errorMessage,
   errorId,
   children,
-}: {
+}: ({
   label: string;
+  labelledBy?: undefined;
+} | {
+  /** The id of what names the group elsewhere on the page (a heading), in place of a `label` of its own, which it then
+   * draws none of. */
+  labelledBy: string;
+  label?: undefined;
+}) & {
+  /** The id of what describes the group elsewhere on the page, besides its own `description`. */
+  describedBy?: string;
   /** Leaves the label off the screen, for a group that what holds it already names (a tab); it still names the
    * group. */
   hideLabel?: boolean;
@@ -51,12 +62,12 @@ export function LabelledGroup({
   return (
     <div
       role="group"
-      aria-labelledby={labelId}
-      aria-describedby={description && !errorMessage ? descriptionId : undefined}
+      aria-labelledby={labelledBy ?? labelId}
+      aria-describedby={[describedBy, description && !errorMessage ? descriptionId : undefined].filter(Boolean).join(" ") || undefined}
       {...disabledGroupProps(isDisabled)}
       className="flex flex-col gap-1.5"
     >
-      {help ? (
+      {labelledBy !== undefined ? null : help ? (
         <div className="flex items-center gap-2">
           <Label id={labelId} dir={dir} className={hideLabel ? "sr-only" : textClass}>{label}</Label>
           {help}

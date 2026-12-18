@@ -18,9 +18,10 @@ const MarkdownDocument = markdownDocument.Component;
  * description, and nothing is requested for it), a relative link or a link to a heading is plain text and an absolute
  * web or mail link opens in the system browser. Its headings start one level below the heading the block sits under.
  * The page has no say over what the window loads. While the renderer loads, and where it cannot, the text
- * itself is shown.
+ * itself is shown. `muted` draws its text one step quieter (`text-app-muted` on its own root), for a description: its
+ * links keep the accent and fenced code its own theme, which set their own colours.
  */
-export function PageMarkdown({ text }: { text: string }): React.ReactElement {
+export function PageMarkdown({ text, muted = false }: { text: string; muted?: boolean }): React.ReactElement {
   const { resolved: theme } = useOctoboardTheme();
   const headingLevel = Math.min(useContext(HeadingLevelContext) + 1, 6) as 4 | 5 | 6;
   const links = usePlatform().links;
@@ -31,11 +32,11 @@ export function PageMarkdown({ text }: { text: string }): React.ReactElement {
     ),
     [theme],
   );
-  const plain = <p dir="auto" className="text-sm leading-normal align-match-parent break-words whitespace-pre-wrap">{text}</p>;
+  const plain = <p dir="auto" className={muted ? "text-sm leading-normal text-app-muted align-match-parent break-words whitespace-pre-wrap" : "text-sm leading-normal align-match-parent break-words whitespace-pre-wrap"}>{text}</p>;
   return (
     <RendererBoundary resetKey={text} fallback={plain} retry={markdownDocument.retry}>
       <Suspense fallback={trackSuspenseFallback(plain)}>
-        <div className="report-markdown text-sm leading-normal">
+        <div className={muted ? "report-markdown text-sm leading-normal text-app-muted" : "report-markdown text-sm leading-normal"}>
           <MarkdownDocument embedded headingLevel={headingLevel} untrusted text={text} path="" theme={theme} renderCode={renderCode} onOpenLink={links && onOpenLink} />
         </div>
       </Suspense>

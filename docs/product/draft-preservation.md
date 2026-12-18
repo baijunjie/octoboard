@@ -1,7 +1,7 @@
 # Draft preservation
 
 How Octoboard keeps a message it writes into a running session's conversation view — an instruction from an owner, a report,
-information shared by another session, a report panel form submission, a notice (see `docs/product/message-delivery.md`)
+information shared by another session, a notice (see `docs/product/message-delivery.md`)
 — from being sent together with text the user has in the session's input box (the composer), what it tells the
 user when it has to set that text aside or clear it, and what it does when the text cannot be cleared: delivering the
 message comes first, so a message does not wait without end on text Octoboard cannot get out of its way, but goes in

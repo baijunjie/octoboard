@@ -7,9 +7,9 @@ import { ListBox, ListBoxItem } from "./ListBox";
 import { Select, SelectPopover, SelectTrigger } from "./Select";
 import { mount, pressWithMouse } from "./testSupport";
 
-function Field({ loading = false, disabled = false, invalid = false, onChange = () => {} }: { loading?: boolean; disabled?: boolean; invalid?: boolean; onChange?: (key: string | null) => void }) {
+function Field({ loading = false, disabled = false, locked = false, invalid = false, onChange = () => {} }: { loading?: boolean; disabled?: boolean; locked?: boolean; invalid?: boolean; onChange?: (key: string | null) => void }) {
   return (
-    <Select value="saved" onChange={onChange} loading={loading} disabled={disabled} invalid={invalid}>
+    <Select value="saved" onChange={onChange} loading={loading} disabled={disabled} locked={locked} invalid={invalid}>
       <Label>Model</Label>
       <SelectTrigger value="Saved model" />
       <SelectPopover>
@@ -56,6 +56,16 @@ it("keeps option collections usable and reports the selected option's string key
   expect(options[2]!.getAttribute("aria-disabled")).toBe("true");
   pressWithMouse(options[1]!);
   expect(changed).toHaveBeenCalledExactlyOnceWith("other");
+});
+
+it("keeps a locked select's label at full strength, and leaves a disabled one's to HeroUI's dimming", () => {
+  const LOCKED_LABEL = "in-data-[disabled=true]:opacity-100";
+  const locked = mount(<Field disabled locked />).container;
+  expect(locked.querySelector("[data-disabled=true]")).not.toBeNull();
+  expect(locked.querySelector(".label")!.classList.contains(LOCKED_LABEL)).toBe(true);
+  const disabled = mount(<Field disabled />).container;
+  expect(disabled.querySelector("[data-disabled=true]")).not.toBeNull();
+  expect(disabled.querySelector(".label")!.classList.contains(LOCKED_LABEL)).toBe(false);
 });
 
 it("leaves an invalid select out of native constraint validation", () => {

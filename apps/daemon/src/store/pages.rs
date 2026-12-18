@@ -5,20 +5,7 @@ use rusqlite::{params, OptionalExtension, Row};
 
 use super::rows::enum_to_text;
 use super::Store;
-use crate::protocol::{Page, PageContent, Role, Submission};
-
-/// What [`Store::mark_page_submitted`] came to.
-#[derive(Debug, PartialEq, Eq)]
-pub enum PageMark {
-    /// Marked, at this revision of its submission (`Page::submission_revision`).
-    Marked(i64),
-    /// There is no such page.
-    Unknown,
-    /// A newer page or a newer version of this one has taken its place.
-    NotCurrent,
-    /// Its form was submitted already.
-    AlreadySubmitted,
-}
+use crate::protocol::{Page, PageContent, Role};
 
 impl Store {
     pub fn get_page(&self, id: &str) -> Result<Option<Page>> {
@@ -201,80 +188,21 @@ impl Store {
         Ok(ids)
     }
 
-    /// Only the current content of the newest page accepts a submission. Check both in the
-    /// write so that an edit after validation invalidates the submission, and a submission that
-    /// wins the race prevents the edit.
-    pub fn mark_page_submitted(
+    /// Records `submission` on a page as a report panel form once did, raising its submission
+    /// revision; `false` when there is no such page. Only for tests: the panel takes no
+    /// submission now, and a page stored with one is shown as it was submitted.
+    #[cfg(test)]
+    pub fn record_page_submission(
         &self,
         id: &str,
-        content_revision: usize,
-        submission: &Submission,
-    ) -> Result<PageMark> {
-        let conn = self.lock();
-        let marked: Option<i64> = conn
-            .query_row(
-                "UPDATE pages SET submission = ?2, submission_revision = submission_revision + 1
-                 WHERE id = ?1 AND submission IS NULL AND content_revision = ?3
-                   AND id = (SELECT id FROM pages AS newest
-                             WHERE newest.session_id = pages.session_id
-                             ORDER BY created_at DESC, id DESC LIMIT 1)
-                 RETURNING submission_revision",
-                params![id, serde_json::to_string(submission)?, content_revision],
-                |row| row.get(0),
-            )
-            .optional()?;
-        if let Some(revision) = marked {
-            return Ok(PageMark::Marked(revision));
-        }
-        // Read under the same hold of the connection, so that the reason is the state that refused.
-        let current: Option<bool> = conn
-            .query_row(
-                "SELECT content_revision = ?2 AND id = (SELECT id FROM pages AS newest
-                              WHERE newest.session_id = pages.session_id
-                              ORDER BY created_at DESC, id DESC LIMIT 1)
-                 FROM pages WHERE id = ?1",
-                params![id, content_revision],
-                |row| row.get(0),
-            )
-            .optional()?;
-        Ok(match current {
-            None => PageMark::Unknown,
-            Some(false) => PageMark::NotCurrent,
-            Some(_) => PageMark::AlreadySubmitted,
-        })
-    }
-
-    /// Takes the submission mark set at `revision` off the page again, for a delivery that
-    /// certainly failed, and raises the revision. Returns the revision of the cleared submission,
-    /// or `None` when that mark is no longer there to take: the page was deleted meanwhile, or its
-    /// submission has changed since, which a stale clearing must not undo.
-    pub fn clear_page_submission(&self, id: &str, revision: i64) -> Result<Option<i64>> {
-        let cleared = self
-            .lock()
-            .query_row(
-                "UPDATE pages SET submission = NULL, submission_revision = submission_revision + 1
-                 WHERE id = ?1 AND submission IS NOT NULL AND submission_revision = ?2
-                 RETURNING submission_revision",
-                params![id, revision],
-                |row| row.get(0),
-            )
-            .optional()?;
-        Ok(cleared)
-    }
-
-    /// The id of the session's newest page, or `None` if it has none yet. The ordering is the exact
-    /// reverse of [`Self::list_pages`]'s, so the two never disagree about which page is newest when
-    /// `created_at` ties.
-    pub fn newest_page_id(&self, session_id: &str) -> Result<Option<String>> {
-        let id = self
-            .lock()
-            .query_row(
-                "SELECT id FROM pages WHERE session_id = ?1 ORDER BY created_at DESC, id DESC LIMIT 1",
-                params![session_id],
-                |row| row.get(0),
-            )
-            .optional()?;
-        Ok(id)
+        submission: &crate::protocol::Submission,
+    ) -> Result<bool> {
+        let changed = self.lock().execute(
+            "UPDATE pages SET submission = ?2, submission_revision = submission_revision + 1
+             WHERE id = ?1",
+            params![id, serde_json::to_string(submission)?],
+        )?;
+        Ok(changed > 0)
     }
 }
 
@@ -304,9 +232,9 @@ mod tests {
 
     use crate::store::test_support::*;
 
-    /// Pages belong to the console session that pushed them: listing and "the newest" are per
-    /// console session even within one console, a tie on `created_at` still resolves to the same
-    /// page in both, and deleting a console session takes its pages and no one else's.
+    /// Pages belong to the console session that pushed them: listing is per console session even
+    /// within one console, a tie on `created_at` resolves by id, and deleting a console session
+    /// takes its pages and no one else's.
     #[test]
     fn pages_are_scoped_to_their_console_session_and_deleted_with_it() {
         let path = temp_db("pages-per-console-session");
@@ -334,14 +262,6 @@ mod tests {
         };
         assert_eq!(ids("session-a"), ["a-1", "a-2", "a-3"]);
         assert_eq!(ids("session-b"), ["b-1"]);
-        assert_eq!(
-            store.newest_page_id("session-a").unwrap().as_deref(),
-            Some("a-3")
-        );
-        assert_eq!(
-            store.newest_page_id("session-b").unwrap().as_deref(),
-            Some("b-1")
-        );
 
         store.delete_session("session-a").unwrap();
         assert!(ids("session-a").is_empty());
@@ -426,10 +346,8 @@ mod tests {
         assert!(read.submission.is_none());
         let submission = serde_json::json!({ "z": "last", "a": ["x", "y"], "n": 2 });
         let submission = submission.as_object().unwrap();
-        assert_eq!(
-            store.mark_page_submitted("a-1", 0, submission).unwrap(),
-            PageMark::Marked(1)
-        );
+        assert!(store.record_page_submission("a-1", submission).unwrap());
+        assert!(!store.record_page_submission("nope", submission).unwrap());
         let read = store.get_page("a-1").unwrap().unwrap();
         assert_eq!(read.submission.as_ref(), Some(submission));
         assert_eq!(read.submission_revision, 1);
@@ -443,109 +361,5 @@ mod tests {
                 .as_ref(),
             Some(submission)
         );
-    }
-
-    /// A page is marked submitted only once, and only while it is its session's newest; the store
-    /// says which of the two refused, and a cleared mark can be set again. Each mark and each
-    /// clearing raises the page's submission revision.
-    #[test]
-    fn a_page_is_marked_submitted_once_and_only_while_newest() {
-        let path = temp_db("page-mark");
-        let store = Store::open(&path).expect("store");
-        store.insert_console(&console(None, None, None)).unwrap();
-        for id in ["session-a", "session-b"] {
-            store.insert_session(&console_session(id)).unwrap();
-        }
-        for page in [
-            crate::test_support::test_page("old", "session-a", 1),
-            crate::test_support::test_page("new", "session-a", 2),
-            crate::test_support::test_page("other", "session-b", 0),
-        ] {
-            store.insert_page(&page).unwrap();
-        }
-        let sent = serde_json::json!({ "who": "Ada" });
-        let sent = sent.as_object().unwrap();
-
-        assert_eq!(
-            store.mark_page_submitted("old", 0, sent).unwrap(),
-            PageMark::NotCurrent
-        );
-        assert_eq!(
-            store.mark_page_submitted("nope", 0, sent).unwrap(),
-            PageMark::Unknown
-        );
-        assert!(store.get_page("old").unwrap().unwrap().submission.is_none());
-        // Another session's newer page does not make this one stale.
-        assert_eq!(
-            store.mark_page_submitted("other", 0, sent).unwrap(),
-            PageMark::Marked(1)
-        );
-        assert_eq!(
-            store.mark_page_submitted("new", 0, sent).unwrap(),
-            PageMark::Marked(1)
-        );
-        assert_eq!(
-            store.mark_page_submitted("new", 0, sent).unwrap(),
-            PageMark::AlreadySubmitted
-        );
-        // A page that is both superseded and submitted reads as superseded.
-        store
-            .insert_page(&crate::test_support::test_page("newer", "session-a", 3))
-            .unwrap();
-        assert_eq!(
-            store.mark_page_submitted("new", 0, sent).unwrap(),
-            PageMark::NotCurrent
-        );
-
-        assert_eq!(store.clear_page_submission("other", 1).unwrap(), Some(2));
-        assert_eq!(store.clear_page_submission("other", 1).unwrap(), None);
-        assert_eq!(
-            store.mark_page_submitted("other", 0, sent).unwrap(),
-            PageMark::Marked(3)
-        );
-        assert_eq!(
-            store
-                .get_page("other")
-                .unwrap()
-                .unwrap()
-                .submission_revision,
-            3
-        );
-    }
-
-    /// Clearing takes off only the mark it names by revision: a clearing that comes late, after
-    /// the page was cleared and marked again, leaves the newer mark and its revision as they are.
-    #[test]
-    fn a_late_clearing_does_not_take_off_a_newer_mark() {
-        let path = temp_db("page-late-clear");
-        let store = Store::open(&path).expect("store");
-        store.insert_console(&console(None, None, None)).unwrap();
-        store.insert_session(&console_session("session-a")).unwrap();
-        store
-            .insert_page(&crate::test_support::test_page("form", "session-a", 1))
-            .unwrap();
-        let first = serde_json::json!({ "who": "Ada" });
-        let second = serde_json::json!({ "who": "Grace" });
-
-        assert_eq!(
-            store
-                .mark_page_submitted("form", 0, first.as_object().unwrap())
-                .unwrap(),
-            PageMark::Marked(1)
-        );
-        assert_eq!(store.clear_page_submission("form", 1).unwrap(), Some(2));
-        assert_eq!(
-            store
-                .mark_page_submitted("form", 0, second.as_object().unwrap())
-                .unwrap(),
-            PageMark::Marked(3)
-        );
-        // The first submission's clearing, run again late, names a mark that is gone.
-        assert_eq!(store.clear_page_submission("form", 1).unwrap(), None);
-        let page = store.get_page("form").unwrap().unwrap();
-        assert_eq!(page.submission.as_ref(), second.as_object());
-        assert_eq!(page.submission_revision, 3);
-        // A clearing of the mark that is there still works.
-        assert_eq!(store.clear_page_submission("form", 3).unwrap(), Some(4));
     }
 }

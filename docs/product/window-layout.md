@@ -73,8 +73,7 @@ casts none on the right pane's side either: the right pane has no surface of its
 the conversation view's area across a gap of its background (see "The panel cards" in `docs/product/right-pane-panels.md`). The
 conversation view's area is the colour of its own background. The sidebar and the right pane's cards share the same
 background — a touch greyer than the conversation view in the light appearance, a touch lighter in the dark one — whether docked
-or floating, except below the headers of the Report and Questions panels' cards, which take the conversation view's own
-(see "The panel cards" in `docs/product/right-pane-panels.md`). A report page has no surface of its own: it is drawn on its card's background (see "What a page may
+or floating. A report page has no surface of its own: it is drawn on its card's background (see "What a page may
 contain, and what it cannot do" in `docs/product/report-panel.md`).
 
 **Every docked sidebar header inside the content panel is 48 px high** — the sidebar's console header and a focus mode's
@@ -454,8 +453,8 @@ report panel (see "A project session's Report panel" in `docs/product/right-pane
   `docs/product/right-pane-panels.md`); when the sidebar floats automatically it also closes its overlay. It selects,
   starts and resumes no session: the selected session's conversation view stays, and the breadcrumb still names it.
 - **Open panel while a console session's report panel is shown** puts the project's chosen panel in its place. Selecting
-  the console session again brings the report panel back, on its newest page, with what was typed into its pages' forms
-  and not submitted still there (see "Paging through the history" in `docs/product/report-panel.md`).
+  the console session again brings the report panel back, on its newest page (see "Paging through the history" in
+  `docs/product/report-panel.md`).
 - **Making another console the current one** — pressing its avatar on the rail, pressing inside the floating sidebar
   while it previews that console, or a console created from this window appearing — gives the right pane to the own
   owner of the session the switch shows, the one last selected in that console; with no session shown the console

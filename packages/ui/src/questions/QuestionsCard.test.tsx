@@ -31,14 +31,10 @@ function mount(props: Partial<React.ComponentProps<typeof QuestionsCard>> = {}) 
   return { card, flash: () => card().querySelector<HTMLElement>(".panel-flash"), render: (next: Partial<React.ComponentProps<typeof QuestionsCard>>) => host.render(ui(next)) };
 }
 
-it("takes the session view's surface, not the sidebar's", () => {
+it("takes the sidebar's colour, as every panel card does", () => {
   const { card } = mount();
-  expect(card().classList.contains("bg-panel")).toBe(true);
-  expect(card().classList.contains("bg-panel-sidebar")).toBe(false);
-});
-
-it("lifts the fields of its cards in dark, as the Report panel's card does", () => {
-  expect(mount().card().classList.contains("content-card-fills")).toBe(true);
+  expect(card().classList.contains("bg-panel-sidebar")).toBe(true);
+  expect(card().classList.contains("bg-panel")).toBe(false);
 });
 
 it("draws the flash over the card while it is given a token", () => {

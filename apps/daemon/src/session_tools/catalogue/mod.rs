@@ -51,7 +51,10 @@ use moves::{
 };
 use pages::{DELETE_PAGES, LIST_PAGES, PAGE_GUIDE, SHOW_PAGE, UPDATE_PAGE};
 use questions::ASK_QUESTIONS;
-pub(crate) use questions::{question_schema, MAX_IMAGES, MAX_QUESTIONS};
+pub(crate) use questions::{
+    field_schema, general_question_schema, question_schema, CHOICE_FIELD, FIELD_TYPES, MAX_FIELDS,
+    MAX_IMAGES, MAX_QUESTIONS,
+};
 use reads::{
     list_agent_models, list_agents, GET_PROJECT, GET_SESSION, LIST_ARCHIVED_SESSIONS,
     LIST_CONSOLES, LIST_PROJECTS, LIST_SESSIONS, READ_SESSION_HISTORY,

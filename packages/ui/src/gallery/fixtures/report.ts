@@ -2,7 +2,7 @@ import type { ConsoleSessionColour, PageContent } from "../../protocol";
 import type { Scenario } from "../scenario";
 import type { Ui } from "../../fixtures/interact";
 import { consoleOf, pageOf, projectOf, processTreeOf, sessionOf, shellTerminalOf, snapshotState } from "../../fixtures/builders";
-import { allPagesDeleted, latestPageDeleted, pagePushed, pageUpdated } from "./liveChanges";
+import { allPagesDeleted, latestPageDeleted, pagePushed } from "./liveChanges";
 
 const GROUP = "Report panel";
 
@@ -19,17 +19,7 @@ const summary = (title: string): PageContent => ({
   }],
 });
 
-const form: PageContent = {
-  title: "Which release should the console session cut?",
-  body: [
-    { type: "text", name: "version", label: "Version", default: "1.4.0" },
-    { type: "radio", name: "channel", label: "Channel", default: "stable", options: [{ value: "stable", label: "Stable" }, { value: "beta", label: "Beta" }] },
-    { type: "textarea", name: "notes", label: "Notes", default: "Ship it.", rows: 3 },
-    { type: "submit" },
-  ],
-};
-
-// Four console sessions keep empty, old, historical and interactive reports independently.
+// Four console sessions keep empty, old, historical and newest reports independently.
 const hub1 = sessionOf("s-hub-1", console_.id, undefined, "Hub", "idle", { colour: "yellow" });
 const hub2 = sessionOf("s-hub-2", console_.id, undefined, "Hub 2", "idle", { colour: "lime" });
 const emptyHub = sessionOf("s-hub-empty", console_.id, undefined, "No reports", "idle", { colour: "cyan" });
@@ -45,7 +35,7 @@ const twoSessions = snapshotState({
     [hub2.id]: [
       pageOf("h2-1", hub2.id, summary("Hub 2, first"), 60 * 5),
       pageOf("h2-2", hub2.id, summary("Hub 2, second"), 60 * 2),
-      pageOf("h2-3", hub2.id, form, 10),
+      pageOf("h2-3", hub2.id, summary("Hub 2, third"), 10),
     ],
   },
 });
@@ -93,11 +83,11 @@ const failedLists = snapshotState({
   pages: { [stale.id]: [pageOf("stale-1", stale.id, summary("Earlier report"), 60 * 3)] },
 });
 
-// Pages with forms. Each console session below holds one page (or two, for the history), so a scenario picks its page
-// by selecting the session.
+// Pages that still hold a form, from before a report page became read-only. Each console session below holds one page, so a
+// scenario picks its page by selecting the session.
 const platforms = [{ value: "macos", label: "macOS" }, { value: "windows", label: "Windows" }, { value: "linux", label: "Linux" }];
 
-/** Every kind of component. The Beta channel is chosen, so the notes that depend on it are shown; picking Stable hides them. */
+/** Every kind of component, as a page stored before reports became read-only holds them. The Beta channel is chosen, so the notes that depend on it are shown. */
 const everyComponent: PageContent = {
   title: "Release readiness",
   body: [
@@ -148,57 +138,21 @@ const everyComponent: PageContent = {
   ],
 };
 
-/** A form with a rule on every field and no default that breaks one, as the daemon would refuse: the
- * `report-validation` steps enter the values that break them. */
-const invalidForm: PageContent = {
-  title: "Release details",
-  body: [
-    { type: "text", name: "name", label: "Release name", required: true },
-    { type: "text", name: "version", label: "Release version", description: "Like 1.4.0.", pattern: "\\d+\\.\\d+\\.\\d+" },
-    { type: "text", name: "reference", label: "Reference code", description: "Only a's.", pattern: "^(a+)+$" },
-    { type: "textarea", name: "summary", label: "Release notes", min_length: 20, rows: 2 },
-    { type: "number", name: "retries", label: "Retries", min: 0, max: 10, step: 5 },
-    { type: "date", name: "freeze", label: "Code freeze", min: "2026-12-01" },
-    { type: "select", name: "region", label: "Region", required: true, placeholder: "Choose an option", options: [{ value: "eu", label: "Europe" }, { value: "us", label: "United States" }] },
-    { type: "radio", name: "channel", label: "Channel", required: true, options: [{ value: "stable", label: "Stable" }, { value: "beta", label: "Beta" }] },
-    { type: "checkboxes", name: "platforms", label: "Platforms", options: platforms, min_selected: 2 },
-    { type: "submit" },
-  ],
-};
-
-/** A form that ends in choice buttons: what the submission states below are shown on. */
-const decision: PageContent = {
+/** A form that was submitted: the inputs of every kind, and the choice buttons last, the pressed one marked. */
+const decided: PageContent = {
   title: "Ship the release?",
   body: [
     { type: "markdown", text: "The candidate is ready. Pick the channel and say what to do." },
     { type: "text", name: "version", label: "Version", default: "1.4.0" },
     { type: "radio", name: "channel", label: "Channel", default: "stable", options: [{ value: "stable", label: "Stable" }, { value: "beta", label: "Beta" }] },
+    { type: "select", name: "region", label: "Region", placeholder: "Choose an option", options: [{ value: "eu", label: "Europe" }, { value: "us", label: "United States" }] },
     { type: "checkboxes", name: "platforms", label: "Platforms", default: ["macos", "windows"], options: platforms },
     { type: "textarea", name: "notes", label: "Notes", default: "Mention the new report forms.", rows: 3 },
-    { type: "toggle", name: "notify", label: "Notify subscribers", default: true },
-    { type: "choices", name: "decision", label: "Decision", options: [{ value: "ship", label: "Ship it" }, { value: "hold", label: "Hold" }] },
-  ],
-};
-
-/** The page the submitted-page scenario shows: `decision` with the three temporal fields among its inputs, so their locked
- * look is shown beside the text, choice and toggle controls', and the choice buttons still last. */
-const decided: PageContent = {
-  ...decision,
-  body: [
-    ...decision.body.slice(0, 5),
     { type: "date", name: "freeze", label: "Code freeze" },
     { type: "time", name: "window", label: "Daily window" },
     { type: "datetime", name: "launch", label: "Launch" },
-    ...decision.body.slice(5),
-  ],
-};
-
-/** A page with one date field that has an earliest and a latest day, which the calendar greys everything outside. */
-const delivery: PageContent = {
-  title: "When should the build go out?",
-  body: [
-    { type: "date", name: "delivery", label: "Delivery day", default: "2026-12-15", min: "2026-12-08", max: "2026-12-23" },
-    { type: "submit" },
+    { type: "toggle", name: "notify", label: "Notify subscribers", default: true },
+    { type: "choices", name: "decision", label: "Decision", options: [{ value: "ship", label: "Ship it" }, { value: "hold", label: "Hold" }] },
   ],
 };
 
@@ -220,65 +174,19 @@ const untrustedMarkdown: PageContent = {
 
 const formHub = (id: string, title: string, colour: ConsoleSessionColour) => sessionOf(id, console_.id, undefined, title, "idle", { colour });
 const everyHub = formHub("s-form-all", "Every component", "teal");
-const invalidHub = formHub("s-form-invalid", "Validation", "yellow");
-const decisionHub = formHub("s-form-decision", "Release decision", "lime");
 const decidedHub = formHub("s-form-decided", "Release decided", "cyan");
-const earlierHub = formHub("s-form-earlier", "Earlier form", "violet");
 const untrustedHub = formHub("s-form-untrusted", "Untrusted Markdown", "orange");
 const formPages = snapshotState({
   consoles: [console_],
   projects: [project],
-  sessions: [everyHub, invalidHub, decisionHub, decidedHub, earlierHub, untrustedHub],
+  sessions: [everyHub, decidedHub, untrustedHub],
   pages: {
     [everyHub.id]: [pageOf("pf-all", everyHub.id, everyComponent, 10)],
-    [invalidHub.id]: [pageOf("pf-invalid", invalidHub.id, invalidForm, 10)],
-    [decisionHub.id]: [pageOf("pf-decision", decisionHub.id, decision, 10)],
     [decidedHub.id]: [pageOf("pf-decided", decidedHub.id, decided, 60, {
-      version: "1.4.0", channel: "beta", platforms: ["macos", "windows"], notes: "Mention the new report forms.", freeze: "2026-11-20", window: "09:30", launch: "2026-11-27T10:00", notify: true, decision: "ship",
+      version: "1.4.0", channel: "beta", region: "eu", platforms: ["macos", "windows"], notes: "Mention the new report forms.", freeze: "2026-11-20", window: "09:30", launch: "2026-11-27T10:00", notify: true, decision: "ship",
     })],
-    [earlierHub.id]: [pageOf("pf-earlier", earlierHub.id, decision, 60 * 5), pageOf("pf-later", earlierHub.id, summary("Release 1.4.0 shipped"), 20)],
     [untrustedHub.id]: [pageOf("pf-untrusted", untrustedHub.id, untrustedMarkdown, 10)],
   },
-});
-
-const questionsHub = formHub("s-form-questions", "Backup policy", "teal");
-const backupQuestions = (time: string): PageContent => ({
-  title: "Backup policy",
-  body: [
-    { type: "markdown", text: `Nightly backups start at **${time}**.` },
-    {
-      type: "radio", name: "schedule", label: "When should backups run?", required: true,
-      description: "The database is busiest during business hours.",
-      options: [
-        { value: "nightly", label: "Every night", description: "Avoid peak traffic and limit data loss to one day.", recommended: true },
-        { value: "manual", label: "On demand", description: "Save storage space, but remember to start each backup yourself." },
-        { value: "__other__", other: true },
-      ],
-    },
-    { type: "textarea", name: "schedule_note", label: "Schedule notes (optional)", rows: 2 },
-    { type: "textarea", name: "schedule_answer", label: "When should backups run?", required: true, rows: 2, visible_when: { field: "schedule", equals: "__other__" } },
-    {
-      type: "checkboxes", name: "copies", label: "Where should we keep copies?", required: true,
-      description: "The server has room for one local copy.",
-      options: [
-        { value: "local", label: "Local disk", description: "Restore quickly while the server is available." },
-        { value: "remote", label: "Offsite storage", description: "Recover even if the server fails, at an extra monthly cost.", recommended: true },
-        { value: "__other__", other: true },
-      ],
-    },
-    { type: "textarea", name: "copies_note", label: "Storage notes (optional)", rows: 2 },
-    { type: "textarea", name: "copies_answer", label: "Where should we keep copies?", required: true, rows: 2, visible_when: { field: "copies", equals: "__other__" } },
-    { type: "submit", label: "Send answers" },
-  ],
-});
-const questionsPage = pageOf("pf-questions", questionsHub.id, backupQuestions("2 am"), 10);
-
-const deliveryHub = formHub("s-form-delivery", "Delivery day", "pink");
-const deliveryPage = snapshotState({
-  consoles: [console_],
-  projects: [project],
-  sessions: [deliveryHub],
-  pages: { [deliveryHub.id]: [pageOf("pf-delivery", deliveryHub.id, delivery, 10)] },
 });
 
 /** Selects the console session and brings its Report into view. */
@@ -286,9 +194,6 @@ const openForm = (title: string) => async (ui: Ui) => {
   await ui.press(ui.session(title));
   await ui.showPanel("report");
 };
-
-const notRunning = { code: "session_not_running", params: { session: decisionHub.id }, message: "This session is not running." };
-const unconfirmed = { code: "message_acceptance_unconfirmed", params: { agent: "Codex" }, message: "Codex did not confirm that it accepted a message." };
 
 const panelState = snapshotState({
   consoles: [console_],
@@ -361,9 +266,9 @@ export const reportScenarios: Scenario[] = [
     id: "report-two-console-sessions",
     group: GROUP,
     category: "normal",
-    title: "Latest interactive report",
+    title: "Latest of several reports",
     state: twoSessions,
-    description: "The latest report is an interactive form; pagination belongs to the selected console session. The \"Live changes\" buttons delete its newest page (the pager moves to the one before, and the count drops), delete all of its pages (the empty state takes the panel's body, the panel staying) and push a new one (it appears as the latest). Choose Phone (390px) to see the layout at 768px and narrower: the Report card floats over the console session's conversation view instead of docking beside it, with a dimmed strip of the conversation view beside it, reaching the window's start edge since no rail stands there, that closes it when pressed. The card keeps its header, the page arrows and count and Close panel; opening it with a mouse or the keyboard moves focus into the card, onto the page arrows' first enabled button (Previous page, on the last page shown).",
+    description: "The latest of the console session's three reports is shown; pagination belongs to the selected console session. The \"Live changes\" buttons delete its newest page (the pager moves to the one before, and the count drops), delete all of its pages (the empty state takes the panel's body, the panel staying) and push a new one (it appears as the latest). Choose Phone (390px) to see the layout at 768px and narrower: the Report card floats over the console session's conversation view instead of docking beside it, with a dimmed strip of the conversation view beside it, reaching the window's start edge since no rail stands there, that closes it when pressed. The card keeps its header, the page arrows and count and Close panel; opening it with a mouse or the keyboard moves focus into the card, onto the page arrows' first enabled button (Previous page, on the last page shown).",
     steps: [
       (ui) => ui.press(ui.session("Hub 2")),
       (ui) => ui.showPanel("report"),
@@ -378,32 +283,10 @@ export const reportScenarios: Scenario[] = [
     id: "report-components",
     group: GROUP,
     category: "normal",
-    title: "Page with every kind of component",
-    description: "A page title over a Markdown block with a table, code and a task list, then a section with a heading, one without, every kind of input with its label, description and default, and both kinds of submitter. A row of two columns holds a note for beta builds beside key-values. The Beta channel is chosen, so the beta testers' notes and that note show; choosing Stable hides them, and the key-values take the whole row with no empty cell left where the note was (the two columns sit side by side only in a wide panel: Maximize panel). Pick Light or Dark with the page's Theme control: the page takes the application's appearance and direction. In the application's dark theme the text fields, the rich text field and the radios sit one step lighter than the card, at rest and on hover.",
+    title: "Stored page with every kind of component, its form never submitted",
+    description: "A page title over a Markdown block with a table, code and a task list, then a section with a heading, one without, every kind of input with its label, description and default, shown read-only as values to read: a plain 1px border with no fill or shadow, text at full strength and selectable, nothing to edit or press, and no submit or choice buttons, though the page holds them. A row of two columns holds a note for beta builds beside key-values. The Beta channel is the default, so the beta testers' notes and that note show (the two columns sit side by side only in a wide panel: Maximize panel). The Region select has nothing chosen and shows an empty read-only field, with no \"Choose an option\" prompt and its label at full strength; a page that was never answered shows no input prompts at all. Pick Light or Dark with the page's Theme control: the page takes the application's appearance and direction. The card is on the sidebar's colour, as every panel card is.",
     state: formPages,
     steps: [openForm(everyHub.title)],
-  },
-  {
-    id: "report-questions",
-    group: GROUP,
-    category: "normal",
-    title: "Questions with recommendations and custom answers",
-    description: "A stored report page with questions: the agent no longer pushes questions to the Report panel (they go to the Questions panel), but a page that already holds them still draws and can be answered. Each question has a short explanation between its title and its choices. Choose one schedule and one or more storage locations. You can add an optional note to preset choices. Choosing Other clears those choices, even for multiple selections, and requires a written answer in place of the note. Change the backup time under Live changes to update the schedule above the questions while your answers stay in place. Send both answers together.",
-    state: snapshotState({ consoles: [console_], sessions: [questionsHub], pages: { [questionsHub.id]: [questionsPage] } }),
-    steps: [openForm(questionsHub.title)],
-    liveChanges: [
-      pageUpdated("later", "Move backups to 4 am", questionsPage, backupQuestions("4 am")),
-      pageUpdated("earlier", "Restore the original time", questionsPage, questionsPage.content),
-    ],
-  },
-  {
-    id: "report-date-calendar",
-    group: GROUP,
-    category: "normal",
-    title: "Date field with its calendar open",
-    description: "The calendar button of Delivery day was pressed, and its popover opens on the floating surface over the page on December 2026, the month of the chosen day, 15, marked as selected. The page asks for a day from the 8th to the 23rd: the days before and after are greyed out and struck through and cannot be picked, though the field itself takes a day typed outside the range, and both month arrows are disabled since the whole range lies in this month. The arrows show no tooltip while disabled; the calendar button's own tooltip is seen after Escape closes the calendar and the pointer rests on the button.",
-    state: deliveryPage,
-    steps: [openForm(deliveryHub.title), (ui) => ui.press(ui.t("calendar.open"))],
   },
   {
     id: "report-markdown-untrusted",
@@ -415,35 +298,13 @@ export const reportScenarios: Scenario[] = [
     steps: [openForm(untrustedHub.title)],
   },
   {
-    id: "report-submission-pending",
-    group: GROUP,
-    category: "normal",
-    title: "Form locked while its submission is out",
-    description: "The Ship it button is pressed and waiting for the daemon: it shows its busy state while every other control has the read-only look (a plain 1px border, no fill or shadow, text at full strength and selectable), and the panel header has not yet shown its Submitted badge.",
-    state: formPages,
-    pageSubmit: "pending",
-    steps: [openForm(decisionHub.title), (ui) => ui.pressInPanel("report", "Ship it")],
-  },
-  {
     id: "report-submitted",
     group: GROUP,
     category: "normal",
-    title: "Submitted page",
-    description: "The page was submitted earlier, so its controls have the read-only look: text fields and text areas keep a plain 1px border with no fill or shadow and their text at full strength, still selectable; so do the date, time and date and time fields, with their segments readable but not editable and the calendar buttons of the date and the date and time ones unavailable, their glyph undimmed, like a select's chevron. A Submitted badge sits in the panel header after the page's time, with the pressed choice, Ship it, marked and the other unavailable (the page is taller than the panel at the default height: scroll to the Decision at its end).",
+    title: "Stored page submitted before reports became read-only",
+    description: "The page was submitted earlier, so it shows the values it was submitted with, not its defaults, in the read-only look: text fields and text areas keep a plain 1px border with no fill or shadow and their text at full strength, still selectable; so do the date, time and date and time fields, with their segments readable but not editable and the calendar buttons of the date and the date and time ones unavailable, their glyph undimmed, like the Region select's chevron, whose label is at full strength like every other label and whose value, Europe, reads as plain text. A Submitted badge sits in the panel header after the page's time, with the pressed choice, Ship it, marked and the other unavailable (the page is taller than the panel at the default height: scroll to the Decision at its end).",
     state: formPages,
     steps: [openForm(decidedHub.title)],
-  },
-  {
-    id: "report-history",
-    group: GROUP,
-    category: "normal",
-    title: "Historical report",
-    state: formPages,
-    description: "The first page, a form that was never submitted, is shown after paging back from a newer one: a Read-only badge in the panel header after the page's time, and its controls with the read-only look (a plain 1px border, no fill or shadow) or unavailable.",
-    steps: [
-      openForm(earlierHub.title),
-      (ui) => ui.press(ui.t("report.previous")),
-    ],
   },
   {
     id: "report-no-pages",
@@ -566,51 +427,6 @@ export const reportScenarios: Scenario[] = [
       (ui) => ui.showPanel("report"),
       (ui) => ui.hoverStatusMark(ui.t("report.listFailed")),
     ],
-  },
-  {
-    id: "report-validation",
-    group: GROUP,
-    category: "exceptional",
-    title: "Form refused for invalid fields",
-    description: "Values that break each field's rule were entered, then Submit was pressed: each field says what is wrong under itself, in its own words (required, format, length, step, earliest date, choice, selection count), and focus is on the first. One field's pattern runs too long to be tested, so it says the value could not be checked against the expected format rather than that it does not match. Nothing was sent.",
-    state: formPages,
-    steps: [
-      openForm(invalidHub.title),
-      (ui) => ui.focus("Release version"),
-      (ui) => ui.type("1.4"),
-      // A pattern that backtracks without end on this text: the page's test of it gives up, as it does on any that runs
-      // long, and the field says so.
-      (ui) => ui.focus("Reference code"),
-      (ui) => ui.type(`${"a".repeat(40)}!`),
-      (ui) => ui.focus("Release notes"),
-      (ui) => ui.type("Too short"),
-      (ui) => ui.focus("Retries"),
-      (ui) => ui.type("7"),
-      // A segmented field, filled by the kind of each segment, whatever order the language puts them in.
-      (ui) => ui.fillDateTime("Code freeze", "2026-11-20"),
-      (ui) => ui.press("macOS"),
-      (ui) => ui.pressInPanel("report", ui.t("report.submit")),
-    ],
-  },
-  {
-    id: "report-submission-failed",
-    group: GROUP,
-    category: "exceptional",
-    title: "Submission that certainly failed",
-    description: "The daemon refused the submission before delivering it: the error is raised as an alert titled \"Could not submit the page\", and the form is editable again with the values that were entered, to submit again.",
-    state: formPages,
-    pageSubmit: { error: notRunning, delivered: false },
-    steps: [openForm(decisionHub.title), (ui) => ui.pressInPanel("report", "Ship it")],
-  },
-  {
-    id: "report-submission-unconfirmed",
-    group: GROUP,
-    category: "exceptional",
-    title: "Submission whose delivery is unconfirmed",
-    description: "The agent did not confirm it accepted the message, so the page stays Submitted, read-only, and the error raised says the message may already be queued rather than inviting a second submission.",
-    state: formPages,
-    pageSubmit: { error: unconfirmed, delivered: true },
-    steps: [openForm(decisionHub.title), (ui) => ui.pressInPanel("report", "Ship it")],
   },
 ];
 
@@ -768,14 +584,10 @@ const tablesReport: PageContent = {
   ],
 };
 
-/** A submitted page with a block to copy: the copy button works on a read-only page. */
-const submittedWithCopy: PageContent = {
+/** A page with a block to copy. */
+const withCopy: PageContent = {
   title: "Run the migration",
-  body: [
-    { type: "copyable", label: "Command", text: "pnpm --filter @octoboard/daemon migrate --dry-run" },
-    { type: "text", name: "environment", label: "Environment", default: "staging" },
-    { type: "choices", name: "decision", label: "Decision", options: [{ value: "run", label: "Run it" }, { value: "wait", label: "Wait" }] },
-  ],
+  body: [{ type: "copyable", label: "Command", text: "pnpm --filter @octoboard/daemon migrate --dry-run" }],
 };
 
 const visualHub = formHub("s-visual-components", "Visual components", "teal");
@@ -783,7 +595,7 @@ const tabsHub = formHub("s-visual-tabs", "Tabs", "lime");
 const tablesHub = formHub("s-visual-tables", "Tables", "yellow");
 const sortedHub = formHub("s-visual-table-sorted", "Table sorted and filtered", "cyan");
 const noMatchHub = formHub("s-visual-table-no-match", "Table with no match", "violet");
-const copiedHub = formHub("s-visual-copy", "Copy on a submitted page", "orange");
+const copiedHub = formHub("s-visual-copy", "Copy a command", "orange");
 const visualPages = snapshotState({
   consoles: [console_],
   projects: [project],
@@ -794,7 +606,7 @@ const visualPages = snapshotState({
     [tablesHub.id]: [pageOf("pv-tables", tablesHub.id, tablesReport, 10)],
     [sortedHub.id]: [pageOf("pv-sorted", sortedHub.id, { title: "Open findings", body: [findingsTable] }, 10)],
     [noMatchHub.id]: [pageOf("pv-no-match", noMatchHub.id, { title: "Open findings", body: [findingsTable] }, 10)],
-    [copiedHub.id]: [pageOf("pv-copy", copiedHub.id, submittedWithCopy, 30, { environment: "staging", decision: "run" })],
+    [copiedHub.id]: [pageOf("pv-copy", copiedHub.id, withCopy, 30)],
   },
 });
 
@@ -858,8 +670,8 @@ export const reportVisualScenarios: Scenario[] = [
     id: "report-copy-confirmed",
     group: GROUP,
     category: "normal",
-    title: "Copy button confirming on a submitted page",
-    description: "The page is submitted and read-only, yet the copy button of its block still works: it was pressed, so its tooltip reads \"Copied\" and its icon is the check mark.",
+    title: "Copy button confirming",
+    description: "The copy button of the block was pressed, so its tooltip reads \"Copied\" and its icon is the check mark.",
     state: visualPages,
     clipboard: { text: "" },
     steps: [

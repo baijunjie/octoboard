@@ -16,17 +16,20 @@ import { questionSlot, registerQuestionEditor, useQuestionDraft } from "./questi
 const ALIGN = "align-match-parent";
 
 /**
- * The Questions panel's view of a question's written field, one editor for both the note and the written answer to its Other
- * choice, which switches between them with the selection (its label, its required state and its errors follow the active
- * one; the panel keeps what was written, `carryWritten`):
+ * The Questions panel's view of a written field: a question's `textarea`, or the one editor of a decision's note and the
+ * written answer to its Other choice, which switches between them with the selection (its label, its required state and
+ * its errors follow the active one; the panel keeps what was written, `carryWritten`):
  * the rich text input of the composer (`RichTextInput`), named by the label the Report panel's view gives the same
  * component and described by its description and its error. Its value is the editor's text, each chip as its marker, and
  * the files attached to it are held with the set's draft by the field's name (`questionDrafts`). It takes no send key,
  * has no controls beside Attach, is as tall as the component's rows and is not resizable.
  */
-export function QuestionAnswerField({ component, siblings = [], session, setId, onViewFile }: {
-  /** The written field the editor stands for now: the note while a preset is chosen, the written answer while Other is. */
+export function QuestionAnswerField({ component, siblings = [], decision = false, session, setId, onViewFile }: {
+  /** The written field the editor stands for now: a question's text area, or, for a decision, the note while a preset is
+   * chosen and the written answer while Other is. */
   component: Extract<Component, { type: "textarea" }>;
+  /** Whether the field is a decision's note or written answer, which has a placeholder of the app's own. */
+  decision?: boolean;
   /** The names of the question's other written field, which the same editor serves while it is not the active one. */
   siblings?: readonly string[];
   session: Session;
@@ -70,7 +73,7 @@ export function QuestionAnswerField({ component, siblings = [], session, setId, 
             {...(describedBy !== "" && { describedBy })}
             required={component.required}
             invalid={error !== undefined}
-            placeholder={component.placeholder ?? t(form.answerNames.has(name) ? "questions.answerPlaceholder" : "questions.notePlaceholder")}
+            {...((component.placeholder ?? decision) && { placeholder: component.placeholder ?? t(form.answerNames.has(name) ? "questions.answerPlaceholder" : "questions.notePlaceholder") })}
             height={editorHeightOfRows(component.rows ?? 4)}
             historyKey={`${setId} ${name}`}
             disabled={form.disabled ?? false}

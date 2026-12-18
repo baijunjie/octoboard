@@ -721,7 +721,9 @@ pub enum Event {
     /// again. `submission_revision` is the page's revision of it (`Page::submission_revision`):
     /// announcements of one page can arrive out of order, and a client keeps whichever of this and
     /// what it holds has the higher revision, including for a page whose `page_list` it is still
-    /// waiting for.
+    /// waiting for. No longer sent: no page takes a submission now (`submit_page`). Kept, as the
+    /// protocol only grows, for what an older daemon sends.
+    #[allow(dead_code)]
     PageSubmission {
         session_id: String,
         page: String,

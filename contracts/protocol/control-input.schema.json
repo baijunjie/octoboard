@@ -4319,7 +4319,7 @@
             "page",
             "data"
           ],
-          "description": "What a report panel form was submitted with. Only the current content of the session's\nnewest page accepts a submission, delivered to the session that pushed it."
+          "description": "What a report panel form was submitted with. No page takes a submission any more: a page\nis a report, and the user is asked with question sets. Kept, as the protocol only grows,\nand refused for every page: `page_not_current`, or `unknown_page` for one that does not\nexist."
         },
         {
           "type": "object",

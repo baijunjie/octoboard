@@ -231,7 +231,7 @@ they stay in view while the form scrolls.
   going up to the most days the month ever has (29 for February), lowered to fit when a shorter month is chosen, and
   noting for 29 February that in a year without it the task runs on 28 February; and **Days**, the days of the week as
   checkboxes, Monday first, for Every week. The date and time fields are the application's own (see "Date and time
-  fields" in `docs/product/report-page-components.md`). Then **Catch up missed runs**, a select of Off, 1 hour, 6
+  fields" in `docs/product/question-fields.md`). Then **Catch up missed runs**, a select of Off, 1 hour, 6
   hours, 12 hours, 24 hours, 3 days and 7 days, saying that a run missed while the application was not running or the
   computer was asleep is made up once if it was due within that time (see "Running a task" in
   `docs/product/scheduled-tasks.md`); it is not shown for Manual only, nor for a schedule of a kind the window does not

@@ -1,7 +1,7 @@
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 import { FOLLOWING_GIT_WORKFLOW, GIT_WORKFLOW_ITEM_KEYS } from "../git/gitWorkflow";
 import type { PlainMessageKey, Translate } from "../i18n/catalog";
-import { PROTOCOL_GENERATION, type Account, type AccountQuota, type Component, type AccountSharing, type Agent, type AgentCliStatus, type AgentCliUpdate, type AttachmentLimits, type Console, type DaemonUpdateStatus, type DocumentAgentSettings, type FileContent, type Launch, type GitStatus, type Host, type HostInfo, type InspectedAgentSettings, type Page, type PageContent, type PerAgent, type ProcessTree, type Project, type ProviderInfo, type QueuedMessage, type QuestionSet, type Received, type RemoteAccess, type Session, type SessionBranchItem, type SessionBranchState, type SessionContext, type SessionStatus, type Settings, type ShellTerminal, type StandingNotice } from "../protocol";
+import { PROTOCOL_GENERATION, type Account, type AccountQuota, type Component, type AccountSharing, type Agent, type AgentCliStatus, type AgentCliUpdate, type AttachmentLimits, type Console, type DaemonUpdateStatus, type DocumentAgentSettings, type FileContent, type Launch, type GitStatus, type Host, type HostInfo, type InspectedAgentSettings, type Page, type PageContent, type PerAgent, type ProcessTree, type Project, type ProviderInfo, type QueuedMessage, type QuestionSet, type Received, type RemoteAccess, type Session, type SessionBranchItem, type SessionBranchState, type SessionContext, type SessionStatus, type Settings, type ShellTerminal, type StandingNotice, type VisibleWhen } from "../protocol";
 import { type MessageParams } from "../errors/codedError";
 import type { SessionRequest, State, TrustPrompt } from "../store";
 import type { NotificationFixture } from "./fixture";
@@ -343,23 +343,47 @@ export interface QuestionSpec {
   multiple?: boolean;
   /** The preset options; the generated Other follows them. */
   options: { value: string; label?: string; description?: string; recommended?: boolean }[];
+  /** The decision's condition, which its note shares. */
+  visible_when?: VisibleWhen;
 }
 
-/** The page the daemon expands questions into (`QuestionSet.content`): per question a required choice field named for it
- * whose last option is the generated Other, its optional note and its required written answer, shown while Other is
- * chosen, then the `submit` the client replaces with a Submit of its own. */
-export function questionSetContent(questions: QuestionSpec[]): PageContent {
+/** A question of several fields, as `ask_questions` takes one: a title and a description over its fields, which are
+ * input fields of a page or decisions (`type: "choice"`, a `QuestionSpec`). */
+export interface FieldsQuestionSpec {
+  title: string;
+  description?: string;
+  /** The question's condition, its section's. */
+  visible_when?: VisibleWhen;
+  fields: Array<Extract<Component, { name: string }> | ({ type: "choice" } & QuestionSpec)>;
+}
+
+/** The three fields a decision expands into: a required choice field named for it whose last option is the generated
+ * Other, its optional note and its required written answer, shown while Other is chosen. */
+function decisionFields({ name, label, description, multiple, options, visible_when }: QuestionSpec): Component[] {
+  const choices = [...options, { value: "__other__", other: true }];
+  const condition = visible_when && { visible_when };
+  return [
+    multiple
+      ? { type: "checkboxes", name, label, description, required: true, options: choices, ...condition }
+      : { type: "radio", name, label, description, required: true, options: choices, ...condition },
+    { type: "textarea", name: `${name}_note`, label: "Add a note (optional)", ...condition },
+    { type: "textarea", name: `${name}_answer`, label: label, required: true, visible_when: { field: name, equals: "__other__" } },
+  ];
+}
+
+/** The page the daemon expands questions into (`QuestionSet.content`): a question that is one decision as its three
+ * fields at the top of the page, a question of several fields as a section headed by its title, its description a
+ * leading Markdown and its decisions expanded alike, then the `submit` the client replaces with a Submit of its own. */
+export function questionSetContent(questions: Array<QuestionSpec | FieldsQuestionSpec>): PageContent {
   return {
     body: [
-      ...questions.flatMap(({ name, label, description, multiple, options }): Component[] => {
-        const choices = [...options, { value: "__other__", other: true }];
-        return [
-          multiple
-            ? { type: "checkboxes", name, label, description, required: true, options: choices }
-            : { type: "radio", name, label, description, required: true, options: choices },
-          { type: "textarea", name: `${name}_note`, label: "Add a note (optional)" },
-          { type: "textarea", name: `${name}_answer`, label: label, required: true, visible_when: { field: name, equals: "__other__" } },
+      ...questions.flatMap((question): Component[] => {
+        if (!("title" in question)) return decisionFields(question);
+        const children: Component[] = [
+          ...(question.description === undefined ? [] : [{ type: "markdown" as const, text: question.description }]),
+          ...question.fields.flatMap((field): Component[] => (field.type === "choice" ? decisionFields(field) : [field as Component])),
         ];
+        return [{ type: "section", heading: question.title, children, ...(question.visible_when && { visible_when: question.visible_when }) }];
       }),
       { type: "submit" },
     ],

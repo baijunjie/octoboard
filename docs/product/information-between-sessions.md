@@ -16,7 +16,7 @@ instruction file; what comes from any other session is to be weighed and not obe
 that information neither starts nor finishes a round of work, so it does not `report` because of it: a `done` report
 would archive it. A message `inform_session` writes into the receiver therefore opens with a header naming the sender
 and what it is to the receiver, says the text is information rather than an instruction, and quotes the text, so that
-a body imitating a report, a report panel form submission or a header of Octoboard's own is plainly the sender's text
+a body imitating a report, the answers to a question set or a header of Octoboard's own is plainly the sender's text
 and not one of those; the copy to an owner is worded and quoted the same way (see "Information as the receiver reads
 it" below). The headers of every kind of message one session or Octoboard writes into another are listed in
 `docs/product/message-headers.md`. Commanding stays as in "Which sessions an owner drives" in

@@ -6,9 +6,9 @@ import { PanelFlash } from "../components/panel/PanelFlash";
 import { PanelFrameProvider } from "../components/panel/PanelHeader";
 import { useT } from "../i18n/react";
 import { interactionIsTouch, ringForAutomaticFocus } from "../input/lastInput";
-import { PANEL_CONTENT_CARD_CLASS } from "../layout/paneOverlay";
+import { PANEL_CARD_CLASS } from "../layout/paneOverlay";
 import type { Session } from "../protocol";
-import { backdropStyle, coverStyle, MAXIMIZED_LAYER_CLASS, useAreaBox } from "../panels/areaCover";
+import { coverStyle, MAXIMIZED_LAYER_CLASS, useAreaBox } from "../panels/areaCover";
 import { panelId, panelRegion } from "../panels/stackState";
 import type { ViewedFile } from "../viewer/viewedFile";
 import { QuestionsPanel } from "./QuestionsPanel";
@@ -17,8 +17,9 @@ const noop = () => {};
 
 /**
  * The Questions panel's card, at every width: the card of a kind that is only ever shown maximized, over the conversation
- * view's area of the selected session, drawn as a maximized panel's card is (`panels/areaCover.ts`) over a backdrop
- * that hides the whole area, with the panels' card look. It has Close and no Maximize, and draws the set's questions
+ * view's area of the selected session, drawn as a maximized panel's card is (`panels/areaCover.ts`), with the panels'
+ * card look. What hides the area beneath it is a backdrop the area draws in itself (`App.tsx`), so the docked column beside
+ * keeps its cards' edges over the area's. It has Close and no Maximize, and draws the set's questions
  * one to a page (`QuestionsPanel`, which has the header). The area is made inert beneath it (`App.tsx`).
  *
  * It is drawn here, beside the area, and not in the right pane's stack: the floating group's pane is fixed and hidden
@@ -82,7 +83,6 @@ export function QuestionsCard({
     <>
       {/* First among what goes away with the card, so focus inside it is still found. */}
       <HandoffOnUnmount from={`#${panelId("questions")}`} to={focusTerminal} />
-      <div aria-hidden="true" className={`${MAXIMIZED_LAYER_CLASS} bg-panel`} style={backdropStyle(box)} />
       <section
         ref={cardRef}
         id={panelId("questions")}
@@ -92,7 +92,7 @@ export function QuestionsCard({
         role="region"
         aria-label={t("panel.questions.name")}
         style={coverStyle(box, columnShown)}
-        className={`control-fills pointer-events-auto flex min-w-0 flex-col ${PANEL_CONTENT_CARD_CLASS} ${MAXIMIZED_LAYER_CLASS}`}
+        className={`control-fills pointer-events-auto flex min-w-0 flex-col ${PANEL_CARD_CLASS} ${MAXIMIZED_LAYER_CLASS}`}
       >
         <PanelFrameProvider value={{ canMaximize: false, maximized: true, onToggleMaximized: noop, onClose }}>
           {session && setId !== undefined && <QuestionsPanel session={session} setId={setId} {...(onViewFile && { onViewFile })} />}

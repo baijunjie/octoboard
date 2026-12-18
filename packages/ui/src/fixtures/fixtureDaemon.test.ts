@@ -7,7 +7,7 @@ import { currentLanguage, t } from "../i18n/language";
 import type { NotificationRequest, SessionRequest, State, WindowNotification } from "../store";
 import { broadcastNotification } from "../store/notifications";
 
-import type { Agent, ClientRequestBody, MessageSegment, PageContent, Session, Settings, SettingsSection } from "../protocol";
+import type { Agent, ClientRequestBody, MessageSegment, Session, Settings, SettingsSection } from "../protocol";
 import { exportedDocument } from "./fixtureConfiguration";
 import { SAMPLE_CLAUDE_MODELS, SAMPLE_CLAUDE_MODELS_PRO } from "./agentModels";
 import { fakeTimers } from "../test/clock";
@@ -366,83 +366,6 @@ describe("the fixture daemon's question sets", () => {
     await expect(submit(daemon)).rejects.toMatchObject({ code: "session_not_running" });
     expect(record(daemon).pending_question_set).toBeUndefined();
     expect(record(daemon).status).toBe("idle");
-  });
-});
-
-describe("the fixture daemon's page submissions", () => {
-  const hub = sessionOf("hub", "c", undefined, "Hub", "idle");
-  const survey: PageContent = { body: [{ type: "markdown", text: "Survey" }, { type: "submit" }] };
-  const held = (daemon: ReturnType<typeof createFixtureDaemon>) => daemon.store.getState().pages.get(hub.id)!.map((page) => page.submission);
-  const revisions = (daemon: ReturnType<typeof createFixtureDaemon>) => daemon.store.getState().pages.get(hub.id)!.map((page) => page.submission_revision);
-  const daemonWith = (extra: Partial<Parameters<typeof createFixtureDaemon>[0]> = {}) => createFixtureDaemon({
-    state: snapshotState({ sessions: [hub], pages: { [hub.id]: [pageOf("old", hub.id, survey, 2), pageOf("new", hub.id, survey, 1)] } }),
-    ...extra,
-  });
-
-  it("marks the newest page submitted with the data and refuses a second submission of it, whoever sends it", async () => {
-    const daemon = daemonWith();
-    await expect(daemon.request({ type: "submit_page", page: "new", data: { note: "Ada" } })).resolves.toMatchObject({ type: "ack" });
-    expect(held(daemon)).toEqual([null, { note: "Ada" }]);
-    await expect(daemon.request({ type: "submit_page", page: "new", data: { note: "again" } })).rejects.toMatchObject({ code: "page_already_submitted" });
-    expect(held(daemon)).toEqual([null, { note: "Ada" }]);
-  });
-
-  it("accepts only the revision of the form currently on the page", async () => {
-    const page = { ...pageOf("updated", hub.id, survey, 1), content_revision: 2 };
-    const daemon = createFixtureDaemon({ state: snapshotState({ sessions: [hub], pages: { [hub.id]: [page] } }) });
-    const request = { type: "submit_page", page: page.id, data: {} } as const;
-    await expect(daemon.request(request)).rejects.toMatchObject({ code: "page_not_current" });
-    await expect(daemon.request({ ...request, content_revision: 1 })).rejects.toMatchObject({ code: "page_not_current" });
-    expect(held(daemon)).toEqual([null]);
-    await expect(daemon.request({ ...request, content_revision: 2 })).resolves.toMatchObject({ type: "ack" });
-    expect(held(daemon)).toEqual([{}]);
-  });
-
-  it("raises the page's revision on the mark and again on a clear, as the daemon does", async () => {
-    const refusal = { code: "session_not_running", params: { session: hub.id }, message: "This session is not running." };
-    const daemon = daemonWith({ pageSubmit: { error: refusal, delivered: false } });
-    expect(revisions(daemon)).toEqual([0, 0]);
-    await expect(daemon.request({ type: "submit_page", page: "new", data: {} })).rejects.toMatchObject({ code: "session_not_running" });
-    expect(revisions(daemon)).toEqual([0, 2]);
-    await expect(daemon.request({ type: "submit_page", page: "new", data: {} })).rejects.toMatchObject({ code: "session_not_running" });
-    expect(revisions(daemon)).toEqual([0, 4]);
-    const marked = daemonWith();
-    await expect(marked.request({ type: "submit_page", page: "new", data: {} })).resolves.toMatchObject({ type: "ack" });
-    expect(revisions(marked)).toEqual([0, 1]);
-  });
-
-  it("refuses a submission of a page with no form, marking nothing", async () => {
-    const daemon = createFixtureDaemon({ state: snapshotState({ sessions: [hub], pages: { [hub.id]: [pageOf("report", hub.id, markdownContent("Report"), 1)] } }) });
-    await expect(daemon.request({ type: "submit_page", page: "report", data: {} })).rejects.toMatchObject({ code: "unreadable_request" });
-    expect(daemon.store.getState().pages.get(hub.id)![0]).toMatchObject({ submission: null, submission_revision: 0 });
-  });
-
-  it("refuses a page that is not its session's newest, and one it does not hold, marking neither", async () => {
-    const daemon = daemonWith();
-    await expect(daemon.request({ type: "submit_page", page: "old", data: {} })).rejects.toMatchObject({ code: "page_not_current" });
-    await expect(daemon.request({ type: "submit_page", page: "nowhere", data: {} })).rejects.toMatchObject({ code: "unknown_page" });
-    expect(held(daemon)).toEqual([null, null]);
-  });
-
-  it("takes the mark off again when the delivery certainly failed, so the page can be submitted again", async () => {
-    const refusal = { code: "session_not_running", params: { session: hub.id }, message: "This session is not running." };
-    const daemon = daemonWith({ pageSubmit: { error: refusal, delivered: false } });
-    await expect(daemon.request({ type: "submit_page", page: "new", data: { note: "Ada" } })).rejects.toMatchObject({ code: "session_not_running" });
-    expect(held(daemon)).toEqual([null, null]);
-    await expect(daemon.request({ type: "submit_page", page: "new", data: { note: "Ada" } })).rejects.toMatchObject({ code: "session_not_running" });
-  });
-
-  it("keeps the mark when the delivery may have arrived, and when it never answers", async () => {
-    const unconfirmed = { code: "message_acceptance_unconfirmed", params: { agent: "Codex" }, message: "Codex did not confirm." };
-    const daemon = daemonWith({ pageSubmit: { error: unconfirmed, delivered: true } });
-    await expect(daemon.request({ type: "submit_page", page: "new", data: { note: "Ada" } })).rejects.toMatchObject({ code: "message_acceptance_unconfirmed" });
-    expect(held(daemon)).toEqual([null, { note: "Ada" }]);
-    await expect(daemon.request({ type: "submit_page", page: "new", data: {} })).rejects.toMatchObject({ code: "page_already_submitted" });
-
-    const silent = daemonWith({ pageSubmit: "pending" });
-    void silent.request({ type: "submit_page", page: "new", data: { note: "Ada" } });
-    await Promise.resolve();
-    expect(held(silent)).toEqual([null, { note: "Ada" }]);
   });
 });
 

@@ -334,13 +334,16 @@ Where to start, by question:
 - [Zooming images in the file viewer](product/zooming-images-in-the-file-viewer.md) — the zoom bar, keys, wheel,
   pinch and double-click, zoom limits and steps, panning, crisp pixels past 100%, and how an image change's two sides
   zoom and scroll as one.
-- [Questions panel](product/questions-panel.md) — how a session asks decision questions (`ask_questions`), its one
-  unanswered question set per session and the waiting status it causes, where the panel shows and its toggle, paging,
-  images, the rich-text written field, submitting, the answers message, and keyboard focus.
+- [Questions panel](product/questions-panel.md) — how a session collects decisions and values (`ask_questions`): its
+  one unanswered question set per session and the waiting status it causes, general and short questions, where the
+  panel shows and its toggle, paging over shown questions, images, the rich-text written field, submitting, the answers
+  message, and keyboard focus.
+- [Question fields](product/question-fields.md) — the fields a question can hold: their kinds and properties, the
+  choice field, conditional display of fields and questions, and the checks when a set is asked, answered and received.
 - [Report panel](product/report-panel.md) — the panel where a console session, or a project session that faces the
-  user, pushes, withdraws and pages through its pages and receives form submissions, each page submitted at most once.
+  user, pushes, withdraws and pages through its read-only pages; no page takes input.
 - [Report page components](product/report-page-components.md) — what a report page is built from: the component
-  catalogue, the daemon's checks on a pushed page, form checks, tables and charts.
+  catalogue, the daemon's checks on a pushed page (input refused), pages stored with a form, tables and charts.
 
 ### Desktop app, daemon and website
 

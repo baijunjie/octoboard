@@ -371,8 +371,13 @@ pub mod error_code {
     /// A queued message could not be written as it was sent, through no fault of the agent's; as
     /// the notice of the same code: `agent` and the English reason as `detail`.
     pub const MESSAGE_NOT_WRITTEN: Code = Code("message_not_written");
+    /// A report panel form submission (`submit_page`), which no page takes any more: a page is a
+    /// report, and the user is asked with question sets.
     pub const PAGE_NOT_CURRENT: Code = Code("page_not_current");
-    /// The page's form was already submitted: it takes one submission, whichever window sent it.
+    /// The page's form was already submitted. No longer raised: `submit_page` refuses every
+    /// submission as `page_not_current`. Kept, as a released code is, for what an older daemon
+    /// sends.
+    #[allow(dead_code)]
     pub const PAGE_ALREADY_SUBMITTED: Code = Code("page_already_submitted");
     /// No unanswered question set has that id: it was answered, replaced by a new one or withdrawn
     /// with its session's archive. `params` names it as `question_set`.

@@ -7,9 +7,19 @@ import { Description, type FieldVariant } from "./Field";
 /** HeroUI's radio group: its `Radio`s, one of them chosen at a time, keyed by their `value`s, under `label`, which
  * `hideLabel` leaves off the screen while it still names the group. HeroUI gives every radio in a vertical group a top
  * margin, the spacing between radios; the first one's only becomes a gap when the label is screen-reader-only, as it
- * stays the preceding sibling, so the group cancels it then. */
-export function RadioGroup({ label, labelDir, labelClassName, hideLabel, value, onChange, readOnly, disabled, invalid, required, variant, className, children }: {
-  label: React.ReactNode;
+ * stays the preceding sibling, so the group cancels it then, and when the group draws no label (`labelledBy`), where
+ * it would push the first radio away from what precedes the group. */
+export function RadioGroup({ label, labelledBy, describedBy, labelDir, labelClassName, hideLabel, value, onChange, readOnly, disabled, invalid, required, variant, className, children }: ({
+  label: Exclude<React.ReactNode, null | undefined | boolean>;
+  labelledBy?: undefined;
+} | {
+  /** The id of what names the group elsewhere on the page (a heading), in place of a `label` of its own, which it then
+   * draws none of. */
+  labelledBy: string;
+  label?: undefined;
+}) & {
+  /** The id of what describes the group elsewhere on the page. */
+  describedBy?: string;
   /** `auto` for a label that is a page's or a user's text, not the app's. */
   labelDir?: "auto";
   labelClassName?: string;
@@ -33,8 +43,8 @@ export function RadioGroup({ label, labelDir, labelClassName, hideLabel, value, 
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <HeroRadioGroup variant={variant} value={value === "" ? null : value} onChange={onChange} isReadOnly={readOnly} isInvalid={invalid} isRequired={required} validationBehavior="aria" isDisabled={useDisabled(disabled)} className={[className, required && "[&_.label]:after:content-none", hideLabel && "[&>[data-slot=label]+*]:!mt-0"].filter(Boolean).join(" ") || undefined}>
-      <HeroLabel dir={labelDir} className={hideLabel ? "sr-only" : labelClassName}>{label}</HeroLabel>
+    <HeroRadioGroup aria-labelledby={labelledBy} aria-describedby={describedBy} variant={variant} value={value === "" ? null : value} onChange={onChange} isReadOnly={readOnly} isInvalid={invalid} isRequired={required} validationBehavior="aria" isDisabled={useDisabled(disabled)} className={[className, required && "[&_.label]:after:content-none", hideLabel && "[&>[data-slot=label]+*]:!mt-0", labelledBy !== undefined && "[&>[data-slot=radio]:first-child]:!mt-0"].filter(Boolean).join(" ") || undefined}>
+      {labelledBy === undefined && <HeroLabel dir={labelDir} className={hideLabel ? "sr-only" : labelClassName}>{label}</HeroLabel>}
       {children}
     </HeroRadioGroup>
   );

@@ -8,10 +8,10 @@ use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde_json::{Map, Value};
 
 use crate::mcp::tools::local_images::{envelope_bytes, ImageSource, MAX_FILES};
-use crate::protocol::{PageContent, PageContentError, Session};
+use crate::protocol::{first_item_of_kind, PageContent, PageContentError, Session, FORM_KINDS};
 use crate::request_body::REQUEST_BODY_LIMIT;
 use crate::session_tools::catalogue::qualified_tool_name;
-use crate::session_tools::page_guide::questions_moved;
+use crate::session_tools::page_guide::{forms_moved, questions_moved};
 use crate::state::AppState;
 
 use super::refused_page;
@@ -108,10 +108,22 @@ pub(super) async fn content(
 ) -> Result<PageContent> {
     let mut page = Value::Object(arguments);
     let mut blocks = Vec::new();
-    if let Some(body) = page.get_mut("body") {
-        if holds_question_item(body) {
+    if first_item_of_kind(&page, &["question"]).is_some() {
+        return Err(refused_questions(session));
+    }
+    // A page is a report: what the user is asked goes through a question set. Refused before the
+    // page is checked, so that a form is not first corrected only to be refused. A stored page
+    // read back and pushed again carries the questions it was asked with, and is told so.
+    if let Some(at) = first_item_of_kind(&page, &FORM_KINDS) {
+        if PageContent::parse(&page).is_ok_and(|content| content.holds_question()) {
             return Err(refused_questions(session));
         }
+        return Err(anyhow!(
+            "the page was not pushed: `{at}` is an input field or a submitter; {}",
+            forms_moved(&qualified_tool_name(session.agent, "ask_questions"))
+        ));
+    }
+    if let Some(body) = page.get_mut("body") {
         take_blocks(body, "/body", &mut blocks)?;
     }
     // The page as given may already fill the request, leaving no room to embed a file.
@@ -120,10 +132,6 @@ pub(super) async fn content(
         .ok_or_else(too_large)?;
     // Validate the page, including the text at each pointer, before issuing file reads.
     let content = PageContent::parse(&page).map_err(refused_page)?;
-    // A stored page read back and pushed again carries the questions it was asked with.
-    if content.holds_question() {
-        return Err(refused_questions(session));
-    }
     if blocks.is_empty() {
         return Ok(content);
     }
@@ -137,25 +145,6 @@ pub(super) async fn content(
             PageContent::parse(&page).map_err(refused_page)
         })
         .await
-}
-
-/// Whether a list of components holds an item typed `question`, at any depth: decision questions
-/// were once a component of a page, which an agent may still write by habit.
-fn holds_question_item(list: &Value) -> bool {
-    let Some(items) = list.as_array() else {
-        return false;
-    };
-    items.iter().any(|item| {
-        item.get("type").and_then(Value::as_str) == Some("question")
-            || item.get("children").is_some_and(holds_question_item)
-            || item
-                .get("tabs")
-                .and_then(Value::as_array)
-                .is_some_and(|tabs| {
-                    tabs.iter()
-                        .any(|tab| tab.get("children").is_some_and(holds_question_item))
-                })
-    })
 }
 
 /// A page is no longer given decision questions: they are asked with `ask_questions`.

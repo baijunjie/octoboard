@@ -395,9 +395,12 @@ While **Ask in the Questions panel** is on (see that section in `docs/product/ag
 session's role description and the console session's instruction file include an "Asking the user" section. It gives
 the same order of preference to every role, workers included.
 
-1. **Call `ask_questions` for decisions with options**, even simple ones, one question per decision (see
-   `docs/product/questions-panel.md`). Explain the context, consequences and trade-offs of each option, recommend
-   exactly one with a reason, and label the optional note for presets. Leave the exclusive Other option and its
+1. **Call `ask_questions` to collect anything from the user**: a decision with options, even a simple one, or values to
+   fill in (see `docs/product/questions-panel.md`); a report page takes no input. Each question is one page of the
+   Questions panel and holds one or more fields: each decision gets a question of its own, related values share one,
+   and what several buttons would have asked (approve or reject, say) is one single-choice question. For a choice,
+   explain the context, consequences and trade-offs of each option, recommend exactly one with a reason, and label the
+   optional note for presets. Leave the exclusive Other option and its
    required written answer to Octoboard. Attach images where they help. Briefly tell the user in the conversation that
    the questions are in the Questions panel. The call returns at once: wait for the answers as a message. Put every open
    question into one call, since asking again while a set is unanswered replaces it.

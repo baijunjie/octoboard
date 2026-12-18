@@ -27,23 +27,9 @@ pub(crate) const TOPICS: &[Topic] = &[
     },
     Topic {
         name: "forms",
-        summary: "input fields, validation, submit buttons and choices, and what a submission looks like",
+        summary: "why a page takes no form, and asking the user with `ask_questions` instead",
         guide: FORMS,
-        schemas: &[
-            "text",
-            "textarea",
-            "number",
-            "date",
-            "time",
-            "datetime",
-            "radio",
-            "select",
-            "checkboxes",
-            "toggle",
-            "slider",
-            "submit",
-            "choices",
-        ],
+        schemas: &[],
     },
     Topic {
         name: "report-components",
@@ -83,7 +69,11 @@ refused. A page that breaks the schemas below is refused with the JSON path of t
 (such as `body[2].children[0].options[1].value`) and the schema of that part's kind, and nothing is \
 stored: correct the page and push it again.
 
-Use `update_page` to revise an unsubmitted page you own. Pass its `page` id with the complete new `body` and optional `title`. Omitting the title removes it. The id and history position stay the same. Keep each existing input definition unchanged to preserve what the user has typed. Use a new page for a new decision or a follow-up to a submitted form.
+A page is a report, read-only: it holds no input field, submit button or `choices`, and a page \
+that holds one is refused. To ask the user anything, a decision or a value to fill in, call \
+`ask_questions` (see the `forms` topic).
+
+Use `update_page` to revise a page you own. Pass its `page` id with the complete new `body` and optional `title`. Omitting the title removes it. The id and history position stay the same.
 
 ## Kinds in this topic
 
@@ -91,19 +81,14 @@ Use `update_page` to revise an unsubmitted page you own. Pass its `page` id with
 - `markdown`: GitHub-flavoured Markdown in `text`: headings, emphasis, lists, tables, code, task \
 lists, links, math.
 
-The input fields and the buttons that submit them are in the `forms` topic. Layout (columns, tabs, \
-dividers) and the other blocks of a visual report (callouts, key-value lists, stats, code, diffs, \
-copyable text, tables) are in the `report-components` topic. A chart is in the `charts` topic.
+Layout (columns, tabs, dividers) and the other blocks of a visual report (callouts, key-value \
+lists, stats, code, diffs, copyable text, tables) are in the `report-components` topic. A chart is \
+in the `charts` topic.
 
 ## Conditional display
 
-Every component takes `visible_when: { \"field\": <name of an input field on this page>, \
-\"equals\": <string | number | boolean> }`. The component, with all it contains, is shown only \
-while that field holds `equals` (a `checkboxes` field: while its selection contains it; a `toggle`: \
-the boolean). Use it to ask a follow-up only for the answer that needs one. A hidden component's \
-fields are neither checked nor submitted. The field must be an input of the page outside the \
-component (not its own, nor one inside a section, columns or tabs it is set on), and `equals` must \
-be a value the field can hold.
+Every component takes an optional `visible_when`, which shows it only while an input field holds \
+a value. A page holds no input field, so it has no use on a page: leave it out.
 
 ## What renders how
 
@@ -112,7 +97,7 @@ no styling to give and no HTML to write: raw HTML in Markdown is shown as plain 
 from the network: an inline image must have an image MIME type, such as `data:image/jpeg;base64,…`. \
 An `application/octet-stream` URL shows only the description. A link opens in the user's system \
 browser. Keep a page to what is better shown than typed into the terminal: a table, a comparison, \
-a report, a set of choices, a question with a form.
+a report.
 
 ## Local images
 
@@ -135,93 +120,34 @@ nothing.
 ## Lifetime, reading back and withdrawing
 
 Every page is kept, and the user can page back through earlier ones, until this session is bound to \
-a project session or handed to one, which withdraws them all. Only the newest page accepts a \
-submission, and only once; a submitted form comes back to you as a message.
+a project session or handed to one, which withdraws them all.
 
 `list_pages` lists the pages you pushed, oldest first, with their ids; name a `page` to read that \
-one back in full, its content and its `submission`. Use it to find the id of an earlier page, which \
-tells a submission apart from one of another page, or to build on what an earlier page showed. \
-`delete_pages` withdraws pages you pushed, named by id or `all: true`, from the user's panel for \
-good; deleting the newest makes the one before it the page that accepts a submission.";
+one back in full, its content and its `submission` (what a form on a page stored before pages \
+became read-only was submitted with, `null` otherwise). Use it to find the id of an earlier page, \
+or to build on what an earlier page showed. A page read back with a form cannot be pushed again \
+as it is. `delete_pages` withdraws pages you pushed, named by id or `all: true`, from the user's \
+panel for good.";
 
 const FORMS: &str = "\
 # Forms
 
-A page with input fields is a form, and it needs a submitter: a `submit` or a `choices`. Fields and \
-submitters can sit anywhere in the body, inside sections too. A page with neither is a plain report. \
-A decision with options is not a form of a page: ask it with `ask_questions`.
+A page takes no form: it is a report, and the user cannot answer it. A page holding an input field \
+(`text`, `textarea`, `number`, `date`, `time`, `datetime`, `radio`, `select`, `checkboxes`, \
+`toggle`, `slider`) or a submitter (`submit`, `choices`) is refused.
 
-## Input fields
-
-Each has `name` (the key its value is submitted under, unique among the page's input fields), \
-`label`, and optionally `description` (help text) and `required` (every kind but `toggle` and \
-`slider`). Defaults, bounds and lengths are checked when the page is pushed: a minimum above its \
-maximum, a default outside its range or not among the options, or a date that does not exist is \
-refused.
-
-- `text`: a line of text; `default`, `placeholder`, `pattern` (a JavaScript regular expression the \
-whole value must match, at most 512 characters; one that does not compile is refused when the page \
-is pushed, as is a `default` that does not match it), `min_length`, `max_length`. Submitted as a string.
-- `textarea`: several lines; as `text` without `pattern`, plus `rows`.
-- `number`: `default`, `min`, `max`, `step`. Submitted as a number.
-- `date` (`YYYY-MM-DD`), `time` (`HH:MM`) and `datetime` (`YYYY-MM-DDTHH:MM`, local): `default`, \
-`min`, `max`. Submitted as a string.
-- `radio`: one choice from `options` (`[{ \"value\", \"label\"? }]`, values unique), `default` a \
-value. Submitted as the value.
-- `select`: a drop-down of value and optional label pairs, with a `placeholder`.
-- `checkboxes`: several choices from `options`, `default` a list of values, `min_selected`, \
-`max_selected`; `required` means at least one. Submitted as an array of the values, in the \
-options' order.
-- `toggle`: an on/off switch, `default` a boolean. Submitted as a boolean.
-- `slider`: `min` and `max` (both required, `min` below `max`), `step`, `default`. Submitted as a \
-number.
-
-On `radio` and `checkboxes`, each option can also carry `description` (help text under it) and \
-`recommended` (a badge; it never preselects the option).
-
-The user is told what is wrong with a field before the form is sent, so a value that breaks a \
-`required`, `pattern`, length, bound or selection limit never reaches you.
-
-## Submitters
-
-- `submit`: a button; `label` is its text (\"Submit\" when left out). With `name` and `value` it also \
-adds `name: value` to the submission, so several `submit`s sharing one `name` tell you which was \
-pressed.
-- `choices`: a row of buttons, one per option of `options`, each of which submits the form with one \
-press. `name` is required and adds `name: <the pressed value>`; `label` is a caption over the buttons.
-
-A submitter's `name` must not be an input field's name, and a `choices` name is used by no other \
-submitter.
-
-## One submission
-
-A form is submitted once. The moment the user presses a submitter the page is marked submitted in \
-every window and shows what was sent, read-only, however often or from wherever it is pressed \
-again; you get exactly one message. If the message certainly could not be delivered, the mark is \
-taken off and the user can submit again. Only the newest page accepts a submission, so push a fresh \
-form rather than expecting an answer from an old page. `list_pages` with a `page` shows the \
-page's `submission`: `null` until it is submitted.
-
-## What you receive
-
-A message with the page's id, then a blank line and one `key: value` line per submitted field, in \
-the page's order, a multiple choice joined by \", \", a boolean as `true` or `false`. A hidden field \
-is not in it. For a page with fields `name`, `topics` (checkboxes), `subscribe` (toggle) and a \
-`choices` named `action`:
-
-    Report panel form submission — page 1f0e…
-
-    name: Ada
-    topics: rust, sqlite
-    subscribe: true
-    action: approve";
+To ask the user anything, call `ask_questions`. Its questions show in the Questions panel, one to a \
+page, and each holds one or more fields of the same kinds, with the same checks; the answers come \
+back to you as a message. Put a decision with options in a choice question of its own, and related \
+values to fill in together in one question. What several submit buttons or a `choices` row would \
+have asked (approve or reject, say) is one single-choice question. Read the tool's description for \
+its schema. A page can still show the context the questions refer to, such as a table or a diff.";
 
 const REPORT_COMPONENTS: &str = "\
 # Report components
 
-What a visual report shows beyond Markdown. They hold no input, so a page of them alone is a plain \
-report; they sit anywhere in the body beside a form, and every one takes `visible_when` as in the \
-`pages` topic. Each is drawn in the app's own style and colours, in light and dark alike.
+What a visual report shows beyond Markdown. They sit anywhere in the body. Each is drawn in the \
+app's own style and colours, in light and dark alike.
 
 ## Layout
 
@@ -229,8 +155,7 @@ report; they sit anywhere in the body beside a form, and every one takes `visibl
 several components is a `section`. Where the panel is narrow the columns stack one above the other, \
 so do not rely on them being beside each other.
 - `tabs`: `tabs` is a list (at least two) of `{ \"label\", \"children\" }`, one shown at a time, the \
-first at the start. A tab holds no input field and no submitter: keep a form outside the tabs, \
-where all of it can be seen.
+first at the start.
 - `divider`: a thin rule between blocks, usable anywhere a component is; an optional `label` is \
 shown on the rule.
 
@@ -318,6 +243,15 @@ pub(crate) fn questions_moved(tool: &str) -> String {
     )
 }
 
+/// Why a page takes no input field or submitter and what to do instead, where `tool` is the
+/// caller's own name of `ask_questions`.
+pub(crate) fn forms_moved(tool: &str) -> String {
+    format!(
+        "a page is a report and takes no input: ask the user with `{tool}`, whose questions hold \
+         the same input fields and come back as a message; what several buttons asked is a choice"
+    )
+}
+
 /// The topic called `name`.
 pub(crate) fn topic(name: &str) -> Option<&'static Topic> {
     TOPICS.iter().find(|topic| topic.name == name)
@@ -352,13 +286,14 @@ pub(crate) fn read(topic: &Topic) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::kind_names;
     use crate::protocol::SessionKind;
+    use crate::protocol::{kind_names, FORM_KINDS};
     use crate::session_tools::catalogue::tool_by_name;
 
-    /// Every kind of component, and the page object, has its schema in exactly one topic, and each
-    /// topic's prose names the kinds whose schemas it hands over, so a new kind cannot be left out
-    /// of the guide.
+    /// Every kind of component a page takes, and the page object, has its schema in exactly one
+    /// topic, and each topic's prose names the kinds whose schemas it hands over, so a new kind
+    /// cannot be left out of the guide. The kinds of a form are in none, and the `forms` topic
+    /// names each as refused.
     #[test]
     fn every_kind_is_covered_by_one_topic() {
         for name in kind_names().chain(["page"]) {
@@ -367,7 +302,13 @@ mod tests {
                 .filter(|topic| topic.schemas.contains(&name))
                 .map(|topic| topic.name)
                 .collect();
-            assert_eq!(covering.len(), 1, "{name}: {covering:?}");
+            let wanted = usize::from(!FORM_KINDS.contains(&name));
+            assert_eq!(covering.len(), wanted, "{name}: {covering:?}");
+        }
+        let forms = topic("forms").unwrap().guide;
+        for name in FORM_KINDS {
+            assert!(kind_names().any(|kind| kind == name), "{name}");
+            assert!(forms.contains(&format!("`{name}`")), "{name}");
         }
         for topic in TOPICS {
             for name in topic.schemas.iter().filter(|name| **name != "page") {
@@ -385,7 +326,7 @@ mod tests {
     fn a_topic_answers_with_its_guide_and_schemas() {
         let pages = read(topic("pages").unwrap());
         assert_eq!(pages["topic"], "pages");
-        assert!(pages["guide"].as_str().unwrap().contains("visible_when"));
+        assert!(pages["guide"].as_str().unwrap().contains("read-only"));
         let schemas = pages["schemas"].as_object().unwrap();
         assert_eq!(
             schemas.keys().collect::<Vec<_>>(),
@@ -398,9 +339,9 @@ mod tests {
 
         let forms = read(topic("forms").unwrap());
         let guide = forms["guide"].as_str().unwrap();
-        assert!(guide.contains("One submission"));
-        assert!(guide.contains("topics: rust, sqlite"));
-        assert_eq!(forms["schemas"].as_object().unwrap().len(), 13);
+        assert!(guide.contains("call `ask_questions`"));
+        assert!(guide.contains("single-choice question"));
+        assert!(forms["schemas"].as_object().unwrap().is_empty());
 
         let report = read(topic("report-components").unwrap());
         assert_eq!(report["schemas"].as_object().unwrap().len(), 10);
@@ -428,7 +369,35 @@ mod tests {
         let guide = topic("pages").unwrap().guide;
         assert!(guide.contains("`list_pages` lists the pages you pushed"));
         assert!(guide.contains("`delete_pages` withdraws pages you pushed"));
-        assert!(guide.contains("comes back to you as a message"));
+        assert!(!guide.contains("accepts a submission"));
+    }
+
+    /// Only the `pages` and `forms` topics speak of forms, to say a page takes none and where input
+    /// goes: the guide of the components of a report and the one of charts say nothing of inputs,
+    /// submitters or submissions. That no topic hands over an input kind's schema is
+    /// `every_kind_is_covered_by_one_topic`'s.
+    #[test]
+    fn only_the_pages_and_forms_topics_speak_of_forms() {
+        for name in ["report-components", "charts"] {
+            let guide = topic(name).unwrap().guide.to_lowercase();
+            for word in [
+                "submit",
+                "submission",
+                "a form",
+                "forms",
+                "input field",
+                "visible_when",
+            ] {
+                assert!(
+                    !guide.contains(word),
+                    "the `{name}` topic mentions {word:?}"
+                );
+            }
+        }
+        let pages = topic("pages").unwrap().guide;
+        assert!(pages.contains("ask_questions") && pages.contains("`forms`"));
+        let forms = topic("forms").unwrap().guide;
+        assert!(forms.contains("ask_questions"));
     }
 
     /// The tool's description and its `topic` argument name every topic.

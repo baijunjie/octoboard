@@ -79,9 +79,8 @@ it("copies exactly the diff of a diff block, with its lines drawn", async () => 
 });
 
 it.each<[string, PageOptions]>([
-  ["a history page", { history: true }],
+  ["a page with a form", {}],
   ["a submitted page", { submission: {} }],
-  ["a page whose submission is out", { pending: true }],
 ])("keeps the copy button of a block usable on %s", async (_, options) => {
   const { host, writeText } = await renderBlock({ type: "copyable", text: "keep me" }, options);
   expect(copyButton(host).disabled).toBe(false);
@@ -94,7 +93,7 @@ it.each<[string, PageContent["body"][number]]>([
   ["code", { type: "code", code: "x" }],
   ["diff", { type: "diff", diff: "+x" }],
 ])("keeps the copy button of a %s block usable on a read-only page", async (_, block) => {
-  const { host, writeText } = await renderBlock(block, { history: true });
+  const { host, writeText } = await renderBlock(block, {});
   await click(copyButton(host));
   expect(writeText).toHaveBeenCalledTimes(1);
 });

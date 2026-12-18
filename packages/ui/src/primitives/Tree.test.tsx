@@ -58,7 +58,7 @@ it("tells onAction and onExpandedChange the ids of the rows as strings", () => {
   expect(onExpandedChange).toHaveBeenCalledWith(new Set(["dir"]));
 });
 
-it("keeps the tree's keyboard navigation while cancelling native scrolling and preserving callers and bubbling", () => {
+it("keeps the tree's keyboard navigation while cancelling native scrolling, preserving callers and bubbling what the tree leaves", () => {
   onTestFinished(() => { vi.restoreAllMocks(); });
   for (const property of ["clientWidth", "clientHeight", "offsetWidth", "offsetHeight"] as const) {
     vi.spyOn(HTMLElement.prototype, property, "get").mockReturnValue(300);
@@ -87,14 +87,20 @@ it("keeps the tree's keyboard navigation while cancelling native scrolling and p
       else expect(after).toBeLessThan(before);
       expect(event.defaultPrevented).toBe(true);
       expect(caller).toHaveBeenLastCalledWith(true);
-      expect(ancestor).toHaveBeenLastCalledWith(true);
     }
   }
   expect(caller).toHaveBeenCalledTimes(8);
-  expect(ancestor).toHaveBeenCalledTimes(8);
+  // React Aria stops the keys it handles where it handles them, as it does its other shortcuts; a key the tree leaves
+  // alone still bubbles, untouched.
+  expect(ancestor).not.toHaveBeenCalled();
+  const left = new KeyboardEvent("keydown", { key: "F7", bubbles: true, cancelable: true });
+  act(() => { document.activeElement!.dispatchEvent(left); });
+  expect(left.defaultPrevented).toBe(false);
+  expect(caller).toHaveBeenLastCalledWith(false);
+  expect(ancestor).toHaveBeenCalledExactlyOnceWith(false);
 });
 
-it("leaves modified shortcuts and editable children's caret keys to their existing handlers", () => {
+it("takes only Control with the navigation keys, as React Aria's selection modifier, and leaves editable children's navigation keys unhandled", () => {
   onTestFinished(() => { vi.restoreAllMocks(); });
   for (const property of ["clientWidth", "clientHeight", "offsetWidth", "offsetHeight"] as const) {
     vi.spyOn(HTMLElement.prototype, property, "get").mockReturnValue(300);
@@ -111,7 +117,10 @@ it("leaves modified shortcuts and editable children's caret keys to their existi
     for (const key of ["Home", "End", "PageUp", "PageDown"]) {
       const event = new KeyboardEvent("keydown", { key, [modifier]: true, bubbles: true, cancelable: true });
       act(() => { row.dispatchEvent(event); });
-      expect(caller).toHaveBeenLastCalledWith(false);
+      // React Aria takes these keys with its selection modifier itself, Control outside a Mac (jsdom is no Mac): moving
+      // focus without selecting, and Control+Home or End to the first or last row. The tree leaves every other modified
+      // key alone.
+      expect(caller).toHaveBeenLastCalledWith(modifier === "ctrlKey");
     }
   }
   for (const editable of row.querySelectorAll("input, textarea, [contenteditable]")) {

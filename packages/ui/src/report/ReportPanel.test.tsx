@@ -9,22 +9,17 @@ import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { partSelector } from "../primitives";
 import { windowAttention } from "../components/announce/windowTestSupport";
 import { AFTER_FOCUS_MOVE_DELAY_MS, FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
-import { MACOS_MACHINE, markdownContent, pageOf, sessionOf, snapshotState } from "../fixtures/builders";
+import { markdownContent, pageOf } from "../fixtures/builders";
 import { press } from "../components/alerts/detailsTestSupport";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { PanelFrameProvider } from "../components/panel/PanelHeader";
 import { focusLanding, focusLandingWithoutText } from "../components/focus/regionFocus";
 import { PlatformProvider } from "../platform/react";
-import { createFixtureDaemon } from "../fixtures/fixtureDaemon";
-import type { Fixture } from "../fixtures/fixture";
-import { CodedError } from "../errors/codedError";
-import type { ClientRequestBody, Page, PageContent, SubmittedValue } from "../protocol";
+import type { Page, PageContent } from "../protocol";
 import { applyDaemonEvent, createStateStore, DaemonProvider, type Daemon } from "../store";
 import { click, type, withoutIsolates } from "../test/dom";
-import { defaultDaemonReply, testDaemon } from "../test/testDaemon";
+import { testDaemon } from "../test/testDaemon";
 import { ReportPanel } from "./ReportPanel";
-import * as patterns from "./page/patternCheck";
-import { heldDrafts } from "./pageDrafts";
 import { BROWSER_HOST } from "../test/hosts";
 import { fakeTimers } from "../test/clock";
 
@@ -37,7 +32,7 @@ beforeEach(() => {
   onTestFinished(() => act(() => Reflect.apply(setInteractionModality, undefined, [modality])));
 });
 
-/** A page whose content has a text field to hold focus in, and a submit button. */
+/** A page stored with a form: a text field to hold focus in, and a submit button, which is not drawn. */
 const formContent = (label: string): PageContent => ({
   body: [
     { type: "markdown", text: label },
@@ -332,12 +327,12 @@ it("adjusts the pager when pages are deleted: the total shrinks, and the page pa
   // A page other than the one on screen goes: the view stays where it is.
   await remove("page-2");
   expect(position(container)).toBe("1 / 2");
-  expect(container.textContent).toContain("Read-only");
+  expect(container.textContent).toContain("Page 0");
 
-  // The page on screen goes: the view follows the newest, which is not history.
+  // The page on screen goes: the view follows the newest.
   await remove("page-0");
   expect(position(container)).toBe("1 / 1");
-  expect(container.textContent).not.toContain("Read-only");
+  expect(container.textContent).toContain("Page 1");
 });
 
 it("shows the empty panel once every page is deleted", async () => {
@@ -348,318 +343,29 @@ it("shows the empty panel once every page is deleted", async () => {
 });
 
 const SURVEY: PageContent = { body: [{ type: "text", name: "note", label: "Note" }, { type: "submit", label: "Send" }] };
-const REFUSED = { code: "session_not_running", params: { session: "console-session" }, message: "This session is not running." };
+const sendButton = (container: ParentNode) => [...container.querySelectorAll("button")].find((candidate) => candidate.textContent === "Send");
 
-/** The panel over the fixture daemon, which answers `submit_page` as the real one does, with `pages` held for the session. */
-function renderSubmittable(extra: Partial<Fixture> = {}, pages = [pageOf("page-0", "console-session", SURVEY, 0)]) {
-  const daemon = createFixtureDaemon({ state: snapshotState({ pages: { "console-session": pages } }), ...extra });
-  const request = vi.spyOn(daemon, "request");
-  const container = document.body.appendChild(document.createElement("section"));
-  container.dataset.region = "panel-report";
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-    act(() => { while (errorAlerts.getSnapshot().length > 0) errorAlerts.acknowledge(); });
-  });
-  act(() => root.render(
-    <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}>
-      <DaemonProvider value={daemon}>
-        <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
-          <ReportPanel sessionId="console-session" />
-        </PanelFrameProvider>
-      </DaemonProvider>
-    </PlatformProvider>,
-  ));
-  const submits = () => request.mock.calls.filter(([body]) => body.type === "submit_page");
-  const send = () => [...container.querySelectorAll("button")].find((candidate) => candidate.textContent === "Send")!;
-  const stored = () => daemon.store.getState().pages.get("console-session")!.map((page) => page.submission);
-  const badges = () => container.textContent!;
-  let revision = 0;
-  const event = (submission: Record<string, SubmittedValue> | null) => act(async () => applyDaemonEvent(daemon.store, { type: "page_submission", session_id: "console-session", page: "page-0", submission, submission_revision: ++revision }));
-  return { container, daemon, submits, send, stored, badges, event };
-}
-
-it("submits an editable page's values and then shows them read-only, marked Submitted, with the submitter unavailable", async () => {
-  const { container, submits, send, stored, badges } = renderSubmittable();
-  expect(badges()).not.toContain("Submitted");
-  type(noteField(container), "Ada");
-  await click(send());
-  expect(submits().map(([body]) => body)).toEqual([{ type: "submit_page", page: "page-0", data: { note: "Ada" } }]);
-  expect(stored()).toEqual([{ note: "Ada" }]);
-  expect(noteField(container).value).toBe("Ada");
+it("shows the newest page stored with a form read-only, with no submitter, and sends nothing", async () => {
+  const request = vi.fn<Daemon["request"]>();
+  const daemon = testDaemon({ state: { pages: new Map([["console-session", [pageOf("page-0", "console-session", SURVEY, 0)]]]) }, request });
+  const { container } = mountPanel(daemon, "console-session");
+  await act(async () => {});
   expect(noteField(container).readOnly).toBe(true);
-  expect(send().disabled).toBe(true);
-  expect(badges()).toContain("Submitted");
-  expect(errorAlerts.getSnapshot()).toEqual([]);
-});
-
-it("locks the form with the pressed button pending while the submission is out, and a second press sends nothing", async () => {
-  const { container, submits, send, stored, badges } = renderSubmittable({ pageSubmit: "pending" });
-  type(noteField(container), "Ada");
-  await click(send());
-  expect(submits()).toHaveLength(1);
-  expect(send().getAttribute("aria-busy")).toBe("true");
-  expect(noteField(container).readOnly).toBe(true);
-  expect(noteField(container).value).toBe("Ada");
-  // The daemon has marked the page submitted before delivering, and told every window; this window, which is still
-  // waiting for the outcome, does not say "Submitted" yet.
-  expect(stored()).toEqual([{ note: "Ada" }]);
-  expect(badges()).not.toContain("Submitted");
-  await click(send());
-  expect(submits()).toHaveLength(1);
-});
-
-it("raises the error of a failed delivery that certainly did not happen and unlocks the form with the user's values, to submit again", async () => {
-  const { container, submits, send, stored, badges } = renderSubmittable({ pageSubmit: { error: REFUSED, delivered: false } });
-  type(noteField(container), "Ada");
-  await click(send());
-  expect(errorAlerts.getSnapshot()).toHaveLength(1);
-  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not submit the page", message: "This session is not running.", session: "console-session" });
-  expect(stored()).toEqual([null]);
-  expect(noteField(container).readOnly).toBe(false);
-  expect(noteField(container).value).toBe("Ada");
-  expect(send().disabled).toBe(false);
-  expect(send().getAttribute("aria-busy")).toBeNull();
-  expect(badges()).not.toContain("Submitted");
-  await click(send());
-  expect(submits()).toHaveLength(2);
-});
-
-it("leaves the page submitted when the delivery may have arrived, and says so in the error", async () => {
-  const unconfirmed = { code: "message_acceptance_unconfirmed", params: { agent: "Codex" }, message: "Codex did not confirm that it accepted a message." };
-  const { container, submits, send, stored, badges } = renderSubmittable({ pageSubmit: { error: unconfirmed, delivered: true } });
-  type(noteField(container), "Ada");
-  await click(send());
-  expect(errorAlerts.getSnapshot()).toHaveLength(1);
-  expect(errorAlerts.getSnapshot()[0].error).toMatchObject({ code: "message_acceptance_unconfirmed" });
-  expect(String((errorAlerts.getSnapshot()[0].error as Error).message)).toContain("may already be queued");
-  expect(stored()).toEqual([{ note: "Ada" }]);
-  expect(noteField(container).readOnly).toBe(true);
-  expect(send().disabled).toBe(true);
-  expect(badges()).toContain("Submitted");
-  await click(send());
-  expect(submits()).toHaveLength(1);
-});
-
-it("shows a page another window submitted read-only with what it was submitted with, and an editable one again when the mark is cleared", async () => {
-  const { container, submits, send, event, badges } = renderSubmittable();
-  type(noteField(container), "typed here");
-  await event({ note: "Ada" });
-  expect(noteField(container).value).toBe("Ada");
-  expect(noteField(container).readOnly).toBe(true);
-  expect(send().disabled).toBe(true);
-  expect(badges()).toContain("Submitted");
-  await event(null);
-  expect(noteField(container).readOnly).toBe(false);
-  expect(noteField(container).value).toBe("typed here");
-  expect(send().disabled).toBe(false);
-  expect(badges()).not.toContain("Submitted");
-  expect(submits()).toHaveLength(0);
-});
-
-it("shows a page submitted before the window loaded read-only", () => {
-  const { container, send, badges } = renderSubmittable({}, [pageOf("page-0", "console-session", SURVEY, 0, { note: "Ada" })]);
-  expect(noteField(container).value).toBe("Ada");
-  expect(noteField(container).readOnly).toBe(true);
-  expect(send().disabled).toBe(true);
-  expect(badges()).toContain("Submitted");
-});
-
-it("shows a history page read-only, with its Read-only badge, and no way to submit it", async () => {
-  const { container, send, submits, badges } = renderSubmittable({}, [pageOf("page-0", "console-session", SURVEY, 1), pageOf("page-1", "console-session", markdownContent("Newest"), 0)]);
-  await click(container.querySelector('[aria-label="Previous page"]'));
-  expect(noteField(container).readOnly).toBe(true);
-  expect(send().disabled).toBe(true);
-  expect(badges()).toContain("Read-only");
-  expect(badges()).not.toContain("Submitted");
-  await click(send());
-  expect(submits()).toHaveLength(0);
-});
-
-it("keeps a failed validation on the page: nothing is sent and the field says what is wrong", async () => {
-  const required: PageContent = { body: [{ type: "text", name: "note", label: "Note", required: true }, { type: "submit", label: "Send" }] };
-  const { container, submits, send } = renderSubmittable({}, [pageOf("page-0", "console-session", required, 0)]);
-  await click(send());
-  expect(submits()).toHaveLength(0);
-  expect(container.querySelector('[data-page-field="note"] [role=alert]')?.textContent).toBe("Enter a value.");
-  expect(document.activeElement).toBe(noteField(container));
-  expect(errorAlerts.getSnapshot()).toEqual([]);
-});
-
-/** The panel over two pages of one session, the older a history page and the newer the one that takes a submission, whose
- * `submit_page` is answered when the test says so. The listing is not asked for (the store is not connected). */
-function renderSubmitting(older: Page = pageOf("page-0", "console-session", markdownContent("Older"), 1), newest: PageContent = SURVEY) {
-  let reply!: { accept: () => void; refuse: (error: Error) => void };
-  const outcome = new Promise<{ type: "ack"; id: null }>((resolve, reject) => {
-    reply = { accept: () => resolve({ type: "ack", id: null }), refuse: reject };
-  });
-  const request = vi.fn((body: { type: string }) => (body.type === "submit_page" ? outcome : Promise.resolve({ type: "ack", id: null })));
-  const pages = [older, pageOf("page-1", "console-session", newest, 0)];
-  const store = createStateStore({ pages: new Map([["console-session", pages]]) });
-  const daemon = testDaemon({ store, request: request as Daemon["request"], showNotice: vi.fn() });
-  const container = document.body.appendChild(document.createElement("section"));
-  container.dataset.region = "panel-report";
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-    act(() => { while (errorAlerts.getSnapshot().length > 0) errorAlerts.acknowledge(); });
-  });
-  act(() => root.render(
-    <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}>
-      <DaemonProvider value={daemon}>
-        <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
-          <ReportPanel sessionId="console-session" />
-        </PanelFrameProvider>
-      </DaemonProvider>
-    </PlatformProvider>,
-  ));
-  const send = () => [...container.querySelectorAll("button")].find((candidate) => candidate.textContent === "Send")!;
-  const goTo = (label: "Previous page" | "Next page") => click(container.querySelector(`[aria-label="${label}"]`));
-  const submits = () => request.mock.calls.filter(([body]) => body.type === "submit_page");
-  return { container, store, send, goTo, submits, reply };
-}
-
-it("keeps a page whose submission is out pending when the user pages away and back, without calling it Submitted", async () => {
-  const { container, send, goTo, submits, reply } = renderSubmitting();
-  type(noteField(container), "Ada");
-  await click(send());
-  expect(submits()).toHaveLength(1);
-
-  await goTo("Previous page");
-  expect(container.textContent).toContain("Older");
-  await goTo("Next page");
-
-  expect(noteField(container).readOnly).toBe(true);
-  // The button that was pressed is still the pending one, found again by its name and value, not by identity.
-  expect(send().getAttribute("aria-busy")).toBe("true");
+  expect(sendButton(container)).toBeUndefined();
+  expect(container.querySelector("form")).toBeNull();
   expect(container.textContent).not.toContain("Submitted");
-  await click(send());
-  expect(submits()).toHaveLength(1);
-
-  await act(async () => reply.accept());
-  expect(container.textContent).toContain("Submitted");
-  expect(noteField(container).readOnly).toBe(true);
+  act(() => noteField(container).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+  expect(request.mock.calls.filter(([body]) => body.type === "submit_page")).toEqual([]);
 });
 
-it("keeps the pressed one of two unnamed submit buttons the pending one when the user pages away and back", async () => {
-  const content: PageContent = { body: [{ type: "text", name: "note", label: "Note" }, { type: "submit", label: "Send" }, { type: "submit", label: "Send later" }] };
-  const { container, goTo, reply } = renderSubmitting(undefined, content);
-  const named = (name: string) => [...container.querySelectorAll("button")].find((candidate) => candidate.textContent === name)!;
-  type(noteField(container), "Ada");
-  await click(named("Send later"));
-  const busy = () => [named("Send"), named("Send later")].map((button) => button.getAttribute("aria-busy") === "true");
-  expect(busy()).toEqual([false, true]);
-  await goTo("Previous page");
-  await goTo("Next page");
-  expect(busy()).toEqual([false, true]);
-  await act(async () => reply.accept());
-  expect(busy()).toEqual([false, false]);
-});
-
-it("tracks a pending submission by its page: another page, shown meanwhile, keeps its own badges", async () => {
-  const { container, send, goTo, reply } = renderSubmitting(pageOf("page-0", "console-session", SURVEY, 1, { note: "earlier" }));
-  type(noteField(container), "Ada");
-  await click(send());
-  await goTo("Previous page");
-  // The older page was submitted long ago: it says so while the newest page's submission is out.
-  expect(container.textContent).toContain("Read-only");
-  expect(container.textContent).toContain("Submitted");
-  expect(noteField(container).value).toBe("earlier");
-  await act(async () => reply.accept());
-  expect(noteField(container).value).toBe("earlier");
-  await goTo("Next page");
-  expect(noteField(container).value).toBe("Ada");
-});
-
-it("shows a submission accepted while the user was on another page as Submitted when they come back, before any page_submission arrives", async () => {
-  const { container, send, goTo, reply } = renderSubmitting();
-  type(noteField(container), "Ada");
-  await click(send());
-  await goTo("Previous page");
-  await act(async () => reply.accept());
-  await goTo("Next page");
-  expect(container.textContent).toContain("Submitted");
+it("shows a page submitted before pages became read-only with what it was submitted with, marked Submitted", () => {
+  const daemon = testDaemon({ state: { pages: new Map([["console-session", [pageOf("page-0", "console-session", SURVEY, 0, { note: "Ada" })]]]) } });
+  const { container } = mountPanel(daemon, "console-session");
   expect(noteField(container).value).toBe("Ada");
   expect(noteField(container).readOnly).toBe(true);
-  expect(send().disabled).toBe(true);
-});
-
-it("hands focus on to the start of the panel when the submission completes under the submitter that held it", async () => {
-  const { container, send, reply } = renderSubmitting();
-  type(noteField(container), "Ada");
-  act(() => send().focus());
-  await click(send());
-  expect(document.activeElement).toBe(send());
-  await act(async () => reply.accept());
-  expect(send().disabled).toBe(true);
-  expect(document.activeElement).not.toBe(document.body);
-  expect(document.activeElement).not.toBe(send());
-  expect(container.contains(document.activeElement)).toBe(true);
-  expect(document.activeElement?.getAttribute("aria-label")).toBe("Previous page");
-});
-
-it("unlocks a page whose submission certainly failed while the user was on another page, so it can be submitted again", async () => {
-  const { container, send, goTo, submits, reply } = renderSubmitting();
-  type(noteField(container), "Ada");
-  await click(send());
-  await goTo("Previous page");
-  await act(async () => reply.refuse(new CodedError("This session is not running.", "session_not_running", { session: "console-session" })));
-  expect(errorAlerts.getSnapshot()).toHaveLength(1);
-  await goTo("Next page");
-  expect(container.textContent).not.toContain("Submitted");
-  expect(noteField(container).readOnly).toBe(false);
-  expect(send().disabled).toBe(false);
-  type(noteField(container), "Ada");
-  await click(send());
-  expect(submits()).toHaveLength(2);
-});
-
-it("keeps a page submitted when the delivery was unconfirmed while the user was on another page", async () => {
-  const { container, send, goTo, reply } = renderSubmitting();
-  type(noteField(container), "Ada");
-  await click(send());
-  await goTo("Previous page");
-  await act(async () => reply.refuse(new CodedError("Codex did not confirm.", "message_acceptance_unconfirmed", { agent: "Codex" })));
-  await goTo("Next page");
+  expect(sendButton(container)?.disabled).toBe(true);
   expect(container.textContent).toContain("Submitted");
-  expect(send().disabled).toBe(true);
 });
-
-it("unlocks a page whose submission certainly failed while the user was on another page with the values they submitted", async () => {
-  const { container, send, goTo, submits, reply } = renderSubmitting();
-  type(noteField(container), "Ada");
-  await click(send());
-  await goTo("Previous page");
-  await act(async () => reply.refuse(new CodedError("This session is not running.", "session_not_running", { session: "console-session" })));
-  await goTo("Next page");
-  expect(noteField(container).readOnly).toBe(false);
-  expect(noteField(container).value).toBe("Ada");
-  await click(send());
-  expect(submits()).toHaveLength(2);
-  expect(submits()[1][0]).toMatchObject({ data: { note: "Ada" } });
-});
-
-it("keeps a draft typed into the newest page when the user pages to a history page and back", async () => {
-  const { container, goTo } = renderSubmitting();
-  type(noteField(container), "half-typed");
-  await goTo("Previous page");
-  await goTo("Next page");
-  expect(noteField(container).value).toBe("half-typed");
-});
-
-const HELD_SESSIONS = ["console-session", "other-session"];
-
-/** A daemon serving two sessions, each with the same two pages by id: an older, read-only one, and the newest, a form.
- * Its requests are answered by `request`. */
-function heldDaemon(request: Daemon["request"] = vi.fn()) {
-  const store = createStateStore({
-    sessions: new Map(HELD_SESSIONS.map((id) => [id, sessionOf(id, "console", undefined, id, "idle")])),
-    pages: new Map(HELD_SESSIONS.map((id) => [id, [pageOf("page-0", id, { body: [{ type: "markdown", text: "Older" }, ...SURVEY.body] }, 1), pageOf("page-1", id, SURVEY, 0)]])),
-  });
-  return testDaemon({ store, request, showNotice: vi.fn() });
-}
 
 it("shows all rows when an update disables filtering and leaves the query empty when filtering returns", async () => {
   const table = (filterable: boolean, rows: string[][]): PageContent => ({
@@ -685,205 +391,27 @@ it("shows all rows when an update disables filtering and leaves the query empty 
   expect(rows()).toEqual(["Ada", "Grace", "Alan"]);
 });
 
-it("announces edits of the page in view, naming replaced answers, and stays silent for a new page", async () => {
+it("announces an update of the page in view, and stays silent for a new page", async () => {
   fakeTimers();
   windowAttention();
-  const daemon = heldDaemon();
+  const daemon = testDaemon({ state: { pages: new Map([["console-session", [pageOf("page-0", "console-session", SURVEY, 0)]]]) } });
   const { container } = mountPanel(daemon, "console-session");
   const spoken = async () => {
     await act(() => vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS));
     return [...container.querySelectorAll('[role="status"]')].map((region) => withoutIsolates(region.textContent)).filter(Boolean);
   };
   expect(await spoken()).toEqual([]);
-  const page = pageOf("page-2", "console-session", SURVEY, 0);
+  const page = pageOf("page-1", "console-session", SURVEY, 0);
   await act(async () => applyDaemonEvent(daemon.store, { type: "page_created", page }));
-  expect(position(container)).toBe("3 / 3");
+  expect(position(container)).toBe("2 / 2");
   expect(await spoken()).toEqual([]);
-  const revised = { ...page, content: { ...SURVEY, title: "Correction" }, content_revision: 1 };
-  await act(async () => applyDaemonEvent(daemon.store, { type: "page_updated", page: revised }));
-  expect(await spoken()).toEqual(["The report page was updated."]);
-  type(noteField(container), "Draft");
-  const changed: PageContent = { body: [{ type: "text", name: "note", label: "Note", default: "Replacement" }, { type: "submit" }] };
-  await act(async () => applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...page, content: changed, content_revision: 2 } }));
+  const changed: PageContent = { title: "Correction", body: [{ type: "text", name: "note", label: "Note", default: "Replacement" }] };
+  await act(async () => applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...page, content: changed, content_revision: 1 } }));
   expect(noteField(container).value).toBe("Replacement");
-  expect(await spoken()).toEqual(["Changed elsewhere: Note. The current value is shown."]);
+  expect(await spoken()).toEqual(["The report page was updated."]);
 });
 
-it.each(["open", "closed"])("keeps only unchanged fields when a page is edited with Report %s, and submits the current revision", async (panel) => {
-  const content: PageContent = { body: [{ type: "text", name: "branch", label: "Branch" }, ...SURVEY.body] };
-  const page = pageOf("form", "s", content, 0);
-  const request = vi.fn(async (body: ClientRequestBody) => defaultDaemonReply(body));
-  const daemon = testDaemon({ state: { pages: new Map([["s", [page]]]) }, request });
-  const branch = (host: HTMLElement) => host.querySelector<HTMLInputElement>('[data-page-field="branch"] input')!;
-  const first = mountPanel(daemon, "s");
-  type(noteField(first.container), "Keep this");
-  type(branch(first.container), "Old answer");
-  if (panel === "closed") first.close();
-
-  const updated: PageContent = { body: [
-    { type: "text", name: "note", label: "Note" },
-    { type: "text", name: "branch", label: "Target branch", default: "main" },
-    { type: "submit", label: "Send" },
-  ] };
-  await act(async () => applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...page, content: updated, content_revision: 3 } }));
-  const { container } = panel === "closed" ? mountPanel(daemon, "s") : first;
-  expect(noteField(container).value).toBe("Keep this");
-  expect(branch(container).value).toBe("main");
-  await click([...container.querySelectorAll("button")].find((button) => button.textContent === "Send")!);
-  expect(request).toHaveBeenCalledWith({ type: "submit_page", page: "form", content_revision: 3, data: { note: "Keep this", branch: "main" } });
-});
-
-it("does not restore a field removed and then added back while Report was closed", () => {
-  const daemon = heldDaemon();
-  const panel = mountPanel(daemon, "console-session");
-  type(noteField(panel.container), "Discard this");
-  panel.close();
-  const page = daemon.store.getState().pages.get("console-session")![1]!;
-  applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...page, content: markdownContent("Review"), content_revision: 1 } });
-  applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...page, content_revision: 2 } });
-  expect(noteField(mountPanel(daemon, "console-session").container).value).toBe("");
-});
-
-it("keeps a draft when another page's update arrives between a snapshot and its list", () => {
-  const daemon = heldDaemon();
-  const panel = mountPanel(daemon, "console-session");
-  type(noteField(panel.container), "Keep through reconnect");
-  panel.close();
-  const state = daemon.store.getState();
-  const pages = state.pages.get("console-session")!;
-  applyDaemonEvent(daemon.store, {
-    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [...state.sessions.values()],
-    trusted_directories: [], settings: state.settings, git_statuses: [], providers: state.providers,
-    agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [],
-    daemon_update: null, home_dir: null, host: MACOS_MACHINE.host, keep_awake_held: false, shell_terminals: [], remote_access: null,
-    attachments: snapshotState({}).attachmentLimits!,
-  });
-  applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...pages[0]!, content: markdownContent("Updated"), content_revision: 1 } });
-  applyDaemonEvent(daemon.store, { type: "page_list", id: "r", session_id: "console-session", pages });
-  expect(noteField(mountPanel(daemon, "console-session").container).value).toBe("Keep through reconnect");
-});
-
-it("ignores the previous revision's pattern result when a page changes during submission", async () => {
-  let finish!: (result: patterns.PatternResult) => void;
-  const check = vi.spyOn(patterns, "checkPattern").mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
-  onTestFinished(() => check.mockRestore());
-  const content: PageContent = { body: [{ type: "text", name: "note", label: "Note", pattern: "[a-z]+" }, { type: "submit", label: "Send" }] };
-  const page = pageOf("page-0", "console-session", content, 0);
-  const { container, daemon, send, submits } = renderSubmittable({}, [page]);
-  type(noteField(container), "valid");
-  await click(send());
-  expect(check).toHaveBeenCalledWith("[a-z]+", "valid");
-  await act(async () => applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...page, content: SURVEY, content_revision: 1 } }));
-  await act(async () => finish("match"));
-  expect(submits()).toHaveLength(0);
-  expect(send().disabled).toBe(false);
-});
-
-it("keeps what was entered into the newest page's form when the panel is closed and opened again", () => {
-  const daemon = heldDaemon();
-  const first = mountPanel(daemon, "console-session");
-  type(noteField(first.container), "half-typed");
-  first.close();
-  const second = mountPanel(daemon, "console-session");
-  expect(noteField(second.container).value).toBe("half-typed");
-  expect(noteField(second.container).readOnly).toBe(false);
-});
-
-it("keeps the draft through the panel being closed and opened again more than once, and takes on what is typed since", () => {
-  const daemon = heldDaemon();
-  const first = mountPanel(daemon, "console-session");
-  type(noteField(first.container), "half-typed");
-  first.close();
-  const second = mountPanel(daemon, "console-session");
-  type(noteField(second.container), "half-typed, then more");
-  second.close();
-  const third = mountPanel(daemon, "console-session");
-  expect(noteField(third.container).value).toBe("half-typed, then more");
-});
-
-it("keeps each session's draft for when the user switches to another session and back, and shows none in another session's panel", () => {
-  const daemon = heldDaemon();
-  const first = mountPanel(daemon, "console-session");
-  type(noteField(first.container), "for the console");
-  first.close();
-
-  // The other session has pages of the same ids, and shows nothing of the console session's draft.
-  const other = mountPanel(daemon, "other-session");
-  expect(noteField(other.container).value).toBe("");
-  type(noteField(other.container), "for the other");
-  other.close();
-
-  expect(noteField(mountPanel(daemon, "console-session").container).value).toBe("for the console");
-  expect(noteField(mountPanel(daemon, "other-session").container).value).toBe("for the other");
-});
-
-it("still keeps the draft of the page the user paged away from and back to", async () => {
-  const daemon = heldDaemon();
-  const first = mountPanel(daemon, "console-session");
-  type(noteField(first.container), "half-typed");
-  await click(first.container.querySelector('[aria-label="Previous page"]'));
-  await click(first.container.querySelector('[aria-label="Next page"]'));
-  expect(noteField(first.container).value).toBe("half-typed");
-  first.close();
-  expect(noteField(mountPanel(daemon, "console-session").container).value).toBe("half-typed");
-});
-
-it("loses the draft of a page deleted while the panel was closed, and holds it no longer", async () => {
-  const daemon = heldDaemon();
-  const first = mountPanel(daemon, "console-session");
-  type(noteField(first.container), "half-typed");
-  first.close();
-  expect(heldDrafts(daemon.store, "console-session")).toEqual({ "page-1": { note: "half-typed" } });
-
-  await act(async () => {
-    applyDaemonEvent(daemon.store, { type: "pages_deleted", session_id: "console-session", pages: ["page-1"] });
-  });
-  const second = mountPanel(daemon, "console-session");
-  // What is left is the older page, which is now the newest and takes a submission, with nothing entered.
-  expect(second.container.textContent).toContain("Older");
-  expect(noteField(second.container).readOnly).toBe(false);
-  expect(noteField(second.container).value).toBe("");
-  expect(heldDrafts(daemon.store, "console-session")).toEqual({});
-});
-
-it("loses the draft of a page deleted while the panel is open", async () => {
-  const daemon = heldDaemon();
-  const { container } = mountPanel(daemon, "console-session");
-  type(noteField(container), "half-typed");
-  await act(async () => {
-    applyDaemonEvent(daemon.store, { type: "pages_deleted", session_id: "console-session", pages: ["page-1"] });
-  });
-  expect(heldDrafts(daemon.store, "console-session")).toEqual({});
-});
-
-it("unlocks a page whose submission certainly failed while the panel was closed, with the values entered, when it is opened again", async () => {
-  let refuse!: (error: Error) => void;
-  const request = vi.fn((body: { type: string }) => (body.type === "submit_page" ? new Promise((_, reject) => void (refuse = reject)) : Promise.resolve({ type: "ack", id: null })));
-  onTestFinished(() => act(() => { while (errorAlerts.getSnapshot().length > 0) errorAlerts.acknowledge(); }));
-  const daemon = heldDaemon(request as Daemon["request"]);
-  const first = mountPanel(daemon, "console-session");
-  type(noteField(first.container), "Ada");
-  await click([...first.container.querySelectorAll("button")].find((candidate) => candidate.textContent === "Send"));
-  expect(request.mock.calls.filter(([body]) => body.type === "submit_page")).toHaveLength(1);
-  first.close();
-  await act(async () => refuse(new CodedError("This session is not running.", "session_not_running", { session: "console-session" })));
-
-  const second = mountPanel(daemon, "console-session");
-  const send = [...second.container.querySelectorAll("button")].find((candidate) => candidate.textContent === "Send")!;
-  expect(second.container.textContent).not.toContain("Submitted");
-  expect(noteField(second.container).readOnly).toBe(false);
-  expect(noteField(second.container).value).toBe("Ada");
-  expect(send.disabled).toBe(false);
-  expect(send.getAttribute("aria-busy")).toBeNull();
-});
-
-it("starts a daemon of its own with no draft, whatever another daemon holds for a session of the same id", () => {
-  const first = heldDaemon();
-  type(noteField(mountPanel(first, "console-session").container), "half-typed");
-  expect(noteField(mountPanel(heldDaemon(), "console-session").container).value).toBe("");
-});
-
-it("puts the page's timestamp and badges after the pager in the panel header", async () => {
+it("puts the page's timestamp and its Submitted badge after the pager in the panel header", async () => {
   fakeTimers({ now: new Date(2026, 10, 11, 22, 30) });
   const stamped = (id: string, at: Date, submission: Page["submission"] = null): Page => ({ ...pageOf(id, "console-session", SURVEY, 0, submission), created_at: at.getTime() });
   const pages = [stamped("page-0", new Date(2026, 10, 10, 21, 7)), stamped("page-1", new Date(2026, 10, 11, 9, 5), { note: "Ada" })];
@@ -915,12 +443,10 @@ it("puts the page's timestamp and badges after the pager in the panel header", a
   expect(find("9:05 AM")).toBeTruthy();
   expect(follows(next, find("9:05 AM"))).toBe(true);
   expect(follows(find("9:05 AM"), find("Submitted"))).toBe(true);
-  expect(header.textContent).not.toContain("Read-only");
   expect(header.textContent).not.toContain("11/10/2026");
 
-  // The older page was pushed on another day: its date and time, and the read-only badge.
+  // The older page was pushed on another day, and never submitted: its date and time, and no badge.
   await click(container.querySelector('[aria-label="Previous page"]'));
   expect(follows(next, find("11/10/2026, 9:07 PM"))).toBe(true);
-  expect(follows(find("11/10/2026, 9:07 PM"), find("Read-only"))).toBe(true);
   expect(header.textContent).not.toContain("Submitted");
 });

@@ -4,11 +4,10 @@ import React, { createContext, useContext, useEffect } from "react";
 import { useObjectRef } from "./focus";
 import { Spinner } from "./Spinner";
 import { useDisabled } from "./busy";
-import { FieldClearContext, type FieldVariant, LOCKED_FIELD_CLASS, OutsideFieldParts } from "./Field";
+import { FieldClearContext, FieldLockedContext, type FieldVariant, LOCKED_FIELD_CLASS, OutsideFieldParts, useFieldLocked } from "./Field";
 import { type DataAttributes, definedProps } from "./props";
 
 const SelectLoadingContext = createContext(false);
-const SelectLockedContext = createContext(false);
 
 /** HeroUI's select: the field around a `Label`, a `SelectTrigger`, a `SelectPopover` holding a `ListBox` of the
  * options (keyed by their ids), a `Description` and a `FieldError`. `value` is the id of the chosen option, or `null`
@@ -59,7 +58,8 @@ export function Select({ value, onChange, placeholder, label, labelledBy, descri
       {...({ disabledBehavior: "selection" } as object)}
     >
       <SelectLoadingContext.Provider value={loading}>
-        <SelectLockedContext.Provider value={locked}>{children}</SelectLockedContext.Provider>
+        {/* Read by its `Label` (kept at full strength though the select is disabled), its trigger and its clear button. */}
+        <FieldLockedContext.Provider value={locked}>{children}</FieldLockedContext.Provider>
       </SelectLoadingContext.Provider>
     </HeroSelect>
   );
@@ -76,7 +76,7 @@ export function SelectTrigger({ ref: forwarded, value, valueClassName, className
   children?: React.ReactNode;
 }): React.ReactElement {
   const loading = useContext(SelectLoadingContext);
-  const locked = useContext(SelectLockedContext);
+  const locked = useFieldLocked();
   const ref = useObjectRef(forwarded);
   // React Aria's button filters out `aria-busy`, so it has to be applied to the mounted trigger.
   useEffect(() => {
@@ -112,8 +112,9 @@ export function SelectPopover({ placement, className, children }: {
 /** The clear button of a `Select` that offers no choice (`placeholder`): `children`, a layer `Button` placed beside the
  * trigger (a button cannot sit inside another), becomes HeroUI's clear action, which sets the value to `null`, and the
  * trigger then clears on Backspace or Delete too. `onClear` follows a press that cleared. The button carries
- * `data-empty` while there is nothing to clear. */
-export function SelectClearButton({ onClear, children }: { onClear?: () => void; children: React.ReactElement }): React.ReactElement {
+ * `data-empty` while there is nothing to clear. A `locked` select offers no clear action: it draws none. */
+export function SelectClearButton({ onClear, children }: { onClear?: () => void; children: React.ReactElement }): React.ReactElement | null {
+  if (useFieldLocked()) return null;
   return (
     <OutsideFieldParts>
       <HeroSelect.ClearButton<"button">

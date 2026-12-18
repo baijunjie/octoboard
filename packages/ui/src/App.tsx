@@ -1022,7 +1022,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                     {/* The agent area and docked pane share a layer below resize handles and floating
                     cards, so the cards' edges and shadows can paint over the terminal's outer inset.
                     The scroll container casts the sidebar shadow. */}
-                    <div ref={agentAreaRef} inert={agentAreaInert} className={`relative flex min-h-0 ${asideFloats ? "min-w-0 flex-1" : "min-w-[400px] flex-[1_1_400px]"} pane-docked:z-1`}>
+                    <div ref={agentAreaRef} inert={agentAreaInert} className={`relative flex min-h-0 ${asideFloats ? "min-w-0 flex-1" : "min-w-[400px] flex-[1_1_400px]"} pane-docked:z-1 ${questionsCardShown ? "isolate" : ""}`}>
                       <ArchiveLayer
                         view={archiveOpen && archiveConsole ? {
                           console: archiveConsole,
@@ -1103,6 +1103,11 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                           </div>
                         )}
                       </div>
+                      {/* The Questions card's backdrop, which hides the area's own content (the terminal and its scrollbar,
+                          the composer) beneath the card. It is drawn in the area, over everything in it (the area is its own
+                          stacking context while it shows), and not beside it, so the docked column painted after the area
+                          keeps its cards' hairline and outer shadow over the area's edge. */}
+                      {questionsCardShown && <div aria-hidden="true" data-questions-backdrop className="absolute inset-0 z-50 bg-panel" />}
                     </div>
                     {asideOwner && (
                       <OpenShellTerminal.Provider value={stableOpenShellTerminal}>

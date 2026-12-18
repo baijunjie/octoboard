@@ -58,7 +58,8 @@ bindings). What goes beyond it:
   `apps/daemon/PROTOCOL.md`). Only the rule in `docs/product/agent-settings-tools.md`, "Who reads and changes what", can
   make it the user's alone, and it goes by the Settings section the setting sits in and whether it is a permission
   setting. A setting the tools leave out is not a precedent for another.
-- **Read report pages and submissions only through `PageContent::parse` and `check_submission`.**
+- **Read report pages and question sets only through `PageContent::parse`, and a question set's answers only through
+  `check_answers`** (which builds on `check_submission`).
 
 ## Versions and compatibility
 

@@ -15,7 +15,7 @@ use super::{
 
 /// What an input field's value is, for what `visible_when` may compare it with.
 #[derive(Clone, Copy, PartialEq)]
-enum Holds {
+pub(super) enum Holds {
     Text,
     Number,
     Flag,
@@ -32,7 +32,7 @@ impl Holds {
 }
 
 #[derive(Clone, Copy)]
-enum Options<'a> {
+pub(super) enum Options<'a> {
     Plain(&'a [ChoiceOption]),
     Field(&'a [FieldOption]),
 }
@@ -59,6 +59,9 @@ pub(super) struct Question<'a> {
     pub options: &'a [FieldOption],
     pub multiple: bool,
     pub condition: Option<&'a VisibleWhen>,
+    /// The condition of the section the question sits in, a question set's question of several
+    /// fields, where it has one.
+    pub within: Option<&'a VisibleWhen>,
 }
 
 impl<'a> Question<'a> {
@@ -76,6 +79,7 @@ impl<'a> Question<'a> {
                 options,
                 multiple,
                 condition: item.visible_when(),
+                within: None,
             })
     }
 
@@ -129,7 +133,7 @@ pub(super) struct Names<'a> {
 }
 
 /// What a component is to the page's form.
-enum FormPart<'a> {
+pub(super) enum FormPart<'a> {
     Input {
         name: &'a str,
         holds: Holds,
@@ -142,7 +146,7 @@ enum FormPart<'a> {
 }
 
 impl<'a> FormPart<'a> {
-    fn of(component: &'a Component) -> Self {
+    pub(super) fn of(component: &'a Component) -> Self {
         let input = |name: &'a String, holds, options| FormPart::Input {
             name: name.as_str(),
             holds,
@@ -215,7 +219,7 @@ pub(super) fn cross_check(content: &PageContent) -> Result<(), PageContentError>
 /// The page's input fields and submitters, refused when a name is used twice.
 pub(super) fn gather(content: &PageContent) -> Result<Names<'_>, PageContentError> {
     let mut names = Names::default();
-    gather_from(&content.body, "body", &mut names)?;
+    gather_from(&content.body, "body", Some(None), &mut names)?;
     for (name, (path, choices)) in &names.submitters {
         if let Some(input_path) = names.input_paths.get(name) {
             return Err(fail(
@@ -228,21 +232,28 @@ pub(super) fn gather(content: &PageContent) -> Result<Names<'_>, PageContentErro
     Ok(names)
 }
 
+/// `questions` says whether `components` may hold a question, and under which condition of the
+/// section they sit in: the page's body may, and so may a section at the top of it, which is how a
+/// question set holds a question of several fields.
 fn gather_from<'a>(
     components: &'a [Component],
     path: &str,
+    questions: Option<Option<&'a VisibleWhen>>,
     names: &mut Names<'a>,
 ) -> Result<(), PageContentError> {
     for (at, component) in components.iter().enumerate() {
         let here = index(path, at);
-        if let Some(question) = Question::from_component(component) {
-            if path != "body" || !question.has_fields(component, &components[at + 1..]) {
+        if let Some(mut question) = Question::from_component(component) {
+            let Some(within) =
+                questions.filter(|_| question.has_fields(component, &components[at + 1..]))
+            else {
                 return Err(fail(
                     join(&here, "options"),
                     "`other` is reserved for a question with its note and written answer",
                     component.kind(),
                 ));
-            }
+            };
+            question.within = within;
             names.questions.push(question);
         }
         match FormPart::of(component) {
@@ -295,8 +306,10 @@ fn gather_from<'a>(
             }
             FormPart::Other => {}
         }
+        let questions = (path == "body" && matches!(component, Component::Section { .. }))
+            .then(|| component.visible_when());
         for (relative, children) in component.children() {
-            gather_from(children, &join(&here, &relative), names)?;
+            gather_from(children, &join(&here, &relative), questions, names)?;
         }
     }
     Ok(())
@@ -715,7 +728,7 @@ fn digits(text: &str, range: std::ops::Range<usize>) -> Option<u32> {
     part.parse().ok()
 }
 
-fn valid_date(text: &str) -> bool {
+pub(super) fn valid_date(text: &str) -> bool {
     let bytes = text.as_bytes();
     if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
         return false;
@@ -736,7 +749,7 @@ fn valid_date(text: &str) -> bool {
     (1..=days).contains(&day)
 }
 
-fn valid_time(text: &str) -> bool {
+pub(super) fn valid_time(text: &str) -> bool {
     let bytes = text.as_bytes();
     if bytes.len() != 5 || bytes[2] != b':' {
         return false;
@@ -747,7 +760,7 @@ fn valid_time(text: &str) -> bool {
     )
 }
 
-fn valid_datetime(text: &str) -> bool {
+pub(super) fn valid_datetime(text: &str) -> bool {
     text.split_once('T')
         .is_some_and(|(date, time)| valid_date(date) && valid_time(time))
 }

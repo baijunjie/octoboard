@@ -105,8 +105,8 @@ const root = () => document.querySelector<HTMLElement>("[data-questions-root]");
 const isCovered = (selector: string) => document.querySelector(selector)?.closest("[inert]") != null;
 const f6 = (shift = false) => act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "F6", shiftKey: shift, bubbles: true, cancelable: true })));
 const regionOfFocus = () => document.activeElement?.closest("[data-region]")?.getAttribute("data-region");
-/** The waving hand badge, which sits beside the toggle's button in the wrapper the button shares with it. */
-const handOf = (button: HTMLElement | null) => button?.parentElement?.querySelector("svg.lucide-hand") ?? null;
+/** The warning dot badge, which sits beside the toggle's button in the wrapper the button shares with it. */
+const dotOf = (button: HTMLElement | null) => button?.parentElement?.querySelector(".badge--warning") ?? null;
 const SHOW_WAITING = "Show questions panel (waiting for your answer)";
 const terminalCard = () => document.getElementById("panel-terminal");
 /** What is stored for a kind: it must never be the Questions kind, open or maximized. */
@@ -129,6 +129,15 @@ it("shows the panel over the conversation view's area for a selected session wit
   expect(isCovered("[data-region=terminal]")).toBe(true);
   for (const region of ["rail", "sidebar", "topbar", "panel-files"]) expect(isCovered(`[data-region=${region}]`), region).toBe(false);
   expect(card()!.closest("[inert]")).toBeNull();
+  // The backdrop hiding the area is drawn in the area, over the area's own content, and nothing beside the area covers
+  // the docked column, whose cards' hairline and outer shadow reach over the area's edge.
+  const area = document.querySelector("[data-region=terminal]")!.closest<HTMLElement>("[inert]")!;
+  const backdrops = document.querySelectorAll("[data-questions-backdrop]");
+  expect(backdrops).toHaveLength(1);
+  expect(backdrops[0].parentElement).toBe(area);
+  expect(backdrops[0].getAttribute("aria-hidden")).toBe("true");
+  expect(area.classList.contains("isolate")).toBe(true);
+  expect([...card()!.parentElement!.children].filter((sibling) => sibling !== card() && sibling.matches("[aria-hidden=true]"))).toEqual([]);
   // The Files panel keeps the column beside it.
   expect(document.getElementById("panel-files")).not.toBeNull();
   expect(document.getElementById("panel-files")!.hasAttribute("data-panel-maximized")).toBe(false);
@@ -136,7 +145,7 @@ it("shows the panel over the conversation view's area for a selected session wit
   expect(byLabel("Close panel", card()!)).not.toBeNull();
   expect(byLabel("Maximize panel", card()!)).toBeNull();
   expect(toggle("Hide questions panel")).not.toBeNull();
-  expect(handOf(toggle("Hide questions panel"))).toBeNull();
+  expect(dotOf(toggle("Hide questions panel"))).toBeNull();
   expect(toggle("Hide questions panel")!.getAttribute("aria-controls")).toBe("panel-questions");
   expect(storedKinds()).not.toContain("questions");
 });
@@ -165,14 +174,16 @@ it("offers no panel or toggle for a session without a pending set", async () => 
   expect(isCovered("[data-region=terminal]")).toBe(false);
 });
 
-it("closes with Close and the toggle, leaving a waving hand on the toggle while the set waits, and shows again with the toggle", async () => {
+it("closes with Close and the toggle, leaving a warning dot on the toggle while the set waits, and shows again with the toggle", async () => {
   mountApp(sessions);
   await pressElement(row("Needs answers"));
   await pressElement(byLabel("Close panel", card()!));
   expect(card()).toBeNull();
   expect(isCovered("[data-region=terminal]")).toBe(false);
+  // The area's backdrop goes with the card.
+  expect(document.querySelector("[data-questions-backdrop]")).toBeNull();
   expect(toggle(SHOW_WAITING)).not.toBeNull();
-  expect(handOf(toggle(SHOW_WAITING))).not.toBeNull();
+  expect(dotOf(toggle(SHOW_WAITING))).not.toBeNull();
 
   await act(async () => toggle(SHOW_WAITING)!.focus());
   await pressElement(toggle(SHOW_WAITING));
@@ -267,7 +278,7 @@ it("puts a maximized Terminal panel back in the column for good when a set arriv
   expect(terminalCard()!.hasAttribute("data-panel-maximized")).toBe(false);
 });
 
-it("closes the panel for its set when another panel is maximized, which its waving toggle then opens again", async () => {
+it("closes the panel for its set when another panel is maximized, which its marked toggle then opens again", async () => {
   mountApp(sessions);
   await pressElement(row("Needs answers"));
   await pressElement(toggle("Show terminal panel"));
@@ -276,7 +287,7 @@ it("closes the panel for its set when another panel is maximized, which its wavi
   await pressElement(byLabel("Maximize panel", terminalCard()!));
   expect(card()).toBeNull();
   expect(terminalCard()!.hasAttribute("data-panel-maximized")).toBe(true);
-  expect(handOf(toggle(SHOW_WAITING))).not.toBeNull();
+  expect(dotOf(toggle(SHOW_WAITING))).not.toBeNull();
   await pressElement(toggle(SHOW_WAITING));
   expect(card()).not.toBeNull();
   expect(terminalCard()!.hasAttribute("data-panel-maximized")).toBe(false);
@@ -328,7 +339,7 @@ it("covers the area with its card at 768px and narrower, a panel opened over it 
   expect(card()).toBeNull();
   expect(storedKinds()).not.toContain("questions");
   expect(floating()!.querySelector("#panel-terminal")).not.toBeNull();
-  expect(handOf(toggle(SHOW_WAITING))).not.toBeNull();
+  expect(dotOf(toggle(SHOW_WAITING))).not.toBeNull();
   await pressElement(toggle(SHOW_WAITING));
   expect(card()).not.toBeNull();
   expect(floating()).toBeNull();

@@ -1,8 +1,8 @@
 // The input components of a page, each drawn with the application's own form controls. They read the page's form
 // (`PageFormContext.tsx`) for the value, what is wrong with it and whether it may be edited, and write the value back; a
 // field that may not be edited is read-only where its control has that state, and disabled where it does not (a
-// select, a slider), and drawn as a value to read (`locked`). The radio, checkboxes and text area views also draw
-// disabled outright when the form says so (`disabled`), which is not the locked look.
+// select, a slider), and drawn as a value to read (`locked`). Every view also draws disabled outright when the form says
+// so (`disabled`), which is not the locked look.
 import React, { useId } from "react";
 
 import { FieldErrorMessage } from "../../components/form/FieldErrorMessage";
@@ -44,7 +44,8 @@ function LineField({ component, inputMode }: {
 }): React.ReactElement {
   const form = usePageForm();
   const error = useIssueText(component);
-  const placeholder = "placeholder" in component ? component.placeholder : undefined;
+  // A locked field shows its value, or nothing: there is no prompt to fill it in.
+  const placeholder = !form.locked && "placeholder" in component ? component.placeholder : undefined;
   return (
     <Field component={component}>
       <TextField
@@ -53,6 +54,7 @@ function LineField({ component, inputMode }: {
         onChange={(value) => form.setValue(component.name, value)}
         readOnly={form.locked}
         locked={form.locked}
+        disabled={form.disabled}
         invalid={error !== undefined}
         inputMode={inputMode}
         onBlur={() => form.checkPattern(component.name)}
@@ -73,12 +75,26 @@ function TemporalField({ component }: { component: Of<"date" | "time" | "datetim
   const form = usePageForm();
   const error = useIssueText(component);
   const value = textValue(form.values[component.name]) || null;
+  // React Aria draws an empty value's segments as their placeholders (`mm/dd/yyyy`, `––:––`): a locked field shows its
+  // value or nothing, so an empty one is drawn as an empty locked text field is.
+  if (form.locked && value === null) {
+    return (
+      <Field component={component}>
+        <TextField fullWidth value="" onChange={() => {}} readOnly locked>
+          <Label dir="auto" className={ALIGN}>{component.label}</Label>
+          <Input data-1p-ignore required={component.required} />
+          {component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
+        </TextField>
+      </Field>
+    );
+  }
   const common = {
     fullWidth: true,
     value,
     onChange: (next: string | null) => form.setValue(component.name, next ?? ""),
     readOnly: form.locked,
     locked: form.locked,
+    disabled: form.disabled,
     invalid: error !== undefined,
     required: component.required,
   };
@@ -122,27 +138,17 @@ export function DatetimeFieldView({ component }: { component: Of<"datetime"> }):
 export function TextareaFieldView({ component }: { component: Of<"textarea"> }): React.ReactElement {
   const t = useT();
   const form = usePageForm();
-  const error = useIssueText(component);
+  // Only a stored page draws it, always locked: the Questions panel writes its answers in `QuestionAnswerField`.
   return (
     <Field component={component}>
-      <TextField
-        fullWidth
-        value={textValue(form.values[component.name])}
-        onChange={(value) => form.setValue(component.name, value)}
-        readOnly={form.locked}
-        locked={form.locked}
-        disabled={form.disabled}
-        invalid={error !== undefined}
-        onBlur={() => form.checkPattern(component.name)}
-      >
+      <TextField fullWidth value={textValue(form.values[component.name])} onChange={() => {}} readOnly locked>
         <Label dir="auto" className={ALIGN}>
           {form.answerNames.has(component.name)
             ? <>{t("report.yourAnswer")}<span className="sr-only" dir="auto"> {component.label}</span></>
             : component.label}
         </Label>
-        <TextArea rows={component.rows ?? 4} required={component.required} dir="auto" placeholder={component.placeholder} />
+        <TextArea rows={component.rows ?? 4} required={component.required} dir="auto" />
         {component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
-        <FieldErrorMessage>{error}</FieldErrorMessage>
       </TextField>
     </Field>
   );
@@ -165,13 +171,22 @@ function optionDescription(option: FieldOption): React.ReactNode {
   return option.description ? <span dir="auto" className="block align-match-parent [overflow-wrap:anywhere]">{option.description}</span> : undefined;
 }
 
-export function RadioFieldView({ component }: { component: Of<"radio"> }): React.ReactElement {
+/** A choice that is a question of its own, drawn under a heading of the page's: the heading (`labelledBy`) names the
+ * group and the page's description of it (`describedBy`) describes it, so the field draws neither its label nor its
+ * description. */
+export interface ChoiceHeading {
+  labelledBy: string;
+  describedBy?: string;
+}
+
+/** `heading` as `ChoiceHeading` says. */
+export function RadioFieldView({ component, heading }: { component: Of<"radio">; heading?: ChoiceHeading }): React.ReactElement {
   const form = usePageForm();
   const error = useIssueText(component);
   return (
     <Field component={component}>
       <RadioGroup
-        label={component.label}
+        {...(heading ? { labelledBy: heading.labelledBy, describedBy: heading.describedBy } : { label: component.label })}
         labelDir="auto"
         labelClassName={ALIGN}
         value={textValue(form.values[component.name])}
@@ -181,8 +196,7 @@ export function RadioFieldView({ component }: { component: Of<"radio"> }): React
         invalid={error !== undefined}
         required={component.required}
       >
-        {component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
-        {form.fieldExtras?.(component.name)}
+        {!heading && component.description && <Description dir="auto" className={ALIGN}>{component.description}</Description>}
         {component.options.map((option) => (
           <Radio key={option.value} value={option.value} description={optionDescription(option)}>
             <OptionLabel option={option} />
@@ -207,10 +221,10 @@ export function SelectFieldView({ component }: { component: Of<"select"> }): Rea
         value={value === "" ? null : value}
         onChange={(next: string | null) => form.setValue(component.name, next ?? "")}
         variant="primary"
-        placeholder={component.placeholder ?? t("report.selectPlaceholder")}
+        placeholder={form.locked ? "" : (component.placeholder ?? t("report.selectPlaceholder"))}
         description={component.description}
         errorMessage={error}
-        isDisabled={form.locked}
+        isDisabled={form.locked || form.disabled}
         locked={form.locked}
         textDir="auto"
       />
@@ -218,7 +232,8 @@ export function SelectFieldView({ component }: { component: Of<"select"> }): Rea
   );
 }
 
-export function CheckboxesFieldView({ component }: { component: Of<"checkboxes"> }): React.ReactElement {
+/** `heading` as for `RadioFieldView`. */
+export function CheckboxesFieldView({ component, heading }: { component: Of<"checkboxes">; heading?: ChoiceHeading }): React.ReactElement {
   const form = usePageForm();
   const error = useIssueText(component);
   const errorId = useId();
@@ -226,8 +241,7 @@ export function CheckboxesFieldView({ component }: { component: Of<"checkboxes">
   const chosen = Array.isArray(held) ? held : [];
   return (
     <Field component={component}>
-      <LabelledGroup label={component.label} description={component.description} descriptionPlacement="before" dir="auto" errorMessage={error} errorId={errorId}>
-        {form.fieldExtras?.(component.name)}
+      <LabelledGroup {...(heading ? { labelledBy: heading.labelledBy, describedBy: heading.describedBy } : { label: component.label, description: component.description })} descriptionPlacement="before" dir="auto" errorMessage={error} errorId={errorId}>
         {component.options.map((option) => (
           <Checkbox
             key={option.value}
@@ -261,7 +275,7 @@ export function ToggleFieldView({ component }: { component: Of<"toggle"> }): Rea
           describedBy={component.description ? descriptionId : undefined}
           selected={form.values[component.name] === true}
           onSelectedChange={(selected) => form.setValue(component.name, selected)}
-          unavailable={form.locked}
+          unavailable={form.locked || form.disabled}
         />
       </div>
     </Field>
@@ -284,7 +298,7 @@ export function SliderFieldView({ component }: { component: Of<"slider"> }): Rea
           max={component.max}
           step={component.step}
           describedBy={component.description ? descriptionId : undefined}
-          disabled={form.locked}
+          disabled={form.locked || form.disabled}
           locked={form.locked}
         />
         {component.description && <Description id={descriptionId} dir="auto" className={ALIGN}>{component.description}</Description>}

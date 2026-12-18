@@ -23,19 +23,12 @@ export function isRailPeekArea(target: EventTarget | null): boolean {
 }
 
 /** What a panel card of the right pane looks like, the same as the sidebar's floating card: rounded,
- * clipped to the corner, the `panel-edge` hairline and the `--panel-card-shadow` elevation, kept `--peek-gap`
- * (`--panel-grip-gap` on the terminal side, `--panel-stack-gap` between cards) from everything around it
- * (`AsidePane.tsx`); `PANEL_CARD_CLASS` and `PANEL_CONTENT_CARD_CLASS` add the colour. The sidebar's card
- * spells the same utilities out under `sidebar-docked:`/`sidebar-floating:` in `drawerClass` below, and
- * Tailwind needs them as literal text, so a change to the shape is made there too. */
-const PANEL_CARD_SHAPE = "overflow-hidden rounded-xl panel-edge shadow-(--panel-card-shadow)";
-
-/** A panel card in the sidebar's colour. */
-export const PANEL_CARD_CLASS = `${PANEL_CARD_SHAPE} bg-panel-sidebar`;
-
-/** A panel card whose content is read and answered like the conversation (the Report and Questions panels): below its
- * header, which keeps the sidebar's colour (`PanelHeader`), it takes `--panel`, the session view's own surface, and its fields a lighter fill in dark (`content-card-fills`). */
-export const PANEL_CONTENT_CARD_CLASS = `${PANEL_CARD_SHAPE} bg-panel content-card-fills`;
+ * clipped to the corner, the sidebar's colour, the `panel-edge` hairline and the `--panel-card-shadow`
+ * elevation, kept `--peek-gap` (`--panel-grip-gap` on the terminal side, `--panel-stack-gap` between cards) from
+ * everything around it (`AsidePane.tsx`). Every panel card takes it, the Report and Questions cards included. The
+ * sidebar's card spells the same utilities out under `sidebar-docked:`/`sidebar-floating:` in `drawerClass` below, and
+ * Tailwind needs them as literal text, so a change to the look is made in both. */
+export const PANEL_CARD_CLASS = "overflow-hidden rounded-xl bg-panel-sidebar panel-edge shadow-(--panel-card-shadow)";
 
 /** The vertical inset and header height of the desktop floating card. */
 const FLOATING_INSET =

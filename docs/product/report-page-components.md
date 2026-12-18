@@ -1,27 +1,26 @@
 # Report page components
 
 A **report page** is what a session pushes to its report panel (see `docs/product/report-panel.md`): a tree of
-**components** drawn from the fixed catalogue below — Markdown, tables, charts, form fields and the rest — which
-Octoboard draws with its own interface components. This doc is the catalogue: the page object, each kind of component
-and how it is drawn, the checks a page passes when it is pushed, and the guide a session reads them in. How a page is
-pushed, paged through and submitted is in `docs/product/report-panel.md`; what a page cannot do, network included, is
-in "What a page may contain, and what it cannot do" there.
+**components** drawn from the fixed catalogue below — Markdown, tables, charts and the rest — which Octoboard draws
+with its own interface components. This doc is the catalogue: the page object, each kind of component and how it is
+drawn, the checks a page passes when it is pushed, the guide a session reads them in, and how a page stored with a form
+before pages became read-only is drawn. How a page is pushed and paged through is in `docs/product/report-panel.md`;
+what a page cannot do, network included, is in "What a page may contain, and what it cannot do" there.
 
 ## The page object
 
 A page is a JSON object with an optional `title` and a `body`, the components shown top to bottom; `show_page` takes
 those two properties as its arguments, and `update_page` also takes the `page` id. A `title` must be nonblank and
 appears above the body. The `body` holds at least one component. Every component has a `type` naming its kind, with that kind's
-properties beside it. Any component may also carry `visible_when` (see "Conditional display" below).
+properties beside it.
 
 ```json
 {
   "title": "Release check",
   "body": [
     { "type": "markdown", "text": "Two checks failed on **main**." },
-    { "type": "radio", "name": "action", "label": "What next?",
-      "options": [{ "value": "retry", "label": "Run them again" }, { "value": "skip" }] },
-    { "type": "submit", "label": "Send" }
+    { "type": "table", "columns": [{ "label": "Check" }, { "label": "Result" }],
+      "rows": [["lint", "failed"], ["unit tests", "failed"]] }
   ]
 }
 ```
@@ -30,12 +29,13 @@ The kinds, by what they do:
 
 - **layout**: `section`, `columns`, `tabs`, `divider` (see "Layout" below);
 - **content**: `markdown`, `callout`, `key_values`, `stat`, `code`, `diff`, `copyable` (see "Content" below), `table`
-  (see "Tables" below) and `chart` (see "Charts" below);
-- **input fields**: `text`, `textarea`, `number`, `date`, `time`, `datetime`, `radio`, `select`, `checkboxes`, `toggle`
-  and `slider` (see "Input fields" below);
-- **submitters**: `submit` and `choices` (see "Submitters" below).
+  (see "Tables" below) and `chart` (see "Charts" below).
 
-A page with input fields is a **form**; a page with none is a plain report and takes no submission.
+**A page takes no input.** The input fields (`text`, `textarea`, `number`, `date`, `time`, `datetime`, `radio`,
+`select`, `checkboxes`, `toggle` and `slider`) and the submitters (`submit` and `choices`) are refused in a page pushed
+now (see "Checking a page when it is pushed" below): the session asks the user with `ask_questions` instead, whose
+questions hold the same fields (see `docs/product/question-fields.md`). A page stored with them before still shows them,
+read-only (see "Pages stored with a form" below).
 
 ## The page guide
 
@@ -44,60 +44,51 @@ console session's tools" and "Project coordinators' tools" in `docs/product/hub-
 
 | Topic | Covers |
 |---|---|
-| `pages` | the page object, `section`, `markdown`, conditional display, local image attachments, reading, updating and withdrawing pages |
-| `forms` | the input fields and their checks, `submit` and `choices`, the one-submission rule and what a submission message looks like; it says that a decision with options is asked with `ask_questions` instead |
+| `pages` | the page object, `section`, `markdown`, that a page is read-only and takes no `visible_when`, local image attachments, reading, updating and withdrawing pages |
+| `forms` | that a page takes no input field or submitter, and that the user is asked with `ask_questions` instead: a decision as a choice question of its own, related values in one question, and what several buttons would have asked as one single-choice question; it hands over no schema |
 | `report-components` | `columns`, `tabs`, `divider`, `callout`, `key_values`, `stat`, `code`, `diff`, `copyable` and `table` |
 | `charts` | `chart` and the part of an ECharts option it takes |
 
 It answers `{ topic, guide, schemas }`: the topic's prose and, by name, the JSON Schema of each kind it covers (`page`
-for the page object). Every kind is covered by exactly one topic. A topic it does not have is refused, naming the
+for the page object). Every kind a page takes is covered by exactly one topic, and the input fields and submitters by
+none. A topic it does not have is refused, naming the
 topics it has. Like every text aimed at the agents, the guide is English whatever the UI's language.
 
 Console sessions and project coordinators are told to read the guide before their first page. The same catalogue
-applies to `show_page` and `update_page` across agents. For the guidance on when to use a form, see
-"The guidance on asking the user" in `docs/product/launching-agents.md`.
+applies to `show_page` and `update_page` across agents. For the guidance on asking the user, see "The guidance on asking
+the user" in `docs/product/launching-agents.md`.
 
 ## Checking a page when it is pushed
 
-The daemon checks a page against the schema of each component's kind before it stores it: the types, the required
-properties, no property the kind does not list, no blank string where one is required, and the bounds — a `pattern` up
-to **512** characters, a text area's `rows` up to **40**, and every length or selection count a 32-bit unsigned
-integer. Beyond the schemas it refuses a page unless:
+**A page holding a decision question or a form is refused first**, before any other check:
 
-- names are unique among the input fields, a submitter's name is not an input field's, and a `choices` name is used by
-  no other submitter;
-- a page with input fields has a submitter, and a `submit` has `name` and `value` together or neither;
-- the options of a choice have distinct values, a default is the value of an option (for `checkboxes`, each once, as
-  many as `min_selected` and `max_selected` allow), and `min_selected` is at most the number of options and not above
-  `max_selected`;
-- `min_length` is not above `max_length`, a number's `min` not above its `max` (a slider's below it), a date's or time's
-  `min` not after its `max`, and each default is within its field's bounds;
-- every date, time and date-and-time is well formed and exists;
-- a text field's `pattern` compiles as the panel tests it (see "Checking a form before it is sent" below), and the
-  field's `default` matches it;
-- `visible_when` names an input field of the page outside the component and a value that field can hold (see
-  "Conditional display" below);
-- a tab holds no input field and no submitter, at any depth, and `columns` has 2 to 4 children;
+- a component of type `question`, at any depth, or a page read back with its stored decision questions: the refusal
+  says that decision questions are asked with `ask_questions` (see `docs/product/questions-panel.md`);
+- an input field or a submitter (see "The page object" above), at any depth, sections, columns and tabs included: the
+  refusal names the first one by its path, such as `body[0].children[1]`, and says that a page is a report and takes no
+  input, that the user is asked with `ask_questions`, whose questions hold the same fields, and that what several
+  buttons asked is a choice.
+
+The daemon then checks the page against the schema of each component's kind before it stores it: the types, the
+required properties, no property the kind does not list and no blank string where one is required. Beyond the schemas
+it refuses a page unless:
+
+- `columns` has 2 to 4 children;
 - a table row has one cell per column;
 - a chart's option stays within the subset and its cross-checks (see "Charts" below);
-- no component, at any depth, is of type `question`, and no choice has an Other option: the refusal says that decision
-  questions are asked with `ask_questions` (see `docs/product/questions-panel.md`).
+- no `visible_when` is set: a condition names an input field of the page, and a page holds none (see "Conditional
+  display" below).
 
 A page that fails is refused and nothing is stored or announced; the refusal is described in "Pushing a page" in
 `docs/product/report-panel.md`. A window shows nothing for a component whose kind it does not know.
 
 ## Conditional display
 
-Every component takes `visible_when: { "field": <name>, "equals": <string | number | boolean> }`. The component, with all
-it holds, is shown only while the input field named `field` is shown and holds `equals`: for a `checkboxes` field, while
-its selection contains it; for a `toggle`, the boolean; for a choice, the value of one of its options. So a part of the
-page appears or disappears as the user picks, and a follow-up question is asked only for the answer that needs one.
-
-- The field must be an input field of the page outside the component: not its own, nor one inside the section, columns
-  or tabs it is set on.
-- A hidden field holds no value for what depends on it, so a component whose condition names a hidden field is hidden
-  too.
-- **A hidden component's fields are neither checked nor submitted.**
+A component's `visible_when: { "field": <name>, "equals": <string | number | boolean> }` shows it only while the input
+field named `field` holds `equals`. A page pushed now holds no input field, so a condition there is refused. A page
+stored with a form before keeps its conditions, which show and hide its parts as the values it shows say (see "Pages
+stored with a form" below). Conditions on a question's fields are in "Conditional display" in
+`docs/product/question-fields.md`.
 
 ## Layout
 
@@ -109,7 +100,7 @@ page appears or disappears as the user picks, and a follow-up question is asked 
   whatever the window's width. A column whose content is hidden leaves no empty space; the shown columns share the
   width.
 - **`tabs`**: `tabs`, a list of at least two `{ label, children }`, one shown at a time, the first to begin with, under a
-  strip of underlined tabs. A tab holds no input field and no submitter, so all of a form stays in view.
+  strip of underlined tabs.
 - **`divider`**: a thin rule between blocks, usable anywhere a component is, with an optional `label` shown on the rule
   at its start.
 
@@ -209,121 +200,34 @@ Sorting and filtering change only what is shown, never the page, so they work on
 A table in the same position keeps its sort and filter across row updates. Changing the caption or columns clears
 both. Disabling sorting or filtering clears that setting even if a later update restores the control.
 
-## Decision questions
+## Pages stored with a form
 
-A page no longer takes decision questions: `show_page` and `update_page` refuse them (see "Checking a page when it is
-pushed" above), and a session asks them in the Questions panel (see `docs/product/questions-panel.md`). **Pages stored
-with questions before keep showing them**, and the newest of a session's pages, while unsubmitted, still takes its
-submission, so an answer the agent waits for is not stranded.
+A page pushed before pages became read-only may hold a form: input fields of the kinds a question's fields take (see
+"The kinds" in `docs/product/question-fields.md`), with their `visible_when`, `submit` and `choices` submitters, and
+decision questions. It still shows, in every window, and takes no submission (see "Every page is read-only" in
+`docs/product/report-panel.md`):
 
-On such a page each question is three fields, named for the question's `name`:
+- **A page never submitted** shows each field holding its default, and draws no submitter.
+- **A page submitted** shows each field holding the value it was submitted with, which is stored with the page, and
+  draws its submitters unavailable, the one that sent it highlighted as the submission names it (a `submit` with no
+  `name` is always highlighted, since the submission does not name it); the panel's header shows the "Submitted"
+  badge (see "Paging through the history" in `docs/product/report-panel.md`). `list_pages` reads that submission back
+  with the page.
+- **Its conditions** show and hide its parts as those values say.
+- **A decision question** shows as its choice, a `radio`, or `checkboxes` for a multiple choice, its presets with their
+  descriptions and Recommended badge and **Other** last (value `__other__`), in the UI's language; under it the note
+  (`<name>_note`), labelled with the question's note label, while a preset is chosen, or the written answer
+  (`<name>_answer`), labelled "Your answer" in the UI's language with the question added to its accessible name, while
+  Other is.
 
-- **Choice** (`<name>`), a required `radio`, or `checkboxes` for a multiple choice, whose presets carry descriptions
-  and one Recommended badge, and whose last option is **Other** (value `__other__`), in the UI's language. Nothing is
-  preselected. Choosing Other clears all presets; choosing a preset clears Other, even with multiple selection.
-- **Optional note** (`<name>_note`), a two-row `textarea` labelled with the question's note label, shown only while at
-  least one preset is chosen.
-- **Written answer** (`<name>_answer`), a two-row `textarea` shown only for Other, requiring nonblank text, labelled in
-  the UI's language with the question added to its accessible name.
+**Locked fields.** Every field of such a page is drawn as a value to read rather than a control to use: text at full
+strength, a text field's value still selectable, and nothing that takes a press; a date field's calendar does not open.
+A field shows its value or nothing: no placeholder, a drop-down's default one included, and an empty date or time field
+shows as an empty field rather than its segments' prompts. A drop-down keeps its label at full strength, like every
+other locked field's, and has no clear button.
 
-Switching between presets and Other keeps the two texts apart. Only the one shown is sent, and a blank note is
-omitted; a question hidden by `visible_when` sends none of its fields. The daemon refuses, with `unreadable_request`,
-missing, unknown, repeated or incompatible choices, a missing or blank written answer for Other, a note that is not
-text, and fields from the choice not taken or from a hidden question.
-
-## Input fields
-
-Every input field has `name`, the key its value is submitted under, unique among the page's input fields, and `label`,
-and optionally `description` for help text and `required` (every kind but `toggle` and `slider`). A required
-field carries no visible mark; it is announced as required to assistive technology. A placeholder is shown only where
-the page gives one, except the drop-down's, which has a default of its own.
-
-| Kind | Properties | Drawn as | Submitted as |
-|---|---|---|---|
-| `text` | `default`, `placeholder`, `pattern`, `min_length`, `max_length` | a single-line field | a string |
-| `textarea` | as `text` without `pattern`, plus `rows` (1 to 40, 4 when left out) | a multi-line field | a string |
-| `number` | `default`, `min`, `max`, `step` | a single-line field; a comma stands in for the decimal point when the value has no point | a number |
-| `date`, `time`, `datetime` | `default`, `min`, `max`, as `YYYY-MM-DD`, `HH:MM` and `YYYY-MM-DDTHH:MM` (local) | the application's own date and time fields (see "Date and time fields" below) | a string in that form |
-| `radio` | `options` (`[{ value, label? }]`, values unique; the label is the value when left out), `default` | a group of radio buttons | the chosen value |
-| `select` | as `radio`, plus `placeholder` (a localized "choose an option" when left out) | a drop-down | the chosen value |
-| `checkboxes` | `options`, `default` (a list of values), `min_selected`, `max_selected`; `required` means at least one | a group of checkboxes | an array of the chosen values, in the options' order |
-| `toggle` | `default` (false when left out) | a switch | a boolean |
-| `slider` | `min` and `max` (both required, `min` below `max`), `step`, `default` (`min` when left out) | a slider | a number |
-
-In `radio` and `checkboxes`, the group's `description` appears between the group label and the options. Each option
-can also carry a `description` shown below its own label and a boolean `recommended`. A true value adds a localized
-badge without selecting the option or changing what is submitted.
-A page puts no limit on how many options are recommended.
-
-What is left out of a submission — an empty optional field, a hidden field — is in "Submitting a form back to the
-session" in `docs/product/report-panel.md`.
-
-**Locked fields.** While a page cannot be edited — a history page, a submitted page, or one whose submission is under
-way — its fields are drawn as values to read rather than controls to use: text at full strength, a text field's value
-still selectable, and nothing that takes a press; a date field's calendar does not open.
-
-### Date and time fields
-
-The application draws its own date and time fields; the system's or browser's own pickers never appear, in a report
-page or anywhere else in the window (the Scheduled tasks form uses the same fields, see "The form" in
-`docs/product/scheduled-tasks-page.md`).
-
-- **The field is a row of segments** — day, month and year, hour and minute — typed into or stepped with the arrow
-  keys, in the order, with the separators and the 12- or 24-hour clock of the UI's language rather than the browser's.
-- **A `date` or `datetime` field has a calendar button** at its end, opening a calendar to pick the day from; picking
-  one keeps the time already entered and closes the calendar. A `time` field has none.
-- **Its value is the text the wire carries** (`YYYY-MM-DD`, `HH:MM`, `YYYY-MM-DDTHH:MM`), and empty while the field is
-  empty. A field only partly filled holds the empty value once focus leaves it or Enter is pressed in it, so a required
-  one is then reported as empty.
-- **`min` and `max` grey out the calendar's days outside them** and stop its month navigation at them; a `datetime`'s
-  day is greyed only when the whole of it is out of range. Typing in the segments is not limited by them: a value typed
-  out of range is held, and refused when the form is checked (see "Checking a form before it is sent" below).
-- **Enter in any segment** presses the page's first shown `submit` button, as in any single-line field (see
-  "Submitters" below).
-
-**Known limit**: in a report column narrower than about 228 px, a long localized date and time does not fit inside its
-field, which then scrolls.
-
-## Submitters
-
-- **`submit`**: a button; `label` is its text, "Submit" in the UI's language when left out. With `name` and `value` it
-  also adds `name: value` to the submission, so several `submit` buttons sharing one `name` tell the session which was
-  pressed.
-- **`choices`**: a row of buttons, one per option of `options`, each of which submits the form with one press and adds
-  `name: <the pressed value>`. `name` is required; `label` is a caption over the buttons.
-
-Pressing Enter in a single-line field — text, number, date, time or date and time — presses the page's first shown
-`submit` button, as a browser's form does; on a page with only `choices` it does nothing. What a press leads to is in
-"Submitting a form back to the session" in `docs/product/report-panel.md`.
-
-## Checking a form before it is sent
-
-A press of a submitter first checks every shown field; while any is wrong, nothing is sent, each wrong field says under
-it what is wrong, and keyboard focus goes to the first of them. From then on the fields are checked again as the user
-edits them, so a message goes as its field is put right. A value that breaks a `required`, `pattern`, length, bound or
-selection limit therefore never reaches the session.
-
-What a field can be told, by kind:
-
-- an empty required field: to enter a value, or for a choice to choose an option, or for `checkboxes` to choose at least
-  one;
-- `text` and `textarea`: that the value does not match the format the field asks for, that it could not be checked
-  against that format (below), or the least or most number of characters;
-- `number`: that the value is not a number, the least or most it may be, or the step its values go in, counted from
-  `min` (or from 0);
-- `date`, `time` and `datetime`: the earliest or latest it may be;
-- `checkboxes`: the least or most number of options to choose.
-
-The limits in these messages are formatted for the UI's language. An empty optional field is never wrong, and a text
-of only blanks counts as empty.
-
-**A text field's `pattern`** is a JavaScript regular expression the whole value must match: it is tested as
-`^(?:pattern)$` with the `v` flag, else the `u` flag, else none, whichever compiles first. It is tested when the user
-leaves the field and when the form is submitted, never on each keystroke, and its result is shown on leaving the field
-even before any press. Since the pattern is the session's, it is never run on the window's own thread: each test runs in
-the background, one at a time, with **100 ms** to finish. A test that does not finish in time counts as not matching,
-and the field says its value could not be checked against the expected format. While a press waits for its tests, the
-form is locked as it is while a submission is under way.
+A page read back with its form cannot be pushed again as it is: `show_page` and `update_page` refuse it (see "Checking
+a page when it is pushed" above).
 
 ## Charts
 
@@ -369,8 +273,8 @@ option cannot be drawn, the chart's box keeps its height, and a chart that canno
 
 The words of a page — its title, headings, labels, options, Markdown and cells — are the session's and are shown as
 written. Everything Octoboard supplies follows the UI's language (see "What follows the language" in
-`docs/product/language.md`): a submit button's default text, the drop-down's default placeholder, the messages of the
-form checks, the words for yes and no in a cell, the table's filter, count and empty state, the copy button's name and
+`docs/product/language.md`): a stored form's submit button's default text and the labels of its decision questions'
+Other and written answer, the words for yes and no in a cell, the table's filter, count and empty state, the copy button's name and
 the states the panel shows. Numbers in a key-value list, a stat or a table are formatted for the UI's language.
 
 The page's layout follows the UI's direction and is mirrored under a right-to-left language (see

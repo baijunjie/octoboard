@@ -122,7 +122,9 @@ describe("account order in Settings", () => {
     let reduced = false;
     Object.defineProperty(media, "matches", { get: () => reduced });
     const matchMedia = window.matchMedia;
-    window.matchMedia = (query) => query === "(prefers-reduced-motion: reduce)" ? media as MediaQueryList : matchMedia(query);
+    // jsdom has no `matchMedia`; every other query (the dropdown's touch check, say) matches nothing.
+    const other = Object.assign(new EventTarget(), { matches: false }) as unknown as MediaQueryList;
+    window.matchMedia = (query) => query === "(prefers-reduced-motion: reduce)" ? media as MediaQueryList : matchMedia?.(query) ?? other;
     onTestFinished(() => { window.matchMedia = matchMedia; });
     const { container } = mount();
     geometry(container);

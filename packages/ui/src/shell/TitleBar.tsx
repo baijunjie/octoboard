@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, ChevronRight, type LucideIcon, PanelLeft, PanelL
 import React, { useSyncExternalStore } from "react";
 
 import { PANE_ID } from "../layout/paneOverlay";
-import { useT } from "../i18n/react";
+import { useCurrentLanguage, useT } from "../i18n/react";
 import { isolate } from "../i18n/isolate";
 import { remoteDaemonName } from "../platform";
 import { usePlatform } from "../platform/react";
@@ -11,7 +11,8 @@ import { sessionDisplayTitle } from "../sessions/sessionLabel";
 import { useDaemonStore, useSessionShownStatus } from "../store";
 import { ChromeButton } from "./ChromeButton";
 import { RailCountBadge } from "./RailCountBadge";
-import { WavingHandBadge } from "./WavingHandBadge";
+import { Badge } from "../primitives";
+import { textDirection } from "../i18n/languages";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { HandoffOnUnmount } from "../components/focus/HandoffOnUnmount";
 import { focusFellToPage } from "../components/focus/regionFocus";
@@ -265,14 +266,15 @@ export function TitleBar({
   viewTrail,
 }: TitleBarProps): React.ReactElement {
   const t = useT();
+  const rtl = textDirection(useCurrentLanguage()) === "rtl";
   const renderToggle = ({ kind, label, Icon, count, waiting, open, regionId, onPress, onHoverChange }: NonNullable<typeof panelToggles>[number]) => (
     <React.Fragment key={kind}>
       {/* First among what goes away with the toggle, so focus on it is still found. */}
       <HandoffOnUnmount from={`#${toggleId(kind)}`} to={focusTerminal} />
-      {/* The badge's wrapper stays while the hand goes, so the toggle keeps the focus a press gave it (the count badge's way). */}
+      {/* The badge's wrapper stays while the dot goes, so the toggle keeps the focus a press gave it (the count badge's way). */}
       <ChromeButton
         id={toggleId(kind)}
-        badge={kind === "report" ? <RailCountBadge count={count ?? 0} color="warning" overflowLabel={t("rail.countBadgeOverflow")} /> : kind === "questions" ? <>{waiting && <WavingHandBadge />}</> : undefined}
+        badge={kind === "report" ? <RailCountBadge count={count ?? 0} color="warning" overflowLabel={t("rail.countBadgeOverflow")} /> : kind === "questions" ? <>{waiting && <Badge color="warning" placement={rtl ? "top-left" : "top-right"} />}</> : undefined}
         label={label}
         onPress={onPress}
         expanded={open}

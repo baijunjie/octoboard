@@ -187,9 +187,7 @@ showing one piece of content in a modal layer (the file viewer) keeps that conte
 
 - **A card takes no decorative outline**: a card in the layout takes the panel shadow (`shadow-(--panel-shadow)`) with
   a transparent border holding the place a selected state's border takes, its selected state the accent icon colour; a
-  floating non-panel surface keeps `shadow-lg` / `shadow-xl` minus the outline; a panel card takes `PANEL_CARD_CLASS`,
-  or `PANEL_CONTENT_CARD_CLASS` for a kind whose content is read and answered like the conversation (the Report and
-  Questions panels, `contentSurface` in their registry entry).
+  floating non-panel surface keeps `shadow-lg` / `shadow-xl` minus the outline; a panel card takes `PANEL_CARD_CLASS`.
 - **A card on a dialog's own surface is a `FlatCard`**: a hairline round it, no shadow, filled header bands with no
   line of their own, so a caller writes no divider, inset or fill class.
 - **A groove (`groove-b` and its other sides) is only for the dimensional parts**: panes, panel headers and toolbars,

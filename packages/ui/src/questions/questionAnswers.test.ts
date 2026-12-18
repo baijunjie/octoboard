@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { questionSetContent } from "../fixtures/builders";
 import { tokenMarker } from "../composer/draftSegments";
 import type { ComposerAttachment } from "../composer/composerDrafts";
-import { answerSegments, answersHeldBack, sentValues, writtenFields } from "./questionAnswers";
+import { answerIssues, answerSegments, answersHeldBack, sentValues, writtenFields } from "./questionAnswers";
 
 const content = questionSetContent([{ name: "color", label: "Color?", options: [{ value: "red" }] }]);
 const file = (id: string, path?: string, image = false): ComposerAttachment => ({ id, name: `${id}.txt`, image, ...(path !== undefined && { path }) });
@@ -40,4 +40,13 @@ it("is held back while a placed file has no path, and over ten images in all the
   const values = { color_note: text(note), color_answer: text(answer) };
   expect(answersHeldBack(content, values, { color_note: note, color_answer: answer }, shownAll)).toBe("tooManyImages");
   expect(answersHeldBack(content, values, { color_note: note, color_answer: answer }, (component) => component.type !== "textarea" || component.name === "color_note")).toBeUndefined();
+});
+
+it("counts only the text of a text area against its length limits, while an attachment alone still answers a required one", () => {
+  const notes = questionSetContent([{ title: "Notes", fields: [{ type: "textarea", name: "notes", label: "Notes", required: true, min_length: 2, max_length: 3 }] }]);
+  const attached = { notes: [file("a", "/a-rather-long-name.txt")] };
+  expect(answerIssues(notes, { notes: `ab${mark("a")}` }, attached, shownAll)).toEqual(new Map());
+  expect(answerIssues(notes, { notes: `abcd${mark("a")}` }, attached, shownAll)).toEqual(new Map([["notes", { kind: "maxLength", count: 3 }]]));
+  expect(answerIssues(notes, { notes: mark("a") }, attached, shownAll)).toEqual(new Map([["notes", { kind: "minLength", count: 2 }]]));
+  expect(answerIssues(notes, { notes: "" }, {}, shownAll)).toEqual(new Map([["notes", { kind: "required" }]]));
 });

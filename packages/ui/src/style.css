@@ -345,6 +345,8 @@ html {
   --default-hover: var(--control-fill-hover);
   --default-soft: var(--control-fill);
   --default-soft-hover: var(--control-fill-hover);
+  --fill: var(--control-fill);
+  --fill-hover: var(--control-fill-hover);
 }
 
 /* A bar of the app's own that floats over the terminal or the file viewer's content takes the dark edge every HeroUI floating surface draws from

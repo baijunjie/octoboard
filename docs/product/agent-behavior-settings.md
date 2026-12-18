@@ -72,9 +72,9 @@ on, it says that a session can do so without asking first. The daemon stores it 
 
 ## Ask in the Questions panel
 
-This switch is **on by default**. It asks sessions to present decisions as options the user can pick, preferably
-in the Questions panel (see "The guidance on asking the user" in `docs/product/launching-agents.md` and
-`docs/product/questions-panel.md`). Turning it off
+This switch is **on by default**. It asks sessions to collect what they need from the user, preferably in the
+Questions panel, decisions as options the user can pick and values as fields to fill in (see "The guidance on asking the user" in
+`docs/product/launching-agents.md` and `docs/product/questions-panel.md`). Turning it off
 omits that guidance. The available tools and permission prompts stay the same. The row explains the preference
 and that changes apply to new sessions.
 The daemon stores it as `ask_questions_as_choices`. A session already running keeps what it was told when it launched; when

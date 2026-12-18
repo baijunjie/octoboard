@@ -1,7 +1,6 @@
 import { type Account, type AccountQuota, type Agent, type AgentAvailability, type Event as DaemonEvent, type Page, type Session, type Settings, type ShellTerminal, type DaemonUpdateStatus } from "../../protocol";
 import { FIXTURE_AGENTS } from "../../fixtures/fixtureProviders";
 import { accountQuotaOf } from "../../accounts/accountQuotaOf";
-import { sameValue } from "../../values/sameValue";
 import type { Step } from "../../fixtures/interact";
 import type { LiveChange } from "../scenario";
 
@@ -123,17 +122,6 @@ export function pagePushed(id: string, label: string, page: Page): LiveChange {
   const step: Step = (ui) =>
     ui.daemonEvents((state): DaemonEvent | null =>
       state.pages.get(page.session_id)?.some(({ id: held }) => held === page.id) ? null : { type: "page_created", page });
-  return { id, label, steps: [step] };
-}
-
-/** Replace an unsubmitted page in place, retaining its identity and the revision of any earlier failed submission. */
-export function pageUpdated(id: string, label: string, page: Page, content: Page["content"]): LiveChange {
-  const step: Step = (ui) =>
-    ui.daemonEvents((state): DaemonEvent | null => {
-      const held = state.pages.get(page.session_id)?.find((item) => item.id === page.id);
-      if (!held || held.submission !== null || sameValue(held.content, content)) return null;
-      return { type: "page_updated", page: { ...held, content, content_revision: (held.content_revision ?? 0) + 1 } };
-    });
   return { id, label, steps: [step] };
 }
 

@@ -225,6 +225,8 @@ export function OptionSelect<T extends string>({
   // Decided once the commit has set the trigger's `disabled`, and before the effects of a caller's own handoff.
   const handoffFrom = useHandoffAfterRemoval(() => trigger.current);
   const handoffToTrigger = (id: string) => handoffFrom(`[data-status-mark-id="${id}"]`);
+  // A select that offers no choice draws a clear button beside its trigger, unless it is locked.
+  const clearable = placeholder !== undefined && !locked;
   return (
     <Select
       variant={variant}
@@ -292,9 +294,10 @@ export function OptionSelect<T extends string>({
         >
           {/* The room for the mark, after the value and before the clear button. */}
           {mark && <span aria-hidden="true" className="w-6 shrink-0" />}
-          {placeholder !== undefined && <span aria-hidden="true" className="ms-2 w-6 shrink-0" />}
+          {/* The room for the clear button. */}
+          {clearable && <span aria-hidden="true" className="ms-2 w-6 shrink-0" />}
         </SelectTrigger>
-        {placeholder !== undefined && (
+        {clearable && (
           // The shared ghost button, as HeroUI's clear action, beside the trigger.
           <SelectClearButton onClear={() => trigger.current?.focus()}>
             <FieldClearButton disabled={isDisabled || isLoading} className="absolute end-7 top-1/2 -translate-y-1/2 ui-empty:invisible" />
@@ -305,7 +308,7 @@ export function OptionSelect<T extends string>({
             {handoffToTrigger(markId)}
             {/* The mark is not the select's trigger, which the select's behaviour is for. */}
             <OutsideFieldParts>
-              <span className={`absolute inset-y-0 flex items-center ${placeholder !== undefined ? "end-15" : "end-7"}`}>{mark(markId)}</span>
+              <span className={`absolute inset-y-0 flex items-center ${clearable ? "end-15" : "end-7"}`}>{mark(markId)}</span>
             </OutsideFieldParts>
           </>
         )}

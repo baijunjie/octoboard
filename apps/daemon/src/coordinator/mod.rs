@@ -1542,12 +1542,8 @@ async fn handle_inner(
             list_scheduled_task_runs(state, request_id, &task)
         }
 
-        RequestBody::SubmitPage {
-            page: page_id,
-            content_revision,
-            data,
-        } => {
-            submit_page(state, &page_id, content_revision, data).await?;
+        RequestBody::SubmitPage { page: page_id, .. } => {
+            submit_page(state, &page_id)?;
             Ok(None)
         }
 

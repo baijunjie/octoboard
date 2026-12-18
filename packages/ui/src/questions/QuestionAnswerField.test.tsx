@@ -15,7 +15,7 @@ import { heldQuestionDraft } from "./questionDrafts";
 const ANSWER = questionSetContent([{ name: "color", label: "Which color?", options: [{ value: "red" }] }]).body.find((component) => component.type === "textarea" && component.name === "color_answer") as Extract<Component, { type: "textarea" }>;
 
 /** The field in a form of its own: `state` overrides what the form says, `written` records what the user typed. */
-function setUp(state: Partial<PageFormState> = {}, component: Extract<Component, { type: "textarea" }> = ANSWER, takesImages = true) {
+function setUp(state: Partial<PageFormState> = {}, component: Extract<Component, { type: "textarea" }> = ANSWER, takesImages = true, decision = true) {
   const base = snapshotState({ sessions: [sessionOf("s", "c", "p", "Work", "idle")] });
   const providers = base.providers!.map((provider) => ({ ...provider, capabilities: { ...provider.capabilities, message_images: takesImages } }));
   const daemon = createFixtureDaemon({ state: { ...base, providers } });
@@ -25,20 +25,16 @@ function setUp(state: Partial<PageFormState> = {}, component: Extract<Component,
     setValue: (_name, value) => void written.push(String(value)),
     issues: new Map(),
     locked: false,
-    pending: false,
-    pressed: undefined,
-    submitKeys: new Map(),
     submission: null,
     isShown: () => true,
     answerNames: new Set(["color_answer"]),
-    press: () => {},
     checkPattern: () => {},
     ...state,
   };
   const session = daemon.store.getState().sessions.get("s")!;
   const container = mountHost(
     <PageFormContext.Provider value={form}>
-      <QuestionAnswerField component={component} session={session} setId="q1" />
+      <QuestionAnswerField component={component} decision={decision} session={session} setId="q1" />
     </PageFormContext.Provider>,
     { daemon, platform: { kind: "browser", host: BROWSER_HOST } },
   );
@@ -53,6 +49,8 @@ it("names the editor by the visible label, which also names the question for ass
   expect(field().getAttribute("aria-required")).toBe("true");
   const description = container.querySelector(`[id="${field().getAttribute("aria-describedby")}"]`)!;
   expect(description.textContent).toBe("Say it in your own words.");
+  // A field's own description keeps HeroUI's colour, as every field view's does.
+  expect(description.classList.contains("text-app-muted")).toBe(false);
 });
 
 it("describes the editor by its error and marks it invalid while the form says the field is", () => {
@@ -105,7 +103,7 @@ it("puts focus in the editor when the visible label is pressed, unless the form 
   expect(document.activeElement).not.toBe(off.field());
 });
 
-it("hints that a note or files can be added where the agent gave no placeholder, by what the field is", () => {
+it("hints that a note or files can be added where the agent gave no placeholder, by what the field is, and gives a question's own text area only its own", () => {
   setUp();
   expect(document.body.textContent).toContain("Write your answer or attach files");
   const note = { ...ANSWER, name: "color_note", label: "Add a note (optional)", required: false };
@@ -113,6 +111,10 @@ it("hints that a note or files can be added where the agent gave no placeholder,
   expect(document.body.textContent).toContain("Add a note or attach files");
   setUp({}, { ...ANSWER, placeholder: "Say it" });
   expect(document.body.textContent).toContain("Say it");
+  const notes = { type: "textarea" as const, name: "notes", label: "Release notes" };
+  const plain = setUp({ answerNames: new Set() }, notes, true, false).container;
+  expect(plain.textContent).not.toContain("attach files");
+  expect(setUp({ answerNames: new Set() }, { ...notes, placeholder: "What changed" }, true, false).container.textContent).toContain("What changed");
 });
 
 it("dims a disabled form's input with a veil in the panel's own colour", () => {

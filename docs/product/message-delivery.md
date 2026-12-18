@@ -1,7 +1,7 @@
 # Message delivery
 
 How Octoboard writes into a running session everything it has to put there — an instruction from an owner, a report,
-information shared by another session, a report panel form submission, the answers to a question set, a client's own
+information shared by another session, the answers to a question set, a client's own
 message — and when it holds one back. A slash command or a message with images a client sends goes through the same queue and holds; what is particular
 to them is in `docs/product/slash-commands-and-image-messages.md`. A message from a session's composer queue is handed
 to this delivery in the same way; the queue in front of it, and what becomes of a message delivery reports back, are in
@@ -199,9 +199,8 @@ relaunching a session does not preserve messages held only in its running proces
    space, which the backticks then split; a path line inside a fenced code block is wrapped as well. A path followed by
    punctuation or already in backticks is not touched. Codex and Grok Build have not been measured for this.
 
-This holds for everything Octoboard writes into a running session — an instruction, a report, a report panel form
-submission, information shared by another session, the instruction `resume_session` hands over, the prompt to continue
-after an account switch — because all of them can be model-authored and none is reviewed first.
+This holds for everything Octoboard writes into a running session — an instruction, a report, information shared by
+another session, the instruction `resume_session` hands over, the prompt to continue after an account switch — because all of them can be model-authored and none is reviewed first.
 
 **An instruction `resume_session` hands a Claude Code session that resumes a conversation is not written at all**, nor
 is the prompt to continue that an account switch sends one (see "Continuing after a switch" in
@@ -290,8 +289,8 @@ messages" in `docs/product/slash-commands-and-image-messages.md`).
 the agent's own folder-trust confirmation (see `docs/product/folder-trust.md`) — accepting it, and so trusting the
 folder, at Codex's and Grok Build's, and declining it, which exits the agent, at Claude Code's. So from every launch of
 a session, a resume included, everything Octoboard writes into it — an instruction, a report, information shared by
-another session, a report panel form submission, the instruction `resume_session` hands over or the prompt to continue
-after an account switch when it is not the launch prompt — is queued as above until the confirmation can no longer be
+another session, the instruction `resume_session` hands over or the prompt to continue after an account switch when it
+is not the launch prompt — is queued as above until the confirmation can no longer be
 on screen and, for Claude Code, until the agent is reading its input:
 
 - for Claude Code, until both of two things have happened, whichever comes last releasing the queue: the session's
@@ -609,8 +608,8 @@ conversation before retrying manually, since the message may already be queued o
 discard the later messages and is distinct from a partial terminal write, which drops the affected queue as described
 above.
 
-The sender whose own message it was — a client's `send_message` request or report panel form submission
-(`submit_page`) included — is answered with the error `message_acceptance_unconfirmed`, naming its agent
+The sender whose own message it was — a client's `send_message` request or a question set's answers
+(`submit_question_set`) included — is answered with the error `message_acceptance_unconfirmed`, naming its agent
 (`agent`): the agent did not confirm accepting the message, which may already be queued or running and will not be
 sent again, so it is not to be sent again before the conversation is checked. A sender whose message was queued behind
 it is told it was queued. What a reporting session is told is in `docs/product/reporting-to-owners.md`.
@@ -651,8 +650,8 @@ is about the message itself. Such a message fails:
 - It is not sent by any route: not tried again through the queue, and not written into the terminal. Nothing is
   written into the composer.
 - The messages queued after it go on as usual; nothing behind it is held or dropped.
-- The sender whose own message it was — a client's `send_message` request or report panel form submission
-  (`submit_page`) included — is answered with the error `message_refused`, naming its agent (`agent`) and
+- The sender whose own message it was — a client's `send_message` request or a question set's answers
+  (`submit_question_set`) included — is answered with the error `message_refused`, naming its agent (`agent`) and
   giving Codex's reason (`detail`): the agent refused the message, so it was not sent. A sender whose message was
   queued at the time is told it was queued and learns nothing more from its own call; the notice reports the refusal.
 - Every client is sent the `message_refused` notice about that session, with the same `agent` and `detail`. The window
@@ -680,8 +679,7 @@ status it shows there, not mid-turn — it waits up to about three seconds for t
 a prompt sent (`UserPromptSubmit`). On a Windows daemon host the first message of a launch — a new session's, a resumed
 one's or a relaunch's, written before the agent has reported any prompt in that launch — is given three times as long,
 about nine seconds, since the launch's first hook starts cold there; later messages get the usual wait. This applies to every message Octoboard writes: an owner's instruction, a report,
-shared information, a report panel form submission, the instruction `resume_session` hands over or the prompt to
-continue after an account switch when it is written rather than given as the launch prompt, the messages of a
+shared information, the instruction `resume_session` hands over or the prompt to continue after an account switch when it is written rather than given as the launch prompt, the messages of a
 transfer or a handoff, and a client's own `send_message` request. A message that was queued is checked the same way
 when it is finally written. When several queued messages are written in one go, the agent's status at each write
 determines which check applies. Once the agent reads as working, the mid-turn queue report wait in "Messages held

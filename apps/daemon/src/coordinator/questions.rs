@@ -27,7 +27,13 @@ use crate::time::now_millis;
 
 use super::composer::paragraph_breaks::with_paragraph_breaks;
 use super::messages::{require_message_images, shaped_message};
-use super::pages::may_have_written;
+
+/// Whether the message may have reached the session though the write failed: its agent's own queue
+/// did not confirm taking it, or the blocking task that wrote it did not come back, and may have
+/// written it before it did not.
+fn may_have_written(err: &anyhow::Error) -> bool {
+    delivery::acceptance_uncertain(err) || err.downcast_ref::<tokio::task::JoinError>().is_some()
+}
 
 /// What [`ask`] stored.
 pub(crate) struct Asked {
@@ -83,9 +89,10 @@ pub(super) fn get_question_set(
 }
 
 /// A question set's answers, delivered to the session that asked. `data` is checked against the
-/// set's content as a page's form is. The set is marked as being delivered before the message is
-/// written, so that of several answers racing for it exactly one is delivered and the others are
-/// refused with `question_set_already_submitted`.
+/// set's content as a page's form is, and every shown field's value against its field
+/// (`PageContent::check_answers`), a written field's lengths counting its text alone. The set is
+/// marked as being delivered before the message is written, so that of several answers racing for
+/// it exactly one is delivered and the others are refused with `question_set_already_submitted`.
 ///
 /// `segments` gives written answers as a composer message's segments, by field name. They are
 /// checked, and their files planned, before the mark, so a refusal leaves the set answerable; the
@@ -129,13 +136,20 @@ pub(super) async fn submit_question_set(
             }
         }
     }
-    let submission = set.content.check_submission(&data).map_err(|reason| {
-        CodedError::raised(
-            error_code::UNREADABLE_REQUEST,
-            format!("the answers do not fit the questions: {reason}"),
-            &[],
-        )
-    })?;
+    let text_lengths: BTreeMap<String, usize> = answers
+        .iter()
+        .map(|(name, given)| (name.clone(), text_length(given)))
+        .collect();
+    let submission = set
+        .content
+        .check_answers(&data, &text_lengths)
+        .map_err(|reason| {
+            CodedError::raised(
+                error_code::UNREADABLE_REQUEST,
+                format!("the answers do not fit the questions: {reason}"),
+                &[],
+            )
+        })?;
     let planned = plan_files(state, &set.session_id, &answers).await?;
     match state.store.mark_question_set_submitting(set_id)? {
         QuestionSetMark::Marked => {}
@@ -295,6 +309,18 @@ fn answer_text(given: &[MessageSegment]) -> String {
             other => other.sent().into_owned(),
         })
         .collect()
+}
+
+/// The length a written answer counts for its field's limits: the characters of its text, without
+/// the files, images and mentions attached to it.
+fn text_length(given: &[MessageSegment]) -> usize {
+    given
+        .iter()
+        .map(|segment| match segment {
+            MessageSegment::Text { text } => text.chars().count(),
+            _ => 0,
+        })
+        .sum()
 }
 
 /// The files of all the written answers, planned together as a queued message's are

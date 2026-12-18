@@ -984,12 +984,31 @@ fn ask_questions_is_offered_to_every_role_and_describes_what_an_agent_needs() {
         "`__other__`",
         "absolute path",
         "2 MiB",
+        "`title`",
+        "`fields`",
+        "`choice`",
+        "50 questions, 200 fields",
+        "rich text",
+        "count only the text",
+        "`visible_when`",
+        "skipped",
     ] {
         assert!(tool.description.contains(part), "{part}");
     }
     let schema = (tool.schema)();
     assert_eq!(schema["required"], json!(["questions"]));
-    let question = &schema["properties"]["questions"]["items"];
+    let shapes = &schema["properties"]["questions"]["items"]["anyOf"];
+    assert_eq!(schema["properties"]["questions"]["maxItems"], 50);
+    let general = &shapes[0];
+    assert_eq!(general["required"], json!(["title", "fields"]));
+    for property in ["title", "description", "images", "fields"] {
+        assert!(general["properties"][property].is_object(), "{property}");
+    }
+    let kinds = &general["properties"]["fields"]["items"]["properties"]["type"]["enum"];
+    for kind in crate::protocol::INPUT_KINDS.into_iter().chain(["choice"]) {
+        assert!(kinds.as_array().unwrap().contains(&json!(kind)), "{kind}");
+    }
+    let question = &shapes[1];
     assert_eq!(
         question["required"],
         json!(["name", "label", "options", "note_label"])
@@ -1005,8 +1024,29 @@ fn ask_questions_is_offered_to_every_role_and_describes_what_an_agent_needs() {
     ] {
         assert!(question["properties"][property].is_object(), "{property}");
     }
-    for absent in ["type", "visible_when", "default", "required"] {
+    for absent in ["type", "default", "required"] {
         assert!(question["properties"][absent].is_null(), "{absent}");
     }
+    assert!(question["properties"]["visible_when"].is_object());
+    assert!(general["properties"]["visible_when"].is_object());
     assert_eq!(question["properties"]["options"]["minItems"], 2);
+    let choice = super::field_schema("choice").unwrap();
+    assert_eq!(
+        choice["required"],
+        json!(["type", "name", "label", "options", "note_label"])
+    );
+    assert!(choice["properties"]["images"].is_null());
+    for kind in ["text", "radio", "checkboxes"] {
+        let field = super::field_schema(kind).unwrap();
+        assert!(
+            field["properties"]["visible_when"]["description"]
+                .as_str()
+                .is_some_and(|text| text.contains("earlier question")),
+            "{kind}"
+        );
+        if let Some(option) = field["properties"]["options"]["items"]["properties"].as_object() {
+            assert!(!option.contains_key("other"), "{kind}");
+        }
+    }
+    assert!(super::field_schema("submit").is_none());
 }
