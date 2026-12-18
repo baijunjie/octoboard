@@ -4,10 +4,11 @@ import { HandoffOnUnmount } from "../components/focus/HandoffOnUnmount";
 import { focusLanding } from "../components/focus/regionFocus";
 import { ResizeSeparator } from "../components/panel/ResizeSeparator";
 import { useT } from "../i18n/react";
-import { PANEL_CARD_CLASS } from "../layout/paneOverlay";
+import { PANEL_CARD_CLASS, PANEL_CONTENT_CARD_CLASS } from "../layout/paneOverlay";
 import { ownerKey, type AsideOwner } from "../layout/asideOwner";
 import type { PanePeek } from "../layout/usePaneToggles";
 import type { Project } from "../protocol";
+import { PanelFlash } from "../components/panel/PanelFlash";
 import { PanelFrameProvider } from "../components/panel/PanelHeader";
 import { PANEL_ENTRIES, type PanelContentProps } from "./panelRegistry";
 import {
@@ -38,7 +39,12 @@ import { backdropStyle, coverStyle, MAXIMIZED_LAYER_CLASS, useAreaBox } from "./
  * terminals of a project or a console, so it stays through a change of owner that keeps them (one
  * console session to another of the same console, or to no session). */
 export function contentKey(kind: PanelKind, owner: AsideOwner, terminalScope: ShellTerminalScope | undefined): string {
-  return kind === "terminal" ? `terminal:${terminalScope ? shellScopeKey(terminalScope) : ""}` : ownerKey(owner) ?? "";
+  return contentKeyOf(kind, ownerKey(owner), terminalScope ? shellScopeKey(terminalScope) : "");
+}
+
+/** `contentKey` from the owner's `ownerKey` and the terminal scope's `shellScopeKey` (empty for none). */
+export function contentKeyOf(kind: PanelKind, ownerId: string | undefined, scopeId: string): string {
+  return kind === "terminal" ? `terminal:${scopeId}` : ownerId ?? "";
 }
 
 /**
@@ -101,6 +107,7 @@ export function PanelStack({
   floatOnly = false,
   floating,
   overlay = false,
+  flashes,
   questionSet,
 }: {
   owner: AsideOwner;
@@ -113,7 +120,7 @@ export function PanelStack({
   selectedSessionId: string | undefined;
   /** The session whose pages the Report panel shows (`PanelContentProps`). */
   reportSessionId?: string;
-  /** The question set the Questions panel is offered for (`PanelContentProps`). */
+  /** The question set the Questions panel is offered for, which the stack's kinds are worked out against. */
   questionSet?: string;
   focusTerminal: () => void;
   /** The floating pane's hover reveal; `undefined` while the pane is docked. */
@@ -138,6 +145,8 @@ export function PanelStack({
   floating?: { stack: Stack; onClose: () => void };
   /** All open cards float as a group; maximization is reserved for docked cards. */
   overlay?: boolean;
+  /** The kinds whose cards announce themselves (`PanelFlash`), each with a token that is new at every flash (`app/usePanelFlash.ts`). */
+  flashes?: Readonly<Record<string, number>>;
 }): React.ReactElement {
   const t = useT();
   const order = OWNER_KINDS[owner.kind];
@@ -155,8 +164,8 @@ export function PanelStack({
   const sessionGone = (kind: string) => unavailableKinds(owner.kind, reportSessionId, questionSet).includes(kind);
   // Another owner's card is never shown for this one (Back or Forward while the pane fades away).
   const keep = floating && floatingKind === undefined && leaving !== undefined && leaving.owner === ownerId && !peek?.active && !sessionGone(leaving.kind) ? leaving.kind : undefined;
-  // The column and the floating group never hold the Questions panel, which is only shown maximized over the area
-  // (`QuestionsCard`); a pane floating one panel at 768 px and below draws it as any other kind.
+  // The column and the floating panel never hold the Questions panel, which is only shown maximized over the area
+  // (`QuestionsCard`).
   const base = floating ? (keep !== undefined ? { open: [keep], shares: {} } : floating.stack) : columnStack(overlay ? restoreStack(stacks[owner.kind]) : stacks[owner.kind]);
   const setStack = (next: Stack, options?: { persist?: boolean }) => setStackOf(owner.kind, next, options);
   const open = floatOnly ? [] : shownKinds(base, order);
@@ -291,7 +300,7 @@ export function PanelStack({
                   minHeight: MIN_PANEL_HEIGHT,
                   alignSelf: "start",
                 }}
-              className={`control-fills pointer-events-auto flex min-w-0 flex-col ${PANEL_CARD_CLASS} ${covering ? MAXIMIZED_LAYER_CLASS : "relative"}`}
+              className={`control-fills pointer-events-auto flex min-w-0 flex-col ${entry.contentSurface ? PANEL_CONTENT_CARD_CLASS : PANEL_CARD_CLASS} ${covering ? MAXIMIZED_LAYER_CLASS : "relative"}`}
             >
               <PanelFrameProvider
                 value={{
@@ -303,8 +312,9 @@ export function PanelStack({
                   onClose: () => close(kind as PanelKind),
                 }}
               >
-                <CardContent Content={Content} contentKey={contentKey(kind as PanelKind, owner, terminalScope)} owner={owner} project={project} terminalScope={terminalScope} active={active} selectedSessionId={selectedSessionId} reportSessionId={reportSessionId} questionSet={questionSet} focusTerminal={focusTerminal} onViewFile={onViewFile} resizing={covering && areaEasing} />
+                <CardContent Content={Content} contentKey={contentKey(kind as PanelKind, owner, terminalScope)} owner={owner} project={project} terminalScope={terminalScope} active={active} selectedSessionId={selectedSessionId} reportSessionId={reportSessionId} focusTerminal={focusTerminal} onViewFile={onViewFile} resizing={covering && areaEasing} />
               </PanelFrameProvider>
+              {flashes?.[kind] !== undefined && <PanelFlash key={flashes[kind]} />}
             </section>
           </React.Fragment>
         );

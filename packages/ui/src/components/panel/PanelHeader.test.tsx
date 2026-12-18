@@ -59,3 +59,21 @@ it("lets only a narrow card's children slot that asks for it take the room the t
   expect(slotGrows(false)).toBe(false);
   expect(slotGrows(true)).toBe(true);
 });
+
+it("paints the sidebar's colour itself, so it keeps it on a card with another surface", () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  onTestFinished(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+  act(() => root.render(
+    <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
+      <PanelHeader title="Report" />
+    </PanelFrameProvider>,
+  ));
+  const header = container.querySelector("h2")!.closest(".bg-panel-sidebar");
+  expect(header).not.toBeNull();
+  expect(container.contains(header)).toBe(true);
+  expect(header!.querySelector("h2")).not.toBeNull();
+});

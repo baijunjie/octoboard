@@ -34,8 +34,7 @@ const CONTROLS = "input:not([type=hidden]), textarea, [contenteditable], button,
 /** The column the body and the footer share, so a panel as wide as the window keeps a readable measure. */
 const COLUMN_CLASS = "mx-auto flex w-full max-w-2xl flex-col";
 
-/** The panel's root, which is where F6 and every handoff land: the card above 768 px and the floating stack's card at 768
- * px and below hold the same element. */
+/** The panel's root, which is where F6 and every handoff land: the root of `QuestionsCard`. */
 const ROOT_ATTRIBUTE = "data-questions-root";
 
 /** Hands focus that goes with a move or a replacement to the panel's root, whose region it stays in. */

@@ -147,8 +147,10 @@
 }
 
 /* The fills of HeroUI's `--default` family on a surface of the app's own: a dialog, whose surface is
-   `--overlay`, and the project pane, whose surface is `--panel-sidebar` (the pane's tabs, header and Git
-   mode; the report panel on the same surface takes `.sidebar-fills`). HeroUI tunes `--default` for the
+   `--overlay`, the project pane, whose surface is `--panel-sidebar` (the pane's tabs, header and Git
+   mode), and the Report and Questions panels' cards below their headers, whose surface is `--panel`, the session
+   view's own (`PANEL_CONTENT_CARD_CLASS`; the step off it still reads in both themes, the Attach button's fill in dark
+   being (53,53,56) on (30,31,34)). HeroUI tunes `--default` for the
    page background (dark L 0.12), and these are lighter: a control drawn from `--default` lands almost on
    its surface (in dark against the panel it is barely off it at all). `--control-fill` and
    `--control-fill-hover` are opaque steps off the surface instead, resting and hovered. In dark a dialog is one of
@@ -158,7 +160,7 @@
 
    Unlike `.sidebar-fills`, whose tints are translucent so that a control on a hovered or selected
    row stacks its own on top, these are opaque, because a dialog's and the pane's surfaces are flat
-   colours. So a control added later on anything but `--overlay` or `--panel-sidebar` would get a wrong
+   colours. So a control added later on anything but `--overlay`, `--panel-sidebar` or `--panel` would get a wrong
    fill, and `--field-border` and `--field-focus`, which are still computed from the root's
    `--default`, would give a field edges that do not match its fill.
 
@@ -198,6 +200,26 @@
   --default-hover: var(--control-fill-hover);
   --default-soft: var(--control-fill);
   --default-soft-hover: var(--control-fill-hover);
+}
+
+/* The fields of the Report and Questions panels' cards (`PANEL_CONTENT_CARD_CLASS`), in dark only: the cards sit on
+   `--panel`, and HeroUI's own field fill, which `--field-background` takes from the root's `--surface`, is darker than that and
+   hardly a step off it (24,24,27 on 30,31,34). The field takes the control fill, a step lighter than the card, as one in
+   a dialog or a `.card-fills` card does, and the hovered control fill when the pointer is on it (HeroUI's own hover fill
+   would fall back to the card's); a field's focused fill (`--field-focus`) is its resting one, as in HeroUI. The other controls on the card get theirs from `.control-fills`. Light keeps HeroUI's own fills, which
+   the card's `--panel` sets off. */
+:is(.dark, [data-theme="dark"]) .content-card-fills {
+  --field-background: var(--control-fill);
+  --field-hover: var(--control-fill-hover);
+  --field-focus: var(--control-fill);
+}
+
+/* The rich-text answer field sets its field tokens whole, on `--surface` (`composerEditor.css`), so it takes the same step
+   here, with the specificity to win over that rule. */
+:is(.dark, [data-theme="dark"]) .content-card-fills .composer-editor {
+  --field-background: var(--control-fill);
+  --field-hover: var(--control-fill-hover);
+  --field-focus: var(--control-fill);
 }
 
 /* The fills on a ground a step darker than its dialog (the Settings section menu). `--menu-raised` is what stands

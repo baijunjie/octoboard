@@ -1,0 +1,20 @@
+/* A panel card's announcement of itself (`PanelFlash`): the accent frame holds, then fades away. The frame is its own
+   element, so the card's content is never under an opacity (ancestor opacity can blank composited controls in
+   WKWebView). With reduced motion it is not drawn at all. Its duration is `PANEL_FLASH_ANIMATION_MS`, set on the element. */
+@keyframes panel-flash {
+  0%, 30% { opacity: 1; animation-timing-function: ease-out; }
+  100% { opacity: 0; }
+}
+
+.panel-flash {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel-flash {
+    display: block;
+    opacity: 0;
+    animation-name: panel-flash;
+    animation-timing-function: linear;
+  }
+}

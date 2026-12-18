@@ -401,6 +401,7 @@ body {
 @import "./sidebar/GitBadge.css";
 
 @import "./components/controls/CopyButton.css";
+@import "./components/panel/PanelFlash.css";
 
 @theme {
   /* A spinning glyph showing work in progress (`GitBadge.tsx`, `ProjectBrowser.tsx`,

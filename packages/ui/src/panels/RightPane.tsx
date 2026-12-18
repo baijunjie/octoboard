@@ -28,6 +28,7 @@ export function RightPane({
   questionSet,
   focusTerminal,
   peekKind,
+  flashes,
   onViewFile,
   onDismiss,
   onPanelClose,
@@ -51,11 +52,13 @@ export function RightPane({
   selectedSessionId: string | undefined;
   /** The session whose pages the Report panel shows (`PanelContentProps`). */
   reportSessionId?: string;
-  /** The question set the Questions panel is offered for (`PanelContentProps`). */
+  /** The question set the Questions panel is offered for (`PanelStack`). */
   questionSet?: string;
   focusTerminal: () => void;
   /** The kind whose toggle the pointer is on, shown while the pane floats in with no panel open. */
   peekKind: PanelKind | undefined;
+  /** The kinds whose cards announce themselves, with a token that is new at each (`PanelStack`). */
+  flashes?: React.ComponentProps<typeof PanelStack>["flashes"];
   /** Shows a project file in the file viewer (`PanelContentProps`' `onViewFile`). */
   onViewFile: PanelContentProps["onViewFile"];
   /** Closing a panel that was only floating in dismisses the floating pane. */
@@ -103,7 +106,7 @@ export function RightPane({
         />
       )}
       <AsidePane layout={layout} resizeHandle={resizeHandle}>
-        {(peek) => <PanelStack {...shared} active={active} peek={peek} floating={floating} overlay={overlay} />}
+        {(peek) => <PanelStack {...shared} active={active} peek={peek} floating={floating} overlay={overlay} flashes={flashes} />}
       </AsidePane>
       {float && (
         <AsidePane layout={{ width: layout.width, peek: float }}>

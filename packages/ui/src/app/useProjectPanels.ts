@@ -19,6 +19,7 @@ export function useProjectPanels({
   panelStacks,
   setPanelStack,
   noteOpened,
+  flashPanel,
   sidebarOpen,
   closeSidebar,
   showAllOf,
@@ -30,6 +31,8 @@ export function useProjectPanels({
   setPanelStack: (owner: OwnerKind, stack: PanelStack) => void;
   /** Notes `kind` as the panel `owner` opened last, for the floating panel to bring back. */
   noteOpened: (owner: OwnerKind, kind: PanelKind) => void;
+  /** Makes the `kind` card announce itself (`usePanelFlash`), whether or not it was already open. */
+  flashPanel: (kind: PanelKind) => void;
   sidebarOpen: boolean;
   closeSidebar: () => void;
   /** Has the Processes panel list the processes of all of a project's sessions. */
@@ -37,10 +40,11 @@ export function useProjectPanels({
 }) {
   const daemon = useDaemon();
   /** Puts the `kind` panel of the aside's `owner` (a project, or a console session's report) on screen: the owner owns
-   * the aside, and the panel opens docked, or floating in a narrow window (a maximized panel stays maximized),
-   * without selecting or starting any session: the terminal beside it stays as it is. */
+   * the aside, and the panel opens docked, or floating in a narrow window (a maximized panel stays maximized)
+   * and announces itself even when it was already open, without selecting or starting any session: the terminal beside it stays as it is. */
   const showPanel = (owner: AsideOwner, kind: PanelKind) => {
     setOwnerByUser(owner);
+    flashPanel(kind);
     if (asideFloats) return openFloating(owner.kind, kind);
     setPanelStack(owner.kind, openPanel(columnStack(panelStacks[owner.kind]), kind, OWNER_KINDS[owner.kind]));
     noteOpened(owner.kind, kind);

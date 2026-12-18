@@ -17,8 +17,11 @@ import { listPages } from "./listPages";
  * the panel and its toggle do not leave and come back. A listing that fails offers the panel, whose
  * own failure card says why and has Try again. A page pushed or deleted afterwards arrives as an
  * event and moves the answer with no listing.
+ *
+ * `settled` is false while the selected session's pages are not known yet (no list in the store, no earlier answer, no
+ * failure): whether the panel is offered is not decided until then.
  */
-export function useProjectReportSession(owner: AsideOwner | undefined, selected: Session | undefined): string | undefined {
+export function useProjectReportSession(owner: AsideOwner | undefined, selected: Session | undefined): { session: string | undefined; settled: boolean } {
   const { request, store } = useDaemon();
   const connectionState = useDaemonStore((s) => s.connectionState);
   const snapshotEpoch = useDaemonStore((s) => s.snapshotEpoch);
@@ -60,7 +63,7 @@ export function useProjectReportSession(owner: AsideOwner | undefined, selected:
     };
   }, [listing, session, connectionState, snapshotEpoch, request, store]);
 
-  if (session === undefined) return undefined;
+  if (session === undefined) return { session: undefined, settled: true };
   const hasPages = count !== undefined ? count > 0 : failed === session || (answer?.session === session && answer.has);
-  return hasPages ? session : undefined;
+  return { session: hasPages ? session : undefined, settled: count !== undefined || failed === session || answer?.session === session };
 }

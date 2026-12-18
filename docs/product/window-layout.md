@@ -73,7 +73,8 @@ casts none on the right pane's side either: the right pane has no surface of its
 the conversation view's area across a gap of its background (see "The panel cards" in `docs/product/right-pane-panels.md`). The
 conversation view's area is the colour of its own background. The sidebar and the right pane's cards share the same
 background — a touch greyer than the conversation view in the light appearance, a touch lighter in the dark one — whether docked
-or floating. A report page has no surface of its own: it is drawn on its card's background (see "What a page may
+or floating, except below the headers of the Report and Questions panels' cards, which take the conversation view's own
+(see "The panel cards" in `docs/product/right-pane-panels.md`). A report page has no surface of its own: it is drawn on its card's background (see "What a page may
 contain, and what it cannot do" in `docs/product/report-panel.md`).
 
 **Every docked sidebar header inside the content panel is 48 px high** — the sidebar's console header and a focus mode's

@@ -379,7 +379,7 @@ export const reportScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Page with every kind of component",
-    description: "A page title over a Markdown block with a table, code and a task list, then a section with a heading, one without, every kind of input with its label, description and default, and both kinds of submitter. A row of two columns holds a note for beta builds beside key-values. The Beta channel is chosen, so the beta testers' notes and that note show; choosing Stable hides them, and the key-values take the whole row with no empty cell left where the note was (the two columns sit side by side only in a wide panel: Maximize panel). Pick Light or Dark with the page's Theme control: the page takes the application's appearance and direction.",
+    description: "A page title over a Markdown block with a table, code and a task list, then a section with a heading, one without, every kind of input with its label, description and default, and both kinds of submitter. A row of two columns holds a note for beta builds beside key-values. The Beta channel is chosen, so the beta testers' notes and that note show; choosing Stable hides them, and the key-values take the whole row with no empty cell left where the note was (the two columns sit side by side only in a wide panel: Maximize panel). Pick Light or Dark with the page's Theme control: the page takes the application's appearance and direction. In the application's dark theme the text fields, the rich text field and the radios sit one step lighter than the card, at rest and on hover.",
     state: formPages,
     steps: [openForm(everyHub.title)],
   },

@@ -162,7 +162,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "Questions panel over the conversation view, Files docked beside it",
     description:
-      "The agent's questions came in while this session was open, so the Questions panel opened by itself, maximized over the whole conversation view's area, while the Files panel stays docked in the column beside it. It has no Maximize button; its header shows the name, the position (1 / 3) with no arrows, and Close. In the top bar its toggle is pressed and sits immediately before the toggle that docks or floats the pane, ahead of the other panel toggles. The question reads label, then description, then its options, each with its own description; one carries a Recommended badge. The recommended option is chosen, which shows the optional note field under the options (an editor with its default placeholder and an Attach button). Paging is in the footer only: Next alone on the first page. The sidebar row shows the raised hand. At Tablet portrait (768px) or narrower the panel is itself the floating panel, and the step then opens Files in its place, which closes the Questions panel for this set: its toggle then carries the waving hand.",
+      "The agent's questions came in while this session was open, so the Questions panel opened by itself, maximized over the whole conversation view's area, while the Files panel stays docked in the column beside it. It has no Maximize button; its header shows the name, the position (1 / 3) with no arrows, and Close. In the top bar its toggle is pressed and sits immediately before the toggle that docks or floats the pane, ahead of the other panel toggles. The question reads label, then description, then its options, each with its own description; one carries a Recommended badge. The recommended option is chosen, which shows the optional note field under the options (an editor with its default placeholder and an Attach button). Paging is in the footer only: Next alone on the first page. The sidebar row shows the raised hand. At Tablet portrait (768px) or narrower there is no docked column: the step opens Files as the one floating card above the Questions panel, which stays maximized beneath it, as an arriving set leaves it. In the dark theme the answer fields (the text fields, the note's editor and the radios) sit one step lighter than the card, at rest and on hover.",
     state: stateOf([retrySession]),
     questionSets: [retrySet],
     questionDrafts: { [retrySet.id]: { values: { strategy: "backoff" } } },
@@ -229,7 +229,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "Panel closed while the questions wait",
     description:
-      "The user closed the panel without answering. The Questions toggle, before the float toggle, is not pressed and carries a waving hand at its top corner, named \"Show questions panel (waiting for your answer)\"; the session's row in the sidebar and its status in the top bar still show the raised hand. The conversation view is whole and usable, with Files docked beside it. Pressing the toggle brings the panel back on the page it was on.",
+      "The user closed the panel without answering. The Questions toggle, before the float toggle, is not pressed and carries a waving hand at its top corner, named \"Show questions panel (waiting for your answer)\"; the session's row in the sidebar and its status in the top bar still show the raised hand. The conversation view is whole and usable, with Files docked beside it. Pressing the toggle brings the panel back on the page it was on, inside an accent frame that fades out within about a second. At 768px and narrower, open Files first, which floats as one card, then press the toggle: that card closes, the Questions panel shows beneath it and focus moves into the panel.",
     state: stateOf([closedSession]),
     questionSets: [closedSet],
     preferences: { ...FILES_ONLY, closedQuestionSets: [closedSet.id] },
@@ -253,7 +253,7 @@ export const questionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "The floating group drawn over the Questions panel",
-    // A group that floats at any width is the point; a narrower window floats everything.
+    // The group floating beside a still-wide window is the point; at 768px and narrower every panel floats over the card, which is `questions-card`'s view.
     minWidth: 984,
     description:
       "The right pane is set to float, and its group is revealed over the page, as resting on its toggle does: the Files panel's card lies above the Questions panel, which stays maximized beneath it, as wide as before, and shows at the card's side. Move the pointer away and the group hides, leaving the Questions panel on the whole area.",
@@ -268,7 +268,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "A console session's Questions panel beside its Report panel",
     description:
-      "A console session asks: the Questions panel covers its conversation view's area, and the Report panel, the only other panel a console session has, stays docked beside it with its page readable. The Questions toggle, before the float toggle, is pressed.",
+      "A console session asks: the Questions panel covers its conversation view's area, and the Report panel, the only other panel a console session has, stays docked beside it with its page readable (at 768px and narrower it floats as one card above the Questions panel). The Questions toggle, before the float toggle, is pressed.",
     state: stateOf([hub], { pages: { [hub.id]: [pageOf("p-q-hub", hub.id, markdownContent("Two sessions finished since the last report.", "Release status"), 20)] } }),
     questionSets: [hubSet],
     steps: [(ui) => ui.press(ui.session(hub.title)), (ui) => ui.showPanel("report")],

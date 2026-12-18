@@ -17,6 +17,8 @@ import { useProjectReportSession } from "../report/useProjectReportSession";
 import { useDaemon, useDaemonStore } from "../store";
 import type { ShellTerminalScope } from "../terminal/shell/shellTerminalScope";
 import { closeIdleShellTerminals, shellTerminalsOf, startShellTerminal } from "../terminal/shell/shellTerminals";
+import { useFlashKeys } from "./panelFlashKey";
+import { usePanelFlash } from "./usePanelFlash";
 
 /**
  * The window's panes around the agent terminal: the sidebar, as a docked column, a drawer or a
@@ -65,11 +67,12 @@ export function usePaneLayout({
   // none open the pane stays hidden until a panel is explicitly opened.
   // Its Report panel is a session's, not the project's (`panels/usePanelStacks.ts`): the pages are
   // those of the console session that owns the pane, or of the selected project session.
-  const projectReportSession = useProjectReportSession(asideOwner, selectedSession);
+  const projectReport = useProjectReportSession(asideOwner, selectedSession);
+  const projectReportSession = projectReport.session;
   const ownerKind = asideOwner?.kind;
   // The Questions panel is a kind of the stack of the owner whose session asked (`questions/offeredQuestionSet.ts`); it is
-  // only ever shown maximized, and open for as long as its set is not among the ones the user closed
-  // (`panels/usePanelStacks.ts`).
+  // only ever shown maximized, over the conversation view's area at every width, and open for as long as its set is not
+  // among the ones the user closed (`panels/usePanelStacks.ts`).
   const questionSet = offeredQuestionSet(asideOwner, selectedSession);
   const { stacks: panelStacks, stored: storedStacks, setStack: setPanelStack, questionsOpen, openQuestions, closeQuestions } = usePanelStacks(projectReportSession, ownerKind ? { owner: ownerKind, set: questionSet } : undefined);
   const ownerOrder = ownerKind ? OWNER_KINDS[ownerKind] : [];
@@ -87,9 +90,7 @@ export function usePaneLayout({
   const [revealAside, setRevealAside] = useState(false);
   const drawer = useState(false);
   const drawerOpen = drawer[0];
-  // Memoized with its parts, which are stable: the floating panel's result feeds memoized consumers.
-  const forced = useMemo(() => (ownerKind ? { owner: ownerKind, kind: "questions" as const, open: questionsOpen, close: closeQuestions } : undefined), [ownerKind, questionsOpen, closeQuestions]);
-  const floating = useFloatingPanel({ floats: asideFloats, owner: ownerKind, stacks: panelStacks, drawerOpen, focusTerminal, unavailable: unavailableKinds, forced });
+  const floating = useFloatingPanel({ floats: asideFloats, owner: ownerKind, stacks: panelStacks, drawerOpen, focusTerminal, unavailable: unavailableKinds });
   // Stable handlers: the right pane takes them (`onPanelClose`, the floating panel's `onClose`), and a new function each render would render it again.
   const notePanelClosed = useStableHandler((kind: PanelKind) => {
     if (kind === "terminal" && terminalScope) void closeIdleShellTerminals(daemon, terminalScope);
@@ -100,12 +101,12 @@ export function usePaneLayout({
   });
   const floatingShown = floating.kind !== undefined;
   // What the pane's column and the floating group are worked out from holds no Questions panel, which lies over the
-  // conversation view's area (`columnStack`); the one panel floating at 768 px and below may be it.
+  // conversation view's area (`columnStack`).
   const storedStack = ownerKind ? panelStacks[ownerKind] : undefined;
   const columnOwnerStack = useMemo(() => (storedStack ? columnStack(storedStack) : undefined), [storedStack]);
   const ownerStack = asideFloats && ownerKind ? { open: floating.kind ? [floating.kind] : [], shares: {} } : columnOwnerStack;
-  // Above 768 px the Questions panel is open over the area whether or not the group is revealed.
-  const questionsCovering = questionsOpen && !asideFloats;
+  // The Questions panel is open over the area whether or not the group is revealed, and at every width.
+  const questionsCovering = questionsOpen;
   const openPanels = useMemo(() => (ownerStack ? (shownKinds(ownerStack, ownerOrder) as PanelKind[]) : []), [ownerStack, ownerOrder]);
   const paneShown = openPanels.length > 0;
   const [sidebarRequested] = useDockedPanelVisible("sidebar");
@@ -154,22 +155,36 @@ export function usePaneLayout({
   const visibleProjectPanels = ownerProjectId === undefined ? undefined : { project: ownerProjectId, kinds: panelsKey === "" ? [] : panelsKey.split(",") };
   // Where the pane floats, the list is also kept up to date, slowly, for the swipe to know whether the panel has anything to show.
   const processPanel = useProcessPanel(asideOwner, selectedSessionId, panelsOnScreen.includes("processes") ? "live" : asideFloats ? "background" : "off");
+  // What each open panel shows content of: a kind announces itself when it opens or its content passes to another owner
+  // (`usePanelFlash`). The hover peek opens nothing, so it is not here. The window's layout only takes a new
+  // baseline.
+  const hostsReady = useDaemonStore((s) => s.hosts !== undefined);
+  // What is open at the start is the baseline, the selected session's Report panel included, which is offered only once
+  // its pages are listed: the window is ready once that is known for the first time, not again for a later session.
+  const [started, setStarted] = useState(false);
+  if (!started && hostsReady && projectReport.settled) setStarted(true);
+  const flashKeys = useFlashKeys([...(questionsCovering ? ["questions" as const] : []), ...openPanels], asideOwner, terminalScope, { reportSessionId, questionSet, followedProcessSession: processPanel.followedSessionId });
+  const { flashes: panelFlashes, request: flashPanel } = usePanelFlash(flashKeys, started, asideFloats ? "floating" : "docked");
   const hasShellTerminals = useDaemonStore((s) => terminalScope !== undefined && shellTerminalsOf(s, terminalScope).length > 0);
   // A swipe opens only a panel with something to show: processes until the list is known to be empty, a terminal once there is one.
   const swipeable = (kind: PanelKind) => {
     if (kind === "processes") return processPanel.error !== undefined || processPanel.trees === undefined || processPanel.trees.length > 0;
     return kind !== "terminal" || hasShellTerminals;
   };
-  const swipeKinds = availableKinds.filter(swipeable);
-  // Pressing the Questions panel's toggle opens or closes it for its set. Above 768 px that is all: the floating group is
-  // neither revealed nor dismissed, and no shell is started.
+  // The Questions panel is not one a swipe brings in or sends away: it is only shown maximized, over the area.
+  const swipeKinds = availableKinds.filter((kind) => !isMaximizedOnly(kind) && swipeable(kind));
+  // Pressing the Questions panel's toggle opens or closes it for its set; no shell is started. Opening it at 768 px and
+  // below closes the panel floating over the area, so the card is seen (a set that arrives by itself does not).
+  const [questionsFocus, setQuestionsFocus] = useState<number>();
   const toggleQuestions = () => {
     if (!ownerKind) return;
-    if (!asideFloats) return questionsOpen ? closeQuestions() : openQuestions();
-    panes.asidePeek.hide(false);
-    if (floating.kind === "questions") return closeFloating();
+    if (questionsOpen) return closeQuestions();
     openQuestions();
-    openFloating(ownerKind, "questions");
+    if (asideFloats && floating.kind !== undefined) {
+      // Focus inside the card that goes is handed to the Questions card as it appears; left to the card's removal it would fall to `<body>`.
+      if (document.activeElement?.closest("[data-panel-card]")) setQuestionsFocus((request) => (request ?? 0) + 1);
+      closeFloating();
+    }
   };
   const togglePanel = (kind: PanelKind) => {
     if (kind === "questions") return toggleQuestions();
@@ -318,6 +333,9 @@ export function usePaneLayout({
     floatingShown,
     ownerStack,
     openPanels,
+    panelFlashes,
+    flashPanel,
+    questionsFocusRequest: questionsFocus,
     panelsOnScreen,
     paneShown,
     covered,

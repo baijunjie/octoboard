@@ -106,10 +106,11 @@ While the pane shows another project's panels, is the current console's (its Ter
 session's raised hand in the sidebar is what shows. On the Remote devices and Scheduled tasks pages the panel is not
 shown, as no right pane is.
 
-**Above 768 px the panel is always maximized.** Its card covers the conversation view's area, or the archive view in its
-place, as a maximized panel's card does (see "Maximizing a panel" in `docs/product/right-pane-panels.md`): **8 px** in from
-the area's edges, **10 px** from a docked column of other panels beside it, the area unusable beneath it. Its header
-has Close panel and no Maximize panel or Restore panel size.
+**The panel is always maximized, at every width.** Its card covers the conversation view's area, or the archive view in
+its place, as a maximized panel's card does (see "Maximizing a panel" in `docs/product/right-pane-panels.md`): **8 px**
+in from the area's edges (**4 px** at 768 px and below), **10 px** from a docked column of other panels beside it, the
+area unusable beneath it. Its header has Close panel and no Maximize panel or Restore panel size. Below its header the
+card takes the conversation view's own background (see "The panel cards" in `docs/product/right-pane-panels.md`).
 
 - **The other open panels stay docked** beside it; with none, the card reaches the window's end.
 - **One maximized panel**: opening the Questions panel, by itself or by its toggle, restores a Report or Terminal panel
@@ -119,12 +120,11 @@ has Close panel and no Maximize panel or Restore panel size.
   revealed floating group is drawn above it. The dock-or-float toggle moves the other panels only; it never opens,
   closes or moves this one.
 
-**At 768 px and below it is the one floating panel** whenever its set is open, drawn and closed as every floating panel
-is there (see "At 768 px and below: one panel floats over the conversation view" in `docs/product/right-pane-panels.md`):
-a new set floats it in place of the panel floating before. Each way that closes it — Close panel, its toggle, `Escape`, a
-press on the dimmed strip, a swipe, what covers the conversation view's area being cleared — closes it for its set, and
-opening another panel in its place closes it for its set too. While the sidebar overlay is open it is not shown; it
-floats again once the overlay closes. Widening the window past 768 px shows it maximized again.
+**At 768 px and below it is the same card**, not a floating panel (see "At 768 px and below: one panel floats over the
+conversation view" in `docs/product/right-pane-panels.md`). A panel floating there opens above it and closing that
+panel leaves it as it was; a set that arrives while a panel floats leaves that panel open above it. Opening the
+Questions panel with its toggle closes the panel floating, so that the Questions panel is seen. A touch swipe never opens
+or closes it (see `docs/product/touch-swipes.md`).
 
 **An archive view opened, or a Quote** (see "Clearing what covers the conversation view's area" in
 `docs/product/right-pane-panels.md`), closes an open Questions panel for its set, as Close panel does; its toggle opens it
@@ -140,16 +140,16 @@ the 200 sets closed most recently, in the same browser storage as the right pane
 
 **The toggle** in the top bar shows a speech bubble with a question mark. Above 768 px it sits just before the right
 pane's dock-or-float toggle, since that toggle does not move this panel; where that toggle is not drawn it is the first
-of the panel toggles.
+of the panel toggles. The panel counts as on screen whenever it is open, a floating panel over it included.
 
 | The panel | Label and tooltip | Badge |
 |---|---|---|
 | Not on screen | Show questions panel (waiting for your answer) | a waving hand, in the warning colour, at the toggle's top end corner |
 | On screen | Hide questions panel | none |
 
-The hand waves where the system allows motion and is still where it asks for reduced motion. Pressing the toggle above
-768 px opens or closes the panel for its set and does nothing else: no floating group is revealed or sent away. At 768
-px and below it floats the panel, or closes it while it is the one floating.
+The hand waves where the system allows motion and is still where it asks for reduced motion. Pressing the toggle opens
+or closes the panel for its set: above 768 px it does nothing else, no floating group being revealed or sent away; at
+768 px and below, opening it also closes the panel floating there.
 
 Once the set is answered or withdrawn, the panel and its toggle go, in every window.
 
@@ -263,7 +263,8 @@ stop. `F6` lands on the panel itself, never on an option or a button.
 
 - **The panel appearing**, by itself or by its toggle, takes keyboard focus only from the conversation view's area it
   covers, putting it on the panel itself: a set can arrive while the user is typing, and keys already under way must not
-  choose an answer. Focus anywhere else stays. At 768 px and below a panel the user opens takes focus as any floating
-  panel does.
+  choose an answer. Focus anywhere else stays, except that at 768 px and below, where opening it with its toggle closes
+  the panel floating there, focus held in that panel moves to the Questions panel itself — opened by a tap, with no
+  on-screen keyboard raised (see "Focus after a tap" in `docs/product/moving-focus-between-regions.md`).
 - **Focus meant for the conversation view** goes to the panel while it covers it.
 - **The panel going while it holds focus**, closed or answered, hands focus to the conversation view.

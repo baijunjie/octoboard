@@ -174,8 +174,10 @@ it("renders App and its children no more often than the baseline over a scripted
   const steps: [string, () => unknown, Record<Counted, number>][] = [
     ["a status change of a session that is not selected", () => applyDaemonEvent(daemon.store, { type: "session_upserted", session: { ...plan, status: "working" } }), bound(0, 0)],
     ["a project renamed", () => applyDaemonEvent(daemon.store, { type: "project_upserted", project: { ...api, name: "Backend" } }), bound(1, 1, { ...UNREACHED, TitleBar: 0, RightPane: 0 })],
-    ["selecting a session", () => found(row(fix.title)).click(), bound(3, 2, UNREACHED)],
-    ["hiding a panel", () => found(byLabel("Hide files panel")).click(), bound(2, 1, UNREACHED)],
+    // The first selection gives the pane an owner of its own, so its panels come forward and flash (`usePanelFlash`): one more render of App for the flash's start (state set while rendering) and one more of App and its children for its expiry commit.
+    ["selecting a session", () => found(row(fix.title)).click(), bound(4, 3, UNREACHED)],
+    // The panels' flash keys (`usePanelFlash`) are state set while rendering, so a panel leaving renders App once more.
+    ["hiding a panel", () => found(byLabel("Hide files panel")).click(), bound(3, 1, UNREACHED)],
     ["hovering a closed docked panel's toggle", () => hover(found(byLabel("Show files panel")), "pointerover"), bound(0, 0)],
     ["leaving a closed docked panel's toggle", () => hover(found(byLabel("Show files panel")), "pointerout"), bound(0, 0)],
     ["opening a dialog", () => found(byLabel("New console")).click(), bound(2, 2, UNREACHED)],

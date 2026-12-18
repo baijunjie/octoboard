@@ -17,10 +17,10 @@ vi.mock("./panelRegistry", () => {
     toggle: { show: "titleBar.files.show", hide: "titleBar.files.hide" },
     label: () => name,
     maximizable,
-    Content: ({ questionSet }: { questionSet: string | undefined }) => (
+    Content: () => (
       <>
         <PanelHeader title={name} />
-        <button type="button" data-kind={kind}>{questionSet ?? "inside"}</button>
+        <button type="button" data-kind={kind}>inside</button>
       </>
     ),
   });
@@ -95,14 +95,4 @@ it("leaves the Questions panel open, and the shares of the column as they were, 
   expect(closedQuestionSetsPreference.get()).toEqual([]);
   expect(stacksPreference.get().project.open).toEqual(["terminal"]);
   expect(JSON.stringify(stacksPreference.get())).not.toContain("questions");
-});
-
-it("draws the Questions panel as the one floating panel at 768px and narrower, with its set and no Maximize", () => {
-  const onClose = vi.fn();
-  const container = mount({ floating: { stack: { open: ["questions"], shares: {} }, onClose } });
-  expect(cards(container)).toEqual(["panel-questions"]);
-  expect(container.querySelector("[data-kind=questions]")!.textContent).toBe("q1");
-  expect(container.querySelector("[aria-label='Maximize panel']")).toBeNull();
-  act(() => container.querySelector<HTMLElement>("[aria-label='Close panel']")!.click());
-  expect(onClose).toHaveBeenCalledOnce();
 });

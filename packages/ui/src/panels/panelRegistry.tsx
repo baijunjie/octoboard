@@ -8,9 +8,7 @@ import { isolate } from "../i18n/isolate";
 import type { AsideOwner } from "../layout/asideOwner";
 import { ProcessesPanel } from "../process/ProcessesPanel";
 import type { Project } from "../protocol";
-import { QuestionsPanel } from "../questions/QuestionsPanel";
 import { ReportPanel } from "../report/ReportPanel";
-import { useDaemonStore } from "../store";
 import { ShellTerminalPanel } from "../terminal/shell/ShellTerminalPanel";
 import type { ShellTerminalScope } from "../terminal/shell/shellTerminalScope";
 import { PANEL_META } from "./panelMeta";
@@ -32,9 +30,6 @@ export interface PanelContentProps {
   /** The session whose pages the Report panel shows: the console session that owns the pane, or the
    * selected project session while it has pages. */
   reportSessionId: string | undefined;
-  /** The id of the pending question set the Questions panel shows for the selected session; `undefined` while none is
-   * offered. */
-  questionSet: string | undefined;
   /** The panel appears in a pane that is already on screen, as the content's key changes under it; not when
    * the pane itself docks or floats in. */
   switching: boolean;
@@ -65,6 +60,8 @@ export interface PanelEntry {
   /** Whether its header offers Maximize panel, which makes the docked card cover the agent terminal's
    * area (the sidebar and the other panels stay as they are) until it is restored. */
   maximizable?: boolean;
+  /** Whether its card takes the session view's surface below the header (`PANEL_CONTENT_CARD_CLASS`). */
+  contentSurface?: boolean;
   Content: React.ComponentType<PanelContentProps>;
 }
 
@@ -78,12 +75,6 @@ function TerminalContent({ terminalScope: scope, project, switching, resizing, o
   return <ShellTerminalPanel scope={scope} switching={switching} resizing={resizing} onViewFile={onViewFile} />;
 }
 
-function QuestionsContent({ selectedSessionId, questionSet, onViewFile }: PanelContentProps): React.ReactElement | null {
-  const session = useDaemonStore((s) => (selectedSessionId === undefined ? undefined : s.sessions.get(selectedSessionId)));
-  // The panel keys what it shows by both, so another session's set, or a replacing one, starts afresh.
-  return session && questionSet !== undefined ? <QuestionsPanel session={session} setId={questionSet} onViewFile={onViewFile} /> : null;
-}
-
 function ReportContent({ reportSessionId }: PanelContentProps): React.ReactElement | null {
   // Keyed by the session, so another session's panel starts afresh, on its newest page.
   return reportSessionId ? <ReportPanel key={reportSessionId} sessionId={reportSessionId} /> : null;
@@ -93,19 +84,20 @@ function ReportContent({ reportSessionId }: PanelContentProps): React.ReactEleme
  * `PANEL_KINDS`. `ProcessesPanel` reads its list from `ProcessPanelContext`, not from `PanelContentProps`: the
  * list is polled by `App`, which has to know whether it is empty to decide what a swipe opens. */
 export const PANEL_ENTRIES: Record<PanelKind, PanelEntry> = {
-  // Only ever shown maximized: its card above 768 px is `QuestionsCard`, and at 768 px and below the floating stack
-  // draws this entry, with no Maximize as every kind has there.
+  // Only ever shown maximized, over the conversation view's area at every width: its card is `QuestionsCard`, never a
+  // stack's, so this entry holds the toggle and the name and its content is empty.
   questions: {
     ...PANEL_META.questions,
     toggle: { show: "titleBar.questions.show", hide: "titleBar.questions.hide" },
     label: (t) => t("panel.questions.name"),
-    Content: QuestionsContent,
+    Content: () => null,
   },
   report: {
     ...PANEL_META.report,
     toggle: { show: "titleBar.report.show", hide: "titleBar.report.hide" },
     label: (t) => t("panel.report.name"),
     maximizable: true,
+    contentSurface: true,
     Content: ReportContent,
   },
   files: {

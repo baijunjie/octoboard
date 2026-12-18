@@ -80,7 +80,7 @@ export function PanelHeader({
     </div>
   ) : headingOnly;
   return (
-    <div className={`${layout} h-(--pane-header-height-floating) shrink-0 items-center gap-2 groove-b px-(--pane-inset)`}>
+    <div className={`${layout} h-(--pane-header-height-floating) shrink-0 items-center gap-2 groove-b bg-panel-sidebar px-(--pane-inset)`}>
       {prioritizeChildren ? (
         <div className={compact ? "grid min-w-0 grid-cols-[minmax(0,max-content)_minmax(0,max-content)] items-center gap-2" : "grid grid-cols-[minmax(0,max-content)_max-content] items-center gap-2"}>
           {heading}

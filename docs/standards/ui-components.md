@@ -174,7 +174,8 @@ The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; th
   derived token the inner components draw with (`--default-hover`, `--surface-hover`, `--field-*`).
 - **Dim a region with a veil** (`INACTIVE_VEIL_CLASS` plus `after:bg-<surface>/55` in the surface's actual colour,
   `after:-m-px` and the rounding to cover a border), **never `opacity` below 1 on an ancestor**: WKWebView paints fading
-  and GPU-layer descendants as blank tiles. A panel card is `bg-panel-sidebar`, a popover `bg-overlay`.
+  and GPU-layer descendants as blank tiles. A panel card is its card class's surface (`layout/paneOverlay.tsx`:
+  `bg-panel-sidebar`, or `bg-panel` for the Report and Questions cards), a popover `bg-overlay`.
 - **A line height given as a ratio must not land a hair under a whole pixel** (`1.3334`, never `calc(4 / 3)` or
   `1.33333`): WebKit rounds it down, Chrome does not.
 - **Horizontal padding or margin that places content against the sidebar's or right pane's edge uses `--pane-inset`,

@@ -306,25 +306,32 @@ it("keeps the same card element as the group floats and docks again, the floatin
   expect(card()).toBe(element);
 });
 
-it("is the one floating panel at 768px and narrower, opened by itself for a set, and another panel opened in its place closes it for its set", async () => {
+it("covers the area with its card at 768px and narrower, a panel opened over it floating above, and closes that panel when its toggle opens it", async () => {
   const daemon = mountApp((console_, project) => [sessionOf("s-ask", console_, project, "Needs answers", "idle")], 768);
   await pressElement(row("Needs answers"));
   await act(async () => daemon.store.setState({ sessions: new Map(daemon.store.getState().sessions).set("s-ask", asking("q1", daemon.store.getState().sessions.get("s-ask")!)) }));
   const floating = () => document.querySelector("[data-floating-panel]");
-  expect(floating()).not.toBeNull();
-  expect(floating()!.querySelector("#panel-questions")).not.toBeNull();
-  expect(byLabel("Maximize panel", floating() as HTMLElement)).toBeNull();
+  // The card is the same one as above 768 px, never a floating panel's.
+  expect(card()).not.toBeNull();
+  expect(card()!.hasAttribute("data-panel-maximized")).toBe(true);
+  expect(floating()?.querySelector("#panel-questions") ?? null).toBeNull();
   expect(toggle("Hide questions panel")).not.toBeNull();
-  await pressElement(toggle("Show files panel"));
-  expect(floating()!.querySelector("#panel-questions")).toBeNull();
+  // The panel the stack seeds floats over it from the start.
   expect(floating()!.querySelector("#panel-files")).not.toBeNull();
-  expect(handOf(toggle(SHOW_WAITING))).not.toBeNull();
-  // Its toggle opens it again, in place of the Files panel.
-  await pressElement(toggle(SHOW_WAITING));
-  expect(floating()!.querySelector("#panel-questions")).not.toBeNull();
+  // Another panel floats above it and leaves it open.
+  await pressElement(toggle("Show terminal panel"));
+  expect(floating()!.querySelector("#panel-terminal")).not.toBeNull();
+  expect(card()).not.toBeNull();
+  expect(toggle("Hide questions panel")).not.toBeNull();
+  // Closed for its set, its toggle waves; pressing it opens the card and closes the floating panel.
   await pressElement(toggle("Hide questions panel"));
-  expect(floating()).toBeNull();
+  expect(card()).toBeNull();
   expect(storedKinds()).not.toContain("questions");
+  expect(floating()!.querySelector("#panel-terminal")).not.toBeNull();
+  expect(handOf(toggle(SHOW_WAITING))).not.toBeNull();
+  await pressElement(toggle(SHOW_WAITING));
+  expect(card()).not.toBeNull();
+  expect(floating()).toBeNull();
 });
 
 /** The window over the fixture daemon, which holds the sets and answers `get_question_set` and `submit_question_set`. */

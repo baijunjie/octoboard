@@ -6,6 +6,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { fakeTimers } from "./test/clock";
 import { resetAppPreferences } from "./appTestSupport";
 import { App } from "./App";
+import { PANEL_FLASH_MS } from "./components/panel/PanelFlash";
 import { PanelHeader } from "./components/panel/PanelHeader";
 import { consoleOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
 import { touchEvent } from "./layout/touchTestSupport";
@@ -86,6 +87,8 @@ async function mountApp(phone: boolean) {
 
 it.each([false, true])("does not render App or rows for identical process polls (phone closed: %s)", async (phone) => {
   const app = await mountApp(phone);
+  // The flash of the panel opened above expires once, in a commit of its own: not a render the polls cause.
+  await act(async () => await vi.advanceTimersByTimeAsync(PANEL_FLASH_MS));
   const before = { ...renders };
   const calls = () => vi.mocked(app.daemon.request).mock.calls.filter(([body]) => body.type === "list_processes").length;
   const requested = calls();

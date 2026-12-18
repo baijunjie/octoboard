@@ -253,6 +253,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     asideDockable,
     toggleAsideDocked,
     notePanelOpened,
+    flashPanel,
     notePanelClosed,
     floating,
     floatingShown,
@@ -274,6 +275,8 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     panelStacks,
     setPanelStack,
     peekKind,
+    panelFlashes,
+    questionsFocusRequest,
     visibleProjectPanels,
     processPanel,
     swipeKinds,
@@ -350,7 +353,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   // A maximized panel or the Questions panel (`areaCovered`), or a floating one over it, takes the agent area out of reach:
   // inert, so its regions are not pressable and their status text is lost until it is exposed again.
   const agentAreaInert = areaCovered || floatingShown;
-  // The panel's card above 768 px is drawn beside the area, not in the stack's column (`QuestionsCard`).
+  // The panel's card is drawn beside the area, not in the stack's column (`QuestionsCard`).
   const questionsCardShown = questionsCovering && !pageShown;
 
   // The archive is closed with `setArchiveScopeByUser`, not `closeArchive`, which is itself a `flushSync`: this runs inside one.
@@ -622,6 +625,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     panelStacks,
     setPanelStack,
     noteOpened: notePanelOpened,
+    flashPanel,
     sidebarOpen: panes.sidebarOpen,
     closeSidebar: panes.closeSidebar,
     showAllOf: processPanel.showAllOf,
@@ -725,6 +729,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
       questionSet={questionSet}
       focusTerminal={focusTerminal}
       peekKind={peekKind}
+      flashes={panelFlashes}
       onViewFile={viewLinkedFile}
       onDismiss={stableDismissAside}
       onPanelClose={notePanelClosed}
@@ -1106,10 +1111,10 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                         </ProcessPanelProvider>
                       </OpenShellTerminal.Provider>
                     )}
-                    {/* The Questions panel's card above 768 px, beside the area it covers, not inside it: the area is inert beneath
+                    {/* The Questions panel's card, beside the area it covers, not inside it: the area is inert beneath
                         the card. Always mounted, after the area, so that the card's handoff on going away runs once the area
                         is no longer inert. */}
-                    <QuestionsCard shown={questionsCardShown} session={selectedSession} setId={questionSet} area={agentAreaRef} columnShown={asideDocked} onClose={closeQuestions} focusTerminal={focusTerminal} onViewFile={viewLinkedFile} />
+                    <QuestionsCard shown={questionsCardShown} session={selectedSession} setId={questionSet} area={agentAreaRef} columnShown={asideDocked} flash={panelFlashes.questions} focusRequest={questionsFocusRequest} onClose={closeQuestions} focusTerminal={focusTerminal} onViewFile={viewLinkedFile} />
                   </ContentMain>
                   {asideOwner && asideDocked && (
                     <>

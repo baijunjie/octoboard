@@ -187,3 +187,16 @@ it("asks for no processes while the console owns the aside, which has no Process
   expect(panel.data().sessionId).toBeUndefined();
   expect(panel.data().trees).toBeUndefined();
 });
+
+it("exposes the followed session through the user's own changes of the filter", async () => {
+  const panel = await mount(async () => ({ type: "processes_listed", id: null, trees: [] }));
+  expect(panel.data().followedSessionId).toBeUndefined();
+  await panel.select(first.id);
+  expect(panel.data().followedSessionId).toBe(first.id);
+  await act(async () => panel.data().selectSession(second.id));
+  expect(panel.data().followedSessionId).toBe(first.id);
+  await act(async () => panel.data().selectSession(undefined));
+  expect(panel.data().followedSessionId).toBe(first.id);
+  await panel.select(second.id);
+  expect(panel.data().followedSessionId).toBe(second.id);
+});
