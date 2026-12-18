@@ -79,9 +79,8 @@ const CONSOLE_SESSION_INSTRUCTIONS_AFTER_MEMORY_TOOLS: &str =
            say; an empty field is omitted from the session's opening prompt rather than sent \
            blank. Name it with `title`, in the user's language, not that of the project, its docs \
            and code. It runs on the project's default agent. A left-out account is selected by the \
-           server according to the configured policy. Name another account only when the user \
-           asked for it, and another agent only when the user asked for it or its tags \
-           (`list_agents`) fit the work. The result gives the session's id and the agent, account, \
+           server according to the configured policy. Name another account or agent only when \
+           the user asked for it. The result gives the session's id and the agent, account, \
            model and effort it actually started with; a refusal explains why it could not start. \
            Automatic selection may choose another agent \
            when neither agent nor account is named; a named agent limits selection to it, and a \
@@ -405,6 +404,21 @@ mod tests {
         let text = console_session_instructions(None, &RoleOptions::default());
         assert!(text.contains("It runs on the project's default agent."));
         assert!(!text.contains("It runs on your own agent"));
+    }
+
+    /// A console session names another account or agent for a session it starts only when the
+    /// user asked for it; the work's fit is no reason, and the text gives no reason of its own.
+    #[test]
+    fn another_agent_is_named_only_when_the_user_asked_for_it() {
+        let text = console_session_instructions(None, &RoleOptions::default());
+        let start = text
+            .find("- `open_session`")
+            .expect("the open_session bullet");
+        let bullet = text[start..].split("\n- `").next().unwrap();
+        assert!(bullet.contains("Name another account or agent only when the user asked for it"));
+        assert!(!bullet.contains("fit the work"));
+        assert!(!bullet.contains("skills and instructions"));
+        assert!(!bullet.contains("set up for"));
     }
 
     /// The text of the instruction file's section under `heading`, up to the next section.

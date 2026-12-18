@@ -35,9 +35,8 @@ pub(super) const REQUEST_SESSION: ToolDef = ToolDef {
                   is selected by the server according to the configured policy. Automatic \
                   selection may choose another agent when neither agent nor account is named; a \
                   named agent limits selection to it, and a named account preserves both. \
-                  Unspecified model and effort follow the final agent. Pass an account only when \
-                  the user asked for one, and an agent only when the user asked for one or its \
-                  tags (`list_agents`) fit the work. Read the result for the actual session \
+                  Unspecified model and effort follow the final agent. Pass an account or an \
+                  agent only when the user asked for one. Read the result for the actual session \
                   started; a refusal explains why nothing was started.",
     schema: request_session_schema,
 };
@@ -148,7 +147,7 @@ pub(super) fn request_session_schema() -> Value {
         "The agent the session runs. Left out, it is your own agent for a session in your own \
          console, or the project's default agent when you are a console session and name a \
          project, and the agent the other console (and its project) sets for one elsewhere. Pass \
-         one only when the user asked for it, or when its tags (`list_agents`) fit the work."
+         one only when the user asked for it."
     );
     schema["properties"]["account"]["description"] = json!(
         "The account the session runs on: an account's id or name, or `default` for the agent's \

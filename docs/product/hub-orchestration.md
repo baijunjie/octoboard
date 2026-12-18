@@ -403,12 +403,11 @@ and caller. An explicit agent or account wins; automatic selection can change an
   else the agent's default account. No search of other accounts or agents is added for unavailable accounts.
 - **Named ones win.** A named `agent` restricts automatic selection to that agent. A named `account` is used as given,
   including `default`, which selects the agent's default account outright. A console session's `open_session`, and
-  every session's `request_session`, tell the caller to name an account only when the user asked for it, and an agent
-  only when the user asked for it or when that agent's tags fit the work (see
-  `docs/product/listing-agents-from-a-session.md`). A project session's `open_session` lets it name another agent when
-  the user asked for it or when it judges that agent fits the work better, weighing the agents' tags, and an account of
-  it can open a session; and another account when the user asked for it or when that is the way to reach that agent
-  (see "Choosing the session a task goes to" below).
+  every session's `request_session`, tell the caller to name another account or agent only when the user asked for it.
+  A project session's `open_session`, which starts a worker, tells it to choose the worker's agent by capability,
+  weighing the agents' tags (see `docs/product/listing-agents-from-a-session.md`), unless the user named one; and to
+  name another account only when the user asked for it or when that is the way to reach that agent (see "Choosing the
+  session a task goes to" below).
 - **The model, reasoning effort and compatibility switches** are not the caller's. Left out, they are inherited for the
   final selected agent from the destination project or console (see "Which model and reasoning effort a session uses"
   in `docs/product/opening-sessions.md`). Explicit values are checked against that agent's offered choices, and
@@ -458,6 +457,7 @@ enforce it:
   `list_agents`, presented as the user's notes on what each agent is for — information to weigh, not a rule; the same
   answer shows which accounts can open a session (see `docs/product/listing-agents-from-a-session.md`). The text names
   no agent.
+- Choose a worker's agent by capability first.
 - Weigh how related a piece of work is to what a session already holds, and how much of its context is used —
   `context` in `get_session` and `list_sessions` (see "Session records" in
   `docs/product/what-every-session-reads.md`), judged by `tokens` when the window is not known.
@@ -469,7 +469,7 @@ enforce it:
 - Split independent pieces of work across sessions rather than queuing them on one.
 - Wrap up and archive a session near a full context rather than handing it more.
 
-For work another agent handles better, weighing the agents' tags, it may name that agent in `open_session` without the
+Unless the user named an agent, it may therefore name the agent it chose by capability in `open_session` without the
 user having asked (see "The agent and account of a session a session starts" above).
 
 ## A session archiving itself

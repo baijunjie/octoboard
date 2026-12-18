@@ -26,10 +26,9 @@ pub(super) const CONSOLE_OPEN_SESSION: ToolDef = ToolDef {
                   Automatic selection may choose another agent when neither agent nor account is \
                   named; an explicit agent limits selection to it, and an explicit account \
                   preserves both. Unspecified model and effort follow the final agent. A refusal \
-                  explains why the session could not start. Name another account only when the \
-                  user asked for it. Name another agent only when the user asked for it or when \
-                  its tags (`list_agents`) fit the work. Use this when you should keep directing \
-                  the session and receiving its reports. To pass your own work on to a peer in the \
+                  explains why the session could not start. Name another account or agent only \
+                  when the user asked for it. Use this when you should keep directing the \
+                  session and receiving its reports. To pass your own work on to a peer in the \
                   next session, use `request_session`; if the user only wants notes for the next \
                   session and an end, leave the notes and end. Ask the user if their intent is \
                   unclear.",
@@ -44,15 +43,14 @@ pub(super) const PROJECT_OPEN_SESSION: ToolDef = ToolDef {
                   life: it reports to this session, its owner, and you instruct it with \
                   `instruct_session`, archive it once it is done and reopen it with \
                   `resume_session` when it has another closely related task and room for it. Needs \
-                  no approval. It prefers your own agent. A left-out account is selected by the \
-                  server according to the configured policy. Automatic selection may choose \
+                  no approval. Left out, the agent is your own. A left-out account is selected by \
+                  the server according to the configured policy. Automatic selection may choose \
                   another agent when neither agent nor account is named; an explicit agent limits \
                   selection to it, and an explicit account preserves both. Unspecified model and \
                   effort follow the final agent. A refusal explains why the session could not \
                   start. Name another account only when the user asked for it, or when it is the \
-                  way to reach another agent. Name another agent only when the user asked for it \
-                  or when you judge it fits the work better, weighing the agents' tags in \
-                  `list_agents`, and an account of it can open a session. Returns the new \
+                  way to reach another agent. Unless the user named an agent, choose it by \
+                  capability, weighing the agents' tags in `list_agents`. Returns the new \
                   session's id, its agent, the account it opened on (`account`, `account_name`) \
                   and the `model` and `effort` it was launched with (`null` is unset: the default \
                   model, which `list_agent_models` names, and the agent's own default effort), \

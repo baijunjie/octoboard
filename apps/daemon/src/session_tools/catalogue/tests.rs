@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::requests::request_session_schema;
-use super::schemas::{open_session_schema, NAMING_LANGUAGE};
+use super::schemas::{open_session_schema, NAMING_LANGUAGE, STARTED_BY_A_SESSION};
 use super::*;
 use crate::protocol::CATCH_UP_HOURS;
 
@@ -25,12 +25,13 @@ fn only_the_withdrawn_calls_and_the_model_change_run_on_the_call() {
     }
 }
 
-/// A session names another agent unasked only by its judgement of the work: a project session
-/// that owns sessions when it finds the agent fits better, weighing the agents' tags, and a
-/// console session or a `request_session` only when the agent's tags fit; the account is
-/// named only when the user asked, and `handoff_session` says nothing of tags.
+/// A worker is chosen an agent by capability: a project session that owns sessions chooses the
+/// agent of the worker it starts by capability, weighing the agents' tags, unless the user named
+/// one, and the text gives no reason for it. A console session and a `request_session` peer name
+/// another agent only when the user asked for it, and give no reason either; the account is named
+/// only when the user asked, and `handoff_session` says nothing of tags.
 #[test]
-fn a_session_may_choose_another_agent_by_its_tags_but_an_account_only_when_asked() {
+fn a_worker_is_chosen_by_capability_but_a_coordinator_or_peer_gets_only_the_agent_asked_for() {
     let text = |kind, tool: &str| {
         let tool = tool_by_name(kind, false, tool).unwrap();
         let schema = (tool.schema)();
@@ -46,26 +47,70 @@ fn a_session_may_choose_another_agent_by_its_tags_but_an_account_only_when_asked
                 .to_string(),
         )
     };
+    // No text states a reason for the rule: a session's need of the project's skills and
+    // instructions cannot be asserted either way.
+    let no_rationale = |label: &str, text: &str| {
+        for rationale in [
+            "skills and instructions",
+            "set up for",
+            "grasp of the whole project",
+            "concrete piece of work",
+            "needs none",
+            "no need of",
+        ] {
+            assert!(!text.contains(rationale), "{label}: {rationale}: {text}");
+        }
+    };
     let (description, agent, _) = text(SessionKind::Project, "open_session");
-    assert!(description.contains("fits the work better"));
-    assert!(agent.contains("fits the work better"));
-    assert!(description.contains("`list_agents`"));
-    assert!(agent.contains("`list_agents`"));
-    for (kind, tool) in [
-        (SessionKind::Console, "open_session"),
-        (SessionKind::Console, "request_session"),
-        (SessionKind::Project, "request_session"),
+    for (name, text) in [("description", &description), ("agent", &agent)] {
+        assert!(text.contains("choose it by capability"), "{name}: {text}");
+        assert!(
+            text.contains("weighing the agents' tags in `list_agents`"),
+            "{name}: {text}"
+        );
+        assert!(text.contains("Unless the user"), "{name}: {text}");
+        no_rationale(&format!("project open_session {name}"), text);
+        assert!(!text.contains("fits the work better"), "{name}: {text}");
+        assert!(
+            !text.contains("only when the user asked for it or"),
+            "{name}: {text}"
+        );
+    }
+    assert!(agent.contains("Left out, it is your own agent"), "{agent}");
+    // The sentence about the agent in the tool description, and the one in the `agent` field.
+    for (kind, tool, in_description, in_field) in [
+        (
+            SessionKind::Console,
+            "open_session",
+            "Name another account or agent only when the user asked for it",
+            "Pass another only when the user asked for it",
+        ),
+        (
+            SessionKind::Console,
+            "request_session",
+            "Pass an account or an agent only when the user asked for one",
+            "Pass one only when the user asked for it",
+        ),
+        (
+            SessionKind::Project,
+            "request_session",
+            "Pass an account or an agent only when the user asked for one",
+            "Pass one only when the user asked for it",
+        ),
     ] {
         let (description, agent, account) = text(kind, tool);
         assert!(
-            description.contains("its tags (`list_agents`) fit the work"),
+            description.contains(in_description),
             "{tool}: {description}"
         );
-        assert!(
-            agent.contains("its tags (`list_agents`) fit the work"),
-            "{tool}: {agent}"
-        );
-        assert!(!agent.contains("fits the work better"), "{tool}: {agent}");
+        assert!(agent.contains(in_field), "{tool}: {agent}");
+        for (name, text) in [("description", &description), ("agent", &agent)] {
+            assert!(!text.contains("fit the work"), "{tool} {name}: {text}");
+            assert!(!text.contains("fits the work"), "{tool} {name}: {text}");
+            assert!(!text.contains("capability"), "{tool} {name}: {text}");
+            assert!(!text.contains("`list_agents`"), "{tool} {name}: {text}");
+            no_rationale(&format!("{tool} {name}"), text);
+        }
         assert!(
             account.contains("Pass one only when the user asked for it"),
             "{tool}: {account}"
@@ -74,6 +119,25 @@ fn a_session_may_choose_another_agent_by_its_tags_but_an_account_only_when_asked
     }
     let (description, _, _) = text(SessionKind::Console, "handoff_session");
     assert!(!description.contains("tags"), "{description}");
+}
+
+/// The wording every default agent and account setting shares tells a session to name another
+/// account or agent only when the user asked, except that a project session chooses a worker's
+/// agent by capability; it gives no reason.
+#[test]
+fn the_settings_wording_states_the_rule_and_the_worker_exception_only() {
+    let text = STARTED_BY_A_SESSION;
+    assert!(
+        text.contains("Another account or agent is named only when the user asked for it"),
+        "{text}"
+    );
+    assert!(
+        text.contains("a project session chooses a worker's agent by capability (`list_agents`)"),
+        "{text}"
+    );
+    assert!(!text.contains("fit the work"), "{text}");
+    assert!(!text.contains("skills and instructions"), "{text}");
+    assert!(!text.contains("set up for"), "{text}");
 }
 
 /// What a session is offered follows from its kind and whether it is bound: only a session that

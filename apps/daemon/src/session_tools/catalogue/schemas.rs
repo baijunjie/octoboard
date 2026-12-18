@@ -17,8 +17,9 @@ pub(super) const NAMING_LANGUAGE: &str =
      user's language as your owner passes it on, else the language of your owner's messages.";
 
 /// What every default agent and account setting says of the sessions a session starts itself:
-/// which follow the starting session, and which the project's default agent. A macro so the read
-/// tools' `&'static str` descriptions can take it with `concat!`.
+/// which follow the starting session, which the project's default agent, and when another agent or
+/// account is named. A macro so the read tools' `&'static str` descriptions can take it with
+/// `concat!`.
 macro_rules! started_by_a_session {
     () => {
         "A session a project session starts itself (`open_session`, or `request_session` in its \
@@ -28,9 +29,9 @@ macro_rules! started_by_a_session {
          requester's own agent. A left-out account is selected by the server according to the \
          configured policy. Automatic selection may choose another agent when neither agent nor \
          account is named; an explicit agent limits selection to it, and an explicit account \
-         preserves both. Unspecified model and effort follow the final agent. A console session \
-         names another account only when the user asked for it, and another agent only when the \
-         user asked for it or its tags (`list_agents`) fit the work."
+         preserves both. Unspecified model and effort follow the final agent. Another account or \
+         agent is named only when the user asked for it, except that a project session chooses \
+         a worker's agent by capability (`list_agents`)."
     };
 }
 
@@ -79,12 +80,10 @@ pub(super) fn open_session_schema(with_project: bool) -> Value {
             "enum": agent_enum(),
             "description": if with_project {
                 "The agent the session runs. Left out, it is the project's default agent. Pass \
-                 another only when the user asked for it, or when its tags (`list_agents`) fit the \
-                 work."
+                 another only when the user asked for it."
             } else {
-                "The agent the session runs. Left out, it is your own agent. Pass another only \
-                 when the user asked for it or when you judge it fits the work better, weighing \
-                 the agents' tags in `list_agents`, and an account of it can open a session."
+                "The agent the session runs. Left out, it is your own agent. Unless the user \
+                 named one, choose it by capability, weighing the agents' tags in `list_agents`."
             },
         },
         "account": {

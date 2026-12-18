@@ -450,9 +450,9 @@ pub(super) fn continuation_guidance(agent: Option<AgentId>, directs_sessions: bo
     )
 }
 
-/// How a project session that can own sessions decides whether to start any and which one gets a
-/// piece of work, as one bullet. The one place the share of the window that counts as heavily
-/// used is written down.
+/// How a project session that can own sessions decides whether to start any, which agent a worker
+/// it starts runs on, and which one gets a piece of work, as one bullet. The one place the share of
+/// the window that counts as heavily used is written down.
 fn session_choice_guidance(agent: AgentId) -> String {
     let tool = |name: &str| qualified_tool_name(agent, name);
     format!(
@@ -461,14 +461,15 @@ fn session_choice_guidance(agent: AgentId) -> String {
          parallel on several branches, which you split across them and coordinate, or for a kind \
          of work another agent handles better than yours — judge that by the agents' tags in \
          `{list_agents}`, the user's notes on what each agent is for (information to weigh, not a \
-         rule) — when an account of that agent can open a session. Choose which session gets a \
-         piece by how related it is to what the session already holds and how much of its context \
-         is used (`context` in `{get_session}` and `{list_sessions}`; when its window is not \
-         known, judge by `tokens`). Give a piece to an existing session only when it is closely \
-         related to that session's work and the session still has room; start a new session for \
-         an unrelated piece, or when the related session's context is heavily used (about 60% of \
-         its window). Split independent pieces across sessions rather than queuing them on one. A \
-         session near a full context is to be wrapped up and archived, not handed more.",
+         rule) — when an account of that agent can open a session. Choose a worker's agent by \
+         capability first. Choose which session gets a piece by how related it is to what the \
+         session already holds and how much of its context is used (`context` in `{get_session}` \
+         and `{list_sessions}`; when its window is not known, judge by `tokens`). Give a piece to \
+         an existing session only when it is closely related to that session's work and the \
+         session still has room; start a new session for an unrelated piece, or when the related \
+         session's context is heavily used (about 60% of its window). Split independent pieces \
+         across sessions rather than queuing them on one. A session near a full context is to be \
+         wrapped up and archived, not handed more.",
         get_session = tool("get_session"),
         list_sessions = tool("list_sessions"),
         list_agents = tool("list_agents"),
@@ -1343,9 +1344,9 @@ mod tests {
     }
 
     /// A project session that owns sessions is told it needs none for an ordinary task, and how to
-    /// choose among them for a parallel one, and when to start one on another agent for work that
-    /// agent handles better, judged by its tags, naming the tools by its agent's own names; a
-    /// session that owns none has no such choice to make.
+    /// choose among them for a parallel one, and to choose a worker's agent by capability first,
+    /// with no rationale given, naming the tools by its agent's own names; a session that owns
+    /// none has no such choice to make.
     #[test]
     fn an_owner_is_told_to_start_sessions_only_for_parallel_branch_work() {
         for agent in AgentId::ALL {
@@ -1355,7 +1356,12 @@ mod tests {
             assert!(unbound.contains(&bullet), "{unbound}");
             assert!(bullet.contains("You do not need sessions of your own"));
             assert!(bullet.contains("in parallel on several branches"));
-            assert!(bullet.contains("another agent handles better than yours"));
+            assert!(bullet.contains("Choose a worker's agent by capability first"));
+            // The rule states no rationale: it cannot be asserted that a worker never needs the
+            // project's skills and instructions.
+            assert!(!bullet.contains("skills and instructions"));
+            assert!(!bullet.contains("grasp of the whole project"));
+            assert!(!bullet.contains("one concrete piece of work"));
             assert!(bullet.contains("an account of that agent can open a session"));
             assert!(bullet.contains("by the agents' tags in"));
             assert!(bullet.contains(&qualified_tool_name(agent, "list_agents")));
