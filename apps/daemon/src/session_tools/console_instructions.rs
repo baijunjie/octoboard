@@ -287,7 +287,7 @@ fn memory_section(entries: &[MemoryIndexEntry]) -> String {
 /// The console session's whole instruction file: built-in instructions and continuation guidance,
 /// then the guidance on asking the user when `options.ask_as_choices` (the application setting
 /// `ask_questions_as_choices`) is on, then the user's language when `options.user_language` names
-/// a non-English one, then the memory section with the index of `options.memory`
+/// one the interface offers, then the memory section with the index of `options.memory`
 /// ([`memory_section`]), then only when the user has text of their own for this console, that
 /// text under [`USER_SECTION`], inside the user tags. The text is kept as written,
 /// except that a closing tag of its own is escaped, so it cannot end the user's part early and have
@@ -952,17 +952,18 @@ mod tests {
         assert!(asking < custom.find("## The user's instructions").unwrap());
     }
 
-    /// The user's language is in the file only for a non-English tag, comes after the guidance
-    /// on asking the user and before the user's own section, which stays last.
+    /// The user's language is in the file for any tag the interface offers, English included,
+    /// comes after the guidance on asking the user and before the user's own section, which
+    /// stays last.
     #[test]
-    fn the_users_language_is_in_the_file_only_for_a_non_english_one() {
+    fn the_users_language_is_in_the_file_for_any_offered_one() {
         let ask = RoleOptions {
             ask_as_choices: true,
             ..RoleOptions::default()
         };
         let none = console_session_instructions(Some("Be brief."), &ask);
         assert!(!none.contains("## The user's language"));
-        for tag in ["en", "en-GB", "xx"] {
+        for tag in ["en-GB", "xx"] {
             let options = RoleOptions {
                 user_language: Some(tag),
                 ..ask
@@ -974,16 +975,29 @@ mod tests {
             );
         }
 
-        let options = RoleOptions {
-            user_language: Some("pt"),
-            ..ask
-        };
-        let text = console_session_instructions(Some("Be brief."), &options);
-        assert!(text.contains("interface to Portuguese (pt)."));
-        let language = text.find("## The user's language").expect("a section");
-        assert!(text.find("## Asking the user").unwrap() < language);
-        assert!(language < text.find("## The user's instructions").unwrap());
-        assert!(console_session_instructions(None, &options).contains("## The user's language"));
+        // The section is the project sessions' one, whichever language is set, English included;
+        // its wording is checked with that function.
+        for tag in ["en", "pt"] {
+            let options = RoleOptions {
+                user_language: Some(tag),
+                ..ask
+            };
+            let text = console_session_instructions(Some("Be brief."), &options);
+            let language = text.find("## The user's language").expect("a section");
+            let rest = &text[language..];
+            let section = &rest[..rest[1..].find("\n## ").map_or(rest.len(), |end| end + 1)];
+            assert_eq!(
+                section.trim_end(),
+                super::super::role::user_language_guidance(tag).unwrap(),
+                "{tag}"
+            );
+            assert!(text.find("## Asking the user").unwrap() < language, "{tag}");
+            assert!(
+                language < text.find("## The user's instructions").unwrap(),
+                "{tag}"
+            );
+            assert!(console_session_instructions(None, &options).contains("## The user's language"));
+        }
     }
 
     /// Codex reads at most `project_doc_max_bytes` (32 KiB by default) of the file, so the

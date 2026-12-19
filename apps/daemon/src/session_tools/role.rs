@@ -28,7 +28,7 @@
 //! is on at that launch.
 //!
 //! And for the section naming the language the user set the interface to, which a project session
-//! is given only when a language is stored and it is not English (see [`user_language_guidance`]).
+//! is given only when a language is stored (see [`user_language_guidance`]).
 //!
 //! And for the section on the project's memory (see [`project_memory_section`]), whose index is a
 //! snapshot taken at that launch and says so: entries saved later reach the session only through
@@ -54,7 +54,7 @@ pub struct RoleOptions<'a> {
     /// The application setting `ask_questions_as_choices`: the section on asking the user.
     pub ask_as_choices: bool,
     /// The tag of the language to tell the session the user's interface is set to: the stored one.
-    /// English and a tag the interface does not offer add nothing.
+    /// A tag the interface does not offer adds nothing.
     pub user_language: Option<&'a str>,
     /// The index of the session's memory as it stands at launch, the most recently updated
     /// first: for a console session its console's, which its instruction file holds; for a project
@@ -391,28 +391,24 @@ pub(super) fn asking_guidance(agent: Option<AgentId>) -> String {
 }
 
 /// Which language the session talks to the user in: the one they set Octoboard's interface to,
-/// named in English with its tag. Nothing for English, which sessions already match to what the
-/// user writes in and which must not be forced on someone who writes in another, nor for a tag the
-/// interface does not offer. It yields to what the user writes in and asks for, and to the
-/// project's and the user's own instructions; what a session writes into a project follows that
-/// project's conventions instead, which is why it is not the language of the files. What
-/// Octoboard and other sessions write in (headed, or the opening brief) and a tool's output are not
-/// what the user writes: they are usually English, and sessions took them for the user switching.
+/// named in English with its tag, English included: the user set it, so it holds. Nothing for a
+/// tag the interface does not offer. The language anything is written in does not change it: the
+/// user may write or paste in any language, and tools and other sessions are named too because
+/// their text is usually English and sessions took it for the user switching. It yields only to an
+/// explicit request for another and to the project's and the user's own instructions; what a
+/// session writes into a project follows that project's conventions instead, which is why it is
+/// not the language of the files.
 pub(super) fn user_language_guidance(tag: &str) -> Option<String> {
-    if crate::interface_language::is_english(tag) {
-        return None;
-    }
     let language = crate::interface_language::display_name(tag)?;
     Some(format!(
         "## The user's language\n\n\
          The user has set Octoboard's interface to {language}. Talk to the user in it — your \
          replies, your questions, reports and pages meant for the user, and the titles you give \
-         sessions — unless the user writes to you in another language or asks for one, or the \
-         project's or the user's own instructions say which language to use with them. What \
-         Octoboard or any other session writes to you (headed, or the brief you were started with) \
-         and a tool's output are not the user writing: whatever their language, they do not change \
-         the one you use with the user. Everything you write into a project — files, code, \
-         comments, commit messages, pull requests — follows the project's own conventions instead."
+         sessions — whatever language the user, a tool or another session writes to you in, \
+         unless the user asks you for another language, or the project's or the user's own \
+         instructions say which language to use with them. Everything you write into a project — \
+         files, code, comments, commit messages, pull requests — follows the project's own \
+         conventions instead."
     ))
 }
 
@@ -1880,12 +1876,12 @@ mod tests {
         }
     }
 
-    /// A project session is told the user's language only for a stored, non-English tag the
-    /// interface offers, in its own section just before the closing sentence and after the
-    /// section on asking; with English, an unknown tag or no tag it is told nothing, and a console
+    /// A project session is told the user's language for any stored tag the interface offers,
+    /// English included, in its own section just before the closing sentence and after the
+    /// section on asking; with an unknown tag or no tag it is told nothing, and a console
     /// session's role description never carries it.
     #[test]
-    fn a_project_session_is_told_the_users_language_only_for_a_non_english_one() {
+    fn a_project_session_is_told_the_users_language_for_any_offered_one() {
         let worktrees = GitWorkflowSettings::default();
         let with = |tag: Option<&str>, agent, owner: Option<&Owner>| {
             role_description(
@@ -1904,29 +1900,56 @@ mod tests {
             for owner in every_owner() {
                 let none = with(None, agent, owner.as_ref());
                 assert!(!none.contains("## The user's language"));
-                for tag in ["en", "en-GB", "xx"] {
+                for tag in ["en-GB", "xx"] {
                     assert_eq!(with(Some(tag), agent, owner.as_ref()), none, "{tag}");
                 }
+                // English is a language like any other: the section comes in just the same.
+                let section_of = |text: &str| {
+                    text.strip_suffix(project_closing().as_str())
+                        .and_then(|rest| {
+                            rest.strip_prefix(
+                                none.strip_suffix(project_closing().as_str()).unwrap(),
+                            )
+                        })
+                        .expect("the section goes in just before the closing sentence")
+                        .to_string()
+                };
+                let english_section = section_of(&with(Some("en"), agent, owner.as_ref()));
+                assert!(english_section.starts_with("## The user's language\n\n"));
+                assert!(english_section
+                    .contains("The user has set Octoboard's interface to English (en)."));
                 let text = with(Some("zh-CN"), agent, owner.as_ref());
-                let section = text
-                    .strip_suffix(project_closing().as_str())
-                    .and_then(|rest| {
-                        rest.strip_prefix(none.strip_suffix(project_closing().as_str()).unwrap())
-                    })
-                    .expect("the section goes in just before the closing sentence");
+                let section = section_of(&text);
                 assert!(section.starts_with("## The user's language\n\n"));
                 assert!(section.contains(
                     "The user has set Octoboard's interface to Simplified Chinese (zh-CN)."
                 ));
-                // What Octoboard or any other session writes (headed, or the opening brief) and a
-                // tool's output are not the user writing, so they do not change the language.
-                for part in [
-                    "What Octoboard or any other session writes to you",
-                    "headed, or the brief you were started with",
-                    "a tool's output are not the user writing",
-                    "they do not change the one you use with the user",
-                ] {
-                    assert!(section.contains(part), "{part}");
+                for section in [&english_section, &section] {
+                    // Whatever language the user, a tool or another session writes in, the one
+                    // set holds.
+                    assert!(section.contains(
+                        "whatever language the user, a tool or another session writes to you in"
+                    ));
+                    // The exceptions that remain: an explicit request, and the project's or the
+                    // user's own instructions on which language to use with them.
+                    assert!(section.contains("unless the user asks you for another language"));
+                    assert!(section.contains(
+                        "the project's or the user's own instructions say which language to use \
+                         with them"
+                    ));
+                    // What is written into a project follows that project's conventions.
+                    assert!(section.contains("Everything you write into a project"));
+                    assert!(section.contains("follows the project's own conventions"));
+                    // The old exceptions are gone: writing in another language, and the sentence
+                    // that Octoboard, other sessions and tools are not the user writing.
+                    for gone in [
+                        "writes to you in another language",
+                        "writes in another language",
+                        "not the user writing",
+                        "do not change the one you use",
+                    ] {
+                        assert!(!section.contains(gone), "{gone}");
+                    }
                 }
                 assert!(
                     text.find("## Asking the user").unwrap()

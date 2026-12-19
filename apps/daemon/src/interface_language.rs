@@ -54,13 +54,6 @@ pub fn is_offered(tag: &str) -> bool {
     display_name(tag).is_some()
 }
 
-/// Whether `tag` is English in any region. Sessions are told nothing for English: they already
-/// follow the language the user writes in, and English must not be forced on someone who writes
-/// in another.
-pub fn is_english(tag: &str) -> bool {
-    tag == "en" || tag.starts_with("en-")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -137,15 +130,5 @@ mod tests {
         daemon.sort_unstable();
         assert_eq!(ui, daemon);
         assert!(!is_right_to_left("xx"));
-    }
-
-    #[test]
-    fn english_is_any_en_tag() {
-        for tag in ["en", "en-GB", "en-US"] {
-            assert!(is_english(tag), "{tag}");
-        }
-        for tag in ["de", "es", "id", "enx", ""] {
-            assert!(!is_english(tag), "{tag}");
-        }
     }
 }

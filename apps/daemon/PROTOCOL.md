@@ -2235,11 +2235,11 @@ picks one in Settings, and also on connecting when the daemon holds none yet (ne
 shared by every client: each shows it as soon as it connects and whenever a `settings_updated` brings a new one (keeping
 a copy only to render in before it has connected), so a change from any client, or from a console session, switches
 every window; a tag a client does not offer leaves that client in the language it has. It is `null` until one is
-reported. While a language is held and it is not English (any `en` tag), the instructions every session is launched with
+reported. While a language is held, English included, the instructions every session is launched with
 name it and ask the session to talk to the user in it: replies, questions, reports and pages meant for the user, and the
-titles it gives sessions, unless the user writes in another language or asks for one, or the project's or the user's own
-instructions say which to use; what it writes into a project follows that project's conventions instead. Nothing is
-added otherwise: sessions already follow the language the user writes in. A project session is given the section in its
+titles it gives sessions, whatever language the user or anyone else writes in, unless the user asks for another
+language or the project's or the user's own instructions say which to use; what it writes into a project follows that project's conventions instead. Nothing is
+added while none is held. A project session is given the section in its
 role text, a console session in its instruction file after the guidance on asking and before the user's own section;
 both are fixed when the session is launched like the settings above, so a change of the language reaches only sessions
 begun afterwards. Every `title` argument (`open_session`, `handoff_session`, `rename_session`, `request_session` and

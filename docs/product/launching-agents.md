@@ -264,8 +264,8 @@ the launch environment described below:
   `docs/product/skills-and-plugins.md`), as a console session's short description does too. Where its project's effective git workflow settings have
   sessions develop on a branch or in a worktree of their own at the launch, it also carries the development rule (see
   "The development rule" in `docs/product/git-workflow-settings.md`), where **Ask in the Questions card** is on at the
-  launch, the guidance on asking the user after it (see "The guidance on asking the user" below), and where the language
-  the daemon holds is not English, the guidance on the user's language after that (see "The guidance on the user's
+  launch, the guidance on asking the user after it (see "The guidance on asking the user" below), and where the daemon
+  holds a language, the guidance on the user's language after that (see "The guidance on the user's
   language" below). Every project session's text then says that everything else is the ordinary work of the project,
   under its own instructions, conventions and configuration. Every role description, for console and project sessions
   alike, ends with a separated section on the scope of host instructions: they govern the assistant's behavior without
@@ -424,24 +424,24 @@ a change reaches a console session is in "The console session's instruction file
 ### The guidance on the user's language
 
 A section headed "The user's language", in a project session's role description and in the console session's instruction
-file, while the daemon holds a language that is not English, in any region (see "The language the daemon holds" in
-`docs/product/language.md`). Nothing is added while the daemon holds no language, or for English: sessions then follow
-the language the user writes in. The section names the language in English followed by its tag, such as "Simplified
+file, while the daemon holds a language, English included (see "The language the daemon holds" in
+`docs/product/language.md`). Nothing is added while the daemon holds no language: sessions then follow the language
+the user writes in. The section names the language in English followed by its tag, such as "Simplified
 Chinese (zh-CN)" or "Portuguese (pt)", says the user set Octoboard's interface to it, and tells the
 session:
 
 - to talk to the user in it: its replies, its questions, the reports and pages meant for the user, and the titles it
   gives sessions (see "Naming the sessions a session starts" in `docs/product/hub-orchestration.md`);
-- unless the user writes to it in another language or asks for one, or the project's or the user's own instructions
-  say which language to use with the user;
-- that what Octoboard or any other session writes to it (headed, or the brief it was started with) and a tool's output
-  are not the user writing, so whatever their language they do not change the language it uses with the user;
+- whatever language the user, a tool or another session writes to it in: the user may write or paste in any language,
+  and the language they set still holds;
+- unless the user asks it for another language, or the project's or the user's own instructions say which language to
+  use with the user;
 - that everything it writes into a project — files, code, comments, commit messages, pull requests — follows the
   project's own conventions instead.
 
 In a project session's role description it comes after the guidance on asking the user, where that is given, and
 before the sentence on the project's ordinary work. A project session is given the section only when a language
-other than English is held at that launch; as with the guidance on asking the user, a change to it is
+is held at that launch; as with the guidance on asking the user, a change to it is
 sure to reach only project sessions begun after it, since Claude Code and Grok Build keep the role text a conversation
 was first given, so a session begun earlier may keep the section, its absence or the language it named, even when
 resumed. When a change reaches a console session is in "The console session's instruction file" above.
