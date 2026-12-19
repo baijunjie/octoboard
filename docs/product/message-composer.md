@@ -73,11 +73,15 @@ the picker closed. A
 key pressed with Shift or Alt as well, or one an input method is composing with (the Enter that confirms a composition
 included), never sends.
 
-**Lists and quotes continue on a new line**: the key that starts a new line, in a Markdown list item or quote, starts
-the next one: the same bullet, the next number (the items after it renumbered), `- [ ] ` after a task, `> ` in a quote.
-A line that Markdown reads into a quote lazily, with fewer `>` than the quote is deep, is shown outside the quote, and
-so is the new line after it: it keeps only the line's own `>`.
-On an empty item it takes the item's mark away instead, ending the list or quote there. A Backspace right after an
+**Lists and quotes continue on a new line**: the key that starts a new line, in a Markdown list item or quote with text,
+starts the next one with the same marks: the same bullet, the next number (the numbered items after it renumbered),
+`- [ ] ` after a task, `> ` in a quote, and the marks of every list and quote it is inside (`> - ` after an item in a
+quote); the spaces before the caret are dropped. On an empty item it takes one level of marks away instead: a nested
+item becomes an item of the list around it, with that list's mark and next number, and an item at the top loses its
+mark and indentation, ending the list there, the numbered items after it renumbered. In a quote, the key on an empty
+quote line right after another ends the quote, both lines losing their marks; after a quote line with text it starts
+another quote line. A lazy continuation keeps only the line's own `>` marks on the next line.
+With the caret within an item's marks it starts a plain new line. A Backspace right after an
 empty item's marks takes them all away at once, leaving the line at the item's own indentation, except where the line's
 last mark is a quote's with other marks before it (a quote nested in another quote or in a list item, such as `>> ` or
 `- > `): then only that quote's mark goes, so each press removes one level (`- > > `, then `- > `, then `- `, then an
@@ -112,10 +116,14 @@ the window loses it, chips and all.
 
 ## Markdown as it is typed
 
-The editor shows Markdown as a reader sees it, as it is typed: headings larger, bold, italic and struck text, inline
-and fenced code on a code background, list items with their bullet, number or task box (ticked or not) in one column
-and nested items indented by level, quotes behind a rule (one rule per level of a quote inside a quote, up to three),
-links by their text. A task box is named as done or not done for screen readers; it is drawn, not pressed.
+The editor shows Markdown as a reader sees it, as it is typed: headings larger, bold, italic and struck text, inline and
+fenced code on a code background, list items with their bullet, number or task box (ticked or not) in one column and
+nested items indented by level, one fixed step a level (up to four) however many spaces were typed, the typed spaces
+hidden (behind a quote's marks they show as typed), wrapped lines starting under the item's mark, quotes behind a rule
+(one rule per level of a quote inside a quote, up to three), links by their text, and a bare web or email address in the
+link colour. Inline elements follow CommonMark with GFM's strikethrough and bare links, subscript (`~a~`), superscript
+(`^a^`) and emoji shortcodes (`:a:`), read across a paragraph's lines. A task box is named as done or not done for
+screen readers; it is drawn, not pressed.
 
 **A line's leading marks** — a list item's mark, an ATX heading's opening `#`s, a quote's `>` — are drawn or hidden
 always, on the caret's line too, so the line's text stays where it is as the caret comes and goes:
@@ -127,8 +135,10 @@ always, on the caret's line too, so the line's text stays where it is as the car
   once a space or text follows it. A lone `>` (or `>>`) on what would be a quote's first line, nothing after it, reads
   as typed plain text, focused or not, until a space or text follows; on a later line of a quote it is a blank line of
   the quote. A line with no `>` of its own under a quote, which Markdown would take into the quote (a lazy continuation
-  line), is drawn as a line of its own, outside the quote, as the agent is sent it (see "Lines as they are sent" in
-  "Sending a message"). A quote's marks on the lines of a fenced code block inside it are hidden as well.
+  line), is drawn as a line of its own, outside the quote, with no rule and not indented, as the agent is sent it (see
+  "Lines as they are sent" in "Sending a message"); its text, links included, is in the quote's secondary colour, as the
+  editor's Markdown still reads it into the quote, though it is sent outside it. A quote's marks on the lines of a
+  fenced code block inside it are hidden as well.
 
 **A line of `-`s or `=`s right under a line of text** is that text's setext heading underline, as CommonMark reads it,
 and the text above is drawn as a heading (level 1 for `=`, level 2 for `-`); the underline is hidden as "Other marks are
@@ -166,15 +176,26 @@ With a selection, Backspace deletes the selection, marks or not.
 **Other marks are hidden where the caret is not.** While the editor has focus they show to be edited, element by
 element:
 
-- an inline element's marks (`*`, `_`, `**`, `__`, `~~`, backticks, a link's brackets and its target, an escape's
-  backslash) while the caret or a selection is in the element or at its edge, so a space typed after a closing `**`
-  hides both;
+- an inline element's marks (`*`, `_`, `**`, `__`, `~~`, backticks, a link's brackets and its target, title or label, an
+  autolink's angle brackets, an escape's backslash) while the caret or a selection is in the element or at its edge, so
+  a space typed after a closing `**` hides both;
 - a heading's closing `#`s, a setext heading's underline and a rule on the lines the selection touches, and a fenced
   code block's fences while the selection is in the block.
 
-While the editor has no focus, every line reads rendered. Images (their source shows), tables and HTML are not rendered.
-The rendering holds still while an input method composes. It changes only how the text looks: the text, what is copied
-and the message sent are the Markdown source, and nothing inside a chip is styled by the Markdown around it.
+A mark that shows, revealed or not hidden at all, is in the secondary colour where it is a heading's `#`s or underline,
+a list item's mark, an emphasis, strikethrough, code, subscript (`~`) or superscript (`^`) mark, a hard break's
+backslash, an autolink's angle brackets, or a table's pipes and delimiter row. A mark inside a link or an image is in
+the link colour instead: a link's brackets and its target, title or label, and
+an image's marks and source. Inside a quote everything takes the quote's secondary colour, a link's, an image's
+or an address's text and marks still underlined. Outside a quote, an escape's backslash and a revealed rule's `---` are
+in the text's colour, as is a lone `>`, `#` or `-` before its space is typed, which is not a mark yet. A revealed mark
+keeps its element's weight and italic.
+
+While the editor has no focus, every line reads rendered. Images (their marks and source show, in the link colour) and
+HTML are not rendered; a table shows as its text, each cell's inline elements styled and its pipes and delimiter row in
+the secondary colour. The rendering holds still while an input method composes. It changes only how the text looks: the
+text, what is copied and the message sent are the Markdown source, and nothing inside a chip is styled by the Markdown
+around it.
 
 ## Chips
 
