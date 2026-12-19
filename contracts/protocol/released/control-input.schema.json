@@ -1066,6 +1066,11 @@
         },
         {
           "type": "string",
+          "const": "merge_and_push",
+          "description": "The branch is merged into its target branch locally, and the target branch is pushed."
+        },
+        {
+          "type": "string",
           "const": "pull_request",
           "description": "The branch is pushed and a pull request opened."
         }
@@ -1903,7 +1908,7 @@
                   "type": "null"
                 }
               ],
-              "description": "The project's own git workflow settings; the object, or an item in it, absent or `null`\nfollows the application-wide value. A parent directory gives the same values to every\nproject it adds. A `development` that is none of `in_place`, `branch` or `worktree`, or\na `delivery` that is none of `ask`, `merge` or `pull_request`, is refused."
+              "description": "The project's own git workflow settings; the object, or an item in it, absent or `null`\nfollows the application-wide value. A parent directory gives the same values to every\nproject it adds. A `development` that is none of `in_place`, `branch` or `worktree`, or\na `delivery` that is none of `ask`, `merge`, `merge_and_push` or `pull_request`, is\nrefused."
             },
             "type": {
               "type": "string",
@@ -2917,7 +2922,7 @@
             "session",
             "segments"
           ],
-          "description": "The user's own message into a running session, `segments` in order\n([`super::MessageSegment`]): each image a path `save_pasted_image` answered for this session,\nfor a provider that declares `message_images`, at most ten; each file written as its path.\nRefused with `session_waiting_for_user` while the session waits on the user,\n`session_trust_pending` while its folder-trust confirmation may be up,\n`unreadable_request` (`field: segments`) for an image path that is not one of this\nsession's or for more than ten images, `field_required` (`field: segments`) for nothing to\nsend, and `provider_unsupported` for images to a provider that takes none."
+          "description": "The user's own message into a running session, `segments` in order\n([`super::MessageSegment`]): each image a path `save_pasted_image` answered for this session,\nfor a provider that declares `message_images`, any number; each file written as its path.\nRefused with `session_waiting_for_user` while the session waits on the user,\n`session_trust_pending` while its folder-trust confirmation may be up,\n`unreadable_request` (`field: segments`) for an image path that is not one of this\nsession's, `field_required` (`field: segments`) for nothing to\nsend, and `provider_unsupported` for images to a provider that takes none."
         },
         {
           "type": "object",
@@ -2985,7 +2990,7 @@
             "session",
             "segments"
           ],
-          "description": "Puts one of the user's messages at the end of the session's composer queue, for any session\nthat is not archived. `mode` defaults to the session's `send_mode`; `now` hands it to\ndelivery at once, as `send_queued_message` does. `segments` are the message in order\n([`super::MessageSegment`]); its images (at most ten, each saved for this session by\n`save_pasted_image`) and files (paths, an attachment saved for this session among them) are\nmoved into the session's composer directory. A `command` is one text, the command's.\nAnswered with `queued_message_created`. Refused, with nothing moved, with `unknown_session`,\n`session_archived`, `field_required` (`field: segments`) for nothing to send or a command\nwith images or files, `unreadable_request` (`field: segments`) for an image that is not this\nsession's, more than ten, or a path named twice or gone, `provider_unsupported` for images\nto a provider that takes none or a command to one that runs none, and `limit_exceeded`\n(`queued_messages`)."
+          "description": "Puts one of the user's messages at the end of the session's composer queue, for any session\nthat is not archived. `mode` defaults to the session's `send_mode`; `now` hands it to\ndelivery at once, as `send_queued_message` does. `segments` are the message in order\n([`super::MessageSegment`]); its images (any number, each saved for this session by\n`save_pasted_image`) and files (paths, an attachment saved for this session among them) are\nmoved into the session's composer directory. A `command` is one text, the command's.\nAnswered with `queued_message_created`. Refused, with nothing moved, with `unknown_session`,\n`session_archived`, `field_required` (`field: segments`) for nothing to send or a command\nwith images or files, `unreadable_request` (`field: segments`) for an image that is not this\nsession's, or a path named twice or gone, `provider_unsupported` for images\nto a provider that takes none or a command to one that runs none, and `limit_exceeded`\n(`queued_messages`)."
         },
         {
           "type": "object",
@@ -4364,7 +4369,7 @@
             "question_set",
             "data"
           ],
-          "description": "What a question set was answered with: the user's answers, delivered to the session that\nasked as a message and the set taken off the session, which is no longer waiting for them.\n`data` is an object as `submit_page`'s, read against the set's `content`. Answered with\n`ack`. A set takes one answer: the daemon marks it as being delivered before it writes the\nmessage, and of several submissions racing for it exactly one is.\n\n`segments`, optional, gives a written answer as the composer's message segments\n([`super::MessageSegment`]) by the name of its text area in the set, with files and\nimages saved for the session. A field given there stands in `data` as its text, each image\nas its path, and is written to the agent as a composer message is: images as images for a\nprovider that declares `message_images`, at most ten over all the fields. Refused, with the\nset left answerable, with `unreadable_request` (`field: segments`) for a key that is no text\narea of the set, an image that is not one saved for the session or more than ten images,\nand with `provider_unsupported` for images to a provider that takes none. Absent or empty,\nthe request is as it was without it."
+          "description": "What a question set was answered with: the user's answers, delivered to the session that\nasked as a message and the set taken off the session, which is no longer waiting for them.\n`data` is an object as `submit_page`'s, read against the set's `content`. Answered with\n`ack`. A set takes one answer: the daemon marks it as being delivered before it writes the\nmessage, and of several submissions racing for it exactly one is.\n\n`segments`, optional, gives a written answer as the composer's message segments\n([`super::MessageSegment`]) by the name of its text area in the set, with files and\nimages saved for the session. A field given there stands in `data` as its text, each image\nas its path, and is written to the agent as a composer message is: images as images for a\nprovider that declares `message_images`, any number over all the fields. Refused, with the\nset left answerable, with `unreadable_request` (`field: segments`) for a key that is no text\narea of the set or an image that is not one saved for the session,\nand with `provider_unsupported` for images to a provider that takes none. Absent or empty,\nthe request is as it was without it."
         },
         {
           "type": "object",

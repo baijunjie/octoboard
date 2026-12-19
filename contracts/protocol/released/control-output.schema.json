@@ -8959,6 +8959,11 @@
         },
         {
           "type": "string",
+          "const": "merge_and_push",
+          "description": "The branch is merged into its target branch locally, and the target branch is pushed."
+        },
+        {
+          "type": "string",
           "const": "pull_request",
           "description": "The branch is pushed and a pull request opened."
         }
@@ -11586,6 +11591,10 @@
         "status_beneath": {
           "description": "The status the session would show without the set, present only while the set alone makes\nthe session `waiting_user`. A client keeps what it decides about the agent (whether a\nmessage can be sent now, whether the session is busy) on this.",
           "$ref": "#/$defs/SessionStatus"
+        },
+        "supersedes": {
+          "type": "string",
+          "description": "The id of the set this one replaced, present when the session asked again while that set\nwas unanswered and its answers were not being delivered. A client holding what the user\nhad entered into that set (drafts, which question was open) can carry it over to this one."
         }
       },
       "required": [
