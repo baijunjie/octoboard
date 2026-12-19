@@ -11,7 +11,7 @@ export const TEXT_AREA_MAX_ROWS = 12;
 let probe: HTMLDivElement | undefined;
 
 /** The properties that decide how tall a text is in an area of a given width. */
-const PROBED = ["box-sizing", "font-family", "font-size", "font-style", "font-weight", "letter-spacing", "line-height", "padding-top", "padding-bottom", "padding-left", "padding-right", "border-top-width", "border-bottom-width", "border-left-width", "border-right-width", "border-style", "tab-size", "text-indent", "text-transform", "word-break", "overflow-wrap", "word-spacing", "direction", "-webkit-text-security"] as const;
+const PROBED = ["box-sizing", "font-family", "font-size", "font-style", "font-weight", "letter-spacing", "line-height", "padding-top", "padding-bottom", "padding-left", "padding-right", "border-top-width", "border-bottom-width", "border-left-width", "border-right-width", "border-style", "tab-size", "text-indent", "text-transform", "word-break", "overflow-wrap", "word-spacing", "direction"] as const;
 
 function measuringBox(): HTMLDivElement {
   if (!probe) {

@@ -175,6 +175,9 @@ interaction conventions are `docs/standards/ui.md`; what each view does is in `d
   `RowPressTarget`): WebKit sends an accessibility press on it as a click on the first such descendant, which would
   otherwise be one of its actions. Build such a row on `TreeRow`; treat the tab, menu item and list item roles with the
   same care until checked.
+- **A hidden secret's text never reaches the accessibility tree**: a one-line secret is a `TextInput` with
+  `type="password"`, a multi-line one a `TextAreaInput` with `secret`, whose area then holds only the mask; a mask
+  drawn by CSS alone (`-webkit-text-security`) still gives the value to a screen reader.
 
 ## Announcements
 

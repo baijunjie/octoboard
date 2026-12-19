@@ -71,14 +71,19 @@ it("asks for a private key's text in a monospace area that takes no spell check 
 
 const reveal = () => buttons().find((button) => button.getAttribute("aria-label")?.endsWith(" value"))!;
 
-it("starts the private key's area four lines tall and hides its text until the eye toggle shows it", () => {
+it("starts the private key's area four lines tall and holds only dots of its text until the eye toggle shows it", () => {
   mount(<RemoteDaemonSecretDialog kind="keyText" name="Staging" user="dev" onSubmit={onSubmit} onClose={onClose} />);
   expect(textarea().rows).toBe(4);
-  expect(textarea().className).toContain("[-webkit-text-security:disc]");
+  type(textarea(), "-----BEGIN-----\nabc\n");
+  // What assistive technology reads from the area is the mask, never the key.
+  expect(textarea().value).toBe("•••••••••••••••\n•••\n");
+  expect(document.body.textContent).not.toContain("BEGIN");
   expect(reveal().getAttribute("aria-label")).toBe("Show value");
   act(() => reveal().click());
-  expect(textarea().className).not.toContain("[-webkit-text-security:disc]");
+  expect(textarea().value).toBe("-----BEGIN-----\nabc\n");
   expect(reveal().getAttribute("aria-label")).toBe("Hide value");
+  act(() => reveal().click());
+  expect(textarea().value).toBe("•••••••••••••••\n•••\n");
 });
 
 it("keeps a password's own single eye toggle on its one-line field, with no text area", () => {

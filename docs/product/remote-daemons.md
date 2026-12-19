@@ -177,11 +177,19 @@ connection dropped (see "A dropped connection" below).
 
   The key's text area starts 4 lines tall and grows as a key is pasted or typed into it (see "A multi-line text
   field's height" in `docs/product/multi-line-text-fields.md`). The key is hidden to begin with, as a password field
-  hides its value: each character is drawn as a dot, and nothing of it can be copied, cut or dragged out of the area.
-  Beside the area, in a column level with its top, stand a **Paste** button (as described in "Copy buttons" in
+  hides its value. While hidden, the area holds only the key's mask, a dot for each character with the key's line
+  breaks kept, so neither the screen nor assistive technology is given the key: a screen reader reads only dots. What
+  is typed, deleted, pasted or put over a selection in the mask is applied to the key, and the caret and selection stay
+  where they are after each edit and as the key is shown or hidden. While hidden, nothing can be copied, cut or dragged
+  out of the area. Shown or hidden, the area refuses undo and redo, and the yank (`Ctrl+Y` on macOS) of text killed
+  from it. Beside the area, in a column level with its top, stand a **Paste** button (as described in "Copy buttons" in
   `docs/product/labels-and-tooltips.md`) and, below it, an eye button that shows the key and hides it again, named and
-  drawn for what pressing it does next (show the value, or hide it). The hiding is visual only: assistive technology
-  still reads the key's text, since a text area cannot be marked as a secure field.
+  drawn for what pressing it does next (show the value, or hide it).
+
+  The mask has these limits. A text area has no secure mode, so a screen reader's typing echo can still speak the
+  characters typed into it by hand; a pasted key is not spoken. A key with CRLF line endings put in by the Paste button
+  shows one more dot on each line while hidden, the key itself unchanged. While hidden, `Ctrl+T` (transpose, on macOS)
+  does nothing, and in WebKit `Option+Backspace` deletes everything before the caret, as in a macOS password field.
 - **A host with no pinned fingerprint**: a confirmation naming the daemon and the fingerprint of the key the host
   presented, asking to compare it with the server's own (giving a command that prints it there) and to connect only if
   they are the same. **Connect** connects again with that fingerprint confirmed, which is pinned once the connection

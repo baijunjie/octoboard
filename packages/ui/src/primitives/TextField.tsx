@@ -6,7 +6,7 @@ import {
   TextField as HeroTextField,
 } from "@heroui/react";
 import { textAreaVariants } from "@heroui/styles";
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { TextAreaContext, useSlottedContext } from "react-aria-components";
 
 import { useDisabled } from "./busy";
@@ -164,11 +164,11 @@ export const textAreaFrameClassName = textAreaVariants({ variant: "primary", ful
 /** HeroUI's text area, the multi-line input of a `TextField`; Enter adds a line rather than submitting. `ref` holds the
  * element, for a caller that handles its keys or pastes on the element itself; `resizable` false keeps the user from
  * dragging its size. Unless the caller sets its `height`, it grows with its text from its `rows` up to `maxRows` lines,
- * then scrolls; a height the user drags it to holds while it is taller than the text. `masked` draws each character as a
- * dot, as a password field does, keeps what is written from being copied, cut or dragged out, and asks the browser for
- * no assistance (`noAssist`). It hides the text from sight only: unlike a password field's, a text area's value is still
- * given to assistive technology. */
-export function TextArea({ ref, rows, height, maxRows = TEXT_AREA_MAX_ROWS, placeholder, dir, required, resizable = true, code, noAssist, masked = false, landing, suggestions, ...data }: DataAttributes & {
+ * then scrolls; a height the user drags it to holds while it is taller than the text. A `masked` area holds a hidden
+ * secret's mask, which its field's owner puts in its value in place of the secret (`maskText`), so that neither the
+ * screen nor assistive technology is given the secret: it keeps what is written from being copied, cut or dragged out,
+ * refuses undo, redo and yank, and asks the browser for no assistance (`noAssist`). */
+export function TextArea({ ref, rows, height, maxRows = TEXT_AREA_MAX_ROWS, placeholder, dir, required, resizable = true, code, noAssist, masked = false, noHistory = false, landing, suggestions, ...data }: DataAttributes & {
   ref?: React.Ref<HTMLTextAreaElement>;
   rows?: number;
   /** The area's height in px, in place of `rows`, for an area whose size the caller sets; it then does not grow. */
@@ -183,8 +183,12 @@ export function TextArea({ ref, rows, height, maxRows = TEXT_AREA_MAX_ROWS, plac
   code?: boolean;
   /** Asks the browser for no spell check, correction, capitalisation or autofill, for text that is none of prose (a key). */
   noAssist?: boolean;
-  /** Hides what is written from sight, for a secret: each character drawn as a dot, and no copy, cut or drag. */
+  /** Holds a hidden secret's mask (`maskText`) as its value: no copy, cut, drag, undo, redo or yank, and no browser
+   * assistance. */
   masked?: boolean;
+  /** Refuses the browser's undo, redo and yank, as `masked` does, also while the area shows its text: for a secret
+   * field, whose history holds edits made while it was masked. */
+  noHistory?: boolean;
   /** Makes the area where F6 lands in its region (`data-region-landing`), which no other control of the region then is. */
   landing?: boolean;
   /** For an area that offers suggestions for what is being typed in a list of their own while it keeps focus: the area
@@ -200,9 +204,21 @@ export function TextArea({ ref, rows, height, maxRows = TEXT_AREA_MAX_ROWS, plac
   // button).
   useSlottedContext(TextAreaContext);
   useTextAreaFit(own, height === undefined, maxRows);
-  const classes = [DISABLED_TEXT_CLASS, locked || !resizable ? "resize-none" : "", code ? "font-mono placeholder:font-sans" : "", masked ? "[-webkit-text-security:disc]" : "", locked ? LOCKED_FIELD_CLASS : ""].filter(Boolean).join(" ");
+  // A masked area's undo and redo, and the yank of text killed from it, would put back mask characters, which an owner
+  // applying edits to its secret would take as typed; once shown, its history still holds those edits, which no longer
+  // match its text. React has no `beforeinput` with its input type, so it is the element's own.
+  useEffect(() => {
+    const area = own.current;
+    if (!(masked || noHistory) || !area) return;
+    const refuse = (event: InputEvent) => {
+      if (event.inputType.startsWith("history") || event.inputType === "insertFromYank") event.preventDefault();
+    };
+    area.addEventListener("beforeinput", refuse);
+    return () => area.removeEventListener("beforeinput", refuse);
+  }, [masked, noHistory]);
+  const classes = [DISABLED_TEXT_CLASS, locked || !resizable ? "resize-none" : "", code ? "font-mono placeholder:font-sans" : "", locked ? LOCKED_FIELD_CLASS : ""].filter(Boolean).join(" ");
   const keep = (event: React.SyntheticEvent) => event.preventDefault();
-  // Spelling marks over the dots would show where the words break, and a correction would change the secret.
+  // A correction or substitution would edit a masked area's mask, and so the secret its owner applies the edit to.
   const assistOff = noAssist || masked;
   return (
     <HeroTextArea
