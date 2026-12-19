@@ -15,7 +15,9 @@
 //! pasted command draws no completion: Pi offers its command list only as `/` is typed, and an
 //! Enter runs the pasted text as it is, a command Pi does not know going to the model as a message
 //! (1.5.2). Pi shows a pasted image path as the text it is; Octoboard's extension makes the images
-//! Octoboard pasted attachments, and their paths are what the box shows of them.
+//! Octoboard pasted attachments, and their paths are what the box shows of them. The box shows at
+//! most five rows, or three tenths of the terminal's height, and scrolls beyond that, so each image
+//! of a message is seen by its own path rather than counted among those in sight.
 
 use std::ops::Range;
 
@@ -64,6 +66,16 @@ fn pasted_image_spans(text: &str) -> Vec<Range<usize>> {
     spans
 }
 
+/// The name of the file `path` names, after its last separator, its quotes and the line breaks of
+/// a path the box wraps left out. No two pasted images share one (`session::pasted_image`).
+fn file_name(path: &str) -> String {
+    let path: String = path.chars().filter(|c| !matches!(c, '\n' | '\'')).collect();
+    path.rsplit(['/', '\\'])
+        .next()
+        .unwrap_or_default()
+        .to_string()
+}
+
 /// How many characters are read for a pasted image's name: more than the longest the daemon gives.
 const NAME_READ: usize = 64;
 
@@ -107,6 +119,20 @@ impl ScreenReader for PiScreen {
     /// once the message is sent.
     fn image_placeholders(&self, text: &str) -> usize {
         pasted_image_spans(text).len()
+    }
+
+    /// Pi's box shows only its last rows once its text outgrows them, so the paths pasted before
+    /// may be out of sight and are not counted. The path just pasted ends where the cursor stands,
+    /// which Pi keeps in sight (bundled `editor.js`): the image shows once its file is among the
+    /// pasted paths the box shows. A copy already in the box, from a draft or the same image named
+    /// twice in one message, reads as this one shown, and the next piece then need not wait for
+    /// Pi to draw it: Pi reads its input in order and loses no Enter after a pasted path, so the
+    /// wait only confirms the paste was taken.
+    fn shows_pasted_image(&self, text: &str, path: &str, _placeholders: usize) -> bool {
+        let name = file_name(path);
+        pasted_image_spans(text)
+            .into_iter()
+            .any(|span| file_name(&text[span]) == name)
     }
 
     fn without_image_placeholders(&self, text: &str) -> String {
@@ -796,6 +822,152 @@ mod tests {
             assert_eq!(screen.image_placeholders(text), count, "{text}");
             assert_eq!(screen.without_image_placeholders(text), rest, "{text}");
         }
+    }
+
+    /// What Pi's box shows of `text`, every row `width` columns wide, once the text outgrows its
+    /// five rows: the last five, the cursor's at the end, under a rule that counts the rows above
+    /// them, read as the session reads it.
+    fn scrolled_box(text: &str, width: usize) -> String {
+        let chars: Vec<char> = text.chars().collect();
+        let all: Vec<String> = chars
+            .chunks(width)
+            .map(|row| row.iter().collect())
+            .collect();
+        let hidden = all.len().saturating_sub(5);
+        let upper = format!("─── ↑ {hidden} more {}", "─".repeat(30));
+        let shown: Vec<&str> = all[hidden..].iter().map(String::as_str).collect();
+        PiScreen
+            .input_box_rows(&framed(&upper, &shown))
+            .expect("the box")
+            .join("\n")
+    }
+
+    /// A box of more images than its rows hold shows only the last paths, so a count of them falls
+    /// short; the image just pasted is seen by its own path, wrapped or not, and an image scrolled
+    /// out of sight or not pasted yet is not.
+    #[test]
+    fn the_image_just_pasted_is_seen_in_a_box_scrolled_past_the_others() {
+        let paths: Vec<String> = (1..=12)
+            .map(|index| format!("/run/s/pasted/paste-7-{index}.png"))
+            .collect();
+        for width in [40, 33] {
+            let text = scrolled_box(&paths.concat(), width);
+            assert!(PiScreen.image_placeholders(&text) < paths.len(), "{text}");
+            assert!(
+                PiScreen.shows_pasted_image(&text, &paths[11], paths.len()),
+                "{text}"
+            );
+            assert!(!PiScreen.shows_pasted_image(&text, &paths[0], 1), "{text}");
+            let before = scrolled_box(&paths[..11].concat(), width);
+            assert!(
+                !PiScreen.shows_pasted_image(&before, &paths[11], paths.len()),
+                "{before}"
+            );
+        }
+        let quoted = "'/Users/a b/run/s/pasted/paste-7-1.png'";
+        assert!(PiScreen.shows_pasted_image(quoted, "/Users/a b/run/s/pasted/paste-7-1.png", 1));
+        assert!(PiScreen.shows_pasted_image(
+            r"C:\run\s\pasted\paste-7-1.png",
+            r"C:\run\s\pasted\paste-7-1.png",
+            1
+        ));
+    }
+
+    /// The image just pasted is told from every other by its whole file name: one whose name
+    /// begins another's is not it, a name not drawn whole yet is not it, and neither is a file
+    /// that is no image Octoboard pasted, or the name written as plain text.
+    #[test]
+    fn an_image_is_told_from_another_whose_name_begins_the_same() {
+        let screen = PiScreen;
+        let short = "/run/s/pasted/paste-1-1.png";
+        let long = "/run/s/pasted/paste-1-12.png";
+        assert!(screen.shows_pasted_image(short, short, 1));
+        assert!(screen.shows_pasted_image(long, long, 1));
+        assert!(
+            !screen.shows_pasted_image(long, short, 1),
+            "the 12th is not the 1st"
+        );
+        assert!(
+            !screen.shows_pasted_image(short, long, 1),
+            "the 1st is not the 12th"
+        );
+        let both = format!("{long}{short}");
+        assert!(screen.shows_pasted_image(&both, short, 2));
+        assert!(screen.shows_pasted_image(&both, long, 2));
+        // The name's digits are still to be drawn, or its extension is.
+        assert!(!screen.shows_pasted_image("/run/s/pasted/paste-1-1", short, 1));
+        assert!(!screen.shows_pasted_image("/run/s/pasted/paste-1-", short, 1));
+        assert!(!screen.shows_pasted_image("/run/s/pasted/paste-1-1.pn", short, 1));
+        // The same name in another extension is another file.
+        assert!(!screen.shows_pasted_image("/run/s/pasted/paste-1-1.jpg", short, 1));
+        // Not drawn yet: an empty box, other text, and the name as text outside a pasted path.
+        assert!(!screen.shows_pasted_image("", short, 1));
+        assert!(!screen.shows_pasted_image("describe it", short, 1));
+        assert!(!screen.shows_pasted_image("see paste-1-1.png", short, 1));
+        assert!(!screen.shows_pasted_image("/run/s/images/paste-1-1.png", short, 1));
+        // Text drawn beside it does not hide it.
+        assert!(screen.shows_pasted_image(&format!("{short}describe"), short, 1));
+        assert!(screen.shows_pasted_image(&format!("look {short} here"), short, 1));
+    }
+
+    /// A path the box wraps, and a path with spaces it quotes, are the image all the same, with
+    /// either separator, wherever the row breaks fall, even inside the file name.
+    #[test]
+    fn a_wrapped_or_quoted_path_is_the_image_just_pasted() {
+        let screen = PiScreen;
+        let unix = "/run/s/pasted/paste-7-12.png";
+        let windows = r"C:\Users\a b\run\s\pasted\paste-7-12.png";
+        for path in [unix, windows] {
+            let quoted = format!("'{path}'");
+            for text in [path, quoted.as_str()] {
+                let letters: Vec<char> = text.chars().collect();
+                for cut in 1..letters.len() {
+                    let wrapped = format!(
+                        "{}\n{}",
+                        letters[..cut].iter().collect::<String>(),
+                        letters[cut..].iter().collect::<String>()
+                    );
+                    assert!(
+                        screen.shows_pasted_image(&wrapped, path, 1),
+                        "cut at {cut}: {wrapped}"
+                    );
+                    let other = path.replace("7-12", "7-1");
+                    assert!(
+                        !screen.shows_pasted_image(&wrapped, &other, 1),
+                        "cut at {cut}: {wrapped}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// With the path just pasted at the box's last row, the others before it quoted or bare, of
+    /// either separator, which of them is in sight is told by each one's own path.
+    #[test]
+    fn each_path_in_a_mixed_box_is_seen_by_itself() {
+        let screen = PiScreen;
+        let a = "/Users/a b/run/s/pasted/paste-3-1.png";
+        let b = r"C:\run\s\pasted\paste-3-2.png";
+        let c = "/run/s/pasted/paste-3-3.webp";
+        let text = format!("'{a}'{b}{c}\nand text");
+        for path in [a, b, c] {
+            assert!(screen.shows_pasted_image(&text, path, 3), "{path}");
+        }
+        assert!(!screen.shows_pasted_image(&text, "/run/s/pasted/paste-3-4.png", 4));
+        assert!(!screen.shows_pasted_image(&text, "/run/s/pasted/paste-3-3.png", 3));
+    }
+
+    /// A long text pasted after more images than the box shows is still read as Pi's placeholder
+    /// for it alone: the end of a path cut off at the box's first row runs into the next path, and
+    /// goes with it.
+    #[test]
+    fn a_long_text_after_images_scrolled_out_of_sight_reads_as_its_placeholder() {
+        let paths: String = (1..=12)
+            .map(|index| format!("/run/s/pasted/paste-7-{index}.png"))
+            .collect();
+        let text = scrolled_box(&format!("{paths}[paste #1 +24 lines]"), 40);
+        let rest = PiScreen.without_image_placeholders(&text);
+        assert!(PiScreen.collapsed_paste(rest.trim()), "{text}");
     }
 
     /// A message's leading slash is guarded with a zero-width space, which Pi keeps, not with a

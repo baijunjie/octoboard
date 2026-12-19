@@ -289,15 +289,15 @@ describe("SessionComposer state", () => {
     expect(document.activeElement).toBe(field());
   });
 
-  it("holds back a message with more images than one message takes, saying why on the button", () => {
+  it("does not hold back a message of many images, nor give the button a reason to wait", () => {
     const images = Array.from({ length: 11 }, (_, i) => ({ id: `i${i}`, name: `${i}.png`, image: true, path: `/p/${i}.png` }));
     const { daemon } = setUp();
     act(() => setComposerDraft(daemon.store, "s", { text: `look ${images.map(({ id }) => tokenMarker({ kind: "attachment", id })).join("")}`, attachments: images }));
-    // Its name is still Send; the reason is its description, inside it.
     const send = [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.endsWith("Send"))!;
-    expect(send.getAttribute("aria-disabled")).toBe("true");
+    expect(send.getAttribute("aria-disabled")).not.toBe("true");
+    expect(send.disabled).toBe(false);
     const description = (send.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
-    expect(description).toContain("at most 10 images");
+    expect(description).not.toMatch(/image/i);
   });
 
   it("leaves the mode to the daemon where the session's is one this client does not know", async () => {

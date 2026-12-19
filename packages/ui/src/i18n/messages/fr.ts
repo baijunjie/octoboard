@@ -4460,7 +4460,6 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "composer.waitingUser.send": "L’agent attend votre réponse dans la vue de conversation. Le message sera envoyé une fois que vous aurez répondu.",
   "composer.sendFailedTitle": "Impossible d’envoyer le message",
   "composer.modeFailedTitle": "Impossible de modifier le moment d’envoi",
-  "composer.tooManyImages": { one: "Un message contient au plus {count} image. Retirez-en pour l’envoyer.", many: "Un message contient au plus {count} d’images. Retirez-en pour l’envoyer.", other: "Un message contient au plus {count} images. Retirez-en pour l’envoyer." },
   "composer.mention.label": "Fichiers et sessions",
   "composer.mention.files": "Fichiers",
   "composer.mention.sessions": "Sessions",

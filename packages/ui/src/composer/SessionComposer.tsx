@@ -21,7 +21,6 @@ import { BindingKbd } from "../shortcuts/ShortcutKbd";
 import { useDaemon, useProviders } from "../store";
 import { FILE_DROP_TARGET_CLASS } from "../terminal/watchFileDrops";
 import type { ViewedFile } from "../viewer/viewedFile";
-import { draftImageCount, MAX_MESSAGE_IMAGES } from "./attachments";
 import {
   canSendDraft,
   chooseEditedMode,
@@ -167,8 +166,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
   // A mode this client does not know is the daemon's to apply: the message goes with none, and its button says Send.
   const queues = sendMode === "when_idle" || sendMode === "manual";
   const sendLabel = editing ? t("composer.save") : t(queues ? "composer.queue" : "composer.send");
-  const tooManyImages = draftImageCount(draft) > MAX_MESSAGE_IMAGES;
-  const sendDisabled = !canSendDraft(draft) && !tooManyImages;
+  const sendDisabled = !canSendDraft(draft);
   // Sent, saved or emptied, the button disables while it may hold focus, which goes to the editor.
   useFocusLeavingWhenDisabled(sendRef, sendDisabled, fieldRef, () => rootRef.current);
   const changeMode = (id: string) => {
@@ -287,7 +285,6 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
                   size="sm"
                   pending={sending}
                   disabled={sendDisabled}
-                  unavailable={tooManyImages ? t("composer.tooManyImages", { count: MAX_MESSAGE_IMAGES }) : undefined}
                   tooltip={sendTooltip}
                   onPress={() => void submit()}
                 >

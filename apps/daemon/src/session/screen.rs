@@ -80,6 +80,16 @@ pub trait ScreenReader: Send + Sync {
         0
     }
 
+    /// Whether `text`, the whole of what the input box shows, shows the image whose path `path`
+    /// was just pasted alone, the `placeholders`th the box would count with every image before it
+    /// in sight: the wait before the next piece of a message with images
+    /// (`crate::session::composer`). By default once the box counts that many placeholders
+    /// ([`Self::image_placeholders`]), which a provider that counts none never does; a provider
+    /// whose box can scroll earlier placeholders out of sight tells the image by its own.
+    fn shows_pasted_image(&self, text: &str, _path: &str, placeholders: usize) -> bool {
+        self.image_placeholders(text) >= placeholders
+    }
+
     /// Whether an image path pasted alone between pastes of text is taken where it was pasted,
     /// and reaches the model there, among the message's text (measured against the agent). Then
     /// a message with images is written in its order, text and image paths in turn; otherwise its
@@ -473,6 +483,26 @@ mod tests {
         assert!(screen.user_action_title().is_none());
         assert!(screen.title_cancel().is_none());
         assert!(screen.interrupt().is_none());
+    }
+
+    /// By default an image just pasted is shown once the box counts as many placeholders as asked
+    /// for, whichever path was pasted; a reader that counts none never passes, so nothing is pressed
+    /// on a box that cannot be read.
+    #[test]
+    fn a_pasted_image_is_shown_by_default_once_the_box_counts_that_many_placeholders() {
+        let bare = &Bare as &dyn super::ScreenReader;
+        assert!(!bare.shows_pasted_image("[Image #1]", "/pasted/a.png", 1));
+        assert!(!bare.shows_pasted_image("/pasted/a.png", "/pasted/a.png", 1));
+        let screen = provider(AgentId::TEST).screen();
+        let two = "[Image #1][Image #2]describe";
+        assert!(!screen.shows_pasted_image("", "/pasted/a.png", 1));
+        assert!(screen.shows_pasted_image("[Image #1]", "/pasted/a.png", 1));
+        assert!(!screen.shows_pasted_image("[Image #1]", "/pasted/b.png", 2));
+        assert!(screen.shows_pasted_image(two, "/pasted/b.png", 2));
+        assert!(screen.shows_pasted_image(two, "/pasted/b.png", 1));
+        assert!(!screen.shows_pasted_image(two, "/pasted/c.png", 3));
+        // The path as text is no placeholder.
+        assert!(!screen.shows_pasted_image("/pasted/a.png", "/pasted/a.png", 1));
     }
 
     #[test]

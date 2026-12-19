@@ -4496,7 +4496,6 @@ export const de: Translation<"one" | "other"> = {
   "composer.waitingUser.send": "Der Agent wartet in der Gesprächsansicht auf deine Antwort. Die Nachricht wird gesendet, sobald du geantwortet hast.",
   "composer.sendFailedTitle": "Nachricht konnte nicht gesendet werden",
   "composer.modeFailedTitle": "Sendezeitpunkt konnte nicht geändert werden",
-  "composer.tooManyImages": { one: "Eine Nachricht trägt höchstens {count} Bild. Entferne welche, um sie zu senden.", other: "Eine Nachricht trägt höchstens {count} Bilder. Entferne welche, um sie zu senden." },
   "composer.mention.label": "Dateien und Sitzungen",
   "composer.mention.files": "Dateien",
   "composer.mention.sessions": "Sitzungen",

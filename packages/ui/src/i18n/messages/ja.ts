@@ -4639,7 +4639,6 @@ export const ja: Translation<"other"> = {
   "composer.waitingUser.send": "エージェントは会話ビューで応答を待っています。メッセージは応答後に送信されます。",
   "composer.sendFailedTitle": "メッセージを送信できませんでした",
   "composer.modeFailedTitle": "送信のタイミングを変更できませんでした",
-  "composer.tooManyImages": { other: "1 件のメッセージに添付できる画像は最大 {count} 枚です。送信するには一部を削除してください。" },
   "composer.mention.label": "ファイルとセッション",
   "composer.mention.files": "ファイル",
   "composer.mention.sessions": "セッション",

@@ -4460,7 +4460,6 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "composer.waitingUser.send": "الوكيل ينتظر إجابتك في عرض المحادثة. سيتم إرسال الرسالة بعد أن تجيب.",
   "composer.sendFailedTitle": "تعذّر إرسال الرسالة",
   "composer.modeFailedTitle": "تعذّر تغيير وقت إرسال الرسائل",
-  "composer.tooManyImages": { zero: "تحمل الرسالة {count} صورة على الأكثر. أزل بعضها لإرسالها.", one: "تحمل الرسالة {count} صورة على الأكثر. أزل بعضها لإرسالها.", two: "تحمل الرسالة {count} صورة على الأكثر. أزل بعضها لإرسالها.", few: "تحمل الرسالة {count} صورة على الأكثر. أزل بعضها لإرسالها.", many: "تحمل الرسالة {count} صورة على الأكثر. أزل بعضها لإرسالها.", other: "تحمل الرسالة {count} صورة على الأكثر. أزل بعضها لإرسالها." },
   "composer.mention.label": "الملفات والجلسات",
   "composer.mention.files": "الملفات",
   "composer.mention.sessions": "الجلسات",

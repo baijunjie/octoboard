@@ -1011,11 +1011,11 @@ async fn images_are_kept_in_the_composer_directory_and_removed_on_withdrawal() {
     assert!(!state.composer_dir("s").exists());
 }
 
-/// More than ten images are refused, and an image already in the composer directory (a message
-/// edited again) keeps its path.
+/// A queued message takes any number of images, and an image already in the composer directory (a
+/// message edited again) keeps its path.
 #[tokio::test]
-async fn at_most_ten_images_a_message_and_a_kept_image_keeps_its_path_when_edited() {
-    let (state, _dir) = bare("composer-ten-images", SessionStatus::Interrupted);
+async fn any_number_of_images_a_message_and_a_kept_image_keeps_its_path_when_edited() {
+    let (state, _dir) = bare("composer-many-images", SessionStatus::Interrupted);
     let saved: Vec<String> = (0..11)
         .map(|n| {
             let bytes = [b"\x89PNG\r\n\x1a\n".as_slice(), &[n as u8]].concat();
@@ -1025,16 +1025,17 @@ async fn at_most_ten_images_a_message_and_a_kept_image_keeps_its_path_when_edite
                 .into_owned()
         })
         .collect();
-    let refused = create(
+    let many = create(
         &state,
         "s",
-        segments([pictures(saved.clone()), vec![say("too many")]].concat()),
-        None,
+        segments([pictures(saved.clone()), vec![say("many")]].concat()),
+        Some(SendMode::Manual),
     )
     .await
-    .unwrap_err();
-    assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
-    assert_eq!(param_of(&refused, "field"), "segments");
+    .unwrap();
+    let many = message(&state, &many);
+    assert_eq!(images_of(&many).len(), saved.len());
+    assert_eq!(text_of(&many), "many");
 
     let id = create(
         &state,

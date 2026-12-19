@@ -20,7 +20,6 @@ import { mountHost } from "../test/mountHost";
 import { editApart, editorField, editorOf, editorValue, setEditorSelection, typeInEditor } from "../test/composerEditor";
 import { encodeBase64, fileRangeReply, sampleBytes } from "../test/fileRange";
 import { testDaemon } from "../test/testDaemon";
-import { MAX_MESSAGE_IMAGES } from "./attachments";
 import { composerDraft, setComposerDraft } from "./composerDrafts";
 import { tokenMarker } from "./draftSegments";
 import { sessionChoiceTitle } from "../sessions/sessionLabel";
@@ -406,16 +405,15 @@ describe("SessionComposer attachments", () => {
       expect(composerDraft(daemon.store, "s").editing?.set.attachments[0]).toMatchObject({ id: pending!.id, image: true });
     });
 
-    it("counts the clipboard image among the message's images, so an eleventh one keeps the message from being sent", async () => {
+    it("attaches a clipboard image to a message that already carries ten, and the message is still sent", async () => {
       const { sent, daemon, field, container } = withClipboard(async () => png());
-      const held = Array.from({ length: MAX_MESSAGE_IMAGES }, (_, index) => ({ id: `i${index}`, name: `shot-${index}.png`, image: true, path: `/home/u/shot-${index}.png` }));
+      const held = Array.from({ length: 10 }, (_, index) => ({ id: `i${index}`, name: `shot-${index}.png`, image: true, path: `/home/u/shot-${index}.png` }));
       act(() => setComposerDraft(daemon.store, "s", { text: held.map(({ id }) => tokenMarker({ kind: "attachment", id })).join(""), attachments: held }));
       paste(field(), []);
-      await attached(daemon.store, MAX_MESSAGE_IMAGES + 1);
-      expect(composerDraft(daemon.store, "s").attachments.filter((attachment) => attachment.image)).toHaveLength(MAX_MESSAGE_IMAGES + 1);
+      await attached(daemon.store, 11);
+      expect(composerDraft(daemon.store, "s").attachments.filter((attachment) => attachment.image)).toHaveLength(11);
       await click([...container.querySelectorAll("button")].find((b) => b.textContent === "Send"));
-      expect(sent.map((body) => body.type)).not.toContain("create_queued_message");
-      expect(document.body.textContent).toContain(t("composer.tooManyImages", { count: MAX_MESSAGE_IMAGES }));
+      expect(sent.map((body) => body.type)).toContain("create_queued_message");
     });
   });
 

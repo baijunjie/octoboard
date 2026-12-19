@@ -21,8 +21,7 @@ export interface ComposerContext {
   t: Translate;
 }
 
-/** Whether `draft` holds anything to send, none of its placed attachments still being sent to the daemon, and no more
- * images than a message takes. */
+/** Whether `draft` holds anything to send, none of its placed attachments still being sent to the daemon. */
 export function canSendDraft(draft: ComposerDraft): boolean {
   return draftsHeldBack([draft]) === undefined && draftHasContent(draft);
 }

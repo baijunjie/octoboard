@@ -4727,7 +4727,6 @@ export const tr: Translation<"one" | "other"> = {
   "composer.waitingUser.send": "Ajan konuşma görünümünde yanıtınızı bekliyor. Mesaj, siz yanıtladıktan sonra gönderilir.",
   "composer.sendFailedTitle": "Mesaj gönderilemedi",
   "composer.modeFailedTitle": "Mesajların ne zaman gönderileceği değiştirilemedi",
-  "composer.tooManyImages": { one: "Bir mesaj en fazla {count} görsel taşır. Göndermek için bazılarını kaldırın.", other: "Bir mesaj en fazla {count} görsel taşır. Göndermek için bazılarını kaldırın." },
   "composer.mention.label": "Dosyalar ve oturumlar",
   "composer.mention.files": "Dosyalar",
   "composer.mention.sessions": "Oturumlar",

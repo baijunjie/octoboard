@@ -30,7 +30,7 @@ function withoutPendingSet(session: Session): Session {
 }
 
 /** What the daemon refuses of the `segments` of a submission before it marks the set: a key that is no text area of the
- * set, more than ten images in all, a path named twice, and images for a provider that takes none. */
+ * set, a path named twice, and images for a provider that takes none. */
 function refusedSegments(set: QuestionSet, segments: Record<string, MessageSegment[]> | undefined, takesImages: boolean, agent: string): FixtureError | undefined {
   if (!segments) return undefined;
   const unreadable = (message: string): FixtureError => ({ code: "unreadable_request", params: { field: "segments" }, message });
@@ -39,7 +39,6 @@ function refusedSegments(set: QuestionSet, segments: Record<string, MessageSegme
   const attachments = Object.values(segments).flat().flatMap((segment) => (segment.kind === "image" || segment.kind === "file" ? [segment] : []));
   const images = attachments.filter((segment) => segment.kind === "image");
   if (images.length > 0 && !takesImages) return { code: "provider_unsupported", params: { agent, operation: "message_images" }, message: `${agent} takes no images` };
-  if (images.length > 10) return unreadable("a set takes at most ten images");
   if (new Set(attachments.map((segment) => segment.path)).size < attachments.length) return unreadable("a path is named more than once");
   return undefined;
 }

@@ -269,7 +269,7 @@ MessageSegment { kind: "text", text }
 - `text`, written as it is;
 - `mention`, a chip that shows `label` (a file's or directory's name, a session's title) and is written as `content`
   (the full path relative to the project's root, in single quotes where it holds whitespace; a session's id);
-- `image`, an image by its path, at most ten in a message, each one saved for this session, given to the agent as an
+- `image`, an image by its path, any number in a message, each one saved for this session, given to the agent as an
   attached image in its place among the rest where the agent can take it there (see "Sending images with a message" in
   `docs/product/slash-commands-and-image-messages.md`);
 - `file`, written as its path, bare or in single quotes as a POSIX shell quotes it, where it stands.
@@ -283,7 +283,7 @@ their own, set apart by spaces, as it was sent then. The window shows nothing of
 
 | Request | Fields | What it does |
 |---|---|---|
-| `create_queued_message` | `session`, `segments`, `command?`, `mode?` | Puts a message at the end of the queue of a session that is not archived, running or not. `mode` is `now`, `when_idle` or `manual`, defaulting to the session's default; `now` sends it at once, as `send_queued_message` does. Its image segments are at most ten paths `save_pasted_image` answered for this session. Answered with `queued_message_created` (`id`, `message`, the new message's id) |
+| `create_queued_message` | `session`, `segments`, `command?`, `mode?` | Puts a message at the end of the queue of a session that is not archived, running or not. `mode` is `now`, `when_idle` or `manual`, defaulting to the session's default; `now` sends it at once, as `send_queued_message` does. Its image segments are any number of paths `save_pasted_image` answered for this session. Answered with `queued_message_created` (`id`, `message`, the new message's id) |
 | `update_queued_message` | `session`, `message`, `segments?`, `command?` | Changes a waiting message: a field left out stays, `segments` given replace the message's whole. Answered with `ack` |
 | `set_queued_message_mode` | `session`, `message`, `mode` | Sets the mode a message waits in, `when_idle` or `manual`. Answered with `ack` |
 | `move_queued_message` | `session`, `message`, `position` | Moves a message to `position`, counted from 0 among the other messages; past the end puts it last. Answered with `ack` |
@@ -302,7 +302,7 @@ Refusals:
   `segments`) for a message with no image and no file whose text is blank once its control and invisible characters
   are removed, or a command with images or files (for `update_queued_message`, judged on the message as the edit leaves
   it, fields left out included); `unreadable_request` (`field` `segments`) for an image that is not one of this
-  session's, more than ten images, a path named more than once, or a file another request has moved already, and
+  session's, a path named more than once, or a file another request has moved already, and
   (`field` `command`) for a command that is not one line
   beginning with `/` and its name; `provider_unsupported` for images to an agent that takes none, or a command to one
   that takes no slash commands; and, for `create_queued_message`, `limit_exceeded` past 100 messages. A refused request

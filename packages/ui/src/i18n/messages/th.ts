@@ -4638,7 +4638,6 @@ export const th: Translation<"other"> = {
   "composer.waitingUser.send": "เอเจนต์กำลังรอคำตอบของคุณในมุมมองบทสนทนา ข้อความจะถูกส่งหลังจากที่คุณตอบ",
   "composer.sendFailedTitle": "ส่งข้อความไม่ได้",
   "composer.modeFailedTitle": "เปลี่ยนเวลาที่จะส่งข้อความไม่ได้",
-  "composer.tooManyImages": { other: "ข้อความหนึ่งแนบรูปภาพได้สูงสุด {count} รูป ลบบางรูปออกเพื่อส่ง" },
   "composer.mention.label": "ไฟล์และเซสชัน",
   "composer.mention.files": "ไฟล์",
   "composer.mention.sessions": "เซสชัน",

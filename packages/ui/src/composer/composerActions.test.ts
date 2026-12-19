@@ -27,7 +27,7 @@ import {
   transferQueued,
   withdrawQueued,
 } from "./composerActions";
-import { attachLocalPaths, MAX_MESSAGE_IMAGES, messageText } from "./attachments";
+import { attachLocalPaths, messageText } from "./attachments";
 import { composerDraft, composerSlot, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
 import { tokenMarker, type MentionChip } from "./draftSegments";
 import { daemonError } from "../test/daemonError";
@@ -101,10 +101,9 @@ describe("the message a draft stands for", () => {
     expect(messageOfDraft(draftOf("/compact"), false)).toEqual({ segments: [{ kind: "text", text: "/compact" }], command: false });
   });
 
-  it("holds back a message with more images than one message takes", () => {
+  it("sends a message of any number of images", () => {
     const images = (count: number) => Array.from({ length: count }, (_, i) => image(`${i}.png`, `/${i}.png`));
-    expect(canSendDraft(placed("", images(MAX_MESSAGE_IMAGES)))).toBe(true);
-    expect(canSendDraft(placed("", images(MAX_MESSAGE_IMAGES + 1)))).toBe(false);
+    for (const count of [10, 11, 50]) expect(canSendDraft(placed("", images(count)))).toBe(true);
   });
 });
 

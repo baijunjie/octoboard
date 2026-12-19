@@ -5704,7 +5704,10 @@ extension itself, a stub hook script and a stub guard script. No real model turn
   extension, bare or in single quotes, and attaches each file; any other path is left as text. Octoboard pastes each
   path on its own with nothing between, and the extension took two paths and text pasted one after another apart. A
   path pasted alone and entered was sent, the Enter not lost, as one image with no text. Octoboard counts the paths in
-  the box as the images attached (`ScreenReader::image_placeholders`).
+  the box as the images attached (`ScreenReader::image_placeholders`). Since the box scrolls once its rows are full and
+  keeps the cursor's row in sight (bundled `pi-tui` `editor.js`, 1.5.2), the paths pasted earlier in a message of many
+  images go out of sight: each image is waited on by its own path being shown (`ScreenReader::shows_pasted_image`), not
+  by the count. Not measured live with more images than the box shows.
 - **Slash commands.** A command pasted into the box and entered runs: `/name probe-name` renamed the session. Pi trims
   the text first, so ` /name guarded` ran too, and a message's leading slash is guarded with a zero-width space
   (U+200B), which Pi keeps: `\u{200B}/name zw` reached the model as that text. A pasted command draws no

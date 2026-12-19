@@ -5,12 +5,16 @@
 //! **Images.** A message with images is written as its pieces in turn
 //! ([`super::term::terminal_pieces`]): in the order the user placed them where the provider keeps
 //! an image where it was pasted, else its images first, then its text. Each image path is pasted
-//! alone as its own bracketed paste, and the next paste waits until the agent's input box shows one
-//! more image placeholder ([`crate::session::screen::ScreenReader::image_placeholders`]): Claude
-//! Code loses the Enter that follows a path it has not finished reading as an image, and Codex and
-//! Grok Build do not need the wait, which costs them nothing. Each text is pasted as a message's
-//! is; one an image follows is waited on until the box shows it put whole into what the box held
-//! just before its paste, and settled ([`super::paste_apart::paste_shown`]), before the image's
+//! alone as its own bracketed paste, and the next paste waits until the agent's input box shows
+//! that image ([`crate::session::screen::ScreenReader::shows_pasted_image`]): as one more image
+//! placeholder than it held before ([`crate::session::screen::ScreenReader::image_placeholders`]),
+//! or, where the box scrolls earlier ones out of sight, by the provider's own reading of the
+//! image just pasted. Claude Code loses the Enter that follows a path it has not finished reading
+//! as an image, and Codex, Grok Build and Pi do not need the wait, which costs them nothing. The
+//! number of images is not bounded here: a message has as many as the agent's own box takes. Each
+//! text is pasted as a message's is; one an image follows is waited on until the box shows it put
+//! whole into what the box held just before its paste, and settled
+//! ([`super::paste_apart::paste_shown`]), before the image's
 //! path is pasted; a box not recognised before such a paste says nothing of what it held, so the
 //! text is pasted only once one is. Since every placeholder is counted against what the box held
 //! before the first paste, a message with images waits while no box is recognised
@@ -216,8 +220,8 @@ impl LiveSession {
             then: &|written| self.finish_images(&written, pieces, timing),
             records_prompt: !prompt.is_empty(),
             needs_empty_box: false,
-            // Every image is waited on as a placeholder more than the box held before the first
-            // paste, and a first text an image follows is told from what it held: a box not
+            // Every image is waited on as shown beside what the box held before the first paste,
+            // and a first text an image follows is told from what it held: a box not
             // recognised then says nothing of either, and a message begun on one could only stop
             // part-way, its first piece in the box. So it waits for one, for a bounded time.
             needs_box_before: true,
@@ -239,8 +243,8 @@ impl LiveSession {
         )
     }
 
-    /// What follows the first piece's paste: each later piece pasted after the placeholder of
-    /// every image before it is seen, and after every text before it is shown, and the Enter.
+    /// What follows the first piece's paste: each later piece pasted after every image before it
+    /// is seen, and after every text before it is shown, and the Enter.
     fn finish_images(
         &self,
         written: &Written,
@@ -286,31 +290,34 @@ impl LiveSession {
                 }
                 write_later(&gated, &paste_of(piece), &mut sent).map_err(left_in_part)?;
             }
-            if let Piece::Text(text) = piece {
-                let shown = !waited_on
-                    || before.as_deref().is_some_and(|before| {
-                        paste_apart::paste_shown(&gated, timing, text, before)
-                    });
-                if !shown {
-                    tracing::warn!(
-                        session = %self.id,
-                        agent = %self.agent.label(),
-                        "a text of a message with images placed in it was not seen whole in the \
-                         input box after what it held; the message is left in it unsent"
-                    );
-                    // Only a text an image follows is waited on.
-                    return Err(left_in_part(not_submitted(sent)));
+            let path = match piece {
+                Piece::Image(path) => path,
+                Piece::Text(text) => {
+                    let shown = !waited_on
+                        || before.as_deref().is_some_and(|before| {
+                            paste_apart::paste_shown(&gated, timing, text, before)
+                        });
+                    if !shown {
+                        tracing::warn!(
+                            session = %self.id,
+                            agent = %self.agent.label(),
+                            "a text of a message with images placed in it was not seen whole in \
+                             the input box after what it held; the message is left in it unsent"
+                        );
+                        // Only a text an image follows is waited on.
+                        return Err(left_in_part(not_submitted(sent)));
+                    }
+                    continue;
                 }
-                continue;
-            }
-            if !self.wait_for_placeholders(baseline + shown + 1, timing.paste_taken) {
+            };
+            if !self.wait_for_image(path, baseline + shown + 1, timing.paste_taken) {
                 tracing::warn!(
                     session = %self.id,
                     agent = %self.agent.label(),
                     shown,
                     of = images,
-                    "an attached image was not seen as a placeholder in the input box; the message \
-                     is left in it unsent"
+                    "an attached image was not seen in the input box; the message is left in it \
+                     unsent"
                 );
                 return Err(if more {
                     left_in_part(not_submitted(sent))
@@ -336,25 +343,17 @@ impl LiveSession {
         )
     }
 
-    /// How many images the input box shows as attachments now, `None` where no box is recognised.
-    fn image_placeholders(&self) -> Option<usize> {
-        let text = self.input_box(&self.box_screen())?;
-        Some(
-            crate::adapter::provider(self.agent)
-                .screen()
-                .image_placeholders(&text),
-        )
-    }
-
-    /// Waits, for `within` at most, until the box shows at least `count` placeholders; says
-    /// whether it did. A box that cannot be read shows none yet. Ends early, as not shown, for a
-    /// session that is gone.
-    fn wait_for_placeholders(&self, count: usize, within: Duration) -> bool {
+    /// Waits, for `within` at most, until the box shows the image whose path `path` was just
+    /// pasted, the `placeholders`th with every image before it in sight
+    /// ([`super::screen::ScreenReader::shows_pasted_image`]); says whether it did. A box that
+    /// cannot be read shows none yet. Ends early, as not shown, for a session that is gone.
+    fn wait_for_image(&self, path: &str, placeholders: usize, within: Duration) -> bool {
+        let screen = crate::adapter::provider(self.agent).screen();
         let mut shown = false;
         wait::wait_for(within, || {
             shown = self
-                .image_placeholders()
-                .is_some_and(|shown| shown >= count);
+                .input_box(&self.box_screen())
+                .is_some_and(|text| screen.shows_pasted_image(&text, path, placeholders));
             shown || Target::gone(self)
         });
         shown

@@ -13,9 +13,6 @@ use crate::session::term::{self, Piece, Shape};
 use crate::session_tools::catalogue::qualified_tool_name;
 use crate::state::AppState;
 
-/// The most images one message takes.
-pub(super) const MAX_IMAGES: usize = 10;
-
 /// The user's own write into a session. Refused rather than queued while the session is waiting for
 /// them: they are the one who has to answer the prompt that is blocking it, and they can be told so.
 /// Not held back by a hold for the account's usage limit, which keeps only Octoboard's own writes.
@@ -87,9 +84,9 @@ pub(super) fn with_unanswered_note(
     segments
 }
 
-/// Refuses `count` images in a message to `agent`: `provider_unsupported` where its provider
-/// declares no `message_images`, `unreadable_request` (`field: segments`) for more than
-/// [`MAX_IMAGES`]. Nothing is refused for no image.
+/// Refuses `count` images in a message to `agent` with `provider_unsupported` where its provider
+/// declares no `message_images`. Nothing is refused for no image, and no count is too many: the
+/// agent takes as many as its own input box does.
 pub(super) fn require_message_images(agent: crate::protocol::AgentId, count: usize) -> Result<()> {
     if count == 0 {
         return Ok(());
@@ -98,13 +95,6 @@ pub(super) fn require_message_images(agent: crate::protocol::AgentId, count: usi
         return Err(CodedError::provider_unsupported(
             agent,
             ProviderOperation::MessageImages,
-        ));
-    }
-    if count > MAX_IMAGES {
-        return Err(CodedError::raised(
-            error_code::UNREADABLE_REQUEST,
-            format!("a message takes at most {MAX_IMAGES} images"),
-            &[("field", "segments")],
         ));
     }
     Ok(())
@@ -604,18 +594,46 @@ mod tests {
         assert_eq!(state.outbox.len("s"), 0);
     }
 
-    /// A message takes at most ten images; more is unreadable, whatever they are.
+    /// A message takes any number of images: eleven distinct saved images pass every check on the
+    /// images, so that the one refusal left is the waiting session's, which comes after them and
+    /// writes nothing.
     #[tokio::test]
-    async fn more_than_ten_images_are_unreadable() {
-        let (state, _agent, _dir) = session("messages-many-images", SessionStatus::Idle, "");
-        let images = vec![
-            MessageSegment::Image {
-                path: "/a.png".to_string()
-            };
-            11
-        ];
+    async fn many_images_pass_the_image_checks_and_only_a_waiting_session_refuses() {
+        let (state, agent, _dir) = session("messages-many-images", SessionStatus::WaitingUser, "");
+        let images = (0..11u8)
+            .map(|n| {
+                let bytes = [b"\x89PNG\r\n\x1a\n".as_slice(), &[n]].concat();
+                let path = crate::session::pasted_image::save_bytes(&state, "s", &bytes)
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned();
+                MessageSegment::Image { path }
+            })
+            .collect();
         let refused = send_message(&state, "s", images).await.unwrap_err();
-        assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
-        assert_eq!(param_of(&refused, "field"), "segments");
+        assert_eq!(code_of(&refused), error_code::SESSION_WAITING_FOR_USER);
+        assert!(agent.logged().is_empty());
+    }
+
+    /// Only a provider that takes no images refuses them, and it refuses any number; none is
+    /// never refused, and no count is too many for one that takes them.
+    #[test]
+    fn images_are_refused_only_for_a_provider_that_takes_none() {
+        for count in [0, 1, 10, 11, 1000, usize::MAX] {
+            assert!(
+                require_message_images(AgentId::TEST, count).is_ok(),
+                "{count}"
+            );
+        }
+        let _plain = crate::providers::test_provider::without_message_images();
+        assert!(require_message_images(AgentId::TEST, 0).is_ok());
+        for count in [1, 11] {
+            let refused = require_message_images(AgentId::TEST, count).unwrap_err();
+            assert_eq!(
+                code_of(&refused),
+                error_code::PROVIDER_UNSUPPORTED,
+                "{count}"
+            );
+        }
     }
 }

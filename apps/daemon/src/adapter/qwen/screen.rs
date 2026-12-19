@@ -251,10 +251,6 @@ const SLASH_GUARD: &str = "\u{200B}";
 /// What the row above the box that lists attached images starts with.
 const ATTACHMENTS: &str = "Attachments:";
 
-/// The most rows an `Attachments:` row is read over where it wraps: ten images, the most a
-/// message takes, make about three rows of the measured width.
-const ATTACHMENT_ROWS: usize = 4;
-
 /// The box text's first row where it is the attachments' row.
 fn attachments(text: &str) -> Option<&str> {
     text.lines()
@@ -280,18 +276,17 @@ fn attachment_spans(row: &str) -> Vec<&str> {
 }
 
 /// The rows of the `Attachments:` row right above the box's top rule at `rule`, joined into one
-/// where it wraps; `None` where there is none.
+/// where it wraps; `None` where there is none. A message takes any number of images, so the row
+/// is followed up through its wrapped rows, however many, to the one it starts on; a blank row
+/// ends the search, since a wrapped row is never blank.
 fn attachments_above(rows: &[&str], rule: usize) -> Option<String> {
-    let above = &rows[rule.saturating_sub(ATTACHMENT_ROWS)..rule];
+    let above = &rows[..rule];
     let at = above
         .iter()
-        .rposition(|row| row.trim_start().starts_with(ATTACHMENTS))?;
+        .rposition(|row| row.trim().is_empty() || row.trim_start().starts_with(ATTACHMENTS))
+        .filter(|&at| above[at].trim_start().starts_with(ATTACHMENTS))?;
     let joined: Vec<&str> = above[at..].iter().map(|row| row.trim()).collect();
-    joined
-        .iter()
-        .skip(1)
-        .all(|row| !row.is_empty())
-        .then(|| joined.join(" "))
+    Some(joined.join(" "))
 }
 
 /// The command [`QwenScreen::command_completion`] reads: the name on the completion list's
@@ -916,6 +911,51 @@ mod tests {
             attachments_above(&["x", "  Attachments: [a.png]", "  [b.png]"], 3).as_deref(),
             Some("Attachments: [a.png] [b.png]")
         );
+    }
+
+    /// The attachments' row wraps over as many rows as the images need: it is found however many
+    /// wrapped rows lie between it and the box's top rule, and read as one row with every image.
+    #[test]
+    fn an_attachments_row_wrapped_over_many_rows_is_read_whole() {
+        let screen = screen();
+        let names: Vec<String> = (0..40).map(|n| format!("[shot-{n}.png]")).collect();
+        let wrapped: Vec<String> = names.chunks(4).map(|chunk| chunk.join(" ")).collect();
+        assert!(wrapped.len() >= 10);
+        let mut first = format!("Attachments: {}", wrapped[0]);
+        first.insert_str(0, "  ");
+        let mut rows = vec!["earlier output".to_string(), String::new(), first];
+        rows.extend(wrapped[1..].iter().map(|row| format!("  {row}")));
+        rows.push("rule".to_string());
+        let borrowed: Vec<&str> = rows.iter().map(String::as_str).collect();
+        let rule = borrowed.len() - 1;
+
+        let joined = attachments_above(&borrowed, rule).expect("the attachments' row");
+        assert_eq!(
+            joined,
+            format!(
+                "Attachments: {}",
+                names
+                    .chunks(4)
+                    .map(|c| c.join(" "))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            )
+        );
+        assert_eq!(screen.image_placeholders(&joined), names.len());
+    }
+
+    /// No attachments' row is found where a row that holds nothing is met first from the rule up
+    /// (a wrapped row is never blank, so the row above it is not the box's), or none is drawn.
+    #[test]
+    fn no_attachments_row_where_a_blank_row_or_nothing_is_met_first() {
+        assert!(
+            attachments_above(&["Attachments: [a.png]", "[b.png]", "", "[c.png]"], 4).is_none()
+        );
+        assert!(attachments_above(&["Attachments: [a.png]", "[b.png]", ""], 3).is_none());
+        assert!(attachments_above(&["output", "more output", "[a.png]"], 3).is_none());
+        assert!(attachments_above(&[], 0).is_none());
+        // Rows at and below the rule are not read.
+        assert!(attachments_above(&["x", "rule", "Attachments: [a.png]"], 2).is_none());
     }
 
     /// The completion's highlighted command under the box, for a `/word` written; none where the

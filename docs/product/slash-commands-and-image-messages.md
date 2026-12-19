@@ -63,12 +63,12 @@ with `ack` once the command is written.
 ## Sending images with a message
 
 `send_message`'s `segments` are the message in order (see "Requests and events" in `docs/product/composer-queue.md`
-for the segments): its image segments are at most ten images, each a path `save_pasted_image` answered for this
+for the segments): its image segments are any number of images, each a path `save_pasted_image` answered for this
 session: a file saved in the session's own pasted images directory that still exists (see "Where the image is kept"
-in `docs/product/pasting-images.md`). More than ten, or any other path, is refused with `unreadable_request`
-(`field`: `segments`). With images, the text may be empty; each text is reshaped as a message's is, and only the
-message's first text gets the guard that keeps a leading `/` from running as a command. Delivery hands the texts and
-images in their order to the session's provider, which decides how they reach its agent:
+in `docs/product/pasting-images.md`). Any other path is refused with `unreadable_request` (`field`: `segments`). With
+images, the text may be empty; each text is reshaped as a message's is, and only the message's first text gets the guard
+that keeps a leading `/` from running as a command. Delivery hands the texts and images in their order to the session's
+provider, which decides how they reach its agent:
 
 - **Through Codex's private app server.** On a Codex session whose messages go through its private app server (see
   "Messages through Codex's private app server" in `docs/product/message-delivery.md`), the message is steered into the
@@ -77,11 +77,16 @@ images in their order to the session's provider, which decides how they reach it
 - **Through the terminal**, for every other session. Where the agent keeps an image pasted between pieces of text where
   it was pasted — Claude Code, GitHub Copilot CLI and Grok Build — the texts and the images' paths are pasted in their
   order. Every other agent, Codex on its terminal included, is given the images first, then the text in one piece. Each
-  image's path is pasted on its own, and the next paste waits until the agent's input box shows one more image
-  placeholder (`[Image #n]`); then the last text, if there is any, and the Enter, as for any message. A placeholder that
-  does not show within 15 seconds stops the message there: nothing more of it is pasted, and it is left in the input
-  box unsent — only in part where a piece of it was still to come (`message_left_in_part`, below), and whole, as a
-  command left in the box above is, where the image was its last piece.
+  image's path is pasted on its own, and the next paste waits until the agent's input box shows that image; then the
+  last text, if there is any, and the Enter, as for any message. An image shows:
+  - by default, once the box shows one more image placeholder (`[Image #n]`) than it held before;
+  - on Pi, whose box shows a pasted image as its path and, once its rows are full, scrolls to keep the cursor's row in
+    sight, once the box shows the path just pasted, however many images went before it out of sight. A copy of that
+    image already in the box, from a draft or the same image twice in one message, counts as shown.
+
+  An image that does not show within 15 seconds stops the message there: nothing more of it is pasted, and it is left
+  in the input box unsent — only in part where a piece of it was still to come (`message_left_in_part`, below), and
+  whole, as a command left in the box above is, where the image was its last piece.
 - **A text an image follows**, pasted in place, is waited on before the next paste, until the input box shows it put in,
   at one place, into what the box held just before it — a draft beside the message, with the cursor inside it, can take
   it mid-box — and settled. A long text the agent folds into a placeholder of its own (Claude Code's `[Pasted text #n +m
@@ -90,9 +95,9 @@ images in their order to the session's provider, which decides how they reach it
   message there, left in the input box only in part (`message_left_in_part`, below), and so does a box that scrolls its
   start out of view, or draws again what it held before the paste, while the message is written, since the text is then
   not seen put into what it held.
-- **The input box recognised before the message.** Each image's placeholder is counted against what the box held
-  before the message's first paste, and a text an image follows is told apart from it, so a box not recognised says
-  nothing to go by and is not taken for an empty one. A message with images is not written while no box is recognised,
+- **The input box recognised before the message.** Image placeholders are counted on from what the box held before the
+  message's first paste, and a text an image follows is told apart from it, so a box not recognised says nothing to go
+  by and is not taken for an empty one. A message with images is not written while no box is recognised,
   however the box would otherwise be handled (taken read empty, cleared, stashed or as it stands): it waits in
   delivery's queue and is tried again, for 30 seconds at most from its first attempt that found no box, with no notice,
   and is then written all the same. Before a later text an image follows, the daemon waits up to 15 seconds for a box

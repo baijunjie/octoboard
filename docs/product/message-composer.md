@@ -227,9 +227,8 @@ line" in `docs/product/composer-queue.md` and "What the history lists" in `docs/
 
 The message sent is what the editor holds, in order, with its leading blank lines and its trailing whitespace dropped,
 indentation kept. The send button and its key do nothing, the button being unavailable, while there is neither text nor
-an image or file chip, and while a placed image or file is still on its way to the daemon. A message carries at most
-**10 images**: with more placed in it, the button is unavailable, saying under its name that a message carries at most
-10 images and to remove some.
+an image or file chip, and while a placed image or file is still on its way to the daemon. A message carries any number
+of images.
 
 **A lone slash command goes as a command**: text that is one line starting with `/` and a name that holds no second
 `/`, optionally followed by arguments, with no image or file placed in it, goes as a slash command for the agent to run
@@ -295,7 +294,7 @@ to the editor.
 A file refused or cancelled on its way leaves the editor with its chip, its failure told as a dropped file's is —
 several refused from one pick or drop in one error alert. An image or file whose chip the user deletes stays with what
 is being written, so an undo brings its chip back, but while its chip is not in the text it is neither sent nor waited
-for, and does not count toward the 10 images.
+for.
 
 How the message's segments are stored with it is in "Requests and events" in `docs/product/composer-queue.md`, and how
 its images reach the agent in "Sending images with a message" in `docs/product/slash-commands-and-image-messages.md`.

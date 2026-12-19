@@ -244,16 +244,17 @@ describe("the fixture daemon's question sets", () => {
   const record = (daemon: ReturnType<typeof createFixtureDaemon>) => daemon.store.getState().sessions.get("s")!;
   const submit = (daemon: ReturnType<typeof createFixtureDaemon>, id = "q1") => daemon.request({ type: "submit_question_set", question_set: id, data: {} });
 
-  it("refuses the segments of a submission as the daemon does, before it marks the set", async () => {
+  it("refuses the segments of a submission as the daemon does, before it marks the set, and takes any number of images", async () => {
     const content = questionSetContent([{ name: "color", label: "Color?", options: [{ value: "red" }] }]);
     const daemon = daemonWith("idle", { questionSets: [questionSetOf("q1", "s", content)] });
     const send = (segments: Record<string, MessageSegment[]>) => daemon.request({ type: "submit_question_set", question_set: "q1", data: {}, segments });
     const image = (path: string): MessageSegment => ({ kind: "image", path });
     await expect(send({ color: [{ kind: "text", text: "x" }] })).rejects.toMatchObject({ code: "unreadable_request" });
-    await expect(send({ color_note: Array.from({ length: 11 }, (_, index) => image(`/i${index}.png`)) })).rejects.toMatchObject({ code: "unreadable_request" });
     await expect(send({ color_note: [image("/a.png"), { kind: "file", path: "/a.png" }] })).rejects.toMatchObject({ code: "unreadable_request" });
     expect(record(daemon).pending_question_set?.id).toBe("q1");
-    await expect(send({ color_note: [image("/a.png")], color_answer: [{ kind: "file", path: "/b.txt" }] })).resolves.toMatchObject({ type: "ack" });
+    // No count of images is refused, as the daemon takes any.
+    const many = Array.from({ length: 11 }, (_, index) => image(`/i${index}.png`));
+    await expect(send({ color_note: many, color_answer: [{ kind: "file", path: "/b.txt" }] })).resolves.toMatchObject({ type: "ack" });
     expect(record(daemon).pending_question_set).toBeUndefined();
   });
 

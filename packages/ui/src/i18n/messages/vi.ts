@@ -4459,7 +4459,6 @@ export const vi: Translation<"other"> = {
   "composer.waitingUser.send": "Tác tử đang chờ câu trả lời của bạn trong chế độ xem hội thoại. Tin nhắn sẽ được gửi sau khi bạn trả lời.",
   "composer.sendFailedTitle": "Không thể gửi tin nhắn",
   "composer.modeFailedTitle": "Không thể thay đổi thời điểm gửi tin nhắn",
-  "composer.tooManyImages": { other: "Mỗi tin nhắn chỉ mang tối đa {count} hình ảnh. Hãy xóa bớt để gửi." },
   "composer.mention.label": "Tệp và phiên",
   "composer.mention.files": "Tệp",
   "composer.mention.sessions": "Phiên",

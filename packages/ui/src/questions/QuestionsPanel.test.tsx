@@ -355,24 +355,32 @@ it("holds Submit back while a file is still being attached", async () => {
   expect(panel.submits()).toHaveLength(1);
 });
 
-it("holds Submit back for more than ten images over the shown field, wherever the editor's content has moved from", async () => {
+it("submits any number of images over the shown field, wherever the editor's content has moved from", async () => {
+  const panel = mount([COLOR]);
+  await settle();
+  const images = Array.from({ length: 11 }, (_, index) => ({ id: `i${index}`, name: `i${index}.png`, image: true, path: `/i${index}.png` }));
+  const text = images.map((image) => tokenMarker({ kind: "attachment", id: image.id })).join("");
+  const imageSegments = (count: number) => images.slice(0, count).map((image) => ({ kind: "image", path: image.path }));
+  updateQuestionDraft(panel.daemon.store, "q1", (held) => ({ ...held, values: { color: "__other__", color_answer: text }, attachments: { color_answer: images } }));
+  await settle();
+  expect(document.getElementById("questions-submit")!.getAttribute("aria-disabled")).not.toBe("true");
+  await click(buttonNamed("Submit"));
+  expect(panel.submits()).toHaveLength(1);
+  expect((panel.submits()[0] as { segments: Record<string, unknown[]> }).segments.color_answer).toEqual(imageSegments(11));
+});
+
+it("carries the images along with the editor to another choice's note, and submits them all there", async () => {
   const panel = mount([COLOR]);
   await settle();
   const images = Array.from({ length: 11 }, (_, index) => ({ id: `i${index}`, name: `i${index}.png`, image: true, path: `/i${index}.png` }));
   const text = images.map((image) => tokenMarker({ kind: "attachment", id: image.id })).join("");
   updateQuestionDraft(panel.daemon.store, "q1", (held) => ({ ...held, values: { color: "__other__", color_answer: text }, attachments: { color_answer: images } }));
   await settle();
-  await click(buttonNamed("Submit"));
-  expect(panel.submits()).toHaveLength(0);
-  expect(document.getElementById("questions-submit")!.getAttribute("aria-disabled")).toBe("true");
-  // Another choice carries the images with the editor, so they still count.
   await click(option("Red"));
   await click(buttonNamed("Submit"));
-  expect(panel.submits()).toHaveLength(0);
-  updateQuestionDraft(panel.daemon.store, "q1", (held) => ({ ...held, values: { ...held.values!, color_note: "" }, attachments: { color_note: images.slice(0, 10) } }));
-  await settle();
-  await click(buttonNamed("Submit"));
   expect(panel.submits()).toHaveLength(1);
+  const [request] = panel.submits() as Array<{ segments: Record<string, Array<{ kind: string }>> }>;
+  expect(request!.segments.color_note?.filter((segment) => segment.kind === "image")).toHaveLength(11);
 });
 
 const editors = () => document.querySelectorAll("[data-question-page] .cm-content");
@@ -432,7 +440,7 @@ it("keeps a field's files with the set across paging, the panel going away and a
   expect(first.submits()).toHaveLength(1);
 });
 
-it("counts the images of every shown written field together against the ten a set takes", async () => {
+it("submits the images of every shown written field together, however many they are over the set", async () => {
   const panel = mount([COLOR, SIZE]);
   await settle();
   const images = (prefix: string, count: number) => Array.from({ length: count }, (_, index) => ({ id: `${prefix}${index}`, name: `${prefix}${index}.png`, image: true, path: `/${prefix}${index}.png` }));
@@ -445,19 +453,15 @@ it("counts the images of every shown written field together against the ten a se
     attachments: { color_answer: first, size_answer: second },
   }));
   await settle();
-  // Eleven over two questions, none over ten in either.
+  // Eleven images over two questions, in one submission.
   await click(buttonNamed("Next"));
-  await click(buttonNamed("Submit"));
-  expect(panel.submits()).toHaveLength(0);
-  expect(document.getElementById("questions-submit")!.getAttribute("aria-disabled")).toBe("true");
-  updateQuestionDraft(panel.daemon.store, "q1", (held) => ({
-    ...held,
-    values: { ...held.values!, size_answer: markers(second.slice(0, 4)) },
-    attachments: { ...held.attachments, size_answer: second.slice(0, 4) },
-  }));
-  await settle();
+  expect(document.getElementById("questions-submit")!.getAttribute("aria-disabled")).not.toBe("true");
   await click(buttonNamed("Submit"));
   expect(panel.submits()).toHaveLength(1);
+  const [request] = panel.submits() as Array<{ segments: Record<string, Array<{ kind: string; path?: string }>> }>;
+  const paths = (field: string) => request!.segments[field]?.filter((segment) => segment.kind === "image").map((segment) => segment.path);
+  expect(paths("color_answer")).toEqual(first.map((image) => image.path));
+  expect(paths("size_answer")).toEqual(second.map((image) => image.path));
 });
 
 it("sends a written answer of text alone as the question's text, with no file in it", async () => {

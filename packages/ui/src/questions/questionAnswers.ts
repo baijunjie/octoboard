@@ -53,8 +53,8 @@ function shownDrafts(content: PageContent, values: FormValues, attachments: Atta
 }
 
 /** Why the answers cannot be submitted yet, over the shown written fields together: a file is still being sent to the
- * daemon, or they carry more images than a message takes. */
-export function answersHeldBack(content: PageContent, values: FormValues, attachments: AttachmentsByField, isShown: (component: Component) => boolean): "attaching" | "tooManyImages" | undefined {
+ * daemon. */
+export function answersHeldBack(content: PageContent, values: FormValues, attachments: AttachmentsByField, isShown: (component: Component) => boolean): "attaching" | undefined {
   return draftsHeldBack(shownDrafts(content, values, attachments, isShown).map(({ draft }) => draft));
 }
 

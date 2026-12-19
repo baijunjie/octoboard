@@ -4460,7 +4460,6 @@ export const id: Translation<"other"> = {
   "composer.waitingUser.send": "Agen sedang menunggu jawaban Anda di tampilan percakapan. Pesan akan terkirim setelah Anda menjawab.",
   "composer.sendFailedTitle": "Tidak dapat mengirim pesan",
   "composer.modeFailedTitle": "Tidak dapat mengubah kapan pesan dikirim",
-  "composer.tooManyImages": { other: "Satu pesan memuat paling banyak {count} gambar. Hapus beberapa untuk mengirimnya." },
   "composer.mention.label": "File dan sesi",
   "composer.mention.files": "File",
   "composer.mention.sessions": "Sesi",

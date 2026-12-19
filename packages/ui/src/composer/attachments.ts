@@ -32,10 +32,6 @@ export function messageText(text: string): string {
   return text.replace(/^(?:[^\S\n]*\n)+/, "").trimEnd();
 }
 
-/** The most images one message carries: the daemon refuses more (`MAX_IMAGES` in
- * `apps/daemon/src/coordinator/messages.rs`), and the composer holds a message with more back from being sent. */
-export const MAX_MESSAGE_IMAGES = 10;
-
 /** The attachments `draft`'s message carries: those whose token is in its text, in the order they stand there. One whose
  * token was deleted stays with the draft, for an undo to bring back, but is not sent. */
 export function placedAttachments(draft: { text: string; attachments: readonly ComposerAttachment[] }): ComposerAttachment[] {
@@ -52,11 +48,6 @@ export interface RichDraft {
   attachments: readonly ComposerAttachment[];
 }
 
-/** How many images `draft`'s message would carry. */
-export function draftImageCount(draft: RichDraft): number {
-  return placedAttachments(draft).filter((attachment) => attachment.image).length;
-}
-
 /** `draft`'s message as the protocol carries it: its text (by default trimmed as `messageText` does), its mentions and
  * each placed attachment an image or a file by its path, in the order they stand. */
 export function segmentsOfDraft(draft: RichDraft, text: string = messageText(draft.text)): MessageSegment[] {
@@ -69,10 +60,9 @@ export function draftHasContent(draft: RichDraft): boolean {
 }
 
 /** Why the message of `drafts`, taken together, cannot be sent yet: a placed file is still being sent to the daemon
- * (`attaching`), or the message would carry more images than it takes (`tooManyImages`). None where it can. */
-export function draftsHeldBack(drafts: readonly RichDraft[]): "attaching" | "tooManyImages" | undefined {
-  if (drafts.some((draft) => placedAttachments(draft).some((attachment) => attachment.path === undefined))) return "attaching";
-  return drafts.reduce((count, draft) => count + draftImageCount(draft), 0) > MAX_MESSAGE_IMAGES ? "tooManyImages" : undefined;
+ * (`attaching`). None where it can: a message carries any number of images, as the agent's own input box does. */
+export function draftsHeldBack(drafts: readonly RichDraft[]): "attaching" | undefined {
+  return drafts.some((draft) => placedAttachments(draft).some((attachment) => attachment.path === undefined)) ? "attaching" : undefined;
 }
 
 /** The image at `path` on the daemon host as a file the page can send, read through the daemon

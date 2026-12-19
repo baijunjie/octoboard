@@ -291,8 +291,8 @@ skill picker when it offers choices, as in the composer. It has no queue button,
 and cannot be resized.
 
 - **Text or an attachment alone is an answer**; a text of only blanks is not. Length limits count only the text.
-- **At most 10 images** go with all of a set's answers together, as with one message. While more are attached, or while
-  a file is still being attached, Submit is unavailable, saying why.
+- **Any number of images** go with a set's answers, as with one message. While a file is still being attached, Submit
+  is unavailable, saying why.
 - **Attachments are saved for the session** as a composer message's are, and are lost if the session's process ends
   before the answers are sent, and Submit is then refused.
 

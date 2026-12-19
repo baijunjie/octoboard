@@ -30,7 +30,7 @@ it("goes as segments only for a shown field that holds anything", () => {
   expect(answerSegments(content, values, attachments, (component) => component.type !== "textarea" || component.name !== "color_answer")).toBeUndefined();
 });
 
-it("is held back while a placed file has no path, and over ten images in all the shown fields", () => {
+it("is held back only while a placed file has no path, however many images the shown fields carry", () => {
   const waiting = { color_answer: mark("w") };
   expect(answersHeldBack(content, waiting, { color_answer: [file("w")] }, shownAll)).toBe("attaching");
   const images = (prefix: string, count: number) => Array.from({ length: count }, (_, index) => file(`${prefix}${index}`, `/${prefix}${index}.png`, true));
@@ -38,8 +38,10 @@ it("is held back while a placed file has no path, and over ten images in all the
   const note = images("n", 6);
   const answer = images("a", 5);
   const values = { color_note: text(note), color_answer: text(answer) };
-  expect(answersHeldBack(content, values, { color_note: note, color_answer: answer }, shownAll)).toBe("tooManyImages");
+  expect(answersHeldBack(content, values, { color_note: note, color_answer: answer }, shownAll)).toBeUndefined();
   expect(answersHeldBack(content, values, { color_note: note, color_answer: answer }, (component) => component.type !== "textarea" || component.name === "color_note")).toBeUndefined();
+  const pathless = { ...answer[0]!, path: undefined };
+  expect(answersHeldBack(content, values, { color_note: note, color_answer: [pathless, ...answer.slice(1)] }, shownAll)).toBe("attaching");
 });
 
 it("counts only the text of a text area against its length limits, while an attachment alone still answers a required one", () => {

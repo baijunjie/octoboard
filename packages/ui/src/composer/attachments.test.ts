@@ -7,7 +7,7 @@ import type { ClientRequestBody } from "../protocol";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { daemonError } from "../test/daemonError";
 import { testDaemon } from "../test/testDaemon";
-import { attachFiles, attachLocalPaths, draftImageCount, MAX_MESSAGE_IMAGES, messageText, placedAttachments } from "./attachments";
+import { attachFiles, attachLocalPaths, draftsHeldBack, messageText, placedAttachments } from "./attachments";
 import type { ComposerAttachment } from "./composerDrafts";
 import { tokenMarker } from "./draftSegments";
 import type { DraftSlot } from "./draftSlot";
@@ -85,12 +85,22 @@ describe("attachments against a slot that is no session's draft", () => {
     expect(sent).toEqual([]);
   });
 
-  it("counts the images a text carries by their tokens", () => {
+  it("carries the attachments a text holds the token of", () => {
     const image = { id: "a", name: "a.png", image: true, path: "/a.png" };
     const draft = { text: tokenMarker({ kind: "attachment", id: "a" }), attachments: [image, { ...image, id: "b" }] };
     expect(placedAttachments(draft).map((one) => one.id)).toEqual(["a"]);
-    expect(draftImageCount(draft)).toBe(1);
-    expect(MAX_MESSAGE_IMAGES).toBe(10);
     expect(messageText("\n  \nhi  ")).toBe("hi");
+  });
+
+  it("holds a message back only while a placed attachment has no path, whatever the number of images", () => {
+    const images = Array.from({ length: 25 }, (_, index) => ({ id: `i${index}`, name: `${index}.png`, image: true, path: `/${index}.png` }));
+    const text = (list: readonly { id: string }[]) => list.map(({ id }) => tokenMarker({ kind: "attachment", id })).join("");
+    expect(draftsHeldBack([{ text: text(images), attachments: images }])).toBeUndefined();
+    // Over several drafts together, as a question set's fields are.
+    expect(draftsHeldBack([{ text: text(images.slice(0, 13)), attachments: images.slice(0, 13) }, { text: text(images.slice(13)), attachments: images.slice(13) }])).toBeUndefined();
+    const waiting = [...images, { id: "w", name: "w.png", image: true, path: undefined }];
+    expect(draftsHeldBack([{ text: text(waiting), attachments: waiting }])).toBe("attaching");
+    // A pathless attachment whose token was deleted is not sent, so it holds nothing back.
+    expect(draftsHeldBack([{ text: text(images), attachments: waiting }])).toBeUndefined();
   });
 });

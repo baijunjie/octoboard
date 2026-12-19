@@ -490,13 +490,6 @@ async fn refused_segments_leave_the_set_answerable() {
         assert_eq!(code_of(refused), error_code::UNREADABLE_REQUEST);
         assert_eq!(crate::test_support::param_of(refused, "field"), "segments");
     };
-    let at_most_ten = |refused: &anyhow::Error| {
-        unreadable(refused);
-        assert!(
-            refused.to_string().contains("at most 10 images"),
-            "{refused}"
-        );
-    };
 
     unreadable(&own(given("q", vec![text_of("x")])).await.unwrap_err());
     unreadable(&own(given("nope", vec![text_of("x")])).await.unwrap_err());
@@ -505,16 +498,6 @@ async fn refused_segments_leave_the_set_answerable() {
             .await
             .unwrap_err(),
     );
-    // Eleven distinct images saved for the session, so that only their number is refused.
-    let saved: Vec<String> = (0..11).map(|_| saved_image(&state)).collect();
-    let all = |range: std::ops::Range<usize>| -> Vec<MessageSegment> {
-        saved[range].iter().map(|path| image_of(path)).collect()
-    };
-    at_most_ten(&own(given("q_note", all(0..11))).await.unwrap_err());
-    // Eleven over two fields.
-    let mut two = given("q_note", all(0..6));
-    two.insert("q_answer".to_string(), all(6..11));
-    at_most_ten(&own(two).await.unwrap_err());
     // The same file named twice.
     unreadable(
         &own(given("q_note", vec![image_of(&image), image_of(&image)]))
@@ -532,9 +515,7 @@ async fn refused_segments_leave_the_set_answerable() {
     .unwrap_err();
     assert_eq!(code_of(&blank), error_code::UNREADABLE_REQUEST);
 
-    for path in saved.iter().chain([&image]) {
-        assert!(std::path::Path::new(path).is_file(), "{path}");
-    }
+    assert!(std::path::Path::new(&image).is_file(), "{image}");
     assert!(state.store.question_set("set").unwrap().is_some());
     assert!(agent.logged().is_empty());
     submit_question_set(&state, "set", answers(), Default::default())
@@ -598,6 +579,31 @@ async fn an_attachment_alone_answers_and_is_moved_and_written_as_an_image() {
         .unwrap_or_else(|| panic!("{logged:?}"));
     assert!(header.contains("question set set"), "{header}");
     assert!(state.store.question_set("set").unwrap().is_none());
+}
+
+/// Answers take any number of images: eleven in one written answer, given while the session is
+/// blocked, are queued rather than refused for being many, with each image moved into the composer
+/// directory, and the set is used up. Nothing is written to the agent.
+#[cfg(unix)]
+#[tokio::test]
+async fn any_number_of_images_in_an_answer_are_queued_while_the_session_is_blocked() {
+    let (state, agent, _dir) = rich_state("segments-many-images", true);
+    let many: Vec<MessageSegment> = (0..11).map(|_| image_of(&saved_image(&state))).collect();
+    let mut record = state.session_record("s").unwrap();
+    record.status = SessionStatus::WaitingUser;
+    state.save_session(&record).unwrap();
+
+    submit_question_set(&state, "set", answers(), given("q_note", many))
+        .await
+        .expect("queued, not refused");
+
+    assert!(state.store.question_set("set").unwrap().is_none());
+    assert_eq!(state.queued_count("s"), 1);
+    assert!(agent.logged().is_empty(), "{:?}", agent.logged());
+    let moved = state
+        .composer_dir("s")
+        .join(crate::session::pasted_image::DIRECTORY);
+    assert_eq!(std::fs::read_dir(moved).unwrap().count(), 11);
 }
 
 /// Formatted text with a file in it is written as one message: the file as its path, the blocks

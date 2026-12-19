@@ -4640,7 +4640,6 @@ export const zhTW: Translation<"other"> = {
   "composer.waitingUser.send": "代理程式正在對話視窗中等候你的回答。訊息會在你回答後傳送。",
   "composer.sendFailedTitle": "無法傳送訊息",
   "composer.modeFailedTitle": "無法變更傳送時機",
-  "composer.tooManyImages": { other: "一則訊息最多附帶 {count} 張圖片。請移除一些後再傳送。" },
   "composer.mention.label": "檔案和工作階段",
   "composer.mention.files": "檔案",
   "composer.mention.sessions": "工作階段",

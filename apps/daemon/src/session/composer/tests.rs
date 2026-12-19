@@ -114,6 +114,123 @@ fn a_last_placeholder_that_never_shows_leaves_the_message_whole() {
     assert_eq!(agent.logged(), ["PASTE /pasted/a.png"]);
 }
 
+/// How many characters of what the box holds [`ShowsItsEnd`] reads: fewer than two image paths.
+const END_SHOWN: usize = 20;
+
+/// The test provider's made-up input box, read as a box that shows only the end of what it holds,
+/// as a box that scrolls does once its text outgrows it, and that shows an image as its pasted path
+/// (the stand-in agent drawing no placeholders): the paths in sight count as the images, and the
+/// image just pasted is seen by its own path.
+struct ShowsItsEnd;
+
+impl crate::session::screen::ScreenReader for ShowsItsEnd {
+    fn input_box_rows(&self, screen: &str) -> Option<Vec<String>> {
+        let text: Vec<char> = TestScreen
+            .input_box_rows(screen)?
+            .concat()
+            .chars()
+            .collect();
+        let start = text.len().saturating_sub(END_SHOWN);
+        Some(vec![text[start..].iter().collect()])
+    }
+    fn image_placeholders(&self, text: &str) -> usize {
+        text.matches("/pasted/").count()
+    }
+    fn shows_pasted_image(&self, text: &str, path: &str, _placeholders: usize) -> bool {
+        text.contains(path)
+    }
+}
+
+static SHOWS_ITS_END: ShowsItsEnd = ShowsItsEnd;
+
+/// A box that scrolls the images pasted before out of sight never counts them all, and a message
+/// of more images than it shows is still sent whole: each image is waited on as the provider sees
+/// the one just pasted.
+#[test]
+fn more_images_than_the_box_shows_are_each_seen_as_pasted_and_sent() {
+    let _reader = crate::test_support::test_provider::declaring_screen(&SHOWS_ITS_END);
+    let agent = agent("composer-scrolled-images", "no", "0", "");
+    agent
+        .live
+        .write_images_with(
+            "m",
+            &pieces(&["a", "b", "c"], Some("describe")),
+            false,
+            QUICK,
+        )
+        .unwrap();
+    until_sent(&agent);
+    assert_eq!(
+        agent.logged(),
+        [
+            "PASTE /pasted/a.png",
+            "PASTE /pasted/b.png",
+            "PASTE /pasted/c.png",
+            "PASTE describe",
+            "SENT /pasted/a.png/pasted/b.png/pasted/c.pngdescribe",
+        ]
+    );
+}
+
+/// A box that shows only the start of what it holds, where an image just pasted would be at the
+/// end: the first image is in sight, no later one ever is.
+struct ShowsItsStart;
+
+impl crate::session::screen::ScreenReader for ShowsItsStart {
+    fn input_box_rows(&self, screen: &str) -> Option<Vec<String>> {
+        let text: Vec<char> = TestScreen
+            .input_box_rows(screen)?
+            .concat()
+            .chars()
+            .collect();
+        Some(vec![text[..text.len().min(END_SHOWN)].iter().collect()])
+    }
+    fn shows_pasted_image(&self, text: &str, path: &str, _placeholders: usize) -> bool {
+        text.contains(path)
+    }
+}
+
+static SHOWS_ITS_START: ShowsItsStart = ShowsItsStart;
+
+/// An image the box never shows is waited on for a bounded time and then leaves the message in the
+/// box unsent, however many images the box shows of the rest: in part where more pieces were to be
+/// pasted after it, whole where it was the last.
+#[test]
+fn an_image_a_scrolling_box_never_shows_leaves_the_message_unsent() {
+    let _reader = crate::test_support::test_provider::declaring_screen(&SHOWS_ITS_START);
+    for (names, text, in_part, pasted) in [
+        (
+            &["a", "b", "c"][..],
+            Some("describe"),
+            true,
+            &["PASTE /pasted/a.png", "PASTE /pasted/b.png"][..],
+        ),
+        (
+            &["a", "b"][..],
+            None,
+            false,
+            &["PASTE /pasted/a.png", "PASTE /pasted/b.png"][..],
+        ),
+    ] {
+        let agent = agent("composer-unseen-image", "no", "0", "");
+        let failure = agent
+            .live
+            .write_images_with("m", &pieces(names, text), false, QUICK)
+            .unwrap_err();
+        let left = failure
+            .error
+            .get_ref()
+            .and_then(|error| error.downcast_ref::<NotSubmitted>())
+            .expect("the message is left in the box");
+        assert_eq!(left.in_part, in_part, "{names:?}");
+        assert_eq!(
+            agent.logged(),
+            pasted,
+            "{names:?}: no Enter, no further piece"
+        );
+    }
+}
+
 /// A message with images, whatever its first piece, is not written while no input box is
 /// recognised and its wait for one lasts: each image is counted as a placeholder more than the box
 /// held before the first paste, so begun on such a box it could only stop after its first piece.

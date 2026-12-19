@@ -765,11 +765,11 @@ pub enum RequestBody {
     },
     /// The user's own message into a running session, `segments` in order
     /// ([`super::MessageSegment`]): each image a path `save_pasted_image` answered for this session,
-    /// for a provider that declares `message_images`, at most ten; each file written as its path.
+    /// for a provider that declares `message_images`, any number; each file written as its path.
     /// Refused with `session_waiting_for_user` while the session waits on the user,
     /// `session_trust_pending` while its folder-trust confirmation may be up,
     /// `unreadable_request` (`field: segments`) for an image path that is not one of this
-    /// session's or for more than ten images, `field_required` (`field: segments`) for nothing to
+    /// session's, `field_required` (`field: segments`) for nothing to
     /// send, and `provider_unsupported` for images to a provider that takes none.
     SendMessage {
         session: String,
@@ -801,13 +801,13 @@ pub enum RequestBody {
     /// Puts one of the user's messages at the end of the session's composer queue, for any session
     /// that is not archived. `mode` defaults to the session's `send_mode`; `now` hands it to
     /// delivery at once, as `send_queued_message` does. `segments` are the message in order
-    /// ([`super::MessageSegment`]); its images (at most ten, each saved for this session by
+    /// ([`super::MessageSegment`]); its images (any number, each saved for this session by
     /// `save_pasted_image`) and files (paths, an attachment saved for this session among them) are
     /// moved into the session's composer directory. A `command` is one text, the command's.
     /// Answered with `queued_message_created`. Refused, with nothing moved, with `unknown_session`,
     /// `session_archived`, `field_required` (`field: segments`) for nothing to send or a command
     /// with images or files, `unreadable_request` (`field: segments`) for an image that is not this
-    /// session's, more than ten, or a path named twice or gone, `provider_unsupported` for images
+    /// session's, or a path named twice or gone, `provider_unsupported` for images
     /// to a provider that takes none or a command to one that runs none, and `limit_exceeded`
     /// (`queued_messages`).
     CreateQueuedMessage {
@@ -1533,9 +1533,9 @@ pub enum RequestBody {
     /// ([`super::MessageSegment`]) by the name of its text area in the set, with files and
     /// images saved for the session. A field given there stands in `data` as its text, each image
     /// as its path, and is written to the agent as a composer message is: images as images for a
-    /// provider that declares `message_images`, at most ten over all the fields. Refused, with the
+    /// provider that declares `message_images`, any number over all the fields. Refused, with the
     /// set left answerable, with `unreadable_request` (`field: segments`) for a key that is no text
-    /// area of the set, an image that is not one saved for the session or more than ten images,
+    /// area of the set or an image that is not one saved for the session,
     /// and with `provider_unsupported` for images to a provider that takes none. Absent or empty,
     /// the request is as it was without it.
     SubmitQuestionSet {

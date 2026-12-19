@@ -7,7 +7,6 @@ import { HandoffOnUnmount } from "../components/focus/HandoffOnUnmount";
 import { PanelHeader } from "../components/panel/PanelHeader";
 import { LoadingState } from "../components/panel/LoadingState";
 import { FadedScroller, useFadeRegion } from "../components/scroll/scrollFade";
-import { MAX_MESSAGE_IMAGES } from "../composer/attachments";
 import { CodedError } from "../errors/codedError";
 import { CheckboxesFieldView, FieldView, RadioFieldView, type ChoiceHeading } from "../forms/fields";
 import { defaultValues, pageVisibility, patternTargets, questionFields, submissionOf, type FieldValue, type FormValues, type PatternFinding } from "../forms/formModel";
@@ -119,7 +118,7 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
   const last = place === shownPages.length - 1;
   const choices = useMemo(() => pages.flatMap((candidate) => candidate.fields.filter((field): field is QuestionChoice => field.kind === "choice")), [pages]);
   const hold = answersHeldBack(content, values, draft.attachments, isShown);
-  const heldBack = hold === "attaching" ? t("questions.attaching") : hold === "tooManyImages" ? t("composer.tooManyImages", { count: MAX_MESSAGE_IMAGES }) : undefined;
+  const heldBack = hold === "attaching" ? t("questions.attaching") : undefined;
   // No error shows before the first press on Submit; from then on each question shows its own as its fields change.
   const [attempted, setAttempted] = useState(false);
   // `sending`: the request is out. `sent`: the daemon took the set, and the fields stay disabled until the session's record

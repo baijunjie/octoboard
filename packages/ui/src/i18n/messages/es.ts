@@ -4460,7 +4460,6 @@ export const es: Translation<"one" | "many" | "other"> = {
   "composer.waitingUser.send": "El agente está esperando tu respuesta en la vista de conversación. El mensaje se enviará cuando respondas.",
   "composer.sendFailedTitle": "No se pudo enviar el mensaje",
   "composer.modeFailedTitle": "No se pudo cambiar cuándo se envían los mensajes",
-  "composer.tooManyImages": { one: "Un mensaje lleva como máximo {count} imagen. Quita algunas para enviarlo.", many: "Un mensaje lleva como máximo {count} de imágenes. Quita algunas para enviarlo.", other: "Un mensaje lleva como máximo {count} imágenes. Quita algunas para enviarlo." },
   "composer.mention.label": "Archivos y sesiones",
   "composer.mention.files": "Archivos",
   "composer.mention.sessions": "Sesiones",
