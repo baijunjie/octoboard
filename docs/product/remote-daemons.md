@@ -99,10 +99,15 @@ A new remote device and a saved one are filled in on the same form, on the Remot
   that key instead: the form says so in place of the choice, which comes back once the key is turned off (see
   `docs/product/this-computers-key-on-remote-hosts.md`). The key is never chosen on the form.
 - **Path of octoboardd**, empty to begin with, which leaves it to be found by itself (see "Connecting" below).
-- **Pinned host key**, shown for a saved daemon and for a new one once a fingerprint is pinned: the fingerprint, with
-  **Clear**, which unpins it so that the host key shown at the next connection is confirmed again; or, with none
-  pinned, a line saying it is pinned when the host key is confirmed at the first connection. A fingerprint is never
-  typed in.
+- **Pinned host key**, shown for a saved daemon and for a new one once a fingerprint is pinned (connection details
+  that carry one pin it): the fingerprint, with a danger **Clear fingerprint** button and a line saying to clear it
+  only after verifying that the server's host key was replaced; or, with none pinned, a line saying it is pinned when
+  the host key is confirmed at the first connection. A fingerprint is never typed in. **Clear fingerprint** first
+  asks, in a destructive confirmation, **Clear the host fingerprint?**: once saved, the next connection asks to check
+  the server's identity again, and sign-in keys are not affected. Cancel, Escape or the close button leave everything
+  as it was; confirming only unpins it in the form, which is then saved like any other change, so nothing is saved,
+  disconnected or signed in again by it. The question goes away without clearing anything once the form no longer
+  shows the fingerprint it asked about (another one pinned meanwhile, or another daemon shown).
 
 **Connection details** fill the form in: the line `octoboardd connection` prints on the server (see "Printing the
 connection details" in `docs/product/daemon-command-line.md`), or the one the Access section of another desktop shows

@@ -5,6 +5,7 @@ import { DOCS_LINKS } from "../format/docsLinks";
 import { ExternalLink } from "../components/text/ExternalLink";
 import { ChoiceWarning } from "../components/alerts/ChoiceWarning";
 import { raiseError } from "../components/alerts/raiseError";
+import { ConfirmDialog } from "../components/dialog/ConfirmDialog";
 import { useDialogAction } from "../components/dialog/dialogHooks";
 import { useUnsavedChanges } from "../components/dialog/UnsavedChanges";
 import { TextInput } from "../components/form/TextInput";
@@ -124,7 +125,13 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
   const platform = useOptionalPlatform();
   const filePicker = platform?.filePicker;
   const [choosingKey, setChoosingKey] = useState(false);
+  /** The fingerprint whose clearing is being confirmed: the question holds only while the form still shows that one. */
+  const [clearing, setClearing] = useState<string | null>(null);
   const fields: Fields = { ...saved, ...draft };
+  // A question about a fingerprint the form no longer shows is dropped, not kept for when that one comes back.
+  useEffect(() => {
+    if (clearing !== null && clearing !== fields.fingerprint) setClearing(null);
+  }, [clearing, fields.fingerprint]);
   const change = (patch: Partial<Fields>) => {
     setDraft((current) => ({ ...current, ...patch }));
     marks.edit(Object.keys(patch));
@@ -312,12 +319,29 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
                 <>
                   <div className="flex items-center justify-between gap-3">
                     <span dir="ltr" className="min-w-0 align-match-parent font-mono [overflow-wrap:anywhere]">{fields.fingerprint}</span>
-                    <Button type="button" size="sm" variant="secondary" onPress={() => change({ fingerprint: null })}>{t("common.clear")}</Button>
+                    <Button type="button" size="sm" variant="danger-soft" onPress={() => setClearing(fields.fingerprint)}>{t("remoteDaemons.form.fingerprint.clear")}</Button>
                   </div>
-                  <p className="text-app-muted">{t("remoteDaemons.form.fingerprint.description")}</p>
+                  <p className="text-app-muted">{t("remoteDaemons.form.fingerprint.clearHelp")}</p>
                 </>
               )}
             </div>
+          )}
+          {/* Clearing changes the form alone, to be saved like any other field: nothing is saved, disconnected or
+              signed in again here. The question goes once the form no longer shows the fingerprint it was asked
+              about (another pin came in, or Revert), so it never clears a different one. */}
+          {clearing !== null && clearing === fields.fingerprint && (
+            <ConfirmDialog
+              title={t("remoteDaemons.form.fingerprint.clearConfirm.title")}
+              errorTitle={t("remoteDaemons.form.saveFailedTitle")}
+              message={t("remoteDaemons.form.fingerprint.clearConfirm.message")}
+              confirmLabel={t("remoteDaemons.form.fingerprint.clear")}
+              destructive
+              onConfirm={async () => {
+                if (fields.fingerprint === clearing) change({ fingerprint: null });
+                setClearing(null);
+              }}
+              onCancel={() => setClearing(null)}
+            />
           )}
         </FormCard>
         <div className="flex items-center gap-2">

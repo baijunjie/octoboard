@@ -347,14 +347,65 @@ it("takes back a change typed over, so that what equals the saved entry is not a
   expect(isDisabled("Save")).toBe(true);
 });
 
-it("shows the pinned host key of an entry and clears it on request, so that the next connection confirms one again", async () => {
+/** The open confirmation dialog, if any. */
+const confirmation = () => document.body.querySelector<HTMLElement>("[role=alertdialog], [role=dialog]");
+const inConfirmation = (name: string) =>
+  [...confirmation()!.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => candidate.textContent?.trim() === name || candidate.getAttribute("aria-label") === name)!;
+/** The form's own Clear fingerprint button, outside any dialog. */
+const clearButton = () => buttons().find((candidate) => candidate.textContent?.trim() === "Clear fingerprint" && !candidate.closest("[role=alertdialog], [role=dialog]"))!;
+const askToClear = () => act(async () => clearButton().click());
+
+it("shows the pinned host key of an entry with a danger Clear fingerprint button and a short warning beside it", () => {
   mount(SAVED);
   expect(text()).toContain("SHA256:pinned");
-  await press("Clear");
+  expect(clearButton().className).toContain("danger-soft");
+  expect(text()).toContain("Clear it only after you have verified that the server’s host key was replaced.");
+});
+
+it("clears the pinned host key only once confirmed, in the form alone, so that saving it makes the next connection confirm one again", async () => {
+  mount(SAVED);
+  await askToClear();
+  // Asked, not cleared yet.
+  expect(confirmation()!.textContent).toContain("Clear the host fingerprint?");
+  expect(confirmation()!.textContent).toContain("Once you save, the next connection asks you to check the server’s identity again. Sign-in keys are not affected.");
+  expect(text()).toContain("SHA256:pinned");
+  await act(async () => inConfirmation("Clear fingerprint").click());
+  expect(confirmation()).toBeNull();
   expect(text()).toContain("Not pinned yet");
-  expect(text()).not.toContain("SHA256:pinned");
+  // Nothing saved by confirming: Save does it, like any other change.
+  expect(onSave).not.toHaveBeenCalled();
+  expect(isDisabled("Save")).toBe(false);
   await press("Save");
   expect(saved().fingerprint).toBeNull();
+});
+
+it("leaves the pinned host key as it was when the question is cancelled, escaped or closed", async () => {
+  mount(SAVED);
+  for (const close of [
+    () => inConfirmation("Cancel").click(),
+    () => confirmation()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+    () => inConfirmation("Close").click(),
+  ]) {
+    await askToClear();
+    expect(confirmation()).not.toBeNull();
+    await act(async () => close());
+    expect(confirmation()).toBeNull();
+    expect(text()).toContain("SHA256:pinned");
+    expect(isDisabled("Save")).toBe(true);
+  }
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+it("drops the question once the form shows another fingerprint, so it never clears the new one", async () => {
+  const form = mount(SAVED);
+  await askToClear();
+  form.render({ ...SAVED, fingerprint: "SHA256:fresh" });
+  expect(confirmation()).toBeNull();
+  expect(text()).toContain("SHA256:fresh");
+  // Coming back to the first one does not bring the old question back.
+  form.render(SAVED);
+  expect(confirmation()).toBeNull();
+  expect(text()).toContain("SHA256:pinned");
 });
 
 it("says a saved entry has no pinned host key yet when it has none", () => {
@@ -440,6 +491,22 @@ it("fills the fields from connection details, pinning the host key they carry, a
   expect(saved()).toMatchObject({ name: "My box", host: "198.51.100.7", port: 2200, user: "me", fingerprint: "SHA256:abc", octoboarddPath: "/srv/octoboardd" });
 });
 
+it("offers to clear the fingerprint the details pinned on a new entry, asking first and saving nothing", async () => {
+  mount();
+  fillNew();
+  await fillIn("octoboard+ssh://me@198.51.100.7:2200?fingerprint=SHA256:abc");
+  expect(clearButton().className).toContain("danger-soft");
+  await askToClear();
+  await act(async () => inConfirmation("Cancel").click());
+  expect(text()).toContain("SHA256:abc");
+  await askToClear();
+  await act(async () => inConfirmation("Clear fingerprint").click());
+  expect(text()).not.toContain("SHA256:abc");
+  expect(onSave).not.toHaveBeenCalled();
+  await press("Save");
+  expect(saved().fingerprint).toBeNull();
+});
+
 it("takes the machine's own name from the details as the entry's", async () => {
   mount();
   await fillIn("octoboard+ssh://me@box:22?name=Build%20box");
@@ -448,7 +515,7 @@ it("takes the machine's own name from the details as the entry's", async () => {
   expect(saved().name).toBe("Build box");
 });
 
-it("keeps the pinned host key when the details carry none, removing a pin only through Clear", async () => {
+it("keeps the pinned host key when the details carry none, removing a pin only through Clear fingerprint", async () => {
   mount(SAVED);
   await fillIn("octoboard+ssh://me@new-host:22");
   await press("Save");
