@@ -204,7 +204,7 @@ export function TrayFlyout(): React.ReactElement {
         {strip && (
           <Tabs variant="underline" selectedKey={current.key} onSelectionChange={(key) => { setSelected(key); setExpanded(undefined); }}>
             {/* Spanning the panel, so the strip's rule runs to its edge; the tabs keep their content width. */}
-            <TabListContainer className="min-w-0 max-w-full" reserveScrollButtons>
+            <TabListContainer className="min-w-0 max-w-full">
               <TabList label={t("trayFlyout.tabs")} fit="content">
                 {model.tabs.map((tab) => (
                   <Tab

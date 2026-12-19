@@ -44,9 +44,6 @@ const CONTENT_LIST_CLASS = "w-max min-w-0 p-1";
 /** A tab of such a strip: a scroll margin (so a revealed tab keeps its ring in view), one line, and its label taking
  * the foreground colour on hover. */
 const STRIP_TAB_CLASS = "scroll-mx-1 whitespace-nowrap hover:text-foreground";
-/** HeroUI marks the edges its scroll buttons sit at on the container (`data-left-scroll`, `data-right-scroll`, and
- * `data-left-right-scroll` for both). */
-const RESERVE_SCROLL_BUTTONS_CLASS = "has-[>:is([data-left-scroll=true],[data-left-right-scroll=true])]:ps-6 has-[>:is([data-right-scroll=true],[data-left-right-scroll=true])]:pe-6";
 const TAB_SIZE_CLASS = {
   content: `w-auto flex-none ${STRIP_TAB_CLASS}`,
   // Short enough to sit in a pane header's row beside the pane's title with its focus ring, and narrow enough to leave
@@ -57,16 +54,14 @@ const TAB_SIZE_CLASS = {
 /** The scrolling container of a strip's list, with its scroll buttons named in the current language (see
  * `useTabScrollLabels`). `fit="content"` makes it as wide as its tabs, from its row's start, scrolling when they do not
  * fit. `after` is placed behind the container's content, inside its element, for what is laid over the strip.
- * HeroUI lays its scroll buttons over the strip's ends; `reserveScrollButtons` keeps the strip's content clear of them by
- * padding only the edge that has a scroll button. */
-export function TabListContainer({ fit, after, reserveScrollButtons, className, ...props }: Omit<React.HTMLAttributes<HTMLDivElement>, "children"> & DataAttributes & {
+ * HeroUI lays its scroll buttons over the strip's ends. */
+export function TabListContainer({ fit, after, className, ...props }: Omit<React.HTMLAttributes<HTMLDivElement>, "children"> & DataAttributes & {
   fit?: "content";
   after?: React.ReactNode;
-  reserveScrollButtons?: boolean;
   children?: React.ReactNode;
 }): React.ReactElement {
   const tabScrollLabels = useTabScrollLabels();
-  const classes = [fit === "content" && CONTENT_CONTAINER_CLASS, className, reserveScrollButtons && RESERVE_SCROLL_BUTTONS_CLASS].filter(Boolean).join(" ");
+  const classes = [fit === "content" && CONTENT_CONTAINER_CLASS, className].filter(Boolean).join(" ");
   return (
     <HeroTabs.ListContainer
       {...props}

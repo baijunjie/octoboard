@@ -810,3 +810,80 @@ it("keeps focus in the strip when a tab is chosen with the arrow keys", async ()
   expect(document.activeElement).toBe(panel.tabs()[1]);
   expect(focused).toEqual([]);
 });
+
+/** A strip 300 pixels wide, its tabs 120 wide each, laid out by hand since jsdom lays nothing out: a tab sits at its
+ * place in the row less where the strip is scrolled to. Returns the strip, the width it is given and the notice a
+ * resize of it sends. */
+function stubTabStrip() {
+  const scrolls = new WeakMap<Element, number>();
+  const strip = { width: 300 };
+  vi.spyOn(Element.prototype, "scrollLeft", "get").mockImplementation(function (this: Element) {
+    return scrolls.get(this) ?? 0;
+  });
+  vi.spyOn(Element.prototype, "scrollLeft", "set").mockImplementation(function (this: Element, value: number) {
+    scrolls.set(this, value);
+  });
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    if (this.matches(partSelector.tabScroller)) return new DOMRect(0, 0, strip.width, 40);
+    if (!this.matches("[role=tab]")) return new DOMRect(0, 0, 0, 0);
+    const place = Array.from(document.querySelectorAll("[role=tab]")).indexOf(this);
+    const scroller = this.closest(partSelector.tabScroller)!;
+    return new DOMRect(place * 120 - (scrolls.get(scroller) ?? 0), 0, 120, 30);
+  });
+  const observed: { notify: ResizeObserverCallback; targets: Element[] }[] = [];
+  vi.stubGlobal("ResizeObserver", class {
+    private readonly entry: (typeof observed)[number];
+    constructor(notify: ResizeObserverCallback) {
+      this.entry = { notify, targets: [] };
+      observed.push(this.entry);
+    }
+    observe(target: Element): void { this.entry.targets.push(target); }
+    unobserve(): void {}
+    disconnect(): void { this.entry.targets.length = 0; }
+  });
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  return {
+    strip,
+    /** The strip changes size, as when the panel or its row changes width. */
+    resize(scroller: Element, width: number) {
+      strip.width = width;
+      for (const { notify, targets } of observed) if (targets.includes(scroller)) act(() => notify([], undefined as never));
+    },
+    scrollTo(scroller: Element, left: number) {
+      scrolls.set(scroller, left);
+      act(() => void scroller.dispatchEvent(new Event("scroll")));
+    },
+    left: (scroller: Element) => scrolls.get(scroller) ?? 0,
+  };
+}
+
+it("scrolls the shown tab into view in the strip as it arrives, and again whenever the strip resizes", () => {
+  const layout = stubTabStrip();
+  const panel = mount([shell("a", 1), shell("b", 2), shell("c", 3)]);
+  const scroller = panel.container.querySelector(partSelector.tabScroller)!;
+  // The third tab ends at 360 in a strip 300 wide.
+  expect(layout.left(scroller)).toBe(60);
+  layout.resize(scroller, 200);
+  expect(layout.left(scroller)).toBe(160);
+  // Wherever the strip was scrolled to meanwhile.
+  layout.scrollTo(scroller, 0);
+  layout.resize(scroller, 150);
+  expect(layout.left(scroller)).toBe(210);
+});
+
+it("scrolls a tab that becomes the shown one into view, and follows it on a resize", () => {
+  const layout = stubTabStrip();
+  layout.strip.width = 200;
+  const panel = mount([shell("a", 1), shell("b", 2), shell("c", 3)]);
+  const scroller = panel.container.querySelector(partSelector.tabScroller)!;
+  expect(layout.left(scroller)).toBe(160);
+  layout.scrollTo(scroller, 0);
+  act(() => setActiveShellTerminal(PROJECT, "b"));
+  // The second tab spans 120 to 240 in a strip 200 wide.
+  expect(layout.left(scroller)).toBe(40);
+  layout.resize(scroller, 100);
+  expect(layout.left(scroller)).toBe(120);
+});

@@ -118,8 +118,9 @@ export function ShellTerminalPanel({
     };
   });
   // The shown tab scrolls into view in the strip as it arrives, and again whenever the strip is
-  // resized: it changes size as the scroll buttons' room is reserved or released, after the first
-  // reveal. Only the strip scrolls: `scrollIntoView` would scroll the page's ancestors too.
+  // resized, as the panel or the row around it changes width. Scrolling the strip does not resize
+  // it: its scroll buttons are laid over its ends. Only the strip scrolls: `scrollIntoView` would
+  // scroll the page's ancestors too.
   const activeTab = activeId === undefined ? undefined : tabNodes.get(activeId);
   useLayoutEffect(() => {
     if (!activeTab) return;
@@ -260,15 +261,16 @@ export function ShellTerminalPanel({
           className="flex flex-none flex-col gap-0"
         >
           <PanelHeader title={t("panel.terminal.name")} />
-          <div className="flex min-h-11 min-w-0 items-center groove-b px-[calc(var(--pane-inset)-6px)]">
+          {/* No start inset, by the user's decision: the list's 6px padding alone places the first tab, 6px from the
+              card's edge as from the row's top. The end keeps the pane inset, less the controls' own 6px, so New
+              terminal and the actions menu line up with the title bar's buttons. */}
+          <div className="flex min-h-11 min-w-0 items-center groove-b pe-[calc(var(--pane-inset)-6px)]">
             {terminals.length > 0 && (
               <TabListContainer
-                // The scroll buttons would cover a tab's close mark at the strip's ends.
-                reserveScrollButtons
                 className="min-w-0 flex-initial rounded-none bg-transparent">
                 {/* The scroller clips outside this padding; leave room for the focus ring and its offset.
                     Positioned, so a departing tab's visual stays in the strip's scroll. */}
-                <TabList ref={stripRef} label={t("shellTerminal.tabs")} className="relative w-max min-w-0 gap-1 p-1.5">
+                <TabList ref={stripRef} label={t("shellTerminal.tabs")} className="relative w-max min-w-0 gap-1.5 p-1.5">
                   {terminals.map((terminal) => (
                     <Tab
                       key={terminal.id}

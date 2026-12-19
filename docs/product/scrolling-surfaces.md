@@ -42,7 +42,9 @@ scrolling beneath it. This applies to nested headings as well: each fades when p
 avatars, too narrow for a scrollbar (see "The rail" in `docs/product/window-layout.md`), focus mode's strip of chips,
 a strip of tabs, which also shows a small chevron at each end that has
 more beyond it, pressed to scroll the strip that way (the chevrons are not keyboard stops), and Settings' column of
-sections, which shows no chevrons.
+sections, which shows no chevrons. The chevrons are laid over the strip's ends, with no room kept for them, so the
+tabs do not shift as one appears or goes; a tab scrolled into view, by keyboard focus or by the strip revealing it,
+stops clear of the chevron at that end.
 
 The **New conversation / Resume conversation**, console **Advanced**, Settings **agent**, rail **quota agent** and
 narrow Settings **section navigation** tab lists fit their tabs' combined content and inner padding, bounded by the

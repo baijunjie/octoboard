@@ -90,7 +90,9 @@ The row uses the panel's width, separately from the title and controls above it.
 **New terminal** and then the shown terminal's actions menu stay fixed at its trailing end, outside the tabs' scrolling
 area. With no terminal, the row holds only New terminal at that end.
 
-- **Tabs are rectangular with rounded corners and equal gaps**. The shown tab has a soft accent fill, an accent
+- **Tabs are rectangular with rounded corners and equal gaps**: the first tab sits 6 px from the row's start edge, as
+  far as from its top, and the tabs are 6 px apart. New terminal and the actions menu at the trailing end line up with
+  the buttons of the panel's header above them. The shown tab has a soft accent fill, an accent
   border and accent-tinted text; the other tabs have a neutral background on hover.
 - **A tab's name follows its terminal's title**, which follows the title the shell sets until the user renames the
   terminal (see "Terminal title" in `docs/product/shell-terminals.md`). An automatic title that is an absolute path or
@@ -100,8 +102,11 @@ area. With no terminal, the row holds only New terminal at that end.
   User-chosen names and other titles are shown unchanged. A tab whose shell has exited adds "(exited)" to its name and
   tooltip, and uses the muted colour unless it is the shown tab, which keeps its accent-tinted text. A name is at most
   160 px wide; a longer one fades out at its cut edge, with its full title as its tooltip.
-- **When the tabs do not fit, the tab strip scrolls**, with scroll buttons at its ends, and the shown tab is kept in
-  view in it — as it becomes the shown tab and whenever the strip changes width.
+- **When the tabs do not fit, the tab strip scrolls**, with scroll buttons laid over its ends (see "The edge that
+  hides content fades" in `docs/product/scrolling-surfaces.md`). No room is kept for them, so the tabs do not move as
+  a button appears or goes, and a button can cover the close mark of the tab at that end until the strip is scrolled.
+  The shown tab is scrolled into view, stopping clear of the scroll button, as it becomes the shown tab and whenever
+  the strip changes width as the panel or the row around it does. Otherwise the strip stays where the user scrolled it.
 - **Pressing a tab** with the pointer shows its terminal and puts keyboard focus in it. From the keyboard the arrow
   keys move between the tabs, showing each one's terminal, and focus stays in the strip.
 - **Each tab keeps its screen and its connection while it is hidden**, so going back to it shows it as it was left.

@@ -3,10 +3,22 @@
   mask-image: none;
 }
 
-/* Leave room for the trailing controls and the 1rem chevron with a quarter rem on either side.
+/* The room a scroll button takes at a strip's end: the 1rem chevron with a quarter rem on either side. */
+.tabs__list-container {
+  --tab-scroll-button-room: 1.5rem;
+}
+
+/* A tab scrolled into view (by focus, or by a strip that reveals its shown tab) stops clear of the scroll button laid
+   over that end, or, where trailing controls hold the button outside the scroller, of the edge fade. Scroll padding
+   moves no layout, and at the strip's own ends the scroll is clamped. */
+.tabs__list-container__scroller {
+  scroll-padding-inline: var(--tab-scroll-button-room);
+}
+
+/* Leave room for the trailing controls and the scroll button beside them.
    Unlayered, so it wins over HeroUI's rule in `@layer components`. */
 .tabs__list-container[data-trailing-control] {
-  padding-inline-end: calc(var(--tab-trailing-width) + 1.5rem);
+  padding-inline-end: calc(var(--tab-trailing-width) + var(--tab-scroll-button-room));
 }
 
 .tabs__list-container[data-trailing-control] > .tabs__list-container__scroll-next {
