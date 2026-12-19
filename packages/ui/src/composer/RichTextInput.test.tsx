@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, useRef, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { sessionOf, snapshotState } from "../fixtures/builders";
 import type { ClientRequestBody } from "../protocol";
@@ -14,7 +14,7 @@ import type { DraftSlot } from "./draftSlot";
 import { RichTextInput, type RichTextInputHandle } from "./RichTextInput";
 
 /** An input over a draft held in component state, as a form field would hold it, not in the composer's drafts. */
-function Field({ onKeyDown, disabled, handleRef, floatingList }: { onKeyDown?: (event: KeyboardEvent) => boolean; disabled?: boolean; floatingList?: boolean; handleRef?: { current: RichTextInputHandle | null } }) {
+function Field({ onKeyDown, disabled, handleRef, floatingList, maxHeight }: { onKeyDown?: (event: KeyboardEvent) => boolean; disabled?: boolean; floatingList?: boolean; maxHeight?: number; handleRef?: { current: RichTextInputHandle | null } }) {
   const [draft, setDraft] = useState<{ text: string; attachments: readonly ComposerAttachment[] }>({ text: "", attachments: [] });
   const held = useRef(new Set<string>());
   const slot: DraftSlot = {
@@ -50,6 +50,7 @@ function Field({ onKeyDown, disabled, handleRef, floatingList }: { onKeyDown?: (
         required
         invalid
         height={120}
+        {...(maxHeight !== undefined && { maxHeight })}
         historyKey="k"
         {...(onKeyDown && { onKeyDown })}
         {...(disabled !== undefined && { disabled })}
@@ -88,6 +89,15 @@ describe("RichTextInput", () => {
     const frame = container.querySelector<HTMLElement>(".composer-editor")!;
     expect(frame.getAttribute("data-invalid")).toBe("true");
     expect(frame.hasAttribute("data-disabled")).toBe(false);
+  });
+
+  it("grows with its text from its height up to the maximum its owner gives it", () => {
+    const { container } = setUp({ maxHeight: 300 });
+    const frame = container.querySelector<HTMLElement>(".composer-editor")!;
+    expect(frame.style.height).toBe("");
+    expect(frame.style.minHeight).toBe("120px");
+    expect(frame.style.maxHeight).toBe("300px");
+    expect(frame.getAttribute("data-grow")).toBe("true");
   });
 
   it("reports the user's edits to its owner", () => {
@@ -156,5 +166,54 @@ describe("RichTextInput", () => {
     const list = document.querySelector<HTMLElement>("[role=listbox]")!.closest<HTMLElement>(".floating-surface")!;
     expect(container.contains(list)).toBe(!floatingList);
     expect(list.classList.contains("fixed")).toBe(floatingList);
+  });
+
+  describe("its floating mention list", () => {
+    /** A ResizeObserver that tells nothing until the test fires it, and remembers what it watches. */
+    function controllableResizeObservers() {
+      const observers: { callback: () => void; targets: Element[]; disconnected: boolean }[] = [];
+      vi.stubGlobal("ResizeObserver", class {
+        private readonly record: (typeof observers)[number];
+        constructor(callback: () => void) {
+          this.record = { callback, targets: [], disconnected: false };
+          observers.push(this.record);
+        }
+        observe(target: Element): void {
+          this.record.targets.push(target);
+        }
+        unobserve(): void {}
+        disconnect(): void {
+          this.record.disconnected = true;
+        }
+      });
+      onTestFinished(() => void vi.unstubAllGlobals());
+      return observers;
+    }
+
+    it("follows the input as it grows, so a list below it does not cover its last line, and stops once it closes", () => {
+      const observers = controllableResizeObservers();
+      let box = { top: 100, bottom: 140 };
+      const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ ...box, left: 10, right: 310, width: 300, height: box.bottom - box.top, x: 10, y: box.top, toJSON: () => ({}) }));
+      onTestFinished(() => rect.mockRestore());
+      const handle: { current: RichTextInputHandle | null } = { current: null };
+      const { field } = setUp({ handleRef: handle, floatingList: true });
+      act(() => handle.current?.focus());
+      const before = observers.length;
+      typeInEditor(field(), "@");
+      const list = () => document.querySelector<HTMLElement>("[role=listbox]")!.closest<HTMLElement>(".floating-surface")!;
+      expect(list().style.top).toBe("144px");
+      const watching = observers.slice(before).filter((one) => one.targets.some((target) => target.contains(field())));
+      expect(watching.length).toBeGreaterThan(0);
+
+      box = { top: 100, bottom: 300 };
+      act(() => {
+        for (const one of watching) one.callback();
+      });
+      expect(list().style.top).toBe("304px");
+
+      typeInEditor(field(), "");
+      expect(document.querySelector("[role=listbox]")).toBeNull();
+      expect(watching.every((one) => one.disconnected)).toBe(true);
+    });
   });
 });

@@ -1716,3 +1716,34 @@ describe("the composer's editor", () => {
     expect(field.getAttribute("aria-label")).toBe("Message");
   });
 });
+
+describe("ComposerEditor height", () => {
+  /** The editor's frame, mounted with the given heights. */
+  function frameOf(heights: { height: number; maxHeight?: number }): HTMLElement {
+    const container = mountHost(<ComposerEditor value="" onChange={() => {}} label="Message" {...heights} />, { daemon: testDaemon() });
+    return container.querySelector<HTMLElement>(".composer-editor")!;
+  }
+
+  it("keeps a fixed height without a maximum, not growing with its text", () => {
+    const frame = frameOf({ height: 80 });
+    expect(frame.style.height).toBe("80px");
+    expect(frame.style.minHeight).toBe("");
+    expect(frame.style.maxHeight).toBe("");
+    expect(frame.hasAttribute("data-grow")).toBe(false);
+  });
+
+  it("grows with its text from its height up to the maximum, with a maximum", () => {
+    const frame = frameOf({ height: 80, maxHeight: 200 });
+    expect(frame.style.height).toBe("");
+    expect(frame.style.minHeight).toBe("80px");
+    expect(frame.style.maxHeight).toBe("200px");
+    expect(frame.getAttribute("data-grow")).toBe("true");
+  });
+
+  it("never lets a maximum below its height make it smaller than its height", () => {
+    const frame = frameOf({ height: 120, maxHeight: 50 });
+    expect(frame.style.minHeight).toBe("120px");
+    expect(frame.style.maxHeight).toBe("120px");
+    expect(frame.getAttribute("data-grow")).toBe("true");
+  });
+});

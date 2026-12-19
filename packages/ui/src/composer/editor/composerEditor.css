@@ -31,6 +31,22 @@
   background: transparent;
 }
 
+/* An editor that grows with its text (`maxHeight`): the frame takes the text's height between its smallest and largest,
+   and the editor fills it, shrinking below its text at the largest so the scroller scrolls. The scroller fills the
+   editor too, as its `height: 100%` no longer resolves against a frame with no fixed height, so the room below a short
+   text is still the text's: CodeMirror takes a press there as one at the text's end, and it shows the text cursor. */
+.composer-editor[data-grow="true"] .cm-editor {
+  height: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.composer-editor[data-grow="true"] .cm-editor .cm-scroller {
+  flex: 1 1 auto;
+  min-height: 0;
+  cursor: text;
+}
+
 /* Disabled, the frame is not dimmed by the `opacity` below 1 that HeroUI's disabled state puts on a text area: WKWebView
    paints the fading CodeMirror and chips under such an ancestor as blank tiles. A caller dims the field with a veil
    (`INACTIVE_VEIL_CLASS`) round the whole input, Attach too. A chip that can be opened still opens, so the frame keeps

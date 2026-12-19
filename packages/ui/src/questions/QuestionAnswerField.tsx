@@ -5,7 +5,7 @@ import { FieldErrorMessage } from "../components/form/FieldErrorMessage";
 import { editorHeightOfRows } from "../composer/composerHeight";
 import { RichTextInput, type RichTextInputHandle } from "../composer/RichTextInput";
 import { useT } from "../i18n/react";
-import { Description, Label, TextField } from "../primitives";
+import { Description, Label, TEXT_AREA_MAX_ROWS, TextField } from "../primitives";
 import type { Component, Session } from "../protocol";
 import { usePageForm } from "../forms/PageFormContext";
 import { textValue, useIssueText } from "../forms/fields";
@@ -22,7 +22,8 @@ const ALIGN = "align-match-parent";
  * the rich text input of the composer (`RichTextInput`), named by the label the Report panel's view gives the same
  * component and described by its description and its error. Its value is the editor's text, each chip as its marker, and
  * the files attached to it are held with the set's draft by the field's name (`questionDrafts`). It takes no send key,
- * has no controls beside Attach, is as tall as the component's rows and is not resizable.
+ * has no controls beside Attach, and is not resizable: it starts as tall as the component's rows and grows with its text
+ * up to `TEXT_AREA_MAX_ROWS` lines (never below the rows), scrolling past them.
  */
 export function QuestionAnswerField({ component, siblings = [], decision = false, session, setId, onViewFile }: {
   /** The written field the editor stands for now: a question's text area, or, for a decision, the note while a preset is
@@ -42,6 +43,7 @@ export function QuestionAnswerField({ component, siblings = [], decision = false
   const draft = useQuestionDraft(store, setId);
   const error = useIssueText(component);
   const { name } = component;
+  const rows = component.rows ?? 4;
   const text = textValue(form.values[name]);
   const labelId = useId();
   const descriptionId = useId();
@@ -74,7 +76,8 @@ export function QuestionAnswerField({ component, siblings = [], decision = false
             required={component.required}
             invalid={error !== undefined}
             {...((component.placeholder ?? decision) && { placeholder: component.placeholder ?? t(form.answerNames.has(name) ? "questions.answerPlaceholder" : "questions.notePlaceholder") })}
-            height={editorHeightOfRows(component.rows ?? 4)}
+            height={editorHeightOfRows(rows)}
+            maxHeight={editorHeightOfRows(TEXT_AREA_MAX_ROWS)}
             historyKey={`${setId} ${name}`}
             disabled={form.disabled ?? false}
             floatingList

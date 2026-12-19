@@ -118,8 +118,11 @@ export interface ComposerEditorProps {
   /** Marks the editor as holding an invalid value (`aria-invalid`, the frame's danger outline). */
   invalid?: boolean;
   placeholder?: string;
-  /** The editor's height in px, frame included. */
+  /** The editor's height in px, frame included; with `maxHeight`, its smallest height. */
   height: number;
+  /** Makes the editor grow with its text from `height` up to this height in px, frame included, scrolling past it; one
+   * below `height` leaves it at `height`. With none, the editor keeps `height` and scrolls once its text passes it. */
+  maxHeight?: number;
   /** Makes the editor where F6 lands in its region (`data-region-landing`). */
   landing?: boolean;
   /** For an editor that offers suggestions in a list of its own while it keeps focus: it says so
@@ -137,7 +140,7 @@ export interface ComposerEditorProps {
  * key an input method is composing with stays the method's. Drawn in a bordered text area's frame
  * (`composerEditor.css`).
  */
-export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACHMENTS, historyKey, onOpenAttachment, onAttachPaths, clipboardOrigin, onChange, onSelectionChange, onKeyDown, onPaste, onBlur, readOnly = false, disabled = false, label, labelledBy, describedBy, required = false, invalid = false, placeholder, height, landing, suggestions }: ComposerEditorProps): React.ReactElement {
+export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACHMENTS, historyKey, onOpenAttachment, onAttachPaths, clipboardOrigin, onChange, onSelectionChange, onKeyDown, onPaste, onBlur, readOnly = false, disabled = false, label, labelledBy, describedBy, required = false, invalid = false, placeholder, height, maxHeight, landing, suggestions }: ComposerEditorProps): React.ReactElement {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [chipHost] = useState(() => new ChipHost());
@@ -319,7 +322,8 @@ export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACH
   return (
     <div
       ref={hostRef}
-      style={{ height }}
+      style={maxHeight === undefined ? { height } : { minHeight: height, maxHeight: Math.max(height, maxHeight) }}
+      data-grow={maxHeight === undefined ? undefined : "true"}
       data-focused={focused || undefined}
       data-invalid={invalid ? "true" : undefined}
       data-disabled={disabled ? "true" : undefined}

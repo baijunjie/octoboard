@@ -224,7 +224,8 @@ decision questions. It still shows, in every window, and takes no submission (se
 strength, a text field's value still selectable, and nothing that takes a press; a date field's calendar does not open.
 A field shows its value or nothing: no placeholder, a drop-down's default one included, and an empty date or time field
 shows as an empty field rather than its segments' prompts. A drop-down keeps its label at full strength, like every
-other locked field's, and has no clear button.
+other locked field's, and has no clear button. A `textarea` is as tall as its value, between its `rows` and 12 lines
+(see "A multi-line text field's height" in `docs/product/multi-line-text-fields.md`).
 
 A page read back with its form cannot be pushed again as it is: `show_page` and `update_page` refuse it (see "Checking
 a page when it is pushed" above).

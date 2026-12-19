@@ -13,8 +13,9 @@ const KEY_TEXT_EXAMPLE = "-----BEGIN OPENSSH PRIVATE KEY-----";
 
 /** Asks for the password of a server, the passphrase of a key, or the text of a private key, for one connection to the
  * remote daemon `name` as `user` (none where the entry leaves the user to the SSH config): it is not stored, and the
- * dialog only hands it to `onSubmit`, clearing it from its own state as it does. The key's text is shown in a
- * monospace area that asks the browser for no spell check or autofill. `message` says why it is asked for, where that is
+ * dialog only hands it to `onSubmit`, clearing it from its own state as it does. The key's text is written in a
+ * monospace area that asks the browser for no spell check or autofill, hidden as a password is until its toggle shows
+ * it, and growing with what is pasted into it. `message` says why it is asked for, where that is
  * not plain. */
 export function RemoteDaemonSecretDialog({ kind, name, user, message, onSubmit, onClose }: {
   kind: "password" | "passphrase" | "keyText";
@@ -59,9 +60,10 @@ export function RemoteDaemonSecretDialog({ kind, name, user, message, onSubmit, 
           placeholder={t("common.example", { example: KEY_TEXT_EXAMPLE })}
           description={t("remoteDaemons.secret.description")}
           errorMessage={shown(error)}
-          rows={8}
+          rows={4}
           code
           noAssist
+          secret
           autoFocus
           trailing={<PasteButton variant="secondary" failedText={t("remoteDaemons.secret.keyText.pasteFailedTitle")} onPaste={setSecret} />}
         />

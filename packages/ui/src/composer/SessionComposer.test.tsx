@@ -543,6 +543,14 @@ describe("SessionComposer editor height", () => {
     expect(field().closest<HTMLElement>(".composer-editor")!.style.height).toBe(`${COMPOSER_DEFAULT_HEIGHT}px`);
   });
 
+  it("keeps the height the user chose rather than growing with its text", () => {
+    const { field } = setUp();
+    const frame = field().closest<HTMLElement>(".composer-editor")!;
+    expect(frame.style.minHeight).toBe("");
+    expect(frame.style.maxHeight).toBe("");
+    expect(frame.hasAttribute("data-grow")).toBe(false);
+  });
+
   it("grows the editor with Up, shrinks it with Down, and goes to the bounds with Home and End", () => {
     const { container, field } = setUp();
     const separator = handle(container);

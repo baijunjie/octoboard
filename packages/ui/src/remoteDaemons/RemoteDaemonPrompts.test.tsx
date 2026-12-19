@@ -69,6 +69,28 @@ it("asks for a private key's text in a monospace area that takes no spell check 
   expect(textarea().value).toBe("");
 });
 
+const reveal = () => buttons().find((button) => button.getAttribute("aria-label")?.endsWith(" value"))!;
+
+it("starts the private key's area four lines tall and hides its text until the eye toggle shows it", () => {
+  mount(<RemoteDaemonSecretDialog kind="keyText" name="Staging" user="dev" onSubmit={onSubmit} onClose={onClose} />);
+  expect(textarea().rows).toBe(4);
+  expect(textarea().className).toContain("[-webkit-text-security:disc]");
+  expect(reveal().getAttribute("aria-label")).toBe("Show value");
+  act(() => reveal().click());
+  expect(textarea().className).not.toContain("[-webkit-text-security:disc]");
+  expect(reveal().getAttribute("aria-label")).toBe("Hide value");
+});
+
+it("keeps a password's own single eye toggle on its one-line field, with no text area", () => {
+  mount(<RemoteDaemonSecretDialog kind="password" name="Staging" user="dev" onSubmit={onSubmit} onClose={onClose} />);
+  expect(document.body.querySelector("textarea")).toBeNull();
+  expect(input().type).toBe("password");
+  expect(buttons().filter((button) => button.getAttribute("aria-label")?.endsWith(" value"))).toHaveLength(1);
+  expect(reveal().getAttribute("aria-label")).toBe("Show value");
+  act(() => reveal().click());
+  expect(input().type).toBe("text");
+});
+
 it("asks for a key's passphrase in its own words", async () => {
   mount(<RemoteDaemonSecretDialog kind="passphrase" name="Staging" user="dev" onSubmit={onSubmit} onClose={onClose} />);
   expect(text()).toContain("Enter private key passphrase");

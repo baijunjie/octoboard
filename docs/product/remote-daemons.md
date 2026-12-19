@@ -170,11 +170,18 @@ announced afterwards (see "Bringing remote windows back at launch" below), and t
 connection dropped (see "A dropped connection" below).
 
 - **A password, a private key or a key's passphrase is needed**: the password dialog; **Paste private key**, which
-  takes the key's text in a monospace text area, with a **Paste** button at its end (as described in "Copy buttons" in
-  `docs/product/labels-and-tooltips.md`), and asks for no spelling check, autocorrection or password manager's fill
-  there; or the one asking for the private key's passphrase. Each names the daemon and the user it signs in as (the
+  takes the key's text in a monospace text area and asks for no spelling check, autocorrection or password manager's
+  fill there; or the one asking for the private key's passphrase. Each names the daemon and the user it signs in as (the
   daemon alone where no user resolves), requires its field before it connects, and says what it takes is used for this
   connection only and never saved. The text is cleared from the dialog once it is submitted or closed.
+
+  The key's text area starts 4 lines tall and grows as a key is pasted or typed into it (see "A multi-line text
+  field's height" in `docs/product/multi-line-text-fields.md`). The key is hidden to begin with, as a password field
+  hides its value: each character is drawn as a dot, and nothing of it can be copied, cut or dragged out of the area.
+  Beside the area, in a column level with its top, stand a **Paste** button (as described in "Copy buttons" in
+  `docs/product/labels-and-tooltips.md`) and, below it, an eye button that shows the key and hides it again, named and
+  drawn for what pressing it does next (show the value, or hide it). The hiding is visual only: assistive technology
+  still reads the key's text, since a text area cannot be marked as a secure field.
 - **A host with no pinned fingerprint**: a confirmation naming the daemon and the fingerprint of the key the host
   presented, asking to compare it with the server's own (giving a command that prints it there) and to connect only if
   they are the same. **Connect** connects again with that fingerprint confirmed, which is pinned once the connection

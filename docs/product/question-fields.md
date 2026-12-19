@@ -29,7 +29,7 @@ panel's own (see "The written field" in `docs/product/questions-panel.md`).
 |---|---|---|---|
 | `choice` | see "The choice field" below | a group of radio buttons, or of checkboxes for a multiple choice, with the panel's Other last | the chosen value, or the values chosen; with `<name>_note` or `<name>_answer` |
 | `text` | `default`, `placeholder`, `pattern`, `min_length`, `max_length` | a plain single-line field | a string |
-| `textarea` | as `text` without `pattern`, plus `rows` (1 to 40, 4 when left out), the editor's height in lines | the rich text input, with attachments (see "The written field" in `docs/product/questions-panel.md`) | a string, written as a composer message would write it |
+| `textarea` | as `text` without `pattern`, plus `rows` (1 to 40, 4 when left out), the editor's starting height in lines | the rich text input, with attachments (see "The written field" in `docs/product/questions-panel.md`) | a string, written as a composer message would write it |
 | `number` | `default`, `min`, `max`, `step` | a single-line field; a comma stands in for the decimal point when the value has no point | a number |
 | `date`, `time`, `datetime` | `default`, `min`, `max`, as `YYYY-MM-DD`, `HH:MM` and `YYYY-MM-DDTHH:MM` (local) | the application's own date and time fields (see "Date and time fields" below) | a string in that form |
 | `radio` | `options` (`[{ value, label? }]`, values unique; the label is the value when left out), `default` | a group of radio buttons | the chosen value |

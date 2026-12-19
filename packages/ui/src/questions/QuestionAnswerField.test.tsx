@@ -2,9 +2,11 @@
 import { act } from "react";
 import { expect, it } from "vitest";
 
+import { editorHeightOfRows } from "../composer/composerHeight";
 import { questionSetContent, sessionOf, snapshotState } from "../fixtures/builders";
 import { createFixtureDaemon } from "../fixtures/fixtureDaemon";
 import { PageFormContext, type PageFormState } from "../forms/PageFormContext";
+import { TEXT_AREA_MAX_ROWS } from "../primitives";
 import type { Component } from "../protocol";
 import { editorField, typeInEditor } from "../test/composerEditor";
 import { BROWSER_HOST } from "../test/hosts";
@@ -60,11 +62,24 @@ it("describes the editor by its error and marks it invalid while the form says t
   expect(error.textContent).toBe("Enter a value.");
 });
 
-it("is as tall as the component's rows, none resizable, and reports the user's edits as the field's value", () => {
-  const { container, written, field } = setUp({}, { ...ANSWER, rows: 6 });
-  expect(container.querySelector<HTMLElement>(".composer-editor")!.style.height).toBe("186px");
+it("reports the user's edits as the field's value", () => {
+  const { written, field } = setUp();
   typeInEditor(field(), "Teal");
   expect(written).toEqual(["Teal"]);
+});
+
+// Rows 6 starts at six lines and grows to the most a text area shows; none means four; past that it never grows.
+it.each<[number | undefined, number, number]>([
+  [6, 6, TEXT_AREA_MAX_ROWS],
+  [undefined, 4, TEXT_AREA_MAX_ROWS],
+  [20, 20, 20],
+])("grows with its text from rows %s: %s lines to %s lines", (rows, minRows, maxRows) => {
+  const { rows: _rows, ...withoutRows } = ANSWER;
+  const frame = setUp({}, rows === undefined ? withoutRows : { ...ANSWER, rows }).container.querySelector<HTMLElement>(".composer-editor")!;
+  expect(frame.getAttribute("data-grow")).toBe("true");
+  expect(frame.style.height).toBe("");
+  expect(frame.style.minHeight).toBe(`${editorHeightOfRows(minRows)}px`);
+  expect(frame.style.maxHeight).toBe(`${editorHeightOfRows(maxRows)}px`);
 });
 
 it("is disabled with the form's other fields, taking no paste", () => {

@@ -260,6 +260,8 @@ Where to start, by question:
   follows, how it is chosen and stored, and the windows that show no daemon.
 - [Right-to-left layout](product/right-to-left-layout.md) — what is mirrored under a right-to-left language.
 - [Dialogs](product/dialogs.md) — dialog titles, initial focus, what Enter and confirm buttons do, and where an unasked question stands among other dialogs.
+- [Multi-line text fields](product/multi-line-text-fields.md) — how tall a multi-line plain text field is: its starting
+  lines, growing with its text up to 12 lines, then scrolling.
 - [Error alerts](product/error-alerts.md) — where a failure, warning or note is shown, by how it arises.
 - [Concurrent edits](product/concurrent-edits.md) — the same setting, console, project or account changed from several
   places at once: which writes are checked against field versions, which are not, and how an open form follows a

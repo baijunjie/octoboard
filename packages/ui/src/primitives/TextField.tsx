@@ -6,12 +6,15 @@ import {
   TextField as HeroTextField,
 } from "@heroui/react";
 import { textAreaVariants } from "@heroui/styles";
-import React from "react";
+import React, { useRef } from "react";
+import { TextAreaContext, useSlottedContext } from "react-aria-components";
 
 import { useDisabled } from "./busy";
 import { FieldAutoFocusContext, FieldClearContext, FieldLockedContext, type FieldVariant, LOCKED_FIELD_CLASS, OutsideFieldParts, useFieldAutoFocus, useFieldLocked } from "./Field";
 import { openingFocus } from "./focus";
 import { type DataAttributes, definedProps } from "./props";
+import { mergeRefs } from "./refs";
+import { TEXT_AREA_MAX_ROWS, useTextAreaFit } from "./textAreaFit";
 
 // WebKit allows selection and caret movement even on disabled inputs. Keep read-only fields selectable.
 const DISABLED_TEXT_CLASS = "disabled:select-none disabled:caret-transparent";
@@ -160,12 +163,18 @@ export const textAreaFrameClassName = textAreaVariants({ variant: "primary", ful
 
 /** HeroUI's text area, the multi-line input of a `TextField`; Enter adds a line rather than submitting. `ref` holds the
  * element, for a caller that handles its keys or pastes on the element itself; `resizable` false keeps the user from
- * dragging its size. */
-export function TextArea({ ref, rows, height, placeholder, dir, required, resizable = true, code, noAssist, landing, suggestions, ...data }: DataAttributes & {
+ * dragging its size. Unless the caller sets its `height`, it grows with its text from its `rows` up to `maxRows` lines,
+ * then scrolls; a height the user drags it to holds while it is taller than the text. `masked` draws each character as a
+ * dot, as a password field does, keeps what is written from being copied, cut or dragged out, and asks the browser for
+ * no assistance (`noAssist`). It hides the text from sight only: unlike a password field's, a text area's value is still
+ * given to assistive technology. */
+export function TextArea({ ref, rows, height, maxRows = TEXT_AREA_MAX_ROWS, placeholder, dir, required, resizable = true, code, noAssist, masked = false, landing, suggestions, ...data }: DataAttributes & {
   ref?: React.Ref<HTMLTextAreaElement>;
   rows?: number;
-  /** The area's height in px, in place of `rows`, for an area whose size the caller sets. */
+  /** The area's height in px, in place of `rows`, for an area whose size the caller sets; it then does not grow. */
   height?: number;
+  /** The most lines the area grows to show before it scrolls. */
+  maxRows?: number;
   placeholder?: string;
   dir?: "auto" | "ltr";
   required?: boolean;
@@ -174,6 +183,8 @@ export function TextArea({ ref, rows, height, placeholder, dir, required, resiza
   code?: boolean;
   /** Asks the browser for no spell check, correction, capitalisation or autofill, for text that is none of prose (a key). */
   noAssist?: boolean;
+  /** Hides what is written from sight, for a secret: each character drawn as a dot, and no copy, cut or drag. */
+  masked?: boolean;
   /** Makes the area where F6 lands in its region (`data-region-landing`), which no other control of the region then is. */
   landing?: boolean;
   /** For an area that offers suggestions for what is being typed in a list of their own while it keeps focus: the area
@@ -184,10 +195,18 @@ export function TextArea({ ref, rows, height, placeholder, dir, required, resiza
   suggestions?: { list: string; expanded: boolean; active?: string };
 }): React.ReactElement {
   const locked = useFieldLocked();
-  const classes = [DISABLED_TEXT_CLASS, locked || !resizable ? "resize-none" : "", code ? "font-mono placeholder:font-sans" : "", locked ? LOCKED_FIELD_CLASS : ""].filter(Boolean).join(" ");
+  const own = useRef<HTMLTextAreaElement>(null);
+  // Read so the area renders, and fits its text again, as the field's value changes, typed or set from outside (a paste
+  // button).
+  useSlottedContext(TextAreaContext);
+  useTextAreaFit(own, height === undefined, maxRows);
+  const classes = [DISABLED_TEXT_CLASS, locked || !resizable ? "resize-none" : "", code ? "font-mono placeholder:font-sans" : "", masked ? "[-webkit-text-security:disc]" : "", locked ? LOCKED_FIELD_CLASS : ""].filter(Boolean).join(" ");
+  const keep = (event: React.SyntheticEvent) => event.preventDefault();
+  // Spelling marks over the dots would show where the words break, and a correction would change the secret.
+  const assistOff = noAssist || masked;
   return (
     <HeroTextArea
-      ref={ref}
+      ref={mergeRefs(ref, own)}
       {...openingFocus(useFieldAutoFocus())}
       {...data}
       {...definedProps({
@@ -196,10 +215,13 @@ export function TextArea({ ref, rows, height, placeholder, dir, required, resiza
         placeholder,
         dir,
         "aria-required": required || undefined,
-        spellCheck: noAssist ? false : undefined,
-        autoComplete: noAssist ? "off" : undefined,
-        autoCorrect: noAssist ? "off" : undefined,
-        autoCapitalize: noAssist ? "off" : undefined,
+        spellCheck: assistOff ? false : undefined,
+        autoComplete: assistOff ? "off" : undefined,
+        autoCorrect: assistOff ? "off" : undefined,
+        autoCapitalize: assistOff ? "off" : undefined,
+        onCopy: masked ? keep : undefined,
+        onCut: masked ? keep : undefined,
+        onDragStart: masked ? keep : undefined,
         "data-region-landing": landing || undefined,
         "aria-autocomplete": suggestions === undefined ? undefined : ("list" as const),
         "aria-controls": suggestions?.expanded ? suggestions.list : undefined,

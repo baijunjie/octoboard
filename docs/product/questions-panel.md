@@ -218,17 +218,19 @@ show them.
 
 ### The written field
 
-A **written field** is a `textarea` field, labelled with its `label`, as tall as its `rows`, with its `placeholder`
-only where it gives one; or a choice's note or written answer. One editor below a choice's options serves the choice's
-two written fields:
+A **written field** is a `textarea` field, labelled with its `label`, with its `placeholder` only where it gives one;
+or a choice's note or written answer. One editor below a choice's options serves the choice's two written fields:
 
 - **while a preset is chosen**, the optional **note**, labelled with the choice's `note_label`, sent as `<name>_note`;
 - **while Other is chosen**, the required **written answer**, labelled "Your answer" (its accessible name adding the
   choice's label), sent as `<name>_answer`.
 
 What is written, text and attachments, stays in the editor as the choice moves between a preset and Other, and is sent
-as the field then shown; only that field is sent. Each has a default placeholder inviting a note or an answer, or files,
-and is two lines tall.
+as the field then shown; only that field is sent. Each has a default placeholder inviting a note or an answer, or files.
+
+**The editor's height** follows its text. It starts as tall as the field's `rows` (4 lines when left out; 2 lines for a
+choice's note and written answer), grows with its text up to 12 lines, and past them scrolls inside the field; it never
+shrinks below its `rows`. A field whose `rows` is above 12 stays as tall as its `rows` and does not grow.
 
 The editor is the message composer's own rich text input, the same one, not a copy: Markdown as it is typed, chips, the
 `@` picker and the skill picker (their list above the editor where there is room, else below), and **Attach files**,

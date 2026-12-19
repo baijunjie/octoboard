@@ -88,6 +88,7 @@ export function RichTextInput({
   invalid,
   placeholder,
   height,
+  maxHeight,
   historyKey,
   readOnly = false,
   disabled = false,
@@ -113,8 +114,11 @@ export function RichTextInput({
   required?: boolean;
   invalid?: boolean;
   placeholder?: string;
-  /** The editor's height in px, frame included. */
+  /** The editor's height in px, frame included; with `maxHeight`, its smallest height. */
   height: number;
+  /** Makes the editor grow with its text from `height` up to this height in px, frame included, never below `height`
+   * (`ComposerEditor`'s `maxHeight`); with none, it keeps `height`. */
+  maxHeight?: number;
   /** What is being written, a text with an undo history of its own (`ComposerEditor`'s `historyKey`). */
   historyKey: string;
   /** Takes no edit while the owner is sending what it holds; its text may still grow at its end. */
@@ -164,7 +168,8 @@ export function RichTextInput({
   });
   const latest = useLatest({ slot, draft, uploads, style, onKeyDown, clipboard: platform.clipboard, desktop: platform.kind === "tauri", disabled });
 
-  // A list drawn over the window follows the input while it shows, as the page scrolls or the window changes.
+  // A list drawn over the window follows the input while it shows, as the page scrolls, the window changes or the input
+  // grows with its text (`maxHeight`), which would otherwise leave a list below it over its last line.
   const listShown = floatingList && mention.pickerOpen;
   useLayoutEffect(() => {
     const box = ownRoot.current;
@@ -174,9 +179,12 @@ export function RichTextInput({
     }
     const measure = () => setListPlace(floatingPlace(box.getBoundingClientRect()));
     measure();
+    const resized = new ResizeObserver(measure);
+    resized.observe(box);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     return () => {
+      resized.disconnect();
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
@@ -342,6 +350,7 @@ export function RichTextInput({
           {...(invalid !== undefined && { invalid })}
           {...(placeholder !== undefined && { placeholder })}
           height={height}
+          {...(maxHeight !== undefined && { maxHeight })}
           {...(landing !== undefined && { landing })}
           suggestions={{
             list: mention.listId,

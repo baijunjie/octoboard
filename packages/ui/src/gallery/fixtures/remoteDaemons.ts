@@ -77,6 +77,14 @@ const CONNECTED = [
 /** The line `octoboardd connection` prints on a server, as it is copied from there. */
 const CONNECTION_LINE = "octoboard+ssh://deploy@staging.example.com:22?fingerprint=SHA256:Qm9vcHNjb25zdGFudGZpbmdlcnByaW50Zm9yZ2FsbGVyeQ&name=Staging";
 
+/** A made-up private key text, long enough (more than the 12 lines the key area grows to) to fill it and scroll: the
+ * body lines are the base64 of "fake key for the gallery only" repeated, so it is no key of anyone's. */
+const FAKE_KEY_TEXT = [
+  "-----BEGIN OPENSSH PRIVATE KEY-----",
+  ...Array.from({ length: 20 }, () => "ZmFrZSBrZXkgZm9yIHRoZSBnYWxsZXJ5IG9ubHlmYWtlIGtleSBmb3IgdGhlIGdhbGxlcnkgb25seQ"),
+  "-----END OPENSSH PRIVATE KEY-----",
+].join("\n");
+
 /** Presses the rail's Remote devices button, which shows the page; its name counts the connections held, when there are any. */
 const showPage = (ui: Ui) => ui.press((name) => name.startsWith(ui.t("remoteDevices.label")));
 
@@ -344,11 +352,24 @@ export const remoteDaemonsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Remote devices page asking for the private key",
-    description: "Connect on an entry that signs in with the private key text asks for the key first, in a dialog over the page: a sentence saying who is being signed in to (the entry's name and the user as chips), then the Private key text area, monospace and several lines tall, with an example of a key's first line as its placeholder (with the “Ex.” prefix, the label hidden because the title names the field) and the icon-only Paste button beside it as its own trailing control, level with the top of the area, in a dialog one size wider than the password's; the key is used for this connection only and is not stored.",
+    description: "Connect on an entry that signs in with the private key text asks for the key first, in a dialog over the page: a sentence saying who is being signed in to (the entry's name and the user as chips), then the empty Private key text area, monospace and four lines tall, with an example of a key's first line as its placeholder (with the “Ex.” prefix, the label hidden because the title names the field), and beside it a column of two icon-only buttons: Paste on top, level with the top of the area, and the eye button that shows the key directly below it, in a dialog one size wider than the password's; the key is used for this connection only and is not stored.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [bastion, homeLab] },
     steps: [showPage, (ui) => ui.press(connectOf(ui, bastion))],
+  },
+
+  {
+    id: "remote-devices-key-text-pasted",
+    group: GROUP,
+    category: "normal",
+    title: "Private key dialog with a long key pasted",
+    description: "A key longer than the area is pasted with Paste: the text area has grown from its four lines to its twelve-line cap and scrolls beyond it, the key drawn as dots (the eye button beside it shows it), and the Paste button beside the area stays level with its top, with the eye button below it.",
+    state,
+    desktopApp: true,
+    clipboard: { text: FAKE_KEY_TEXT },
+    remoteDaemons: { entries: [bastion, homeLab] },
+    steps: [showPage, (ui) => ui.press(connectOf(ui, bastion)), (ui) => ui.press(ui.t("common.paste"))],
   },
 
   {

@@ -1,17 +1,19 @@
-import React from "react";
+import React, { useState } from "react";
 
 import { Label, TextArea, TextField } from "../../primitives";
 
 import { FieldErrorMessage, hasErrorMessage } from "./FieldErrorMessage";
 import { ReadOnlyMark } from "./ReadOnlyMark";
 import { FieldRow } from "./FieldRow";
+import { RevealToggle } from "./RevealToggle";
 import { TextFieldDescription, TextLengthHint } from "./TextFieldDescription";
 
 /** A labelled multi-line text field, in HeroUI's variant for a field on a surface, for free text
  * the user writes at length. It does not trim what is typed, so leading and trailing whitespace
  * survive while editing and the form decides what to do with them, and Enter adds a line rather
  * than submitting the dialog. The placeholder names what an empty field means; `description`
- * carries anything else the field has to say. */
+ * carries anything else the field has to say. The area grows with its text from `rows` (`TextArea`). A `secret` field
+ * hides what is written until the toggle beside it (below `trailing`) shows it, as a password field does. */
 export function TextAreaInput({
   label,
   hideLabel = false,
@@ -27,6 +29,7 @@ export function TextAreaInput({
   characterLimit,
   code = false,
   noAssist = false,
+  secret = false,
   autoFocus = false,
   trailing,
   onBlur,
@@ -51,31 +54,38 @@ export function TextAreaInput({
   code?: boolean;
   /** The browser offers no spell check, correction or autofill: for text that is none of prose, such as a key. */
   noAssist?: boolean;
+  /** The text is a secret, such as a private key: hidden until the toggle beside the field shows it, and offered no
+   * assistance by the browser (`noAssist`), shown or not. */
+  secret?: boolean;
   autoFocus?: boolean;
   /** A control that belongs to the field, such as a paste button, level with the top of the text area. */
   trailing?: React.ReactNode;
   /** Called as the field loses focus. */
   onBlur?: () => void;
 }): React.ReactElement {
+  const [shown, setShown] = useState(false);
   const reasonId = React.useId();
   const showLock = isReadOnly && !isDisabled;
   const lock = showLock ? <ReadOnlyMark reason={readOnlyReason} descriptionId={reasonId} /> : null;
   const invalid = hasErrorMessage(errorMessage);
   // Dialog fields hold application metadata, so 1Password must not offer identity or login fills.
-  const area = <TextArea data-1p-ignore rows={rows} placeholder={placeholder} code={code} noAssist={noAssist} dir={code && value ? "ltr" : undefined} />;
+  const area = <TextArea data-1p-ignore rows={rows} placeholder={placeholder} code={code} noAssist={noAssist || secret} masked={secret && !shown} dir={code && value ? "ltr" : undefined} />;
   const field = showLock ? (
     <div className="relative min-w-0 flex-1 [&_textarea]:pe-10">
       {area}
       <div className="absolute end-2 top-1.5">{lock}</div>
     </div>
   ) : area;
+  const reveal = secret ? <RevealToggle shown={shown} onShownChange={setShown} disabled={isDisabled} /> : null;
+  // Beside a multi-line area the controls stack down its side, the field's own `trailing` (a paste button) on top.
+  const after = reveal && trailing ? <div className="flex flex-col gap-(--field-row-gap)">{trailing}{reveal}</div> : reveal || trailing;
   return (
     <TextField describedBy={showLock && readOnlyReason ? reasonId : undefined} fullWidth variant="secondary" value={value} onChange={onChange} onBlur={onBlur} disabled={isDisabled} readOnly={isReadOnly} invalid={invalid} autoFocus={autoFocus}>
       <Label className={hideLabel ? "sr-only" : undefined}>{label}</Label>
-      {trailing ? (
+      {after ? (
         <FieldRow align="start">
           <div className="min-w-0 flex-1">{field}</div>
-          {trailing}
+          {after}
         </FieldRow>
       ) : field}
       <TextFieldDescription value={value} characterLimit={characterLimit} description={description} />

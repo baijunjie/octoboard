@@ -1,13 +1,12 @@
-import { Eye, EyeOff } from "lucide-react";
 import React, { useState } from "react";
 
 import { useTrimmedField } from "./useTrimmedField";
 import { FieldErrorMessage, hasErrorMessage } from "./FieldErrorMessage";
 import { ReadOnlyMark } from "./ReadOnlyMark";
 import { FieldRow } from "./FieldRow";
+import { RevealToggle } from "./RevealToggle";
 import { TextFieldDescription, TextLengthHint } from "./TextFieldDescription";
-import { useT } from "../../i18n/react";
-import { Input, Label, OutsideFieldParts, TextField, ToggleButton, Tooltip } from "../../primitives";
+import { Input, Label, OutsideFieldParts, TextField } from "../../primitives";
 
 /** A labelled single-line text field, in HeroUI's variant for a field on a surface, since it is always on one (a
  * dialog, or a card). The placeholder is a required example or optional default; `description` carries anything else
@@ -82,7 +81,6 @@ export function TextInput({
   /** Called as the field loses focus, after it has shown its trimmed value. */
   onBlur?: () => void;
 }): React.ReactElement {
-  const t = useT();
   const [shown, setShown] = useState(false);
   const trimmed = useTrimmedField(value, onChange);
   const field = { ...trimmed, onBlur: () => { trimmed.onBlur(); onBlur?.(); } };
@@ -98,16 +96,7 @@ export function TextInput({
   ) : (
     <Input data-1p-ignore dir={dir} ltrValue={ltrValue} placeholder={placeholder} autoComplete={type === "password" ? "off" : undefined} className={trailing || type === "password" ? "min-w-0 flex-1" : undefined} />
   );
-  const revealLabel = t(shown ? "common.secret.hide" : "common.secret.show");
-  // The toggle is a standard filled button at the default size, as tall as the field; `.icon-toggle` keeps its pressed
-  // state from taking a fill, since the icon tells it.
-  const reveal = type === "password" ? (
-    <Tooltip content={revealLabel}>
-      <ToggleButton iconOnly variant="default" className="icon-toggle" label={revealLabel} selected={shown} onSelectedChange={setShown} disabled={isDisabled} focusOnPress={false}>
-        {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-      </ToggleButton>
-    </Tooltip>
-  ) : null;
+  const reveal = type === "password" ? <RevealToggle shown={shown} onShownChange={setShown} disabled={isDisabled} /> : null;
   const labelElement = labelContent ? (
     <Label>
       <span aria-hidden="true">{labelContent}</span>
