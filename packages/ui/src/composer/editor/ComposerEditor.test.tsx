@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { cursorCharLeft, cursorCharRight, deleteCharBackward, deleteCharForward, selectCharLeft, undo } from "@codemirror/commands";
-import { Direction } from "@codemirror/view";
+import { Direction, EditorView } from "@codemirror/view";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { act, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { sessionOf, snapshotState } from "../../fixtures/builders";
 import { editApart, editorField, editorOf, setEditorSelection } from "../../test/composerEditor";
@@ -1745,5 +1745,59 @@ describe("ComposerEditor height", () => {
     expect(frame.style.minHeight).toBe("120px");
     expect(frame.style.maxHeight).toBe("120px");
     expect(frame.getAttribute("data-grow")).toBe("true");
+  });
+});
+
+describe("ComposerEditor measuring", () => {
+  /** A ResizeObserver that records what each of its instances observes and lets a test fire its callback, in place of
+   * layout, which jsdom does not do. */
+  class RecordingResizeObserver {
+    static instances: RecordingResizeObserver[] = [];
+    observed: Element[] = [];
+    disconnected = false;
+    constructor(private readonly callback: ResizeObserverCallback) {
+      RecordingResizeObserver.instances.push(this);
+    }
+    observe(target: Element): void {
+      this.observed.push(target);
+    }
+    unobserve(): void {}
+    disconnect(): void {
+      this.disconnected = true;
+    }
+    fire(): void {
+      this.callback([], this as unknown as ResizeObserver);
+    }
+  }
+
+  /** The editor mounted under the recording observer, with the observer that watches its content element. */
+  function mountObserved() {
+    RecordingResizeObserver.instances = [];
+    vi.stubGlobal("ResizeObserver", RecordingResizeObserver);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+      RecordingResizeObserver.instances = [];
+    });
+    const contentRef: { current: HTMLElement | null } = { current: null };
+    const container = mountHost(<ComposerEditor value="text" onChange={() => {}} label="Message" height={80} contentRef={contentRef} />, { daemon: testDaemon() });
+    const content = contentRef.current!;
+    const observer = RecordingResizeObserver.instances.find((one) => one.observed.includes(content));
+    return { container, content, observer, view: editorOf(content) };
+  }
+
+  it("has CodeMirror measure again when its content element changes size", () => {
+    const { observer, view } = mountObserved();
+    const requestMeasure = vi.spyOn(EditorView.prototype, "requestMeasure");
+    onTestFinished(() => requestMeasure.mockRestore());
+    requestMeasure.mockClear();
+    act(() => observer!.fire());
+    expect(requestMeasure.mock.contexts).toContain(view);
+  });
+
+  it("stops watching when it is destroyed", () => {
+    const { container, observer } = mountObserved();
+    expect(observer?.disconnected).toBe(false);
+    container.render(null);
+    expect(observer?.disconnected).toBe(true);
   });
 });

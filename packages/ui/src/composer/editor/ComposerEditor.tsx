@@ -1,6 +1,6 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { Annotation, Compartment, EditorState, Prec, Transaction } from "@codemirror/state";
-import { drawSelection, EditorView, keymap, type Command, type KeyBinding, placeholder as placeholderText } from "@codemirror/view";
+import { drawSelection, EditorView, keymap, type Command, type KeyBinding, placeholder as placeholderText, ViewPlugin } from "@codemirror/view";
 import React, { useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
@@ -68,6 +68,24 @@ const fadeCoveredMargins = EditorView.coveredMargins.of((view) => {
   const top = scroller.getBoundingClientRect().top;
   return { top: top + margin, bottom: top + scroller.clientHeight - margin, elt: scroller };
 });
+
+/** CodeMirror finds the line a press lands on from the line heights it last measured. Within the editor it measures
+ * them again on its own updates, on a scroll and on a resize of its scroller, the last ignored within 75ms of an update.
+ * A rewrap outside those (a width change right after an edit, a chip widening while the scroller is at its full height)
+ * leaves the heights stale, and every press lands a line or more off until the next scroll or edit. A change of the
+ * content's size has it measure again. */
+const measureOnContentResize = ViewPlugin.fromClass(
+  class {
+    private readonly observer: ResizeObserver;
+    constructor(view: EditorView) {
+      this.observer = new ResizeObserver(() => view.requestMeasure());
+      this.observer.observe(view.contentDOM);
+    }
+    destroy() {
+      this.observer.disconnect();
+    }
+  },
+);
 
 /** An attachment token's chip, from the attachment it names; nothing for one the draft no longer holds. */
 function PlacedChip({ id, attachments, onOpen }: { id: string; attachments: readonly PlacedAttachment[]; onOpen?: (attachment: PlacedAttachment & { path: string }) => void }): React.ReactElement | null {
@@ -217,6 +235,7 @@ export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACH
           compartments.selection.of(drawSelection()),
           EditorView.lineWrapping,
           fadeCoveredMargins,
+          measureOnContentResize,
           EditorView.perLineTextDirection.of(true),
           liveMarkdown(),
           compartments.labels.of(labels()),
