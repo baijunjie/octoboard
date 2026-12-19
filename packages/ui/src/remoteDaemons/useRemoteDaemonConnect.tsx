@@ -406,7 +406,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
             unprompted
             hideCancel
             otherAction={{ label: t("remoteDaemons.deviceKey.offer.decline"), onPress: () => void attempt(entry, secret, passphrase, confirmFingerprint, null, step.browser, false) }}
-            subject={<Message id={entry.auth === "keyText" ? "remoteDaemons.deviceKey.offer.subject.keyText" : "remoteDaemons.deviceKey.offer.subject"} params={{ name }} />}
+            subject={<Message id={signInWithoutDeviceKey(entry) === "keyText" ? "remoteDaemons.deviceKey.offer.subject.keyText" : "remoteDaemons.deviceKey.offer.subject"} params={{ name }} />}
             message={
               <>
                 <p>{t("remoteDaemons.deviceKey.offer.keep")}</p>

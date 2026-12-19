@@ -379,6 +379,22 @@ it("clears the pinned host key only once confirmed, in the form alone, so that s
   expect(saved().fingerprint).toBeNull();
 });
 
+it("hands focus to Save once the cleared fingerprint takes its Clear button away", async () => {
+  vi.useFakeTimers();
+  try {
+    mount(SAVED);
+    clearButton().focus();
+    await askToClear();
+    await act(async () => inConfirmation("Clear fingerprint").click());
+    await act(async () => vi.advanceTimersByTime(1000));
+    expect(confirmation()).toBeNull();
+    // The question would give focus back to its Clear button, which the clearing took away: Save, which it enabled, takes it.
+    expect(document.activeElement).toBe(buttons().find((candidate) => candidate.textContent?.trim() === "Save"));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("leaves the pinned host key as it was when the question is cancelled, escaped or closed", async () => {
   mount(SAVED);
   for (const close of [

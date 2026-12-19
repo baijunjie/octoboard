@@ -356,6 +356,32 @@ it("words the question about this computer's key for an entry that signs in with
   expect(modal()!.textContent!.replace(/[\u2068\u2069]/g, "")).toContain("Add a key of this computer’s own to Pasted, so the next connection does not ask you to paste the private key again.");
 });
 
+it("words the question offered again, once the key is refused, in what the entry signed in with before the key", async () => {
+  list.mockResolvedValue([{ ...DEVICE, deviceKey: { declined: false, file: null, mark: null, previousAuth: "keyText" } }]);
+  connect
+    .mockResolvedValueOnce({ outcome: "device_key_refused", kind: "keyText" })
+    .mockResolvedValueOnce({ outcome: "device_key_offered", mark: "Octoboard on Desk", file: "~/.ssh/authorized_keys" });
+  const container = await mount();
+  await pressTile(container, "Device");
+  await type(textarea(modal()!), KEY_TEXT);
+  await press(modal()!, "Connect");
+  const shown = modal()!.textContent!.replace(/[\u2068\u2069]/g, "");
+  expect(shown).toContain("Add a key of this computer’s own to Device, so the next connection does not ask you to paste the private key again.");
+  expect(shown).not.toContain("password");
+});
+
+it("words the question offered again, once the key is refused, for the password where the entry signed in with one before the key", async () => {
+  list.mockResolvedValue([DEVICE]);
+  connect
+    .mockResolvedValueOnce({ outcome: "device_key_refused", kind: "password" })
+    .mockResolvedValueOnce({ outcome: "device_key_offered", mark: "Octoboard on Desk", file: "~/.ssh/authorized_keys" });
+  const container = await mount();
+  await pressTile(container, "Device");
+  await type(firstInput(modal()!), "hunter2");
+  await press(modal()!, "Connect");
+  expect(modal()!.textContent!.replace(/[\u2068\u2069]/g, "")).toContain("Add a key of this computer’s own to Device, so the next connection does not ask for the password again.");
+});
+
 it("ends the connection when the question about this computer's key is closed, sending no answer", async () => {
   const container = await mount();
   await offeredKey(container);

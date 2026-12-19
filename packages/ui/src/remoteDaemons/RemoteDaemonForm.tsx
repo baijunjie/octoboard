@@ -10,6 +10,7 @@ import { useDialogAction } from "../components/dialog/dialogHooks";
 import { useUnsavedChanges } from "../components/dialog/UnsavedChanges";
 import { TextInput } from "../components/form/TextInput";
 import { useFocusFirstInvalid, useValidationMarks } from "../components/form/useValidationMarks";
+import { focusAfterModalCloses } from "../components/focus/modalFocus";
 import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
 import type { RemoteDaemonAuth, RemoteDaemonEntry, RemoteDaemonEntryInput } from "../platform";
@@ -339,6 +340,9 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
               onConfirm={async () => {
                 if (fields.fingerprint === clearing) change({ fingerprint: null });
                 setClearing(null);
+                // Clearing takes away the Clear button the question would give focus back to: Save, which the
+                // clearing has just enabled and which is what comes next, takes it instead.
+                focusAfterModalCloses(() => formRef.current?.querySelector<HTMLElement>("button[type=submit]"));
               }}
               onCancel={() => setClearing(null)}
             />
