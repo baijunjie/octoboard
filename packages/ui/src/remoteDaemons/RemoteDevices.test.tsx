@@ -514,7 +514,8 @@ it("says removing a remote device with this computer's key removes the key too, 
   remove.mockResolvedValue({ line: { ...LEFT_LINE, file: null }, privateKeyLeft: null });
   const container = await mount();
   await act(async () => rowButton(container, "Remove", "Device").click());
-  expect(modal()!.textContent).toContain("This computer’s key is removed from the server, and its private key from this computer.");
+  expect(modal()!.textContent).toContain("This will not stop Octoboard on the remote computer.");
+  expect(modal()!.textContent).toContain("This app’s key is removed from the server, and its private key from this app.");
   list.mockResolvedValue([]);
   await press(modal()!, "Remove");
   expect(remove).toHaveBeenCalledExactlyOnceWith("device");
@@ -527,7 +528,8 @@ it("says removing a remote device with this computer's key removes the key too, 
 it("says nothing about a key when removing a remote device that has none", async () => {
   const container = await mount();
   await act(async () => rowButton(container, "Remove").click());
-  expect(modal()!.textContent).toContain("The server and its daemon stay the same.");
+  expect(modal()!.textContent).toContain("Remove device");
+  expect(modal()!.textContent).toContain("This will not stop Octoboard on the remote computer.");
   expect(modal()!.textContent).not.toContain("private key");
   await press(modal()!, "Remove");
   expect(errorAlerts.getSnapshot()).toEqual([]);
@@ -1056,7 +1058,7 @@ it("asks before removing an entry", async () => {
   const container = await mount();
   await act(async () => rowButton(container, "Remove").click());
   expect(remove).not.toHaveBeenCalled();
-  expect(modal()!.textContent).toContain("will be removed from the remote devices");
+  expect(modal()!.textContent).toContain("will be removed from the device list on this device.");
   await press(modal()!, "Remove");
   expect(remove).toHaveBeenCalledWith("staging");
 });
@@ -1176,7 +1178,7 @@ it("leaves the entry in place when removing it is cancelled, and raises an alert
   remove.mockRejectedValueOnce(new Error("store locked"));
   await act(async () => rowButton(container, "Remove").click());
   await press(modal()!, "Remove");
-  expect(alert().title).toBe("Could not remove the remote device");
+  expect(alert().title).toBe("Could not remove device");
 });
 
 it("shows a question the shell handed over, and sends what the owner gives with the retry", async () => {
@@ -1250,7 +1252,7 @@ it("holds a question handed over while the Remove confirmation is open", async (
   const container = await mount();
   await act(async () => rowButton(container, "Remove").click());
   await act(async () => handOver!([{ id: "staging", outcome: { outcome: "no_daemon" } }]));
-  expect(modal()!.textContent).toContain("will be removed from the remote devices");
+  expect(modal()!.textContent).toContain("will be removed from the device list on this device.");
   await press(modal()!, "Cancel");
   expect(modal()!.textContent).toContain("No daemon is running on");
 });
@@ -1442,7 +1444,7 @@ it("removes a device from its row's menu after asking, though it is not the one 
   await act(async () => actionsOf(container, "Staging").click());
   await act(async () => menuItem("Remove")!.click());
   expect(remove).not.toHaveBeenCalled();
-  expect(modal()!.textContent).toContain("will be removed from the remote devices");
+  expect(modal()!.textContent).toContain("will be removed from the device list on this device.");
   expect(modal()!.textContent).toContain("Staging");
   await press(modal()!, "Remove");
   expect(remove).toHaveBeenCalledWith("staging");

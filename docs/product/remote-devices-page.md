@@ -82,15 +82,15 @@ read left to right in every language, and
 warning badge, pairs a spinner in the badge's text colour with its status text. A device not connected that a launch
 left behind for a version mismatch has a warning badge, **Versions do not match**, in its place; its Connect shows the
 version mismatch dialog where the mismatch is still there. Under the header is the device's form (see "The form" below), then
-the **This computer's key** card (see "This computer's key" below), and last, in a card of its own, the **Remove remote
+the **This computer's key** card (see "This computer's key" below), and last, in a card of its own, the **Remove
 device** row with **Remove**. The This computer's key card is not shown for a device saved to sign in **Automatic**ally
 or with a **Private key file**, for which the key is never offered (see
 `docs/product/this-computers-key-on-remote-hosts.md`).
 
-**Remove**, from this row or from the row's menu in the sidebar, asks first, in a confirmation saying the device is
-removed from the remote devices and the server and its daemon stay the same; where this computer's key is added for
-it, the confirmation says instead that the key is removed from the server and its private key from this computer, the
-server and its daemon otherwise staying the same. Confirmed, it takes the key back where one is added, which may
+**Remove**, from this row or from the row's menu in the sidebar, opens the **Remove device** confirmation. It names
+the device, says that it is removed from this device's list, and explains that Octoboard keeps running on the remote
+computer. Where this app's key is added for the device, it also says the key is removed from the server and its
+private key from this app. Confirmed, it takes the key back where one is added, which may
 take seconds, and removes the saved daemon (see "Taking the key back" in
 `docs/product/this-computers-key-on-remote-hosts.md`). A window open on it stays until it is closed; where its key was
 taken back, it cannot reconnect once its connection drops (see "Turning the key off and on" there). The page then shows the first saved device, or, with none left, the empty state.

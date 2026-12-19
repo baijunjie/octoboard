@@ -201,7 +201,7 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
           title={t("remoteDaemons.removeTitle")}
           errorTitle={t("remoteDaemons.removeFailedTitle")}
           subject={<Message id="remoteDaemons.removeSubject" params={{ name: <InlineReference dir="auto" wrap>{removing.name}</InlineReference> }} />}
-          message={t(removing.auth === "device" ? "remoteDaemons.removeMessage.deviceKey" : "remoteDaemons.removeMessage")}
+          message={t("remoteDaemons.removeMessage") + (removing.auth === "device" ? t("common.sentenceSeparator") + t("remoteDaemons.removeMessage.deviceKey") : "")}
           confirmLabel={t("common.remove")}
           destructive
           resetKey={removing.id}
