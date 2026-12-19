@@ -314,12 +314,19 @@ it("asks before this computer's key is installed, naming the line, the file and 
   await offeredKey(container);
   // Asked without the answer: the shell wrote nothing.
   expect(sentRequest()).toEqual({ id: "staging", secret: "hunter2", confirmFingerprint: null, action: null, browser: false });
-  const question = modal()!.textContent!.replace(/[\u2068\u2069]/g, "");
-  expect(question).toContain("Add this computer’s key");
-  expect(question).toContain("A key of this computer’s own can be added to Staging");
-  expect(question).toContain("Adding it writes one line to ~/.ssh/authorized_keys for deploy@staging.example.com: this computer’s public key, marked Octoboard on Desk.");
-  expect(question).toContain("Removing this remote device, or turning its key off, removes the line and the private key.");
-  expect(question).toContain("you are not asked again");
+  const shown = () => modal()!.textContent!.replace(/[\u2068\u2069]/g, "");
+  expect(shown()).toContain("Turn on quick sign-in?");
+  expect(shown()).toContain("Add a key of this computer’s own to Staging, so the next connection does not ask for the password again.");
+  expect(shown()).toContain("The public key is added to the server, and the private key is kept in the system’s credential store on this computer.");
+  // The details are folded under Learn more, and opening them answers nothing.
+  const details = buttonNamed(modal()!, "Learn more")!;
+  expect(details.getAttribute("aria-expanded")).toBe("false");
+  await press(modal()!, "Learn more");
+  expect(details.getAttribute("aria-expanded")).toBe("true");
+  expect(connect).toHaveBeenCalledTimes(1);
+  expect(shown()).toContain("Adding it writes one line to ~/.ssh/authorized_keys for deploy@staging.example.com: this computer’s public key, marked Octoboard on Desk.");
+  expect(shown()).toContain("Removing this remote device, or turning its key off, removes the line from the server and the private key from this computer.");
+  expect(shown()).toContain("you are not asked again");
   // Its buttons are the two answers; the way out is the close button.
   expect(buttonNamed(modal()!, "Cancel")).toBeUndefined();
   // It came up by itself after the connection's seconds, so an Enter meant for something else answers nothing.
@@ -337,6 +344,16 @@ it("installs nothing on a no, connecting again with the password and the answer 
   expect(connect).toHaveBeenCalledTimes(2);
   expect(sentRequest()).toEqual({ id: "staging", secret: "hunter2", confirmFingerprint: null, action: null, browser: false, deviceKey: false });
   expect(modal()).toBeUndefined();
+});
+
+it("words the question about this computer's key for an entry that signs in with pasted private key text", async () => {
+  list.mockResolvedValue([PASTED]);
+  connect.mockResolvedValueOnce({ outcome: "device_key_offered", mark: "Octoboard on Desk", file: "~/.ssh/authorized_keys" });
+  const container = await mount();
+  await pressTile(container, "Pasted");
+  await type(textarea(modal()!), KEY_TEXT);
+  await press(modal()!, "Connect");
+  expect(modal()!.textContent!.replace(/[\u2068\u2069]/g, "")).toContain("Add a key of this computer’s own to Pasted, so the next connection does not ask you to paste the private key again.");
 });
 
 it("ends the connection when the question about this computer's key is closed, sending no answer", async () => {
@@ -363,7 +380,7 @@ it("takes up the question about this computer's key a connection made from a men
   list.mockResolvedValue([KEYED]);
   await mount();
   await act(async () => handOver!([{ id: "keyed", outcome: { outcome: "device_key_offered", mark: "Octoboard on Desk", file: "~/.ssh/authorized_keys" } }]));
-  expect(modal()!.textContent).toContain("Add this computer’s key");
+  expect(modal()!.textContent).toContain("Turn on quick sign-in?");
   await press(modal()!, "Add key");
   expect(sentRequest()).toEqual({ id: "keyed", secret: null, confirmFingerprint: null, action: null, browser: false, deviceKey: true });
 });
@@ -406,6 +423,7 @@ it("asks for the password as the user the SSH config gives, and offers the key f
   expect(modal()!.textContent!.replace(/[\u2066-\u2069]/g, "")).toContain("Sign in to Staging as deploy.");
   await type(firstInput(modal()!), "hunter2");
   await press(modal()!, "Connect");
+  await press(modal()!, "Learn more");
   expect(modal()!.textContent!.replace(/[\u2066-\u2069]/g, "")).toContain("for deploy@staging.example.com");
 });
 
@@ -586,8 +604,17 @@ it("shows the fingerprint of a host not pinned yet and retries with it once conf
   await pressTile(container);
   await type(firstInput(modal()!), "pw");
   await press(modal()!, "Connect");
-  expect(modal()!.textContent).toContain("SHA256:abc123");
-  expect(modal()!.textContent).toContain("ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub");
+  const shown = () => modal()!.textContent!.replace(/[\u2068\u2069]/g, "");
+  expect(shown()).toContain("Before connecting to Staging, check the server’s key fingerprint.");
+  // The whole fingerprint stands on a line of its own.
+  expect([...modal()!.querySelectorAll("p")].some((line) => line.textContent === "SHA256:abc123")).toBe(true);
+  expect(shown()).toContain("Connect only if the fingerprints match.");
+  // How to compare it and what pinning means are under Learn more, which answers nothing.
+  await press(modal()!, "Learn more");
+  expect(connect).toHaveBeenCalledTimes(1);
+  expect(shown()).toContain("run ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub on the server");
+  expect(shown()).toContain("this fingerprint is pinned for Staging");
+  expect(shown()).toContain("clear the pinned host key");
   await press(modal()!, "Connect");
   expect(connect).toHaveBeenCalledTimes(2);
   expect(sentRequest()).toEqual({ id: "staging", secret: "pw", confirmFingerprint: "SHA256:abc123", action: null, browser: false });

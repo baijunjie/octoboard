@@ -4,6 +4,7 @@ import { DiagnosticBlock } from "../components/alerts/DiagnosticBlock";
 import { DetailsDisclosure } from "../components/alerts/ErrorDetailsDisclosure";
 import { alertFailure, raiseError } from "../components/alerts/raiseError";
 import { ConfirmDialog } from "../components/dialog/ConfirmDialog";
+import { TextDisclosure } from "../components/disclosure/TextDisclosure";
 import { settle as settleAction } from "../components/hooks/settle";
 import { ActionableError } from "../errors/actionableError";
 import { InlineReference } from "../i18n/InlineReference";
@@ -405,22 +406,27 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
             unprompted
             hideCancel
             otherAction={{ label: t("remoteDaemons.deviceKey.offer.decline"), onPress: () => void attempt(entry, secret, passphrase, confirmFingerprint, null, step.browser, false) }}
-            subject={<Message id="remoteDaemons.deviceKey.offer.subject" params={{ name }} />}
+            subject={<Message id={entry.auth === "keyText" ? "remoteDaemons.deviceKey.offer.subject.keyText" : "remoteDaemons.deviceKey.offer.subject"} params={{ name }} />}
             message={
               <>
-                <p>
-                  <Message
-                    id="remoteDaemons.deviceKey.offer.what"
-                    params={{
-                      file: <InlineReference monospace dir="ltr" wrap>{step.file}</InlineReference>,
-                      destination: <InlineReference monospace dir="ltr" wrap>{userAtHost({ host: entry.host, user: signedInUser(entry) })}</InlineReference>,
-                      // Literal text the owner looks for in the file, in whatever script the computer's name is written.
-                      mark: <InlineReference monospace dir="auto" wrap>{step.mark}</InlineReference>,
-                    }}
-                  />
-                </p>
                 <p>{t("remoteDaemons.deviceKey.offer.keep")}</p>
-                <p>{t("remoteDaemons.deviceKey.offer.later")}</p>
+                {/* What is written where, what takes it back and what a no means, for whoever wants them: opening it
+                    answers nothing. */}
+                <TextDisclosure label={t("remoteDaemons.prompt.learnMore")} contentClassName="flex flex-col gap-2">
+                  <p>
+                    <Message
+                      id="remoteDaemons.deviceKey.offer.what"
+                      params={{
+                        file: <InlineReference monospace dir="ltr" wrap>{step.file}</InlineReference>,
+                        destination: <InlineReference monospace dir="ltr" wrap>{userAtHost({ host: entry.host, user: signedInUser(entry) })}</InlineReference>,
+                        // Literal text the owner looks for in the file, in whatever script the computer's name is written.
+                        mark: <InlineReference monospace dir="auto" wrap>{step.mark}</InlineReference>,
+                      }}
+                    />
+                  </p>
+                  <p>{t("remoteDaemons.deviceKey.offer.cleanup")}</p>
+                  <p>{t("remoteDaemons.deviceKey.offer.later")}</p>
+                </TextDisclosure>
               </>
             }
             confirmLabel={t("remoteDaemons.deviceKey.offer.confirm")}
@@ -434,8 +440,19 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
           <ConfirmDialog
             title={t("remoteDaemons.hostKey.title")}
             errorTitle={errorTitle}
-            subject={<Message id="remoteDaemons.hostKey.subject" params={{ name, fingerprint: <InlineReference monospace dir="ltr" wrap>{step.fingerprint}</InlineReference> }} />}
-            message={<p><Message id="remoteDaemons.hostKey.compare" params={{ command: <InlineReference monospace dir="ltr" wrap>{FINGERPRINT_COMMAND}</InlineReference> }} /></p>}
+            subject={<Message id="remoteDaemons.hostKey.subject" params={{ name }} />}
+            message={
+              <>
+                {/* The whole fingerprint on a line of its own, breaking anywhere rather than cut short. */}
+                <p dir="ltr" className="align-match-parent select-text font-mono [overflow-wrap:anywhere]">{step.fingerprint}</p>
+                <p>{t("remoteDaemons.hostKey.matchOnly")}</p>
+                <TextDisclosure label={t("remoteDaemons.prompt.learnMore")} contentClassName="flex flex-col gap-2">
+                  <p><Message id="remoteDaemons.hostKey.more.compare" params={{ command: <InlineReference monospace dir="ltr" wrap>{FINGERPRINT_COMMAND}</InlineReference> }} /></p>
+                  <p><Message id="remoteDaemons.hostKey.more.pin" params={{ name }} /></p>
+                  <p>{t("remoteDaemons.hostKey.more.clear")}</p>
+                </TextDisclosure>
+              </>
+            }
             confirmLabel={t("remoteDaemons.connect")}
             onConfirm={async () => void attempt(entry, secret, passphrase, step.fingerprint, null, false, deviceKey)}
             onCancel={end}

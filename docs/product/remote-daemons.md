@@ -190,10 +190,14 @@ connection dropped (see "A dropped connection" below).
   characters typed into it by hand; a pasted key is not spoken. A key with CRLF line endings put in by the Paste button
   shows one more dot on each line while hidden, the key itself unchanged. While hidden, `Ctrl+T` (transpose, on macOS)
   does nothing, and in WebKit `Option+Backspace` deletes everything before the caret, as in a macOS password field.
-- **A host with no pinned fingerprint**: a confirmation naming the daemon and the fingerprint of the key the host
-  presented, asking to compare it with the server's own (giving a command that prints it there) and to connect only if
-  they are the same. **Connect** connects again with that fingerprint confirmed, which is pinned once the connection
-  succeeds.
+- **A host with no pinned fingerprint** (a first connection, or one after the pin was cleared): **Confirm the host
+  key**, asking to check the server's key fingerprint before connecting to the daemon, with the whole fingerprint of
+  the key the host presented on a line of its own (monospace, wrapping, never cut short), and saying to connect only if
+  the fingerprints match. **Learn more**, folded until opened and answering nothing, gives the command that prints the
+  fingerprint on the server, says that connecting pins it for the daemon and that a later host key that differs is
+  refused (the server reinstalled, or the connection intercepted), and that a host key that has really changed is
+  cleared on the daemon's page and confirmed again at the next connection. **Connect** connects again with that
+  fingerprint confirmed, which is pinned once the connection succeeds.
 - **A host whose key does not match the pinned fingerprint**: refused, in an alert saying that the server presented a
   different host key than the one pinned and the connection was refused, and that, if the server's key has really
   changed, the saved daemon is edited, its pinned host key cleared and the daemon connected again; both fingerprints

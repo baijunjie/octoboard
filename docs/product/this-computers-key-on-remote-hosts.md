@@ -32,15 +32,18 @@ that is added is also called installed:
 After a sign-in with the remote user's password or a pasted private key, once the daemon has been reached and read, a
 saved daemon whose key is neither installed nor off adds nothing: the connection ends with a question, shown as any
 question of a connection is (see "What a connection asks or reports" in `docs/product/remote-daemons.md`), and nothing
-has been written on the host. The question, **Add this computer's key**, names the daemon and says:
+has been written on the host. The question, **Turn on quick sign-in?**, says in two sentences what the answer does:
+a key of this computer's own is added to the named daemon so the next connection does not ask for the password again
+(or, for a daemon that signs in with pasted private key text, does not ask for it to be pasted again); its public key
+goes to the server, its private key stays in the system's credential store, and it can be turned off at any time on the
+daemon's page. **Learn more**, folded until opened, holds the details; opening or closing it answers nothing:
 
-- what is added: one line, this computer's public key, with its mark shown as a monospace literal (the text the owner
-  would look for in the file), and nothing else in the file changed;
-- where: the file, for that user on that host — `~/.ssh/authorized_keys` on a Linux or macOS host, and on a Windows
-  host the full path of the file that user's login reads, which the host is asked for without anything being written;
-- what it does: later connections from this computer sign in with it without asking for a password or passphrase;
-- that the private key is kept in the system's credential store, and that removing the remote device or turning its key
-  off removes the line and the private key;
+- what is added and where: one line, this computer's public key, with its mark shown as a monospace literal (the text
+  the owner would look for in the file), in the file for that user on that host — `~/.ssh/authorized_keys` on a Linux
+  or macOS host, and on a Windows host the full path of the file that user's login reads, which the host is asked for
+  without anything being written — and nothing else in the file changed;
+- that removing the remote device or turning its key off removes the line from the server and the private key from
+  this computer;
 - that without it connections keep signing in as they do, the question is not asked again, and the key can be turned on
   later on the daemon's page.
 
