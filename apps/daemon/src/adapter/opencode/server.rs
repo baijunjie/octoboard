@@ -306,7 +306,7 @@ fn failed(error: impl std::error::Error + Send + Sync + 'static) -> PartialWrite
 }
 
 impl MessageTransport for OpenCodeTransport {
-    fn send(&self, text: &str, _logical_id: &str) -> Result<Sent, PartialWrite> {
+    fn send(&self, text: &str, _logical_id: &str, _: bool) -> Result<Sent, PartialWrite> {
         let session = self
             .route
             .as_deref()

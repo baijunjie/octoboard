@@ -1,5 +1,20 @@
-//! A Codex session's private app server ([`server`]), and the automatic messages submitted to its
-//! queue over JSON-RPC ([`rpc`]).
+//! A Codex session's private app server ([`server`]), and the automatic messages submitted to it
+//! over JSON-RPC ([`rpc`]).
+//!
+//! While the session's conversation runs a turn, a message is steered into that turn
+//! (`turn/steer`), as the terminal's own Enter steers what the user types: Codex hands it to the
+//! model at its next step, and the terminal shows it in the conversation then. Otherwise it goes
+//! into the conversation's queue (`thread/queue/add`), which runs it as a turn of its own once the
+//! thread is idle. A turn counts as running here only while Octoboard's own reading of the session,
+//! from its hooks, sees it running too: Codex still reports a turn in progress while its `Stop`
+//! hooks run, after the hook has told Octoboard the turn ended, and a message written from then on
+//! is for a turn of its own. A message steered while a slow `Stop` hook ran was still answered in
+//! that turn (0.167.1), but by the source, steered input still pending when the turn finishes is
+//! recorded unanswered. It is queued too where something waits in the queue already, which a
+//! steered message would overtake, and where Codex will not steer it (the turn ended meanwhile, or
+//! is a review or a compaction). A cancel throws away what was steered into the turn and not yet
+//! handed to the model (0.167.1), as it does with what the terminal steered, so such a message is
+//! reported as [`Sent::Steered`] and counted with those; a queued one waits past the cancel.
 //!
 //! A message goes to the session's own conversation, identified once and kept: the resumed thread,
 //! or for a new session the first user thread the server reports starting to a connection opened
@@ -18,9 +33,10 @@
 //! it again ([`CodexTransport::adopt`]). Octoboard's messages in the queue are known by their id,
 //! `<launch id>:<ticket>` as the outbox names them. A message a planned restart carries over keeps
 //! its ticket (`messaging::restart_outbox`), so the run that holds the transport now finds it in
-//! the queue by that id, starts it where it waits and does not add it a second time. A daemon that
-//! exits without a planned stop loses its outbox, and a message kept in the store is queued again
-//! only by a later resume, under a new launch and ticket: it gets another id.
+//! the queue by that id, starts it where it waits and does not add it a second time; one steered
+//! into a turn has left the outbox, and is not carried over. A daemon that exits without a planned
+//! stop loses its outbox, and a message kept in the store is queued again only by a later resume,
+//! under a new launch and ticket: it gets another id.
 
 mod resume;
 mod rpc;
@@ -773,15 +789,22 @@ impl MessageTransport for CodexTransport {
         }
     }
 
-    fn send(&self, text: &str, logical_id: &str) -> Result<Sent, PartialWrite> {
-        self.send_input(json!([text_item(text)]), logical_id)
+    fn send(&self, text: &str, logical_id: &str, mid_turn: bool) -> Result<Sent, PartialWrite> {
+        self.send_input(json!([text_item(text)]), logical_id, mid_turn)
     }
 
     /// The pieces as `localImage` and `text` items in their order, which Codex keeps as the
     /// content of the user's message in that order; it reads the images when the message is
-    /// queued (0.167.1), so the files need to exist then and no longer.
-    fn send_with_images(&self, pieces: &[Piece], logical_id: &str) -> Result<Sent, PartialWrite> {
-        self.send_input(input_of_pieces(pieces), logical_id)
+    /// queued (0.167.1), so the files need to exist then. One steered into a turn is read, by the
+    /// 0.167.1 source, when the turn hands the message to the model, which a running command puts
+    /// off until it ends.
+    fn send_with_images(
+        &self,
+        pieces: &[Piece],
+        logical_id: &str,
+        mid_turn: bool,
+    ) -> Result<Sent, PartialWrite> {
+        self.send_input(input_of_pieces(pieces), logical_id, mid_turn)
     }
 }
 
@@ -805,9 +828,15 @@ fn input_of_pieces(pieces: &[Piece]) -> Value {
 }
 
 impl CodexTransport {
-    /// Adds the message `input` (Codex's `UserInput` items) to the thread's queue as `logical_id`
-    /// and has it started; see [`MessageTransport::send`].
-    fn send_input(&self, input: Value, logical_id: &str) -> Result<Sent, PartialWrite> {
+    /// Steers the message `input` (Codex's `UserInput` items) into the turn the thread runs, where
+    /// Octoboard reads one running too (`mid_turn`), or adds it to the thread's queue as
+    /// `logical_id` and has it started; see [`MessageTransport::send`].
+    fn send_input(
+        &self,
+        input: Value,
+        logical_id: &str,
+        mid_turn: bool,
+    ) -> Result<Sent, PartialWrite> {
         let _operation = self.operation.lock().expect("Codex message lock poisoned");
         let wait = |reason: &str| {
             self.shared.note_held(reason);
@@ -895,6 +924,58 @@ impl CodexTransport {
             Some(Err(error)) => {
                 tracing::debug!(%error, "could not read Codex's queue");
                 return Err(wait("the private Codex app server did not answer"));
+            }
+        }
+        // Into the turn running now, as the terminal's own Enter puts it, where Octoboard and
+        // Codex both see it running and nothing queued waits to be overtaken; queued below where
+        // Codex will not take it into the turn. Once the hooks said the turn ended, Codex still
+        // reports it in progress while its `Stop` hooks run, and the message is the next turn's.
+        let steerable = if mid_turn {
+            steerable_turn(&mut rpc, &thread_id)
+        } else {
+            Ok(None)
+        };
+        let steerable = match steerable {
+            Ok(steerable) => steerable,
+            // Only a refusal for want of room is left as an error ([`steerable_turn`]).
+            Err(RpcFailure::Rejected { message, .. }) => {
+                tracing::debug!(%message, "Codex had no room to tell which turn it runs");
+                return Err(wait("the private Codex app server is overloaded"));
+            }
+            Err(error) => {
+                tracing::debug!(%error, "could not read whether Codex runs a turn to steer into");
+                return Err(wait("the private Codex app server did not answer"));
+            }
+        };
+        if let Some(turn) = steerable {
+            match rpc.request(
+                "turn/steer",
+                json!({
+                    "threadId":thread_id,
+                    "input":&input,
+                    "expectedTurnId":turn,
+                    "clientUserMessageId":logical_id,
+                }),
+            ) {
+                Ok(_) => {
+                    self.shared.end_held();
+                    return Ok(Sent::Steered);
+                }
+                Err(RpcFailure::Rejected { code, message }) if is_transient(code, &message) => {
+                    return Err(wait("the private Codex app server is overloaded"));
+                }
+                // Codex takes nothing of a message it does not steer: the turn ended or changed
+                // since it was read, or is one it does not steer (a review, a compaction). The
+                // queue takes it instead, and refuses one it cannot take at all.
+                Err(RpcFailure::Rejected { message, .. }) => {
+                    tracing::debug!(%message, "Codex did not steer a message; queuing it");
+                }
+                // Losing the answer may have lost an acceptance, so it is not queued as well.
+                Err(error) => {
+                    return Err(unconfirmed(format!(
+                        "Codex did not confirm steering the message into its turn: {error}"
+                    )))
+                }
             }
         }
         // Recorded before the request, so a message whose acceptance is not confirmed is still
@@ -1038,14 +1119,45 @@ fn started_turn(answer: &Value) -> Option<&str> {
 
 /// The id of `thread`'s latest turn, the one running included, where it has one.
 fn latest_turn(rpc: &mut Rpc, thread: &str) -> Result<Option<String>, RpcFailure> {
+    Ok(latest_turn_entry(rpc, thread)?
+        .and_then(|turn| turn.get("id")?.as_str().map(str::to_string)))
+}
+
+/// `thread`'s latest turn as Codex lists it, the one running included, where it has one.
+fn latest_turn_entry(rpc: &mut Rpc, thread: &str) -> Result<Option<Value>, RpcFailure> {
     let page = rpc.request(
         "thread/turns/list",
         json!({"threadId": thread, "limit": 1, "sortDirection": "desc", "itemsView": "notLoaded"}),
     )?;
-    Ok(page
-        .pointer("/data/0/id")
-        .and_then(Value::as_str)
-        .map(str::to_string))
+    Ok(page.pointer("/data/0").cloned())
+}
+
+/// The id of the turn `thread` runs, where a message may be steered into it now: Codex reports
+/// the thread active and its latest turn in progress, and nothing waits in its queue, which a
+/// steered message would overtake (Codex 0.167.1 runs a message steered behind a queued one before
+/// it). `None` where any of that does not hold, or Codex refuses to tell, as for a thread that has
+/// not recorded a turn yet ("list_turns is not supported yet"). An error where the server did not
+/// answer, or had no room to ([`is_transient`]): the message waits then, since it would be queued
+/// past a turn that may still take it. The id is checked again by Codex, which refuses the steer
+/// if the thread no longer runs that turn.
+fn steerable_turn(rpc: &mut Rpc, thread: &str) -> Result<Option<String>, RpcFailure> {
+    match running_turn_read(rpc, thread) {
+        Err(RpcFailure::Rejected { code, message }) if !is_transient(code, &message) => {
+            tracing::debug!(%message, "Codex did not tell which turn it runs");
+            Ok(None)
+        }
+        read => read,
+    }
+}
+
+/// [`steerable_turn`], with every refusal of Codex's as it came.
+fn running_turn_read(rpc: &mut Rpc, thread: &str) -> Result<Option<String>, RpcFailure> {
+    if !queued_items(rpc, thread)?.is_empty() || thread_status(rpc, thread)? != "active" {
+        return Ok(None);
+    }
+    Ok(latest_turn_entry(rpc, thread)?
+        .filter(|turn| turn.get("status").and_then(Value::as_str) == Some("inProgress"))
+        .and_then(|turn| turn.get("id")?.as_str().map(str::to_string)))
 }
 
 /// The status of `thread`: `active` with a turn running, `idle`, `notLoaded`, or `systemError`.

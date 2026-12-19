@@ -54,7 +54,7 @@ use std::time::{Duration, Instant};
 
 use crate::platform::term::PartialWrite;
 use crate::session::dialogs::Sighting;
-use crate::session::term::{self, pieces_as_text, Piece, Route, Shape};
+use crate::session::term::{self, pieces_as_text, Piece, Route, Shape, Writing};
 use crate::session::LiveSession;
 
 mod redelivery;
@@ -1217,7 +1217,7 @@ impl Outbox {
     pub fn drain(&self, session: &LiveSession, prompts: &impl PromptSignal) -> Drain {
         self.drain_with(
             &session.id,
-            &mut |ticket, text, past_grace| {
+            &mut |ticket, text, writing| {
                 let logical_id = format!("{}:{ticket}", session.launch_id);
                 match self.shape_of(ticket) {
                     Some(shape) => term::send_shaped_with_id(
@@ -1225,11 +1225,11 @@ impl Outbox {
                         text,
                         &shape,
                         &logical_id,
-                        past_grace,
+                        writing,
                         &|| prompts.writes_stopped(),
                     ),
                     None => {
-                        term::send_message_with_id(session, text, &logical_id, past_grace, &|| {
+                        term::send_message_with_id(session, text, &logical_id, writing, &|| {
                             prompts.writes_stopped()
                         })
                     }
@@ -1244,7 +1244,7 @@ impl Outbox {
     fn drain_with(
         &self,
         id: &str,
-        write: &mut impl FnMut(Ticket, &str, bool) -> Result<Route, PartialWrite>,
+        write: &mut impl FnMut(Ticket, &str, Writing) -> Result<Route, PartialWrite>,
         prompts: &impl PromptSignal,
     ) -> Drain {
         #[cfg(test)]
@@ -1276,7 +1276,7 @@ impl Outbox {
     fn drain_once(
         &self,
         id: &str,
-        write: &mut impl FnMut(Ticket, &str, bool) -> Result<Route, PartialWrite>,
+        write: &mut impl FnMut(Ticket, &str, Writing) -> Result<Route, PartialWrite>,
         prompts: &impl PromptSignal,
     ) -> Drain {
         loop {
@@ -1348,7 +1348,14 @@ impl Outbox {
             // Before the write: a server or channel that took it can say the agent gave it back
             // before the write has returned.
             self.begin_write(id, ticket);
-            let written = write(ticket, &text, protection_started.elapsed() >= DRAFT_WAIT);
+            let written = write(
+                ticket,
+                &text,
+                Writing {
+                    past_grace: protection_started.elapsed() >= DRAFT_WAIT,
+                    mid_turn,
+                },
+            );
             // In the terminal, whole or in part: it is the latest written there from now on.
             if matches!(&written, Ok(Route::Terminal))
                 || matches!(&written, Err(partial) if partial.written > 0)
@@ -1357,19 +1364,21 @@ impl Outbox {
             }
             // Out of the terminal's way, so nothing of it can be cleared from the input box; an
             // agent that gives it back says so through its server or channel.
-            let given_back = if matches!(&written, Ok(Route::Queued)) {
+            let given_back = if matches!(&written, Ok(Route::Queued | Route::Steered)) {
                 self.note_taken_by_transport(id, ticket, &text, shaped, past_usage_limit)
             } else {
                 self.end_write(id, ticket);
                 false
             };
             // A message the agent's own queue took is no part of the running turn: it runs after it.
-            if mid_turn && matches!(written, Ok(Route::Terminal)) {
+            // One its server steered into the turn is, and a server steers only a write told the
+            // agent read as mid-turn.
+            if mid_turn && matches!(written, Ok(Route::Terminal | Route::Steered)) {
                 prompts.note_written_mid_turn();
             }
             match written {
-                // Nothing of it is in the input box, and the queue answered for it.
-                Ok(Route::Queued) => {
+                // Nothing of it is in the input box, and the queue or the turn answered for it.
+                Ok(Route::Queued | Route::Steered) => {
                     self.mark_written(ticket);
                     tell(ComposerLeft::Written);
                     // Given back while it was written, when the queue did not hold it as taken
@@ -1476,8 +1485,8 @@ impl Outbox {
                         Drain::LeftWhole { ticket, queued }
                     };
                 }
-                // The agent's own queue may have taken it, whatever the count of what went in says,
-                // so it is never put back.
+                // The agent's own queue, or the turn its server steered it into, may have taken it,
+                // whatever the count of what went in says, so it is never put back.
                 Err(partial)
                     if partial.error.get_ref().is_some_and(|error| {
                         error.is::<crate::session::term::UncertainSubmission>()
@@ -1487,7 +1496,7 @@ impl Outbox {
                     tell(ComposerLeft::Written);
                     prompts.mark_submission_uncertain(before);
                     tracing::error!(session = %id, error = %partial.error,
-                        "the native queue did not confirm accepting a message; it will not be resent");
+                        "the agent's server did not confirm taking a message; it will not be resent");
                     return Drain::Uncertain(ticket);
                 }
                 // The agent would have run another command than the one written, or has none of

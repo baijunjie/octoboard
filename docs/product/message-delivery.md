@@ -12,10 +12,11 @@ error alert, the row showing it instead (see "Messages that come back" there).
 
 A session that is working or at its prompt (paused, done, awaiting instructions, with child sessions working, or working
 in background) takes a message straight away, unless one of the holds below applies to it, or it is held behind a
-message its agent did not send (see "A message written but not sent" below). A message written mid-turn is taken by
-the agent: Claude Code and Grok Build queue it and run it once the turn ends, though Claude Code can also take it into
-the turn still running, and Codex steers one written into its terminal into the running turn. Codex's own queue (see
-"Messages through Codex's own queue" below) runs it as a turn of its own after the running one. What becomes of such
+message its agent did not send (see "A message written but not sent" below). A message written mid-turn is taken by the
+agent: Claude Code and Grok Build queue it and run it once the turn ends, though Claude Code can also take it into the
+turn still running, and Codex steers one written into its terminal into the running turn. Codex's private app server
+(see "Messages through Codex's private app server" below) steers it into the running turn too where it can, and
+otherwise puts it into Codex's own queue, which runs it as a turn of its own after the running one. What becomes of such
 messages when an owner interrupts the turn is in "Messages during an interrupt" in `docs/product/interrupting-turns.md`.
 
 **A mid-turn text write to Claude Code can briefly hold later messages.** With hooks active, Claude Code reports a
@@ -28,10 +29,9 @@ with images bypass this wait.
 with a draft the session's input box shows: it sets the draft aside with the agent's native stash where it can, and
 otherwise waits a grace period of three seconds for the user; past it, the input box is cleared first and the user is
 told what it held. Where it cannot be cleared, the message waits 30 seconds more and then goes in with the text, and the
-user is told so and handed that text back. A
-message that goes into Codex's own queue (see "Messages through Codex's own queue" below) leaves the input box alone.
-The rules, the cases where text the screen does not show can still go in with a message, and the notices are in
-`docs/product/draft-preservation.md`.
+user is told so and handed that text back. A message that goes through Codex's private app server (see "Messages through
+Codex's private app server" below) leaves the input box alone. The rules, the cases where text the screen does not show
+can still go in with a message, and the notices are in `docs/product/draft-preservation.md`.
 
 **A message given back at a cancel and cleared is written again.** On an agent that holds a message written while a
 turn runs for the end of the turn and, when the turn is cancelled, puts it back in its input box unsent, the message is
@@ -76,8 +76,8 @@ queue when the session's process ends (an exit, an archive), and lost with the r
 without a planned stop.
 
 **A message that went through a channel of the agent's own is written again only when that channel says the agent
-gave it back.** Such a message (one the session's own server took, see "Messages through Codex's own queue" below, or its
-extension's channel, see "Messages through an extension's channel") was never
+gave it back.** Such a message (one the session's own server took, see "Messages through Codex's private app server"
+below, or its extension's channel, see "Messages through an extension's channel") was never
 written into the terminal, so nothing of it is looked for in the input box, nothing is cleared for it, and it is never
 written again because of what the box shows. An agent that drops a message it took through its channel when the turn
 is cancelled has its channel say so, once nothing of the message is left where the agent would send it by itself: the
@@ -256,7 +256,7 @@ message whole, in its order — is saved for the next daemon (`~/.octoboard/rest
 `docs/product/files-octoboard-owns.md`), and from then on a message is refused with `daemon_shutting_down`, to be sent
 again once the daemon is back. The next daemon, once it has taken the sessions over, writes the saved messages into
 each session it took over still running the same process they were queued for, in order, each once (for the case
-where a Codex session can run such a message twice, see "Messages through Codex's own queue" below). A session not
+where a Codex session can run such a message twice, see "Messages through Codex's private app server" below). A session not
 running that process any more gets none of them, as a session whose process ended with messages queued gets none,
 apart from those kept for an interrupted session, which stay kept for its next resume; nor does a session whose
 process is taken over only later, once its holder can be connected to. A message written only in part when the stop
@@ -430,32 +430,53 @@ because its agent reported it is waiting for the user — at a permission prompt
 | `sharing_change` | It is being restarted for a change of its account's sharing of the default configuration, and is resumed on its conversation afterwards; what is queued for it is written into the resumed process (see "When a change is carried out" in `docs/product/sharing-the-default-configuration.md`). |
 | `handoff` | It is being handed off to another agent. |
 | `usage_limit` | Its last turn stopped on its account's usage limit (see `docs/product/messages-held-after-a-usage-limit.md`). |
-| `submission_uncertain` | Codex's own queue did not confirm accepting a message; later messages wait up to three seconds or until another submitted prompt, whichever comes first (see "A message whose acceptance is uncertain" below). |
+| `submission_uncertain` | Codex's private app server did not confirm taking a message, into the running turn or Codex's own queue; later messages wait up to three seconds or until another submitted prompt, whichever comes first (see "A message whose acceptance is uncertain" below). |
 | `unsent_message` | A message written into it was not confirmed sent, and its submit key is still to be retried (see "A message written but not sent" below). |
 
 An input-box, unconfirmed-edit or draft-preservation hold — a draft being stashed or restored, or a partly written
 message — is not included in `writes_held`. When no other listed hold applies, that field can be `null` while
 `queued_messages` still counts messages waiting for safe draft preservation, confirmed edits or the end of such a hold,
-or, on a Codex session whose messages go into Codex's own queue, for Codex to take them (see "Messages through Codex's
-own queue" below).
+or, on a Codex session whose messages go through Codex's private app server, for Codex to take them (see "Messages
+through Codex's private app server" below).
 
-## Messages through Codex's own queue
+## Messages through Codex's private app server
 
 On a Codex launch with its private app server (see "Codex's private app server" in
-`docs/product/per-agent-launch-specifics.md`), Octoboard submits each message to Codex's own queue for the session's
-conversation instead of typing it into the terminal. The composer is not read or touched: what the user has in it —
-multiline text and long collapsed pastes included — and the cursor stay as they are, and nothing of it is submitted
-with the message, whether the session is idle, mid-turn or past a cancelled turn, and before the user has submitted a
-first prompt too.
+`docs/product/per-agent-launch-specifics.md`), Octoboard hands each message to that server for the session's
+conversation instead of typing it into the terminal: the server steers it into the turn the conversation is running,
+or adds it to Codex's own queue (see "When it runs" below). The composer is not read or touched: what the user has in
+it — multiline text and long collapsed pastes included — and the cursor stay as they are, and nothing of it is
+submitted with the message, whether the session is idle, mid-turn or past a cancelled turn, and before the user has
+submitted a first prompt too. This holds for every message Octoboard delivers, whoever sent it: a client's own message
+(a composer queue's Send now included), an owner's instruction, a report, a notice of Octoboard's own, a message with
+images.
 
-**When it runs.** In an idle session the message runs at once, as a turn. Mid-turn, Codex queues it and runs it as a
-turn of its own after the running one, unlike a message written into its terminal, which Codex steers into the running
-turn. A message never overtakes anything queued before it. Codex itself starts an item added to an idle conversation
-only when its queue was empty; one added behind items a cancel left queued waits there (measured on Codex 0.166.0). So
-after adding a message to a queue that holds items ahead of it, Octoboard starts the queue's first item when that item
-is one of its own — Codex then runs the rest in order, one turn each, the new message among them — and starts nothing
-when the first item is someone else's, which leaves the message waiting behind it. Octoboard's own messages keep the
-order they were sent in.
+**When it runs.** A message sent while the conversation runs a regular turn is steered into that turn, as a message
+the user types into Codex's terminal and submits with Enter is: it does not wait for a turn of its own. Codex hands it
+to the model at the turn's next step — at once while the model is writing its answer, once the command ends while a
+command runs — and the terminal shows it in the conversation as a user message then (measured on Codex 0.167.1). A
+message is steered only when both of these hold:
+
+- Octoboard reads the session as *working* from its own hooks. Once Codex's `Stop` hook has reported the turn's end, a
+  message is for a turn of its own, even though Codex still reports the turn running while its `Stop` hooks run, so a
+  message sent when the session is idle (a composer queue's "when idle" message, say) is queued.
+- Codex reports the conversation active with its latest turn in progress, and nothing waits in Codex's own queue.
+
+Otherwise the message goes into Codex's own queue. That is so in an idle session; while anything already waits in
+Codex's queue, Octoboard's or the user's, which a steered message would overtake; during a review or compaction turn,
+which Codex does not steer; when the turn ends just as the message is steered, which Codex refuses, taking nothing in;
+and while Codex does not report the turn it runs, as on a new conversation that has not recorded a turn yet. A steered
+message does overtake what the user queued with Tab in Codex's terminal: that waits inside the terminal, where the
+server cannot see it, and a message the user submits there with Enter mid-turn overtakes it the same way. What becomes
+of a steered message when the turn is cancelled is in "After a cancelled turn" below.
+
+In an idle session a queued message runs at once, as a turn. Mid-turn, Codex runs it as a turn of its own after the
+running one. A queued message never overtakes anything queued before it. Codex itself starts an item added to an idle
+conversation only when its queue was empty; one added behind items a cancel left queued waits there (measured on Codex
+0.166.0). So after adding a message to a queue that holds items ahead of it, Octoboard starts the queue's first item
+when that item is one of its own — Codex then runs the rest in order, one turn each, the new message among them — and
+starts nothing when the first item is someone else's, which leaves the message waiting behind it. Octoboard's own
+messages keep the order they were sent in.
 
 **After a cancelled turn.** Codex leaves what its queue holds there past a cancel, and does not run it by itself. After
 every cancel that stops a turn — an owner's `interrupt_session` (see "Messages during an interrupt" in
@@ -472,6 +493,12 @@ again has had a cancel of its own since, and its queue is started as after any c
 into this queue (measured on Codex 0.166.0: Enter steers it into the running turn, Tab queues it inside the terminal),
 so in practice only Octoboard's messages are there. The interrupt key of an owner's `interrupt_session` is never
 delayed by any of this: the queue is looked at only once the key is in.
+
+A message steered into the cancelled turn is not in Codex's queue: the cancel throws it away unless the turn had
+already handed it to the model, as it does with what the user typed into the turn in the terminal (measured on Codex
+0.167.1). It is not started after the cancel, nor written again, nor counted as waiting in Codex's queue; an owner's
+interrupt counts it with the messages Octoboard wrote into the session during the turn, which its note says to resend
+if they still matter (see "Messages during an interrupt" in `docs/product/interrupting-turns.md`).
 
 **What still holds it.** The holds in "Messages held until a session can take them" above apply as they do to the
 terminal: such a message waits while the session is being stopped, while its trust confirmation may be up, while it
@@ -499,20 +526,22 @@ messages: even while the user has switched to another task there, they go to the
   the server cannot be reached, a request to it fails, or
   the session's conversation cannot be told apart: several conversations the user started are loaded, or
   conversations are loaded none of which the user started. Each message is judged on its own, so the next one tries
-  the queue again.
+  the server again.
 
 **Once the session's own conversation is known**, a message never goes into the terminal, which may be showing another
 task of the agent command center. Codex's server unloads the original conversation a while after the terminal has
 switched to another task (two to three minutes, measured on Codex 0.166.0). A message for a conversation that is not
 loaded has the server load it again (`thread/resume`, naming only the conversation, so its settings stay as they are),
-which also runs what its queue already holds. When that fails, or the server cannot be reached or does not answer,
-the message waits in the session's queue and is tried again every 2 seconds. So does a message the server answers is
-overloaded and to retry later ("Server overloaded; retry later." in Codex 0.166.0): that answer takes nothing in, and
-the message does not fail. The same goes for a message Codex took into its queue but whose start it answered with
-that reply (see "A message whose acceptance is uncertain" below): it waits there and is tried again every 2 seconds;
-tried again, it is started where it waits in Codex's queue rather than added a second time, and once it is no longer
-there, having run meanwhile, it counts as delivered. When Codex otherwise refuses to take the message into its queue,
-the message fails instead of waiting (see "A message Codex's own queue refuses" below).
+which also runs what its queue already holds. When that fails, or the server cannot be reached or does not answer, the
+message waits in the session's queue and is tried again every 2 seconds. So does a message the server answers is
+overloaded and to retry later ("Server overloaded; retry later." in Codex 0.166.0), whether to steering it, to adding it
+to the queue or to the reads that tell whether there is a turn to steer it into: that answer takes nothing in, and the
+message does not fail; tried again, whether it is steered or queued is decided afresh. The same goes for a message Codex
+took into its queue but whose start it answered with that reply (see "A message whose acceptance is uncertain" below):
+it waits there and is tried again every 2 seconds; tried again, it is started where it waits in Codex's queue rather
+than added a second time, and once it is no longer there, having run meanwhile, it counts as delivered. When Codex
+otherwise refuses to take the message into its queue, the message fails instead of waiting (see "A message Codex's own
+queue refuses" below).
 
 **Octoboard's messages from before a daemon restart.** Each message goes into Codex's queue under an id that names the
 session's launch, and a later daemon run never gives out an id an earlier one did (unless the system clock was set back
@@ -535,7 +564,7 @@ terminal ends with its server (see "Codex's private app server" in `docs/product
 
 **Messages that wait.** While a message waits for Codex to take it — the session has no conversation yet, its
 conversation could not be loaded again, or the server could not be reached, did not answer or answered that it is
-overloaded, adding the message or starting it — its sender is told it
+overloaded, steering the message, adding it or starting it — its sender is told it
 was queued, `queued_messages` counts it, and `writes_held` reports nothing for it. Once messages have waited about
 30 seconds, every client is sent the `provider.codex.messages_held` notice about the session, once per wait. The window
 shows it as a toast (see `docs/product/toasts.md`): messages for the session are waiting because Codex is not taking
@@ -588,26 +617,27 @@ native conversation is still unknown and for messages that need a terminal.
 
 ## A message whose acceptance is uncertain
 
-Octoboard adds each message to Codex's queue and then, while the message is still queued and the queue's first item is
-one of Octoboard's own, asks Codex to start that first item (see "Messages through Codex's own queue" above). A message
-gone from the queue by then, or waiting behind an item someone else queued, counts as accepted. Codex refuses to start
-an item it has already started or will run after the running turn, so a refused start is judged from Codex's queue, not
-from the refusal's wording: the message gone from the queue, or still in it behind a running turn, counts as accepted; a
+A message Codex steers into the running turn counts as accepted once Codex answers the steer. Octoboard adds every other
+message to Codex's queue and then, while the message is still queued and the queue's first item is one of Octoboard's
+own, asks Codex to start that first item (see "Messages through Codex's private app server" above). A message gone from
+the queue by then, or waiting behind an item someone else queued, counts as accepted. Codex refuses to start an item it
+has already started or will run after the running turn, so a refused start is judged from Codex's queue, not from the
+refusal's wording: the message gone from the queue, or still in it behind a running turn, counts as accepted; a
 conversation the server has unloaded meanwhile is loaded again, which runs its queue, and judged once more; a
 conversation that reads idle is read again for up to 2 seconds, since Codex reports a turn it has just begun as running
-only a moment later; still in it with no turn running after that, or a queue that cannot be read then, leaves its
-start unconfirmed — unless Codex refused the start as overloaded ("Server overloaded; retry later."), in which case the
-message is not uncertain but waits in Codex's queue to be started again (see "Messages through Codex's own queue"
-above).
+only a moment later; still in it with no turn running after that, or a queue that cannot be read then, leaves its start
+unconfirmed — unless Codex refused the start as overloaded ("Server overloaded; retry later."), in which case the
+message is not uncertain but waits in Codex's queue to be started again (see "Messages through Codex's private app
+server" above).
 
-If Codex's own queue may have accepted a message but that cannot be confirmed — the connection to the server lost after
-the request went out, an acknowledgement without the queued message's id, or a start left unconfirmed as above —
-Octoboard never sends that message again automatically, through the queue or the terminal. Nothing is written into
-the composer. Later messages remain queued for three seconds, and are then written, or until the agent reports another
-submitted prompt, whichever comes first; the hold is reported as `submission_uncertain`. The user should check the
-conversation before retrying manually, since the message may already be queued or running. This uncertainty does not
-discard the later messages and is distinct from a partial terminal write, which drops the affected queue as described
-above.
+If Codex may have accepted a message but that cannot be confirmed — the connection to the server lost after the request
+to steer or queue it went out, an acknowledgement without the queued message's id, or a start left unconfirmed as above
+— Octoboard never sends that message again automatically, by steering, through the queue or the terminal. Nothing is
+written into the composer. Later messages remain queued for three seconds, and are then written, or until the agent
+reports another submitted prompt, whichever comes first; the hold is reported as `submission_uncertain`. The user should
+check the conversation before retrying manually, since the message may already be queued or running. This uncertainty
+does not discard the later messages and is distinct from a partial terminal write, which drops the affected queue as
+described above.
 
 The sender whose own message it was — a client's `send_message` request or a question set's answers
 (`submit_question_set`) included — is answered with the error `message_acceptance_unconfirmed`, naming its agent
@@ -644,9 +674,11 @@ request is answered with, is a known failure with no remedy beyond its own text,
 
 ## A message Codex's own queue refuses
 
-Once the session's own conversation is known, Octoboard asks Codex to add each message to that conversation's queue.
-Codex takes a message even for a conversation it has unloaded (measured on Codex 0.166.0), so a refusal of that request
-is about the message itself. Such a message fails:
+Once the session's own conversation is known, Octoboard asks Codex to add each message it does not steer to that
+conversation's queue. A steer Codex refuses takes nothing in, and the message is offered to the queue instead (see
+"Messages through Codex's private app server" above). Codex takes a message into its queue even for a conversation it
+has unloaded (measured on Codex 0.166.0), so a refusal of that request is about the message itself. Such a message
+fails:
 
 - It is not sent by any route: not tried again through the queue, and not written into the terminal. Nothing is
   written into the composer.
@@ -720,8 +752,9 @@ once more only when the first became a line break: the box's rows changed, end i
 message, and the box held still so. A box the Enter did not change is waited on, not pressed into again. If neither
 comes within 15 seconds of an Enter, or the box still holds the message after the second, the message is left unsent,
 but its Enter has had its chance: no further Enter is pressed for it. This applies to every message Octoboard writes
-into such a session's conversation view, mid-turn or at its prompt; a message that goes into Codex's own queue (see "Messages
-through Codex's own queue" above) is not written into the terminal, so none of this applies to it.
+into such a session's conversation view, mid-turn or at its prompt; a message that goes through Codex's private app
+server (see "Messages through Codex's private app server" above) is not written into the terminal, so none of this
+applies to it.
 
 **A message that went elsewhere.** For a provider that declares an empty input box after an unconfirmed write to mean
 the message went elsewhere (none of the released agents does: an empty box there may be a message sent whose report is
@@ -830,8 +863,9 @@ every client, gets the `message_not_sent` notice.
   session can take them" above.
 - Grok Build sessions, and Codex sessions outside a Windows daemon host: a message counts as delivered once it has been
   written. A Codex message written into the terminal on a Windows daemon host is checked only as "Codex on a Windows
-  daemon host" above says. A message Codex's own queue takes counts as delivered once the queue has accepted it, with
-  the acceptance rule in "A message whose acceptance is uncertain" above.
+  daemon host" above says. A message Codex's private app server takes counts as delivered once the server has accepted
+  it, steered into the running turn or into Codex's own queue, with the acceptance rule in "A message whose acceptance
+  is uncertain" above.
 - A message written through a native stash whose input recovery remains pending: the recovery rules in "Draft
   preservation has a bounded wait" in `docs/product/draft-preservation.md` apply, and the message is not reported as an
   unsent draft or retried.

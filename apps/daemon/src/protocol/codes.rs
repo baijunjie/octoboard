@@ -354,9 +354,9 @@ pub mod error_code {
     /// stashed: only it was dropped, and the session holds Octoboard's later writes until the user
     /// has sent a prompt after it, so nothing is run together with the fragment.
     pub const QUEUED_MESSAGES_LOST: Code = Code("queued_messages_lost");
-    /// A message for the session went into its agent's own queue, which did not confirm taking it:
-    /// it may already be queued or running, and is not sent again. As the notice of the same code;
-    /// `params` names the `agent`.
+    /// A message for the session went to its agent's own server, into its queue or steered into the
+    /// running turn, and the server did not confirm taking it: it may already be queued or running,
+    /// and is not sent again. As the notice of the same code; `params` names the `agent`.
     pub const MESSAGE_ACCEPTANCE_UNCONFIRMED: Code = Code("message_acceptance_unconfirmed");
     /// A message written into the session was not reported sent by its agent, and its input box
     /// then read empty: the message went elsewhere (into a dialog, say) and may be lost. It was
@@ -1076,8 +1076,9 @@ pub mod notice_code {
     /// already. A late report of it withdraws the notice. `params` names the `agent` and carries
     /// the message's text as `detail`.
     pub const MESSAGE_NOT_DELIVERED: Code = Code("message_not_delivered");
-    /// The session's agent did not confirm accepting a message written into its own queue. The
-    /// message may already be queued, and is not sent again. `params` names the `agent`.
+    /// The session's agent did not confirm accepting a message written into its own queue, or
+    /// steered through its own server into the running turn. The message may already be queued or
+    /// in that turn, and is not sent again. `params` names the `agent`.
     pub const MESSAGE_ACCEPTANCE_UNCONFIRMED: Code = Code("message_acceptance_unconfirmed");
     /// The session's agent refused a message written into its own queue outright: it was not
     /// sent, and later messages go on. `params` names the `agent` and gives its reason as

@@ -43,7 +43,7 @@ again for up to 4 seconds when it does not say so yet (see "When a session is sw
 - **A queued message does not end the automatic account switch's wait for quota** (see "When no account qualifies" in
   `docs/product/automatic-account-switch.md`), since it starts no turn.
 - **Messages Octoboard had already put into Codex's own queue** before the turn failed (see "Messages through Codex's
-  own queue" in `docs/product/message-delivery.md`) are Codex's to run: Octoboard does not take them back.
+  private app server" in `docs/product/message-delivery.md`) are Codex's to run: Octoboard does not take them back.
 
 ## The user's own messages
 

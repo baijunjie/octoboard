@@ -348,7 +348,7 @@ mod tests {
     }
 
     impl MessageTransport for GivingBack {
-        fn send(&self, text: &str, logical_id: &str) -> Result<Sent, PartialWrite> {
+        fn send(&self, text: &str, logical_id: &str, _: bool) -> Result<Sent, PartialWrite> {
             self.taken
                 .lock()
                 .unwrap()
@@ -620,7 +620,7 @@ mod tests {
     }
 
     impl MessageTransport for RefusesAgain {
-        fn send(&self, text: &str, logical_id: &str) -> Result<Sent, PartialWrite> {
+        fn send(&self, text: &str, logical_id: &str, _: bool) -> Result<Sent, PartialWrite> {
             let mut taken = self.taken.lock().unwrap();
             let again = taken.iter().any(|(_, earlier)| earlier == text);
             taken.push((logical_id.to_string(), text.to_string()));

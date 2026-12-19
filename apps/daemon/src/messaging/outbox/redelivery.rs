@@ -268,9 +268,10 @@ impl Outbox {
     }
 
     /// Notes that the session `id`'s own server or channel took the message `ticket`, `text`
-    /// (`crate::session::term::Route::Queued`), for [`Self::redeliver_returned`], and ends what
-    /// [`Self::begin_write`] began. The latest [`TAKEN_KEPT`] of a session are kept, and its
-    /// count of times written again is read as [`Self::note_latest`] reads it.
+    /// (`crate::session::term::Route::Queued` or `Route::Steered`), for
+    /// [`Self::redeliver_returned`], and ends what [`Self::begin_write`] began. The latest
+    /// [`TAKEN_KEPT`] of a session are kept, and its count of times written again is read as
+    /// [`Self::note_latest`] reads it.
     ///
     /// Says whether the message was given back while it was written
     /// ([`Returned::Writing`]): the caller then has it given back again, now that it is noted.

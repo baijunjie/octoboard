@@ -2053,9 +2053,10 @@ async fn an_adopted_codex_sessions_message_goes_through_its_servers_queue_with_t
         .transport
         .clone()
         .expect("the adopted session reaches its server");
-    let sent = tokio::task::spawn_blocking(move || transport.send("hello again", "launch-s1:5"))
-        .await
-        .unwrap();
+    let sent =
+        tokio::task::spawn_blocking(move || transport.send("hello again", "launch-s1:5", false))
+            .await
+            .unwrap();
     assert_eq!(sent.unwrap(), crate::session::term::Sent::Queued);
 
     let requests = left.requests.lock().unwrap().clone();

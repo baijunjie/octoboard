@@ -219,7 +219,13 @@ mod tests {
         }
 
         fn send(&self, text: &str, id: &str) -> Result<Route, crate::platform::term::PartialWrite> {
-            send_message_with_id(&self.live, text, id, false, &|| false)
+            send_message_with_id(
+                &self.live,
+                text,
+                id,
+                crate::session::term::Writing::default(),
+                &|| false,
+            )
         }
     }
 

@@ -251,11 +251,12 @@ those commands. A policy that removes more, such as an `include_only` list leavi
 the session's git running the user's own hooks with no report and no revert gate; one that leaves out
 `GIT_CONFIG_PARAMETERS` leaves it running without Octoboard's hooks at all.
 
-Automatic messages go into Codex's own queue on a launch with the private app server, leaving the composer untouched
-(see "Messages through Codex's own queue" in `docs/product/message-delivery.md`). On any other launch they reach Codex
-through its terminal, like any other agent's: Octoboard uses no stash of Codex's to set a draft aside, so past the
-grace a draft in its composer is cleared with Ctrl-U before the message is written, as on the other agents (see
-`docs/product/draft-preservation.md`), under the holds in "Messages held until a session can take them" in
+Automatic messages go through the private app server on a launch with it — steered into the running turn where they
+can be, otherwise into Codex's own queue — leaving the composer untouched (see "Messages through Codex's private app
+server" in `docs/product/message-delivery.md`). On any other launch they reach Codex through its terminal, like any
+other agent's: Octoboard uses no stash of Codex's to set a draft aside, so past the grace a draft in its composer is
+cleared with Ctrl-U before the message is written, as on the other agents (see `docs/product/draft-preservation.md`),
+under the holds in "Messages held until a session can take them" in
 `docs/product/message-delivery.md`.
 
 An explicit Codex permission preset chosen in Settings applies on every launch of any of its accounts, a resume
@@ -320,7 +321,7 @@ and writes its shell snapshots, does not, and the token opens that session's ser
 
 **Requests of the server's.** Approvals and the other requests the server sends a client are answered in the conversation view
 alone: Octoboard's own connections to the server, which carry its messages, leave them unanswered. A turn that runs on a
-conversation Octoboard had the server load again (see "Messages through Codex's own queue" in
+conversation Octoboard had the server load again (see "Messages through Codex's private app server" in
 `docs/product/message-delivery.md`) while the conversation view shows another task, and a turn a message started before a
 resumed session's terminal attached, send their approval requests to Octoboard's connection while it is open, which
 never answers them; the request then waits. Codex's agent command center lists that task as "Needs input", and opening
@@ -342,7 +343,7 @@ holders (see "Which daemon ends leave the programs running" in `docs/product/pro
 restart such as `octoboardd restart` or the desktop application's restart into an update — leaves the server running
 with the session, and what is already in Codex's own queue keeps running meanwhile. The daemon that takes the
 session's terminal over (see "What a daemon start takes over" in `docs/product/process-holders.md`) links to the server
-again, and the session's messages go through Codex's own queue as before (see "Messages through Codex's own queue" in
+again, and the session's messages go through the server as before (see "Messages through Codex's private app server" in
 `docs/product/message-delivery.md`). A server that exited while no daemon was connected has had its terminal ended by
 the holder, and the session ends as if its agent had exited by itself. A session taken over with no server beside its
 terminal — an ordinary launch, or one a holder of an earlier build ran — or with one at an endpoint the daemon cannot
@@ -351,8 +352,8 @@ use has its automatic messages take the guarded terminal delivery.
 **When it cannot be used.** If the server does not start listening within 15 seconds, exits first, or cannot be
 initialised, or, on a resume, the hook trust or the permission preset cannot be applied, the session is launched the
 ordinary way: the terminal alone, with every override on its command line, and its automatic messages take the guarded
-terminal delivery. Nothing queued for the session is lost by it. When a single message cannot go into Codex's queue,
-see "Messages through Codex's own queue" in `docs/product/message-delivery.md`.
+terminal delivery. Nothing queued for the session is lost by it. When a single message cannot go through the server,
+see "Messages through Codex's private app server" in `docs/product/message-delivery.md`.
 
 ### When Codex exits as it starts
 

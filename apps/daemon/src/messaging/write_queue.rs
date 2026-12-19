@@ -1601,8 +1601,14 @@ mod tests {
         );
         for (ticket, text) in [(1, "one"), (2, "two")] {
             let logical_id = format!("{}:{ticket}", live.launch_id);
-            crate::session::term::send_message_with_id(&live, text, &logical_id, false, &|| false)
-                .unwrap();
+            crate::session::term::send_message_with_id(
+                &live,
+                text,
+                &logical_id,
+                crate::session::term::Writing::default(),
+                &|| false,
+            )
+            .unwrap();
         }
         QUEUED_REPORT_WAIT_OVERRIDE.with(|wait| wait.set(Some(Duration::ZERO)));
         state.note_prompt_sent(&live, Some("one"));

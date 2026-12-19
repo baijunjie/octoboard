@@ -737,7 +737,7 @@ and deadline in `adapter/copilot/models.rs`.
   the daemon's own writes, a message's paste and Enter, the stash, interrupt and trust keys, are `platform::term::Input`
   values; a client's keystrokes and query replies go in raw), `term/` launch and writing a message into the process
   (through a `MessageTransport` where the launch started the provider's own server, otherwise the guarded
-  bracketed-paste write (`send_message_with_id` says which way it went, a `Route`); a transport also starts the server's
+  bracketed-paste write (`send_message_with_id` says which way it went, a `Route`: the terminal, the server's queue, or, where the server steered it into the running turn, `Steered`; what a write is told besides its text and id is `Writing`, whether the draft grace has run out and whether the hooks saw a turn running, which the outbox passes on and a transport takes as `mid_turn`); a transport also starts the server's
   queue and says what came of it (`start_queue` gives a `QueueStart`: nothing waited, how many started, how many wait
   behind messages someone else queued, or that it could not be told); `PrivateServer`, how a launch starts that server
   through a `ServerHost`, `LaunchPlan::private_server`, with `StartedServer` and `TransportEvents`, which
@@ -1170,7 +1170,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   messages, `initialize_params` and `initialized`), `private_server.rs` (the `PrivateServerPlan` every Codex launch
   with Octoboard's additions carries as its `PrivateServer`, whatever the version: the server's overrides, the arguments of the terminal that attaches
   to it with `--remote`, the permission preset a resume applies) and `transport/` (its `CodexTransport`, the session's
-  `MessageTransport`, in `mod.rs`: identifying the session's conversation, delivering a message to Codex's own queue (with local images, `send_with_images`, which builds the items in the order of the message's pieces),
+  `MessageTransport`, in `mod.rs`: identifying the session's conversation, delivering a message, steered into the turn the thread runs (`turn/steer`) where the write was told a turn was running (`mid_turn`), Octoboard's hooks and Codex both see it running and nothing waits in Codex's queue, otherwise added to Codex's own queue (with local images, `send_with_images`, which builds the items in the order of the message's pieces),
   loading the conversation again when Codex unloaded it, starting the queue after a cancel, and the notice that messages
   are held, `held_notice`, coded `provider.codex.messages_held`; `rpc.rs` the JSON-RPC stream, the endpoint a client and
   the terminal connect to, and `Rpc` (its stream is a `platform::ipc::Connection`); `server.rs` starting the server
@@ -1551,7 +1551,7 @@ helpers' doc comments.
 | Wait for a session whose process was ended to be recorded down | `coordinator::launch::wait_until_stopped` (`src/coordinator/launch.rs`), with its `stop_timeout` |
 | Whether a session may be handed off now | `refuse_unless_it_can_be_handed_off` (`src/coordinator/handoff.rs`); the `handoff_session` request and the MCP tool of the same name (`src/mcp/tools/handoff.rs`) both go through it |
 | Codex's app-server handshake; reading a JSON-RPC reply | `src/adapter/codex/app_server.rs`; `src/agents/json_rpc.rs` |
-| Deliver a session's message through a provider's own server instead of its terminal | `MessageTransport` and `PrivateServer` (`src/session/term/mod.rs`); `send_message_with_id` tries the transport first and, while the session's conversation is not yet known, falls back to the terminal write, and returns the `Route` taken; starting its queue gives a `QueueStart`; a message the agent's queue refuses is `RefusedByAgent` and one the server holds is `HeldByServer`; Codex's is `src/adapter/codex/transport/` |
+| Deliver a session's message through a provider's own server instead of its terminal | `MessageTransport` and `PrivateServer` (`src/session/term/mod.rs`); `send_message_with_id` tries the transport first and, while the session's conversation is not yet known, falls back to the terminal write, and returns the `Route` taken (`Queued`, `Steered` or `Terminal`); starting its queue gives a `QueueStart`; a message the agent's queue refuses is `RefusedByAgent` and one the server holds is `HeldByServer`; Codex's is `src/adapter/codex/transport/` |
 | Whether a delivery error may still have reached the agent's own queue | `acceptance_uncertain` (`src/messaging/delivery.rs`; the coded error `message_acceptance_unconfirmed`) |
 | Codex's thread state database (its location, repointing rows, carrying or forgetting threads) | `src/adapter/codex/threads.rs` (through `ThreadRegistry`, `src/accounts/thread_registry.rs`) |
 | The executable a launch's helpers (hook, MCP server, status line) run | `self_update::helpers::helper_exe` (`src/self_update/helpers.rs`), used by `coordinator::launch`: the holder's copy of the build under a holder, else a copy of the running build rather than the daemon's own path, which an update replaces |

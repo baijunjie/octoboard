@@ -57,7 +57,7 @@ Reporting is refused, or fails without accepting the report, when:
   `daemon_shutting_down`, nothing in it delivered, to be made again once the daemon is back (see "While the terminals
   are handed over" in `docs/product/planned-restart-and-planned-stop.md`).
 
-If a Codex owner's own queue may have accepted the report but cannot confirm it, reporting returns the error
+If a Codex owner's private app server may have accepted the report but cannot confirm it, reporting returns the error
 `message_acceptance_unconfirmed` and the reporting session is not archived. The error tells the reporting session that
 its report may already have been delivered, that it will not be sent again, that it counts as its report for this
 turn, and not to report again. The report does count as that session having reported for the turn: Octoboard does not

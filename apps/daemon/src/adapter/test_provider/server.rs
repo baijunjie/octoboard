@@ -106,7 +106,7 @@ impl MessageTransport for ServerTransport {
     /// Taken on `204`; declined, for the terminal to take, on `409` and where nothing listens;
     /// refused on any other error status; and uncertain where the request went out and no answer
     /// came back.
-    fn send(&self, text: &str, logical_id: &str) -> Result<Sent, PartialWrite> {
+    fn send(&self, text: &str, logical_id: &str, _: bool) -> Result<Sent, PartialWrite> {
         let body = serde_json::json!({ "id": logical_id, "text": text }).to_string();
         let answered = crate::loopback::post(
             self.port,
@@ -318,8 +318,14 @@ fi
         let requests = started.answering(&[Answer::Taken, Answer::Taken]);
 
         assert_eq!(
-            send_message_with_id(&live, "sent directly", "id-1", false, &|| false)
-                .expect("the server took it"),
+            send_message_with_id(
+                &live,
+                "sent directly",
+                "id-1",
+                crate::session::term::Writing::default(),
+                &|| false
+            )
+            .expect("the server took it"),
             Route::Queued
         );
         state.queue_message("s", "sent by the queue").unwrap();
@@ -353,16 +359,28 @@ fi
             .with_transport(started.server.transport.clone());
         let requests = started.answering(&[Answer::Refused, Answer::HangUp]);
 
-        let refused = send_message_with_id(&live, "refused", "id-1", false, &|| false)
-            .expect_err("the server refused it");
+        let refused = send_message_with_id(
+            &live,
+            "refused",
+            "id-1",
+            crate::session::term::Writing::default(),
+            &|| false,
+        )
+        .expect_err("the server refused it");
         assert_eq!(refused.written, 0);
         assert!(refused
             .error
             .get_ref()
             .is_some_and(|inner| inner.is::<RefusedByAgent>()));
 
-        let unanswered = send_message_with_id(&live, "unanswered", "id-2", false, &|| false)
-            .expect_err("the server did not answer");
+        let unanswered = send_message_with_id(
+            &live,
+            "unanswered",
+            "id-2",
+            crate::session::term::Writing::default(),
+            &|| false,
+        )
+        .expect_err("the server did not answer");
         assert!(unanswered
             .error
             .get_ref()

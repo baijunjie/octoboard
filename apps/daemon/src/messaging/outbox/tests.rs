@@ -1661,8 +1661,8 @@ fn a_hold_on_the_input_spends_none_of_a_message_s_draft_grace() {
     assert_eq!(
         outbox.drain_with(
             "s",
-            &mut |_, _, past_grace| {
-                past = Some(past_grace);
+            &mut |_, _, writing| {
+                past = Some(writing.past_grace);
                 Ok(Route::Terminal)
             },
             &MidTurn
@@ -1747,7 +1747,7 @@ fn a_message_the_agent_does_not_send_holds_the_queue_until_the_next_prompt() {
     outbox.push("s", "second");
     let agent = AtPrompt::new(false);
     let mut written = Vec::new();
-    let mut write = |_: Ticket, text: &str, _: bool| {
+    let mut write = |_: Ticket, text: &str, _: Writing| {
         written.push(text.to_string());
         Ok(Route::Terminal)
     };
@@ -1778,7 +1778,7 @@ fn a_message_left_in_the_box_whole_by_its_submit_key_holds_nothing_behind_it() {
     let agent = AtPrompt::new(false);
     agent.busy.set(true);
     let mut written = Vec::new();
-    let mut write = |_: Ticket, text: &str, _: bool| {
+    let mut write = |_: Ticket, text: &str, _: Writing| {
         written.push(text.to_string());
         if text == "first" {
             return Err(PartialWrite {
@@ -1816,7 +1816,7 @@ fn a_message_left_in_the_box_in_part_holds_nothing_behind_it() {
     let agent = AtPrompt::new(false);
     agent.busy.set(true);
     let mut written = Vec::new();
-    let mut write = |_: Ticket, text: &str, _: bool| {
+    let mut write = |_: Ticket, text: &str, _: Writing| {
         written.push(text.to_string());
         if text == "first" {
             return Err(PartialWrite {
@@ -1851,7 +1851,7 @@ fn nothing_is_written_while_a_dialog_is_up() {
     let agent = AtPrompt::new(true);
     agent.show(Some(dialog(WrittenMessage::Draft)));
     let mut written = Vec::new();
-    let mut write = |_: Ticket, text: &str, _: bool| {
+    let mut write = |_: Ticket, text: &str, _: Writing| {
         written.push(text.to_string());
         Ok(Route::Terminal)
     };
@@ -1871,7 +1871,7 @@ fn nothing_is_written_while_the_trust_screen_holds_writes() {
     let agent = AtPrompt::new(true);
     agent.trust_holds.set(true);
     let mut written = Vec::new();
-    let mut write = |_: Ticket, text: &str, _: bool| {
+    let mut write = |_: Ticket, text: &str, _: Writing| {
         written.push(text.to_string());
         Ok(Route::Terminal)
     };
@@ -1894,7 +1894,7 @@ fn a_message_a_dialog_threw_away_goes_back_at_the_front() {
         .dialog_on_wait
         .set(Some((dialog(WrittenMessage::Discarded), true)));
     let mut written = Vec::new();
-    let mut write = |_: Ticket, text: &str, _: bool| {
+    let mut write = |_: Ticket, text: &str, _: Writing| {
         written.push(text.to_string());
         Ok(Route::Terminal)
     };
@@ -1924,7 +1924,7 @@ fn a_message_a_view_took_is_not_put_back() {
         .dialog_on_wait
         .set(Some((dialog(WrittenMessage::Diverted), false)));
     let mut written = Vec::new();
-    let mut write = |_: Ticket, text: &str, _: bool| {
+    let mut write = |_: Ticket, text: &str, _: Writing| {
         written.push(text.to_string());
         Ok(Route::Terminal)
     };
@@ -2140,9 +2140,9 @@ fn draft_wait_expires_for_the_same_ticket_across_retries() {
     let outbox = Outbox::default();
     let ticket = outbox.push("s", "automatic").unwrap();
     let mut allowances = Vec::new();
-    let mut write = |seen, _: &str, past_grace| {
+    let mut write = |seen, _: &str, writing: Writing| {
         assert_eq!(seen, ticket);
-        allowances.push(past_grace);
+        allowances.push(writing.past_grace);
         Err(PartialWrite {
             written: 0,
             error: std::io::ErrorKind::WouldBlock.into(),
@@ -2677,6 +2677,86 @@ fn a_message_written_mid_turn_waits_for_the_report_of_the_one_before() {
             &format!("wait for {three}"),
         ]
     );
+}
+
+/// An agent that counts the messages it is told went into its running turn, and reads as mid-turn
+/// or not before each write.
+struct CountsMidTurn {
+    mid_turn: bool,
+    written: Cell<usize>,
+}
+
+impl PromptSignal for CountsMidTurn {
+    fn sent(&self) -> u64 {
+        0
+    }
+    fn expects_send(&self) -> bool {
+        false
+    }
+    fn wait_past(&self, _before: u64) -> bool {
+        true
+    }
+    fn mark_unsent(&self, _before: u64) {
+        unreachable!("nothing is checked")
+    }
+    fn unsent_waiting(&self) -> bool {
+        false
+    }
+    fn sighting(&self) -> Sighting {
+        Sighting::default()
+    }
+    fn watch_screen(&self, _on: bool) {}
+    fn trust_holds_writes(&self) -> bool {
+        false
+    }
+    fn mid_turn(&self) -> bool {
+        self.mid_turn
+    }
+    fn note_written_mid_turn(&self) {
+        self.written.set(self.written.get() + 1);
+    }
+}
+
+/// The write is told whether the agent read as mid-turn. A message the agent's own server steered
+/// into the running turn counts as written into that turn, so a cancel of the turn tells of it; one
+/// its queue took runs after the turn and does not count; one written into the terminal counts
+/// where the status read said a turn ran. Each is done with, as written.
+#[test]
+fn a_message_steered_into_the_turn_counts_as_written_mid_turn() {
+    for (mid_turn, route, counted) in [
+        (true, Route::Steered, 1),
+        (true, Route::Queued, 0),
+        (true, Route::Terminal, 1),
+        (false, Route::Terminal, 0),
+    ] {
+        let outbox = Outbox::default();
+        outbox.push("s", "one").expect("accepted");
+        let agent = CountsMidTurn {
+            mid_turn,
+            written: Cell::new(0),
+        };
+        let mut told = None;
+        assert_eq!(
+            outbox.drain_with(
+                "s",
+                &mut |_, _, writing| {
+                    told = Some(writing.mid_turn);
+                    Ok(route)
+                },
+                &agent
+            ),
+            Drain::Clear
+        );
+        // The write is told what was read, for a server that steers only into a turn the agent's
+        // hooks still report running.
+        assert_eq!(told, Some(mid_turn));
+        assert_eq!(
+            agent.written.get(),
+            counted,
+            "{route:?}, mid-turn {mid_turn}"
+        );
+        assert!(!outbox.is_pending("s"));
+    }
 }
 
 /// A report that does not come in time holds the queue only for the wait's bound: the next message

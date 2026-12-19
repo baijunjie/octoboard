@@ -200,7 +200,7 @@ fn a_command_is_written_unguarded_and_sent() {
         "\u{200B}/status\u{1}",
         &Shape::Command,
         "m",
-        false,
+        term::Writing::default(),
         &|| false,
     )
     .unwrap();
@@ -384,13 +384,14 @@ struct ImagesServer {
 }
 
 impl term::MessageTransport for ImagesServer {
-    fn send(&self, _: &str, _: &str) -> Result<term::Sent, PartialWrite> {
+    fn send(&self, _: &str, _: &str, _: bool) -> Result<term::Sent, PartialWrite> {
         panic!("a message with images or a command is not offered as plain text");
     }
     fn send_with_images(
         &self,
         pieces: &[term::Piece],
         _: &str,
+        _: bool,
     ) -> Result<term::Sent, PartialWrite> {
         self.offered.lock().unwrap().push(pieces.to_vec());
         Ok(term::Sent::Queued)
@@ -426,11 +427,15 @@ fn a_command_never_goes_through_the_agents_own_server() {
             ..AgentOptions::default()
         },
     );
-    let route =
-        term::send_shaped_with_id(&agent.live, "/status", &Shape::Command, "m", false, &|| {
-            false
-        })
-        .unwrap();
+    let route = term::send_shaped_with_id(
+        &agent.live,
+        "/status",
+        &Shape::Command,
+        "m",
+        term::Writing::default(),
+        &|| false,
+    )
+    .unwrap();
     assert_eq!(route, term::Route::Terminal);
     assert!(server.offered().is_empty(), "{:?}", server.offered());
     assert_eq!(agent.logged(), ["PASTE /status", "SENT /status"]);
@@ -457,7 +462,7 @@ fn a_message_with_images_goes_to_a_server_that_takes_them() {
             text,
             &Shape::Images(images_then_text(&files, text)),
             "m",
-            false,
+            term::Writing::default(),
             &|| false,
         )
         .unwrap();
@@ -474,6 +479,106 @@ fn a_message_with_images_goes_to_a_server_that_takes_them() {
         agent.logged().is_empty(),
         "nothing was written to the terminal"
     );
+}
+
+/// A server of the session's own that steers every message into the turn the agent is running.
+struct SteeringServer;
+
+impl term::MessageTransport for SteeringServer {
+    fn send(&self, _: &str, _: &str, _: bool) -> Result<term::Sent, PartialWrite> {
+        Ok(term::Sent::Steered)
+    }
+    fn attach(&self, _: term::TransportEvents) {}
+    fn start_queue(&self) -> term::QueueStart {
+        term::QueueStart::Nothing
+    }
+    fn stop(&self) {}
+}
+
+/// A message the agent's own server steered into its running turn is reported as such, not as
+/// queued, and nothing is written into the terminal for it.
+#[test]
+fn a_message_steered_by_the_agents_server_is_routed_as_steered() {
+    let agent = agent_with(
+        "composer-steering-server",
+        AgentOptions {
+            transport: Some(std::sync::Arc::new(SteeringServer)),
+            ..AgentOptions::default()
+        },
+    );
+    let route =
+        term::send_message_with_id(&agent.live, "hello", "m", term::Writing::default(), &|| {
+            false
+        })
+        .unwrap();
+    assert_eq!(route, term::Route::Steered);
+    assert!(
+        agent.logged().is_empty(),
+        "nothing was written to the terminal"
+    );
+}
+
+/// A server of the session's own that queues every message, and keeps whether each write was told
+/// the agent was mid-turn, and as which kind of message.
+#[derive(Default)]
+struct TurnRecordingServer {
+    told: std::sync::Mutex<Vec<(&'static str, bool)>>,
+}
+
+impl term::MessageTransport for TurnRecordingServer {
+    fn send(&self, _: &str, _: &str, mid_turn: bool) -> Result<term::Sent, PartialWrite> {
+        self.told.lock().unwrap().push(("text", mid_turn));
+        Ok(term::Sent::Queued)
+    }
+    fn send_with_images(
+        &self,
+        _: &[term::Piece],
+        _: &str,
+        mid_turn: bool,
+    ) -> Result<term::Sent, PartialWrite> {
+        self.told.lock().unwrap().push(("images", mid_turn));
+        Ok(term::Sent::Queued)
+    }
+    fn attach(&self, _: term::TransportEvents) {}
+    fn start_queue(&self) -> term::QueueStart {
+        term::QueueStart::Nothing
+    }
+    fn stop(&self) {}
+}
+
+/// Whether the agent read as mid-turn reaches the session's own server as it was given, for a
+/// plain message and for one with images alike, whatever the grace period says.
+#[test]
+fn the_server_is_told_whether_the_agent_read_as_mid_turn() {
+    let server = std::sync::Arc::new(TurnRecordingServer::default());
+    let agent = agent_with(
+        "composer-mid-turn-server",
+        AgentOptions {
+            transport: Some(server.clone()),
+            ..AgentOptions::default()
+        },
+    );
+    let files = image_files(&agent, &["a"]);
+    let mut expected = Vec::new();
+    for (past_grace, mid_turn) in [(false, true), (true, false), (true, true), (false, false)] {
+        let writing = term::Writing {
+            past_grace,
+            mid_turn,
+        };
+        let route = term::send_message_with_id(&agent.live, "hello", "m", writing, &|| false);
+        assert_eq!(route.unwrap(), term::Route::Queued);
+        let route = term::send_shaped_with_id(
+            &agent.live,
+            "look",
+            &Shape::Images(images_then_text(&files, "look")),
+            "m",
+            writing,
+            &|| false,
+        );
+        assert_eq!(route.unwrap(), term::Route::Queued);
+        expected.extend([("text", mid_turn), ("images", mid_turn)]);
+    }
+    assert_eq!(*server.told.lock().unwrap(), expected);
 }
 
 /// A server that does not take images leaves the message to the terminal, written as images.
@@ -493,7 +598,7 @@ fn a_message_with_images_a_server_declines_is_written_into_the_terminal() {
         "look",
         &Shape::Images(images_then_text(&files, "look")),
         "m",
-        false,
+        term::Writing::default(),
         &|| false,
     )
     .unwrap();
@@ -533,7 +638,7 @@ fn a_provider_that_keeps_images_in_place_takes_the_pieces_in_their_order() {
         "look at  and  done",
         &Shape::Images(placed(&files)),
         "m",
-        false,
+        term::Writing::default(),
         &|| false,
     )
     .unwrap();
@@ -569,7 +674,7 @@ fn an_image_placed_after_a_text_waits_for_the_text_to_show() {
         "look at  and  done",
         &Shape::Images(placed(&files)),
         "m",
-        false,
+        term::Writing::default(),
         &|| false,
     )
     .unwrap();
@@ -605,7 +710,7 @@ fn a_text_the_box_holds_already_is_still_waited_for() {
         "looklook",
         &Shape::Images(pieces),
         "m",
-        false,
+        term::Writing::default(),
         &|| false,
     )
     .unwrap();
@@ -634,7 +739,7 @@ fn a_space_between_two_images_is_pasted_between_them() {
         " ",
         &Shape::Images(pieces),
         "m",
-        false,
+        term::Writing::default(),
         &|| false,
     )
     .unwrap();
@@ -666,7 +771,7 @@ fn send_collapsed(name: &str, pieces: impl FnOnce(&[String]) -> Vec<term::Piece>
         "message",
         &Shape::Images(pieces(&files)),
         "m",
-        false,
+        term::Writing::default(),
         &|| false,
     )
     .unwrap();
@@ -718,7 +823,7 @@ fn a_provider_that_does_not_keep_images_in_place_takes_them_first_then_the_text(
         "look at  and  done",
         &Shape::Images(placed(&files)),
         "m",
-        false,
+        term::Writing::default(),
         &|| false,
     )
     .unwrap();
@@ -753,7 +858,7 @@ fn a_server_is_offered_the_pieces_in_their_order() {
         "look at  and  done",
         &Shape::Images(placed(&files)),
         "m",
-        false,
+        term::Writing::default(),
         &|| false,
     )
     .unwrap();
@@ -771,7 +876,7 @@ fn the_text_of_a_message_with_images_has_its_leading_slash_guarded() {
         "\u{1}/status",
         &Shape::Images(images_then_text(&files, "\u{1}/status")),
         "m",
-        false,
+        term::Writing::default(),
         &|| false,
     )
     .unwrap();
@@ -803,7 +908,7 @@ fn a_message_whose_image_file_is_gone_is_refused_before_anything_is_written() {
         "look",
         &Shape::Images(images_then_text(&files, "look")),
         "m",
-        false,
+        term::Writing::default(),
         &|| false,
     )
     .unwrap_err();

@@ -789,16 +789,24 @@ pub(crate) fn command_line_prompt(
 /// A server of the provider's own that a session's automatic messages go through instead of its
 /// terminal.
 pub trait MessageTransport: Send + Sync {
-    /// Delivers `text` as the message `logical_id`. An error whose `written` is 0 took nothing in;
-    /// one carrying [`UncertainSubmission`] may have.
-    fn send(&self, text: &str, logical_id: &str) -> Result<Sent, PartialWrite>;
+    /// Delivers `text` as the message `logical_id`. `mid_turn` says whether Octoboard's own reading
+    /// of the session, from the agent's hooks, saw a turn running just before the write: a server
+    /// that can steer a message into the running turn does so only then, since its own report of a
+    /// turn can outlast the turn's end that the hooks already told. An error whose `written` is 0
+    /// took nothing in; one carrying [`UncertainSubmission`] may have.
+    fn send(&self, text: &str, logical_id: &str, mid_turn: bool) -> Result<Sent, PartialWrite>;
     /// [`Self::send`] for a message with images: `pieces` in the order the user placed them, each
     /// image the absolute path of a file that exists, each text shaped as `send`'s is (only the
     /// first text carries the leading-slash guard), with no empty text among them. A server
     /// builds its input in that order where its agent keeps images in place, and otherwise puts
     /// the images first, then the text. A server that takes no images declines, and the terminal
     /// takes the message instead.
-    fn send_with_images(&self, _pieces: &[Piece], _logical_id: &str) -> Result<Sent, PartialWrite> {
+    fn send_with_images(
+        &self,
+        _pieces: &[Piece],
+        _logical_id: &str,
+        _mid_turn: bool,
+    ) -> Result<Sent, PartialWrite> {
         Ok(Sent::Declined("the server takes no images".to_string()))
     }
     /// Connects the server's events to the running session, once it is registered; an event that
@@ -806,11 +814,12 @@ pub trait MessageTransport: Send + Sync {
     fn attach(&self, events: TransportEvents);
     /// Takes what the session does with a message the agent gives back, once, beside
     /// [`Self::attach`]. `returned` is called with the `logical_id` of a message [`Self::send`]
-    /// answered [`Sent::Queued`] for, once the agent has dropped it unsent (an agent that holds a
-    /// message for a running turn drops it when the turn is cancelled) and nothing of it is left
-    /// where the agent would send it by itself, its input box included: the session's queue then
-    /// writes it again (`crate::messaging::cleared_messages`), so one still there would go in
-    /// twice. The default is a server that never gives a message back, which keeps nothing.
+    /// answered [`Sent::Queued`] or [`Sent::Steered`] for, once the agent has dropped it unsent
+    /// (an agent that holds a message for a running turn drops it when the turn is cancelled) and
+    /// nothing of it is left where the agent would send it by itself, its input box included: the
+    /// session's queue then writes it again (`crate::messaging::cleared_messages`), so one still
+    /// there would go in twice. The default is a server that never gives a message back, which
+    /// keeps nothing.
     fn on_returned(&self, _returned: Box<GivenBack>) {}
     /// Has the server run the messages it took that wait in its queue, as it does not by itself
     /// after a turn the user or an owner cancelled, and says what came of it.
@@ -841,6 +850,9 @@ pub type GivenBack = dyn Fn(&str) + Send + Sync;
 pub enum Sent {
     /// The server took the message.
     Queued,
+    /// The server took the message into the turn the agent is running now, which a cancel of that
+    /// turn may throw away with it.
+    Steered,
     /// The server did not take it and nothing of it reached the server, for the reason given; the
     /// terminal can take it instead, unless a planned stop's handover barrier is up (see
     /// [`send_message_with_id`]).
@@ -959,11 +971,24 @@ impl std::fmt::Display for HeldByServer {
 
 impl std::error::Error for HeldByServer {}
 
+/// What a message's write is told besides its text and id.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Writing {
+    /// The draft grace period has run out for the message, so the user's edits in the input box
+    /// need no acknowledgement (`crate::messaging::outbox::DRAFT_WAIT`).
+    pub past_grace: bool,
+    /// Octoboard's own reading of the session, from the agent's hooks, saw a turn running just
+    /// before the write; passed on to the session's own server ([`MessageTransport::send`]).
+    pub mid_turn: bool,
+}
+
 /// The way a message went into the session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
     /// Into the queue of the session's own server, which runs it as a turn of its own.
     Queued,
+    /// By the session's own server into the turn running now ([`Sent::Steered`]).
+    Steered,
     /// Into its terminal.
     Terminal,
 }
@@ -1068,7 +1093,14 @@ impl std::error::Error for UncertainSubmission {}
 
 #[cfg(test)]
 pub fn send_message(session: &LiveSession, text: &str) -> Result<(), PartialWrite> {
-    send_message_with_id(session, text, &Uuid::new_v4().to_string(), false, &|| false).map(|_| ())
+    send_message_with_id(
+        session,
+        text,
+        &Uuid::new_v4().to_string(),
+        Writing::default(),
+        &|| false,
+    )
+    .map(|_| ())
 }
 
 /// Submits a message through the session's own server ([`MessageTransport`]) where it has one, or
@@ -1097,16 +1129,23 @@ pub fn send_message(session: &LiveSession, text: &str) -> Result<(), PartialWrit
 /// at Claude Code's trust dialog that exits the session, and at Grok's approval modal it selects
 /// always-approve. Writing mid-turn is safe and is the better path: the agent takes the message
 /// itself, queuing it until the turn ends or, for Codex in its terminal, steering it into the
-/// running turn; Codex's own queue runs it as a turn of its own after the running one.
+/// running turn; a server of the agent's own may steer it into the running turn too, or queue it
+/// to run as a turn of its own after the running one, as its provider decides. `writing` carries
+/// what the caller read of the session's turn before the write, passed on to the server
+/// ([`MessageTransport::send`]).
 pub fn send_message_with_id(
     session: &LiveSession,
     text: &str,
     logical_id: &str,
-    past_grace: bool,
+    writing: Writing,
     writes_stopped: &dyn Fn() -> bool,
 ) -> Result<Route, PartialWrite> {
+    let Writing {
+        past_grace,
+        mid_turn,
+    } = writing;
     if let Some(route) = through_transport(session, writes_stopped, |transport| {
-        transport.send(&shaped(text), logical_id)
+        transport.send(&shaped(text), logical_id, mid_turn)
     })? {
         return Ok(route);
     }
@@ -1120,9 +1159,10 @@ pub fn send_message_with_id(
 }
 
 /// Offers a message to the session's own server, if it has one: `Some(Route::Queued)` where the
-/// server took it, an error where the session cannot take a write now or the server failed it, and
-/// `None` where the terminal is to take it instead (no server, or one that declined it and no
-/// planned stop's handover barrier is up; see [`send_message_with_id`]).
+/// server took it (`Some(Route::Steered)` into the running turn), an error where the session
+/// cannot take a write now or the server failed it, and `None` where the terminal is to take it
+/// instead (no server, or one that declined it and no planned stop's handover barrier is up; see
+/// [`send_message_with_id`]).
 fn through_transport(
     session: &LiveSession,
     writes_stopped: &dyn Fn() -> bool,
@@ -1145,6 +1185,7 @@ fn through_transport(
     }
     match send(&**transport)? {
         Sent::Queued => Ok(Some(Route::Queued)),
+        Sent::Steered => Ok(Some(Route::Steered)),
         // Nothing of the message reached the server. A send begun before the handover barrier
         // can end after it rose, and from the barrier on the outbox writes nothing: the
         // message stays whole for the next daemon rather than being written.
@@ -1312,9 +1353,13 @@ pub fn send_shaped_with_id(
     text: &str,
     shape: &Shape,
     logical_id: &str,
-    past_grace: bool,
+    writing: Writing,
     writes_stopped: &dyn Fn() -> bool,
 ) -> Result<Route, PartialWrite> {
+    let Writing {
+        past_grace,
+        mid_turn,
+    } = writing;
     match shape {
         Shape::Images(pieces) => {
             let gone = pieces
@@ -1332,7 +1377,7 @@ pub fn send_shaped_with_id(
             }
             let served = shaped_pieces(pieces, |text| guarded(text, " "));
             if let Some(route) = through_transport(session, writes_stopped, |transport| {
-                transport.send_with_images(&served, logical_id)
+                transport.send_with_images(&served, logical_id, mid_turn)
             })? {
                 return Ok(route);
             }
@@ -1893,12 +1938,13 @@ mod tests {
         let barrier = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let (live, server) = declined_during("declined-after-barrier", &barrier);
         let before = live.input_writes();
-        let failure = match send_message_with_id(&live, "hello", "launch:1", false, &|| {
-            barrier.load(std::sync::atomic::Ordering::Acquire)
-        }) {
-            Err(failure) => failure,
-            Ok(route) => panic!("the message went by {route:?}"),
-        };
+        let failure =
+            match send_message_with_id(&live, "hello", "launch:1", Writing::default(), &|| {
+                barrier.load(std::sync::atomic::Ordering::Acquire)
+            }) {
+                Err(failure) => failure,
+                Ok(route) => panic!("the message went by {route:?}"),
+            };
         assert_eq!(failure.written, 0);
         assert_eq!(failure.error.kind(), std::io::ErrorKind::WouldBlock);
         assert_eq!(live.input_writes(), before, "something was written");
@@ -1915,7 +1961,7 @@ mod tests {
         let live = crate::test_support::idle_stand_in("declined-before-barrier")
             .with_transport(server.clone());
         let before = live.input_writes();
-        let route = send_message_with_id(&live, "hello", "launch:1", false, &|| false)
+        let route = send_message_with_id(&live, "hello", "launch:1", Writing::default(), &|| false)
             .expect("the terminal takes it");
         assert_eq!(route, Route::Terminal);
         assert_eq!(live.input_writes(), before + 1);

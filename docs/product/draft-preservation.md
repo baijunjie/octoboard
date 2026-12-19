@@ -34,9 +34,9 @@ draft, without waiting for the user to finish typing:
 - **GitHub Copilot CLI 1.0.60 or later, or of a version Octoboard cannot read:** Ctrl-S saves a draft. The footer marks it as `stashed`. A second Ctrl-S
   restores it once the automatic message has left the composer.
 - **Codex, on a launch with its private app server** (see "Codex's private app server" in
-  `docs/product/per-agent-launch-specifics.md`): automatic messages go into Codex's own queue and leave the composer
+  `docs/product/per-agent-launch-specifics.md`): automatic messages go through that server and leave the composer
   untouched, so none of the composer checks, the native stash or the three-second grace period below applies to them
-  (see "Messages through Codex's own queue" in `docs/product/message-delivery.md`).
+  (see "Messages through Codex's private app server" in `docs/product/message-delivery.md`).
 - **Any other Codex launch:** Octoboard uses no stash of Codex's, so its automatic messages take the guarded terminal
   delivery below.
 - **A launch of any agent started without Octoboard's additions** (see `docs/product/launching-without-octoboards-additions.md`) uses no native stash either, whatever its version, and takes the guarded terminal
@@ -162,7 +162,7 @@ a message refused while the session's input is held for draft preservation — a
 partly written message (see "A message only partly written while the draft is stashed" below): its grace period starts
 again from its first attempt after the hold ends, or, once the hold has lasted 30 seconds, from its first attempt after
 that (see "When the composer cannot be cleared" below). So does a message a Codex session's private app server held back
-before the terminal took it (see "Messages through Codex's own queue" in `docs/product/message-delivery.md`): its grace
+before the terminal took it (see "Messages through Codex's private app server" in `docs/product/message-delivery.md`): its grace
 period starts again from its first attempt after the server first held it back. It starts again that way once per
 message only, so time the server holds the message back after that counts toward the grace period. This grace period
 does not raise the session's hand.

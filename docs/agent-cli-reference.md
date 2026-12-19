@@ -8274,6 +8274,33 @@ model endpoint, in a scratch home:
   before the server has handled its events. Octoboard waits for up to 2 seconds after a start until the status is
   active and the latest turn is the one started.
 
+`turn/steer` of Codex 0.167.1, measured on macOS against `codex app-server` over stdio with a stub Responses endpoint, in
+a scratch home (2026-12-19):
+
+- `turn/steer {threadId, input, expectedTurnId, clientUserMessageId}` takes the same `UserInput` items as
+  `thread/queue/add`, `localImage` included, and answers `{turnId}`. Steered while the model streams a response, the
+  request was cut short and sent again at once with the steered message after the turn's prompt; steered while a
+  command ran, it waited for the command to end and then went to the model. Either way the server sent the message as a
+  `userMessage` item of the running turn, carrying the image where it had one.
+- While the turn runs, `thread/read` reports `active` and `thread/turns/list {limit: 1, sortDirection: "desc"}` lists
+  that turn first with `status: "inProgress"`. On a new thread that has recorded no turn yet, the listing is refused
+  with -32600 "list_turns is not supported yet".
+- Refusals take nothing in and are all -32600: "expected active turn id `<expected>` but found `<actual>`" for another
+  turn's id, "no active turn to steer" once the turn has ended. From the 0.167.1 source, not measured: "cannot steer a
+  review turn", "cannot steer a compact turn", "input must not be empty", "active turn uses a different output schema",
+  and "Server is draining; retry after reconnecting" while the server shuts down.
+- A message steered behind one waiting in `thread/queue` ran first, in the running turn; the queued one ran after it as a
+  turn of its own.
+- `turn/interrupt` while a steered message waited for a running command dropped it: no item of it was sent, the queue
+  stayed empty, and the next turn's request did not carry it. Steered messages already sent to the model stay in the
+  conversation.
+- With a synchronous `Stop` hook of the user's that slept 4 seconds, the turn stayed `active` and `inProgress` while it
+  ran. A message steered then was answered in the same turn: once the hook ended, the model was asked again with it, and
+  the turn completed after that answer. From the 0.167.1 source, not measured: steered input still pending when the
+  turn's task finishes is recorded into the conversation without the model answering it in that turn; no case of it was
+  reproduced. Octoboard steers only while its own hooks still report the turn running, so a message written after the
+  `Stop` hook is queued instead.
+
 The terminal paste sequence measured for Claude Code, Codex and Grok Build is `ESC[200~`, the text with LF separators, `ESC[201~`, then `CR`;
 multi-line text arrives as one message with no delay between paste and Enter. Every agent queues a message written
 mid-turn and consumes it when the turn ends. (Codex additionally has `codex queue --thread <session id>`.) Seven rules,

@@ -276,7 +276,7 @@ that turn's end to settle.
   for the user* or *dormant* rather than at its prompt;
 - the retry message being refused because the session cannot take a message at that moment, or failing to be
   written — Codex's own queue refusing it included (see "A message Codex's own queue refuses" in
-  `docs/product/message-delivery.md`). A retry message that Codex's own queue may have taken without confirming it
+  `docs/product/message-delivery.md`). A retry message that Codex may have taken without confirming it
   counts as sent and does not end the wait (see "A message whose acceptance is uncertain" in
   `docs/product/message-delivery.md`).
 

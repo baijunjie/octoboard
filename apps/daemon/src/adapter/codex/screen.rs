@@ -128,8 +128,10 @@ const INTERRUPT: Interrupt = Interrupt {
     queued_waiting: Some(queued_waiting),
 };
 
-/// A message written into a Codex turn through its terminal is steered into that turn, which the
-/// cancel throws away with it, unless the turn had acted on it already.
+/// A message written into a Codex turn through its terminal, or steered into it through the
+/// session's private server, is part of that turn, which the cancel throws away with it unless the
+/// turn had acted on it already: the server drops steered input the turn has not handed to the
+/// model yet (0.167.1).
 fn written_during_turn(written: usize) -> String {
     format!(
         " Octoboard wrote about {written} message(s) into the session during that turn. Codex \

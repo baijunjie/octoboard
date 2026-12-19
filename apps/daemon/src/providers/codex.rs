@@ -23,11 +23,11 @@ pub const UNARCHIVE_FAILED: ProviderCode = ProviderCode::error("provider.codex.u
 pub const NATIVE_PROGRAM_MISSING: ProviderCode =
     ProviderCode::error("provider.codex.native_program_missing");
 
-/// Messages for a Codex session whose private app server takes them into Codex's own queue have
-/// waited a while for Codex to take them; the notice names no cause. Once the session's
-/// conversation is known they are not written into the terminal, which may be showing another
-/// task; they go in once Codex takes them, and the notice is withdrawn then, or when the server
-/// ends. No `params`.
+/// Messages for a Codex session whose private app server takes them (into the running turn or
+/// Codex's own queue) have waited a while for Codex to take them; the notice names no cause. Once
+/// the session's conversation is known they are not written into the terminal, which may be
+/// showing another task; they go in once Codex takes them, and the notice is withdrawn then, or
+/// when the server ends. No `params`.
 pub const MESSAGES_HELD: ProviderCode = ProviderCode::notice("provider.codex.messages_held");
 
 /// Codex exited as it started with Octoboard's additions and was started again without its hooks

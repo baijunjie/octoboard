@@ -352,7 +352,7 @@ fn declined(reason: &str) -> Result<Sent, PartialWrite> {
 }
 
 impl MessageTransport for Channel {
-    fn send(&self, text: &str, logical_id: &str) -> Result<Sent, PartialWrite> {
+    fn send(&self, text: &str, logical_id: &str, _: bool) -> Result<Sent, PartialWrite> {
         let mut state = self.state();
         if state.closed || !state.connected(self.timing.gap) {
             return declined("no extension is connected to the session's channel");
@@ -529,7 +529,7 @@ mod tests {
         id: &'static str,
     ) -> tokio::task::JoinHandle<Result<Sent, PartialWrite>> {
         let channel = channel.clone();
-        tokio::task::spawn_blocking(move || channel.send(text, id))
+        tokio::task::spawn_blocking(move || channel.send(text, id, false))
     }
 
     /// A poll that waits, started and seen waiting.
@@ -630,7 +630,10 @@ mod tests {
             pickup: Duration::from_millis(50),
             ..timing()
         }));
-        assert!(matches!(channel.send("early", "m0"), Ok(Sent::Declined(_))));
+        assert!(matches!(
+            channel.send("early", "m0", false),
+            Ok(Sent::Declined(_))
+        ));
 
         // A helper that hung up: its poll is dropped while it waits.
         polling(&channel, &[]).await.abort();
@@ -640,7 +643,10 @@ mod tests {
         let sent = sending(&channel, "late", "m1");
         assert!(matches!(sent.await.unwrap(), Ok(Sent::Declined(_))));
         channel.forget_last_poll();
-        assert!(matches!(channel.send("later", "m2"), Ok(Sent::Declined(_))));
+        assert!(matches!(
+            channel.send("later", "m2", false),
+            Ok(Sent::Declined(_))
+        ));
 
         // Nothing declined is left for a poll that comes after.
         let poll = polling(&channel, &[]).await;
@@ -783,7 +789,10 @@ mod tests {
         assert_eq!(poll.await.unwrap(), None);
         assert_eq!(channel.poll(waiting(&[])).await, None);
         assert_eq!(channel.poll(PollRequest::default()).await, None);
-        assert!(matches!(channel.send("late", "m1"), Ok(Sent::Declined(_))));
+        assert!(matches!(
+            channel.send("late", "m1", false),
+            Ok(Sent::Declined(_))
+        ));
     }
 
     /// The route's body and answer on the wire: every field of a poll may be left out, its

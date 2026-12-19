@@ -576,6 +576,7 @@ impl crate::session::term::MessageTransport for DecliningServer {
         &self,
         text: &str,
         _: &str,
+        _: bool,
     ) -> Result<crate::session::term::Sent, crate::platform::term::PartialWrite> {
         self.offered.lock().unwrap().push(text.to_string());
         (self.during_send)();
@@ -615,6 +616,7 @@ impl crate::session::term::MessageTransport for AcceptingServer {
         &self,
         text: &str,
         _: &str,
+        _: bool,
     ) -> Result<crate::session::term::Sent, crate::platform::term::PartialWrite> {
         self.offered.lock().unwrap().push(text.to_string());
         Ok(crate::session::term::Sent::Queued)

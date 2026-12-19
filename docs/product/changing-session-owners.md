@@ -104,7 +104,7 @@ by then: the message is kept for it, see "Reports and notices for an interrupted
 `docs/product/reporting-to-owners.md`), could not be told, with the reason, or was not told because the message was
 written into its input but its agent did not send it to the conversation — it is in the input box, or went to a view of
 the agent's background agents — the user having been told to check the session (see "A message written but not sent" in
-`docs/product/message-delivery.md`). The session counts as not told, with the reason, when Codex's own queue may have
+`docs/product/message-delivery.md`). The session counts as not told, with the reason, when Codex may have
 taken its message without confirming it: the reason says the message may already be queued or running and will not be
 sent again, so it is not to be sent again before the conversation is checked, and no notice is left owed for its next
 launch (see "A message whose acceptance is uncertain" in `docs/product/message-delivery.md`). When the new owner could
@@ -188,7 +188,7 @@ message, is not running and will be told when it next starts, could not be told 
 (it had a process, but its message could not be written), was not told because the message was written into its
 input but its agent did not send it to the conversation, the user having been told to check the session (see "A message
 written but not sent" in `docs/product/message-delivery.md`), or could not be told, with the reason: the case of a
-message Codex's own queue may have taken without confirming it, as for `transfer_session` above. Once the binding is
+message Codex may have taken without confirming it, as for `transfer_session` above. Once the binding is
 cleared the release stands, whatever became of the message.
 
 ## Unbinding a session from the window
@@ -273,7 +273,7 @@ then the owner, so the owner does not hear of a session it may drive before that
   `resume_session`; the session's role — a coordinator, which keeps its child sessions, which the owner can read but
   not drive, or a worker, which cannot manage child sessions; that it had no parent session before; and what became of
   the session's own message:
-  - that it is being told so — its message was written or queued, or its agent's own queue may have taken it without
+  - that it is being told so — its message was written or queued, or its agent's own server may have taken it without
     confirming it, in which case it is not sent again;
   - that it is not running, and will be told when it next starts;
   - or that it could not be told now, and will be told when it next starts — it had a process, but its message could
@@ -334,7 +334,7 @@ report panel were withdrawn with the tools for them; what became of its summary 
   `docs/product/message-delivery.md`);
 - kept for the owner, interrupted by then, and delivered once it is resumed (see "Reports and notices for an interrupted
   owner" in `docs/product/reporting-to-owners.md`);
-- possibly delivered already: the owner is a Codex session whose own queue may have taken it without confirming it (see
+- possibly delivered already: the owner is a Codex session whose private app server may have taken it without confirming it (see
   "A message whose acceptance is uncertain" in `docs/product/message-delivery.md`). It will not be sent again, and it
   counts as the caller's report for this turn, so the caller is told not to report it again.
 
@@ -370,7 +370,7 @@ the coordinator's tools.
 A session whose owner changes — by a release, a `transfer_session`, a bind by the user (see "Binding a session from
 the window" above), or a handoff that moves the sessions of the original (see "Who is told" in
 `docs/product/handing-off-sessions.md`) — while it has no process running, or whose message about the change could not
-be written, is **owed a notice** of it. A message Codex's own queue may have taken without confirming it leaves no
+be written, is **owed a notice** of it. A message Codex may have taken without confirming it leaves no
 notice owed, since it may have arrived (see "A message whose acceptance is uncertain" in
 `docs/product/message-delivery.md`). The notice is kept with the session, across a restart of Octoboard, and is not part
 of the session record clients read.

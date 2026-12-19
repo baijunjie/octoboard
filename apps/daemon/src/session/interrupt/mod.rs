@@ -302,9 +302,11 @@ pub async fn interrupt_session(state: &Arc<AppState>, id: &str) -> Result<Interr
         })
         .await?
     }?;
-    // What the session's own server took stays queued past a cancel: it is run now, as turns of
-    // its own, rather than reported lost. Asked only once the key is in, which nothing may delay,
-    // and the keys being in, the note is not lost to a failure here.
+    // What the session's own server queued stays queued past a cancel: it is run now, as turns of
+    // its own, rather than reported lost. What it steered into the cancelled turn is not in its
+    // queue, and is counted in the note with the messages written during the turn instead. Asked
+    // only once the key is in, which nothing may delay, and the keys being in, the note is not
+    // lost to a failure here.
     let started = match (&pressed, transport) {
         (Pressed::Keys { ended: true, .. }, Some(transport)) => {
             let started = tokio::task::spawn_blocking(move || transport.start_queue())

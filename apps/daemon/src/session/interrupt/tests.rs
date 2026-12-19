@@ -258,6 +258,7 @@ impl crate::session::term::MessageTransport for QueueServer {
         &self,
         _: &str,
         _: &str,
+        _: bool,
     ) -> std::result::Result<crate::session::term::Sent, crate::platform::term::PartialWrite> {
         unreachable!("nothing is delivered here")
     }

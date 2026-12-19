@@ -179,17 +179,19 @@ agent puts back in its input box, and written right afterwards (see "Messages he
 **What becomes of the messages written during the cancelled turn** differs by agent, and the note says it, with about
 how many messages Octoboard wrote into the session while that turn ran (approximate: a message written just as the
 turn began or ended can fall on either side). For Codex, messages waiting in Codex's own queue and messages written
-into its terminal are counted apart, and each kind gets its own sentence, so both can appear in one note:
+into its terminal or steered into the turn are counted apart, and each kind gets its own sentence, so both can appear
+in one note:
 
 - **Claude Code** may already have taken some into the turn it cancelled; the rest stay queued in it and run next, as
   a new turn.
 - **Grok Build** keeps them queued and runs them next, as a new turn.
-- **Codex, messages written into its terminal** — on a launch without its private app server, or on one with it a
-  message that went through the terminal instead of Codex's queue (see "Messages through Codex's own queue" in
-  `docs/product/message-delivery.md`): Codex steers such a message into the running turn, which the cancel throws away
-  with it. Unless the turn had already acted on them, they were not acted on, and the note says to resend whatever
-  still matters.
-- **Codex, messages waiting in Codex's own queue** (see "Messages through Codex's own queue" in
+- **Codex, messages written into its terminal or steered into the turn** — on a launch without its private app
+  server, or on one with it a message that went through the terminal instead of the server, or one the server steered
+  into the running turn (see "Messages through Codex's private app server" in `docs/product/message-delivery.md`): such
+  a message is part of the running turn, which the cancel throws away with it. Unless the turn had already acted on
+  them, they were not acted on, and the note says to resend whatever still matters. A steered message is neither
+  started after the cancel nor counted among those waiting in Codex's own queue.
+- **Codex, messages waiting in Codex's own queue** (see "Messages through Codex's private app server" in
   `docs/product/message-delivery.md`): such a message was never part of the cancelled turn, and stays queued past the
   cancel. Once the interrupt has stopped the turn, Octoboard starts the first of its own messages waiting in the queue
   of the session's own conversation, so they run as turns of their own, one after another — unless a message someone

@@ -33,8 +33,8 @@ with `ack` once the command is written.
 
 - **Written as a command.** It gets none of the reshaping that keeps a message's leading `/` from running as a command
   (see "Messages held until a session can take them" in `docs/product/message-delivery.md`), and it always goes into
-  the agent's terminal, also on a Codex session whose messages go into Codex's own queue, which would hand it to the
-  model as text; there it takes the terminal's draft checks.
+  the agent's terminal, also on a Codex session whose messages go through its private app server, which would hand it
+  to the model as text; there it takes the terminal's draft checks.
 - **Never beside other text.** A command goes only into an input box found empty, or emptied by the draft preservation's
   stash or clearing. Where the box holds text that cannot be cleared, a message would go in with it once its 30-second
   wait is over (see "When the composer cannot be cleared" in `docs/product/draft-preservation.md`); a command is refused
@@ -70,9 +70,10 @@ in `docs/product/pasting-images.md`). More than ten, or any other path, is refus
 message's first text gets the guard that keeps a leading `/` from running as a command. Delivery hands the texts and
 images in their order to the session's provider, which decides how they reach its agent:
 
-- **Through Codex's own queue.** On a Codex session whose messages go into Codex's own queue (see "Messages through
-  Codex's own queue" in `docs/product/message-delivery.md`), the message goes into the queue as Codex's input items in
-  the message's order, its images as local images Codex reads when it takes the message, and that queue's rules apply.
+- **Through Codex's private app server.** On a Codex session whose messages go through its private app server (see
+  "Messages through Codex's private app server" in `docs/product/message-delivery.md`), the message is steered into the
+  running turn or goes into Codex's own queue as a text-only message would, as Codex's input items in the message's
+  order, its images as local images Codex reads when it takes the message, and that section's rules apply.
 - **Through the terminal**, for every other session. Where the agent keeps an image pasted between pieces of text where
   it was pasted — Claude Code, GitHub Copilot CLI and Grok Build — the texts and the images' paths are pasted in their
   order. Every other agent, Codex on its terminal included, is given the images first, then the text in one piece. Each

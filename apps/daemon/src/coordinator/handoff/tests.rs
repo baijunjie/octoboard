@@ -311,6 +311,7 @@ async fn the_first_native_submission_has_the_completed_handoff_context() {
             &self,
             text: &str,
             _: &str,
+            _: bool,
         ) -> std::result::Result<term::Sent, crate::platform::term::PartialWrite> {
             let state = self
                 .state

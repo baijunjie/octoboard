@@ -71,6 +71,8 @@ fn refused_loopback() -> (CodexTransport, crate::test_support::ClosedPort) {
 enum Answer {
     Result(Value),
     Error(&'static str),
+    /// An error of the given JSON-RPC code.
+    Coded(i64, &'static str),
     /// Closes the connection without an answer.
     Close,
 }
@@ -185,6 +187,9 @@ fn serve_one(
                 Answer::Error(message) => {
                     json!({"id":request["id"],"error":{"code":-32600,"message":message}})
                 }
+                Answer::Coded(code, message) => {
+                    json!({"id":request["id"],"error":{"code":code,"message":message}})
+                }
                 Answer::Close => {
                     let _ = socket.close(None);
                     let _ = socket.flush();
@@ -219,6 +224,9 @@ pub(crate) fn transport_losing_an_add(
     transport.shared.identify("thread");
     let server = serve(listener, token, move |method, params| match method {
         "thread/loaded/list" => Answer::Result(json!({"data":["thread"],"nextCursor":null})),
+        // Read for a turn to steer into: none runs.
+        "thread/queue/list" => Answer::Result(json!({"data":[],"nextCursor":null})),
+        "thread/read" => status_is("idle"),
         "thread/queue/add" => {
             check(params["input"][0]["text"].as_str().unwrap_or_default());
             Answer::Close
@@ -233,6 +241,7 @@ pub(crate) fn transport_losing_an_add(
 fn idle_main(method: &str, _: &Value) -> Answer {
     match method {
         "thread/loaded/list" => Answer::Result(json!({"data":["main"],"nextCursor":null})),
+        "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"idle"}}})),
         "thread/queue/add" => Answer::Result(json!({"queuedSubmission":{"id":"q1"}})),
         "thread/queue/start" => Answer::Error("queued submission not found: q1"),
         "thread/queue/list" => Answer::Result(json!({"data":[],"nextCursor":null})),
@@ -253,7 +262,7 @@ fn queues_text_for_the_user_thread_and_ignores_the_ephemeral_title_thread() {
     });
     assert_eq!(
         transport
-            .send("line one\nline two", "launch:ticket-12")
+            .send("line one\nline two", "launch:ticket-12", true)
             .unwrap(),
         Sent::Queued
     );
@@ -306,7 +315,9 @@ fn a_message_with_images_is_queued_as_items_in_the_order_of_its_pieces() {
         transport.shared.identify("main");
         let server = serve(listener, token, idle_main);
         assert_eq!(
-            transport.send_with_images(&pieces, "launch:7").unwrap(),
+            transport
+                .send_with_images(&pieces, "launch:7", true)
+                .unwrap(),
             Sent::Queued
         );
         drop(transport);
@@ -347,7 +358,7 @@ fn a_refused_start_is_judged_by_the_queue_whatever_its_words() {
             ),
             other => idle_main(other, params),
         });
-        let sent = transport.send("hello", "id");
+        let sent = transport.send("hello", "id", true);
         drop(transport);
         server.join().unwrap();
         if delivered {
@@ -373,10 +384,12 @@ fn the_original_thread_keeps_the_messages_when_another_task_is_open() {
         "thread/loaded/list" => Answer::Result(json!({"data":["second","main"],"nextCursor":null})),
         other => idle_main(other, params),
     });
-    assert_eq!(transport.send("hello", "id").unwrap(), Sent::Queued);
+    assert_eq!(transport.send("hello", "id", true).unwrap(), Sent::Queued);
     drop(transport);
     let requests = server.join().unwrap();
-    assert!(!methods(&requests).contains(&"thread/read"));
+    assert!(!requests
+        .iter()
+        .any(|(method, params)| method == "thread/read" && params["threadId"] != "main"));
 }
 
 /// The server unloads the session's conversation a few minutes after the terminal switched to
@@ -393,7 +406,7 @@ fn an_unloaded_original_thread_is_loaded_again_or_waited_for() {
             "thread/resume" => Answer::Error("no rollout found"),
             other => idle_main(other, params),
         });
-        let sent = transport.send("hello", "id");
+        let sent = transport.send("hello", "id", true);
         drop(transport);
         let requests = server.join().unwrap();
         let resume = requests
@@ -437,7 +450,7 @@ fn a_conversation_that_cannot_be_told_apart_goes_to_the_terminal() {
             other => panic!("unexpected request {other}"),
         });
         assert!(matches!(
-            transport.send("hello", "id").unwrap(),
+            transport.send("hello", "id", true).unwrap(),
             Sent::Declined(_)
         ));
         drop(transport.endpoint.connect());
@@ -464,7 +477,7 @@ fn a_session_with_no_conversation_yet_holds_the_message_and_retries() {
         }
         other => panic!("unexpected request {other}"),
     });
-    let error = transport.send("hello", "id").unwrap_err();
+    let error = transport.send("hello", "id", true).unwrap_err();
     assert_eq!(
         (error.written, error.error.kind()),
         (0, io::ErrorKind::WouldBlock)
@@ -514,14 +527,14 @@ fn a_long_wait_is_told_once_and_withdrawn_when_the_message_goes_in() {
         other => idle_main(other, params),
     });
     for _ in 0..3 {
-        let error = transport.send("hello", "id").unwrap_err();
+        let error = transport.send("hello", "id", true).unwrap_err();
         assert_eq!(error.error.kind(), io::ErrorKind::WouldBlock);
         assert!(error.error.get_ref().unwrap().is::<term::HeldByServer>());
     }
     assert_eq!(*held.lock().unwrap(), [held_code()]);
     assert!(released.lock().unwrap().is_empty());
     assert!(held_notice().message.contains("not taking them yet"));
-    assert_eq!(transport.send("hello", "id").unwrap(), Sent::Queued);
+    assert_eq!(transport.send("hello", "id", true).unwrap(), Sent::Queued);
     assert_eq!(*released.lock().unwrap(), [held_code()]);
     drop(transport);
     server.join().unwrap();
@@ -537,7 +550,7 @@ fn a_refused_queue_request_fails_the_message() {
         "thread/queue/add" => Answer::Error("input too long"),
         other => idle_main(other, params),
     });
-    let error = transport.send("hello", "id").unwrap_err();
+    let error = transport.send("hello", "id", true).unwrap_err();
     assert_eq!(error.written, 0);
     let refusal = error
         .error
@@ -555,7 +568,7 @@ fn a_refused_queue_request_fails_the_message() {
 #[test]
 fn a_message_whose_answer_was_lost_is_still_known_as_octoboards() {
     let (transport, server) = transport_losing_an_add(|_| {});
-    assert!(transport.send("lost", "launch:7").is_err());
+    assert!(transport.send("lost", "launch:7", true).is_err());
     server.join().unwrap();
     assert!(transport.shared.was_added("launch:7"));
 }
@@ -563,7 +576,9 @@ fn a_message_whose_answer_was_lost_is_still_known_as_octoboards() {
 #[test]
 fn a_lost_answer_to_a_queue_request_is_uncertain() {
     let (transport, server) = transport_losing_an_add(|text| assert_eq!(text, "accepted or lost"));
-    let error = transport.send("accepted or lost", "same-id").unwrap_err();
+    let error = transport
+        .send("accepted or lost", "same-id", true)
+        .unwrap_err();
     server.join().unwrap();
     assert_eq!(error.written, 1);
     assert!(error
@@ -1219,7 +1234,7 @@ fn a_sent_message_whose_start_is_refused_while_the_status_lags_is_taken_as_runni
         }
         other => idle_main(other, params),
     });
-    assert_eq!(transport.send("hello", "id").unwrap(), Sent::Queued);
+    assert_eq!(transport.send("hello", "id", true).unwrap(), Sent::Queued);
     drop(transport);
     let requests = server.join().unwrap();
     assert_eq!(count_of(&requests, "thread/read"), 2);
@@ -1263,8 +1278,11 @@ fn a_message_sent_behind_a_turn_the_status_has_not_shown_yet_is_taken_as_running
         "thread/turns/list" => latest_turn_is("t-1"),
         other => idle_main(other, params),
     });
-    assert_eq!(transport.send("first", "id-1").unwrap(), Sent::Queued);
-    assert_eq!(transport.send("second", "id-2").unwrap(), Sent::Queued);
+    assert_eq!(transport.send("first", "id-1", true).unwrap(), Sent::Queued);
+    assert_eq!(
+        transport.send("second", "id-2", true).unwrap(),
+        Sent::Queued
+    );
     drop(transport);
     let requests = server.join().unwrap();
     assert_eq!(count_of(&requests, "thread/queue/add"), 2);
@@ -1304,7 +1322,7 @@ fn a_sent_message_waits_for_the_turn_it_started_to_be_reported_running() {
         }),
         other => idle_main(other, params),
     });
-    assert_eq!(transport.send("hello", "id").unwrap(), Sent::Queued);
+    assert_eq!(transport.send("hello", "id", true).unwrap(), Sent::Queued);
     drop(transport);
     let requests = server.join().unwrap();
     assert_eq!(count_of(&requests, "thread/queue/start"), 1);
@@ -1362,8 +1380,9 @@ fn an_overloaded_start_holds_the_message_until_it_is_written_again() {
                 Answer::Error("Server overloaded; retry later.")
             }
             "thread/queue/start" => Answer::Result(json!({"turn":{}})),
-            // Read twice around the refused start, then once for the message written again.
-            "thread/queue/list" if runs_meanwhile && lists.fetch_add(1, Ordering::AcqRel) >= 2 => {
+            // Read for a turn to steer into, twice around the refused start, then once for the
+            // message written again.
+            "thread/queue/list" if runs_meanwhile && lists.fetch_add(1, Ordering::AcqRel) >= 3 => {
                 Answer::Result(json!({"data":[],"nextCursor":null}))
             }
             "thread/queue/list" => Answer::Result(
@@ -1372,9 +1391,9 @@ fn an_overloaded_start_holds_the_message_until_it_is_written_again() {
             "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"idle"}}})),
             other => idle_main(other, params),
         });
-        let error = transport.send("hello", "id").unwrap_err();
+        let error = transport.send("hello", "id", true).unwrap_err();
         assert!(error.error.get_ref().unwrap().is::<term::HeldByServer>());
-        assert_eq!(transport.send("hello", "id").unwrap(), Sent::Queued);
+        assert_eq!(transport.send("hello", "id", true).unwrap(), Sent::Queued);
         drop(transport);
         let requests = server.join().unwrap();
         let count = |name: &str| methods(&requests).iter().filter(|m| **m == name).count();
@@ -1413,11 +1432,24 @@ fn a_message_added_behind_others_does_not_overtake_them() {
             .unwrap()
             .insert("earlier".into());
         let queue = Mutex::new(Some(queue));
+        let added = AtomicBool::new(false);
         let server = serve(listener, token, move |method, params| match method {
+            // As it is read for a turn to steer into, before the message is added, and once
+            // after.
+            "thread/queue/list" if !added.load(Ordering::Acquire) => {
+                let items = queue.lock().unwrap().clone().unwrap_or(json!([]));
+                Answer::Result(json!({"data":items,"nextCursor":null}))
+            }
             "thread/queue/list" => {
                 let items = queue.lock().unwrap().take().unwrap_or(json!([]));
                 Answer::Result(json!({"data":items,"nextCursor":null}))
             }
+            "thread/queue/add" => {
+                added.store(true, Ordering::Release);
+                idle_main(method, params)
+            }
+            // No turn of its is in progress, so nothing is steered past the queue's items.
+            "thread/turns/list" => latest_turn_is("t-done"),
             "thread/queue/start" => {
                 assert_eq!(params["queuedSubmissionId"], starts.unwrap());
                 Answer::Result(json!({"turn":{}}))
@@ -1426,7 +1458,7 @@ fn a_message_added_behind_others_does_not_overtake_them() {
             "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"active"}}})),
             other => idle_main(other, params),
         });
-        assert_eq!(transport.send("hello", "id").unwrap(), Sent::Queued);
+        assert_eq!(transport.send("hello", "id", true).unwrap(), Sent::Queued);
         drop(transport);
         let requests = server.join().unwrap();
         assert_eq!(
@@ -1446,9 +1478,364 @@ fn an_overloaded_server_holds_the_message_back() {
         "thread/queue/add" => Answer::Error("Server overloaded; retry later."),
         other => idle_main(other, params),
     });
-    let error = transport.send("hello", "id").unwrap_err();
+    let error = transport.send("hello", "id", true).unwrap_err();
     assert!(error.error.get_ref().unwrap().is::<term::HeldByServer>());
     assert!(!transport.shared.was_added("id"));
+    drop(transport);
+    server.join().unwrap();
+}
+
+/// The fake server's answers for a thread `main` that is loaded and runs the turn `t-run`, with
+/// nothing waiting in its queue, and steers a message into that turn; a message queued instead is
+/// queued as on an idle thread.
+fn running_main(method: &str, params: &Value) -> Answer {
+    match method {
+        "thread/read" => status_is("active"),
+        "thread/turns/list" => {
+            Answer::Result(json!({"data":[{"id":"t-run","status":"inProgress"}],"nextCursor":null}))
+        }
+        "thread/queue/list" => Answer::Result(json!({"data":[],"nextCursor":null})),
+        "turn/steer" => Answer::Result(json!({"turnId":"t-run"})),
+        other => idle_main(other, params),
+    }
+}
+
+/// A message written while the session's conversation runs a turn goes into that turn, as the
+/// terminal's own Enter puts what the user types, naming the turn read as running; it is not
+/// queued as well.
+#[test]
+fn a_message_written_during_a_turn_is_steered_into_it() {
+    let (transport, listener, token) = loopback();
+    transport.shared.identify("main");
+    let server = serve(listener, token, running_main);
+    assert_eq!(
+        transport.send("hello", "launch:3", true).unwrap(),
+        Sent::Steered
+    );
+    drop(transport);
+    let requests = server.join().unwrap();
+    let steer = requests
+        .iter()
+        .find(|(method, _)| method == "turn/steer")
+        .unwrap();
+    assert_eq!(
+        steer.1,
+        json!({"threadId":"main","expectedTurnId":"t-run","clientUserMessageId":"launch:3",
+            "input":[{"type":"text","text":"hello","text_elements":[]}]})
+    );
+    assert!(!methods(&requests).contains(&"thread/queue/add"));
+}
+
+/// A message with images is steered as the same items it would be queued as: Codex 0.167.1 takes
+/// `localImage` items into a running turn and hands the image to the model.
+#[test]
+fn a_message_with_images_is_steered_as_its_items() {
+    let (transport, listener, token) = loopback();
+    transport.shared.identify("main");
+    let server = serve(listener, token, running_main);
+    let pieces = [
+        Piece::Image("/s/pasted/a.png".to_string()),
+        Piece::Text(" about it".to_string()),
+    ];
+    assert_eq!(
+        transport
+            .send_with_images(&pieces, "launch:4", true)
+            .unwrap(),
+        Sent::Steered
+    );
+    drop(transport);
+    let requests = server.join().unwrap();
+    let steer = requests
+        .iter()
+        .find(|(method, _)| method == "turn/steer")
+        .unwrap();
+    assert_eq!(
+        steer.1["input"],
+        json!([{"type":"localImage","path":"/s/pasted/a.png"},
+            {"type":"text","text":" about it","text_elements":[]}])
+    );
+}
+
+/// Nothing is steered past what waits in Codex's queue, the user's or Octoboard's, nor into a
+/// thread whose status is any but `active`, whatever its latest turn says, nor where the latest
+/// turn is not the one in progress (the status lags its end), nor where the turn cannot be read:
+/// the message is queued instead.
+#[test]
+fn a_message_is_queued_where_nothing_running_can_take_it_in_order() {
+    let waiting = json!([{"id":"user","clientUserMessageId":"typed"}]);
+    for (status, queued, latest) in [
+        ("active", waiting.clone(), Some("inProgress")),
+        ("idle", json!([]), Some("inProgress")),
+        ("notLoaded", json!([]), Some("inProgress")),
+        ("systemError", json!([]), Some("inProgress")),
+        ("active", json!([]), Some("completed")),
+        // Codex refuses to list the turns of a thread that has recorded none yet.
+        ("active", json!([]), None),
+    ] {
+        let (transport, listener, token) = loopback();
+        transport.shared.identify("main");
+        let server = serve(listener, token, move |method, params| match method {
+            "thread/read" => status_is(status),
+            "thread/queue/list" => Answer::Result(json!({"data":queued,"nextCursor":null})),
+            "thread/turns/list" => match latest {
+                Some(latest) => Answer::Result(
+                    json!({"data":[{"id":"t-run","status":latest}],"nextCursor":null}),
+                ),
+                None => Answer::Error("list_turns is not supported yet"),
+            },
+            "turn/steer" => panic!("steered for {status} {queued} {latest:?}"),
+            other => idle_main(other, params),
+        });
+        assert_eq!(transport.send("hello", "id", true).unwrap(), Sent::Queued);
+        drop(transport);
+        let requests = server.join().unwrap();
+        assert!(methods(&requests).contains(&"thread/queue/add"));
+    }
+}
+
+/// A steer Codex refuses takes nothing in, so the message is queued instead: the turn ended or
+/// changed since it was read, or is one Codex does not steer (0.167.1's wordings).
+#[test]
+fn a_refused_steer_queues_the_message_instead() {
+    for refusal in [
+        "no active turn to steer",
+        "expected active turn id `t-run` but found `t-next`",
+        "cannot steer a review turn",
+        "cannot steer a compact turn",
+    ] {
+        let (transport, listener, token) = loopback();
+        transport.shared.identify("main");
+        let server = serve(listener, token, move |method, params| match method {
+            "turn/steer" => Answer::Error(refusal),
+            other => running_main(other, params),
+        });
+        assert_eq!(transport.send("hello", "id", true).unwrap(), Sent::Queued);
+        drop(transport);
+        let requests = server.join().unwrap();
+        let methods = methods(&requests);
+        let steered = methods.iter().position(|m| *m == "turn/steer").unwrap();
+        let added = methods
+            .iter()
+            .position(|m| *m == "thread/queue/add")
+            .unwrap();
+        assert!(steered < added, "{refusal}: {methods:?}");
+    }
+}
+
+/// A steer Codex has no room for holds the message back, neither queued nor failed, as an
+/// overloaded queue request does, told by its wording or by its error code alone; written again,
+/// it is judged afresh.
+#[test]
+fn an_overloaded_steer_holds_the_message_back() {
+    for (code, refusal) in [
+        (-32600, "Server overloaded; retry later."),
+        (-32001, "busy"),
+    ] {
+        let (transport, listener, token) = loopback();
+        transport.shared.identify("main");
+        let server = serve(listener, token, move |method, params| match method {
+            "turn/steer" => Answer::Coded(code, refusal),
+            other => running_main(other, params),
+        });
+        let error = transport.send("hello", "id", true).unwrap_err();
+        assert_eq!(error.written, 0, "{refusal}");
+        assert!(
+            error.error.get_ref().unwrap().is::<term::HeldByServer>(),
+            "{refusal}"
+        );
+        drop(transport);
+        let requests = server.join().unwrap();
+        assert!(
+            !methods(&requests).contains(&"thread/queue/add"),
+            "{refusal}"
+        );
+    }
+}
+
+/// A read made for the steer that Codex has no room for holds the message back too, rather than
+/// queue it past a turn that may still take it; a read Codex refuses for good queues it (above).
+#[test]
+fn an_overloaded_read_for_a_steer_holds_the_message_back() {
+    for overloaded_at in ["thread/queue/list", "thread/read", "thread/turns/list"] {
+        for (code, refusal) in [
+            (-32600, "Server overloaded; retry later."),
+            (-32001, "busy"),
+        ] {
+            let (transport, listener, token) = loopback();
+            transport.shared.identify("main");
+            let server = serve(listener, token, move |method, params| match method {
+                _ if method == overloaded_at => Answer::Coded(code, refusal),
+                other => running_main(other, params),
+            });
+            let error = transport.send("hello", "id", true).unwrap_err();
+            assert_eq!(error.written, 0, "{overloaded_at} {refusal}");
+            assert!(
+                error.error.get_ref().unwrap().is::<term::HeldByServer>(),
+                "{overloaded_at} {refusal}"
+            );
+            drop(transport);
+            let requests = server.join().unwrap();
+            let sent = methods(&requests);
+            assert!(!sent.contains(&"turn/steer"), "{overloaded_at}: {sent:?}");
+            assert!(
+                !sent.contains(&"thread/queue/add"),
+                "{overloaded_at}: {sent:?}"
+            );
+        }
+    }
+}
+
+/// A message written once Octoboard's own reading of the session no longer sees a turn running
+/// (its `Stop` hook has told the turn's end) is queued, though Codex still reports the turn in
+/// progress while its `Stop` hooks run: it is for a turn of its own.
+#[test]
+fn a_message_written_once_the_hooks_told_the_turns_end_is_queued_not_steered() {
+    let (transport, listener, token) = loopback();
+    transport.shared.identify("main");
+    let server = serve(listener, token, running_main);
+    assert_eq!(transport.send("hello", "id", false).unwrap(), Sent::Queued);
+    drop(transport);
+    let requests = server.join().unwrap();
+    assert!(!methods(&requests).contains(&"turn/steer"));
+    assert!(methods(&requests).contains(&"thread/queue/add"));
+}
+
+/// A steer whose answer is lost may have been taken into the turn, so the message is uncertain and
+/// is not queued as well, which could deliver it twice.
+#[test]
+fn a_lost_answer_to_a_steer_is_uncertain_and_not_queued() {
+    let (transport, listener, token) = loopback();
+    transport.shared.identify("main");
+    let server = serve(listener, token, |method, params| match method {
+        "turn/steer" => Answer::Close,
+        other => running_main(other, params),
+    });
+    let error = transport.send("hello", "id", true).unwrap_err();
+    assert_eq!(error.written, 1);
+    assert!(error
+        .error
+        .get_ref()
+        .unwrap()
+        .is::<term::UncertainSubmission>());
+    drop(transport);
+    let requests = server.join().unwrap();
+    assert!(!methods(&requests).contains(&"thread/queue/add"));
+}
+
+/// A message held back by an overloaded steer is judged afresh when it is written again: the turn
+/// that ended meanwhile no longer takes it, so it is queued, and not steered with the old turn.
+#[test]
+fn a_message_held_by_an_overloaded_steer_is_queued_when_the_turn_ended_by_the_retry() {
+    let (transport, listener, token) = loopback();
+    transport.shared.identify("main");
+    let ended = Arc::new(AtomicBool::new(false));
+    let turn_ended = ended.clone();
+    let server = serve_connections(listener, token, 2, move |method, params| {
+        if turn_ended.load(Ordering::Acquire) {
+            return match method {
+                "thread/read" => status_is("idle"),
+                "turn/steer" => panic!("steered into a turn that ended"),
+                other => idle_main(other, params),
+            };
+        }
+        match method {
+            "turn/steer" => Answer::Error("Server overloaded; retry later."),
+            other => running_main(other, params),
+        }
+    });
+    let error = transport.send("hello", "id", true).unwrap_err();
+    assert!(error.error.get_ref().unwrap().is::<term::HeldByServer>());
+    ended.store(true, Ordering::Release);
+    assert_eq!(transport.send("hello", "id", true).unwrap(), Sent::Queued);
+    drop(transport);
+    let requests = server.join().unwrap();
+    let count = |name: &str| count_of(&requests, name);
+    assert_eq!(count("turn/steer"), 1);
+    assert_eq!(count("thread/queue/add"), 1);
+}
+
+/// A message held by an overloaded steer is steered when the retry finds the turn still running,
+/// and what the session was told of the wait is withdrawn then.
+#[test]
+fn a_message_held_by_an_overloaded_steer_is_steered_by_the_retry() {
+    let (mut transport, listener, token) = loopback();
+    transport.shared.identify("main");
+    let released = telling_of_waits(&mut transport);
+    let steers = AtomicUsize::new(0);
+    let server = serve_connections(listener, token, 2, move |method, params| match method {
+        "turn/steer" if steers.fetch_add(1, Ordering::AcqRel) == 0 => {
+            Answer::Error("Server overloaded; retry later.")
+        }
+        other => running_main(other, params),
+    });
+    assert!(transport.send("hello", "id", true).is_err());
+    assert_eq!(released.load(Ordering::Acquire), 0);
+    assert_eq!(transport.send("hello", "id", true).unwrap(), Sent::Steered);
+    assert_eq!(released.load(Ordering::Acquire), 1);
+    drop(transport);
+    let requests = server.join().unwrap();
+    assert!(!methods(&requests).contains(&"thread/queue/add"));
+}
+
+/// A server that stops answering at any read made for the steer holds the message back: nothing of
+/// it reached Codex, so it is neither steered, queued nor called uncertain.
+#[test]
+fn a_server_that_goes_silent_during_the_reads_for_a_steer_holds_the_message_back() {
+    for silent_at in ["thread/queue/list", "thread/read", "thread/turns/list"] {
+        let (transport, listener, token) = loopback();
+        transport.shared.identify("main");
+        let server = serve(listener, token, move |method, params| match method {
+            _ if method == silent_at => Answer::Close,
+            other => running_main(other, params),
+        });
+        let error = transport.send("hello", "id", true).unwrap_err();
+        assert_eq!(error.written, 0, "{silent_at}");
+        assert!(
+            error.error.get_ref().unwrap().is::<term::HeldByServer>(),
+            "{silent_at}"
+        );
+        assert_eq!(error.error.kind(), io::ErrorKind::WouldBlock, "{silent_at}");
+        drop(transport);
+        let requests = server.join().unwrap();
+        let sent = methods(&requests);
+        assert!(!sent.contains(&"turn/steer"), "{silent_at}: {sent:?}");
+        assert!(!sent.contains(&"thread/queue/add"), "{silent_at}: {sent:?}");
+    }
+}
+
+/// A message steered into a turn is not in Codex's queue and not known as Octoboard's there, so
+/// starting the queue after a cancel finds none of Octoboard's waiting and starts nothing.
+#[test]
+fn a_steered_message_is_not_counted_as_waiting_in_codexs_queue() {
+    let (transport, listener, token) = loopback();
+    transport.shared.identify("main");
+    let server = serve_connections(listener, token, 2, running_main);
+    assert_eq!(transport.send("hello", "id", true).unwrap(), Sent::Steered);
+    assert_eq!(transport.start_queue(), QueueStart::Nothing);
+    drop(transport);
+    let requests = server.join().unwrap();
+    assert!(!methods(&requests).contains(&"thread/queue/start"));
+}
+
+/// A message an earlier daemon run queued, carried over a planned restart under the same id, is
+/// started where it waits, not steered into the running turn as well.
+#[test]
+fn a_carried_over_message_still_queued_is_not_steered() {
+    let (mut transport, listener, token) = loopback();
+    Arc::get_mut(&mut transport.shared).unwrap().launch_prefix = "launch:".to_string();
+    transport.shared.identify("main");
+    let server = serve(listener, token, |method, params| match method {
+        "thread/queue/list" => Answer::Result(
+            json!({"data":[{"id":"q1","clientUserMessageId":"launch:5"}],"nextCursor":null}),
+        ),
+        "thread/queue/start" => Answer::Error("thread already has an active or pending turn"),
+        "turn/steer" | "thread/queue/add" => panic!("the carried-over message went in again"),
+        other => running_main(other, params),
+    });
+    assert_eq!(
+        transport.send("hello", "launch:5", true).unwrap(),
+        Sent::Queued
+    );
     drop(transport);
     server.join().unwrap();
 }
@@ -1479,7 +1866,7 @@ fn telling_of_waits(transport: &mut CodexTransport) -> Arc<AtomicUsize> {
 fn a_wait_told_of_is_withdrawn_when_the_acceptance_is_unconfirmed() {
     let (mut transport, server) = transport_losing_an_add(|_| {});
     let released = telling_of_waits(&mut transport);
-    assert!(transport.send("lost", "id").is_err());
+    assert!(transport.send("lost", "id", true).is_err());
     assert_eq!(released.load(Ordering::Acquire), 1);
     drop(transport);
     server.join().unwrap();
@@ -1505,7 +1892,7 @@ fn a_refused_message_is_not_known_as_octoboards() {
         "thread/queue/add" => Answer::Error("input too long"),
         other => idle_main(other, params),
     });
-    assert!(transport.send("hello", "id").is_err());
+    assert!(transport.send("hello", "id", true).is_err());
     assert!(!transport.shared.was_added("id"));
     drop(transport);
     server.join().unwrap();
@@ -1559,7 +1946,7 @@ fn a_refused_start_on_an_unloaded_thread_loads_it_again() {
         }
         other => idle_main(other, params),
     });
-    assert_eq!(transport.send("hello", "id").unwrap(), Sent::Queued);
+    assert_eq!(transport.send("hello", "id", true).unwrap(), Sent::Queued);
     drop(transport);
     let requests = server.join().unwrap();
     assert!(methods(&requests).contains(&"thread/resume"));
@@ -1575,11 +1962,11 @@ fn an_unreachable_server_holds_the_message_once_the_conversation_is_known() {
     drop(listener);
     *transport.server.lock().unwrap() = Some(Box::new(stand_in_server("exec sleep 30", None)));
     assert!(matches!(
-        transport.send("hello", "id").unwrap(),
+        transport.send("hello", "id", true).unwrap(),
         Sent::Declined(_)
     ));
     transport.shared.identify("main");
-    let error = transport.send("hello", "id").unwrap_err();
+    let error = transport.send("hello", "id", true).unwrap_err();
     assert_eq!(
         (error.written, error.error.kind()),
         (0, io::ErrorKind::WouldBlock)
@@ -1590,7 +1977,7 @@ fn an_unreachable_server_holds_the_message_once_the_conversation_is_known() {
         assert!(Instant::now() < deadline, "the stand-in did not exit");
         std::thread::sleep(Duration::from_millis(20));
     }
-    let error = transport.send("hello", "id").unwrap_err();
+    let error = transport.send("hello", "id", true).unwrap_err();
     assert_eq!(
         (error.written, error.error.kind()),
         (0, io::ErrorKind::WouldBlock)
@@ -2227,6 +2614,9 @@ fn serve_connection<F: FnMut(&str, &Value) -> Answer>(
             Answer::Error(message) => {
                 json!({"id":request["id"],"error":{"code":-32600,"message":message}})
             }
+            Answer::Coded(code, message) => {
+                json!({"id":request["id"],"error":{"code":code,"message":message}})
+            }
             Answer::Close => {
                 let _ = socket.close(None);
                 let _ = socket.flush();
@@ -2303,12 +2693,20 @@ fn an_adopted_transport_with_the_conversation_known_queues_without_looking_for_i
     let transport = adopted(port, &token, Some("main"), server);
     assert_eq!(transport.shared.thread().as_deref(), Some("main"));
     let serving = serve(listener, token, idle_main);
-    assert_eq!(transport.send("hello", "launch:7").unwrap(), Sent::Queued);
+    assert_eq!(
+        transport.send("hello", "launch:7", true).unwrap(),
+        Sent::Queued
+    );
     drop(transport);
     let requests = serving.join().unwrap();
     let methods = methods(&requests);
-    assert!(!methods.contains(&"thread/read"));
     let position = |wanted: &str| methods.iter().position(|method| *method == wanted);
+    // Nothing is read of the threads before the queue: the only read is the conversation's
+    // status, for a turn to steer the message into.
+    assert!(
+        position("thread/queue/list") < position("thread/read"),
+        "{methods:?}"
+    );
     assert!(position("thread/queue/add").is_some(), "{methods:?}");
     assert!(
         position("thread/queue/list") < position("thread/queue/add"),
@@ -2332,7 +2730,10 @@ fn an_adopted_transport_without_the_conversation_finds_it_among_the_loaded_threa
     });
     let transport = adopted(port, &token, None, server);
     assert_eq!(transport.shared.thread(), None);
-    assert_eq!(transport.send("hello", "launch:7").unwrap(), Sent::Queued);
+    assert_eq!(
+        transport.send("hello", "launch:7", true).unwrap(),
+        Sent::Queued
+    );
     assert_eq!(transport.shared.thread().as_deref(), Some("main"));
     drop(transport);
     assert!(methods(&serving.requests()).contains(&"thread/queue/add"));
@@ -2469,7 +2870,10 @@ fn a_message_already_queued_under_its_id_is_started_in_place_and_not_added_again
         "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"active"}}})),
         other => panic!("unexpected request {other}"),
     });
-    assert_eq!(transport.send("again", "launch:7").unwrap(), Sent::Queued);
+    assert_eq!(
+        transport.send("again", "launch:7", true).unwrap(),
+        Sent::Queued
+    );
     drop(transport);
     let requests = serving.join().unwrap();
     assert!(!methods(&requests).contains(&"thread/queue/add"));

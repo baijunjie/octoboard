@@ -415,7 +415,7 @@ moved. The held queue is kept even if the original's process ends meanwhile.
   anything that did not arrive. These messages were never part-written into a terminal, so the notice says nothing of
   an input line. The exception is a forwarded message lost because the receiving session stopped taking input part way
   through a write: that is reported as any such loss is (see `docs/product/message-delivery.md`), not again as
-  `handoff_messages_dropped`. Nor is a forwarded message that Codex's own queue may have taken without confirming
+  `handoff_messages_dropped`. Nor is a forwarded message that Codex may have taken without confirming
   it: it may have arrived, and is reported as `message_acceptance_unconfirmed` (see "A message whose acceptance is
   uncertain" in `docs/product/message-delivery.md`). Nor is one Codex's own queue refused: that is reported as
   `message_refused` (see "A message Codex's own queue refuses" in `docs/product/message-delivery.md`).
@@ -452,7 +452,7 @@ Every refusal comes before anything is written or started. After that:
   `handoff_messages_dropped` notice about the receiving session, with the same guidance to check its conversation view and
   resend missing content as for undeliverable forwarded messages above. The completed move and archive still count as
   a successful handoff; they are not undone. A prompt accepted into the queue follows ordinary delivery rules. A prompt
-  that Codex's own queue may have taken without confirming it raises no `handoff_messages_dropped` notice: it may have
+  that Codex may have taken without confirming it raises no `handoff_messages_dropped` notice: it may have
   arrived, and is reported as `message_acceptance_unconfirmed` (see "A message whose acceptance is uncertain" in
   `docs/product/message-delivery.md`). Nor does a prompt Codex's own queue refused, which is reported as
   `message_refused` (see "A message Codex's own queue refuses" in `docs/product/message-delivery.md`).

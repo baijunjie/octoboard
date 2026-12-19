@@ -3279,7 +3279,7 @@ fn registering_a_session_records_the_command_groups_its_provider_declares_ended(
 
     struct Hosted(Option<crate::platform::proc::ProcessIdentity>);
     impl MessageTransport for Hosted {
-        fn send(&self, _: &str, _: &str) -> Result<Sent, PartialWrite> {
+        fn send(&self, _: &str, _: &str, _: bool) -> Result<Sent, PartialWrite> {
             Ok(Sent::Queued)
         }
         fn attach(&self, _: TransportEvents) {}
