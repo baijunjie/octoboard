@@ -138,7 +138,7 @@ export function DatetimeFieldView({ component }: { component: Of<"datetime"> }):
 export function TextareaFieldView({ component }: { component: Of<"textarea"> }): React.ReactElement {
   const t = useT();
   const form = usePageForm();
-  // Only a stored page draws it, always locked: the Questions panel writes its answers in `QuestionAnswerField`.
+  // Only a stored page draws it, always locked: the Questions card writes its answers in `QuestionAnswerField`.
   return (
     <Field component={component}>
       <TextField fullWidth value={textValue(form.values[component.name])} onChange={() => {}} readOnly locked>

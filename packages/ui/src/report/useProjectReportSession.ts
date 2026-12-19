@@ -18,10 +18,12 @@ import { listPages } from "./listPages";
  * own failure card says why and has Try again. A page pushed or deleted afterwards arrives as an
  * event and moves the answer with no listing.
  *
+ * `candidate` is that selected session whether or not it has pages (for what must also see its first page arrive).
+ *
  * `settled` is false while the selected session's pages are not known yet (no list in the store, no earlier answer, no
  * failure): whether the panel is offered is not decided until then.
  */
-export function useProjectReportSession(owner: AsideOwner | undefined, selected: Session | undefined): { session: string | undefined; settled: boolean } {
+export function useProjectReportSession(owner: AsideOwner | undefined, selected: Session | undefined): { session: string | undefined; candidate: string | undefined; settled: boolean } {
   const { request, store } = useDaemon();
   const connectionState = useDaemonStore((s) => s.connectionState);
   const snapshotEpoch = useDaemonStore((s) => s.snapshotEpoch);
@@ -63,7 +65,7 @@ export function useProjectReportSession(owner: AsideOwner | undefined, selected:
     };
   }, [listing, session, connectionState, snapshotEpoch, request, store]);
 
-  if (session === undefined) return { session: undefined, settled: true };
+  if (session === undefined) return { session: undefined, candidate: undefined, settled: true };
   const hasPages = count !== undefined ? count > 0 : failed === session || (answer?.session === session && answer.has);
-  return { session: hasPages ? session : undefined, settled: count !== undefined || failed === session || answer?.session === session };
+  return { session: hasPages ? session : undefined, candidate: session, settled: count !== undefined || failed === session || answer?.session === session };
 }

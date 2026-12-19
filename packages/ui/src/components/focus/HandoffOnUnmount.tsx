@@ -2,6 +2,7 @@ import { type ReactElement, useLayoutEffect, useRef } from "react";
 
 import { ringForAutomaticFocus } from "../../input/lastInput";
 import { useLatest } from "../hooks/useLatest";
+import { noteHandedFocus } from "../../input/handedFocus";
 import { focusFellToPage } from "./regionFocus";
 
 /** Renders nothing; when it unmounts while focus is inside `from` (a selector, or a function finding the
@@ -19,6 +20,9 @@ import { focusFellToPage } from "./regionFocus";
  * a destination focused there would not know it holds focus (react-aria's keyboard-focus ring, a
  * focus-within state, a `useFocusHandoff` wrapper's note of the element). Once the commit is over, while
  * the destination still holds focus, it is sent a `focusin` of its own, which React's handlers take.
+ *
+ * The element focus is moved to is noted (`noteHandedFocus`), so that something waiting for the user to move focus
+ * (`landInCard`) does not take this move for theirs.
  *
  * Put it first among the siblings that go away together. React unwinds a deleted subtree in order,
  * removing each host node from the document as it passes it and running the layout cleanups on the
@@ -77,6 +81,7 @@ export function HandoffOnUnmount({ from, to, ring = true }: { from: string | (()
       // the user leaving it.
       const moved = document.activeElement;
       if (!moved || moved === active || moved === document.body) return;
+      noteHandedFocus(moved);
       queueMicrotask(() => {
         if (document.activeElement === moved) moved.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
       });

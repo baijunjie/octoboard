@@ -1,6 +1,7 @@
 import { ringForAutomaticFocus } from "../../input/lastInput";
 import { useEffect, useRef } from "react";
 
+import { noteHandedFocus } from "../../input/handedFocus";
 import { focusTopBar } from "./regionFocus";
 
 /** Hands keyboard focus on when the control that held it goes away, or is disabled. A focused
@@ -16,7 +17,8 @@ import { focusTopBar } from "./regionFocus";
  * or to the top bar's first control when that leaves it on `<body>`. The user did not ask for the
  * move, so the ring follows the last input (`ringForAutomaticFocus`): a key shows it, a press of a
  * finger, a pen or a mouse never does (see "Focus" in
- * `docs/standards/ui-accessibility.md`).
+ * `docs/standards/ui-accessibility.md`). Where it puts focus is noted (`noteHandedFocus`), so that something waiting for
+ * the user to move focus (`landInCard`) does not take the move for theirs.
  *
  * The caller must stay mounted while the control goes away (render `null`, not unmount): the check
  * runs in the caller's own effect. */
@@ -33,6 +35,7 @@ export function useFocusHandoff(restore: () => void): {
     ringForAutomaticFocus();
     restore();
     if (document.activeElement === document.body) focusTopBar();
+    if (document.activeElement !== document.body) noteHandedFocus(document.activeElement);
   });
   return {
     onFocus: (event) => {

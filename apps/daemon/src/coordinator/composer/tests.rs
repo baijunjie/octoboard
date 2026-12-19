@@ -1,12 +1,10 @@
-use std::time::{Duration, Instant};
-
 use super::*;
 use crate::messaging::texts::SenderNote;
 use crate::protocol::{notice_code, AgentId, Event};
 use crate::state::composer::{Outcome, COMMAND_SETTLE};
 use crate::state::test_support::insert_record;
 use crate::test_support::composer_agent::{agent, Agent};
-use crate::test_support::{app_state, app_state_again, code_of, param_of, ScratchDir, PATIENCE};
+use crate::test_support::{app_state, app_state_again, code_of, param_of, until, ScratchDir};
 
 /// A session `s` of the test provider at `status`, with no process.
 fn bare(label: &str, status: SessionStatus) -> (Arc<AppState>, ScratchDir) {
@@ -135,15 +133,6 @@ fn message(state: &Arc<AppState>, id: &str) -> QueuedMessage {
         .into_iter()
         .find(|message| message.id == id)
         .expect("the message is queued")
-}
-
-/// Polls until `done` holds, for `PATIENCE` at most, returning as soon as it does.
-async fn until(what: &str, done: impl Fn() -> bool) {
-    let deadline = Instant::now() + PATIENCE;
-    while !done() {
-        assert!(Instant::now() < deadline, "timed out waiting until {what}");
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
 }
 
 /// Drains the session's delivery queue as a hook that reports `status` does, on the blocking
@@ -474,6 +463,39 @@ async fn send_now_hands_a_message_over_at_once() {
     // Answered once delivery has written or queued it: another drain may be writing it still.
     until("it is sent", || sent(&agent) == ["SENT now please"]).await;
     until("it leaves the queue", || texts(&state).is_empty()).await;
+}
+
+/// A message handed over to a session with an unanswered question set carries the note of it as
+/// its last lines, added as it is handed over and not stored in the queue; none while the set's
+/// answers are being delivered, for a command, or for no set.
+#[tokio::test]
+async fn a_message_handed_over_with_an_unanswered_set_carries_the_note() {
+    let (state, agent, _dir) = running("composer-question-note", SessionStatus::Working);
+    let id = queue(&state, text("it is 7"), SendMode::Manual).await;
+    state
+        .store
+        .replace_question_set(&crate::test_support::test_question_set("set-7", "s", 1))
+        .unwrap();
+    assert_eq!(
+        text_of(&message(&state, &id)),
+        "it is 7",
+        "the queue keeps it as typed"
+    );
+    send(&state, "s", &id).await.unwrap();
+    until("it is sent", || sent(&agent).len() == 1).await;
+    let line = sent(&agent).remove(0);
+    assert!(
+        line.starts_with(
+            "SENT it is 7\\n\\nOctoboard: your question set set-7 is still unanswered"
+        ) && line.ends_with("are kept)."),
+        "{line}"
+    );
+
+    state.store.mark_question_set_submitting("set-7").unwrap();
+    let id = queue(&state, text("while submitting"), SendMode::Manual).await;
+    send(&state, "s", &id).await.unwrap();
+    until("it is sent", || sent(&agent).len() == 2).await;
+    assert_eq!(sent(&agent)[1], "SENT while submitting");
 }
 
 /// A message queued in mode `now` goes at once too, its files after its text.

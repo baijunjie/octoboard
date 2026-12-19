@@ -293,7 +293,7 @@ it("tells of each application setting that was applied, and lists the values of 
         "Automatically approve account switches",
         "Automatically approve handoffs",
         "Automatically approve scheduled task changes",
-        "Ask in the Questions panel",
+        "Ask in the Questions card",
         "Keep sessions to their own project",
       ],
     },
@@ -309,7 +309,7 @@ it("tells of each application setting that was applied, and lists the values of 
     "Automatically approve account switches": { badge: "Off" },
     "Automatically approve handoffs": { badge: "On" },
     "Automatically approve scheduled task changes": { badge: "On" },
-    "Ask in the Questions panel": { badge: "Off" },
+    "Ask in the Questions card": { badge: "Off" },
     "Keep sessions to their own project": { badge: "On" },
     "Git workflow": {
       badge: "Matches the file",

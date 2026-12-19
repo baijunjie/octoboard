@@ -40,7 +40,7 @@ it("mirrors which side takes the column's gap when the row runs the other way", 
   });
 });
 
-it("layers a maximized card, the Questions panel's included, over the area and under the pane's handle and the overlays", () => {
+it("layers a maximized card over the area and under the pane's handle and the overlays", () => {
   const layer = Number(/z-(\d+)/.exec(MAXIMIZED_LAYER_CLASS)![1]);
   expect(layer).toBeGreaterThan(1);
   expect(layer).toBeLessThan(10);

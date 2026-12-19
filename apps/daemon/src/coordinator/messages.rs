@@ -4,12 +4,13 @@ use std::sync::Arc;
 
 use anyhow::Result;
 
-use crate::messaging::delivery;
+use crate::messaging::{delivery, texts};
 use crate::protocol::{
     error_code, normalised_segments, segments_images, segments_text, CodedError, MessageSegment,
     ProviderOperation,
 };
 use crate::session::term::{self, Piece, Shape};
+use crate::session_tools::catalogue::qualified_tool_name;
 use crate::state::AppState;
 
 /// The most images one message takes.
@@ -31,12 +32,12 @@ pub(super) async fn send_message(
 ) -> Result<()> {
     let segments = normalised_segments(segments);
     let images = segments_images(&segments);
-    let (text, shape) = shaped_message(&segments);
+    // Refused here, naming the request's own field, before delivery refuses it as a tool's.
+    if images.is_empty() && term::is_blank_once_stripped(&segments_text(&segments)) {
+        return Err(delivery::blank_text("segments"));
+    }
+    let (text, shape) = shaped_message(&with_unanswered_note(state, id, segments));
     let Some(shape) = shape else {
-        // Refused here, naming the request's own field, before delivery refuses it as a tool's.
-        if term::is_blank_once_stripped(&text) {
-            return Err(delivery::blank_text("segments"));
-        }
         delivery::write_users_message_off_runtime(state, id, text).await?;
         return Ok(());
     };
@@ -49,6 +50,41 @@ pub(super) async fn send_message(
     .await??;
     delivery::write_users_shaped_off_runtime(state, id, text, shape).await?;
     Ok(())
+}
+
+/// `segments`, a message of the user's own about to be written into session `id`, with the note
+/// of [`texts::unanswered_questions_note`] after it where the session has a question set whose
+/// answers are not being delivered: the user may have answered it in the message. Left as they are
+/// for a message whose first segment but for images is a text beginning with `/`, which the agent
+/// would no longer read as a command; one that begins with a file or a mention is no command. The
+/// note is a text segment of its own at the end, after a blank line, so that the message begins with the
+/// user's own text and its images and files keep their places.
+pub(super) fn with_unanswered_note(
+    state: &Arc<AppState>,
+    id: &str,
+    mut segments: Vec<MessageSegment>,
+) -> Vec<MessageSegment> {
+    let first_text = segments
+        .iter()
+        .find(|segment| !matches!(segment, MessageSegment::Image { .. }));
+    if matches!(first_text, Some(MessageSegment::Text { text }) if text.starts_with('/')) {
+        return segments;
+    }
+    let Some((set_id, false)) = state.pending_question_set(id) else {
+        return segments;
+    };
+    let Ok(session) = state.session_record(id) else {
+        return segments;
+    };
+    let note = texts::unanswered_questions_note(
+        &set_id,
+        &qualified_tool_name(session.agent, "withdraw_questions"),
+        &qualified_tool_name(session.agent, "ask_questions"),
+    );
+    segments.push(MessageSegment::Text {
+        text: format!("\n\n{note}"),
+    });
+    segments
 }
 
 /// Refuses `count` images in a message to `agent`: `provider_unsupported` where its provider
@@ -150,7 +186,7 @@ mod tests {
     use crate::protocol::{AgentId, SessionStatus};
     use crate::state::test_support::insert_record;
     use crate::test_support::composer_agent::{agent, Agent};
-    use crate::test_support::{app_state, code_of, param_of};
+    use crate::test_support::{app_state, code_of, param_of, until};
 
     /// A session `s` of the test provider, at `status`, with an agent of its own drawing its input
     /// box, completing a slash command as `complete` says.
@@ -179,6 +215,92 @@ mod tests {
         MessageSegment::Image {
             path: path.to_string(),
         }
+    }
+
+    /// The unanswered-questions note goes before a user's message as a segment of its own, naming
+    /// the set and the session's tool names, and only for a message that is not a slash command,
+    /// while the session has a set whose answers are not being delivered; the message reads the
+    /// same after it, and the note opens no message Octoboard writes.
+    #[test]
+    fn a_users_message_gets_the_note_of_an_unanswered_set_before_it() {
+        let (state, _agent, _dir) = session("messages-note", SessionStatus::Idle, "");
+        let message = vec![text("it is 7"), image("/run/1.png")];
+        assert_eq!(
+            with_unanswered_note(&state, "s", message.clone()),
+            message,
+            "no set, no note"
+        );
+        state
+            .store
+            .replace_question_set(&crate::test_support::test_question_set("set-7", "s", 1))
+            .unwrap();
+        let noted = with_unanswered_note(&state, "s", message.clone());
+        let tool = |name| qualified_tool_name(AgentId::TEST, name);
+        let note = texts::unanswered_questions_note(
+            "set-7",
+            &tool("withdraw_questions"),
+            &tool("ask_questions"),
+        );
+        assert!(
+            note.contains("set-7") && note.contains("withdraw_questions"),
+            "{note}"
+        );
+        assert_eq!(noted.last(), Some(&text(&format!("\n\n{note}"))));
+        assert_eq!(
+            noted[..message.len()],
+            message[..],
+            "the message keeps its segments in place"
+        );
+
+        assert_eq!(
+            with_unanswered_note(&state, "s", vec![text("/status")]),
+            vec![text("/status")]
+        );
+        let slash_after_image = vec![image("/run/1.png"), text("/status")];
+        assert_eq!(
+            with_unanswered_note(&state, "s", slash_after_image.clone()),
+            slash_after_image
+        );
+        let after_file = vec![
+            MessageSegment::File {
+                path: "/etc/hosts".to_string(),
+            },
+            text(" is 7"),
+        ];
+        let noted = with_unanswered_note(&state, "s", after_file.clone());
+        assert_eq!(
+            noted.len(),
+            3,
+            "a message that begins with a file is no command"
+        );
+        assert_eq!(noted[..2], after_file[..]);
+        state.store.mark_question_set_submitting("set-7").unwrap();
+        assert_eq!(with_unanswered_note(&state, "s", message.clone()), message);
+    }
+
+    /// The legacy `send_message` request writes the note too, as the last lines of the text.
+    #[tokio::test]
+    async fn send_message_writes_the_note_after_the_text() {
+        let (state, agent, _dir) = session("messages-note-sent", SessionStatus::Idle, "");
+        state
+            .store
+            .replace_question_set(&crate::test_support::test_question_set("set-7", "s", 1))
+            .unwrap();
+        send_message(&state, "s", vec![text("it is 7")])
+            .await
+            .unwrap();
+        // The stand-in logs what it was given from its own thread, a moment after the write.
+        until("the stand-in logs the message", || {
+            !agent.logged().is_empty()
+        })
+        .await;
+        let logged = agent.logged();
+        assert!(
+            logged[0].starts_with(
+                "PASTE it is 7\\n\\nOctoboard: your question set set-7 is still unanswered"
+            ) && logged[0].ends_with("are kept)."),
+            "{logged:?}"
+        );
     }
 
     /// A message with no image is written as text, with no shape of its own to be delivered in.
@@ -370,6 +492,64 @@ mod tests {
         assert_eq!(code_of(&refused), error_code::FIELD_REQUIRED);
         assert_eq!(param_of(&refused, "field"), "segments");
         assert!(agent.logged().is_empty());
+    }
+
+    /// The note is not content: a message with nothing but whitespace stays refused while the
+    /// session has an unanswered set, and nothing is written.
+    #[tokio::test]
+    async fn a_blank_message_stays_refused_with_an_unanswered_set() {
+        let (state, agent, _dir) = session("messages-blank-note", SessionStatus::Idle, "");
+        state
+            .store
+            .replace_question_set(&crate::test_support::test_question_set("set-7", "s", 1))
+            .unwrap();
+        let refused = send_message(&state, "s", vec![text(" \u{200B} ")])
+            .await
+            .unwrap_err();
+        assert_eq!(code_of(&refused), error_code::FIELD_REQUIRED);
+        assert_eq!(param_of(&refused, "field"), "segments");
+        assert!(agent.logged().is_empty());
+    }
+
+    /// A message that has an image gets the note too, after its text; the image is still sent
+    /// (where it stands against the text is the provider's way of writing a message with images).
+    #[tokio::test]
+    async fn a_message_with_an_image_gets_the_note_after_its_text() {
+        let (state, agent, _dir) = session("messages-note-image", SessionStatus::Idle, "");
+        state
+            .store
+            .replace_question_set(&crate::test_support::test_question_set("set-7", "s", 1))
+            .unwrap();
+        let image = saved_image(&state);
+        send_message(
+            &state,
+            "s",
+            vec![
+                MessageSegment::Image {
+                    path: image.clone(),
+                },
+                text("look"),
+            ],
+        )
+        .await
+        .unwrap();
+        until("the stand-in logs the text and the image", || {
+            let logged = agent.logged().join("\n");
+            logged.contains("is still unanswered") && logged.contains(&image)
+        })
+        .await;
+        let logged = agent.logged();
+        let joined = logged.join("\n");
+        let at = |needle: &str| {
+            joined
+                .find(needle)
+                .unwrap_or_else(|| panic!("{needle}: {logged:?}"))
+        };
+        assert!(
+            at("look") < at("your question set set-7 is still unanswered"),
+            "{logged:?}"
+        );
+        at(&image);
     }
 
     /// An image path that is not one saved for the session is unreadable, however it is spelt.

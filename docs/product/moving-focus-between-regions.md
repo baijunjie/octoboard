@@ -21,21 +21,22 @@ order:
    while it shows, when the archive view, the conversation view and the right pane's panels are not stops (see
    `docs/product/remote-devices-page.md` and `docs/product/scheduled-tasks-page.md`);
 6. the archive view, only while it is open (see "The archive view" in `docs/product/archive-view.md`);
-7. the banner of the session's standing notices over the top of the conversation view, only while it shows and the conversation view is
+7. the Questions card at the top of the conversation view, or the banner it is collapsed into, only while it shows and
+   the conversation view is a stop (see "Keyboard focus" in `docs/product/questions-card.md`);
+8. the banner of the session's standing notices over the top of the conversation view, only while it shows and the conversation view is
    a stop (see `docs/product/standing-session-notices.md`);
-8. the upload notice over the top of the conversation view, only while it shows and the conversation view is a stop (see "The upload
+9. the upload notice over the top of the conversation view, only while it shows and the conversation view is a stop (see "The upload
    notice" in `docs/product/dropping-files-onto-a-terminal.md`);
-9. the top line of the session's queued messages, while it shows with the composer closed and the conversation view
+10. the top line of the session's queued messages, while it shows with the composer closed and the conversation view
    is a stop (see "The queue line" in `docs/product/composer-queue.md`);
-10. the conversation view;
-11. the message composer below the conversation view, only while it shows and the conversation view is a stop. Its
+11. the conversation view;
+12. the message composer below the conversation view, only while it shows and the conversation view is a stop. Its
    queue button is reached by tabbing within the composer (see `docs/product/message-composer.md`);
-12. the right pane's panels, each a region of its own, in stacking order, except that a maximized panel comes first among
-   them (see "Panels and keyboard focus" in `docs/product/right-pane-panels.md`), the Questions panel, always maximized,
-   first while it is open (see "Keyboard focus" in `docs/product/questions-panel.md`);
-13. the update notice, only while it is shown (see "The update notice" in `docs/product/in-app-updates.md`);
-14. the connection banner, only while it is shown;
-15. the toasts, only while at least one toast is shown.
+13. the right pane's panels, each a region of its own, in stacking order, except that a maximized panel comes first among
+   them (see "Panels and keyboard focus" in `docs/product/right-pane-panels.md`);
+14. the update notice, only while it is shown (see "The update notice" in `docs/product/in-app-updates.md`);
+15. the connection banner, only while it is shown;
+16. the toasts, only while at least one toast is shown.
 
 It works wherever focus is, the conversation view included: there `Tab` and `Shift+Tab` still go to the agent, and `F6` and
 `Shift+F6` never do. The same holds in a shell terminal of the Terminal panel, for the shell. With focus in none of the
@@ -75,6 +76,7 @@ Where focus lands in each region:
 | Remote devices page, Scheduled tasks page | its first control |
 | Sidebar | the selected session's row, or the sidebar's first control when that row is not on screen |
 | Archive view | its first control |
+| Questions card | the card itself, never an option or a button; in its place, the banner's Show questions button (see "Keyboard focus" in `docs/product/questions-card.md`) |
 | Standing notices' banner | its Details button (All notices while there are several), or its Dismiss notice button when it offers neither (see "The banner" in `docs/product/standing-session-notices.md`); when the banner goes while one of its controls holds focus, focus returns to the conversation view |
 | Upload notice | its Cancel button; when the notice goes while Cancel holds focus, focus returns to the conversation view |
 | Queued messages' line | its View button; when the line goes while one of its controls holds focus, focus returns to the conversation view |

@@ -1,10 +1,10 @@
-# Questions panel
+# Questions card
 
 A session asks the user for everything it needs from them — decisions to make and values to fill in — with its
-`ask_questions` tool, and the user answers in the **Questions panel**, a panel of the right pane that is only ever shown
-maximized, over the selected session's conversation view. The panel shows the set one question to a page; the answers
-go back into the session as one message. While the questions wait for an answer the session shows *waiting for the
-user*, the raised hand, without the session itself being held.
+`ask_questions` tool, and the user answers in the **Questions card**, a card floating at the top of the selected
+session's conversation view, which the user can collapse into a one-line banner. The card shows the set one question to
+a page; the answers go back into the session as one message. While the questions wait for an answer the session shows
+*waiting for the user*, the raised hand, without the session itself being held.
 
 A report page takes no input: the Report panel only shows reports, and a page stored with a form before shows it read-only
 (see "Pages stored with a form" in `docs/product/report-page-components.md`).
@@ -63,26 +63,76 @@ The tool's description and the guidance on asking the user (see "The guidance on
 `docs/product/launching-agents.md`) tell the session to collect every input from the user with it, to give each decision
 a question of its own and put related values in one, to ask what several buttons would have asked (approve or reject,
 say) as one single-choice question, to tell the user briefly in the conversation that the questions are in the
-Questions panel, to wait for the answers as a message, and to put every open question into one call. A session
-that reports to a parent is told, where a round of work ends with its questions unanswered, to say so in its report and
-list it as an open item, so that the report does not archive it and withdraw them; its parent does not answer them.
+Questions card, to wait for the answers as a message, and to put every open question into one call. To change
+questions still unanswered it calls `ask_questions` again with the whole new set, which keeps what the user already
+entered for the fields that keep their name and kind (see "One unanswered set per session" below); when a message the
+user typed has already answered them, it calls `withdraw_questions` (see "Withdrawing: the `withdraw_questions` tool"
+below). A session that reports to a parent is told, where a round of work ends with its questions unanswered, to say so
+in its report and list it as an open item, so that the report does not archive it and withdraw them; its parent does
+not answer them.
+
+## Withdrawing: the `withdraw_questions` tool
+
+Every session offered `ask_questions` is offered `withdraw_questions` beside it. It takes no input and withdraws the
+caller's unanswered set, as any withdrawal does: the card and its banner go in every window, and what the user had
+entered in it is dropped.
+
+| The caller's set | Result |
+|---|---|
+| Unanswered | `{ "withdrawn": "<id>" }` |
+| None | `{ "withdrawn": null, "message": "no question set is pending" }`, not an error; nothing changes |
+| Its answers being submitted | Refused in words, naming the set: the answers are on their way as a message. The set is left as it is |
+
+## A message from the user while the set is unanswered
+
+When the user sends a message with the message composer (see `docs/product/message-composer.md`), or a client sends
+one with the `send_message` request, to a session whose set is unanswered and whose answers are not being submitted,
+the daemon adds **one line at the end of the message**, after a blank line, for the agent: it names the set, says it is still unanswered, and tells the agent to call
+`withdraw_questions` if the message answers it, or `ask_questions` again if the questions need changing, the answers to
+fields that keep their name and kind being kept. It begins "Octoboard: your question set `<id>` is still
+unanswered", and names the two tools as the session's agent sees them.
+
+- **The message stays the user's**: the note ends it and carries no header (see `docs/product/message-headers.md`),
+  and the history shows the message with the note as its last line (see `docs/product/session-history.md`).
+- **A slash command gets no note**: a message whose first segment other than an image is text beginning with `/`. One
+  that begins with a file or a mention gets it.
+- **A queued message** gets the note, or not, as it is handed to the agent, by whether the session has such a set then,
+  not when it was queued (see `docs/product/composer-queue.md`).
+- The note is not content: a message that would be refused as blank is still refused.
+
+Text typed straight into the conversation view, the answers message itself and anything else Octoboard or another
+session writes into the session get no note.
 
 ## One unanswered set per session
 
-A session has at most one unanswered **question set**. Asking again while one is unanswered **replaces** it: the
-result carries `replaced`, the id of the set withdrawn, the panel shows the new set, and what the user had entered in
-the old one is lost. A set is answered once.
+A session has at most one unanswered **question set**. Asking again while one is unanswered **replaces** it: the new
+set has a new id, the result carries `replaced`, the id of the set withdrawn, and the card shows the new set. A set is
+answered once.
+
+**A replacing set takes over what the user entered** in the set it replaced, in every window holding such entries (see
+"What is entered" below), and the collapsed state of its card (see "Expanded and collapsed" below):
+
+- a field of the new set with the same `name` and the same kind as one of the old set keeps its value; a choice keeps
+  only the selected options that still exist; a value the field no longer takes, a field of another kind and a field the
+  old set did not have get their defaults;
+- a choice's note and written answer are kept only while the choice itself is, and a written field's attachments with
+  their field;
+- the question shown is the one whose first field has the same name as the question shown before, else the one at the
+  same place, or the last.
+
+Nothing is carried over when the replaced set's answers were being submitted as it was replaced.
 
 What becomes of a set:
 
 - **Answered**: it is gone once its answers are delivered, or may have been (see "Submitting" below); the session's hand
   goes down.
 - **Replaced**, as above.
+- **Withdrawn by its session** with `withdraw_questions` (see "Withdrawing: the `withdraw_questions` tool" above).
 - **The session archived**, by any path, the archive at the end of a handoff included: the set is withdrawn unanswered.
   Deleting the session takes it with the record.
 - **The session interrupted** (its process ended, an account switch, the daemon stopping): the set is kept. The session
-  shows *interrupted*, not the hand, the panel is not offered, and answers sent meanwhile are refused as the session not
-  running. Once the session runs again the set and its panel come back.
+  shows *interrupted*, not the hand, the card is not shown, and answers sent meanwhile are refused as the session not
+  running. Once the session runs again the set and its card come back.
 - **The daemon restarting** keeps every set; a delivery that was under way when it stopped is forgotten, so the set can be
   answered again.
 
@@ -110,77 +160,76 @@ reads its own status:
 - a session whose first turn ends at its prompt with questions pending is not archived by its scheduled task (see
   "Archiving the sessions a run starts" in `docs/product/scheduled-tasks.md`).
 
-On the wire a session record carries `pending_question_set: { id, status_beneath? }` while it has an unanswered set:
-`status` is then `waiting_user`, and `status_beneath` is the status it would show without the set (`working`, `idle` or
-`dormant`), absent where the status was left as it was. The session records the session tools give keep the agent's own
-`status` and say `questions_pending: true` (see "Session records" in `docs/product/what-every-session-reads.md`); an owner
+On the wire a session record carries `pending_question_set: { id, status_beneath?, supersedes? }` while it has an
+unanswered set: `status` is then `waiting_user`, and `status_beneath` is the status it would show without the set
+(`working`, `idle` or `dormant`), absent where the status was left as it was. `supersedes` is the id of the set this one
+replaced, absent for a set that replaced none and where the replaced set's answers were being submitted; a client
+carries what the user entered from that set to this one by it. The session records the session tools give keep the
+agent's own `status` and say `questions_pending: true` (see "Session records" in `docs/product/what-every-session-reads.md`); an owner
 is not told that a session with questions pending is idle after its report (see "Notices to an owner" in
 `docs/product/reporting-to-owners.md`).
 
-## Where the panel shows
+## Where the card shows
 
-The Questions panel is a kind of the right pane's stack (see `docs/product/right-pane-panels.md`), first in its order, a
-session's kind as a project session's Report panel is. It is **offered**, with its toggle, while all of these hold:
+The card is shown for the **selected session**, while it has an unanswered set and is neither interrupted nor archived,
+whichever owner the right pane has. It is not a panel of the right pane (see `docs/product/right-pane-panels.md`): it
+has no toggle in the top bar, takes no place in the pane's stacks and is never maximized or floated. While the archive
+view or a page (Remote devices, Scheduled tasks) stands in the conversation view's place, neither the card nor its
+banner shows, and nothing changes for them: they are back as they were when the conversation view is.
 
-- the selected session has an unanswered set and is neither interrupted nor archived;
-- the right pane's owner is that session's own: the console session that owns the pane, or the project of the selected
-  project session (see "What the right pane shows" in `docs/product/window-layout.md`).
+**It floats at the top of the conversation view**, over the older output of its top rows, **8 px** in from its top and
+sides (**4 px** at 768 px and below), so that its top edge lines up with the panel cards' (see "The panel cards" in
+`docs/product/right-pane-panels.md`), whose look it has. It does not resize the conversation view: the newest output,
+the conversation view's input and the message composer stay in view and usable.
 
-While the pane shows another project's panels, is the current console's (its Terminal panel alone), or has no owner, there is no Questions panel and no toggle: the
-session's raised hand in the sidebar is what shows. On the Remote devices and Scheduled tasks pages the panel is not
-shown, as no right pane is.
+- **It comes first among the notices over the conversation view's top**: the banner of standing notices, the upload
+  notice and the queue line stack below it, centred, and it does not make way for them (see
+  `docs/product/standing-session-notices.md`, "The upload notice" in
+  `docs/product/dropping-files-onto-a-terminal.md` and "The queue line" in `docs/product/composer-queue.md`).
+- **Its height follows the page shown.** The card and the notices below it take at most about **60%** of the
+  conversation view's height; past that the page scrolls inside the card, its header and footer staying in place.
+- **In a very short window** the card keeps its header, a few lines of its page and its footer with Next or Submit, and
+  may then be taller than that share.
 
-**The panel is always maximized, at every width.** Its card covers the conversation view's area, or the archive view in
-its place, as a maximized panel's card does (see "Maximizing a panel" in `docs/product/right-pane-panels.md`): **8 px**
-in from the area's edges (**4 px** at 768 px and below), **10 px** from a docked column of other panels beside it, the
-area unusable beneath it. Its header has Close panel and no Maximize panel or Restore panel size. The card
-takes the sidebar's background, as every panel card does (see "The panel cards" in `docs/product/right-pane-panels.md`).
+**What covers the conversation view's area covers the card with it**: a maximized panel (see "Maximizing a panel" in
+`docs/product/right-pane-panels.md`) and, at 768 px and below, the panel floating over the conversation view. A new set
+arriving for the selected session while its card is expanded and on screen **restores a maximized panel once**, so that
+the card is seen; maximizing the panel again afterwards covers the card. Selecting a session that already has an
+unanswered set, or the card coming back from under the archive view or a page, restores nothing, and a set arriving
+leaves a panel floating at 768 px and below where it is. When a set and a page of the Report panel arrive together,
+whichever came last wins (see "Pages that maximize the panel" in `docs/product/report-panel.md`).
 
-- **The other open panels stay docked** beside it; with none, the card reaches the window's end.
-- **One maximized panel**: opening the Questions panel, by itself or by its toggle, restores a Report or Terminal panel
-  that was maximized, for good: closing the Questions panel maximizes nothing again. Maximize panel on another panel while
-  the Questions panel is open closes the Questions panel for its set.
-- **While the right pane's group floats**, the Questions panel stays where it is, over the conversation view, and the
-  revealed floating group is drawn above it. The dock-or-float toggle moves the other panels only; it never opens,
-  closes or moves this one.
+A touch swipe neither shows nor hides the card (see `docs/product/touch-swipes.md`).
 
-**At 768 px and below it is the same card**, not a floating panel (see "At 768 px and below: one panel floats over the
-conversation view" in `docs/product/right-pane-panels.md`). A panel floating there opens above it and closing that
-panel leaves it as it was; a set that arrives while a panel floats leaves that panel open above it. Opening the
-Questions panel with its toggle closes the panel floating, so that the Questions panel is seen. A touch swipe never opens
-or closes it (see `docs/product/touch-swipes.md`).
+## Expanded and collapsed
 
-**An archive view opened, or a Quote** (see "Clearing what covers the conversation view's area" in
-`docs/product/right-pane-panels.md`), closes an open Questions panel for its set, as Close panel does; its toggle opens it
-again, over the archive view too.
+The card's header has **Collapse questions**, an upward chevron, where a panel's header has Close panel. Collapsing
+leaves the set waiting, and what was entered in it kept: the card is replaced by a **banner** in its place, first over
+the conversation view's top, a one-line bar like the standing notices' banner, saying how many questions are
+unanswered — counting the questions shown under the answers entered so far (see "Conditional display" in
+`docs/product/question-fields.md`), and saying only "Questions" while the set is being read — and **Show questions**,
+which expands the card again. On a narrow conversation view the sentence fades where it is clipped, with
+its full text as its tooltip, before the button gives way. To assistive technology the sentence is the button's
+description, not text of its own.
 
-## Open and closed, and the toggle
+**Whether the card is collapsed is kept per question set**, not per session: a set the user has not collapsed has its
+card expanded. So a new set arrives expanded, a set that replaces another takes the collapsed state of the one it
+replaced, a session selected later shows its set as the user left it, and a collapsed set stays collapsed across
+switching sessions and reloading. The window remembers the 200 sets collapsed most recently, per daemon, in the same
+browser storage as the right pane's stacks (see "What is remembered" in `docs/product/right-pane-panels.md`). The sets
+whose Questions panel the user had closed in an earlier version are taken over as collapsed, once, while no collapsed
+set is stored yet.
 
-**Whether the panel is open is kept per question set**, not per session: a set the user has not closed has its panel
-open. So a new or replacing set opens the panel by itself, a session selected later shows its set's panel open unless
-the user closed that set, and a set closed stays closed across switching sessions and reloading. The window remembers
-the 200 sets closed most recently, in the same browser storage as the right pane's stacks (see "What is remembered" in
-`docs/product/right-pane-panels.md`).
+The card announces itself with a panel card's frame (see "A panel coming forward" in
+`docs/product/right-pane-panels.md`) as it comes expanded where no card was: a set arriving, Show questions, or a session
+whose card is expanded being selected. Passing from one expanded set to another plays none.
 
-**The toggle** in the top bar shows a speech bubble with a question mark. Above 768 px it sits just before the right
-pane's dock-or-float toggle, since that toggle does not move this panel; where that toggle is not drawn it is the first
-of the panel toggles. The panel counts as on screen whenever it is open, a floating panel over it included.
-
-| The panel | Label and tooltip | Badge |
-|---|---|---|
-| Not on screen | Show questions panel (waiting for your answer) | a dot in the warning colour at the toggle's top end corner |
-| On screen | Hide questions panel | none |
-
-The dot does not move. Pressing the toggle opens
-or closes the panel for its set: above 768 px it does nothing else, no floating group being revealed or sent away; at
-768 px and below, opening it also closes the panel floating there.
-
-Once the set is answered or withdrawn, the panel and its toggle go, in every window.
+Once the set is answered or withdrawn, the card or its banner goes, in every window.
 
 ## A question to a page
 
-The panel's header holds its title, **Questions**, then, while more than one question is shown, the position,
-`n / total`, written left to right whatever the interface direction, then Close panel. A footer holds **Back** (from the
+The card's header holds its title, **Questions**, then, while more than one question is shown, the position,
+`n / total`, written left to right whatever the interface direction, then Collapse questions. A footer holds **Back** (from the
 second shown question on) at the start and **Next** at the end, or **Submit** on the last shown question. The question
 and the footer share a column of readable width, centred in a wide card.
 
@@ -195,17 +244,17 @@ Each page shows one question, top to bottom:
   assistive technology. A field's own label and description, in a question with a title, are drawn with the field, the
   description in the normal text colour.
 
-The question shown moves only by Back and Next, and the panel remembers it with what was entered. **Enter in a field
+The question shown moves only by Back and Next, and the card remembers it with what was entered. **Enter in a field
 neither moves to the next question nor submits**: in a `text` or `number` field it does nothing, in a date or time field
 it does nothing more than settle a value left partly typed as empty (see "Date and time fields" in
 `docs/product/question-fields.md`), and in a written field it starts a new line (see "The written field" below).
 
 **Questions skipped by a condition** (see "Conditional display" in `docs/product/question-fields.md`) are passed over
 by Back and Next and left out of `n / total`, which follows the answers as they change; the first question is always
-shown. When an answer hides the question being shown, the panel moves to the nearest shown question, the earlier one
+shown. When an answer hides the question being shown, the card moves to the nearest shown question, the earlier one
 when two are as near. Fields hidden by a condition, within a shown question, are not drawn.
 
-While the set is being read the panel shows its header and a loading state; a set that cannot be read shows a failure
+While the set is being read the card shows its header and a loading state; a set that cannot be read shows a failure
 card with Try again, and a set this version cannot read at all says so and asks the user to have the agent ask again.
 
 ### Images
@@ -213,8 +262,9 @@ card with Try again, and a set this version cannot read at all says so and asks 
 A question's images form a row of tiles that wraps onto more lines, never scrolling sideways. Every tile is the same
 **160 px** wide, **4:3** box, the image contained in it, on a dark grey ground in both themes. Under each, its caption is
 one line, faded where it is cut, with the full text as a tooltip while it is cut. Pressing a tile opens the image in the
-image dialog, with the file viewer's zoom and pan. Only images embedded in the set are drawn, so nothing is fetched to
-show them.
+image dialog, which steps through the question's images (see "The image dialog" in
+`docs/product/report-page-components.md`). Only images embedded in the set are drawn, so nothing is fetched to show
+them.
 
 ### The written field
 
@@ -246,23 +296,26 @@ and cannot be resized.
 - **Attachments are saved for the session** as a composer message's are, and are lost if the session's process ends
   before the answers are sent, and Submit is then refused.
 
-**What is entered is the window's own**, in every field: kept per set for as long as the set is pending, while the panel
-is closed and while the user is in other sessions, and in hidden fields and skipped questions too, but not across a
-reload, and no other window sees it. It is dropped once the set is answered, replaced or withdrawn.
+### What is entered
+
+**What is entered is the window's own**, in every field: kept per set for as long as the set is pending, while the card
+is collapsed and while the user is in other sessions, and in hidden fields and skipped questions too, but not across a
+reload, and no other window sees it. It is dropped once the set is answered or withdrawn; once it is replaced, what
+the new set takes of it is carried over (see "One unanswered set per session" above) and the rest dropped.
 
 ## Submitting
 
-**Submit first checks every shown field of every shown question** (see "Checking the answers in the panel" in
+**Submit first checks every shown field of every shown question** (see "Checking the answers in the card" in
 `docs/product/question-fields.md`). No error shows before the first press, except a `pattern` result shown on leaving its
 field; a press with a field wrong moves to the first question holding one and puts focus on that field's control, and
 from then on each field's error follows it as it changes. The daemon checks the answers again (see "Checking the
 answers in the daemon" in `docs/product/question-fields.md`).
 
-**While the answers are being sent**, every field of the panel is shown disabled, uniformly translucent, the written
+**While the answers are being sent**, every field of the card is shown disabled, uniformly translucent, the written
 fields' attachments and Attach files included; Submit shows that it is under way, Back and Next are unavailable, and
 assistive technology is told the answers are being submitted. The fields stay disabled once the daemon has taken the
-answers, until the session's record arrives without the set and the panel goes. Closing and opening the panel meanwhile
-shows it still disabled.
+answers, until the session's record arrives without the set and the card goes. Collapsing and expanding the card
+meanwhile shows it still disabled.
 
 **A set takes one submission.** Of several windows submitting at once exactly one is delivered; the others are refused
 as already being answered from another window (`question_set_already_submitted`), and a set answered, replaced or
@@ -270,7 +323,7 @@ withdrawn meanwhile is refused as no longer waiting (`unknown_question_set`).
 
 **A failure** raises an error alert saying the answers could not be submitted, naming the session. A delivery that
 certainly did not happen (the session not running, the daemon stopping, the agent refusing the message) leaves the set
-pending, and the panel editable again with what was entered. One whose acceptance is unconfirmed may already be in the
+pending, and the card editable again with what was entered. One whose acceptance is unconfirmed may already be in the
 session, so the set is gone and nothing is sent again.
 
 Once the answers are taken, screen readers are told they were submitted. Screen readers are also told when a set
@@ -286,7 +339,7 @@ plain figure; any other value as its text. A field hidden, in a skipped question
 kinds" in `docs/product/question-fields.md`). A set with no field answered is the header alone.
 
 ```text
-Questions panel answers — question set 6b1e…
+Questions card answers — question set 6b1e…
 
 backup: nightly
 backup_note: Keep a week of copies.
@@ -310,14 +363,15 @@ carried as text, each image as its path. The session's history view hides the me
 
 ## Keyboard focus
 
-The panel is the region **Questions**, the first of the panels' stops in the `F6` cycle while it is open (see "Moving
-focus between regions with F6" in `docs/product/moving-focus-between-regions.md`); the conversation view it covers is not a
-stop. `F6` lands on the panel itself, never on an option or a button.
+The card, or the banner in its place, is the region **Questions** of the `F6` cycle, after the archive view and before
+the banner of standing notices, while it is on screen and nothing covers the conversation view's area (see "Moving focus
+between regions with F6" in `docs/product/moving-focus-between-regions.md`). `F6` lands on the card itself, never on an
+option or a button; the card's focus ring is drawn around the whole card.
 
-- **The panel appearing**, by itself or by its toggle, takes keyboard focus only from the conversation view's area it
-  covers, putting it on the panel itself: a set can arrive while the user is typing, and keys already under way must not
-  choose an answer. Focus anywhere else stays, except that at 768 px and below, where opening it with its toggle closes
-  the panel floating there, focus held in that panel moves to the Questions panel itself — opened by a tap, with no
-  on-screen keyboard raised (see "Focus after a tap" in `docs/product/moving-focus-between-regions.md`).
-- **Focus meant for the conversation view** goes to the panel while it covers it.
-- **The panel going while it holds focus**, closed or answered, hands focus to the conversation view.
+- **A set arriving takes no focus**, in a new card or a replacing one: the user may be typing, and keys already under
+  way must not choose an answer.
+- **Expanding the card on purpose**, with Show questions from the keyboard or the pointer, moves focus into the card,
+  where `F6` would land — by a tap, where no on-screen keyboard is raised (see "Focus after a tap" in
+  `docs/product/moving-focus-between-regions.md`). Focus the user moves elsewhere meanwhile stays there.
+- **The card or the banner going while it holds focus** — the card collapsed, either answered or withdrawn — hands
+  focus to the conversation view.

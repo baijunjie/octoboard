@@ -1,4 +1,4 @@
-//! The tool with which a session asks the user a set of questions.
+//! The tools with which a session asks the user a set of questions and takes an unanswered set back.
 
 use serde_json::{json, Value};
 
@@ -25,12 +25,12 @@ pub(crate) const CHOICE_FIELD: &str = "choice";
 
 pub(super) const ASK_QUESTIONS: ToolDef = ToolDef {
     name: "ask_questions",
-    description: "Ask the user a set of questions. They show in the Questions panel, one \
+    description: "Ask the user a set of questions. They show in the Questions card, one \
                   question to a page, and the session shows as waiting for the user until they \
                   are answered. Use it for every input you need from the user: a decision with \
                   options, even a simple choice, and any value to fill in. The call returns at \
                   once with `question_set`, the id of the set: do not wait in it. The answers \
-                  arrive later as one message that begins \"Questions panel answers — question \
+                  arrive later as one message that begins \"Questions card answers — question \
                   set <id>\", then a blank line and one `<name>: <value>` line per answered \
                   field, in the order of the set (a multiple choice joined by \", \", a toggle as \
                   true or false, a number as itself); a field the user left empty has no line. A \
@@ -66,10 +66,14 @@ pub(super) const ASK_QUESTIONS: ToolDef = ToolDef {
                   earlier question, a field's one of an earlier question or another field of its \
                   own; a question whose condition is not met is skipped, and a hidden field or a \
                   skipped question is neither checked nor answered. Write everything in the user's \
-                  language. A set is answered once. Asking again while the set is unanswered \
-                  replaces it, and what the user had typed into it is lost: the result then \
-                  carries `replaced`, the id of the set it withdrew, so put every open question \
-                  into one call. An unanswered set is withdrawn when this session is archived. \
+                  language. A set is answered once. To change the questions while the set is \
+                  unanswered, call this again with the whole new set: it replaces the old one \
+                  under a new id, the result then carries `replaced`, the id of the set it \
+                  withdrew, and what the user had already entered is kept for the fields that \
+                  keep their `name` and kind (and, in a choice, the options that still exist). \
+                  If a message the user typed already answered the set, call \
+                  `withdraw_questions` instead. An unanswered set is withdrawn when this session \
+                  is archived. \
                   Images are local files, each with a `description` of what it shows, embedded \
                   when you ask, so a later change of the file shows nothing new: PNG, JPEG, GIF, \
                   WebP, BMP, ICO, AVIF or SVG, identified from their contents. A `file` that is \
@@ -99,6 +103,17 @@ pub(super) const ASK_QUESTIONS: ToolDef = ToolDef {
             &["questions"],
         )
     },
+};
+
+pub(super) const WITHDRAW_QUESTIONS: ToolDef = ToolDef {
+    name: "withdraw_questions",
+    description: "Withdraw the set of questions this session has asked with `ask_questions` and \
+                  the user has not answered, so that the Questions card drops it and what the \
+                  user had entered into it. Use it when a message the user typed already answered \
+                  the set. It takes no input. The result carries `withdrawn`, the id of the set; \
+                  with no unanswered set it says so and changes nothing. It is refused while the \
+                  user's answers to the set are on their way to you as a message.",
+    schema: || object_schema(json!({}), &[]),
 };
 
 /// A condition on a question or on a field of one: `visible_when` as a page has it, naming a field

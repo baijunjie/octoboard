@@ -18,6 +18,8 @@ export const PREFERENCE_KEYS = {
   asideWidth: "octoboard.reportWidth",
   panelStacks: "octoboard.panelStacks",
   closedReportPanels: "octoboard.closedReportPanels",
+  collapsedQuestionSets: "octoboard.collapsedQuestionSets",
+  // Read only by `collapsedQuestionSets`, which takes over what the earlier Questions panel's closed sets were while it has none of its own.
   closedQuestionSets: "octoboard.closedQuestionSets",
   activeShellTerminals: "octoboard.activeShellTerminals",
   sidebarConsole: "octoboard.sidebarConsole",

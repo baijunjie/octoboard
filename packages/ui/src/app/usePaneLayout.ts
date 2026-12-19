@@ -6,13 +6,14 @@ import { useDockedPanelVisible } from "../layout/panelVisibility";
 import { useAsideFloats, usePaneDocking } from "../layout/paneWidth";
 import { MIN_SINGLE_COLUMN_ASIDE_WIDTH, MIN_TWO_COLUMN_ASIDE_WIDTH } from "../layout/panelColumnWidth";
 import { usePaneToggles } from "../layout/usePaneToggles";
-import { columnStack, maximizedKind, openPanel, OWNER_KINDS, restoreStack, shownKinds, stackedKinds, toggleKind, unavailableKinds as unavailableKindsOf, type OwnerKind, type PanelStack } from "../panels/stackState";
-import { isMaximizedOnly, type PanelKind } from "../layout/panelKind";
+import { maximizedKind, openPanel, OWNER_KINDS, restoreStack, shownKinds, stackedKinds, toggleKind, unavailableKinds as unavailableKindsOf, type OwnerKind, type PanelStack } from "../panels/stackState";
+import type { PanelKind } from "../layout/panelKind";
 import { useFloatingPanel } from "../panels/useFloatingPanel";
 import { usePanelStacks } from "../panels/usePanelStacks";
 import { useProcessPanel } from "../process/useProcessPanel";
 import type { Console, Session } from "../protocol";
-import { offeredQuestionSet } from "../questions/offeredQuestionSet";
+import { collapsedQuestionSetsPreference, collapseQuestionSet, expandQuestionSet } from "../questions/collapsedQuestionSets";
+import { offeredQuestionSet, questionsExpanded } from "../questions/offeredQuestionSet";
 import { useProjectReportSession } from "../report/useProjectReportSession";
 import { useDaemon, useDaemonStore } from "../store";
 import type { ShellTerminalScope } from "../terminal/shell/shellTerminalScope";
@@ -69,15 +70,19 @@ export function usePaneLayout({
   const projectReport = useProjectReportSession(asideOwner, selectedSession);
   const projectReportSession = projectReport.session;
   const ownerKind = asideOwner?.kind;
-  // The Questions panel is a kind of the stack of the owner whose session asked (`questions/offeredQuestionSet.ts`); it is
-  // only ever shown maximized, over the conversation view's area at every width, and open for as long as its set is not
-  // among the ones the user closed (`panels/usePanelStacks.ts`).
-  const questionSet = offeredQuestionSet(asideOwner, selectedSession);
-  const { stacks: panelStacks, stored: storedStacks, setStack: setPanelStack, questionsOpen, openQuestions, closeQuestions } = usePanelStacks(projectReportSession, ownerKind ? { owner: ownerKind, set: questionSet } : undefined);
+  // The Questions card floats over the conversation view's terminal for the selected session's pending set
+  // (`questions/offeredQuestionSet.ts`), expanded for as long as its set is not among the ones the user collapsed
+  // (`questions/collapsedQuestionSets.ts`); it is not a panel of the pane's stack.
+  const questionSet = offeredQuestionSet(selectedSession);
+  const collapsedQuestionSets = collapsedQuestionSetsPreference.useValue();
+  const questionsOpen = questionsExpanded(questionSet, collapsedQuestionSets);
+  const { stacks: panelStacks, setStack: setPanelStack } = usePanelStacks(projectReportSession);
   const ownerOrder = ownerKind ? OWNER_KINDS[ownerKind] : [];
   const reportSessionId = asideOwner?.kind === "report" ? asideOwner.consoleSession : projectReportSession;
+  // The session whose pages the pane follows, with or without pages yet (`useMaximizedPanelTakeover`).
+  const watchedReportSession = asideOwner?.kind === "report" ? asideOwner.consoleSession : projectReport.candidate;
   // A session's kind has no toggle and no panel while its session has no pages to show.
-  const unavailableKinds = unavailableKindsOf(ownerKind, reportSessionId, questionSet);
+  const unavailableKinds = unavailableKindsOf(ownerKind, reportSessionId);
   // Memoized: the top bar's toggles are rebuilt from it, and a new array each render would render the top bar again.
   const availableKinds = useMemo(() => (ownerKind ? OWNER_KINDS[ownerKind].filter((kind) => !unavailableKinds.includes(kind)) : []), [ownerKind, unavailableKinds]);
   // At tablet width and below: one panel at a time floats over the agent
@@ -99,13 +104,8 @@ export function usePaneLayout({
     floating.close();
   });
   const floatingShown = floating.kind !== undefined;
-  // What the pane's column and the floating group are worked out from holds no Questions panel, which lies over the
-  // conversation view's area (`columnStack`).
-  const storedStack = ownerKind ? panelStacks[ownerKind] : undefined;
-  const columnOwnerStack = useMemo(() => (storedStack ? columnStack(storedStack) : undefined), [storedStack]);
+  const columnOwnerStack = ownerKind ? panelStacks[ownerKind] : undefined;
   const ownerStack = asideFloats && ownerKind ? { open: floating.kind ? [floating.kind] : [], shares: {} } : columnOwnerStack;
-  // The Questions panel is open over the area whether or not the group is revealed, and at every width.
-  const questionsCovering = questionsOpen;
   const openPanels = useMemo(() => (ownerStack ? (shownKinds(ownerStack, ownerOrder) as PanelKind[]) : []), [ownerStack, ownerOrder]);
   const paneShown = openPanels.length > 0;
   const [sidebarRequested] = useDockedPanelVisible("sidebar");
@@ -119,8 +119,6 @@ export function usePaneLayout({
   // panels left in the column stay as they are. With none left there, the column folds away and the
   // area, with the panel over it, reaches the window's end.
   const covered = !asideOverlay && ownerStack !== undefined && maximizedKind(ownerStack, ownerOrder) !== undefined;
-  // The conversation view's area is covered by a maximized panel of the column or by the Questions panel.
-  const areaCovered = covered || questionsCovering;
   const stackedPanels = ownerStack ? stackedKinds(asideOverlay ? restoreStack(ownerStack) : ownerStack, ownerOrder) : [];
   const columnShown = stackedPanels.length > 0;
   // Hover reveals only an existing floating group; docked and closed cards need a press.
@@ -147,9 +145,9 @@ export function usePaneLayout({
   };
   const [peekKind, setPeekKind] = useState<PanelKind>();
   // The project menu omits panels already on screen.
-  const panelsOnScreen: PanelKind[] = [...(questionsCovering ? ["questions" as const] : []), ...(asideOverlay && !panes.asidePeek.active ? [] : openPanels)];
+  const panelsOnScreen: PanelKind[] = asideOverlay && !panes.asidePeek.active ? [] : openPanels;
   // Every sidebar row takes it, so it keeps its identity until the panels on screen change.
-  const panelsKey = panelsOnScreen.filter((kind) => !isMaximizedOnly(kind)).join(",");
+  const panelsKey = panelsOnScreen.join(",");
   const ownerProjectId = ownerKind === "project" ? asideProjectId : undefined;
   const visibleProjectPanels = ownerProjectId === undefined ? undefined : { project: ownerProjectId, kinds: panelsKey === "" ? [] : panelsKey.split(",") };
   // Where the pane floats, the list is also kept up to date, slowly, for the swipe to know whether the panel has anything to show.
@@ -162,7 +160,8 @@ export function usePaneLayout({
   // its pages are listed: the window is ready once that is known for the first time, not again for a later session.
   const [started, setStarted] = useState(false);
   if (!started && hostsReady && projectReport.settled) setStarted(true);
-  const flashKinds = asideOwner ? [...(questionsCovering ? ["questions" as const] : []), ...openPanels] : [];
+  // The Questions card flashes as it comes on screen too, under the name `questions`, which is no kind of panel.
+  const flashKinds = [...(questionsOpen ? ["questions"] : []), ...(asideOwner ? openPanels : [])];
   const { flashes: panelFlashes, request: flashPanel } = usePanelFlash(flashKinds, started, asideFloats ? "floating" : "docked");
   const hasShellTerminals = useDaemonStore((s) => terminalScope !== undefined && shellTerminalsOf(s, terminalScope).length > 0);
   // A swipe opens only a panel with something to show: processes until the list is known to be empty, a terminal once there is one.
@@ -170,23 +169,14 @@ export function usePaneLayout({
     if (kind === "processes") return processPanel.error !== undefined || processPanel.trees === undefined || processPanel.trees.length > 0;
     return kind !== "terminal" || hasShellTerminals;
   };
-  // The Questions panel is not one a swipe brings in or sends away: it is only shown maximized, over the area.
-  const swipeKinds = availableKinds.filter((kind) => !isMaximizedOnly(kind) && swipeable(kind));
-  // Pressing the Questions panel's toggle opens or closes it for its set; no shell is started. Opening it at 768 px and
-  // below closes the panel floating over the area, so the card is seen (a set that arrives by itself does not).
-  const [questionsFocus, setQuestionsFocus] = useState<number>();
-  const toggleQuestions = () => {
-    if (!ownerKind) return;
-    if (questionsOpen) return closeQuestions();
-    openQuestions();
-    if (asideFloats && floating.kind !== undefined) {
-      // Focus inside the card that goes is handed to the Questions card as it appears; left to the card's removal it would fall to `<body>`.
-      if (document.activeElement?.closest("[data-panel-card]")) setQuestionsFocus((request) => (request ?? 0) + 1);
-      closeFloating();
-    }
-  };
+  const swipeKinds = availableKinds.filter(swipeable);
+  const collapseQuestions = useStableHandler(() => {
+    if (questionSet !== undefined) collapseQuestionSet(questionSet);
+  });
+  const expandQuestions = useStableHandler(() => {
+    if (questionSet !== undefined) expandQuestionSet(questionSet);
+  });
   const togglePanel = (kind: PanelKind) => {
-    if (kind === "questions") return toggleQuestions();
     if (!ownerKind || !ownerStack) return;
     if (asideFloats) {
       panes.asidePeek.hide(false);
@@ -226,12 +216,6 @@ export function usePaneLayout({
       if (kind !== ownerKind && panelStacks[kind].maximized !== undefined) setPanelStack(kind, restoreStack(panelStacks[kind]), { persist: false });
     }
   }, [ownerKind]);
-  // Opening the Questions panel restores a maximized Report or Terminal panel for good, so closing it finds nothing to
-  // maximize again. The stack as read already names `questions` as the maximized one, so no frame shows two.
-  const storedMaximized = ownerKind ? storedStacks[ownerKind].maximized : undefined;
-  useEffect(() => {
-    if (ownerKind && questionsOpen && storedMaximized !== undefined) setPanelStack(ownerKind, restoreStack(storedStacks[ownerKind]), { persist: false });
-  }, [ownerKind, questionsOpen, storedMaximized]);
   // The pointer resting on a toggle that goes away (the Report toggle, once its last page is
   // deleted) never leaves it, so no pointerleave would end the peek, and the card would float back
   // by itself when a page arrives long after the pointer has moved on.
@@ -280,9 +264,7 @@ export function usePaneLayout({
   // stay as they are (a maximization is used again when the pane docks). Above it, a group that floats in on hover is
   // sent away, and the remembered maximization is left (it returns on docking); only a docked, maximized panel is
   // restored.
-  // An open Questions panel is closed for its set first, in every layout, and covers nothing until its toggle opens it again.
   const revealArchive = () => {
-    if (questionsOpen) closeQuestions();
     if (asideFloats) {
       floating.close();
       return;
@@ -304,9 +286,8 @@ export function usePaneLayout({
     if (asidePinned) setRevealAside(true);
     else panes.asidePeek.hide(false);
   });
-  // The stack the F6 regions are read from begins with the Questions panel while it is open, whether or not the group is revealed.
-  const shownStack = asideOverlay && !panes.asidePeek.active ? undefined : ownerStack;
-  const regionStack: PanelStack | undefined = questionsCovering ? { open: ["questions", ...(shownStack?.open ?? [])], shares: shownStack?.shares ?? {}, maximized: "questions" } : shownStack;
+  // The stack the F6 regions are read from.
+  const regionStack: PanelStack | undefined = asideOverlay && !panes.asidePeek.active ? undefined : ownerStack;
   const stableToggleSidebar = useStableHandler(panes.toggleSidebar);
   const stableTogglePanel = useStableHandler(togglePanel);
   const stableHoverPanelToggle = useStableHandler(hoverPanelToggle);
@@ -317,6 +298,7 @@ export function usePaneLayout({
     ownerKind,
     ownerOrder,
     reportSessionId,
+    watchedReportSession,
     availableKinds,
     asideFloats,
     asideOverlay,
@@ -334,15 +316,14 @@ export function usePaneLayout({
     openPanels,
     panelFlashes,
     flashPanel,
-    questionsFocusRequest: questionsFocus,
     panelsOnScreen,
     paneShown,
     covered,
-    areaCovered,
     questionSet,
-    questionsCovering,
+    questionsOpen,
     regionStack,
-    closeQuestions,
+    collapseQuestions,
+    expandQuestions,
     stackedPanels,
     columnShown,
     panes,

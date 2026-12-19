@@ -18,10 +18,11 @@ import { useCurrentLanguage, useT } from "../../i18n/react";
 import { type Direction, type DirectionNode, firstStrongDirection } from "./blockDirection";
 import { classNamesOf, codeChild, fenceOf, isImageLink, textOf, type DocumentNode } from "./documentNodes";
 import { DocumentImage } from "./DocumentImage";
+import type { EmbeddedImage } from "./EmbeddedImagePreview";
 import { FormulaView } from "./FormulaView";
 import { LinkWithMarks } from "./linkMarks";
 import { markdownHtmlSchema, rawHtmlAsText, sanitizedFragments, untrustedMarkdownSchema } from "./markdownHtml";
-import { headingIds, limitRenderings, prepareMarkdown } from "./markdownPlugins";
+import { collectDataImages, headingIds, limitRenderings, prepareMarkdown } from "./markdownPlugins";
 import { markdownStyle, type MarkdownStyle } from "./markdownStyle";
 import { MermaidBlock } from "./MermaidBlock";
 import { isDataImage, resolveProjectAddress } from "./projectAddress";
@@ -213,6 +214,13 @@ export function revealInDocument(root: ParentNode, fragment: string): void {
   target.scrollIntoView({ block: "nearest" });
 }
 
+/** The embedded images the dialog of `node` steps through, and the place of `node` among them, when the plugin listed it. */
+function imageSequence(node: DocumentNode | undefined): { images?: readonly EmbeddedImage[]; index?: number } {
+  const images = node?.properties?.dataImageSequence;
+  const index = node?.properties?.dataImageIndex;
+  return Array.isArray(images) && typeof index === "number" ? { images: images as readonly EmbeddedImage[], index } : {};
+}
+
 function overBudget(node: DocumentNode | undefined): boolean {
   return node?.properties?.dataOverBudget !== undefined;
 }
@@ -328,6 +336,7 @@ export const MarkdownDocument = memo(function MarkdownDocument({
     [rehypeSanitize, { ...(untrusted ? untrustedMarkdownSchema : markdownHtmlSchema), clobberPrefix: idPrefix }],
     sanitizedFragments(idPrefix),
     limitRenderings(path),
+    collectDataImages,
     ...(!embedded ? [headingIds] : []),
     frameDocument(appDirection, style, idPrefix),
   ];
@@ -340,7 +349,7 @@ export const MarkdownDocument = memo(function MarkdownDocument({
       ...(embedded ? DEMOTED_BLOCKS[headingLevel] : {}),
       input: TaskBox,
       img: ({ src, alt, width, height, node }) => (
-        <DocumentImage src={src} alt={alt} width={width} height={height} documentPath={path} project={project} overBudget={overBudget(node)} dataOnly={untrusted} />
+        <DocumentImage src={src} alt={alt} width={width} height={height} documentPath={path} project={project} overBudget={overBudget(node)} dataOnly={untrusted} {...imageSequence(node)} />
       ),
       code: ({ node, className, ...props }) => {
         if (classNamesOf(node).includes("math-inline")) {

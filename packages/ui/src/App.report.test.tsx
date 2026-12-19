@@ -166,7 +166,9 @@ it("counts only unseen pages, keeping focus, and leaves the pages not yet shown 
   await push("s-one", "first");
   // The panel is on screen showing it, so it is seen at once.
   expect(toggle("Hide report panel")).not.toBeNull();
-  await pressElement(toggle("Hide report panel"));
+  // The pane is hidden from here on: an arrival opens the panel again (as it does for the session's closed one), and the toggle keeps counting what is not shown.
+  act(() => visibility.aside.set(false));
+  onTestFinished(() => act(() => visibility.aside.set(true)));
   const button = toggle("Show report panel")!;
   act(() => button.focus());
   expect(document.activeElement).toBe(button);
@@ -182,15 +184,14 @@ it("counts only unseen pages, keeping focus, and leaves the pages not yet shown 
   expect(toggle("Show report panel (1 unseen page)")).toBe(button);
   await push("s-one", "second");
   await edit("second", 1);
-  expect(reportCard()).toBeNull();
   expect(toggle("Show report panel (2 unseen pages)")).toBe(button);
   expect(document.activeElement).toBe(button);
   const badge = button.closest(partSelector.badgeAnchor)!.lastElementChild!;
   expect(badge.getAttribute("aria-hidden")).toBe("true");
   expect(badge.textContent).toBe("2");
 
-  // Opening shows the newest page, which is seen; the other is still unseen, so the count stays, on the open panel's toggle.
-  await pressElement(button);
+  // Showing the pane shows the newest page, which is seen; the other is still unseen, so the count stays, on the open panel's toggle.
+  act(() => visibility.aside.set(true));
   expect(reportSession()).toBe("s-one");
   const open = toggle("Hide report panel (1 unseen page)")!;
   expect(open).toBe(button);
@@ -207,7 +208,10 @@ it("shows how many of the reports an agent wrote at once are unseen, taking one 
   await pressElement(row("First work"));
   await push("s-one", "r1");
   await pressElement(toggle("Hide report panel"));
+  // The pages arrive while another session is selected, so they do not open the panel (see `usePaneLayout.report.test.tsx`).
+  await pressElement(row("Second work"));
   for (const id of ["r2", "r3", "r4", "r5", "r6"]) await push("s-one", id);
+  await pressElement(row("First work"));
   expect(toggle("Show report panel (5 unseen pages)")).not.toBeNull();
 
   // Opening shows the newest of them only.
@@ -253,9 +257,12 @@ it("keeps unseen pages per session and drops the pages deleted while Report is c
     await pressElement(row(title));
     await pressElement(toggle("Hide report panel"));
   }
+  // Nothing selected watches them, so they open nothing.
+  await pressElement(row("No pages"));
   await push("s-one", "a");
   await push("s-one", "b");
   await push("s-two", "c");
+  await pressElement(row("Second work"));
   expect(toggle("Show report panel (1 unseen page)")).not.toBeNull();
   // Opening one session's panel shows its only unseen page, and leaves the other session's count alone.
   await pressElement(toggle("Show report panel (1 unseen page)"));
@@ -307,8 +314,11 @@ it("rechecks unseen pages of a closed console Report after a snapshot without co
   await pressElement(row(session.title));
   expect(reportSession()).toBe(session.id);
   await pressElement(toggle("Hide report panel"));
+  // Pushed while the console session is not selected, so they do not open its Report panel.
+  await pressElement(row("First work"));
   await push(session.id, "kept");
   await push(session.id, "withdrawn");
+  await pressElement(row(session.title));
   expect(toggle("Show report panel (2 unseen pages)")).not.toBeNull();
 
   request.mockClear();

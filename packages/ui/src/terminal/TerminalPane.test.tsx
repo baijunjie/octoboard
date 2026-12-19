@@ -2795,3 +2795,41 @@ describe("the standing notices' banner", () => {
     expect(banner(container)).toBeNull();
   });
 });
+
+describe("the Questions card and its banner in the top slot", () => {
+  const hooks = standingNoticeOf("hooks_not_received", { agent: "Claude Code" }, "No hooks came.", 1);
+  const shown = sessionOf("s-1", "c-1", "p-1", "Work", "working", { standing_notices: [hooks] });
+  const queue = [queuedMessage({ id: "m1", text: "first" })];
+  const before = (first: Element, second: Element) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  /** A pane whose session has a standing notice and a queued message, with the Questions card or banner as given. */
+  function mountOver(props: Partial<React.ComponentProps<typeof TerminalPane>>) {
+    daemon = testDaemon({ state: { connectionState: "open", sessions: new Map([["s-1", shown]]), messageQueues: new Map([["s-1", queue]]) }, request, terminalUrl: () => "" });
+    return mountEmpty({ session: shown, ...props });
+  }
+
+  it("draws the expanded card first, with the standing notice and the queue line below it", () => {
+    const { container } = mountOver({ questionsCard: <section id="the-card">card</section> });
+    const card = container.querySelector("#the-card")!;
+    const notices = container.querySelector("[data-region=notices]")!;
+    const queued = container.querySelector("[data-region=queue]")!;
+    expect(before(card, notices)).toBe(true);
+    expect(before(notices, queued)).toBe(true);
+    expect(card.parentElement).toBe(notices.parentElement);
+  });
+
+  it("draws the banner of a collapsed card first, with the standing notice and the queue line below it", () => {
+    const { container } = mountOver({ questionsBanner: <button type="button">Show questions</button> });
+    const banner = container.querySelector("[data-region=questions]")!;
+    expect(banner.textContent).toContain("Show questions");
+    expect(before(banner, container.querySelector("[data-region=notices]")!)).toBe(true);
+    expect(before(banner, container.querySelector("[data-region=queue]")!)).toBe(true);
+  });
+
+  it("draws neither while the session's questions are not on screen, leaving the bars as they were", () => {
+    const { container } = mountOver({});
+    expect(container.querySelector("[data-region=questions]")).toBeNull();
+    expect(container.querySelector("[data-region=notices]")).not.toBeNull();
+    expect(container.querySelector("[data-region=queue]")).not.toBeNull();
+  });
+});

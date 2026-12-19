@@ -136,7 +136,7 @@ A page takes no form: it is a report, and the user cannot answer it. A page hold
 (`text`, `textarea`, `number`, `date`, `time`, `datetime`, `radio`, `select`, `checkboxes`, \
 `toggle`, `slider`) or a submitter (`submit`, `choices`) is refused.
 
-To ask the user anything, call `ask_questions`. Its questions show in the Questions panel, one to a \
+To ask the user anything, call `ask_questions`. Its questions show in the Questions card, one to a \
 page, and each holds one or more fields of the same kinds, with the same checks; the answers come \
 back to you as a message. Put a decision with options in a choice question of its own, and related \
 values to fill in together in one question. What several submit buttons or a `choices` row would \
@@ -239,7 +239,7 @@ both its axes must be `\"type\": \"category\"`. Every `xAxisIndex`, `yAxisIndex`
 pub(crate) fn questions_moved(tool: &str) -> String {
     format!(
         "a page holds no decision questions; ask them with `{tool}`, which shows them in the \
-         Questions panel and returns the answers as a message"
+         Questions card and returns the answers as a message"
     )
 }
 

@@ -14,7 +14,7 @@ import { defaultValues, pageVisibility, patternTargets, questionFields, submissi
 import { PageFormContext, usePageForm, type PageFormState } from "../forms/PageFormContext";
 import { checkPattern } from "../forms/patternCheck";
 import { useT } from "../i18n/react";
-import { Button } from "../primitives";
+import { Button, useFocusVisibleProps } from "../primitives";
 import type { Component, PageContent, QuestionSet, Session } from "../protocol";
 import { PageMarkdown } from "../report/page/PageMarkdown";
 import { useDaemon } from "../store";
@@ -24,7 +24,7 @@ import { QuestionAnswerField } from "./QuestionAnswerField";
 import { QuestionImages } from "./QuestionImages";
 import { carryWritten, setQuestionPhase, updateQuestionDraft, useQuestionDraft } from "./questionDrafts";
 import { answerIssues, answerSegments, answersHeldBack, sentValues } from "./questionAnswers";
-import { nearestShown, questionPages, type QuestionChoice, type QuestionPage } from "./questionPages";
+import { nearestShown, questionPages, visibleQuestions, type QuestionChoice, type QuestionPage } from "./questionPages";
 import { useQuestionSet } from "./useQuestionSet";
 
 /** Shows a file in the window's file viewer, focus going back to `returnFocus`'s element as it closes. */
@@ -43,17 +43,19 @@ const ROOT_ATTRIBUTE = "data-questions-root";
 const focusRoot = () => document.querySelector<HTMLElement>(`[${ROOT_ATTRIBUTE}]`)?.focus({ preventScroll: true });
 
 /**
- * The content of the Questions panel: the pending question set `setId` of `session`, one question to a page. While it
+ * The content of the Questions card: the pending question set `setId` of `session`, one question to a page. While it
  * is being loaded (`useQuestionSet`) it shows the header only; a load that failed shows the shared failure card with Try
  * again. What it shows is keyed by the session and the set, so another session's set, or a replacing one, starts on its
  * own draft.
  *
  * It has a root of its own, outside that key, which is where F6 and every handoff land: focusable as a whole and taking
- * no key, never an option or a button, since a set can arrive while the user is typing a message.
+ * no key, never an option or a button, since a set can arrive while the user is typing a message. Its keyboard ring is
+ * drawn by the card around it (`QuestionsCard`), over the header, which would cover a ring on the root.
  */
 export function QuestionsPanel({ session, setId, onViewFile }: { session: Session; setId: string; onViewFile?: ViewFile }): React.ReactElement {
+  const focusVisible = useFocusVisibleProps();
   return (
-    <div {...{ [ROOT_ATTRIBUTE]: "" }} tabIndex={-1} data-region-landing="" className="flex min-h-0 min-w-0 flex-1 flex-col outline-none ui-keyboard-focus:ring-2 ui-keyboard-focus:ring-inset ui-keyboard-focus:ring-focus">
+    <div {...focusVisible} {...{ [ROOT_ATTRIBUTE]: "" }} tabIndex={-1} data-region-landing="" className="flex min-h-0 min-w-0 flex-auto flex-col outline-none">
       <QuestionsLoaded key={`${session.id}:${setId}`} session={session} setId={setId} {...(onViewFile && { onViewFile })} />
     </div>
   );
@@ -75,7 +77,9 @@ function QuestionsLoaded({ session, setId, onViewFile }: { session: Session; set
     <>
       <StatusAnnouncer text={t("questions.loading")} />
       <PanelHeader title={t("panel.questions.name")} />
-      <LoadingState label={t("questions.loading")} size="md" />
+      <div className="py-10">
+        <LoadingState label={t("questions.loading")} size="md" />
+      </div>
     </>
   );
 }
@@ -104,14 +108,11 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
   // A written field is sent as the text it sends, so an attachment alone answers it, and a condition reads that text,
   // as the daemon does, not the editor's with the markers its chips stand at.
   const sent = useMemo(() => sentValues(content, values, draft.attachments), [content, values, draft.attachments]);
-  const isShown = useMemo(() => pageVisibility(content, sent, questions), [content, sent, questions]);
+  const visible = useMemo(() => visibleQuestions(content, pages, sent, questions), [content, pages, sent, questions]);
+  const { isShown } = visible;
   // The questions shown, by their place among all the set's: one whose condition is not met is skipped by Back and Next
-  // and left out of the position, which follows the answers. The first question names no earlier answer, so one is
-  // always shown.
-  const shownPages = useMemo(() => {
-    const kept = pages.flatMap((candidate, at) => (isShown(candidate.anchor) ? [at] : []));
-    return kept.length > 0 ? kept : [0];
-  }, [pages, isShown]);
+  // and left out of the position, which follows the answers.
+  const shownPages = visible.shown;
   const index = nearestShown(shownPages, Math.min(draft.index, pages.length - 1));
   const page = pages[index];
   const place = shownPages.indexOf(index);
@@ -229,7 +230,7 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
         {/* First among what goes with the move, so focus inside the question left is still found; it names the question's
             own index, since the question that replaces it carries the attribute too. */}
         <HandoffOnUnmount from={`[data-question-page="${index}"]`} to={focusRoot} />
-        <FadedScroller region={region} className="min-h-0 flex-1 px-(--pane-inset) pt-2 pb-3">
+        <FadedScroller region={region} className="min-h-18 flex-auto px-(--pane-inset) pt-2 pb-3">
           <form ref={formRef} data-question-page={index} noValidate onSubmit={(event) => event.preventDefault()} className={`${COLUMN_CLASS} gap-6`}>
             <QuestionPageBody page={page} session={session} setId={set.id} {...(onViewFile && { onViewFile })} />
           </form>

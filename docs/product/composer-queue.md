@@ -133,7 +133,7 @@ the composer directory, so a message can be put together and queued for an inter
   directory goes when the session is deleted (see `~/.octoboard/composer/<session id>/` in
   `docs/product/files-octoboard-owns.md`).
 
-The files of the written answers to a question set (see "The answers message" in `docs/product/questions-panel.md`) are
+The files of the written answers to a question set (see "The answers message" in `docs/product/questions-card.md`) are
 moved into the composer directory in the same way when the answers are submitted, belonging to no queued message: they
 stay once the answers are delivered, queued or may have been written, and are moved back where the delivery certainly
 failed.

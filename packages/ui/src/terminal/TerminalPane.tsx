@@ -93,6 +93,10 @@ interface TerminalPaneProps {
   behindArchive?: boolean;
   /** The composer shows the queue entry in its toolbar while it is on. */
   composerOn?: boolean;
+  /** The banner of the session's collapsed Questions card, drawn first in the top slot. */
+  questionsBanner?: React.ReactNode;
+  /** The expanded Questions card, drawn first in the top slot, at the panel cards' top edge, with the bars below it. */
+  questionsCard?: React.ReactNode;
   ref?: React.Ref<TerminalPaneHandle>;
 }
 
@@ -146,6 +150,8 @@ export function TerminalPane({
   noSelection = false,
   behindArchive = false,
   composerOn = false,
+  questionsBanner,
+  questionsCard,
   ref,
 }: TerminalPaneProps): React.ReactElement {
   const t = useT();
@@ -624,8 +630,17 @@ export function TerminalPane({
           the sentence, which is hidden from assistive technology and spoken once for each file by `barSaid`, not a
           `ProgressBar` read as it moves; and the file's name is plain monospace text that fades where it is clipped
           (`FadeOverflow`), not an `InlineReference` chip, which cannot fade or stay on the line. */}
-      <TerminalNoticeSlot edge="top">
-        {/* The standing notices' banner, first in the slot: a stop of the F6 cycle (`notices`) while it shows, focus on
+      <TerminalNoticeSlot edge="top" cardFirst={questionsCard != null}>
+        {/* The expanded Questions card comes first, at the panel cards' top edge, the bars below it stacking under it as usual. */}
+        {questionsCard}
+        {/* The banner of a collapsed Questions card, first in the slot: a stop of the F6 cycle (`questions`, the region
+            the card is too) while it shows, focus on its button handed back to the terminal when it goes (`held`). */}
+        {questionsBanner != null && (
+          <div data-region="questions" {...held} className="contents">
+            {questionsBanner}
+          </div>
+        )}
+        {/* The standing notices' banner: a stop of the F6 cycle (`notices`) while it shows, focus on
             one of its controls handed back to the terminal when it goes (`held`). */}
         {session && standingNotices.length > 0 && (
           <div data-region="notices" {...held} className="contents">

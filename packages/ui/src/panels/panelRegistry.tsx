@@ -82,14 +82,6 @@ function ReportContent({ reportSessionId }: PanelContentProps): React.ReactEleme
  * `PANEL_KINDS`. `ProcessesPanel` reads its list from `ProcessPanelContext`, not from `PanelContentProps`: the
  * list is polled by `App`, which has to know whether it is empty to decide what a swipe opens. */
 export const PANEL_ENTRIES: Record<PanelKind, PanelEntry> = {
-  // Only ever shown maximized, over the conversation view's area at every width: its card is `QuestionsCard`, never a
-  // stack's, so this entry holds the toggle and the name and its content is empty.
-  questions: {
-    ...PANEL_META.questions,
-    toggle: { show: "titleBar.questions.show", hide: "titleBar.questions.hide" },
-    label: (t) => t("panel.questions.name"),
-    Content: () => null,
-  },
   report: {
     ...PANEL_META.report,
     toggle: { show: "titleBar.report.show", hide: "titleBar.report.hide" },

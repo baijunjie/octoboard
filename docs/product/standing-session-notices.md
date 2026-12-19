@@ -16,7 +16,8 @@ that predates standing notices" below for one that does not).
   conversation view's width less its margins; it covers none of the conversation view around it, and the output under it stays as it
   is. It leads with a warning mark, so its kind is not told by colour alone. The upload notice of dropped files, which
   shares the top edge, stacks under it (see "The upload notice" in
-  `docs/product/dropping-files-onto-a-terminal.md`).
+  `docs/product/dropping-files-onto-a-terminal.md`), and the Questions card or its banner, when shown, above it (see
+  "Where the card shows" in `docs/product/questions-card.md`).
 - **What it says**: the newest notice's summary, on one line however narrow the conversation view; a summary too long
   for it fades where it is clipped, and the whole summary shows as its tooltip. The summary is the notice's sentence
   without its remedy or its details. Where the notice nests a failure, that failure is worded by its own summary; a

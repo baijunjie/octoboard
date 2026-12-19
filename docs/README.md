@@ -241,7 +241,7 @@ Where to start, by question:
   sessions, background run, menu bar icon, Prevent sleep, closing idle terminals, sorting.
 - [Git settings](product/git-settings.md) — the Git section's rows: default clone directory, automatic pull,
   Development and Protection.
-- [Agent behavior settings](product/agent-behavior-settings.md) — the auto-approval switches and Ask in the Questions panel.
+- [Agent behavior settings](product/agent-behavior-settings.md) — the auto-approval switches and Ask in the Questions card.
 - [Extensions settings](product/skills-and-plugins-settings.md) — the Extensions section: its tabs (Connectors ·
   Skills · Plugins · Marketplace) and actions, the rows and their status badges, Update all, and its dialogs (connector
   and plugin server editors, Import MCP JSON, Import, Add marketplace, Files, Rules, Versions, Support by agent, the
@@ -336,10 +336,11 @@ Where to start, by question:
 - [Zooming images in the file viewer](product/zooming-images-in-the-file-viewer.md) — the zoom bar, keys, wheel,
   pinch and double-click, zoom limits and steps, panning, crisp pixels past 100%, and how an image change's two sides
   zoom and scroll as one.
-- [Questions panel](product/questions-panel.md) — how a session collects decisions and values (`ask_questions`): its
-  one unanswered question set per session and the waiting status it causes, general and short questions, where the
-  panel shows and its toggle, paging over shown questions, images, the rich-text written field, submitting, the answers
-  message, and keyboard focus.
+- [Questions card](product/questions-card.md) — how a session collects decisions and values (`ask_questions`) and
+  withdraws them (`withdraw_questions`): its one unanswered question set per session, replacement carrying the user's
+  entries over, the note added to the user's messages while a set is unanswered, and the waiting status it causes;
+  the card floating at the top of the terminal and its collapsed banner, paging over shown questions, images, the
+  rich-text written field, submitting, the answers message, and keyboard focus.
 - [Question fields](product/question-fields.md) — the fields a question can hold: their kinds and properties, the
   choice field, conditional display of fields and questions, and the checks when a set is asked, answered and received.
 - [Report panel](product/report-panel.md) — the panel where a console session, or a project session that faces the

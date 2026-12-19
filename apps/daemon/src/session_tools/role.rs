@@ -360,20 +360,25 @@ pub(super) fn asking_guidance(agent: Option<AgentId>) -> String {
         || "ask_questions".to_string(),
         |agent| qualified_tool_name(agent, "ask_questions"),
     );
+    let withdraw = agent.map_or_else(
+        || "withdraw_questions".to_string(),
+        |agent| qualified_tool_name(agent, "withdraw_questions"),
+    );
     format!(
         "## Asking the user\n\n\
          To collect anything from the user, call `{ask}`: a decision with options, even a \
          simple choice, or values to fill in. A report page takes no input. Each question is one \
-         page of the Questions panel and holds one or more fields: give each decision its own \
+         page of the Questions card and holds one or more fields: give each decision its own \
          question, and put related values in one. What several buttons would have asked (approve \
          or reject, say) is one single-choice question. For a choice, explain the context, \
          consequences and trade-offs of each option. Set `recommended: true` on exactly one and \
          explain why; the app adds the badge. Supply `note_label` for the optional note after a \
          preset choice. The app adds an exclusive Other option that requires a written answer, so \
          do not add one. Attach images where they help. Tell the user briefly in the conversation that the questions are in the Questions \
-         panel. The call returns at once; wait for the user's answers as a message before acting \
-         on them. Put every open question into one call: asking again while a set is unanswered \
-         replaces it.\n\n\
+         card. The call returns at once; wait for the user's answers as a message before acting \
+         on them. Put every open question into one call. To change unanswered questions, call it \
+         again with the whole new set: answers the user already entered are kept for fields that \
+         keep their name and kind. If a message the user typed already answered them, call `{withdraw}`.\n\n\
          When that tool is unavailable, use your tool for asking the user to pick from \
          options{tool}. If that is unavailable too, ask at the end of your reply, numbering the \
          questions and lettering their options. Give the context and trade-offs and explain your \
@@ -754,12 +759,14 @@ const WEIGH_INFORMATION: &str =
 /// `done` report with nothing open archives the session, which withdraws the questions.
 fn waiting_for_answers_bullet(agent: AgentId, owner_noun: &str) -> String {
     format!(
-        "`{ask_questions}` asks the user questions in a Questions panel; the \
+        "`{ask_questions}` asks the user questions in a Questions card; the \
          call returns at once and the answers arrive as a message. If a round of work ends while \
          they are unanswered, say in your `{report}` that you are waiting for the user's answers, \
          and list that as an open item so the session is not archived, which withdraws them; the \
-         {owner_noun} does not answer them.",
+         {owner_noun} does not answer them. `{withdraw_questions}` withdraws them when a message \
+         from the user already answered them.",
         ask_questions = qualified_tool_name(agent, "ask_questions"),
+        withdraw_questions = qualified_tool_name(agent, "withdraw_questions"),
         report = qualified_tool_name(agent, "report"),
     )
 }
@@ -902,8 +909,9 @@ fn coordinator_project_session_description(agent: AgentId, parent: bool) -> Stri
            anything better shown than typed (a table, a comparison, a report), which takes no \
            input; read `{page_guide}` first; use `{update_page}` to revise the same page. It also covers `{list_pages}` and `{delete_pages}`.\n\
          - `{ask_questions}` asks the user anything you need from them, a decision or a value \
-           to fill in, in a Questions panel, one question to a page; the call returns at once, the answers arrive as a message, and until then \
-           the session shows as waiting for the user. Read its description.\n\
+           to fill in, in a Questions card, one question to a page; the call returns at once, the answers arrive as a message, and until then \
+           the session shows as waiting for the user. Read its description. `{withdraw_questions}` withdraws \
+           the unanswered set when a message from the user already answered it.\n\
          \n\
          How you relate to other sessions:\n\
          \n\
@@ -923,6 +931,7 @@ fn coordinator_project_session_description(agent: AgentId, parent: bool) -> Stri
         list_pages = tool("list_pages"),
         delete_pages = tool("delete_pages"),
         ask_questions = tool("ask_questions"),
+        withdraw_questions = tool("withdraw_questions"),
         relationships = relationships(agent, true),
         nudge_minutes = crate::messaging::idle_children::NUDGE_AFTER.as_secs() / 60,
     )
@@ -1818,11 +1827,13 @@ mod tests {
                     "`note_label`",
                     "`recommended: true`",
                     "exclusive Other",
-                    "Questions panel",
-                    "replaces it",
+                    "Questions card",
+                    "call it again with the whole new set",
+                    "withdraw_questions",
                 ] {
                     assert!(section.contains(rule), "{rule}");
                 }
+                assert!(!section.contains("Questions panel"));
                 assert!(section.contains("native approval flow"));
                 // The section names the agent's own tool, and no other agent's tool unless that
                 // agent declares the same one.

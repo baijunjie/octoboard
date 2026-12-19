@@ -6,8 +6,8 @@ Octoboard or another session writes into the conversation view meanwhile getting
 onto, shared by every client, how and when the daemon sends what is on it, and how its messages are managed, are in
 `docs/product/composer-queue.md`. The `@` picker and the skill picker are in
 `docs/product/composer-mentions-and-skills.md`. The same editor, with its pickers and Attach files but without the
-send controls, is the written field of a question in the Questions panel (see "The written field" in
-`docs/product/questions-panel.md`).
+send controls, is the written field of a question in the Questions card (see "The written field" in
+`docs/product/questions-card.md`).
 
 ## Turning the composer on
 
@@ -244,6 +244,10 @@ mark of its own. A quote's lines, a list's items and the indented lines under th
 and a heading's underline stay together, and a line under a nested quote that keeps only the outer `>` is set apart by a
 `>` line. The editor never shows the added lines: the queue keeps the message as it was written, so editing it brings
 back the same text (see "The composer queue" in `apps/daemon/PROTOCOL.md`).
+
+**While the session has unanswered questions**, a line for the agent naming them follows a message that is not a slash
+command as it is written to the agent; the editor and the queue keep the message without it (see "A message from the
+user while the set is unanswered" in `docs/product/questions-card.md`).
 
 Sending hands the message to the session's queue with the chosen mode: with Send now it goes to the session's message
 delivery at once; with When idle or Manual it joins the end of the queue (see "Sending a queued message now" and "Send

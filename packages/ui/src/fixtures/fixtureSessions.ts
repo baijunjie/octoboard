@@ -531,15 +531,13 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
     list_pages: (body) => {
       const refused = scenario.pageListErrors?.[body.session];
       if (refused) return fail(refused);
-      // As the real client's reply reaches the reducer, so a console session with no fixture
-      // pages ends up listed as empty rather than not listed yet.
+      // As the real client's reply reaches the reducer, so a console session with no fixture pages ends up listed as
+      // empty rather than not listed yet, and the session counts as listed (what the Report panel's reactions to a
+      // page pushed or edited afterwards wait for).
       const pages = store.getState().pages.get(body.session) ?? [];
-      store.setState((state) =>
-        state.pages.has(body.session)
-          ? state
-          : { pages: new Map(state.pages).set(body.session, pages) },
-      );
-      return { type: "page_list", id: null, session_id: body.session, pages };
+      const reply = { type: "page_list", id: null, session_id: body.session, pages } as const;
+      applyDaemonEvent(store, reply);
+      return reply;
     },
     answer_session_request: (body) => {
       if (scenario.sessionRequestAnswerError) return fail(scenario.sessionRequestAnswerError);

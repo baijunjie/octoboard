@@ -4,8 +4,9 @@
 //! session is handed, the prompt of a session that takes another's work over, the opening prompts
 //! of a session started at another session's request or handed branches by the session that
 //! started it, a report panel form submission, the title a brief earns, and how the notice that a
-//! session waits for the user begins, with how one kept for an owner is recognised, and the prompt
-//! a session is sent to carry on with its turn after a restart.
+//! session waits for the user begins, with how one kept for an owner is recognised, the note put
+//! after a user's message while the session's question set is unanswered, and the prompt a
+//! session is sent to carry on with its turn after a restart.
 //!
 //! The texts are what the agents read, and a session's history is read back by how they begin, so
 //! a change of wording is a change of behaviour.
@@ -51,7 +52,27 @@ pub(crate) const LEGACY_REPORT_OPENING: &str = "Report from session ";
 pub(crate) const PAGE_SUBMISSION_OPENING: &str = "Report panel form submission";
 
 /// How [`render_question_set_answers`] begins.
-pub(crate) const QUESTION_ANSWERS_OPENING: &str = "Questions panel answers";
+pub(crate) const QUESTION_ANSWERS_OPENING: &str = "Questions card answers";
+
+/// How [`render_question_set_answers`] began before the panel became a card. Archived histories
+/// hold such messages, so it is still told as Octoboard's; it marks answers sent by earlier
+/// versions.
+pub(crate) const LEGACY_QUESTION_ANSWERS_OPENING: &str = "Questions panel answers";
+
+/// The line put after a message the user typed while the session's question set was still
+/// unanswered: it tells the agent what to do if the message answers the set or changes what it
+/// needs to know. It follows the user's own text, so the message still begins as theirs.
+pub(crate) fn unanswered_questions_note(
+    set_id: &str,
+    withdraw_tool: &str,
+    ask_tool: &str,
+) -> String {
+    format!(
+        "Octoboard: your question set {set_id} is still unanswered. If this message answers it, \
+         call {withdraw_tool}; if the questions need changing, call {ask_tool} again (answers \
+         to fields that keep their name and kind are kept)."
+    )
+}
 
 /// What a session is handed as its opening prompt, rendered from the console session's `brief`.
 ///
@@ -743,7 +764,7 @@ mod tests {
         );
         assert_eq!(
             rendered,
-            "Questions panel answers — question set set-7\n\n\
+            "Questions card answers — question set set-7\n\n\
              name: Ada\nage: 30\nratio: 0.5\nsubscribe: true\ntopics: rust, sqlite"
         );
     }
@@ -781,7 +802,7 @@ mod tests {
         assert!(rendered.contains('{'));
         assert!(rendered.contains("\"answers\""));
         let empty = render_question_set_answers("set-7", &submission(serde_json::json!({})));
-        assert_eq!(empty, "Questions panel answers — question set set-7");
+        assert_eq!(empty, "Questions card answers — question set set-7");
     }
 
     /// Several sessions in one project have to be told apart in the menu, and the goal is the only
@@ -870,7 +891,7 @@ mod tests {
             segments,
             vec![
                 Text {
-                    text: "Questions panel answers — question set set-7\n\nq: a\nq_note: see "
+                    text: "Questions card answers — question set set-7\n\nq: a\nq_note: see "
                         .into()
                 },
                 File {
@@ -904,7 +925,7 @@ mod tests {
             .collect();
         assert_eq!(
             text,
-            "Questions panel answers — question set s\n\na: one\n\ntwo\nb: next"
+            "Questions card answers — question set s\n\na: one\n\ntwo\nb: next"
         );
     }
 }

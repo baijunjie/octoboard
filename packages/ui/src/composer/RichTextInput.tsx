@@ -64,7 +64,7 @@ export interface RichTextInputHandle {
 }
 
 /**
- * The rich text input of the composer and of the Questions panel's written answers: the editor (`ComposerEditor`: the
+ * The rich text input of the composer and of the Questions card's written answers: the editor (`ComposerEditor`: the
  * Markdown typed is rendered, a picked file, directory or session shows as a chip, an attached image or file shows as a
  * chip where it was placed), the `@` and skill mention picker, and the Attach button with its file picker. Files are
  * attached by the button, by pasting and by dropping them on the input (or on `dropRoot`), each placed at the caret: in

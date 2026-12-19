@@ -31,7 +31,7 @@ import { ReportShownContext } from "./reportShown";
  * from one. Switching to another session mounting a fresh instance, so that its position is
  * not carried over from the previous one, is the call site's concern, not this component's.
  *
- * Every page is read-only: a page is a report, and what the user is asked goes through the Questions panel. A page
+ * Every page is read-only: a page is a report, and what the user is asked goes through the Questions card. A page
  * stored with a form before then shows its fields as values to read (`PageView`).
  */
 export function ReportPanel({ sessionId }: { sessionId: string }): React.ReactElement {

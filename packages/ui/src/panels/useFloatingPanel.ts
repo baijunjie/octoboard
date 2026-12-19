@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
 import { focusTopBar } from "../components/focus/regionFocus";
-import { isMaximizedOnly } from "../layout/panelKind";
 import { landInPanel } from "./panelLanding";
 import { OWNER_KINDS, shownKinds, type OwnerKind, type PanelStacks } from "./stackState";
 import type { PanelKind } from "../layout/panelKind";
@@ -30,9 +29,6 @@ export interface FloatingPanel {
  * one: the stacks only seed it, as the window narrows, with the panel the user opened last in the
  * docked pane (`noteOpened`, or floated since: `open`) if it is still open, else the stack's top one.
  * `lastOpened` also tells a swipe which panel to bring back (`paneSwipe.ts`).
- *
- * The Questions panel is not one of them: it is only ever shown maximized, over the conversation view's area, at every
- * width (`QuestionsCard`), and the floating panel opens above it.
  *
  * The sidebar's drawer and a floating panel are never on screen together: opening the drawer closes
  * the panel of every owner kind, the window narrowing while the drawer is open floats none, and no
@@ -64,7 +60,7 @@ export function useFloatingPanel({
   const [lastOpened, setLastOpened] = useState<Kinds>({});
   const seeded = (): Kinds =>
     Object.fromEntries((Object.keys(OWNER_KINDS) as OwnerKind[]).map((kind) => {
-      const open = (shownKinds(stacks[kind], OWNER_KINDS[kind]) as PanelKind[]).filter((candidate) => !isMaximizedOnly(candidate));
+      const open = shownKinds(stacks[kind], OWNER_KINDS[kind]) as PanelKind[];
       const last = lastOpened[kind];
       return [kind, last !== undefined && open.includes(last) ? last : open[0]];
     }));
@@ -119,7 +115,7 @@ export function useFloatingPanel({
       if (owner) setKinds((current) => ({ ...current, [owner]: undefined }));
     },
     noteOpened: (ownerKind, opened) => {
-      if (!isMaximizedOnly(opened)) setLastOpened((current) => ({ ...current, [ownerKind]: opened }));
+      setLastOpened((current) => ({ ...current, [ownerKind]: opened }));
     },
     lastOpened: (ownerKind) => lastOpened[ownerKind],
   };

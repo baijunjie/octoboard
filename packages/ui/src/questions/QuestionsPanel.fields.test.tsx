@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The report form's field views as the Questions panel draws them in a question of several fields: what the user enters,
+// The report form's field views as the Questions card draws them in a question of several fields: what the user enters,
 // how each field is checked before the answers go, and what they are sent as.
 import "../input/focusGuard";
 import { act } from "react";

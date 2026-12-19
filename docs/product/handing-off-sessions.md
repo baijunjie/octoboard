@@ -353,7 +353,7 @@ The binding and the owned sessions move together. Every connected window shows t
 then archived, last, once nothing is bound to it: none of the
 sessions that moved is archived with it, and **its branches and worktrees are not cleaned up**, since they moved to the
 receiving session. Questions the original asked that the user has not answered are withdrawn with that archive, not
-taken over (see "One unanswered set per session" in `docs/product/questions-panel.md`).
+taken over (see "One unanswered set per session" in `docs/product/questions-card.md`).
 
 The first work prompt states its role, its owner and how to report to it — for a coordinator with a parent, also that
 this replaces what its role description says about being independent, how its reports archive it, and that items that

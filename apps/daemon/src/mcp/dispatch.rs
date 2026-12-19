@@ -155,6 +155,7 @@ async fn dispatch(
         "list_pages" => pages::list_pages(state, &session, arguments),
         "delete_pages" => pages::delete_pages(state, &session, arguments),
         "ask_questions" => questions::ask_questions(state, &session, arguments).await,
+        "withdraw_questions" => questions::withdraw_questions(state, &session),
         "report" => report(state, &session, arguments).await,
         "list_sessions" => reads::list_sessions(state, &session, arguments).await,
         "list_session_branches" => {

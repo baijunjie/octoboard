@@ -1,7 +1,8 @@
 //! A session's unanswered question set (`ask_questions`): storing the set a tool call hands over,
-//! the panel's read of it and its answers, which mark the set as being delivered before they
+//! the card's read of it and its answers, which mark the set as being delivered before they
 //! deliver and take the mark back only when the delivery certainly failed, and the withdrawal of
-//! the set when its session is archived. The only writer of the `question_sets` table.
+//! the set, when its session is archived or its agent asks for it (`withdraw_questions`). The only
+//! writer of the `question_sets` table.
 //!
 //! The set is no hold on the session: its status is the hand only on the record a client receives
 //! (`AppState::wire_session`), so the answers are written into the session like any message, and
@@ -22,7 +23,7 @@ use crate::protocol::{
 };
 use crate::session::queued_files;
 use crate::state::AppState;
-use crate::store::{QuestionSetMark, QuestionSetStored};
+use crate::store::{QuestionSetMark, QuestionSetStored, QuestionSetWithdrawn};
 use crate::time::now_millis;
 
 use super::composer::paragraph_breaks::with_paragraph_breaks;
@@ -44,7 +45,7 @@ pub(crate) struct Asked {
 }
 
 /// Stores `content` and `images` as `session_id`'s unanswered set, in place of the one it has, and
-/// publishes the session, which is what shows the hand and brings the panel up in every window.
+/// publishes the session, which is what shows the hand and brings the card up in every window.
 /// Refused in words for a session that is archived or gone.
 pub(crate) fn ask(
     state: &Arc<AppState>,
@@ -61,6 +62,7 @@ pub(crate) fn ask(
     };
     match state.store.replace_question_set(&set)? {
         QuestionSetStored::Stored { replaced } => {
+            state.forget_question_set(session_id);
             state.publish_session_by_id(session_id);
             Ok(Asked {
                 id: set.id,
@@ -387,7 +389,10 @@ async fn commit(
 /// Drops the answered set, and publishes its session so that every window sees the hand lowered.
 fn answered(state: &Arc<AppState>, set: &QuestionSet) {
     match state.store.delete_question_set(&set.id) {
-        Ok(true) => state.publish_session_by_id(&set.session_id),
+        Ok(true) => {
+            state.forget_question_set(&set.session_id);
+            state.publish_session_by_id(&set.session_id)
+        }
         Ok(false) => {}
         Err(err) => {
             tracing::warn!(question_set = %set.id, %err, "deleting an answered question set failed")
@@ -399,12 +404,30 @@ fn answered(state: &Arc<AppState>, set: &QuestionSet) {
 /// one. Called by every archive.
 pub(crate) fn withdraw(state: &Arc<AppState>, session_id: &str) {
     match state.store.delete_question_set_of(session_id) {
-        Ok(Some(_)) => state.publish_session_by_id(session_id),
+        Ok(Some(_)) => {
+            state.forget_question_set(session_id);
+            state.publish_session_by_id(session_id)
+        }
         Ok(None) => {}
         Err(err) => {
             tracing::warn!(session = %session_id, %err, "withdrawing a question set failed")
         }
     }
+}
+
+/// Withdraws the unanswered set of a session at its agent's request (`withdraw_questions`), unless
+/// its answers are being delivered, and publishes the session when it was withdrawn. [`withdraw`]
+/// is the archive's, which takes the set whatever its state.
+pub(crate) fn withdraw_pending(
+    state: &Arc<AppState>,
+    session_id: &str,
+) -> Result<QuestionSetWithdrawn> {
+    let withdrawn = state.store.withdraw_question_set(session_id)?;
+    if let QuestionSetWithdrawn::Withdrawn(_) = &withdrawn {
+        state.forget_question_set(session_id);
+        state.publish_session_by_id(session_id);
+    }
+    Ok(withdrawn)
 }
 
 /// Settles the sets at the daemon's start (see `Store::settle_question_sets`).

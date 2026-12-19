@@ -172,10 +172,25 @@ const untrustedMarkdown: PageContent = {
   }],
 };
 
+/** A picture that carries its own bytes, a flat colour with a circle: three of them tell apart in the image dialog. */
+const sketchOf = (fill: string, accent: string) =>
+  `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 240 135"><rect width="240" height="135" rx="8" fill="${fill}"/><circle cx="120" cy="67" r="34" fill="${accent}"/></svg>`)}`;
+const gallery: PageContent = {
+  title: "Dashboard before and after",
+  body: [{
+    type: "markdown",
+    text: "Three screenshots of the dashboard:\n\n"
+      + `![Dashboard before](${sketchOf("#4f7cff", "#ffd166")})\n\n`
+      + `![Dashboard in staging](${sketchOf("#2a9d8f", "#e9c46a")})\n\n`
+      + `![Dashboard after](${sketchOf("#8d5a97", "#f4a261")})`,
+  }],
+};
+
 const formHub = (id: string, title: string, colour: ConsoleSessionColour) => sessionOf(id, console_.id, undefined, title, "idle", { colour });
 const everyHub = formHub("s-form-all", "Every component", "teal");
 const decidedHub = formHub("s-form-decided", "Release decided", "cyan");
 const untrustedHub = formHub("s-form-untrusted", "Untrusted Markdown", "orange");
+const imagesHub = formHub("s-form-images", "Report with pictures", "pink");
 const formPages = snapshotState({
   consoles: [console_],
   projects: [project],
@@ -187,6 +202,14 @@ const formPages = snapshotState({
     })],
     [untrustedHub.id]: [pageOf("pf-untrusted", untrustedHub.id, untrustedMarkdown, 10)],
   },
+});
+
+// Its own state: a session added to `formPages` would show in the sidebar of every scenario that shares it.
+const imagesPages = snapshotState({
+  consoles: [console_],
+  projects: [project],
+  sessions: [imagesHub],
+  pages: { [imagesHub.id]: [pageOf("pf-images", imagesHub.id, gallery, 10)] },
 });
 
 /** Selects the console session and brings its Report into view. */
@@ -268,7 +291,7 @@ export const reportScenarios: Scenario[] = [
     category: "normal",
     title: "Latest of several reports",
     state: twoSessions,
-    description: "The latest of the console session's three reports is shown; pagination belongs to the selected console session. The \"Live changes\" buttons delete its newest page (the pager moves to the one before, and the count drops), delete all of its pages (the empty state takes the panel's body, the panel staying) and push a new one (it appears as the latest). Choose Phone (390px) to see the layout at 768px and narrower: the Report card floats over the console session's conversation view instead of docking beside it, with a dimmed strip of the conversation view beside it, reaching the window's start edge since no rail stands there, that closes it when pressed. The card keeps its header, the page arrows and count and Close panel; opening it with a mouse or the keyboard moves focus into the card, onto the page arrows' first enabled button (Previous page, on the last page shown).",
+    description: "The latest of the console session's three reports is shown; pagination belongs to the selected console session. The \"Live changes\" buttons delete its newest page (the pager moves to the one before, and the count drops), delete all of its pages (the empty state takes the panel's body, the panel staying) and push a new one (it appears as the latest, and the Report panel maximizes over the conversation view's area, as the agent pushing a page does). Choose Phone (390px) to see the layout at 768px and narrower: the Report card floats over the console session's conversation view instead of docking beside it, with a dimmed strip of the conversation view beside it, reaching the window's start edge since no rail stands there, that closes it when pressed. The card keeps its header, the page arrows and count and Close panel; opening it with a mouse or the keyboard moves focus into the card, onto the page arrows' first enabled button (Previous page, on the last page shown).",
     steps: [
       (ui) => ui.press(ui.session("Hub 2")),
       (ui) => ui.showPanel("report"),
@@ -296,6 +319,15 @@ export const reportScenarios: Scenario[] = [
     description: "The first sketch opens in the image viewer. The second links to a web page and has a separate preview button. Raw HTML and relative links are plain text, and the remote image shows its description.",
     state: formPages,
     steps: [openForm(untrustedHub.title)],
+  },
+  {
+    id: "report-markdown-images",
+    group: GROUP,
+    category: "normal",
+    title: "Stepping through a report page's pictures",
+    description: "A page with three pictures in its Markdown, the second opened in the image dialog: Previous and Next buttons sit beside its name (both enabled, one picture on each side), and Left and Right step through the pictures in the page's order as the file viewer steps through files; the dialog's name follows the picture's description, and the first and the last picture disable their end.",
+    state: imagesPages,
+    steps: [openForm(imagesHub.title), (ui) => ui.press("Dashboard in staging")],
   },
   {
     id: "report-submitted",
@@ -332,7 +364,7 @@ export const reportScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Project session with a report",
-    description: "A project session that has pages: the right pane stacks a Report card above the project's Files card, and the top bar offers the Report, Terminal and Files toggles in that order, the order the cards stack, Report and Files pressed. Close either card and reopen it: the pair remains stacked in one column, preserving the card width. The Report shows only the selected session's two pages, on the latest, not those of the project's other session. Selecting that other session swaps the Report for its own page; the Files card stays as it was. Choose Phone (390px) to see the layout at 768px and narrower: the Report floats over the terminal as the only card, as a console session's does, and the top bar lists the Report, Terminal and Files toggles, Report pressed. The \"Live changes\" buttons delete all of the session's pages (the card and its toggle go, the terminal uncovered) and push a page (only the toggle returns, not pressed: at that width the card does not float again until the toggle is pressed).",
+    description: "A project session that has pages: the right pane stacks a Report card above the project's Files card, and the top bar offers the Report, Terminal and Files toggles in that order, the order the cards stack, Report and Files pressed. Close either card and reopen it: the pair remains stacked in one column, preserving the card width. The Report shows only the selected session's two pages, on the latest, not those of the project's other session. Selecting that other session swaps the Report for its own page; the Files card stays as it was. Choose Phone (390px) to see the layout at 768px and narrower: the Report floats over the terminal as the only card, as a console session's does, and the top bar lists the Report, Terminal and Files toggles, Report pressed. The \"Live changes\" buttons delete all of the session's pages (the card and its toggle go, the terminal uncovered) and push a page (at 768px and narrower only the toggle returns, not pressed: the card does not float again until the toggle is pressed; wider, the Report opens again, maximized over the conversation view's area, as the agent pushing a page does).",
     state: projectSessions,
     steps: [openProjectSession(withReport.title), (ui) => ui.showPanel("report")],
     liveChanges: [
@@ -348,12 +380,14 @@ export const reportScenarios: Scenario[] = [
     description: "The Report toggle shows a yellow badge for the two new pages. The two earlier pages do not count. Switch sessions and back to see that the count stays with this session. Open Report: only the page it shows, the newest, is seen, so the badge stays on the toggle, now reading 1 and labelled \"Hide report panel (1 unseen page)\"; press Previous page to reach the other new page and the badge goes. Deleting the newest page under Live changes before opening Report also reduces the count.",
     state: projectSessions,
     preferences: { closedReportPanels: [withReport.id] },
+    // The pages arrive while the session is not selected, as they do for a session out of sight: one pushed while its
+    // Report is on screen would open and maximize the panel, so no closed panel would hold them.
     steps: [
-      openProjectSession(withReport.title),
       (ui) => ui.daemonEvents(
         { type: "page_created", page: pageOf("pr-3", withReport.id, summary("Idempotency keys, review notes"), 1) },
         { type: "page_created", page: pageOf("pr-4", withReport.id, summary("Idempotency keys, final checks"), 0) },
       ),
+      openProjectSession(withReport.title),
     ],
     liveChanges: [latestPageDeleted("delete-latest", "The newest page is deleted", withReport.id)],
   },
@@ -371,12 +405,31 @@ export const reportScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Project session's report changing live",
-    description: "A project session with three pages, Report and Files open. The \"Live changes\" buttons delete its newest page (the pager moves to the one before and the count drops), delete all of its pages (the Report card and its toggle go, leaving Files alone in the pane) and push a page (the toggle and the card come back, showing the pushed page).",
+    description: "A project session with three pages, Report and Files open. The \"Live changes\" buttons delete its newest page (the pager moves to the one before and the count drops), delete all of its pages (the Report card and its toggle go, leaving Files alone in the pane) and push a page (the toggle and the card come back, showing the pushed page, the Report maximized over the conversation view's area as the agent pushing a page does).",
     state: liveProject,
     steps: [openProjectSession(liveSession.title)],
     liveChanges: [
       latestPageDeleted("delete-latest", "The newest page is deleted", liveSession.id),
       allPagesDeleted("delete-all", "All pages are deleted", liveSession.id),
+      pagePushed("push-page", "A page is pushed", pageOf("pl-new", liveSession.id, summary("Rollout, pushed live"), 0)),
+    ],
+  },
+  {
+    id: "report-maximized-by-update",
+    group: GROUP,
+    category: "normal",
+    title: "Report maximizing itself as the agent updates a page",
+    // Maximizing needs a docked group in one column beside the rail, sidebar and 400px terminal.
+    minWidth: 984,
+    description: "The Report and Files panels were open side by side when the agent updated its newest page: the Report panel is now maximized over the conversation view's area on the updated page, which reads its new title, and Files stays in the column. Restore panel size or Close, and the panel stays as the user left it until the agent next pushes or updates a page, which maximizes it again (Live changes, A page is pushed).",
+    state: liveProject,
+    steps: [
+      openProjectSession(liveSession.title),
+      (ui) => ui.showPanel("report"),
+      (ui) => ui.wait(400),
+      (ui) => ui.daemonEvents({ type: "page_updated", page: { ...livePages[2]!, content: summary("Rollout, final (updated)"), content_revision: 1 } }),
+    ],
+    liveChanges: [
       pagePushed("push-page", "A page is pushed", pageOf("pl-new", liveSession.id, summary("Rollout, pushed live"), 0)),
     ],
   },

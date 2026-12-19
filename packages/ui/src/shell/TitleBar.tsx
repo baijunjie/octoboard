@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, ChevronRight, type LucideIcon, PanelLeft, PanelL
 import React, { useSyncExternalStore } from "react";
 
 import { PANE_ID } from "../layout/paneOverlay";
-import { useCurrentLanguage, useT } from "../i18n/react";
+import { useT } from "../i18n/react";
 import { isolate } from "../i18n/isolate";
 import { remoteDaemonName } from "../platform";
 import { usePlatform } from "../platform/react";
@@ -11,8 +11,6 @@ import { sessionDisplayTitle } from "../sessions/sessionLabel";
 import { useDaemonStore, useSessionShownStatus } from "../store";
 import { ChromeButton } from "./ChromeButton";
 import { RailCountBadge } from "./RailCountBadge";
-import { Badge } from "../primitives";
-import { textDirection } from "../i18n/languages";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { HandoffOnUnmount } from "../components/focus/HandoffOnUnmount";
 import { focusFellToPage } from "../components/focus/regionFocus";
@@ -202,14 +200,12 @@ interface TitleBarProps {
    * is on screen (the button then keeps the fills of a pressed one, and `Icon` shows which), and
    * `regionId` is the panel's id while it is in the document. The pointer resting on one reveals
    * the open floating group (`onHoverChange`). A toggle that goes away while it has focus
-   * (its panel has nothing to show any more) hands it to `focusTerminal`. `waiting` says questions wait for an answer
-   * behind the Questions panel's toggle while its panel is not on screen, which the label says and the waving hand marks. */
+   * (its panel has nothing to show any more) hands it to `focusTerminal`. */
   panelToggles?: ReadonlyArray<{
     kind: string;
     label: string;
     Icon: LucideIcon;
     count?: number;
-    waiting?: boolean;
     open: boolean;
     regionId?: string;
     onPress: () => void;
@@ -266,15 +262,14 @@ export function TitleBar({
   viewTrail,
 }: TitleBarProps): React.ReactElement {
   const t = useT();
-  const rtl = textDirection(useCurrentLanguage()) === "rtl";
-  const renderToggle = ({ kind, label, Icon, count, waiting, open, regionId, onPress, onHoverChange }: NonNullable<typeof panelToggles>[number]) => (
+  const renderToggle = ({ kind, label, Icon, count, open, regionId, onPress, onHoverChange }: NonNullable<typeof panelToggles>[number]) => (
     <React.Fragment key={kind}>
       {/* First among what goes away with the toggle, so focus on it is still found. */}
       <HandoffOnUnmount from={`#${toggleId(kind)}`} to={focusTerminal} />
       {/* The badge's wrapper stays while the dot goes, so the toggle keeps the focus a press gave it (the count badge's way). */}
       <ChromeButton
         id={toggleId(kind)}
-        badge={kind === "report" ? <RailCountBadge count={count ?? 0} color="warning" overflowLabel={t("rail.countBadgeOverflow")} /> : kind === "questions" ? <>{waiting && <Badge color="warning" placement={rtl ? "top-left" : "top-right"} />}</> : undefined}
+        badge={kind === "report" ? <RailCountBadge count={count ?? 0} color="warning" overflowLabel={t("rail.countBadgeOverflow")} /> : undefined}
         label={label}
         onPress={onPress}
         expanded={open}
@@ -343,10 +338,6 @@ export function TitleBar({
       >
         {panelToggles && panelToggles.length > 0 && (
           <div className="flex items-center gap-1 px-2">
-            {/* The Questions panel's toggle is left of the float toggle: the toggles after it are the panels it floats and docks,
-                which the Questions panel, always maximized, does not. Where the float toggle is not drawn it stays where the
-                other toggles start. */}
-            {panelToggles.filter((toggle) => toggle.kind === "questions").map(renderToggle)}
             {onToggleAsideDocked && (
               <>
                 <HandoffOnUnmount from="#aside-float-toggle" to={focusTerminal} />
@@ -363,7 +354,7 @@ export function TitleBar({
                 </ChromeButton>
               </>
             )}
-            {panelToggles.filter((toggle) => toggle.kind !== "questions").map(renderToggle)}
+            {panelToggles.map(renderToggle)}
           </div>
         )}
       </div>

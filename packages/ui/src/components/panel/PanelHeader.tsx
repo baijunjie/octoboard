@@ -1,4 +1,4 @@
-import { Maximize2, Minimize2, X } from "lucide-react";
+import { Maximize2, Minimize2, X, type LucideIcon } from "lucide-react";
 import React, { createContext, useContext } from "react";
 
 import { FadeOverflow } from "../text/FadeOverflow";
@@ -16,6 +16,9 @@ export interface PanelFrame {
   maximized: boolean;
   onToggleMaximized: () => void;
   onClose: () => void;
+  /** What the close button is called where it does not close the panel (the Questions card collapses), and its glyph. */
+  closeLabel?: string;
+  CloseIcon?: LucideIcon;
 }
 
 const PanelFrameContext = createContext<PanelFrame | undefined>(undefined);
@@ -104,8 +107,8 @@ export function PanelHeader({
           </Button>
         )}
         {frame && (
-          <Button tooltip={t("panel.close")} iconOnly size="xs" variant="ghost" className={ROW_ICON_BUTTON_CLASS} label={t("panel.close")} focusOnPress={false} onPress={frame.onClose}>
-            <X className="size-4" />
+          <Button tooltip={frame.closeLabel ?? t("panel.close")} iconOnly size="xs" variant="ghost" className={ROW_ICON_BUTTON_CLASS} label={frame.closeLabel ?? t("panel.close")} focusOnPress={false} onPress={frame.onClose}>
+            {frame.CloseIcon ? <frame.CloseIcon className="size-4" /> : <X className="size-4" />}
           </Button>
         )}
       </RowIconGroup>

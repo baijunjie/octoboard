@@ -62,9 +62,12 @@ import { menuKeyOf } from "./statusItem/macosMenuKeys";
 import { useStatusItemMenu } from "./statusItem/useStatusItemMenu";
 import { useWaitingNotifications } from "./lifecycle/useWaitingNotifications";
 import { sessionDisplayTitle } from "./sessions/sessionLabel";
+import { landInCard } from "./panels/panelLanding";
 import { PANEL_ENTRIES } from "./panels/panelRegistry";
 import { QuestionsAnnouncer } from "./questions/QuestionsAnnouncer";
-import { QuestionsCard } from "./questions/QuestionsCard";
+import { QuestionsBanner } from "./questions/QuestionsBanner";
+import { QUESTIONS_CARD_ID, QuestionsCard } from "./questions/QuestionsCard";
+import { useQuestionReplacements } from "./questions/questionReplacements";
 import { useProcessJump } from "./app/useProcessJump";
 import { ProcessPanelProvider } from "./process/useProcessPanel";
 import { RightPane } from "./panels/RightPane";
@@ -117,6 +120,7 @@ import { useFocusMode } from "./app/useFocusMode";
 import { useLinkedFile } from "./app/useLinkedFile";
 import { uncoverTerminal } from "./app/uncoverTerminal";
 import { useTerminalQuoteTarget } from "./app/useTerminalQuoteTarget";
+import { useMaximizedPanelTakeover } from "./app/useMaximizedPanelTakeover";
 import { usePaneLayout } from "./app/usePaneLayout";
 import { usePaneSwipe } from "./app/usePaneSwipe";
 import { usePaneWidths } from "./app/usePaneWidths";
@@ -247,6 +251,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     ownerKind,
     ownerOrder,
     reportSessionId,
+    watchedReportSession,
     availableKinds,
     asideFloats,
     asideOverlay,
@@ -262,11 +267,11 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     panelsOnScreen,
     paneShown,
     covered,
-    areaCovered,
     questionSet,
-    questionsCovering,
+    questionsOpen,
     regionStack,
-    closeQuestions,
+    collapseQuestions,
+    expandQuestions,
     stackedPanels,
     columnShown,
     panes,
@@ -277,7 +282,6 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     setPanelStack,
     peekKind,
     panelFlashes,
-    questionsFocusRequest,
     visibleProjectPanels,
     processPanel,
     swipeKinds,
@@ -349,11 +353,21 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     stableOpenArchive,
   } = useArchiveView({ consoles, projects, revealArchive, sidebarOpen: panes.sidebarOpen, closeSidebar: panes.closeSidebar, handOffToTerminal });
 
-  // A maximized panel or the Questions panel (`areaCovered`), or a floating one over it, takes the agent area out of reach:
+  // A maximized panel (`covered`), or a floating one over it, takes the agent area out of reach:
   // inert, so its regions are not pressable and their status text is lost until it is exposed again.
-  const agentAreaInert = areaCovered || floatingShown;
-  // The panel's card is drawn beside the area, not in the stack's column (`QuestionsCard`).
-  const questionsCardShown = questionsCovering && !pageShown;
+  const agentAreaInert = covered || floatingShown;
+  // The selected session's pending questions are on screen with the terminal: as the card over it, or collapsed, as the
+  // banner in its top slot. Neither shows under the archive view or a page.
+  const questionsOnScreen = questionSet !== undefined && !archiveOpen && !pageShown;
+  const questionsCardShown = questionsOnScreen && questionsOpen;
+  useQuestionReplacements();
+  // The banner's button expands the card and lands focus in it: a deliberate expand, unlike a card that arrives.
+  const showQuestions = () => {
+    expandQuestions();
+    // Starts inside the press handler, before the commit, so that the banner's later handoff note counts as after it.
+    landInCard(QUESTIONS_CARD_ID);
+  };
+  useMaximizedPanelTakeover({ ownerKind, ownerOrder, panelStacks, setPanelStack, reportSession: watchedReportSession, selectedSessionId, questionSet, questionsCardShown });
 
   // The archive is closed with `setArchiveScopeByUser`, not `closeArchive`, which is itself a `flushSync`: this runs inside one.
   const quoteTarget = useTerminalQuoteTarget(terminalRef, focusTerminal, () =>
@@ -396,6 +410,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
       welcome: noConsoles && !pageShown,
       sidebar: !noSidebar && panes.sidebarShown,
       archive: archiveOpen && !agentAreaInert && !pageShown,
+      questions: questionsOnScreen && !agentAreaInert,
       notices: noticesShown,
       uploads: uploadsShown,
       queue: queueShown,
@@ -416,7 +431,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
     stackedPanelKinds: stackedPanels,
     columnShare: ownerStack?.columnShare,
     panelWidthKey: ownerKey(asideOwner),
-    maximized: areaCovered,
+    maximized: covered,
     asideOverlay,
     asideDocked,
     paneShown,
@@ -726,7 +741,6 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
         active={asideOverlay ? panes.asidePeek.active : paneShown || panes.asidePeek.active}
         selectedSessionId={selectedSessionId}
         reportSessionId={reportSessionId}
-        questionSet={questionSet}
         focusTerminal={focusTerminal}
         peekKind={peekKind}
         flashes={panelFlashes}
@@ -923,13 +937,10 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
           const open = panelsOnScreen.includes(kind);
           // The pages not yet shown stay counted with the panel open, as the user may be reading another page.
           const count = kind === "report" ? unseenPages?.size : undefined;
-          // Questions wait behind a Questions panel that is not on screen: the waving hand, and the label that says so.
-          const waiting = kind === "questions" && !open;
           return {
             kind,
-            label: count ? t(open ? "titleBar.report.hideNew" : "titleBar.report.showNew", { count }) : waiting ? t("titleBar.questions.showWaiting") : t(open ? entry.toggle.hide : entry.toggle.show),
+            label: count ? t(open ? "titleBar.report.hideNew" : "titleBar.report.showNew", { count }) : t(open ? entry.toggle.hide : entry.toggle.show),
             count,
-            waiting,
             Icon: entry.icon,
             open,
             regionId: open ? panelId(kind) : undefined,
@@ -1024,7 +1035,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                     {/* The agent area and docked pane share a layer below resize handles and floating
                     cards, so the cards' edges and shadows can paint over the terminal's outer inset.
                     The scroll container casts the sidebar shadow. */}
-                    <div ref={agentAreaRef} inert={agentAreaInert} className={`relative flex min-h-0 ${asideFloats ? "min-w-0 flex-1" : "min-w-[400px] flex-[1_1_400px]"} pane-docked:z-1 ${questionsCardShown ? "isolate" : ""}`}>
+                    <div ref={agentAreaRef} inert={agentAreaInert} className={`relative flex min-h-0 ${asideFloats ? "min-w-0 flex-1" : "min-w-[400px] flex-[1_1_400px]"} pane-docked:z-1`}>
                       <ArchiveLayer
                         view={archiveOpen && archiveConsole ? {
                           console: archiveConsole,
@@ -1061,6 +1072,12 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                           restoreFocus={focusTerminal}
                           behindArchive={archiveOpen}
                           composerOn={composerOn}
+                          questionsCard={questionsCardShown && selectedSession && questionSet !== undefined ? (
+                            <QuestionsCard session={selectedSession} setId={questionSet} flash={panelFlashes.questions} onCollapse={collapseQuestions} focusTerminal={focusTerminal} onViewFile={viewLinkedFile} />
+                          ) : undefined}
+                          questionsBanner={questionsOnScreen && !questionsOpen && selectedSession && questionSet !== undefined ? (
+                            <QuestionsBanner session={selectedSession} setId={questionSet} onShow={showQuestions} />
+                          ) : undefined}
                           noSelection={selectedSessionId === undefined}
                           session={selectedSession}
                           onResume={resumeSession}
@@ -1105,11 +1122,6 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                           </div>
                         )}
                       </div>
-                      {/* The Questions card's backdrop, which hides the area's own content (the terminal and its scrollbar,
-                          the composer) beneath the card. It is drawn in the area, over everything in it (the area is its own
-                          stacking context while it shows), and not beside it, so the docked column painted after the area
-                          keeps its cards' hairline and outer shadow over the area's edge. */}
-                      {questionsCardShown && <div aria-hidden="true" data-questions-backdrop className="absolute inset-0 z-50 bg-panel" />}
                     </div>
                     {asideOwner && (
                       <OpenShellTerminal.Provider value={stableOpenShellTerminal}>
@@ -1118,10 +1130,6 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                         </ProcessPanelProvider>
                       </OpenShellTerminal.Provider>
                     )}
-                    {/* The Questions panel's card, beside the area it covers, not inside it: the area is inert beneath
-                        the card. Always mounted, after the area, so that the card's handoff on going away runs once the area
-                        is no longer inert. */}
-                    <QuestionsCard shown={questionsCardShown} session={selectedSession} setId={questionSet} area={agentAreaRef} columnShown={asideDocked} flash={panelFlashes.questions} focusRequest={questionsFocusRequest} onClose={closeQuestions} focusTerminal={focusTerminal} onViewFile={viewLinkedFile} />
                   </ContentMain>
                   {asideOwner && asideDocked && (
                     <>

@@ -1,3 +1,4 @@
+import { forgetHandedFocus } from "./handedFocus";
 import { readHost } from "../platform";
 import { setKeyboardModality, settleUnknownModality } from "../primitives";
 
@@ -49,11 +50,14 @@ function isVirtualPress(event: PointerEvent, isAndroid: boolean): boolean {
 let lastInput: "touch" | "pointer" | "key" | undefined;
 if (typeof window !== "undefined") {
   const isAndroid = readHost().isAndroid === true;
+  // A key or a press ends what a focus handoff excused (`forgetHandedFocus`), virtual or not.
   window.addEventListener("pointerdown", (event) => {
+    forgetHandedFocus();
     if (isVirtualPress(event, isAndroid)) return;
     lastInput = isTouchPointer(event.pointerType) ? "touch" : "pointer";
   }, true);
   window.addEventListener("keydown", (event) => {
+    forgetHandedFocus();
     if (fromHardwareKeyboard(event)) lastInput = "key";
   }, true);
   // Every entry loads this module at startup, ahead of any focus the application places.

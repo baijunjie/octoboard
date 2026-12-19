@@ -180,7 +180,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
       void setSendMode(context, sessionId, value);
     }
   };
-  // The agent waits for the user (a prompt of its own); questions pending in the Questions panel do not stop it from taking a message.
+  // The agent waits for the user (a prompt of its own); questions pending in the Questions card do not stop it from taking a message.
   const waiting = agentStatus(session) === "waiting_user";
   // What the Send button explains: a wait for the user's answer (that the message goes out after it only where it is
   // queued When idle, which a Manual one is not), or a session that is not running.

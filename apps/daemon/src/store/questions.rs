@@ -13,7 +13,8 @@ use crate::protocol::{PageContent, QuestionImage, QuestionSet, SessionStatus};
 /// What [`Store::replace_question_set`] came to.
 #[derive(Debug, PartialEq, Eq)]
 pub enum QuestionSetStored {
-    /// Stored, in place of the set with this id where the session had one.
+    /// Stored, in place of the set with this id where the session had one. The new set records
+    /// that id as the one it supersedes unless the old set was being submitted.
     Stored { replaced: Option<String> },
     /// The session is archived or gone, so nothing was stored.
     NoSession,
@@ -29,11 +30,25 @@ pub enum QuestionSetMark {
     AlreadySubmitting,
 }
 
-/// The `content` column: what a [`QuestionSet`] holds beside the columns of its own.
+/// What [`Store::withdraw_question_set`] came to.
+#[derive(Debug, PartialEq, Eq)]
+pub enum QuestionSetWithdrawn {
+    /// Deleted, with this id.
+    Withdrawn(String),
+    /// The session's set has its answers being delivered, so it was left.
+    Submitting(String),
+    /// The session has no unanswered set.
+    None,
+}
+
+/// The `content` column: what a [`QuestionSet`] holds beside the columns of its own, and the id of
+/// the set it superseded. That one is kept here, not in a column, so that it needs no migration.
 #[derive(Serialize)]
 struct StoredRef<'a> {
     content: &'a PageContent,
     images: &'a BTreeMap<String, Vec<QuestionImage>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    supersedes: Option<&'a str>,
 }
 
 #[derive(Deserialize)]
@@ -48,21 +63,27 @@ const COLUMNS: &str = "id, session_id, content, created_at";
 impl Store {
     /// Stores `set` as its session's unanswered set, in place of the one it has, unless the session
     /// is archived or gone: that is checked in the write itself, so that an archive written
-    /// meanwhile cannot leave a set behind it.
+    /// meanwhile cannot leave a set behind it. The set it replaces is recorded as the one it
+    /// supersedes, unless that set's answers were being delivered.
     pub fn replace_question_set(&self, set: &QuestionSet) -> Result<QuestionSetStored> {
+        let mut conn = self.lock();
+        let tx = conn.transaction()?;
+        let replaced: Option<(String, bool)> = tx
+            .query_row(
+                "SELECT id, submitting FROM question_sets WHERE session_id = ?1",
+                params![set.session_id],
+                |row| Ok((row.get(0)?, row.get::<_, i64>(1)? != 0)),
+            )
+            .optional()?;
+        let supersedes = replaced
+            .as_ref()
+            .filter(|(_, submitting)| !submitting)
+            .map(|(id, _)| id.clone());
         let content = serde_json::to_string(&StoredRef {
             content: &set.content,
             images: &set.images,
+            supersedes: supersedes.as_deref(),
         })?;
-        let mut conn = self.lock();
-        let tx = conn.transaction()?;
-        let replaced: Option<String> = tx
-            .query_row(
-                "SELECT id FROM question_sets WHERE session_id = ?1",
-                params![set.session_id],
-                |row| row.get(0),
-            )
-            .optional()?;
         let stored = tx.execute(
             "INSERT INTO question_sets (session_id, id, content, submitting, created_at)
              SELECT ?1, ?2, ?3, 0, ?4
@@ -80,7 +101,9 @@ impl Store {
         )?;
         tx.commit()?;
         Ok(if stored > 0 {
-            QuestionSetStored::Stored { replaced }
+            QuestionSetStored::Stored {
+                replaced: replaced.map(|(id, _)| id),
+            }
         } else {
             QuestionSetStored::NoSession
         })
@@ -126,17 +149,59 @@ impl Store {
         Ok(submitting.map(|submitting| submitting != 0))
     }
 
-    /// The id of the session's unanswered set, which is all a session's wire record carries.
-    pub fn pending_question_set_id(&self, session_id: &str) -> Result<Option<String>> {
-        let id = self
+    /// The id of the session's unanswered set and whether its answers are being delivered.
+    pub fn pending_question_set_of(&self, session_id: &str) -> Result<Option<(String, bool)>> {
+        let pending = self
             .lock()
+            .query_row(
+                "SELECT id, submitting FROM question_sets WHERE session_id = ?1",
+                params![session_id],
+                |row| Ok((row.get(0)?, row.get::<_, i64>(1)? != 0)),
+            )
+            .optional()?;
+        Ok(pending)
+    }
+
+    /// The id of the set the set with this id superseded, read from its stored content: the outer
+    /// `None` for no such set. It reads the whole row, so callers keep the answer (see
+    /// `AppState::question_set_supersedes`).
+    pub fn question_set_supersedes(&self, id: &str) -> Result<Option<Option<String>>> {
+        let supersedes = self
+            .lock()
+            .query_row(
+                "SELECT json_extract(content, '$.supersedes') FROM question_sets WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(supersedes)
+    }
+
+    /// Deletes the session's set unless its answers are being delivered, deciding in the delete
+    /// itself so that a submission marked meanwhile is not lost.
+    pub fn withdraw_question_set(&self, session_id: &str) -> Result<QuestionSetWithdrawn> {
+        let conn = self.lock();
+        let deleted: Option<String> = conn
+            .query_row(
+                "DELETE FROM question_sets WHERE session_id = ?1 AND submitting = 0 RETURNING id",
+                params![session_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(id) = deleted {
+            return Ok(QuestionSetWithdrawn::Withdrawn(id));
+        }
+        let left: Option<String> = conn
             .query_row(
                 "SELECT id FROM question_sets WHERE session_id = ?1",
                 params![session_id],
                 |row| row.get(0),
             )
             .optional()?;
-        Ok(id)
+        Ok(match left {
+            Some(id) => QuestionSetWithdrawn::Submitting(id),
+            None => QuestionSetWithdrawn::None,
+        })
     }
 
     /// Marks the set as having a submission being delivered, so that of several answers racing for
@@ -275,13 +340,88 @@ mod tests {
         assert_eq!(store.question_set("set-1").unwrap(), None);
         assert_eq!(store.question_set("set-2").unwrap(), Some(second));
         assert_eq!(
-            store.pending_question_set_id("a").unwrap().as_deref(),
+            store
+                .pending_question_set_of("a")
+                .unwrap()
+                .map(|(id, _)| id)
+                .as_deref(),
             Some("set-2")
         );
         assert_eq!(
-            store.pending_question_set_id("b").unwrap().as_deref(),
+            store
+                .pending_question_set_of("b")
+                .unwrap()
+                .map(|(id, _)| id)
+                .as_deref(),
             Some("set-b")
         );
+    }
+
+    /// A set records the one it replaced, which the session's wire record reads back, unless that
+    /// set's answers were being delivered; the next replacement records its own predecessor.
+    #[test]
+    fn a_replacement_records_the_set_it_superseded_unless_that_was_submitting() {
+        let (_file, store) = store_with_sessions("question-set-supersedes", &["a"]);
+        let supersedes = |store: &Store, id: &str| store.question_set_supersedes(id).unwrap();
+        store
+            .replace_question_set(&test_question_set("set-1", "a", 1))
+            .unwrap();
+        assert_eq!(
+            store.pending_question_set_of("a").unwrap(),
+            Some(("set-1".to_string(), false))
+        );
+        assert_eq!(supersedes(&store, "set-1"), Some(None));
+
+        store
+            .replace_question_set(&test_question_set("set-2", "a", 2))
+            .unwrap();
+        assert_eq!(supersedes(&store, "set-2"), Some(Some("set-1".to_string())));
+
+        store.mark_question_set_submitting("set-2").unwrap();
+        assert_eq!(
+            store
+                .replace_question_set(&test_question_set("set-3", "a", 3))
+                .unwrap(),
+            QuestionSetStored::Stored {
+                replaced: Some("set-2".to_string())
+            }
+        );
+        assert_eq!(supersedes(&store, "set-3"), Some(None));
+        assert_eq!(supersedes(&store, "gone"), None);
+        assert_eq!(
+            store.pending_question_set_of("a").unwrap(),
+            Some(("set-3".to_string(), false))
+        );
+        assert_eq!(
+            store.question_set("set-3").unwrap(),
+            Some(test_question_set("set-3", "a", 3)),
+            "the set reads as it was stored"
+        );
+    }
+
+    /// A withdrawal takes the set unless its answers are being delivered, and says which it found.
+    #[test]
+    fn a_withdrawal_leaves_a_submitting_set_and_says_what_it_found() {
+        let (_file, store) = store_with_sessions("question-set-withdraw", &["a"]);
+        assert_eq!(
+            store.withdraw_question_set("a").unwrap(),
+            QuestionSetWithdrawn::None
+        );
+        store
+            .replace_question_set(&test_question_set("set-1", "a", 1))
+            .unwrap();
+        store.mark_question_set_submitting("set-1").unwrap();
+        assert_eq!(
+            store.withdraw_question_set("a").unwrap(),
+            QuestionSetWithdrawn::Submitting("set-1".to_string())
+        );
+        assert!(store.question_set("set-1").unwrap().is_some());
+        store.release_question_set("set-1").unwrap();
+        assert_eq!(
+            store.withdraw_question_set("a").unwrap(),
+            QuestionSetWithdrawn::Withdrawn("set-1".to_string())
+        );
+        assert_eq!(store.pending_question_set_of("a").unwrap(), None);
     }
 
     /// An archived session or one that is gone stores nothing, and a replacement takes the
@@ -302,7 +442,7 @@ mod tests {
                 .unwrap(),
             QuestionSetStored::NoSession
         );
-        assert_eq!(store.pending_question_set_id("a").unwrap(), None);
+        assert_eq!(store.pending_question_set_of("a").unwrap(), None);
     }
 
     /// Of two marks on one set exactly one succeeds, a set that is not there is unknown, releasing

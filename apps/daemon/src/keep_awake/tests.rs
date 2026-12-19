@@ -276,6 +276,7 @@ fn a_session_waiting_only_for_answers_is_as_working_as_the_status_beneath() {
         pending_question_set: Some(crate::protocol::PendingQuestionSet {
             id: "set".to_string(),
             status_beneath: beneath,
+            supersedes: None,
         }),
         ..working_session("s", SessionStatus::WaitingUser)
     };

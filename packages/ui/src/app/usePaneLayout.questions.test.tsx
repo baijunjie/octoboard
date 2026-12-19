@@ -6,8 +6,8 @@ import { resetAppPreferences } from "../appTestSupport";
 import { PANEL_FLASH_MS } from "../components/panel/PanelFlash";
 import { pageOf, sessionOf } from "../fixtures/builders";
 import { visibility } from "../layout/panelVisibility";
-import { closedQuestionSetsPreference } from "../panels/closedQuestionSets";
 import { stacksPreference } from "../panels/usePanelStacks";
+import { collapsedQuestionSetsPreference } from "../questions/collapsedQuestionSets";
 import type { AsideOwner } from "../layout/asideOwner";
 import type { PanelKind } from "../layout/panelKind";
 import type { ShellTerminalScope } from "../terminal/shell/shellTerminalScope";
@@ -27,7 +27,7 @@ vi.mock("../process/useProcessPanel", () => ({ useProcessPanel: () => ({ trees: 
 
 beforeEach(() => {
   resetAppPreferences();
-  closedQuestionSetsPreference.set([]);
+  collapsedQuestionSetsPreference.set([]);
 });
 
 const asking = (id = "q1"): Session => sessionOf("s", "c", "p", "T", "idle", { pending_question_set: { id, status_beneath: "idle" } });
@@ -60,95 +60,75 @@ function mount({ floats = false, session = asking(), project = "p", ready = fals
   };
 }
 
-it("covers the conversation view's area with the Questions panel above 768px, working the column out without it", () => {
+it("offers the card for the selected session's pending set, working the column out as without it", () => {
   const test = mount();
   const layout = test.layout();
   expect(layout.questionSet).toBe("q1");
-  expect(layout.questionsCovering).toBe(true);
-  expect(layout.areaCovered).toBe(true);
+  expect(layout.questionsOpen).toBe(true);
   expect(layout.covered).toBe(false);
   expect(layout.openPanels).toEqual(["terminal", "files"]);
-  expect(layout.panelsOnScreen).toEqual(["questions", "terminal", "files"]);
-  expect(layout.availableKinds[0]).toBe("questions");
-  expect(layout.regionStack).toMatchObject({ open: ["questions", "terminal", "files"], maximized: "questions" });
+  expect(layout.panelsOnScreen).toEqual(["terminal", "files"]);
+  expect(layout.availableKinds).not.toContain("questions");
+  expect(layout.regionStack?.open).toEqual(["files", "terminal"]);
 });
 
-it("offers nothing while the pane shows another project's panels", () => {
-  const test = mount({ project: "other" });
-  expect(test.layout().questionSet).toBeUndefined();
-  expect(test.layout().areaCovered).toBe(false);
-  expect(test.layout().availableKinds).not.toContain("questions");
+it("offers the set whichever project owns the pane, and none for a session that asks nothing", () => {
+  expect(mount({ project: "other" }).layout().questionSet).toBe("q1");
+  expect(mount({ session: sessionOf("s", "c", "p", "T", "idle") }).layout().questionSet).toBeUndefined();
 });
 
-it("opens and closes the panel with its toggle for its set and nothing else", () => {
+it("collapses and expands the card for its set and nothing else", () => {
   const test = mount();
   const before = JSON.stringify(stacksPreference.get());
-  act(() => test.layout().togglePanel("questions"));
-  expect(test.layout().questionsCovering).toBe(false);
-  expect(closedQuestionSetsPreference.get()).toEqual(["q1"]);
-  expect(test.layout().availableKinds).toContain("questions");
-  expect(test.layout().regionStack?.maximized).toBeUndefined();
-  act(() => test.layout().togglePanel("questions"));
-  expect(test.layout().questionsCovering).toBe(true);
+  act(() => test.layout().collapseQuestions());
+  expect(test.layout().questionsOpen).toBe(false);
+  expect(collapsedQuestionSetsPreference.get()).toEqual(["q1"]);
+  expect(test.layout().questionSet).toBe("q1");
+  act(() => test.layout().expandQuestions());
+  expect(test.layout().questionsOpen).toBe(true);
+  expect(collapsedQuestionSetsPreference.get()).toEqual([]);
   expect(JSON.stringify(stacksPreference.get())).toBe(before);
 });
 
-it("puts a maximized panel back in the column for good when a set arrives, and leaves nothing to maximize once the panel closes", () => {
-  const test = mount({ session: null });
-  act(() => test.layout().setPanelStack("project", { open: ["files", "terminal"], shares: {}, maximized: "terminal" }, { persist: false }));
-  expect(test.layout().covered).toBe(true);
-  test.render(asking());
-  expect(test.layout().covered).toBe(false);
-  expect(stacksPreference.get().project.maximized).toBeUndefined();
-  act(() => test.layout().togglePanel("questions"));
-  expect(test.layout().areaCovered).toBe(false);
-  expect(test.layout().covered).toBe(false);
+it("arrives expanded for a replacing set while the first one stays collapsed", () => {
+  const test = mount();
+  act(() => test.layout().collapseQuestions());
+  test.render(asking("q2"));
+  expect(test.layout().questionsOpen).toBe(true);
+  test.render(asking("q1"));
+  expect(test.layout().questionsOpen).toBe(false);
 });
 
-it("closes the panel for its set for the archive view and a quote", () => {
+it("leaves the card as it is for the archive view and a quote", () => {
   const test = mount();
   act(() => test.layout().revealArchive());
-  expect(closedQuestionSetsPreference.get()).toEqual(["q1"]);
-  expect(test.layout().areaCovered).toBe(false);
+  expect(collapsedQuestionSetsPreference.get()).toEqual([]);
+  expect(test.layout().questionsOpen).toBe(true);
 });
 
-it("covers the conversation view's area with the Questions panel at 768px and narrower too, the floating panel being the stack's own", () => {
+it("offers the card at 768px and narrower too, the floating panel being the stack's own", () => {
   const test = mount({ floats: true });
   expect(test.layout().floating.kind).toBe("terminal");
-  expect(test.layout().questionsCovering).toBe(true);
-  expect(test.layout().areaCovered).toBe(true);
-  expect(test.layout().panelsOnScreen).toEqual(["questions", "terminal"]);
-  expect(test.layout().regionStack?.open).toEqual(["questions", "terminal"]);
+  expect(test.layout().questionsOpen).toBe(true);
+  expect(test.layout().panelsOnScreen).toEqual(["terminal"]);
+  expect(test.layout().regionStack?.open).toEqual(["terminal"]);
 });
 
-it("floats another panel above the Questions panel at 768px and narrower, leaving it open", () => {
+it("floats another panel over the card at 768px and narrower, leaving it expanded", () => {
   const test = mount({ floats: true });
   act(() => test.layout().togglePanel("files"));
   expect(test.layout().floating.kind).toBe("files");
-  expect(closedQuestionSetsPreference.get()).toEqual([]);
-  expect(test.layout().questionsCovering).toBe(true);
+  expect(collapsedQuestionSetsPreference.get()).toEqual([]);
+  expect(test.layout().questionsOpen).toBe(true);
   act(() => test.layout().floating.close());
   expect(test.layout().floating.kind).toBeUndefined();
-  expect(closedQuestionSetsPreference.get()).toEqual([]);
-});
-
-it("closes the floating panel when the user opens the Questions panel with its toggle at 768px and narrower, and leaves it when the toggle closes it", () => {
-  const test = mount({ floats: true });
-  expect(test.layout().floating.kind).toBe("terminal");
-  act(() => test.layout().togglePanel("questions"));
-  expect(closedQuestionSetsPreference.get()).toEqual(["q1"]);
-  expect(test.layout().questionsCovering).toBe(false);
-  expect(test.layout().floating.kind).toBe("terminal");
-  act(() => test.layout().togglePanel("questions"));
-  expect(closedQuestionSetsPreference.get()).toEqual([]);
-  expect(test.layout().questionsCovering).toBe(true);
-  expect(test.layout().floating.kind).toBeUndefined();
+  expect(collapsedQuestionSetsPreference.get()).toEqual([]);
 });
 
 it("leaves the floating panel open when a question set arrives by itself at 768px and narrower", () => {
   const test = mount({ ready: true, floats: true, session: null });
   test.render(asking());
-  expect(test.layout().questionsCovering).toBe(true);
+  expect(test.layout().questionsOpen).toBe(true);
   expect(test.layout().floating.kind).toBe("terminal");
 });
 
@@ -161,7 +141,7 @@ it("flashes the panels a pane gets in passing from its console fallback owner to
   expect(Object.keys(test.layout().panelFlashes).sort()).toEqual(["files", "terminal"]);
 });
 
-it("flashes the Questions panel when a pane with nothing open passes to a project whose session asks", () => {
+it("flashes the Questions card when a pane with nothing open passes to a project whose session asks", () => {
   fakeTimers();
   const test = mount({ ready: true, session: null, project: "other", stack: [] });
   expect(test.layout().openPanels).toEqual([]);
@@ -176,14 +156,14 @@ it("flashes the Report panel when a pane with nothing open passes to a console s
   expect(Object.keys(test.layout().panelFlashes)).toEqual(["report"]);
 });
 
-it("does not flash the panels that are open as the window starts, the Questions panel included", () => {
+it("does not flash the panels that are open as the window starts, the Questions card included", () => {
   fakeTimers();
   const test = mount({ ready: true });
-  expect(test.layout().questionsCovering).toBe(true);
+  expect(test.layout().questionsOpen).toBe(true);
   expect(test.layout().panelFlashes).toEqual({});
 });
 
-it.each([false, true])("flashes the Questions panel when a set arrives later, then drops the flash (narrow window: %s)", (floats) => {
+it.each([false, true])("flashes the Questions card when a set arrives later, then drops the flash (narrow window: %s)", (floats) => {
   fakeTimers();
   const test = mount({ ready: true, floats, session: null });
   expect(test.layout().panelFlashes).toEqual({});
@@ -193,12 +173,12 @@ it.each([false, true])("flashes the Questions panel when a set arrives later, th
   expect(test.layout().panelFlashes).toEqual({});
 });
 
-it("flashes the Questions panel again when the user opens it with its toggle", () => {
+it("flashes the Questions card again when it is expanded from its banner", () => {
   fakeTimers();
   const test = mount({ ready: true });
-  act(() => test.layout().togglePanel("questions"));
+  act(() => test.layout().collapseQuestions());
   expect(test.layout().panelFlashes.questions).toBeUndefined();
-  act(() => test.layout().togglePanel("questions"));
+  act(() => test.layout().expandQuestions());
   expect(Object.keys(test.layout().panelFlashes)).toEqual(["questions"]);
 });
 
@@ -284,45 +264,11 @@ it("does not flash the panels that come back when the window widens from the flo
   expect(test.layout().panelFlashes).toEqual({});
 });
 
-it("keeps the Questions panel out of the swipe's panels, whatever else it may bring in", () => {
+it("keeps the Questions card out of the swipe's panels and the toggles", () => {
   const test = mount({ ready: true, floats: true });
-  expect(test.layout().availableKinds).toContain("questions");
+  expect(test.layout().availableKinds).not.toContain("questions");
   expect(test.layout().swipeKinds).not.toContain("questions");
   expect(test.layout().swipeKinds).toContain("files");
-});
-
-it("asks the Questions card for focus when the toggle opens it at 768px and narrower with focus inside the floating panel, and not otherwise", () => {
-  const test = mount({ floats: true });
-  act(() => test.layout().togglePanel("questions"));
-  expect(test.layout().questionsFocusRequest).toBeUndefined();
-  expect(test.layout().floating.kind).toBe("terminal");
-  // Focus is elsewhere: nothing is asked for.
-  act(() => test.layout().togglePanel("questions"));
-  expect(test.layout().questionsFocusRequest).toBeUndefined();
-  expect(test.layout().floating.kind).toBeUndefined();
-  // The floating card holds focus; the press that opens the Questions panel closes the card.
-  act(() => test.layout().togglePanel("questions"));
-  act(() => test.layout().togglePanel("files"));
-  const card = document.body.appendChild(document.createElement("section"));
-  onTestFinished(() => card.remove());
-  card.setAttribute("data-panel-card", "");
-  card.appendChild(document.createElement("button")).focus();
-  act(() => test.layout().togglePanel("questions"));
-  act(() => test.layout().togglePanel("questions"));
-  expect(test.layout().questionsFocusRequest).toBe(1);
-  expect(test.layout().floating.kind).toBeUndefined();
-});
-
-it("does not ask for focus when the toggle opens the Questions panel above 768px, whatever holds it", () => {
-  const test = mount();
-  act(() => test.layout().togglePanel("questions"));
-  const card = document.body.appendChild(document.createElement("section"));
-  onTestFinished(() => card.remove());
-  card.setAttribute("data-panel-card", "");
-  card.appendChild(document.createElement("button")).focus();
-  act(() => test.layout().togglePanel("questions"));
-  expect(test.layout().questionsCovering).toBe(true);
-  expect(test.layout().questionsFocusRequest).toBeUndefined();
 });
 
 it("flashes the panels of the first owner the pane gets, when the first session is selected", () => {
@@ -334,13 +280,13 @@ it("flashes the panels of the first owner the pane gets, when the first session 
   expect(Object.keys(test.layout().panelFlashes).sort()).toEqual(["files", "questions", "terminal"]);
 });
 
-it("does not flash the Questions panel when its set is replaced by another while it is open", () => {
+it("does not flash the Questions card when its set is replaced by another while it is open", () => {
   fakeTimers();
   const test = mount({ ready: true, session: asking("q1") });
   expect(test.layout().questionSet).toBe("q1");
   test.render(asking("q2"));
   expect(test.layout().questionSet).toBe("q2");
-  expect(test.layout().questionsCovering).toBe(true);
+  expect(test.layout().questionsOpen).toBe(true);
   expect(test.layout().panelFlashes).toEqual({});
 });
 

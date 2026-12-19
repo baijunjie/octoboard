@@ -4,7 +4,10 @@ Every text one session writes into another session, and every text Octoboard wri
 behalf or of its own, **opens with a header** saying who it comes from, how that sender stands to the receiving session,
 and what the text is — except the brief a session is started with, whose sender its role description names. What the
 user types or pastes into a session's conversation view has **no header**: that absence is how a
-session tells the user's own words from everything else that reaches it.
+session tells the user's own words from everything else that reaches it. The one line Octoboard adds at the end of a
+message the user sends while the session's questions are unanswered is no header: the message still begins as the
+user's and stays theirs (see "A message from the user while the set is unanswered" in
+`docs/product/questions-card.md`).
 
 A header is framing, not enforcement: it is text in the receiving session's input like the rest, and how a model acts
 on it is the model's own call (see "This boundary is framing, not enforcement" in
@@ -16,7 +19,7 @@ on it is the model's own call (see "This boundary is framing, not enforcement" i
 |---|---|---|
 | An instruction from its parent session, sent with `instruct_session` or as `resume_session`'s `text` | "Instruction from your parent session", see "A parent session's instruction" below | "The console session's tools" in `docs/product/hub-orchestration.md` |
 | A report from a session under it | "Report from your child session", naming the reporting session and its project | "The report as the owner reads it" in `docs/product/reporting-to-owners.md` |
-| The answers to the questions it asked in the Questions panel | "Questions panel answers", naming the question set | "The answers message" in `docs/product/questions-panel.md` |
+| The answers to the questions it asked in the Questions card | "Questions card answers", naming the question set | "The answers message" in `docs/product/questions-card.md` |
 | Information another session shared with it | "Information from your parent session", "Information from your child session" or "Information from another session", by what the sender is to the receiver, naming the sender | "Information as the receiver reads it" in `docs/product/information-between-sessions.md` |
 | The copy of information shared with one of its sessions | "Copy of information shared with your child session", naming the receiving session, then the sender and what it is to the owner | "Information as the receiver reads it" in `docs/product/information-between-sessions.md` |
 | A notice from Octoboard | "Message from Octoboard:" | with the event it tells of |
@@ -37,9 +40,9 @@ session's work to take on, not information to weigh.
 
 ## Headers of earlier versions
 
-Messages that began with the headers of earlier versions — "Report from session ", "Information from session " and
-"Copy of information shared with your session " — are still told as Octoboard's wherever messages are told apart by how
-they begin, such as in a session's history (see "What the history lists" in `docs/product/session-history.md`), so the
+Messages that began with the headers of earlier versions — "Report from session ", "Information from session ",
+"Copy of information shared with your session " and "Questions panel answers" — are still told as Octoboard's wherever
+messages are told apart by how they begin, such as in a session's history (see "What the history lists" in `docs/product/session-history.md`), so the
 histories of archived sessions read the same. Octoboard no longer writes them.
 
 ## A parent session's instruction

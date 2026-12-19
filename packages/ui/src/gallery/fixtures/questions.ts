@@ -2,11 +2,11 @@ import { tokenMarker } from "../../composer/draftSegments";
 import type { QuestionImage } from "../../protocol";
 import type { Preferences } from "../../fixtures/preferences";
 import type { Ui } from "../../fixtures/interact";
-import { consoleOf, markdownContent, pageOf, projectOf, questionSetContent, questionSetOf, sessionOf, shellTerminalOf, snapshotState, type FieldsQuestionSpec, type QuestionSpec } from "../../fixtures/builders";
+import { consoleOf, markdownContent, pageOf, projectOf, queuedMessage, questionSetContent, questionSetOf, sessionOf, shellTerminalOf, snapshotState, standingNoticeOf, type FieldsQuestionSpec, type QuestionSpec } from "../../fixtures/builders";
 import type { Scenario } from "../scenario";
 import { attachmentFiles } from "./composer";
 
-const GROUP = "Questions panel";
+const GROUP = "Questions";
 
 const console_ = consoleOf("c-q", "Main");
 const project = projectOf("p-q", console_.id, "Website");
@@ -17,11 +17,8 @@ function sketch(description: string, fill: string, accent: string, width: number
   return { url: `data:image/svg+xml;base64,${btoa(svg)}`, description };
 }
 
-/** The selected project session's Files panel, docked beside the card, needs a moment to read its folder. */
-const openSession = (title: string) => async (ui: Ui) => {
-  await ui.press(ui.session(title));
-  await ui.wait(400);
-};
+/** Selects the session whose pending set the card shows over its terminal. */
+const openSession = (title: string) => (ui: Ui) => ui.press(ui.session(title));
 
 // A set of three decision questions, the first single choice with a description, a recommended option and option
 // descriptions; the second and the third are plain, the third a multiple choice.
@@ -51,6 +48,33 @@ const retryQuestions: QuestionSpec[] = [
 
 const retrySession = sessionOf("s-q-retry", console_.id, project.id, "Choose the retry strategy", "idle");
 const retrySet = questionSetOf("qs-retry", retrySession.id, questionSetContent(retryQuestions));
+
+// One question with ten options, each with a description: a page taller than the card's cap at any usual window height.
+const longSession = sessionOf("s-q-long", console_.id, project.id, "Choose the rollout regions", "idle");
+const longSet = questionSetOf(
+  "qs-long",
+  longSession.id,
+  questionSetContent([
+    {
+      name: "regions",
+      label: "Which regions should the rollout cover first?",
+      description: "Choose every region that gets the new build in the first wave.",
+      multiple: true,
+      options: [
+        ["us-east", "US East", "The largest region, with the most traffic."],
+        ["us-west", "US West", "Shares its database with US East."],
+        ["eu-west", "Europe West", "Must keep personal data inside the EU."],
+        ["eu-central", "Europe Central", "Runs the billing service."],
+        ["ap-south", "Asia Pacific South", "Has the longest round trip to the control plane."],
+        ["ap-northeast", "Asia Pacific Northeast", "Peak traffic overlaps with US West's night."],
+        ["sa-east", "South America East", "Served from one availability zone."],
+        ["af-south", "Africa South", "The newest region."],
+        ["me-central", "Middle East Central", "Under a regional change freeze until January."],
+        ["ca-central", "Canada Central", "Read-only replica of US East."],
+      ].map(([value, label, description]) => ({ value: value!, label: label!, description })),
+    },
+  ]),
+);
 
 // Two questions, the first showing three pictures of different shapes.
 const illustrationSession = sessionOf("s-q-images", console_.id, project.id, "Pick the empty-state illustration", "idle");
@@ -125,9 +149,17 @@ const attachNote =
   + ", whose log is " + tokenMarker({ kind: "attachment", id: "att-log" })
   + ". The stack trace " + tokenMarker({ kind: "attachment", id: "att-trace" }) + " is on its way.";
 
-// One session whose panel the user closed.
-const closedSession = sessionOf("s-q-closed", console_.id, project.id, "Rename the config keys", "idle");
-const closedSet = questionSetOf("qs-closed", closedSession.id, questionSetContent(retryQuestions.slice(0, 2)));
+// One session whose card the user collapsed.
+const collapsedSession = sessionOf("s-q-collapsed", console_.id, project.id, "Rename the config keys", "idle");
+const collapsedSet = questionSetOf("qs-collapsed", collapsedSession.id, questionSetContent(retryQuestions.slice(0, 2)));
+
+// A session with a standing notice, whose banner the expanded card is stacked below.
+const noticeSession = sessionOf("s-q-notice", console_.id, project.id, "Check the lockfile", "idle", {
+  standing_notices: [
+    standingNoticeOf("hooks_not_received", { agent: "Claude Code" }, "Claude Code has not reported through its hooks, so the session runs as it would in a plain terminal: its status comes from what the program itself shows."),
+  ],
+});
+const noticeSet = questionSetOf("qs-notice", noticeSession.id, questionSetContent(retryQuestions.slice(1)));
 
 // A set that arrives while the Terminal panel is maximized: the session is selected and the terminal maximized first, and the
 // daemon then names the set on the session's record and sends it, as it does when the agent asks.
@@ -138,9 +170,6 @@ const setArrives = (ui: Ui) =>
     (state) => ({ type: "session_upserted", session: { ...state.sessions.get(terminalSession.id)!, status: "waiting_user", pending_question_set: { id: arrivingSet.id, status_beneath: "idle" } } }),
     { type: "question_set", id: null, session: terminalSession.id, question_set: arrivingSet },
   );
-
-const floatingSession = sessionOf("s-q-floating", console_.id, project.id, "Order the release steps", "idle");
-const floatingSet = questionSetOf("qs-floating", floatingSession.id, questionSetContent(retryQuestions.slice(0, 2)));
 
 const hub = sessionOf("s-q-hub", console_.id, undefined, "Release hub", "idle", { colour: "teal" });
 const hubSet = questionSetOf("qs-hub", hub.id, questionSetContent(retryQuestions.slice(0, 2)));
@@ -238,23 +267,36 @@ const failedSet = questionSetOf("qs-failed", failedSession.id, questionSetConten
 const stateOf = (sessions: ReturnType<typeof sessionOf>[], extra: Partial<Parameters<typeof snapshotState>[0]> = {}) =>
   snapshotState({ consoles: [console_], projects: [project], sessions, ...extra });
 
-const FILES_ONLY: Preferences = { panelStacks: { project: { open: ["files"], shares: {} } } };
 const TERMINAL_ONLY: Preferences = { panelStacks: { project: { open: ["terminal"], shares: {} } } };
+// No panel beside the conversation: the card spans the terminal's width.
 const NO_PANELS: Preferences = { panelStacks: { project: { open: [], shares: {} } } };
+// The same with the message composer on, which the card leaves usable beneath it: for the scenarios that show the card's place.
+const WITH_COMPOSER: Preferences = { ...NO_PANELS, sessionComposer: true };
 
 export const questionsScenarios: Scenario[] = [
   {
     id: "questions-card",
     group: GROUP,
     category: "normal",
-    title: "Questions panel over the conversation view, Files docked beside it",
+    title: "The Questions card over the top of the terminal",
     description:
-      "The agent's questions came in while this session was open, so the Questions panel opened by itself, maximized over the whole conversation view's area, while the Files panel stays docked in the column beside it. It has no Maximize button; its header shows the name, the position (1 / 3) with no arrows, and Close. In the top bar its toggle is pressed and sits immediately before the toggle that docks or floats the pane, ahead of the other panel toggles. A short question like this one draws its text once, as the page heading (the same style as a general question's title), then its description in the muted text colour, one step quieter than the heading, then its options, each with its own description; one carries a Recommended badge. The recommended option is chosen, which shows the optional note field under the options (an editor with its default placeholder and an Attach button). Paging is in the footer only: Next alone on the first page. The sidebar row shows the raised hand. At Tablet portrait (768px) or narrower there is no docked column: the step opens Files as the one floating card above the Questions panel, which stays maximized beneath it, as an arriving set leaves it. The card is on the sidebar's colour, as every panel card is. The radios keep their outline on it in both themes; the note's editor does too in light, while in dark its border has no visible edge on the card and it reads by its darker fill.",
+      "The agent's questions came in while this session was open, so the Questions card floats over the top of the conversation view's terminal, over its older output, inset from the terminal's edges, while the newest output and the message composer stay in view and usable beneath it. The card is as tall as its page needs (a shorter window shows it capped, as the next scenario does). The header shows the name, the position (1 / 3) with no arrows, and Collapse questions; there is no Questions toggle in the top bar, and the card is not a panel, so the other panels open beside it as usual. A short question like this one draws its text once, as the page heading (the same style as a general question's title), then its description in the muted text colour, one step quieter than the heading, then its options, each with its own description; one carries a Recommended badge, and choosing it shows the optional note field under the options. Paging is in the footer only: Next alone on the first page. The sidebar row shows the raised hand. The card is on the sidebar's colour, as every panel card is; the radios keep their outline on it in both themes.",
     state: stateOf([retrySession]),
     questionSets: [retrySet],
-    questionDrafts: { [retrySet.id]: { values: { strategy: "backoff" } } },
-    preferences: FILES_ONLY,
-    steps: [openSession(retrySession.title), (ui) => ui.showPanel("files")],
+    preferences: WITH_COMPOSER,
+    steps: [openSession(retrySession.title)],
+  },
+  {
+    id: "questions-card-scrolling",
+    group: GROUP,
+    category: "normal",
+    title: "A long page scrolling inside the card",
+    description:
+      "A question with ten options, more than the card may take: the card stops growing at about 60% of the terminal's height (below any banner there) and the page scrolls inside it, while the header and the footer stay in place. Look at the scroll's edge fade and scrollbar, and scroll the page to see both ends. The terminal's newest output and the composer stay in view beneath the card, and the window's height (the height control) sets where the cap falls.",
+    state: stateOf([longSession]),
+    questionSets: [longSet],
+    preferences: WITH_COMPOSER,
+    steps: [openSession(longSession.title)],
   },
   {
     id: "questions-images",
@@ -262,11 +304,11 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "A question with several pictures, one opened",
     description:
-      "The first question is a short question: its text is the page heading, followed by its muted description, then three pictures of different shapes, then its options. The pictures are in dark gray tiles of one size with a one-line caption under each (the third is too long and fades out at the end, its full text in a tooltip on hover or focus); a tile is a button named by its caption. The first is pressed: the image dialog lies over the panel showing the picture with its zoom and pan as in the file viewer, titled by the caption. Close it to see the tiles under it.",
+      "The first question is a short question: its text is the page heading, followed by its muted description, then three pictures of different shapes, then its options. The pictures are in dark gray tiles of one size with a one-line caption under each (the third is too long and fades out at the end, its full text in a tooltip on hover or focus); a tile is a button named by its caption. The second is pressed: the image dialog lies over the card showing the picture with its zoom and pan as in the file viewer, titled by the caption, with Previous and Next buttons beside its name (both enabled, since the picture has one on each side), and Left and Right step through the three as the file viewer steps through files; the first and the last disable their end. Close it to see the tiles under it.",
     state: stateOf([illustrationSession]),
     questionSets: [illustrationSet],
-    preferences: FILES_ONLY,
-    steps: [openSession(illustrationSession.title), (ui) => ui.press("Outline illustration")],
+    preferences: NO_PANELS,
+    steps: [openSession(illustrationSession.title), (ui) => ui.press("Filled illustration")],
   },
   {
     id: "questions-submitting",
@@ -281,7 +323,7 @@ export const questionsScenarios: Scenario[] = [
       [rolloutSet.id]: { values: { stage: "canary", pause: "yes", pause_note: "Wait for the on-call engineer to approve each stage." }, index: 1 },
     },
     questionSetSubmit: "pending",
-    preferences: FILES_ONLY,
+    preferences: NO_PANELS,
     steps: [openSession(rolloutSession.title), (ui) => ui.press(ui.t("questions.submit"))],
   },
   {
@@ -307,7 +349,7 @@ export const questionsScenarios: Scenario[] = [
       },
     },
     pathLinks: attachmentFiles(LOGIN_ERROR, BUILD_LOG),
-    preferences: FILES_ONLY,
+    preferences: NO_PANELS,
     steps: [openSession(attachSession.title)],
   },
   {
@@ -320,7 +362,7 @@ export const questionsScenarios: Scenario[] = [
     state: stateOf([fieldsSession]),
     questionSets: [fieldsSet],
     questionDrafts: { [fieldsSet.id]: { values: { rollback: "automatic" } } },
-    preferences: FILES_ONLY,
+    preferences: NO_PANELS,
     steps: [openSession(fieldsSession.title)],
   },
   {
@@ -329,11 +371,11 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "Date field with its calendar open",
     description:
-      "The calendar button of Code freeze, on the second question, was pressed: its popover opens over the Questions panel on the floating surface, on December 2026, with the 15th marked as selected. The question asks for a day from the 8th to the 23rd: the days before and after are greyed out and struck through and cannot be picked, though the field itself takes a day typed outside the range, and both month arrows are disabled since the whole range lies in this month. The arrows show no tooltip while disabled.",
+      "The calendar button of Code freeze, on the second question, was pressed: its popover opens over the Questions card on the floating surface, on December 2026, with the 15th marked as selected. The question asks for a day from the 8th to the 23rd: the days before and after are greyed out and struck through and cannot be picked, though the field itself takes a day typed outside the range, and both month arrows are disabled since the whole range lies in this month. The arrows show no tooltip while disabled.",
     state: stateOf([fieldsSession]),
     questionSets: [fieldsSet],
     questionDrafts: { [fieldsSet.id]: { values: {}, index: 1 } },
-    preferences: FILES_ONLY,
+    preferences: NO_PANELS,
     steps: [openSession(fieldsSession.title), (ui) => ui.press(ui.t("calendar.open"))],
   },
   {
@@ -345,20 +387,32 @@ export const questionsScenarios: Scenario[] = [
       "Nothing is chosen yet: the first question shows only its Target radios, with no Approver field under them, and the position reads 1 / 2 because the third question, about rolling back a production deploy, is skipped. Press Production: the Approver field appears under the radios and the position reads 1 / 3; press Staging again and both go. Next reaches the rollback question only while Production is chosen. The second and the rollback question are short questions: their text is the page heading, with the options straight under it.",
     state: stateOf([conditionSession]),
     questionSets: [conditionSet],
-    preferences: FILES_ONLY,
+    preferences: NO_PANELS,
     steps: [openSession(conditionSession.title)],
   },
   {
-    id: "questions-closed",
+    id: "questions-collapsed",
     group: GROUP,
     category: "normal",
-    title: "Panel closed while the questions wait",
+    title: "Questions collapsed into the banner",
     description:
-      "The user closed the panel without answering. The Questions toggle, before the float toggle, is not pressed and carries a warning-coloured dot at its top corner, named \"Show questions panel (waiting for your answer)\"; the session's row in the sidebar and its status in the top bar still show the raised hand. The conversation view is whole and usable, with Files docked beside it. Pressing the toggle brings the panel back on the page it was on, inside an accent frame that fades out within about a second. At 768px and narrower, open Files first, which floats as one card, then press the toggle: that card closes, the Questions panel shows beneath it and focus moves into the panel.",
-    state: stateOf([closedSession]),
-    questionSets: [closedSet],
-    preferences: { ...FILES_ONLY, closedQuestionSets: [closedSet.id] },
-    steps: [openSession(closedSession.title)],
+      "The user collapsed the card without answering: the top of the terminal holds one compact bar, \"2 unanswered questions\" with a Show questions button, and the terminal's output and the composer are clear beneath it. The session's row in the sidebar and its status in the top bar still show the raised hand. Show questions expands the card again, inside an accent frame that fades out within about a second, on the page it was on.",
+    state: stateOf([collapsedSession]),
+    questionSets: [collapsedSet],
+    preferences: { ...WITH_COMPOSER, collapsedQuestionSets: [collapsedSet.id] },
+    steps: [openSession(collapsedSession.title)],
+  },
+  {
+    id: "questions-below-notice",
+    group: GROUP,
+    category: "normal",
+    title: "The Questions card with the other top bars stacked below it",
+    description:
+      "The card is first at the top of the terminal, its top edge level with the panel cards' (it does not make way for the bars), and the bars stack below it, each keeping its own height: a standing notice (a warning bar with its dismiss button), then the queue line of the messages waiting to be sent (the composer is off in this window, so its line shows here). Only the card shrinks, and scrolls, when the card and the bars together reach about 60% of the terminal's height. Dismissing the notice lets the queue line move up under the card.",
+    state: stateOf([noticeSession], { messageQueues: { [noticeSession.id]: [queuedMessage({ id: "q-notice-1", text: "Then regenerate the lockfile." }), queuedMessage({ id: "q-notice-2", text: "Run the test suite afterwards.", mode: "manual" })] } }),
+    questionSets: [noticeSet],
+    preferences: { ...NO_PANELS, sessionComposer: false },
+    steps: [openSession(noticeSession.title)],
   },
   {
     id: "questions-restores-terminal",
@@ -368,32 +422,18 @@ export const questionsScenarios: Scenario[] = [
     // Maximize needs a docked one-column group beside the rail, sidebar and 400px terminal.
     minWidth: 984,
     description:
-      "The Terminal panel was maximized over the conversation view's area, and then the agent asked: the Terminal panel is restored to the column at once, and the Questions panel takes the area the terminal covered. Both toggles are pressed. Maximizing the Terminal again closes the Questions panel for this set, and the Questions toggle then carries its warning-coloured dot.",
+      "The Terminal panel was maximized over the conversation view's area, and then the agent asked: the Terminal panel is restored to the column at once, and the Questions card floats over the top of the conversation view's terminal, which the maximized panel had covered. Maximizing the Terminal panel again is allowed and covers the card with it; restoring it brings the card back, still expanded.",
     state: stateOf([terminalSession], { shellTerminals: [shellTerminalOf("sh-q-1", project, "zsh", 0)] }),
     preferences: TERMINAL_ONLY,
     steps: [openSession(terminalSession.title), (ui) => ui.pressInPanel("terminal", ui.t("panel.maximize")), setArrives],
   },
   {
-    id: "questions-floating-group",
-    group: GROUP,
-    category: "normal",
-    title: "The floating group drawn over the Questions panel",
-    // The group floating beside a still-wide window is the point; at 768px and narrower every panel floats over the card, which is `questions-card`'s view.
-    minWidth: 984,
-    description:
-      "The right pane is set to float, and its group is revealed over the page, as resting on its toggle does: the Files panel's card lies above the Questions panel, which stays maximized beneath it, as wide as before, and shows at the card's side. Move the pointer away and the group hides, leaving the Questions panel on the whole area.",
-    state: stateOf([floatingSession]),
-    questionSets: [floatingSet],
-    preferences: { ...FILES_ONLY, asideDocked: false },
-    steps: [openSession(floatingSession.title), (ui) => ui.showPanel("files")],
-  },
-  {
     id: "questions-console-session",
     group: GROUP,
     category: "normal",
-    title: "A console session's Questions panel beside its Report panel",
+    title: "A console session's Questions card beside its Report panel",
     description:
-      "A console session asks: the Questions panel covers its conversation view's area, and the Report panel, the only other panel a console session has, stays docked beside it with its page readable (at 768px and narrower it floats as one card above the Questions panel). The Questions toggle, before the float toggle, is pressed.",
+      "A console session asks: the Questions card floats over the top of its conversation view's terminal, and the Report panel, the only panel a console session has, is open beside it with its page readable (at 768px and narrower it floats as one card over the area, which the card then sits beneath).",
     state: stateOf([hub], { pages: { [hub.id]: [pageOf("p-q-hub", hub.id, markdownContent("Two sessions finished since the last report.", "Release status"), 20)] } }),
     questionSets: [hubSet],
     steps: [(ui) => ui.press(ui.session(hub.title)), (ui) => ui.showPanel("report")],
@@ -408,7 +448,7 @@ export const questionsScenarios: Scenario[] = [
     state: stateOf([environmentSession]),
     questionSets: [environmentSet],
     questionDrafts: { [environmentSet.id]: { values: { environments: ["__other__"] }, index: 1 } },
-    preferences: FILES_ONLY,
+    preferences: NO_PANELS,
     steps: [openSession(environmentSession.title), (ui) => ui.press(ui.t("questions.submit"))],
   },
   {
@@ -417,7 +457,7 @@ export const questionsScenarios: Scenario[] = [
     category: "exceptional",
     title: "Questions that could not be loaded",
     description:
-      "The session's record names a pending set, but reading it failed, so the panel holds the failure in place of the questions: a danger glyph, the heading, and a sentence giving the cause (the connection to the daemon is closed), with Try again as the only button; Close stays in the header. No other panel is open in the right pane here, so the Questions panel reaches the window's end.",
+      "The session's record names a pending set, but reading it failed, so the card holds the failure in place of the questions: a danger glyph, the heading, and a sentence giving the cause (the connection to the daemon is closed), with Try again as the only button; Collapse questions stays in the header.",
     state: stateOf([failedSession]),
     questionSets: [failedSet],
     questionSetError: { code: "connection_closed", params: {}, message: "The daemon control connection is closed." },

@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
-import { createRef } from "react";
+import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { PanelHeader } from "../components/panel/PanelHeader";
 import { sessionOf } from "../fixtures/builders";
 import { mountHost } from "../test/mountHost";
 import { QuestionsCard } from "./QuestionsCard";
 
-const landing = vi.hoisted(() => ({ text: false }));
 vi.mock("./QuestionsPanel", () => ({
   QuestionsPanel: () => (
     <div data-testid="questions-panel">
-      {landing.text ? <textarea data-region-landing="" aria-label="answer" /> : <div tabIndex={-1} data-region-landing="" />}
+      <PanelHeader title="Questions" />
+      <div tabIndex={-1} data-region-landing="" />
       <button type="button">Next</button>
     </div>
   ),
@@ -19,22 +20,47 @@ vi.mock("./QuestionsPanel", () => ({
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function mount(props: Partial<React.ComponentProps<typeof QuestionsCard>> = {}) {
-  const area = document.body.appendChild(document.createElement("div"));
-  const areaRef = createRef<HTMLElement>() as React.RefObject<HTMLElement | null>;
-  areaRef.current = area;
   const session = sessionOf("s", "c", "p", "T", "idle");
   const ui = (next: Partial<React.ComponentProps<typeof QuestionsCard>>) => (
-    <QuestionsCard shown session={session} setId="q1" area={areaRef} columnShown={false} onClose={() => {}} focusTerminal={() => {}} {...next} />
+    <QuestionsCard session={session} setId="q1" onCollapse={() => {}} focusTerminal={() => {}} {...next} />
   );
   const host = mountHost(ui(props));
-  const card = () => host.querySelector<HTMLElement>("#panel-questions")!;
-  return { card, flash: () => card().querySelector<HTMLElement>(".panel-flash"), render: (next: Partial<React.ComponentProps<typeof QuestionsCard>>) => host.render(ui(next)) };
+  const card = () => host.querySelector<HTMLElement>("#questions-card")!;
+  return { card, flash: () => card().querySelector<HTMLElement>(".panel-flash"), render: (next: Partial<React.ComponentProps<typeof QuestionsCard>>) => host.render(ui(next)), unmount: () => host.render(null) };
 }
 
-it("takes the sidebar's colour, as every panel card does", () => {
+it("is the F6 region questions, named for its panel", () => {
   const { card } = mount();
-  expect(card().classList.contains("bg-panel-sidebar")).toBe(true);
-  expect(card().classList.contains("bg-panel")).toBe(false);
+  expect(card().dataset.region).toBe("questions");
+  expect(card().getAttribute("aria-label")).toBe("Questions");
+});
+
+it("collapses from the header's button, and offers no close or maximize", () => {
+  const onCollapse = vi.fn();
+  const { card } = mount({ onCollapse });
+  expect(card().querySelector('[aria-label="Close panel"], [aria-label="Maximize panel"]')).toBeNull();
+  act(() => card().querySelector<HTMLButtonElement>('[aria-label="Collapse questions"]')!.click());
+  expect(onCollapse).toHaveBeenCalledOnce();
+});
+
+it("does not take focus as it arrives", () => {
+  const outside = document.body.appendChild(document.createElement("button"));
+  outside.focus();
+  const { card } = mount();
+  expect(card().contains(document.activeElement)).toBe(false);
+  expect(document.activeElement).toBe(outside);
+  outside.remove();
+});
+
+it("hands focus to the terminal when it goes while holding it, and only then", () => {
+  const focusTerminal = vi.fn();
+  const first = mount({ focusTerminal });
+  first.card().querySelector("button")!.focus();
+  first.unmount();
+  expect(focusTerminal).toHaveBeenCalledOnce();
+  const second = mount({ focusTerminal });
+  second.unmount();
+  expect(focusTerminal).toHaveBeenCalledOnce();
 });
 
 it("draws the flash over the card while it is given a token", () => {
@@ -56,30 +82,4 @@ it("draws no flash without a token, and plays it again for a new one", () => {
   expect(flash()).not.toBeNull();
   render({});
   expect(flash()).toBeNull();
-});
-
-it("takes focus once for a request, from a control outside it, and again for a new one", () => {
-  const outside = document.body.appendChild(document.createElement("button"));
-  outside.focus();
-  const { card, render } = mount({ focusRequest: 1 });
-  expect(card().contains(document.activeElement)).toBe(true);
-  outside.focus();
-  render({ focusRequest: 1 });
-  expect(document.activeElement).toBe(outside);
-  render({ focusRequest: 2 });
-  expect(card().contains(document.activeElement)).toBe(true);
-  outside.remove();
-});
-
-it("lands a request that follows a tap on the card's first control that takes no text, not on the answer field", () => {
-  landing.text = true;
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
-  const outside = document.body.appendChild(document.createElement("button"));
-  outside.focus();
-  const { card } = mount({ focusRequest: 1 });
-  expect(card().contains(document.activeElement)).toBe(true);
-  expect(document.activeElement!.tagName).toBe("BUTTON");
-  outside.remove();
-  landing.text = false;
-  vi.unstubAllGlobals();
 });

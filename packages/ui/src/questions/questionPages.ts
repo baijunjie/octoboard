@@ -1,5 +1,5 @@
-import type { Component, QuestionImage, QuestionSet } from "../protocol";
-import { isInput, questionFields, walkComponents, type InputComponent } from "../forms/formModel";
+import type { Component, PageContent, QuestionImage, QuestionSet } from "../protocol";
+import { isInput, pageVisibility, questionFields, walkComponents, type FormValues, type InputComponent } from "../forms/formModel";
 
 type Of<K extends Component["type"]> = Extract<Component, { type: K }>;
 
@@ -81,6 +81,20 @@ export function questionPages(set: Pick<QuestionSet, "content" | "images">): Que
     if (fields.length === 0) return [];
     return [page(component, fields, { title: component.heading, ...(description !== undefined && { description }) })];
   });
+}
+
+/** The places among all of `pages` of the questions shown: one whose condition is not met is left out. The first question
+ * names no earlier answer, so one is always shown. */
+export function shownPageIndexes(pages: readonly QuestionPage[], isShown: (component: Component) => boolean): number[] {
+  const kept = pages.flatMap((candidate, at) => (isShown(candidate.anchor) ? [at] : []));
+  return kept.length > 0 ? kept : [0];
+}
+
+/** Which of `pages`, the questions of `content`, are shown with the answers `sent` (`sentValues`) so far: `isShown` for any
+ * component, and `shown`, the places of the questions among all the set's. One place, for the card and its banner. */
+export function visibleQuestions(content: PageContent, pages: readonly QuestionPage[], sent: FormValues, questions = questionFields(content)): { isShown: (component: Component) => boolean; shown: number[] } {
+  const isShown = pageVisibility(content, sent, questions);
+  return { isShown, shown: shownPageIndexes(pages, isShown) };
 }
 
 /** The question to show for the one the draft is on, `at`, among those `shown` (places among all the set's, in order): `at`

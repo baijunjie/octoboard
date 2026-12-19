@@ -23,8 +23,8 @@ export interface Preferences {
   panelStacks?: Partial<Record<OwnerKind, { open: PanelKind[]; shares: Record<string, number> }>>;
   /** The project sessions, by id, whose Report panel the user has closed; a session left out has it open. */
   closedReportPanels?: string[];
-  /** The ids of the question sets whose Questions panel the user closed; a set left out has it open. */
-  closedQuestionSets?: string[];
+  /** The ids of the question sets whose Questions card the user collapsed; a set left out has it expanded. */
+  collapsedQuestionSets?: string[];
   /** The console the sidebar shows, and what is in focus mode. */
   sidebarConsole?: string;
   sidebarFocus?: `project:${string}` | `consoleSession:${string}`;

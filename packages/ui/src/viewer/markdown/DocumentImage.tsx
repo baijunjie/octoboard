@@ -6,7 +6,7 @@ import { RENDER_BUDGETS } from "../code/budgets";
 import { bodyFromFileContent } from "../content";
 import { readDocumentImage } from "./documentImageReads";
 import { SpotNotice } from "../notices";
-import { EmbeddedImagePreview } from "./EmbeddedImagePreview";
+import { EmbeddedImagePreview, type EmbeddedImage } from "./EmbeddedImagePreview";
 import { isDataImage, resolveProjectAddress } from "./projectAddress";
 
 type Read = { path: string; url?: string; failed?: boolean; tooLarge?: boolean };
@@ -34,6 +34,8 @@ export function DocumentImage({
   project,
   overBudget,
   dataOnly = false,
+  images,
+  index,
 }: {
   src?: string;
   alt?: string;
@@ -43,6 +45,9 @@ export function DocumentImage({
   project?: string;
   overBudget: boolean;
   dataOnly?: boolean;
+  /** The document's embedded images, which the preview dialog steps through, and this image's place among them. */
+  images?: readonly EmbeddedImage[];
+  index?: number;
 }): React.ReactElement {
   const t = useT();
   const { request } = useDaemon();
@@ -92,7 +97,7 @@ export function DocumentImage({
         className="max-w-full h-auto"
       />
     );
-    return inline ? <EmbeddedImagePreview key={inline} url={inline} alt={alt}>{image}</EmbeddedImagePreview> : image;
+    return inline ? <EmbeddedImagePreview key={inline} url={inline} alt={alt} images={images} index={index}>{image}</EmbeddedImagePreview> : image;
   }
 
   const description = alt ? <span>{alt}</span> : null;

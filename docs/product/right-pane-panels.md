@@ -6,12 +6,12 @@ are depends on the pane's owner:
 
 | Owner | Kinds |
 |---|---|
-| A project | **Questions**, the **Questions panel**: the selected project session's unanswered questions, only while it has some, always maximized (see `docs/product/questions-panel.md`); **Report**, the **report panel**: the pages the selected project session pushed, only while it has some (see "A project session's Report panel" below and `docs/product/report-panel.md`); **Terminal**, the **Terminal panel**: the project's shell terminals as tabs (see `docs/product/terminal-panel.md`); **Files**, the **Files panel**: the project's files and its repository's changes (see `docs/product/project-pane.md`); **Processes**, the **Processes panel**: the background processes of the project's sessions and the project's own (see `docs/product/processes-panel.md`) |
-| A console session | **Questions**, the **Questions panel**: the console session's unanswered questions, only while it has some, always maximized (see `docs/product/questions-panel.md`); **Report**, the **report panel**: the pages the console session pushed (see `docs/product/report-panel.md`); **Terminal**, the **Terminal panel**: the shell terminals of the session's console; **Processes**, the **Processes panel**: the console session's background processes (see `docs/product/processes-panel.md`) |
+| A project | **Report**, the **report panel**: the pages the selected project session pushed, only while it has some (see "A project session's Report panel" below and `docs/product/report-panel.md`); **Terminal**, the **Terminal panel**: the project's shell terminals as tabs (see `docs/product/terminal-panel.md`); **Files**, the **Files panel**: the project's files and its repository's changes (see `docs/product/project-pane.md`); **Processes**, the **Processes panel**: the background processes of the project's sessions and the project's own (see `docs/product/processes-panel.md`) |
+| A console session | **Report**, the **report panel**: the pages the console session pushed (see `docs/product/report-panel.md`); **Terminal**, the **Terminal panel**: the shell terminals of the session's console; **Processes**, the **Processes panel**: the console session's background processes (see `docs/product/processes-panel.md`) |
 | The current console, while nothing else owns the pane (see "What the right pane shows" in `docs/product/window-layout.md`) | **Terminal**, the **Terminal panel**: the console's shell terminals |
 
 A project's Terminal, Files and Processes panels are the project's own, the same whichever of its sessions is selected;
-its Questions and Report panels are the selected project session's own. A console's terminals are the same in the Terminal
+its Report panel is the selected project session's own. A console's terminals are the same in the Terminal
 panel of each of its console sessions and in the console's own.
 
 **Above 768 px the right pane docks beside the conversation view by default when there is room.** Its separate top bar toggle
@@ -22,9 +22,9 @@ panel floats over the conversation view" below).
 
 The panel toggles and each card's Close panel control decide which cards are open. With none open the pane takes no
 width and stays hidden until a panel is opened. A docked Report or Terminal panel can be maximized over the
-conversation view's area (see "Maximizing a panel" below). The Questions panel is only ever shown maximized, at every
-width, and takes no place among the docked or floating cards; how it is shown and closes is in "Where the panel shows" in
-`docs/product/questions-panel.md`.
+conversation view's area (see "Maximizing a panel" below). A session's unanswered questions are not a panel of the
+pane: they show in the Questions card at the top of the conversation view (see "Where the card shows" in
+`docs/product/questions-card.md`).
 
 How wide the right pane is and how it is resized is in "Pane widths" and "Resizing the sidebar and the right pane"
 in `docs/product/pane-docking.md`.
@@ -33,8 +33,8 @@ in `docs/product/pane-docking.md`.
 
 The right pane has **no frame or surface of its own**: it is its cards. Each card looks exactly like the sidebar's
 floating card (see "A hidden pane floats in on hover" in `docs/product/pane-docking.md`): rounded corners, the hairline
-edge, the light card shadow and the sidebar's background, docked and floating alike, the Report and Questions panels'
-cards included. Above 768 px the cards keep **8
+edge, the light card shadow and the sidebar's background, docked and floating alike, the report panel's
+card included. Above 768 px the cards keep **8
 px** from the top bar, from the window's end edge and from its bottom (or the connection banner), and **10 px** from
 each other. A floating group also keeps an **8 px** gap on its conversation view side, holding its width grip. Docked cards add
 no spacing beyond the conversation view's existing **14 px** gutter. The right pane's width grip sits outside the
@@ -56,16 +56,14 @@ size and weight, and icon buttons. Header heights and alignment are in "The wind
 `docs/product/window-layout.md`. It holds, from its leading side:
 
 - the panel's **title** — the project's name for the Files panel, "Processes" for the Processes panel, "Terminal" for
-  the Terminal panel, "Report" for the report panel, "Questions" for the Questions panel;
+  the Terminal panel, "Report" for the report panel;
 - whatever the kind puts beside its title — the Files panel's Files and Changes tabs (see "Opening a project's files" in
   `docs/product/project-pane.md`), the report panel's pager, page time and badges (see "Paging through the history"
-  in `docs/product/report-panel.md`), the Questions panel's position in its set (see "A question to a page" in
-  `docs/product/questions-panel.md`);
+  in `docs/product/report-panel.md`);
 - the kind's own icon buttons, at the trailing side;
 - in the Report and Terminal panels' headers, **Maximize panel**, or **Restore panel size** while it is maximized, there
   whenever the panel is docked, alone or not, and not while the whole group floats or while it floats alone at
-  768 px and below (see "Maximizing a panel" below); Files, Processes and the Questions panel, always maximized, have
-  neither;
+  768 px and below (see "Maximizing a panel" below); Files and Processes have neither;
 - **Close panel** (see "Opening and closing panels" below).
 
 The title is at most 160 px wide; a longer one fades out, with its full text as its tooltip while it is cut (see
@@ -99,8 +97,8 @@ What follows is how panels open and close in a window wider than 768 px; at 768 
 one panel floats over the conversation view" below.
 
 - **Each kind is in its owner's stack at most once.**
-- **Panels are arranged in a fixed order of kinds**, whatever order they were opened in: Questions, Report, Terminal,
-  Files, Processes; the Questions panel, always maximized, takes no place in the columns. Open panels take places in the docked or floating group columns; closing or maximizing a panel repacks
+- **Panels are arranged in a fixed order of kinds**, whatever order they were opened in: Report, Terminal,
+  Files, Processes. Open panels take places in the docked or floating group columns; closing or maximizing a panel repacks
   the remaining ones in this order using the layout rules below.
 - **Close panel** takes a panel out of the stack. Each remaining pair shares its column's height in proportion to its
   height weights; a panel alone fills its column.
@@ -150,16 +148,13 @@ resized (see "The character grid and its size" in `docs/product/terminal-output-
 
 ## The panel toggles in the top bar
 
-At the top bar's end there is **one toggle per kind of the current owner's panels**, in their stacking order: the
-Questions toggle (only while the Questions panel is offered, before the dock-or-float toggle; see "Open and closed, and
-the toggle" in `docs/product/questions-panel.md`), the Report toggle (only while the selected project session's Report
+At the top bar's end there is **one toggle per kind of the current owner's panels**, in their stacking order: the Report toggle (only while the selected project session's Report
 panel is offered, see "A project session's Report panel" below), the Terminal, Files and Processes toggles while a project
 owns the right pane, the Report, Terminal and Processes toggles while a console session does, the Terminal toggle alone
 while the current console does, and none while nothing owns it (see "The top bar" in `docs/product/window-layout.md`).
 
 | Toggle | Icon | Label while its panel is not on screen | Label while it is |
 |---|---|---|---|
-| Questions | a speech bubble with a question mark | Show questions panel (waiting for your answer) | Hide questions panel |
 | Report | a document | Show report panel | Hide report panel |
 | Terminal | a terminal window with a prompt | Show terminal panel | Hide terminal panel |
 | Files | a closed folder | Show files panel | Hide files panel |
@@ -167,18 +162,15 @@ while the current console does, and none while nothing owns it (see "The top bar
 
 - **The label says what pressing it will do**, and is also its tooltip. When the Report toggle carries a badge,
   its label includes the unseen page count (see "Unseen pages on the Report toggle" in `docs/product/report-panel.md`).
-  The Questions toggle carries a dot in the warning colour while its panel is not on screen.
 - **The icon stays the same whatever the state.** A toggle whose panel is on screen is drawn with the pressed fill, the
   same fill the rail's Scheduled tasks or Remote devices button has while its page shows, which it keeps under the
   pointer and while pressed.
 - It tells assistive technology whether its panel is expanded: expanded while the panel is on screen.
 
 A panel counts as **on screen** while docked, maximized, in a revealed floating group, or floating alone at 768 px and
-below; the Questions panel whenever it is open, a floating panel over it included. Cards in a hidden floating group are
-not on screen.
+below. Cards in a hidden floating group are not on screen.
 
-While docked, pressing a toggle other than the Questions toggle (whose press is in "Open and closed, and the toggle" in
-`docs/product/questions-panel.md`):
+While docked, pressing a toggle:
 
 - **while its panel is not open** opens it, which shows the docked pane if no panel was open; opening the Terminal
   panel this way also starts a shell when its project or console has none (see "Starting a terminal" in
@@ -193,12 +185,11 @@ to keyboard activation. The toggle's label and tooltip offer to hide a card whil
 otherwise; its pressed and expanded states follow that same visibility. Close panel in the card also closes it.
 Leaving or Escape hides the floating group without closing its cards.
 
-At 768 px and below pressing a toggle other than the Questions toggle floats its panel over the conversation view, or
+At 768 px and below pressing a toggle floats its panel over the conversation view, or
 closes it while it is the one floating (see "At 768 px and below: one panel floats over the conversation view" below).
 
 Pressing a panel toggle leaves keyboard focus where it was, as every control in the top bar does (see "Pressing the
-chrome's controls" in `docs/product/window-layout.md`), except that at 768 px and below a panel it floats takes focus;
-where the Questions toggle moves focus is in "Keyboard focus" in `docs/product/questions-panel.md`.
+chrome's controls" in `docs/product/window-layout.md`), except that at 768 px and below a panel it floats takes focus.
 
 ## Opening a panel from a project's action menu
 
@@ -258,11 +249,9 @@ panels are open. Above it the panes dock or float as a group according to their 
 - **One panel at a time.** Opening a panel — its toggle, Open panel in a project's action menu (see "Opening a panel
   from a project's action menu" above), a folder row's Terminal (see "Starting a terminal" in
   `docs/product/terminal-panel.md`) — closes the one floating before it. The toggle of the floating panel is drawn
-  pressed and reads "Hide …"; every other toggle but the Questions toggle reads "Show …". Pressing the floating panel's
+  pressed and reads "Hide …"; every other toggle reads "Show …". Pressing the floating panel's
   toggle closes it. Opening the Terminal panel for a project or console with no shell starts one, as it does docked (see
-  "Starting a terminal" in `docs/product/terminal-panel.md`). The Questions panel never floats: it covers the
-  conversation view's area here too, and a floating panel opens above it (see "Where the panel shows" in
-  `docs/product/questions-panel.md`).
+  "Starting a terminal" in `docs/product/terminal-panel.md`).
 - **How it is drawn**: the panel's own card at the right pane's chosen width, capped to what the content panel leaves
   beside a **dimmed strip** of the conversation view, with a **4 px** gap all round the card, from the top bar, the window's end
   edge, its bottom (or the connection banner) and the strip. It has no width handle and no Maximize panel. The strip is
@@ -346,9 +335,8 @@ resize handle is shown while a panel is maximized; restoring it brings those han
 
 The Report and Terminal panels can be maximized, from **Maximize panel** in their headers (see "A panel's header"
 above), while docked, alone or beside other panels. Only one panel is maximized at a time; maximizing the other puts its
-predecessor back in the docked layout. The Questions panel is maximized whenever it is open, at every width; above
-768 px opening it restores a maximized Report or Terminal panel, and maximizing one of those closes it for its set (see
-"Where the panel shows" in `docs/product/questions-panel.md`).
+predecessor back in the docked layout. The Report panel is also maximized by the agent pushing or updating a page
+(see "Pages that maximize the panel" in `docs/product/report-panel.md`).
 
 **Maximized, the card leaves the docked layout and covers the conversation view's area** — or what stands in
 its place, the archive view included — and nothing else:
@@ -384,7 +372,9 @@ The panel is also restored:
 - when the right pane passes to a different kind of owner (among a project, a console session and the current
   console), or to no owner;
 - when what covers the conversation view's area is cleared, for an archive view or a quote (see "Clearing what covers the
-  conversation view's area" below). Going Back or Forward to a place without an archive view does not by itself restore it.
+  conversation view's area" below). Going Back or Forward to a place without an archive view does not by itself restore it;
+- once, when a new question set arrives for the selected session while its Questions card is on screen (see "Where the
+  card shows" in `docs/product/questions-card.md`).
 
 Maximization stays in effect between owners of the same kind: a maximized Terminal panel shows the new project's or
 console's tabs, and a maximized Report panel shows the newly selected session's pages while its Report panel is
@@ -402,8 +392,7 @@ Two things clear what of the right pane covers the conversation view's area, so 
 - Quote in the file viewer or the Find in files preview, which writes into the conversation view's input (see
   "Selecting and copying" in `docs/product/file-viewer.md`).
 
-An open Questions panel is closed for its set, in every layout (see "Where the panel shows" in
-`docs/product/questions-panel.md`). Besides, what is cleared depends on the layout as it stands, and nothing else changes:
+What is cleared depends on the layout as it stands, and nothing else changes:
 
 - **docked**: a maximized panel is restored (see "Maximizing a panel" above);
 - **a right group floating above 768 px**: a group floated in on hover is sent away; a remembered maximization is left
@@ -424,8 +413,8 @@ pushes pages. With no project session of that project selected, the stack has no
   listing answers, so the panel and its toggle do not go and come back.
 - While it is not offered, it has no toggle in the top bar and is not in the stack: the Terminal, Files and Processes
   toggles are the only ones, and the pane is on screen only while one of those panels is open.
-- **A page pushed** to a session with none brings the panel and its toggle in, the panel open unless the user closed it
-  for that session (see "What is remembered" below).
+- **A page pushed** to a session with none brings the panel and its toggle in, opened and maximized whether or not the
+  user had closed it for that session (see "Pages that maximize the panel" in `docs/product/report-panel.md`).
 - **When the session's last page is deleted** (see "Withdrawing pages" in `docs/product/report-panel.md`), the panel and
   its toggle go at once, docked or floating, and the pane goes too when that was its only open panel. An open Report
   card in a floating group goes with them. Keyboard focus held in the panel or on the toggle is handed to the conversation
@@ -455,8 +444,8 @@ no presses, is not seen by assistive technology, and moves no keyboard focus. Wh
 it is not drawn. A card flashes:
 
 - **when it comes on screen**: by its toggle, from Open panel in a project's action menu, by a touch swipe, the panels
-  that open by themselves — the Questions panel as a set arrives, a project session's Report panel as its first page is
-  pushed — and the panels another owner has open as it takes the pane, where they were not on screen before;
+  that open by themselves — a Report panel the agent's page opens (see "Pages that maximize the panel" in
+  `docs/product/report-panel.md`) — and the panels another owner has open as it takes the pane, where they were not on screen before;
 - **on every explicit request to show it**, even when it is already open and showing the same: Open panel in a
   project's action menu, pressing a row of the rail's Processes popover (see "The rows" in
   `docs/product/processes-on-the-rail.md`), and a folder row's Terminal (see "Starting a terminal" in
@@ -465,7 +454,7 @@ it is not drawn. A card flashes:
 
 Nothing else flashes a card. In particular, a card that stays on screen while what it shows changes plays none: the
 Files panel passing to another project, the Terminal panel to other terminals, the Report panel to another session's
-pages, the Questions panel to another set, the Processes panel to another owner or followed session. What is open as the
+pages, the Processes panel to another owner or followed session. What is open as the
 window starts, until the daemon's first state has arrived and the selected session's pages are known, is shown as it is;
 and the window crossing 768 px, docking or floating the group, a group floating in on hover or being revealed,
 maximizing or restoring a panel, resizing, and closing a panel play none.
@@ -493,15 +482,12 @@ default, and closing it is remembered for that session alone, so another session
 open. The window keeps the closes of the 200 sessions closed most recently; a session dropped from that list has its
 Report panel open again. They are kept in the same browser storage as the stacks.
 
-**Whether the Questions panel is open is kept per question set** (see "Open and closed, and the toggle" in
-`docs/product/questions-panel.md`), and the stacks never hold it.
-
 ## Panels and keyboard focus
 
 Each panel is a **named region** — the Files panel named for the project's files, the Processes panel "Processes", the
 Terminal panel for the project's or the console's terminals (see `docs/product/terminal-panel.md`), the report panel
-"Report", the Questions panel "Questions" — and each is a stop of its own in the `F6` cycle, in stacking order
-(Questions, Report, Terminal, Files, Processes), except that a maximized panel comes first (see "Moving focus
+"Report" — and each is a stop of its own in the `F6` cycle, in stacking order
+(Report, Terminal, Files, Processes), except that a maximized panel comes first (see "Moving focus
 between regions with F6" in `docs/product/moving-focus-between-regions.md`). Cards in a revealed floating group and a
 panel floating alone at 768 px and below are stops; a hidden group is skipped.
 

@@ -13,7 +13,6 @@ import { PanelFrameProvider } from "../components/panel/PanelHeader";
 import { PANEL_ENTRIES, type PanelContentProps } from "./panelRegistry";
 import {
   closePanel,
-  columnStack,
   restoreStack,
   maximizedKind,
   MIN_PANEL_HEIGHT,
@@ -103,7 +102,6 @@ export function PanelStack({
   floating,
   overlay = false,
   flashes,
-  questionSet,
 }: {
   owner: AsideOwner;
   project: Project | undefined;
@@ -115,8 +113,6 @@ export function PanelStack({
   selectedSessionId: string | undefined;
   /** The session whose pages the Report panel shows (`PanelContentProps`). */
   reportSessionId?: string;
-  /** The question set the Questions panel is offered for, which the stack's kinds are worked out against. */
-  questionSet?: string;
   focusTerminal: () => void;
   /** The floating pane's hover reveal; `undefined` while the pane is docked. */
   peek: PanePeek | undefined;
@@ -146,7 +142,7 @@ export function PanelStack({
   const t = useT();
   const order = OWNER_KINDS[owner.kind];
   // A project's stack carries the Report panel of the selected session while it has pages.
-  const { stacks, setStack: setStackOf, persist } = usePanelStacks(owner.kind === "project" ? reportSessionId : undefined, { owner: owner.kind, set: questionSet });
+  const { stacks, setStack: setStackOf, persist } = usePanelStacks(owner.kind === "project" ? reportSessionId : undefined);
   // A panel floating over the terminal is kept while it fades away after closing (`AsidePane.tsx`
   // unmounts the stack once it has gone), unless a hover's card has taken the pane meanwhile.
   const floatingKind = floating ? shownKinds(floating.stack, order)[0] : undefined;
@@ -156,12 +152,10 @@ export function PanelStack({
   // A session's kind with no session to show (the Report panel, once the last page is deleted) has no
   // content left to show, floating in or fading away: its card goes at once, and hands its focus on
   // (`HandoffOnUnmount` below).
-  const sessionGone = (kind: string) => unavailableKinds(owner.kind, reportSessionId, questionSet).includes(kind);
+  const sessionGone = (kind: string) => unavailableKinds(owner.kind, reportSessionId).includes(kind);
   // Another owner's card is never shown for this one (Back or Forward while the pane fades away).
   const keep = floating && floatingKind === undefined && leaving !== undefined && leaving.owner === ownerId && !peek?.active && !sessionGone(leaving.kind) ? leaving.kind : undefined;
-  // The column and the floating panel never hold the Questions panel, which is only shown maximized over the area
-  // (`QuestionsCard`).
-  const base = floating ? (keep !== undefined ? { open: [keep], shares: {} } : floating.stack) : columnStack(overlay ? restoreStack(stacks[owner.kind]) : stacks[owner.kind]);
+  const base = floating ? (keep !== undefined ? { open: [keep], shares: {} } : floating.stack) : overlay ? restoreStack(stacks[owner.kind]) : stacks[owner.kind];
   const setStack = (next: Stack, options?: { persist?: boolean }) => setStackOf(owner.kind, next, options);
   const open = floatOnly ? [] : shownKinds(base, order);
   // The kind a floating pane shows is taken while it floats in, and kept while it floats out, so a

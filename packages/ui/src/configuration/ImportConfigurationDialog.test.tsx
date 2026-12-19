@@ -673,7 +673,7 @@ it("groups the application settings as the Settings dialog does, each group in t
     "Automatically approve account switches",
     "Automatically approve handoffs",
     "Automatically approve scheduled task changes",
-    "Ask in the Questions panel",
+    "Ask in the Questions card",
     "Keep sessions to their own project",
   ]);
   expect(groups[3].lines).toEqual(["Default clone directory", "Automatically pull repositories", "Git workflow"]);
@@ -1426,13 +1426,13 @@ it("states what turning on the automatic approvals lets agents do", async () => 
 
 it("says applying the file turns off asking questions as choices", async () => {
   await reviewingSettings();
-  expect(settingLines()["Ask in the Questions panel"]).toEqual({ badge: "Turns off" });
+  expect(settingLines()["Ask in the Questions card"]).toEqual({ badge: "Turns off" });
 });
 
 it("states what turning on asking questions as choices does", async () => {
   const turningOn = { ...REVIEW, settings: { ...REVIEW.settings!, ask_questions_as_choices: true, current_ask_questions_as_choices: false } };
   await reviewingSettings({ reply: (body) => (body.type === "inspect_configuration" ? Promise.resolve({ type: "configuration_inspected", ...turningOn }) : reply(body)) });
-  expect(settingLines()["Ask in the Questions panel"]).toEqual({ badge: "Turns on", note: "Sessions started afterwards are asked to put decisions to you as options you can pick in the Questions panel." });
+  expect(settingLines()["Ask in the Questions card"]).toEqual({ badge: "Turns on", note: "Sessions started afterwards are asked to put decisions to you as options you can pick in the Questions card." });
 });
 
 it("states what turning on keeping sessions to their own project does", async () => {

@@ -173,7 +173,7 @@ async fn asking_again_replaces_the_set_and_says_which() {
     assert_eq!(second["replaced"], first["question_set"]);
     assert_ne!(second["question_set"], first["question_set"]);
     assert_eq!(
-        state.store.pending_question_set_id("starter").unwrap(),
+        state.pending_question_set_id("starter"),
         second["question_set"].as_str().map(str::to_owned)
     );
     assert!(state
@@ -182,6 +182,42 @@ async fn asking_again_replaces_the_set_and_says_which() {
         .unwrap()
         .is_none());
     assert!(state.store.list_pages("starter").unwrap().is_empty());
+}
+
+async fn withdraw(
+    state: &std::sync::Arc<crate::state::AppState>,
+    caller: &str,
+) -> anyhow::Result<Value> {
+    call(state, caller, "withdraw_questions", &arguments(json!({}))).await
+}
+
+/// The agent withdraws its unanswered set, which is then gone; with none it is told so, and while
+/// the set's answers are on their way the call is refused in words and the set stays.
+#[tokio::test]
+async fn withdrawing_takes_the_pending_set_and_is_refused_while_it_is_submitting() {
+    let (state, _dir) = peer_state("withdraw-questions");
+    let none = withdraw(&state, "starter").await.unwrap();
+    assert_eq!(none["withdrawn"], Value::Null);
+    assert!(none["message"]
+        .as_str()
+        .unwrap()
+        .contains("no question set"));
+
+    let asked = ask(&state, "starter", json!([question("q")]))
+        .await
+        .unwrap();
+    let id = asked["question_set"].as_str().unwrap();
+    state.store.mark_question_set_submitting(id).unwrap();
+    let refused = withdraw(&state, "starter").await.unwrap_err().to_string();
+    assert!(refused.contains("on their way as a message"), "{refused}");
+    assert!(state.store.question_set(id).unwrap().is_some());
+
+    state.store.release_question_set(id).unwrap();
+    assert_eq!(
+        withdraw(&state, "starter").await.unwrap(),
+        json!({ "withdrawn": id })
+    );
+    assert_eq!(state.pending_question_set_id("starter"), None);
 }
 
 /// Every role asks: a console session, a coordinator and a worker.
@@ -193,7 +229,7 @@ async fn every_role_can_ask() {
             .await
             .unwrap_or_else(|error| panic!("{caller}: {error:#}"));
         assert_eq!(
-            fixture.state.store.pending_question_set_id(caller).unwrap(),
+            fixture.state.pending_question_set_id(caller),
             result["question_set"].as_str().map(str::to_owned),
             "{caller}"
         );
@@ -306,7 +342,7 @@ async fn a_refusal_names_the_question_and_keeps_the_set() {
     assert!(schema["properties"]["note_label"].is_object());
     assert!(schema["properties"]["images"].is_object());
     assert_eq!(
-        state.store.pending_question_set_id("starter").unwrap(),
+        state.pending_question_set_id("starter"),
         kept["question_set"].as_str().map(str::to_owned)
     );
 }
@@ -391,11 +427,7 @@ async fn a_failed_image_refuses_the_call_and_keeps_the_set() {
         "{message}"
     );
     assert_eq!(
-        fixture
-            .state
-            .store
-            .pending_question_set_id("coordinator")
-            .unwrap(),
+        fixture.state.pending_question_set_id("coordinator"),
         kept["question_set"].as_str().map(str::to_owned)
     );
 }
@@ -845,7 +877,7 @@ async fn a_set_holds_between_one_and_fifty_questions() {
 }
 
 /// One question holding a field of every kind, each with limits the daemon enforces on the
-/// answers, and a text with a pattern, which the panel alone tests.
+/// answers, and a text with a pattern, which the card alone tests.
 fn limited() -> Value {
     json!({
         "title": "Limits",
@@ -956,7 +988,7 @@ async fn each_kind_of_field_checks_its_answer_against_its_limits() {
     bare.as_object_mut().unwrap().remove("region");
     assert!(check(&bare).unwrap_err().contains("`region`"));
 
-    // The pattern is the panel's to test: the daemon takes a value that does not match it.
+    // The pattern is the card's to test: the daemon takes a value that does not match it.
     let mut unmatched = base.clone();
     unmatched["name"] = json!("bb");
     check(&unmatched).expect("a pattern is not checked by the daemon");

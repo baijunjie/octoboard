@@ -21,8 +21,8 @@ a daemon going down on an internal failure is in "Crashes and forced termination
 **The session's composer queue is dropped**, each unsent message's content handed back in a notice of its own (see
 "Lifetime of the queue" in `docs/product/composer-queue.md`).
 
-**The session's unanswered questions are withdrawn**, and its Questions panel goes (see "One unanswered set per session"
-in `docs/product/questions-panel.md`); an interrupted session keeps them until it is resumed or archived.
+**The session's unanswered questions are withdrawn**, and its Questions card goes (see "One unanswered set per session"
+in `docs/product/questions-card.md`); an interrupted session keeps them until it is resumed or archived.
 
 Archiving is available for a session that is not already archived, including an interrupted one, subject to "Locking a
 session" in `docs/product/sessions.md`. A console session is archived from its own row's menu, like any other (see

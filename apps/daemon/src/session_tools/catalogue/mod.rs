@@ -50,11 +50,11 @@ use moves::{
     SWITCH_SESSION_ACCOUNT, TRANSFER_BRANCHES, TRANSFER_PROCESSES, TRANSFER_SESSION,
 };
 use pages::{DELETE_PAGES, LIST_PAGES, PAGE_GUIDE, SHOW_PAGE, UPDATE_PAGE};
-use questions::ASK_QUESTIONS;
 pub(crate) use questions::{
     field_schema, general_question_schema, question_schema, CHOICE_FIELD, FIELD_TYPES, MAX_FIELDS,
     MAX_IMAGES, MAX_QUESTIONS,
 };
+use questions::{ASK_QUESTIONS, WITHDRAW_QUESTIONS};
 use reads::{
     list_agent_models, list_agents, GET_PROJECT, GET_SESSION, LIST_ARCHIVED_SESSIONS,
     LIST_CONSOLES, LIST_PROJECTS, LIST_SESSIONS, READ_SESSION_HISTORY,
@@ -253,6 +253,7 @@ static CONSOLE_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
         PAGE_GUIDE,
         DELETE_PAGES,
         ASK_QUESTIONS,
+        WITHDRAW_QUESTIONS,
     ]
     .into_iter()
     .chain(EXTENSION_READS)
@@ -303,6 +304,7 @@ static WORKER_PROJECT_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
         PROJECT_READ_MEMORY,
         PROJECT_DELETE_MEMORY,
         ASK_QUESTIONS,
+        WITHDRAW_QUESTIONS,
     ]
     .into_iter()
     .chain(EXTENSION_READS)
@@ -363,6 +365,7 @@ static COORDINATOR_PROJECT_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new
         PAGE_GUIDE,
         DELETE_PAGES,
         ASK_QUESTIONS,
+        WITHDRAW_QUESTIONS,
         PROJECT_SAVE_MEMORY,
         PROJECT_LIST_MEMORIES,
         PROJECT_READ_MEMORY,

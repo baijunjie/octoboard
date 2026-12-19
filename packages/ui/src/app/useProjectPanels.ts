@@ -1,7 +1,7 @@
 import { useStableHandler } from "../components/hooks/useLatest";
 import type { HostPath } from "../components/host/useHostPathActions";
 import type { AsideOwner } from "../layout/asideOwner";
-import { columnStack, openPanel, OWNER_KINDS, type OwnerKind, type PanelStack, type PanelStacks } from "../panels/stackState";
+import { openPanel, OWNER_KINDS, type OwnerKind, type PanelStack, type PanelStacks } from "../panels/stackState";
 import type { PanelKind } from "../layout/panelKind";
 import { setProjectBrowserMode } from "../project-browser/browserPreferences";
 import type { Project } from "../protocol";
@@ -46,7 +46,7 @@ export function useProjectPanels({
     setOwnerByUser(owner);
     flashPanel(kind);
     if (asideFloats) return openFloating(owner.kind, kind);
-    setPanelStack(owner.kind, openPanel(columnStack(panelStacks[owner.kind]), kind, OWNER_KINDS[owner.kind]));
+    setPanelStack(owner.kind, openPanel(panelStacks[owner.kind], kind, OWNER_KINDS[owner.kind]));
     noteOpened(owner.kind, kind);
     // The sidebar's drawer in a narrow window covers what was asked for.
     if (sidebarOpen) closeSidebar();

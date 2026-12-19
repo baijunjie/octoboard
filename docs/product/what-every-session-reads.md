@@ -406,7 +406,7 @@ owner" in `docs/product/reporting-to-owners.md`). Session records sent to window
 
 Each record also carries `questions_pending`: `true` while the session has asked the user questions with
 `ask_questions` that are not answered yet, `false` otherwise. Its `status` stays the agent's own meanwhile, while the user
-sees the session waiting for them (see "The session waits for the user" in `docs/product/questions-panel.md`).
+sees the session waiting for them (see "The session waits for the user" in `docs/product/questions-card.md`).
 
 Each of these records also carries `context`, the session's context size as the window shows it (see "Session context
 size" in `docs/product/session-context.md`): an object with `tokens`, plus `window` and `used_percent` — the share of

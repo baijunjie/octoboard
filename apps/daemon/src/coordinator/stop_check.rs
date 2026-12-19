@@ -182,6 +182,7 @@ mod tests {
                             .map(|status_beneath| crate::protocol::PendingQuestionSet {
                                 id: "set".to_owned(),
                                 status_beneath: Some(status_beneath),
+                                supersedes: None,
                             });
                     holds_quit(&record)
                 })

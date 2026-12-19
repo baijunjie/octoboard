@@ -157,6 +157,18 @@ pub(crate) fn param_of(err: &anyhow::Error, name: &str) -> String {
 /// holds, so a generous value costs a passing test nothing.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(30);
 
+/// Polls until `done` holds, for `PATIENCE` at most, returning as soon as it does.
+pub(crate) async fn until(what: &str, done: impl Fn() -> bool) {
+    let deadline = std::time::Instant::now() + PATIENCE;
+    while !done() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "timed out waiting until {what}"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
 /// How long a test watches a child process for something it must not do, where nothing else can
 /// say it did not: the child runs in a process of its own and tells nothing of what it did not do
 /// (a stand-in CLI that would write a file only if it were answered), so no state, counter or event

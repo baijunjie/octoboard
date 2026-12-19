@@ -28,7 +28,7 @@ A page is a tree of components the session builds from a fixed catalogue — Mar
 rest — which Octoboard draws with its own interface components, for anything better shown than typed into the
 conversation view: a table, a comparison, a report. The catalogue is in `docs/product/report-page-components.md`. **A
 page is read-only**: it takes no input, and whatever the session asks the user, a decision or a value to fill in, it
-asks in the Questions panel (see `docs/product/questions-panel.md` and "Every page is read-only" below).
+asks in the Questions card (see `docs/product/questions-card.md` and "Every page is read-only" below).
 
 ## Pushing a page
 
@@ -65,6 +65,25 @@ position. The pager stays on the page the user was reading.
 
 - A live update to the page in view is announced to assistive technology. If the focused control disappears, focus
   moves to the start of the Report panel.
+
+## Pages that maximize the panel
+
+**Every time the agent pushes a page, or updates a page's content, in the session whose pages the right pane shows** —
+the console session that owns the pane, or the selected project session of the project that does — its Report panel is
+maximized (see "Maximizing a panel" in `docs/product/right-pane-panels.md`), opened first where it was closed, a project
+session's panel closed for that session included. It happens while the user is typing too.
+
+- **Only a live change counts**, one this window hears as it happens while the same session's pages are shown: the
+  pages listed as the window opens or after a reconnect, a page or an update another session got, an update the window
+  already holds (repeated, or older than the page it has) and a deletion maximize nothing.
+- **The user can restore or close the panel** as any maximized panel; the next page or update maximizes it again.
+- **A question set and a page arriving together**: whichever came last wins. A page after a set covers the Questions
+  card under the maximized panel; a set after a page restores the panel once (see "Where the card shows" in
+  `docs/product/questions-card.md`).
+- **Where nothing is maximized** it changes only what is remembered: while the right pane's group floats above 768 px
+  the panel is opened in the stack and its maximization kept for when the pane docks again, and at 768 px and below the
+  remembered stack changes and nothing floats over the conversation view (see "Floating a panel in" and "At 768 px and
+  below: one panel floats over the conversation view" in `docs/product/right-pane-panels.md`).
 
 ## Unseen pages on the Report toggle
 
@@ -212,7 +231,7 @@ page stored with a form before shows it as values to read, with nothing to press
 
 `submit_page` stays in the protocol and refuses every request, storing, announcing and delivering nothing: an id that
 names no page with `unknown_page`, any other with `page_not_current`. A session that needs the user's answer asks it in
-the Questions panel (see `docs/product/questions-panel.md`); one still waiting on the form of a stored page is not
+the Questions card (see `docs/product/questions-card.md`); one still waiting on the form of a stored page is not
 told.
 
 What changes nothing on the page works on every page: copying a block's text, sorting and filtering a table, switching

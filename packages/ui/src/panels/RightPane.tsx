@@ -25,7 +25,6 @@ export function RightPane({
   active,
   selectedSessionId,
   reportSessionId,
-  questionSet,
   focusTerminal,
   peekKind,
   flashes,
@@ -52,8 +51,6 @@ export function RightPane({
   selectedSessionId: string | undefined;
   /** The session whose pages the Report panel shows (`PanelContentProps`). */
   reportSessionId?: string;
-  /** The question set the Questions panel is offered for (`PanelStack`). */
-  questionSet?: string;
   focusTerminal: () => void;
   /** The kind whose toggle the pointer is on, shown while the pane floats in with no panel open. */
   peekKind: PanelKind | undefined;
@@ -84,7 +81,7 @@ export function RightPane({
   const hover = useLatest(onHoverChange);
   useEffect(() => { if (!overlay) clearTimeout(edgeDwell.current); }, [overlay]);
   useEffect(() => () => clearTimeout(edgeDwell.current), []);
-  const shared = { owner, project, terminalScope, terminalConsoleName, selectedSessionId, reportSessionId, questionSet, focusTerminal, peekKind, onViewFile, onDismiss, onPanelClose, maximizeArea, areaEasing };
+  const shared = { owner, project, terminalScope, terminalConsoleName, selectedSessionId, reportSessionId, focusTerminal, peekKind, onViewFile, onDismiss, onPanelClose, maximizeArea, areaEasing };
   return (
     <>
       {overlay && (

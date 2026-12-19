@@ -134,17 +134,55 @@ impl AppState {
         session
     }
 
-    /// The id of the question set the session has not had answered (`ask_questions`). A failed
-    /// read is logged and counts as none: it only decides what a client is shown, and the set is
-    /// still stored.
-    pub(crate) fn pending_question_set_id(&self, id: &str) -> Option<String> {
-        match self.store.pending_question_set_id(id) {
+    /// The id of the question set the session has not had answered (`ask_questions`), and whether
+    /// its answers are being delivered. A failed read is logged and counts as none: it only decides
+    /// what a client is shown and whether a message carries a note, and the set is still stored.
+    pub(crate) fn pending_question_set(&self, id: &str) -> Option<(String, bool)> {
+        match self.store.pending_question_set_of(id) {
             Ok(pending) => pending,
             Err(err) => {
                 tracing::warn!(session = %id, %err, "reading a session's question set failed");
                 None
             }
         }
+    }
+
+    /// The id of the question set the session has not had answered.
+    pub(crate) fn pending_question_set_id(&self, id: &str) -> Option<String> {
+        self.pending_question_set(id).map(|(id, _)| id)
+    }
+
+    /// The id of the set the question set `set_id` of `session_id` superseded. Read from the stored
+    /// content once and kept, since a set's content never changes under its id and a session's
+    /// wire record asks on every publish; [`Self::forget_question_set`] drops it when the set goes.
+    /// A failed read is logged and counts as none, without being kept.
+    pub(crate) fn question_set_supersedes(&self, session_id: &str, set_id: &str) -> Option<String> {
+        let mut known = self.question_supersedes.lock().unwrap();
+        if let Some((kept, supersedes)) = known.get(session_id) {
+            if kept == set_id {
+                return supersedes.clone();
+            }
+        }
+        match self.store.question_set_supersedes(set_id) {
+            Ok(Some(supersedes)) => {
+                known.insert(
+                    session_id.to_string(),
+                    (set_id.to_string(), supersedes.clone()),
+                );
+                supersedes
+            }
+            Ok(None) => None,
+            Err(err) => {
+                tracing::warn!(question_set = %set_id, %err, "reading a question set's origin failed");
+                None
+            }
+        }
+    }
+
+    /// Drops what is kept of the session's question set, which has gone: answered, replaced or
+    /// withdrawn.
+    pub(crate) fn forget_question_set(&self, session_id: &str) {
+        self.question_supersedes.lock().unwrap().remove(session_id);
     }
 
     /// Sets `pending_question_set` on the wire record of a session with an unanswered question
@@ -158,7 +196,7 @@ impl AppState {
         if session.status == SessionStatus::Archived {
             return;
         }
-        let Some(id) = self.pending_question_set_id(&session.id) else {
+        let Some((id, _)) = self.pending_question_set(&session.id) else {
             return;
         };
         let status_beneath = matches!(
@@ -166,7 +204,11 @@ impl AppState {
             SessionStatus::Working | SessionStatus::Idle | SessionStatus::Dormant
         )
         .then(|| std::mem::replace(&mut session.status, SessionStatus::WaitingUser));
-        session.pending_question_set = Some(PendingQuestionSet { id, status_beneath });
+        session.pending_question_set = Some(PendingQuestionSet {
+            supersedes: self.question_set_supersedes(&session.id, &id),
+            id,
+            status_beneath,
+        });
     }
 
     /// Whether a client is shown the session as paused: the stored record `session` says its last
@@ -437,6 +479,35 @@ mod tests {
     use crate::state::test_support::insert_record;
     use crate::test_support::screens::{CODEX_CREDIT_LIMIT, GROK_USAGE_LIMIT};
     use crate::test_support::{app_state, fake_live_session, SUBAGENT_VIEW};
+
+    /// What is kept of a question set's origin serves only the set it was read for, is read again
+    /// for a replacement, and goes with the session's record or its set.
+    #[test]
+    fn a_question_sets_origin_is_kept_for_that_set_only_and_dropped_with_it() {
+        let (state, dir) = app_state("question-origin");
+        insert_record(&state, &dir, "s", SessionStatus::Idle);
+        let set = |id: &str| crate::test_support::test_question_set(id, "s", 1);
+        state.store.replace_question_set(&set("set-1")).unwrap();
+        state.store.replace_question_set(&set("set-2")).unwrap();
+        assert_eq!(
+            state.question_set_supersedes("s", "set-2").as_deref(),
+            Some("set-1")
+        );
+        assert_eq!(state.question_supersedes.lock().unwrap().len(), 1);
+
+        state.store.replace_question_set(&set("set-3")).unwrap();
+        assert_eq!(
+            state.question_set_supersedes("s", "set-3").as_deref(),
+            Some("set-2"),
+            "a kept origin is not served for another set"
+        );
+        state.forget_question_set("s");
+        assert!(state.question_supersedes.lock().unwrap().is_empty());
+
+        state.question_set_supersedes("s", "set-3");
+        state.forget_deleted("s");
+        assert!(state.question_supersedes.lock().unwrap().is_empty());
+    }
 
     #[test]
     fn codex_manual_approval_overrides_auto_review_and_concurrent_hook_statuses() {

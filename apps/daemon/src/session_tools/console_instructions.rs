@@ -146,8 +146,9 @@ const CONSOLE_SESSION_INSTRUCTIONS_AFTER_MEMORY_TOOLS: &str =
            shown than typed (a table, a comparison, a report), which takes no input; read \
            `page_guide` first; it also covers `update_page` to revise an existing page, `list_pages` and `delete_pages`.\n\
          - `ask_questions` — ask the user anything you need from them, a decision or a value \
-           to fill in, in the Questions panel, one question to a page; the call returns at once, the answers arrive as a message, and until \
-           then the session shows as waiting for the user. Read its description.\n\
+           to fill in, in the Questions card, one question to a page; the call returns at once, the answers arrive as a message, and until \
+           then the session shows as waiting for the user. Read its description. `withdraw_questions` \
+           withdraws the unanswered set when a message from the user already answered it.\n\
          \n\
          ## Working with sessions\n\
          \n\

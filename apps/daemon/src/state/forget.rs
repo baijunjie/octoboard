@@ -52,6 +52,7 @@ impl AppState {
         self.forget_standing_notices(id);
         self.conversation_feeds.forget(id);
         self.composer_forget(id);
+        self.forget_question_set(id);
     }
 
     /// Drops what is held for a session whose process has left.

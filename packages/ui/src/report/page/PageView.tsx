@@ -11,7 +11,7 @@ import { defaultValues, questionFields, pageVisibility, valuesOfSubmission } fro
 const SUBMITTERS: ReadonlySet<Component["type"]> = new Set(["submit", "choices"]);
 
 /**
- * One page's content, read-only: a page is a report, and what the user is asked goes through the Questions panel. A page
+ * One page's content, read-only: a page is a report, and what the user is asked goes through the Questions card. A page
  * stored with a form before then shows its fields as values to read, with nothing to edit or press. One with a
  * `submission` shows what it was submitted with, the pressed submitter included (drawn unavailable, as it was once
  * sent), the same in every window and after a reload; one never submitted shows the fields' defaults and draws no

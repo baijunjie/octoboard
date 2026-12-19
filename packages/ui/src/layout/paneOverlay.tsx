@@ -25,7 +25,7 @@ export function isRailPeekArea(target: EventTarget | null): boolean {
 /** What a panel card of the right pane looks like, the same as the sidebar's floating card: rounded,
  * clipped to the corner, the sidebar's colour, the `panel-edge` hairline and the `--panel-card-shadow`
  * elevation, kept `--peek-gap` (`--panel-grip-gap` on the terminal side, `--panel-stack-gap` between cards) from
- * everything around it (`AsidePane.tsx`). Every panel card takes it, the Report and Questions cards included. The
+ * everything around it (`AsidePane.tsx`). Every panel card takes it, the Questions card (`QuestionsCard`) included. The
  * sidebar's card spells the same utilities out under `sidebar-docked:`/`sidebar-floating:` in `drawerClass` below, and
  * Tailwind needs them as literal text, so a change to the look is made in both. */
 export const PANEL_CARD_CLASS = "overflow-hidden rounded-xl bg-panel-sidebar panel-edge shadow-(--panel-card-shadow)";

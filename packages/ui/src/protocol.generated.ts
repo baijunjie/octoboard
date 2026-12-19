@@ -5177,6 +5177,12 @@ export type PendingQuestionSet = {
    * message can be sent now, whether the session is busy) on this.
    */
   status_beneath?: Received<SessionStatus>,
+  /**
+   * The id of the set this one replaced, present when the session asked again while that set
+   * was unanswered and its answers were not being delivered. A client holding what the user
+   * had entered into that set (drafts, which question was open) can carry it over to this one.
+   */
+  supersedes?: string,
 };
 
 /**

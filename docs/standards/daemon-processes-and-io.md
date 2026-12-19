@@ -163,6 +163,8 @@ code does it is in the module docs of `session/draft_clear.rs`, `session/compose
   `messaging/`**, which `records::history`'s test then requires in `OCTOBOARD_OPENINGS`: history tells Octoboard's text
   from the user's only by how it begins. A notice is built from `NOTICE_PREFIX` or `notice_prefix!`, never a retyped
   literal, and an opening that reads like user text also gets a fixed first-line phrase matched (`BRANCHES_MARKER`).
+  The one exception is the line appended after the user's own message (`texts::unanswered_questions_note`): it has no
+  opening and stays out of `OCTOBOARD_OPENINGS`, so the message stays the user's in history.
 - **Text one session, or Octoboard on its behalf, writes into another carries a header saying sender, relation and what
   it is (`docs/product/message-headers.md`).** Passed-along text is quoted with `naming::quote`, a parent's instruction
   goes through `texts::render_instruction`, and a new header is named in `message_headers` in `session_tools/role.rs`

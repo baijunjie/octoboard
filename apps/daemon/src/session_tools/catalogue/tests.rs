@@ -178,6 +178,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "read_memory",
             "delete_memory",
             "ask_questions",
+            "withdraw_questions",
             "extensions_guide",
             "list_extensions",
             "list_extension_files",
@@ -238,6 +239,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "page_guide",
             "delete_pages",
             "ask_questions",
+            "withdraw_questions",
             "save_memory",
             "list_memories",
             "read_memory",
@@ -309,6 +311,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "page_guide",
             "delete_pages",
             "ask_questions",
+            "withdraw_questions",
             "extensions_guide",
             "list_extensions",
             "list_extension_files",
@@ -348,6 +351,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
         "list_archived_sessions",
         "list_agents",
         "ask_questions",
+        "withdraw_questions",
         "extensions_guide",
         "list_extensions",
         "list_extension_files",
@@ -949,6 +953,23 @@ fn the_scheduled_task_tools_take_the_catch_up_window_and_the_yearly_schedule() {
     }
 }
 
+/// `withdraw_questions` is offered to every role beside `ask_questions`, takes no input, waits
+/// on nothing (so neither withdrawn on cancel nor run on the call).
+#[test]
+fn withdraw_questions_is_offered_to_every_role_and_takes_no_input() {
+    for (kind, worker) in [
+        (SessionKind::Console, false),
+        (SessionKind::Project, false),
+        (SessionKind::Project, true),
+    ] {
+        let tool = tool_by_name(kind, worker, "withdraw_questions")
+            .unwrap_or_else(|| panic!("{kind:?} {worker}"));
+        assert_eq!((tool.schema)()["properties"], json!({}));
+    }
+    assert!(!WITHDRAWN_ON_CANCEL.contains(&"withdraw_questions"));
+    assert!(!runs_on_the_call("withdraw_questions"));
+}
+
 /// `ask_questions` is offered to every role, waits on nothing (so neither withdrawn on cancel nor
 /// run on the call), and its description says what an agent has to know to use it: where the
 /// questions show, what the app adds, that the call returns at once, the header and lines of the
@@ -970,14 +991,16 @@ fn ask_questions_is_offered_to_every_role_and_describes_what_an_agent_needs() {
 
     let tool = tool_by_name(SessionKind::Project, true, "ask_questions").unwrap();
     for part in [
-        "Questions panel",
+        "Questions card",
         "one question to a page",
         "waiting for the user",
         "returns at once",
         crate::messaging::texts::QUESTION_ANSWERS_OPENING,
         "`<name>_note`",
         "`<name>_answer`",
-        "replaces it",
+        "replaces the old one",
+        "keep their `name`",
+        "`withdraw_questions`",
         "`replaced`",
         "withdrawn when this session is",
         "`recommended: true`",

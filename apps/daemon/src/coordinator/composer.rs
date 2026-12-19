@@ -11,7 +11,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use uuid::Uuid;
 
-use super::messages::{checked_command, require_message_images};
+use super::messages::{checked_command, require_message_images, with_unanswered_note};
 use crate::messaging::delivery;
 use crate::protocol::{
     error_code, normalised_segments, segments_files, segments_images, segments_text,
@@ -407,7 +407,7 @@ async fn hand_over(
     how: How,
 ) -> Result<()> {
     let id = message.id.clone();
-    let (text, shape) = written(&message);
+    let (text, shape) = written(state, session, &message);
     match delivery::write_queued_off_runtime(state, session, text, shape, id.clone()).await {
         Ok(_) => Ok(()),
         Err(err) => {
@@ -471,11 +471,18 @@ fn put_back(state: &Arc<AppState>, session: &str, id: &str, how: How, err: &anyh
 /// The text a message is written as, and how it is written besides its text: a command as one,
 /// any other as `send_message` writes its segments ([`super::messages::shaped_message`]), with a
 /// blank line between its blocks ([`paragraph_breaks`]).
-fn written(message: &QueuedMessage) -> (String, Option<Shape>) {
+fn written(
+    state: &Arc<AppState>,
+    session: &str,
+    message: &QueuedMessage,
+) -> (String, Option<Shape>) {
     if message.command {
         return (segments_text(&message.segments), Some(Shape::Command));
     }
-    super::messages::shaped_message(&paragraph_breaks::with_paragraph_breaks(&message.segments))
+    // The note of an unanswered question set is added as the message is handed over, not when it
+    // was queued, since the set may have come or gone meanwhile.
+    let segments = with_unanswered_note(state, session, message.segments.clone());
+    super::messages::shaped_message(&paragraph_breaks::with_paragraph_breaks(&segments))
 }
 
 /// The content checked as a queued message of the session takes it, with the plan of its files'

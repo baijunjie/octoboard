@@ -55,7 +55,7 @@ documents in the file viewer does not change the history's typography (see "Mark
 **Messages Octoboard wrote into the session are hidden**: the brief a session was started with, an instruction from
 its parent session (sent with `instruct_session`, or as `resume_session`'s `text`), a report from a session under it, a
 report panel form submission, which an older conversation may hold, the answers to a question set (see "The answers message" in
-`docs/product/questions-panel.md`), information shared with the session (or the copy of what it shared), a notice that
+`docs/product/questions-card.md`), information shared with the session (or the copy of what it shared), a notice that
 begins "Message from Octoboard", and the opening prompt of a session started at another session's request, of one
 handed branches by the session that started it, or of one taking over a handed-off session (see
 `docs/product/handing-off-sessions.md`). This hides only those messages from the history view; the original
@@ -63,7 +63,9 @@ conversation record is unchanged. The agent's final reply to a hidden message re
 
 **Which messages are Octoboard's is told from how they begin**, by the headers in `docs/product/message-headers.md`,
 those of earlier versions included (see "Headers of earlier versions" there). So a message the user typed that happens
-to begin the way one of Octoboard's does is hidden too.
+to begin the way one of Octoboard's does is hidden too. A message the user sent while the session's questions were
+unanswered is shown as theirs, with the line Octoboard added for the agent as its last line (see "A message from the
+user while the set is unanswered" in `docs/product/questions-card.md`).
 
 Each message the user or Octoboard sent opens a turn. Also left out: tool calls and their output, the model's
 reasoning, the replies of a turn before its last one, slash-command expansions, the note an agent leaves when a turn

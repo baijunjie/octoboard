@@ -44,7 +44,7 @@ export const GROUPS = [
   { title: "Terminal", icon: SquareTerminal },
   { title: "Terminal panel", icon: Terminal },
   { title: "Report panel", icon: Presentation },
-  { title: "Questions panel", icon: MessageCircleQuestionMark },
+  { title: "Questions", icon: MessageCircleQuestionMark },
   { title: "Project pane: files", icon: FolderTree },
   { title: "Project pane: Git", icon: GitCompare },
   { title: "File viewer", icon: FileText },

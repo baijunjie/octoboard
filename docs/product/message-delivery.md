@@ -235,7 +235,7 @@ for the session is written into it. A Codex action title also holds messages; wh
 last hook-reported status permits it (see "The raised hand" in `docs/product/session-statuses.md`). A session shown
 waiting for the user only because the user has not answered its questions is not waiting in this sense: what is
 written to it goes in as to any session in its agent's own status (see "The session waits for the user" in
-`docs/product/questions-panel.md`).
+`docs/product/questions-card.md`).
 
 A message for a session with no process running is refused outright: a resume starts the agent at
 its prompt and replays nothing. The exceptions are information shared with an interrupted session, and the reports and

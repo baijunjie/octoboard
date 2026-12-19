@@ -6,25 +6,44 @@ import { useIsNarrow } from "../../components/hooks/breakpoint";
 import { useT } from "../../i18n/react";
 import { Button, useFocusVisibleProps } from "../../primitives";
 import { ImageSurface } from "../image/ImageSurface";
+import { NavigationPager } from "../NavigationPager";
+import { useNavigationFocus } from "../useNavigationFocus";
 import { useMarkBesideLink } from "./linkMarks";
 
-/** Opens the embedded bytes themselves. A thumbnail that is already a link keeps that action and
- * gets a separate preview button beside the link, outside the anchor. */
-export function EmbeddedImagePreview({ url, alt, children }: {
+/** An image the dialog can show, with the text that names it. */
+export interface EmbeddedImage {
   url: string;
   alt?: string;
+}
+
+/** What an image is called: its description, or the generic name when it has none. */
+function imageName(alt: string | undefined, generic: string): string {
+  return alt?.trim() || generic;
+}
+
+/** Opens the embedded bytes themselves. A thumbnail that is already a link keeps that action and
+ * gets a separate preview button beside the link, outside the anchor. With `images` (the list this
+ * image is one of) and `index` (its place in it), the dialog moves between the images the way the
+ * file viewer moves between files; `url` and `alt` stay the image this trigger draws. */
+export function EmbeddedImagePreview({ url, alt, images, index, children }: {
+  url: string;
+  alt?: string;
+  images?: readonly EmbeddedImage[];
+  index?: number;
   children: React.ReactElement;
 }): React.ReactElement {
   const t = useT();
-  const name = alt?.trim() || t("composer.image");
-  const linkedTrigger = useMemo(() => <PreviewButton url={url} name={name} />, [url, name]);
+  const name = imageName(alt, t("composer.image"));
+  const linkedTrigger = useMemo(() => <PreviewButton url={url} name={name} images={images} index={index} />, [url, name, images, index]);
   const linked = useMarkBesideLink(linkedTrigger);
-  return linked ? children : <PreviewButton url={url} name={name}>{children}</PreviewButton>;
+  return linked ? children : <PreviewButton url={url} name={name} images={images} index={index}>{children}</PreviewButton>;
 }
 
-function PreviewButton({ url, name, children }: {
+function PreviewButton({ url, name, images, index, children }: {
   url: string;
   name: string;
+  images?: readonly EmbeddedImage[];
+  index?: number;
   children?: React.ReactElement;
 }): React.ReactElement {
   const t = useT();
@@ -51,20 +70,45 @@ function PreviewButton({ url, name, children }: {
           <Expand className="size-4" />
         </Button>
       )}
-      {open && <ImageDialog url={url} name={name} onClose={() => setOpen(false)} />}
+      {open && <ImageDialog url={url} name={name} images={images} index={index} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function ImageDialog({ url, name, onClose }: {
+function ImageDialog({ url, name, images, index: start = 0, onClose }: {
   url: string;
   name: string;
+  images?: readonly EmbeddedImage[];
+  index?: number;
   onClose: () => void;
 }): React.ReactElement {
+  const t = useT();
   const narrow = useIsNarrow();
+  const [index, setIndex] = useState(start);
+  const current = images?.[index];
+  const shownUrl = current?.url ?? url;
+  const shownName = current ? imageName(current.alt, t("composer.image")) : name;
+  // A missing end disables its button and its key, as in the file viewer; nothing wraps around.
+  const navigation = images && images.length > 1
+    ? {
+      onPrevious: index > 0 ? () => setIndex(index - 1) : undefined,
+      onNext: index < images.length - 1 ? () => setIndex(index + 1) : undefined,
+    }
+    : undefined;
+  const { previousRef, nextRef, headerRef, focusNavigation, blurNavigation } = useNavigationFocus({ navigation, subjectKey: String(index) });
   return (
-    <Dialog title={name} size="viewer" fullScreen={narrow} footer={null} onClose={onClose}>
-      <ImageSurface url={url} name={name} />
+    <Dialog
+      title={<span ref={headerRef}>{shownName}</span>}
+      size="viewer"
+      fullScreen={narrow}
+      headerLeading={navigation && (
+        <NavigationPager navigation={navigation} previousLabel={t("viewer.image.previous")} nextLabel={t("viewer.image.next")} previousRef={previousRef} nextRef={nextRef} focusNavigation={focusNavigation} blurNavigation={blurNavigation} />
+      )}
+      footer={null}
+      onClose={onClose}
+    >
+      {/* Keyed by the image, so zoom, pan and a decode failure start over as they do for each file in the file viewer. */}
+      <ImageSurface key={index} url={shownUrl} name={shownName} />
     </Dialog>
   );
 }

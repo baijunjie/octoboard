@@ -77,7 +77,7 @@ pub use failure::{Result, StoreError};
 pub use held_terminals::{HeldKind, HeldTerminalRecord};
 pub use memory::MemorySave;
 pub use plugin_servers::{plugin_server_changed, PluginServerChange, PluginServerGiven};
-pub use questions::{QuestionSetMark, QuestionSetStored};
+pub use questions::{QuestionSetMark, QuestionSetStored, QuestionSetWithdrawn};
 pub use scheduled_tasks::ScheduledTaskEdit;
 pub use sessions::{cuts_turn_short, RecordUpdate};
 

@@ -82,10 +82,7 @@ async fn asking_publishes_the_session_and_asking_again_replaces_the_set() {
     assert_eq!(published.len(), 2);
     assert_eq!(published[0].as_ref().unwrap().0, first.id);
     assert_eq!(published[1].as_ref().unwrap().0, second.id);
-    assert_eq!(
-        state.store.pending_question_set_id("owner").unwrap(),
-        Some(second.id)
-    );
+    assert_eq!(state.pending_question_set_id("owner"), Some(second.id));
     assert!(state.store.question_set("set").unwrap().is_none());
 }
 
@@ -105,7 +102,7 @@ async fn an_archived_session_cannot_ask() {
     assert!(error.to_string().contains("archived"), "{error}");
 }
 
-/// The panel's read answers the set a session has, or none, and a session that is not there is
+/// The card's read answers the set a session has, or none, and a session that is not there is
 /// unknown.
 #[tokio::test]
 async fn the_read_answers_the_set_or_none() {
@@ -160,7 +157,7 @@ async fn an_answered_set_is_delivered_once_and_withdrawn() {
 
     let heard = output_containing(&live, "q_note: Because");
     assert!(
-        heard.contains("Questions panel answers — question set set"),
+        heard.contains("Questions card answers — question set set"),
         "{heard}"
     );
     assert!(heard.contains("q: a"), "{heard}");
@@ -264,7 +261,7 @@ async fn concurrent_answers_deliver_one_message() {
     }
     let heard = output_containing(&live, "q_note: racer");
     assert_eq!(
-        heard.matches("Questions panel answers").count(),
+        heard.matches("Questions card answers").count(),
         1,
         "{heard}"
     );
@@ -327,10 +324,7 @@ async fn a_set_replaced_during_a_delivery_stays_replaced() {
 
     answered(&state, &old);
 
-    assert_eq!(
-        state.store.pending_question_set_id("owner").unwrap(),
-        Some(asked.id)
-    );
+    assert_eq!(state.pending_question_set_id("owner"), Some(asked.id));
     assert!(pending_ids(&mut events).is_empty());
 }
 
@@ -341,7 +335,7 @@ async fn an_archive_withdraws_the_set() {
     let mut events = state.subscribe();
     crate::coordinator::lifecycle::archive_record(&state, "owner").unwrap();
     assert!(state.store.question_set("set").unwrap().is_none());
-    assert_eq!(state.store.pending_question_set_id("owner").unwrap(), None);
+    assert_eq!(state.pending_question_set_id("owner"), None);
     let published: Vec<_> = std::iter::from_fn(|| events.try_recv().ok())
         .filter_map(|event| match event {
             Event::SessionUpserted { session } if session.id == "owner" => Some(session),
@@ -352,6 +346,56 @@ async fn an_archive_withdraws_the_set() {
     assert!(published
         .iter()
         .all(|session| session.pending_question_set.is_none()));
+}
+
+/// Asking again names the set it superseded on the session's wire record, once, and not where the
+/// old set's answers were being delivered.
+#[tokio::test]
+async fn asking_again_records_the_superseded_set_unless_it_was_submitting() {
+    let (state, _dir, _live) = asked_state("ask-supersedes", AgentId::CLAUDE, false);
+    let content = test_question_set("x", "owner", 0).content;
+    let supersedes = |state: &Arc<AppState>| {
+        state
+            .wire_session(state.session_record("owner").unwrap())
+            .pending_question_set
+            .unwrap()
+            .supersedes
+    };
+    assert_eq!(supersedes(&state), None, "the first set supersedes nothing");
+
+    ask(&state, "owner", content.clone(), Default::default()).unwrap();
+    assert_eq!(supersedes(&state).as_deref(), Some("set"));
+
+    let marked = state.pending_question_set_id("owner").unwrap();
+    state.store.mark_question_set_submitting(&marked).unwrap();
+    ask(&state, "owner", content, Default::default()).unwrap();
+    assert_eq!(supersedes(&state), None);
+}
+
+/// The agent's withdrawal takes the unanswered set and publishes the session without it; it leaves
+/// a set whose answers are being delivered, and says when there is none.
+#[tokio::test]
+async fn withdrawing_takes_the_set_unless_it_is_submitting() {
+    let (state, _dir, _live) = asked_state("withdraw-pending", AgentId::CLAUDE, false);
+    state.store.mark_question_set_submitting("set").unwrap();
+    assert!(matches!(
+        withdraw_pending(&state, "owner").unwrap(),
+        crate::store::QuestionSetWithdrawn::Submitting(id) if id == "set"
+    ));
+    assert!(state.store.question_set("set").unwrap().is_some());
+
+    state.store.release_question_set("set").unwrap();
+    let mut events = state.subscribe();
+    assert!(matches!(
+        withdraw_pending(&state, "owner").unwrap(),
+        crate::store::QuestionSetWithdrawn::Withdrawn(id) if id == "set"
+    ));
+    assert_eq!(state.pending_question_set_id("owner"), None);
+    assert_eq!(pending_ids(&mut events), vec![None]);
+    assert!(matches!(
+        withdraw_pending(&state, "owner").unwrap(),
+        crate::store::QuestionSetWithdrawn::None
+    ));
 }
 
 /// What the daemon settles at start: the marks go, and the set of an archived session goes.
@@ -550,7 +594,7 @@ async fn an_attachment_alone_answers_and_is_moved_and_written_as_an_image() {
     );
     let header = logged
         .iter()
-        .find(|line| line.starts_with("PASTE Questions panel answers"))
+        .find(|line| line.starts_with("PASTE Questions card answers"))
         .unwrap_or_else(|| panic!("{logged:?}"));
     assert!(header.contains("question set set"), "{header}");
     assert!(state.store.question_set("set").unwrap().is_none());

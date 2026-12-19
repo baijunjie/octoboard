@@ -324,6 +324,13 @@ pub struct AppState {
     /// The scheduled tasks whose scripts are executing now (see [`scripts_running`]). Held in memory
     /// only.
     pub scripts_running: scripts_running::ScriptsRunning,
+    /// By session, the unanswered question set last read and the id of the set it superseded: a
+    /// read of the stored content that a session's wire record would otherwise repeat on every
+    /// publish. The store stays the source of truth; an entry is filled when first read, is only
+    /// used for the set it names, and is dropped when the set goes (`AppState::forget_question_set`)
+    /// or the session's record does (`forget_held_for_session`, which every deletion goes through).
+    pub question_supersedes:
+        std::sync::Mutex<std::collections::HashMap<String, (String, Option<String>)>>,
     /// The accounts a `delete_account` that moves the directory to the Trash is running for, each
     /// with the number of such removals; see [`AppState::begin_account_removal`]. Held in memory
     /// only. A plain mutex, never held across an `.await`.
@@ -606,6 +613,7 @@ impl AppState {
             daemon_update: Default::default(),
             scheduler_wake: Default::default(),
             scripts_running: Default::default(),
+            question_supersedes: Default::default(),
             accounts_being_removed: Default::default(),
             account_sharing: Default::default(),
             sharing_status: Default::default(),

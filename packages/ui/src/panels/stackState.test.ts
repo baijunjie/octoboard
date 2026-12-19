@@ -2,7 +2,6 @@ import { expect, it } from "vitest";
 
 import {
   closePanel,
-  columnStack,
   defaultStack,
   maximizedKind,
   openPanel,
@@ -125,61 +124,36 @@ it("makes the toggles close a panel beside a maximized one, and the maximized on
 
 it("lists a maximized panel's F6 region first, where it lies, and each open panel as shown", () => {
   const project = toggleMaximized(openPanel(openPanel(empty, "files"), "terminal"), "terminal");
-  expect(Object.entries(shownPanelRegions(project, "project"))).toEqual([["panel-terminal", true], ["panel-questions", false], ["panel-report", false], ["panel-files", true], ["panel-processes", false]]);
-  expect(Object.entries(shownPanelRegions(restoreStack(project), "project"))).toEqual([["panel-questions", false], ["panel-report", false], ["panel-terminal", true], ["panel-files", true], ["panel-processes", false]]);
+  expect(Object.entries(shownPanelRegions(project, "project"))).toEqual([["panel-terminal", true], ["panel-report", false], ["panel-files", true], ["panel-processes", false]]);
+  expect(Object.entries(shownPanelRegions(restoreStack(project), "project"))).toEqual([["panel-report", false], ["panel-terminal", true], ["panel-files", true], ["panel-processes", false]]);
 });
 
-it("lists the Questions panel's F6 region first while it is the maximized one, then the open panels of the column", () => {
-  const project: PanelStack = { ...openPanel(openPanel(empty, "files"), "terminal"), open: ["questions", "terminal", "files"], maximized: "questions" };
-  expect(Object.entries(shownPanelRegions(project, "project"))).toEqual([["panel-questions", true], ["panel-report", false], ["panel-terminal", true], ["panel-files", true], ["panel-processes", false]]);
-});
-
-it("puts the Questions kind first in each owner's stack and among its session kinds, so it is never stored", () => {
-  expect(OWNER_KINDS.project[0]).toBe("questions");
-  expect(OWNER_KINDS.report[0]).toBe("questions");
-  expect(SESSION_KINDS.project).toContain("questions");
-  expect(SESSION_KINDS.report).toContain("questions");
-  const stacks = { project: { open: ["questions", "files"], shares: { questions: 0.5, files: 0.5 } }, report: { open: ["questions", "report"], shares: {} }, console: { open: [], shares: {} } };
+it("keeps a project's Report panel among its session kinds, so it is never stored", () => {
+  expect(SESSION_KINDS.project).toEqual(["report"]);
+  expect(SESSION_KINDS.report).toEqual([]);
+  const stacks = { project: { open: ["report", "files"], shares: { report: 0.5, files: 0.5 } }, report: { open: ["report"], shares: {} }, console: { open: [], shares: {} } };
   expect(parseStacks(serializeStacks(stacks))).toEqual({ project: { open: ["files"], shares: { files: 0.5 } }, report: { open: ["report"], shares: {} }, console: { open: [], shares: {} } });
 });
 
-it("finds the Questions kind unavailable while no set is offered, and the Report kind unavailable while its session has no pages", () => {
-  expect(unavailableKinds("project", "s", undefined)).toEqual(["questions"]);
-  expect(unavailableKinds("project", "s", "q1")).toEqual([]);
-  expect(unavailableKinds("project", undefined, "q1")).toEqual(["report"]);
-  expect(unavailableKinds("project", undefined, undefined)).toEqual(["questions", "report"]);
-  expect(unavailableKinds("report", "s", undefined)).toEqual(["questions"]);
-  expect(unavailableKinds("report", "s", "q1")).toEqual([]);
-  expect(unavailableKinds(undefined, undefined, undefined)).toEqual([]);
+it("finds the Report kind unavailable while its session has no pages", () => {
+  expect(unavailableKinds("project", "s")).toEqual([]);
+  expect(unavailableKinds("project", undefined)).toEqual(["report"]);
+  expect(unavailableKinds("report", undefined)).toEqual([]);
+  expect(unavailableKinds(undefined, undefined)).toEqual([]);
 });
 
 it("returns the same array for equal arguments, so a memo keyed on it holds, and none for a console or no owner", () => {
   for (const owner of ["project", "report"] as const) {
     for (const session of [undefined, "s"]) {
-      for (const set of [undefined, "q1"]) {
-        expect(unavailableKinds(owner, session, set)).toBe(unavailableKinds(owner, session, set));
-        expect(unavailableKinds(owner, session, set)).toBe(unavailableKinds(owner, session === undefined ? undefined : "other", set === undefined ? undefined : "q2"));
-      }
+      expect(unavailableKinds(owner, session)).toBe(unavailableKinds(owner, session));
+      expect(unavailableKinds(owner, session)).toBe(unavailableKinds(owner, session === undefined ? undefined : "other"));
     }
   }
   for (const session of [undefined, "s"]) {
-    for (const set of [undefined, "q1"]) {
-      expect(unavailableKinds("console", session, set)).toEqual([]);
-      expect(unavailableKinds("console", session, set)).toBe(unavailableKinds("console", session, set));
-    }
+    expect(unavailableKinds("console", session)).toEqual([]);
+    expect(unavailableKinds("console", session)).toBe(unavailableKinds("console", session));
   }
-  expect(unavailableKinds(undefined, "s", "q1")).toBe(unavailableKinds(undefined, undefined, undefined));
-  expect(unavailableKinds(undefined, undefined, undefined)).toEqual([]);
-  // A report owner has no Report session kind, so a missing session never makes a kind of its stack unavailable.
-  expect(unavailableKinds("report", undefined, "q1")).toEqual([]);
-  expect(unavailableKinds("report", undefined, undefined)).toEqual(["questions"]);
-});
-
-it("gives the column the stack without the Questions kind, and no maximization that was its", () => {
-  const read: PanelStack = { open: ["questions", "report", "files"], shares: { report: 0.4, files: 0.6 }, maximized: "questions", columnShare: 0.4 };
-  expect(columnStack(read)).toEqual({ open: ["report", "files"], shares: { report: 0.4, files: 0.6 }, maximized: undefined, columnShare: 0.4 });
-  const plain: PanelStack = { open: ["report"], shares: {}, maximized: "report" };
-  expect(columnStack(plain)).toBe(plain);
+  expect(unavailableKinds(undefined, "s")).toBe(unavailableKinds(undefined, undefined));
 });
 
 it("keeps the open kinds and shares of each owner across a reload but not the maximized panel", () => {
@@ -206,7 +180,7 @@ it("reads a stack stored before consoles had terminals: a console session's stac
 });
 
 it("stacks a console session's Terminal panel between its Report and Processes panels, and a console's Terminal panel alone", () => {
-  expect(OWNER_KINDS.report).toEqual(["questions", "report", "terminal", "processes"]);
+  expect(OWNER_KINDS.report).toEqual(["report", "terminal", "processes"]);
   expect(OWNER_KINDS.console).toEqual(["terminal"]);
   expect(openPanel(openPanel(defaultStack("report"), "processes", OWNER_KINDS.report), "terminal", OWNER_KINDS.report).open).toEqual(["report", "terminal", "processes"]);
 });

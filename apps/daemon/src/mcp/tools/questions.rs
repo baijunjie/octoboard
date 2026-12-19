@@ -1,7 +1,8 @@
 //! `ask_questions`: the tool with which any session asks the user a set of questions, which the
 //! daemon stores as the session's unanswered set (`crate::coordinator::questions`) and the
-//! Questions panel shows, one question to a page. The set is stored as the fields of a page, so
-//! that it is checked and answered by the page rules:
+//! Questions card shows, one question to a page. The set is stored as the fields of a page, so
+//! that it is checked and answered by the page rules (asking again while a set is unanswered
+//! replaces it, and the new set records the one it superseded):
 //!
 //! - a question in its short form, one decision, is its choice field at the top of the page;
 //! - a question in its general form is a `section` whose `heading` is the question's title, whose
@@ -15,7 +16,10 @@
 //! A condition (`visible_when`) is the page's: a general question's is its section's, a short
 //! question's is its choice's and its note's, and a field's is its own. A question's condition
 //! names a field of an earlier question, a field's one of an earlier question or of its own, so
-//! that the panel never shows a question that depends on one the user has not reached.
+//! that the card never shows a question that depends on one the user has not reached.
+//!
+//! `withdraw_questions` takes the caller's unanswered set back, as a message the user typed may
+//! already have answered it.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -24,7 +28,7 @@ use anyhow::{anyhow, bail, Context, Result};
 use serde_json::{json, Map, Value};
 
 use super::local_images::{envelope_bytes, ImageSource};
-use crate::coordinator::questions::ask;
+use crate::coordinator::questions::{ask, withdraw_pending};
 use crate::protocol::{
     check_page_node, PageContent, PageContentError, QuestionImage, Session, QUESTION_OTHER,
 };
@@ -34,6 +38,7 @@ use crate::session_tools::catalogue::{
     MAX_IMAGES, MAX_QUESTIONS,
 };
 use crate::state::AppState;
+use crate::store::QuestionSetWithdrawn;
 
 /// An image a question asks for, before its file is read.
 struct ImageRequest {
@@ -129,6 +134,25 @@ pub(in crate::mcp) async fn ask_questions(
         result["replaced"] = json!(replaced);
     }
     Ok(result)
+}
+
+/// `withdraw_questions`: withdraws the caller's unanswered set, which is what a message the user
+/// typed may have answered. Refused in words while the set's answers are being delivered, since
+/// they reach the agent as a message of their own; a session with no set is told so, not refused.
+pub(in crate::mcp) fn withdraw_questions(
+    state: &Arc<AppState>,
+    session: &Session,
+) -> Result<Value> {
+    match withdraw_pending(state, &session.id)? {
+        QuestionSetWithdrawn::Withdrawn(id) => Ok(json!({ "withdrawn": id })),
+        QuestionSetWithdrawn::Submitting(id) => bail!(
+            "question set {id} was not withdrawn: the user's answers to it are on their way as a \
+             message"
+        ),
+        QuestionSetWithdrawn::None => {
+            Ok(json!({ "withdrawn": null, "message": "no question set is pending" }))
+        }
+    }
 }
 
 /// Checks the questions against their schemas and the rules they cannot state, and expands each

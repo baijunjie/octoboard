@@ -254,7 +254,8 @@ the launch environment described below:
   before working with scheduled tasks, `page_guide`, where it has the report panel tools, to read before its first page
   (the role description also names `show_page`, `update_page`, `list_pages` and `delete_pages`), `ask_questions`, with
   what its call does and, for a session with a parent, that questions left unanswered at the end of a round go in its
-  report as an open item (see `docs/product/questions-panel.md`), and
+  report as an open item, and `withdraw_questions`, for questions a message from the user already answered (see
+  `docs/product/questions-card.md`), and
   `extensions_guide`, to read before looking at the library of skills, plugins and connectors
   (see "The guides of the tool families" in `docs/product/hub-orchestration.md`). While Octoboard's memory is on at the launch, it next carries
   a section on its project's memory, with that memory's index as it stands at the launch (see "The index a session
@@ -262,7 +263,7 @@ the launch environment described below:
   give it skills of Octoboard's library, it next carries the skill index (see "The skill index" in
   `docs/product/skills-and-plugins.md`), as a console session's short description does too. Where its project's effective git workflow settings have
   sessions develop on a branch or in a worktree of their own at the launch, it also carries the development rule (see
-  "The development rule" in `docs/product/git-workflow-settings.md`), where **Ask in the Questions panel** is on at the
+  "The development rule" in `docs/product/git-workflow-settings.md`), where **Ask in the Questions card** is on at the
   launch, the guidance on asking the user after it (see "The guidance on asking the user" below), and where the language
   the daemon holds is not English, the guidance on the user's language after that (see "The guidance on the user's
   language" below). Every project session's text then says that everything else is the ordinary work of the project,
@@ -353,7 +354,7 @@ projects, and make no change to a project itself, reading one being how it check
 and a
 separate one on work that touches no project, which it carries out itself. The file also holds how to use the
 orchestration tools, naming for settings, moves of sessions, scheduled tasks and skills and plugins only each family's
-guide tool (see "The guides of the tool families" in `docs/product/hub-orchestration.md`), and, when **Ask in the Questions panel** is on as the file is written, the guidance on
+guide tool (see "The guides of the tool families" in `docs/product/hub-orchestration.md`), and, when **Ask in the Questions card** is on as the file is written, the guidance on
 asking the user (see "The guidance on asking the user" below). When the language the daemon holds is not
 English as the file is written, the guidance on the user's language (see "The guidance on the user's language" below)
 follows. When Octoboard's memory is on as the file is written, a section on the console's memory, holding its index as it
@@ -381,7 +382,7 @@ Edits made to the file by hand therefore do not survive the next write. None of 
 console working directory: a console session launch into one is refused instead.
 
 An edit to the console's console session instructions reaches every agent's console sessions begun after it, and so does
-a change to **Ask in the Questions panel** or to the language the daemon holds, neither of which writes a file of its own:
+a change to **Ask in the Questions card** or to the language the daemon holds, neither of which writes a file of its own:
 each is read at the next write. A Claude Code or Codex console session resumed after it reads it too (on Codex 0.142.5,
 only after a compaction), while a Grok Build console session never does within its life, resumed or not: only a new one
 does. Codex reads at most 32 KiB of a project's instruction files by default (its own `project_doc_max_bytes` setting),
@@ -391,19 +392,21 @@ kept within 28 KiB, so at least 4 KiB of the user's text always fits under that 
 
 ### The guidance on asking the user
 
-While **Ask in the Questions panel** is on (see that section in `docs/product/agent-behavior-settings.md`), a project
+While **Ask in the Questions card** is on (see that section in `docs/product/agent-behavior-settings.md`), a project
 session's role description and the console session's instruction file include an "Asking the user" section. It gives
 the same order of preference to every role, workers included.
 
 1. **Call `ask_questions` to collect anything from the user**: a decision with options, even a simple one, or values to
-   fill in (see `docs/product/questions-panel.md`); a report page takes no input. Each question is one page of the
-   Questions panel and holds one or more fields: each decision gets a question of its own, related values share one,
+   fill in (see `docs/product/questions-card.md`); a report page takes no input. Each question is one page of the
+   Questions card and holds one or more fields: each decision gets a question of its own, related values share one,
    and what several buttons would have asked (approve or reject, say) is one single-choice question. For a choice,
    explain the context, consequences and trade-offs of each option, recommend exactly one with a reason, and label the
    optional note for presets. Leave the exclusive Other option and its
    required written answer to Octoboard. Attach images where they help. Briefly tell the user in the conversation that
-   the questions are in the Questions panel. The call returns at once: wait for the answers as a message. Put every open
-   question into one call, since asking again while a set is unanswered replaces it.
+   the questions are in the Questions card. The call returns at once: wait for the answers as a message. Put every open
+   question into one call. To change unanswered questions, call it again with the whole new set, which keeps the answers
+   the user already entered for fields that keep their name and kind; if a message the user typed already answered
+   them, call `withdraw_questions`.
 2. **When that tool is unavailable**, use the agent's own question tool. The instructions name `AskUserQuestion` for
    Claude Code and `ask_user_question` for Grok Build, and describe the tool generically for Codex. The shared console
    file names both tools with their agents.

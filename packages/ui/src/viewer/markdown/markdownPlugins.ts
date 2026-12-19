@@ -2,7 +2,8 @@ import GithubSlugger, { slug as githubSlug } from "github-slugger";
 
 import { classNamesOf, codeChild, fenceOf, textOf as hastText } from "./documentNodes";
 import { RENDER_BUDGETS } from "../code/budgets";
-import { resolveProjectAddress } from "./projectAddress";
+import type { EmbeddedImage } from "./EmbeddedImagePreview";
+import { isDataImage, resolveProjectAddress } from "./projectAddress";
 
 /** The Markdown syntax tree as far as these plugins read it. */
 interface MdNode {
@@ -165,6 +166,29 @@ export function headingIds() {
           while (taken.has(id)) id = slugger.slug(basis);
           taken.add(id);
           node.properties = { ...node.properties, id };
+        }
+      }
+      node.children?.forEach(visit);
+    };
+    visit(tree);
+  };
+}
+
+/**
+ * Lists the document's embedded `data:` images in document order and puts the list (`dataImageSequence`, one array
+ * shared by every image) and the image's place in it (`dataImageIndex`) on each of them, so the image dialog can step
+ * through them. Runs after the sanitizer, whose output is what is drawn.
+ */
+export function collectDataImages() {
+  return (tree: HastNode) => {
+    const found: EmbeddedImage[] = [];
+    const visit = (node: HastNode) => {
+      if (node.type === "element" && node.tagName === "img") {
+        const src = node.properties?.src;
+        const alt = node.properties?.alt;
+        if (typeof src === "string" && isDataImage(src)) {
+          node.properties = { ...node.properties, dataImageIndex: found.length, dataImageSequence: found };
+          found.push({ url: src, alt: typeof alt === "string" ? alt : undefined });
         }
       }
       node.children?.forEach(visit);

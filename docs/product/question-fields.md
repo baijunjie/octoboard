@@ -1,7 +1,7 @@
 # Question fields
 
-A question a session asks in the Questions panel holds one or more **fields**, which the user fills in together on the
-question's page (see "Asking: the `ask_questions` tool" in `docs/product/questions-panel.md`). This doc is the catalogue
+A question a session asks in the Questions card holds one or more **fields**, which the user fills in together on the
+question's page (see "Asking: the `ask_questions` tool" in `docs/product/questions-card.md`). This doc is the catalogue
 of the fields: each kind, its properties, how it is drawn and answered, the conditions that show or hide a field or a
 whole question, and the checks a field passes when the set is asked and when it is answered. A report page drawn from a
 form stored before pages became read-only shows the same kinds as values to read (see "Pages stored with a form" in
@@ -21,15 +21,15 @@ A field is an object whose `type` names its kind, with that kind's properties be
 Every kind but `toggle` and `slider` also takes `required`; a choice is always required. A required field carries no
 visible mark: it is announced as required to assistive technology. A placeholder is shown only where the field gives
 one, except the drop-down's, which has a default of its own, and a choice's note and written answer, which have the
-panel's own (see "The written field" in `docs/product/questions-panel.md`).
+card's own (see "The written field" in `docs/product/questions-card.md`).
 
 ## The kinds
 
 | Kind | Properties | Drawn as | Answered as |
 |---|---|---|---|
-| `choice` | see "The choice field" below | a group of radio buttons, or of checkboxes for a multiple choice, with the panel's Other last | the chosen value, or the values chosen; with `<name>_note` or `<name>_answer` |
+| `choice` | see "The choice field" below | a group of radio buttons, or of checkboxes for a multiple choice, with the card's Other last | the chosen value, or the values chosen; with `<name>_note` or `<name>_answer` |
 | `text` | `default`, `placeholder`, `pattern`, `min_length`, `max_length` | a plain single-line field | a string |
-| `textarea` | as `text` without `pattern`, plus `rows` (1 to 40, 4 when left out), the editor's starting height in lines | the rich text input, with attachments (see "The written field" in `docs/product/questions-panel.md`) | a string, written as a composer message would write it |
+| `textarea` | as `text` without `pattern`, plus `rows` (1 to 40, 4 when left out), the editor's starting height in lines | the rich text input, with attachments (see "The written field" in `docs/product/questions-card.md`) | a string, written as a composer message would write it |
 | `number` | `default`, `min`, `max`, `step` | a single-line field; a comma stands in for the decimal point when the value has no point | a number |
 | `date`, `time`, `datetime` | `default`, `min`, `max`, as `YYYY-MM-DD`, `HH:MM` and `YYYY-MM-DDTHH:MM` (local) | the application's own date and time fields (see "Date and time fields" below) | a string in that form |
 | `radio` | `options` (`[{ value, label? }]`, values unique; the label is the value when left out), `default` | a group of radio buttons | the chosen value |
@@ -46,7 +46,7 @@ of options may be recommended.
 before the arrow; while it holds none the button is not shown. Pressing it, or Backspace or Delete on the focused
 drop-down, empties the field: its placeholder shows again, focus is on the drop-down, and the field is answered as no
 option chosen, a `select` given a `default` included. A required one emptied so is wrong as any empty required field
-is, and as with every field its error shows only once Submit has been pressed (see "Checking the answers in the panel"
+is, and as with every field its error shows only once Submit has been pressed (see "Checking the answers in the card"
 below). The button is unavailable while the answers are being sent. A `select` on a stored report page has none (see "Pages stored with a
 form" in `docs/product/report-page-components.md`).
 
@@ -56,11 +56,11 @@ its `pattern` keeps its meaning.
 **What the answers leave out**: a field hidden or in a skipped question, and an optional field left empty — a text of
 only blanks, a number not given, no option chosen, no box ticked. A `toggle` and a `slider` always hold a value, so
 a shown one is always answered. How the answers are written into the session is in "The answers message" in
-`docs/product/questions-panel.md`.
+`docs/product/questions-card.md`.
 
 ## The choice field
 
-A `choice` is a decision with presets, the panel's own **Other** and a note:
+A `choice` is a decision with presets, the card's own **Other** and a note:
 
 | Property | What it is |
 |---|---|
@@ -72,14 +72,14 @@ A `choice` is a decision with presets, the panel's own **Other** and a note:
 | `note_label` | Required; the label of the optional note the user may write after choosing a preset. |
 
 The options show each with its description, the Recommended badge on the recommended one, and **Other** last, an
-exclusive option the panel adds to every choice, value `__other__`, which requires a written answer. Nothing is
+exclusive option the card adds to every choice, value `__other__`, which requires a written answer. Nothing is
 preselected. Choosing Other clears every preset; choosing a preset clears Other, a multiple choice included. Once an
 option is chosen the choice's written field shows under it: the optional note while a preset is chosen, the required
-written answer while Other is (see "The written field" in `docs/product/questions-panel.md`).
+written answer while Other is (see "The written field" in `docs/product/questions-card.md`).
 
 A question that is a single choice can be given in a short form (see "Asking: the `ask_questions` tool" in
-`docs/product/questions-panel.md`); its choice is then drawn under the question's heading (see "A question to a page"
-in `docs/product/questions-panel.md`).
+`docs/product/questions-card.md`); its choice is then drawn under the question's heading (see "A question to a page"
+in `docs/product/questions-card.md`).
 
 ## Conditional display
 
@@ -96,12 +96,12 @@ files written out as in the answers message.
 - **A hidden field and a skipped question are neither checked nor answered.** What was entered in them is kept for as
   long as the set is pending, so it is there again if an answer changes back, but it is never sent while hidden.
 
-How a skipped question leaves the pager is in "A question to a page" in `docs/product/questions-panel.md`.
+How a skipped question leaves the pager is in "A question to a page" in `docs/product/questions-card.md`.
 
 ## Checking a set when it is asked
 
 `ask_questions` checks each field against its kind's schema and the rules the schema cannot state, and refuses the whole
-call at the first failure (see "Asking: the `ask_questions` tool" in `docs/product/questions-panel.md`):
+call at the first failure (see "Asking: the `ask_questions` tool" in `docs/product/questions-card.md`):
 
 - the types, the required properties, no property the kind does not list, no blank string where one is required, and
   the bounds: a `pattern` up to **512** characters, a text area's `rows` up to **40**, and every length or selection
@@ -113,15 +113,15 @@ call at the first failure (see "Asking: the `ask_questions` tool" in `docs/produ
 - `min_length` is not above `max_length`, a number's `min` not above its `max` (a slider's below it), a date's or time's
   `min` not after its `max`, and each default is within its field's bounds;
 - every date, time and date-and-time is well formed and exists;
-- a text field's `pattern` compiles as the panel tests it (see "Checking the answers in the panel" below), and the
+- a text field's `pattern` compiles as the card tests it (see "Checking the answers in the card" below), and the
   field's `default` matches it;
 - a choice's own rules, as in "The choice field" above;
 - a condition names a field it may name (see "Conditional display" above) and a value that field can hold.
 
-## Checking the answers in the panel
+## Checking the answers in the card
 
 Submit first checks every shown field of every shown question (see "Submitting" in
-`docs/product/questions-panel.md`): while any is wrong nothing is sent, each wrong field says under it what is wrong,
+`docs/product/questions-card.md`): while any is wrong nothing is sent, each wrong field says under it what is wrong,
 and from then on the fields are checked again as the user edits them. A value that breaks a `required`, `pattern`,
 length, bound or selection limit therefore never reaches the session.
 
@@ -146,7 +146,7 @@ leaves the field and when Submit is pressed, never on each keystroke, and its re
 before any press. Since the pattern is the session's, it is never run on the window's own thread: each test runs in the
 background, one at a time, with **100 ms** to finish. A test that does not finish in time counts as not matching, and
 the field says its value could not be checked against the expected format. While a press waits for its tests, the
-panel's fields are disabled as they are while the answers are being sent.
+card's fields are disabled as they are while the answers are being sent.
 
 ## Checking the answers in the daemon
 
@@ -160,13 +160,13 @@ leaving the set pending, unless:
   answer, and only the note or written answer that goes with what was chosen;
 - no value is given for a hidden field or a field of a skipped question, worked out from the answers themselves.
 
-The daemon does not test a text field's `pattern`: the session's expression is run only in the panel, with its time
+The daemon does not test a text field's `pattern`: the session's expression is run only in the card, with its time
 limit.
 
 ## Date and time fields
 
 The application draws its own date and time fields; the system's or browser's own pickers never appear, in the
-Questions panel or anywhere else in the window (the Scheduled tasks form uses the same fields, see "The form" in
+Questions card or anywhere else in the window (the Scheduled tasks form uses the same fields, see "The form" in
 `docs/product/scheduled-tasks-page.md`).
 
 - **The field is a row of segments** — day, month and year, hour and minute — typed into or stepped with the arrow
@@ -178,7 +178,7 @@ Questions panel or anywhere else in the window (the Scheduled tasks form uses th
   one is then reported as empty.
 - **`min` and `max` grey out the calendar's days outside them** and stop its month navigation at them; a `datetime`'s
   day is greyed only when the whole of it is out of range. Typing in the segments is not limited by them: a value typed
-  out of range is held, and refused when the answers are checked (see "Checking the answers in the panel" above).
+  out of range is held, and refused when the answers are checked (see "Checking the answers in the card" above).
 
 **Known limit**: in a column narrower than about 228 px, a long localized date and time does not fit inside its field,
 which then scrolls.

@@ -154,7 +154,7 @@
 
 /* The fills of HeroUI's `--default` family on a surface of the app's own: a dialog, whose surface is
    `--overlay`, and the right pane's panel cards, whose surface is `--panel-sidebar` (the project pane's tabs, header
-   and Git mode, the Report and Questions panels' pages). HeroUI tunes `--default` for the
+   and Git mode, the Report panel's pages and the Questions card's). HeroUI tunes `--default` for the
    page background (dark L 0.12), and these are lighter: a control drawn from `--default` lands almost on
    its surface (in dark against the panel it is barely off it at all). `--control-fill` and
    `--control-fill-hover` are opaque steps off the surface instead, resting and hovered. In dark a dialog is one of

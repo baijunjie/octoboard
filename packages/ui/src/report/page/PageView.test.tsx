@@ -258,7 +258,7 @@ it("draws a locked text field, textarea and select as a value to read: a plain b
   }
 });
 
-it("keeps a locked page's choice and text fields read-only, never disabled, as the Questions panel draws its own while sending", async () => {
+it("keeps a locked page's choice and text fields read-only, never disabled, as the Questions card draws its own while sending", async () => {
   const { host } = await render({
     body: [
       ...questionFields("radio", "backup", "When should backups run?"),

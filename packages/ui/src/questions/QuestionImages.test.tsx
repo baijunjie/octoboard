@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
+import { act } from "react";
 import { expect, it } from "vitest";
 
 import { mountHost } from "../test/mountHost";
+import { expectStepsThrough, imageDialog, pager, pressKey, setBreakpoints, shownImage } from "../viewer/markdown/imageSequenceTestSupport";
 import { QuestionImages } from "./QuestionImages";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const EMBEDDED = { url: "data:image/png;base64,AAAA", description: "The current layout" };
 
@@ -26,4 +30,53 @@ it("draws nothing for no images, and the description alone for an address that i
   expect(remote.textContent).toContain("A remote picture");
   expect(remote.querySelector("img")).toBeNull();
   expect(remote.querySelector("button")).toBeNull();
+});
+
+const IMAGES = [
+  { url: "data:image/png;base64,AAAA", description: "First" },
+  { url: "https://example.com/skipped.png", description: "Remote" },
+  { url: "data:image/png;base64,BBBB", description: "Second" },
+  { url: "data:image/png;base64,CCCC", description: "Third" },
+];
+
+it("steps the image dialog through the embedded images only, from the one opened, with the buttons and the arrow keys", () => {
+  setBreakpoints();
+  const host = mountHost(<QuestionImages images={IMAGES} />);
+  act(() => host.querySelector<HTMLButtonElement>('button[aria-label="First"]')!.click());
+  expectStepsThrough(
+    ["data:image/png;base64,AAAA", "data:image/png;base64,BBBB", "data:image/png;base64,CCCC"],
+    ["First", "Second", "Third"],
+  );
+});
+
+it("opens the dialog at the image pressed, with both directions open in the middle", () => {
+  setBreakpoints();
+  const host = mountHost(<QuestionImages images={IMAGES} />);
+  act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Second"]')!.click());
+  expect(shownImage()).toBe("data:image/png;base64,BBBB");
+  expect(pager("Previous image")!.disabled).toBe(false);
+  expect(pager("Next image")!.disabled).toBe(false);
+});
+
+it("draws no pager in the dialog of a question with one embedded image", () => {
+  setBreakpoints();
+  const host = mountHost(<QuestionImages images={[IMAGES[0], IMAGES[1]]} />);
+  act(() => host.querySelector<HTMLButtonElement>('button[aria-label="First"]')!.click());
+  expect(imageDialog()).not.toBeNull();
+  expect(pager("Previous image")).toBeNull();
+  expect(pager("Next image")).toBeNull();
+});
+
+it("keeps focus in the dialog when stepping with the focused button reaches an end", () => {
+  setBreakpoints();
+  const host = mountHost(<QuestionImages images={[IMAGES[0], IMAGES[2]]} />);
+  act(() => host.querySelector<HTMLButtonElement>('button[aria-label="First"]')!.click());
+  act(() => pager("Next image")!.focus());
+  act(() => pager("Next image")!.click());
+  expect(pager("Next image")!.disabled).toBe(true);
+  expect(imageDialog()!.contains(document.activeElement)).toBe(true);
+  // Focus went to the button that still leads somewhere, so the keys and Escape keep working.
+  expect(document.activeElement).toBe(pager("Previous image"));
+  pressKey("ArrowLeft");
+  expect(shownImage()).toBe("data:image/png;base64,AAAA");
 });

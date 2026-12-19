@@ -1,8 +1,8 @@
 # Multi-line text fields
 
 How tall a multi-line plain text field is, in a dialog, on a page of the main window, or on a stored report page. The
-Questions panel's written field is a rich text editor with a height rule of its own (see "The written field" in
-`docs/product/questions-panel.md`).
+Questions card's written field is a rich text editor with a height rule of its own (see "The written field" in
+`docs/product/questions-card.md`).
 
 ## A multi-line text field's height
 

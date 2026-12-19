@@ -3,7 +3,7 @@ import type { ComposerAttachment } from "./composerDrafts";
 /**
  * Where a rich text draft is held, as far as the attachment pipeline (`attachments.ts`) needs of it: the session the
  * files are saved for, whether the draft still holds an attachment, and the changes it makes to the draft's attachments
- * and their tokens in its text. The composer's slot is a session's draft (`composerSlot`); the Questions panel's is one
+ * and their tokens in its text. The composer's slot is a session's draft (`composerSlot`); the Questions card's is one
  * written field of a question set.
  */
 export interface DraftSlot {

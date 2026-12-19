@@ -33,10 +33,10 @@ away.
 - the window is attended: its page is visible (not minimized, hidden or in a background tab) and the window has the
   focus;
 - the session's conversation view is on screen: it is the selected session, no page (the Scheduled tasks page, the
-  Remote devices page) is shown in its place, the archive view is not open, and neither a maximized panel nor the
-  Questions panel covers the conversation view's area, nor, at 768 px and below, the panel floating over it (see
-  "Maximizing a panel" and "At 768 px and below: one panel floats over the conversation view" in
-  `docs/product/right-pane-panels.md`, and "Where the panel shows" in `docs/product/questions-panel.md`).
+  Remote devices page) is shown in its place, the archive view is not open, and neither a maximized panel covers the
+  conversation view's area nor, at 768 px and below, a panel floats over it (see "Maximizing a panel" and "At 768 px and
+  below: one panel floats over the conversation view" in `docs/product/right-pane-panels.md`). The Questions card over
+  its top does not keep the user from looking at it (see "Where the card shows" in `docs/product/questions-card.md`).
 
 ## Choosing one
 

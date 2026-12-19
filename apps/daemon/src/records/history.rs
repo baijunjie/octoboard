@@ -27,7 +27,7 @@ use crate::state::AppState;
 
 /// How the messages Octoboard writes into a session begin, by what wrote them. The notices are
 /// worded at several places and all begin alike.
-const OCTOBOARD_OPENINGS: [&str; 15] = [
+const OCTOBOARD_OPENINGS: [&str; 16] = [
     texts::NOTICE_PREFIX,
     texts::INSTRUCTION_OPENING,
     texts::REQUEST_OPENING,
@@ -37,6 +37,7 @@ const OCTOBOARD_OPENINGS: [&str; 15] = [
     texts::LEGACY_REPORT_OPENING,
     texts::PAGE_SUBMISSION_OPENING,
     texts::QUESTION_ANSWERS_OPENING,
+    texts::LEGACY_QUESTION_ANSWERS_OPENING,
     sharing::INFO_PARENT_OPENING,
     sharing::INFO_CHILD_OPENING,
     sharing::INFO_OTHER_OPENING,
@@ -531,7 +532,7 @@ mod tests {
             .is_empty());
     }
 
-    /// The answers a user gave in the Questions panel are told from the user's own words as the
+    /// The answers a user gave in the Questions card are told from the user's own words as the
     /// page submissions are, by their opening.
     #[test]
     fn question_answers_are_told_from_the_users_own_words() {
@@ -541,5 +542,14 @@ mod tests {
         );
         assert!(from_octoboard(&answers));
         assert!(!from_octoboard("Questions about the panel"));
+    }
+
+    /// Answers sent before the panel became a card began "Questions panel answers"; archived
+    /// histories still hold them, and they are still told as Octoboard's.
+    #[test]
+    fn answers_under_the_old_panel_header_are_still_told_as_octoboards() {
+        assert!(from_octoboard(
+            "Questions panel answers — question set set-1\n\nq: a"
+        ));
     }
 }

@@ -40,9 +40,9 @@ const switches: { key: string; label: string; help?: string; onText: string; off
   { key: "auto_approve_scheduled_task_changes", label: "Automatically approve scheduled task changes", onText: "without asking you first" },
   {
     key: "ask_questions_as_choices",
-    label: "Ask in the Questions panel",
-    onText: "New sessions will prefer to offer choices in the Questions panel when you need to make a decision.",
-    offText: "When enabled, new sessions will prefer to offer choices in the Questions panel when you need to make a decision.",
+    label: "Ask in the Questions card",
+    onText: "New sessions will prefer to offer choices in the Questions card when you need to make a decision.",
+    offText: "When enabled, new sessions will prefer to offer choices in the Questions card when you need to make a decision.",
   },
   {
     key: "keep_sessions_in_own_project",

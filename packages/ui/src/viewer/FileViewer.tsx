@@ -4,7 +4,6 @@ import { ChangeLineCounts } from "../components/status/ChangeLineCounts";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { FileTypeIcon } from "../components/icons/FileTypeIcon";
 import { PlainMarkedPath } from "../components/text/MarkedPath";
-import { PagerButton } from "../components/controls/PagerButton";
 import { RowIconGroup } from "../components/controls/RowControls";
 import { StatusBadge } from "../components/status/StatusBadge";
 import { Dialog } from "../components/dialog/Dialog";
@@ -39,6 +38,7 @@ import { MarkdownLocationProvider, type MarkdownLocation } from "./markdown/mark
 import { NoticeSlotBoxes, NoticeSlotsProvider } from "./notices";
 import { STATUS_LABELS, type StatusKey } from "./statusMarks";
 import { useFind } from "./find/useFind";
+import { NavigationPager } from "./NavigationPager";
 import { useNavigationFocus } from "./useNavigationFocus";
 import { isWaiting, ViewerContentView } from "./ViewerContentView";
 import type { ViewerNavigation } from "./viewerNavigation";
@@ -129,26 +129,7 @@ export function FileViewer({
   const find = useFind({ headerRef, contentRef, subjectKey: subject.key, waiting: isWaiting(content) });
 
   const navigationControls = navigation ? (
-    <RowIconGroup>
-      <PagerButton
-        ref={previousRef}
-        label={t("viewer.previous")}
-        direction="previous"
-        isDisabled={!navigation.onPrevious}
-        onPress={() => navigation.onPrevious?.()}
-        onFocus={() => focusNavigation("previous")}
-        onBlur={(blur) => blurNavigation("previous", blur)}
-      />
-      <PagerButton
-        ref={nextRef}
-        label={t("viewer.next")}
-        direction="next"
-        isDisabled={!navigation.onNext}
-        onPress={() => navigation.onNext?.()}
-        onFocus={() => focusNavigation("next")}
-        onBlur={(blur) => blurNavigation("next", blur)}
-      />
-    </RowIconGroup>
+    <NavigationPager navigation={navigation} previousLabel={t("viewer.previous")} nextLabel={t("viewer.next")} previousRef={previousRef} nextRef={nextRef} focusNavigation={focusNavigation} blurNavigation={blurNavigation} />
   ) : null;
 
   // An untracked file is a change with an absent old side, which `changeStatus` calls added; the

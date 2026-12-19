@@ -1,4 +1,4 @@
-//! A session's unanswered set of questions, which a client shows in its Questions panel
+//! A session's unanswered set of questions, which a client shows in its Questions card
 //! and answers with `submit_question_set` (`Session.pending_question_set`, `get_question_set`).
 
 use std::collections::BTreeMap;
@@ -69,4 +69,10 @@ pub struct PendingQuestionSet {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub status_beneath: Option<SessionStatus>,
+    /// The id of the set this one replaced, present when the session asked again while that set
+    /// was unanswered and its answers were not being delivered. A client holding what the user
+    /// had entered into that set (drafts, which question was open) can carry it over to this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub supersedes: Option<String>,
 }

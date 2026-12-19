@@ -42,8 +42,8 @@ export function TerminalNoticeBar({
   ref?: React.Ref<HTMLDivElement>;
   sentence: React.ReactNode;
   kind?: "plain" | "warning";
-  /** One line however narrow the terminal: the bar takes at most the terminal's width less its margins, the sentence may
-   * hold a part that clips (`FadeOverflow`) and the button is the extra-small one. Off, the bar is as it always was. */
+  /** One line however narrow the terminal: the bar takes at most the terminal's width less its margins, a sentence that may be
+   * clipped comes as a `FadeOverflow` of its own, and the button is the extra-small one. Off, the bar is as it always was. */
   compact?: boolean;
 } & (BarAction | BarControls)): React.ReactElement {
   const actions = end.controls !== undefined
@@ -62,7 +62,7 @@ export function TerminalNoticeBar({
         </Button>
       );
   return (
-    <Surface ref={ref} className={`floating-surface pointer-events-auto flex items-center gap-3 rounded-lg px-3 py-2 text-sm shadow-lg ${compact ? "max-w-[calc(100%-2rem)]" : ""}`}>
+    <Surface ref={ref} className={`floating-surface pointer-events-auto flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm shadow-lg ${compact ? "max-w-[calc(100%-2rem)]" : ""}`}>
       {kind === "warning" && <TriangleAlert className="size-4 shrink-0 text-warning-soft-foreground" />}
       <span aria-hidden="true" className={compact ? "flex min-w-0 items-center whitespace-pre text-app-muted" : "text-app-muted"}>
         {sentence}
@@ -74,7 +74,7 @@ export function TerminalNoticeBar({
 
 /** Where the notice bars float over a terminal: along its bottom edge, or its top where they must keep the last rows clear, centred. The slot stays
  * mounted while the bars come and go, and lets pointer events through to the terminal around them. */
-export function TerminalNoticeSlot({ edge = "bottom", children }: { edge?: "top" | "bottom"; children?: React.ReactNode }): React.ReactElement {
+export function TerminalNoticeSlot({ edge = "bottom", cardFirst = false, children }: { edge?: "top" | "bottom"; cardFirst?: boolean; children?: React.ReactNode }): React.ReactElement {
   // A column, so that bars sharing the slot (a standing notice above the uploads of dropped files) stack, centred.
-  return <div className={`pointer-events-none absolute inset-x-0 flex flex-col items-center gap-2 ${edge === "top" ? "top-4" : "bottom-4"}`}>{children}</div>;
+  return <div className={`pointer-events-none absolute inset-x-0 flex flex-col items-center gap-2 ${edge === "top" ? (cardFirst ? "top-(--peek-gap) max-h-[calc(60%-var(--peek-gap))]" : "top-4 max-h-[calc(60%-1rem)]") : "bottom-4"}`}>{children}</div>;
 }

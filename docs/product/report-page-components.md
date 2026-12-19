@@ -63,7 +63,7 @@ the user" in `docs/product/launching-agents.md`.
 **A page holding a decision question or a form is refused first**, before any other check:
 
 - a component of type `question`, at any depth, or a page read back with its stored decision questions: the refusal
-  says that decision questions are asked with `ask_questions` (see `docs/product/questions-panel.md`);
+  says that decision questions are asked with `ask_questions` (see `docs/product/questions-card.md`);
 - an input field or a submitter (see "The page object" above), at any depth, sections, columns and tabs included: the
   refusal names the first one by its path, such as `body[0].children[1]`, and says that a page is a report and takes no
   input, that the user is asked with `ask_questions`, whose questions hold the same fields, and that what several
@@ -112,9 +112,9 @@ stored with a form" below). Conditions on a question's fields are in "Conditiona
   - raw HTML is not rendered: it is shown as the plain text it was written as;
   - images render from a typed URL such as `data:image/jpeg;base64,…`. An external address, a bare file path or a
     `data:application/octet-stream` URL shows the description. To attach a file, see "Local image files" below.
-  - click an embedded image, or focus it and press Enter or Space, to open the same snapshot in an image dialog.
-    The image starts fitted to the view. Zoom and pan follow `docs/product/zooming-images-in-the-file-viewer.md`.
-    When the image is a web link, the image follows the link and an adjacent expand button opens the snapshot.
+  - click an embedded image, or focus it and press Enter or Space, to open the same snapshot in the image dialog (see
+    "The image dialog" below). When the image is a web link, the image follows the link and an adjacent expand button
+    opens the snapshot.
   - a link to an absolute web or mail address opens in the system browser when the user clicks it; a relative link or a
     link to a heading is plain text;
   - its headings start one level below the heading the block sits under.
@@ -139,6 +139,25 @@ which puts exactly the block's text on the clipboard (see "Copy buttons" in `doc
 Code, a diff and monospaced copyable text keep their lines whole and
 scroll sideways rather than wrapping, with the button fixed over the corner; prose copyable text wraps. Copying changes
 nothing on the page, so it works on a read-only page too.
+
+### The image dialog
+
+An embedded image opened from a page's Markdown — a `markdown` block, a `callout`'s text, or a question's description
+or images in the Questions card (see "Images" in `docs/product/questions-card.md`) — shows in the **image dialog**,
+titled with the image's description, or a generic name where it has none. The image starts fitted to the view; zoom and pan follow
+`docs/product/zooming-images-in-the-file-viewer.md`, and start over for each image shown.
+
+Where the image is one of several, the dialog **steps through them** as the file viewer steps through files (see
+"Moving between files" in `docs/product/file-viewer.md`): **Previous image** and **Next image** at the leading side of
+its header, and the **Left** and **Right** arrow keys, mirrored under a right-to-left language and held back in the same
+cases. They stop at either end rather than going round, the button towards the missing end disabled. The images
+stepped through are:
+
+- for a Markdown text, the embedded images of that one text — one block, one callout or one question's
+  description — in the order they appear;
+- for a question's images, that question's embedded images, in order.
+
+With one image there are neither buttons nor keys.
 
 ### Local image files
 

@@ -391,7 +391,7 @@ const CORE_CODES = {
   owner_cannot_own: { origin: "daemon", recovery: "none", recordIds: ["owner"], nameParams: ["owner"] },
   page_already_submitted: { origin: "daemon", recovery: "refresh" },
   page_not_current: { origin: "daemon", recovery: "refresh" },
-  // The Questions panel shows what waits now, and each sentence says what happened and what to do.
+  // The Questions card shows what waits now, and each sentence says what happened and what to do.
   question_set_already_submitted: { origin: "daemon", recovery: "none" },
   path_already_exists: { origin: "daemon", recovery: "pathExists", codeParams: ["path"] },
   // A path link the daemon will not open; its `cause` picks the remedy (`PATH_LINK_REFUSED_RECOVERY`), which is

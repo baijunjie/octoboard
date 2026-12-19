@@ -439,7 +439,7 @@ mod tests {
                     .expect_err("a page with a question")
                     .to_string();
                 assert!(error.contains(&format!("`{tool}`")), "{error}");
-                assert!(error.contains("Questions panel"), "{error}");
+                assert!(error.contains("Questions card"), "{error}");
             }
         }
         assert_eq!(state.store.list_pages("a").unwrap().len(), 1);

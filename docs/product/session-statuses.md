@@ -4,7 +4,7 @@
 |---|---|---|---|
 | Starting | `starting` | the grey spinner | A newly opened session — from the dialog, by an agent's `open_session`, or by an approved session request — whose agent is still being launched; it has no process yet. Once the process is up it becomes *working* for a session started with a brief, *done* for one opened on an existing conversation, and *awaiting instructions* otherwise; it is removed again if the launch fails (see "Starting the session" in `docs/product/opening-sessions.md`). |
 | Working | `working` | a solid blue (accent) dot pinging a fading copy of itself outward | The agent is executing a turn. |
-| Waiting for the user | `waiting_user` | an orange (warning) raised hand that waves now and then | The agent is waiting on a permission decision, including its folder-trust confirmation, or has asked the user a question through its own ask-the-user tool; or Octoboard is asking the user on the agent's behalf while the agent's call waits, which is a session request (see "Waiting for the answer" in `docs/product/session-requests.md`); or the session has asked questions in the Questions panel that the user has not answered, over whatever its agent is doing (see "The session waits for the user" in `docs/product/questions-panel.md`). |
+| Waiting for the user | `waiting_user` | an orange (warning) raised hand that waves now and then | The agent is waiting on a permission decision, including its folder-trust confirmation, or has asked the user a question through its own ask-the-user tool; or Octoboard is asking the user on the agent's behalf while the agent's call waits, which is a session request (see "Waiting for the answer" in `docs/product/session-requests.md`); or the session has asked questions in the Questions card that the user has not answered, over whatever its agent is doing (see "The session waits for the user" in `docs/product/questions-card.md`). |
 | Dormant | `dormant` | an orange (warning) "zz", two Zs rising | The conversation view of a running Claude Code session shows one of its views of its background agents, and the session is held there until the user leaves it. See "Dormant" below. |
 | Paused | `idle`, with `paused` true | a green pause sign in a circle | The process is sitting at its prompt after a turn that ended abnormally — cancelled, ended by a declined prompt, stopped on a usage limit, failed, or cut short by the session's process ending. See "Paused" below. |
 | Done | `idle`, with `has_conversation` true | a green circle with a check mark | The process is running and sitting at its prompt with no work left running in the background (standing tasks aside) and no delegated work in progress, and the session has a conversation. See "Done, awaiting instructions and child sessions working" below. |
@@ -180,7 +180,7 @@ A session's end is not taken from a hook either: the process is observed directl
 
 **An unanswered question set changes only the status a client is shown**, not the session's own: a running session
 with one is shown *waiting for the user* over *working*, *dormant* or a status at its prompt, and everything decided by
-the agent's own status goes on reading it (see "The session waits for the user" in `docs/product/questions-panel.md`).
+the agent's own status goes on reading it (see "The session waits for the user" in `docs/product/questions-card.md`).
 
 All of the above is for an agent with a status integration of its own — hooks or signals of the agent that give its
 status. Claude Code, Codex, Grok Build, GitHub Copilot CLI, OpenCode and Qwen Code have one. A session whose agent has none takes its status from what the
@@ -570,10 +570,10 @@ confirmation comes up" in `docs/product/folder-trust.md`.
 A hand Octoboard raised for a waiting session request is answered in that request's dialog instead, so a message
 addressed to such a session is not held (see "Waiting for the answer" in `docs/product/session-requests.md`).
 
-A hand raised for questions the session asked in the Questions panel is answered there, and goes down once the answers
+A hand raised for questions the session asked in the Questions card is answered there, and goes down once the answers
 are delivered or the set is withdrawn. The agent is not waiting on it, so a message addressed to the session is not
 held and an interrupt of its turn is not refused (see "The session waits for the user" in
-`docs/product/questions-panel.md`).
+`docs/product/questions-card.md`).
 
 Where Codex's effective approval mode enables **automatic approval review** (`auto_review`) — from the explicit choice
 made for Codex or the account's own configuration (see "Approval modes" in `docs/product/per-agent-settings.md`) — a

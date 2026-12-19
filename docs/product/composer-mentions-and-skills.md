@@ -3,7 +3,7 @@
 The two pickers the message composer's editor opens as the user types (see `docs/product/message-composer.md`): the `@`
 picker, which puts a file, a directory or another session into the message as a chip, and the picker of the agent's
 skills. How a chip shows and what it sends is in "Chips" in `docs/product/message-composer.md`. Both work the same in
-a written answer in the Questions panel (see "The written field" in `docs/product/questions-panel.md`).
+a written answer in the Questions card (see "The written field" in `docs/product/questions-card.md`).
 
 ## Mentioning a file or a session with @
 

@@ -113,16 +113,16 @@ function holds(input: InputComponent, value: FieldValue | undefined, equals: Vis
 
 type Question = Extract<InputComponent, { type: "radio" | "checkboxes" }>;
 
-/** Only expanded questions carry the marker. Ordinary forms may use the same names and option values. A question sits at
+/** Each question's note and written answer, by the field's name, with the question it belongs to. Only expanded questions carry the marker. Ordinary forms may use the same names and option values. A question sits at
  * the top of the page, or in a section at the top of it, as a question set holds one of several fields. */
-export function questionFields(content: PageContent): { notes: ReadonlyMap<string, Question>; answers: ReadonlySet<string> } {
+export function questionFields(content: PageContent): { notes: ReadonlyMap<string, Question>; answers: ReadonlyMap<string, Question> } {
   const notes = new Map<string, Question>();
-  const answers = new Set<string>();
+  const answers = new Map<string, Question>();
   for (const field of content.body.flatMap((component) => (component.type === "section" ? [component, ...component.children] : [component]))) {
     if (field.type !== "radio" && field.type !== "checkboxes") continue;
     if (!field.options.some((option) => option.other)) continue;
     notes.set(`${field.name}_note`, field);
-    answers.add(`${field.name}_answer`);
+    answers.set(`${field.name}_answer`, field);
   }
   return { notes, answers };
 }

@@ -7,8 +7,8 @@ reads any file named by path. A remote window of the desktop application and a b
 is dropped onto a session's conversation view, and paste the saved file's path into it (see "In a remote window and in a
 browser" in `docs/product/dropping-files-onto-a-terminal.md`); with the message composer on, every window attaches
 picked, pasted and dropped files to a message this way too (see "Attaching files" in
-`docs/product/message-composer.md`), and so to a written answer in the Questions panel (see "The written field" in
-`docs/product/questions-panel.md`).
+`docs/product/message-composer.md`), and so to a written answer in the Questions card (see "The written field" in
+`docs/product/questions-card.md`).
 
 An image meant for the agent to take as an image is not attached this way: it is saved as a pasted image (see
 `docs/product/pasting-images.md`), whose path an agent that takes pasted images takes as an attached image rather than

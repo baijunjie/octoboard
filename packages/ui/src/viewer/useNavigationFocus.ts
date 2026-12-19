@@ -16,12 +16,13 @@ export function useNavigationFocus({
   navigation,
   subjectKey,
   content,
-  wrapClaimed,
+  wrapClaimed = false,
 }: {
   navigation: ViewerNavigation | undefined;
   subjectKey: string;
-  content: ViewerContent;
-  wrapClaimed: boolean;
+  /** Absent for a subject with no replaceable content, such as an image. */
+  content?: ViewerContent;
+  wrapClaimed?: boolean;
 }) {
   // A navigation button that turns disabled while it has focus — the last subject reached with
   // Next, or the list changing under the viewer — loses focus to `<body>`, taking the dialog's

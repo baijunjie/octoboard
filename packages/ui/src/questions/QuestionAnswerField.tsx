@@ -16,7 +16,7 @@ import { questionSlot, registerQuestionEditor, useQuestionDraft } from "./questi
 const ALIGN = "align-match-parent";
 
 /**
- * The Questions panel's view of a written field: a question's `textarea`, or the one editor of a decision's note and the
+ * The Questions card's view of a written field: a question's `textarea`, or the one editor of a decision's note and the
  * written answer to its Other choice, which switches between them with the selection (its label, its required state and
  * its errors follow the active one; the panel keeps what was written, `carryWritten`):
  * the rich text input of the composer (`RichTextInput`), named by the label the Report panel's view gives the same

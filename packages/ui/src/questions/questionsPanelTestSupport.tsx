@@ -1,4 +1,4 @@
-// Shared by the tests of the Questions panel: a panel of a daemon holding a set, rendered as the app renders it, the
+// Shared by the tests of the Questions card's content (`QuestionsPanel`): a panel of a daemon holding a set, rendered as the app renders it, the
 // queries over it, and a stand-in for the pattern worker.
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -43,10 +43,10 @@ export function mount(questions: Array<QuestionSpec | FieldsQuestionSpec>, { ima
     return control.refuseLoad && body.type === "get_question_set" ? Promise.reject(new CodedError(t("connection.error.connectionIsClosed"), "connection_closed", {})) : request(body);
   }) as typeof daemon.request;
   const session = daemon.store.getState().sessions.get("s")!;
-  /** Renders the panel in a card of its own, as opening the Questions panel does; `close` unmounts it. */
+  /** Renders the panel in a card of its own, as expanding the Questions card does; `close` unmounts it. */
   const show = () => {
     const container = document.body.appendChild(document.createElement("section"));
-    container.dataset.region = "panel-questions";
+    container.dataset.region = "questions";
     const card = container.appendChild(document.createElement("div"));
     const root = createRoot(card);
     let open = true;

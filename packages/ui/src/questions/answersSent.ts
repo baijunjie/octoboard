@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 let sent = 0;
 const listeners = new Set<() => void>();
 
-/** Notes that the answers to a question set were accepted, for the announcer outside the Questions panel to say: the panel
+/** Notes that the answers to a question set were accepted, for the announcer outside the Questions card to say: the card
  * is gone by the time the request's outcome is known. */
 export function noteAnswersSent(): void {
   sent += 1;

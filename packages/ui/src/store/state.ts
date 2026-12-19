@@ -89,6 +89,11 @@ export interface State {
   /** Pages pushed or revised in this window that its session's Report panel has not shown on screen since
    * (`markPageSeen`, from `report/ReportPanel.tsx`). */
   unseenPages: Map<string, ReadonlySet<string>>;
+  /** How many pages each session has pushed or had revised since this window opened, heard live as `page_created` and
+   * `page_updated` events and never from a `page_list` or a `snapshot`, so a rise means the agent just pushed or edited a
+   * page; only this window has it. A repeated or stale `page_updated`, whose revision the window already holds, is not
+   * counted. Kept across a `snapshot`, and with the session. */
+  pageArrivals: Map<string, number>;
   /** The ids of the pages each session has had deleted, kept so that a `page_list` reply computed
    * before a deletion but applied after it does not bring them back. Cleared on a `snapshot`,
    * which clears `pages` too, and with the session. */
@@ -273,6 +278,7 @@ const initialState: State = {
   pages: new Map(),
   questionSets: new Map(),
   unseenPages: new Map(),
+  pageArrivals: new Map(),
   deletedPages: new Map(),
   earlySubmissions: new Map(),
   pagesListing: new Set(),

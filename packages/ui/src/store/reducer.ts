@@ -203,6 +203,7 @@ function withoutSessions(state: State, ids: ReadonlySet<string>): State {
     pages: new Map(Array.from(state.pages).filter(kept)),
     questionSets: new Map(Array.from(state.questionSets).filter(kept)),
     unseenPages: new Map(Array.from(state.unseenPages).filter(kept)),
+    pageArrivals: new Map(Array.from(state.pageArrivals).filter(kept)),
     deletedPages: new Map(Array.from(state.deletedPages).filter(kept)),
     earlySubmissions: new Map(Array.from(state.earlySubmissions).filter(kept)),
     listedPages: new Set(Array.from(state.listedPages).filter((id) => !ids.has(id))),
@@ -631,7 +632,8 @@ function reduce(state: State, action: Action): State {
           const earlySubmissions = withEarlySubmissionsOf(state, session, withoutEarlySubmissions(early, [id]));
           const unseenPages = new Map(state.unseenPages);
           unseenPages.set(session, new Set(unseenPages.get(session)).add(id));
-          return { ...state, pages, unseenPages, earlySubmissions };
+          const pageArrivals = new Map(state.pageArrivals).set(session, (state.pageArrivals.get(session) ?? 0) + 1);
+          return { ...state, pages, unseenPages, pageArrivals, earlySubmissions };
         }
         case "page_submission": {
           // Applied only when it is a later revision than the page's: a late announcement of an earlier change
