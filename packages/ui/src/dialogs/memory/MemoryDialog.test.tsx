@@ -47,6 +47,9 @@ it("says the memory is empty, offers adding an entry once, and has nothing to de
   renderMemory();
   await settle();
   expect(text()).toContain("No memory yet");
+  expect(text()).toContain("Save preferences and lessons for console sessions in Main.");
+  expect(text()).not.toContain("Sessions in Main read");
+  expect(document.querySelector("[data-inline-reference]")?.textContent).toBe("Main");
   expect(text()).not.toContain("of 200");
   expect(buttons().filter((candidate) => candidate.textContent === "Add entry")).toHaveLength(1);
   expect(button("Delete all")!.disabled).toBe(true);
@@ -175,6 +178,7 @@ it("offers Try again when the first listing fails, and lists on retry", async ()
   });
   await settle();
   expect(text()).toContain("Could not load the memory");
+  expect(text()).not.toContain("No memory yet");
   failing = false;
   await click(button("Try again"));
   await settle();
@@ -356,6 +360,8 @@ it("shows that the memory is loading, with nothing to add yet, until the first l
   await settle();
   expect(text()).not.toContain("Loading the memory");
   expect(text()).toContain("About a");
+  expect(text()).toContain("Sessions in Main read the preferences and lessons saved here when they start.");
+  expect(text()).not.toContain("Save preferences and lessons for console sessions");
 });
 
 it("keeps a change a console session broadcast while the listing was out, though the listing lacks it", async () => {

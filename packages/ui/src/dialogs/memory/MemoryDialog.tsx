@@ -142,6 +142,7 @@ export function MemoryDialog({ target, onClose }: { target: MemoryTarget; onClos
   const full = memory.index.length >= MEMORY_MAX_ENTRIES;
   const empty = status === "ready" && memory.index.length === 0;
   const shownName = isolate(name);
+  const nameParams = { name: <InlineReference dir="auto" wrap>{name}</InlineReference> };
 
   return (
     <>
@@ -173,9 +174,11 @@ export function MemoryDialog({ target, onClose }: { target: MemoryTarget; onClos
         }
       >
         <StatusAnnouncer text={status === "loading" ? t("memory.loading") : undefined} firstWriteDelayMs={AFTER_FOCUS_MOVE_DELAY_MS} />
-        <p className="text-sm text-app-muted">
-          <Message id={copy.intro} params={{ name: <InlineReference dir="auto" wrap>{name}</InlineReference> }} />
-        </p>
+        {!empty && (
+          <p className="text-sm text-app-muted">
+            <Message id={copy.intro} params={nameParams} />
+          </p>
+        )}
         {status === "loading" && <LoadingState label={t("memory.loading")} />}
         {status === "failed" && (
           <PaneFailure title={t("memory.loadFailed.title")} message={errorPresentation(failure)} announce attempt={attempt} pending={retrying} onRetry={retry} />
@@ -184,7 +187,7 @@ export function MemoryDialog({ target, onClose }: { target: MemoryTarget; onClos
           <EmptyPanel
             icon={Brain}
             message={t("memory.empty.title")}
-            description={t(copy.emptyDescription)}
+            description={<Message id={copy.emptyDescription} params={nameParams} />}
           />
         )}
         {status === "ready" && memory.index.length > 0 && (
@@ -252,7 +255,7 @@ export function MemoryDialog({ target, onClose }: { target: MemoryTarget; onClos
         <ConfirmDialog
           title={t("memory.deleteAll.title")}
           errorTitle={t("memory.deleteAll.failedTitle")}
-          subject={<Message id={copy.deleteAllSubject} params={{ name: <InlineReference dir="auto" wrap>{name}</InlineReference> }} />}
+          subject={<Message id={copy.deleteAllSubject} params={nameParams} />}
           message={t(copy.deleteAllMessage)}
           confirmLabel={t("memory.deleteAll")}
           typeToConfirm={t("dialog.typeToConfirm.delete")}

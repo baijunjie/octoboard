@@ -210,11 +210,9 @@ every window.
 on. It opens the memory dialog over that console's memory, titled **Console memory**, or that project's place's,
 titled **Project memory**.
 
-Under the title an introduction says what the memory holds, naming the console or project by its current name: for a
-console, the long-term memory of its console sessions — the user's preferences, which project takes which kind of work,
-lessons from earlier work — which each console session reads when it starts; for a project, what agents working in it
-need to know about the machine the project is on, shared by every agent working there, with anything else belonging in
-the project's own documents.
+Above the list, a short introduction uses the console or project's current name. Console sessions read the preferences
+and lessons saved here when they start. Agents share environment information such as paths and ports for the device
+where the project lives. General project knowledge belongs in the project's own documents.
 
 - **The list**: one row an entry, most recently updated first. Its summary is on one line, faded where it is clipped,
   with the whole of it in a tooltip then; after it, for a local console entry, a **This machine only** tag that never wraps
@@ -223,8 +221,9 @@ the project's own documents.
   "Updated just now …" within its first minute, kept current as time passes. Pressing a row opens the entry;
   the row's action menu has **View**, **Edit** and **Delete**.
 - **While it loads** it says so; **a failure to load** is shown in its place with the means to try again.
-- **With no entry**, it says there is no memory yet and that sessions save what they learn there as they work, with no
-  button of its own.
+- **With no entry**, the empty panel shows **No memory yet** and one sentence naming the console or project. It describes
+  saving preferences and lessons for the console's sessions or recording environment information such as paths and ports
+  for the project.
 - **The footer**: at its start, while there are entries, how many of the 200 the memory holds ("3 of 200 entries");
   then **Delete all**, unavailable with no entry, and **Add entry**, unavailable until the list has loaded and, at 200
   entries, unavailable with a reason saying the memory is full.

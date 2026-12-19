@@ -22,15 +22,41 @@ it("opens the project's memory under its own title and intro, naming the project
   await settle();
   expect(request).toHaveBeenCalledWith({ type: "list_memories", project: PROJECT.id });
   expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe("Project memory");
-  expect(text()).toContain("need to know about the machine the project is on, such as local paths");
+  expect(text()).toContain(`Agents working in ${PROJECT.name} share environment information about the device hosting the project, such as paths and ports. Keep general project knowledge in the project documentation.`);
   expect(text()).toContain("1 of 200 entries");
 });
 
-it("says the project's memory is empty in its own words", async () => {
-  renderMemory({ target });
+it("switches between the empty description and intro while keeping the full project name", async () => {
+  const name = `مشروع ${"RemoteProjectName".repeat(12)} / app`;
+  const { broadcast } = renderMemory({ target: { ...target, project: { ...PROJECT, name } } });
   await settle();
-  expect(text()).toContain("No memory yet");
-  expect(text()).toContain("Agents working in the project save here what they need to know about the machine the project is on");
+
+  const expectEmpty = () => {
+    expect(text()).toContain("No memory yet");
+    expect(text()).toContain(`Record environment information for ${name}, such as paths and ports.`);
+    expect(text()).not.toContain("Keep general project knowledge");
+  };
+  const expectNameReference = () => {
+    const references = document.querySelectorAll("[data-inline-reference]");
+    expect(references).toHaveLength(1);
+    expect(references[0]?.textContent).toBe(name);
+    expect(references[0]?.getAttribute("dir")).toBe("auto");
+    expect(references[0]?.classList.contains("inline-reference--wrap")).toBe(true);
+  };
+
+  expectEmpty();
+  expectNameReference();
+  broadcast(savedEvent(mine("a")));
+  expect(text()).toContain("About a");
+  expect(text()).toContain("Keep general project knowledge");
+  expect(text()).not.toContain("No memory yet");
+  expect(text()).not.toContain("Record environment information");
+  expectNameReference();
+  expect(document.querySelector("ul")?.getAttribute("aria-label")).toContain(`\u2068${name}\u2069`);
+
+  broadcast(deletedEvent(["a"], PROJECT_SCOPE));
+  expectEmpty();
+  expectNameReference();
 });
 
 it("shows no machine-only tag or switch, since every entry of a project's memory holds only here", async () => {
