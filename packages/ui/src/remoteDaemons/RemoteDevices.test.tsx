@@ -201,7 +201,7 @@ it("tries a key without a secret and asks for the passphrase when the shell does
 
 it("connects with this computer's key without asking, and asks for the password once the server refuses the key", async () => {
   list.mockResolvedValue([DEVICE]);
-  connect.mockResolvedValueOnce({ outcome: "device_key_refused" });
+  connect.mockResolvedValueOnce({ outcome: "device_key_refused", kind: "password" });
   const container = await mount();
   await pressTile(container, "Device");
   expect(sentRequest()).toEqual({ id: "device", secret: null, confirmFingerprint: null, action: null, browser: false });
@@ -211,6 +211,32 @@ it("connects with this computer's key without asking, and asks for the password 
   await press(modal()!, "Connect");
   expect(connect).toHaveBeenCalledTimes(2);
   expect(sentRequest()).toEqual({ id: "device", secret: "hunter2", confirmFingerprint: null, action: null, browser: false });
+});
+
+it("asks for the private key once the server refuses a key installed after a pasted key, then for its passphrase", async () => {
+  list.mockResolvedValue([{ ...DEVICE, deviceKey: { declined: false, file: "~/.ssh/authorized_keys", mark: "Octoboard on Desk", previousAuth: "keyText" } }]);
+  connect.mockResolvedValueOnce({ outcome: "device_key_refused", kind: "keyText" }).mockResolvedValueOnce({ outcome: "secret_needed", kind: "passphrase" });
+  const container = await mount();
+  await pressTile(container, "Device");
+  expect(sentRequest()).toEqual({ id: "device", secret: null, confirmFingerprint: null, action: null, browser: false });
+  expect(modal()!.textContent).toContain("Paste private key");
+  expect(modal()!.textContent).toContain("The server no longer accepts this computer’s key. Paste the private key instead.");
+  expect(modal()!.textContent).not.toContain("password");
+  await type(textarea(modal()!), KEY_TEXT);
+  await press(modal()!, "Connect");
+  expect(sentRequest()).toEqual({ id: "device", secret: KEY_TEXT, confirmFingerprint: null, action: null, browser: false });
+  expect(modal()!.textContent).toContain("Enter private key passphrase");
+  await type(firstInput(modal()!), "open sesame");
+  await press(modal()!, "Connect");
+  expect(sentRequest()).toEqual({ id: "device", secret: KEY_TEXT, passphrase: "open sesame", confirmFingerprint: null, action: null, browser: false });
+});
+
+it("tells a failed sign-in of a key installed after a pasted key in the pasted key's words", async () => {
+  list.mockResolvedValue([{ ...DEVICE, deviceKey: { declined: false, file: null, mark: null, previousAuth: "keyText" } }]);
+  connect.mockResolvedValueOnce({ outcome: "auth_failed", detail: "denied" });
+  const container = await mount();
+  await pressTile(container, "Device");
+  expect(alert().message).toContain("Check the user and the pasted private key.");
 });
 
 const PASTED: RemoteDaemonEntry = { ...STAGING, id: "pasted", name: "Pasted", auth: "keyText" };
@@ -399,7 +425,7 @@ it("turns an installed key off only after asking, removing it from the server an
   const question = modal()!.textContent!;
   expect(question).toContain("Turn off this computer’s key");
   expect(question).toContain("This computer’s key will be removed from");
-  expect(question).toContain("Its line is taken out of the server’s authorized keys, and the private key is removed from this computer.");
+  expect(question).toContain("Its line is taken out of the server’s authorized keys, and the private key is removed from this computer. Later connections ask for the password.");
   list.mockResolvedValue([{ ...STAGING, id: "device", name: "Device", deviceKey: { declined: true, file: null, mark: null } }]);
   await press(modal()!, "Turn off and remove");
   expect(setDeviceKey).toHaveBeenCalledExactlyOnceWith("device", false);
@@ -412,6 +438,15 @@ it("turns an installed key off only after asking, removing it from the server an
   const OFF_LINE = "Once this is on, the next connection asks before adding this computer’s key to the server. Once it is added, later connections sign in with it.";
   expect(container.querySelector("main")!.textContent).toContain(OFF_LINE);
   expect(keyDescription(container)).toBe(OFF_LINE);
+});
+
+it("says turning off a key installed after a pasted key goes back to pasting the key", async () => {
+  list.mockResolvedValue([{ ...INSTALLED, deviceKey: { ...INSTALLED.deviceKey, previousAuth: "keyText" } }]);
+  const container = await mount();
+  expect(container.querySelector("main")!.textContent).toContain("To use private key text or a private key file instead, turn the key off.");
+  await act(async () => keySwitch(container).click());
+  expect(modal()!.textContent).toContain("Later connections ask you to paste the private key.");
+  expect(modal()!.textContent).not.toContain("password");
 });
 
 it("leaves an installed key as it is when turning it off is cancelled", async () => {

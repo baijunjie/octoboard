@@ -815,6 +815,10 @@ export interface RemoteDaemonDeviceKey {
   file: string | null;
   /** What that line is marked with; null as `file` is. */
   mark: string | null;
+  /** How the entry signed in before the key was installed, which it signs in with again where the key is turned off,
+   * given up or refused: the method alone, never the secret. Absent with no key installed, and for a key an earlier
+   * version installed, which signed in with a password. */
+  previousAuth?: "password" | "keyText";
 }
 
 /** One remote daemon the shell can connect to, as the shell keeps it. The password or passphrase is never part of it.
@@ -941,9 +945,9 @@ export type RemoteDaemonConnectOutcome =
   /** No user is given by the entry or the SSH config, and this computer's user name is not known. */
   | { outcome: "user_unknown" }
   | { outcome: "auth_failed"; detail: string }
-  /** The server no longer accepts this device's key; the owner signs in with the password, and is then asked about the
-   * key as at a first connection. */
-  | { outcome: "device_key_refused" }
+  /** The server no longer accepts this device's key; the owner signs in as the entry did before the key, with `kind`, a
+   * password or a pasted private key, and is then asked about the key as at a first connection. */
+  | { outcome: "device_key_refused"; kind: "password" | "keyText" }
   /** The owner signed in with a password or a pasted private key, and is asked before this device's key is installed: a line
    * marked `mark` would be added to `file` for the user on the server. Nothing was written there and the connection was
    * ended; it is made again with the answer (`deviceKey`). */

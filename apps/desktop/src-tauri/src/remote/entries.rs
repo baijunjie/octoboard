@@ -53,6 +53,23 @@ pub struct DeviceKey {
     pub file: Option<String>,
     /// What the line is marked with there (`device_key::comment`); `None` as `file` is.
     pub mark: Option<String>,
+    /// How the entry signed in before the key was installed (`Auth::Password` or
+    /// `Auth::KeyText`), which it signs in with again where the key is turned off, given up or no
+    /// longer accepted; `None` with no key installed, and for a key an earlier build installed,
+    /// which signed in with a password. Only the method: never the password or the key's text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub previous_auth: Option<Auth>,
+}
+
+impl Auth {
+    /// The method a device key installed after a sign-in with `self` falls back to: what the owner
+    /// signed in with, a password where it was anything else.
+    fn fallback(self) -> Auth {
+        match self {
+            Auth::KeyText => Auth::KeyText,
+            _ => Auth::Password,
+        }
+    }
 }
 
 /// One remote daemon, as the UI sees and edits it.
@@ -113,6 +130,20 @@ impl Entry {
     /// destination, where the key was never installed.
     pub fn outlives_device_key_of(&self, previous: &Entry) -> bool {
         self.identity() != previous.identity()
+    }
+
+    /// How the entry signs in without this device's key: as it does, or for one whose key is
+    /// installed, as it did before (`DeviceKey::previous_auth`), a password where that is not
+    /// recorded. What a sign-in is asked for where the key is refused or lost, and what the entry
+    /// goes back to where the key is turned off or given up.
+    pub fn auth_without_device_key(&self) -> Auth {
+        match self.auth {
+            Auth::Device => self
+                .device_key
+                .previous_auth
+                .map_or(Auth::Password, Auth::fallback),
+            auth => auth,
+        }
     }
 
     /// Whether this device's key is installed for the entry.
@@ -202,7 +233,8 @@ fn validated(input: EntryInput) -> Result<EntryInput, String> {
 /// Saves `input` into `entries`, replacing the entry of its id or adding a new one under the id
 /// `new_id` makes, and returns the entry as saved. The device key is kept only by an entry that
 /// already has one installed at the same destination; any other entry asking for it is saved to
-/// authenticate with a password, which installs a key again.
+/// authenticate as the saved entry did without the key (`Entry::auth_without_device_key`), a
+/// password for a new one, which installs a key again.
 pub fn upsert(
     entries: &mut Vec<Entry>,
     input: EntryInput,
@@ -214,6 +246,7 @@ pub fn upsert(
         Some(_) => return Err("This remote device has been removed.".into()),
         None => new_id(),
     };
+    let existing = entries.iter().find(|existing| existing.id == id);
     let mut entry = Entry {
         id: id.clone(),
         name: input.name,
@@ -224,26 +257,24 @@ pub fn upsert(
         key_path: input.key_path,
         fingerprint: input.fingerprint,
         octoboardd_path: input.octoboardd_path,
-        device_key: entries
-            .iter()
-            .find(|existing| existing.id == id)
+        device_key: existing
             .map(|existing| existing.device_key.clone())
             .unwrap_or_default(),
     };
     if entry.auth == Auth::Device {
-        let installed = entries.iter().any(|existing| {
-            existing.id == id
-                && existing.auth == Auth::Device
-                && !entry.outlives_device_key_of(existing)
+        let installed = existing.is_some_and(|existing| {
+            existing.auth == Auth::Device && !entry.outlives_device_key_of(existing)
         });
         if !installed {
-            entry.auth = Auth::Password;
+            entry.auth = existing.map_or(Auth::Password, Entry::auth_without_device_key);
         }
     }
-    // Where the line is belongs to an installed key alone; the owner's no stays with the entry.
+    // Where the line is, and how the entry signed in before, belong to an installed key alone; the
+    // owner's no stays with the entry.
     if entry.auth != Auth::Device {
         entry.device_key.file = None;
         entry.device_key.mark = None;
+        entry.device_key.previous_auth = None;
     }
     match entries.iter_mut().find(|existing| existing.id == id) {
         Some(existing) => *existing = entry.clone(),
@@ -269,7 +300,8 @@ pub fn pin(entries: &mut [Entry], id: &str, fingerprint: &str) -> bool {
 
 /// Switches the entry `id` to this device's key, installed for `identity` as a line marked `mark`
 /// in the host's `file`, unless the owner has pointed it at another destination since; whether it
-/// is switched now.
+/// is switched now. How the entry signed in until then is kept, to go back to without the key; a
+/// key installed again for an entry that has one keeps what the first one kept.
 pub fn use_device_key(
     entries: &mut [Entry],
     id: &str,
@@ -283,30 +315,29 @@ pub fn use_device_key(
     else {
         return false;
     };
+    let previous_auth = entry.auth_without_device_key().fallback();
     entry.auth = Auth::Device;
     entry.key_path = None;
     entry.device_key = DeviceKey {
         declined: false,
         file: Some(file.to_owned()),
         mark: Some(mark.to_owned()),
+        previous_auth: Some(previous_auth),
     };
     true
 }
 
-/// Turns this device's key off for the entry `id`, which signs in with a password from now on
-/// where it signed in with the key, and is not asked about the key again; whether there is such
-/// an entry.
+/// Turns this device's key off for the entry `id`, which signs in as it did before the key from now
+/// on where it signed in with the key (`Entry::auth_without_device_key`), and is not asked about the
+/// key again; whether there is such an entry.
 pub fn decline_device_key(entries: &mut [Entry], id: &str) -> bool {
     let Some(entry) = entries.iter_mut().find(|entry| entry.id == id) else {
         return false;
     };
-    if entry.auth == Auth::Device {
-        entry.auth = Auth::Password;
-    }
+    entry.auth = entry.auth_without_device_key();
     entry.device_key = DeviceKey {
         declined: true,
-        file: None,
-        mark: None,
+        ..DeviceKey::default()
     };
     true
 }
@@ -523,6 +554,8 @@ mod tests {
                 declined: false,
                 file: Some("~/.ssh/authorized_keys".into()),
                 mark: Some("Octoboard on Desk".into()),
+                // A key file is not what a key is installed after; a password is what is left.
+                previous_auth: Some(Auth::Password),
             }
         );
     }
@@ -604,6 +637,7 @@ mod tests {
                 declined: true,
                 file: Some("~/.ssh/authorized_keys".into()),
                 mark: Some("Octoboard on Desk".into()),
+                previous_auth: Some(Auth::Password),
             }
         );
         assert!(allow_device_key(&mut entries, "a"));
@@ -616,8 +650,7 @@ mod tests {
             entries[0].device_key,
             DeviceKey {
                 declined: true,
-                file: None,
-                mark: None
+                ..DeviceKey::default()
             }
         );
     }
@@ -632,6 +665,101 @@ mod tests {
         assert_eq!(stored.entries[0].device_key, DeviceKey::default());
         // Its key counts as installed all the same.
         assert!(stored.entries[0].has_device_key());
+    }
+
+    #[test]
+    fn an_entry_goes_back_to_the_way_it_signed_in_before_its_device_key() {
+        for before in [Auth::Password, Auth::KeyText] {
+            let mut entries = Vec::new();
+            let mut pasted = input(None);
+            pasted.auth = before;
+            let saved = upsert(&mut entries, pasted, || "a".into()).unwrap();
+            assert!(install(&mut entries, "a", &saved.identity()));
+            assert_eq!(entries[0].auth, Auth::Device);
+            assert_eq!(entries[0].device_key.previous_auth, Some(before));
+            assert_eq!(entries[0].auth_without_device_key(), before);
+            // Installed again (the key was refused, or lost here), it keeps how the entry signed
+            // in before the first key, not the key it signs in with.
+            assert!(install(&mut entries, "a", &saved.identity()));
+            assert_eq!(entries[0].device_key.previous_auth, Some(before));
+            // The form saved at the same destination keeps it, whatever it sends.
+            let mut renamed = input(Some("a"));
+            renamed.name = "Renamed".into();
+            renamed.auth = Auth::Device;
+            let kept = upsert(&mut entries, renamed, || unreachable!()).unwrap();
+            assert_eq!(kept.auth, Auth::Device);
+            assert_eq!(kept.device_key.previous_auth, Some(before));
+            // Turned off, it signs in as it did before.
+            assert!(decline_device_key(&mut entries, "a"));
+            assert_eq!(entries[0].auth, before);
+            assert_eq!(
+                entries[0].device_key,
+                DeviceKey {
+                    declined: true,
+                    ..DeviceKey::default()
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn an_entry_pointed_elsewhere_signs_in_as_it_did_before_its_device_key() {
+        let mut entries = Vec::new();
+        let mut pasted = input(None);
+        pasted.auth = Auth::KeyText;
+        let saved = upsert(&mut entries, pasted, || "a".into()).unwrap();
+        assert!(install(&mut entries, "a", &saved.identity()));
+        let installed = entries[0].clone();
+        let mut moved = input(Some("a"));
+        moved.host = "elsewhere.example".into();
+        moved.auth = Auth::Device;
+        let moved = upsert(&mut entries, moved, || unreachable!()).unwrap();
+        assert_eq!(moved.auth, Auth::KeyText);
+        assert!(moved.gives_up_device_key_of(&installed));
+        assert_eq!(moved.device_key, DeviceKey::default());
+        // A new entry asking for the key has nothing to go back to but a password.
+        let mut asked = input(None);
+        asked.auth = Auth::Device;
+        assert_eq!(
+            upsert(&mut entries, asked, || "b".into()).unwrap().auth,
+            Auth::Password
+        );
+    }
+
+    #[test]
+    fn how_an_entry_signed_in_before_its_key_is_kept_as_the_method_alone() {
+        let mut entries = Vec::new();
+        let mut pasted = input(None);
+        pasted.auth = Auth::KeyText;
+        let saved = upsert(&mut entries, pasted, || "a".into()).unwrap();
+        assert!(install(&mut entries, "a", &saved.identity()));
+        let written = serde_json::to_value(&entries[0]).unwrap();
+        assert_eq!(
+            written["deviceKey"],
+            serde_json::json!({
+                "declined": false, "file": "~/.ssh/authorized_keys",
+                "mark": "Octoboard on Desk", "previousAuth": "keyText"
+            })
+        );
+        // Nothing is written for an entry without a key.
+        assert!(decline_device_key(&mut entries, "a"));
+        let written = serde_json::to_value(&entries[0]).unwrap();
+        assert!(written["deviceKey"].get("previousAuth").is_none());
+    }
+
+    #[test]
+    fn a_key_an_earlier_build_installed_goes_back_to_a_password() {
+        let stored: Stored = serde_json::from_value(serde_json::json!({"entries": [{
+            "id": "a", "name": "n", "host": "h", "port": 22, "user": "u", "auth": "device",
+            "keyPath": null, "fingerprint": null, "octoboarddPath": null,
+            "deviceKey": {"declined": false, "file": "~/.ssh/authorized_keys", "mark": "m"}
+        }]}))
+        .unwrap();
+        let mut entries = stored.entries;
+        assert_eq!(entries[0].device_key.previous_auth, None);
+        assert_eq!(entries[0].auth_without_device_key(), Auth::Password);
+        assert!(decline_device_key(&mut entries, "a"));
+        assert_eq!(entries[0].auth, Auth::Password);
     }
 
     #[test]

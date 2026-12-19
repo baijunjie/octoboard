@@ -130,7 +130,8 @@ fn run_failed(err: RunError) -> ConnectOutcome {
 
 /// The SSH target `entry` names, as the user's SSH configuration resolves its host, with the secret
 /// the owner gave, or for an entry using this device's key, `device_key` as it is kept. A device
-/// key entry is signed in to with the password the owner gives instead, which is how a key removed
+/// key entry is signed in to with the secret the owner gives instead, a password or a pasted key as
+/// the entry signed in before the key (`Entry::auth_without_device_key`), which is how a key removed
 /// on the host, or lost here, is installed again. An entry that signs in automatically asks for no
 /// secret. A pasted key is decoded here, and the text is not kept past it.
 fn target_for(
@@ -147,33 +148,12 @@ fn target_for(
             identities_only: resolved.identities_only,
         }),
         entries::Auth::Device => match (&request.secret, device_key) {
-            (Some(password), _) => Secret::Password(password.clone()),
             (None, Some(key)) => Secret::DeviceKey(key),
-            (None, None) => {
-                return Err(ConnectOutcome::SecretNeeded {
-                    kind: SecretKindName::Password,
-                })
-            }
+            _ => signed_in_secret(entry.auth_without_device_key(), request)?,
         },
-        entries::Auth::Password => match &request.secret {
-            Some(password) => Secret::Password(password.clone()),
-            None => {
-                return Err(ConnectOutcome::SecretNeeded {
-                    kind: SecretKindName::Password,
-                })
-            }
-        },
-        entries::Auth::KeyText => match &request.secret {
-            Some(text) => Secret::Pasted(Arc::new(
-                ssh::decode_pasted_key(text, request.passphrase.as_deref())
-                    .map_err(ConnectOutcome::from)?,
-            )),
-            None => {
-                return Err(ConnectOutcome::SecretNeeded {
-                    kind: SecretKindName::KeyText,
-                })
-            }
-        },
+        auth @ (entries::Auth::Password | entries::Auth::KeyText) => {
+            signed_in_secret(auth, request)?
+        }
         entries::Auth::Key => Secret::Key {
             path: ssh::expand_home_in(
                 home,
@@ -193,6 +173,34 @@ fn target_for(
             .clone()
             .or_else(|| request.confirm_fingerprint.clone()),
     })
+}
+
+/// The secret the owner gave for an entry that signs in with `auth`, a password or a pasted key
+/// (`Auth::KeyText`, decoded with the passphrase given with it), or what is to be asked for where
+/// none was given yet.
+fn signed_in_secret(
+    auth: entries::Auth,
+    request: &ConnectRequest,
+) -> Result<Secret, ConnectOutcome> {
+    let pasted = auth == entries::Auth::KeyText;
+    match &request.secret {
+        Some(text) if pasted => Ok(Secret::Pasted(Arc::new(
+            ssh::decode_pasted_key(text, request.passphrase.as_deref())
+                .map_err(ConnectOutcome::from)?,
+        ))),
+        Some(password) => Ok(Secret::Password(password.clone())),
+        None => Err(ConnectOutcome::SecretNeeded {
+            kind: secret_kind(auth),
+        }),
+    }
+}
+
+/// What is asked for to sign in with `auth`, a password or a pasted key.
+pub(super) fn secret_kind(auth: entries::Auth) -> SecretKindName {
+    match auth {
+        entries::Auth::KeyText => SecretKindName::KeyText,
+        _ => SecretKindName::Password,
+    }
 }
 
 /// A daemon reached and accepted: the connection, the `octoboardd` found and what it said.
@@ -314,7 +322,9 @@ async fn reach(
     let session = match ssh::connect(&target).await {
         Ok(session) => session,
         Err(ConnectError::AuthFailed(_)) if matches!(target.secret, Secret::DeviceKey(_)) => {
-            return Err(ConnectOutcome::DeviceKeyRefused)
+            return Err(ConnectOutcome::DeviceKeyRefused {
+                kind: secret_kind(entry.auth_without_device_key()),
+            })
         }
         Err(err) => return Err(err.into()),
     };
@@ -1591,7 +1601,9 @@ mod tests {
             reach(&device, &without_secret(), Some(laptop_key.clone()))
                 .await
                 .err(),
-            Some(ConnectOutcome::DeviceKeyRefused)
+            Some(ConnectOutcome::DeviceKeyRefused {
+                kind: SecretKindName::Password
+            })
         );
         assert!(reach(&device, &without_secret(), Some(desktop_key))
             .await
@@ -2421,6 +2433,54 @@ mod tests {
             Some(ConnectOutcome::SecretNeeded {
                 kind: SecretKindName::Password
             })
+        );
+    }
+
+    #[test]
+    fn a_device_key_installed_after_a_pasted_key_asks_for_the_key_where_its_own_is_gone() {
+        let mut entry = plain_entry(entries::Auth::Device);
+        entry.device_key.previous_auth = Some(entries::Auth::KeyText);
+        let key = Arc::new(device_key::generate().unwrap());
+        let target = target_for(&entry, &asking(None, None), Some(key.clone())).unwrap();
+        assert!(matches!(target.secret, Secret::DeviceKey(_)));
+        // A key lost here asks for the private key text, not a password.
+        assert_eq!(
+            target_for(&entry, &asking(None, None), None).err(),
+            Some(ConnectOutcome::SecretNeeded {
+                kind: SecretKindName::KeyText
+            })
+        );
+        // What is given is taken as a pasted key, with the passphrase it needs asked for.
+        let text = super::super::ssh::test_server::user_key_openssh();
+        let target = target_for(&entry, &asking(Some(&text), None), Some(key)).unwrap();
+        assert!(matches!(target.secret, Secret::Pasted(_)));
+        assert_eq!(
+            key_step(&entry, &request(None), &target.secret),
+            KeyStep::Ask
+        );
+        assert_eq!(
+            target_for(
+                &entry,
+                &asking(
+                    Some(super::super::ssh::test_server::ENCRYPTED_USER_KEY),
+                    None
+                ),
+                None
+            )
+            .err(),
+            Some(ConnectOutcome::SecretNeeded {
+                kind: SecretKindName::Passphrase
+            })
+        );
+        // What the host refusing the key asks for is the same.
+        assert_eq!(
+            secret_kind(entry.auth_without_device_key()),
+            SecretKindName::KeyText
+        );
+        entry.device_key.previous_auth = None;
+        assert_eq!(
+            secret_kind(entry.auth_without_device_key()),
+            SecretKindName::Password
         );
     }
 

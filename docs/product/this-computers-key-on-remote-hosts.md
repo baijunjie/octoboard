@@ -59,8 +59,9 @@ focus starts in a confirmation" in `docs/product/dialogs.md`).
   fails, and noting it changes nothing else. Where this computer still holds a key for it (one the host stopped
   accepting, say), a connection takes that key back: its line is taken out of the host's file where it is still there,
   and the private key is removed from the credential store. A saved daemon whose key is installed goes on being shown
-  as installed until then, and signs in with a password afterwards. The connection made with the answer does it; where
-  that connection fails, the next sign-in with the password does it, asking nothing.
+  as installed until then, and signs in as it did before the key afterwards (see "The way it signed in before" below).
+  The connection made with the answer does it; where that connection fails, the next sign-in with the password or the
+  pasted private key does it, asking nothing.
 - **A host that cannot say which file its keys are in** (a Windows host that does not answer the request for it) is not
   asked about: the connection goes on with what the owner signed in with, and the next one asks again.
 
@@ -76,29 +77,40 @@ handed to the page" in `docs/product/remote-devices-page.md`).
   there. On a Windows host, an administrator's file created here is given the access rights the SSH server requires
   (Administrators and SYSTEM only); an existing file's access rights are left as they are.
 - The key is used only once a connection made with it has been accepted; the saved daemon then signs in with it, and
-  keeps the file and the mark of its line.
+  keeps the file and the mark of its line, and the way it signed in before (see "The way it signed in before" below).
 - **An install that fails leaves nothing behind**: a key the host does not accept is taken out of its file again, and
   a key pair made for that attempt is removed from the credential store. A key installed for a saved daemon that can
   no longer record it — one removed or pointed elsewhere meanwhile, or whose saved remote devices cannot be written —
   is taken back at once, over the connection still open. Either way the window opens all the same, and the next
   connection asks again.
 - **A key the host no longer accepts** (its line was removed there): a connection already open lasts until it drops.
-  The next connection reports that the server no longer accepts this computer's key and asks for the password; once
-  signed in, the owner is asked about the key again, as at a first connection. A saved daemon whose private key this
-  computer no longer holds asks for the password, and then about the key, in the same way.
+  The next connection reports that the server no longer accepts this computer's key and asks for what the saved daemon
+  signed in with before the key: the password, or the private key to paste (and its passphrase, where it has one), with
+  the dialog saying so in those words; once signed in, the owner is asked about the key again, as at a first
+  connection, and a key added again keeps the way the first one recorded. A saved daemon whose private key this
+  computer no longer holds asks for the password or the private key in the same way, and then about the key.
+
+## The way it signed in before
+
+A saved daemon whose key is added keeps how it signed in before the key: **Password** or **Private key text**. Only
+the method is kept, never the password or the key's text. It is what a sign-in is asked for where the key is refused
+or lost, and what the saved daemon goes back to where the key is turned off, where the owner says no to a key that is
+still installed, and where a change of host, port or user gives the key up. A saved daemon whose key an earlier version
+added has nothing kept, and goes back to a password. Saving the form with the key added keeps it, as it keeps the key;
+it is dropped as soon as the saved daemon no longer signs in with the key.
 
 ## Turning the key off and on
 
 The device's page turns the key off or on (see "This computer's key" in `docs/product/remote-devices-page.md`).
 
 - **Off, where the key is installed**: the key is taken back (see "Taking the key back" below) and the saved daemon is
-  kept. It then signs in with a password, asked for at its next connection, unless the owner chooses another way to
-  sign in on the form, and it is not asked about the key.
+  kept. It then signs in as it did before the key, a password or a pasted private key asked for at its next
+  connection, unless the owner chooses another way to sign in on the form, and it is not asked about the key.
 - **A window already open on a daemon whose key was taken back** — turned off, the saved daemon removed or pointed
   elsewhere — keeps its connection until it drops. After that its reconnections are refused: a reconnection signs in
   with what the connection was made with, the key that is gone, and asks nothing (see "A dropped connection" in
   `docs/product/remote-daemons.md`). The way back is to close the window, or choose Disconnect, and connect again where
-  the daemon is still saved, which asks for the password.
+  the daemon is still saved, which asks for the password or the private key it signed in with before the key.
 - **Off, where nothing is installed**: nothing changes on the host; the answer is only remembered.
 - **On**: installs nothing by itself; the next connection asks before adding the key.
 

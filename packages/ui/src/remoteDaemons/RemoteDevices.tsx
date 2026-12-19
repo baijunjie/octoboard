@@ -9,6 +9,7 @@ import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
 import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonEntryInput, RemoteDaemonHandedOutcome, RemoteDaemonStatus, RemoteDaemonsCapability } from "../platform";
 import { reportKeyRemoval } from "./deviceKeyRemoval";
+import { signInWithoutDeviceKey } from "./signInWithoutDeviceKey";
 import { useLaunchNotice } from "./useLaunchNotice";
 import { useRemoteDaemonConnect } from "./useRemoteDaemonConnect";
 import type { useRemoteDaemons } from "./useRemoteDaemons";
@@ -219,7 +220,7 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
           title={t("remoteDaemons.deviceKey.turnOff.title")}
           errorTitle={t("remoteDaemons.deviceKey.failedTitle")}
           subject={<Message id="remoteDaemons.deviceKey.turnOff.subject" params={{ name: <InlineReference dir="auto" wrap>{turningKeyOff.name}</InlineReference> }} />}
-          message={t("remoteDaemons.deviceKey.turnOff.message")}
+          message={t(signInWithoutDeviceKey(turningKeyOff) === "keyText" ? "remoteDaemons.deviceKey.turnOff.message.keyText" : "remoteDaemons.deviceKey.turnOff.message")}
           confirmLabel={t("remoteDaemons.deviceKey.turnOff.confirm")}
           destructive
           resetKey={turningKeyOff.id}

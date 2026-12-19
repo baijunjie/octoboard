@@ -37,8 +37,9 @@ pub enum ViaName {
 #[serde(rename_all = "camelCase")]
 pub struct ConnectRequest {
     pub id: String,
-    /// The password (`Auth::Password`, or `Auth::Device` to sign in again), or for a pasted key
-    /// (`Auth::KeyText`) its text; `None` for `Auth::Auto` and `Auth::Key`, which ask for none. The
+    /// The password (`Auth::Password`), or for a pasted key (`Auth::KeyText`) its text; for
+    /// `Auth::Device`, either, as the entry signed in before the key, to sign in again; `None` for
+    /// `Auth::Auto` and `Auth::Key`, which ask for none. The
     /// password, or the key decoded from the text, is kept for this connection's reconnections
     /// alone.
     pub secret: Option<String>,
@@ -141,8 +142,11 @@ pub enum ConnectOutcome {
         detail: String,
     },
     /// The host no longer accepts this device's key (it was removed there): the owner signs in
-    /// with the password, and is then asked about the key as at a first connection.
-    DeviceKeyRefused,
+    /// as the entry did before the key, with `kind`, a password or a pasted key, and is then asked
+    /// about the key as at a first connection.
+    DeviceKeyRefused {
+        kind: SecretKindName,
+    },
     /// The owner signed in with a password or a pasted private key, and is asked before this device's key
     /// is installed: a line marked `mark` would be added to `file` for the remote user. Nothing
     /// was written on the host, and the connection was ended; it is made again with the answer.
@@ -372,8 +376,10 @@ mod tests {
             serde_json::json!({"outcome": "secret_needed", "kind": "passphrase"})
         );
         assert_eq!(
-            json(ConnectOutcome::DeviceKeyRefused),
-            serde_json::json!({"outcome": "device_key_refused"})
+            json(ConnectOutcome::DeviceKeyRefused {
+                kind: SecretKindName::KeyText
+            }),
+            serde_json::json!({"outcome": "device_key_refused", "kind": "keyText"})
         );
         assert_eq!(
             json(ConnectOutcome::DeviceKeyOffered {

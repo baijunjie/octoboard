@@ -11,6 +11,7 @@ import { isolate } from "../i18n/isolate";
 import { Message, useT } from "../i18n/react";
 import type { RemoteDaemonConnectOutcome, RemoteDaemonEntry, RemoteDaemonsCapability } from "../platform";
 import { RemoteDaemonMismatchDialog, type GenerationMismatch, type UpdateStage } from "./RemoteDaemonMismatchDialog";
+import { signInWithoutDeviceKey } from "./signInWithoutDeviceKey";
 import { hostAndPort, SSH_CONFIG, SSH_FOLDER, signedInUser, userAtHost } from "./sshDestination";
 import { RemoteDaemonPathDialog, RemoteDaemonSecretDialog } from "./RemoteDaemonPrompts";
 import { RemoteDaemonRestartDialog, type RestartWouldInterrupt } from "./RemoteDaemonRestartDialog";
@@ -196,7 +197,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
         break;
       }
       case "device_key_refused":
-        ask({ kind: "secret", secretKind: "password", deviceKeyRefused: true });
+        ask({ kind: "secret", secretKind: outcome.kind, deviceKeyRefused: true });
         break;
       case "device_key_offered":
         ask({ kind: "device_key", mark: outcome.mark, file: outcome.file, browser });
@@ -211,11 +212,12 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
             <Message id="remoteDaemons.error.authFailed.body.auto" params={{ folder: <InlineReference monospace dir="ltr">{SSH_FOLDER}</InlineReference> }} />,
           );
         } else {
-          fail(t("remoteDaemons.error.authFailed.title"), t(`remoteDaemons.error.authFailed.body.${entry.auth === "key" || entry.auth === "keyText" ? entry.auth : "password"}`), outcome.detail);
+          // An entry whose key is installed failed with what it signed in with instead: a password or a pasted key.
+          fail(t("remoteDaemons.error.authFailed.title"), t(`remoteDaemons.error.authFailed.body.${entry.auth === "key" ? "key" : signInWithoutDeviceKey(entry)}`), outcome.detail);
         }
         break;
       case "key_unreadable":
-        fail(t("remoteDaemons.error.keyUnreadable.title"), t(entry.auth === "keyText" ? "remoteDaemons.error.keyUnreadable.body.keyText" : "remoteDaemons.error.keyUnreadable.body.key"), outcome.detail);
+        fail(t("remoteDaemons.error.keyUnreadable.title"), t(entry.auth !== "key" && signInWithoutDeviceKey(entry) === "keyText" ? "remoteDaemons.error.keyUnreadable.body.keyText" : "remoteDaemons.error.keyUnreadable.body.key"), outcome.detail);
         break;
       case "octoboardd_not_found":
         ask({ kind: "path", tried: outcome.tried });
@@ -310,7 +312,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
             at({ kind: "secret", secretKind: outcome.kind, pending: { action, step } });
             break;
           case "device_key_refused":
-            at({ kind: "secret", secretKind: "password", deviceKeyRefused: true, pending: { action, step } });
+            at({ kind: "secret", secretKind: outcome.kind, deviceKeyRefused: true, pending: { action, step } });
             break;
           default:
             setFlow(undefined);
@@ -380,7 +382,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
     const errorTitle = t("remoteDaemons.error.failed.title");
     switch (step.kind) {
       case "secret":
-        dialogs = <RemoteDaemonSecretDialog kind={step.secretKind} name={entry.name} user={signedInUser(entry) || undefined} message={step.deviceKeyRefused ? t("remoteDaemons.secret.deviceKeyRefused.signIn") : undefined} onSubmit={(value) => {
+        dialogs = <RemoteDaemonSecretDialog kind={step.secretKind} name={entry.name} user={signedInUser(entry) || undefined} message={step.deviceKeyRefused ? t(step.secretKind === "keyText" ? "remoteDaemons.secret.deviceKeyRefused.signIn.keyText" : "remoteDaemons.secret.deviceKeyRefused.signIn") : undefined} onSubmit={(value) => {
           // A passphrase unlocks the key the flow already has; anything else is the secret itself.
           const given = step.secretKind === "passphrase" ? { secret, passphrase: value } : { secret: value, passphrase };
           const pending = step.pending;

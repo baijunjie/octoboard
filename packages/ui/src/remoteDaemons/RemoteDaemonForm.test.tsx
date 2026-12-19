@@ -264,6 +264,11 @@ it("says an entry the shell has switched to this computer's own key signs in wit
   expect(saved()).toMatchObject({ id: "staging", auth: "device", keyPath: null, user: "ops" });
 });
 
+it("says turning off a key installed after a pasted key goes back to private key text", () => {
+  mount({ ...SAVED, auth: "device", deviceKey: { declined: false, file: null, mark: null, previousAuth: "keyText" } });
+  expect(text()).toContain("Connections sign in with this computer’s key. To use private key text or a private key file instead, turn the key off.");
+});
+
 /** What describes `input`, by the ids its `aria-describedby` names, without the isolates around what is substituted. */
 const describedBy = (input: HTMLInputElement) =>
   (input.getAttribute("aria-describedby") ?? "")

@@ -262,7 +262,8 @@ pub(super) mod test_support {
     }
 
     /// An entry that signs in to `port` with a device key, which is made and kept in `store`;
-    /// where `home` is given, the key is installed there among `OTHERS`' lines.
+    /// where `home` is given, the key is installed there among `OTHERS`' lines. It signed in with a
+    /// password before, as a key installed by this build records.
     pub fn installed(
         store: &dyn Store,
         id: &str,
@@ -296,6 +297,7 @@ pub(super) mod test_support {
                 declined: false,
                 file: Some(authorized_keys::POSIX_FILE.into()),
                 mark: Some("Octoboard on Desk".into()),
+                previous_auth: Some(Auth::Password),
             },
         }
     }
@@ -341,6 +343,7 @@ mod tests {
                 declined: false,
                 file: Some("~/.ssh/authorized_keys".into()),
                 mark: Some("Octoboard on Desk".into()),
+                previous_auth: None,
             },
         };
         assert_eq!(line_of(&entry, "u", Ok(())), LineRemoval::Removed);

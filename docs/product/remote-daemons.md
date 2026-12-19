@@ -116,8 +116,8 @@ such a line fills nothing. The line itself is not saved.
 A saved daemon whose host, port or user is changed is a new SSH destination. Where this computer's key is added for
 it, the form warns of this before the save (see "The form" in `docs/product/remote-devices-page.md`), and saving the
 change first takes the key back from the host it was added on (see "Taking the key back" in
-`docs/product/this-computers-key-on-remote-hosts.md`); the daemon then signs in with a password, and its next
-connection asks about the key for the new destination.
+`docs/product/this-computers-key-on-remote-hosts.md`); the daemon then signs in as it did before the key, with the
+password or a pasted private key, and its next connection asks about the key for the new destination.
 
 ## Connecting
 
@@ -212,15 +212,16 @@ connection dropped (see "A dropped connection" below).
   saved, the host alone where the port is left blank), asking to check the host, the port and that the server is
   running.
 - **The sign-in is refused**: an alert titled that the application could not sign in, worded by the sign-in method:
-  asking to check the user and the password (also for this computer's key), the private key file, or the pasted
-  private key; for an automatic sign-in, to check the user, and that the server accepts one of the owner's SSH keys,
+  asking to check the user and the password, the private key file, or the pasted private key (for this computer's key,
+  as the saved daemon signed in before it); for an automatic sign-in, to check the user, and that the server accepts one of the owner's SSH keys,
   from the SSH agent or from `~/.ssh`.
 - **The private key cannot be read**: an alert titled so, worded by the sign-in method: for a private key file, that
   the file is missing or cannot be opened, the key cannot be decoded, or the passphrase is wrong; for a pasted one,
   that it cannot be decoded, or the passphrase is wrong.
-- **This computer's key is no longer accepted** (it was removed on the host): the password dialog, saying the server no
-  longer accepts this computer's key and to sign in with the password instead. Once signed in, the owner is asked
-  about the key again, as at a first connection; it is not added again without asking.
+- **This computer's key is no longer accepted** (it was removed on the host): the dialog for what the saved daemon
+  signed in with before the key, the password or the private key to paste, saying the server no longer accepts this
+  computer's key and to sign in with the password, or paste the private key, instead. Once signed in, the owner is
+  asked about the key again, as at a first connection; it is not added again without asking.
 - **This computer's key could be added**, after a sign-in with the password or a pasted private key: the question
   described in "Asking before the key is added" in `docs/product/this-computers-key-on-remote-hosts.md`.
 - **`octoboardd` is not found**: a dialog listing where it was looked for and asking for its path on the server;

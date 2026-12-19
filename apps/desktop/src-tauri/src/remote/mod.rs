@@ -813,6 +813,7 @@ mod tests {
                 declined: false,
                 file: Some("~/.ssh/authorized_keys".into()),
                 mark: Some("Octoboard on Desk".into()),
+                previous_auth: None,
             },
         };
         let handed = serde_json::to_value(&entry).unwrap();

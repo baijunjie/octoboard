@@ -188,7 +188,9 @@ mod tests {
             },
             ConnectOutcome::UserUnknown,
             ConnectOutcome::AuthFailed { detail: "x".into() },
-            ConnectOutcome::DeviceKeyRefused,
+            ConnectOutcome::DeviceKeyRefused {
+                kind: SecretKindName::KeyText,
+            },
             ConnectOutcome::KeyUnreadable { detail: "x".into() },
             ConnectOutcome::OctoboarddNotFound { tried: vec![] },
             ConnectOutcome::NoDaemon,

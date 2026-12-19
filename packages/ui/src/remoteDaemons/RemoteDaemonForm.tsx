@@ -18,6 +18,7 @@ import { FormCard } from "../components/card/FormCard";
 import { HelpTip } from "../components/hint/HelpTip";
 import { ConnectionDetailsDialog } from "./ConnectionDetailsDialog";
 import type { ConnectionDetails } from "./connectionDetails";
+import { signInWithoutDeviceKey } from "./signInWithoutDeviceKey";
 import { DEFAULT_KEY_FILE, DEFAULT_SSH_PORT, hostCarriesPort, parsePort, savedHost, SSH_CONFIG, SSH_FOLDER, userAtHost } from "./sshDestination";
 
 /** What the fields show, formats that are the same in every language: examples of what to type, and, for the port and the
@@ -263,7 +264,7 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
         <FormCard title={t("remoteDaemons.form.section.signIn")}>
           {entry?.auth === "device" ? (
             <>
-              <p className="text-sm">{t("remoteDaemons.deviceKey.signsIn")}</p>
+              <p className="text-sm">{t(signInWithoutDeviceKey(entry) === "keyText" ? "remoteDaemons.deviceKey.signsIn.keyText" : "remoteDaemons.deviceKey.signsIn")}</p>
               {repointed && (
                 <ChoiceWarning id={repointWarningId} title={t("remoteDaemons.deviceKey.repoint.title")} remedy={t("remoteDaemons.deviceKey.repoint.remedy")}>
                   <Message id="remoteDaemons.deviceKey.repoint.body" params={{ destination: <InlineReference monospace dir="ltr" wrap>{userAtHost(repointed)}</InlineReference> }} />

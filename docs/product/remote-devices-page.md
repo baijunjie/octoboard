@@ -111,8 +111,8 @@ its line, which says which state it is, is also the switch's description to assi
 
 **Turning it off where the key is added asks first**, in a destructive confirmation titled **Turn off this
 computer's key**, saying the key will be removed from the daemon, that its line is taken out of the server's authorized
-keys and the private key removed from this computer, and that later connections ask for the password or private key
-file. Its
+keys and the private key removed from this computer, and that later connections ask for the password, or ask to paste
+the private key for a device that signed in with pasted private key text before the key was added. Its
 confirm button is **Turn off and remove**. Confirmed, the key is taken back and the switch turns off; cancelled, nothing
 changes. Turning it off where nothing is added, and turning it on, ask nothing. A change that fails is an error
 alert titled that this computer's key could not be changed. One that left the key's line on the server, or its private
@@ -161,7 +161,8 @@ The form holds the fields of a saved remote device, whose meaning and rules are 
   dismissing the dialog changes nothing. The button shows as busy while the dialog is open, and a dialog that cannot
   be opened raises an error alert titled that the file dialog could not be opened. For a device whose host has this
   computer's key added, a line in place of the choice says connections sign in with this computer's key, and that to
-  use a password or a private key file instead the key is turned off (see "This computer's key" above). While the
+  use a password (private key text, for a device that signed in with it before the key) or a private key file instead
+  the key is turned off (see "This computer's key" above). While the
   host, port or user of such a device differ from what is saved, a warning stands under that line, titled **The key
   does not move to the new address**, saying that saving removes this computer's key from the saved `user@host` (the
   host alone where the user is blank), and that the next connection asks before adding it at the new address. It goes
