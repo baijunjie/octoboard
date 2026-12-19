@@ -247,7 +247,10 @@ showing one piece of content in a modal layer (the file viewer) keeps that conte
 Where an error or a warning is shown follows from how it arises, not from the screen it arises on:
 
 1. **An error the user's own action directly causes** (a submit, a Save or a confirm, a switch, a menu or row action,
-   copying, opening) opens the error alert dialog, over a dialog that keeps its input.
+   copying, opening) opens the error alert dialog, over a dialog that keeps its input; its recovery action keeps that
+   input too (what it opens is drawn over the dialog), except where the failure ends the dialog, whose recovery then
+   opens on its own, and where the dialog is inside Settings, whose recovery takes that Settings to its section and
+   closes the dialog, as an open Settings does with any request to show a section.
 2. **An error located at one input field** (validation at submit, or a lookup the form makes or a refusal of the
    submitted value that finds the field's value wrong or unusable) stands under its field as its `FieldError`, the
    value kept, and no dialog opens; a refusal saying the operation itself can no longer go on is item 1.
