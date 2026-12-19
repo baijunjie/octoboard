@@ -3475,6 +3475,7 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "settings.gitWorkflow.delivery.description": "La manière dont une session livre son travail terminé lorsque personne ne l’a précisée. Une modification ne s’applique qu’aux sessions démarrées ensuite. Les règles propres au projet sont prioritaires.",
   "settings.gitWorkflow.delivery.ask": "Demander à chaque fois",
   "settings.gitWorkflow.delivery.merge": "Fusionner localement",
+  "settings.gitWorkflow.delivery.mergeAndPush": "Fusionner localement et pousser",
   "settings.gitWorkflow.delivery.pullRequest": "Ouvrir une pull request",
   "settings.gitWorkflow.revertGate.label": "Contrôle des annulations",
   "settings.gitWorkflow.revertGate.description.off": "Une fois cette option activée, dans une session de projet, toute mise à jour de branche qui annule silencieusement des modifications déjà présentes sur sa branche cible est bloquée. Une modification prend effet immédiatement, y compris pour les sessions en cours.",

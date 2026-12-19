@@ -52,6 +52,7 @@ export const isGitDevelopment = knownValues<GitDevelopment>({ in_place: true, br
 export const DELIVERY_CHOICES: { value: GitDelivery; label: PlainMessageKey }[] = [
   { value: "ask", label: "settings.gitWorkflow.delivery.ask" },
   { value: "merge", label: "settings.gitWorkflow.delivery.merge" },
+  { value: "merge_and_push", label: "settings.gitWorkflow.delivery.mergeAndPush" },
   { value: "pull_request", label: "settings.gitWorkflow.delivery.pullRequest" },
 ];
 
@@ -59,7 +60,7 @@ export const DELIVERY_CHOICES: { value: GitDelivery; label: PlainMessageKey }[] 
 export const deliveryChoice = (value: string): (typeof DELIVERY_CHOICES)[number] | undefined => DELIVERY_CHOICES.find((choice) => choice.value === value);
 
 /** Whether `value` is a way of delivering this build knows, which a choice can be written as. */
-export const isGitDelivery = knownValues<GitDelivery>({ ask: true, merge: true, pull_request: true });
+export const isGitDelivery = knownValues<GitDelivery>({ ask: true, merge: true, merge_and_push: true, pull_request: true });
 
 /** The messages that word each git workflow item, keyed by every field of the settings (so a field added to them is a
  * type error here until it is listed), in the order the settings page lists them: its label, and for a switch the

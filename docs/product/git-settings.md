@@ -81,9 +81,9 @@ settings an export carries" in `docs/product/settings-in-a-configuration.md`).
 - **Rebase before delivery**, a switch, on to begin with. Its description says that a branch is rebased onto its target
   branch before delivering finished work by merging, pushing or opening a pull request, that a change reaches only
   sessions begun after it, and that a project's own rules come first.
-- **Delivery**, a choice of **Ask each time**, **Merge locally** and **Open a pull request**, Ask each time to begin
-  with. Its description says that it is how a session delivers finished work when nobody has said how, that a change
-  reaches only sessions begun after it, and that a project's own rules come first.
+- **Delivery**, a choice of **Ask each time**, **Merge locally**, **Merge locally and push** and **Open a pull
+  request**, Ask each time to begin with. Its description says that it is how a session delivers finished work when
+  nobody has said how, that a change reaches only sessions begun after it, and that a project's own rules come first.
 
 ## Protection
 

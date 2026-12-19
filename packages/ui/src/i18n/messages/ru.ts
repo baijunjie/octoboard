@@ -3475,6 +3475,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "settings.gitWorkflow.delivery.description": "Как сеанс сдаёт готовую работу, если способ не был указан. Изменение касается только новых сеансов; собственные правила проекта имеют приоритет.",
   "settings.gitWorkflow.delivery.ask": "Спрашивать каждый раз",
   "settings.gitWorkflow.delivery.merge": "Сливать локально",
+  "settings.gitWorkflow.delivery.mergeAndPush": "Сливать локально и отправлять",
   "settings.gitWorkflow.delivery.pullRequest": "Открывать pull request",
   "settings.gitWorkflow.revertGate.label": "Защита от отката",
   "settings.gitWorkflow.revertGate.description.off": "Если включить, в сеансе проекта будут блокироваться обновления ветки, незаметно отменяющие изменения, уже вошедшие в целевую ветку. Изменение действует сразу, включая работающие сеансы.",

@@ -3505,6 +3505,7 @@ export const de: Translation<"one" | "other"> = {
   "settings.gitWorkflow.delivery.description": "Wie eine Sitzung fertige Arbeit bereitstellt, wenn niemand die Art vorgegeben hat. Eine Änderung erreicht nur danach gestartete Sitzungen. Die eigenen Projektregeln haben Vorrang.",
   "settings.gitWorkflow.delivery.ask": "Jedes Mal fragen",
   "settings.gitWorkflow.delivery.merge": "Lokal zusammenführen",
+  "settings.gitWorkflow.delivery.mergeAndPush": "Lokal zusammenführen und pushen",
   "settings.gitWorkflow.delivery.pullRequest": "Pull Request öffnen",
   "settings.gitWorkflow.revertGate.label": "Revert-Sperre",
   "settings.gitWorkflow.revertGate.description.off": "Wenn du diese Option aktivierst, wird in einer Projektsitzung eine Branch-Aktualisierung blockiert, die stillschweigend Änderungen des Zielbranches rückgängig macht. Eine Änderung gilt sofort, auch für laufende Sitzungen.",

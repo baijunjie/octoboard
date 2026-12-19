@@ -3474,6 +3474,7 @@ export const vi: Translation<"other"> = {
   "settings.gitWorkflow.delivery.description": "Cách phiên bàn giao công việc hoàn tất khi chưa được chỉ định cách làm. Thay đổi chỉ áp dụng cho phiên bắt đầu sau đó và quy tắc riêng của dự án được ưu tiên.",
   "settings.gitWorkflow.delivery.ask": "Hỏi mỗi lần",
   "settings.gitWorkflow.delivery.merge": "Hợp nhất cục bộ",
+  "settings.gitWorkflow.delivery.mergeAndPush": "Hợp nhất cục bộ rồi đẩy",
   "settings.gitWorkflow.delivery.pullRequest": "Mở pull request",
   "settings.gitWorkflow.revertGate.label": "Cổng chặn hoàn nguyên",
   "settings.gitWorkflow.revertGate.description.off": "Khi bật, trong phiên dự án, việc cập nhật nhánh âm thầm hoàn tác thay đổi đã có trên nhánh đích sẽ bị chặn. Thay đổi có hiệu lực ngay, kể cả với phiên đang chạy.",

@@ -254,6 +254,9 @@ fn development_rule(settings: &GitWorkflowSettings, bound: bool) -> Option<Strin
     let otherwise = match settings.delivery {
         GitDelivery::Ask => "ask the user which",
         GitDelivery::Merge => "merge it into its target branch locally",
+        GitDelivery::MergeAndPush => {
+            "merge it into its target branch locally, then push the target branch"
+        }
         GitDelivery::PullRequest => "push it and open a pull request",
     };
     let mut preparation = vec!["When merging locally, merge the branch into its target branch."];
@@ -1578,6 +1581,7 @@ mod tests {
             for delivery in [
                 GitDelivery::Ask,
                 GitDelivery::Merge,
+                GitDelivery::MergeAndPush,
                 GitDelivery::PullRequest,
             ] {
                 for rebase in [true, false] {
@@ -1608,6 +1612,10 @@ mod tests {
             (
                 GitDelivery::Merge,
                 "merge it into its target branch locally.",
+            ),
+            (
+                GitDelivery::MergeAndPush,
+                "merge it into its target branch locally, then push the target branch.",
             ),
             (GitDelivery::PullRequest, "push it and open a pull request."),
         ];
@@ -1642,6 +1650,7 @@ mod tests {
                 };
                 assert_eq!(rest(&texts[0]), rest(&texts[1]));
                 assert_eq!(rest(&texts[0]), rest(&texts[2]));
+                assert_eq!(rest(&texts[0]), rest(&texts[3]));
             }
         }
     }
@@ -1651,6 +1660,7 @@ mod tests {
         for delivery in [
             GitDelivery::Ask,
             GitDelivery::Merge,
+            GitDelivery::MergeAndPush,
             GitDelivery::PullRequest,
         ] {
             for development in [GitDevelopment::Branch, GitDevelopment::Worktree] {

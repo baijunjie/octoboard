@@ -33,7 +33,7 @@ the branch to start from. So say in every brief:
 - the integration branch's name, and that the child creates its own branch from it, with the integration branch as its
   target branch;
 - that it delivers into the integration branch only, never into the target branch or any other branch, and never
-  pushes its branch or opens a pull request for it;
+  pushes its branch or the integration branch or opens a pull request for it;
 - whether it merges into the integration branch itself or reports and leaves the merge to you (see below);
 - the part of the requirement that is its own, and which parts other children hold, so their changes overlap as
   little as possible.

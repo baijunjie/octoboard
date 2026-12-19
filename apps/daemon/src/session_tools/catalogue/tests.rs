@@ -807,6 +807,46 @@ fn compatibility_schema_names_the_launch_level_it_edits() {
     }
 }
 
+/// The tools that take a `git_workflow` offer every delivery, `merge_and_push` between `merge`
+/// and `pull_request`, each of them a delivery the protocol parses; a project's own choice
+/// can also be `null`, going back to following the application-wide value.
+#[test]
+fn the_git_workflow_tools_offer_merge_and_push_between_merge_and_pull_request() {
+    for (name, own) in [
+        ("add_project", true),
+        ("update_project", true),
+        ("update_settings", false),
+    ] {
+        let schema = (tool_by_name(SessionKind::Console, false, name)
+            .unwrap()
+            .schema)();
+        let delivery = &schema["properties"]["git_workflow"]["properties"]["delivery"];
+        let mut expected = vec![
+            json!("ask"),
+            json!("merge"),
+            json!("merge_and_push"),
+            json!("pull_request"),
+        ];
+        if own {
+            expected.push(json!(null));
+        }
+        assert_eq!(delivery["enum"], json!(expected), "{name}");
+        assert!(
+            delivery["description"]
+                .as_str()
+                .unwrap()
+                .contains("`merge_and_push`"),
+            "{name}"
+        );
+        for value in expected.iter().filter(|value| !value.is_null()) {
+            assert!(
+                serde_json::from_value::<crate::protocol::GitDelivery>(value.clone()).is_ok(),
+                "{name}: {value}"
+            );
+        }
+    }
+}
+
 /// The settings tools offer nothing about remote access, which is the user's alone.
 #[test]
 fn the_settings_tools_offer_no_remote_access() {

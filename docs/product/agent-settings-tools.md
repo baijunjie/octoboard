@@ -202,7 +202,7 @@ Takes `project` — an id, or a name that names exactly one project of the conso
 | `pinned` | Pins or unpins it. |
 | `default_agent` | An agent, or `null` to follow the console's again (its `project_session_agent`, else its `default_agent`). |
 | `accounts`, `launch` | As above. |
-| `git_workflow` | An object of any of `development` (`in_place`, `branch` or `worktree`), `squash_before_delivery` (`true` or `false`), `rebase_before_delivery` (`true` or `false`), `delivery` (`ask`, `merge` or `pull_request`) and `revert_gate` (`true` or `false`); each item given becomes the project's own value, `null` for an item puts it back to following the application-wide value, and an item left out stays as it is. |
+| `git_workflow` | An object of any of `development` (`in_place`, `branch` or `worktree`), `squash_before_delivery` (`true` or `false`), `rebase_before_delivery` (`true` or `false`), `delivery` (`ask`, `merge`, `merge_and_push` or `pull_request`) and `revert_gate` (`true` or `false`); each item given becomes the project's own value, `null` for an item puts it back to following the application-wide value, and an item left out stays as it is. |
 
 `tags` beside `add_tags` or `remove_tags` is refused. Tags end up normalised as in `docs/product/project-tags.md`.
 Anything left out is left as it is, and the call answers with the project's settings as stored.
@@ -310,5 +310,5 @@ project creation may leave parent directories behind (see "Associating a project
 Besides the refusals above, an argument of the wrong type — a boolean, a list or a text given as something else —
 is refused with a reason rather than read as left out. So is a `git_workflow` object, for a project or
 application-wide, that holds a key other than the five git workflow settings, a `development` other than `in_place`,
-`branch` and `worktree`, or a `delivery` other than `ask`, `merge` and `pull_request`,
+`branch` and `worktree`, or a `delivery` other than `ask`, `merge`, `merge_and_push` and `pull_request`,
 so that a misspelt item is not taken for a change that changed nothing.

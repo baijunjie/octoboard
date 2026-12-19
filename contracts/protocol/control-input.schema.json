@@ -1066,6 +1066,11 @@
         },
         {
           "type": "string",
+          "const": "merge_and_push",
+          "description": "The branch is merged into its target branch locally, and the target branch is pushed."
+        },
+        {
+          "type": "string",
           "const": "pull_request",
           "description": "The branch is pushed and a pull request opened."
         }
@@ -1903,7 +1908,7 @@
                   "type": "null"
                 }
               ],
-              "description": "The project's own git workflow settings; the object, or an item in it, absent or `null`\nfollows the application-wide value. A parent directory gives the same values to every\nproject it adds. A `development` that is none of `in_place`, `branch` or `worktree`, or\na `delivery` that is none of `ask`, `merge` or `pull_request`, is refused."
+              "description": "The project's own git workflow settings; the object, or an item in it, absent or `null`\nfollows the application-wide value. A parent directory gives the same values to every\nproject it adds. A `development` that is none of `in_place`, `branch` or `worktree`, or\na `delivery` that is none of `ask`, `merge`, `merge_and_push` or `pull_request`, is\nrefused."
             },
             "type": {
               "type": "string",

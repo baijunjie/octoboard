@@ -3923,7 +3923,7 @@ export type GitActivity = "idle" | "checking" | "pulling" | "pushing";
 /**
  * How finished work leaves its branch.
  */
-export type GitDelivery = "ask" | "merge" | "pull_request";
+export type GitDelivery = "ask" | "merge" | "merge_and_push" | "pull_request";
 
 /**
  * Where a project session is asked to develop.
@@ -6206,7 +6206,8 @@ export type Request = {
    * The project's own git workflow settings; the object, or an item in it, absent or `null`
    * follows the application-wide value. A parent directory gives the same values to every
    * project it adds. A `development` that is none of `in_place`, `branch` or `worktree`, or
-   * a `delivery` that is none of `ask`, `merge` or `pull_request`, is refused.
+   * a `delivery` that is none of `ask`, `merge`, `merge_and_push` or `pull_request`, is
+   * refused.
    */
   git_workflow?: Partial<GitWorkflowOverride> | null,
 }
@@ -7700,7 +7701,8 @@ export type RequestBody = {
    * The project's own git workflow settings; the object, or an item in it, absent or `null`
    * follows the application-wide value. A parent directory gives the same values to every
    * project it adds. A `development` that is none of `in_place`, `branch` or `worktree`, or
-   * a `delivery` that is none of `ask`, `merge` or `pull_request`, is refused.
+   * a `delivery` that is none of `ask`, `merge`, `merge_and_push` or `pull_request`, is
+   * refused.
    */
   git_workflow?: Partial<GitWorkflowOverride> | null,
 }

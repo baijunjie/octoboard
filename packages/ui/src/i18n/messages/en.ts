@@ -3908,6 +3908,7 @@ export const en = {
     "How a session delivers finished work when nobody has said how. A change reaches only sessions begun after it, and a project's own rules come first.",
   "settings.gitWorkflow.delivery.ask": "Ask each time",
   "settings.gitWorkflow.delivery.merge": "Merge locally",
+  "settings.gitWorkflow.delivery.mergeAndPush": "Merge locally and push",
   "settings.gitWorkflow.delivery.pullRequest": "Open a pull request",
   "settings.gitWorkflow.revertGate.label": "Revert gate",
   "settings.gitWorkflow.revertGate.description.off":

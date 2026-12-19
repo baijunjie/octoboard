@@ -3475,6 +3475,7 @@ export const es: Translation<"one" | "many" | "other"> = {
   "settings.gitWorkflow.delivery.description": "Cómo entrega una sesión el trabajo terminado cuando nadie ha indicado cómo hacerlo. Los cambios solo afectan a las sesiones iniciadas después y prevalecen las reglas propias del proyecto.",
   "settings.gitWorkflow.delivery.ask": "Preguntar cada vez",
   "settings.gitWorkflow.delivery.merge": "Fusionar localmente",
+  "settings.gitWorkflow.delivery.mergeAndPush": "Fusionar localmente y enviar",
   "settings.gitWorkflow.delivery.pullRequest": "Abrir una pull request",
   "settings.gitWorkflow.revertGate.label": "Control de reversiones",
   "settings.gitWorkflow.revertGate.description.off": "Al activar esta opción, se bloquea en las sesiones de proyecto cualquier actualización de rama que deshaga silenciosamente cambios que ya estén en su rama de destino. El cambio se aplica de inmediato, incluso a las sesiones en ejecución.",

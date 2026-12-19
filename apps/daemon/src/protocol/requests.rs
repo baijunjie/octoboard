@@ -177,7 +177,8 @@ pub enum RequestBody {
         /// The project's own git workflow settings; the object, or an item in it, absent or `null`
         /// follows the application-wide value. A parent directory gives the same values to every
         /// project it adds. A `development` that is none of `in_place`, `branch` or `worktree`, or
-        /// a `delivery` that is none of `ask`, `merge` or `pull_request`, is refused.
+        /// a `delivery` that is none of `ask`, `merge`, `merge_and_push` or `pull_request`, is
+        /// refused.
         #[serde(default)]
         #[cfg_attr(
             test,

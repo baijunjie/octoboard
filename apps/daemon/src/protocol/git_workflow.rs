@@ -15,6 +15,8 @@ pub enum GitDelivery {
     Ask,
     /// The branch is merged into its target branch locally.
     Merge,
+    /// The branch is merged into its target branch locally, and the target branch is pushed.
+    MergeAndPush,
     /// The branch is pushed and a pull request opened.
     PullRequest,
 }
@@ -163,12 +165,22 @@ mod tests {
     }
 
     #[test]
-    fn delivery_uses_snake_case_on_the_wire() {
-        assert_eq!(
-            serde_json::to_string(&GitDelivery::PullRequest).unwrap(),
-            r#""pull_request""#
-        );
+    fn every_delivery_round_trips_through_its_wire_name() {
+        for (delivery, wire) in [
+            (GitDelivery::Ask, "ask"),
+            (GitDelivery::Merge, "merge"),
+            (GitDelivery::MergeAndPush, "merge_and_push"),
+            (GitDelivery::PullRequest, "pull_request"),
+        ] {
+            let json = format!(r#""{wire}""#);
+            assert_eq!(serde_json::to_string(&delivery).unwrap(), json);
+            assert_eq!(
+                serde_json::from_str::<GitDelivery>(&json).unwrap(),
+                delivery
+            );
+        }
         assert!(serde_json::from_str::<GitDelivery>(r#""rebase""#).is_err());
+        assert!(serde_json::from_str::<GitDelivery>(r#""merge-and-push""#).is_err());
     }
 
     #[test]

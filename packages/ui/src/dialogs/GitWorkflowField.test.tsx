@@ -27,9 +27,18 @@ const choose = async (picker: string, option: string) => {
 it.each([
   { name: "Where sessions develop", global: { ...DEFAULT_GIT_WORKFLOW, development: "in_place" as const }, badge: "On the current branch" },
   { name: "Delivery", global: { ...DEFAULT_GIT_WORKFLOW, development: "branch" as const, delivery: "merge" as const }, badge: "Merge locally" },
+  { name: "Delivery", global: { ...DEFAULT_GIT_WORKFLOW, development: "branch" as const, delivery: "merge_and_push" as const }, badge: "Merge locally and push" },
 ])("badges the application-wide choice of $name that a project follows, for a value this build knows", ({ name, global, badge }) => {
   mount(FOLLOWING_GIT_WORKFLOW, global);
   expect(pickerNamed(name).textContent).toContain(badge);
+});
+
+it("offers the deliveries after Same as global setting, in order, and writes merge_and_push when it is chosen", async () => {
+  const { onChange } = mount(FOLLOWING_GIT_WORKFLOW);
+  await click(pickerNamed("Delivery"));
+  expect(optionElements().map((option) => option.textContent)).toEqual([expect.stringContaining("Same as global setting"), "Ask each time", "Merge locally", "Merge locally and push", "Open a pull request"]);
+  await click(optionElements().find((candidate) => candidate.textContent === "Merge locally and push"));
+  expect(onChange).toHaveBeenLastCalledWith({ ...FOLLOWING_GIT_WORKFLOW, delivery: "merge_and_push" });
 });
 
 it("keeps the rows of a project that follows an application-wide development and delivery this build does not know, with no badge and no raw value", () => {

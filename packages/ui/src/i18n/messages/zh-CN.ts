@@ -3699,6 +3699,7 @@ export const zhCN: Translation<"other"> = {
   "settings.gitWorkflow.delivery.description": "没有人指定时，会话如何交付完成的工作。更改只对之后开始的会话生效，项目自己的规则优先。",
   "settings.gitWorkflow.delivery.ask": "每次询问",
   "settings.gitWorkflow.delivery.merge": "本地合并",
+  "settings.gitWorkflow.delivery.mergeAndPush": "本地合并并推送",
   "settings.gitWorkflow.delivery.pullRequest": "创建拉取请求",
   "settings.gitWorkflow.revertGate.label": "回退拦截",
   "settings.gitWorkflow.revertGate.description.off": "开启后，项目会话更新分支时，若会在未声明的情况下撤销目标分支上已有的更改，更新将被拦截。更改立即生效，也适用于运行中的会话。",

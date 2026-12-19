@@ -3627,6 +3627,7 @@ export const th: Translation<"other"> = {
   "settings.gitWorkflow.delivery.description": "วิธีที่เซสชันส่งมอบงานที่เสร็จเมื่อยังไม่มีผู้ระบุ การเปลี่ยนมีผลเฉพาะเซสชันที่เริ่มภายหลัง และกฎของโปรเจ็กต์เองมีความสำคัญก่อน",
   "settings.gitWorkflow.delivery.ask": "ถามทุกครั้ง",
   "settings.gitWorkflow.delivery.merge": "ผสานในเครื่อง",
+  "settings.gitWorkflow.delivery.mergeAndPush": "ผสานในเครื่องแล้วพุช",
   "settings.gitWorkflow.delivery.pullRequest": "เปิดพูลรีเควสต์",
   "settings.gitWorkflow.revertGate.label": "ตัวกั้นการย้อนกลับ",
   "settings.gitWorkflow.revertGate.description.off": "เมื่อเปิด จะบล็อกการอัปเดตแบรนช์ในเซสชันโปรเจ็กต์ที่ย้อนการเปลี่ยนแปลงเดิมของแบรนช์เป้าหมายโดยไม่ระบุ การเปลี่ยนมีผลทันทีรวมถึงเซสชันที่กำลังทำงาน",

@@ -694,6 +694,13 @@ fn add_project_parses_its_own_git_workflow_values() {
             ..GitWorkflowOverride::default()
         }
     );
+    assert_eq!(
+        git_workflow(r#","git_workflow":{"delivery":"merge_and_push"}"#),
+        GitWorkflowOverride {
+            delivery: Some(GitDelivery::MergeAndPush),
+            ..GitWorkflowOverride::default()
+        }
+    );
     assert!(parse(r#","git_workflow":{"delivery":"rebase"}"#).is_err());
     assert!(parse(r#","git_workflow":{"development":true}"#).is_err());
 }

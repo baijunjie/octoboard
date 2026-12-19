@@ -3628,6 +3628,7 @@ export const ja: Translation<"other"> = {
   "settings.gitWorkflow.delivery.description": "方法が指定されていない場合の、完成した作業の受け渡し方法です。変更は以後に開始するセッションにのみ反映され、プロジェクト自身のルールが優先されます。",
   "settings.gitWorkflow.delivery.ask": "毎回確認",
   "settings.gitWorkflow.delivery.merge": "ローカルでマージ",
+  "settings.gitWorkflow.delivery.mergeAndPush": "ローカルでマージしてプッシュ",
   "settings.gitWorkflow.delivery.pullRequest": "プルリクエストを作成",
   "settings.gitWorkflow.revertGate.label": "リバートのチェック",
   "settings.gitWorkflow.revertGate.description.off": "オンにすると、プロジェクトセッションがブランチを更新する際、対象ブランチにある既存の変更を明示せずに取り消す更新をブロックします。変更は直ちに反映され、実行中のセッションにも適用されます。",

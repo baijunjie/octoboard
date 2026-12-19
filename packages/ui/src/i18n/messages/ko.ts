@@ -3629,6 +3629,7 @@ export const ko: Translation<"other"> = {
   "settings.gitWorkflow.delivery.description": "별도 지시가 없을 때 세션이 완성한 작업을 전달하는 방식입니다. 변경은 이후 시작하는 세션에만 적용되며 프로젝트 자체 규칙이 우선합니다.",
   "settings.gitWorkflow.delivery.ask": "매번 확인",
   "settings.gitWorkflow.delivery.merge": "로컬 병합",
+  "settings.gitWorkflow.delivery.mergeAndPush": "로컬 병합 후 푸시",
   "settings.gitWorkflow.delivery.pullRequest": "풀 리퀘스트 생성",
   "settings.gitWorkflow.revertGate.label": "되돌리기 차단",
   "settings.gitWorkflow.revertGate.description.off": "켜면 프로젝트 세션이 브랜치를 갱신할 때 대상 브랜치의 기존 변경 사항을 명시 없이 되돌리는 갱신을 차단합니다. 변경은 즉시 적용되며 실행 중인 세션도 포함합니다.",

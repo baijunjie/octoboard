@@ -494,14 +494,15 @@ fn git_workflow_schema(whose: GitWorkflowFor) -> Value {
         "type": nullable(json!("string")),
         "description": format!(
             "How finished work is delivered: `ask` (ask the user each time), `merge` (merge into \
-             the target branch locally) or `pull_request` (push and open a pull request). \
+             the target branch locally), `merge_and_push` (merge into the target branch locally, \
+             then push the target branch) or `pull_request` (push and open a pull request). \
              Applies only while `development` is not `in_place`. {RULE_REACHES}"
         ),
     });
     delivery["enum"] = if project {
-        json!(["ask", "merge", "pull_request", null])
+        json!(["ask", "merge", "merge_and_push", "pull_request", null])
     } else {
-        json!(["ask", "merge", "pull_request"])
+        json!(["ask", "merge", "merge_and_push", "pull_request"])
     };
     json!({
         "type": "object",

@@ -3475,6 +3475,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "settings.gitWorkflow.delivery.description": "طريقة تسليم الجلسة للعمل المكتمل إذا لم تُحدد طريقة. ينطبق التغيير على الجلسات التي تبدأ بعده فقط، وتكون الأولوية لقواعد المشروع الخاصة.",
   "settings.gitWorkflow.delivery.ask": "السؤال كل مرة",
   "settings.gitWorkflow.delivery.merge": "الدمج محلياً",
+  "settings.gitWorkflow.delivery.mergeAndPush": "الدمج محلياً ثم الدفع",
   "settings.gitWorkflow.delivery.pullRequest": "فتح طلب سحب",
   "settings.gitWorkflow.revertGate.label": "بوابة التراجع",
   "settings.gitWorkflow.revertGate.description.off": "عند تفعيله، يُحظر في جلسة المشروع تحديث الفرع الذي يلغي بصمت تغييرات موجودة بالفعل على فرعه الهدف. يسري التغيير فوراً، بما في ذلك الجلسات العاملة.",

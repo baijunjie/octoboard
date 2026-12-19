@@ -3629,6 +3629,7 @@ export const zhTW: Translation<"other"> = {
   "settings.gitWorkflow.delivery.description": "沒有人指定時，工作階段如何交付完成的工作。更改只對之後開始的工作階段生效，專案自己的規則優先。",
   "settings.gitWorkflow.delivery.ask": "每次詢問",
   "settings.gitWorkflow.delivery.merge": "本機合併",
+  "settings.gitWorkflow.delivery.mergeAndPush": "本機合併並推送",
   "settings.gitWorkflow.delivery.pullRequest": "建立提取要求",
   "settings.gitWorkflow.revertGate.label": "回退攔截",
   "settings.gitWorkflow.revertGate.description.off": "開啟後，專案工作階段更新分支時，若會在未聲明的情況下還原目標分支上已有的更改，更新將被攔截。更改立即生效，也適用於執行中的工作階段。",

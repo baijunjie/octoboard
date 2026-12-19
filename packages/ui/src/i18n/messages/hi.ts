@@ -3474,6 +3474,7 @@ export const hi: Translation<"one" | "other"> = {
   "settings.gitWorkflow.delivery.description": "यह तय करता है कि कोई तरीका न बताए जाने पर सेशन पूरा काम कैसे देता है। बदलाव सिर्फ़ इसके बाद शुरू हुए सेशन में पहुँचता है और प्रोजेक्ट के अपने नियम पहले आते हैं।",
   "settings.gitWorkflow.delivery.ask": "हर बार पूछें",
   "settings.gitWorkflow.delivery.merge": "लोकल मर्ज करें",
+  "settings.gitWorkflow.delivery.mergeAndPush": "लोकल मर्ज करें और पुश करें",
   "settings.gitWorkflow.delivery.pullRequest": "पुल रिक्वेस्ट खोलें",
   "settings.gitWorkflow.revertGate.label": "रिवर्ट गेट",
   "settings.gitWorkflow.revertGate.description.off": "चालू होने पर प्रोजेक्ट सेशन में ऐसा ब्रांच अपडेट रोका जाता है जो लक्ष्य ब्रांच पर पहले से मौजूद बदलाव चुपचाप हटा दे। बदलाव तुरंत लागू होता है, चल रहे सेशन पर भी।",

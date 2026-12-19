@@ -3475,6 +3475,7 @@ export const id: Translation<"other"> = {
   "settings.gitWorkflow.delivery.description": "Cara sesi menyerahkan pekerjaan selesai jika belum ada ketentuan. Perubahan hanya berlaku untuk sesi yang dimulai setelahnya, dan aturan proyek didahulukan.",
   "settings.gitWorkflow.delivery.ask": "Tanyakan setiap kali",
   "settings.gitWorkflow.delivery.merge": "Gabungkan secara lokal",
+  "settings.gitWorkflow.delivery.mergeAndPush": "Gabungkan secara lokal lalu push",
   "settings.gitWorkflow.delivery.pullRequest": "Buka pull request",
   "settings.gitWorkflow.revertGate.label": "Gerbang revert",
   "settings.gitWorkflow.revertGate.description.off": "Jika diaktifkan, pembaruan cabang dalam sesi proyek yang diam-diam membatalkan perubahan yang sudah ada pada cabang tujuan diblokir. Perubahan langsung berlaku, termasuk pada sesi berjalan.",

@@ -3475,6 +3475,7 @@ export const it: Translation<"one" | "many" | "other"> = {
   "settings.gitWorkflow.delivery.description": "Come una sessione consegna il lavoro finito quando nessuno ha indicato come farlo. Una modifica raggiunge solo le sessioni avviate in seguito e le regole del progetto hanno la precedenza.",
   "settings.gitWorkflow.delivery.ask": "Chiedi ogni volta",
   "settings.gitWorkflow.delivery.merge": "Unisci localmente",
+  "settings.gitWorkflow.delivery.mergeAndPush": "Unisci localmente e invia",
   "settings.gitWorkflow.delivery.pullRequest": "Apri una pull request",
   "settings.gitWorkflow.revertGate.label": "Controllo dei revert",
   "settings.gitWorkflow.revertGate.description.off": "Se attivi questa opzione, nelle sessioni di progetto viene bloccato un aggiornamento del branch che annulla silenziosamente modifiche già presenti nel branch di destinazione. Una modifica ha effetto immediato, anche sulle sessioni in esecuzione.",

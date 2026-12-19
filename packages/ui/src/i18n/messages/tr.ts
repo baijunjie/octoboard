@@ -3703,6 +3703,7 @@ export const tr: Translation<"one" | "other"> = {
   "settings.gitWorkflow.delivery.description": "Kimse nasıl teslim edileceğini belirtmediğinde oturumun tamamlanan çalışmayı nasıl teslim edeceği. Değişiklik yalnızca daha sonra başlatılan oturumlara uygulanır ve projenin kendi kuralları önceliklidir.",
   "settings.gitWorkflow.delivery.ask": "Her seferinde sor",
   "settings.gitWorkflow.delivery.merge": "Yerel olarak birleştir",
+  "settings.gitWorkflow.delivery.mergeAndPush": "Yerel olarak birleştir ve gönder",
   "settings.gitWorkflow.delivery.pullRequest": "Çekme isteği aç",
   "settings.gitWorkflow.revertGate.label": "Geri alma koruması",
   "settings.gitWorkflow.revertGate.description.off": "Açıldığında proje oturumunda, hedef dalında zaten bulunan değişiklikleri sessizce geri alan dal güncellemesi engellenir. Değişiklik, çalışan oturumlar dahil hemen geçerli olur.",

@@ -26,7 +26,7 @@ The revert gate does not depend on where sessions develop: it runs whenever the 
 | Where sessions develop | `development` | `in_place`, `branch`, `worktree` | `worktree` | Where a project session works: directly on the current branch, given no rule (**On the current branch**); on a new branch of its own checked out in the project directory itself (**On a branch of its own**), which suits one session at a time; or on a new branch of its own in a worktree of its own (**In a worktree of its own**). |
 | Squash commits before delivery | `squash_before_delivery` | `true` / `false` | off | Whether a branch's commits are squashed into one commit for the feature it delivers, with only a bug fix unrelated to that feature keeping a commit of its own, before delivery, before any rebase. |
 | Rebase before delivery | `rebase_before_delivery` | `true` / `false` | on | Whether a branch is rebased onto its target branch before delivering finished work by merging, pushing or opening a pull request. |
-| Delivery | `delivery` | `ask`, `merge`, `pull_request` | `ask` | How finished work leaves its branch: the user is asked each time, the branch is merged into its target branch locally, or it is pushed and a pull request opened. |
+| Delivery | `delivery` | `ask`, `merge`, `merge_and_push`, `pull_request` | `ask` | How finished work leaves its branch: the user is asked each time, the branch is merged into its target branch locally, the branch is merged into its target branch locally and the target branch pushed, or it is pushed and a pull request opened. |
 | Revert gate | `revert_gate` | `true` / `false` | off | Whether git run inside a project session is refused a branch update or a push that quietly undoes changes already on a branch other work is merged into (see `docs/product/revert-gate.md`). |
 
 Delivery preparation applies when delivering finished work, including a push or a push to open a pull request; a
@@ -94,7 +94,8 @@ judges what they set out better than a keyword match would, and this works alike
    as the user says — or, for a session whose role description names an owner, as the user or its owner says. A session
    given the independent project session's text, a coordinator with a parent included, takes it only from the user.
    Where nobody has said, the delivery setting decides: `ask` — it asks the user which; `merge` — it merges the branch
-   into its target branch locally; `pull_request` — it pushes the branch and opens a pull request.
+   into its target branch locally; `merge_and_push` — it merges the branch into its target branch locally, then pushes
+   the target branch; `pull_request` — it pushes the branch and opens a pull request.
 4. **Preparing delivery.** The rule always says to merge the branch into its target branch when merging locally.
    Each enabled preparation setting adds its own requirement before delivering finished work by merging, pushing or
    opening a pull request:
