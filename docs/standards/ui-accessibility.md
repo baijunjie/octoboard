@@ -216,8 +216,9 @@ interaction conventions are `docs/standards/ui.md`; what each view does is in `d
   and `RowIconSlot`, never a local offset or the text row's gap.
 - **Where the drawing must stay under 24, extend the target, not the drawing**: an absolutely positioned `::after` with
   a negative inset. A mark whose tap opens a touch popover is held to 24 on a coarse pointer through `.touch-target`.
-- **A mark that only opens a tooltip with a mouse, and a mark in running text, are not held to the floor**; a control
-  sized in units of something else (the diff's separators, in code lines) is checked whenever that unit changes.
+- **A mark that only opens a tooltip with a mouse, and a mark or an inline control in running text, are not held to the
+  floor** (WCAG 2.5.8's inline exception: a target bounded by the line height of the text around it); a control sized
+  in units of something else (the diff's separators, in code lines) is checked whenever that unit changes.
 
 ## Not by colour alone
 
