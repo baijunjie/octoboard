@@ -12,7 +12,14 @@ import { resetTerminalFontSize, terminalFontSize } from "./terminalFontSize";
 import { DEFAULT_TERMINAL_SCROLL_SPEED, terminalScrollSpeed } from "./terminalScrollSpeed";
 import { afterQueuedWork, fakeTimers } from "../test/clock";
 
+/** What the fit addon stands in for: the size it fits the terminal to (none leaves the terminal as it is), and how many
+ * times it was asked to. */
+const { fitting } = vi.hoisted(() => ({
+  fitting: { size: undefined as { cols: number; rows: number } | undefined, calls: 0 },
+}));
+
 /** Enough of xterm for the controller: writes are parsed in a later task, in order, as xterm's are,
+ * a resize parses what is queued first, at the size it was written for, as xterm's does,
  * a device-attributes query in the output is answered through `onData`, as xterm answers it, a
  * mouse tracking mode set in the output clears the selection, as xterm's does even for the mode
  * already on, as does a switch to or from the alternate screen (`?1049`), and data that is the
@@ -41,7 +48,22 @@ const { FakeTerminal } = vi.hoisted(() => {
       FakeTerminal.last = this;
     }
 
-    loadAddon(): void {}
+    loadAddon(addon: { activate?: (term: FakeTerminal) => void }): void {
+      addon.activate?.(this);
+    }
+    /** Each text parsed, empty writes apart, with the size the terminal had when it was. */
+    parsedAt: { text: string; cols: number; rows: number }[] = [];
+    /** The sizes `resize` was asked for. */
+    resizes: { cols: number; rows: number }[] = [];
+
+    resize(cols: number, rows: number): void {
+      this.resizes.push({ cols, rows });
+      // xterm parses what is written and not yet parsed before it resizes.
+      clearTimeout(this.parseTimer);
+      this.parse();
+      this.cols = cols;
+      this.rows = rows;
+    }
     private oscHandlers = new Map<number, (payload: string) => boolean>();
     parser = {
       registerOscHandler: (ident: number, handler: (payload: string) => boolean) => {
@@ -186,6 +208,7 @@ const { FakeTerminal } = vi.hoisted(() => {
           this.selection = "";
         }
         this.screen += text;
+        if (text) this.parsedAt.push({ text, cols: this.cols, rows: this.rows });
         callback?.();
       }
     }
@@ -227,6 +250,11 @@ class FakeSocket extends EventTarget {
     this.dispatchEvent(new MessageEvent("message", { data }));
   }
 
+  /** The daemon's report of the size its terminal has, sent right after the replay mark. */
+  size(size: { cols: number; rows: number; held?: boolean }): void {
+    this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ type: "size", held: false, ...size }) }));
+  }
+
   /** The daemon's mark of the replay that follows, sent first on attaching to a live process. */
   mark(replay: { length: number; offset: number; answered: number }): void {
     this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ type: "replay", ...replay }) }));
@@ -234,7 +262,18 @@ class FakeSocket extends EventTarget {
 }
 
 vi.mock("@xterm/xterm", () => ({ Terminal: FakeTerminal }));
-vi.mock("@xterm/addon-fit", () => ({ FitAddon: class { fit(): void {} } }));
+vi.mock("@xterm/addon-fit", () => ({
+  FitAddon: class {
+    private term?: { resize(cols: number, rows: number): void };
+    activate(term: { resize(cols: number, rows: number): void }): void {
+      this.term = term;
+    }
+    fit(): void {
+      fitting.calls++;
+      if (fitting.size) this.term?.resize(fitting.size.cols, fitting.size.rows);
+    }
+  },
+}));
 vi.mock("@xterm/addon-web-links", () => ({ WebLinksAddon: class {} }));
 // Stands in for the WebGL renderer, which jsdom cannot create.
 vi.mock("@xterm/addon-webgl", () => ({ WebglAddon: class { onContextLoss(): void {} dispose(): void {} } }));
@@ -265,6 +304,8 @@ beforeEach(async () => {
   FakeSocket.all = [];
   vi.stubGlobal("WebSocket", FakeSocket);
   framesPending.clear();
+  fitting.size = undefined;
+  fitting.calls = 0;
   vi.stubGlobal("requestAnimationFrame", (callback: () => void) => {
     const frame = setTimeout(() => {
       framesPending.delete(frame);
@@ -331,6 +372,260 @@ describe("a live session's first paint", () => {
     await settle();
     expect(term.screen).toBe(replay);
     expect(painted).toEqual([true]);
+  });
+});
+
+describe("a paint at the daemon's size", () => {
+  const DAEMON = { cols: 120, rows: 40 };
+  const FITTED = { cols: 100, rows: 30 };
+  const laidOut = (width: number, height: number) => {
+    Object.defineProperty(container, "offsetWidth", { configurable: true, value: width });
+    Object.defineProperty(container, "offsetHeight", { configurable: true, value: height });
+  };
+  /** Attaches and opens a live connection, as one fitted to `FITTED` in a laid out container. */
+  const attached = () => {
+    laidOut(800, 600);
+    fitting.size = FITTED;
+    controller.attach("a", url("a"), false);
+    const live = lastSocket();
+    live.open();
+    return live;
+  };
+  /** The daemon's first paint: its mark, its size, and the paint itself. */
+  const paint = (live: FakeSocket, text = "PAINT", size = DAEMON) => {
+    live.mark({ length: text.length, offset: 50, answered: 0 });
+    live.size(size);
+    live.receive(text);
+  };
+  const sizeOf = () => ({ cols: term.cols, rows: term.rows });
+  /** The resize frames `live` was sent after its first `sent` frames. */
+  const resizeFrames = (live: FakeSocket, sent: number) => live.sent.slice(sent).filter((frame) => typeof frame === "string" && frame.includes('"resize"'));
+
+  it("is parsed at the daemon's size, with the terminal resized before it is written, and is then fitted to the container", async () => {
+    const live = attached();
+    paint(live);
+    expect(sizeOf()).toEqual(DAEMON);
+    expect(term.resizes).toEqual([DAEMON]);
+
+    await settle();
+    expect(term.parsedAt).toEqual([{ text: "PAINT", ...DAEMON }]);
+    expect(term.resizes).toEqual([DAEMON, FITTED]);
+    expect(sizeOf()).toEqual(FITTED);
+    expect(painted).toEqual([true]);
+  });
+
+  it("leaves output written before it parsed at the size it was written for", async () => {
+    const live = attached();
+    paint(live, "FIRST");
+    await settle();
+    term.parsedAt = [];
+    live.receive("live");
+    paint(live, "FRESH", { cols: 90, rows: 20 });
+    await settle();
+    expect(term.parsedAt).toEqual([
+      { text: "live", ...FITTED },
+      { text: "FRESH", cols: 90, rows: 20 },
+    ]);
+    expect(sizeOf()).toEqual(FITTED);
+  });
+
+  it("tells the daemon the size the terminal is fitted to afterwards, not the one the paint was parsed at", async () => {
+    fakeTimers();
+    const live = attached();
+    const sent = live.sent.length;
+    paint(live);
+    await vi.advanceTimersByTimeAsync(RESIZE_SETTLE_MS);
+    expect(resizeFrames(live, sent)).toEqual([JSON.stringify({ type: "resize", cols: FITTED.cols, rows: FITTED.rows })]);
+  });
+
+  it("puts a fit asked for while it is parsed off until it has been, and then fits", async () => {
+    const live = attached();
+    controller.fit();
+    term.parsedAt = [];
+    term.resizes = [];
+    paint(live);
+    controller.fit();
+    expect(sizeOf()).toEqual(DAEMON);
+
+    await settle();
+    expect(term.parsedAt).toEqual([{ text: "PAINT", ...DAEMON }]);
+    expect(sizeOf()).toEqual(FITTED);
+
+    fitting.size = { cols: 110, rows: 35 };
+    controller.fit();
+    expect(sizeOf()).toEqual({ cols: 110, rows: 35 });
+  });
+
+  it("goes back to the grid it had before the paint when no fit was asked for meanwhile, such as one a size hold keeps", async () => {
+    const live = attached();
+    controller.fit();
+    // A size hold during a resize drag keeps the grid the terminal had, which is not the one the container fits.
+    const held = { cols: 90, rows: 28 };
+    term.cols = held.cols;
+    term.rows = held.rows;
+    paint(live);
+    await settle();
+    expect(term.parsedAt).toEqual([{ text: "PAINT", ...DAEMON }]);
+    expect(sizeOf()).toEqual(held);
+  });
+
+  it("fits instead of going back to the earlier grid when a fit was asked for meanwhile", async () => {
+    const live = attached();
+    controller.fit();
+    term.cols = 90;
+    term.rows = 28;
+    paint(live);
+    controller.fit();
+    await settle();
+    expect(sizeOf()).toEqual(FITTED);
+  });
+
+  it("counts a paint taken before the one before it is parsed as at the daemon's size until it is parsed itself, and goes back to the grid from before the first", async () => {
+    const live = attached();
+    controller.fit();
+    const held = { cols: 90, rows: 28 };
+    term.cols = held.cols;
+    term.rows = held.rows;
+    term.parsedAt = [];
+    term.resizes = [];
+    const second = { cols: 70, rows: 20 };
+    paint(live, "ONE");
+    paint(live, "TWO", second);
+    controller.fit();
+    expect(sizeOf()).toEqual(second);
+
+    await settle();
+    expect(term.parsedAt).toEqual([
+      { text: "ONE", ...DAEMON },
+      { text: "TWO", ...second },
+    ]);
+    expect(term.resizes).toEqual([DAEMON, second, FITTED]);
+    expect(sizeOf()).toEqual(FITTED);
+  });
+
+  it("goes back, after paints back to back, to the grid from before the first when no fit was asked for", async () => {
+    const live = attached();
+    controller.fit();
+    const held = { cols: 90, rows: 28 };
+    term.cols = held.cols;
+    term.rows = held.rows;
+    term.resizes = [];
+    const second = { cols: 70, rows: 20 };
+    paint(live, "ONE");
+    paint(live, "TWO", second);
+    await settle();
+    expect(term.resizes).toEqual([DAEMON, second, held]);
+  });
+
+  it("lifts the loading cover on the grid the terminal is shown at, never the daemon's", async () => {
+    controller.dispose();
+    const sizesAtPainted: { cols: number; rows: number }[] = [];
+    await mountController(BROWSER_HOST, { onPaintedChange: () => sizesAtPainted.push(sizeOf()) });
+    const live = attached();
+    paint(live);
+    await settle();
+    expect(sizesAtPainted).toEqual([FITTED]);
+  });
+
+  it("tells a connection opened while the paint of the one before is parsed at the daemon's size the grid from before that paint", async () => {
+    const first = attached();
+    controller.fit();
+    paint(first);
+    expect(sizeOf()).toEqual(DAEMON);
+    controller.attach("a", url("a"), false);
+    const second = lastSocket();
+    second.open();
+    expect(resizeFrames(second, 0)).toEqual([JSON.stringify({ type: "resize", cols: FITTED.cols, rows: FITTED.rows })]);
+    await settle();
+  });
+
+  it("sends the daemon no size while a paint is parsed at its own, and the fitted size once it has been", async () => {
+    fakeTimers();
+    const live = attached();
+    const sent = live.sent.length;
+    const write = term.write.bind(term);
+    // The paint's parse comes later than the settle time of a size told meanwhile.
+    vi.spyOn(term, "write").mockImplementation((data, callback) => void setTimeout(() => write(data, callback), 2 * RESIZE_SETTLE_MS));
+    paint(live);
+    controller.syncSize();
+    await vi.advanceTimersByTimeAsync(RESIZE_SETTLE_MS);
+    expect(sizeOf()).toEqual(DAEMON);
+    expect(resizeFrames(live, sent)).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(RESIZE_SETTLE_MS * 3);
+    expect(sizeOf()).toEqual(FITTED);
+    expect(resizeFrames(live, sent)).toEqual([JSON.stringify({ type: "resize", cols: FITTED.cols, rows: FITTED.rows })]);
+  });
+
+  it("makes no resize when the daemon's size is the terminal's, and is written all the same", async () => {
+    const live = attached();
+    paint(live, "PAINT", { cols: term.cols, rows: term.rows });
+    expect(term.resizes).toEqual([]);
+    await settle();
+    expect(term.screen).toBe("PAINT");
+    expect(painted).toEqual([true]);
+  });
+
+  it.each([
+    ["no width", 0, 600],
+    ["no height", 800, 0],
+  ])("keeps the daemon's size while the container has %s, until the terminal can be fitted", async (_, width, height) => {
+    const live = attached();
+    laidOut(width, height);
+    paint(live);
+    await settle();
+    expect(term.parsedAt).toEqual([{ text: "PAINT", ...DAEMON }]);
+    expect(sizeOf()).toEqual(DAEMON);
+
+    laidOut(800, 600);
+    controller.fit();
+    expect(sizeOf()).toEqual(FITTED);
+  });
+
+  it("makes no resize for a size told with no replay mark pending, as live output follows the window's own grid", async () => {
+    const live = attached();
+    live.mark({ length: 0, offset: 100, answered: 0 });
+    live.size(DAEMON);
+    live.receive("live");
+    await settle();
+    expect(term.resizes).toEqual([]);
+    expect(term.parsedAt).toEqual([{ text: "live", cols: 80, rows: 24 }]);
+  });
+
+  it("makes no resize for a size told after the paint it belongs to", async () => {
+    const live = attached();
+    paint(live);
+    await settle();
+    const resizes = term.resizes.length;
+    live.size({ cols: 70, rows: 10 });
+    live.receive("live");
+    await settle();
+    expect(term.resizes.length).toBe(resizes);
+    expect(term.parsedAt.at(-1)).toEqual({ text: "live", ...FITTED });
+  });
+
+  it("forgets a size a new replay mark follows", async () => {
+    const live = attached();
+    live.mark({ length: 5, offset: 50, answered: 0 });
+    live.size(DAEMON);
+    live.mark({ length: 5, offset: 50, answered: 0 });
+    live.receive("PAINT");
+    await settle();
+    expect(term.resizes).toEqual([]);
+    expect(term.parsedAt).toEqual([{ text: "PAINT", cols: 80, rows: 24 }]);
+  });
+
+  it("forgets a size a new attach follows, and a frame with no mark, as an exited shell's, is written at the window's grid", async () => {
+    const first = attached();
+    first.mark({ length: 5, offset: 50, answered: 0 });
+    first.size(DAEMON);
+    controller.attach("a", url("a"), false);
+    const second = lastSocket();
+    second.open();
+    second.receive("saved");
+    await settle();
+    expect(term.resizes).toEqual([]);
+    expect(term.parsedAt).toEqual([{ text: "saved", cols: 80, rows: 24 }]);
   });
 });
 

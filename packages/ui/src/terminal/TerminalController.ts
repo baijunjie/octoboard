@@ -251,6 +251,19 @@ export class TerminalController {
   private parsedUnacknowledged = 0;
   /** This connection's replay mark, until the first paint it describes has arrived. */
   private replayMark?: ReplayMark;
+  /** The size the daemon's terminal has, told right after the replay mark, until the paint it describes has arrived.
+   * The paint writes every row of the daemon's screen and places the cursor by the daemon's rows, so it is parsed at
+   * that size; written into a grid with fewer rows, its top rows would scroll into the scrollback and the cursor would
+   * land below where the program drew it. */
+  private paintSize?: { cols: number; rows: number };
+  /** The paints written at the daemon's size (`paintSize`) and not yet parsed. A paint taken while another is still
+   * queued counts before its resize, which parses the earlier one and runs its release. While any is, the terminal is
+   * not fitted: a fit would parse the rest of the paint at once, in one task, rather than in xterm's slices. */
+  private paintsAtDaemonSize = 0;
+  /** The grid the terminal had before the first of those paints, which it goes back to once they have been parsed. */
+  private gridBeforePaint?: { cols: number; rows: number };
+  /** Whether a fit was asked for while a paint was parsed at the daemon's size, which then fits instead of going back. */
+  private fitAskedDuringPaint = false;
   /** The point in the output the last frame of this connection ended at, counted as the daemon
    * counts it; unknown before the replay mark. */
   private outputEnd?: number;
@@ -811,6 +824,7 @@ export class TerminalController {
     this.pendingInput = [];
     this.linkClicks.drop();
     this.replayMark = undefined;
+    this.paintSize = undefined;
     this.outputEnd = undefined;
     this.sentDisplay = undefined;
     // Attaching anew on a change of the session's state counts as the user's too, so only a window the
@@ -837,7 +851,11 @@ export class TerminalController {
       if (generation !== this.generation) return;
       everOpened = true;
       if (this.activateOnOpen) this.sendActivate();
-      if (this.fitted || !this.options.fittedSizesOnly) this.sendResize(this.term.cols, this.term.rows);
+      if (this.fitted || !this.options.fittedSizesOnly) {
+        // A paint of the connection before may still be parsed at its daemon's size, which is not this window's.
+        const { cols, rows } = this.paintsAtDaemonSize > 0 && this.gridBeforePaint ? this.gridBeforePaint : this.term;
+        this.sendResize(cols, rows);
+      }
       for (const data of this.pendingInput.splice(0)) socket.send(data);
       this.sendDisplay();
       // Opts into the daemon's credit window at once, rather than with the first batch
@@ -965,7 +983,13 @@ export class TerminalController {
     } catch {
       return;
     }
+    // A size told anywhere else follows live output, which this window lays out at its own fitted grid.
+    if (event.type === "size") {
+      if (this.replayMark) this.paintSize = { cols: event.cols, rows: event.rows };
+      return;
+    }
     if (event.type !== "replay") return;
+    this.paintSize = undefined;
     if (event.length > 0) this.replayMark = event;
     else this.outputEnd = event.offset;
   }
@@ -974,13 +998,51 @@ export class TerminalController {
    * answers xterm gives while parsing it (see `parsing`). */
   private writeOutput(data: Uint8Array, onParsed?: () => void): void {
     const plan = planOutputWrites(data, this.replayMark, this.outputEnd);
+    const paintSize = this.paintSize;
     this.replayMark = undefined;
+    this.paintSize = undefined;
     this.outputEnd = plan.outputEnd;
+    if (paintSize) this.takePaintSize(paintSize);
+    // Released ahead of the frame's own callback, which for a first paint asks for the frame that lifts the loading
+    // cover, so the cover lifts on the grid the terminal is shown at: unless a fresh paint has come before this one was
+    // parsed, which is still at the daemon's size then.
+    const parsed = paintSize
+      ? () => {
+        this.releasePaintSize();
+        onParsed?.();
+      }
+      : onParsed;
     for (const [index, write] of plan.writes.entries()) {
       const last = index === plan.writes.length - 1;
       // `onParsed` fires once the whole frame is parsed, so only the last write carries it.
-      this.writeParsed(write.data, write.offset, last ? onParsed : undefined);
+      this.writeParsed(write.data, write.offset, last ? parsed : undefined);
     }
+  }
+
+  /** Resizes before the paint is written, never from xterm's write queue: xterm parses everything written and not yet
+   * parsed before it resizes, so the output written before the paint is parsed at the size it was written for, while
+   * a resize from a callback of the queue would parse the paint too at the old size. */
+  private takePaintSize({ cols, rows }: { cols: number; rows: number }): void {
+    if (this.paintsAtDaemonSize === 0) {
+      this.gridBeforePaint = { cols: this.term.cols, rows: this.term.rows };
+      this.fitAskedDuringPaint = false;
+    }
+    this.paintsAtDaemonSize++;
+    if (this.term.cols !== cols || this.term.rows !== rows) this.term.resize(cols, rows);
+  }
+
+  /** Takes the terminal back to the grid it is shown at once the paints at the daemon's size have been parsed, the way
+   * a resize would: rows the screen no longer has room for go into the scrollback, blank ones below the cursor first.
+   * That is the grid it had before them, which a size hold during a resize drag or a panel's ease keeps; or, when a fit
+   * was asked for meanwhile or it was never fitted, a fit, which leaves a view that cannot be fitted yet at the daemon's
+   * size until it can. */
+  private releasePaintSize(): void {
+    if (this.disposed || --this.paintsAtDaemonSize > 0) return;
+    const before = this.gridBeforePaint;
+    this.gridBeforePaint = undefined;
+    if (this.fitAskedDuringPaint || !this.fitted || !before) this.fit();
+    else if (this.term.cols !== before.cols || this.term.rows !== before.rows) this.term.resize(before.cols, before.rows);
+    this.syncSize();
   }
 
   private writeParsed(data: Uint8Array, offset: number | undefined, onParsed?: () => void): void {
@@ -1007,6 +1069,8 @@ export class TerminalController {
       // A cell's size changes with the page's zoom, which also fits the terminal anew.
       this.sendDisplay();
       if (!this.fitted && this.options.fittedSizesOnly) return;
+      // The daemon's own size while a paint is parsed at it; the release syncs once it is back.
+      if (this.paintsAtDaemonSize > 0) return;
       const { cols, rows } = this.term;
       if (this.sentSize?.cols === cols && this.sentSize.rows === rows) return;
       // A terminal resized in a window in the background only says what size it would like; the
@@ -1089,8 +1153,13 @@ export class TerminalController {
 
   /** Skipped while the terminal is untouchable (see `mount`) and while the pane has no size: a
    * `ResizeObserver` reports the container's first, zero-sized layout pass, and the next
-   * observation fits for real. */
+   * observation fits for real. Put off while a paint is parsed at the daemon's size, until it has
+   * been (see `releasePaintSize`). */
   fit(): void {
+    if (this.paintsAtDaemonSize > 0) {
+      this.fitAskedDuringPaint = true;
+      return;
+    }
     if (
       !this.touchable ||
       !this.container ||

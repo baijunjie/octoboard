@@ -32,6 +32,16 @@ scrollback it shows, and how its size and colours are set.
   redraws for it over the painted screen. Attaching makes the client the most recently active one, which is what
   decides the size while several clients show the terminal (see "The terminal's size" in
   `docs/product/terminals-on-several-clients.md`).
+- **Octoboard's window draws a first or fresh paint at the size it is told before it**, in the conversation view and
+  in a shell terminal alike, so the painted rows and the cursor land where the program drew them. Its grid takes the
+  told size for the paint, and once the paint has been drawn goes back to the grid the terminal is shown at: the grid
+  it had before the paint while a resize-handle drag or a docked column's ease holds its size (see "The character grid
+  and its size" below), otherwise a fit to its terminal area. Going back works as any resize does: rows the screen no
+  longer has room for go into the scrollback, blank ones below the cursor first. A fit asked for while the paint is
+  drawn waits until it has been. A terminal that is not on screen, such as a hidden tab, keeps the told size until it
+  is shown and fitted. While the paint is drawn at the told size the window asks the daemon for no size; the size it
+  asks for is its own grid. The loading cover (see "Loading" in
+  `docs/product/conversation-view-reconnecting-and-loading.md`) lifts only once the grid is back.
 - A reattach always redraws from a new first paint rather than appending to what is on screen, so scrollback older
   than the daemon's 10,000 rows is lost on every reconnect.
 

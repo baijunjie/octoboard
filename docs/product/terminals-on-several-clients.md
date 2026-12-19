@@ -82,8 +82,10 @@ clients (see "Sending output to clients" in `docs/product/terminal-output-scroll
   size, or the last one that had asked going back to watching or leaving. Nothing is sent while neither the size nor
   `held` changes.
 - These messages do not count against the output a client is sent ahead of what its terminal has taken in.
-- Octoboard's own windows ignore these messages: they keep fitting their grid to their terminal area as set out in
-  "The character grid and its size" in `docs/product/terminal-output-scrollback-and-size.md`.
+- Octoboard's own windows take the size sent before a first or fresh paint only to draw that paint, then go back to
+  their own grid (see "Attaching and scrollback" in `docs/product/terminal-output-scrollback-and-size.md`). They ignore
+  the messages that come with live output, and keep fitting their grid to their terminal area as set out in "The
+  character grid and its size" in the same doc; the size they ask for is always their own grid.
 
 ## Watching a terminal
 
