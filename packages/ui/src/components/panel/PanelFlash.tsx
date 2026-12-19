@@ -5,7 +5,7 @@ export const PANEL_FLASH_ANIMATION_MS = 1400;
 export const PANEL_FLASH_MS = PANEL_FLASH_ANIMATION_MS + 100;
 
 /**
- * The frame a panel card shows as it appears or as its content passes to another owner's: the focus ring's colour,
+ * The frame a panel card shows as it comes on screen or on an explicit request to show it: the focus ring's colour,
  * 2 px inside the card's edge, holding briefly and fading away. It is only drawn, never focus: it takes no pointer and
  * is hidden from assistive technology. The card is its positioned, rounded parent; a new `key` plays it again.
  */

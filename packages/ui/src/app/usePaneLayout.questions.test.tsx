@@ -22,8 +22,8 @@ import { usePaneLayout } from "./usePaneLayout";
 const viewport = vi.hoisted(() => ({ floats: false }));
 vi.mock("../layout/paneWidth", () => ({ useAsideFloats: () => viewport.floats, usePaneDocking: () => ({ sidebarDockable: true, asideDockable: true }) }));
 vi.mock("../components/hooks/breakpoint", () => ({ useIsNarrow: () => false, useMediaQuery: () => false }));
-const processes = vi.hoisted(() => ({ filtered: undefined as string | undefined, followed: undefined as string | undefined }));
-vi.mock("../process/useProcessPanel", () => ({ useProcessPanel: () => ({ trees: [], sessionId: processes.filtered, followedSessionId: processes.followed }) }));
+const processes = vi.hoisted(() => ({ filtered: undefined as string | undefined }));
+vi.mock("../process/useProcessPanel", () => ({ useProcessPanel: () => ({ trees: [], sessionId: processes.filtered }) }));
 
 beforeEach(() => {
   resetAppPreferences();
@@ -36,7 +36,6 @@ const asking = (id = "q1"): Session => sessionOf("s", "c", "p", "T", "idle", { p
 function mount({ floats = false, session = asking(), project = "p", ready = false, pages = new Map([["s", []], ["s2", []]]), stack = ["files", "terminal"] }: { floats?: boolean; session?: Session | null; project?: string; ready?: boolean; pages?: Map<string, Page[]>; stack?: PanelKind[] } = {}) {
   onTestFinished(resetAppPreferences);
   processes.filtered = undefined;
-  processes.followed = undefined;
   viewport.floats = floats;
   visibility.aside.set(true);
   stacksPreference.set({ project: { open: stack, shares: {} }, report: { open: ["report"], shares: {} }, console: { open: [], shares: {} } });
@@ -210,11 +209,11 @@ it("flashes a panel that is not open when the user opens it, and no other", () =
   expect(Object.keys(test.layout().panelFlashes)).toEqual(["processes"]);
 });
 
-it("flashes the open panels whose content passes to another owner", () => {
+it("does not flash the open panels whose content passes to another owner", () => {
   fakeTimers();
   const test = mount({ ready: true, session: null });
   test.render(undefined, "other");
-  expect(Object.keys(test.layout().panelFlashes).sort()).toEqual(["files", "terminal"]);
+  expect(test.layout().panelFlashes).toEqual({});
 });
 
 it("flashes nothing before the daemon's first snapshot", () => {
@@ -235,7 +234,7 @@ it("flashes a panel on request although it is open on the same content", () => {
   expect(test.layout().panelFlashes).toEqual({});
 });
 
-it("flashes the Processes panel when the session it follows changes, and not when its filter does", () => {
+it("does not flash the Processes panel when the session it follows changes, nor when its filter does", () => {
   fakeTimers();
   const plain = sessionOf("s2", "c", "p", "T", "idle");
   const test = mount({ ready: true, session: null });
@@ -243,16 +242,13 @@ it("flashes the Processes panel when the session it follows changes, and not whe
   act(() => void vi.advanceTimersByTime(PANEL_FLASH_MS));
   expect(test.layout().panelFlashes).toEqual({});
   // The selected session changes while the panel follows it: the panel now lists another session's processes.
-  processes.followed = "s1";
   processes.filtered = "s1";
   test.render(plain);
   act(() => void vi.advanceTimersByTime(PANEL_FLASH_MS));
-  processes.followed = "s2";
   processes.filtered = "s2";
   test.render(plain);
-  expect(Object.keys(test.layout().panelFlashes)).toEqual(["processes"]);
-  act(() => void vi.advanceTimersByTime(PANEL_FLASH_MS));
-  // The user picks another session in the panel's own filter, or clears it: the followed session is the same.
+  expect(test.layout().panelFlashes).toEqual({});
+  // The user picks another session in the panel's own filter, or clears it.
   processes.filtered = "s9";
   test.render(plain);
   processes.filtered = undefined;
@@ -269,7 +265,7 @@ it("does not flash a restored Report panel when its pages are listed after the w
   act(() => test.daemon.store.setState({ pages: new Map([["s", [pageOf("pg", "s", { body: [] }, 1)]]]) }));
   expect(test.layout().openPanels).toContain("report");
   expect(test.layout().panelFlashes).toEqual({});
-  // Another session's Report panel, its first page arriving later, is a change of content.
+  // Another session's Report panel, its first page arriving later, comes on screen as the pages arrive.
   act(() => test.daemon.store.setState({ pages: new Map([["s", []], ["s2", [pageOf("pg2", "s2", { body: [] }, 1)]]]) }));
   test.render(sessionOf("s2", "c", "p", "T", "idle"));
   expect(Object.keys(test.layout().panelFlashes)).toContain("report");
@@ -336,4 +332,62 @@ it("flashes the panels of the first owner the pane gets, when the first session 
   expect(test.layout().panelFlashes).toEqual({});
   test.render(asking(), "p");
   expect(Object.keys(test.layout().panelFlashes).sort()).toEqual(["files", "questions", "terminal"]);
+});
+
+it("does not flash the Questions panel when its set is replaced by another while it is open", () => {
+  fakeTimers();
+  const test = mount({ ready: true, session: asking("q1") });
+  expect(test.layout().questionSet).toBe("q1");
+  test.render(asking("q2"));
+  expect(test.layout().questionSet).toBe("q2");
+  expect(test.layout().questionsCovering).toBe(true);
+  expect(test.layout().panelFlashes).toEqual({});
+});
+
+it("flashes the panel that is asked for with the pane passing to another owner, and not the panels that stay", () => {
+  fakeTimers();
+  const test = mount({ ready: true, session: null });
+  act(() => {
+    test.layout().flashPanel("terminal");
+    test.render(undefined, "other");
+  });
+  expect(Object.keys(test.layout().panelFlashes)).toEqual(["terminal"]);
+});
+
+it("flashes the Processes panel on request with the pane passing to another owner, and not the panels that stay", () => {
+  fakeTimers();
+  const test = mount({ ready: true, session: null });
+  act(() => {
+    test.layout().togglePanel("processes");
+    test.render(undefined, "other");
+  });
+  expect(Object.keys(test.layout().panelFlashes)).toEqual(["processes"]);
+});
+
+it("does not flash the Report panel when the selected session changes to another one that has pages", () => {
+  fakeTimers();
+  const pages = new Map([["s", [pageOf("pg", "s", { body: [] }, 1)]], ["s2", [pageOf("pg2", "s2", { body: [] }, 1)]]]);
+  const test = mount({ ready: true, session: sessionOf("s", "c", "p", "T", "idle"), pages });
+  expect(test.layout().openPanels).toContain("report");
+  test.render(sessionOf("s2", "c", "p", "T", "idle"));
+  expect(test.layout().openPanels).toContain("report");
+  expect(test.layout().panelFlashes).toEqual({});
+});
+
+it("flashes the panels again when the pane comes back from no owner at all", () => {
+  fakeTimers();
+  const test = mount({ ready: true, session: null });
+  test.render(undefined, null);
+  expect(test.layout().panelFlashes).toEqual({});
+  test.render(undefined, "p");
+  expect(Object.keys(test.layout().panelFlashes).sort()).toEqual(["files", "terminal"]);
+});
+
+it("flashes the panel that the toggle floats at 768px and narrower, and no other", () => {
+  fakeTimers();
+  const test = mount({ ready: true, floats: true, session: null });
+  expect(test.layout().floating.kind).toBe("terminal");
+  act(() => test.layout().togglePanel("files"));
+  expect(test.layout().floating.kind).toBe("files");
+  expect(Object.keys(test.layout().panelFlashes)).toEqual(["files"]);
 });

@@ -24,10 +24,6 @@ export function useProcessPanel(owner: AsideOwner | undefined, selectedSessionId
     ownerKey: key,
     projectId,
     sessionId,
-    /** The selected session when it belongs to the owner's project: the one the filter is set to on every change of the
-     * selection, whatever the user picks in the panel's filter afterwards. A change of it is a change of what the
-     * panel shows, a change of the filter is not. */
-    followedSessionId: followed,
     trees: sessionId === undefined ? query.trees : query.trees?.filter((tree) => tree.session_id === sessionId),
     selectSession: (id: string | undefined) => setFilter({ owner: key, selected: selectedSessionId, session: id }),
     /** Empties the filter for `project`'s panel, so that once the pane passes to the project it lists every session's processes, whatever session is selected. */

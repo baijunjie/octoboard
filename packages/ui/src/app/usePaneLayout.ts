@@ -17,7 +17,6 @@ import { useProjectReportSession } from "../report/useProjectReportSession";
 import { useDaemon, useDaemonStore } from "../store";
 import type { ShellTerminalScope } from "../terminal/shell/shellTerminalScope";
 import { closeIdleShellTerminals, shellTerminalsOf, startShellTerminal } from "../terminal/shell/shellTerminals";
-import { useFlashKeys } from "./panelFlashKey";
 import { usePanelFlash } from "./usePanelFlash";
 
 /**
@@ -155,16 +154,16 @@ export function usePaneLayout({
   const visibleProjectPanels = ownerProjectId === undefined ? undefined : { project: ownerProjectId, kinds: panelsKey === "" ? [] : panelsKey.split(",") };
   // Where the pane floats, the list is also kept up to date, slowly, for the swipe to know whether the panel has anything to show.
   const processPanel = useProcessPanel(asideOwner, selectedSessionId, panelsOnScreen.includes("processes") ? "live" : asideFloats ? "background" : "off");
-  // What each open panel shows content of: a kind announces itself when it opens or its content passes to another owner
-  // (`usePanelFlash`). The hover peek opens nothing, so it is not here. The window's layout only takes a new
-  // baseline.
+  // A kind announces itself when it comes on screen, or on an explicit request (`usePanelFlash`); what a panel already on
+  // screen shows changing (another owner included) does not. The hover peek opens nothing, so it is not here. The
+  // window's layout only takes a new baseline.
   const hostsReady = useDaemonStore((s) => s.hosts !== undefined);
   // What is open at the start is the baseline, the selected session's Report panel included, which is offered only once
   // its pages are listed: the window is ready once that is known for the first time, not again for a later session.
   const [started, setStarted] = useState(false);
   if (!started && hostsReady && projectReport.settled) setStarted(true);
-  const flashKeys = useFlashKeys([...(questionsCovering ? ["questions" as const] : []), ...openPanels], asideOwner, terminalScope, { reportSessionId, questionSet, followedProcessSession: processPanel.followedSessionId });
-  const { flashes: panelFlashes, request: flashPanel } = usePanelFlash(flashKeys, started, asideFloats ? "floating" : "docked");
+  const flashKinds = asideOwner ? [...(questionsCovering ? ["questions" as const] : []), ...openPanels] : [];
+  const { flashes: panelFlashes, request: flashPanel } = usePanelFlash(flashKinds, started, asideFloats ? "floating" : "docked");
   const hasShellTerminals = useDaemonStore((s) => terminalScope !== undefined && shellTerminalsOf(s, terminalScope).length > 0);
   // A swipe opens only a panel with something to show: processes until the list is known to be empty, a terminal once there is one.
   const swipeable = (kind: PanelKind) => {

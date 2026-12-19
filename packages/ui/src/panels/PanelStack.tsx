@@ -39,12 +39,7 @@ import { backdropStyle, coverStyle, MAXIMIZED_LAYER_CLASS, useAreaBox } from "./
  * terminals of a project or a console, so it stays through a change of owner that keeps them (one
  * console session to another of the same console, or to no session). */
 export function contentKey(kind: PanelKind, owner: AsideOwner, terminalScope: ShellTerminalScope | undefined): string {
-  return contentKeyOf(kind, ownerKey(owner), terminalScope ? shellScopeKey(terminalScope) : "");
-}
-
-/** `contentKey` from the owner's `ownerKey` and the terminal scope's `shellScopeKey` (empty for none). */
-export function contentKeyOf(kind: PanelKind, ownerId: string | undefined, scopeId: string): string {
-  return kind === "terminal" ? `terminal:${scopeId}` : ownerId ?? "";
+  return kind === "terminal" ? `terminal:${terminalScope ? shellScopeKey(terminalScope) : ""}` : ownerKey(owner) ?? "";
 }
 
 /**

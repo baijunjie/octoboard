@@ -454,25 +454,21 @@ edge, which holds for a moment and then fades away, over about **1.4 seconds** i
 no presses, is not seen by assistive technology, and moves no keyboard focus. Where the system asks for reduced motion
 it is not drawn. A card flashes:
 
-- **when its kind opens**: by its toggle, from Open panel in a project's action menu, by a touch swipe, and the panels
+- **when it comes on screen**: by its toggle, from Open panel in a project's action menu, by a touch swipe, the panels
   that open by themselves — the Questions panel as a set arrives, a project session's Report panel as its first page is
-  pushed;
-- **when what an open card shows passes to another owner**: the Files panel to another project; the Terminal panel to
-  other terminals (not between owners showing the same console's terminals, as in "Switching owners under an open panel"
-  above); the Report panel to another session's pages; the Questions panel to another session's set, or to a set that
-  replaces its own; the Processes panel to another owner, or, while its session filter follows the sidebar's selection
-  (see "The session filter" in `docs/product/processes-panel.md`), to another selected session. The first session
-  selected after the window starts counts as such a change. A choice made in the Processes panel's own session filter
-  does not;
+  pushed — and the panels another owner has open as it takes the pane, where they were not on screen before;
 - **on every explicit request to show it**, even when it is already open and showing the same: Open panel in a
   project's action menu, pressing a row of the rail's Processes popover (see "The rows" in
   `docs/product/processes-on-the-rail.md`), and a folder row's Terminal (see "Starting a terminal" in
-  `docs/product/terminal-panel.md`).
+  `docs/product/terminal-panel.md`). Where the request also moves the pane to another owner, the panels that stay on
+  screen do not flash with it.
 
-Nothing else flashes a card. In particular, what is open as the window starts, until the daemon's first state has
-arrived and the selected session's pages are known, is shown as it is; and the window crossing 768 px, docking or
-floating the group, a group floating in on hover or being revealed, maximizing or restoring a panel, resizing, and
-closing a panel play none.
+Nothing else flashes a card. In particular, a card that stays on screen while what it shows changes plays none: the
+Files panel passing to another project, the Terminal panel to other terminals, the Report panel to another session's
+pages, the Questions panel to another set, the Processes panel to another owner or followed session. What is open as the
+window starts, until the daemon's first state has arrived and the selected session's pages are known, is shown as it is;
+and the window crossing 768 px, docking or floating the group, a group floating in on hover or being revealed,
+maximizing or restoring a panel, resizing, and closing a panel play none.
 
 ## What is remembered
 
