@@ -554,6 +554,241 @@ fn the_install_of_a_binary_is_told_after_following_every_link() {
     );
 }
 
+/// A Codex home whose `.codex` is itself a link to another disk, with `.local/bin/codex` linked into
+/// it through `current`: the layout's names are in the paths the links name, and no link-free path
+/// has `.codex` in it. Returns the launcher a user starts.
+fn codex_home_on_another_disk(dir: &Path) -> PathBuf {
+    let moved = dir.join("disk/homes/codex");
+    executable(&moved.join("packages/standalone/releases/0.166.0/bin/codex"));
+    crate::test_support::symlink(
+        "releases/0.166.0",
+        moved.join("packages/standalone/current"),
+    )
+    .unwrap();
+    std::fs::create_dir_all(dir.join("home")).unwrap();
+    crate::test_support::symlink(&moved, dir.join("home/.codex")).unwrap();
+    let launcher = dir.join("home/.local/bin/codex");
+    std::fs::create_dir_all(launcher.parent().unwrap()).unwrap();
+    crate::test_support::symlink(
+        dir.join("home/.codex/packages/standalone/current/bin/codex"),
+        &launcher,
+    )
+    .unwrap();
+    launcher
+}
+
+fn install_method(packaging: &CliPackaging, binary: &Path) -> CliInstallMethod {
+    Install::of_binary(packaging, &ResolvedBinary::new(binary)).method
+}
+
+#[test]
+fn a_layout_directory_that_is_itself_a_link_elsewhere_is_still_told_by_the_links_names() {
+    if !crate::platform::fs::file_links_available() {
+        return;
+    }
+    let dir = crate::test_support::ScratchDir::new("cli-moved-home");
+    let launcher = codex_home_on_another_disk(&dir);
+
+    assert_eq!(install_method(codex(), &launcher), CliInstallMethod::Native);
+    // The path through the link, as a user names it, is told the same.
+    assert_eq!(
+        install_method(
+            codex(),
+            &dir.join("home/.codex/packages/standalone/current/bin/codex")
+        ),
+        CliInstallMethod::Native
+    );
+    // The same files reached without a link that names the layout tell nothing.
+    assert_eq!(
+        install_method(
+            codex(),
+            &dir.join("disk/homes/codex/packages/standalone/releases/0.166.0/bin/codex")
+        ),
+        CliInstallMethod::Unknown
+    );
+}
+
+#[test]
+fn a_script_started_through_an_interpreter_is_told_by_its_links_as_the_program_is() {
+    if !crate::platform::fs::file_links_available() {
+        return;
+    }
+    let dir = crate::test_support::ScratchDir::new("cli-moved-script");
+    let script = codex_home_on_another_disk(&dir);
+    let interpreter = dir.join("usr/bin/node");
+    executable(&interpreter);
+    let mut binary = ResolvedBinary::new(&interpreter);
+    binary.leading_args.push(script.into_os_string());
+
+    assert_eq!(
+        Install::of_binary(codex(), &binary).method,
+        CliInstallMethod::Native
+    );
+    assert_eq!(
+        install_method(codex(), &interpreter),
+        CliInstallMethod::Unknown
+    );
+}
+
+#[test]
+fn a_relative_link_is_followed_from_its_own_directory_with_dots_dropped() {
+    if !crate::platform::fs::file_links_available() {
+        return;
+    }
+    let dir = crate::test_support::ScratchDir::new("cli-relative-link");
+    let stored = dir.join("store");
+    executable(&stored.join("packages/standalone/codex"));
+    std::fs::create_dir_all(dir.join("home")).unwrap();
+    crate::test_support::symlink(&stored, dir.join("home/.codex")).unwrap();
+    let launcher = dir.join("home/.local/bin/codex");
+    std::fs::create_dir_all(launcher.parent().unwrap()).unwrap();
+    crate::test_support::symlink("./../../.codex/packages/standalone/codex", &launcher).unwrap();
+
+    assert_eq!(install_method(codex(), &launcher), CliInstallMethod::Native);
+}
+
+#[test]
+fn a_link_to_nothing_still_names_the_layout_it_points_into() {
+    if !crate::platform::fs::file_links_available() {
+        return;
+    }
+    let dir = crate::test_support::ScratchDir::new("cli-dangling-link");
+    let launcher = dir.join("bin/codex");
+    std::fs::create_dir_all(launcher.parent().unwrap()).unwrap();
+    crate::test_support::symlink(
+        dir.join("home/.codex/packages/standalone/current/bin/codex"),
+        &launcher,
+    )
+    .unwrap();
+
+    assert_eq!(install_method(codex(), &launcher), CliInstallMethod::Native);
+}
+
+#[test]
+fn a_loop_of_links_ends_unknown_without_hanging() {
+    if !crate::platform::fs::file_links_available() {
+        return;
+    }
+    let dir = crate::test_support::ScratchDir::new("cli-link-loop");
+    let (first, second, own) = (
+        dir.join("bin/first"),
+        dir.join("bin/second"),
+        dir.join("bin/own"),
+    );
+    std::fs::create_dir_all(first.parent().unwrap()).unwrap();
+    crate::test_support::symlink(&second, &first).unwrap();
+    crate::test_support::symlink(&first, &second).unwrap();
+    crate::test_support::symlink(&own, &own).unwrap();
+
+    for binary in [&first, &second, &own] {
+        assert_eq!(
+            install_method(codex(), binary),
+            CliInstallMethod::Unknown,
+            "{}",
+            binary.display()
+        );
+    }
+}
+
+/// A pnpm global install lists the package under its own global directory as a link into the
+/// store; written through that directory the path names no pnpm folder, the resolved one does. It
+/// is not an npm install, whichever way it is reached, since an npm update there would write a
+/// second copy.
+#[test]
+fn a_pnpm_global_install_reached_through_its_global_directory_is_not_npm() {
+    if !crate::platform::fs::file_links_available() {
+        return;
+    }
+    let dir = crate::test_support::ScratchDir::new("cli-pnpm-global");
+    let package =
+        dir.join("store/node_modules/.pnpm/@openai+codex@0.166.0/node_modules/@openai/codex");
+    let entry = package.join("bin/codex.js");
+    executable(&entry);
+    let listed = dir.join("pnpm/global/5/node_modules/@openai/codex");
+    std::fs::create_dir_all(listed.parent().unwrap()).unwrap();
+    crate::test_support::symlink(&package, &listed).unwrap();
+    let through_global = listed.join("bin/codex.js");
+
+    assert_eq!(
+        install_method(codex(), &through_global),
+        CliInstallMethod::Unknown
+    );
+
+    let launcher = dir.join("home/.local/bin/codex");
+    std::fs::create_dir_all(launcher.parent().unwrap()).unwrap();
+    crate::test_support::symlink(&through_global, &launcher).unwrap();
+    assert_eq!(
+        install_method(codex(), &launcher),
+        CliInstallMethod::Unknown
+    );
+}
+
+/// Another package manager's directory refuses only an npm verdict: the native installer's own
+/// layout still tells a native install under a folder of that name, or through a link whose
+/// target lies in one.
+#[test]
+fn another_package_managers_directory_refuses_only_an_npm_verdict() {
+    let dir = crate::test_support::ScratchDir::new("cli-other-manager-native");
+    let under_yarn = dir.join("yarn/home/.codex/packages/standalone/releases/0.166.0/bin/codex");
+    executable(&under_yarn);
+    assert_eq!(
+        install_method(codex(), &under_yarn),
+        CliInstallMethod::Native
+    );
+
+    if !crate::platform::fs::file_links_available() {
+        return;
+    }
+    let stored = dir.join("store/.pnpm/codex/bin/codex");
+    executable(&stored);
+    let launcher = dir.join("home/.codex/packages/standalone/bin/codex");
+    std::fs::create_dir_all(launcher.parent().unwrap()).unwrap();
+    crate::test_support::symlink(&stored, &launcher).unwrap();
+    assert_eq!(install_method(codex(), &launcher), CliInstallMethod::Native);
+}
+
+#[test]
+fn the_path_with_every_link_followed_decides_before_the_paths_between() {
+    if !crate::platform::fs::file_links_available() {
+        return;
+    }
+    let dir = crate::test_support::ScratchDir::new("cli-canonical-first");
+    let real = dir.join("lib/node_modules/@openai/codex/bin/codex.js");
+    executable(&real);
+    // A link in the native layout to a global npm install.
+    let launcher = dir.join("home/.codex/packages/standalone/bin/codex");
+    std::fs::create_dir_all(launcher.parent().unwrap()).unwrap();
+    crate::test_support::symlink(&real, &launcher).unwrap();
+
+    assert_eq!(install_method(codex(), &launcher), CliInstallMethod::Npm);
+}
+
+#[test]
+fn a_marker_file_beside_a_path_the_links_pass_through_tells_a_native_install() {
+    if !crate::platform::fs::file_links_available() {
+        return;
+    }
+    static MARKED: CliPackaging = CliPackaging {
+        native_markers: &[&["..", "state", "installed.json"]],
+        ..CliPackaging::NONE
+    };
+    let dir = crate::test_support::ScratchDir::new("cli-marker-link");
+    let real = dir.join("real/bin/agent");
+    executable(&real);
+    let launcher = dir.join("any name/bin/agent");
+    std::fs::create_dir_all(launcher.parent().unwrap()).unwrap();
+    crate::test_support::symlink(&real, &launcher).unwrap();
+    assert_eq!(
+        install_method(&MARKED, &launcher),
+        CliInstallMethod::Unknown
+    );
+
+    let marker = dir.join("any name/state/installed.json");
+    std::fs::create_dir_all(marker.parent().unwrap()).unwrap();
+    std::fs::write(&marker, "{}").unwrap();
+    assert_eq!(install_method(&MARKED, &launcher), CliInstallMethod::Native);
+}
+
 /// An installer whose directory can have any name is told by a marker file its packaging names
 /// beside the binary, a path from the binary's directory with `..` for a parent, wherever that
 /// directory lies and whatever it is called; the same layout without the marker, a directory where

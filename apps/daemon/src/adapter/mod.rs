@@ -1156,14 +1156,15 @@ pub fn compatibility_sources_of(
 #[derive(Debug)]
 pub struct CliPackaging {
     /// Directory names, outermost first, that mark the layout the CLI's own installer leaves, each
-    /// layout a run of consecutive components of the binary's path once its links are followed,
-    /// matched ignoring case (`.local/share/claude/versions`). An installer whose directory can
+    /// layout a run of consecutive components of the binary's path once its links are followed, or
+    /// of a path its links pass through on the way, matched ignoring case (`.local/share/claude/versions`). An installer whose directory can
     /// have any name is told by a file it leaves instead
     /// (`native_markers`).
     pub native_layouts: &'static [&'static [&'static str]],
     /// Files that mark an install the CLI's own installer made where that install's directory can
     /// have any name, so no run of directory names (`native_layouts`) tells it: each a path from
-    /// the directory holding the binary, once its links are followed, `..` naming a parent. A
+    /// the directory holding the binary, once its links are followed or at a path its links pass
+    /// through, `..` naming a parent. A
     /// binary beside an existing regular file of one of them is a native install, updated as one
     /// of those layouts is.
     pub native_markers: &'static [&'static [&'static str]],

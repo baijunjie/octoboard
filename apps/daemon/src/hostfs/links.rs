@@ -1,12 +1,13 @@
 //! Following the symbolic links on the way to a path one component at a time, so that a caller can
-//! refuse where they lead before the disk is asked to resolve them all (see [`leads_into`]).
+//! refuse where they lead before the disk is asked to resolve them all (see [`leads_into`]), and
+//! listing the paths a chain of links names on its way ([`link_chain`]).
 
 use std::collections::VecDeque;
 use std::path::{Component, Path, PathBuf};
 
-/// The most links [`leads_into`] follows. The host stops a resolution at fewer (32 on macOS, 40 on
-/// Linux, 63 on Windows), so a chain it would resolve is walked whole, and a loop ends the walk
-/// without an answer, left to the host's own loop error.
+/// The most links [`leads_into`] and [`link_chain`] follow. The host stops a resolution at fewer
+/// (32 on macOS, 40 on Linux, 63 on Windows), so a chain it would resolve is walked whole, and a
+/// loop ends either walk at this bound.
 const MAX_LINKS: usize = 64;
 
 /// Whether the path `spelling`, an absolute path as written, leads into a place `refuses` names:
@@ -95,6 +96,26 @@ pub fn leads_into(
     refuses(&reached, false)
 }
 
+/// The path `path` and the targets of the links from it, in order, each as its link names it: a
+/// relative target taken against the folder its link lies in, `.` and `..` folded by name
+/// ([`super::lexically_normalise`]), the links of its folders not followed. Ends at the first path
+/// that is no link or cannot be read, or after [`MAX_LINKS`] links, which bounds a loop. Blocking.
+pub fn link_chain(path: &Path) -> Vec<PathBuf> {
+    let mut chain = vec![path.to_path_buf()];
+    while chain.len() <= MAX_LINKS {
+        let at = &chain[chain.len() - 1];
+        let Ok(target) = std::fs::read_link(at) else {
+            break;
+        };
+        let target = match at.parent() {
+            Some(folder) if target.is_relative() => folder.join(target),
+            _ => target,
+        };
+        chain.push(super::lexically_normalise(&target));
+    }
+    chain
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,6 +135,105 @@ mod tests {
     #[cfg(unix)]
     fn no_volume(_: &Path) -> bool {
         false
+    }
+
+    #[test]
+    fn a_chain_of_links_lists_each_target_as_named_with_relative_ones_from_their_folder() {
+        if !crate::platform::fs::file_links_available() {
+            return;
+        }
+        let dir = ScratchDir::new("hostfs-chain-named");
+        let base = dir.to_path_buf();
+        std::fs::create_dir_all(base.join("a/b")).unwrap();
+        std::fs::create_dir_all(base.join("c")).unwrap();
+        std::fs::write(base.join("c/end"), "").unwrap();
+        symlink("./../../c/end", base.join("a/b/second")).unwrap();
+        symlink(base.join("a/b/second"), base.join("first")).unwrap();
+
+        assert_eq!(
+            link_chain(&base.join("first")),
+            vec![
+                base.join("first"),
+                base.join("a/b/second"),
+                base.join("c/end")
+            ]
+        );
+        // A path that is no link, or does not exist, is the whole chain.
+        assert_eq!(link_chain(&base.join("c/end")), vec![base.join("c/end")]);
+        assert_eq!(
+            link_chain(&base.join("missing")),
+            vec![base.join("missing")]
+        );
+    }
+
+    #[test]
+    fn the_links_of_a_folder_on_the_way_are_not_followed() {
+        if !crate::platform::fs::file_links_available() {
+            return;
+        }
+        let dir = ScratchDir::new("hostfs-chain-folder");
+        let base = dir.to_path_buf();
+        std::fs::create_dir_all(base.join("real")).unwrap();
+        std::fs::write(base.join("real/file"), "").unwrap();
+        symlink(base.join("real"), base.join("folder")).unwrap();
+
+        assert_eq!(
+            link_chain(&base.join("folder/file")),
+            vec![base.join("folder/file")]
+        );
+    }
+
+    #[test]
+    fn a_target_dangling_or_not_is_listed_and_a_loop_ends_the_chain() {
+        if !crate::platform::fs::file_links_available() {
+            return;
+        }
+        let dir = ScratchDir::new("hostfs-chain-loop");
+        let base = dir.to_path_buf();
+        symlink(base.join("nowhere"), base.join("dangling")).unwrap();
+        symlink(base.join("b"), base.join("a")).unwrap();
+        symlink(base.join("a"), base.join("b")).unwrap();
+
+        assert_eq!(
+            link_chain(&base.join("dangling")),
+            vec![base.join("dangling"), base.join("nowhere")]
+        );
+        let looped = link_chain(&base.join("a"));
+        assert_eq!(looped.len(), MAX_LINKS + 1);
+        assert_eq!(looped[0], base.join("a"));
+        assert_eq!(looped[1], base.join("b"));
+        assert_eq!(looped[2], base.join("a"));
+    }
+
+    /// A target named by the `MAX_LINKS`-th link is listed, one named by the next link is not.
+    #[test]
+    fn a_chain_is_followed_for_the_most_links_and_no_further() {
+        if !crate::platform::fs::file_links_available() {
+            return;
+        }
+        let dir = ScratchDir::new("hostfs-chain-cap");
+        let base = dir.to_path_buf();
+        let end = base.join("end");
+        std::fs::write(&end, "").unwrap();
+        let chain_of = |links: usize| {
+            let at = |index: usize| base.join(format!("chain-{links}-{index}"));
+            for index in 0..links {
+                let target = if index + 1 == links {
+                    end.clone()
+                } else {
+                    at(index + 1)
+                };
+                symlink(target, at(index)).unwrap();
+            }
+            link_chain(&at(0))
+        };
+
+        let exact = chain_of(MAX_LINKS);
+        assert_eq!(exact.len(), MAX_LINKS + 1);
+        assert_eq!(exact.last(), Some(&end));
+        let beyond = chain_of(MAX_LINKS + 1);
+        assert_eq!(beyond.len(), MAX_LINKS + 1);
+        assert!(!beyond.contains(&end));
     }
 
     #[cfg(unix)]

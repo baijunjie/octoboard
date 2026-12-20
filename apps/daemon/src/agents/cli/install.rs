@@ -1,7 +1,9 @@
 //! How an agent's CLI was installed, told by where its binary lies once its links are followed, or
-//! by a marker file its own installer leaves beside it, and the command that updates an install of
-//! that method. The facts of each provider's packaging (`CliPackaging`) say which directories or
-//! files mark its own installer and which npm packages or Homebrew names it uses.
+//! where one of those links points on the way there (a directory of the install moved elsewhere
+//! and linked back), or by a marker file its own installer leaves beside it, and the command that
+//! updates an install of that method. The facts of each provider's packaging (`CliPackaging`) say
+//! which directories or files mark its own installer and which npm packages or Homebrew names it
+//! uses.
 //!
 //! An install is recognised only by a path, or a marker file, that says so. A package manager that
 //! is not npm (pnpm, Yarn, Bun) installs under `node_modules` too, and `npm install -g` would put a
@@ -71,13 +73,29 @@ impl Install {
             .map(PathBuf::from)
             .chain(std::iter::once(binary.program.clone()));
         for candidate in candidates {
-            let resolved = crate::hostfs::canonical(&candidate).unwrap_or(candidate);
-            let install = Self::of_path(packaging, &resolved);
-            if install.method != CliInstallMethod::Unknown {
-                return install;
-            }
-            if marked(packaging.native_markers, &resolved) {
-                return Self::of(CliInstallMethod::Native);
+            let resolved =
+                crate::hostfs::canonical(&candidate).unwrap_or_else(|_| candidate.clone());
+            // The path with every link followed first, then each path the links pass through on
+            // the way, as they name it: a directory of the layout that is itself a link to another
+            // disk leaves the layout's names only in the paths before it.
+            let paths: Vec<PathBuf> = std::iter::once(resolved)
+                .chain(crate::hostfs::links::link_chain(&candidate))
+                .collect();
+            // Another package manager's directory anywhere on the way says npm did not make the
+            // install, whichever path names it: no path of it is then taken for an npm install.
+            let not_npm = paths
+                .iter()
+                .any(|path| in_other_package_manager(&names(path)));
+            for path in &paths {
+                let install = Self::of_path(packaging, path);
+                if install.method != CliInstallMethod::Unknown
+                    && !(not_npm && install.method == CliInstallMethod::Npm)
+                {
+                    return install;
+                }
+                if marked(packaging.native_markers, path) {
+                    return Self::of(CliInstallMethod::Native);
+                }
             }
         }
         for package in packaging.npm_packages {
@@ -92,7 +110,8 @@ impl Install {
         Self::unknown()
     }
 
-    /// Tells the install a binary at `path`, with its links followed, belongs to.
+    /// Tells the install a binary at `path` belongs to, by the names `path` is written with: the
+    /// binary's path with its links followed, or one its links pass through.
     pub fn of_path(packaging: &CliPackaging, path: &Path) -> Self {
         let parts = names(path);
         let npm = packaging
@@ -106,10 +125,7 @@ impl Install {
             })
             .min_by_key(|&(_, at)| at);
         if let Some((package, at)) = npm {
-            if parts
-                .iter()
-                .any(|part| OTHER_PACKAGE_MANAGERS.contains(&part.as_str()))
-            {
+            if in_other_package_manager(&parts) {
                 return Self::unknown();
             }
             return Self {
@@ -267,6 +283,14 @@ impl ToolCommand {
             .collect::<Vec<_>>()
             .join(" ")
     }
+}
+
+/// Whether `parts`, a path's names ([`names`]), pass through a directory of another package
+/// manager than npm.
+fn in_other_package_manager(parts: &[String]) -> bool {
+    parts
+        .iter()
+        .any(|part| OTHER_PACKAGE_MANAGERS.contains(&part.as_str()))
 }
 
 /// The normal components of `path`, lower-cased: what an install's layout is matched on.

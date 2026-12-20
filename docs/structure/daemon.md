@@ -517,7 +517,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
 - `src/agents/` — what the daemon knows about each agent CLI apart from launching it: availability (`availability.rs`;
   `redetermine` judges one agent again after an update changed what its binary resolves to), `cli/` (the installed CLI's
   version, how it was installed, the latest version published, and its update, described in "Agent CLI versions" of
-  `PROTOCOL.md`: `install.rs` tells the install method from the binary's path or an installer marker beside it.
+  `PROTOCOL.md`: `install.rs` tells the install method from the binary's path, the paths its links pass through (`hostfs::links::link_chain`) or an installer marker beside it.
   It records the matching package for an npm install and uses that package and prefix in the update command.
   `latest.rs` reads the latest version for the detected install, with the npm registry and the makers' manifests behind the
   `VersionSources` seam (`Network`, over HTTPS alone), through the proxy of the user's shell environment
@@ -637,7 +637,8 @@ and deadline in `adapter/copilot/models.rs`.
   (`lexical_key`, `lexically_within`, over `platform::names::lexical_key`); `links.rs` (`leads_into`) walks a path's
   spelling component by component, following each symbolic link by reading its target and never looking at a prefix
   the caller's judgement refuses, so a path whose links lead into a network or device place is found before that place
-  is touched (`path_links/resolve.rs` is its caller).
+  is touched (`path_links/resolve.rs` is its caller), and `link_chain` lists the path and the target each link names
+  on the way, as written and without following folder links (`agents/cli/install.rs` is its caller).
 - `src/host_open/`, `src/path_links/` — opening the file manager, default application or terminal (every launcher is
   started by `host_open`'s `start`, which gives it the daemon's environment as `env_shell::outside_session` reads it and
   runs it through one bounded runner, and what each host's launcher is comes from `platform::open`; `host_open/native_app.rs`

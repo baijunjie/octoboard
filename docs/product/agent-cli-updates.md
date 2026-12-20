@@ -22,7 +22,11 @@ before an update of the same agent started is discarded, so it never shows the v
 ## How the install method is told
 
 The install method is told from where the agent's binary, found on the login shell's `PATH`, lies once its links are
-followed. It decides both the command that updates the CLI and where the latest version is read from:
+followed. Where that path tells nothing, the paths the binary's links pass through are tried in order, each as its link
+names it: the binary's path as found, then the target each link in turn names (folder links on the way not followed,
+at most 64 links). The first path that matches a layout below, or has its installer's marker file beside it, decides,
+so an install whose directory was moved elsewhere and linked back from where its installer put it is still recognised.
+The method decides both the command that updates the CLI and where the latest version is read from:
 
 | Install method | The binary lies | Updated by | Latest version read from |
 |---|---|---|---|
@@ -39,7 +43,9 @@ followed. It decides both the command that updates the CLI and where the latest 
 | Homebrew | OpenCode: the `opencode` formula | `brew upgrade opencode` | Homebrew metadata |
 | Unknown | Anywhere else, or where nothing can be told | Not updated | Not looked up |
 
-A path through pnpm's, Bun's or Yarn's directories is an unknown install, though it lies under `node_modules`. Grok
+A path through pnpm's, Bun's or Yarn's directories is an unknown install, though it lies under `node_modules`; where any
+of the paths tried passes through them, none of those paths is taken for an npm install, while a native or Homebrew
+match still counts. Grok
 Build is recognised only from its own installer. An agent whose own installer may put it in a directory of any name is
 recognised by a marker file that installer leaves beside the binary. An agent's own installer that has no check of its
 own may have its latest version read from the manifest its maker publishes for each platform, as that installer reads
