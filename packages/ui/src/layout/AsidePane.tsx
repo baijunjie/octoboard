@@ -11,6 +11,8 @@ export interface AsideLayout {
   width: number;
   /** The docked column's floor, shared with its width clamp and resize handle. */
   minWidth?: number;
+  /** Keep the surviving pair together even when its column alone could fit two cards across. */
+  keepStacked?: boolean;
   /** Keep open cards mounted while their floating group is hidden. */
   keepMounted?: boolean;
   /** Reveals the floating group, or one hovered kind when none are open.

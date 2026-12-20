@@ -59,3 +59,8 @@ it("hands the flashes to the main stack only, not to the hover peek's stack besi
   for (const props of main) expect(props.flashes).toEqual(flashes);
   for (const props of peek) expect(props.flashes).toBeUndefined();
 });
+
+it("passes the retained column layout to the docked stack", () => {
+  const rendered = mount({ layout: { width: 616, keepStacked: true } });
+  expect(rendered.at(-1)?.keepStacked).toBe(true);
+});

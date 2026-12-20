@@ -103,7 +103,7 @@ export function RightPane({
         />
       )}
       <AsidePane layout={layout} resizeHandle={resizeHandle}>
-        {(peek) => <PanelStack {...shared} active={active} peek={peek} floating={floating} overlay={overlay} flashes={flashes} />}
+        {(peek) => <PanelStack {...shared} active={active} keepStacked={layout.keepStacked} peek={peek} floating={floating} overlay={overlay} flashes={flashes} />}
       </AsidePane>
       {float && (
         <AsidePane layout={{ width: layout.width, peek: float }}>

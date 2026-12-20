@@ -17,23 +17,23 @@ function mount(overlay = true, share = 0.5, initialKinds = ["files", "processes"
   viewport(1800);
   let widths!: ReturnType<typeof usePaneWidths>;
   const peek = { active: false, reveal: () => {}, keep: () => {}, leave: () => {}, hide: () => {} };
-  function Probe({ kinds, maximized, owner }: { kinds: string[]; maximized: boolean; owner: string }) {
+  function Probe({ kinds, maximized, owner, mobile = false }: { kinds: string[]; maximized: boolean; owner: string; mobile?: boolean }) {
     widths = usePaneWidths({
       noSidebar: false,
-      isNarrow: overlay,
-      sidebarDocked: true,
+      isNarrow: overlay || mobile,
+      sidebarDocked: !mobile,
       stackedPanelCount: kinds.length,
       stackedPanelKinds: kinds,
       columnShare: share,
       panelWidthKey: owner,
       maximized,
       asideOverlay: overlay,
-      asideDocked: !overlay,
+      asideDocked: !overlay && !mobile,
       paneShown: true,
       columnShown: true,
-      asideFloats: false,
+      asideFloats: mobile,
       asidePeek: peek,
-      floatingKind: undefined,
+      floatingKind: mobile ? "report" : undefined,
     });
     return null;
   }
@@ -47,7 +47,8 @@ function mount(overlay = true, share = 0.5, initialKinds = ["files", "processes"
   const render = (kinds: string[], maximized = false, owner = "a") => act(() => root.render(<Probe kinds={kinds} maximized={maximized} owner={owner} />));
   render(initialKinds);
   act(() => { widths.asideWidth.reset(); widths.sidebarWidth.reset(); });
-  return { render, viewport, widths: () => widths };
+  const floatReport = () => act(() => root.render(<Probe kinds={["report"]} maximized={false} owner="a" mobile />));
+  return { render, viewport, floatReport, widths: () => widths };
 }
 
 it.each([
@@ -100,15 +101,90 @@ it("restores the expanded allocation after a viewport clamp without rewriting th
   expect(localStorage.getItem(PREFERENCE_KEYS.asideWidth)).toBeNull();
 });
 
-it("does not remove a column's allocation while maximizing and restoring a card", () => {
-  const test = mount();
-  test.render(["terminal", "files", "processes"]);
-  test.render(["files", "processes"], true);
+it.each(["report", "terminal"])("keeps the trailing column intact while %s is maximized and restores the expanded width", (kind) => {
+  const test = mount(false);
+  test.render([kind, "files", "processes"]);
   expect(test.widths().asideWidth.width).toBe(834);
-  test.render(["terminal", "files", "processes"]);
+  test.render(["files", "processes"], true);
+  expect(test.widths().asideLayout).toMatchObject({ width: 420, keepStacked: true });
+  expect(test.widths().asideWidth.width).toBe(420);
+  test.render([kind, "files", "processes"]);
   expect(test.widths().asideWidth.width).toBe(834);
   test.render(["files", "processes"]);
   expect(test.widths().asideWidth.width).toBe(420);
+});
+
+it("holds even a wide trailing pair at its unequal split through maximizing and viewport changes", () => {
+  const all = ["report", "files", "processes"];
+  const test = mount(false, 0.4, all);
+  act(() => test.widths().asideWidth.setWidth(1026));
+  test.render(["files", "processes"], true);
+  expect(test.widths().asideLayout).toMatchObject({ width: 616, keepStacked: true });
+  test.viewport(1228);
+  expect(test.widths().asideWidth.width).toBe(500);
+  test.viewport(1800);
+  expect(test.widths().asideWidth.width).toBe(616);
+  test.render(all);
+  expect(test.widths().asideLayout.width).toBe(1026);
+  expect(localStorage.getItem(PREFERENCE_KEYS.asideWidth)).toBe("1026");
+});
+
+it("preserves the column when closing and reopening Processes beside a maximized report", () => {
+  const test = mount(false, 0.4, ["report", "files", "processes"]);
+  act(() => test.widths().asideWidth.setWidth(1026));
+  test.render(["files", "processes"], true);
+  test.render(["files"], true);
+  expect(test.widths().asideLayout.width).toBe(616);
+  test.render(["files", "processes"], true);
+  expect(test.widths().asideLayout).toMatchObject({ width: 616, keepStacked: true });
+});
+
+it("resumes the retained pair after jumping directly to the mobile floating panel and back", () => {
+  const test = mount(false, 0.4, ["report", "files", "processes"]);
+  act(() => test.widths().asideWidth.setWidth(1026));
+  test.render(["files", "processes"], true);
+  act(() => {
+    test.viewport(768);
+    test.floatReport();
+  });
+  expect(test.widths().asideLayout).toMatchObject({ overlay: true, floatingKind: "report", keepStacked: false });
+  act(() => {
+    test.viewport(1800);
+    test.render(["files", "processes"], true);
+  });
+  expect(test.widths().asideLayout).toMatchObject({ width: 616, keepStacked: true });
+});
+
+it("allows an explicit resize to split a retained column again", () => {
+  const test = mount(false, 0.5, ["report", "files", "processes"]);
+  act(() => test.widths().asideWidth.setWidth(720));
+  test.render(["files", "processes"], true);
+  expect(test.widths().asideWidth.width).toBe(363);
+  act(() => test.widths().asideWidth.setWidth(720));
+  expect(test.widths().asideLayout).toMatchObject({ width: 720, keepStacked: false });
+});
+
+it.each([
+  { width: 546, retained: 276 },
+  { width: 1026, retained: 616 },
+])("keeps Files and Processes stacked when Report closes beside a maximized Terminal at $width px", ({ width, retained }) => {
+  const test = mount(false, 0.4, ["report", "terminal", "files", "processes"]);
+  act(() => test.widths().asideWidth.setWidth(width));
+  test.render(["report", "files", "processes"], true);
+  expect(test.widths().asideLayout).toMatchObject({ width, keepStacked: false });
+  test.render(["files", "processes"], true);
+  expect(test.widths().asideLayout).toMatchObject({ width: retained, keepStacked: true });
+  expect(test.widths().asideWidth.width).toBe(retained);
+  test.render(["report", "files", "processes"], true);
+  expect(test.widths().asideLayout).toMatchObject({ width, keepStacked: false });
+  expect(localStorage.getItem(PREFERENCE_KEYS.asideWidth)).toBe(String(width));
+});
+
+it("leaves both columns in place when the maximized panel shared its column", () => {
+  const test = mount(false, 0.4, ["report", "terminal", "files", "processes"]);
+  act(() => test.widths().asideWidth.setWidth(720));
+  test.render(["terminal", "files", "processes"], true);
+  expect(test.widths().asideLayout).toMatchObject({ width: 720, keepStacked: false });
 });
 
 it.each([

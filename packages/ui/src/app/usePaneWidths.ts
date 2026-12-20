@@ -8,6 +8,11 @@ import { MIN_PANEL_COLUMN_WIDTH, MIN_SINGLE_COLUMN_ASIDE_WIDTH, MIN_TWO_COLUMN_A
 import { columnSplit, panelColumns } from "../panels/panelColumns";
 import type { PanelKind } from "../layout/panelKind";
 
+interface RetainedColumn {
+  width: number;
+  kinds: readonly string[];
+}
+
 /**
  * The widths of the sidebar's column and of the right pane, and how the right pane is laid out:
  * docked, folded with a panel floating in a pane of its own, or floating over the agent terminal.
@@ -68,6 +73,7 @@ export function usePaneWidths({
     mobile: boolean;
     key: string | undefined;
     maximized: boolean;
+    retainedColumn?: RetainedColumn;
     keepPairColumns: boolean;
     pair: { width: number; kinds: string } | undefined;
   }>();
@@ -111,16 +117,35 @@ export function usePaneWidths({
       }
     }
   }
+  // A column can disappear on Maximize or when its last card closes beside an already
+  // maximized panel. Keep its neighbour intact and the full allocation available for Restore.
+  let retainedColumn: RetainedColumn | undefined;
+  if (!allocation || preferredChanged || allocation.key !== panelWidthKey || (!maximized && !asideFloats && !asideOverlay)) {
+    retainedColumn = undefined;
+  } else if (!maximized) {
+    // Floating layouts suspend maximization without changing the remembered docked stack.
+    retainedColumn = allocation.retainedColumn;
+  } else if (allocation.retainedColumn) {
+    if (kinds.length > 0 && kinds.every((kind) => allocation.retainedColumn?.kinds.includes(kind))) retainedColumn = allocation.retainedColumn;
+  } else if (!allocation.mobile && allocation.columns.length === 2 && allocation.kinds.length === kinds.length + 1) {
+    const retained = allocation.columns.findIndex((column) => column.join("\0") === kinds.join("\0"));
+    if (retained !== -1) {
+      const split = columnSplit(allocation.width - PANEL_ASIDE_INSET, PANEL_COLUMN_GAP, allocation.share);
+      retainedColumn = { width: (retained === 0 ? split.leading : split.available - split.leading) + PANEL_ASIDE_INSET, kinds };
+    }
+  }
+  const width = !maximized || retainedColumn === undefined ? asideWidth.width : Math.min(retainedColumn.width, asideWidth.max);
   // Closing an ordinary single column leaves no width or column history to update. Avoid a
   // render just to record its absence; a saved pair still needs clearing when every card closes.
   const canSkipEmpty = kinds.length === 0 && allocation && allocation.pair === undefined && !allocation.keepPairColumns && allocation.columns.length <= 1
     && allocation.key === panelWidthKey && allocation.mobile === asideFloats && allocation.maximized === maximized && allocation.share === columnShare
     && allocation.preferredWidth === asideWidth.preferredWidth && allocation.width === asideWidth.width && allocation.adjustment === adjustment;
   if (!canSkipEmpty && (!allocation || changed || preferredChanged || allocation.width !== asideWidth.width || allocation.share !== columnShare || allocation.mobile !== asideFloats || allocation.key !== panelWidthKey || allocation.maximized !== maximized || allocation.adjustment !== adjustment)) {
-    setAllocation({ kinds, columns, width: asideWidth.width, preferredWidth: asideWidth.preferredWidth, adjustment, share: columnShare, mobile: asideFloats, key: panelWidthKey, maximized, keepPairColumns, pair });
+    setAllocation({ kinds, columns, width: asideWidth.width, preferredWidth: asideWidth.preferredWidth, adjustment, share: columnShare, mobile: asideFloats, key: panelWidthKey, maximized, retainedColumn, keepPairColumns, pair });
   }
   const asideLayout: AsideLayout = {
-    width: asideWidth.width,
+    width,
+    keepStacked: maximized && retainedColumn !== undefined && kinds.length === 2,
     minWidth: asideWidth.min,
     keepMounted: asideOverlay && paneShown,
     peek: paneShown && !asideOverlay ? undefined : asidePeek,
@@ -134,12 +159,13 @@ export function usePaneWidths({
     sidebarColumnPhase, setSidebarColumnPhase, sidebarWidth,
     asideWidth: {
       ...asideWidth,
+      width,
       setWidth: (width: number, options?: { persist?: boolean }) => {
-        setAllocation((current) => current && (current.adjustment !== 0 || current.pair !== undefined) ? { ...current, adjustment: 0, pair: undefined } : current);
+        setAllocation((current) => current && (current.adjustment !== 0 || current.pair !== undefined || current.retainedColumn !== undefined) ? { ...current, adjustment: 0, pair: undefined, retainedColumn: undefined } : current);
         asideWidth.setWidth(width, options);
       },
       reset: () => {
-        setAllocation((current) => current && (current.adjustment !== 0 || current.pair !== undefined) ? { ...current, adjustment: 0, pair: undefined } : current);
+        setAllocation((current) => current && (current.adjustment !== 0 || current.pair !== undefined || current.retainedColumn !== undefined) ? { ...current, adjustment: 0, pair: undefined, retainedColumn: undefined } : current);
         asideWidth.reset();
       },
     },

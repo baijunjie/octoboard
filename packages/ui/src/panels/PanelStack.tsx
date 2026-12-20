@@ -98,6 +98,7 @@ export function PanelStack({
   onPanelClose,
   maximizeArea,
   areaEasing = false,
+  keepStacked = false,
   floatOnly = false,
   floating,
   overlay = false,
@@ -129,6 +130,7 @@ export function PanelStack({
   /** This stack is only the floating pane beside a folded column (`RightPane.tsx`): it shows the
    * hovered kind alone, whatever is open. */
   floatOnly?: boolean;
+  keepStacked?: boolean;
   /** The window is too narrow to dock the pane (`AsidePane.tsx`): the stack shows `stack`, the one
    * panel floating over the agent terminal (`useFloatingPanel.ts`), rather than the stored stack,
    * which it leaves as it is; closing that panel calls `onClose`. No card is maximized there, as
@@ -172,7 +174,7 @@ export function PanelStack({
   const stacked = stackedKinds(stack, order);
   const maximized = maximizedKind(stack, order);
   const [containerSize, setContainerSize] = useState({ width: 0, gap: 0 });
-  const columns = panelColumns(stacked, containerSize.width, containerSize.gap);
+  const columns = keepStacked ? [stacked] : panelColumns(stacked, containerSize.width, containerSize.gap);
   const splitWidth = columnSplit(containerSize.width, containerSize.gap, base.columnShare);
   const leadingShare = splitWidth.available > 0 ? splitWidth.leading / splitWidth.available : 0.5;
   const containerRef = useRef<HTMLDivElement>(null);

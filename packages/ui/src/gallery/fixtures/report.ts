@@ -273,6 +273,18 @@ export const reportScenarios: Scenario[] = [
     ],
   },
   {
+    id: "report-maximized-stacked",
+    group: GROUP,
+    category: "normal",
+    title: "Report maximized beside stacked panels",
+    description: "Report fills its original column and the conversation area. Files stays above Processes at the same width and height. Restore the report, adjust the column widths, then maximize it again. The boundary beside Files and Processes should stay in place.",
+    minWidth: 1254,
+    state: panelState,
+    preferences: { asideWidth: 834, panelStacks: { project: { open: ["files", "processes"], shares: {} } } },
+    processes: panelProcesses,
+    steps: [openProjectSession(withReport.title), (ui) => ui.closeDrawer(), (ui) => ui.pressInPanel("report", ui.t("panel.maximize"))],
+  },
+  {
     id: "report-maximized",
     group: GROUP,
     category: "normal",

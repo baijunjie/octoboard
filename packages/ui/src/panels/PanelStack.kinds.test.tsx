@@ -42,7 +42,7 @@ vi.mock("./panelRegistry", () => {
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-function mount(overlay = false) {
+function mount(overlay = false, keepStacked = false) {
   mounted.length = 0;
   let latest!: ReturnType<typeof usePanelStacks>;
   function Probe() {
@@ -68,6 +68,7 @@ function mount(overlay = false) {
             focusTerminal={() => {}}
             peek={peek}
             overlay={overlay}
+            keepStacked={keepStacked}
             peekKind="files"
             onDismiss={dismiss}
             maximizeArea={{ current: null }}
@@ -169,6 +170,16 @@ it("changes between paired and full-height columns on pane resize without replac
   expect(stack.container.querySelector("#panel-files")).toBe(first);
   expect(stack.container.querySelector("#panel-fake")).toBe(second);
   expect(document.activeElement).toBe(control);
+});
+
+it("keeps the retained pair in one column even when it is wide enough for two", () => {
+  const bounds = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ width: 600, height: 600 }));
+  onTestFinished(() => { bounds.mockRestore(); });
+  const stack = mount(false, true);
+  stack.setOpen(["files", "fake"]);
+  const cards = stack.container.querySelectorAll<HTMLElement>("[data-panel-card]");
+  expect(Array.from(cards, (card) => card.style.gridColumn)).toEqual(["1", "1"]);
+  expect(stack.container.querySelector("#panel-column-resize")).toBeNull();
 });
 
 it("dismisses the floating group when its final open card is closed", () => {

@@ -98,8 +98,8 @@ one panel floats over the conversation view" below.
 
 - **Each kind is in its owner's stack at most once.**
 - **Panels are arranged in a fixed order of kinds**, whatever order they were opened in: Report, Terminal,
-  Files, Processes. Open panels take places in the docked or floating group columns; closing or maximizing a panel repacks
-  the remaining ones in this order using the layout rules below.
+  Files, Processes. Closing a panel repacks the remaining cards in this order. For the column that stays in place
+  when a panel is maximized, see "Maximizing a panel" below.
 - **Close panel** takes a panel out of the stack. Each remaining pair shares its column's height in proportion to its
   height weights; a panel alone fills its column.
 - **Closing the last panel hides the right pane**, at once; when it was docked, the conversation view takes its width back.
@@ -136,8 +136,8 @@ preference, closing all cards or changing the owner.
 
 These automatic adjustments do not replace the remembered total-width preference. Resizing the window can temporarily
 limit the adjusted width; widening it restores that width as space permits. Manually resizing or resetting the pane's
-total width replaces the automatic adjustment, and reloading uses the remembered preference. Maximizing or restoring a
-panel, or opening and closing panels while one is maximized, does not make these automatic column-width adjustments.
+total width replaces the automatic adjustment, and reloading uses the remembered preference. While a panel is maximized,
+the pane keeps its normal width allocation for Restore and follows "Maximizing a panel" below.
 
 The leading column is on the left in a left-to-right language and on the right in a right-to-left language. Panels
 alone in a column take its full height; a pair divides its column using its height weights. Resizing the pane can
@@ -339,17 +339,22 @@ predecessor back in the docked layout. The Report panel is also maximized by the
 (see "Pages that maximize the panel" in `docs/product/report-panel.md`).
 
 **Maximized, the card leaves the docked layout and covers the conversation view's area** — or what stands in
-its place, the archive view included — and nothing else:
+its place, the archive view included. The other panels remain visible.
 
 - The card is inset **8 px** from the outer edges of that area and keeps the same **10 px** gap as the other cards where it
   meets the docked panels. The gaps show the conversation view's background, and nothing of what it covers shows through.
   The covered area cannot be used, with the pointer or the keyboard, while it is covered.
 - **The sidebar keeps its own state**, docked, hidden or floating. Its floating card comes up above the maximized
   card as usual.
-- **The other open panels stay docked**, repacked using the remaining docked count and available width (see "Opening and
-  closing panels" above), with their height weights and chosen column proportion preserved. Their panel-height resize
-  handles are hidden until the maximized panel is restored; the column-width handle remains while two columns are
-  docked. The right pane's width handle stays with the docked panels.
+- **When one of two columns empties**, the maximized panel takes the space it leaves. This happens when a card
+  alone in its column is maximized or when the only card in a column closes beside an already maximized panel.
+  Reopening the closed card brings its column back. The other column keeps its displayed width as space permits.
+  Two cards in it stay stacked even if they could fit side by side. Closing and reopening one of them keeps the
+  column in place, as does returning from a floating layout. Resizing or resetting the pane's width, changing
+  owners, closing the whole column or adding a different card ends this arrangement.
+- **The other open panels stay docked** and otherwise follow "Opening and closing panels" above. They keep their
+  height weights and chosen column proportion. Their height handles are hidden until Restore. The column-width
+  handle remains while two columns are docked, and the pane's width handle stays with the docked panels.
 - **With no other panel open, the docked pane folds away**: the conversation view's area, and the maximized card over it, reach
   the window's end edge, and the pane's width handle goes with it. Opening or closing another panel meanwhile — its
   toggle, Open panel in a project's action menu — brings the docked pane back or folds it again, and leaves the
