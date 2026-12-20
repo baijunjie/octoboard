@@ -1,7 +1,7 @@
-import { defaultValues, inputsOf, questionFields, type FieldValue, type FormValues, type InputComponent } from "../forms/formModel";
+import { inputsOf, questionFields, type FieldValue, type FormValues, type InputComponent } from "../forms/formModel";
 import type { QuestionSet } from "../protocol";
 import type { QuestionDraft } from "./questionDrafts";
-import { questionPages } from "./questionPages";
+import { questionDefaults, questionPages } from "./questionPages";
 
 /** `value` as the new `input` holds it: kept when it is a value the field takes, with a choice's options that no longer
  * exist dropped; `undefined` when it is not (another shape, an option that is gone), which leaves the field its default. */
@@ -33,7 +33,7 @@ function anchorOf(set: Pick<QuestionSet, "content" | "images">, index: number): 
  * of the same name and the same input kind keeps its value (a choice only the selected options that still exist; a field
  * of another kind, or a value its field no longer takes, goes back to its default), a choice's note and written answer
  * only while the choice itself is kept, and a written field's attachments with the field. A field the old set did not
- * have has its default, which a draft stands for as `defaultValues`. The question shown is the one the same first field
+ * have has its default, which a draft stands for as `questionDefaults`. The question shown is the one the same first field
  * names, else the same place as before, clamped. `previous` is the replaced set, which tells the kind of each field; without
  * it a value is kept when its shape fits the new field.
  */
@@ -45,7 +45,7 @@ export function carryDraft(held: QuestionDraft, previous: Pick<QuestionSet, "con
   if (held.values === undefined) return { values: undefined, attachments: {}, index, phase: "editing" };
   const kinds = new Map(previous === undefined ? [] : inputsOf(previous.content).map((input) => [input.name, input.type]));
   const { notes, answers } = questionFields(next.content);
-  const values: FormValues = defaultValues(next.content);
+  const values: FormValues = questionDefaults(next.content);
   const kept = new Set<string>();
   const carry = (input: InputComponent) => {
     const before = kinds.get(input.name);

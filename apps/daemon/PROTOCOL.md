@@ -1297,7 +1297,9 @@ properties beside it and an optional `visible_when: { field, equals }` that show
 - input fields: `text`, `textarea`, `number`, `date`, `time`, `datetime`, `radio`, `select`, `checkboxes`, `toggle` and
   `slider`, each with `name`, `label`, `description?`, `required?` (every kind but `toggle` and `slider`) and its own
   optional `default` and limits. Each `radio` or `checkboxes` option can include a `description` and a boolean
-  `recommended` to mark a suggestion without selecting it;
+  `recommended` to mark a suggestion. The Questions card uses recommendations as initial selections when the field
+  has no explicit default (the first for radio buttons, all up to `max_selected` for checkboxes, in option order).
+  Stored report pages do not preselect recommendations;
 - submitters: `submit` (`label?`, and an optional `name` and `value` together) and `choices` (`name`, `label?` and
   `options`, a button for each).
 

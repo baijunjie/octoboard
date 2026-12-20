@@ -1,7 +1,20 @@
 import type { Component, PageContent, QuestionImage, QuestionSet } from "../protocol";
-import { isInput, pageVisibility, questionFields, walkComponents, type FormValues, type InputComponent } from "../forms/formModel";
+import { defaultValue, inputsOf, isInput, pageVisibility, questionFields, walkComponents, type FormValues, type InputComponent } from "../forms/formModel";
 
 type Of<K extends Component["type"]> = Extract<Component, { type: K }>;
+
+/** Recommendations seed unanswered questions only. Explicit defaults (including an empty list)
+ * take precedence, and an edited draft never goes through this step again. */
+export function questionDefaults(content: PageContent): FormValues {
+  return Object.fromEntries(inputsOf(content).map((input) => {
+    if (input.default === undefined && (input.type === "radio" || input.type === "checkboxes")) {
+      const suggested = input.options.filter((option) => option.recommended && !option.other);
+      if (input.type === "radio") return [input.name, suggested[0]?.value ?? ""];
+      return [input.name, suggested.slice(0, input.max_selected).map((option) => option.value)];
+    }
+    return [input.name, defaultValue(input)];
+  }));
+}
 
 /** A decision among a question's fields: its choice, with the note and the written answer the app generated for it. */
 export interface QuestionChoice {

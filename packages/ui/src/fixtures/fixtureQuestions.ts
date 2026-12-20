@@ -2,8 +2,9 @@
 // it, and the sets a scenario or a test gives sessions, which the session records carry as the daemon publishes them
 // (the hand, and the status beneath it).
 import { takesMessageImages } from "../agents/providers";
-import { defaultValues, inputsOf } from "../forms/formModel";
+import { inputsOf } from "../forms/formModel";
 import { updateQuestionDraft } from "../questions/questionDrafts";
+import { questionDefaults } from "../questions/questionPages";
 import { isLive } from "../sessions/sessionStatus";
 import { type MessageSegment, type QuestionSet, type Session } from "../protocol";
 import { applyDaemonEvent } from "../store";
@@ -65,7 +66,7 @@ export function createQuestionReplies({ scenario, store, fail }: FixtureContext)
     if (!set) throw new Error(`the scenario seeds a draft for question set ${id}, which it does not hold`);
     updateQuestionDraft(store, id, (held) => ({
       ...held,
-      values: { ...defaultValues(set.content), ...seed.values },
+      values: { ...questionDefaults(set.content), ...seed.values },
       attachments: seed.attachments ?? held.attachments,
       index: seed.index ?? held.index,
     }));

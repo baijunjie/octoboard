@@ -19,6 +19,15 @@ describe("carryDraft", () => {
     expect(carried.phase).toBe("editing");
   });
 
+  it("seeds new choices without overwriting edits or restoring a cleared recommendation", () => {
+    const options = [{ value: "a", recommended: true }, { value: "b" }];
+    const one = { name: "one", label: "One", options };
+    const many = { name: "many", label: "Many", multiple: true, options };
+    const next = set(one, many, { name: "added", label: "Added", options });
+    const carried = carryDraft(draft({ one: "b", many: [] }), set(one, many), next);
+    expect(carried.values).toMatchObject({ one: "b", many: [], added: "a" });
+  });
+
   it("drops the value of a field that is gone or whose kind changed", () => {
     const old = set(choice("color", "red"), { ...choice("shape", "round"), multiple: true });
     const next = set(choice("shape", "round"));

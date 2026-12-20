@@ -182,21 +182,27 @@ The card is shown for the **selected session**, while it has an unanswered set a
 whichever owner the right pane has. It is not a panel of the right pane (see `docs/product/right-pane-panels.md`): it
 has no toggle in the top bar, takes no place in the pane's stacks and is never maximized or floated. While the archive
 view or a page (Remote devices, Scheduled tasks) stands in the conversation view's place, neither the card nor its
-banner shows, and nothing changes for them: they are back as they were when the conversation view is.
+banner shows. The card returns expanded or collapsed as the user left it.
 
 **It floats at the top of the conversation view**, over the older output of its top rows, **8 px** in from its top and
 sides (**4 px** at 768 px and below), so that its top edge lines up with the panel cards' (see "The panel cards" in
-`docs/product/right-pane-panels.md`), whose look it has. It does not resize the conversation view: the newest output,
-the conversation view's input and the message composer stay in view and usable.
+`docs/product/right-pane-panels.md`), whose look it has. The card leaves the conversation view at its usual size. By default
+the newest output, the conversation view's input and the message composer stay visible beneath it.
 
 - **It comes first among the notices over the conversation view's top**: the banner of standing notices, the upload
   notice and the queue line stack below it, centred, and it does not make way for them (see
   `docs/product/standing-session-notices.md`, "The upload notice" in
   `docs/product/dropping-files-onto-a-terminal.md` and "The queue line" in `docs/product/composer-queue.md`).
-- **Its height follows the page shown.** The card and the notices below it take at most about **60%** of the
-  conversation view's height; past that the page scrolls inside the card, its header and footer staying in place.
-- **In a very short window** the card keeps its header, a few lines of its page and its footer with Next or Submit, and
-  may then be taller than that share.
+- **Automatic height** follows the page shown. The card and the notices below it share up to about **60%** of the
+  terminal's height. A longer page scrolls inside the card while the header and footer stay in place.
+- **Drag the bottom edge** up or down to set a height that holds across pages. The grip can reach the bottom of the
+  window, over the message composer. At maximum height the card leaves the same inset below as above (**8 px**, or
+  **4 px** at 768 px and below), unless the notices below it need more room. With the grip focused, Up and Down move
+  it **16 px** at a time (**64 px** with Shift). Home and End take it to the minimum and maximum heights.
+  The minimum keeps the header, a few lines of the page and the footer visible even when that takes more than the
+  automatic share in a short window.
+- **Double-click the grip** to restore automatic height. A reopened card and a new question set also start at automatic
+  height. Moving focus or typing in the terminal or composer leaves the chosen height in place.
 
 **What covers the conversation view's area covers the card with it**: a maximized panel (see "Maximizing a panel" in
 `docs/product/right-pane-panels.md`) and, at 768 px and below, the panel floating over the conversation view. A new set

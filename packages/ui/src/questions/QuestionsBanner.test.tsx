@@ -55,3 +55,10 @@ it("expands the card with its one button", () => {
   act(() => buttons[0].click());
   expect(onShow).toHaveBeenCalledOnce();
 });
+
+it("counts a question made visible by a recommendation until the user changes the answer", () => {
+  const { host, store } = mount([{ ...COLOR, options: [{ value: "red" }, { value: "blue", recommended: true }] }, SHADE]);
+  expect(host.textContent).toContain("2 unanswered questions");
+  act(() => updateQuestionDraft(store, "q1", (held) => ({ ...held, values: { color: "red" } })));
+  expect(host.textContent).toContain("1 unanswered question");
+});

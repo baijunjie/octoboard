@@ -113,7 +113,7 @@ const environmentSet = questionSetOf(
       label: "Which environments should the end-to-end tests cover?",
       description: "Choose every one that applies, or choose Other to name something else.",
       multiple: true,
-      options: [{ value: "chrome", label: "Chrome" }, { value: "firefox", label: "Firefox" }, { value: "safari", label: "Safari" }],
+      options: [{ value: "chrome", label: "Chrome", recommended: true }, { value: "firefox", label: "Firefox" }, { value: "safari", label: "Safari" }],
     },
     { name: "when", label: "When should they run?", options: [{ value: "push", label: "On every push" }, { value: "nightly", label: "Nightly" }] },
   ]),
@@ -179,7 +179,7 @@ const hubSet = questionSetOf("qs-hub", hub.id, questionSetContent(retryQuestions
 // checkboxes, toggle and slider), the last a decision among them (presets, Other, a note) and a short question after it.
 // The first question carries a description and pictures, keyed by its first field.
 const fieldsSession = sessionOf("s-q-fields", console_.id, project.id, "Prepare the 1.4.0 release", "idle");
-const platforms = [{ value: "macos", label: "macOS" }, { value: "windows", label: "Windows" }, { value: "linux", label: "Linux" }];
+const platforms = [{ value: "macos", label: "macOS", recommended: true }, { value: "windows", label: "Windows", recommended: true }, { value: "linux", label: "Linux", recommended: true }];
 const fieldQuestions: Array<QuestionSpec | FieldsQuestionSpec> = [
   {
     title: "Describe the release",
@@ -202,9 +202,9 @@ const fieldQuestions: Array<QuestionSpec | FieldsQuestionSpec> = [
   {
     title: "Choose how to ship",
     fields: [
-      { type: "radio", name: "channel", label: "Channel", description: "Where the build is published first.", default: "beta", options: [{ value: "stable", label: "Stable" }, { value: "beta", label: "Beta" }] },
+      { type: "radio", name: "channel", label: "Channel", description: "Where the build is published first.", default: "beta", options: [{ value: "stable", label: "Stable", recommended: true }, { value: "beta", label: "Beta" }] },
       { type: "select", name: "region", label: "Region", placeholder: "Choose an option", options: [{ value: "eu", label: "Europe" }, { value: "us", label: "United States" }, { value: "ap", label: "Asia Pacific" }] },
-      { type: "checkboxes", name: "platforms", label: "Platforms", description: "At least one.", default: ["macos", "windows"], options: platforms, min_selected: 1 },
+      { type: "checkboxes", name: "platforms", label: "Platforms", description: "Choose one or two.", options: platforms, min_selected: 1, max_selected: 2 },
       { type: "toggle", name: "notify", label: "Notify subscribers", default: true },
       { type: "slider", name: "rollout", label: "Rollout", description: "Share of users reached first.", min: 0, max: 100, step: 5, default: 25 },
     ],
@@ -280,7 +280,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "The Questions card over the top of the terminal",
     description:
-      "The agent's questions came in while this session was open, so the Questions card floats over the top of the conversation view's terminal, over its older output, inset from the terminal's edges, while the newest output and the message composer stay in view and usable beneath it. The card is as tall as its page needs (a shorter window shows it capped, as the next scenario does). The header shows the name, the position (1 / 3) with no arrows, and Collapse questions; there is no Questions toggle in the top bar, and the card is not a panel, so the other panels open beside it as usual. A short question like this one draws its text once, as the page heading (the same style as a general question's title), then its description in the muted text colour, one step quieter than the heading, then its options, each with its own description; one carries a Recommended badge, and choosing it shows the optional note field under the options. Paging is in the footer only: Next alone on the first page. The sidebar row shows the raised hand. The card is on the sidebar's colour, as every panel card is; the radios keep their outline on it in both themes.",
+      "The agent's questions came in while this session was open, so the Questions card floats over the top of the conversation view's terminal, over its older output, inset from the terminal's edges, while the newest output and the message composer stay in view and usable beneath it. The card is as tall as its page needs (a shorter window shows it capped, as the next scenario does). The header shows the name, the position (1 / 3) with no arrows, and Collapse questions; there is no Questions toggle in the top bar, and the card is not a panel, so the other panels open beside it as usual. A short question like this one draws its text once, as the page heading (the same style as a general question's title), then its description in the muted text colour, one step quieter than the heading, then its options, each with its own description; the recommended retry strategy is selected from the start, with its badge and an optional note field below the options. Go to the next page to see 5 attempts selected even though it comes second. Paging is in the footer only: Next alone on the first page. The sidebar row shows the raised hand. The card is on the sidebar's colour, as every panel card is; the radios keep their outline on it in both themes.",
     state: stateOf([retrySession]),
     questionSets: [retrySet],
     preferences: WITH_COMPOSER,
@@ -292,7 +292,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "A long page scrolling inside the card",
     description:
-      "A question with ten options, more than the card may take: the card stops growing at about 60% of the terminal's height (below any banner there) and the page scrolls inside it, while the header and the footer stay in place. Look at the scroll's edge fade and scrollbar, and scroll the page to see both ends. The terminal's newest output and the composer stay in view beneath the card, and the window's height (the height control) sets where the cap falls.",
+      "By default the card grows to about 60% of the terminal's height, leaving the newest output and the composer visible. Scroll through all ten options and check the edge fades, scrollbar and fixed header and footer. Drag the grip on the bottom edge down over the composer to the bottom of the window. Check that the top and bottom gaps match and that moving focus into the card keeps its height. Drag the grip back up. With the grip focused, try Up and Down to resize, Home for the minimum height and End for the maximum. Double-click the grip to restore automatic sizing.",
     state: stateOf([longSession]),
     questionSets: [longSet],
     preferences: WITH_COMPOSER,
@@ -320,7 +320,7 @@ export const questionsScenarios: Scenario[] = [
     state: stateOf([rolloutSession]),
     questionSets: [rolloutSet],
     questionDrafts: {
-      [rolloutSet.id]: { values: { stage: "canary", pause: "yes", pause_note: "Wait for the on-call engineer to approve each stage." }, index: 1 },
+      [rolloutSet.id]: { values: { pause: "yes", pause_note: "Wait for the on-call engineer to approve each stage." }, index: 1 },
     },
     questionSetSubmit: "pending",
     preferences: NO_PANELS,
@@ -337,7 +337,7 @@ export const questionsScenarios: Scenario[] = [
     questionSets: [attachSet],
     questionDrafts: {
       [attachSet.id]: {
-        values: { endpoints: "deprecate", notes: "next", notes_note: attachNote },
+        values: { endpoints: "deprecate", notes_note: attachNote },
         attachments: {
           notes_note: [
             { id: "att-shot", name: "login-error.png", image: true, path: LOGIN_ERROR },
@@ -358,10 +358,9 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "A set whose questions hold every kind of field",
     description:
-      "Five questions, paged with Next. The first has a title, a Markdown description, two pictures and then its fields (text, text area, number); the second date, time and date and time; the third radio, select, checkboxes, toggle and slider; the fourth a decision among a question's fields (presets with descriptions and a Recommended badge, and an Other option; the recommended one is chosen, which shows the optional note under them) above a text field; the fifth is a short question, one decision with no title, whose text is the page heading. Look at each field's label, description, spacing and width under the question's title, description and pictures; check that the first question's Markdown description, like the second and the fourth's, reads in the muted text colour, one step quieter than the title, while a field's own description (Version, Retries, the rollback decision) keeps its usual colour; and that every field sits on the card's sidebar colour, as on every panel card, each with a clear outline in both themes except the rich-text answer field in dark, whose border has no visible edge on the card and which reads by its darker fill.",
+      "Five questions, paged with Next. The first has a title, a Markdown description, two pictures and then its fields (text, text area, number); the second date, time and date and time; the third radio, select, checkboxes, toggle and slider. Beta is the explicit default even though Stable is recommended. All three platforms are recommended, but only the first two start checked because the limit is two. The fourth page shows a decision above a text field, with the recommended rollback selected and its optional note visible; the fifth is a short question, one decision with no title, whose text is the page heading. Look at each field's label, description, spacing and width under the question's title, description and pictures; check that the first question's Markdown description, like the second and the fourth's, reads in the muted text colour, one step quieter than the title, while a field's own description (Version, Retries, the rollback decision) keeps its usual colour; and that every field sits on the card's sidebar colour, as on every panel card, each with a clear outline in both themes except the rich-text answer field in dark, whose border has no visible edge on the card and which reads by its darker fill.",
     state: stateOf([fieldsSession]),
     questionSets: [fieldsSet],
-    questionDrafts: { [fieldsSet.id]: { values: { rollback: "automatic" } } },
     preferences: NO_PANELS,
     steps: [openSession(fieldsSession.title)],
   },
@@ -384,7 +383,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "A field and a question that wait for an answer",
     description:
-      "Nothing is chosen yet: the first question shows only its Target radios, with no Approver field under them, and the position reads 1 / 2 because the third question, about rolling back a production deploy, is skipped. Press Production: the Approver field appears under the radios and the position reads 1 / 3; press Staging again and both go. Next reaches the rollback question only while Production is chosen. The second and the rollback question are short questions: their text is the page heading, with the options straight under it.",
+      "The first question shows only its Target radios, with neither selected and no Approver field under them, and the position reads 1 / 2 because the third question, about rolling back a production deploy, is skipped. Press Production: the Approver field appears under the radios and the position reads 1 / 3; press Staging again and both go. Next reaches the rollback question only while Production is chosen. The second and the rollback question are short questions: their text is the page heading, with the options straight under it.",
     state: stateOf([conditionSession]),
     questionSets: [conditionSet],
     preferences: NO_PANELS,
@@ -408,7 +407,7 @@ export const questionsScenarios: Scenario[] = [
     category: "normal",
     title: "The Questions card with the other top bars stacked below it",
     description:
-      "The card is first at the top of the terminal, its top edge level with the panel cards' (it does not make way for the bars), and the bars stack below it, each keeping its own height: a standing notice (a warning bar with its dismiss button), then the queue line of the messages waiting to be sent (the composer is off in this window, so its line shows here). Only the card shrinks, and scrolls, when the card and the bars together reach about 60% of the terminal's height. Dismissing the notice lets the queue line move up under the card.",
+      "The card starts level with the panel cards. A standing notice with a dismiss button and the message queue line sit below it. By default the three share up to about 60% of the terminal's height. Only the card shrinks and scrolls. Drag its bottom grip as far down as it goes and check that both bars stay visible at their full height. Dismiss the notice to move the queue line up under the card.",
     state: stateOf([noticeSession], { messageQueues: { [noticeSession.id]: [queuedMessage({ id: "q-notice-1", text: "Then regenerate the lockfile." }), queuedMessage({ id: "q-notice-2", text: "Run the test suite afterwards.", mode: "manual" })] } }),
     questionSets: [noticeSet],
     preferences: { ...NO_PANELS, sessionComposer: false },
@@ -444,7 +443,7 @@ export const questionsScenarios: Scenario[] = [
     category: "exceptional",
     title: "Submit found an unanswered question and went back to it",
     description:
-      "Submit was pressed on the last page. The first question is shown again, because it is the first with a fault: Other is chosen on this multiple choice and its written answer is empty, so the answer's editor is outlined in red with the required message under it, and the position reads 1 / 2. The second question is unanswered too; its own error shows when you go to it.",
+      "Submit was pressed on the last page. The first question is shown again, because it is the first with a fault: Other replaces the recommended browser on this multiple choice and its written answer is empty, so the answer's editor is outlined in red with the required message under it, and the position reads 1 / 2. The second question is unanswered too; its own error shows when you go to it.",
     state: stateOf([environmentSession]),
     questionSets: [environmentSet],
     questionDrafts: { [environmentSet.id]: { values: { environments: ["__other__"] }, index: 1 } },

@@ -1,6 +1,5 @@
 import React, { useId, useMemo } from "react";
 
-import { defaultValues } from "../forms/formModel";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { useT } from "../i18n/react";
 import { Button } from "../primitives";
@@ -9,7 +8,7 @@ import { useDaemon } from "../store";
 import { TerminalNoticeBar } from "../terminal/TerminalNoticeBar";
 import { useQuestionDraft } from "./questionDrafts";
 import { sentValues } from "./questionAnswers";
-import { questionPages, visibleQuestions } from "./questionPages";
+import { questionDefaults, questionPages, visibleQuestions } from "./questionPages";
 import { useQuestionSet } from "./useQuestionSet";
 
 /** How many questions of the set `setId` are shown now, by the conditions the answers entered so far set (one whose
@@ -24,7 +23,7 @@ function useShownQuestionCount(sessionId: string, setId: string): number | undef
     const { content } = set;
     const pages = questionPages(set);
     if (pages.length === 0) return undefined;
-    return visibleQuestions(content, pages, sentValues(content, draft.values ?? defaultValues(content), draft.attachments)).shown.length;
+    return visibleQuestions(content, pages, sentValues(content, draft.values ?? questionDefaults(content), draft.attachments)).shown.length;
   }, [set, draft.values, draft.attachments]);
 }
 

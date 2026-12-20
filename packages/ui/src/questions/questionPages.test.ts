@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 
 import { questionSetContent, questionSetOf } from "../fixtures/builders";
-import { nearestShown, questionPages, type QuestionChoice } from "./questionPages";
+import { defaultValues } from "../forms/formModel";
+import { nearestShown, questionDefaults, questionPages, type QuestionChoice } from "./questionPages";
 
 const SPECS = [
   { name: "color", label: "Which color?", options: [{ value: "red" }, { value: "blue" }] },
@@ -79,4 +80,21 @@ it("anchors a question on its section, or on the choice of a question that is on
   const pages = questionPages(questionSetOf("q", "s", content));
   expect(pages[0].anchor).toBe(content.body[0]);
   expect(pages[1].anchor).toBe(content.body[3]);
+});
+
+it("seeds recommendations in option order only for questions, respecting selection limits and explicit defaults", () => {
+  const options = [{ value: "a" }, { value: "b", recommended: true }, { value: "c", recommended: true }, { value: "d", recommended: true }];
+  const content = questionSetContent([{
+    title: "Choices",
+    fields: [
+      { type: "radio", name: "one", label: "One", options },
+      { type: "checkboxes", name: "some", label: "Some", options, max_selected: 2 },
+      { type: "checkboxes", name: "all", label: "All", options },
+      { type: "radio", name: "preset", label: "Preset", options, default: "a" },
+      { type: "checkboxes", name: "none", label: "None", options, default: [] },
+      { type: "text", name: "title", label: "Title", default: "Project" },
+    ],
+  }]);
+  expect(questionDefaults(content)).toEqual({ one: "b", some: ["b", "c"], all: ["b", "c", "d"], preset: "a", none: [], title: "Project" });
+  expect(defaultValues(content)).toEqual({ one: "", some: [], all: [], preset: "a", none: [], title: "Project" });
 });

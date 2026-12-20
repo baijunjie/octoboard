@@ -40,6 +40,31 @@ it("loads the set and shows the first question: label, description and the optio
   expect(buttonNamed("Submit")).toBeDefined();
 });
 
+it("submits untouched recommendations, including a question they make visible", async () => {
+  const panel = mount([COLOR, { ...TOPPINGS, visible_when: { field: "color", equals: "red" }, options: TOPPINGS.options.map((item) => ({ ...item, recommended: true })) }]);
+  await settle();
+  expect(position()).toBe("1 / 2");
+  await click(buttonNamed("Next"));
+  expect(option("Ham").checked).toBe(true);
+  expect(option("Egg").checked).toBe(true);
+  await click(buttonNamed("Submit"));
+  expect(panel.submits()).toMatchObject([{ data: { color: "red", toppings: ["ham", "egg"] } }]);
+});
+
+it("leaves a cleared recommendation empty when returning to the question", async () => {
+  const panel = mount([{ ...TOPPINGS, options: [{ value: "ham", label: "Ham", recommended: true }, { value: "egg", label: "Egg" }] }]);
+  await settle();
+  expect(option("Ham").checked).toBe(true);
+  await click(option("Ham"));
+  panel.close();
+  panel.show();
+  await settle();
+  expect(option("Ham").checked).toBe(false);
+  await click(buttonNamed("Submit"));
+  expect(panel.submits()).toHaveLength(0);
+  expect(text()).toContain("Choose at least one option.");
+});
+
 it("draws a short question as the page's heading, with its description quieter under it, and names and describes its options by them", async () => {
   mount([COLOR, TOPPINGS, { title: "Form", fields: [{ type: "text", name: "note", label: "Note" }] }]);
   await settle();
@@ -107,7 +132,8 @@ it("draws a question's images as thumbnails that open in the image dialog, and a
   expect(text()).toContain("The current layout");
   expect(text()).toContain("A remote picture");
   expect(document.querySelector('button[aria-label="A remote picture"]')).toBeNull();
-  expect(document.querySelectorAll("img")).toHaveLength(1);
+  expect(thumbnail.closest("ul")!.querySelectorAll("img")).toHaveLength(1);
+  expect(document.querySelector(`img[src="${remote.url}"]`)).toBeNull();
   // Between the description and the options.
   const group = document.querySelector("[data-question-page]")!;
   expect(group.textContent!.indexOf("Pick the theme color.")).toBeLessThan(group.textContent!.indexOf("The current layout"));
@@ -139,8 +165,7 @@ it("shows no error before the first Submit, then sends nothing and lands on the 
 it("requires the written answer while Other is chosen, and shows the note while a preset is", async () => {
   const panel = mount([COLOR]);
   await settle();
-  expect(text()).not.toContain("Add a note");
-  await click(option("Red"));
+  expect(option("Red").checked).toBe(true);
   expect(text()).toContain("Add a note (optional)");
   await click(option("Other"));
   expect(text()).not.toContain("Add a note");
@@ -229,15 +254,15 @@ it("raises the error, unlocks the fields and keeps the draft when the delivery c
   const refusal = { code: "session_not_running", params: { session: "s" }, message: "This session is not running." };
   const panel = mount([COLOR], { questionSetSubmit: { error: refusal, delivered: false } });
   await settle();
-  await click(option("Red"));
+  await click(option("Blue"));
   await click(buttonNamed("Submit"));
   await settle();
   expect(errorAlerts.getSnapshot()).toHaveLength(1);
   expect(errorAlerts.getSnapshot()[0].title).toBe("Could not submit the answers");
   expect(errorAlerts.getSnapshot()[0].error).toMatchObject({ code: "session_not_running" });
   expect(document.getElementById("questions-submit")?.getAttribute("aria-busy")).not.toBe("true");
-  expect(option("Red").checked).toBe(true);
-  expect(heldQuestionDraft(panel.daemon.store, "q1").values).toMatchObject({ color: "red" });
+  expect(option("Blue").checked).toBe(true);
+  expect(heldQuestionDraft(panel.daemon.store, "q1").values).toMatchObject({ color: "blue" });
   await click(buttonNamed("Submit"));
   expect(panel.submits()).toHaveLength(2);
 });
@@ -294,7 +319,7 @@ it("comes back unlocked, with the draft, when the delivery certainly failed whil
   const refusal = { code: "session_not_running", params: { session: "s" }, message: "This session is not running." };
   const panel = mount([COLOR], { questionSetSubmit: { error: refusal, delivered: false } });
   await settle();
-  await click(option("Red"));
+  await click(option("Blue"));
   await click(buttonNamed("Submit"));
   panel.close();
   await settle();
@@ -302,7 +327,7 @@ it("comes back unlocked, with the draft, when the delivery certainly failed whil
   panel.show();
   await settle();
   expect(document.getElementById("questions-submit")?.getAttribute("aria-busy")).not.toBe("true");
-  expect(option("Red").checked).toBe(true);
+  expect(option("Blue").checked).toBe(true);
 });
 
 /** Pastes `files` into the editor of written field `name`, as a paste of files into the composer does. */
@@ -388,8 +413,6 @@ const editors = () => document.querySelectorAll("[data-question-page] .cm-conten
 it("serves the note and the written answer with one editor, switching its label and required state with the selection and carrying what was written", async () => {
   const panel = mount([COLOR]);
   await settle();
-  expect(editors()).toHaveLength(0);
-  await click(option("Red"));
   expect(editors()).toHaveLength(1);
   const editor = editors()[0]!;
   const labelOf = () => document.getElementById(editor.getAttribute("aria-labelledby")!)!.textContent;
@@ -529,18 +552,16 @@ it("draws a question of several fields under its title, description and images, 
   expect(page.querySelector("[data-page-field=channel]")?.textContent).toContain("Channel");
   expect(page.querySelector('button[aria-label="The plan"]')).not.toBeNull();
   const names = [...page.querySelectorAll("[data-page-field]")].map((field) => field.getAttribute("data-page-field"));
-  expect(names).toEqual(["version", "channel", "count", "day", "at", "stamp", "mode", "region", "extras", "notify", "level", "notes"]);
+  expect(names).toEqual(["version", "channel", "channel_note", "count", "day", "at", "stamp", "mode", "region", "extras", "notify", "level", "notes"]);
   expect(page.querySelector("[data-page-field=notes] .cm-content")).not.toBeNull();
   expect(page.querySelector("[data-page-field=notes] textarea")).toBeNull();
-  // The decision's note shows under it once a preset is chosen.
-  await click(option("Beta"));
-  expect([...page.querySelectorAll("[data-page-field]")].map((field) => field.getAttribute("data-page-field"))).toContain("channel_note");
+  expect(option("Beta").checked).toBe(true);
 });
 
 it("checks every field of a question of several fields before sending, then sends one answer per field in the set's order", async () => {
   const panel = mount([COLOR, RELEASE]);
   await settle();
-  await click(option("Red"));
+  await click(option("Blue"));
   await click(buttonNamed("Next"));
   enter(panel, { channel: "stable", count: "20", mode: "safe", extras: ["docs", "logs"] });
   await click(buttonNamed("Submit"));
@@ -561,7 +582,7 @@ it("sends a question of several fields once its pattern is gone, every answer in
   const release = { ...RELEASE, fields: RELEASE.fields.map((field) => (field.name === "version" ? { type: "text" as const, name: "version", label: "Version", required: true } : field)) };
   const panel = mount([COLOR, release]);
   await settle();
-  await click(option("Red"));
+  await click(option("Blue"));
   await click(buttonNamed("Next"));
   enter(panel, { version: "1.2", channel: "stable", count: "3", mode: "safe", extras: ["logs"], day: "2026-12-24", notify: true, level: 2 });
   typeInEditor(editorField(document.querySelector("[data-page-field=notes]")!), "Hi");

@@ -8903,7 +8903,7 @@
       "required": [
         "value"
       ],
-      "description": "A radio button or checkbox. The recommendation is a label only and never selects the option."
+      "description": "A radio button or checkbox. The Questions card uses recommendations as defaults when the field has none."
     },
     "FileContent": {
       "type": "object",

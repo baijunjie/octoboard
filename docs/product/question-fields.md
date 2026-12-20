@@ -39,8 +39,16 @@ card's own (see "The written field" in `docs/product/questions-card.md`).
 | `slider` | `min` and `max` (both required, `min` below `max`), `step`, `default` (`min` when left out) | a slider | a number |
 
 In `radio` and `checkboxes`, each option can also carry a `description`, shown below its own label, and a boolean
-`recommended`, which adds a localized Recommended badge without selecting the option or changing the answer; any number
-of options may be recommended.
+`recommended`, which adds a localized Recommended badge. Any number of options may be recommended.
+
+**Initial selections in the Questions card.** An explicit `default` takes precedence, including an empty list for
+`checkboxes`. Otherwise a `radio` starts with the first recommended option selected, and `checkboxes` starts with the
+recommended options checked in option order, up to `max_selected` if given. With no recommendations or default, the
+field starts empty. For a `choice`, see "The choice field" below.
+
+Initial selections count for conditional display and submission just like a selection the user makes. The card keeps
+changes, including a cleared selection, when the user returns to the question. On a stored report page a
+recommendation adds only the badge (see "Pages stored with a form" in `docs/product/report-page-components.md`).
 
 **A `select`'s clear button.** While a `select` holds a value, a clear button (×, named Clear) stands inside its end,
 before the arrow; while it holds none the button is not shown. Pressing it, or Backspace or Delete on the focused
@@ -72,10 +80,10 @@ A `choice` is a decision with presets, the card's own **Other** and a note:
 | `note_label` | Required; the label of the optional note the user may write after choosing a preset. |
 
 The options show each with its description, the Recommended badge on the recommended one, and **Other** last, an
-exclusive option the card adds to every choice, value `__other__`, which requires a written answer. Nothing is
-preselected. Choosing Other clears every preset; choosing a preset clears Other, a multiple choice included. Once an
-option is chosen the choice's written field shows under it: the optional note while a preset is chosen, the required
-written answer while Other is (see "The written field" in `docs/product/questions-card.md`).
+exclusive option the card adds to every choice, value `__other__`, which requires a written answer. The recommended
+preset starts selected even for a multiple choice, so its optional note is visible from the start. Choosing Other
+clears every preset and shows the required written answer. Choosing a preset clears Other and shows the optional note
+(see "The written field" in `docs/product/questions-card.md`).
 
 A question that is a single choice can be given in a short form (see "Asking: the `ask_questions` tool" in
 `docs/product/questions-card.md`); its choice is then drawn under the question's heading (see "A question to a page"

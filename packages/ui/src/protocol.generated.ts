@@ -3893,7 +3893,7 @@ export type ExtensionVersion = {
 };
 
 /**
- * A radio button or checkbox. The recommendation is a label only and never selects the option.
+ * A radio button or checkbox. The Questions card uses recommendations as defaults when the field has none.
  */
 export type FieldOption = {
   value: string,

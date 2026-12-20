@@ -193,7 +193,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
         onChange={(next, options) => editorHeight.setHeight(next, { persist: options?.commit !== false })}
         onCommit={editorHeight.persist}
         onReset={editorHeight.reset}
-        className="absolute inset-x-0 -top-1 z-10 flex h-2 flex-col"
+        className="absolute inset-x-0 -top-1 z-1 flex h-2 flex-col"
       />
       <div className="flex flex-col gap-2 px-(--pane-inset) py-2">
         {/* The agent turning to wait on the user is said once as it happens under the open composer, after an attended

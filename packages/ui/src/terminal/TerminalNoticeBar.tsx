@@ -76,5 +76,5 @@ export function TerminalNoticeBar({
  * mounted while the bars come and go, and lets pointer events through to the terminal around them. */
 export function TerminalNoticeSlot({ edge = "bottom", cardFirst = false, children }: { edge?: "top" | "bottom"; cardFirst?: boolean; children?: React.ReactNode }): React.ReactElement {
   // A column, so that bars sharing the slot (a standing notice above the uploads of dropped files) stack, centred.
-  return <div className={`pointer-events-none absolute inset-x-0 flex flex-col items-center gap-2 ${edge === "top" ? (cardFirst ? "top-(--peek-gap) max-h-[calc(60%-var(--peek-gap))]" : "top-4 max-h-[calc(60%-1rem)]") : "bottom-4"}`}>{children}</div>;
+  return <div className={`pointer-events-none absolute inset-x-0 flex flex-col items-center ${cardFirst ? "gap-(--panel-stack-gap)" : "gap-2"} ${edge === "top" ? (cardFirst ? "top-(--peek-gap) max-h-[calc(60%-var(--peek-gap))] has-[[data-card-resized]]:max-h-none z-2" : "top-4 max-h-[calc(60%-1rem)]") : "bottom-4"}`}>{children}</div>;
 }

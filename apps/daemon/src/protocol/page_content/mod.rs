@@ -512,7 +512,7 @@ input_struct! {
 pub(crate) const QUESTION_OTHER: &str = "__other__";
 
 component_struct! {
-    /// A radio button or checkbox. The recommendation is a label only and never selects the option.
+    /// A radio button or checkbox. The Questions card uses recommendations as defaults when the field has none.
     FieldOption { value: String; label: String, description: String, recommended: bool, other: bool }
 }
 

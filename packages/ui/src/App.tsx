@@ -1073,7 +1073,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                           behindArchive={archiveOpen}
                           composerOn={composerOn}
                           questionsCard={questionsCardShown && selectedSession && questionSet !== undefined ? (
-                            <QuestionsCard session={selectedSession} setId={questionSet} flash={panelFlashes.questions} onCollapse={collapseQuestions} focusTerminal={focusTerminal} onViewFile={viewLinkedFile} />
+                            <QuestionsCard area={agentAreaRef} session={selectedSession} setId={questionSet} flash={panelFlashes.questions} onCollapse={collapseQuestions} focusTerminal={focusTerminal} onViewFile={viewLinkedFile} />
                           ) : undefined}
                           questionsBanner={questionsOnScreen && !questionsOpen && selectedSession && questionSet !== undefined ? (
                             <QuestionsBanner session={selectedSession} setId={questionSet} onShow={showQuestions} />

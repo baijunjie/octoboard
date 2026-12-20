@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, createRef } from "react";
 import { expect, it, vi } from "vitest";
 
 import { PanelHeader } from "../components/panel/PanelHeader";
 import { sessionOf } from "../fixtures/builders";
+import { fakeTimers } from "../test/clock";
 import { mountHost } from "../test/mountHost";
 import { QuestionsCard } from "./QuestionsCard";
 
@@ -21,12 +22,21 @@ vi.mock("./QuestionsPanel", () => ({
 
 function mount(props: Partial<React.ComponentProps<typeof QuestionsCard>> = {}) {
   const session = sessionOf("s", "c", "p", "T", "idle");
+  const area = createRef<HTMLDivElement>();
   const ui = (next: Partial<React.ComponentProps<typeof QuestionsCard>>) => (
-    <QuestionsCard session={session} setId="q1" onCollapse={() => {}} focusTerminal={() => {}} {...next} />
+    <div ref={area}>
+      <div data-region="terminal">
+        <textarea />
+        <div>
+          <QuestionsCard area={area} session={session} setId="q1" onCollapse={() => {}} focusTerminal={() => {}} {...next} />
+        </div>
+      </div>
+      <div data-region="composer"><textarea /></div>
+    </div>
   );
   const host = mountHost(ui(props));
   const card = () => host.querySelector<HTMLElement>("#questions-card")!;
-  return { card, flash: () => card().querySelector<HTMLElement>(".panel-flash"), render: (next: Partial<React.ComponentProps<typeof QuestionsCard>>) => host.render(ui(next)), unmount: () => host.render(null) };
+  return { area: area.current!, card, flash: () => card().querySelector<HTMLElement>(".panel-flash"), render: (next: Partial<React.ComponentProps<typeof QuestionsCard>>) => host.render(ui(next)), unmount: () => host.render(null) };
 }
 
 it("is the F6 region questions, named for its panel", () => {
@@ -82,4 +92,118 @@ it("draws no flash without a token, and plays it again for a new one", () => {
   expect(flash()).not.toBeNull();
   render({});
   expect(flash()).toBeNull();
+});
+
+function sizedCard(bars = 0, inset = 8) {
+  const { area, card, render } = mount();
+  const element = card();
+  const slot = element.parentElement!;
+  element.style.minHeight = "168px";
+  const height = () => parseFloat(element.style.height) || 300;
+  element.getBoundingClientRect = () => new DOMRect(0, 40 + inset, 500, height());
+  slot.getBoundingClientRect = () => new DOMRect(0, 40 + inset, 500, height() + bars);
+  area.getBoundingClientRect = () => new DOMRect(0, 40, 500, 720);
+  const grip = element.querySelector<HTMLElement>('[role="separator"]')!;
+  render({ flash: 1 });
+  const key = (key: string) => act(() => void grip.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+  return { element, grip, key, area, render };
+}
+
+it("sizes from the displayed page, reaches the bottom of the conversation and resets to automatic height", () => {
+  const { element, grip, key } = sizedCard();
+  expect(grip.getAttribute("aria-orientation")).toBe("horizontal");
+  expect(grip.getAttribute("aria-valuenow")).toBe("300");
+  expect(element.style.height).toBe("");
+  key("ArrowDown");
+  expect(element.style.height).toBe("316px");
+  key("End");
+  expect(element.style.height).toBe("704px");
+  expect(grip.getAttribute("aria-valuenow")).toBe(grip.getAttribute("aria-valuemax"));
+  key("ArrowDown");
+  expect(element.style.height).toBe("704px");
+  key("Home");
+  expect(element.style.height).toBe("168px");
+  key("ArrowUp");
+  expect(element.style.height).toBe("168px");
+  act(() => void grip.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+  expect(element.style.height).toBe("");
+  expect(grip.getAttribute("aria-valuenow")).toBe("300");
+});
+
+function gripPointer(grip: HTMLElement) {
+  grip.setPointerCapture = vi.fn();
+  return (type: string, clientY: number) => grip.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientY }));
+}
+
+function dragGrip(grip: HTMLElement, from: number, to: number) {
+  const pointer = gripPointer(grip);
+  act(() => {
+    pointer("pointerdown", from);
+    pointer("pointermove", to);
+    pointer("lostpointercapture", to);
+  });
+}
+
+it("snaps to the bottom on the last pointer pixel in a narrow window, but lets the user drag back up", () => {
+  fakeTimers();
+  const { element, grip } = sizedCard(0, 4);
+  const pointer = gripPointer(grip);
+  act(() => void pointer("pointerdown", 349));
+  for (const y of [758, 759]) {
+    act(() => void pointer("pointermove", y));
+    act(() => vi.advanceTimersToNextFrame());
+    expect(element.style.height).toBe("712px");
+  }
+  act(() => void pointer("lostpointercapture", 759));
+  dragGrip(grip, 759, 757);
+  expect(element.style.height).toBe("710px");
+});
+
+it("follows a vertical drag and leaves the notices below the card in view", () => {
+  const { element, grip } = sizedCard(64);
+  dragGrip(grip, 353, 453);
+  expect(element.style.height).toBe("400px");
+  dragGrip(grip, 453, 900);
+  expect(element.style.height).toBe("648px");
+});
+
+it("keeps the grip reachable when the conversation area gets shorter", () => {
+  const { element, grip, key, area, render } = sizedCard();
+  key("End");
+  expect(element.style.height).toBe("704px");
+  area.getBoundingClientRect = () => new DOMRect(0, 40, 500, 510);
+  render({});
+  expect(element.style.height).toBe("494px");
+  expect(grip.getAttribute("aria-valuenow")).toBe("494");
+  key("ArrowUp");
+  expect(element.style.height).toBe("478px");
+});
+
+it("keeps a manual height while showing the same set and starts a replacement at automatic height", () => {
+  const { element, key, render } = sizedCard();
+  key("ArrowDown");
+  render({ setId: "q1" });
+  expect(element.style.height).toBe("316px");
+  render({ setId: "q2" });
+  expect(element.style.height).toBe("");
+});
+
+it("uses the narrower panel inset at both edges on a small screen", () => {
+  const { element, key } = sizedCard(0, 4);
+  key("End");
+  expect(element.style.height).toBe("712px");
+});
+
+it.each(["terminal", "composer"])("keeps the chosen height when focusing and typing in the covered %s", (name) => {
+  const { element, grip, key, area } = sizedCard();
+  const region = area.querySelector<HTMLElement>(`[data-region="${name}"]`)!;
+  region.getBoundingClientRect = () => name === "terminal" ? new DOMRect(0, 40, 500, 560) : new DOMRect(0, 600, 500, 160);
+  const editor = region.querySelector("textarea")!;
+  act(() => grip.focus());
+  key("End");
+  act(() => editor.focus());
+  expect(document.activeElement).toBe(editor);
+  expect(element.style.height).toBe("704px");
+  act(() => void editor.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true })));
+  expect(element.style.height).toBe("704px");
 });

@@ -9,7 +9,7 @@ import { LoadingState } from "../components/panel/LoadingState";
 import { FadedScroller, useFadeRegion } from "../components/scroll/scrollFade";
 import { CodedError } from "../errors/codedError";
 import { CheckboxesFieldView, FieldView, RadioFieldView, type ChoiceHeading } from "../forms/fields";
-import { defaultValues, pageVisibility, patternTargets, questionFields, submissionOf, type FieldValue, type FormValues, type PatternFinding } from "../forms/formModel";
+import { pageVisibility, patternTargets, questionFields, submissionOf, type FieldValue, type FormValues, type PatternFinding } from "../forms/formModel";
 import { PageFormContext, usePageForm, type PageFormState } from "../forms/PageFormContext";
 import { checkPattern } from "../forms/patternCheck";
 import { useT } from "../i18n/react";
@@ -23,7 +23,7 @@ import { QuestionAnswerField } from "./QuestionAnswerField";
 import { QuestionImages } from "./QuestionImages";
 import { carryWritten, setQuestionPhase, updateQuestionDraft, useQuestionDraft } from "./questionDrafts";
 import { answerIssues, answerSegments, answersHeldBack, sentValues } from "./questionAnswers";
-import { nearestShown, questionPages, visibleQuestions, type QuestionChoice, type QuestionPage } from "./questionPages";
+import { nearestShown, questionDefaults, questionPages, visibleQuestions, type QuestionChoice, type QuestionPage } from "./questionPages";
 import { useQuestionSet } from "./useQuestionSet";
 
 /** Shows a file in the window's file viewer, focus going back to `returnFocus`'s element as it closes. */
@@ -102,7 +102,7 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
   const { request, store } = useDaemon();
   const draft = useQuestionDraft(store, set.id);
   const { content } = set;
-  const values = useMemo(() => draft.values ?? defaultValues(content), [draft.values, content]);
+  const values = useMemo(() => draft.values ?? questionDefaults(content), [draft.values, content]);
   const questions = useMemo(() => questionFields(content), [content]);
   // A written field is sent as the text it sends, so an attachment alone answers it, and a condition reads that text,
   // as the daemon does, not the editor's with the markers its chips stand at.
@@ -192,7 +192,7 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
     values,
     setValue: (name: string, value: FieldValue) => {
       updateQuestionDraft(store, set.id, (held) => {
-        const next = { ...(held.values ?? defaultValues(content)), [name]: value };
+        const next = { ...(held.values ?? questionDefaults(content)), [name]: value };
         const changed = choices.find((candidate) => candidate.choice.name === name);
         if (!changed) return { ...held, values: next };
         // One editor serves the note and the written answer: what was written moves to the one the new selection shows.
@@ -236,7 +236,7 @@ function Questions({ session, set, pages, onViewFile }: { session: Session; set:
         </FadedScroller>
       </React.Fragment>
       <div className="px-(--pane-inset) pt-2 pb-3">
-        <div className={`${COLUMN_CLASS} flex-row! items-center justify-between gap-2`}>
+        <div className={`${COLUMN_CLASS} flex-row! items-center justify-between gap-2 [&_button]:relative [&_button]:z-20`}>
           <div>
             {place > 0 && (
               <>
