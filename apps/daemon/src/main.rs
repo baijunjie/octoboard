@@ -661,6 +661,7 @@ async fn run_daemon(
     // the port's listener (`kept_listener`).
     let stop = tokio::select! {
         result = serve => {
+            state.request_shutdown();
             if let Err(err) = result {
                 tracing::error!(%err, "the server stopped with an error");
                 accounts::shared_config::close_changes_on_disk(&state);
@@ -678,9 +679,9 @@ async fn run_daemon(
             }
             kind
         }
-        _ = &mut shutdown => {
+        kind = stop_on_signal(&state, &mut shutdown) => {
             tracing::info!("a termination signal arrived");
-            StopKind::Ordinary
+            kind
         }
     };
     // From here on no change of an account's sharing begins on disk; one at work there is
@@ -710,12 +711,15 @@ async fn run_daemon(
         // stands and ends what it was to leave running, and no successor is started.
         StopKind::Planned { successor } => match holder::client::current() {
             Some(holders) => {
-                let handover = taking_signals(
+                let (handover, ()) = taking_signals(
                     &state,
-                    coordinator::planned_stop::hand_over(
-                        &state,
-                        holders,
-                        paths::restart_screens_path(),
+                    futures_util::future::join(
+                        coordinator::planned_stop::hand_over(
+                            &state,
+                            holders,
+                            paths::restart_screens_path(),
+                        ),
+                        state.scripts_running.wait_for_runs(),
                     ),
                     &mut shutdown,
                 )
@@ -916,7 +920,11 @@ async fn stop_all_processes(state: &Arc<AppState>) {
     state.account_quotas.stop_cli_runs();
     state.account_logins.stop_all().await;
     state.mcp_server_auths.stop_all().await;
-    tokio::join!(state.stop_all_sessions(), terminal::shell::close_all(state));
+    tokio::join!(
+        state.stop_all_sessions(),
+        terminal::shell::close_all(state),
+        state.scripts_running.wait_for_runs(),
+    );
     // Every terminal is ended by now; the holders are told the daemon is going, and exit. One
     // that cannot be linked to is ended by its process, and what it ran is interrupted.
     tokio::task::spawn_blocking(|| {
@@ -932,6 +940,16 @@ async fn stop_all_processes(state: &Arc<AppState>) {
     accounts::shared_config::keep_registries_at_stop(state).await;
 }
 
+/// A host signal must wake every stop waiter, including scripts running in their own groups.
+async fn stop_on_signal(
+    state: &AppState,
+    shutdown: impl std::future::Future<Output = ()>,
+) -> StopKind {
+    shutdown.await;
+    state.request_shutdown();
+    StopKind::Ordinary
+}
+
 /// Runs `work`, a step of a planned stop, to its end, asking for an ordinary stop should the host
 /// ask the daemon to end meanwhile (`shutdown`, fused, which stays pending once it has resolved):
 /// a termination signal is an ordinary stop during a planned stop too, and escalates it.
@@ -944,9 +962,8 @@ async fn taking_signals<T>(
     loop {
         tokio::select! {
             done = &mut work => return done,
-            () = &mut *shutdown => {
+            _ = stop_on_signal(state, &mut *shutdown) => {
                 tracing::info!("a termination signal arrived during the planned stop");
-                state.request_shutdown();
             }
         }
     }

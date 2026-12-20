@@ -5,7 +5,7 @@
 //! still finds them after the session's interruption or a daemon restart. See "The composer
 //! queue" in `apps/daemon/PROTOCOL.md`.
 
-use std::fs::OpenOptions;
+use std::fs::{File, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -13,7 +13,7 @@ use anyhow::{bail, Context, Result};
 
 use super::attachment::name::numbered;
 use super::{attachment, pasted_image};
-use crate::platform::fs::create_private;
+use crate::platform::fs::{create_private, identity, stat_of, Links};
 use crate::protocol::{error_code, CodedError};
 use crate::state::composer::in_composer_dir;
 use crate::state::AppState;
@@ -24,20 +24,111 @@ const MAX_NAME_TRIES: u32 = 1000;
 /// The images and files of a queued message as it will carry them, and the moves that make them
 /// so: checked and their names in the composer directory claimed, nothing moved yet. The caller
 /// [`Self::commit`]s the moves before it changes the queue, so the message never names a file not
-/// there yet, and undoes them ([`Moved::undo`]) where the change is refused; or [`Self::abandon`]s
-/// the plan.
+/// there yet, then finishes them ([`Moved::finish`]) on success or undoes them ([`Moved::undo`])
+/// on refusal. A plan no longer needed is abandoned ([`Self::abandon`]).
 #[must_use]
 pub(crate) struct Planned {
     pub images: Vec<String>,
     pub files: Vec<String>,
-    /// Each file to move, and the empty file claiming its name in the composer directory.
-    moves: Vec<(PathBuf, PathBuf)>,
+    kept: Vec<(PathBuf, File)>,
+    moves: Vec<Move>,
 }
 
-/// The files a committed plan moved, which [`Self::undo`] moves back.
+/// Keep both files open so a plan cannot take a later upload that reused the name.
+struct Move {
+    from: PathBuf,
+    source: File,
+    state: MoveState,
+    to: PathBuf,
+    target: File,
+}
+
+enum MoveState {
+    Claimed,
+    Locked,
+    Staged,
+}
+
+impl Move {
+    fn claim(from: &Path, source: File, directory: &Path) -> Result<Self> {
+        let (to, target) = claim(from, directory)?;
+        Ok(Self {
+            from: from.to_owned(),
+            source,
+            state: MoveState::Claimed,
+            to,
+            target,
+        })
+    }
+
+    fn stage(&mut self) -> Result<()> {
+        // Two plans may name the same upload. Only one can stage it, and a plan taking
+        // the lock after the winner released it must still find its own file at that name.
+        match self.source.try_lock() {
+            Ok(()) => self.state = MoveState::Locked,
+            Err(std::fs::TryLockError::WouldBlock) => return Err(unavailable(&self.from)),
+            Err(std::fs::TryLockError::Error(err)) => return Err(err.into()),
+        }
+        require_named(&self.source, &self.from)?;
+        let copied = io::copy(&mut self.source, &mut self.target)
+            .with_context(|| format!("writing {}", self.to.display()))?;
+        if copied == 0 {
+            return Err(unavailable(&self.from));
+        }
+        self.state = MoveState::Staged;
+        Ok(())
+    }
+
+    fn undo(&self) {
+        // A complete copy may be the last one if the session ended during a later
+        // copy. An empty claim or a partial write is never a usable replacement.
+        if !matches!(self.state, MoveState::Staged) || still_named(&self.source, &self.from) {
+            remove_owned(&self.target, &self.to);
+        }
+    }
+}
+
+impl Drop for Move {
+    fn drop(&mut self) {
+        // Closing our handle alone can leave the lock with a child between fork and
+        // exec, refusing a retry even after the caller has been told to try again.
+        if matches!(self.state, MoveState::Claimed) {
+            return;
+        }
+        if let Err(err) = self.source.unlock() {
+            tracing::warn!(%err, "unlocking a queued message's file failed");
+        }
+    }
+}
+
+fn still_named(file: &File, path: &Path) -> bool {
+    stat_of(file).is_ok_and(|stat| {
+        stat.identity.is_known() && identity(path, Links::Keep).is_ok_and(|id| id == stat.identity)
+    })
+}
+
+fn require_named(file: &File, path: &Path) -> Result<()> {
+    if !still_named(file, path) {
+        return Err(unavailable(path));
+    }
+    Ok(())
+}
+
+fn remove_owned(file: &File, path: &Path) {
+    if !still_named(file, path) {
+        return;
+    }
+    if let Err(err) = std::fs::remove_file(path) {
+        tracing::warn!(%err, "removing a queued message's file failed");
+    }
+}
+
+/// The original occupies its name until success, so another upload is numbered.
+/// A cancelled caller may have lost the outcome of delivery. Dropping this guard
+/// alone keeps both the draft's original and the copy the agent may have received.
 #[must_use]
 pub(crate) struct Moved {
-    moves: Vec<(PathBuf, PathBuf)>,
+    moves: Vec<Move>,
 }
 
 impl Moved {
@@ -45,45 +136,67 @@ impl Moved {
     pub fn paths(&self) -> Vec<String> {
         self.moves
             .iter()
-            .map(|(_, to)| to.to_string_lossy().into_owned())
+            .map(|item| item.to.to_string_lossy().into_owned())
             .collect()
     }
 
-    /// Moves every file back where it came from, for a queue change that was refused. **Blocks.**
+    /// Discards only the staged copies, leaving the originals for a retry. **Blocks.**
     pub fn undo(self) {
-        for (from, to) in self.moves.iter().rev() {
-            if let Err(err) = move_back(to, from) {
-                tracing::warn!(%err, "moving a queued message's file back failed");
+        for item in &self.moves {
+            item.undo();
+        }
+    }
+
+    /// Removes the originals once the queue or delivery has accepted the files. **Blocks.**
+    pub fn finish(self) {
+        for item in &self.moves {
+            // A withdrawal can remove the copy before cleanup runs. Leave the
+            // original for scratch cleanup if the staged file is no longer there.
+            if still_named(&item.target, &item.to) {
+                remove_owned(&item.source, &item.from);
             }
+        }
+    }
+
+    /// Cleanup cannot change the outcome of a message already accepted.
+    pub async fn finish_off_runtime(self) {
+        if self.moves.is_empty() {
+            return;
+        }
+        if let Err(err) = tokio::task::spawn_blocking(move || self.finish()).await {
+            tracing::warn!(%err, "finishing a queued message's file moves failed");
         }
     }
 }
 
 impl Planned {
-    /// Moves every file onto its claimed name. A file gone meanwhile (another request moved it
-    /// first) is refused with `unreadable_request` (`field: segments`), and the files moved before it
-    /// are moved back, the other claims given back: then nothing is moved. **Blocks.**
-    pub fn commit(self) -> Result<Moved> {
-        let mut done = Vec::new();
-        let mut moves = self.moves.into_iter();
-        while let Some((from, to)) = moves.next() {
-            if let Err(err) = move_onto_claim(&from, &to) {
-                let _ = std::fs::remove_file(&to);
-                for (_, rest) in moves {
-                    let _ = std::fs::remove_file(rest);
-                }
-                Moved { moves: done }.undo();
-                return Err(gone_or(err, &from));
-            }
-            done.push((from, to));
+    /// Copies onto the claimed names, including across file systems, then checks every
+    /// managed path the message will use after the last potentially long copy. **Blocks.**
+    pub fn commit(mut self) -> Result<Moved> {
+        for item in &mut self.moves {
+            item.stage()?;
         }
-        Ok(Moved { moves: done })
+        for (path, file) in &self.kept {
+            require_named(file, path)?;
+        }
+        for item in &self.moves {
+            require_named(&item.target, &item.to)?;
+        }
+        Ok(Moved {
+            moves: std::mem::take(&mut self.moves),
+        })
     }
 
     /// Gives the claimed names back, moving nothing. **Blocks.**
     pub fn abandon(self) {
-        for (_, to) in &self.moves {
-            let _ = std::fs::remove_file(to);
+        drop(self);
+    }
+}
+
+impl Drop for Planned {
+    fn drop(&mut self) {
+        for item in &self.moves {
+            item.undo();
         }
     }
 }
@@ -94,7 +207,7 @@ impl Planned {
 /// composer directory, one there already keeps its path. A file that is an attachment saved in
 /// the session's scratch directory is to be moved likewise; any other path is kept as given.
 /// Refused with `unreadable_request` (`field: segments`) for an image that is none of the
-/// session's, or a path named more than once, with nothing claimed. **Blocks.**
+/// session's, a missing saved attachment, or a path named more than once, with nothing claimed. **Blocks.**
 pub(crate) fn plan(
     state: &AppState,
     session_id: &str,
@@ -102,10 +215,19 @@ pub(crate) fn plan(
     files: &[String],
 ) -> Result<Planned> {
     let queued_images = state.composer_dir(session_id).join(pasted_image::DIRECTORY);
-    let scratch_images = scratch_subdirectory(state, session_id, pasted_image::DIRECTORY);
     let queued_files = state.composer_dir(session_id).join(attachment::DIRECTORY);
-    let scratch_files = scratch_subdirectory(state, session_id, attachment::DIRECTORY);
-    // A path named twice would be claimed twice and moved once, its second move finding it gone.
+    let scratch = state
+        .live_session(session_id)
+        .and_then(|live| live.scratch_dir());
+    let scratch_images = scratch
+        .as_ref()
+        .map(|dir| dir.join(pasted_image::DIRECTORY));
+    // A path handed out while the session ran stays a managed path after its process ends.
+    let running = scratch.is_some();
+    let scratch_files = scratch
+        .unwrap_or_else(|| crate::paths::session_scratch(session_id))
+        .join(attachment::DIRECTORY);
+    // Refuse duplicates before claiming a second name for the same upload.
     let mut named = std::collections::HashSet::new();
     for path in images.iter().chain(files) {
         if !named.insert(path) {
@@ -128,64 +250,50 @@ pub(crate) fn plan(
         let in_scratch = scratch_images
             .as_deref()
             .is_some_and(|scratch| path.parent() == Some(scratch));
-        if !(named && (in_queued || in_scratch) && is_file(path)?) {
+        if !(named && (in_queued || in_scratch)) {
             return Err(CodedError::raised(
                 error_code::UNREADABLE_REQUEST,
                 format!("`{image}` is not an image saved for this session"),
                 &[("field", "segments")],
             ));
         }
-        sources.push(in_scratch);
+        sources.push((in_scratch, open_saved(path)?));
     }
     let mut planned = Planned {
         images: Vec::new(),
         files: Vec::new(),
+        kept: Vec::new(),
         moves: Vec::new(),
     };
-    for (image, moving) in images.iter().zip(sources) {
+    for (image, (moving, source)) in images.iter().zip(sources) {
         if moving {
-            match claim(Path::new(image), &queued_images) {
-                Ok(to) => {
-                    planned.images.push(to.to_string_lossy().into_owned());
-                    planned.moves.push((PathBuf::from(image), to));
-                }
-                Err(err) => {
-                    planned.abandon();
-                    return Err(err);
-                }
-            }
+            let item = Move::claim(Path::new(image), source, &queued_images)?;
+            planned.images.push(item.to.to_string_lossy().into_owned());
+            planned.moves.push(item);
         } else {
+            planned.kept.push((PathBuf::from(image), source));
             planned.images.push(image.clone());
         }
     }
     for file in files {
         let path = Path::new(file);
-        let saved = scratch_files
-            .as_deref()
-            .is_some_and(|scratch| path.parent() == Some(scratch))
-            && path
-                .file_name()
-                .is_some_and(|name| !name.to_string_lossy().starts_with('.'));
-        let saved = match saved.then(|| is_file(path)).transpose() {
-            Ok(saved) => saved.unwrap_or(false),
-            Err(err) => {
-                planned.abandon();
-                return Err(err);
-            }
-        };
-        if !saved {
-            planned.files.push(file.clone());
-            continue;
+        let named = path
+            .file_name()
+            .is_some_and(|name| !name.to_string_lossy().starts_with('.'));
+        let in_scratch = named && path.parent() == Some(scratch_files.as_path());
+        let in_queued = named && path.parent() == Some(queued_files.as_path());
+        if in_scratch && !running {
+            return Err(unavailable(path));
         }
-        match claim(path, &queued_files) {
-            Ok(to) => {
-                planned.files.push(to.to_string_lossy().into_owned());
-                planned.moves.push((path.to_path_buf(), to));
+        if in_scratch {
+            let item = Move::claim(path, open_saved(path)?, &queued_files)?;
+            planned.files.push(item.to.to_string_lossy().into_owned());
+            planned.moves.push(item);
+        } else {
+            if in_queued {
+                planned.kept.push((path.to_owned(), open_saved(path)?));
             }
-            Err(err) => {
-                planned.abandon();
-                return Err(err);
-            }
+            planned.files.push(file.clone());
         }
     }
     Ok(planned)
@@ -294,20 +402,24 @@ fn gone_or(err: anyhow::Error, path: &Path) -> anyhow::Error {
         .downcast_ref::<io::Error>()
         .is_some_and(|err| err.kind() == io::ErrorKind::NotFound);
     if gone {
-        CodedError::raised(
-            error_code::UNREADABLE_REQUEST,
-            format!("`{}` is no longer there", path.display()),
-            &[("field", "segments")],
-        )
+        unavailable(path)
     } else {
         err
     }
 }
 
+fn unavailable(path: &Path) -> anyhow::Error {
+    CodedError::raised(
+        error_code::UNREADABLE_REQUEST,
+        format!("`{}` is no longer available", path.display()),
+        &[("field", "segments")],
+    )
+}
+
 /// Copies `from` onto a name claimed for it in `directory`; the claim is removed again where the
 /// copy fails. A missing `from` is the `io::Error` itself.
 fn copy_file(from: &Path, directory: &Path) -> Result<PathBuf> {
-    let to = claim(from, directory)?;
+    let (to, _) = claim(from, directory)?;
     if let Err(err) = std::fs::copy(from, &to) {
         let _ = std::fs::remove_file(&to);
         if err.kind() == io::ErrorKind::NotFound {
@@ -327,7 +439,7 @@ pub(crate) fn take_images(
 ) -> Result<Vec<String>> {
     let planned = plan(state, session_id, images, &[])?;
     let images = planned.images.clone();
-    let _ = planned.commit()?;
+    planned.commit()?.finish();
     Ok(images)
 }
 
@@ -340,31 +452,28 @@ pub(crate) fn take_files(
 ) -> Result<Vec<String>> {
     let planned = plan(state, session_id, &[], files)?;
     let files = planned.files.clone();
-    let _ = planned.commit()?;
+    planned.commit()?.finish();
     Ok(files)
 }
 
-/// Whether `path` is a file: false only where it is missing, an error where it cannot be told.
-fn is_file(path: &Path) -> Result<bool> {
-    match std::fs::metadata(path) {
-        Ok(metadata) => Ok(metadata.is_file()),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(false),
-        Err(err) => Err(err).with_context(|| format!("reading {}", path.display())),
+/// Saved uploads are nonempty. A newly claimed name can still be an empty placeholder.
+fn open_saved(path: &Path) -> Result<File> {
+    let file = crate::hostfs::open_regular(path).map_err(|err| match err.kind() {
+        io::ErrorKind::NotFound | io::ErrorKind::InvalidInput | io::ErrorKind::IsADirectory => {
+            unavailable(path)
+        }
+        _ => anyhow::Error::new(err).context(format!("reading {}", path.display())),
+    })?;
+    if file.metadata()?.len() == 0 {
+        return Err(unavailable(path));
     }
-}
-
-/// The directory `name` of the running session's scratch directory, if it runs.
-fn scratch_subdirectory(state: &AppState, session_id: &str, name: &str) -> Option<PathBuf> {
-    state
-        .live_session(session_id)
-        .and_then(|live| live.scratch_dir())
-        .map(|scratch| scratch.join(name))
+    Ok(file)
 }
 
 /// Claims a name for the file `from` in `directory`, created the owner's alone if missing: its
 /// own name, numbered where that is taken, claimed by creating it, so two claims never take one
 /// name (as `attachment::save` claims a saved file's).
-fn claim(from: &Path, directory: &Path) -> Result<PathBuf> {
+fn claim(from: &Path, directory: &Path) -> Result<(PathBuf, File)> {
     crate::platform::fs::create_private_dir(directory)
         .with_context(|| format!("creating {}", directory.display()))?;
     let Some(name) = from
@@ -376,41 +485,12 @@ fn claim(from: &Path, directory: &Path) -> Result<PathBuf> {
     for n in 1..=MAX_NAME_TRIES {
         let target = directory.join(numbered(&name, n));
         match create_private(&target, OpenOptions::new().write(true).create_new(true)) {
-            Ok(claim) => {
-                drop(claim);
-                return Ok(target);
-            }
+            Ok(claim) => return Ok((target, claim)),
             Err(err) if err.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(err) => return Err(err).with_context(|| format!("creating {}", target.display())),
         }
     }
     bail!("{MAX_NAME_TRIES} files named like {name} are there already")
-}
-
-/// Moves `to` back to `from`, where it came from, for a refused change: the original name is
-/// free again, as the move took it away.
-fn move_back(to: &Path, from: &Path) -> Result<()> {
-    move_onto_claim(to, from)
-}
-
-/// Moves `from` onto `to`, the name claimed for it, replacing the claim: renamed, or, across
-/// file systems, copied and the original removed. A missing `from` is the `io::Error` itself.
-fn move_onto_claim(from: &Path, to: &Path) -> Result<()> {
-    match std::fs::rename(from, to) {
-        Ok(()) => Ok(()),
-        Err(err) if err.kind() == io::ErrorKind::CrossesDevices => {
-            std::fs::copy(from, to).with_context(|| format!("writing {}", to.display()))?;
-            if let Err(err) = std::fs::remove_file(from) {
-                if err.kind() != io::ErrorKind::NotFound {
-                    tracing::warn!(%err, "removing a moved file's original failed");
-                }
-            }
-            Ok(())
-        }
-        Err(err) => {
-            Err(err).with_context(|| format!("moving {} to {}", from.display(), to.display()))
-        }
-    }
 }
 
 #[cfg(test)]

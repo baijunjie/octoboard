@@ -6,7 +6,7 @@
 //! [`super::auto_archive`] when the task archives automatically; and the requests that run a task
 //! now and list its runs.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -59,8 +59,27 @@ pub(super) async fn run_task(
     due_at: Option<i64>,
     launch: &Launcher,
 ) -> Result<ScheduledTaskRun, NotRecorded> {
+    run_task_with_environment(
+        state,
+        task,
+        trigger,
+        due_at,
+        launch,
+        script::base_environment,
+    )
+    .await
+}
+
+pub(super) async fn run_task_with_environment(
+    state: &Arc<AppState>,
+    task: &ScheduledTask,
+    trigger: ScheduledRunTrigger,
+    due_at: Option<i64>,
+    launch: &Launcher,
+    environment: impl FnOnce() -> HashMap<String, String> + Send + 'static,
+) -> Result<ScheduledTaskRun, NotRecorded> {
     let id = Uuid::new_v4().to_string();
-    let script = match run_script(state, task, trigger, &id).await {
+    let script = match run_script(state, task, trigger, &id, environment).await {
         Step::Script(script) => script,
         Step::Over(outcome) => return record(state, task, id, trigger, due_at, outcome),
         Step::Stopped => {
@@ -141,11 +160,15 @@ async fn run_script(
     task: &ScheduledTask,
     trigger: ScheduledRunTrigger,
     run_id: &str,
+    environment: impl FnOnce() -> HashMap<String, String> + Send + 'static,
 ) -> Step {
+    if state.stop_asked() {
+        return Step::Stopped;
+    }
     let Some(config) = &task.script else {
         return Step::Script(None);
     };
-    let outcome = match script::execute(state, task, config, trigger, run_id).await {
+    let outcome = match script::execute(state, task, config, trigger, run_id, environment).await {
         Executed::Ended(outcome) => outcome,
         Executed::Stopped => return Step::Stopped,
     };
@@ -221,6 +244,9 @@ async fn start_session(
     launch: &Launcher,
     script: Option<&ScriptOutcome>,
 ) -> Result<(Session, bool)> {
+    if state.stop_asked() {
+        return Err(crate::state::shutting_down_refusal());
+    }
     // A task saved before a prompt of nothing but control and invisible characters was refused
     // can still hold one. Opening its session would hand the agent no task, so the run fails with
     // what saving such a prompt is refused with instead of starting a session that sits idle.
@@ -332,8 +358,10 @@ pub(super) fn run_scheduled_task_now(
     launch: Launcher,
 ) -> Result<()> {
     let task = super::check_run_scheduled_task(state, task_id)?;
+    let admission = state.admit_scheduled_run()?;
     let state = state.clone();
     tokio::spawn(async move {
+        let _admission = admission;
         let _ = run_task(&state, &task, ScheduledRunTrigger::RunNow, None, &launch).await;
     });
     Ok(())

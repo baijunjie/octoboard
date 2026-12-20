@@ -12,6 +12,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::sync::oneshot;
+
 use crate::platform::shell;
 use crate::processes::subprocess::{run_tailed, Tail, TailedEnd};
 use crate::protocol::{
@@ -79,41 +81,63 @@ pub(super) async fn execute(
     script: &ScheduledTaskScript,
     trigger: ScheduledRunTrigger,
     run_id: &str,
+    environment: impl FnOnce() -> HashMap<String, String> + Send + 'static,
 ) -> Executed {
-    let running = Running::begin(state, &task.id);
-    let cancel = Arc::new(AtomicBool::new(false));
-    let (done, mut result) = tokio::sync::oneshot::channel();
-    let directory = working_directory(state, task);
-    let job = Job {
-        script: script.clone(),
-        variables: variables(task, trigger, run_id, directory.as_deref()),
-        directory,
+    let _running = Running::begin(state, &task.id);
+    let Some(directory) = working_directory(state, task) else {
+        return Executed::Ended(could_not_start(&anyhow::anyhow!(
+            "the task's project or console is gone"
+        )));
     };
-    let flag = cancel.clone();
-    // A script can run for minutes, which a stop does not wait for: a thread of its own, not the
-    // blocking pool.
+    let variables = variables(task, trigger, run_id, &directory);
+    let script = script.clone();
+    // An uncached login shell can outlast shutdown. Only this future can launch the prepared
+    // command, so abandoning the receiver leaves no script to cancel or wait for.
+    let (ready, prepared) = oneshot::channel();
     std::thread::spawn(move || {
-        let _ = done.send(job.run(&flag));
+        let mut command = command_for(&script.source, &directory, environment());
+        command.envs(variables);
+        let _ = ready.send(Job { script, command });
     });
-    let tailed = tokio::select! {
-        tailed = &mut result => tailed,
+    let job = tokio::select! {
+        biased;
+        _ = state.await_stop() => return Executed::Stopped,
+        prepared = prepared => match prepared {
+            Ok(job) => job,
+            Err(_) => return runner_failed(),
+        }
+    };
+    if state.stop_asked() {
+        return Executed::Stopped;
+    }
+
+    let cancel = Arc::new(AtomicBool::new(false));
+    let (done, mut result) = oneshot::channel();
+    let flag = cancel.clone();
+    let daemon = state.clone();
+    // Once handed to the runner, the command may already be executing. Even on a stop the
+    // group must be reaped before the run is returned or recorded.
+    std::thread::spawn(move || {
+        let _ = done.send(job.run(&daemon, &flag));
+    });
+    let execution = tokio::select! {
+        executed = &mut result => executed,
         _ = state.await_stop() => {
             cancel.store(true, Ordering::Relaxed);
             result.await
         }
     };
-    drop(running);
-    match tailed {
-        Ok(Ok(tailed)) => match tailed.end {
-            TailedEnd::Cancelled => Executed::Stopped,
-            _ => Executed::Ended(outcome_of(script, tailed)),
-        },
+    match execution {
+        Ok(Ok(executed)) => executed,
         Ok(Err(err)) => Executed::Ended(could_not_start(&err)),
-        // The thread panicked: the script is not running either way.
-        Err(_) => Executed::Ended(could_not_start(&anyhow::anyhow!(
-            "the script's runner failed"
-        ))),
+        Err(_) => runner_failed(),
     }
+}
+
+fn runner_failed() -> Executed {
+    Executed::Ended(could_not_start(&anyhow::anyhow!(
+        "the script's runner failed"
+    )))
 }
 
 /// The directory a task's session starts in: the project's, or the console's. A directory that is
@@ -138,7 +162,7 @@ fn variables(
     task: &ScheduledTask,
     trigger: ScheduledRunTrigger,
     run_id: &str,
-    directory: Option<&Path>,
+    directory: &Path,
 ) -> Vec<(&'static str, String)> {
     let trigger = match trigger {
         ScheduledRunTrigger::Scheduled => "scheduled",
@@ -150,7 +174,7 @@ fn variables(
         (RUN_ID_VARIABLE, run_id.to_string()),
         (TRIGGER_VARIABLE, trigger.to_string()),
     ];
-    if let (Some(_), Some(directory)) = (&task.project_id, directory) {
+    if task.project_id.is_some() {
         variables.push((
             PROJECT_DIR_VARIABLE,
             directory.to_string_lossy().into_owned(),
@@ -162,30 +186,30 @@ fn variables(
 /// What the thread of an execution runs.
 struct Job {
     script: ScheduledTaskScript,
-    /// Where it works; `None` where the project or console is gone.
-    directory: Option<PathBuf>,
-    variables: Vec<(&'static str, String)>,
+    command: Command,
 }
 
 impl Job {
-    fn run(self, cancel: &AtomicBool) -> anyhow::Result<crate::processes::subprocess::Tailed> {
-        let directory = self
-            .directory
-            .ok_or_else(|| anyhow::anyhow!("the task's project or console is gone"))?;
-        let mut command = command_for(&self.script.source, &directory, base_environment());
-        command.envs(self.variables);
-        run_tailed(
-            &mut command,
+    fn run(mut self, state: &AppState, cancel: &AtomicBool) -> anyhow::Result<Executed> {
+        if state.stop_asked() {
+            return Ok(Executed::Stopped);
+        }
+        let tailed = run_tailed(
+            &mut self.command,
             SCRIPT_OUTPUT_TAIL_BYTES,
             Duration::from_secs(u64::from(self.script.timeout_seconds)),
             cancel,
-        )
+        )?;
+        Ok(match tailed.end {
+            TailedEnd::Cancelled => Executed::Stopped,
+            _ => Executed::Ended(outcome_of(&self.script, tailed)),
+        })
     }
 }
 
 /// The environment a script runs over: the one agents are launched with (the user's login shell's).
 /// A test takes the process's own, which a login shell would only slow down and make vary.
-fn base_environment() -> HashMap<String, String> {
+pub(super) fn base_environment() -> HashMap<String, String> {
     #[cfg(not(test))]
     {
         crate::env_shell::launch_env().vars

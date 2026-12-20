@@ -4,7 +4,6 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { takesSlashCommands } from "../agents/providers";
 import { useFocusLeavingWhenDisabled } from "../components/dialog/dialogHooks";
 import { useHandoffAfterRemoval } from "../components/focus/HandoffOnUnmount";
-import { handFocusOff } from "../components/focus/handFocusOff";
 import { ResizeSeparator } from "../components/panel/ResizeSeparator";
 import { HeadedTooltip } from "../components/hint/HeadedTooltip";
 import { useLatest } from "../components/hooks/useLatest";
@@ -26,16 +25,15 @@ import {
   chooseEditedMode,
   editedModeOf,
   endEdit,
+  keepChangedEditAsNew,
   keepEditAsNew,
-  keepUnreadableEditAsNew,
   saveEdit,
   sendDraft,
   sendModeForStatus,
   setSendMode,
   type ComposerContext,
 } from "./composerActions";
-import { readsEverySegment } from "./draftSegments";
-import { composerSlot, markEditKeptTold, registerComposerEditor, updateComposerDraft, useComposerDraft, useEditKeptUntold } from "./composerDrafts";
+import { composerSlot, markEditKeptTold, registerComposerEditor, updateComposerDraft, useComposerDraft, useComposerSubmission, useEditKeptUntold } from "./composerDrafts";
 import { useComposerHeight } from "./composerHeight";
 import { composerOffered, sendsMessage } from "./composerInput";
 import { RichTextInput, type RichTextInputHandle } from "./RichTextInput";
@@ -87,7 +85,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
   const editorHeight = useComposerHeight();
   const slashCommands = takesSlashCommands(providers, session.agent);
   const editing = draft.editing;
-  const [sending, setSending] = useState(false);
+  const { sending, finished } = useComposerSubmission(store, sessionId);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const modeValueId = useId();
   const rootRef = useRef<HTMLElement>(null);
@@ -95,26 +93,19 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
   const inputRef = useRef<RichTextInputHandle>(null);
   const fieldRef = useRef<HTMLElement>(null);
   const sendRef = useRef<HTMLButtonElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
+  const cancelId = useId();
   const latest = useLatest({ sendKey, context, slashCommands, draft, mode: sendMode, sending, sessionId });
-  const handOffQueue = useHandoffAfterRemoval(() => interactionIsTouch() ? inputRef.current?.attachButton() ?? null : fieldRef.current);
+  const handOffControl = useHandoffAfterRemoval(() => interactionIsTouch() ? inputRef.current?.attachButton() ?? null : fieldRef.current);
 
-  // A message being edited that left the queue (sent, withdrawn, dropped) leaves the editor as a new message; so does one
-  // another client or a newer daemon changed to hold a segment this client cannot read, which a save would drop. That
-  // one is still queued: it gets back the mode the edit held back, and the user is told, as nothing they did ended the
-  // edit. Not while a save is out: its reply ends the edit itself, taking out what it sent, whichever of the reply and
-  // the broadcast comes first (`saveEdit`); a refused save leaves the edit to end here.
+  // A save's own broadcast can arrive before its reply. Let the reply end that edit first, then check any edit
+  // still open against the queue, including one reopened on the same message while the save was out.
   const edited = editing === undefined ? undefined : messages.find((message) => message.id === editing.message);
-  const editedUnreadable = edited !== undefined && !readsEverySegment(edited);
-  const editEnds = editing !== undefined && (edited === undefined || editedUnreadable);
+  const base = editing?.base;
   useEffect(() => {
-    if (!editEnds || sending) return;
-    if (!editedUnreadable) {
-      keepEditAsNew(store, sessionId);
-      return;
-    }
-    keepUnreadableEditAsNew(context, sessionId);
-  }, [editEnds, sending, sessionId]);
+    if (!base || sending) return;
+    if (edited) keepChangedEditAsNew(context, sessionId, base, edited);
+    else keepEditAsNew(store, sessionId);
+  }, [base, edited, sending, sessionId]);
   // The change usually comes from another window the user is in, so the notice waits for this window to be attended,
   // the wait of a focus move after each return (`useAttendedDelivery`): a toast shown meanwhile would time out unseen,
   // and one shown with the focus move would be cut off. It is held per session beside the drafts, so it is told only
@@ -128,19 +119,13 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
     showNotice(editKeptSaid);
   }, [editKeptSaid]);
 
-  // Messages sent or saved here: the text left after each is written with a history of its own (the editor's
-  // `historyKey`), so an undo never brings back a piece of what went.
-  const [finished, setFinished] = useState(0);
-
   // Read through `latest`: the field's key listener is set up once, and would otherwise word a failure in the language the
   // window had then.
-  const submit = async () => {
+  const submit = () => {
     const { context: current, slashCommands: commands, draft: now, mode: chosen, sending: busy, sessionId: id } = latest.current;
     if (busy || !canSendDraft(now)) return;
-    setSending(true);
-    const done = now.editing ? await saveEdit(current, id, commands) : await sendDraft(current, id, chosen, commands);
-    if (done) setFinished((count) => count + 1);
-    setSending(false);
+    if (now.editing) void saveEdit(current, id, commands);
+    else void sendDraft(current, id, chosen, commands);
   };
 
   // The send key, taken after the picker's and the one that opens an attachment.
@@ -149,7 +134,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
     // Where Enter sends, one that cannot (nothing written, or a send under way) does nothing, as in a chat, rather
     // than starting a new line.
     event.preventDefault();
-    void submit();
+    submit();
     return true;
   };
 
@@ -239,7 +224,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
             <div className="ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
               {messages.length > 0 && (
                 <div data-composer-queue="">
-                  {handOffQueue(COMPOSER_QUEUE_CONTROLS)}
+                  {handOffControl(COMPOSER_QUEUE_CONTROLS)}
                   <SessionQueueButton session={sessionId} messages={messages} inComposer />
                 </div>
               )}
@@ -267,18 +252,12 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
                   </MenuPopover>
                 </Menu>
                 {editing && (
-                  <Button
-                    ref={cancelRef}
-                    size="sm"
-                    variant="secondary"
-                    onPress={() => {
-                    // The button goes with the edit: focus goes to the editor first.
-                      handFocusOff(cancelRef.current, fieldRef.current, true);
-                      endEdit(context, sessionId);
-                    }}
-                  >
-                    {t("common.cancel")}
-                  </Button>
+                  <>
+                    {handOffControl(`[id="${cancelId}"]`)}
+                    <Button id={cancelId} size="sm" variant="secondary" onPress={() => endEdit(context, sessionId)}>
+                      {t("common.cancel")}
+                    </Button>
+                  </>
                 )}
                 <Button
                   ref={sendRef}
@@ -286,7 +265,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
                   pending={sending}
                   disabled={sendDisabled}
                   tooltip={sendTooltip}
-                  onPress={() => void submit()}
+                  onPress={submit}
                 >
                   {sendLabel}
                 </Button>

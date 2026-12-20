@@ -61,7 +61,9 @@ pub(crate) fn check_run_scheduled_task(
     task_id: &str,
 ) -> Result<ScheduledTask> {
     let task = state.store.require_scheduled_task(task_id)?;
-    state.refuse_while_shutting_down()?;
+    if state.stop_asked() {
+        return Err(crate::state::shutting_down_refusal());
+    }
     state.admit_launch()?;
     Ok(task)
 }

@@ -821,11 +821,15 @@ pub enum RequestBody {
         mode: Option<super::SendMode>,
     },
     /// Changes a waiting queued message: a field left out is left alone, `segments` given
-    /// replaces the message's whole. Clears its `failure`. Answered with `ack`. Refused as
-    /// `create_queued_message` is, with `queued_message_not_found` and `queued_message_sending`.
+    /// replaces the message's whole. Clears its `failure`. Refused as `create_queued_message` is,
+    /// with `queued_message_not_found` and `queued_message_sending`. With `base`, refuses a change
+    /// to content edited elsewhere with `write_conflict` and answers with `queued_message_updated`
+    /// on success. Without `base`, answers with `ack`.
     UpdateQueuedMessage {
         session: String,
         message: String,
+        #[cfg_attr(test, ts(optional))]
+        base: Option<super::QueuedMessageBase>,
         #[cfg_attr(test, ts(optional))]
         segments: Option<Vec<super::MessageSegment>>,
         #[cfg_attr(test, ts(optional))]
@@ -833,10 +837,13 @@ pub enum RequestBody {
     },
     /// Sets the mode a waiting queued message waits in, clearing its `failure`. Answered with
     /// `ack`. Refused with `queued_message_not_found` and `queued_message_sending`.
+    /// With `base`, refuses a change to content edited elsewhere with `write_conflict`.
     SetQueuedMessageMode {
         session: String,
         message: String,
         mode: super::QueuedMode,
+        #[cfg_attr(test, ts(optional))]
+        base: Option<super::QueuedMessageBase>,
     },
     /// Moves a queued message to `position` in the queue, counted from 0 among the messages after
     /// it is taken out; past the end puts it last. Answered with `ack`. Refused with

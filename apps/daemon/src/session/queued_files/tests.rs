@@ -152,8 +152,188 @@ async fn an_attachment_is_moved_and_any_other_path_is_left_as_given() {
     );
 }
 
-/// Two plans moving a file of one name never take the same name, before either is committed:
-/// each claims its own.
+fn save_report(f: &Fixture, bytes: &[u8]) -> String {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+
+    let uploads = attachment::AttachmentUploads::attachments(f.state.attachment_uploads.clone());
+    let handle = uploads
+        .create(&f.state, &f.id, "report.pdf", bytes.len() as u64)
+        .unwrap();
+    uploads.write(&handle, 0, &STANDARD.encode(bytes)).unwrap();
+    attachment::save(&f.state, &f.id, uploads.take(&handle, &f.id).unwrap())
+        .unwrap()
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn assert_unavailable(err: anyhow::Error, path: &str) {
+    assert_eq!(code_of(&err), error_code::UNREADABLE_REQUEST);
+    assert_eq!(param_of(&err, "field"), "segments");
+    assert!(err.to_string().contains(path), "{err}");
+}
+
+#[tokio::test]
+async fn saving_the_same_name_during_a_commit_leaves_both_uploads_retryable_after_undo() {
+    let f = fixture(true);
+    let first = save_report(&f, b"first");
+    let given = std::slice::from_ref(&first);
+    let pending = plan(&f.state, &f.id, &[], given).unwrap().commit().unwrap();
+    let staged = pending.paths()[0].clone();
+    let second = save_report(&f, b"second");
+    assert_eq!(
+        Path::new(&second),
+        Path::new(&first).with_file_name("report-2.pdf")
+    );
+    assert_eq!(text_of(&staged), "first");
+
+    let competing = plan(&f.state, &f.id, &[], given).unwrap();
+    let claim = competing.files[0].clone();
+    assert_unavailable(competing.commit().err().expect("already in use"), &first);
+    assert!(!Path::new(&claim).exists());
+    assert_eq!(text_of(&staged), "first");
+
+    pending.undo();
+    assert!(!Path::new(&staged).exists());
+    assert_eq!(text_of(&first), "first");
+    assert_eq!(text_of(&second), "second");
+    let files = [first, second];
+    let queued = take_files(&f.state, &f.id, &files).unwrap();
+    assert_eq!(text_of(&queued[0]), "first");
+    assert_eq!(text_of(&queued[1]), "second");
+    assert!(files.iter().all(|path| !Path::new(path).exists()));
+}
+
+#[tokio::test]
+async fn a_completed_move_refuses_a_second_request_and_releases_its_earlier_claims() {
+    let f = fixture(true);
+    let first = save_report(&f, b"one");
+    let next = save_report(&f, b"two");
+    let queued = take_files(&f.state, &f.id, std::slice::from_ref(&first)).unwrap();
+    let image = pasted(&f, "paste-1-1.png", "image");
+    let own = f.run.join("mine.txt");
+    std::fs::write(&own, "mine").unwrap();
+    let files = [
+        own.to_string_lossy().into_owned(),
+        next.clone(),
+        first.clone(),
+    ];
+    let result = plan(&f.state, &f.id, std::slice::from_ref(&image), &files);
+    assert_unavailable(result.err().expect("already moved"), &first);
+    assert_eq!(std::fs::read_to_string(own).unwrap(), "mine");
+    assert_eq!(text_of(&image), "image");
+    assert_eq!(text_of(&next), "two");
+    assert_eq!(text_of(&queued[0]), "one");
+    let pasted = composer_pasted(&f);
+    assert!(!pasted.exists() || std::fs::read_dir(pasted).unwrap().next().is_none());
+    assert_eq!(
+        std::fs::read_dir(f.state.composer_dir(&f.id).join("attachments"))
+            .unwrap()
+            .count(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn a_stale_plan_cannot_take_a_new_upload_at_the_same_path() {
+    let f = fixture(true);
+    let saved = save_report(&f, b"original");
+    let given = std::slice::from_ref(&saved);
+    let stale = plan(&f.state, &f.id, &[], given).unwrap();
+    let claim = stale.files[0].clone();
+    std::fs::rename(&saved, f.run.join("old.pdf")).unwrap();
+    assert_eq!(save_report(&f, b"replacement"), saved);
+    assert_unavailable(stale.commit().err().expect("replaced upload"), &saved);
+    assert!(!Path::new(&claim).exists());
+    assert_eq!(text_of(&saved), "replacement");
+    let fresh = take_files(&f.state, &f.id, given).unwrap();
+    assert_eq!(text_of(&fresh[0]), "replacement");
+}
+
+#[tokio::test]
+async fn a_replaced_claim_cannot_be_overwritten_or_removed_by_a_failed_commit() {
+    let f = fixture(true);
+    let saved = save_report(&f, b"original");
+    let planned = plan(&f.state, &f.id, &[], std::slice::from_ref(&saved)).unwrap();
+    let claim = planned.files[0].clone();
+    let displaced = Path::new(&claim).with_file_name("displaced.pdf");
+    std::fs::rename(&claim, displaced).unwrap();
+    std::fs::write(&claim, "replacement").unwrap();
+    assert_unavailable(planned.commit().err().expect("replaced claim"), &claim);
+    assert_eq!(text_of(&claim), "replacement");
+    assert_eq!(text_of(&saved), "original");
+}
+
+/// A cancelled caller may have handed the path to the queue already.
+#[tokio::test]
+async fn an_unconfirmed_move_keeps_both_the_source_and_the_staged_copy() {
+    let f = fixture(true);
+    let saved = save_report(&f, b"original");
+    let given = std::slice::from_ref(&saved);
+    let pending = plan(&f.state, &f.id, &[], given).unwrap().commit().unwrap();
+    let staged = pending.paths()[0].clone();
+    drop(pending);
+    assert_eq!(text_of(&saved), "original");
+    assert_eq!(text_of(&staged), "original");
+    let retry = take_files(&f.state, &f.id, given).unwrap();
+    assert_ne!(retry[0], staged);
+    assert_eq!(text_of(&retry[0]), "original");
+    assert!(!Path::new(&saved).exists());
+}
+
+#[tokio::test]
+async fn finish_removes_only_originals_whose_staged_copy_is_still_in_place() {
+    let f = fixture(true);
+    let files = [
+        save_report(&f, b"withdrawn"),
+        save_report(&f, b"displaced"),
+        save_report(&f, b"accepted"),
+    ];
+    let pending = plan(&f.state, &f.id, &[], &files)
+        .unwrap()
+        .commit()
+        .unwrap();
+    let staged = pending.paths();
+    std::fs::remove_file(&staged[0]).unwrap();
+    let old = Path::new(&staged[1]).with_file_name("old.pdf");
+    std::fs::rename(&staged[1], &old).unwrap();
+    std::fs::remove_file(old).unwrap();
+    std::fs::write(&staged[1], "replacement").unwrap();
+
+    pending.finish_off_runtime().await;
+
+    assert_eq!(text_of(&files[0]), "withdrawn");
+    assert!(!Path::new(&staged[0]).exists());
+    assert_eq!(text_of(&files[1]), "displaced");
+    assert_eq!(text_of(&staged[1]), "replacement");
+    assert!(!Path::new(&files[2]).exists());
+    assert_eq!(text_of(&staged[2]), "accepted");
+}
+
+#[tokio::test]
+async fn finishing_or_undoing_a_move_never_deletes_a_replacement_upload_or_the_only_copy() {
+    for finish in [true, false] {
+        let f = fixture(true);
+        let saved = save_report(&f, b"original");
+        let pending = plan(&f.state, &f.id, &[], std::slice::from_ref(&saved))
+            .unwrap()
+            .commit()
+            .unwrap();
+        let staged = pending.paths()[0].clone();
+        let old = f.run.join("old.pdf");
+        std::fs::rename(&saved, &old).unwrap();
+        std::fs::remove_file(old).unwrap();
+        assert_eq!(save_report(&f, b"replacement"), saved);
+        if finish {
+            pending.finish();
+        } else {
+            pending.undo();
+        }
+        assert_eq!(text_of(&saved), "replacement");
+        assert_eq!(text_of(&staged), "original");
+    }
+}
+
+/// Both plans claim distinct names. Once one succeeds, the other must release its claim.
 #[tokio::test]
 async fn two_plans_of_one_name_claim_two_names() {
     let f = fixture(true);
@@ -167,8 +347,8 @@ async fn two_plans_of_one_name_claim_two_names() {
     assert_ne!(a.files[0], b.files[0]);
     assert_eq!(Path::new(&a.files[0]).file_name().unwrap(), "report.pdf");
     let (moved, claimed) = (a.files[0].clone(), b.files[0].clone());
-    let _ = a.commit().unwrap();
-    b.abandon();
+    a.commit().unwrap().finish();
+    assert_unavailable(b.commit().err().expect("already moved"), &given[0]);
     assert_eq!(text_of(&moved), "one");
     assert!(!Path::new(&claimed).exists());
 }
@@ -248,13 +428,31 @@ async fn a_commit_whose_file_is_gone_moves_everything_back() {
     };
     assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
     assert_eq!(param_of(&refused, "field"), "segments");
-    assert!(first.exists(), "the image is back");
+    assert_eq!(std::fs::read(&first).unwrap(), PNG);
     for claim in claims {
         assert!(!Path::new(&claim).exists(), "{claim}");
     }
 }
 
-/// Moved files are moved back by an undo.
+/// Stop between the two copies to reproduce the scratch directory disappearing
+/// without racing a filesystem watcher against the second copy.
+#[tokio::test]
+async fn a_failed_batch_keeps_the_only_complete_copy_after_scratch_cleanup() {
+    let f = fixture(true);
+    let files = [save_report(&f, b"complete"), save_report(&f, b"lost")];
+    let mut planned = plan(&f.state, &f.id, &[], &files).unwrap();
+    let claims = planned.files.clone();
+    planned.moves[0].stage().unwrap();
+    for file in &files {
+        std::fs::remove_file(file).unwrap();
+    }
+    assert_unavailable(planned.moves[1].stage().unwrap_err(), &files[1]);
+    planned.abandon();
+    assert_eq!(text_of(&claims[0]), "complete");
+    assert!(!Path::new(&claims[1]).exists());
+}
+
+/// Until the request succeeds the original name stays occupied. Undo removes the copy.
 #[tokio::test]
 async fn an_undone_commit_puts_the_files_back() {
     let f = fixture(true);
@@ -269,7 +467,8 @@ async fn an_undone_commit_puts_the_files_back() {
     .commit()
     .unwrap();
     let target = moved.paths()[0].clone();
-    assert!(!saved.exists());
+    assert!(saved.exists());
+    assert!(Path::new(&target).exists());
     moved.undo();
     assert!(saved.exists());
     assert!(!Path::new(&target).exists());
@@ -282,6 +481,47 @@ fn in_composer(f: &Fixture, session: &str, directory: &str, name: &str, content:
     let path = directory.join(name);
     std::fs::write(&path, content).unwrap();
     path.to_string_lossy().into_owned()
+}
+
+#[tokio::test]
+async fn a_missing_or_replaced_composer_file_refuses_the_whole_plan_at_commit() {
+    for (image, replace) in [(true, false), (true, true), (false, false), (false, true)] {
+        let f = fixture(true);
+        let saved = save_report(&f, b"new upload");
+        let kept_image = in_composer(&f, &f.id, "pasted", "paste-1-1.png", "image");
+        let kept_file = in_composer(&f, &f.id, "attachments", "kept.pdf", "file");
+        let planned = plan(
+            &f.state,
+            &f.id,
+            std::slice::from_ref(&kept_image),
+            &[saved.clone(), kept_file.clone()],
+        )
+        .unwrap();
+        let claim = planned.files[0].clone();
+        let changed = if image { &kept_image } else { &kept_file };
+        if replace {
+            let old = Path::new(changed).with_file_name("displaced");
+            std::fs::rename(changed, old).unwrap();
+            std::fs::write(changed, "replacement").unwrap();
+        } else {
+            std::fs::remove_file(changed).unwrap();
+        }
+
+        assert_unavailable(
+            planned.commit().err().expect("stale composer path"),
+            changed,
+        );
+        assert!(!Path::new(&claim).exists());
+        assert_eq!(text_of(&saved), "new upload");
+        if replace {
+            assert_eq!(text_of(changed), "replacement");
+        }
+        if image {
+            assert_eq!(text_of(&kept_file), "file");
+        } else {
+            assert_eq!(text_of(&kept_image), "image");
+        }
+    }
 }
 
 /// Images and files in the source's composer directory are copied into the same kind of

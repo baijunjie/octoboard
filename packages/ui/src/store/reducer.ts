@@ -2,7 +2,7 @@ import type { ConnectionState } from "../daemon-client";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
 import { accountKey, loginIsActive } from "../accounts/accountRecords";
 import { sameValue } from "../values/sameValue";
-import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type Console, type Event, type Page, type Project, type QueuedMessage, type QuestionSet, type Session, type ScheduledTask, type ScheduledTaskRun, type Settings, type ShellTerminal } from "../protocol";
+import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type Console, type Event, type Page, type Project, type QueuedMessage, type QuestionSet, type Session, type ScheduledTask, type Settings, type ShellTerminal } from "../protocol";
 import { CODE } from "../errors/codes";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
 import { unsentSettingsOf } from "./settingsOffered";
@@ -16,7 +16,7 @@ import { standingNoticeSession } from "./standingNotices";
 export type Action =
   | { kind: "connection"; state: ConnectionState }
   | { kind: "retry_pending"; pending: boolean }
-  | { kind: "event"; event: Event }
+  | { kind: "event"; event: Event; taskDeletionsAtCreation?: number }
   | { kind: "dismiss_trust_prompt"; session: string }
   | { kind: "track_account_login"; key: string; tracked: boolean }
   | { kind: "track_agent_cli_update"; agent: Agent; from: number | null | undefined }
@@ -46,10 +46,22 @@ function keepSame<T>(previous: Map<string, T>, records: T[], idOf: (record: T) =
   );
 }
 
+/** A whole list may replace incremental changes only if it was requested after them. Before the first request
+ * there is no list to invalidate. */
+function invalidateTaskListing(state: State): State {
+  if (state.scheduledTasksListing === "stale" || (!state.scheduledTasks && !state.scheduledTasksListing)) return state;
+  return { ...state, scheduledTasksListing: "stale" };
+}
+
+/** A deletion can cross a creation even when this window has never held the task. */
+function afterTaskDeletion(state: State): State {
+  return { ...invalidateTaskListing(state), scheduledTaskDeletions: state.scheduledTaskDeletions + 1 };
+}
+
 /** The scheduled tasks without those `gone` matches, and the runs without theirs. */
-function tasksWithout(state: State, gone: (task: ScheduledTask) => boolean): Pick<State, "scheduledTasks" | "scheduledTaskRuns"> {
+function tasksWithout(state: State, gone: (task: ScheduledTask) => boolean): Pick<State, "scheduledTasks" | "scheduledTaskRuns" | "scheduledTaskRunListings"> {
   const scheduledTasks = withoutTasks(state.scheduledTasks, gone);
-  return { scheduledTasks, scheduledTaskRuns: runsOfTasks(state.scheduledTaskRuns, scheduledTasks) };
+  return { scheduledTasks, ...runHistoryOfTasks(state, scheduledTasks) };
 }
 
 /** `tasks` without those `gone` matches (a deleted console's or project's, which the daemon's database takes with it
@@ -62,10 +74,13 @@ function withoutTasks(tasks: Map<string, ScheduledTask> | undefined, gone: (task
 /** The most runs of a task the daemon keeps (`SCHEDULED_TASK_RUNS_KEPT`), past which an added run pushes out the oldest. */
 const RUNS_KEPT = 50;
 
-/** `runs` of only the tasks `tasks` still holds; `runs` itself when none is gone, or while no task has been listed. */
-function runsOfTasks(runs: Map<string, ScheduledTaskRun[]>, tasks: Map<string, ScheduledTask> | undefined): Map<string, ScheduledTaskRun[]> {
-  if (!tasks || [...runs.keys()].every((id) => tasks.has(id))) return runs;
-  return new Map([...runs].filter(([id]) => tasks.has(id)));
+/** A task takes both its history and any outstanding read of it with it. */
+function runHistoryOfTasks(state: State, tasks: State["scheduledTasks"]) {
+  function kept<T>(byTask: Map<string, T>): Map<string, T> {
+    if (!tasks || [...byTask.keys()].every((id) => tasks.has(id))) return byTask;
+    return new Map([...byTask].filter(([id]) => tasks.has(id)));
+  }
+  return { scheduledTaskRuns: kept(state.scheduledTaskRuns), scheduledTaskRunListings: kept(state.scheduledTaskRunListings) };
 }
 
 /** The CLI updates this window asked for (`cliUpdatesStartedHere`) that a snapshot leaves open: one the status shows
@@ -364,6 +379,8 @@ function reduce(state: State, action: Action): State {
             pagesListing: new Set(),
             listedPages: new Set(),
             snapshotEpoch: state.snapshotEpoch + 1,
+            scheduledTasksListing: undefined,
+            scheduledTaskRunListings: new Map(),
             trustPrompts: [],
             trustedDirectories: event.trusted_directories,
             sessionRequests: [],
@@ -419,7 +436,7 @@ function reduce(state: State, action: Action): State {
             Array.from(state.gitStatuses).filter(([projectId]) => projects.has(projectId)),
           );
           return {
-            ...withoutSessions(state, removed),
+            ...withoutSessions(afterTaskDeletion(state), removed),
             consoles,
             projects,
             gitStatuses,
@@ -457,7 +474,7 @@ function reduce(state: State, action: Action): State {
           const gitStatuses = new Map(state.gitStatuses);
           gitStatuses.delete(event.project);
           return {
-            ...withoutSessions(state, removed),
+            ...withoutSessions(afterTaskDeletion(state), removed),
             projects,
             gitStatuses,
             shellTerminals: withoutRemovedOwnerTerminals(state.shellTerminals, projects, state.consoles),
@@ -465,46 +482,61 @@ function reduce(state: State, action: Action): State {
           };
         }
         case "scheduled_tasks_listed": {
-          // The whole list, which replaces what is held; records that did not change keep their identity.
+          if (state.scheduledTasksListing === "stale") {
+            return { ...state, scheduledTasksListing: undefined, scheduledTasksRefresh: state.scheduledTasksRefresh + 1 };
+          }
           const scheduledTasks = keepSame(state.scheduledTasks ?? new Map(), event.tasks, (task) => task.id);
-          return { ...state, scheduledTasks, scheduledTasksZone: event.time_zone, scheduledTaskRuns: runsOfTasks(state.scheduledTaskRuns, scheduledTasks) };
+          return { ...state, scheduledTasksListing: undefined, scheduledTasks, scheduledTasksZone: event.time_zone, ...runHistoryOfTasks(state, scheduledTasks) };
         }
         case "scheduled_task_saved":
         case "scheduled_task_upserted": {
-          // A save's reply and its broadcast both carry the task, but the daemon broadcasts before it replies and the two
-          // are not ordered on the socket: the reply only seeds a task this window lacks, never overwrites a held one, which
-          // may already be newer (another window's edit, a run recorded). Before the first listing nothing is held: the
-          // listing that follows on the same ordered socket includes the change, and a map of one task would be taken for
-          // the daemon's whole list.
-          if (!state.scheduledTasks) return state;
-          const held = state.scheduledTasks.get(event.task.id);
-          if (event.type === "scheduled_task_saved" ? held !== undefined : sameValue(held, event.task)) return state;
+          // Only a creation can seed a missing task. A deletion crossing it leaves even that to the broadcast.
+          const held = state.scheduledTasks?.get(event.task.id);
+          if (event.type === "scheduled_task_saved" && (held || (action.taskDeletionsAtCreation ?? 0) !== state.scheduledTaskDeletions)) return state;
+          const next = invalidateTaskListing(state);
+          if (!state.scheduledTasks || sameValue(held, event.task)) return next;
           const scheduledTasks = new Map(state.scheduledTasks);
           scheduledTasks.set(event.task.id, event.task);
-          return { ...state, scheduledTasks };
+          return { ...next, scheduledTasks };
         }
         case "scheduled_task_deleted": {
-          if (!state.scheduledTasks?.has(event.task)) return state;
+          const next = afterTaskDeletion(state);
+          if (!state.scheduledTasks?.has(event.task)) return next;
           const scheduledTasks = new Map(state.scheduledTasks);
           scheduledTasks.delete(event.task);
-          return { ...state, scheduledTasks, scheduledTaskRuns: runsOfTasks(state.scheduledTaskRuns, scheduledTasks) };
+          return { ...next, scheduledTasks, ...runHistoryOfTasks(state, scheduledTasks) };
         }
         case "scheduled_task_runs_listed": {
           // The whole list, which replaces what is held; not for a task this window knows to be gone.
           if (state.scheduledTasks && !state.scheduledTasks.has(event.task)) return state;
+          const listing = state.scheduledTaskRunListings.get(event.task);
+          if (listing?.stale) {
+            const scheduledTaskRunListings = new Map(state.scheduledTaskRunListings);
+            scheduledTaskRunListings.set(event.task, { stale: false, refresh: listing.refresh + 1 });
+            return { ...state, scheduledTaskRunListings };
+          }
           if (sameValue(state.scheduledTaskRuns.get(event.task), event.runs)) return state;
           const scheduledTaskRuns = new Map(state.scheduledTaskRuns);
           scheduledTaskRuns.set(event.task, event.runs);
           return { ...state, scheduledTaskRuns };
         }
         case "scheduled_task_run_added": {
-          // Only to a task whose runs are listed: the listing of another brings this run with it. A run already held (the
-          // listing answered after it was recorded) is not added twice.
-          const held = state.scheduledTasks && state.scheduledTaskRuns.get(event.run.task_id);
-          if (!held || held.some((run) => run.id === event.run.id)) return state;
+          // Even the first read may have missed this run. Keep an unread history undefined until the daemon
+          // supplies its complete, ordered list.
+          const task = event.run.task_id;
+          const held = state.scheduledTaskRuns.get(task);
+          if (held?.some((run) => run.id === event.run.id)) return state;
+          const listing = state.scheduledTaskRunListings.get(task);
+          let next = state;
+          if ((listing || held) && !listing?.stale) {
+            const scheduledTaskRunListings = new Map(state.scheduledTaskRunListings);
+            scheduledTaskRunListings.set(task, { request: listing?.request, refresh: listing?.refresh ?? 0, stale: true });
+            next = { ...state, scheduledTaskRunListings };
+          }
+          if (!held) return next;
           const scheduledTaskRuns = new Map(state.scheduledTaskRuns);
-          scheduledTaskRuns.set(event.run.task_id, [event.run, ...held].slice(0, RUNS_KEPT));
-          return { ...state, scheduledTaskRuns };
+          scheduledTaskRuns.set(task, [event.run, ...held].slice(0, RUNS_KEPT));
+          return { ...next, scheduledTaskRuns };
         }
         case "session_upserted": {
           // A session's status broadcasts repeat what the store holds as often as they change it.

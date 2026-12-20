@@ -1,4 +1,4 @@
-import { useDaemon } from "../store";
+import { beginScheduledTasksListing, useDaemon, useDaemonStore } from "../store";
 import { type ListingFailure, useSnapshotListing } from "./useSnapshotListing";
 
 /**
@@ -9,6 +9,10 @@ import { type ListingFailure, useSnapshotListing } from "./useSnapshotListing";
  * being a load nobody asked for, and the lost connection lists again on its next snapshot.
  */
 export function useScheduledTasksSync(enabled: boolean): { failure: ListingFailure | undefined; pending: boolean; retry: () => void } {
-  const { request } = useDaemon();
-  return useSnapshotListing(enabled, "", () => request({ type: "list_scheduled_tasks" }), ["connection_closed"]);
+  const { request, store } = useDaemon();
+  const refresh = useDaemonStore((state) => state.scheduledTasksRefresh);
+  return useSnapshotListing(enabled, String(refresh), () => {
+    beginScheduledTasksListing(store);
+    return request({ type: "list_scheduled_tasks" });
+  }, ["connection_closed"]);
 }

@@ -31,8 +31,10 @@ message waits in.
 
 **When idle**: once the session is idle (paused included), nothing holds its writes, and it waits on nobody, the daemon
 sends the first `when_idle` message in queue order, and only that one: the next goes at the next idle. `manual`
-messages are skipped and wait in place. A `when_idle` message never resumes a session: while the session has no
-process it waits, and it goes once the session is resumed and idle. After any slash command from the queue is written
+messages are skipped and wait in place. The daemon uses the queue order and modes in effect when it takes the
+message for delivery. Switching a message to Manual before then keeps it from going at that idle. A `when_idle`
+message waits for a session with no process to be resumed and idle. It never resumes the session itself. After any
+slash command from the queue is written
 — sent now as well as sent by the daemon at an idle — which may start no turn (or one reported a moment late), the next
 `when_idle` message waits until a turn has shown and the session is idle again, or until the session still reads idle
 **5 seconds** after the command was written.
@@ -116,27 +118,29 @@ Editing a message, changing its mode or sending it clears its mark.
 
 ## Files of queued messages
 
-The images and files a message names that were saved for the session — pasted images and uploaded files (see
-`docs/product/pasting-images.md` and `docs/product/attaching-files.md`) — are moved, when the message is queued, into
-the session's composer directory, `~/.octoboard/composer/<session id>/` on the daemon's host, readable by its owner
-alone, and the message carries their new paths; so they outlive the session's process, whose scratch directory goes
-when it ends. The files are in place before the queue shows the message, and are moved back where they were when the
-request is refused. A file another request has moved already, or a path named more than once among a request's
-images and files, refuses the request (`unreadable_request`, `field` `segments`). A file named by a path of its own,
-such as one dropped in the desktop application's main window, is not moved. For a session with no process, a pasted image or an uploaded file is saved straight into
-the composer directory, so a message can be put together and queued for an interrupted session.
+Before a queued message or an edit appears in the queue, the daemon copies its pasted images and uploaded files
+from the session's scratch directory into its composer directory, `~/.octoboard/composer/<session id>/`, readable
+by its owner alone. The message carries the copies' paths, which outlive the session's process. For a session with
+no process, uploads go straight into the composer directory. A file named by its own path, such as one dropped in
+the desktop application's main window, stays where it is.
+
+The originals keep their names until the queue accepts the change, so another upload of the same name gets a
+numbered name. On acceptance the daemon removes each original whose copy is still in place. On refusal it discards
+the copy if the original is still at its path, ready for retry. If the original is gone, only a complete copy is
+kept and the original path cannot be used to retry. Cancellation after copying with the outcome unknown leaves
+both files alone. A later upload that reuses a name is never removed in place of the original.
 
 - **Withdrawing a message, or an edit that drops a file from it**, deletes only the files that message's own queueing
-  or edit moved in, and none of a message that was written already (one back as Not delivered), whose files the agent
+  or edit copied in, and none of a message that was written already (one back as Not delivered), whose files the agent
   may still be reading.
 - **The files of a sent message stay**, since the agent reads a file named by path whenever it gets to it; the
   directory goes when the session is deleted (see `~/.octoboard/composer/<session id>/` in
   `docs/product/files-octoboard-owns.md`).
 
-The files of the written answers to a question set (see "The answers message" in `docs/product/questions-card.md`) are
-moved into the composer directory in the same way when the answers are submitted, belonging to no queued message: they
-stay once the answers are delivered, queued or may have been written, and are moved back where the delivery certainly
-failed.
+The files of written answers to a question set (see "The answers message" in `docs/product/questions-card.md`) are
+copied the same way and belong to no queued message. Delivery or queueing releases the originals. A definite failure
+discards the copies where the originals still exist. If the answers may have been written, both paths stay, since
+the agent may already have the copies.
 
 ## Transferring a queued message to another session
 
@@ -182,7 +186,7 @@ target session; any other names the message's own session. The refusals are list
   (`queued_message_discarded`), shown as an error alert titled that a queued message was dropped, saying it was dropped
   because the session was archived, with the message's content under it to copy: its text in order, each mention as
   what it sends, and each image and file as its path where it stood, an image's set apart by a space from text it would
-  touch.
+  touch. A message still being prepared when the session is archived or deleted cannot join the queue afterwards.
 - **A queued message this build cannot read** — one a newer build stored with a kind of segment this build does not
   know — is left out of the queue the daemon loads, so no client sees it and nothing sends it, but it is kept in the
   database, after the session's other messages, whenever the daemon writes that queue, for the build that wrote it to
@@ -284,8 +288,8 @@ their own, set apart by spaces, as it was sent then. The window shows nothing of
 | Request | Fields | What it does |
 |---|---|---|
 | `create_queued_message` | `session`, `segments`, `command?`, `mode?` | Puts a message at the end of the queue of a session that is not archived, running or not. `mode` is `now`, `when_idle` or `manual`, defaulting to the session's default; `now` sends it at once, as `send_queued_message` does. Its image segments are any number of paths `save_pasted_image` answered for this session. Answered with `queued_message_created` (`id`, `message`, the new message's id) |
-| `update_queued_message` | `session`, `message`, `segments?`, `command?` | Changes a waiting message: a field left out stays, `segments` given replace the message's whole. Answered with `ack` |
-| `set_queued_message_mode` | `session`, `message`, `mode` | Sets the mode a message waits in, `when_idle` or `manual`. Answered with `ack` |
+| `update_queued_message` | `session`, `message`, `segments?`, `command?`, `base?` | Changes a waiting message: a field left out stays, `segments` given replace the message's whole. Answered with `queued_message_updated` (`id`, `content`) when given `base`, otherwise with `ack` |
+| `set_queued_message_mode` | `session`, `message`, `mode`, `base?` | Sets the mode a message waits in, `when_idle` or `manual`. Answered with `ack` |
 | `move_queued_message` | `session`, `message`, `position` | Moves a message to `position`, counted from 0 among the other messages; past the end puts it last. Answered with `ack` |
 | `send_queued_message` | `session`, `message` | Sends a waiting message now (see "Sending a queued message now" above). Answered with `ack` once delivery has written or queued it, or the resume has started |
 | `withdraw_queued_message` | `session`, `message` | Takes a message off the queue, deleting the files it owns (see "Files of queued messages" above). Answered with `ack` |
@@ -296,13 +300,26 @@ Every change to a queue sends every client `session_message_queue` (`session`, `
 in order, empty once nothing is queued, the session archived or deleted included. `snapshot` carries `message_queues`,
 the queue of every session that has queued messages. The session's default send mode is `Session.send_mode`.
 
+`update_queued_message` and `set_queued_message_mode` can give `base`, the expected `{ segments, command }`.
+The daemon checks both fields as it applies the change. A mismatch gives `write_conflict`, leaving the message,
+its mode and its files unchanged. A mode change alone is no conflict.
+
+An edit uses the content from when editing began. The reply's `content` gives the `{ segments, command }` that
+this save stored, including final attachment paths and the normalised command, even if another edit has since
+replaced it. A client restoring `when_idle` after saving can use that content as `base` so the restore cannot
+send someone else's replacement.
+
+Both ends must support the check. An older client omits `base`. An older daemon ignores it and answers a
+successful save with `ack`. In either case a change the client has yet to see can be overwritten or sent.
+
 Refusals:
 
 - `create_queued_message` and `update_queued_message`: `unknown_session`; `session_archived`; `field_required` (`field`
   `segments`) for a message with no image and no file whose text is blank once its control and invisible characters
   are removed, or a command with images or files (for `update_queued_message`, judged on the message as the edit leaves
   it, fields left out included); `unreadable_request` (`field` `segments`) for an image that is not one of this
-  session's, a path named more than once, or a file another request has moved already, and
+  session's, a path named more than once, an upload another request is taking, or a saved image or attachment whose
+  path has gone away or changed during preparation, including a scratch path from a process that has ended, and
   (`field` `command`) for a command that is not one line
   beginning with `/` and its name; `provider_unsupported` for images to an agent that takes none, or a command to one
   that takes no slash commands; and, for `create_queued_message`, `limit_exceeded` past 100 messages. A refused request

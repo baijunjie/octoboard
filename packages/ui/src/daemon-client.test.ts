@@ -176,6 +176,53 @@ it("spends the reconnect budget on a daemon that accepts the socket and closes i
   expect(FakeSocket.last).toBe(last);
 });
 
+it.each(["connecting", "open"])("spends the reconnect budget when each socket stays %s without a hello", (state) => {
+  const client = newClient();
+  const states: string[] = [];
+  client.onConnectionChange((state) => states.push(state));
+  for (let attempt = 0; attempt <= MAX_RECONNECT_ATTEMPTS; attempt += 1) {
+    const socket = FakeSocket.last;
+    const close = vi.spyOn(socket, "close");
+    if (state === "open") open(socket);
+    else socket.readyState = 0;
+    vi.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS - 1);
+    expect(close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(close).toHaveBeenCalled();
+    expect(socket.sent).toEqual([]);
+    if (attempt === MAX_RECONNECT_ATTEMPTS) break;
+    expect(states.at(-1)).toBe("reconnecting");
+    vi.advanceTimersByTime(backoff(attempt));
+    expect(FakeSocket.all).toHaveLength(attempt + 2);
+  }
+  expect(states.at(-1)).toBe("closed");
+  vi.advanceTimersByTime(PAST_ANY_RETRY_MS);
+  expect(FakeSocket.all).toHaveLength(MAX_RECONNECT_ATTEMPTS + 1);
+});
+
+it("rejects a request waiting for a missing hello and ignores the expired socket's late hello and close", async () => {
+  const client = newClient();
+  const states: string[] = [];
+  client.onConnectionChange((state) => states.push(state));
+  const expired = FakeSocket.last;
+  open(expired);
+  vi.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS - 1);
+  const reply = client.request({ type: "shutdown" }).catch((cause: unknown) => cause);
+  vi.advanceTimersByTime(1);
+  expect(states.at(-1)).toBe("reconnecting");
+  expect(await reply).toMatchObject({ code: "connection_closed" });
+  vi.advanceTimersByTime(backoff(0));
+  const next = FakeSocket.last;
+  expect(next).not.toBe(expired);
+  open(next);
+  expired.receive(hello());
+  expect(states.at(-1)).toBe("reconnecting");
+  greet(next);
+  drop(expired);
+  expect(states.at(-1)).toBe("open");
+  expect(FakeSocket.all.flatMap((socket) => socket.sent)).toEqual([]);
+});
+
 it("gives a connection that delivered its snapshot the whole budget again when it drops", () => {
   const client = newClient();
   const states: string[] = [];
@@ -393,6 +440,26 @@ const endlessWait = (attempt: number) => Math.min(ENDLESS_RECONNECT_BASE_DELAY_M
 /** Attempts enough for the waits to reach the longest one and stay there. */
 const PAST_THE_LONGEST_WAIT = Math.ceil(Math.log2(ENDLESS_RECONNECT_MAX_DELAY_MS / ENDLESS_RECONNECT_BASE_DELAY_MS)) + 4;
 
+it("ends Retry's pending state on hello timeout and keeps trying beyond the brief reconnect budget", () => {
+  const client = newClient(undefined, ENDLESS_RECONNECT);
+  const pending: boolean[] = [];
+  client.onRetryPendingChange((value) => pending.push(value));
+  drop(FakeSocket.last);
+  client.reconnect();
+  open(FakeSocket.last);
+  expect(pending).toEqual([false, true]);
+  for (let attempt = 0; attempt <= MAX_RECONNECT_ATTEMPTS; attempt += 1) {
+    const silent = FakeSocket.last;
+    vi.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS);
+    expect(pending).toEqual([false, true, false]);
+    vi.advanceTimersByTime(endlessWait(attempt) - 1);
+    expect(FakeSocket.last).toBe(silent);
+    vi.advanceTimersByTime(1);
+    expect(FakeSocket.last).not.toBe(silent);
+    open(FakeSocket.last);
+  }
+});
+
 it("keeps a client that retries until it connects reconnecting, the waits doubling up to the longest", () => {
   const client = newClient(undefined, ENDLESS_RECONNECT);
   const states: string[] = [];
@@ -544,6 +611,24 @@ const pings = (socket: FakeSocket) =>
     .map((payload) => JSON.parse(payload) as { type: string; id: string })
     .filter((request) => request.type === "ping")
     .map((request) => request.id);
+
+it("starts the heartbeat interval and silence timeout afresh on a timely hello", () => {
+  const client = newClient();
+  const states: string[] = [];
+  client.onConnectionChange((state) => states.push(state));
+  const socket = FakeSocket.last;
+  open(socket);
+  vi.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS - 1);
+  socket.receive(hello());
+  vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS - 1);
+  expect(socket.sent).toEqual([]);
+  vi.advanceTimersByTime(1);
+  expect(pings(socket)).toHaveLength(1);
+  vi.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS - HEARTBEAT_INTERVAL_MS - 1);
+  expect(states.at(-1)).toBe("open");
+  vi.advanceTimersByTime(1);
+  expect(states.at(-1)).toBe("reconnecting");
+});
 
 it("pings an open connection and keeps it while the daemon answers, without passing the answers on", () => {
   const client = newClient();

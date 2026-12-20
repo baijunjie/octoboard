@@ -5,10 +5,11 @@ import { afterEach, expect, it } from "vitest";
 import { queuedMessage, sessionOf, snapshotState } from "../fixtures/builders";
 import { t } from "../i18n/language";
 import type { ClientRequestBody } from "../protocol";
+import { applyDaemonEvent } from "../store";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { editQueuedMessage } from "./composerActions";
-import { composerDraft } from "./composerDrafts";
+import { appendToComposer, composerDraft } from "./composerDrafts";
 import { sessionComposerEnabled } from "./composerSetting";
 import { useEndEditsWhenOff } from "./useEndEditsWhenOff";
 
@@ -41,8 +42,21 @@ it("ends this window's edit as the composer goes off, however it went off, givin
   expect(composerDraft(daemon.store, "s").editing).toBeUndefined();
   expect(sent).toEqual([
     { type: "set_queued_message_mode", session: "s", message: "m1", mode: "manual" },
-    { type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle" },
+    { type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle", base: { segments: [{ kind: "text", text: "waits" }], command: false } },
   ]);
+});
+
+it("keeps an offscreen edit as a new draft without releasing another client's replacement when the composer goes off", () => {
+  const { sent, daemon } = setUp();
+  act(() => appendToComposer(daemon.store, "s", "my addition"));
+  // Only the window-level hook remains mounted after switching away from this session.
+  const replacement = queuedMessage({ id: "m1", text: "changed elsewhere", mode: "manual" });
+  act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [replacement] }));
+  expect(composerDraft(daemon.store, "s").editing?.message).toBe("m1");
+  act(() => sessionComposerEnabled.set(false));
+  expect(composerDraft(daemon.store, "s")).toEqual({ text: "waits\nmy addition", attachments: [] });
+  expect(sent).toEqual([{ type: "set_queued_message_mode", session: "s", message: "m1", mode: "manual" }]);
+  expect(daemon.store.getState().messageQueues?.get("s")).toEqual([replacement]);
 });
 
 it("leaves the edit alone while the composer stays on", () => {

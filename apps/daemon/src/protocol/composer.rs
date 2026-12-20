@@ -194,6 +194,14 @@ pub fn normalised_segments(segments: Vec<MessageSegment>) -> Vec<MessageSegment>
     kept
 }
 
+/// The queued content the client started editing, before any changes to its text or attachments.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct QueuedMessageBase {
+    pub segments: Vec<MessageSegment>,
+    pub command: bool,
+}
+
 /// One of the user's messages waiting in a session's composer queue.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize)]

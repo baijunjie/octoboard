@@ -1,4 +1,4 @@
-export { applyDaemonEvent, dismissAccountLogin, dismissStandingNotice, markPageSeen, seedShellTerminal, setAccountSwitchesQueued, setRestartAwaited, trackAccountLogin, trackAgentCliUpdate, reconcileConnectorSignIns, dropCallbackForwards, trackCallbackForward, trackConnectionTest, trackConnectorSignIn, trackPagesListing } from "./actions";
+export { applyDaemonEvent, beginScheduledTaskRunsListing, beginScheduledTasksListing, dismissAccountLogin, dismissStandingNotice, markPageSeen, seedShellTerminal, setAccountSwitchesQueued, setRestartAwaited, trackAccountLogin, trackAgentCliUpdate, reconcileConnectorSignIns, dropCallbackForwards, trackCallbackForward, trackConnectionTest, trackConnectorSignIn, trackPagesListing } from "./actions";
 export { createDaemon, createInertDaemon } from "./connection";
 export type { Daemon } from "./connection";
 export { createContentSearchListeners } from "./contentSearchListeners";

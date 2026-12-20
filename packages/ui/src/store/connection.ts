@@ -9,6 +9,7 @@ import { isBackInQueue } from "../errors/errorPresentation";
 import { daemonRefusedKey, daemonWsUrl, isLocalDaemon, type DaemonAddress } from "../daemon";
 import { currentLanguage, t } from "../i18n/language";
 import type { Event, ClientRequestBody, ScheduledTaskRun } from "../protocol";
+import { beginScheduledTaskRunsListing, beginScheduledTasksListing } from "./actions";
 import { createContentSearchListeners, isContentSearchEvent, type ContentSearchEvent } from "./contentSearchListeners";
 import { createImportProgressListeners, type ImportProgressEvent } from "./importProgressListeners";
 import { createExtensionListeners, isExtensionChangeEvent, type ExtensionChangeEvent } from "./extensionListeners";
@@ -92,7 +93,11 @@ export function createDaemon(
   const dispatch = (action: Action) => store.setState((state) => reducer(state, action));
   // The events that arrived together are one update: a burst renders once, not once per event.
   const dispatchEvents = (events: Event[]) =>
-    store.setState((state) => events.reduce((current, event) => reducer(current, { kind: "event", event }), state));
+    store.setState((state) => events.reduce((current, event) => {
+      // These replies need the context of the request that sent them, available only at settlement.
+      if (event.type === "scheduled_tasks_listed" || event.type === "scheduled_task_saved" || event.type === "scheduled_task_runs_listed") return current;
+      return reducer(current, { kind: "event", event });
+    }, state));
 
   const client = new DaemonClient(
     daemonWsUrl(address, "/ws/control"),
@@ -160,15 +165,31 @@ export function createDaemon(
   // For as long as the window lives, as the client does.
   onReachable?.(() => client.reachable());
 
+  let taskListing = 0;
+  let taskRunListing = 0;
   // A failure's message is worded here, in the language and with the names of the moment it
   // arrives, so every caller shows `err.message` as it always did.
   const request: RequestSender = (body) => {
     const plain: ClientRequestBody = body;
     const settleTrust = plain.type === "confirm_trust" ? ownTrustNotices.begin(plain.session) : undefined;
+    const listing = plain.type === "list_scheduled_tasks" ? ++taskListing : undefined;
+    if (listing !== undefined) beginScheduledTasksListing(store);
+    const history = plain.type === "list_scheduled_task_runs" ? { task: plain.task, request: ++taskRunListing } : undefined;
+    if (history) beginScheduledTaskRunsListing(store, history.task, history.request);
+    const creation = plain.type === "create_scheduled_task" ? store.getState().scheduledTaskDeletions : undefined;
+    const snapshot = listing !== undefined || creation !== undefined ? store.getState().snapshotEpoch : undefined;
     const reply = client.request(body);
     return reply.then(
       (reply) => {
         settleTrust?.();
+        const event: Event = reply;
+        if (history && event.type === "scheduled_task_runs_listed" && store.getState().scheduledTaskRunListings.get(event.task)?.request === history.request) {
+          dispatch({ kind: "event", event });
+        }
+        if (snapshot !== undefined && snapshot === store.getState().snapshotEpoch) {
+          if (event.type === "scheduled_tasks_listed" && listing === taskListing) dispatch({ kind: "event", event });
+          if (event.type === "scheduled_task_saved" && creation !== undefined) dispatch({ kind: "event", event, taskDeletionsAtCreation: creation });
+        }
         return reply;
       },
       (err: unknown) => {

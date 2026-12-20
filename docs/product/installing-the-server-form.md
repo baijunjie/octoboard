@@ -167,6 +167,9 @@ status 1:
    file as the installed one, the existing `octoboardd.previous` is left as it is. When the old file cannot be kept,
    nothing is installed. It says which version it installed and where.
 
+   Just before copying, the script checks the installed version again, under the lock when available. If another
+   update installed a newer version during the download, the script leaves it in place unless given `--allow-downgrade`.
+
    This step is taken under the update lock, `~/.octoboard/update.lock`, which the daemon and `octoboardd update` hold
    while they replace the executable (see "Downloading and replacing the executable" in
    `docs/product/server-form-updates.md`), when `flock` is installed and `~/.octoboard` exists; while either of them

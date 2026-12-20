@@ -274,9 +274,10 @@ delivery at once; with When idle or Manual it joins the end of the queue (see "S
 modes" in `docs/product/composer-queue.md`). This works for a session with no process too: a queued message waits for
 it to be resumed, and Send now resumes it. While the session waits for the user, whose delivery would refuse a message
 sent now, Send now queues the message When idle instead, so it goes out once the user has answered and the session is
-idle; the session's default mode stays Send now. While the message is on its way the editor is read-only. Once the daemon
-has taken it, what was sent leaves the editor; text that Quote or Add as context added meanwhile (see "Text from
-elsewhere: Quote and Add as context" below) stays. A refusal leaves everything in the editor, so nothing typed is lost,
+idle; the session's default mode stays Send now. While a send or save is on its way the editor stays read-only for
+that session, even after switching away and back. The same window can still send from another session. Once the
+daemon has taken the message, what was sent leaves the editor. Text that Quote or Add as context added meanwhile (see
+"Text from elsewhere: Quote and Add as context" below) stays. A refusal leaves everything in the editor, so nothing typed is lost,
 and raises an error alert saying the message could not be sent, with the reason (see "The error alert" in
 `docs/product/error-alerts.md`).
 
@@ -335,8 +336,8 @@ as Cancel does, the set-aside message staying aside.
   in either is recorded, shown in both, and applied when the edit ends, by Save or Cancel. Send now and **Transfer to**
   are unavailable on the message being edited.
 - **Save** stores what the editor holds to the queued message, ends the edit and brings the set-aside message back,
-  followed by anything added to the editor while the save was on its way. A refusal keeps the edit and raises an error
-  alert saying the queued message could not be changed.
+  followed by anything added to the editor while the save was on its way. A refusal raises an error alert and keeps
+  the edit unless the message has changed or left the queue.
 - **Cancel** ends the edit without saving and brings the set-aside message back.
 - **A message that leaves the queue during the edit** — sent, withdrawn from another client, or dropped — ends the edit:
   what the editor holds stays, as a new message after the set-aside text. While a save is on its way the edit does not
@@ -348,17 +349,22 @@ as Cancel does, the set-aside message staying aside.
   content under its name and, as its description, that the message holds content this version of the app cannot show,
   which an edit would lose (see "How such a control behaves" in
   `docs/product/controls-unavailable-for-a-reason.md`). Send now, Withdraw, Transfer to, the moves and the two modes,
-  which do not rewrite the message, stay as for any other message. Where such content comes into a message while it is
-  being edited — another client or a newer daemon changed it — the edit ends as it does for a message that leaves the
-  queue, including waiting for a save on its way to be answered: what the editor holds stays, as a new message after
-  the set-aside text, and the queued message is left as it now is, apart from its mode: the one the edit held back, or
-  the one chosen during it, comes back as on Cancel. The user is told in a toast, which assistive technology reads
+  which do not rewrite the message, stay as for any other message.
+- **A message changed elsewhere.** When the window sees that the message's content or command flag has changed,
+  the edit ends as for a message that leaves the queue. The local edit stays as a new draft after the set-aside
+  text. The replacement keeps its current mode, so ending the edit cannot switch it to When idle. If the replacement
+  holds content this client cannot read, the mode comes back as on Cancel unless the daemon has refused the save
+  for a conflict. A change of mode alone does not
+  end the edit. For a change that reaches the daemon before the window sees it, see "Requests and events" in
+  `docs/product/composer-queue.md`. The user is told in a toast, which assistive technology reads
   once, that the message was changed elsewhere and the edit is kept as a new message. The change usually comes from
   another window the user is in, so the toast waits until this window has been in front and focused for about 1.5
   seconds, starting over each time the user comes back, rather than timing out unseen; it is told only in that
   session's composer, so after a switch to another session it waits for the user to come back to this one.
-- **Turning the composer off** ends every edit under way in that window as Cancel does, so a message held as Manual gets
-  its mode back rather than waiting unseen.
+- **Turning the composer off** ends the window's edits as Cancel does, except for changes elsewhere as above.
+  If a save is still on its way, the window waits for the reply before restoring the mode. On a conflict the
+  replacement keeps its mode and the local edit is kept in the new draft, even if another edit has since set
+  that draft aside.
 
 ## Text from elsewhere: Quote and Add as context
 

@@ -4,12 +4,13 @@ import { CODE } from "../errors/codes";
 import { isBackInQueue } from "../errors/errorPresentation";
 import { basename, type PathStyle } from "../format/hostPath";
 import type { Translate } from "../i18n/catalog";
-import type { MessageSegment, QueuedMessage, QueuedMode, SendMode } from "../protocol";
+import type { MessageSegment, QueuedMessage, QueuedMessageBase, QueuedMode, SendMode } from "../protocol";
 import type { RequestSender } from "../requests";
 import type { Daemon } from "../store";
+import { sameValue } from "../values/sameValue";
 import { draftHasContent, draftsHeldBack, messageText, nextAttachmentId, placedAttachments, segmentsOfDraft } from "./attachments";
-import { draftOfShown, expandSegments, segmentsOfMessage, segmentsOfText } from "./draftSegments";
-import { composerDraft, markEditKeptUntold, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
+import { draftOfShown, expandSegments, readsEverySegment, segmentsOfMessage, segmentsOfText } from "./draftSegments";
+import { composerDraft, markEditKeptUntold, queuedContent, rememberSavedContent, savingEdit, setComposerDraft, submitComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft, type SavingEdit } from "./composerDrafts";
 import { isLoneSlashCommand, queuedMode } from "./messageQueue";
 import { tellSendNowRefused } from "./queueRefusals";
 
@@ -69,25 +70,27 @@ export function sendModeForStatus(mode: SendMode | undefined, status: string): S
 export async function sendDraft({ store, request, t }: ComposerContext, session: string, mode: SendMode | undefined, slashCommands: boolean): Promise<boolean> {
   const draft = composerDraft(store, session);
   if (!canSendDraft(draft) || draft.editing) return false;
-  const { segments, command } = messageOfDraft(draft, slashCommands);
-  try {
-    await request({
-      type: "create_queued_message",
-      session,
-      segments,
-      ...(command && { command }),
-      ...(mode !== undefined && { mode }),
-    });
-  } catch (error) {
-    raiseError(error, { title: t("composer.sendFailedTitle"), session });
-    return false;
-  }
-  // Only what was sent leaves: what was typed or attached while the message was out stays (in the message set aside,
-  // where an edit began meanwhile).
-  updateComposerDraft(store, session, (current) => (current.editing
-    ? { ...current, editing: { ...current.editing, set: leftAfterSending(current.editing.set, draft) } }
-    : { ...current, ...leftAfterSending(current, draft) }));
-  return true;
+  return submitComposerDraft(store, session, async () => {
+    const { segments, command } = messageOfDraft(draft, slashCommands);
+    try {
+      await request({
+        type: "create_queued_message",
+        session,
+        segments,
+        ...(command && { command }),
+        ...(mode !== undefined && { mode }),
+      });
+    } catch (error) {
+      raiseError(error, { title: t("composer.sendFailedTitle"), session });
+      return false;
+    }
+    // Only what was sent leaves: what was typed or attached while the message was out stays (in the message set aside,
+    // where an edit began meanwhile).
+    updateComposerDraft(store, session, (current) => (current.editing
+      ? { ...current, editing: { ...current.editing, set: leftAfterSending(current.editing.set, draft) } }
+      : { ...current, ...leftAfterSending(current, draft) }));
+    return true;
+  });
 }
 
 /** Starts editing the queued `message` in `session`'s composer: its text, with its mentions back as chips and its images
@@ -96,23 +99,31 @@ export async function sendDraft({ store, request, t }: ComposerContext, session:
  * half-changed; its mode comes back when the edit ends (`endEdit`, `saveEdit`). */
 export function editQueuedMessage(context: ComposerContext, session: string, message: QueuedMessage, style: PathStyle): void {
   const { store } = context;
-  const current = composerDraft(store, session);
-  const set = current.editing?.set ?? { text: current.text, attachments: current.attachments };
-  // Another message whose edit this one replaces gets its mode back first.
-  restoreMode(context, session, current);
+  endEdit(context, session);
+  const saving = savingEdit(store, session);
+  const set = composerDraft(store, session);
   const attachment = (path: string, image: boolean): ComposerAttachment => ({ id: nextAttachmentId(), name: basename(path, style), image, path });
-  const holdBack = queuedMode(message) === "when_idle";
+  const { segments, command } = queuedContent(store, message);
+  const mode = queuedMode(message);
+  const opened = draftOfShown(segmentsOfMessage({ segments }), attachment);
+  const pending = saving?.sent.editing?.message === message.id ? saving : undefined;
+  if (pending) pending.reopened = opened;
+  const restore = (pending?.endedMode ?? mode) === "when_idle";
   setComposerDraft(store, session, {
-    ...draftOfShown(segmentsOfMessage(message), attachment),
-    editing: { message: message.id, set, ...(holdBack && { restoreMode: "when_idle" as const }) },
+    ...opened,
+    editing: { message: message.id, base: { segments, command }, set, ...(restore && { restoreMode: "when_idle" as const }) },
   });
-  if (holdBack) void setQueuedMode(context, session, message.id, "manual", { ignoreGone: true });
+  if (mode === "when_idle") void setQueuedMode(context, session, message.id, "manual", { ignoreGone: true });
 }
 
-/** Puts back the mode the message `draft` is editing is to wait in once the edit ends: the one it waited in before the
- * edit held it back, or the one chosen for it during the edit (`chooseEditedMode`); nothing for one that stays manual. */
-function restoreMode(context: ComposerContext, session: string, draft: ComposerDraft): void {
-  if (draft.editing?.restoreMode) void setQueuedMode(context, session, draft.editing.message, draft.editing.restoreMode, { ignoreGone: true });
+function heldSaveMode(store: Daemon["store"], session: string, message: string): QueuedMode | undefined {
+  const saving = savingEdit(store, session);
+  return saving?.sent.editing?.message === message ? saving.endedMode : undefined;
+}
+
+/** Only release a hold for the content the user edited or successfully saved. */
+function restoreMode(context: ComposerContext, session: string, message: string, mode: QueuedMode, base: QueuedMessageBase): void {
+  if (mode === "when_idle") void setQueuedMode(context, session, message, mode, { ignoreGone: true, base });
 }
 
 /** The mode the message being edited waits in once its edit ends, as `chooseEditedMode` records it: manual unless chosen
@@ -143,14 +154,24 @@ export function sessionsEditing(store: Daemon["store"]): string[] {
  * the edited message's mode. */
 export function endEdit(context: ComposerContext, session: string): void {
   const draft = composerDraft(context.store, session);
-  if (!draft.editing) return;
-  restoreMode(context, session, draft);
-  setComposerDraft(context.store, session, { text: draft.editing.set.text, attachments: draft.editing.set.attachments });
+  const editing = draft.editing;
+  if (!editing) return;
+  const saving = savingEdit(context.store, session);
+  if (saving?.sent.editing?.message === editing.message) {
+    // Reopening the same message inherits the hold and can change its mode, but only the original edit sent content.
+    saving.endedMode = editedModeOf(editing);
+    // Quote and Add as context can still append to the read-only editor, including after it reopens.
+    const additions = leftAfterSending(draft, saving.reopened ?? saving.sent);
+    setComposerDraft(context.store, session, joinedDraft(editing.set, additions));
+    return;
+  }
+  // Turning the composer off ends edits even in sessions whose editor never saw the broadcast.
+  if (keepKnownChange(context, session, editing)) return;
+  restoreMode(context, session, editing.message, editedModeOf(editing), editing.base);
+  setComposerDraft(context.store, session, editing.set);
 }
 
-/** Leaves the edit of a queued message that has left the queue (sent, withdrawn or dropped meanwhile), or that now holds
- * a segment this client cannot read, which a save would drop: what the editor holds stays, as a new message the user can
- * still send, and the message set aside before the edit is dropped only where it held nothing. */
+/** Keeps the edit after the message set aside when the queued message disappeared or changed elsewhere. */
 export function keepEditAsNew(store: Daemon["store"], session: string): void {
   updateComposerDraft(store, session, (draft) => {
     if (!draft.editing) return draft;
@@ -160,15 +181,64 @@ export function keepEditAsNew(store: Daemon["store"], session: string): void {
   });
 }
 
-/** Leaves the edit of a queued message another client or a newer daemon changed to hold a segment this client cannot
- * read, which a save would drop: the message, still queued, gets back the mode the edit held back, what the editor
- * holds stays as a new message (`keepEditAsNew`), and the user is still to be told (`markEditKeptUntold`). */
-export function keepUnreadableEditAsNew(context: ComposerContext, session: string): void {
+function matchesBase(base: QueuedMessageBase, message: QueuedMessageBase): boolean {
+  return base.command === message.command && sameValue(base.segments, message.segments);
+}
+
+/** Ends only the edit that observed this change. A readable replacement keeps the other client's current mode:
+ * restoring When idle could send their new content. Unsupported content retains the usual release of the edit's hold. */
+export function keepChangedEditAsNew(context: ComposerContext, session: string, base: QueuedMessageBase, message: QueuedMessage): boolean {
   const draft = composerDraft(context.store, session);
-  if (!draft.editing) return;
-  restoreMode(context, session, draft);
+  if (draft.editing?.base !== base) return false;
+  const readable = readsEverySegment(message);
+  if (readable && matchesBase(base, queuedContent(context.store, message))) return false;
+  if (!readable && draft.editing.restoreMode && !draft.editing.conflicted && heldSaveMode(context.store, session, message.id) === undefined) {
+    void setQueuedMode(context, session, message.id, draft.editing.restoreMode, { ignoreGone: true });
+  }
   keepEditAsNew(context.store, session);
   markEditKeptUntold(context.store, session);
+  return true;
+}
+
+function queuedMessage(store: Daemon["store"], session: string, id: string): QueuedMessage | undefined {
+  return store.getState().messageQueues?.get(session)?.find((message) => message.id === id);
+}
+
+/** A broadcast can reach the store before the editor has reacted to it. */
+function keepKnownChange(context: ComposerContext, session: string, editing: NonNullable<ComposerDraft["editing"]>): boolean {
+  if (editing.conflicted) {
+    keepEditAsNew(context.store, session);
+    markEditKeptUntold(context.store, session);
+    return true;
+  }
+  const queued = queuedMessage(context.store, session, editing.message);
+  return queued !== undefined && keepChangedEditAsNew(context, session, editing.base, queued);
+}
+
+function joinedText(first: string, second: string): string {
+  return second === "" ? first : first === "" ? second : `${first}${first.endsWith("\n") ? "" : "\n"}${second}`;
+}
+
+function joinedDraft(first: ComposerDraft, second: ComposerDraft): ComposerDraft {
+  return { text: joinedText(first.text, second.text), attachments: [...first.attachments, ...second.attachments] };
+}
+
+/** The user left this edit while saving. Recover the refused message in the new draft, even when a different edit
+ * has since set that draft aside. Keep any additions and upload results received since leaving the edit. */
+function recoverEndedEdit(store: Daemon["store"], session: string, sent: ComposerDraft, before: string): void {
+  updateComposerDraft(store, session, (current) => {
+    const set = current.editing?.set ?? current;
+    const text = set.text.startsWith(before)
+      ? joinedText(joinedText(before, sent.text), textLeftAfter(set.text, before))
+      : joinedText(set.text, sent.text);
+    const recovered = { text, attachments: [...set.attachments, ...sent.attachments] };
+    if (!current.editing) return recovered;
+    const editing = { ...current.editing, set: recovered };
+    // A reopened edit must not release the replacement on behalf of the refused save.
+    if (editing.message === sent.editing?.message) delete editing.restoreMode;
+    return { ...current, editing };
+  });
+  markEditKeptUntold(store, session);
 }
 
 /** Saves the edit under way in `session`'s composer to its queued message, and ends the edit once the daemon has taken it, putting back the message's mode where the edit held it back; resolves
@@ -177,22 +247,48 @@ export function keepUnreadableEditAsNew(context: ComposerContext, session: strin
 export async function saveEdit(context: ComposerContext, session: string, slashCommands: boolean): Promise<boolean> {
   const { store, request, t } = context;
   const draft = composerDraft(store, session);
-  if (!draft.editing || !canSendDraft(draft)) return false;
-  const { segments, command } = messageOfDraft(draft, slashCommands);
-  try {
-    await request({ type: "update_queued_message", session, message: draft.editing.message, segments, command });
-  } catch (error) {
-    raiseError(error, { title: t("queue.changeFailedTitle"), session });
-    return false;
-  }
-  const current = composerDraft(store, session);
-  if (current.editing?.message !== draft.editing.message) return true;
-  restoreMode(context, session, current);
-  const { set } = current.editing;
-  const left = leftAfterSending(current, draft);
-  const joined = left.text === "" ? set.text : set.text === "" ? left.text : `${set.text}${set.text.endsWith("\n") ? "" : "\n"}${left.text}`;
-  setComposerDraft(store, session, { text: joined, attachments: [...set.attachments, ...left.attachments] });
-  return true;
+  const editing = draft.editing;
+  if (!editing || savingEdit(store, session) || keepKnownChange(context, session, editing) || !canSendDraft(draft)) return false;
+  const content = messageOfDraft(draft, slashCommands);
+  const saving: SavingEdit = { sent: draft };
+  return submitComposerDraft(store, session, async () => {
+    let saved = content;
+    try {
+      const reply = await request({ type: "update_queued_message", session, message: editing.message, base: editing.base, ...content });
+      if (reply.type === "queued_message_updated") saved = reply.content;
+    } catch (error) {
+      const queued = queuedMessage(store, session, editing.message);
+      const conflict = error instanceof CodedError && error.code === CODE.write_conflict;
+      if (conflict || (saving.endedMode && queued && !matchesBase(editing.base, queuedContent(store, queued)))) {
+        if (saving.endedMode) recoverEndedEdit(store, session, draft, editing.set.text);
+        else updateComposerDraft(store, session, (current) => current.editing?.base === editing.base
+          ? { ...current, editing: { ...current.editing, conflicted: true } }
+          : current);
+      } else if (saving.endedMode && composerDraft(store, session).editing?.message !== editing.message) {
+        restoreMode(context, session, editing.message, saving.endedMode, editing.base);
+      }
+      raiseError(error, { title: t("queue.changeFailedTitle"), session });
+      return false;
+    }
+    const current = composerDraft(store, session);
+    const queued = queuedMessage(store, session, editing.message);
+    const shown = queued && queuedContent(store, queued);
+    const replaced = shown && !matchesBase(editing.base, shown) && !matchesBase(saved, shown);
+    if (queued && !replaced) rememberSavedContent(store, queued, saved);
+    if (saving.endedMode) {
+      if (current.editing?.message === editing.message) {
+        const reopened = { ...current.editing };
+        if (replaced) delete reopened.restoreMode;
+        else if (matchesBase(editing.base, reopened.base)) reopened.base = saved;
+        setComposerDraft(store, session, { ...current, editing: reopened });
+      } else if (!replaced) restoreMode(context, session, editing.message, saving.endedMode, saved);
+      return true;
+    }
+    if (current.editing?.base !== editing.base) return true;
+    if (!replaced) restoreMode(context, session, editing.message, editedModeOf(current.editing), saved);
+    setComposerDraft(store, session, joinedDraft(current.editing.set, leftAfterSending(current, draft)));
+    return true;
+  }, saving);
 }
 
 /** Sets `session`'s default send mode, which the composer's selector shows. */
@@ -247,12 +343,13 @@ export function transferQueued({ request, t }: ComposerContext, session: string,
 
 /** Sets the mode the queued `message` waits in. With `ignoreGone`, for an edit holding a message back or putting its mode
  * back, a message the daemon has sent or dropped meanwhile (the agent went idle just as the edit began) has no mode left
- * to change, so that refusal is not told; any other is. */
-export function setQueuedMode({ request, t }: ComposerContext, session: string, message: string, mode: QueuedMode, { ignoreGone = false }: { ignoreGone?: boolean } = {}): Promise<void> {
-  return request({ type: "set_queued_message_mode", session, message, mode }).then(
+ * to change, so that refusal is not told. A conditional release also stops quietly if the content changed. */
+export function setQueuedMode({ request, t }: ComposerContext, session: string, message: string, mode: QueuedMode, { ignoreGone = false, base }: { ignoreGone?: boolean; base?: QueuedMessageBase } = {}): Promise<void> {
+  return request({ type: "set_queued_message_mode", session, message, mode, ...(base && { base }) }).then(
     () => {},
     (error: unknown) => {
       if (ignoreGone && error instanceof CodedError && error.code === CODE.queued_message_not_found) return;
+      if (base && error instanceof CodedError && error.code === CODE.write_conflict) return;
       raiseError(error, { title: t("queue.changeFailedTitle"), session });
     },
   );

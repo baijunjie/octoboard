@@ -11,6 +11,23 @@ export function trackAccountLogin(store: StoreApi<State>, agent: Agent, account:
   store.setState((state) => reducer(state, { kind: "track_account_login", key: accountKey(agent, account), tracked }));
 }
 
+/** A list can replace changes made before it was requested. Both the page (including stand-in daemons) and
+ * a request made directly on the connection start from this point. */
+export function beginScheduledTasksListing(store: StoreApi<State>): void {
+  if (store.getState().scheduledTasksListing !== "pending") store.setState({ scheduledTasksListing: "pending" });
+}
+
+/** Starts a fresh read for just this task. The connection attaches a token to distinguish overlapping reads. */
+export function beginScheduledTaskRunsListing(store: StoreApi<State>, task: string, request?: number): void {
+  const state = store.getState();
+  if (state.scheduledTasks && !state.scheduledTasks.has(task)) return;
+  const held = state.scheduledTaskRunListings.get(task);
+  if (request === undefined && held && !held.stale) return;
+  const scheduledTaskRunListings = new Map(state.scheduledTaskRunListings);
+  scheduledTaskRunListings.set(task, { request, stale: false, refresh: held?.refresh ?? 0 });
+  store.setState({ scheduledTaskRunListings });
+}
+
 /** Notes that this window asked for `session`'s pages (`listing`) and has no `page_list` for them yet, or that it no
  * longer waits for one: the request failed. A `page_submission` heard for a page of a session in neither case, nor
  * holding pages, is dropped rather than remembered. */

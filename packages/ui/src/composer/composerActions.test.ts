@@ -5,7 +5,7 @@ import { errorAlerts } from "../components/alerts/errorAlerts";
 import { queuedMessage, sessionOf, snapshotState } from "../fixtures/builders";
 import { t } from "../i18n/language";
 import { agentStatus } from "../sessions/sessionStatus";
-import type { ClientRequestBody } from "../protocol";
+import type { ClientRequestBody, QueuedMessageBase } from "../protocol";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { testDaemon } from "../test/testDaemon";
 import { onSendNowRefused } from "./queueRefusals";
@@ -28,7 +28,7 @@ import {
   withdrawQueued,
 } from "./composerActions";
 import { attachLocalPaths, messageText } from "./attachments";
-import { composerDraft, composerSlot, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
+import { appendToComposer, composerDraft, composerSlot, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
 import { tokenMarker, type MentionChip } from "./draftSegments";
 import { daemonError } from "../test/daemonError";
 import { flushPromises } from "../test/clock";
@@ -43,13 +43,14 @@ const mark = (attachment: ComposerAttachment) => tokenMarker({ kind: "attachment
 /** A draft whose `attachments` are placed after its `text`, in order. */
 const placed = (text: string, attachments: ComposerAttachment[]): ComposerDraft => draftOf(text + attachments.map(mark).join(""), attachments);
 
-function setUp(reply: (body: ClientRequestBody) => void = () => {}) {
+function setUp(reply: (body: ClientRequestBody) => void | Promise<void> = () => {}, stored?: QueuedMessageBase) {
   const sent: ClientRequestBody[] = [];
   const daemon = testDaemon({
     state: snapshotState({ sessions: [sessionOf("s", "c", "p", "Work", "idle")], messageQueues: {} }),
     request: async (body) => {
       sent.push(body);
-      reply(body);
+      await reply(body);
+      if (body.type === "update_queued_message" && stored) return { type: "queued_message_updated", id: null, content: stored };
       if (body.type === "create_queued_message") return { type: "queued_message_created", id: null, message: "new" };
       return { type: "ack", id: null };
     },
@@ -129,7 +130,7 @@ describe("sending a draft", () => {
     expect(await sendDraft(context, "s", "now", true)).toBe(false);
     setComposerDraft(store, "s", placed("hi", [file("a.txt")]));
     expect(await sendDraft(context, "s", "now", true)).toBe(false);
-    setComposerDraft(store, "s", { ...draftOf("hi"), editing: { message: "m1", set: draftOf("") } });
+    setComposerDraft(store, "s", { ...draftOf("hi"), editing: { message: "m1", base: { segments: [{ kind: "text", text: "original" }], command: false }, set: draftOf("") } });
     expect(await sendDraft(context, "s", "now", true)).toBe(false);
     expect(sent).toEqual([]);
   });
@@ -174,6 +175,209 @@ describe("sending a draft", () => {
 describe("editing a queued message in the composer", () => {
   const queued = queuedMessage({ id: "m1", segments: [{ kind: "image", path: "/home/u/a.png" }, { kind: "text", text: "queued text " }, { kind: "file", path: "/home/u/b.txt" }], mode: "manual" });
 
+  it("keeps an edit as a new draft if Save races the editor's handling of a queue change", async () => {
+    const { store, context, sent } = setUp();
+    editQueuedMessage(context, "s", queued, "unix");
+    updateComposerDraft(store, "s", (draft) => ({ ...draft, ...draftOf("mine") }));
+    const changed = queuedMessage({ id: queued.id, text: "theirs", mode: "manual" });
+    store.setState({ messageQueues: new Map([["s", [changed]]]) });
+    expect(await saveEdit(context, "s", true)).toBe(false);
+    expect(sent).toEqual([]);
+    expect(composerDraft(store, "s")).toEqual(draftOf("mine"));
+    expect(store.getState().messageQueues?.get("s")).toEqual([changed]);
+  });
+
+  it.each([
+    ["another client's change", false, "set aside\nmine"],
+    ["the pending save's own broadcast", true, "set aside"],
+  ] as const)("switches directly to another edit after %s without losing or duplicating text", async (_, saving, expected) => {
+    const { context, sent, store } = setUp();
+    setComposerDraft(store, "s", draftOf("set aside"));
+    const first = queuedMessage({ id: "first", text: "original", mode: "when_idle" });
+    const second = queuedMessage({ id: "second", text: "next", mode: "manual" });
+    editQueuedMessage(context, "s", first, "unix");
+    updateComposerDraft(store, "s", (draft) => ({ ...draft, text: "mine" }));
+    const pending = saving ? saveEdit(context, "s", true) : undefined;
+    const changed = queuedMessage({ id: first.id, text: saving ? "mine" : "theirs", mode: "manual" });
+    store.setState({ messageQueues: new Map([["s", [changed, second]]]) });
+    editQueuedMessage(context, "s", second, "unix");
+    if (pending) expect(await pending).toBe(true);
+    expect(composerDraft(store, "s").editing?.message).toBe(second.id);
+    expect(composerDraft(store, "s").text).toBe("next");
+    endEdit(context, "s");
+    expect(composerDraft(store, "s")).toEqual(draftOf(expected));
+    expect(sent.filter((body) => body.type === "set_queued_message_mode").map((body) => body.mode)).toEqual(saving ? ["manual", "when_idle"] : ["manual"]);
+  });
+
+  it.each(["close", "switch"] as const)("keeps the local edit and the other client's manual mode when a pending save conflicts after %s", async (action) => {
+    let refuse!: (error: unknown) => void;
+    const { context, sent, store } = setUp((body) => {
+      if (body.type === "update_queued_message") return new Promise<void>((_, reject) => { refuse = reject; });
+    });
+    setComposerDraft(store, "s", draftOf("set aside"));
+    const first = queuedMessage({ id: "first", text: "original", mode: "when_idle" });
+    const second = queuedMessage({ id: "second", text: "next", mode: "manual" });
+    editQueuedMessage(context, "s", first, "unix");
+    updateComposerDraft(store, "s", (draft) => ({ ...draft, text: "mine" }));
+    const pending = saveEdit(context, "s", true);
+    appendToComposer(store, "s", "added during save");
+    const changed = queuedMessage({ id: first.id, text: "theirs", mode: "manual" });
+    store.setState({ messageQueues: new Map([["s", [changed, second]]]) });
+    if (action === "close") {
+      endEdit(context, "s");
+      appendToComposer(store, "s", "added after closing");
+    } else {
+      editQueuedMessage(context, "s", second, "unix");
+      updateComposerDraft(store, "s", (draft) => ({ ...draft, text: "another edit" }));
+    }
+    refuse(daemonError("write_conflict", { fields: "segments", versions: "{}" }));
+    expect(await pending).toBe(false);
+    if (action === "switch") {
+      expect(composerDraft(store, "s")).toMatchObject({ text: "another edit", editing: { message: second.id } });
+      endEdit(context, "s");
+    }
+    expect(sent).toMatchObject([
+      { type: "set_queued_message_mode", message: first.id, mode: "manual" },
+      { type: "update_queued_message", message: first.id, segments: [{ kind: "text", text: "mine" }] },
+    ]);
+    const extra = action === "close" ? "\nadded after closing" : "";
+    expect(composerDraft(store, "s")).toEqual(draftOf("set aside\nmine\nadded during save" + extra));
+    expect(store.getState().messageQueues?.get("s")).toEqual([changed, second]);
+  });
+
+  it.each(["success", "conflict"] as const)("keeps a quote added to a reopened edit exactly once after closing it before save %s", async (outcome) => {
+    const conflict = outcome === "conflict";
+    let answer!: () => void;
+    const gate = new Promise<void>((resolve) => { answer = resolve; });
+    const stored: QueuedMessageBase = { segments: [{ kind: "text", text: "mine" }], command: false };
+    const { context, sent, store } = setUp(async (body) => {
+      if (body.type !== "update_queued_message") return;
+      await gate;
+      if (conflict) throw daemonError("write_conflict", { fields: "segments", versions: "{}" });
+    }, stored);
+    setComposerDraft(store, "s", draftOf("set aside"));
+    const original = queuedMessage({ id: "m1", text: "original", mode: "when_idle" });
+    editQueuedMessage(context, "s", original, "unix");
+    updateComposerDraft(store, "s", (draft) => ({ ...draft, text: "mine" }));
+    const pending = saveEdit(context, "s", true);
+    endEdit(context, "s");
+    editQueuedMessage(context, "s", { ...original, mode: "manual" }, "unix");
+    appendToComposer(store, "s", "> quoted");
+    const changed = queuedMessage({ id: original.id, text: conflict ? "theirs" : "mine", mode: "manual" });
+    store.setState({ messageQueues: new Map([["s", [changed]]]) });
+    endEdit(context, "s");
+    expect(sent).toMatchObject([{ type: "set_queued_message_mode", mode: "manual" }, { type: "update_queued_message", segments: stored.segments }]);
+    answer();
+    expect(await pending).toBe(!conflict);
+    expect(composerDraft(store, "s")).toEqual(draftOf(conflict ? "set aside\nmine\n> quoted" : "set aside\n> quoted"));
+    expect(sent.slice(2)).toEqual(conflict ? [] : [{ type: "set_queued_message_mode", session: "s", message: original.id, mode: "when_idle", base: stored }]);
+  });
+
+  it("does not release a conflicting message when Cancel precedes the other client's broadcast", async () => {
+    const conflict = daemonError("write_conflict", { fields: "segments", versions: "{}" });
+    const { context, sent, store } = setUp((body) => {
+      if (body.type === "update_queued_message") throw conflict;
+    });
+    const original = queuedMessage({ id: "first", text: "original", mode: "when_idle" });
+    editQueuedMessage(context, "s", original, "unix");
+    store.setState({ messageQueues: new Map([["s", [{ ...original, mode: "manual" as const }]]]) });
+    updateComposerDraft(store, "s", (draft) => ({ ...draft, text: "mine" }));
+    expect(await saveEdit(context, "s", true)).toBe(false);
+    expect(errorAlerts.getSnapshot()[0]?.message).toBe(conflict.message);
+    appendToComposer(store, "s", "added after refusal");
+    endEdit(context, "s");
+    expect(composerDraft(store, "s")).toEqual(draftOf("mine\nadded after refusal"));
+    expect(sent).toMatchObject([
+      { type: "set_queued_message_mode", message: original.id, mode: "manual" },
+      { type: "update_queued_message", message: original.id },
+    ]);
+  });
+
+  it.each([
+    ["before", "unchanged"],
+    ["after", "unchanged"],
+    ["before", "manual"],
+    ["after", "manual"],
+  ] as const)("cancels the reopened edit %s the first save is confirmed, with the mode %s", async (cancel, choice) => {
+    let confirm!: () => void;
+    const gate = new Promise<void>((resolve) => { confirm = resolve; });
+    const { context, sent, store } = setUp((body) => body.type === "update_queued_message" ? gate : undefined);
+    const modes = () => sent.filter((body) => body.type === "set_queued_message_mode").map((body) => body.mode);
+    const original = queuedMessage({ id: "first", text: "original", mode: "when_idle" });
+    editQueuedMessage(context, "s", original, "unix");
+    updateComposerDraft(store, "s", (draft) => ({ ...draft, text: "mine" }));
+    const pending = saveEdit(context, "s", true);
+    endEdit(context, "s");
+    const saved = queuedMessage({ id: original.id, text: "mine", mode: "manual" });
+    store.setState({ messageQueues: new Map([["s", [saved]]]) });
+    editQueuedMessage(context, "s", saved, "unix");
+    if (choice === "manual") chooseEditedMode(store, "s", "manual");
+    if (cancel === "before") endEdit(context, "s");
+    expect(modes()).toEqual(["manual"]);
+    confirm();
+    expect(await pending).toBe(true);
+    if (cancel === "after") {
+      expect(modes()).toEqual(["manual"]);
+      expect(composerDraft(store, "s").editing?.message).toBe(saved.id);
+      endEdit(context, "s");
+    }
+    expect(modes()).toEqual(choice === "manual" ? ["manual"] : ["manual", "when_idle"]);
+    expect(composerDraft(store, "s")).toEqual(draftOf(""));
+  });
+
+  it.each(["open", "closed"] as const)("leaves a newer replacement manual when the save succeeds with the edit %s", async (state) => {
+    const { context, sent, store } = setUp();
+    const original = queuedMessage({ id: "first", text: "original", mode: "when_idle" });
+    editQueuedMessage(context, "s", original, "unix");
+    updateComposerDraft(store, "s", (draft) => ({ ...draft, text: "mine" }));
+    const pending = saveEdit(context, "s", true);
+    if (state === "closed") endEdit(context, "s");
+    for (const text of ["mine", "theirs"]) {
+      const changed = queuedMessage({ id: original.id, text, mode: "manual" });
+      store.setState({ messageQueues: new Map([["s", [changed]]]) });
+    }
+    expect(await pending).toBe(true);
+    expect(sent).toMatchObject([
+      { type: "set_queued_message_mode", message: original.id, mode: "manual" },
+      { type: "update_queued_message", message: original.id, segments: [{ kind: "text", text: "mine" }] },
+    ]);
+    expect(store.getState().messageQueues?.get("s")).toMatchObject([{ mode: "manual", segments: [{ kind: "text", text: "theirs" }] }]);
+  });
+
+  it.each(["report-2.pdf", "report-3.pdf"])("checks the exact stored attachment before releasing %s", async (name) => {
+    const directory = "/home/u/.octoboard/composer/s/attachments/";
+    const stored: QueuedMessageBase = { segments: [{ kind: "file", path: directory + "report-2.pdf" }], command: false };
+    const { context, sent, store } = setUp(undefined, stored);
+    const original = queuedMessage({ id: "first", text: "original", mode: "when_idle" });
+    editQueuedMessage(context, "s", original, "unix");
+    const upload = file("report.pdf", "/home/u/.octoboard/run/s/attachments/report.pdf");
+    updateComposerDraft(store, "s", (draft) => ({ ...draft, ...placed("", [upload]) }));
+    const pending = saveEdit(context, "s", true);
+    const current = queuedMessage({ id: original.id, mode: "manual", segments: [{ kind: "file", path: directory + name }] });
+    store.setState({ messageQueues: new Map([["s", [current]]]) });
+    expect(await pending).toBe(true);
+    expect(sent[1]).toMatchObject({ type: "update_queued_message", segments: [{ kind: "file", path: upload.path }] });
+    expect(sent.slice(2)).toEqual(name === "report-2.pdf"
+      ? [{ type: "set_queued_message_mode", session: "s", message: original.id, mode: "when_idle", base: stored }]
+      : []);
+  });
+
+  it("blocks a save during a send in the same session, even before a render, without blocking another daemon", async () => {
+    const { store, context, sent } = setUp();
+    const other = setUp();
+    setComposerDraft(store, "s", draftOf("sending"));
+    const sending = sendDraft(context, "s", "now", true);
+    editQueuedMessage(context, "s", queued, "unix");
+    editQueuedMessage(other.context, "s", queued, "unix");
+    const results = await Promise.all([sending, saveEdit(context, "s", true), saveEdit(other.context, "s", true)]);
+    expect(results).toEqual([true, false, true]);
+    expect(sent.map((body) => body.type)).toEqual(["create_queued_message"]);
+    expect(other.sent.map((body) => body.type)).toEqual(["update_queued_message"]);
+    expect(composerDraft(store, "s").editing?.message).toBe(queued.id);
+    expect(await saveEdit(context, "s", true)).toBe(true);
+    expect(composerDraft(store, "s").text).toBe("");
+  });
+
   it("puts its text and attachments in the editor where they stood, naming them by their file names, and sets the new message aside", () => {
     const { store, context } = setUp();
     setComposerDraft(store, "s", draftOf("new message", [file("n.txt", "/n.txt")]));
@@ -213,7 +417,7 @@ describe("editing a queued message in the composer", () => {
     // The file's token deleted from the text: it is no longer sent.
     updateComposerDraft(store, "s", (draft) => ({ ...draft, text: `better ${mark(draft.attachments[0]!)}` }));
     expect(await saveEdit(context, "s", true)).toBe(true);
-    expect(sent).toEqual([{ type: "update_queued_message", session: "s", message: "m1", segments: [{ kind: "text", text: "better " }, { kind: "image", path: "/home/u/a.png" }], command: false }]);
+    expect(sent).toEqual([{ type: "update_queued_message", session: "s", message: "m1", base: { segments: queued.segments, command: false }, segments: [{ kind: "text", text: "better " }, { kind: "image", path: "/home/u/a.png" }], command: false }]);
     expect(composerDraft(store, "s")).toEqual(draftOf("new message"));
   });
 
@@ -291,7 +495,7 @@ describe("editing a queued message in the composer", () => {
     chooseEditedMode(store, "s", "when_idle");
     expect(sent).toEqual([]);
     endEdit(context, "s");
-    expect(sent).toEqual([{ type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle" }]);
+    expect(sent).toEqual([{ type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle", base: { segments: queued.segments, command: false } }]);
   });
 
   it("tells no refusal of holding back a message the daemon sent meanwhile, but tells any other", async () => {
@@ -315,7 +519,7 @@ describe("editing a queued message in the composer", () => {
     editQueuedMessage(context, "s", idle, "unix");
     expect(sent).toEqual([{ type: "set_queued_message_mode", session: "s", message: "m1", mode: "manual" }]);
     endEdit(context, "s");
-    expect(sent[1]).toEqual({ type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle" });
+    expect(sent[1]).toEqual({ type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle", base: { segments: idle.segments, command: false } });
     sent.length = 0;
     editQueuedMessage(context, "s", idle, "unix");
     updateComposerDraft(store, "s", (draft) => ({ ...draft, text: "waits, changed" }));
@@ -514,6 +718,7 @@ describe("a draft with chips", () => {
       type: "update_queued_message",
       session: "s",
       message: "m1",
+      base: { segments: queued.segments, command: false },
       segments: [{ kind: "text", text: "see " }, { kind: "mention", mention: "session", label: "Fix the build", content: "0b1c-22" }, { kind: "text", text: " now" }],
       command: false,
     }]);

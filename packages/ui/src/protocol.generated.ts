@@ -3188,6 +3188,11 @@ export type Event = {
   message: string,
 }
 | {
+  "type": "queued_message_updated",
+  id: string | null,
+  content: QueuedMessageBase,
+}
+| {
   "type": "session_message_queue",
   session: string,
   messages: Array<QueuedMessage>,
@@ -5813,6 +5818,14 @@ export type QueuedMessage = {
 };
 
 /**
+ * The queued content the client started editing, before any changes to its text or attachments.
+ */
+export type QueuedMessageBase = {
+  segments: Array<MessageSegment>,
+  command: boolean,
+};
+
+/**
  * What became of the last attempt to send a queued message, until it is edited or sent again.
  */
 export type QueuedMessageFailure = {
@@ -6689,6 +6702,7 @@ export type Request = {
   "type": "update_queued_message",
   session: string,
   message: string,
+  base?: QueuedMessageBase,
   segments?: Array<MessageSegment>,
   command?: boolean,
 }
@@ -6697,6 +6711,7 @@ export type Request = {
   session: string,
   message: string,
   mode: QueuedMode,
+  base?: QueuedMessageBase,
 }
   | {
   "type": "move_queued_message",
@@ -8183,6 +8198,7 @@ export type RequestBody = {
   "type": "update_queued_message",
   session: string,
   message: string,
+  base?: QueuedMessageBase,
   segments?: Array<MessageSegment>,
   command?: boolean,
 }
@@ -8191,6 +8207,7 @@ export type RequestBody = {
   session: string,
   message: string,
   mode: QueuedMode,
+  base?: QueuedMessageBase,
 }
 | {
   "type": "move_queued_message",

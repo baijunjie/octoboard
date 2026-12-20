@@ -1049,25 +1049,34 @@ async fn handle_inner(
         RequestBody::UpdateQueuedMessage {
             session,
             message,
+            base,
             segments,
             command,
         } => {
-            composer::update(
+            let saved = composer::update(
                 state,
                 &session,
                 &message,
-                composer::Change { segments, command },
+                composer::Change {
+                    base,
+                    segments,
+                    command,
+                },
             )
             .await?;
-            Ok(None)
+            Ok(saved.map(|content| Event::QueuedMessageUpdated {
+                id: request_id,
+                content,
+            }))
         }
 
         RequestBody::SetQueuedMessageMode {
             session,
             message,
             mode,
+            base,
         } => {
-            composer::set_message_mode(state, &session, &message, mode)?;
+            composer::set_message_mode(state, &session, &message, mode, base.as_ref())?;
             Ok(None)
         }
 

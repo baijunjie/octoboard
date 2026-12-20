@@ -126,9 +126,9 @@ pub(super) fn run_due(
             note(Some(stored));
             continue;
         }
-        if state.stop_asked() {
+        let Ok(admission) = state.admit_scheduled_run() else {
             break;
-        }
+        };
         let next = next_run(&task.schedule, now, zone);
         let on_time_wait = pass == Pass::Running && now - stored <= ON_TIME_MILLIS;
         // The occurrence the task was waiting for, on time, is never held to the catch-up window.
@@ -158,7 +158,15 @@ pub(super) fn run_due(
         note(next);
         super::broadcast_task(state, taken.clone());
         match run {
-            Some((trigger, due)) => spawn_run(state, taken, trigger, due, stored, launch.clone()),
+            Some((trigger, due)) => spawn_run(
+                state,
+                taken,
+                trigger,
+                due,
+                stored,
+                launch.clone(),
+                admission,
+            ),
             None => tracing::info!(
                 task = %task.id,
                 missed = stored,
@@ -179,9 +187,11 @@ fn spawn_run(
     due: i64,
     stored: i64,
     launch: Launcher,
+    admission: tokio::sync::watch::Receiver<()>,
 ) {
     let state = state.clone();
     tokio::spawn(async move {
+        let _admission = admission;
         if run_task(&state, &task, trigger, Some(due), &launch).await != Err(NotRecorded::Stopping)
         {
             return;

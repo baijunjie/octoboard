@@ -340,8 +340,50 @@ describe("SessionComposer queue", () => {
     expect(container.textContent).toContain("a.txt");
     type(field(), "better text");
     await click(button("Save"));
-    expect(sent).toEqual([{ type: "update_queued_message", session: "s", message: "m1", segments: [{ kind: "text", text: "better text" }], command: false }]);
+    expect(sent).toEqual([{ type: "update_queued_message", session: "s", message: "m1", base: { segments: queued.segments, command: false }, segments: [{ kind: "text", text: "better text" }], command: false }]);
     expect(composerDraft(daemon.store, "s").text).toBe("my new message");
+  });
+
+  it("saves against the original command and keeps the edit when a conflict arrives before the queue broadcast", async () => {
+    const original = queuedMessage({ id: "m1", mode: "manual", text: "/compact", command: true });
+    const conflict = daemonError("write_conflict", { fields: "segments,command", versions: "{}" });
+    const { sent, field, button, daemon } = setUp({
+      queue: [original],
+      reply: () => { throw conflict; },
+    });
+    startEdit(daemon, original);
+    type(field(), "mine");
+    await click(button("Save"));
+    expect(sent).toEqual([{
+      type: "update_queued_message", session: "s", message: "m1",
+      base: { segments: original.segments, command: true },
+      segments: [{ kind: "text", text: "mine" }], command: false,
+    }]);
+    expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: t("queue.changeFailedTitle"), message: conflict.message });
+    expect(editorValue(field())).toBe("mine");
+    expect(composerDraft(daemon.store, "s").editing?.message).toBe("m1");
+    expect(daemon.store.getState().messageQueues?.get("s")).toEqual([original]);
+  });
+
+  it("leaves a reopened edit of the same message alone when the previous save succeeds", async () => {
+    let answer!: (event: Event) => void;
+    const { field, daemon, button, sent } = setUp({
+      queue: [queued],
+      reply: () => new Promise<Event>((resolve) => { answer = resolve; }),
+    });
+    startEdit(daemon, queued);
+    type(field(), "first edit");
+    await click(button("Save"));
+    await click(button("Cancel"));
+    expect(composerDraft(daemon.store, "s").editing).toBeUndefined();
+    startEdit(daemon, queued);
+    act(() => appendToComposer(daemon.store, "s", "second edit"));
+    const reopened = editorValue(field());
+    expect(reopened).toContain("second edit");
+    await act(async () => answer({ type: "ack", id: null }));
+    expect(sent).toHaveLength(1);
+    expect(editorValue(field())).toBe(reopened);
+    expect(composerDraft(daemon.store, "s").editing?.message).toBe("m1");
   });
 
   it("keeps an edit as a new message when its queued message leaves the queue", () => {
@@ -361,6 +403,127 @@ describe("SessionComposer queue", () => {
 
   // The wait of a focus move in attended time, after which the kept-edit notice is shown.
   const attendedWait = (ms = AFTER_FOCUS_MOVE_DELAY_MS) => act(() => void vi.advanceTimersByTime(ms));
+
+  it.each([
+    ["segments", "/other", true],
+    ["command", "/compact", false],
+  ] as const)("keeps the edit as a new draft and tells the user when another client changes %s", (_, text, command) => {
+    windowAttention()(true);
+    fakeTimers();
+    const original = queuedMessage({ id: "m1", mode: "when_idle", text: "/compact", command: true });
+    const changed = queuedMessage({ id: "m1", mode: "manual", text, command });
+    const { field, daemon, sent, notices } = setUp({ queue: [original] });
+    type(field(), "set aside");
+    startEdit(daemon, original);
+    type(field(), "my edit");
+    act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [changed] }));
+    attendedWait(AFTER_FOCUS_MOVE_DELAY_MS * 2);
+    expect(notices).toEqual([t("composer.editKeptAsNew")]);
+    expect(composerDraft(daemon.store, "s").editing).toBeUndefined();
+    expect(editorValue(field())).toBe("set aside\nmy edit");
+    expect(daemon.store.getState().messageQueues?.get("s")).toEqual([changed]);
+    expect(sent).toEqual([{ type: "set_queued_message_mode", session: "s", message: "m1", mode: "manual" }]);
+  });
+
+  it("returns focus to the editor when a change from another client removes the focused Cancel button", () => {
+    fakeTimers();
+    const { field, daemon, button } = setUp({ queue: [queued] });
+    startEdit(daemon, queued);
+    const cancel = button("Cancel")!;
+    act(() => cancel.focus());
+    expect(document.activeElement).toBe(cancel);
+    const changed = queuedMessage({ id: queued.id, text: "changed elsewhere", mode: "manual" });
+    act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [changed] }));
+    runOutTimers();
+    expect(cancel.isConnected).toBe(false);
+    expect(document.activeElement).toBe(field());
+  });
+
+  it.each(["before", "after"] as const)("keeps the reopened edit when its earlier save is broadcast %s the reply", async (order) => {
+    windowAttention()(true);
+    fakeTimers();
+    const original = queuedMessage({ id: "m1", text: "original", mode: "when_idle" });
+    let answer!: (event: Event) => void;
+    const { field, daemon, sent, button, notices } = setUp({
+      queue: [original],
+      reply: (body) => body.type === "update_queued_message" ? new Promise<Event>((resolve) => { answer = resolve; }) : { type: "ack", id: null },
+    });
+    const broadcast = (message: QueuedMessage) => act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [message] }));
+    const held = queuedMessage({ id: original.id, text: "original", mode: "manual" });
+    const saved = queuedMessage({ id: original.id, text: "mine", mode: "manual" });
+    startEdit(daemon, original);
+    broadcast(held);
+    type(field(), "mine");
+    await click(button("Save"));
+    await click(button("Cancel"));
+    startEdit(daemon, held);
+    act(() => appendToComposer(daemon.store, "s", "second edit"));
+    if (order === "before") broadcast(saved);
+    await act(async () => answer({ type: "ack", id: null }));
+    if (order === "after") broadcast(saved);
+    attendedWait(AFTER_FOCUS_MOVE_DELAY_MS * 2);
+    expect(notices).toEqual([]);
+    expect(composerDraft(daemon.store, "s").editing?.message).toBe(original.id);
+    expect(editorValue(field())).toContain("second edit");
+    expect(sent).toMatchObject([{ type: "set_queued_message_mode", mode: "manual" }, { type: "update_queued_message" }]);
+    await click(button("Cancel"));
+    expect(sent.filter((body) => body.type === "set_queued_message_mode").map((body) => body.mode)).toEqual(["manual", "when_idle"]);
+    expect(editorValue(field())).toBe("");
+  });
+
+  it("uses the stored attachment as the next save's base when a reopened edit beats the first broadcast", async () => {
+    const original = queuedMessage({ id: "m1", text: "original", mode: "manual" });
+    const upload = { id: "1", name: "report.pdf", image: false, path: "/home/u/.octoboard/run/s/attachments/report.pdf" };
+    const content = { segments: [{ kind: "file" as const, path: "/home/u/.octoboard/composer/s/attachments/report-2.pdf" }], command: false };
+    let answer!: (event: Event) => void;
+    const { field, daemon, sent, button } = setUp({
+      queue: [original],
+      reply: (body) => {
+        if (body.type !== "update_queued_message") return { type: "ack", id: null };
+        if (sent.length === 1) return new Promise<Event>((resolve) => { answer = resolve; });
+        return { type: "queued_message_updated", id: null, content: { segments: [{ kind: "text", text: "second edit" }], command: false } };
+      },
+    });
+    startEdit(daemon, original);
+    act(() => setComposerDraft(daemon.store, "s", {
+      ...composerDraft(daemon.store, "s"), text: tokenMarker({ kind: "attachment", id: upload.id }), attachments: [upload],
+    }));
+    await click(button("Save"));
+    await click(button("Cancel"));
+    startEdit(daemon, original);
+    await act(async () => answer({ type: "queued_message_updated", id: null, content }));
+    type(field(), "second edit");
+    await click(button("Save"));
+    expect(sent).toMatchObject([
+      { type: "update_queued_message", base: { segments: original.segments, command: false }, segments: [{ kind: "file", path: upload.path }] },
+      { type: "update_queued_message", base: content, segments: [{ kind: "text", text: "second edit" }] },
+    ]);
+  });
+
+  it("ignores a mode change with equivalent segments and the broadcast of its own pending save", async () => {
+    windowAttention()(true);
+    fakeTimers();
+    let answer!: (event: Event) => void;
+    const { field, daemon, sent, button, notices } = setUp({
+      queue: [queued],
+      reply: () => new Promise<Event>((resolve) => { answer = resolve; }),
+    });
+    startEdit(daemon, queued);
+    type(field(), "my edit");
+    const equivalent: QueuedMessage = { ...queued, mode: "when_idle", segments: [{ text: "draft text", kind: "text" }, { path: "/home/u/a.txt", kind: "file" }] };
+    act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [equivalent] }));
+    expect(composerDraft(daemon.store, "s").editing?.message).toBe(queued.id);
+    await click(button("Save"));
+    expect(sent).toMatchObject([{ type: "update_queued_message", base: { segments: queued.segments, command: false } }]);
+    const saved = queuedMessage({ id: queued.id, text: "my edit", mode: "when_idle" });
+    act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [saved] }));
+    expect(composerDraft(daemon.store, "s").editing?.message).toBe(queued.id);
+    await act(async () => answer({ type: "ack", id: null }));
+    attendedWait(AFTER_FOCUS_MOVE_DELAY_MS * 2);
+    expect(notices).toEqual([]);
+    expect(composerDraft(daemon.store, "s").editing).toBeUndefined();
+    expect(editorValue(field())).toBe("");
+  });
 
   it("keeps an edit as a new message when its queued message comes to hold a segment this client cannot read, and says so in a toast alone", () => {
     windowAttention()(true);
@@ -505,7 +668,7 @@ describe("SessionComposer queue", () => {
     startEdit(daemon, idle);
     sent.length = 0;
     act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [{ ...unreadable(idle), mode: "manual" }] }));
-    expect(sent).toEqual([{ type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle" }]);
+    expect(sent).toMatchObject([{ type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle" }]);
   });
 
   it("takes out what a save sent when the message comes to hold such a segment while the save is out, keeping nothing twice", async () => {
@@ -631,6 +794,61 @@ describe("SessionComposer sending by mode", () => {
     expect(composerDraft(daemon.store, "s").text).toBe("");
   });
 
+  it.each(["Send", "Save"] as const)("keeps %s pending across session switches without blocking the other session", async (action) => {
+    const first = sessionWith();
+    const second = sessionOf("t", "c", "p", "Other", "idle");
+    const message = queuedMessage({ id: "m1", text: "original", mode: "manual" });
+    let answer!: (event: Event) => void;
+    const { sent, field, daemon, button, container } = setUp({
+      session: first, others: [second], queue: [message],
+      reply: (body) => body.type === "create_queued_message" && body.session === "t"
+        ? { type: "queued_message_created", id: null, message: "other" }
+        : new Promise<Event>((resolve) => { answer = resolve; }),
+    });
+    if (action === "Save") startEdit(daemon, message);
+    type(field(), "once");
+    await click(button(action));
+    expect(sent).toHaveLength(1);
+    container.render(<SessionComposer key={second.id} session={second} />);
+    type(field(), "independent");
+    await click(button("Send"));
+    expect(editorValue(field())).toBe("");
+    act(() => appendToComposer(daemon.store, "s", "added while away"));
+    container.render(<SessionComposer key={first.id} session={first} />);
+    expect(editorValue(field())).toBe("once\nadded while away");
+    press(field(), { key: "Enter", metaKey: true });
+    expect(button(action)).toBeDefined();
+    await click(button(action));
+    expect(sent).toMatchObject([
+      { type: action === "Save" ? "update_queued_message" : "create_queued_message", session: "s", segments: [{ kind: "text", text: "once" }] },
+      { type: "create_queued_message", session: "t", segments: [{ kind: "text", text: "independent" }] },
+    ]);
+    await act(async () => answer(action === "Save" ? { type: "ack", id: null } : { type: "queued_message_created", id: null, message: "new" }));
+    expect(editorValue(field())).toBe("added while away");
+    expect(composerDraft(daemon.store, "s").editing).toBeUndefined();
+  });
+
+  it("allows a retry after a send fails while its composer is away", async () => {
+    let refuse!: (error: unknown) => void;
+    const { field, sent, button, unmount, rerender } = setUp({
+      reply: () => sent.length === 1
+        ? new Promise<Event>((_, reject) => { refuse = reject; })
+        : { type: "queued_message_created", id: null, message: "new" },
+    });
+    type(field(), "retry me");
+    await click(button("Send"));
+    unmount();
+    await act(async () => refuse(daemonError("limit_exceeded", { limit: "queued_messages", max: "100" })));
+    expect(errorAlerts.getSnapshot()[0]?.title).toBe(t("composer.sendFailedTitle"));
+    acknowledgeAllAlerts();
+    rerender(sessionWith());
+    expect(editorValue(field())).toBe("retry me");
+    await click(button("Send"));
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+    expect(editorValue(field())).toBe("");
+  });
+
   it("sends nothing for blank text", async () => {
     const { sent, field } = setUp();
     type(field(), "  \n ");
@@ -645,7 +863,7 @@ describe("SessionComposer sending by mode", () => {
     startEdit(daemon, daemon.store.getState().messageQueues!.get("s")![0]!);
     type(field(), "/compact");
     await click(button("Save"));
-    expect(sent).toEqual([{ type: "update_queued_message", session: "s", message: "m1", segments: [{ kind: "text", text: "/compact" }], command: true }]);
+    expect(sent).toEqual([{ type: "update_queued_message", session: "s", message: "m1", base: { segments: [{ kind: "text", text: "plain" }], command: false }, segments: [{ kind: "text", text: "/compact" }], command: true }]);
     expect(composerDraft(daemon.store, "s").editing).toBeUndefined();
   });
 
@@ -730,8 +948,8 @@ describe("SessionComposer mode while editing a queued message", () => {
     type(field(), "q changed");
     await click(button("Save"));
     expect(sent).toEqual([
-      { type: "update_queued_message", session: "s", message: "m1", segments: [{ kind: "text", text: "q changed" }], command: false },
-      { type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle" },
+      { type: "update_queued_message", session: "s", message: "m1", base: { segments: [{ kind: "text", text: "q" }], command: false }, segments: [{ kind: "text", text: "q changed" }], command: false },
+      { type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle", base: { segments: [{ kind: "text", text: "q changed" }], command: false } },
     ]);
   });
 
@@ -742,7 +960,7 @@ describe("SessionComposer mode while editing a queued message", () => {
     await click(modeButton());
     await pickMode("When idle");
     await click(button("Cancel"));
-    expect(modes(sent)).toEqual([{ type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle" }]);
+    expect(modes(sent)).toEqual([{ type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle", base: { segments: [{ kind: "text", text: "q" }], command: false } }]);
   });
 
   it("leaves a when-idle message as Manual once the edit ends where Manual was picked during it", async () => {

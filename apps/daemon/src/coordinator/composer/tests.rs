@@ -110,7 +110,18 @@ async fn update(
     segments: Option<Vec<MessageSegment>>,
     command: Option<bool>,
 ) -> Result<()> {
-    super::update(state, session, id, Change { segments, command }).await
+    super::update(
+        state,
+        session,
+        id,
+        Change {
+            base: None,
+            segments,
+            command,
+        },
+    )
+    .await
+    .map(|saved| assert!(saved.is_none()))
 }
 
 async fn queue(state: &Arc<AppState>, content: Content, mode: SendMode) -> String {
@@ -200,7 +211,7 @@ async fn messages_are_added_edited_moved_re_moded_and_withdrawn_with_each_change
     move_to(&state, "s", &c, 99).unwrap();
     assert_eq!(texts(&state), ["a2", "b", "c"]);
 
-    set_message_mode(&state, "s", &b, QueuedMode::Manual).unwrap();
+    set_message_mode(&state, "s", &b, QueuedMode::Manual, None).unwrap();
     assert_eq!(message(&state, &b).mode, QueuedMode::Manual);
     let broadcast = last_messages(&mut events).expect("the change is broadcast");
     assert_eq!(
@@ -257,7 +268,7 @@ async fn unknown_messages_and_sessions_are_refused_as_such() {
         update(&state, "s", "nope", Some(vec![say("x")]), None)
             .await
             .unwrap_err(),
-        set_message_mode(&state, "s", "nope", QueuedMode::Manual).unwrap_err(),
+        set_message_mode(&state, "s", "nope", QueuedMode::Manual, None).unwrap_err(),
         move_to(&state, "s", "nope", 0).unwrap_err(),
         withdraw(&state, "s", "nope").unwrap_err(),
         send(&state, "s", "nope").await.unwrap_err(),
@@ -607,7 +618,7 @@ async fn a_refused_idle_dispatch_waits_where_it_may_pass_and_goes_manual_where_i
     assert_eq!(failure.kind, QueuedMessageFailureKind::Refused);
     assert_eq!(failure.code, "field_required");
 
-    set_message_mode(&state, "s", "hollow", QueuedMode::WhenIdle).unwrap();
+    set_message_mode(&state, "s", "hollow", QueuedMode::WhenIdle, None).unwrap();
     let refused = send(&state, "s", "hollow").await.unwrap_err();
     assert_eq!(code_of(&refused), error_code::FIELD_REQUIRED);
     assert_eq!(message(&state, "hollow").mode, QueuedMode::WhenIdle);
@@ -810,7 +821,7 @@ async fn a_message_held_by_delivery_cannot_be_edited_and_can_be_withdrawn_alone(
         .await
         .unwrap_err();
     assert_eq!(code_of(&refused), error_code::QUEUED_MESSAGE_SENDING);
-    let refused = set_message_mode(&state, "s", &id, QueuedMode::WhenIdle).unwrap_err();
+    let refused = set_message_mode(&state, "s", &id, QueuedMode::WhenIdle, None).unwrap_err();
     assert_eq!(code_of(&refused), error_code::QUEUED_MESSAGE_SENDING);
 
     withdraw(&state, "s", &id).unwrap();
@@ -1471,6 +1482,223 @@ async fn a_create_the_queue_refuses_moves_its_files_back() {
         !pasted.exists() || std::fs::read_dir(&pasted).unwrap().next().is_none(),
         "nothing left in the composer directory"
     );
+}
+
+fn edit_from(original: &QueuedMessage, segments: Vec<MessageSegment>) -> Change {
+    Change {
+        base: Some(crate::protocol::QueuedMessageBase {
+            segments: original.segments.clone(),
+            command: original.command,
+        }),
+        segments: Some(segments),
+        command: Some(false),
+    }
+}
+
+fn pasted(state: &AppState, bytes: &[u8]) -> String {
+    crate::session::pasted_image::save_bytes(state, "s", bytes)
+        .unwrap()
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// A second window may still name an image removed by the first. It needs the conflict even
+/// then, and must be able to submit its own new image again after reading the winning edit.
+#[tokio::test]
+async fn a_stale_edit_conflicts_before_checking_dropped_files_and_can_retry() {
+    let (state, _agent, _dir) = running("composer-stale", SessionStatus::Working);
+    let old = pasted(&state, b"\x89PNG\r\n\x1a\nold");
+    let id = queue(&state, segments(pictures(vec![old])), SendMode::Manual).await;
+    let original = message(&state, &id);
+    let removed = images_of(&original).remove(0);
+    let first = pasted(&state, b"\x89PNG\r\n\x1a\nfirst");
+    let second = pasted(&state, b"\x89PNG\r\n\x1a\nsecond");
+
+    let mut winning = pictures(vec![first.clone()]);
+    winning.push(say("first"));
+    let saved = super::update(&state, "s", &id, edit_from(&original, winning))
+        .await
+        .unwrap()
+        .expect("the saved content becomes the next base");
+    let winner = message(&state, &id);
+    assert_ne!(images_of(&winner)[0], first);
+    assert_eq!(saved.segments, winner.segments);
+    assert!(!saved.command);
+    assert_eq!(text_of(&winner), "first");
+    assert!(!std::path::Path::new(&removed).exists());
+    let mut stale = pictures(vec![removed, second.clone()]);
+    stale.push(say("second"));
+    let refused = super::update(&state, "s", &id, edit_from(&original, stale))
+        .await
+        .unwrap_err();
+    assert_eq!(code_of(&refused), error_code::WRITE_CONFLICT);
+    assert_eq!(param_of(&refused, "fields"), "segments");
+    assert_eq!(message(&state, &id), winner);
+    assert_eq!(
+        std::fs::read(&images_of(&winner)[0]).unwrap(),
+        b"\x89PNG\r\n\x1a\nfirst"
+    );
+
+    let mut retry = pictures(vec![second]);
+    retry.push(say("second"));
+    super::update(&state, "s", &id, edit_from(&winner, retry))
+        .await
+        .unwrap();
+    let after = message(&state, &id);
+    assert_eq!(text_of(&after), "second");
+    assert_eq!(
+        std::fs::read(&images_of(&after)[0]).unwrap(),
+        b"\x89PNG\r\n\x1a\nsecond"
+    );
+}
+
+/// A mode change leaves the editor's base current. A client without a base can still edit it.
+#[tokio::test]
+async fn editing_preserves_a_new_mode_with_or_without_a_base() {
+    let (state, _dir) = bare("composer-mode-edit", SessionStatus::Interrupted);
+    let id = queue(&state, text("original"), SendMode::WhenIdle).await;
+    let edit = edit_from(&message(&state, &id), vec![say("edited")]);
+    set_message_mode(&state, "s", &id, QueuedMode::Manual, None).unwrap();
+    super::update(&state, "s", &id, edit).await.unwrap();
+    assert_eq!(texts(&state), ["edited"]);
+    assert_eq!(message(&state, &id).mode, QueuedMode::Manual);
+    update(&state, "s", &id, Some(vec![say("legacy")]), None)
+        .await
+        .unwrap();
+    assert_eq!(texts(&state), ["legacy"]);
+    assert_eq!(message(&state, &id).mode, QueuedMode::Manual);
+}
+
+#[tokio::test]
+async fn only_the_current_saved_content_can_restore_when_idle() {
+    let (state, _agent, _dir) = running("composer-restore", SessionStatus::Working);
+    let id = queue(&state, text("original"), SendMode::Manual).await;
+    let mut edit = edit_from(&message(&state, &id), vec![say("  /review this\u{7} ")]);
+    edit.command = Some(true);
+    let saved = super::update(&state, "s", &id, edit)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(saved.command);
+    assert_eq!(saved.segments, [say("/review this")]);
+    assert_eq!(saved.segments, message(&state, &id).segments);
+
+    let other = edit_from(&message(&state, &id), saved.segments.clone());
+    let current = super::update(&state, "s", &id, other)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(!current.command);
+    let refused =
+        set_message_mode(&state, "s", &id, QueuedMode::WhenIdle, Some(&saved)).unwrap_err();
+    assert_eq!(code_of(&refused), error_code::WRITE_CONFLICT);
+    assert_eq!(param_of(&refused, "fields"), "command");
+    assert_eq!(message(&state, &id).mode, QueuedMode::Manual);
+    set_message_mode(&state, "s", &id, QueuedMode::WhenIdle, Some(&current)).unwrap();
+    assert_eq!(message(&state, &id).mode, QueuedMode::WhenIdle);
+}
+
+fn edit_runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .max_blocking_threads(1)
+        .build()
+        .unwrap()
+}
+
+/// Hold the only file worker until the edit has read its base and the competing change has
+/// taken effect. The first poll cannot finish preparing files, even on a fast machine.
+async fn save_during_change<T>(
+    save: impl Future<Output = Result<T>>,
+    change: impl FnOnce(),
+) -> Result<T> {
+    let (release, wait) = tokio::sync::oneshot::channel::<()>();
+    let worker = tokio::task::spawn_blocking(move || wait.blocking_recv());
+    let mut save = std::pin::pin!(save);
+    std::future::poll_fn(|cx| {
+        assert!(save.as_mut().poll(cx).is_pending());
+        std::task::Poll::Ready(())
+    })
+    .await;
+    change();
+    release.send(()).unwrap();
+    worker.await.unwrap().unwrap();
+    save.await
+}
+
+#[test]
+fn an_edit_rechecks_the_command_flag_after_file_work_and_restores_its_image() {
+    edit_runtime().block_on(async {
+        let (state, _agent, _dir) = running("composer-edit-race", SessionStatus::Working);
+        let id = queue(&state, text("/status"), SendMode::Manual).await;
+        let image = pasted(&state, b"\x89PNG\r\n\x1a\nrace");
+        let edit = edit_from(&message(&state, &id), pictures(vec![image.clone()]));
+        let refused = save_during_change(super::update(&state, "s", &id, edit), || {
+            state
+                .composer_update("s", &id, |message| {
+                    message.command = true;
+                    Ok(())
+                })
+                .unwrap();
+        })
+        .await
+        .unwrap_err();
+        assert_eq!(code_of(&refused), error_code::WRITE_CONFLICT);
+        assert_eq!(param_of(&refused, "fields"), "command");
+        let winner = message(&state, &id);
+        assert!(winner.command);
+        assert_eq!(winner.segments, [say("/status")]);
+        assert_eq!(std::fs::read(image).unwrap(), b"\x89PNG\r\n\x1a\nrace");
+    });
+}
+
+#[test]
+fn a_missing_image_during_save_reports_a_conflict_only_for_a_stale_base() {
+    edit_runtime().block_on(async {
+        let (state, _agent, _dir) = running("composer-image-race", SessionStatus::Working);
+        for (with_base, changed) in [(true, true), (false, true), (true, false)] {
+            let image = pasted(&state, b"\x89PNG\r\n\x1a\nold");
+            let id = queue(&state, segments(pictures(vec![image])), SendMode::Manual).await;
+            let original = message(&state, &id);
+            let mut segments = original.segments.clone();
+            segments.push(say("my edit"));
+            let mut edit = edit_from(&original, segments);
+            if !with_base {
+                edit.base = None;
+            }
+            let removed = images_of(&original);
+            let refused = save_during_change(super::update(&state, "s", &id, edit), || {
+                if changed {
+                    let dropped = state
+                        .composer_update_files("s", &id, Vec::new(), |message| {
+                            message.segments = vec![say("other edit")];
+                            Ok(())
+                        })
+                        .unwrap();
+                    assert_eq!(dropped, removed);
+                    state.composer_remove_files("s", &dropped);
+                } else {
+                    std::fs::remove_file(&removed[0]).unwrap();
+                }
+                assert!(!std::path::Path::new(&removed[0]).exists());
+            })
+            .await
+            .unwrap_err();
+            if with_base && changed {
+                assert_eq!(code_of(&refused), error_code::WRITE_CONFLICT);
+                assert_eq!(param_of(&refused, "fields"), "segments");
+            } else {
+                assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
+                assert_eq!(param_of(&refused, "field"), "segments");
+            }
+            let after = message(&state, &id);
+            if changed {
+                assert_eq!(after.segments, [say("other edit")]);
+            } else {
+                assert_eq!(after, original);
+            }
+        }
+    });
 }
 
 /// An edit writes only the fields it gives: one giving only segments keeps the message's command
@@ -2273,6 +2501,7 @@ async fn an_edit_replaces_the_segments() {
         "s",
         &id,
         Change {
+            base: None,
             segments: Some(placed.clone()),
             command: None,
         },

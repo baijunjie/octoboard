@@ -49,6 +49,8 @@ tasks**. Its breadcrumb is **Scheduled tasks** followed by the shown task's name
 task is being made or there is none. There are no panel toggles and no right pane on the page.
 
 Nothing but the frame is drawn, in the sidebar and in the content area, until the tasks have been read.
+A late list or save reply cannot undo a newer change or bring back a deleted task. If a change arrives while the
+list is being read, the window reads the list again.
 
 **Times are read in the daemon's time zone.** Every time on the page — schedules, next and last runs, the runs' times —
 is shown in the time zone the daemon reads schedules in, and the form's times are entered in it. Where that zone is not
@@ -149,6 +151,9 @@ The task's kept runs, most recent first, in a card, each with a mark of what cam
   scrolls within itself, with a button that copies the whole of it;
 - for a script that could not start where the system gave a reason, the disclosure is titled **Why it could not start**
   and holds that reason, in the same kind of block, above any output.
+
+A run announced while the history is being read prompts another read of that task's complete history. A late
+reply cannot remove the new run, and the first run announced alone never stands in for the full history.
 
 With no runs, the card says there are none yet. Nothing is drawn until the runs have been read; when they cannot be, a
 failure takes the card's place, with **Try again** where trying again can help.

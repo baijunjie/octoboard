@@ -150,6 +150,10 @@ out.
 **A script still running when its timeout passes, or when the daemon stops, is ended with everything it started**: on
 macOS and Linux everything in its process group is sent `SIGTERM`, and whatever is still there 2 seconds later is
 killed. A process the script left behind that still holds its output open after the script exited is killed too.
+On a planned restart or a shutdown, including one by signal, the daemon waits up to **5 seconds** for running
+scripts to end and their runs to be accounted for. If a launch or a disk write stalls, the daemon can exit before
+that work finishes. A script still waiting for its environment never starts. The rules in "Running a task" above
+apply even if the stop comes during preparation.
 
 **The last 16 KB of the script's standard output and of its standard error are kept**, as text, each with whether
 earlier output was cut; bytes that are not text are replaced.

@@ -1,9 +1,10 @@
 // What the fixture daemon answers for the composer queue: putting a message on a session's queue, editing, re-moding,
 // moving, sending, withdrawing and transferring one, and a session's default send mode, each change broadcast as the whole
 // queue (`session_message_queue`) as the daemon does; and the skills a session's agent offers the skill picker.
-import type { QueuedMessage } from "../protocol";
+import type { QueuedMessage, QueuedMessageBase } from "../protocol";
 import { transferableBetween } from "../sessions/order";
 import { applyDaemonEvent } from "../store";
+import { sameValue } from "../values/sameValue";
 import { neverReplied, type FixtureContext, type Handlers } from "./fixtureContext";
 import { SAMPLE_SKILLS } from "./sampleSkills";
 
@@ -29,6 +30,17 @@ export function createComposerReplies({ scenario, store, fail }: FixtureContext)
   const messageOf = (session: string, id: string) => {
     const message = queueOf(session).find((queued) => queued.id === id);
     if (!message) return fail({ code: "queued_message_not_found", params: { session, message: id }, message: `no queued message ${id}` });
+    return message;
+  };
+  const editableMessage = (session: string, id: string, base?: QueuedMessageBase) => {
+    const message = messageOf(session, id);
+    if (message.state === "sending") return fail({ code: "queued_message_sending", params: { session, message: id }, message: "the message is being sent" });
+    if (base) {
+      const fields = [];
+      if (!sameValue(base.segments, message.segments)) fields.push("segments");
+      if (base.command !== message.command) fields.push("command");
+      if (fields.length) return fail({ code: "write_conflict", params: { fields: fields.join(","), versions: "{}" }, message: "queued message changed since it was read" });
+    }
     return message;
   };
   const refuse = () => {
@@ -66,22 +78,15 @@ export function createComposerReplies({ scenario, store, fail }: FixtureContext)
       return { type: "queued_message_created", id: null, message: id };
     },
     update_queued_message: (body) => {
-      const message = messageOf(body.session, body.message);
-      if (message.state === "sending") return fail({ code: "queued_message_sending", params: { session: body.session, message: body.message }, message: "the message is being sent" });
-      replace(body.session, body.message, (current) => {
-        const next: QueuedMessage = {
-          ...current,
-          segments: body.segments ?? current.segments,
-          command: body.command ?? current.command,
-        };
-        delete next.failure;
-        return next;
-      });
-      return { type: "ack", id: null };
+      const message = editableMessage(body.session, body.message, body.base);
+      const content = { segments: body.segments ?? message.segments, command: body.command ?? message.command };
+      const next = { ...message, ...content };
+      delete next.failure;
+      replace(body.session, body.message, () => next);
+      return body.base ? { type: "queued_message_updated", id: null, content } : { type: "ack", id: null };
     },
     set_queued_message_mode: (body) => {
-      const message = messageOf(body.session, body.message);
-      if (message.state === "sending") return fail({ code: "queued_message_sending", params: { session: body.session, message: body.message }, message: "the message is being sent" });
+      editableMessage(body.session, body.message, body.base);
       replace(body.session, body.message, (current) => ({ ...current, mode: body.mode }));
       return { type: "ack", id: null };
     },

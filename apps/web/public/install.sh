@@ -193,6 +193,14 @@ read_installed_version() {
   esac
 }
 
+# Refuse a downgrade before the download and again under the update lock: another update may have
+# finished while the archive was on its way.
+check_downgrade() {
+  if [ "$allow_downgrade" = false ] && [ -n "$1" ] && [ "$(compare_versions "$version" "$1")" = -1 ]; then
+    fail "octoboardd $1 is installed, which is newer than $version, the newest $channel release; nothing was installed. A daemon may not open what a newer one has stored; pass --allow-downgrade to install $version anyway."
+  fi
+}
+
 # Checks the signature of the archive $1, which is saved under the name the release gave it, against the manifest's
 # signature in the file $2 (the base64 of a minisign signature file): with minisign where it is installed, else with
 # the installed octoboardd where it can, else not at all, with a warning (or, with --require-signature, a refusal).
@@ -372,10 +380,7 @@ main() {
   signature=$(platform_field "linux-$arch" signature "$tmp/manifest.json")
   [ -n "$url" ] && [ -n "$sha256" ] || fail "$manifest_url has no linux-$arch build of $version."
   [ -n "$signature" ] || fail "$manifest_url has no signature for the linux-$arch build."
-  if [ -n "$installed_version" ] && [ "$(compare_versions "$version" "$installed_version")" = -1 ] \
-    && [ "$allow_downgrade" = false ]; then
-    fail "octoboardd $installed_version is installed, which is newer than $version, the newest $channel release; nothing was installed. A daemon may not open what a newer one has stored; pass --allow-downgrade to install $version anyway."
-  fi
+  check_downgrade "$installed_version"
 
   check_address "$url"
   say "Downloading octoboardd $version for $arch..."
@@ -400,6 +405,7 @@ main() {
   mkdir -p "$bin_dir"
   binary="$bin_dir/octoboardd"
   take_update_lock
+  check_downgrade "$(read_installed_version "$binary")"
   staged="$bin_dir/.octoboardd.install.$$"
   cp "$unpacked/octoboardd" "$staged"
   chmod 755 "$staged"

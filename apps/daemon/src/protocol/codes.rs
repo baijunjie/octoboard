@@ -113,6 +113,8 @@ pub mod error_code {
     /// field that another write has moved on from, so none of it was applied. `params` names the
     /// `fields` whose versions differ (their paths, comma-separated) and their current `versions`
     /// (a JSON object of path to version), for the client to show the current values and ask again.
+    /// A queued message edit compares the original content instead, so `fields` names the
+    /// changed fields and `versions` is an empty object.
     pub const WRITE_CONFLICT: Code = Code("write_conflict");
 
     // -- for the user to read ----------------------------------------------------------------

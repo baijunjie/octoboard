@@ -965,6 +965,12 @@ pub enum Event {
         id: Option<String>,
         message: String,
     },
+    /// A conditional edit succeeded. The content includes the final paths and normalised command
+    /// captured with this write, even if another client has since edited the message.
+    QueuedMessageUpdated {
+        id: Option<String>,
+        content: super::QueuedMessageBase,
+    },
     /// The session's composer queue changed: the whole queue, in order, empty once nothing is
     /// queued (the session's messages sent, withdrawn, or dropped as it was archived or deleted).
     SessionMessageQueue {

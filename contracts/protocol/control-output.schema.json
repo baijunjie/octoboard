@@ -7204,6 +7204,30 @@
         {
           "type": "object",
           "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "content": {
+              "$ref": "#/$defs/QueuedMessageBase"
+            },
+            "type": {
+              "type": "string",
+              "const": "queued_message_updated"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "content"
+          ],
+          "description": "A conditional edit succeeded. The content includes the final paths and normalised command\ncaptured with this write, even if another client has since edited the message."
+        },
+        {
+          "type": "object",
+          "properties": {
             "session": {
               "type": "string"
             },
@@ -12553,6 +12577,25 @@
         "created_at"
       ],
       "description": "One of the user's messages waiting in a session's composer queue."
+    },
+    "QueuedMessageBase": {
+      "type": "object",
+      "properties": {
+        "segments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MessageSegment"
+          }
+        },
+        "command": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "segments",
+        "command"
+      ],
+      "description": "The queued content the client started editing, before any changes to its text or attachments."
     },
     "QueuedMessageFailure": {
       "type": "object",

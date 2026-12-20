@@ -38,6 +38,56 @@ describe("the fixture daemon's composer queue", () => {
     expect(queueOf(defaulted)).toEqual([]);
   });
 
+  it.each(["omitted", "equal"] as const)("accepts an update with an %s base, comparing segments regardless of object key order", async (kind) => {
+    const daemon = daemonWith("manual");
+    await daemon.request({ type: "create_queued_message", session: SESSION, segments: [{ kind: "text", text: "original" }] });
+    const message = queueOf(daemon)[0]!.id;
+    const base = { segments: [{ text: "original", kind: "text" as const }], command: false };
+    const reply = await daemon.request({
+      type: "update_queued_message", session: SESSION, message, ...(kind === "equal" && { base }),
+      segments: [{ kind: "text", text: "/compact" }], command: true,
+    });
+    expect(reply).toEqual(kind === "omitted" ? { type: "ack", id: null } : {
+      type: "queued_message_updated", id: null, content: { segments: [{ kind: "text", text: "/compact" }], command: true },
+    });
+    expect(queueOf(daemon)).toMatchObject([{ id: message, segments: [{ kind: "text", text: "/compact" }], command: true }]);
+  });
+
+  it.each([
+    ["segments", "/old", true],
+    ["command", "/compact", false],
+    ["segments,command", "/old", false],
+  ] as const)("refuses a stale update to %s without replacing the queued message", async (fields, text, command) => {
+    const daemon = daemonWith("manual");
+    await daemon.request({ type: "create_queued_message", session: SESSION, segments: [{ kind: "text", text: "/compact" }], command: true });
+    const before = structuredClone(queueOf(daemon));
+    await expect(daemon.request({
+      type: "update_queued_message", session: SESSION, message: before[0]!.id,
+      base: { segments: [{ kind: "text", text }], command },
+      segments: [{ kind: "text", text: "my edit" }], command: false,
+    })).rejects.toMatchObject({ code: "write_conflict", params: { fields, versions: "{}" } });
+    expect(queueOf(daemon)).toEqual(before);
+  });
+
+  it("restores When idle only for the saved content and still accepts an unconditional mode change", async () => {
+    const daemon = daemonWith("manual");
+    await daemon.request({ type: "create_queued_message", session: SESSION, segments: [{ kind: "text", text: "/compact" }], command: true });
+    const before = structuredClone(queueOf(daemon));
+    const request = { type: "set_queued_message_mode", session: SESSION, message: before[0]!.id, mode: "when_idle" } as const;
+    const base = { segments: [{ text: "/compact", kind: "text" as const }], command: true };
+    await expect(daemon.request({ ...request, base: { ...base, command: false } })).rejects.toMatchObject({
+      code: "write_conflict", params: { fields: "command", versions: "{}" },
+    });
+    await expect(daemon.request({ ...request, base: { ...base, segments: [{ kind: "text", text: "/old" }] } })).rejects.toMatchObject({
+      code: "write_conflict", params: { fields: "segments", versions: "{}" },
+    });
+    expect(queueOf(daemon)).toEqual(before);
+    expect(await daemon.request({ ...request, base })).toMatchObject({ type: "ack" });
+    expect(queueOf(daemon)[0]?.mode).toBe("when_idle");
+    await daemon.request({ ...request, mode: "manual" });
+    expect(queueOf(daemon)).toEqual(before);
+  });
+
   it("queues a message created in an explicit mode whatever the session's default", async () => {
     const daemon = daemonWith("now");
     await daemon.request({ type: "create_queued_message", session: SESSION, segments: [{ kind: "text", text: "Run the tests" }], mode: "manual" });

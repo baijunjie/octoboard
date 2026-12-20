@@ -152,7 +152,7 @@ export class DaemonClient {
   /** The last request id handed out. Ids only have to be unique among this client's requests, and a counter needs no
    * secure context, which `crypto.randomUUID` does and the desktop webview's page is not reliably counted as. */
   private lastRequestId = 0;
-  /** The current connection's heartbeat tick, from its hello until it is lost or replaced. */
+  /** The connection's silence check, also bounding the wait for its hello. */
   private heartbeatTimer?: ReturnType<typeof setInterval>;
   /** When the current connection last delivered a frame, or when its silence started being measured. */
   private lastHeard = 0;
@@ -192,9 +192,10 @@ export class DaemonClient {
     this.socket = socket;
     // A fresh connection opens with a hello again, and nothing is sent on it before that hello is read.
     this.greeted = false;
+    this.startHeartbeat(socket);
     socket.addEventListener("message", (ev) => {
       if (!current() || this.closedPermanently) return;
-      this.lastHeard = Date.now();
+      if (this.greeted) this.lastHeard = Date.now();
       const event = JSON.parse(ev.data as string) as Event;
       if (event.type === "ack" && event.id?.startsWith(HEARTBEAT_ID_PREFIX)) return;
       if (event.type === "hello") {
@@ -229,13 +230,13 @@ export class DaemonClient {
     });
     socket.addEventListener("close", () => {
       if (!current()) return;
-      this.lose();
+      this.lose(generation);
     });
   }
 
   /** The current connection is gone, whether its socket closed or its heartbeat timed out: what it had outstanding
    * fails, and a reconnect is scheduled while the policy's attempts last. */
-  private lose(): void {
+  private lose(lostGeneration: number): void {
     this.stopHeartbeat();
     // What arrived before the drop is delivered ahead of the state change it precedes.
     this.flushBroadcasts();
@@ -247,7 +248,7 @@ export class DaemonClient {
     // flushed on the next connection and run an action the caller was already told had failed.
     for (const queued of this.sendQueue.splice(0)) clearTimeout(queued.timer);
     if (this.closedPermanently) return;
-    if (this.generation === this.retryGeneration) this.endRetry();
+    if (lostGeneration === this.retryGeneration) this.endRetry();
     this.checkKey();
     if (this.retryPending) {
       // Retry's own attempt is being prepared (`beforeRetry`) and follows: no automatic one is made before it.
@@ -266,6 +267,7 @@ export class DaemonClient {
 
   private startHeartbeat(socket: WebSocket): void {
     this.stopHeartbeat();
+    const generation = this.generation;
     let lastTick = Date.now();
     let lastPing = lastTick;
     this.lastHeard = lastTick;
@@ -282,10 +284,10 @@ export class DaemonClient {
         // generation, and the loss is taken here instead.
         this.generation += 1;
         socket.close();
-        this.lose();
+        this.lose(generation);
         return;
       }
-      if (now - lastPing >= HEARTBEAT_INTERVAL_MS) {
+      if (this.greeted && now - lastPing >= HEARTBEAT_INTERVAL_MS) {
         lastPing = now;
         const ping: ClientRequest = { type: "ping", id: `${HEARTBEAT_ID_PREFIX}${++this.heartbeatSeq}` };
         socket.send(JSON.stringify(ping));

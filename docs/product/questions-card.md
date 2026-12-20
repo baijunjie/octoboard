@@ -351,9 +351,9 @@ format_answer: Plain CSV
 
 A written field holding formatting, mentions or attachments is written as a composer message would write it, applied to
 that field alone: a mention as the composer sends it, a file as its path on the daemon's host, and images handed to the
-agent as images, in their places, where its agent takes images in a message. Its files are moved into the session's
-composer directory when the answers are taken, and moved back where the delivery certainly failed (see "Files of queued
-messages" in `docs/product/composer-queue.md`). Without such a field the message is exactly the lines above.
+agent as images, in their places, where its agent takes images in a message. For how the daemon keeps the files
+when the answers are submitted, see "Files of queued messages" in `docs/product/composer-queue.md`. Without such a
+field the message is exactly the lines above.
 
 The message is held by the same holds as Octoboard's other messages, and queued rather than refused while the agent
 itself waits for the user (see "Messages held until a session can take them" in `docs/product/message-delivery.md`).

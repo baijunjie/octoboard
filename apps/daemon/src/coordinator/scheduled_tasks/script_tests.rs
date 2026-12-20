@@ -650,6 +650,244 @@ async fn a_daemon_stop_ends_the_script_and_refuses_the_run() {
     }
 }
 
+#[tokio::test]
+async fn shutdown_settles_the_run_while_the_script_environment_is_still_blocked() {
+    use tokio::sync::oneshot;
+
+    // Wait for the preparation thread to exit before checking the marker. Returning the
+    // environment alone would leave the worker free to launch the script after the assertion.
+    thread_local! {
+        static WORKER: std::cell::OnceCell<oneshot::Receiver<()>> = const { std::cell::OnceCell::new() };
+    }
+
+    for trigger in [ScheduledRunTrigger::RunNow, ScheduledRunTrigger::Scheduled] {
+        let (state, mut dir) = state_for_opening("script-stop-preparing");
+        let stand_ins = StandIns::new();
+        let task = task_with(inline("echo started > started", ScriptCondition::Always));
+        state.store.insert_scheduled_task(&task).unwrap();
+        let (entered, preparing) = oneshot::channel();
+        let (release, blocked) = oneshot::channel();
+        let (mut finished, worker) = oneshot::channel();
+        let run = {
+            let state = state.clone();
+            let launcher = stand_ins.launcher();
+            let due_at = (trigger == ScheduledRunTrigger::Scheduled).then_some(1_800_000_000_000);
+            tokio::spawn(async move {
+                super::runs::run_task_with_environment(
+                    &state,
+                    &task,
+                    trigger,
+                    due_at,
+                    &launcher,
+                    move || {
+                        WORKER.with(|slot| slot.set(worker).unwrap());
+                        entered.send(()).unwrap();
+                        let _ = blocked.blocking_recv();
+                        script::base_environment()
+                    },
+                )
+                .await
+            })
+        };
+
+        tokio::time::timeout(PATIENCE, preparing)
+            .await
+            .expect("environment preparation began")
+            .unwrap();
+        state.request_shutdown();
+        let result = tokio::time::timeout(PATIENCE, run)
+            .await
+            .expect("shutdown must not wait for the environment")
+            .unwrap();
+        assert!(!state.scripts_running.is_running("t"));
+        let reopened = crate::test_support::app_state_again(&mut dir);
+        let runs = reopened.store.list_scheduled_task_runs("t").unwrap();
+        match (trigger, result) {
+            (ScheduledRunTrigger::RunNow, Ok(run)) => {
+                assert_eq!(run.trigger, trigger);
+                assert!(matches!(
+                    &run.outcome,
+                    ScheduledRunOutcome::Failed { code, script: None, .. } if code == "daemon_shutting_down"
+                ));
+                assert_eq!(runs, [run]);
+            }
+            (ScheduledRunTrigger::Scheduled, Err(NotRecorded::Stopping)) => {
+                assert!(runs.is_empty())
+            }
+            (_, other) => panic!("{trigger:?}: {other:?}"),
+        }
+
+        release.send(()).unwrap();
+        tokio::time::timeout(PATIENCE, finished.closed())
+            .await
+            .expect("the late environment worker exited");
+        assert!(!dir.join("workdir/started").try_exists().unwrap());
+        assert!(stand_ins.launched().is_empty());
+    }
+}
+
+/// The child keeps no output pipe open, so a leaked child cannot be detected by EOF alone.
+fn script_with_child() -> ScheduledTask {
+    task_with(inline(
+        "/bin/sleep 300 </dev/null >/dev/null 2>&1 & echo $$ > leader; \
+         echo $! > child.tmp; /bin/mv child.tmp child; wait",
+        ScriptCondition::Always,
+    ))
+}
+
+async fn running_group(dir: &Path) -> crate::test_support::KillOnDrop {
+    use crate::test_support::{is_running, read_pid_file, KillOnDrop};
+
+    let work = dir.join("workdir");
+    crate::coordinator::test_support::wait_until(|| work.join("child").is_file()).await;
+    let group = KillOnDrop(vec![
+        read_pid_file(&work.join("leader")).unwrap(),
+        read_pid_file(&work.join("child")).unwrap(),
+    ]);
+    assert!(group.0.iter().copied().all(is_running));
+    group
+}
+
+fn assert_group_ended(mut group: crate::test_support::KillOnDrop) {
+    while let Some(&pid) = group.0.last() {
+        crate::test_support::assert_stops_running(pid);
+        group.0.pop();
+    }
+}
+
+#[tokio::test]
+async fn planned_shutdown_returns_the_occurrence_after_ending_the_script_group() {
+    use super::scheduler::{run_due, Pass};
+
+    let (state, mut dir) = state_for_opening("script-planned-stop");
+    let stand_ins = StandIns::new();
+    let due = 1_800_000_000_000;
+    let task = ScheduledTask {
+        schedule: Schedule::Once { run_at: due },
+        next_run_at: Some(due),
+        ..script_with_child()
+    };
+    state.store.insert_scheduled_task(&task).unwrap();
+    run_due(
+        &state,
+        due,
+        &jiff::tz::TimeZone::UTC,
+        Pass::Running,
+        &stand_ins.launcher(),
+    );
+    let group = running_group(&dir).await;
+    assert_eq!(
+        state.store.require_scheduled_task("t").unwrap().next_run_at,
+        None
+    );
+
+    state.request_planned_stop();
+    state.scripts_running.wait_for_runs().await;
+
+    let reopened = crate::test_support::app_state_again(&mut dir);
+    assert_eq!(
+        reopened
+            .store
+            .require_scheduled_task("t")
+            .unwrap()
+            .next_run_at,
+        Some(due)
+    );
+    assert!(reopened
+        .store
+        .list_scheduled_task_runs("t")
+        .unwrap()
+        .is_empty());
+    assert!(stand_ins.launched().is_empty());
+    assert_group_ended(group);
+}
+
+/// Signal handlers are process-wide. Only the isolated helper installs them or raises a signal.
+#[test]
+fn shutdown_signals_end_the_script_group_and_record_run_now_before_exit() {
+    use crate::platform::test_helper;
+    use crate::processes::subprocess::{run_bounded, Bounds};
+    use std::sync::atomic::AtomicBool;
+
+    // A helper killed on timeout cannot drop its guard. Sweep its script's separate group too.
+    let bounds = Bounds {
+        timeout: PATIENCE,
+        stdout_limit: 64 * 1024,
+        stderr_limit: 64 * 1024,
+        reach: crate::platform::proc::Reach::Session,
+        term_grace: std::time::Duration::ZERO,
+    };
+
+    let dir = crate::test_support::ScratchDir::new("script-shutdown-signals");
+    for signal in ["TERM", "INT"] {
+        let done = dir.join(signal);
+        let output = run_bounded(
+            std::process::Command::new(test_helper::program())
+                .args(test_helper::args(
+                    "coordinator::scheduled_tasks::script_tests::shutdown_signal_child",
+                ))
+                .arg("--ignored")
+                .env(test_helper::ROLE, signal)
+                .env(test_helper::PID_FILE, &done),
+            &bounds,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert!(
+            output.status.success() && done.is_file(),
+            "SIG{signal}: {output:?}"
+        );
+    }
+}
+
+#[tokio::test]
+#[ignore = "run in isolation by shutdown_signals_end_the_script_group_and_record_run_now_before_exit"]
+async fn shutdown_signal_child() {
+    use crate::platform::{proc, test_helper};
+
+    let signal = match std::env::var(test_helper::ROLE).as_deref() {
+        Ok("TERM") => libc::SIGTERM,
+        Ok("INT") => libc::SIGINT,
+        _ => return,
+    };
+    let shutdown = proc::shutdown_requested();
+    let (state, mut dir) = state_for_opening("script-shutdown-signal");
+    let stand_ins = StandIns::new();
+    state
+        .store
+        .insert_scheduled_task(&script_with_child())
+        .unwrap();
+    run_scheduled_task_now(&state, "t", stand_ins.launcher()).unwrap();
+    let group = running_group(&dir).await;
+
+    // SAFETY: the handler is installed and the signal targets this test process alone.
+    assert_eq!(unsafe { libc::raise(signal) }, 0);
+    assert_eq!(
+        crate::stop_on_signal(&state, shutdown).await,
+        crate::state::StopKind::Ordinary
+    );
+    assert!(state.ordinary_stop_asked());
+    let refusal = run_scheduled_task_now(&state, "t", stand_ins.launcher()).unwrap_err();
+    assert_eq!(
+        CodedError::of(&refusal).code,
+        error_code::DAEMON_SHUTTING_DOWN
+    );
+    crate::stop_all_processes(&state).await;
+
+    let reopened = crate::test_support::app_state_again(&mut dir);
+    let runs = reopened.store.list_scheduled_task_runs("t").unwrap();
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].trigger, ScheduledRunTrigger::RunNow);
+    assert!(matches!(
+        &runs[0].outcome,
+        ScheduledRunOutcome::Failed { code, script: None, .. } if code == "daemon_shutting_down"
+    ));
+    assert!(stand_ins.launched().is_empty());
+    assert_group_ended(group);
+    let done = std::env::var_os(test_helper::PID_FILE).unwrap();
+    test_helper::write_pid(Path::new(&done), std::process::id());
+}
+
 /// A path with a directory part is taken from the task's working directory, an absolute one is used
 /// as it is, and a bare name is looked up on `PATH`.
 #[test]

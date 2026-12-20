@@ -20,6 +20,7 @@ import { mountHost } from "../test/mountHost";
 import { editApart, editorField, editorOf, editorValue, setEditorSelection, typeInEditor } from "../test/composerEditor";
 import { encodeBase64, fileRangeReply, sampleBytes } from "../test/fileRange";
 import { testDaemon } from "../test/testDaemon";
+import { editQueuedMessage } from "./composerActions";
 import { composerDraft, setComposerDraft } from "./composerDrafts";
 import { tokenMarker } from "./draftSegments";
 import { sessionChoiceTitle } from "../sessions/sessionLabel";
@@ -390,14 +391,15 @@ describe("SessionComposer attachments", () => {
     it("resolves a tag still on its way where a queued message's edit began meanwhile", async () => {
       let release!: () => void;
       const gate = new Promise<void>((resolve) => (release = resolve));
+      const message = queuedMessage({ id: "m", text: "queued", mode: "manual" });
       const { daemon, field } = withClipboard(async () => {
         await gate;
         return png();
-      }, { queue: [queuedMessage({ id: "m", text: "queued" })] });
+      }, { queue: [message] });
       paste(field(), []);
       const [pending] = composerDraft(daemon.store, "s").attachments;
       // As an edit begins, the composer's attachments go to the message set aside.
-      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: [], editing: { message: "m", set: { text: "", attachments: [pending!] } } }));
+      act(() => editQueuedMessage({ store: daemon.store, request: daemon.request, t }, "s", message, "unix"));
       release();
       await act(async () => {
         await vi.waitFor(() => expect(composerDraft(daemon.store, "s").editing?.set.attachments[0]?.path).toBeDefined());

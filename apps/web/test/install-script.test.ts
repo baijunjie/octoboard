@@ -202,6 +202,10 @@ function makeWorld(t: test.TestContext, shims: Shims = {}): World {
     writeExecutable(path.join(world.shim, "flock"), [
       'echo "flock $*" >> "$SHIM_LOG"',
       "{ true >&9; } 2> /dev/null || exit 66",
+      'if [ -n "${FLOCK_UPDATE:-}" ]; then',
+      '  binary="$HOME/.local/bin/octoboardd"',
+      '  mv "$binary" "$binary.previous" && mv "$FLOCK_UPDATE" "$binary" || exit 1',
+      "fi",
       'exit "${FLOCK_EXIT:-0}"',
     ]);
   }
@@ -1100,6 +1104,35 @@ test("the update lock is taken where flock is installed and the data directory e
   assert.ok(existsSync(path.join(world.home, ".octoboard", "update.lock")), "the lock file is there");
   // flock was run on the descriptor the script opened on it (the shim exits 66 when there is none).
   assert.match(logged(world), /^flock -n 9$/m);
+});
+
+test("a newer build installed before the lock is taken prevents a downgrade unless explicitly allowed", { skip }, (t) => {
+  for (const allow of [false, true]) {
+    const world = makeWorld(t, { flock: true });
+    const published = publish(world);
+    mkdirSync(path.join(world.home, ".octoboard"));
+    writeOldBinary(world, { version: "1.0.0" });
+    const update = { ...world, binDir: path.join(world.root, "update") };
+    writeOldBinary(update, { version: "2.0.0", text: "the concurrent update" });
+    const original = statSync(installed(world)).ino;
+    const newer = statSync(installed(update)).ino;
+
+    const result = run(world, allow ? ["--allow-downgrade"] : [], { FLOCK_UPDATE: installed(update) });
+    assert.ok(curlCalls(world).some((call) => call.includes(published.x86_64.name)));
+    const previous = path.join(world.binDir, "octoboardd.previous");
+    if (allow) {
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(output(installed(world)), published.x86_64.marker);
+      assert.equal(statSync(previous).ino, newer);
+    } else {
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /octoboardd 2\.0\.0 is installed, which is newer than 1\.2\.3.*--allow-downgrade/);
+      assert.equal(statSync(installed(world)).ino, newer);
+      assert.equal(statSync(previous).ino, original);
+      assert.equal(output(installed(world)), "the concurrent update");
+      assert.equal(output(previous), "the old binary");
+    }
+  }
 });
 
 test("an update under way, which holds the lock, stops the install before anything is replaced", { skip }, (t) => {

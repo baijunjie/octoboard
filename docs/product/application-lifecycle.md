@@ -158,7 +158,9 @@ Retry (see "The UI the daemon serves" in `docs/product/server-form.md`). Any oth
 here as it is.
 
 **A connection that dies silently.** A connection can die with no close on either side — a network path that drops,
-a machine that sleeps — so each side watches the other for silence. While connected, the window sends the daemon a
+a machine that sleeps — so each side watches the other for silence. The window allows **45 seconds** from the moment
+it creates each control socket for the daemon's greeting (`hello`). Without it the window closes the connection and
+retries as above. Only after a compatible greeting does the window send requests, including a
 heartbeat every **15 seconds**, which the daemon answers; once nothing at all has arrived from the daemon for **45
 seconds**, the window takes the connection as lost without waiting for the socket to report a close, and everything
 above follows as for a connection that closed: the banner, the automatic retries and then Retry, the waiting requests

@@ -178,14 +178,14 @@ describe("a session's draft as a slot for the attachment pipeline", () => {
   it("holds an attachment of the draft or of the message an edit set aside, and no other", () => {
     const store = storeWith("a");
     const slot = composerSlot(store, "a");
-    setComposerDraft(store, "a", { text: "", attachments: [attachment("x")], editing: { message: "m", set: { text: "", attachments: [attachment("w")] } } });
+    setComposerDraft(store, "a", { text: "", attachments: [attachment("x")], editing: { message: "m", base: { segments: [{ kind: "text", text: "original" }], command: false }, set: { text: "", attachments: [attachment("w")] } } });
     expect([slot.holds("x"), slot.holds("w"), slot.holds("nope")]).toEqual([true, true, false]);
   });
 
   it("changes the attachments of the draft and of the message set aside, and leaves the draft itself where nothing changes", () => {
     const store = storeWith("a");
     const slot = composerSlot(store, "a");
-    setComposerDraft(store, "a", { text: "t", attachments: [attachment("x")], editing: { message: "m", set: { text: "", attachments: [attachment("w")] } } });
+    setComposerDraft(store, "a", { text: "t", attachments: [attachment("x")], editing: { message: "m", base: { segments: [{ kind: "text", text: "original" }], command: false }, set: { text: "", attachments: [attachment("w")] } } });
     const before = composerDraft(store, "a");
     slot.change((list) => list);
     expect(composerDraft(store, "a")).toBe(before);
@@ -201,7 +201,7 @@ describe("a session's draft as a slot for the attachment pipeline", () => {
     setComposerDraft(store, "a", {
       text: `a${mark("x")}b${mark("k")}`,
       attachments: [attachment("x"), attachment("k")],
-      editing: { message: "m", set: { text: `c${mark("x")}`, attachments: [attachment("x")] } },
+      editing: { message: "m", base: { segments: [{ kind: "text", text: "original" }], command: false }, set: { text: `c${mark("x")}`, attachments: [attachment("x")] } },
     });
     slot.remove(new Set(["x"]));
     const draft = composerDraft(store, "a");

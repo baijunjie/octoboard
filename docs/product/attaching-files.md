@@ -61,10 +61,11 @@ connection closes. A save, refused or not, ends the upload.
 The parts are written as they arrive to a hidden file in the session's scratch directory,
 `~/.octoboard/run/<session id>/attachments/`, on the daemon's host, readable by its owner alone; the save gives that
 file its name, so the saved file is owner-only too. An upload that is not saved leaves nothing behind: its hidden file
-is removed when the upload is discarded. A saved file is removed with the scratch directory, when the session's process
+is removed when the upload is discarded. Any saved file still there goes with the scratch directory when the process
 ends, or at the next daemon start for a session whose process that start does not take over (see
-`~/.octoboard/run/<session id>/` in `docs/product/files-octoboard-owns.md`), unless a message put on the session's
-composer queue has moved it into the session's composer directory first (see "Files of queued messages" in
+`~/.octoboard/run/<session id>/` in `docs/product/files-octoboard-owns.md`). A queued message keeps a copy in
+the session's composer directory. Once the queue accepts the message or edit, the daemon removes the original
+early unless the copy has already been withdrawn or replaced (see "Files of queued messages" in
 `docs/product/composer-queue.md`). For an interrupted session, which has no scratch directory, the parts and the saved
 file are in its composer directory, `~/.octoboard/composer/<session id>/attachments/`, instead.
 

@@ -77,11 +77,12 @@ on that key:
 
 Each image is a new file in the session's scratch directory, `~/.octoboard/run/<session id>/pasted/`, on the daemon's
 host, named `paste-<milliseconds>-<n>.<extension>`, where `<n>` tells apart images saved within the same millisecond;
-the name holds nothing an agent's path detection splits on. The file is readable by its owner alone. It is removed with
-the scratch directory, when the session's process ends, or at the next daemon start for a session whose process that
-start does not take over (see `~/.octoboard/run/<session id>/` in `docs/product/files-octoboard-owns.md`), unless a
-message put on the session's composer queue has moved it into the session's composer directory first (see "Files of
-queued messages" in `docs/product/composer-queue.md`). For an interrupted session, which has no scratch directory, the
+the name holds nothing an agent's path detection splits on. The file is readable by its owner alone. A queued message
+keeps a copy in the session's composer directory. Once the queue accepts the message or edit, the daemon removes
+the original unless the copy has already been withdrawn or replaced (see "Files of queued messages" in
+`docs/product/composer-queue.md`). Any original still there goes with the scratch directory when the session's
+process ends, or at the next daemon start for a session whose process that start does not take over (see
+`~/.octoboard/run/<session id>/` in `docs/product/files-octoboard-owns.md`). For an interrupted session, the
 image is saved straight into its composer directory, `~/.octoboard/composer/<session id>/`, for the message composer
 to queue with a message.
 

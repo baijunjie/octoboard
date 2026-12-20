@@ -120,6 +120,12 @@ export interface State {
    * (`scheduledTasks/useScheduledTasksSync.ts`), and follows `scheduled_task_upserted` and `scheduled_task_deleted`
    * in between. A deleted console or project takes its tasks with it, which the daemon does not announce. */
   scheduledTasks?: Map<string, ScheduledTask>;
+  /** A change during a listing makes its reply unsafe, even before the first list can hold the change. */
+  scheduledTasksListing?: "pending" | "stale";
+  /** A discarded listing asks the window to list again on the same snapshot. */
+  scheduledTasksRefresh: number;
+  /** A creation can seed its reply only if no deletion crossed the request, including an owner's cascade. */
+  scheduledTaskDeletions: number;
   /** The IANA name of the time zone the daemon reads schedules in, as the last `scheduled_tasks_listed` named it;
    * `null` when the daemon's zone has none, `undefined` until the tasks have been listed. */
   scheduledTasksZone?: string | null;
@@ -128,6 +134,9 @@ export interface State {
    * (`scheduledTasks/useScheduledTaskRuns.ts`); `scheduled_task_run_added` adds to a listed task's in between, and
    * a task leaves with its runs. */
   scheduledTaskRuns: Map<string, ScheduledTaskRun[]>;
+  /** Only the latest request for each task may replace its runs. A run crossing it asks that task's view to
+   * refresh once the reply arrives. Cleared with the task and at each snapshot. */
+  scheduledTaskRunListings: Map<string, { request?: number; stale: boolean; refresh: number }>;
   /** Bumped on every `snapshot`. A snapshot arrives on the same socket for a lag recovery, not
    * just a fresh connection (see the `page_list` row under "Daemon to client" in
    * `apps/daemon/PROTOCOL.md`), so `connectionState` alone does not change — a consumer that needs to
@@ -283,7 +292,10 @@ const initialState: State = {
   earlySubmissions: new Map(),
   pagesListing: new Set(),
   listedPages: new Set(),
+  scheduledTasksRefresh: 0,
+  scheduledTaskDeletions: 0,
   scheduledTaskRuns: new Map(),
+  scheduledTaskRunListings: new Map(),
   snapshotEpoch: 0,
   trustPrompts: [],
   trustedDirectories: [],

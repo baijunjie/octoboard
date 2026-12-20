@@ -220,37 +220,44 @@ impl AppState {
         session: &str,
         edit: impl FnOnce(&mut Vec<QueuedMessage>, &mut Inner) -> Result<R>,
     ) -> Result<R> {
-        self.composer_change(|inner| {
-            let before = inner.queues.get(session).cloned().unwrap_or_default();
-            let owned_before = inner.owned.clone();
-            let mut queue = before.clone();
-            let answer = match edit(&mut queue, inner) {
-                Ok(answer) => answer,
-                Err(err) => {
-                    inner.owned = owned_before;
-                    return Err(err);
-                }
-            };
-            if queue != before || inner.owned != owned_before {
-                if let Err(err) =
-                    self.store
-                        .replace_queued_messages_owning(session, &queue, &inner.owned)
-                {
-                    inner.owned = owned_before;
-                    return Err(err.into());
-                }
-                if queue == before {
-                    return Ok((answer, Changed(None)));
-                }
-                if queue.is_empty() {
-                    inner.queues.remove(session);
-                } else {
-                    inner.queues.insert(session.to_string(), queue);
-                }
-                return Ok((answer, Changed::of(session, inner)));
+        self.composer_change(|inner| self.composer_edit_locked(inner, session, edit))
+    }
+
+    fn composer_edit_locked<R>(
+        &self,
+        inner: &mut Inner,
+        session: &str,
+        edit: impl FnOnce(&mut Vec<QueuedMessage>, &mut Inner) -> Result<R>,
+    ) -> Result<(R, Changed)> {
+        let before = inner.queues.get(session).cloned().unwrap_or_default();
+        let owned_before = inner.owned.clone();
+        let mut queue = before.clone();
+        let answer = match edit(&mut queue, inner) {
+            Ok(answer) => answer,
+            Err(err) => {
+                inner.owned = owned_before;
+                return Err(err);
             }
-            Ok((answer, Changed(None)))
-        })
+        };
+        if queue != before || inner.owned != owned_before {
+            if let Err(err) =
+                self.store
+                    .replace_queued_messages_owning(session, &queue, &inner.owned)
+            {
+                inner.owned = owned_before;
+                return Err(err.into());
+            }
+            if queue == before {
+                return Ok((answer, Changed(None)));
+            }
+            if queue.is_empty() {
+                inner.queues.remove(session);
+            } else {
+                inner.queues.insert(session.to_string(), queue);
+            }
+            return Ok((answer, Changed::of(session, inner)));
+        }
+        Ok((answer, Changed(None)))
     }
 
     /// The session's queue, in order.
@@ -287,7 +294,7 @@ impl AppState {
 
     /// Puts `message` at the end of the session's queue, owning the files `owned` its create moved
     /// into the session's composer directory. Refused with `limit_exceeded` (`queued_messages`)
-    /// for a full queue.
+    /// for a full queue, `session_archived` for an archived session or `unknown_session` for a deleted one.
     pub fn composer_add(
         &self,
         session: &str,
@@ -295,6 +302,8 @@ impl AppState {
         owned: Vec<String>,
     ) -> Result<()> {
         self.composer_edit(session, |queue, inner| {
+            // The session may have been archived or deleted while its files were moved.
+            refuse_archived(self.session_record(session)?.status, session)?;
             if queue.len() >= MAX_QUEUED {
                 return Err(queue_full());
             }
@@ -470,22 +479,37 @@ impl AppState {
         how: How,
         after_resume: bool,
     ) -> Result<QueuedMessage> {
-        self.composer_edit(session, |queue, inner| {
+        self.composer_change(|inner| {
+            self.composer_begin_send_locked(inner, session, id, how, after_resume)
+        })
+    }
+
+    fn composer_begin_send_locked(
+        &self,
+        inner: &mut Inner,
+        session: &str,
+        id: &str,
+        how: How,
+        after_resume: bool,
+    ) -> Result<(QueuedMessage, Changed)> {
+        let change = self.composer_edit_locked(inner, session, |queue, _| {
             let message = waiting_mut(queue, session, id)?;
             message.state = QueuedMessageState::Sending;
             message.failure = None;
-            inner.sending.insert(
-                id.to_string(),
-                Sending {
-                    session: session.to_string(),
-                    how,
-                    ticket: None,
-                    after_resume,
-                    resumed: false,
-                },
-            );
             Ok(message.clone())
-        })
+        })?;
+        // Only a committed hand-over may block the session's next dispatch.
+        inner.sending.insert(
+            id.to_string(),
+            Sending {
+                session: session.to_string(),
+                how,
+                ticket: None,
+                after_resume,
+                resumed: false,
+            },
+        );
+        Ok(change)
     }
 
     /// Notes the ticket delivery queued the message `id` under, for what it reports of that
@@ -941,40 +965,26 @@ impl AppState {
     /// unless the idle has had its message already or a message of the session is being handed
     /// over.
     pub fn composer_take_idle(&self, session: &str) -> Option<QueuedMessage> {
-        let id = {
-            let mut inner = self.composer.inner.lock().expect("composer lock poisoned");
+        self.composer_change(|inner| {
             // The caller found the session idle: a command's idle that has settled is let go.
-            if command_settled(&inner, session) {
+            if command_settled(inner, session) {
                 inner.dispatched.remove(session);
             }
-            if self.composer_load(&mut inner).is_err()
-                || inner.dispatched.contains_key(session)
-                || is_sending(&inner, session)
-            {
-                return None;
+            if inner.dispatched.contains_key(session) || is_sending(inner, session) {
+                return Ok((None, Changed(None)));
             }
-            let id = inner
-                .queues
-                .get(session)?
-                .iter()
-                .find(|message| {
-                    message.mode == QueuedMode::WhenIdle
-                        && message.state == QueuedMessageState::Waiting
-                })?
-                .id
-                .clone();
+            let Some(id) = waiting_idle(inner, session).map(|message| message.id.clone()) else {
+                return Ok((None, Changed(None)));
+            };
+            let (message, changed) =
+                self.composer_begin_send_locked(inner, session, &id, How::Idle, false)?;
             inner
                 .dispatched
                 .insert(session.to_string(), Dispatched::default());
-            id
-        };
-        match self.composer_begin_send(session, &id, How::Idle, false) {
-            Ok(message) => Some(message),
-            Err(_) => {
-                self.composer_idle_over(session);
-                None
-            }
-        }
+            Ok((Some(message), changed))
+        })
+        .ok()
+        .flatten()
     }
 
     /// The session left its idle (a turn began): its next idle may have a message again.
@@ -1000,7 +1010,7 @@ impl AppState {
             return true;
         }
         let idle_free = !inner.dispatched.contains_key(session) || command_settled(&inner, session);
-        idle && idle_free && !is_sending(&inner, session) && has_waiting_idle(&inner, session)
+        idle && idle_free && !is_sending(&inner, session) && waiting_idle(&inner, session).is_some()
     }
 
     /// Whether the session has a message waiting for its idle, or one a send now waits to hand
@@ -1010,7 +1020,7 @@ impl AppState {
         if self.composer_load(&mut inner).is_err() {
             return false;
         }
-        waits_on_resume(&inner, session) || has_waiting_idle(&inner, session)
+        waits_on_resume(&inner, session) || waiting_idle(&inner, session).is_some()
     }
 
     /// The messages a send now waits to hand over once the resumed session can take one, taken
@@ -1100,12 +1110,10 @@ fn command_settled(inner: &Inner, session: &str) -> bool {
     })
 }
 
-/// Whether the session's queue has a waiting `when_idle` message.
-fn has_waiting_idle(inner: &Inner, session: &str) -> bool {
-    inner.queues.get(session).is_some_and(|queue| {
-        queue.iter().any(|message| {
-            message.mode == QueuedMode::WhenIdle && message.state == QueuedMessageState::Waiting
-        })
+/// The first waiting `when_idle` message in queue order.
+fn waiting_idle<'a>(inner: &'a Inner, session: &str) -> Option<&'a QueuedMessage> {
+    inner.queues.get(session)?.iter().find(|message| {
+        message.mode == QueuedMode::WhenIdle && message.state == QueuedMessageState::Waiting
     })
 }
 

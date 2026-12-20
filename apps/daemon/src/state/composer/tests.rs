@@ -150,6 +150,91 @@ fn the_idle_dispatch_takes_one_message_per_idle_and_never_a_returned_one() {
     assert_eq!(ids(&state), ["manual", "first"]);
 }
 
+#[test]
+fn a_mode_change_before_idle_dispatch_wins_but_one_after_the_claim_is_refused() {
+    let (state, _dir) = state_with_session("composer-state-idle-mode");
+    add(&state, &["first", "next"], QueuedMode::WhenIdle);
+    let make_manual = |id: &str| {
+        state.composer_update("s", id, |message| {
+            message.mode = QueuedMode::Manual;
+            Ok(())
+        })
+    };
+
+    assert!(state.composer_could_dispatch("s", true));
+    make_manual("first").unwrap();
+    let taken = state.composer_take_idle("s").unwrap();
+    assert_eq!(taken.id, "next");
+    assert_eq!(
+        code_of(&make_manual("next").unwrap_err()),
+        error_code::QUEUED_MESSAGE_SENDING
+    );
+    assert_eq!(
+        state.queued_messages("s").unwrap(),
+        [message("first", QueuedMode::Manual), taken]
+    );
+
+    state.composer_note_ticket("next", 1);
+    state.composer_outcome("s", 1, Outcome::Written);
+    let now = state
+        .composer_begin_send("s", "first", How::Now, false)
+        .unwrap();
+    assert_eq!(now.mode, QueuedMode::Manual);
+    assert_eq!(now.state, QueuedMessageState::Sending);
+}
+
+#[test]
+fn a_failed_idle_claim_leaves_the_same_message_available_in_the_same_idle() {
+    let (state, dir) = state_with_session("composer-state-idle-retry");
+    add(&state, &["first", "next"], QueuedMode::WhenIdle);
+    let waiting = state.queued_messages("s").unwrap();
+    let connection = rusqlite::Connection::open(dir.join("octoboard.db")).unwrap();
+    connection
+        .execute_batch(
+            "CREATE TRIGGER refuse_queue BEFORE INSERT ON queued_messages
+             BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+        )
+        .unwrap();
+    assert!(state.composer_take_idle("s").is_none());
+    assert_eq!(state.queued_messages("s").unwrap(), waiting);
+    assert_eq!(state.store.load_queued_messages().unwrap()["s"], waiting);
+
+    connection
+        .execute_batch("DROP TRIGGER refuse_queue;")
+        .unwrap();
+    assert!(state.composer_could_dispatch("s", true));
+    assert_eq!(state.composer_take_idle("s").unwrap().id, "first");
+}
+
+#[test]
+fn a_late_add_cannot_recreate_an_archived_or_deleted_sessions_queue() {
+    let (state, _dir) = state_with_session("composer-state-late-add");
+    add(&state, &["old"], QueuedMode::Manual);
+    let pending = message("late", QueuedMode::WhenIdle);
+    let check_refusal = |expected| {
+        let refused = state
+            .composer_add("s", pending.clone(), Vec::new())
+            .unwrap_err();
+        assert_eq!(code_of(&refused), expected);
+        assert!(state.queued_messages("s").unwrap().is_empty());
+        assert!(!state
+            .store
+            .load_queued_messages()
+            .unwrap()
+            .contains_key("s"));
+    };
+
+    let mut session = state.session_record("s").unwrap();
+    session.status = SessionStatus::Archived;
+    state.save_session(&session).unwrap();
+    state.composer_discard("s");
+    check_refusal(error_code::SESSION_ARCHIVED);
+
+    state.store.delete_session("s").unwrap();
+    state.composer_forget("s");
+    check_refusal(error_code::UNKNOWN_SESSION);
+}
+
 /// A report that the agent took the message after all takes back a message still as it came
 /// back, and leaves one the user has changed since; a report of a ticket that is no queued
 /// message's changes nothing.

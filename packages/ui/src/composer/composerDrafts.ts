@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 
+import type { QueuedMessage, QueuedMessageBase, QueuedMode } from "../protocol";
 import type { Daemon } from "../store";
 import { quotedText } from "../terminal/quotedText";
 import { tokenMarker } from "./draftSegments";
@@ -27,6 +28,10 @@ export interface ComposerDraft {
   attachments: readonly ComposerAttachment[];
   editing?: {
     message: string;
+    /** The original wire content, also identifying this edit if the same message is opened again. */
+    base: QueuedMessageBase;
+    /** A refusal may precede the broadcast that shows the replacement. */
+    conflicted?: boolean;
     set: { text: string; attachments: readonly ComposerAttachment[] };
     restoreMode?: "when_idle";
   };
@@ -41,11 +46,22 @@ export interface ComposerEditor {
   place: (text: string) => void;
 }
 
+const IDLE = { sending: false, finished: 0 };
+
+/** Once the edit ends, the save holds its mode until the reply, across any further edits of the same message. */
+export interface SavingEdit {
+  sent: ComposerDraft;
+  /** The initial text and attachment ids on the most recent reopening during this save. */
+  reopened?: ComposerDraft;
+  endedMode?: QueuedMode;
+}
+
 interface DraftStore {
+  receipts: WeakMap<QueuedMessage, QueuedMessageBase>;
+  submissions: Map<string, typeof IDLE & { saving?: SavingEdit | undefined }>;
   drafts: Map<string, ComposerDraft>;
-  /** The sessions whose edit ended because another client or a newer daemon changed its message to hold content this
-   * client cannot read, the user not told yet (`markEditKeptUntold`). Beside the drafts rather than in one, so a draft
-   * written afresh (a new edit, a save, an end of edit) does not lose it. */
+  /** Sessions whose edits ended because their messages changed elsewhere, the user not told yet
+   * (`markEditKeptUntold`). Kept beside the drafts so a new edit, a save or a cancellation does not lose it. */
   editsKeptUntold: Set<string>;
   listeners: Set<() => void>;
   editors: Map<string, ComposerEditor>;
@@ -59,10 +75,56 @@ const held = new WeakMap<Daemon["store"], DraftStore>();
 function storeOf(store: Daemon["store"]): DraftStore {
   let drafts = held.get(store);
   if (drafts === undefined) {
-    drafts = { drafts: new Map(), editsKeptUntold: new Set(), listeners: new Set(), editors: new Map() };
+    drafts = { receipts: new WeakMap(), submissions: new Map(), drafts: new Map(), editsKeptUntold: new Set(), listeners: new Set(), editors: new Map() };
     held.set(store, drafts);
   }
   return drafts;
+}
+
+/** A reply can beat the queue broadcast. Only the old row still on screen needs the saved content, even if
+ * the user closes and reopens the editor. A replacement row stands on its own. */
+export function queuedContent(store: Daemon["store"], message: QueuedMessage): QueuedMessageBase {
+  return held.get(store)?.receipts.get(message) ?? message;
+}
+
+export function rememberSavedContent(store: Daemon["store"], message: QueuedMessage, content: QueuedMessageBase): void {
+  storeOf(store).receipts.set(message, content);
+}
+
+/** Sending and saving share one slot across remounts. A successful reply starts a new undo history even when a
+ * different instance of the editor is now on screen. */
+export async function submitComposerDraft(store: Daemon["store"], session: string, submit: () => Promise<boolean>, saving?: SavingEdit): Promise<boolean> {
+  const drafts = storeOf(store);
+  const previous = drafts.submissions.get(session) ?? IDLE;
+  if (previous.sending) return false;
+  const pending = { ...previous, sending: true, saving };
+  drafts.submissions.set(session, pending);
+  pruneAndTell(store, drafts);
+  let done = false;
+  try {
+    done = await submit();
+    return done;
+  } finally {
+    if (drafts.submissions.get(session) === pending) {
+      drafts.submissions.set(session, done ? { sending: false, finished: previous.finished + 1 } : previous);
+      pruneAndTell(store, drafts);
+    }
+  }
+}
+
+export function savingEdit(store: Daemon["store"], session: string): SavingEdit | undefined {
+  return held.get(store)?.submissions.get(session)?.saving;
+}
+
+export function useComposerSubmission(store: Daemon["store"], session: string): typeof IDLE {
+  return useSyncExternalStore(
+    (listener) => {
+      const drafts = storeOf(store);
+      drafts.listeners.add(listener);
+      return () => drafts.listeners.delete(listener);
+    },
+    () => held.get(store)?.submissions.get(session) ?? IDLE,
+  );
 }
 
 /** The draft held for `session`, the empty one if nothing is. */
@@ -82,6 +144,9 @@ export function setComposerDraft(store: Daemon["store"], session: string, draft:
 /** Drops what is held for sessions the store no longer has, and tells every composer of a change. */
 function pruneAndTell(store: Daemon["store"], drafts: DraftStore): void {
   const known = store.getState().sessions;
+  for (const [id, submission] of drafts.submissions) {
+    if (!known.has(id) && !submission.sending) drafts.submissions.delete(id);
+  }
   for (const id of drafts.drafts.keys()) {
     if (!known.has(id)) drafts.drafts.delete(id);
   }
@@ -91,8 +156,8 @@ function pruneAndTell(store: Daemon["store"], drafts: DraftStore): void {
   for (const listener of drafts.listeners) listener();
 }
 
-/** Records that `session`'s edit was kept as a new message because its queued message came to hold content this client
- * cannot read, so that session's composer tells the user once the window is attended. */
+/** Records that `session`'s edit was kept as a new message after a change elsewhere, so its composer tells the user
+ * once the window is attended. */
 export function markEditKeptUntold(store: Daemon["store"], session: string): void {
   const drafts = storeOf(store);
   if (drafts.editsKeptUntold.has(session)) return;

@@ -98,9 +98,9 @@ pub(super) fn get_question_set(
 ///
 /// `segments` gives written answers as a composer message's segments, by field name. They are
 /// checked, and their files planned, before the mark, so a refusal leaves the set answerable; the
-/// files are moved into the session's composer directory once the mark is taken, and moved back
-/// where the delivery certainly failed. With none, the answers are the message of `data` as it
-/// ever was.
+/// files are staged in the session's composer directory once the mark is taken. The originals
+/// stay available for a retry if delivery certainly failed. Without segments the message
+/// carries only the answers in `data`.
 ///
 /// A delivery that certainly failed (the session is not running, the daemon is stopping, the agent
 /// refused the message) takes the mark off, so the user can answer again; the set never stopped
@@ -164,9 +164,8 @@ pub(super) async fn submit_question_set(
             return Err(already_submitted(set_id));
         }
     }
-    // Moved once the set is marked, so that of two submissions only the one that holds the mark
-    // moves them; every way out from here either keeps the files (the set is used up) or moves
-    // them back (the mark is released).
+    // Only the submission holding the mark stages the files. An uncertain write consumes
+    // the set but keeps both paths, since the agent may already have the staged copy.
     let (answers, moved) = match commit(planned, answers).await {
         Ok(committed) => committed,
         Err(err) => {
@@ -178,6 +177,9 @@ pub(super) async fn submit_question_set(
     match delivered {
         Ok(_) => {
             answered(state, &set);
+            if let Some(moved) = moved {
+                moved.finish_off_runtime().await;
+            }
             Ok(())
         }
         Err(err) if may_have_written(&err) => {
@@ -357,7 +359,7 @@ async fn abandon(planned: Option<queued_files::Planned>) {
     }
 }
 
-/// Moves the planned files, and gives each answer's segments the paths they are at now.
+/// Stages the planned files and gives each answer's segments their composer paths.
 async fn commit(
     planned: Option<queued_files::Planned>,
     answers: BTreeMap<String, Vec<MessageSegment>>,
