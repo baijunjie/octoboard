@@ -40,7 +40,7 @@ export function PageView({ content, submission }: { content: PageContent; submis
   return (
     <PageFormContext.Provider value={form}>
       <div className="@container flex flex-col gap-6">
-        {content.title !== undefined && <h3 className="-mb-3.5 text-lg font-semibold align-match-parent" dir="auto">{content.title}</h3>}
+        {content.title !== undefined && <h3 className="-mb-2 text-xl font-semibold tracking-tight align-match-parent [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>}
         <HeadingLevelContext.Provider value={content.title !== undefined ? 3 : 2}>
           <PageTablesContext.Provider value={tables}>
             <Components list={content.body} />

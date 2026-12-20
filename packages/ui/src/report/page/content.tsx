@@ -7,6 +7,7 @@ import type { CalloutTone, StatSentiment, StatTrend } from "../../protocol";
 import { useOctoboardTheme } from "../../preferences/theme";
 import { knownValues } from "../../values/knownValue";
 import { FencedCode } from "../../viewer/markdown/FencedCode";
+import { REPORT_CARD_CLASS } from "./card";
 import { useCellText } from "./cells";
 import { COPY_BUTTON_INSET, CopyBox } from "../../components/controls/CopyBox";
 import { ScrollBox } from "../../components/scroll/ScrollBox";
@@ -49,11 +50,11 @@ export function CalloutView({ component }: ComponentProps<"callout">): React.Rea
 export function KeyValuesView({ component }: ComponentProps<"key_values">): React.ReactElement {
   const cellText = useCellText();
   return (
-    <dl className="grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+    <dl className={`${REPORT_CARD_CLASS} grid grow content-start grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-4 gap-y-2.5 p-4 text-sm`}>
       {component.items.map((item, index) => (
         <React.Fragment key={index}>
           <dt className="font-medium text-app-muted align-match-parent [overflow-wrap:anywhere]" dir="auto">{item.key}</dt>
-          <dd className="align-match-parent [overflow-wrap:anywhere]" dir="auto">{cellText(item.value)}</dd>
+          <dd className="font-medium tabular-nums align-match-parent [overflow-wrap:anywhere]" dir="auto">{cellText(item.value)}</dd>
         </React.Fragment>
       ))}
     </dl>
@@ -82,12 +83,15 @@ export function StatView({ component }: ComponentProps<"stat">): React.ReactElem
   const sentiment = isStatSentiment(component.sentiment) ? component.sentiment : "neutral";
   const TrendIcon = trend && TREND_ICONS[trend];
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="text-xs text-app-muted align-match-parent [overflow-wrap:anywhere]" dir="auto">{component.label}</span>
-      <span className="text-2xl font-semibold tabular-nums align-match-parent [overflow-wrap:anywhere]" dir="auto">{cellText(component.value)}</span>
+    <div className={`${REPORT_CARD_CLASS} flex grow flex-col gap-1.5 p-3 @md:p-4`}>
+      <div className="flex items-center gap-2">
+        <span aria-hidden="true" className="h-3 w-1 shrink-0 rounded-full bg-accent" />
+        <span className="text-xs font-medium text-app-muted align-match-parent [overflow-wrap:anywhere]" dir="auto">{component.label}</span>
+      </div>
+      <span className="text-2xl font-semibold tracking-tight tabular-nums align-match-parent [overflow-wrap:anywhere]" dir="auto">{cellText(component.value)}</span>
       {(component.change !== undefined || trend !== undefined) && (
-        <span className={`inline-flex items-center gap-1 text-sm ${SENTIMENT_CLASS[sentiment]}`}>
-          {TrendIcon && <TrendIcon className="size-4 shrink-0" />}
+        <span className={`inline-flex items-center gap-1 text-xs font-medium [overflow-wrap:anywhere] ${SENTIMENT_CLASS[sentiment]}`}>
+          {TrendIcon && <TrendIcon className="size-3.5 shrink-0" />}
           {trend && <span className="sr-only">{t(TREND_TEXT[trend])}</span>}
           {component.change !== undefined && <span dir="auto">{component.change}</span>}
         </span>

@@ -9,6 +9,7 @@ import { EmptyPanel } from "../../components/panel/EmptyPanel";
 import { FadedScroller, useFadeRegion } from "../../components/scroll/scrollFade";
 import { isolate } from "../../i18n/isolate";
 import { useCurrentLanguage, useT } from "../../i18n/react";
+import { REPORT_CARD_CLASS } from "./card";
 import { BareButton, SearchField } from "../../primitives";
 import type { CellValue, Component } from "../../protocol";
 import { sameValue } from "../../values/sameValue";
@@ -112,13 +113,12 @@ export function TableView({ component }: ComponentProps<"table">): React.ReactEl
       <BlockLabel label={component.caption} decorative />
       <div className="flex flex-col gap-2">
         {filterable && (
-          <SearchField fullWidth label={name === undefined ? t("report.table.filterLabel") : t("report.table.filterLabelNamed", { table: isolate(name) })} placeholder={t("common.search")} value={query} onChange={setQuery} />
+          <SearchField fullWidth className="max-w-sm" label={name === undefined ? t("report.table.filterLabel") : t("report.table.filterLabelNamed", { table: isolate(name) })} placeholder={t("common.search")} value={query} onChange={setQuery} />
         )}
         {count !== undefined && <p className="text-xs text-app-muted">{count}</p>}
         <StatusAnnouncer text={count} clearAfterRead />
-        <div className={`rounded-lg border border-separator bg-field ${region.ring}`}>
-          {/* The frame is on HeroUI's field fill (white in light, the fields' recessed dark), so it stands off the panel; the
-            header row is tinted. Cells wrap at word breaks, so a column never narrows below its longest word or the minimum
+        <div className={`${REPORT_CARD_CLASS} overflow-hidden ${region.ring}`}>
+          {/* Cells wrap at word breaks, so a column never narrows below its longest word or the minimum
             width of its column: a table wider than the region scrolls inside it, and is a region of its own while it does. A
             token longer than a cell's maximum width still breaks. */}
           <FadedScroller orientation="horizontal" region={region}>
@@ -157,11 +157,11 @@ export function TableView({ component }: ComponentProps<"table">): React.ReactEl
                     </td>
                   </tr>
                 ) : shown.map((row, rowIndex) => (
-                  <tr key={rowIndex} className="hairline-b last:border-b-0">
+                  <tr key={rowIndex} className="hairline-b last:border-b-0 hover:bg-default/25">
                     {component.columns.map((_, index) => {
                       const cell = row[index];
                       return (
-                        <td key={index} dir={alignEnd[index] ? undefined : "auto"} className={`px-3 py-2 align-top max-w-80 ${prose[index] ? "min-w-80" : "min-w-28"} [overflow-wrap:break-word] ${alignEnd[index] ? "text-end tabular-nums" : "align-match-parent text-start"}`}>
+                        <td key={index} dir={alignEnd[index] ? undefined : "auto"} className={`px-3 py-2.5 align-top max-w-80 ${prose[index] ? "min-w-80" : "min-w-28"} [overflow-wrap:break-word] ${alignEnd[index] ? "text-end tabular-nums" : "align-match-parent text-start"}`}>
                           {cell === null || cell === undefined ? "" : cellText(cell)}
                         </td>
                       );
