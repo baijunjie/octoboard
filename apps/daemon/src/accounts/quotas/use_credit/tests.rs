@@ -327,44 +327,25 @@ async fn a_use_that_fails_is_a_coded_error_and_the_account_is_read_again_all_the
     assert_eq!(code_of(&err), error_code::SHELL_ENVIRONMENT_TIMEOUT);
 }
 
-/// A provider with no account operations at all is refused the same way, by what the registry
-/// gives it.
-#[tokio::test]
-async fn a_provider_with_no_account_operations_is_refused_reset_credits() {
-    let (state, dir) = crate::test_support::app_state("quota-credit-no-accounts");
+async fn assert_reset_unsupported(agent: AgentId, name: &str) {
+    let (state, dir) = crate::test_support::app_state("quota-credit-not-offered");
     let shell = consuming_codex(&dir, r#"{"id":2,"result":{"outcome":"reset"}}"#);
-    let err = use_reset_credit(
-        &state,
-        AgentId::TEST,
-        None,
-        shell,
-        crate::test_support::PATIENCE,
-    )
-    .await
-    .unwrap_err();
+    let err = use_reset_credit(&state, agent, None, shell, crate::test_support::PATIENCE)
+        .await
+        .unwrap_err();
     assert_eq!(code_of(&err), error_code::PROVIDER_UNSUPPORTED);
     let coded = err.downcast_ref::<CodedError>().expect("coded");
-    assert_eq!(coded.params["agent"], "test_agent");
+    assert_eq!(coded.params["agent"], name);
     assert_eq!(coded.params["operation"], "reset_credit");
     assert!(!dir.join("input").exists());
 }
 
 #[tokio::test]
+async fn a_provider_with_no_account_operations_is_refused_reset_credits() {
+    assert_reset_unsupported(AgentId::TEST, "test_agent").await;
+}
+
+#[tokio::test]
 async fn an_agent_that_offers_no_reset_credits_is_refused_before_anything_runs() {
-    let (state, dir) = crate::test_support::app_state("quota-credit-not-offered");
-    let shell = consuming_codex(&dir, r#"{"id":2,"result":{"outcome":"reset"}}"#);
-    let err = use_reset_credit(
-        &state,
-        AgentId::CLAUDE,
-        None,
-        shell,
-        crate::test_support::PATIENCE,
-    )
-    .await
-    .unwrap_err();
-    assert_eq!(code_of(&err), error_code::PROVIDER_UNSUPPORTED);
-    let coded = err.downcast_ref::<CodedError>().expect("coded");
-    assert_eq!(coded.params["agent"], "claude");
-    assert_eq!(coded.params["operation"], "reset_credit");
-    assert!(!dir.join("input").exists());
+    assert_reset_unsupported(AgentId::CLAUDE, "claude").await;
 }

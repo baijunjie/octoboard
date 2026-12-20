@@ -1066,22 +1066,13 @@ describe("a filter", () => {
     expect(document.querySelectorAll("[role=menuitem]")).toHaveLength(3);
   });
 
-  it.each(["pointer", "keyboard"] as const)("has the field focused as the menu opens by %s", async (by) => {
+  // A tap must not bring up the on-screen keyboard over the items.
+  it.each(["pointer", "keyboard", "touch"] as const)("focuses the filter on %s opening, read-only only for touch", async (by) => {
     await openBy(mountFilter(three()), by);
-    expect(document.activeElement).toBe(filterField());
-  });
-
-  it.each(["pointer", "keyboard"] as const)("leaves the field editable as the menu opens by %s", async (by) => {
-    await openBy(mountFilter(three()), by);
-    expect(filterField().readOnly).toBe(false);
-  });
-
-  it("has the field focused but read-only as a tap opens the menu, so no on-screen keyboard covers the items", async () => {
-    await openBy(mountFilter(three()), "touch");
     expect(document.querySelector("[role=menu]")).not.toBeNull();
     expect(filterField().getAttribute("aria-label")).toBe(FIELD);
     expect(document.activeElement).toBe(filterField());
-    expect(filterField().readOnly).toBe(true);
+    expect(filterField().readOnly).toBe(by === "touch");
     expect(labels()).toEqual(["Website", "Search API", "Docs"]);
   });
 
@@ -1142,6 +1133,7 @@ describe("a filter", () => {
   it.each([
     ["part of a label", "arch", ["Search API"]],
     ["any letter case", "sEaRcH", ["Search API"]],
+    ["internal spaces", "ch a", ["Search API"]],
     ["leading and trailing spaces", "  docs ", ["Docs"]],
   ])("narrows the items to those whose label contains what is typed: %s", async (_, text, expected) => {
     await openBy(mountFilter(three()), "pointer");
@@ -1150,16 +1142,23 @@ describe("a filter", () => {
     expect(document.body.textContent).not.toContain(EMPTY);
   });
 
-  it("takes spaces inside the typed text as part of what the label must contain", async () => {
-    await openBy(mountFilter(three()), "pointer");
-    await typeInFilter("ch a");
-    expect(labels()).toEqual(["Search API"]);
-  });
-
   it("says the given message while no item matches, to a screen reader through the status region only, and drops it once the text clears", async () => {
     const trigger = mountFilter(three());
     await openBy(trigger, "pointer");
+    const menu = document.querySelector("[role=menu]")!;
+    const regions = () => [...document.querySelectorAll("[role=status]")];
+    expect(regions()).toHaveLength(1);
+    const region = regions()[0]!;
+    expect(region.textContent).toBe("");
+    expect(menu.contains(region)).toBe(false);
     await typeInFilter("zzz");
+    expect(regions()).toEqual([region]);
+    expect(region.textContent).toBe(EMPTY);
+    const line = [...document.querySelectorAll("[aria-hidden=true]")].find((el) => el.textContent === EMPTY);
+    expect(line).toBeDefined();
+    expect(menu.contains(line!)).toBe(false);
+    expect(menu.contains(region)).toBe(false);
+    expect(menu.querySelector("[role=menuitem]")).toBeNull();
     expect(labels()).toEqual([]);
     expect(filterField().value).toBe("zzz");
     expect(document.querySelector("[role=menuitem]")).toBeNull();
@@ -1172,6 +1171,8 @@ describe("a filter", () => {
     await pressInFilter("Escape");
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(labels()).toEqual(["Website", "Search API", "Docs"]);
+    expect(regions()).toEqual([region]);
+    expect(region.textContent).toBe("");
     expect(spoken()).not.toContain(EMPTY);
     expect(document.body.textContent).not.toContain(EMPTY);
   });
@@ -1205,31 +1206,12 @@ describe("a filter", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("keeps one status region for the life of the open menu: empty before any typing, saying the message while no item matches, empty again once matches return", async () => {
-    await openBy(mountFilter(three()), "pointer");
-    const regions = () => [...document.querySelectorAll("[role=status]")];
-    expect(regions()).toHaveLength(1);
-    const region = regions()[0]!;
-    expect(region.textContent).toBe("");
-    await typeInFilter("zzz");
-    expect(regions()).toEqual([region]);
-    expect(region.textContent).toBe(EMPTY);
-    await pressInFilter("Escape");
-    expect(regions()).toEqual([region]);
-    expect(region.textContent).toBe("");
-  });
-
-  it("does not count a separator as a match, so the message is spoken while only separators would be left", async () => {
-    await openBy(mountFilter([item("Website"), "separator", item("Docs")]), "pointer");
-    await typeInFilter("zzz");
-    expect(spoken()).toContain(EMPTY);
-    await pressInFilter("Escape");
-    expect(spoken()).not.toContain(EMPTY);
-  });
-
-  it("does not count a heading as a match, so the message is spoken while only a heading would match", async () => {
-    await openBy(mountFilter([{ label: "Console sessions", heading: true }, item("Hub")]), "pointer");
-    await typeInFilter("console");
+  it.each<[string, ActionMenuEntry[], string]>([
+    ["separator", [item("Website"), "separator", item("Docs")], "zzz"],
+    ["heading", [{ label: "Console sessions", heading: true }, item("Hub")], "console"],
+  ])("does not count a %s as a match when announcing an empty result", async (_, entries, query) => {
+    await openBy(mountFilter(entries), "pointer");
+    await typeInFilter(query);
     expect(spoken()).toContain(EMPTY);
     await pressInFilter("Escape");
     expect(spoken()).not.toContain(EMPTY);
@@ -1575,19 +1557,6 @@ describe("a filter", () => {
       await resolve("Loaded name");
       expect(labels()).toEqual(["Loaded name"]);
       expect(spoken()).not.toContain(EMPTY);
-    });
-
-    it("keeps the status region and the drawn line out of the menu's list", async () => {
-      await openBy(mountFilter(three()), "pointer");
-      const menu = document.querySelector("[role=menu]")!;
-      const region = document.querySelector("[role=status]")!;
-      expect(menu.contains(region)).toBe(false);
-      await typeInFilter("zzz");
-      const line = [...document.querySelectorAll("[aria-hidden=true]")].find((el) => el.textContent === EMPTY)!;
-      expect(line).toBeDefined();
-      expect(menu.contains(line)).toBe(false);
-      expect(menu.contains(region)).toBe(false);
-      expect(menu.querySelector("[role=menuitem]")).toBeNull();
     });
   });
 });

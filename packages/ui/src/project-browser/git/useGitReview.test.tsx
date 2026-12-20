@@ -181,6 +181,15 @@ function harness(id: string) {
   const selection = () => ({ branch: latest.git.view.branch, worktree: latest.git.worktree });
   return { mount, select, show, settle, items, item, selection, shown, get latest() { return latest; }, unmount: () => act(() => root.unmount()) };
 }
+function focusLater(ahead: number) {
+  const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + ahead);
+  try {
+    act(() => void window.dispatchEvent(new Event("focus")));
+  } finally {
+    later.mockRestore();
+  }
+}
+
 const MAIN: Tree = { id: "m", branch: "main", main: true };
 const TOPIC: Tree = { id: "w", branch: "topic" };
 
@@ -220,9 +229,7 @@ it("compares the main working copy's own branch with its upstream, and again onc
   expect(h.items().map((i) => `${i.section} ${i.path}`)).toEqual(["committed u.txt"]);
 
   // A fetch moved the remote-tracking branch: the comparison is made again against its new tip.
-  const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
-  act(() => void window.dispatchEvent(new Event("focus")));
-  later.mockRestore();
+  focusLater(60_000);
   await h.settle(...listing("c2"));
   expect(asked("compare_project_branches")).toMatchObject([{ left: "origin/main", left_remote: true, right: "main" }]);
 });
@@ -236,9 +243,7 @@ it("compares the main working copy's own branch with nothing until a remote bran
   expect(h.items().map((i) => `${i.section} ${i.path}`)).toEqual(["committed a.txt", "committed b.txt"]);
 
   // The branch has been pushed, and a fetch brought its remote branch: it is compared with that.
-  const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
-  act(() => void window.dispatchEvent(new Event("focus")));
-  later.mockRestore();
+  focusLater(60_000);
   await h.settle(branchList("p5b", [{ name: "main", commit: "c3", upstream: { name: "origin/main", commit: "c2" } }, { name: "topic" }]), changeList("p5b"));
   expect(h.latest.git.view.committed).toMatchObject({ state: "compare", base: "origin/main", baseKind: "remote" });
   expect(asked("compare_project_branches")).toMatchObject([{ left: "origin/main", left_remote: true, right: "main" }]);
@@ -267,9 +272,7 @@ it("compares again once a branch list shows either branch at another commit", as
   // A list at the commits compared says nothing new; one with the branch moved makes it again.
   act(() => void h.latest.git.refresh());
   await h.settle(source("p3", [MAIN, TOPIC]), branchList("p3", [{ name: "main", commit: "c1" }, { name: "topic", commit: "c3" }]), changeList("p3", [live("a.txt")]), comparison("p3", "c3", ["b.txt"]));
-  const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
-  act(() => void window.dispatchEvent(new Event("focus")));
-  later.mockRestore();
+  focusLater(60_000);
   await h.settle(branchList("p3", [{ name: "main", commit: "c1" }, { name: "topic", commit: "c4" }]), changeList("p3", []));
   expect(asked("compare_project_branches")).toHaveLength(1);
   // The comparison on screen stays until the new one is in, which has what was uncommitted.
@@ -328,11 +331,6 @@ it("does not ask for a comparison again while one is in flight, whatever the bra
   act(() => h.latest.browser.setBranch("topic"));
   const listing = (topic: string) => [branchList("p3b", [{ name: "main", commit: "c1" }, { name: "topic", commit: topic }]), changeList("p3b")];
   await h.settle(source("p3b", [MAIN, TOPIC]), ...listing("c3"), comparison("p3b", "c3", ["b.txt"]));
-  const focusLater = (ahead: number) => {
-    const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + ahead);
-    act(() => void window.dispatchEvent(new Event("focus")));
-    later.mockRestore();
-  };
   // The branch moved: the comparison is asked for again, and takes its time.
   focusLater(100_000);
   await h.settle(...listing("c4"));
@@ -361,11 +359,6 @@ it("asks for a comparison that failed in the background again only once a later 
   act(() => h.latest.browser.setBranch("topic"));
   const listing = (topic: string) => [branchList("p3c", [{ name: "main", commit: "c1" }, { name: "topic", commit: topic }]), changeList("p3c")];
   await h.settle(source("p3c", [MAIN, TOPIC]), ...listing("c3"), comparison("p3c", "c3", ["b.txt"]));
-  const focusLater = (ahead: number) => {
-    const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + ahead);
-    act(() => void window.dispatchEvent(new Event("focus")));
-    later.mockRestore();
-  };
   const failOne = async () => {
     const index = pending.findIndex((request) => request.body.type === "compare_project_branches");
     expect(index).not.toBe(-1);
@@ -782,9 +775,7 @@ it("follows a branch that shows up later in a worktree made since, on a clock th
   try {
     // The session makes a worktree on a new branch; the branch list's own refresh, on coming back
     // to the window, is the first to name it, beside a worktree list read before it was made.
-    const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
-    act(() => void window.dispatchEvent(new Event("focus")));
-    later.mockRestore();
+    focusLater(60_000);
     await h.settle(branchList("f7", [{ name: "main" }, { name: "topic", responsible: "s1" }]));
     expect(h.selection()).toEqual({ branch: "topic", worktree: undefined });
     await h.settle(...around("f7", [MAIN, TOPIC], [{ name: "main" }, { name: "topic", responsible: "s1" }]));

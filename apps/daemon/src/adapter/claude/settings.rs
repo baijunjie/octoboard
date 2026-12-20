@@ -413,38 +413,23 @@ mod tests {
         let canonical = crate::hostfs::canonical(&fixture.cwd).expect("canonical path");
         let config = home.join(".claude.json");
 
-        assert!(ClaudeProvider
-            .plan(&fixture.spec())
-            .expect("plan")
-            .notice
-            .is_none());
+        let notice = || ClaudeProvider.plan(&fixture.spec()).expect("plan").notice;
+        assert!(notice().is_none());
 
         std::fs::write(&config, r#"{"projects":{}}"#).expect("config");
-        assert!(ClaudeProvider
-            .plan(&fixture.spec())
-            .expect("plan")
-            .notice
-            .is_none());
+        assert!(notice().is_none());
 
         let untrusted = serde_json::json!({
             "projects": { canonical.to_string_lossy(): { "hasTrustDialogAccepted": false } }
         });
         std::fs::write(&config, untrusted.to_string()).expect("config");
-        assert!(ClaudeProvider
-            .plan(&fixture.spec())
-            .expect("plan")
-            .notice
-            .is_some());
+        assert!(notice().is_some());
 
         let trusted = serde_json::json!({
             "projects": { canonical.to_string_lossy(): { "hasTrustDialogAccepted": true } }
         });
         std::fs::write(&config, trusted.to_string()).expect("config");
-        assert!(ClaudeProvider
-            .plan(&fixture.spec())
-            .expect("plan")
-            .notice
-            .is_none());
+        assert!(notice().is_none());
 
         // Claude Code trusts a directory below a trusted one without asking, and leaves the
         // directory's own entry at `false`.
@@ -455,11 +440,7 @@ mod tests {
             }
         });
         std::fs::write(&config, under_trusted.to_string()).expect("config");
-        assert!(ClaudeProvider
-            .plan(&fixture.spec())
-            .expect("plan")
-            .notice
-            .is_none());
+        assert!(notice().is_none());
     }
 
     /// The trust state lives in the config file Claude Code will actually read, which moves into the

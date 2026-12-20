@@ -236,59 +236,43 @@ test("the holder floor is read from shared config and must name a stable version
 });
 
 const layoutInput = { productName: "Octoboard", version: "0.2.0" };
-const linuxArchives = ["octoboardd_0.2.0_linux_x86_64.tar.gz", "octoboardd_0.2.0_linux_aarch64.tar.gz"];
-
-test("each platform's release assets are its files and the update files' signatures", () => {
-  assert.deepEqual(releaseAssets("macos", layoutInput), [
-    "Octoboard_0.2.0_universal.dmg",
-    "Octoboard_0.2.0_universal.app.tar.gz",
-    "Octoboard_0.2.0_universal.app.tar.gz.sig",
-  ]);
-  assert.deepEqual(releaseAssets("windows", layoutInput), [
-    "Octoboard_0.2.0_x64-setup.exe",
-    "Octoboard_0.2.0_arm64-setup.exe",
-    "Octoboard_0.2.0_x64-setup.exe.sig",
-    "Octoboard_0.2.0_arm64-setup.exe.sig",
-  ]);
-  assert.deepEqual(releaseAssets("linux", layoutInput), [
-    ...linuxArchives.flatMap((archive) => [archive, `${archive}.sha256`]),
-    ...linuxArchives.map((archive) => `${archive}.sig`),
-  ]);
-});
 
 test("what is published is named by the release layout: the files, and the updates the manifest points to with their keys and signatures", () => {
-  assert.deepEqual(releaseLayout("macos", layoutInput), {
-    files: ["Octoboard_0.2.0_universal.dmg", "Octoboard_0.2.0_universal.app.tar.gz"],
-    updates: [
-      {
-        name: "Octoboard_0.2.0_universal.app.tar.gz",
-        keys: ["darwin-aarch64", "darwin-x86_64"],
-        signature: "Octoboard_0.2.0_universal.app.tar.gz.sig",
-      },
-    ],
-  });
-  assert.deepEqual(releaseLayout("windows", layoutInput), {
-    files: ["Octoboard_0.2.0_x64-setup.exe", "Octoboard_0.2.0_arm64-setup.exe"],
-    updates: [
-      { name: "Octoboard_0.2.0_x64-setup.exe", keys: ["windows-x86_64"], signature: "Octoboard_0.2.0_x64-setup.exe.sig" },
-      { name: "Octoboard_0.2.0_arm64-setup.exe", keys: ["windows-aarch64"], signature: "Octoboard_0.2.0_arm64-setup.exe.sig" },
-    ],
-  });
-  assert.deepEqual(releaseLayout("linux", layoutInput), {
-    files: [
-      "octoboardd_0.2.0_linux_x86_64.tar.gz",
-      "octoboardd_0.2.0_linux_x86_64.tar.gz.sha256",
-      "octoboardd_0.2.0_linux_aarch64.tar.gz",
-      "octoboardd_0.2.0_linux_aarch64.tar.gz.sha256",
-    ],
-    updates: [
-      { name: "octoboardd_0.2.0_linux_x86_64.tar.gz", keys: ["linux-x86_64"], signature: "octoboardd_0.2.0_linux_x86_64.tar.gz.sig" },
-      { name: "octoboardd_0.2.0_linux_aarch64.tar.gz", keys: ["linux-aarch64"], signature: "octoboardd_0.2.0_linux_aarch64.tar.gz.sig" },
-    ],
-  });
+  const expected = {
+    macos: {
+      files: ["Octoboard_0.2.0_universal.dmg", "Octoboard_0.2.0_universal.app.tar.gz"],
+      updates: [
+        {
+          name: "Octoboard_0.2.0_universal.app.tar.gz",
+          keys: ["darwin-aarch64", "darwin-x86_64"],
+          signature: "Octoboard_0.2.0_universal.app.tar.gz.sig",
+        },
+      ],
+    },
+    windows: {
+      files: ["Octoboard_0.2.0_x64-setup.exe", "Octoboard_0.2.0_arm64-setup.exe"],
+      updates: [
+        { name: "Octoboard_0.2.0_x64-setup.exe", keys: ["windows-x86_64"], signature: "Octoboard_0.2.0_x64-setup.exe.sig" },
+        { name: "Octoboard_0.2.0_arm64-setup.exe", keys: ["windows-aarch64"], signature: "Octoboard_0.2.0_arm64-setup.exe.sig" },
+      ],
+    },
+    linux: {
+      files: [
+        "octoboardd_0.2.0_linux_x86_64.tar.gz",
+        "octoboardd_0.2.0_linux_x86_64.tar.gz.sha256",
+        "octoboardd_0.2.0_linux_aarch64.tar.gz",
+        "octoboardd_0.2.0_linux_aarch64.tar.gz.sha256",
+      ],
+      updates: [
+        { name: "octoboardd_0.2.0_linux_x86_64.tar.gz", keys: ["linux-x86_64"], signature: "octoboardd_0.2.0_linux_x86_64.tar.gz.sig" },
+        { name: "octoboardd_0.2.0_linux_aarch64.tar.gz", keys: ["linux-aarch64"], signature: "octoboardd_0.2.0_linux_aarch64.tar.gz.sig" },
+      ],
+    },
+  };
   assert.throws(() => releaseLayout("freebsd", layoutInput), /not a release platform/);
-  for (const platform of ["macos", "windows", "linux"]) {
-    const { files, updates } = releaseLayout(platform, layoutInput);
+  for (const [platform, layout] of Object.entries(expected)) {
+    assert.deepEqual(releaseLayout(platform, layoutInput), layout, platform);
+    const { files, updates } = layout;
     for (const update of updates) assert.ok(files.includes(update.name), update.name);
     assert.deepEqual(releaseAssets(platform, layoutInput), [...files, ...updates.map((update) => update.signature)]);
   }
@@ -390,21 +374,22 @@ test("a manifest already announcing a newer version is not written", () => {
 });
 
 test("each platform's manifests move on their own: the other platform's versions do not count", () => {
-  const current = { "beta.json": "0.3.0", "stable.json": "0.3.0" };
-  assert.deepEqual(planManifestWrites("0.2.0", "windows", current), { write: ["beta-windows.json", "stable-windows.json"], skipped: [] });
-  assert.deepEqual(planManifestWrites("0.2.0", "windows", { ...current, "stable-windows.json": "0.2.1" }), {
-    write: ["beta-windows.json"],
-    skipped: [{ name: "stable-windows.json", announced: "0.2.1", reason: "newer" }],
-  });
+  const mac = { "beta.json": "0.3.0", "stable.json": "0.3.0" };
+  for (const [platform, current] of [
+    ["windows", mac],
+    ["linux", { ...mac, "beta-windows.json": "0.3.0", "stable-windows.json": "0.3.0" }],
+  ]) {
+    const beta = `beta-${platform}.json`;
+    const stable = `stable-${platform}.json`;
+    assert.deepEqual(planManifestWrites("0.2.0", platform, current), { write: [beta, stable], skipped: [] });
+    assert.deepEqual(planManifestWrites("0.2.0", platform, { ...current, [stable]: "0.2.1" }), {
+      write: [beta],
+      skipped: [{ name: stable, announced: "0.2.1", reason: "newer" }],
+    });
+  }
 });
 
-test("the Linux manifests move on their own, by the same rules", () => {
-  const current = { "beta.json": "0.3.0", "stable.json": "0.3.0", "beta-windows.json": "0.3.0", "stable-windows.json": "0.3.0" };
-  assert.deepEqual(planManifestWrites("0.2.0", "linux", current), { write: ["beta-linux.json", "stable-linux.json"], skipped: [] });
-  assert.deepEqual(planManifestWrites("0.2.0", "linux", { ...current, "stable-linux.json": "0.2.1" }), {
-    write: ["beta-linux.json"],
-    skipped: [{ name: "stable-linux.json", announced: "0.2.1", reason: "newer" }],
-  });
+test("a Linux prerelease goes to the stable manifest only before a stable release", () => {
   assert.deepEqual(planManifestWrites("0.2.0-beta.1", "linux", { "beta-linux.json": "0.1.0", "stable-linux.json": "0.1.0" }), {
     write: ["beta-linux.json"],
     skipped: [{ name: "stable-linux.json", announced: "0.1.0", reason: "stable" }],

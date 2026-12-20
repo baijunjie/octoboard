@@ -30,6 +30,12 @@ const quotaOf = (agent: Account["agent"], account: string | null, patch: Partial
   email: null, ...patch,
 });
 
+function prepareSignedOutAccount() {
+  framesAsTimers();
+  availability.set("claude", { agent: "claude", availability: "available", default_account_dir: "/home/dev/.claude" } as AgentAvailability);
+  accountQuotas.push(quotaOf("claude", "claude-work", { plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: { agent: "Claude Code" }, message: "x" } }));
+}
+
 it("asks the daemon to refresh the quotas and to check the CLI versions when the section opens", () => {
   expect(mount().opening).toEqual([[{ type: "refresh_account_quotas" }], [{ type: "check_agent_clis" }]]);
 });
@@ -186,9 +192,7 @@ it.each([
 });
 
 it("leaves focus where React Aria puts it back after a login its own button opened by a press that did not focus it", async () => {
-  framesAsTimers();
-  availability.set("claude", { agent: "claude", availability: "available", default_account_dir: "/home/dev/.claude" } as AgentAvailability);
-  accountQuotas.push(quotaOf("claude", "claude-work", { plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: { agent: "Claude Code" }, message: "x" } }));
+  prepareSignedOutAccount();
   const { container, set } = mount();
   const before = buttonNamed(container, "Add account")!;
   act(() => before.focus());
@@ -205,9 +209,7 @@ it("leaves focus where React Aria puts it back after a login its own button open
 it.each([
   ["its own Log in button", false], ["the row's Details button, the button having gone", true],
 ] as const)("puts focus on %s once a login the button opened has been cancelled", async (_where, buttonGoes) => {
-  framesAsTimers();
-  availability.set("claude", { agent: "claude", availability: "available", default_account_dir: "/home/dev/.claude" } as AgentAvailability);
-  accountQuotas.push(quotaOf("claude", "claude-work", { plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: { agent: "Claude Code" }, message: "x" } }));
+  prepareSignedOutAccount();
   const { container, set } = mount();
   const row = rowOf(container, "claude-work");
   const login = rowLogin(row)!;
@@ -232,9 +234,7 @@ it.each([
 });
 
 it("closes the login dialog, claiming no success, once the login is in a status this build does not know", async () => {
-  framesAsTimers();
-  availability.set("claude", { agent: "claude", availability: "available", default_account_dir: "/home/dev/.claude" } as AgentAvailability);
-  accountQuotas.push(quotaOf("claude", "claude-work", { plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: { agent: "Claude Code" }, message: "x" } }));
+  prepareSignedOutAccount();
   const { container, set } = mount();
   await act(async () => rowLogin(rowOf(container, "claude-work"))!.click());
   set({ accountLogins: [{ agent: "claude", account: "claude-work", status: "starting", authorization_url: null, device_code: null, opened_by_agent: false, failure: null }] });
@@ -247,9 +247,7 @@ it("closes the login dialog, claiming no success, once the login is in a status 
 });
 
 it("gives focus back to the row's own Log in button once a login cancelled before the daemon had it has ended", async () => {
-  framesAsTimers();
-  availability.set("claude", { agent: "claude", availability: "available", default_account_dir: "/home/dev/.claude" } as AgentAvailability);
-  accountQuotas.push(quotaOf("claude", "claude-work", { plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: { agent: "Claude Code" }, message: "x" } }));
+  prepareSignedOutAccount();
   let registered!: () => void;
   request.mockImplementation(((message: { type: string }) => message.type === "start_account_login"
     ? new Promise((resolve) => { registered = () => resolve({}); })
@@ -276,9 +274,7 @@ it("gives focus back to the row's own Log in button once a login cancelled befor
 });
 
 it("puts focus on the row's actions button when a login its own button opened succeeds after all once cancelled", async () => {
-  framesAsTimers();
-  availability.set("claude", { agent: "claude", availability: "available", default_account_dir: "/home/dev/.claude" } as AgentAvailability);
-  accountQuotas.push(quotaOf("claude", "claude-work", { plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: { agent: "Claude Code" }, message: "x" } }));
+  prepareSignedOutAccount();
   const { container, set } = mount();
   const login = rowLogin(rowOf(container, "claude-work"))!;
   act(() => login.focus());
@@ -294,9 +290,7 @@ it("puts focus on the row's actions button when a login its own button opened su
 });
 
 it("gives focus back to the row's own Log in button when the login it opened is closed without success", async () => {
-  framesAsTimers();
-  availability.set("claude", { agent: "claude", availability: "available", default_account_dir: "/home/dev/.claude" } as AgentAvailability);
-  accountQuotas.push(quotaOf("claude", "claude-work", { plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: { agent: "Claude Code" }, message: "x" } }));
+  prepareSignedOutAccount();
   const { container, set } = mount();
   const login = rowLogin(rowOf(container, "claude-work"))!;
   act(() => login.focus());
@@ -313,9 +307,7 @@ it("gives focus back to the row's own Log in button when the login it opened is 
 });
 
 it("puts focus on the row's actions button when the account is turned off while the login its own button opened is up", async () => {
-  framesAsTimers();
-  availability.set("claude", { agent: "claude", availability: "available", default_account_dir: "/home/dev/.claude" } as AgentAvailability);
-  accountQuotas.push(quotaOf("claude", "claude-work", { plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: { agent: "Claude Code" }, message: "x" } }));
+  prepareSignedOutAccount();
   const { container, setAccount, set } = mount();
   const login = rowLogin(rowOf(container, "claude-work"))!;
   act(() => login.focus());
@@ -333,9 +325,7 @@ it("puts focus on the row's actions button when the account is turned off while 
 });
 
 async function failedLoginDialog(failure: { code: string; params: Record<string, string>; message: string }): Promise<Element> {
-  framesAsTimers();
-  availability.set("claude", { agent: "claude", availability: "available", default_account_dir: "/home/dev/.claude" } as AgentAvailability);
-  accountQuotas.push(quotaOf("claude", "claude-work", { plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: { agent: "Claude Code" }, message: "x" } }));
+  prepareSignedOutAccount();
   const { container, set } = mount();
   await act(async () => rowLogin(rowOf(container, "claude-work"))!.click());
   set({ accountLogins: [{ agent: "claude", account: "claude-work", status: "failed", authorization_url: null, device_code: null, opened_by_agent: false, failure }] });

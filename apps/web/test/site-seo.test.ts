@@ -38,25 +38,21 @@ const downloads: Downloads = {
 };
 
 test("page paths keep the English home unprefixed and the other pages as sibling files", () => {
-  assert.equal(pageKind("/"), "home");
-  assert.equal(pageKind("/privacy/"), "privacy");
-  assert.equal(pageKind("/zh-TW/privacy/"), "privacy");
-  assert.equal(pageKind("/download/"), "download");
-  assert.equal(pageKind("/zh-CN/download/"), "download");
-  assert.equal(pageKind("/zh/download/"), "other");
-  assert.equal(pageKind("/remote/"), "other");
-  assert.equal(pageKind("/download/macos/"), "other");
-  assert.equal(pageKind("/404/"), "other");
-  assert.equal(pageKind("/pr/"), "other");
+  for (const [path, kind, file] of [
+    ["/", "home", "index.md"],
+    ["/zh-CN/", "home", "zh-CN.md"],
+    ["/privacy/", "privacy", "privacy.md"],
+    ["/zh-TW/privacy/", "privacy", "zh-TW/privacy.md"],
+    ["/download/", "download", "download.md"],
+    ["/zh-CN/download/", "download", "zh-CN/download.md"],
+  ] as const) {
+    assert.equal(pageKind(path), kind, path);
+    assert.equal(markdownFile(path), file, path);
+  }
+  for (const path of ["/zh/download/", "/remote/", "/download/macos/", "/404/", "/pr/"]) assert.equal(pageKind(path), "other", path);
   assert.equal(pageKind("/id/"), "home");
   assert.equal(localeCodeFromPath("/privacy/"), "en");
   assert.equal(localeCodeFromPath("/id/"), "id");
-  assert.equal(markdownFile("/"), "index.md");
-  assert.equal(markdownFile("/privacy/"), "privacy.md");
-  assert.equal(markdownFile("/zh-CN/"), "zh-CN.md");
-  assert.equal(markdownFile("/zh-TW/privacy/"), "zh-TW/privacy.md");
-  assert.equal(markdownFile("/download/"), "download.md");
-  assert.equal(markdownFile("/zh-CN/download/"), "zh-CN/download.md");
   assert.throws(() => markdownFile("/remote/"));
 });
 

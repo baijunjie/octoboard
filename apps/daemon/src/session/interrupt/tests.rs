@@ -403,11 +403,7 @@ async fn a_queued_message_running_right_after_the_cancel_does_not_hide_it() {
     );
 }
 
-/// An Esc before the model has shown anything has Claude Code put the prompt back in its input
-/// box; it is cleared with one Ctrl-U a press until the screen shows the box empty.
-#[tokio::test]
-async fn claude_is_sent_one_esc_and_the_prompt_it_restores_is_cleared() {
-    let fixture = working("claude-restored", AgentId::CLAUDE);
+async fn assert_restored_prompt_cleared(fixture: Fixture, idle: &'static [u8]) {
     draw(&fixture.live, CLEARED);
     let live = fixture.live();
     let (first, second) = (live.clone(), live.clone());
@@ -418,7 +414,7 @@ async fn claude_is_sent_one_esc_and_the_prompt_it_restores_is_cleared() {
             (
                 ESC,
                 Box::new(move || {
-                    live.on_output(CLAUDE_AT_PROMPT_TITLE);
+                    live.on_output(idle);
                     draw(&live, RESTORED_LINES);
                 }),
             ),
@@ -441,6 +437,14 @@ async fn claude_is_sent_one_esc_and_the_prompt_it_restores_is_cleared() {
     assert_eq!(fixture.keys_after_marker(), [ESC, CTRL_U, CTRL_U].concat());
 }
 
+/// An Esc before the model has shown anything has Claude Code put the prompt back in its input
+/// box; it is cleared with one Ctrl-U a press until the screen shows the box empty.
+#[tokio::test]
+async fn claude_is_sent_one_esc_and_the_prompt_it_restores_is_cleared() {
+    let fixture = working("claude-restored", AgentId::CLAUDE);
+    assert_restored_prompt_cleared(fixture, CLAUDE_AT_PROMPT_TITLE).await;
+}
+
 /// A Claude Code that reports its state and titles itself with no glyph is sent one Esc while its
 /// reports say a turn is running; its `idle` report is the turn over, and the prompt it restores is
 /// cleared as it is for one whose title turns.
@@ -448,37 +452,7 @@ async fn claude_is_sent_one_esc_and_the_prompt_it_restores_is_cleared() {
 async fn a_claude_whose_turn_shows_only_in_its_reports_is_sent_one_esc_and_its_restored_prompt_is_cleared(
 ) {
     let fixture = working_by_reports("claude-reported-restored");
-    draw(&fixture.live, CLEARED);
-    let live = fixture.live();
-    let (first, second) = (live.clone(), live.clone());
-    let back = back_at_prompt(&fixture.state);
-    let agent = respond(
-        &fixture,
-        vec![
-            (
-                ESC,
-                Box::new(move || {
-                    live.on_output(CLAUDE_REPORTS_IDLE);
-                    draw(&live, RESTORED_LINES);
-                }),
-            ),
-            (CTRL_U, Box::new(move || draw(&first, ONE_CTRL_U))),
-            (
-                CTRL_U,
-                Box::new(move || {
-                    draw(&second, CLEARED);
-                    back();
-                }),
-            ),
-        ],
-    );
-
-    let result = interrupt_session(&fixture.state, "s").await.unwrap();
-    agent.join().unwrap();
-
-    assert!(result.interrupted, "{result:?}");
-    assert!(!result.note.contains("input box"), "{}", result.note);
-    assert_eq!(fixture.keys_after_marker(), [ESC, CTRL_U, CTRL_U].concat());
+    assert_restored_prompt_cleared(fixture, CLAUDE_REPORTS_IDLE).await;
 }
 
 /// The same cancel with nothing restored into the box: one Esc, and no Ctrl-U.

@@ -559,6 +559,32 @@ async fn an_archive_keeps_the_trees_the_user_chose_and_stops_the_rest() {
     assert!(in_project[0].kept);
 }
 
+async fn keep_alone_and_on_archive(
+    state: &Arc<AppState>,
+    tree: String,
+) -> [anyhow::Result<Option<Event>>; 2] {
+    let keep = handle(
+        state,
+        None,
+        RequestBody::KeepProcesses {
+            ids: vec![tree.clone()],
+        },
+    )
+    .await;
+    let archive = handle(
+        state,
+        None,
+        RequestBody::ArchiveSession {
+            session: "s1".to_string(),
+            force_remove: Vec::new(),
+            keep: Vec::new(),
+            keep_process_ids: vec![tree],
+        },
+    )
+    .await;
+    [keep, archive]
+}
+
 /// A keep, alone or with an archive, naming a tree with a process on its agent's own console is
 /// refused with the process named, keeping nothing and archiving nothing.
 #[tokio::test(flavor = "multi_thread")]
@@ -571,31 +597,13 @@ async fn a_keep_of_a_tree_on_its_agent_s_console_is_refused_and_nothing_is_archi
     let shared = ProcessIdentity::parse(&tree).unwrap();
     AGENT_CONSOLE_OVERRIDE.lock().unwrap().push(shared);
 
-    let keep = handle(
-        &state,
-        None,
-        RequestBody::KeepProcesses {
-            ids: vec![tree.clone()],
-        },
-    )
-    .await;
-    let archive = handle(
-        &state,
-        None,
-        RequestBody::ArchiveSession {
-            session: "s1".to_string(),
-            force_remove: Vec::new(),
-            keep: Vec::new(),
-            keep_process_ids: vec![tree],
-        },
-    )
-    .await;
+    let results = keep_alone_and_on_archive(&state, tree).await;
     AGENT_CONSOLE_OVERRIDE
         .lock()
         .unwrap()
         .retain(|kept| *kept != shared);
 
-    for refused in [keep, archive] {
+    for refused in results {
         let err = refused.expect_err("a tree on its agent's console was kept");
         let coded = CodedError::of(&err);
         assert_eq!(coded.code, error_code::PROCESS_SHARES_AGENT_CONSOLE);
@@ -634,27 +642,9 @@ async fn a_keep_of_a_tree_in_an_agent_command_group_is_refused_and_nothing_is_ar
         Some(UnkeepableReason::AgentCommandGroup)
     );
 
-    let keep = handle(
-        &state,
-        None,
-        RequestBody::KeepProcesses {
-            ids: vec![tree.clone()],
-        },
-    )
-    .await;
-    let archive = handle(
-        &state,
-        None,
-        RequestBody::ArchiveSession {
-            session: "s1".to_string(),
-            force_remove: Vec::new(),
-            keep: Vec::new(),
-            keep_process_ids: vec![tree],
-        },
-    )
-    .await;
+    let results = keep_alone_and_on_archive(&state, tree).await;
 
-    for refused in [keep, archive] {
+    for refused in results {
         let err = refused.expect_err("a tree in an agent's command group was kept");
         let coded = CodedError::of(&err);
         assert_eq!(coded.code, error_code::PROCESS_IN_AGENT_COMMAND_GROUP);

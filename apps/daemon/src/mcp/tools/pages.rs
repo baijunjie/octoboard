@@ -396,119 +396,33 @@ mod tests {
         assert!(events.try_recv().is_err());
     }
 
-    /// A body item typed `question` is refused wherever it sits, with one sentence that names
-    /// `ask_questions` as the caller's agent shows it, and nothing is stored: for a push and an
-    /// update alike.
-    #[tokio::test]
-    async fn a_page_takes_no_question() {
-        let (state, _dir) = peer_state("peer-page-no-question");
-        let question = json!({
-            "type": "question", "name": "format", "label": "Which format?", "note_label": "Details",
-            "options": [
-                {"value": "pdf", "label": "PDF", "description": "Preserves layout.", "recommended": true},
-                {"value": "txt", "label": "Text", "description": "Easy to edit."}
-            ]
-        });
-        let pushed = call(&state, "a", "show_page", &arguments(page("kept")))
-            .await
-            .unwrap();
-        let id = pushed["page"].as_str().unwrap();
-        let bodies = [
-            json!([question, {"type": "submit"}]),
-            json!([{"type": "section", "children": [question]}, {"type": "submit"}]),
-            json!([{"type": "tabs", "tabs": [
-                {"label": "One", "children": [question]},
-                {"label": "Two", "children": [{"type": "markdown", "text": "x"}]},
-            ]}]),
-        ];
-        let tool = crate::session_tools::catalogue::qualified_tool_name(
-            crate::protocol::AgentId::CLAUDE,
-            "ask_questions",
-        );
-        for body in bodies {
-            for (tool_name, extra) in [
-                ("show_page", json!({})),
-                ("update_page", json!({"page": id})),
-            ] {
-                let mut args = json!({ "body": body });
-                args.as_object_mut()
-                    .unwrap()
-                    .extend(extra.as_object().unwrap().clone());
-                let error = call(&state, "a", tool_name, &arguments(args))
-                    .await
-                    .expect_err("a page with a question")
-                    .to_string();
-                assert!(error.contains(&format!("`{tool}`")), "{error}");
-                assert!(error.contains("Questions card"), "{error}");
-            }
-        }
-        assert_eq!(state.store.list_pages("a").unwrap().len(), 1);
-        assert_eq!(
-            state.store.get_page(id).unwrap().unwrap().content_revision,
-            0
-        );
-    }
-
-    /// An input field or a submitter is refused wherever it sits, before the page is otherwise
-    /// checked, with its path and one sentence that names `ask_questions` as the caller's agent
-    /// shows it, and nothing is stored or announced: for a push and an update alike.
-    #[tokio::test]
-    async fn a_page_takes_no_form() {
-        let (state, _dir) = peer_state("peer-page-no-form");
+    async fn assert_page_refused(
+        name: &str,
+        cases: impl IntoIterator<Item = (Value, &'static str)>,
+        guidance: &str,
+    ) {
+        let (state, _dir) = peer_state(name);
         let pushed = call(&state, "a", "show_page", &arguments(page("kept")))
             .await
             .unwrap();
         let id = pushed["page"].as_str().unwrap();
         let mut events = state.subscribe();
-        let text = json!({"type": "text", "name": "who", "label": "Who"});
-        let cases = [
-            // A field with no submitter, which the page check alone would ask to complete.
-            (json!([text]), "body[0]"),
-            (
-                json!([{"type": "markdown", "text": "x"}, {"type": "submit"}]),
-                "body[1]",
-            ),
-            (
-                json!([{"type": "section", "children": [
-                    {"type": "markdown", "text": "x"},
-                    {"type": "choices", "name": "go", "options": [{"value": "yes"}]},
-                ]}]),
-                "body[0].children[1]",
-            ),
-            (
-                json!([{"type": "columns", "children": [
-                    {"type": "markdown", "text": "x"},
-                    {"type": "toggle", "name": "on", "label": "On"},
-                ]}]),
-                "body[0].children[1]",
-            ),
-            (
-                json!([{"type": "tabs", "tabs": [
-                    {"label": "One", "children": [{"type": "markdown", "text": "x"}]},
-                    {"label": "Two", "children": [text]},
-                ]}]),
-                "body[0].tabs[1].children[0]",
-            ),
-        ];
         let tool = crate::session_tools::catalogue::qualified_tool_name(
             crate::protocol::AgentId::CLAUDE,
             "ask_questions",
         );
-        for (body, at) in cases {
-            for (tool_name, extra) in [
-                ("show_page", json!({})),
-                ("update_page", json!({"page": id})),
+        for (body, expected) in cases {
+            for (tool_name, args) in [
+                ("show_page", json!({"body": body})),
+                ("update_page", json!({"page": id, "body": body})),
             ] {
-                let mut args = json!({ "body": body });
-                args.as_object_mut()
-                    .unwrap()
-                    .extend(extra.as_object().unwrap().clone());
                 let error = call(&state, "a", tool_name, &arguments(args))
                     .await
-                    .expect_err("a page with a form")
+                    .expect_err(&format!("{tool_name} accepted {body}"))
                     .to_string();
-                assert!(error.contains(&format!("`{at}`")), "{error}");
-                assert!(error.contains(&format!("`{tool}`")), "{error}");
+                assert!(error.contains(&format!("`{tool}`")), "{body}: {error}");
+                assert!(error.contains(guidance), "{body}: {error}");
+                assert!(error.contains(expected), "{body}: {error}");
             }
         }
         assert_eq!(state.store.list_pages("a").unwrap().len(), 1);
@@ -519,17 +433,69 @@ mod tests {
         assert!(events.try_recv().is_err(), "nothing was announced");
     }
 
-    /// Each kind of input field and each submitter is refused on its own, a push and an update
-    /// alike, with its path, the caller's name of `ask_questions` and what to ask with instead, and
-    /// nothing stored: a text, textarea, number, date, time, datetime, radio, select, checkboxes,
-    /// toggle or slider field, a `submit` and a `choices`, in the body or in a section.
+    /// A body item typed `question` is refused wherever it sits, with one sentence that names
+    /// `ask_questions` as the caller's agent shows it, and nothing is stored: for a push and an
+    /// update alike.
     #[tokio::test]
-    async fn every_input_field_and_submitter_is_refused() {
-        let (state, _dir) = peer_state("peer-page-every-input");
-        let pushed = call(&state, "a", "show_page", &arguments(page("kept")))
-            .await
-            .unwrap();
-        let id = pushed["page"].as_str().unwrap();
+    async fn a_page_takes_no_question() {
+        let question = json!({
+            "type": "question", "name": "format", "label": "Which format?", "note_label": "Details",
+            "options": [
+                {"value": "pdf", "label": "PDF", "description": "Preserves layout.", "recommended": true},
+                {"value": "txt", "label": "Text", "description": "Easy to edit."}
+            ]
+        });
+        let bodies = [
+            json!([question, {"type": "submit"}]),
+            json!([{"type": "section", "children": [question]}, {"type": "submit"}]),
+            json!([{"type": "tabs", "tabs": [
+                {"label": "One", "children": [question]},
+                {"label": "Two", "children": [{"type": "markdown", "text": "x"}]},
+            ]}]),
+        ];
+        assert_page_refused(
+            "peer-page-no-question",
+            bodies.map(|body| (body, "decision questions")),
+            "Questions card",
+        )
+        .await;
+    }
+
+    /// An input field or a submitter is refused wherever it sits, before the page is otherwise
+    /// checked, with its path and one sentence that names `ask_questions` as the caller's agent
+    /// shows it, and nothing is stored or announced: for a push and an update alike.
+    #[tokio::test]
+    async fn a_page_takes_no_form() {
+        let text = json!({"type": "text", "name": "who", "label": "Who"});
+        let mut cases = vec![
+            // A field with no submitter, which the page check alone would ask to complete.
+            (json!([text]), "`body[0]`"),
+            (
+                json!([{"type": "markdown", "text": "x"}, {"type": "submit"}]),
+                "`body[1]`",
+            ),
+            (
+                json!([{"type": "section", "children": [
+                    {"type": "markdown", "text": "x"},
+                    {"type": "choices", "name": "go", "options": [{"value": "yes"}]},
+                ]}]),
+                "`body[0].children[1]`",
+            ),
+            (
+                json!([{"type": "columns", "children": [
+                    {"type": "markdown", "text": "x"},
+                    {"type": "toggle", "name": "on", "label": "On"},
+                ]}]),
+                "`body[0].children[1]`",
+            ),
+            (
+                json!([{"type": "tabs", "tabs": [
+                    {"label": "One", "children": [{"type": "markdown", "text": "x"}]},
+                    {"label": "Two", "children": [text]},
+                ]}]),
+                "`body[0].tabs[1].children[0]`",
+            ),
+        ];
         let options = json!([{"value": "a"}, {"value": "b"}]);
         let items = [
             json!({"type": "text", "name": "f", "label": "F"}),
@@ -546,42 +512,14 @@ mod tests {
             json!({"type": "submit"}),
             json!({"type": "choices", "name": "f", "options": options}),
         ];
-        let tool = crate::session_tools::catalogue::qualified_tool_name(
-            crate::protocol::AgentId::CLAUDE,
-            "ask_questions",
-        );
         for item in items {
-            let kind = item["type"].as_str().unwrap().to_string();
-            for (body, at) in [
-                (json!([item]), "body[0]"),
-                (
-                    json!([{"type": "section", "children": [item]}]),
-                    "body[0].children[0]",
-                ),
-            ] {
-                for (tool_name, extra) in [
-                    ("show_page", json!({})),
-                    ("update_page", json!({"page": id})),
-                ] {
-                    let mut args = json!({ "body": body });
-                    args.as_object_mut()
-                        .unwrap()
-                        .extend(extra.as_object().unwrap().clone());
-                    let error = call(&state, "a", tool_name, &arguments(args))
-                        .await
-                        .expect_err(&format!("a {kind} in a page"))
-                        .to_string();
-                    assert!(error.contains(&format!("`{at}`")), "{kind}: {error}");
-                    assert!(error.contains(&format!("`{tool}`")), "{kind}: {error}");
-                    assert!(error.contains("choice"), "{kind}: {error}");
-                }
-            }
+            cases.push((json!([item]), "`body[0]`"));
+            cases.push((
+                json!([{"type": "section", "children": [item]}]),
+                "`body[0].children[0]`",
+            ));
         }
-        assert_eq!(state.store.list_pages("a").unwrap().len(), 1);
-        assert_eq!(
-            state.store.get_page(id).unwrap().unwrap().content_revision,
-            0
-        );
+        assert_page_refused("peer-page-no-form", cases, "choice").await;
     }
 
     /// A page stored before decisions moved out of pages still lists and reads back in full, and a

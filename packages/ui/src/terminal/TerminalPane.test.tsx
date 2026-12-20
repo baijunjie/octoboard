@@ -175,10 +175,15 @@ function render(root: Root, current = session, exposed = true) {
   act(() => root.render(host(<TerminalPane exposed={exposed} session={current} onResume={async () => true} onAddAgent={() => {}} />)));
 }
 
-function mount() {
+function paneRoot() {
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   roots.push(root);
+  return { container, root };
+}
+
+function mount() {
+  const { container, root } = paneRoot();
   render(root);
   return { container, root };
 }
@@ -291,9 +296,7 @@ it("offers no Reconnect button while the daemon connection is not open", () => {
 
 it("focuses the Reconnect button, not the terminal, through the handle while it is offered", () => {
   const handle = createRef<TerminalPaneHandle>();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  roots.push(root);
+  const { container, root } = paneRoot();
   act(() => root.render(host(<TerminalPane ref={handle} session={session} onResume={async () => true} onAddAgent={() => {}} />)));
   act(() => handle.current?.focus());
   expect(FakeController.last.focuses).toBe(1);
@@ -355,9 +358,7 @@ it("holds its size while a docked pane eases, then fits once", () => {
   onTestFinished(() => {
     vi.unstubAllGlobals();
   });
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  roots.push(root);
+  const { root } = paneRoot();
   const show = (resizing: boolean) => act(() => root.render(host(<TerminalPane session={session} resizing={resizing} onResume={async () => true} onAddAgent={() => {}} />)));
   show(true);
   const fits = FakeController.last.fits;
@@ -440,9 +441,7 @@ function mountEmpty(props: Partial<React.ComponentProps<typeof TerminalPane>> = 
   const topBarButton = addTopBar();
   const elsewhere = document.body.appendChild(document.createElement("button"));
   const handle = createRef<TerminalPaneHandle>();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  roots.push(root);
+  const { container, root } = paneRoot();
   const show = (next: Partial<React.ComponentProps<typeof TerminalPane>> = props) =>
     act(() => root.render(host(<TerminalPane ref={handle} onResume={async () => true} onAddAgent={() => {}} {...next} />)));
   show();
@@ -736,9 +735,7 @@ it("offers no Resume over the cover while an account switch holds an interrupted
 
 it("covers a starting session with its own message and attaches only once it is up", () => {
   const starting = sessionOf("s-1", "c-1", undefined, "Work", "starting");
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  roots.push(root);
+  const { container, root } = paneRoot();
   render(root, starting);
   const controller = FakeController.last;
   expect(controller.attaches).toBe(0);
@@ -759,8 +756,7 @@ it("covers a starting session with its own message and attaches only once it is 
 it("reports a native terminal opener failure with the shared actionable destination fallback", async () => {
   const cause = new Error("Browser launch failed");
   platform.links = { open: vi.fn().mockRejectedValue(cause) };
-  const root = createRoot(document.body.appendChild(document.createElement("div")));
-  roots.push(root);
+  const { root } = paneRoot();
   render(root);
   await act(async () => FakeController.last.openLink("https://example.com/docs"));
   expect(platform.links.open).toHaveBeenCalledExactlyOnceWith("https://example.com/docs");
@@ -775,9 +771,7 @@ it("hands a file to the file viewer unread, a folder with no view to the host", 
   // The desktop application's own window on its local daemon, the one place the host opens anything.
   platform.kind = "tauri";
   daemon = testDaemon({ state: { connectionState: "open" }, request, terminalUrl: () => "", isLocal: true });
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  roots.push(root);
+  const { root } = paneRoot();
   const onViewFile = vi.fn();
   const inProject = { ...session, project_id: "p-1" };
   request.mockClear();
@@ -800,8 +794,7 @@ it.each([
   platform.kind = kind;
   daemon = testDaemon({ state: { connectionState: "open" }, request, terminalUrl: () => "", isLocal });
   platform.links = { open: vi.fn().mockResolvedValue(undefined) };
-  const root = createRoot(document.body.appendChild(document.createElement("div")));
-  roots.push(root);
+  const { root } = paneRoot();
   render(root);
   expect(FakeController.last.hasPathLinks()).toBe(true);
   expect(FakeController.last.hasHostActions()).toBe(false);
@@ -812,8 +805,7 @@ it.each([
 it("offers the desktop application's own window on its local daemon the host's file manager and default application for a path link", () => {
   platform.kind = "tauri";
   daemon = testDaemon({ state: { connectionState: "open" }, request, terminalUrl: () => "", isLocal: true });
-  const root = createRoot(document.body.appendChild(document.createElement("div")));
-  roots.push(root);
+  const { root } = paneRoot();
   render(root);
   expect(FakeController.last.hasHostActions()).toBe(true);
 });
@@ -824,8 +816,7 @@ it.each([
 ] as const)("leaves a folder with no entry file to show as plain text in %s, where nothing opens on the host", async (_window, kind, isLocal) => {
   platform.kind = kind;
   daemon = testDaemon({ state: { connectionState: "open" }, request, terminalUrl: () => "", isLocal });
-  const root = createRoot(document.body.appendChild(document.createElement("div")));
-  roots.push(root);
+  const { root } = paneRoot();
   request.mockResolvedValueOnce({ type: "path_links", id: null, links: [{ path: "a", kind: "directory" }, { path: "b", kind: "directory", view: { path: "b/README.md" } }, { path: "c", kind: "file" }] } as never);
   render(root);
   expect((await FakeController.last.probe(["a", "b", "c"])).map(({ kind }) => kind)).toEqual(["none", "directory", "file"]);
@@ -834,8 +825,7 @@ it.each([
 it("makes paths links in the desktop application's own window on its local daemon", () => {
   platform.kind = "tauri";
   daemon = testDaemon({ state: { connectionState: "open" }, request, terminalUrl: () => "", isLocal: true });
-  const root = createRoot(document.body.appendChild(document.createElement("div")));
-  roots.push(root);
+  const { root } = paneRoot();
   render(root);
   expect(FakeController.last.hasPathLinks()).toBe(true);
 });
@@ -844,9 +834,7 @@ const archived = sessionOf("s-old", "c-1", undefined, "Old work", "archived");
 
 function mountArchived(props: Partial<React.ComponentProps<typeof TerminalPane>> = {}) {
   const handle = createRef<TerminalPaneHandle>();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  roots.push(root);
+  const { container, root } = paneRoot();
   const show = (next: Partial<React.ComponentProps<typeof TerminalPane>> = props) =>
     act(() => root.render(host(<TerminalPane ref={handle} session={archived} onResume={async () => true} onAddAgent={() => {}} {...next} />)));
   show();
@@ -1274,9 +1262,7 @@ it("covers the terminal for a session this window queued an account switch for, 
 
 it("speaks a no-process bar's sentence once, from a region mounted empty, and leaves the button reachable", () => {
   const interrupted = sessionOf("s-1", "c-1", undefined, "Work", "interrupted");
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  roots.push(root);
+  const { container, root } = paneRoot();
   render(root, interrupted);
   const spoken = () => statusRegions(container).map((region) => region.textContent);
   expect(spoken().every((text) => text === "")).toBe(true);
@@ -1301,9 +1287,7 @@ it("speaks an archived bar's sentence and leaves the history's own announcer to 
 
 it("holds the no-process sentence while a modal is open and writes it after the close and the focus move", () => {
   const interrupted = sessionOf("s-1", "c-1", undefined, "Work", "interrupted");
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  roots.push(root);
+  const { container, root } = paneRoot();
   const show = (modalOpen: boolean) => act(() => root.render(host(<TerminalPane session={interrupted} modalOpen={modalOpen} onResume={async () => true} onAddAgent={() => {}} />)));
   const spoken = () => statusRegions(container).map((region) => region.textContent).filter(Boolean);
   show(true);
@@ -1318,9 +1302,7 @@ it("holds the no-process sentence while a modal is open and writes it after the 
 
 it("keeps a sentence already spoken in the region while a modal opens and closes over it", () => {
   const interrupted = sessionOf("s-1", "c-1", undefined, "Work", "interrupted");
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  roots.push(root);
+  const { container, root } = paneRoot();
   const show = (modalOpen: boolean) => act(() => root.render(host(<TerminalPane session={interrupted} modalOpen={modalOpen} onResume={async () => true} onAddAgent={() => {}} />)));
   show(false);
   speak();
@@ -1360,9 +1342,7 @@ it("speaks the recovered display only when the flag turns on while the session i
 });
 
 it("does not speak the recovered display for a session found with the flag on, or one selected with it on", () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  roots.push(root);
+  const { container, root } = paneRoot();
   render(root, { ...session, screen_inexact: true });
   speak();
   expect(recovered(container)).toEqual([]);
@@ -1376,9 +1356,7 @@ describe("the recovered display's announcement, delivered while the window is at
   const recoveredRegion = (container: HTMLElement) => statusRegions(container).find((region) => region.textContent === RECOVERED);
   /** Mounts a session with the flag off, as a view open before the flag rises. */
   function mountOpen() {
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    roots.push(root);
+    const { container, root } = paneRoot();
     render(root, { ...session, screen_inexact: false });
     speak();
     return { container, root };
@@ -1510,9 +1488,7 @@ describe("a session whose process the daemon cannot reach", () => {
   }
 
   it("covers a terminal opened pending with the title and description alone, attaching nothing and holding its input", () => {
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    roots.push(root);
+    const { container, root } = paneRoot();
     render(root, pending);
     const controller = FakeController.last;
     expect(controller.attaches).toBe(0);
@@ -1597,9 +1573,7 @@ describe("a session whose process the daemon cannot reach", () => {
 
   it("does not count focus a vanished Reconnect left, so a later recovery moves nothing", () => {
     const outside = document.body.appendChild(document.createElement("button"));
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    roots.push(root);
+    const { container, root } = paneRoot();
     const show = (current: typeof session) =>
       act(() => root.render(host(<TerminalPane session={current} onResume={async () => true} onAddAgent={() => {}} restoreFocus={() => outside.focus()} />)));
     show(session);
@@ -1634,9 +1608,7 @@ describe("a session whose process the daemon cannot reach", () => {
 
   it("sends focus to restoreFocus, not the terminal, on recovery after a tap", () => {
     const restoreFocus = vi.fn();
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    roots.push(root);
+    const { container, root } = paneRoot();
     const show = (current: typeof session) =>
       act(() => root.render(host(<TerminalPane session={current} onResume={async () => true} onAddAgent={() => {}} restoreFocus={restoreFocus} />)));
     show(session);
@@ -1663,9 +1635,7 @@ describe("a session whose process the daemon cannot reach", () => {
 
   it("lands focus asked for the terminal, and F6, on the cover while pending", () => {
     const handle = createRef<TerminalPaneHandle>();
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    roots.push(root);
+    const { container, root } = paneRoot();
     act(() => root.render(host(<TerminalPane ref={handle} session={pending} onResume={async () => true} onAddAgent={() => {}} />)));
     act(() => handle.current?.focus());
     expect(document.activeElement).toBe(region(container));
@@ -1756,9 +1726,7 @@ describe("a session whose process the daemon cannot reach", () => {
   });
 
   it("speaks it after the focus delay for a terminal opened pending, and for another one selected pending", () => {
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    roots.push(root);
+    const { container, root } = paneRoot();
     render(root, pending);
     speak();
     expect(spoken(container)).toEqual([]);
@@ -1774,9 +1742,7 @@ describe("a session whose process the daemon cannot reach", () => {
 
   /** A pane opened on `current` with nothing yet attached, as a session picked while pending. */
   function open(current: typeof session) {
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    roots.push(root);
+    const { container, root } = paneRoot();
     render(root, current);
     speak();
     return { container, root };
@@ -1871,9 +1837,7 @@ describe("a session whose process the daemon cannot reach", () => {
     const outside = document.body.appendChild(document.createElement("button"));
     const setAttended = attention;
     const handle = createRef<TerminalPaneHandle>();
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    roots.push(root);
+    const { container, root } = paneRoot();
     act(() => root.render(host(<TerminalPane ref={handle} session={pending} onResume={async () => true} onAddAgent={() => {}} />)));
     act(() => handle.current?.focus());
     expect(document.activeElement).toBe(region(container));
@@ -1890,9 +1854,7 @@ describe("a session whose process the daemon cannot reach", () => {
   it("writes the sentence when focus was on the cover but has left it by the time the wait ends", () => {
     const outside = document.body.appendChild(document.createElement("button"));
     const handle = createRef<TerminalPaneHandle>();
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    roots.push(root);
+    const { container, root } = paneRoot();
     act(() => root.render(host(<TerminalPane ref={handle} session={pending} onResume={async () => true} onAddAgent={() => {}} />)));
     act(() => handle.current?.focus());
     advance(AFTER_FOCUS_MOVE_DELAY_MS - 1);
@@ -2038,9 +2000,7 @@ describe("the pane's sentences while the agent area is inert", () => {
 
   /** A pane opened on `current`, the status regions past their first write delay. */
   function openOn(current: typeof session, exposed = true) {
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    roots.push(root);
+    const { container, root } = paneRoot();
     render(root, current, exposed);
     speak();
     return { container, root };
@@ -2230,26 +2190,16 @@ describe("the pane's sentences while the agent area is inert", () => {
       expect(spokenText(container)).toEqual(["Not running"]);
     });
 
-    it("holds an archived session's sentence the same way", async () => {
+    it.each([
+      ["the area is inert", { exposed: false }, { exposed: true }],
+      ["the archive view covers the pane without an exposed prop", { behindArchive: true }, { behindArchive: false }],
+    ] as const)("holds an archived session's sentence while %s", async (_reason, hidden, visible) => {
       request.mockResolvedValueOnce({ type: "session_history", id: null, messages: [{ speaker: "user", text: "Hello", turn: 1 }] } as never);
-      const { container, show } = mountArchived({ exposed: false });
+      const { container, show } = mountArchived(hidden);
       await act(async () => {});
       advance(READ_TIME_MS + AFTER_FOCUS_MOVE_DELAY_MS * 3);
       expect(spokenText(container)).toEqual([]);
-      show({ exposed: true });
-      advance(AFTER_FOCUS_MOVE_DELAY_MS - 1);
-      expect(spokenText(container)).toEqual([]);
-      advance(1);
-      expect(spokenText(container)).toEqual(["This session is archived"]);
-    });
-
-    it("holds the sentences while the archive view covers the pane, with no say of the window's `exposed`", async () => {
-      request.mockResolvedValueOnce({ type: "session_history", id: null, messages: [{ speaker: "user", text: "Hello", turn: 1 }] } as never);
-      const { container, show } = mountArchived({ behindArchive: true });
-      await act(async () => {});
-      advance(READ_TIME_MS + AFTER_FOCUS_MOVE_DELAY_MS * 3);
-      expect(spokenText(container)).toEqual([]);
-      show({ behindArchive: false });
+      show(visible);
       advance(AFTER_FOCUS_MOVE_DELAY_MS - 1);
       expect(spokenText(container)).toEqual([]);
       advance(1);
@@ -2257,9 +2207,7 @@ describe("the pane's sentences while the agent area is inert", () => {
     });
 
     it("holds a no-process bar's sentence the same way while the archive view covers the pane", () => {
-      const container = document.body.appendChild(document.createElement("div"));
-      const root = createRoot(container);
-      roots.push(root);
+      const { container, root } = paneRoot();
       const show = (behindArchive: boolean) => act(() => root.render(host(<TerminalPane session={interrupted} behindArchive={behindArchive} onResume={async () => true} onAddAgent={() => {}} />)));
       show(true);
       speak();
@@ -2286,9 +2234,7 @@ describe("the pane's sentences while the agent area is inert", () => {
     });
 
     it("keeps holding it after a modal closes while the area is still inert, and writes it once both are clear", () => {
-      const container = document.body.appendChild(document.createElement("div"));
-      const root = createRoot(container);
-      roots.push(root);
+      const { container, root } = paneRoot();
       const show = (modalOpen: boolean, exposed: boolean) =>
         act(() => root.render(host(<TerminalPane session={interrupted} modalOpen={modalOpen} exposed={exposed} onResume={async () => true} onAddAgent={() => {}} />)));
       show(true, false);
@@ -2684,9 +2630,7 @@ describe("the notice bar of dropped files uploading", () => {
 describe("the compact notice bar", () => {
   it("is opt-in: the bar of a session with no process keeps its wrapping sentence and its small button", () => {
     const interrupted = sessionOf("s-1", "c-1", undefined, "Work", "interrupted");
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    roots.push(root);
+    const { container, root } = paneRoot();
     render(root, interrupted);
     const sentence = [...container.querySelectorAll("[aria-hidden=true]")].find((node) => node.textContent === "Not running");
     expect(sentence).toBeDefined();
@@ -2742,9 +2686,7 @@ describe("the standing notices' banner", () => {
   });
 
   it("speaks a notice that arrives for the session on screen once, and none found as it opens or for another session", () => {
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    roots.push(root);
+    const { container, root } = paneRoot();
     render(root, { ...session, standing_notices: [unknown] });
     advance(AFTER_FOCUS_MOVE_DELAY_MS * 2);
     expect(spoken(container, "A notice this window has no words for.")).toBe(0);

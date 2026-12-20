@@ -59,23 +59,14 @@ it("queues nothing for no key", () => {
   expect(said()).toBe("");
 });
 
-it("writes nothing while the window is not attended, and waits the full time again once it is", () => {
+it.each([
+  { beforeLeaving: 0, away: AFTER_FOCUS_MOVE_DELAY_MS * 10 },
+  { beforeLeaving: AFTER_FOCUS_MOVE_DELAY_MS - 1, away: AFTER_FOCUS_MOVE_DELAY_MS },
+])("stays silent while away and restarts the full wait after leaving at $beforeLeaving ms", ({ beforeLeaving, away }) => {
   const { advance, setAttended, said } = setup({ id: "a" });
+  if (beforeLeaving) advance(beforeLeaving);
   setAttended(false);
-  advance(AFTER_FOCUS_MOVE_DELAY_MS * 10);
-  expect(said()).toBe("");
-  setAttended(true);
-  advance(AFTER_FOCUS_MOVE_DELAY_MS - 1);
-  expect(said()).toBe("");
-  advance(1);
-  expect(said()).toBe(SENTENCE);
-});
-
-it("starts the wait over when the user leaves and comes back before it ends", () => {
-  const { advance, setAttended, said } = setup({ id: "a" });
-  advance(AFTER_FOCUS_MOVE_DELAY_MS - 1);
-  setAttended(false);
-  advance(AFTER_FOCUS_MOVE_DELAY_MS);
+  advance(away);
   expect(said()).toBe("");
   setAttended(true);
   advance(AFTER_FOCUS_MOVE_DELAY_MS - 1);
@@ -112,14 +103,6 @@ it("drops an announcement unsaid when its key goes away before it is due", () =>
   expect(said()).toBe("");
 });
 
-it("takes the sentence back at once when the key goes away after it was given", () => {
-  const { render, advance, said } = setup({ id: "a" });
-  advance(AFTER_FOCUS_MOVE_DELAY_MS);
-  expect(said()).toBe(SENTENCE);
-  render({ id: undefined });
-  expect(said()).toBe("");
-});
-
 it("empties at once on a switch to another key with the same sentence, and writes it again after its own wait", () => {
   const { render, advance, said } = setup({ id: "a" });
   advance(AFTER_FOCUS_MOVE_DELAY_MS);
@@ -142,7 +125,7 @@ it("does not carry the wait of the old key over to the new one", () => {
   expect(said()).toBe(SENTENCE);
 });
 
-it("says a key that went away and came back again, as a fresh announcement", () => {
+it("withdraws a sentence immediately when its key goes away and announces it afresh on return", () => {
   const { render, advance, said } = setup({ id: "a" });
   advance(AFTER_FOCUS_MOVE_DELAY_MS);
   expect(said()).toBe(SENTENCE);

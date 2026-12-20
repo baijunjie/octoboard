@@ -366,6 +366,10 @@ mod tests {
         std::fs::write(path, text).unwrap();
     }
 
+    fn write_description(path: &Path, description: &str) {
+        write(path, &format!("---\ndescription: {description}\n---\n"));
+    }
+
     /// A user directory, a repository and a working directory in it, and the environment naming
     /// the user directory.
     struct World {
@@ -420,9 +424,9 @@ mod tests {
         );
         write(&w.config.join("skills/dirname/SKILL.md"), "no front matter");
         write(&w.config.join("skills/empty-dir/readme.md"), "not a skill");
-        write(
+        write_description(
             &w.repo.join(".claude/commands/frontend/component.md"),
-            "---\ndescription: Makes one\n---\n",
+            "Makes one",
         );
         write(&w.cwd.join(".claude/commands/top.md"), "body");
         write(&w.cwd.join(".claude/commands/notes.txt"), "not a command");
@@ -502,29 +506,13 @@ mod tests {
     #[test]
     fn a_user_skill_beats_a_project_one_and_a_nearer_project_one_beats_a_farther_one() {
         let w = world();
-        write(
-            &w.config.join("skills/both/SKILL.md"),
-            "---\ndescription: user\n---\n",
-        );
-        write(
-            &w.repo.join(".claude/skills/both/SKILL.md"),
-            "---\ndescription: repo\n---\n",
-        );
-        write(
-            &w.repo.join(".claude/skills/near/SKILL.md"),
-            "---\ndescription: repo\n---\n",
-        );
-        write(
-            &w.cwd.join(".claude/skills/near/SKILL.md"),
-            "---\ndescription: sub\n---\n",
-        );
-        let skills = list(&SkillScope::new(&w.env, &w.cwd, &[]));
-        let described: BTreeMap<_, _> = skills
-            .iter()
-            .map(|skill| (skill.name.as_str(), skill.description.as_deref()))
-            .collect();
-        assert_eq!(described["both"], Some("user"));
-        assert_eq!(described["near"], Some("sub"));
+        write_description(&w.config.join("skills/both/SKILL.md"), "user");
+        write_description(&w.repo.join(".claude/skills/both/SKILL.md"), "repo");
+        write_description(&w.repo.join(".claude/skills/near/SKILL.md"), "repo");
+        write_description(&w.cwd.join(".claude/skills/near/SKILL.md"), "sub");
+        let found = described(&w, &[]);
+        assert_eq!(found["both"].as_deref(), Some("user"));
+        assert_eq!(found["near"].as_deref(), Some("sub"));
     }
 
     #[test]
@@ -557,10 +545,7 @@ mod tests {
 
     fn plugin(w: &World, name: &str, skill: &str, command: &str) -> PathBuf {
         let dir = w.config.join("plugins/cache").join(name);
-        write(
-            &dir.join("skills").join(skill).join("SKILL.md"),
-            "---\ndescription: p\n---\n",
-        );
+        write_description(&dir.join("skills").join(skill).join("SKILL.md"), "p");
         write(&dir.join("commands").join(format!("{command}.md")), "body");
         dir
     }
@@ -636,7 +621,7 @@ mod tests {
     fn a_codex_compatibility_launch_adds_its_skills_and_prompts_as_the_compat_plugin() {
         let w = world();
         let skill = w.config.join("codex/skills/deploy");
-        write(&skill.join("SKILL.md"), "---\ndescription: d\n---\n");
+        write_description(&skill.join("SKILL.md"), "d");
         let prompt = w.config.join("codex/prompts/fix.md");
         write(&prompt, "body");
         let source: &'static FakeCodex = Box::leak(Box::new(FakeCodex(skill, prompt, true)));
@@ -655,7 +640,7 @@ mod tests {
     fn a_compat_skill_file_linked_out_is_read_by_who_owns_its_directory() {
         let w = world();
         let outside = w.config.parent().unwrap().join("outside-skill");
-        write(&outside.join("SKILL.md"), "---\ndescription: out\n---\n");
+        write_description(&outside.join("SKILL.md"), "out");
         let skill = w.cwd.join(".codex/skills/x");
         std::fs::create_dir_all(&skill).unwrap();
         std::os::unix::fs::symlink(outside.join("SKILL.md"), skill.join("SKILL.md")).unwrap();
@@ -727,10 +712,7 @@ mod tests {
     #[test]
     fn a_command_in_a_subdirectory_is_named_by_its_path_joined_with_colons() {
         let w = world();
-        write(
-            &w.config.join("commands/a/b/c.md"),
-            "---\ndescription: deep\n---\n",
-        );
+        write_description(&w.config.join("commands/a/b/c.md"), "deep");
         write(&w.config.join("commands/a/top.md"), "body");
         assert_eq!(listed(&w, &[]), ["a:b:c", "a:top"]);
     }
@@ -750,30 +732,18 @@ mod tests {
         let w = world();
         // Every level offers `p:one`; the plugin `p` offers `p:two` and `p:three`, a project and the
         // plugin `codex-compat` the same names again.
-        write(
-            &w.config.join("commands/p/one.md"),
-            "---\ndescription: user\n---\n",
-        );
-        write(
-            &w.repo.join(".claude/commands/p/one.md"),
-            "---\ndescription: project\n---\n",
-        );
-        write(
-            &w.repo.join(".claude/commands/p/two.md"),
-            "---\ndescription: project\n---\n",
-        );
+        write_description(&w.config.join("commands/p/one.md"), "user");
+        write_description(&w.repo.join(".claude/commands/p/one.md"), "project");
+        write_description(&w.repo.join(".claude/commands/p/two.md"), "project");
         let plugin_p = w.config.join("plugins/cache/p");
         for name in ["one", "two", "three"] {
-            write(
+            write_description(
                 &plugin_p.join("commands").join(format!("{name}.md")),
-                "---\ndescription: plugin\n---\n",
+                "plugin",
             );
         }
         let plugin_compat = w.config.join("plugins/cache/codex-compat");
-        write(
-            &plugin_compat.join("skills/deploy/SKILL.md"),
-            "---\ndescription: plugin\n---\n",
-        );
+        write_description(&plugin_compat.join("skills/deploy/SKILL.md"), "plugin");
         install(
             &w,
             &[
@@ -786,9 +756,9 @@ mod tests {
             r#"{"enabledPlugins": {"p@m": true, "codex-compat@m": true}}"#,
         );
         let skill = w.config.join("codex/skills/deploy");
-        write(&skill.join("SKILL.md"), "---\ndescription: compat\n---\n");
+        write_description(&skill.join("SKILL.md"), "compat");
         let prompt = w.config.join("codex/prompts/fix.md");
-        write(&prompt, "---\ndescription: compat\n---\n");
+        write_description(&prompt, "compat");
         let source: &'static FakeCodex = Box::leak(Box::new(FakeCodex(skill, prompt, true)));
         let found = described(&w, &[(AgentId::CODEX, source)]);
         let text = |name: &str| found[name].as_deref();

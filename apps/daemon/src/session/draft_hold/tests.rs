@@ -302,36 +302,6 @@ fn past_the_grace_an_empty_box_inside_a_frame_still_being_drawn_holds_a_message(
     assert_eq!(live.input_writes(), before + 1);
 }
 
-/// Past the draft's grace a message still waits while the box cannot be read after a key that
-/// may have brought back text the mirror cannot know, and goes in once the box can be read.
-#[test]
-fn past_the_grace_an_unreadable_box_after_a_history_key_holds_a_message() {
-    use crate::protocol::AgentId;
-    let live = crate::test_support::fake_live_session(
-        "unreadable-after-up",
-        AgentId::CLAUDE,
-        140,
-        45,
-        "sleep 30",
-    )
-    .with_composer();
-    draw(&live, &empty_box(AgentId::CLAUDE));
-    live.write_terminal_input(b"\x1b[A").unwrap();
-    draw(&live, b"a screen with no input box on it");
-    settle(&live);
-    let before = live.input_writes();
-    let error = live
-        .write_message_input(&[Input::Text("peer".into())], "peer", true)
-        .unwrap_err();
-    assert_eq!(error.written, 0);
-    assert_eq!(live.input_writes(), before);
-    draw(&live, &empty_box(AgentId::CLAUDE));
-    settle(&live);
-    live.write_message_input(&[Input::Text("peer".into())], "peer", true)
-        .unwrap();
-    assert_eq!(live.input_writes(), before + 1);
-}
-
 /// A lone Esc at an empty box that Claude Code answers by printing nothing, as 2.1.322 at times
 /// does, holds no message once the Esc has settled; one typed while the title showed a turn
 /// running still waits for output, since the prompt the cancel puts back can come later.
@@ -619,38 +589,39 @@ fn past_the_grace_a_box_that_shows_text_refuses_the_message() {
     assert!(refusal.contains("holds text"), "{refusal}");
 }
 
-/// Past the grace a box that cannot be read refuses a message while the typing record holds text
-/// the user typed, whatever the keys were: the text may be in the box. Once the box can be read,
-/// and shows nothing, the message goes in.
+/// Typed text and a prompt recalled from history may both be hidden by an unreadable box.
+/// Once the screen shows it empty, the message goes in.
 #[test]
-fn past_the_grace_an_unreadable_box_over_typed_text_refuses_the_message() {
+fn past_the_grace_an_unreadable_box_holds_a_message_after_typing_or_recalling_text() {
     use crate::protocol::AgentId;
-    let live = crate::test_support::fake_live_session(
-        "unreadable-typed",
-        AgentId::CLAUDE,
-        140,
-        45,
-        "sleep 30",
-    )
-    .with_composer();
-    draw(&live, &empty_box(AgentId::CLAUDE));
-    live.write_terminal_input(b"draft").unwrap();
-    draw(&live, b"a screen with no input box on it");
-    settle(&live);
-    assert!(live.draft.lock().unwrap().holds());
-    let refusal = refusal_now(&live).expect("an unreadable box over typed text refuses");
-    assert!(refusal.contains("cannot be read"), "{refusal}");
-    let before = live.input_writes();
-    let error = live
-        .write_message_input(&[Input::Text("peer".into())], "peer", true)
-        .unwrap_err();
-    assert_eq!(error.written, 0);
-    assert_eq!(live.input_writes(), before);
-    draw(&live, &empty_box(AgentId::CLAUDE));
-    settle(&live);
-    live.write_message_input(&[Input::Text("peer".into())], "peer", true)
-        .unwrap();
-    assert_eq!(live.input_writes(), before + 1);
+    for (name, keys) in [
+        ("unreadable-after-up", b"\x1b[A".as_slice()),
+        ("unreadable-typed", b"draft"),
+    ] {
+        let live =
+            crate::test_support::fake_live_session(name, AgentId::CLAUDE, 140, 45, "sleep 30")
+                .with_composer();
+        draw(&live, &empty_box(AgentId::CLAUDE));
+        live.write_terminal_input(keys).unwrap();
+        draw(&live, b"a screen with no input box on it");
+        settle(&live);
+        if keys == b"draft" {
+            assert!(live.draft.lock().unwrap().holds());
+        }
+        let refusal = refusal_now(&live).expect("an unreadable box that may hold text refuses");
+        assert!(refusal.contains("cannot be read"), "{refusal}");
+        let before = live.input_writes();
+        let error = live
+            .write_message_input(&[Input::Text("peer".into())], "peer", true)
+            .unwrap_err();
+        assert_eq!(error.written, 0);
+        assert_eq!(live.input_writes(), before);
+        draw(&live, &empty_box(AgentId::CLAUDE));
+        settle(&live);
+        live.write_message_input(&[Input::Text("peer".into())], "peer", true)
+            .unwrap();
+        assert_eq!(live.input_writes(), before + 1);
+    }
 }
 
 /// A box that cannot be read refuses nothing where no key of the user's could have left text in

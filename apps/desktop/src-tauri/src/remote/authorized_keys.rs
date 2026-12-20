@@ -1075,26 +1075,20 @@ mod tests {
             )))
         };
         assert_eq!(change_outcome(remove, Some(0), b"", b""), Ok(()));
-        // The status as the script ends with it: a POSIX host, and the command prompt as the SSH
-        // server's shell.
-        assert_eq!(
-            change_outcome(remove, Some(3), b"", b""),
-            Err(ChangeError::NotFound)
-        );
-        assert_eq!(
-            change_outcome(remove, Some(3), b"no-such-line", b""),
-            Err(ChangeError::NotFound)
-        );
-        // PowerShell as the SSH server's shell ends with 1 for any status but 0 of the script it
-        // ran: the script's words say which it was.
-        assert_eq!(
-            change_outcome(remove, Some(1), b"no-such-line", b""),
-            Err(ChangeError::NotFound)
-        );
-        assert_eq!(
-            change_outcome(remove, Some(1), b"  no-such-line\r\n", b""),
-            Err(ChangeError::NotFound)
-        );
+        for (status, stdout) in [
+            // POSIX and cmd preserve the script's status.
+            (3, ""),
+            (3, "no-such-line"),
+            // PowerShell maps every nonzero status to 1, leaving only the script's words.
+            (1, "no-such-line"),
+            (1, "  no-such-line\r\n"),
+        ] {
+            assert_eq!(
+                change_outcome(remove, Some(status), stdout.as_bytes(), b""),
+                Err(ChangeError::NotFound),
+                "status {status}, stdout {stdout:?}"
+            );
+        }
         // A removal that failed is a failure, with what the host said.
         assert_eq!(
             change_outcome(remove, Some(1), b"", b"utf8:ZGVuaWVk"),

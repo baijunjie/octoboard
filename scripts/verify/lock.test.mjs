@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { mock, test } from "node:test";
 import { NO_OWNER_GRACE_MS, acquireSlot, describeWait, slotCount } from "./lock.mjs";
@@ -68,157 +67,125 @@ test("the slot count follows cores and memory, between one and two", () => {
 
 test("a second claim waits until the first is released", async (t) => {
   fakeClock(t);
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  try {
-    const releaseFirst = await acquireSlot("first", options(root, 1));
-    let waited = null;
-    let acquired = false;
-    const second = acquireSlot("second", { ...options(root, 1), onWait: (holders) => (waited ??= holders) }).then((release) => {
-      acquired = true;
-      return release;
-    });
-    await advance(POLL_MS * 7);
-    assert.equal(acquired, false);
-    assert.deepEqual(waited, ["first"]);
-    assert.equal(readdirSync(path.join(root, "queue")).length, 1);
-    releaseFirst();
-    (await resolved(second))();
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  const { dir: root } = scratch(t);
+  const releaseFirst = await acquireSlot("first", options(root, 1));
+  let waited = null;
+  let acquired = false;
+  const second = acquireSlot("second", { ...options(root, 1), onWait: (holders) => (waited ??= holders) }).then((release) => {
+    acquired = true;
+    return release;
+  });
+  await advance(POLL_MS * 7);
+  assert.equal(acquired, false);
+  assert.deepEqual(waited, ["first"]);
+  assert.equal(readdirSync(path.join(root, "queue")).length, 1);
+  releaseFirst();
+  (await resolved(second))();
 });
 
 test("two slots admit two holders and queue the third", async (t) => {
   fakeClock(t);
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  try {
-    const releases = [await acquireSlot("a", options(root, 2)), await acquireSlot("b", options(root, 2))];
-    let acquired = false;
-    const third = acquireSlot("c", options(root, 2)).then((release) => {
-      acquired = true;
-      return release;
-    });
-    await advance(POLL_MS * 5);
-    assert.equal(acquired, false);
-    releases[0]();
-    (await resolved(third))();
-    releases[1]();
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  const { dir: root } = scratch(t);
+  const releases = [await acquireSlot("a", options(root, 2)), await acquireSlot("b", options(root, 2))];
+  let acquired = false;
+  const third = acquireSlot("c", options(root, 2)).then((release) => {
+    acquired = true;
+    return release;
+  });
+  await advance(POLL_MS * 5);
+  assert.equal(acquired, false);
+  releases[0]();
+  (await resolved(third))();
+  releases[1]();
 });
 
-test("a slot whose holder is gone is taken over", async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  try {
-    mkdirSync(path.join(root, "slot-0"));
-    writeFileSync(path.join(root, "slot-0", "owner.json"), JSON.stringify({ pid: DEAD_PID, label: "dead" }));
-    (await acquireSlot("live", options(root, 1)))();
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+test("a slot whose holder is gone is taken over", async (t) => {
+  const { dir: root } = scratch(t);
+  mkdirSync(path.join(root, "slot-0"));
+  writeFileSync(path.join(root, "slot-0", "owner.json"), JSON.stringify({ pid: DEAD_PID, label: "dead" }));
+  (await acquireSlot("live", options(root, 1)))();
 });
 
 test("waiters get the slot in the order they arrived", async (t) => {
   fakeClock(t);
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  try {
-    let release = await acquireSlot("holder", options(root, 1));
-    const order = [];
-    const waiters = [];
-    for (const [label, pollMs] of [["a", 80], ["b", 40], ["c", 5]]) {
-      waiters.push(wait(label, root, 1, order, pollMs));
-      await advance(40);
-    }
-    for (const waiter of waiters) {
-      release();
-      release = await resolved(waiter);
-    }
-    release();
-    assert.deepEqual(order, ["a", "b", "c"]);
-    assert.deepEqual(readdirSync(path.join(root, "queue")), []);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
+  const { dir: root } = scratch(t);
+  let release = await acquireSlot("holder", options(root, 1));
+  const order = [];
+  const waiters = [];
+  for (const [label, pollMs] of [["a", 80], ["b", 40], ["c", 5]]) {
+    waiters.push(wait(label, root, 1, order, pollMs));
+    await advance(40);
   }
+  for (const waiter of waiters) {
+    release();
+    release = await resolved(waiter);
+  }
+  release();
+  assert.deepEqual(order, ["a", "b", "c"]);
+  assert.deepEqual(readdirSync(path.join(root, "queue")), []);
 });
 
 test("a run that releases and claims again queues behind the earlier waiter", async (t) => {
   fakeClock(t);
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  try {
-    const order = [];
-    let sweep = await acquireSlot("sweep", options(root, 1));
-    const verify = wait("verify", root, 1, order, 80);
-    await advance(40);
-    // A sweep that loads again right after its release takes a ticket behind the waiting run.
-    sweep();
-    sweep = wait("sweep", root, 1, order, 5);
-    (await resolved(verify))();
-    (await resolved(sweep))();
-    assert.deepEqual(order, ["verify", "sweep"]);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  const { dir: root } = scratch(t);
+  const order = [];
+  let sweep = await acquireSlot("sweep", options(root, 1));
+  const verify = wait("verify", root, 1, order, 80);
+  await advance(40);
+  // A sweep that loads again right after its release takes a ticket behind the waiting run.
+  sweep();
+  sweep = wait("sweep", root, 1, order, 5);
+  (await resolved(verify))();
+  (await resolved(sweep))();
+  assert.deepEqual(order, ["verify", "sweep"]);
 });
 
 test("a waiter only claims while fewer are ahead of it than slots are free", async (t) => {
   fakeClock(t);
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  try {
-    const held = [await acquireSlot("x", options(root, 2)), await acquireSlot("y", options(root, 2))];
-    const order = [];
-    const first = wait("first", root, 2, order, 300);
-    await advance(40);
-    let aheadOfSecond = null;
-    const second = acquireSlot("second", { ...options(root, 2), pollMs: 5, onWait: (_, ahead) => (aheadOfSecond ??= ahead) }).then((release) => {
-      order.push("second");
-      return release;
-    });
-    await advance(40);
-    assert.deepEqual(aheadOfSecond, ["first"]);
-    // One slot is free and one waiter is ahead: the second, polling far more often, must leave it to the first.
-    held[0]();
-    const releaseFirst = await resolved(first);
-    assert.deepEqual(order, ["first"]);
-    held[1]();
-    (await resolved(second))();
-    releaseFirst();
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  const { dir: root } = scratch(t);
+  const held = [await acquireSlot("x", options(root, 2)), await acquireSlot("y", options(root, 2))];
+  const order = [];
+  const first = wait("first", root, 2, order, 300);
+  await advance(40);
+  let aheadOfSecond = null;
+  const second = acquireSlot("second", { ...options(root, 2), pollMs: 5, onWait: (_, ahead) => (aheadOfSecond ??= ahead) }).then((release) => {
+    order.push("second");
+    return release;
+  });
+  await advance(40);
+  assert.deepEqual(aheadOfSecond, ["first"]);
+  // One slot is free and one waiter is ahead: the second, polling far more often, must leave it to the first.
+  held[0]();
+  const releaseFirst = await resolved(first);
+  assert.deepEqual(order, ["first"]);
+  held[1]();
+  (await resolved(second))();
+  releaseFirst();
 });
 
-test("a waiter that is gone does not hold up the queue", async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  try {
-    const queue = path.join(root, "queue");
-    mkdirSync(queue, { recursive: true });
-    writeFileSync(path.join(queue, "1"), JSON.stringify({ pid: DEAD_PID, label: "dead waiter" }));
-    (await acquireSlot("live", options(root, 1)))();
-    assert.deepEqual(readdirSync(queue), []);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+test("a waiter that is gone does not hold up the queue", async (t) => {
+  const { dir: root } = scratch(t);
+  const queue = path.join(root, "queue");
+  mkdirSync(queue, { recursive: true });
+  writeFileSync(path.join(queue, "1"), JSON.stringify({ pid: DEAD_PID, label: "dead waiter" }));
+  (await acquireSlot("live", options(root, 1)))();
+  assert.deepEqual(readdirSync(queue), []);
 });
 
 test("a ticket left half-taken by a killed waiter is cleared", async (t) => {
   fakeClock(t);
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  try {
-    const release = await acquireSlot("holder", options(root, 1));
-    const queue = path.join(root, "queue");
-    const halfTaken = path.join(queue, ".ticket-1-1");
-    writeFileSync(halfTaken, "{}");
-    const old = new Date(Date.now() - 2 * NO_OWNER_GRACE_MS);
-    utimesSync(halfTaken, old, old);
-    const waiter = acquireSlot("waiter", options(root, 1));
-    // A waiter clears such tickets in its first poll, which runs inside the call.
-    assert.deepEqual(readdirSync(queue).filter((name) => name.startsWith(".")), []);
-    release();
-    (await resolved(waiter))();
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  const { dir: root } = scratch(t);
+  const release = await acquireSlot("holder", options(root, 1));
+  const queue = path.join(root, "queue");
+  const halfTaken = path.join(queue, ".ticket-1-1");
+  writeFileSync(halfTaken, "{}");
+  const old = new Date(Date.now() - 2 * NO_OWNER_GRACE_MS);
+  utimesSync(halfTaken, old, old);
+  const waiter = acquireSlot("waiter", options(root, 1));
+  // A waiter clears such tickets in its first poll, which runs inside the call.
+  assert.deepEqual(readdirSync(queue).filter((name) => name.startsWith(".")), []);
+  release();
+  (await resolved(waiter))();
 });
 
 test("the wait message names what runs and what is queued ahead", () => {
@@ -229,45 +196,37 @@ test("the wait message names what runs and what is queued ahead", () => {
 
 test("a waiter whose ticket was taken from it queues again and leaves others' tickets alone", async (t) => {
   fakeClock(t);
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  try {
-    const release = await acquireSlot("holder", options(root, 1));
-    const order = [];
-    const robbed = wait("robbed", root, 1, order);
-    const queue = path.join(root, "queue");
-    rmSync(path.join(queue, readdirSync(queue)[0]));
-    const later = wait("later", root, 1, order);
-    // The robbed waiter notices at its next poll and takes a second ticket, behind the later one.
-    await advanceUntil(() => readdirSync(queue).length === 2);
-    release();
-    (await resolved(later))();
-    (await resolved(robbed))();
-    assert.deepEqual(order, ["later", "robbed"]);
-    assert.deepEqual(readdirSync(queue), []);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  const { dir: root } = scratch(t);
+  const release = await acquireSlot("holder", options(root, 1));
+  const order = [];
+  const robbed = wait("robbed", root, 1, order);
+  const queue = path.join(root, "queue");
+  rmSync(path.join(queue, readdirSync(queue)[0]));
+  const later = wait("later", root, 1, order);
+  // The robbed waiter notices at its next poll and takes a second ticket, behind the later one.
+  await advanceUntil(() => readdirSync(queue).length === 2);
+  release();
+  (await resolved(later))();
+  (await resolved(robbed))();
+  assert.deepEqual(order, ["later", "robbed"]);
+  assert.deepEqual(readdirSync(queue), []);
 });
 
 test("a waiter whose ticket was removed takes a new one behind those queued meanwhile", async (t) => {
   fakeClock(t);
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  try {
-    const release = await acquireSlot("holder", options(root, 1));
-    const order = [];
-    const queue = path.join(root, "queue");
-    const robbed = wait("robbed", root, 1, order);
-    const middle = wait("middle", root, 1, order);
-    rmSync(path.join(queue, readdirSync(queue).sort((a, b) => a - b)[0]));
-    await advanceUntil(() => readdirSync(queue).length === 2);
-    release();
-    (await resolved(middle))();
-    (await resolved(robbed))();
-    assert.deepEqual(order, ["middle", "robbed"]);
-    assert.deepEqual(readdirSync(queue), []);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  const { dir: root } = scratch(t);
+  const release = await acquireSlot("holder", options(root, 1));
+  const order = [];
+  const queue = path.join(root, "queue");
+  const robbed = wait("robbed", root, 1, order);
+  const middle = wait("middle", root, 1, order);
+  rmSync(path.join(queue, readdirSync(queue).sort((a, b) => a - b)[0]));
+  await advanceUntil(() => readdirSync(queue).length === 2);
+  release();
+  (await resolved(middle))();
+  (await resolved(robbed))();
+  assert.deepEqual(order, ["middle", "robbed"]);
+  assert.deepEqual(readdirSync(queue), []);
 });
 
 const readOwner = (root) => JSON.parse(readFileSync(path.join(root, "slot-0", "owner.json"), "utf8"));
@@ -277,42 +236,33 @@ function leaveDeadHolder(root, group) {
   writeFileSync(path.join(root, "slot-0", "owner.json"), JSON.stringify({ pid: DEAD_PID, label: "dead", token: "dead", group }));
 }
 
-test("the holder records its command's group in the slot, for as long as it holds the slot", async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  try {
-    const release = await acquireSlot("holder", options(root, 1));
-    assert.equal(readOwner(root).group, undefined);
-    release.recordGroup({ pid: 4242, started: "Mon Jan  1 00:00:00 2024" });
-    const owner = readOwner(root);
-    assert.deepEqual(owner.group, { pid: 4242, started: "Mon Jan  1 00:00:00 2024" });
-    assert.equal(owner.pid, process.pid);
-    assert.equal(owner.label, "holder");
-    release();
-    release.recordGroup({ pid: 1, started: "" });
-    assert.deepEqual(readdirSync(root).filter((name) => name !== "queue"), [], "a released holder does not bring its slot back");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+test("the holder records its command's group in the slot, for as long as it holds the slot", async (t) => {
+  const { dir: root } = scratch(t);
+  const release = await acquireSlot("holder", options(root, 1));
+  assert.equal(readOwner(root).group, undefined);
+  release.recordGroup({ pid: 4242, started: "Mon Jan  1 00:00:00 2024" });
+  const owner = readOwner(root);
+  assert.deepEqual(owner.group, { pid: 4242, started: "Mon Jan  1 00:00:00 2024" });
+  assert.equal(owner.pid, process.pid);
+  assert.equal(owner.label, "holder");
+  release();
+  release.recordGroup({ pid: 1, started: "" });
+  assert.deepEqual(readdirSync(root).filter((name) => name !== "queue"), [], "a released holder does not bring its slot back");
 });
 
-test("a holder that no longer owns the slot leaves what is recorded there alone", async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  try {
-    const release = await acquireSlot("holder", options(root, 1));
-    const other = { pid: process.pid, label: "taken over", token: "someone else's", group: { pid: 7, started: "x" } };
-    writeFileSync(path.join(root, "slot-0", "owner.json"), JSON.stringify(other));
-    release.recordGroup({ pid: 99, started: "y" });
-    assert.deepEqual(readOwner(root), other);
-    release();
-    assert.deepEqual(readOwner(root), other, "and does not release the slot of the one that owns it");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+test("a holder that no longer owns the slot leaves what is recorded there alone", async (t) => {
+  const { dir: root } = scratch(t);
+  const release = await acquireSlot("holder", options(root, 1));
+  const other = { pid: process.pid, label: "taken over", token: "someone else's", group: { pid: 7, started: "x" } };
+  writeFileSync(path.join(root, "slot-0", "owner.json"), JSON.stringify(other));
+  release.recordGroup({ pid: 99, started: "y" });
+  assert.deepEqual(readOwner(root), other);
+  release();
+  assert.deepEqual(readOwner(root), other, "and does not release the slot of the one that owns it");
 });
 
 test("a waiter that takes over a dead holder's slot first ends what is left of the holder's group", async (t) => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { dir: root } = scratch(t);
   const area = scratch(t);
   const leader = startGroup(area, "orphan");
   const started = startOf(leader.pid);
@@ -325,8 +275,7 @@ test("a waiter that takes over a dead holder's slot first ends what is left of t
 });
 
 test("a takeover leaves alone a process that only has the dead holder's group id", async (t) => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { dir: root } = scratch(t);
   const area = scratch(t);
   const unrelated = startGroup(area, "idle");
   const info = await reported(area);
@@ -339,8 +288,7 @@ test("a takeover leaves alone a process that only has the dead holder's group id
 });
 
 test("a takeover waits for the next poll when the processes cannot be listed, keeping the slot and its record", async (t) => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "slots-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { dir: root } = scratch(t);
   const area = scratch(t);
   const leader = startGroup(area, "orphan");
   const started = startOf(leader.pid);

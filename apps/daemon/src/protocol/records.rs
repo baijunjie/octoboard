@@ -906,11 +906,8 @@ mod tests {
         assert!(!back.standing);
     }
 
-    /// An inexact screen is sent as `true` on a session and on a shell terminal, and left out
-    /// otherwise.
-    #[test]
-    fn an_inexact_screen_is_sent_only_while_it_holds() {
-        let mut terminal = ShellTerminal {
+    fn running_terminal() -> ShellTerminal {
+        ShellTerminal {
             id: "t1".to_string(),
             project_id: Some("p1".to_string()),
             console_id: None,
@@ -923,7 +920,14 @@ mod tests {
             created_at: 7,
             screen_inexact: false,
             holder_link: None,
-        };
+        }
+    }
+
+    /// An inexact screen is sent as `true` on a session and on a shell terminal, and left out
+    /// otherwise.
+    #[test]
+    fn an_inexact_screen_is_sent_only_while_it_holds() {
+        let mut terminal = running_terminal();
         let mut session =
             crate::test_support::bare_session("s1", crate::protocol::SessionKind::Project);
         let sent = |value: serde_json::Value| value.get("screen_inexact").cloned();
@@ -945,20 +949,7 @@ mod tests {
     /// and left out otherwise.
     #[test]
     fn a_holder_that_cannot_be_reached_is_sent_only_while_it_cannot() {
-        let mut terminal = ShellTerminal {
-            id: "t1".to_string(),
-            project_id: Some("p1".to_string()),
-            console_id: None,
-            worktree: None,
-            cwd: "/work/p".to_string(),
-            title: "zsh".to_string(),
-            renamed: false,
-            state: ShellTerminalState::Running,
-            busy: false,
-            created_at: 7,
-            screen_inexact: false,
-            holder_link: None,
-        };
+        let mut terminal = running_terminal();
         let mut session =
             crate::test_support::bare_session("s1", crate::protocol::SessionKind::Project);
         let sent = |value: serde_json::Value| value.get("holder_link").cloned();
@@ -982,18 +973,9 @@ mod tests {
     #[test]
     fn shell_terminals_travel_in_the_documented_shape() {
         let terminal = ShellTerminal {
-            id: "t1".to_string(),
-            project_id: Some("p1".to_string()),
-            console_id: None,
             worktree: Some("w1".to_string()),
-            cwd: "/work/p".to_string(),
-            title: "zsh".to_string(),
-            renamed: false,
             state: ShellTerminalState::Exited,
-            busy: false,
-            created_at: 7,
-            screen_inexact: false,
-            holder_link: None,
+            ..running_terminal()
         };
         let record = serde_json::json!({
             "id": "t1", "project_id": "p1", "worktree": "w1", "cwd": "/work/p", "title": "zsh",

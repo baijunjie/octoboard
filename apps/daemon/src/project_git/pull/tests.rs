@@ -378,6 +378,11 @@ async fn a_fast_forward_git_refuses_is_a_failed_pull_not_recorded_on_the_badge()
 #[tokio::test]
 async fn a_merge_already_in_progress_is_refused_and_left_as_the_person_has_it() {
     let pulled = Pulled::new("pull-merge-in-progress");
+    let merge_head = pulled.repo.join(".git/MERGE_HEAD");
+    assert_unfinished_merge_preserved(&pulled, merge_head).await;
+}
+
+async fn assert_unfinished_merge_preserved(pulled: &Pulled, merge_head_file: PathBuf) {
     commit(&pulled.repo, "a.txt", "mine\n");
     pulled.upstream_commit("a.txt", "theirs\n");
     pulled.fetch();
@@ -386,7 +391,7 @@ async fn a_merge_already_in_progress_is_refused_and_left_as_the_person_has_it() 
         .output()
         .unwrap();
     assert!(!begun.status.success(), "the fixture merge conflicts");
-    let merge_head = || std::fs::read_to_string(pulled.repo.join(".git/MERGE_HEAD")).unwrap();
+    let merge_head = || std::fs::read_to_string(&merge_head_file).unwrap();
     let (head, merging, conflicted) = (
         pulled.head(),
         merge_head(),
@@ -1230,14 +1235,13 @@ async fn a_confirmed_pull_with_log_only_among_the_merge_options_commits_the_subj
     );
 }
 
-/// A merge state `git` cannot be asked about is not guessed to be absent.
-#[tokio::test]
-async fn a_merge_state_that_cannot_be_read_refuses_the_merge() {
-    let pulled = Pulled::new("pull-merge-state-unread");
+fn diverge_for_merge(pulled: &Pulled) {
     commit(&pulled.repo, "b.txt", "mine\n");
     pulled.upstream_commit("c.txt", "theirs\n");
     pulled.fetch();
-    std::fs::create_dir(pulled.repo.join(".git/MERGE_HEAD")).unwrap();
+}
+
+async fn assert_unreadable_merge_refused(pulled: &Pulled) {
     let head = pulled.head();
     let (code, detail) = refusal_code(pulled.pull(true).await);
     assert_eq!(code, error_code::GIT_PULL_FAILED);
@@ -1246,22 +1250,24 @@ async fn a_merge_state_that_cannot_be_read_refuses_the_merge() {
     assert!(!pulled.repo.join("c.txt").exists());
 }
 
+/// A merge state `git` cannot be asked about is not guessed to be absent.
+#[tokio::test]
+async fn a_merge_state_that_cannot_be_read_refuses_the_merge() {
+    let pulled = Pulled::new("pull-merge-state-unread");
+    diverge_for_merge(&pulled);
+    std::fs::create_dir(pulled.repo.join(".git/MERGE_HEAD")).unwrap();
+    assert_unreadable_merge_refused(&pulled).await;
+}
+
 /// A `MERGE_HEAD` larger than any object id is not read whole and not taken for no merge: the
 /// state is unread, the merge refused, and the file left as it was.
 #[tokio::test]
 async fn an_oversized_merge_head_refuses_the_merge_and_is_left_alone() {
     let pulled = Pulled::new("pull-merge-head-oversized");
-    commit(&pulled.repo, "b.txt", "mine\n");
-    pulled.upstream_commit("c.txt", "theirs\n");
-    pulled.fetch();
+    diverge_for_merge(&pulled);
     let junk = "0".repeat(1 << 20);
     std::fs::write(pulled.repo.join(".git/MERGE_HEAD"), &junk).unwrap();
-    let head = pulled.head();
-    let (code, detail) = refusal_code(pulled.pull(true).await);
-    assert_eq!(code, error_code::GIT_PULL_FAILED);
-    assert!(detail.contains("could not be read"), "{detail}");
-    assert_eq!(pulled.head(), head);
-    assert!(!pulled.repo.join("c.txt").exists());
+    assert_unreadable_merge_refused(&pulled).await;
     assert_eq!(
         std::fs::read_to_string(pulled.repo.join(".git/MERGE_HEAD")).unwrap(),
         junk
@@ -1274,16 +1280,9 @@ async fn an_oversized_merge_head_refuses_the_merge_and_is_left_alone() {
 #[tokio::test]
 async fn a_merge_head_that_is_not_a_regular_file_refuses_the_merge_without_waiting() {
     let pulled = Pulled::new("pull-merge-head-fifo");
-    commit(&pulled.repo, "b.txt", "mine\n");
-    pulled.upstream_commit("c.txt", "theirs\n");
-    pulled.fetch();
+    diverge_for_merge(&pulled);
     crate::test_support::mkfifo(&pulled.repo.join(".git/MERGE_HEAD"));
-    let head = pulled.head();
-    let (code, detail) = refusal_code(pulled.pull(true).await);
-    assert_eq!(code, error_code::GIT_PULL_FAILED);
-    assert!(detail.contains("could not be read"), "{detail}");
-    assert_eq!(pulled.head(), head);
-    assert!(!pulled.repo.join("c.txt").exists());
+    assert_unreadable_merge_refused(&pulled).await;
 }
 
 /// A merge state that cannot be read in a linked worktree (whose git directory is not under the
@@ -1291,16 +1290,9 @@ async fn a_merge_head_that_is_not_a_regular_file_refuses_the_merge_without_waiti
 #[tokio::test]
 async fn an_unreadable_merge_state_in_a_linked_worktree_refuses_the_merge() {
     let pulled = Pulled::linked("pull-merge-head-linked-unread");
-    commit(&pulled.repo, "b.txt", "mine\n");
-    pulled.upstream_commit("c.txt", "theirs\n");
-    pulled.fetch();
+    diverge_for_merge(&pulled);
     std::fs::create_dir(pulled.merge_head_file()).unwrap();
-    let head = pulled.head();
-    let (code, detail) = refusal_code(pulled.pull(true).await);
-    assert_eq!(code, error_code::GIT_PULL_FAILED);
-    assert!(detail.contains("could not be read"), "{detail}");
-    assert_eq!(pulled.head(), head);
-    assert!(!pulled.repo.join("c.txt").exists());
+    assert_unreadable_merge_refused(&pulled).await;
 }
 
 /// A submodule whose commit both sides moved differently is a conflicted path like any file: the
@@ -1446,29 +1438,7 @@ async fn a_merge_with_conflicts_in_a_linked_worktree_is_aborted_and_named() {
 #[tokio::test]
 async fn a_merge_in_progress_in_a_linked_worktree_is_refused_and_left_as_it_is() {
     let pulled = Pulled::linked("pull-linked-in-progress");
-    commit(&pulled.repo, "a.txt", "mine\n");
-    pulled.upstream_commit("a.txt", "theirs\n");
-    pulled.fetch();
-    let begun = crate::test_support::fixture_git(&pulled.repo)
-        .args(["merge", "--no-edit", "@{upstream}"])
-        .output()
-        .unwrap();
-    assert!(!begun.status.success(), "the fixture merge conflicts");
-    let merge_head = pulled.merge_head_file();
-    let (head, merging, conflicted) = (
-        pulled.head(),
-        std::fs::read_to_string(&merge_head).unwrap(),
-        std::fs::read_to_string(pulled.repo.join("a.txt")).unwrap(),
-    );
-    let (code, detail) = refusal_code(pulled.pull(true).await);
-    assert_eq!(code, error_code::GIT_PULL_FAILED);
-    assert!(!detail.is_empty());
-    assert_eq!(pulled.head(), head);
-    assert_eq!(std::fs::read_to_string(&merge_head).unwrap(), merging);
-    assert_eq!(
-        std::fs::read_to_string(pulled.repo.join("a.txt")).unwrap(),
-        conflicted
-    );
+    assert_unfinished_merge_preserved(&pulled, pulled.merge_head_file()).await;
 }
 
 /// The merge is of the commit the upstream is at, not of whatever a name resolves to: a local

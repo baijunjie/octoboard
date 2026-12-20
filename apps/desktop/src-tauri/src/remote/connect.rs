@@ -2032,14 +2032,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn only_the_key_of_the_window_s_query_changes() {
-        assert_eq!(
-            with_key("port=1&key=aa&daemon=x&remote=y&host=%7B%7D", "bb"),
-            "port=1&key=bb&daemon=x&remote=y&host=%7B%7D"
-        );
-    }
-
     /// Against a real host: `OCTOBOARD_E2E_SSH="<host> <port> <user> <password>"` naming a login
     /// whose `~/.local/bin/octoboardd` (built with the embedded UI) has no daemon running yet, and
     /// from which `pkill` may end that user's SSH sessions. Run with `--ignored --nocapture`.
@@ -2601,6 +2593,10 @@ mod tests {
 
     #[test]
     fn a_window_is_pointed_at_a_new_key_by_the_key_parameter_alone() {
+        assert_eq!(
+            with_key("port=1&key=aa&daemon=x&remote=y&host=%7B%7D", "bb"),
+            "port=1&key=bb&daemon=x&remote=y&host=%7B%7D"
+        );
         // Another parameter that merely ends or starts like `key` is left as it is.
         assert_eq!(
             with_key("monkey=1&key=aa&keys=2", "bb"),

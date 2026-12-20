@@ -317,29 +317,20 @@ test("a protocol break fails before the version commit is made, leaving the snap
   assert.equal(git("tag", "--list", "desktop-v0.1.0-beta.2"), "");
 });
 
-test("a guard that matches no test fails the release before the version commit", (t) => {
-  const { root, git, options } = fixture(t);
-  const before = git("rev-parse", "HEAD");
-  const run = options.run;
-  assert.throws(() => releaseDesktop({ ...options, run: (name, args, config) => (isGuard(name, args) ? { status: 0, stdout: "test result: ok. 0 passed; 0 failed\n" } : run(name, args, config)) }), /did not run exactly once \(0 tests passed\)/);
-  assert.equal(gitChecked(path.join(root, ".worktrees/desktop-v0.1.0-beta.2"), "rev-parse", "HEAD"), before);
-  assert.equal(git("tag", "--list", "desktop-v0.1.0-beta.2"), "");
-});
-
-test("a guard run that reports more than one passed test fails the release before the version commit", (t) => {
-  const { root, git, options } = fixture(t);
-  const before = git("rev-parse", "HEAD");
-  const run = options.run;
-  assert.throws(() => releaseDesktop({ ...options, run: (name, args, config) => (isGuard(name, args) ? { status: 0, stdout: "test result: ok. 2 passed; 0 failed\n" } : run(name, args, config)) }), /did not run exactly once \(2 tests passed\)/);
-  assert.equal(gitChecked(path.join(root, ".worktrees/desktop-v0.1.0-beta.2"), "rev-parse", "HEAD"), before);
-  assert.equal(git("tag", "--list", "desktop-v0.1.0-beta.2"), "");
-});
-
-test("a guard run that reports nothing at all fails the release", (t) => {
-  const { options } = fixture(t);
-  const run = options.run;
-  assert.throws(() => releaseDesktop({ ...options, run: (name, args, config) => (isGuard(name, args) ? { status: 0 } : run(name, args, config)) }), /did not run exactly once \(0 tests passed\)/);
-});
+for (const [report, result, message] of [
+  ["no match", { status: 0, stdout: "test result: ok. 0 passed; 0 failed\n" }, /did not run exactly once \(0 tests passed\)/],
+  ["multiple matches", { status: 0, stdout: "test result: ok. 2 passed; 0 failed\n" }, /did not run exactly once \(2 tests passed\)/],
+  ["no output", { status: 0 }, /did not run exactly once \(0 tests passed\)/],
+]) {
+  test(`a guard with ${report} stops the release before the version commit`, (t) => {
+    const { root, git, options } = fixture(t);
+    const before = git("rev-parse", "HEAD");
+    const run = (name, args, config) => isGuard(name, args) ? result : options.run(name, args, config);
+    assert.throws(() => releaseDesktop({ ...options, run }), message);
+    assert.equal(gitChecked(path.join(root, ".worktrees/desktop-v0.1.0-beta.2"), "rev-parse", "HEAD"), before);
+    assert.equal(git("tag", "--list", "desktop-v0.1.0-beta.2"), "");
+  });
+}
 
 test("the guard runs the one test by its exact name", (t) => {
   const { options } = fixture(t);
@@ -453,21 +444,26 @@ test("a file staged beyond the version files and the snapshot refuses the releas
   assert.equal(git("rev-parse", "HEAD"), before);
 });
 
-test("a concurrent main commit during verification prevents tagging and pushing", (t) => {
-  const { root, remote, git, options } = fixture(t);
-  const before = git("rev-parse", "HEAD");
-  const run = options.run;
-  assert.throws(() => releaseDesktop({ ...options, run: (name, args, config) => {
-    if (name === "pnpm" && args.includes("--base")) {
-      writeFileSync(path.join(root, "other"), "another task");
-      git("add", "other");
-      git("commit", "-qm", "other task");
-    }
-    return run(name, args, config);
-  } }), /main changed during push verification/);
-  assert.equal(git("--git-dir", remote, "rev-parse", "main"), before);
-  assert.equal(git("tag", "--list", "desktop-v0.1.0-beta.2"), "");
-});
+for (const [stage, flag, message] of [
+  ["push", "--base", /main changed during push verification/],
+  ["release", "--release", /main changed during release verification/],
+]) {
+  test(`a concurrent main commit during ${stage} verification prevents tagging and pushing`, (t) => {
+    const { root, remote, git, options } = fixture(t);
+    const before = git("rev-parse", "HEAD");
+    const run = options.run;
+    assert.throws(() => releaseDesktop({ ...options, run: (name, args, config) => {
+      if (name === "pnpm" && args.includes(flag)) {
+        writeFileSync(path.join(root, "other"), "another task");
+        git("add", "other");
+        git("commit", "-qm", "other task");
+      }
+      return run(name, args, config);
+    } }), message);
+    assert.equal(git("--git-dir", remote, "rev-parse", "main"), before);
+    assert.equal(git("tag", "--list", "desktop-v0.1.0-beta.2"), "");
+  });
+}
 
 test("a concurrent main commit after tagging leaves the tag on the checked commit and stops the push", (t) => {
   const { root, remote, git, options } = fixture(t);
@@ -488,20 +484,4 @@ test("a concurrent main commit after tagging leaves the tag on the checked commi
   assert.notEqual(git("rev-parse", "HEAD"), checked);
   assert.equal(git("--git-dir", remote, "rev-parse", "main"), before);
   assert.equal(git("--git-dir", remote, "tag", "--list"), "");
-});
-
-test("a concurrent main commit during application release checks prevents tagging and pushing", (t) => {
-  const { root, remote, git, options } = fixture(t);
-  const before = git("rev-parse", "HEAD");
-  const run = options.run;
-  assert.throws(() => releaseDesktop({ ...options, run: (name, args, config) => {
-    if (name === "pnpm" && args.includes("--release")) {
-      writeFileSync(path.join(root, "other"), "another task");
-      git("add", "other");
-      git("commit", "-qm", "other task");
-    }
-    return run(name, args, config);
-  } }), /main changed during release verification/);
-  assert.equal(git("--git-dir", remote, "rev-parse", "main"), before);
-  assert.equal(git("tag", "--list", "desktop-v0.1.0-beta.2"), "");
 });

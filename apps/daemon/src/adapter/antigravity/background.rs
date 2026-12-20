@@ -342,29 +342,23 @@ mod tests {
     fn a_command_left_running_at_the_turns_end_is_listed_until_it_ends() {
         let payloads = events(COMMAND);
         let call = payloads[2]["toolCall"]["id"].as_str().expect("a call id");
-        let changes = replayed(&payloads);
-        let expected: Vec<(usize, Vec<BackgroundTasksChange>)> = vec![
-            (
-                6,
-                vec![BackgroundTasksChange::Started(vec![shell(
-                    call,
-                    "sleep 6; echo finished-bg",
-                )])],
-            ),
-            (
-                7,
-                vec![BackgroundTasksChange::Finished(vec![call.to_string()])],
-            ),
-            (10, vec![BackgroundTasksChange::Replace(Vec::new())]),
-        ];
-        for (at, change) in changes.iter().enumerate() {
-            let want = expected
-                .iter()
-                .find(|(index, _)| *index == at)
-                .map(|(_, change)| change.clone())
-                .unwrap_or_default();
-            assert_eq!(change, &want, "event {at}: {}", event_of(&payloads[at]));
-        }
+        assert_changes(
+            &payloads,
+            &[
+                (
+                    6,
+                    vec![BackgroundTasksChange::Started(vec![shell(
+                        call,
+                        "sleep 6; echo finished-bg",
+                    )])],
+                ),
+                (
+                    7,
+                    vec![BackgroundTasksChange::Finished(vec![call.to_string()])],
+                ),
+                (10, vec![BackgroundTasksChange::Replace(Vec::new())]),
+            ],
+        );
     }
 
     /// Each event's change in `payloads`, against the changes expected at the indexes given and
@@ -389,31 +383,38 @@ mod tests {
         }
     }
 
+    fn assert_schedule(payloads: &[Value], description: &str, finished: usize) {
+        assert_eq!(payloads[1]["toolCall"]["name"], "schedule");
+        let call = payloads[1]["toolCall"]["id"].as_str().expect("a call id");
+        assert_changes(
+            payloads,
+            &[
+                (
+                    2,
+                    vec![BackgroundTasksChange::Started(vec![scheduled(
+                        call,
+                        description,
+                    )])],
+                ),
+                (
+                    finished,
+                    vec![BackgroundTasksChange::Finished(vec![call.to_string()])],
+                ),
+                (
+                    finished + 1,
+                    vec![BackgroundTasksChange::Replace(Vec::new())],
+                ),
+            ],
+        );
+    }
+
     /// A timer is listed at the `Stop` that finds it running, by its call id, described as the CLI
     /// draws it; its `PostToolUse` when it fires takes it off, and the `Stop` of the CLI's turn on
     /// it says nothing is left.
     #[test]
     fn a_timer_is_listed_until_it_fires() {
         let payloads = events(TIMER);
-        assert_eq!(payloads[1]["toolCall"]["name"], "schedule");
-        let call = payloads[1]["toolCall"]["id"].as_str().expect("a call id");
-        assert_changes(
-            &payloads,
-            &[
-                (
-                    2,
-                    vec![BackgroundTasksChange::Started(vec![scheduled(
-                        call,
-                        "4s: check the build",
-                    )])],
-                ),
-                (
-                    3,
-                    vec![BackgroundTasksChange::Finished(vec![call.to_string()])],
-                ),
-                (4, vec![BackgroundTasksChange::Replace(Vec::new())]),
-            ],
-        );
+        assert_schedule(&payloads, "4s: check the build", 3);
     }
 
     /// A timer cancelled through `manage_task` is taken off by its own `PostToolUse`, which the
@@ -449,27 +450,9 @@ mod tests {
     #[test]
     fn a_cron_job_is_listed_until_its_last_run() {
         let payloads = events(CRON);
-        assert_eq!(payloads[1]["toolCall"]["name"], "schedule");
         assert_eq!(event_of(&payloads[3]), "Stop");
         assert_eq!(payloads[3]["fullyIdle"], false);
-        let call = payloads[1]["toolCall"]["id"].as_str().expect("a call id");
-        assert_changes(
-            &payloads,
-            &[
-                (
-                    2,
-                    vec![BackgroundTasksChange::Started(vec![scheduled(
-                        call,
-                        "* * * * *: cron fired",
-                    )])],
-                ),
-                (
-                    4,
-                    vec![BackgroundTasksChange::Finished(vec![call.to_string()])],
-                ),
-                (5, vec![BackgroundTasksChange::Replace(Vec::new())]),
-            ],
-        );
+        assert_schedule(&payloads, "* * * * *: cron fired", 4);
     }
 
     /// A `schedule` call is described by when it fires and its prompt, or by whichever of the two

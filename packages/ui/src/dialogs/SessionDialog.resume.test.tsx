@@ -73,6 +73,13 @@ function answerRequests(daemon: Daemon, locate: Locate, other?: (body: { type: s
 }
 
 const settle = async () => act(async () => { await vi.advanceTimersByTimeAsync(LOCATE_DELAY_MS); });
+
+async function locateConversation() {
+  await chooseResume();
+  typeResumeId(UUID);
+  await settle();
+}
+
 const locateRequests = (daemon: Daemon) => vi.mocked(daemon.request).mock.calls.filter(([body]) => body.type === "locate_conversation_to_resume").map(([body]) => body);
 const requestsOf = (daemon: Daemon, type: string) => vi.mocked(daemon.request).mock.calls.filter(([body]) => body.type === type).map(([body]) => body);
 const openButton = () => buttons().find((button) => button.textContent === "Open")!;
@@ -176,9 +183,7 @@ it.each([
     new CodedError("plain", "conversation_to_resume_not_found", { agent: "Claude Code", path: "/Users/dev/.claude", id: UUID }),
   ));
   const acknowledge = mountAlertHost(daemon);
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   const field = resumeField()!;
   await press(field);
   await settle();
@@ -207,9 +212,7 @@ it("returns focus to the field after a refusal that asks again leaves Open disab
     new CodedError("plain", "conversation_in_session", {}),
   ));
   const acknowledge = mountAlertHost(daemon);
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   const field = resumeField()!;
   act(() => openButton().focus());
   await submit();
@@ -261,9 +264,7 @@ it("holds only the Session ID until the conversation is found, with a decorative
 
 it("opens a new session on the agent and account of a record, which are shown disabled", async () => {
   const { daemon } = renderForResume({ default_agent: "codex" }, record("claude", "a-work"), claudeAccounts);
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(resumeStatusText()).toBe(`Found a record on ${isolate("Claude Code")} · ${isolate("Work")}`);
   // The launch settings below have pickers of their own, which stay enabled.
   expect(allDisabled(agentTriggers().slice(0, 2))).toBe(true);
@@ -283,9 +284,7 @@ it("refuses a resumed record on an agent whose accounts are all turned off inste
       accounts: claudeAccounts.settings!.accounts.map((account) => ({ ...account, disabled: true })),
     },
   });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(agentTriggers().slice(0, 2).map((trigger) => trigger.textContent)).toEqual(["Claude Code", "Work"]);
   expect(document.body.textContent).toContain("Account Work is disabled");
   expect(openDisabled()).toBe(true);
@@ -309,9 +308,7 @@ it("keeps a resumed record's account when automatic selection would pick another
       { agent: "claude", account: "a-soon", fetched_at: now, plan: null, unavailable: null, windows: [weekly(1, now + 3_600_000)], email: null },
     ],
   });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   await submit();
   expect(sentOpenSession(daemon)).toMatchObject({ agent: "claude", account: "a-work", resume_agent_session_id: UUID });
 });
@@ -348,9 +345,7 @@ it("opens on a resumed record's account whose quota is used up, with no error an
     heldBy("live_session", interrupted.id),
     { ...claudeAccounts, sessions: new Map([[interrupted.id, interrupted]]), accountQuotas: usedUpReadings() },
   );
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(fieldError()).toBeNull();
   expect(resumeStatusText()).toContain("Found interrupted session");
   await submit("Resume");
@@ -401,9 +396,7 @@ it("keeps focus in the Session ID field while the lookup comes and goes", async 
 it("keeps an archived session’s default and task out of the prefix field", async () => {
   const titled = sessionOf("s-old", parentConsole.id, project.id, "Old work", "archived", { default_title: "Old work", terminal_title: "Fixing tests" });
   const { daemon } = renderForResume({}, heldBy("archived_session", titled.id), { sessions: new Map([[titled.id, titled]]) });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(resumeStatusText()).toContain("Fixing tests");
   expect(nameInput()!.value).toBe("");
   expect(nameInput()!.placeholder).toBe("Enter a prefix for the session name");
@@ -413,9 +406,7 @@ it("keeps an archived session’s default and task out of the prefix field", asy
 
 it("shows the session's own name once the archived session is no longer archived, whatever was typed", async () => {
   const { daemon } = renderForResume({}, heldBy("archived_session", archived.id), { sessions: new Map([[archived.id, archived]]) });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   typeName("Renamed");
   act(() => daemon.store.setState((state) => ({ ...state, sessions: new Map([[archived.id, { ...archived, status: "interrupted" as const }]]) })));
   expect(nameInput()!.value).toBe("Old work");
@@ -427,9 +418,7 @@ it.each(["conversation_in_session", "conversation_outside_project"])("asks the l
   const { daemon } = renderForResume({}, record("claude", null), { sessions: new Map([[archived.id, archived]]) });
   answerRequests(daemon, async () => (asked++ === 0 ? record("claude", null) : heldBy("archived_session", archived.id)), (body) =>
     body.type === "open_session" ? Promise.reject(new CodedError("plain", code, {})) : Promise.resolve({ type: "ack", id: null }));
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   await submit();
   expect(locateRequests(daemon)).toHaveLength(1);
   await settle();
@@ -442,9 +431,7 @@ it.each(["conversation_in_session", "conversation_outside_project"])("asks the l
 it("moves focus to the Session ID field when the focused Name prefix field turns disabled", async () => {
   act(() => setInteractionModality("pointer"));
   const { daemon } = renderForResume({}, heldBy("archived_session", archived.id), { sessions: new Map([[archived.id, archived]]) });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   act(() => nameInput()!.focus());
   expect(document.activeElement).toBe(nameInput());
   act(() => daemon.store.setState((state) => ({ ...state, sessions: new Map([[archived.id, { ...archived, status: "interrupted" as const }]]) })));
@@ -454,9 +441,7 @@ it("moves focus to the Session ID field when the focused Name prefix field turns
 it("moves focus to the Session ID field when the focused Name prefix field is disabled and blurs before the state catches up", async () => {
   act(() => setInteractionModality("pointer"));
   const { daemon } = renderForResume({}, heldBy("archived_session", archived.id), { sessions: new Map([[archived.id, archived]]) });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   const name = nameInput()!;
   act(() => name.focus());
   // A browser blurs a control as it is disabled; jsdom does not, so it is done by hand.
@@ -471,9 +456,7 @@ it("moves focus to the Session ID field when the focused Name prefix field is di
 it("moves focus to the Session ID field when the focused record fields go", async () => {
   act(() => setInteractionModality("pointer"));
   const { daemon } = renderForResume();
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   act(() => nameInput()!.focus());
   answerRequests(daemon, heldBy("outside_project", "s-unknown"));
   typeResumeId("11111111-2222-3333-4444-555555555556");
@@ -485,9 +468,7 @@ it("moves focus to the Session ID field when the focused record fields go", asyn
 it("keeps the answer for a record when the daemon says the conversation is not there", async () => {
   const { daemon } = renderForResume();
   answerRequests(daemon, record("claude", null), () => Promise.reject(new CodedError("plain", "conversation_to_resume_not_found", { agent: "Claude Code", path: "/p", id: UUID })));
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   await submit();
   await settle();
   expect(locateRequests(daemon)).toHaveLength(1);
@@ -496,9 +477,7 @@ it("keeps the answer for a record when the daemon says the conversation is not t
 
 it("reopens the archived session that holds the conversation, its name prefilled and left alone unless changed", async () => {
   const { daemon, onOpened, onClose, onResume } = renderForResume({}, heldBy("archived_session", archived.id), { ...claudeAccounts, sessions: new Map([[archived.id, archived]]) });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(resumeStatusText()).toContain("Found archived session");
   expect(resumeStatusText()).toContain("Old work");
   expect(nameInput()!.value).toBe("Old work");
@@ -518,40 +497,27 @@ it("reopens the archived session that holds the conversation, its name prefilled
 it("shows only the agent for an archived session whose account is unknown", async () => {
   const unknown = sessionOf("s-old", parentConsole.id, project.id, "Old work", "archived", { account_id: "a-gone" });
   renderForResume({}, heldBy("archived_session", unknown.id), { sessions: new Map([[unknown.id, unknown]]) });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(agentTriggers().map((trigger) => trigger.textContent)).toEqual(["Claude Code"]);
 });
 
-it("renames the reopened session when the name is changed", async () => {
+it.each([
+  ["Renamed", "Renamed"],
+  ["  ", "Search session"],
+])("renames the reopened session for prefix %j, restoring the default if cleared", async (prefix, title) => {
   const { daemon, onResume } = renderForResume({}, heldBy("archived_session", archived.id), { sessions: new Map([[archived.id, archived]]) });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
-  typeName("Renamed");
+  await locateConversation();
+  typeName(prefix);
   await submit("Reopen");
   expect(onResume).toHaveBeenCalledTimes(1);
-  expect(requestsOf(daemon, "rename_session")).toEqual([{ type: "rename_session", session: "s-old", title: "Renamed" }]);
-});
-
-it("restores the fixed default when the archived prefix is cleared", async () => {
-  const { daemon } = renderForResume({}, heldBy("archived_session", archived.id), { sessions: new Map([[archived.id, archived]]) });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
-  typeName("  ");
-  await submit("Reopen");
-  expect(requestsOf(daemon, "rename_session")).toEqual([{ type: "rename_session", session: "s-old", title: "Search session" }]);
+  expect(requestsOf(daemon, "rename_session")).toEqual([{ type: "rename_session", session: "s-old", title }]);
 });
 
 it("raises a notification for a rename that fails after the reopen, and still selects the session and closes", async () => {
   const { daemon, onOpened, onClose, onResume } = renderForResume({}, heldBy("archived_session", archived.id), { sessions: new Map([[archived.id, archived]]) });
   answerRequests(daemon, heldBy("archived_session", archived.id), (body) =>
     body.type === "rename_session" ? Promise.reject(new CodedError("plain", "unknown_session", { session: "s-old" })) : Promise.resolve({ type: "ack", id: null }));
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   typeName("Renamed");
   await submit("Reopen");
   expect(onResume).toHaveBeenCalledWith("s-old");
@@ -562,9 +528,7 @@ it("raises a notification for a rename that fails after the reopen, and still se
 
 it("resumes an interrupted session through the resume path, with name, agent and account disabled", async () => {
   const { daemon, onOpened, onClose, onResume } = renderForResume({}, heldBy("live_session", interrupted.id), { ...claudeAccounts, sessions: new Map([[interrupted.id, interrupted]]) });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(resumeStatusText()).toContain("Found interrupted session");
   expect(nameInput()!.value).toBe("Paused");
   expect(nameInput()!.disabled).toBe(true);
@@ -580,9 +544,7 @@ it("resumes an interrupted session through the resume path, with name, agent and
 it("shows the daemon's reason in the dialog when resuming an interrupted session is rejected", async () => {
   const { onOpened, onClose, onResume } = renderForResume({}, heldBy("live_session", interrupted.id), { sessions: new Map([[interrupted.id, interrupted]]) });
   onResume.mockRejectedValueOnce(new CodedError("plain", "unknown_session", { session: "s-int" }));
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   await submit("Resume");
   expect(errorAlerts.getSnapshot().some((alert) => alert.error instanceof CodedError && alert.error.code === "unknown_session")).toBe(true);
   expect(onOpened).not.toHaveBeenCalled();
@@ -591,9 +553,7 @@ it("shows the daemon's reason in the dialog when resuming an interrupted session
 
 it("goes to a running session from the footer, with its fields disabled", async () => {
   const { onOpened, onClose, onResume } = renderForResume({}, heldBy("live_session", running.id), { sessions: new Map([[running.id, running]]) });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(resumeStatusText()).toContain("Found running session");
   expect(nameInput()!.value).toBe("");
   expect(nameInput()!.placeholder).toBe("Enter a prefix for the session name");
@@ -610,9 +570,7 @@ it("goes to a running session from the footer, with its fields disabled", async 
 it("offers no resume for a session in a status this client does not know, only going to it", async () => {
   const unknown = sessionOf("s-new", parentConsole.id, project.id, "Newer", "from_a_newer_daemon");
   const { onOpened, onResume } = renderForResume({}, heldBy("live_session", unknown.id), { sessions: new Map([[unknown.id, unknown]]) });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(buttons().some((button) => button.textContent === "Resume" || button.textContent === "Reopen")).toBe(false);
   expect(resumeStatusText()).not.toContain("Found");
   await submit("Go to session");
@@ -622,9 +580,7 @@ it("offers no resume for a session in a status this client does not know, only g
 
 it("takes a named session by its state now, not by the state the lookup saw", async () => {
   const { onResume } = renderForResume({}, heldBy("archived_session", running.id), { sessions: new Map([[running.id, running]]) });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(buttons().some((button) => button.textContent === "Go to session")).toBe(true);
   expect(buttons().some((button) => button.textContent === "Reopen")).toBe(false);
   expect(onResume).not.toHaveBeenCalled();
@@ -633,9 +589,7 @@ it("takes a named session by its state now, not by the state the lookup saw", as
 it("asks again when the session the lookup named is not in the store, and goes by the new answer", async () => {
   let asked = 0;
   const { daemon } = renderForResume({}, async () => (asked++ === 0 ? heldBy("archived_session", "s-unknown") : heldBy("not_found")));
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(resumeStatusText()).toBe("Looking up the conversation…");
   expect(openDisabled()).toBe(true);
   await settle();
@@ -648,9 +602,7 @@ it("asks again when the session the lookup named is not in the store, and goes b
 
 it("says the agent that holds the conversation is no longer offered, and never opens the pickers' fallback", async () => {
   const { daemon } = renderForResume({}, record("codex", null), { settings: { ...claudeAccounts.settings!, added_agents: ["claude"] } });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(resumeAlert()?.textContent).toContain("no longer available");
   expect(resumeStatusText()).toBe("");
   expect(buttons().some((button) => button.textContent === "Advanced")).toBe(false);
@@ -662,9 +614,7 @@ it("says the agent that holds the conversation is no longer offered, and never o
 it("keeps the dialog open with the reason when the reopen is refused, without renaming or selecting", async () => {
   const { daemon, onOpened, onClose, onResume } = renderForResume({}, heldBy("archived_session", archived.id), { sessions: new Map([[archived.id, archived]]) });
   onResume.mockRejectedValue(new CodedError("plain", "conversation_unresumable", { agent: "Claude Code", session: "s-old" }));
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   await submit("Reopen");
   // As any refused action of a dialog: the reason goes to the acknowledgement queue.
   expect(errorAlerts.getSnapshot().some((alert) => alert.error instanceof CodedError && alert.error.code === "conversation_unresumable")).toBe(true);
@@ -677,9 +627,7 @@ it.each([
   { name: "belongs to a session outside the project", reply: heldBy("outside_project", "s-unknown"), message: "already belongs to a session outside this project", found: resumeAlert },
 ])("says under the field that the conversation $name, and holds Open back", async ({ reply, message, found }) => {
   const { daemon } = renderForResume({}, reply);
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(found()?.textContent).toContain(message);
   expect(openDisabled()).toBe(true);
   await submit();
@@ -689,9 +637,7 @@ it.each([
 // An ID no account holds is no refusal: the agent's own resume settles whether it has the conversation.
 it("warns under the field of an ID found in no account, and opens on the agent and account the user picks", async () => {
   const { daemon } = renderForResume({ default_agent: "codex" }, heldBy("not_found"), claudeAccounts);
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   const field = resumeField()!;
   expect(fieldError()).toBeNull();
   expect(field.getAttribute("aria-invalid")).not.toBe("true");
@@ -719,9 +665,7 @@ it.each([
 ])("names $name that holds the conversation, and where", async ({ holder, message, names }) => {
   const initial = { sessions: new Map([[holder.id, holder]]), projects: new Map([[otherProject.id, otherProject]]), consoles: new Map([[parentConsole.id, parentConsole]]) };
   renderForResume({}, heldBy("outside_project", holder.id), initial);
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   const reason = resumeAlert()!;
   expect(reason.textContent).toContain(message);
   expect(Array.from(reason.querySelectorAll("[data-inline-reference]"), (chip) => [chip.textContent, chip.getAttribute("dir")])).toEqual(names.map((name) => [name, "auto"]));
@@ -734,9 +678,7 @@ it("reports the open-time refusal of a conversation held elsewhere in the error 
   const { daemon } = renderForResume({}, record("claude", null), { sessions: new Map([[elsewhere.id, elsewhere]]), projects: new Map([[otherProject.id, otherProject]]) });
   answerRequests(daemon, record("claude", null), (body) =>
     body.type === "open_session" ? Promise.reject(new CodedError("plain", "conversation_outside_project", { id: UUID, session: elsewhere.id })) : Promise.resolve({ type: "ack", id: null }));
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   await submit();
   expect(errorAlerts.getSnapshot().some((alert) => alert.error instanceof CodedError && alert.error.code === "conversation_outside_project")).toBe(true);
   expect(resumeAlert()).toBeNull();
@@ -744,9 +686,7 @@ it("reports the open-time refusal of a conversation held elsewhere in the error 
 
 it("shows a failed lookup under the field with the daemon's reason, and holds Open back", async () => {
   const { daemon } = renderForResume({}, () => Promise.reject(new CodedError("plain", "unknown_project", { id: "p-1" })));
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(resumeAlert()).not.toBeNull();
   // The Alert describes the field it is under.
   expect(resumeField()!.getAttribute("aria-describedby")?.split(" ")).toContain(resumeAlert()!.parentElement!.id);
@@ -796,9 +736,7 @@ it("opens on a resumed record's account last read as logged out, warning of it u
       unavailable: { code: "quota_not_signed_in", params: { agent: "Claude Code" }, message: "x" }, email: null,
     }],
   });
-  await chooseResume();
-  typeResumeId(UUID);
-  await settle();
+  await locateConversation();
   expect(fieldError()).toBeNull();
   expect(document.body.textContent).toContain("was last read as logged out");
   expect(openDisabled()).toBe(false);

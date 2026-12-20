@@ -294,79 +294,46 @@ mod tests {
         assert_eq!(refusal(&ledger, &[201], &table), None);
     }
 
+    /// The command at 200 belongs to the agent only through runners that lead no group.
     #[test]
-    fn a_group_led_by_another_programs_child_is_not_a_command_group() {
-        // 200 runs under 150, which is not the agent.
-        let (ledger, _dir) = ledger_ending_groups(true, None, &[201]);
-        let table = Table::from_procs([
-            agent_proc(),
-            in_group(150, 1, Some(150), "other"),
-            in_group(200, 150, Some(200), "bash"),
-            in_group(201, 200, Some(200), "node"),
-        ]);
-        assert_eq!(refusal(&ledger, &[201], &table), None);
-    }
-
-    #[test]
-    fn a_group_led_by_a_process_under_a_process_in_no_group_of_its_own_is_a_command_group() {
-        // 150 is a child of the agent in the agent's group, leading none: what the agent runs
-        // its command through. 200 is its command, leading a group, and 201 is in it.
-        let (ledger, _dir) = ledger_ending_groups(true, None, &[201]);
-        let table = Table::from_procs([
-            agent_proc(),
-            in_group(150, AGENT, Some(AGENT), "runner"),
-            in_group(200, 150, Some(200), "bash"),
-            in_group(201, 200, Some(200), "node"),
-        ]);
-        assert_eq!(
-            refusal(&ledger, &[201], &table),
-            Some((UnkeepableReason::AgentCommandGroup, 201))
-        );
-    }
-
-    #[test]
-    fn the_chain_to_the_agent_may_pass_through_several_processes_in_no_group_of_their_own() {
-        let (ledger, _dir) = ledger_ending_groups(true, None, &[201]);
-        let table = Table::from_procs([
-            agent_proc(),
-            in_group(150, AGENT, Some(AGENT), "runner"),
-            in_group(160, 150, Some(AGENT), "runner"),
-            in_group(200, 160, Some(200), "bash"),
-            in_group(201, 200, Some(200), "node"),
-        ]);
-        assert_eq!(
-            refusal(&ledger, &[201], &table),
-            Some((UnkeepableReason::AgentCommandGroup, 201))
-        );
-    }
-
-    #[test]
-    fn a_group_led_by_a_process_under_a_group_leader_is_not_a_command_group() {
-        // 150 leads a group of its own under the agent: the chain from 200 to the agent passes
-        // through it, so 200 is what 150 runs, a child of a command and not of the agent.
-        let (ledger, _dir) = ledger_ending_groups(true, None, &[201]);
-        let table = Table::from_procs([
-            agent_proc(),
-            in_group(150, AGENT, Some(150), "bash"),
-            in_group(160, 150, Some(150), "bash"),
-            in_group(200, 160, Some(200), "bash"),
-            in_group(201, 200, Some(200), "node"),
-        ]);
-        assert_eq!(refusal(&ledger, &[201], &table), None);
-    }
-
-    #[test]
-    fn a_group_whose_chain_never_reaches_the_agent_is_not_a_command_group() {
-        // 150 is in a group led by a process that has exited and is parented to init, never the
-        // agent.
-        let (ledger, _dir) = ledger_ending_groups(true, None, &[201]);
-        let table = Table::from_procs([
-            agent_proc(),
-            in_group(150, 1, Some(140), "runner"),
-            in_group(200, 150, Some(200), "bash"),
-            in_group(201, 200, Some(200), "node"),
-        ]);
-        assert_eq!(refusal(&ledger, &[201], &table), None);
+    fn a_command_group_must_reach_the_agent_without_crossing_a_group_leader() {
+        let runner = || in_group(150, AGENT, Some(AGENT), "runner");
+        let refused = Some((UnkeepableReason::AgentCommandGroup, 201));
+        for (case, ancestors, expected) in [
+            (
+                "another program",
+                vec![in_group(150, 1, Some(150), "other")],
+                None,
+            ),
+            ("one runner", vec![runner()], refused),
+            (
+                "two runners",
+                vec![runner(), in_group(160, 150, Some(AGENT), "runner")],
+                refused,
+            ),
+            (
+                "nested command",
+                vec![
+                    in_group(150, AGENT, Some(150), "bash"),
+                    in_group(160, 150, Some(150), "bash"),
+                ],
+                None,
+            ),
+            (
+                "orphaned runner",
+                vec![in_group(150, 1, Some(140), "runner")],
+                None,
+            ),
+        ] {
+            let (ledger, _dir) = ledger_ending_groups(true, None, &[201]);
+            let mut procs = vec![agent_proc()];
+            procs.extend(ancestors);
+            let parent = procs.last().unwrap().id.pid.0;
+            procs.push(in_group(200, parent, Some(200), "bash"));
+            procs.push(in_group(201, 200, Some(200), "node"));
+            let table = Table::from_procs(procs);
+            assert_eq!(refusal(&ledger, &[201], &table), expected, "{case}");
+        }
     }
 
     #[test]

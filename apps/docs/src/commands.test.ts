@@ -9,34 +9,25 @@ const commandsModule = fileURLToPath(new URL("./commands.ts", import.meta.url));
 type Loaded = { commands: Record<string, string>; downloads: Record<string, string>; productName: string };
 const load = (env?: Record<string, string | undefined>) => loadWithEnv(commandsModule, ["commands", "downloads", "productName"], env) as unknown as Loaded;
 
-test("by default the install command and the download addresses are the application settings' website's", () => {
-  const { commands, downloads, productName } = load();
-  const website = `${new URL(appConfig.websiteUrl).origin}/`;
-  assert.equal(commands.install, `curl --proto '=https' --tlsv1.2 -fsSL ${website}install.sh | sh`);
-  assert.deepEqual(downloads, {
-    macos: `${website}download/macos/`,
-    windows: `${website}download/windows/`,
-    "windows-arm64": `${website}download/windows-arm64/`,
-    "linux-x86_64": `${website}download/linux-x86_64/`,
-    "linux-aarch64": `${website}download/linux-aarch64/`,
-    releases: `${appConfig.repositoryUrl}/releases`,
+for (const [deployment, env, website] of [
+  ["default website", undefined, `${new URL(appConfig.websiteUrl).origin}/`],
+  ["custom origin and base path", { NUXT_PUBLIC_SITE_ORIGIN: "https://example.com", NUXT_APP_BASE_URL: "product" }, "https://example.com/product/"],
+] as const) {
+  test(`the install command and downloads follow the ${deployment}, while releases stay on the repository`, () => {
+    const { commands, downloads, productName } = load(env);
+    assert.equal(commands.install, `curl --proto '=https' --tlsv1.2 -fsSL ${website}install.sh | sh`);
+    assert.deepEqual(downloads, {
+      macos: `${website}download/macos/`,
+      windows: `${website}download/windows/`,
+      "windows-arm64": `${website}download/windows-arm64/`,
+      "linux-x86_64": `${website}download/linux-x86_64/`,
+      "linux-aarch64": `${website}download/linux-aarch64/`,
+      releases: `${appConfig.repositoryUrl}/releases`,
+    });
+    assert.equal(productName, appConfig.name);
+    assert.equal(commands.defaultPort, String(appConfig.defaultBrowserPort));
   });
-  assert.equal(productName, appConfig.name);
-});
-
-test("the install command and the download addresses follow the website's deployment origin and base path", () => {
-  const { commands, downloads } = load({ NUXT_PUBLIC_SITE_ORIGIN: "https://example.com", NUXT_APP_BASE_URL: "product" });
-  assert.equal(commands.install, "curl --proto '=https' --tlsv1.2 -fsSL https://example.com/product/install.sh | sh");
-  assert.equal(downloads.macos, "https://example.com/product/download/macos/");
-  assert.equal(downloads["linux-aarch64"], "https://example.com/product/download/linux-aarch64/");
-  // The releases page is the repository's, not the website's.
-  assert.equal(downloads.releases, `${appConfig.repositoryUrl}/releases`);
-});
-
-test("the default port is the one the application settings give", () => {
-  const { commands } = load();
-  assert.equal(commands.defaultPort, String(appConfig.defaultBrowserPort));
-});
+}
 
 test("every listener the Tailscale and UU Remote guides start binds loopback alone, around the default port", () => {
   const { tunnel } = loadWithEnv(commandsModule, ["tunnel"]) as unknown as { tunnel: Record<string, string> };

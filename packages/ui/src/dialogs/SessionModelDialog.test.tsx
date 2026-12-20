@@ -164,9 +164,9 @@ it("does not offer Confirm while the session is starting", async () => {
   expect(onChangeModel).not.toHaveBeenCalled();
 });
 
-it("marks a stored value the list lacks only once the list is known", async () => {
+it.each(["pending", "unavailable", "empty"] as const)("leaves stored values unmarked when the model list is %s", async (models) => {
   const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { model: "retired", effort: "ultra" });
-  await mount(session, "pending");
+  await mount(session, models);
   expect(picker("Model").textContent).toContain("retired");
   expect(picker("Model").textContent).not.toContain("Not in the list");
   expect(picker("Reasoning effort").textContent).not.toContain("Not in the list");
@@ -177,22 +177,6 @@ it("marks a stored value a loaded list lacks", async () => {
   await mount(session);
   expect(picker("Model").textContent).toContain("Not in the list");
   expect(picker("Reasoning effort").textContent).toContain("Not in the list");
-});
-
-it("leaves a stored value unmarked when the list could not be read, the warning mark saying why", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { model: "retired", effort: "ultra" });
-  await mount(session, "unavailable");
-  expect(picker("Model").textContent).toContain("retired");
-  expect(picker("Model").textContent).not.toContain("Not in the list");
-  expect(picker("Reasoning effort").textContent).not.toContain("Not in the list");
-});
-
-it("marks nothing as missing from a list that came back empty", async () => {
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { model: "retired", effort: "ultra" });
-  await mount(session, "empty");
-  expect(picker("Model").textContent).toContain("retired");
-  expect(picker("Model").textContent).not.toContain("Not in the list");
-  expect(picker("Reasoning effort").textContent).not.toContain("Not in the list");
 });
 
 const setSession = (store: ReturnType<typeof createStateStore>, session: Session, extra: Partial<Session>) =>
@@ -326,34 +310,19 @@ const pickOption = async (name: string, option: (text: string) => boolean) => {
   await act(async () => optionElements().find((entry) => option(entry.textContent ?? ""))!.click());
 };
 
-it("starts on the model the session is running when it differs from the project's, so the project's can be chosen", async () => {
-  // The project launches Opus; the agent's records show the session running Fable.
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { observed_model: "claude-fable-5-1" });
+it.each([
+  { source: "project", launch: { observed_model: "claude-fable-5-1" }, running: "Fable", pick: "Opus", model: "opus" },
+  { source: "session", launch: { model: "fable", observed_model: "claude-opus-5-5" }, running: "Opus", pick: "Fable", model: "fable" },
+])("starts on the running model and lets the user reapply the $source model", async ({ launch, running, pick, model }) => {
+  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", launch);
   const { onChangeModel } = await mount(session, "versioned");
 
-  expect(picker("Model").textContent).toContain("Fable");
+  expect(picker("Model").textContent).toContain(running);
   expect(confirm().disabled).toBe(true);
-
-  await pickOption("Model", (text) => text.startsWith("Opus"));
+  await pickOption("Model", (text) => text.startsWith(pick));
   expect(confirm().disabled).toBe(false);
   await act(async () => confirm().click());
-
-  expect(onChangeModel).toHaveBeenCalledExactlyOnceWith("s-1", { model: "opus", reapply: true });
-});
-
-it("applies picking the session's own model again when the records show it running another", async () => {
-  // The session is launched with Fable, not the project's Opus, and the agent was switched to Opus from inside.
-  const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "working", { model: "fable", observed_model: "claude-opus-5-5" });
-  const { onChangeModel } = await mount(session, "versioned");
-
-  expect(picker("Model").textContent).toContain("Opus");
-  expect(confirm().disabled).toBe(true);
-
-  await pickOption("Model", (text) => text.startsWith("Fable"));
-  expect(confirm().disabled).toBe(false);
-  await act(async () => confirm().click());
-
-  expect(onChangeModel).toHaveBeenCalledExactlyOnceWith("s-1", { model: "fable", reapply: true });
+  expect(onChangeModel).toHaveBeenCalledExactlyOnceWith("s-1", { model, reapply: true });
 });
 
 it("takes picking back the model shown from the records for no edit", async () => {

@@ -253,7 +253,7 @@ function NumberFieldHarness({ initial = 5, onChange }: { initial?: number; onCha
   return <NumberField label="Size" value={value} onChange={(next) => { setValue(next); onChange?.(next); }} min={0} max={10} step={1} incrementLabel="Bigger" decrementLabel="Smaller" />;
 }
 
-it("names a number field and shows only its value, with no unit or description", () => {
+it("names a number field and its untabbable steppers, showing only its value", () => {
   const { container } = mount(<NumberFieldHarness />);
   const input = container.querySelector("input")!;
   expect(input.getAttribute("aria-label")).toBe("Size");
@@ -261,12 +261,19 @@ it("names a number field and shows only its value, with no unit or description",
   expect(input.hasAttribute("aria-describedby")).toBe(false);
   expect(container.textContent).toBe("");
   expect(container.querySelector('[data-slot="number-field-group"]')!.hasAttribute("data-suffixed")).toBe(false);
+  const increment = container.querySelector<HTMLButtonElement>('[slot="increment"]')!;
+  const decrement = container.querySelector<HTMLButtonElement>('[slot="decrement"]')!;
+  expect(increment.getAttribute("aria-label")).toBe("Bigger");
+  expect(decrement.getAttribute("aria-label")).toBe("Smaller");
+  expect(increment.tabIndex).toBe(-1);
+  expect(decrement.tabIndex).toBe(-1);
 });
 
-it("draws a number field's label above it and a description under it where asked, naming the input by them", () => {
-  const { container } = mount(
-    <NumberField label="Day of month" visibleLabel description="A short month runs on its last day." value={5} onChange={() => {}} min={1} max={31} incrementLabel="Bigger" decrementLabel="Smaller" />,
+it("links a number field to the label above it and the description below it only while present", () => {
+  const field = (description?: string) => (
+    <NumberField label="Day of month" visibleLabel description={description} value={5} onChange={() => {}} min={1} max={31} incrementLabel="Bigger" decrementLabel="Smaller" />
   );
+  const { container, render } = mount(field("A short month runs on its last day."));
   const label = container.querySelector("[data-slot=label]")!;
   const group = container.querySelector("[data-slot=number-field-group]")!;
   const description = container.querySelector("[data-slot=description]")!;
@@ -278,15 +285,6 @@ it("draws a number field's label above it and a description under it where asked
   expect(input.getAttribute("aria-labelledby")).toContain(label.id);
   expect(description.textContent).toBe("A short month runs on its last day.");
   expect(input.getAttribute("aria-describedby")).toContain(description.id);
-});
-
-it("links a number field to its description only while one is drawn", () => {
-  const field = (description?: string) => (
-    <NumberField label="Day of month" visibleLabel description={description} value={5} onChange={() => {}} min={1} max={31} incrementLabel="Bigger" decrementLabel="Smaller" />
-  );
-  const { container, render } = mount(field("A short month runs on its last day."));
-  const description = container.querySelector("[data-slot=description]")!;
-  expect(container.querySelector("input")!.getAttribute("aria-describedby")).toContain(description.id);
   render(field());
   expect(container.querySelector("[data-slot=description]")).toBeNull();
   // No attribute is left naming an element that is gone.
@@ -338,15 +336,6 @@ it("commits a typed number on blur, clamped into the range, and never reports an
   expect(onChange).not.toHaveBeenCalled();
 });
 
-it("names the stepper buttons by the labels it is given and leaves them out of the tab order", () => {
-  const { container } = mount(<NumberFieldHarness />);
-  const increment = container.querySelector<HTMLButtonElement>('[slot="increment"]')!;
-  const decrement = container.querySelector<HTMLButtonElement>('[slot="decrement"]')!;
-  expect(increment.getAttribute("aria-label")).toBe("Bigger");
-  expect(decrement.getAttribute("aria-label")).toBe("Smaller");
-  expect(increment.tabIndex).toBe(-1);
-  expect(decrement.tabIndex).toBe(-1);
-});
 
 it("hands the input element to the ref it is given, so a caller can move focus to it", () => {
   const inputRef = React.createRef<HTMLInputElement>();

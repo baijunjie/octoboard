@@ -423,114 +423,85 @@ mod tests {
         assert_eq!(composer_of(&format!("{top}\n┃ m36-draft\n{footer}")), None);
     }
 
-    /// The composer captures of `testdata/copilot-captures.md` at one width, in the order they
-    /// were taken: each is the bytes Copilot wrote since the one before it.
-    macro_rules! composer_captures {
-        ($width:literal) => {
+    /// Each capture holds only the bytes since the preceding state, in the order recorded.
+    macro_rules! captures_at_width {
+        ($prefix:literal, $width:literal, [$($name:literal),* $(,)?]) => {
+            [$((
+                $name,
+                include_bytes!(concat!(
+                    "../../../testdata/copilot_",
+                    $prefix,
+                    "_",
+                    $width,
+                    "_",
+                    $name,
+                    ".bin"
+                )) as &[u8],
+            )),*]
+        };
+    }
+
+    /// Both renderings of the screen after `captures` up to and including `state`, fed in order
+    /// into a terminal of 40 rows and `cols` columns.
+    fn screens_after(cols: u16, captures: &[(&str, &[u8])], state: &str) -> [String; 2] {
+        let mut screen = TerminalSnapshot::new(40, cols);
+        for (name, bytes) in captures {
+            screen.process(bytes);
+            if *name == state {
+                return [screen.visible_text_undimmed(), screen.visible_text()];
+            }
+        }
+        panic!("no capture {state}");
+    }
+
+    macro_rules! both_widths {
+        ($prefix:literal, $names:tt) => {
             [
-                (
-                    "01_empty",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_composer_",
-                        $width,
-                        "_01_empty.bin"
-                    )) as &[u8],
-                ),
-                (
-                    "02_one_line",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_composer_",
-                        $width,
-                        "_02_one_line.bin"
-                    )),
-                ),
-                (
-                    "03_wrapped",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_composer_",
-                        $width,
-                        "_03_wrapped.bin"
-                    )),
-                ),
-                (
-                    "04_empty_line",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_composer_",
-                        $width,
-                        "_04_empty_line.bin"
-                    )),
-                ),
-                (
-                    "05_cleared",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_composer_",
-                        $width,
-                        "_05_cleared.bin"
-                    )),
-                ),
-                (
-                    "06_during_turn",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_composer_",
-                        $width,
-                        "_06_during_turn.bin"
-                    )),
-                ),
-                (
-                    "07_after_cancel",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_composer_",
-                        $width,
-                        "_07_after_cancel.bin"
-                    )),
-                ),
-                (
-                    "08_permission_prompt",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_composer_",
-                        $width,
-                        "_08_permission_prompt.bin"
-                    )),
-                ),
-                (
-                    "09_ask_user_form",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_composer_",
-                        $width,
-                        "_09_ask_user_form.bin"
-                    )),
-                ),
-                (
-                    "10_back_at_prompt",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_composer_",
-                        $width,
-                        "_10_back_at_prompt.bin"
-                    )),
-                ),
+                (120, captures_at_width!($prefix, "120", $names)),
+                (80, captures_at_width!($prefix, "80", $names)),
             ]
         };
     }
 
-    /// The screens at the capture `state`, at 120 and at 80 columns, each both as production
-    /// reads a draft off it (faint cells blanked) and as drawn (the start signal's reading).
+    type Captures<const N: usize> = [(u16, [(&'static str, &'static [u8]); N]); 2];
+
+    const COMPOSER: Captures<10> = both_widths!(
+        "composer",
+        [
+            "01_empty",
+            "02_one_line",
+            "03_wrapped",
+            "04_empty_line",
+            "05_cleared",
+            "06_during_turn",
+            "07_after_cancel",
+            "08_permission_prompt",
+            "09_ask_user_form",
+            "10_back_at_prompt",
+        ]
+    );
+
+    fn replay_at<const N: usize>(captures: Captures<N>, state: &str) -> Vec<String> {
+        captures
+            .into_iter()
+            .flat_map(|(cols, frames)| screens_after(cols, &frames, state))
+            .collect()
+    }
+
     fn screens_at(state: &str) -> Vec<String> {
-        let mut screens = Vec::new();
-        for (cols, captures) in [
-            (120, composer_captures!("120")),
-            (80, composer_captures!("80")),
-        ] {
-            let mut screen = TerminalSnapshot::new(40, cols);
-            for (name, bytes) in captures {
-                screen.process(bytes);
-                if name == state {
-                    break;
-                }
-            }
-            screens.push(screen.visible_text_undimmed());
-            screens.push(screen.visible_text());
-        }
-        screens
+        replay_at(COMPOSER, state)
+    }
+
+    fn assert_wrapped_draft(screen: &str) {
+        let rows = composer_of(screen).expect("the composer");
+        let (last, wrapped) = rows.split_last().expect("rows");
+        assert_eq!(last, "second line");
+        assert!(wrapped.len() >= 2, "{rows:?}");
+        assert_eq!(
+            wrapped.join(" "),
+            "first line of a longer draft that keeps going well past the right edge of the \
+                 window so that the composer has to wrap it onto another row"
+        );
     }
 
     /// The composer reads as its rows in every state it is drawn in, at both widths, with the
@@ -571,15 +542,7 @@ mod tests {
         }
         // The wrapped rows differ with the width, the text they hold does not.
         for screen in screens_at("03_wrapped") {
-            let rows = composer_of(&screen).expect("the composer");
-            let (last, wrapped) = rows.split_last().expect("rows");
-            assert_eq!(last, "second line");
-            assert!(wrapped.len() >= 2, "{rows:?}");
-            assert_eq!(
-                wrapped.join(" "),
-                "first line of a longer draft that keeps going well past the right edge of the \
-                 window so that the composer has to wrap it onto another row"
-            );
+            assert_wrapped_draft(&screen);
         }
     }
 
@@ -688,66 +651,14 @@ mod tests {
         );
     }
 
-    /// The sidebar captures of `testdata/copilot-captures.md` at one width, in the order they were
-    /// taken: each is the bytes Copilot wrote since the one before it.
-    macro_rules! sidebar_captures {
-        ($width:literal) => {
-            [
-                (
-                    "01_open",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_sidebar_",
-                        $width,
-                        "_01_open.bin"
-                    )) as &[u8],
-                ),
-                (
-                    "02_one_line",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_sidebar_",
-                        $width,
-                        "_02_one_line.bin"
-                    )),
-                ),
-                (
-                    "03_wrapped",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_sidebar_",
-                        $width,
-                        "_03_wrapped.bin"
-                    )),
-                ),
-                (
-                    "04_cleared",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_sidebar_",
-                        $width,
-                        "_04_cleared.bin"
-                    )),
-                ),
-            ]
-        };
-    }
-
-    /// The screens at the sidebar capture `state`, at 120 and at 80 columns, each with the faint
-    /// cells blanked and as drawn.
     fn sidebar_screens_at(state: &str) -> Vec<String> {
-        let mut screens = Vec::new();
-        for (cols, captures) in [
-            (120, sidebar_captures!("120")),
-            (80, sidebar_captures!("80")),
-        ] {
-            let mut screen = TerminalSnapshot::new(40, cols);
-            for (name, bytes) in captures {
-                screen.process(bytes);
-                if name == state {
-                    break;
-                }
-            }
-            screens.push(screen.visible_text_undimmed());
-            screens.push(screen.visible_text());
-        }
-        screens
+        replay_at(
+            both_widths!(
+                "sidebar",
+                ["01_open", "02_one_line", "03_wrapped", "04_cleared"]
+            ),
+            state,
+        )
     }
 
     /// With Copilot's sidebar open the composer is drawn to the right of the sidebar's border, and
@@ -768,15 +679,7 @@ mod tests {
             );
         }
         for screen in sidebar_screens_at("03_wrapped") {
-            let rows = composer_of(&screen).expect("the composer");
-            let (last, wrapped) = rows.split_last().expect("rows");
-            assert_eq!(last, "second line");
-            assert!(wrapped.len() >= 2, "{rows:?}");
-            assert_eq!(
-                wrapped.join(" "),
-                "first line of a longer draft that keeps going well past the right edge of the \
-                 window so that the composer has to wrap it onto another row"
-            );
+            assert_wrapped_draft(&screen);
         }
     }
 
@@ -1013,38 +916,6 @@ mod tests {
         assert_ne!(told, (interrupt.written_during_turn)(4));
     }
 
-    /// The captures of a session whose MCP server puts a form to the user, at one width, in the
-    /// order they were taken (`testdata/copilot-captures.md`, "The form").
-    macro_rules! form_captures {
-        ($prefix:literal, $width:literal, [$($name:literal),*]) => {
-            [$((
-                $name,
-                include_bytes!(concat!(
-                    "../../../testdata/copilot_",
-                    $prefix,
-                    "_",
-                    $width,
-                    "_",
-                    $name,
-                    ".bin"
-                )) as &[u8],
-            )),*]
-        };
-    }
-
-    /// Both renderings of the screen after `captures` up to and including `state`, fed in order
-    /// into a terminal of 40 rows and `cols` columns.
-    fn screens_after(cols: u16, captures: &[(&str, &[u8])], state: &str) -> [String; 2] {
-        let mut screen = TerminalSnapshot::new(40, cols);
-        for (name, bytes) in captures {
-            screen.process(bytes);
-            if *name == state {
-                return [screen.visible_text_undimmed(), screen.visible_text()];
-            }
-        }
-        panic!("no capture {state}");
-    }
-
     fn form_of(screen: &str) -> Option<crate::session::dialogs::Dialog> {
         crate::session::dialogs::recognise(AgentId::COPILOT, screen)
     }
@@ -1055,26 +926,11 @@ mod tests {
     /// are not.
     #[test]
     fn an_mcp_servers_form_is_a_question_and_the_screens_around_it_are_not() {
-        let names = ["01_start", "02_trusted", "03_form", "04_escaped"];
-        for (cols, captures) in [
-            (
-                120,
-                form_captures!(
-                    "elicitation",
-                    "120",
-                    ["01_start", "02_trusted", "03_form", "04_escaped"]
-                ),
-            ),
-            (
-                80,
-                form_captures!(
-                    "elicitation",
-                    "80",
-                    ["01_start", "02_trusted", "03_form", "04_escaped"]
-                ),
-            ),
-        ] {
-            for state in names {
+        for (cols, captures) in both_widths!(
+            "elicitation",
+            ["01_start", "02_trusted", "03_form", "04_escaped"]
+        ) {
+            for (state, _) in captures {
                 for screen in screens_after(cols, &captures, state) {
                     let dialog = form_of(&screen);
                     if state == "03_form" {
@@ -1093,7 +949,7 @@ mod tests {
                 }
             }
         }
-        let fields = form_captures!(
+        let fields = captures_at_width!(
             "elicitation_fields",
             "120",
             [
@@ -1116,10 +972,7 @@ mod tests {
     /// question, drawn in the same form, is.
     #[test]
     fn a_permission_prompt_and_the_composer_are_no_form_and_ask_users_question_is() {
-        for (cols, captures) in [
-            (120, composer_captures!("120")),
-            (80, composer_captures!("80")),
-        ] {
+        for (cols, captures) in COMPOSER {
             let mut screen = TerminalSnapshot::new(40, cols);
             for (name, bytes) in captures {
                 screen.process(bytes);
@@ -1204,55 +1057,11 @@ mod tests {
         assert!(form_of(" stub needs information.\n ctrl+d decline · esc cancel").is_some());
     }
 
-    /// The draft stash captures (`testdata/copilot-captures.md`, "The draft stash") at one
-    /// width, in order: a draft typed, Ctrl-S, Ctrl-S again.
-    macro_rules! stash_captures {
-        ($width:literal) => {
-            [
-                (
-                    "01_draft",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_stash_",
-                        $width,
-                        "_01_draft.bin"
-                    )) as &[u8],
-                ),
-                (
-                    "02_stashed",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_stash_",
-                        $width,
-                        "_02_stashed.bin"
-                    )),
-                ),
-                (
-                    "03_restored",
-                    include_bytes!(concat!(
-                        "../../../testdata/copilot_stash_",
-                        $width,
-                        "_03_restored.bin"
-                    )),
-                ),
-            ]
-        };
-    }
-
-    /// The screens at the stash capture `state`, at 120 and at 80 columns, each with the faint
-    /// cells blanked and as drawn.
     fn stash_screens_at(state: &str) -> Vec<String> {
-        let mut screens = Vec::new();
-        for (cols, captures) in [(120, stash_captures!("120")), (80, stash_captures!("80"))] {
-            let mut screen = TerminalSnapshot::new(40, cols);
-            for (name, bytes) in captures {
-                screen.process(bytes);
-                if name == state {
-                    break;
-                }
-            }
-            screens.push(screen.visible_text_undimmed());
-            screens.push(screen.visible_text());
-        }
-        screens
+        replay_at(
+            both_widths!("stash", ["01_draft", "02_stashed", "03_restored"]),
+            state,
+        )
     }
 
     /// Ctrl-S empties the composer and the footer says `stashed`; a second Ctrl-S puts the draft
@@ -1328,37 +1137,22 @@ mod tests {
         }
     }
 
-    /// The screens after the capture `state` of `prefix` (`copilot_<prefix>_120_<nn>_<state>.bin`,
-    /// in the order `states` names them), as drawn and with faint cells blanked.
-    fn screens_of(prefix: &str, states: &[&str], state: &str) -> [String; 2] {
-        let mut screen = TerminalSnapshot::new(40, 120);
-        for (index, name) in states.iter().enumerate() {
-            let path = format!(
-                "{}/testdata/copilot_{prefix}_120_{:02}_{name}.bin",
-                env!("CARGO_MANIFEST_DIR"),
-                index + 1
-            );
-            screen.process(&std::fs::read(path).expect("capture"));
-            if *name == state {
-                return [screen.visible_text(), screen.visible_text_undimmed()];
-            }
-        }
-        panic!("no capture {state}");
-    }
-
-    const IMAGE_STATES: &[&str] = &["one_image", "two_images", "with_text"];
-
     /// Each pasted image shows as a placeholder in the composer, the second right after the
     /// first, and what is typed after them is the rest of the box.
     #[test]
     fn pasted_images_are_counted_and_taken_out_of_the_box() {
         let screen = CopilotScreen;
+        let images = captures_at_width!(
+            "images",
+            "120",
+            ["01_one_image", "02_two_images", "03_with_text"]
+        );
         for (state, count, rest) in [
-            ("one_image", 1, ""),
-            ("two_images", 2, ""),
-            ("with_text", 2, "what colours"),
+            ("01_one_image", 1, ""),
+            ("02_two_images", 2, ""),
+            ("03_with_text", 2, "what colours"),
         ] {
-            for drawn in screens_of("images", IMAGE_STATES, state) {
+            for drawn in screens_after(120, &images, state) {
                 let text = composer_of(&drawn).expect("the composer").join("\n");
                 assert_eq!(screen.image_placeholders(&text), count, "{state}");
                 assert_eq!(screen.without_image_placeholders(&text), rest, "{state}");
@@ -1380,22 +1174,31 @@ mod tests {
         assert_eq!(screen.image_placeholders("[Image #1]"), 0);
     }
 
-    const COMMAND_STATES: &[&str] = &["idle", "slash", "partial", "ran", "with_argument"];
-
     /// The completion's highlighted entry is the command: the first for `/` alone, the one
     /// completing `/he`, and the command itself once an argument is being written; with no list
     /// up there is none, and the command's own view is no list.
     #[test]
     fn the_completions_highlighted_entry_is_the_command() {
         let screen = CopilotScreen;
+        let commands = captures_at_width!(
+            "commands",
+            "120",
+            [
+                "01_idle",
+                "02_slash",
+                "03_partial",
+                "04_ran",
+                "05_with_argument"
+            ]
+        );
         for (state, offered) in [
-            ("idle", None),
-            ("slash", Some("add-dir")),
-            ("partial", Some("help")),
-            ("ran", None),
-            ("with_argument", Some("model")),
+            ("01_idle", None),
+            ("02_slash", Some("add-dir")),
+            ("03_partial", Some("help")),
+            ("04_ran", None),
+            ("05_with_argument", Some("model")),
         ] {
-            for drawn in screens_of("commands", COMMAND_STATES, state) {
+            for drawn in screens_after(120, &commands, state) {
                 assert_eq!(
                     screen.command_completion(&drawn).as_deref(),
                     offered,

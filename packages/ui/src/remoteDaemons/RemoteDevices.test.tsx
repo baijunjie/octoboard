@@ -530,47 +530,35 @@ it("raises an alert when the switch of this computer's key fails", async () => {
 /** What the alert about a line left on a server says, without the isolates around what is substituted into it. */
 const leftMessage = () => (alert().error as ActionableError).message.replace(/[\u2068\u2069]/g, "");
 
-it("tells which line stays on a server that could not be reached when a key is turned off, the switch done all the same", async () => {
+it.each<{ result: RemoteDeviceKeyRemoval; title: string; message: string; detail: string }>([
+  {
+    result: LEFT,
+    title: "Could not remove this computer’s key from the server",
+    message: "This computer’s key could not be removed from staging.example.com, so the line marked Octoboard on Desk may still be in ~/.ssh/authorized_keys for deploy there. If it is, delete it on the server to remove the key. The private key was removed from this computer.",
+    detail: "Unreachable(\"timed out\")",
+  },
+  {
+    result: { line: { result: "removed" }, privateKeyLeft: KEY_KEPT },
+    title: "Could not remove this computer’s private key",
+    message: "The system’s credential store did not remove the private key kept for deploy on staging.example.com. Remove it there yourself: its item is app.octoboard.desktop.remote-daemon-key, with the account device.",
+    detail: "the keychain is locked",
+  },
+  {
+    result: { line: { result: "file_incomplete", host: "staging.example.com", user: "deploy", copy: "/tmp/tmp.Ab12/before", detail: ".ssh/authorized_keys may be incomplete" }, privateKeyLeft: null },
+    title: "The server’s authorized keys may be incomplete",
+    message: "Removing this computer’s key from staging.example.com was cut short while the authorized keys of deploy were being rewritten, so keys may be missing from them. Their earlier content is kept on the server in /tmp/tmp.Ab12/before. Restore the file from that copy: until then, the keys it held may not sign in.",
+    detail: ".ssh/authorized_keys may be incomplete",
+  },
+])("reports a single alert when turning off a key — $title", async ({ result, title, message, detail }) => {
   list.mockResolvedValue([INSTALLED]);
-  setDeviceKey.mockResolvedValue(LEFT);
-  const container = await mount();
-  await act(async () => keySwitch(container).click());
-  await press(modal()!, "Turn off and remove");
-  expect(alert().title).toBe("Could not remove this computer’s key from the server");
-  expect(leftMessage()).toBe(
-    "This computer’s key could not be removed from staging.example.com, so the line marked Octoboard on Desk may still be in ~/.ssh/authorized_keys for deploy there. If it is, delete it on the server to remove the key. The private key was removed from this computer.",
-  );
-  expect((alert().error as ActionableError).detail).toBe("Unreachable(\"timed out\")");
-  expect(errorAlerts.getSnapshot()).toHaveLength(1);
-});
-
-it("tells of a private key the credential store did not remove, naming its item, and never says it was removed", async () => {
-  list.mockResolvedValue([INSTALLED]);
-  // The line went from the server; the keychain kept the private key.
-  setDeviceKey.mockResolvedValue({ line: { result: "removed" }, privateKeyLeft: KEY_KEPT });
-  const container = await mount();
-  await act(async () => keySwitch(container).click());
-  await press(modal()!, "Turn off and remove");
-  expect(errorAlerts.getSnapshot()).toHaveLength(1);
-  expect(alert().title).toBe("Could not remove this computer’s private key");
-  expect(leftMessage()).toBe(
-    "The system’s credential store did not remove the private key kept for deploy on staging.example.com. Remove it there yourself: its item is app.octoboard.desktop.remote-daemon-key, with the account device.",
-  );
-  expect((alert().error as ActionableError).detail).toBe("the keychain is locked");
-});
-
-it("tells of a server's file left incomplete, naming the copy the server kept, as an alert of its own", async () => {
-  list.mockResolvedValue([INSTALLED]);
-  setDeviceKey.mockResolvedValue({ line: { result: "file_incomplete", host: "staging.example.com", user: "deploy", copy: "/tmp/tmp.Ab12/before", detail: ".ssh/authorized_keys may be incomplete" }, privateKeyLeft: null });
+  setDeviceKey.mockResolvedValue(result);
   const container = await mount();
   await act(async () => keySwitch(container).click());
   await press(modal()!, "Turn off and remove");
   expect(errorAlerts.getSnapshot()).toHaveLength(1);
-  expect(alert().title).toBe("The server’s authorized keys may be incomplete");
-  expect(leftMessage()).toBe(
-    "Removing this computer’s key from staging.example.com was cut short while the authorized keys of deploy were being rewritten, so keys may be missing from them. Their earlier content is kept on the server in /tmp/tmp.Ab12/before. Restore the file from that copy: until then, the keys it held may not sign in.",
-  );
-  expect((alert().error as ActionableError).detail).toBe(".ssh/authorized_keys may be incomplete");
+  expect(alert().title).toBe(title);
+  expect(leftMessage()).toBe(message);
+  expect((alert().error as ActionableError).detail).toBe(detail);
 });
 
 it("tells of both where the line stays on the server and the private key stays on this computer", async () => {

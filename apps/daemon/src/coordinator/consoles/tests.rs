@@ -11,6 +11,27 @@ use crate::session_tools::console_instructions::INSTRUCTION_FILE;
 use crate::store::LOCAL_HOST_ID;
 use std::path::Path;
 
+fn create_console_request(
+    name: &str,
+    default_agent: AgentId,
+    launch: PerAgent<Launch>,
+    prompt: Option<&str>,
+) -> RequestBody {
+    RequestBody::CreateConsole {
+        name: name.to_string(),
+        default_agent,
+        project_session_agent: None,
+        accounts: PerAgent::default()
+            .with(AgentId::CLAUDE, None)
+            .with(AgentId::CODEX, None)
+            .with(AgentId::GROK, None),
+        launch,
+        project_session_launch: Default::default(),
+        icon: None,
+        console_session_prompt: prompt.map(str::to_owned),
+    }
+}
+
 /// An `update_console` request that changes nothing, then `edit` applied to it.
 fn update_console_request(console: &str, edit: impl FnOnce(&mut RequestBody)) -> RequestBody {
     let mut request = RequestBody::UpdateConsole {
@@ -47,19 +68,7 @@ async fn a_create_the_store_cannot_write_leaves_no_working_directory() {
     let refused = handle(
         &state,
         None,
-        RequestBody::CreateConsole {
-            name: "Console".to_string(),
-            default_agent: AgentId::CLAUDE,
-            project_session_agent: None,
-            accounts: PerAgent::default()
-                .with(AgentId::CLAUDE, None)
-                .with(AgentId::CODEX, None)
-                .with(AgentId::GROK, None),
-            launch: Default::default(),
-            project_session_launch: Default::default(),
-            icon: None,
-            console_session_prompt: None,
-        },
+        create_console_request("Console", AgentId::CLAUDE, PerAgent::default(), None),
     )
     .await;
     std::fs::set_permissions(&*dir, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -81,19 +90,7 @@ async fn a_create_whose_instructions_cannot_be_written_leaves_no_working_directo
     let refused = handle(
         &state,
         None,
-        RequestBody::CreateConsole {
-            name: "Console".to_string(),
-            default_agent: AgentId::CLAUDE,
-            project_session_agent: None,
-            accounts: PerAgent::default()
-                .with(AgentId::CLAUDE, None)
-                .with(AgentId::CODEX, None)
-                .with(AgentId::GROK, None),
-            launch: Default::default(),
-            project_session_launch: Default::default(),
-            icon: None,
-            console_session_prompt: None,
-        },
+        create_console_request("Console", AgentId::CLAUDE, PerAgent::default(), None),
     )
     .await;
     refused.expect_err("the settings are gone");
@@ -112,19 +109,12 @@ async fn a_console_is_created_and_updated_where_the_host_makes_no_file_links() {
     handle(
         &state,
         None,
-        RequestBody::CreateConsole {
-            name: "Console".to_string(),
-            default_agent: AgentId::CLAUDE,
-            project_session_agent: None,
-            accounts: PerAgent::default()
-                .with(AgentId::CLAUDE, None)
-                .with(AgentId::CODEX, None)
-                .with(AgentId::GROK, None),
-            launch: Default::default(),
-            project_session_launch: Default::default(),
-            icon: None,
-            console_session_prompt: Some("Be brief.".to_string()),
-        },
+        create_console_request(
+            "Console",
+            AgentId::CLAUDE,
+            PerAgent::default(),
+            Some("Be brief."),
+        ),
     )
     .await
     .unwrap();
@@ -182,43 +172,28 @@ async fn a_new_console_stores_its_default_agent_and_launch_settings() {
     handle(
         &state,
         None,
-        RequestBody::CreateConsole {
-            name: "Console".to_string(),
-            default_agent: AgentId::CODEX,
-            project_session_agent: None,
-            accounts: PerAgent::default()
-                .with(AgentId::CLAUDE, None)
-                .with(AgentId::CODEX, None)
-                .with(AgentId::GROK, None),
-            launch: PerAgent::default()
+        create_console_request(
+            "Console",
+            AgentId::CODEX,
+            PerAgent::default()
                 .with(
                     AgentId::CLAUDE,
                     Launch {
-                        compatibility: Default::default(),
                         model: Some("  ".to_string()),
-                        effort: None,
+                        ..Default::default()
                     },
                 )
                 .with(
                     AgentId::CODEX,
                     Launch {
-                        compatibility: Default::default(),
                         model: Some(" gpt-5 ".to_string()),
                         effort: Some("high".to_string()),
+                        ..Default::default()
                     },
                 )
-                .with(
-                    AgentId::GROK,
-                    Launch {
-                        compatibility: Default::default(),
-                        model: None,
-                        effort: None,
-                    },
-                ),
-            project_session_launch: Default::default(),
-            icon: None,
-            console_session_prompt: None,
-        },
+                .with(AgentId::GROK, Launch::default()),
+            None,
+        ),
     )
     .await
     .expect("created");
@@ -239,43 +214,22 @@ async fn a_new_console_stores_its_default_agent_and_launch_settings() {
     let err = handle(
         &state,
         None,
-        RequestBody::CreateConsole {
-            name: "Other".to_string(),
-            default_agent: AgentId::CODEX,
-            project_session_agent: None,
-            accounts: PerAgent::default()
-                .with(AgentId::CLAUDE, None)
-                .with(AgentId::CODEX, None)
-                .with(AgentId::GROK, None),
-            launch: PerAgent::default()
-                .with(
-                    AgentId::CLAUDE,
-                    Launch {
-                        compatibility: Default::default(),
-                        model: None,
-                        effort: None,
-                    },
-                )
+        create_console_request(
+            "Other",
+            AgentId::CODEX,
+            PerAgent::default()
+                .with(AgentId::CLAUDE, Launch::default())
                 .with(
                     AgentId::CODEX,
                     Launch {
-                        compatibility: Default::default(),
                         model: Some("gpt-9".to_string()),
                         effort: None,
+                        ..Default::default()
                     },
                 )
-                .with(
-                    AgentId::GROK,
-                    Launch {
-                        compatibility: Default::default(),
-                        model: None,
-                        effort: None,
-                    },
-                ),
-            project_session_launch: Default::default(),
-            icon: None,
-            console_session_prompt: None,
-        },
+                .with(AgentId::GROK, Launch::default()),
+            None,
+        ),
     )
     .await
     .expect_err("refused");

@@ -5,6 +5,7 @@ import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { componentRoot } from "../rootTestSupport";
 import { DaemonProvider } from "../../store";
 import { testDaemon } from "../../test/testDaemon";
 import { errorAlerts, type AcknowledgementView } from "../alerts/errorAlerts";
@@ -164,12 +165,7 @@ it.each([{ strict: false }, { strict: true }])(
   async ({ strict }) => {
     framesAsTimers();
     (document.activeElement as HTMLElement | null)?.blur();
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    onTestFinished(() => {
-      act(() => root.unmount());
-      container.remove();
-    });
+    const { root } = componentRoot();
     const dialog = (
       <DaemonProvider value={testDaemon()}>
         <Dialog title="Rename" onClose={() => {}} submitLabel="Save" onSubmit={() => {}}>
@@ -556,12 +552,7 @@ it.each([
   ["busy modal", { busy: true }, 0],
 ])("handles a backdrop press on a %s", (_name, props, closes) => {
   const onClose = vi.fn();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const { root } = componentRoot();
   render(root, <Dialog title="Confirm" onClose={onClose} footer={null} {...props}><span>body</span></Dialog>);
   const backdrop = document.querySelector<HTMLElement>(partSelector.dialogBackdrop);
   if (!backdrop) throw new Error("the dialog did not render a backdrop");
@@ -575,12 +566,7 @@ it.each([
 
 it("still closes from its close button while the keyboard dismissal is held", () => {
   const onClose = vi.fn();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const { root } = componentRoot();
   render(root, <Dialog title="Held" onClose={onClose} keyboardDismissHeld footer={null}><span>body</span></Dialog>);
   act(() => closeTrigger(document.querySelector("[role=dialog]")!)!.click());
   expect(onClose).toHaveBeenCalledTimes(1);
@@ -750,42 +736,21 @@ it("eases the dialog's height when its content changes it, but not for its first
   expect(animate).toHaveBeenCalledWith([{ height: "200px" }, { height: "260px" }], expect.objectContaining({ duration: 200 }));
 });
 
-it("reports a failed dialog action to the acknowledgement queue, with no inline alert, and settles busy", async () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
+it.each([
+  ["Could not save", new Error("Something failed")],
+  ["Could not remove the branches", new CodedError("Not removed.", "session_branches_not_removed", {})],
+])("queues the dialog title '%s' even for a failure with its own title and settles busy without an inline alert", async (title, failure) => {
+  const { root, container } = componentRoot();
   let action!: ReturnType<typeof useDialogAction>;
   function Subject() {
-    action = useDialogAction(undefined, "Could not save");
+    action = useDialogAction(undefined, title);
     return null;
   }
-  try {
-    act(() => root.render(<Subject />));
-    await act(() => action.run(() => Promise.reject(new Error("Something failed"))));
-    expect(errorAlerts.getSnapshot().some((error) => error.message === "Something failed" && error.title === "Could not save")).toBe(true);
-    expect(action.busy).toBe(false);
-    expect(container.querySelector('[role="alert"]')).toBeNull();
-  } finally {
-    act(() => root.unmount());
-    container.remove();
-  }
-});
-
-it("titles a failed dialog action with the dialog's title even where the failure's code has a title of its own", async () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  let action!: ReturnType<typeof useDialogAction>;
-  function Subject() {
-    action = useDialogAction(undefined, "Could not remove the branches");
-    return null;
-  }
-  try {
-    act(() => root.render(<Subject />));
-    await act(() => action.run(() => Promise.reject(new CodedError("Not removed.", "session_branches_not_removed", {}))));
-    expect(errorAlerts.getSnapshot()[0].title).toBe("Could not remove the branches");
-  } finally {
-    act(() => root.unmount());
-    container.remove();
-  }
+  act(() => root.render(<Subject />));
+  await act(() => action.run(() => Promise.reject(failure)));
+  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title, message: failure.message });
+  expect(action.busy).toBe(false);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
 });
 
 // Having picked from a select, the user presses Enter to go ahead: it submits from a control that holds
@@ -797,13 +762,8 @@ it.each([
   ["a closed select with nothing to submit", '<button type="button" aria-haspopup="listbox" aria-expanded="false">Agent</button>', { submitDisabled: true }, 0],
   ["a closed select while busy", '<button type="button" aria-haspopup="listbox" aria-expanded="false">Agent</button>', { busy: true }, 0],
 ])("Enter on %s", (_name, html, props, submits) => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
+  const { root } = componentRoot();
   const submit = vi.fn();
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
   render(root, (
     <Dialog title="Open session" onClose={() => {}} submitLabel="Open" onSubmit={submit} {...props}>
       <div dangerouslySetInnerHTML={{ __html: html }} />
@@ -869,12 +829,7 @@ it("turns into a failure modal in place: danger icon, title, explanation, detail
  * `show` renders it again with the given failure (or none); the dialog is unmounted when the test finishes. */
 function mountFailable(options: { focusesItselfOnOpen: boolean; failure?: AcknowledgementView; onClose?: () => void }) {
   fakeTimers();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const { root } = componentRoot();
   const show = (failure?: AcknowledgementView, resetKey?: string) => act(() => {
     root.render(
       <DaemonProvider value={testDaemon()}>
@@ -1038,12 +993,7 @@ describe.each([{ strict: false }, { strict: true }])("an ordinary dialog opened 
     const opener = document.body.appendChild(document.createElement("button"));
     onTestFinished(() => { opener.remove(); });
     opener.focus();
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    onTestFinished(() => {
-      act(() => root.unmount());
-      container.remove();
-    });
+    const { root } = componentRoot();
     const show = (failure?: AcknowledgementView) => act(() => {
       const tree = (
         <DaemonProvider value={testDaemon()}>
@@ -1088,12 +1038,7 @@ function acknowledgeFailure(fallback: () => void, onClose: () => void, by: "OK" 
     );
   }
   fakeTimers();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const { root } = componentRoot();
   act(() => root.render(<DaemonProvider value={testDaemon()}><Host /></DaemonProvider>));
   runOutTimers();
   act(() => (by === "OK" ? okButton() : closeButton()).click());
@@ -1328,8 +1273,7 @@ it("moves focus from a link blurred to the body before it is marked disabled, as
 });
 
 it("keeps focus on a pending button of the footer rather than moving it to another one", () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
+  const { root } = componentRoot();
   const show = (busy: boolean) => act(() => {
     root.render(
       <DaemonProvider value={testDaemon()}>
@@ -1339,10 +1283,6 @@ it("keeps focus on a pending button of the footer rather than moving it to anoth
       </DaemonProvider>,
     );
   });
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
   show(false);
   const second = [...document.querySelectorAll("button")].find((b) => b.textContent === "Second")!;
   act(() => second.focus());
@@ -1351,8 +1291,7 @@ it("keeps focus on a pending button of the footer rather than moving it to anoth
 });
 
 it("moves focus to the dialog when the pending submit button becomes disabled while busy, as Cancel is disabled too", () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
+  const { root } = componentRoot();
   const show = (submitDisabled: boolean) => act(() => {
     root.render(
       <DaemonProvider value={testDaemon()}>
@@ -1361,10 +1300,6 @@ it("moves focus to the dialog when the pending submit button becomes disabled wh
         </Dialog>
       </DaemonProvider>,
     );
-  });
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
   });
   show(false);
   const save = savingButton()!;
@@ -1379,9 +1314,8 @@ it("moves focus to the dialog when the pending submit button becomes disabled wh
  * dialog over it where `withAlert` says so, as the error alert does (it is raised before the dialog stops being busy,
  * and takes focus); `acknowledge` closes that alert, which gives focus back to what had it when it opened. */
 function withFailingRequest(check: (dialog: { field: () => HTMLInputElement; save: () => HTMLButtonElement; fail: (withAlert: boolean) => Promise<void>; acknowledge: () => Promise<void> }) => Promise<void>): Promise<void> {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
   framesAsTimers();
+  const { root } = componentRoot();
   let rejectRequest!: (error: Error) => void;
   let showAlert!: (shown: boolean) => void;
   function Subject() {
@@ -1398,10 +1332,6 @@ function withFailingRequest(check: (dialog: { field: () => HTMLInputElement; sav
     );
   }
   act(() => root.render(<DaemonProvider value={testDaemon()}><Subject /></DaemonProvider>));
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
   const dialogButton = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === label)!;
   return check({
     field: () => document.querySelector<HTMLInputElement>('input[aria-label="Name"]')!,
@@ -1448,9 +1378,8 @@ it("returns focus to the field right away when a failed request raises no alert 
  * busy instead, which moves focus to the dialog, and `removeField` takes the field out. `start` returns a button outside
  * the dialog, standing for an error alert. */
 function withNamedReturn(check: (dialog: { field: () => HTMLInputElement; save: () => HTMLButtonElement; end: (refuse: boolean) => void; start: () => HTMLElement; refuseWhileBusy: () => void; removeField: () => void }) => void, named = true): void {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
   framesAsTimers();
+  const { root, container } = componentRoot();
   const returnFocusRef = { current: null as HTMLElement | null };
   let hasField = true;
   const show = (busy: boolean, refuse: boolean) => act(() => {
@@ -1461,10 +1390,6 @@ function withNamedReturn(check: (dialog: { field: () => HTMLInputElement; save: 
         </Dialog>
       </DaemonProvider>,
     );
-  });
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
   });
   show(false, false);
   const field = () => document.querySelector<HTMLInputElement>('input[aria-label="Name"]')!;
@@ -1566,9 +1491,8 @@ it("does not redirect a press inside the dialog while the return is held back fo
 });
 
 it("forgets the control focus was taken from when the dialog is reused for another subject", () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
   framesAsTimers();
+  const { root } = componentRoot();
   let moveTo!: (subject: string) => void;
   function Subject() {
     const [subject, setSubject] = useState("one");
@@ -1581,10 +1505,6 @@ it("forgets the control focus was taken from when the dialog is reused for anoth
     );
   }
   act(() => root.render(<DaemonProvider value={testDaemon()}><Subject /></DaemonProvider>));
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
   const field = document.querySelector<HTMLInputElement>('input[aria-label="Name"]')!;
   act(() => field.focus());
   act(() => savingButton()!.click());
@@ -1599,12 +1519,7 @@ it("forgets the control focus was taken from when the dialog is reused for anoth
 describe("a dialog's footerStart", () => {
   /** Renders a dialog with the frame's own footer unless `footer` is given, and returns what it finds in it. */
   function mountFooter(props: { footerStart?: React.ReactNode; footer?: React.ReactNode }) {
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    onTestFinished(() => {
-      act(() => root.unmount());
-      container.remove();
-    });
+    const { root } = componentRoot();
     act(() => {
       root.render(
         <DaemonProvider value={testDaemon()}>
@@ -1663,12 +1578,7 @@ describe("giving focus back to the element a menu could not, once the dialog its
     // jsdom draws nothing, so where the element stands is stubbed.
     vi.spyOn(earlier, "getBoundingClientRect").mockReturnValue({ top, left: 10, width: 100, height: 24, bottom: top + 24, right: 110, x: 10, y: top, toJSON: () => ({}) });
     const focus = vi.spyOn(earlier, "focus");
-    const container = document.body.appendChild(document.createElement("div"));
-    const root = createRoot(container);
-    onTestFinished(() => {
-      act(() => root.unmount());
-      container.remove();
-    });
+    const { root } = componentRoot();
     act(() => root.render(<DaemonProvider value={testDaemon()}><Dialog title="Rename" onClose={() => {}} footer={<span>own footer</span>}><span>body</span></Dialog></DaemonProvider>));
     runOutTimers();
     keepMenuFocusToRestore(earlier);

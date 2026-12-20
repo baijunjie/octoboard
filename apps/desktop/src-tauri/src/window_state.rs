@@ -675,16 +675,19 @@ mod tests {
     }
 
     #[test]
-    fn frame_on_a_display_above_and_left_of_the_main_one_is_restored() {
-        let state = saved(-700.0, -1000.0, 1200.0, 760.0, true);
-        assert_eq!(
-            initial_window(Some(&state), &[LAPTOP, ABOVE_LEFT], Some(LAPTOP), MACOS),
-            restored(-700.0, -1000.0, 1200.0, 760.0, true)
-        );
-        assert_eq!(
-            initial_window(Some(&state), &[LAPTOP], Some(LAPTOP), MACOS),
-            fallback(true)
-        );
+    fn a_maximized_window_keeps_its_normal_frame_until_its_display_is_gone() {
+        for (display, x, y) in [(ABOVE_LEFT, -700.0, -1000.0), (EXTERNAL, 1700.0, 100.0)] {
+            let state = saved(x, y, 1200.0, 760.0, true);
+            assert_eq!(
+                initial_window(Some(&state), &[LAPTOP, display], Some(LAPTOP), MACOS),
+                restored(x, y, 1200.0, 760.0, true)
+            );
+            assert_eq!(
+                initial_window(Some(&state), &[LAPTOP], Some(LAPTOP), MACOS),
+                fallback(true),
+                "removed display at ({x}, {y})"
+            );
+        }
         // A frame pulled back onto the displays left keeps its maximized state too.
         let reaching = saved(-1800.0, 100.0, 2400.0, 760.0, true);
         assert_eq!(
@@ -806,19 +809,6 @@ mod tests {
         assert_eq!(
             initial_window(Some(&state), &[LAPTOP], Some(LAPTOP), MACOS),
             restored(100.0, 33.0, 1200.0, 760.0, false)
-        );
-    }
-
-    #[test]
-    fn maximized_state_is_kept_with_its_normal_frame() {
-        let state = saved(1700.0, 100.0, 1200.0, 760.0, true);
-        assert_eq!(
-            initial_window(Some(&state), &[LAPTOP, EXTERNAL], Some(LAPTOP), MACOS),
-            restored(1700.0, 100.0, 1200.0, 760.0, true)
-        );
-        assert_eq!(
-            initial_window(Some(&state), &[LAPTOP], Some(LAPTOP), MACOS),
-            fallback(true)
         );
     }
 

@@ -307,6 +307,12 @@ function publish(world: World, options: PublishOptions = {}): Published {
   return published;
 }
 
+function publishedWorld(t: test.TestContext, shims: Shims = {}): World {
+  const world = makeWorld(t, shims);
+  publish(world);
+  return world;
+}
+
 function run(world: World, args: string[], env: Record<string, string> = {}, input?: string) {
   return spawnSync("/bin/sh", [installScript, ...args], {
     cwd: world.root,
@@ -437,15 +443,13 @@ test("the architecture comes from uname -m, and an unsupported one is refused", 
     assert.equal(output(installed(world)), published[arch].marker, machine);
   }
   for (const machine of ["armv7l", "i686", "riscv64"]) {
-    const world = makeWorld(t);
-    publish(world);
+    const world = publishedWorld(t);
     assertRefused(run(world, [], { FAKE_UNAME_M: machine }), world, new RegExp(`no octoboardd build for ${machine}`));
   }
 });
 
 test("it is for Linux only", { skip }, (t) => {
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   assertRefused(run(world, [], { FAKE_UNAME_S: "Darwin" }), world, /Linux only; this is Darwin/);
 });
 
@@ -482,8 +486,7 @@ test("a manifest that cannot be read, names no version or has no build for this 
   writeManifest(world, { notes: "none" });
   assertRefused(run(world, []), world, /names no version/);
 
-  world = makeWorld(t);
-  publish(world);
+  world = publishedWorld(t);
   const manifest = JSON.parse(readFileSync(path.join(world.served, "stable-linux.json"), "utf8"));
   delete manifest.platforms["linux-aarch64"];
   writeManifest(world, manifest);
@@ -503,8 +506,7 @@ test("a download whose SHA-256 differs from the manifest's is refused, and the i
 });
 
 test("an archive tar cannot unpack is refused with the script's own message, and the installed binary is left alone", { skip }, (t) => {
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   writeOldBinary(world);
   // A tar that fails to unpack, as GNU tar does where gzip is not installed.
   rmSync(path.join(world.shim, "tar"));
@@ -531,8 +533,7 @@ test("a download that fails, or comes by a protocol other than https, installs n
 });
 
 test("a manifest address that is not https is refused before anything is fetched", { skip }, (t) => {
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   assertRefused(
     run(world, [], { OCTOBOARD_MANIFEST_BASE: "http://mirror.example/updater" }),
     world,
@@ -543,8 +544,7 @@ test("a manifest address that is not https is refused before anything is fetched
 
 test("curl is told to take https only, redirects included, and TLS 1.2 or later, with file addresses allowed only for a mirror", { skip }, (t) => {
   // OCTOBOARD_MANIFEST_BASE set (as in every test here): file:// addresses are allowed, and only then.
-  let world = makeWorld(t);
-  publish(world);
+  let world = publishedWorld(t);
   assert.equal(run(world, []).status, 0);
   let calls = curlCalls(world);
   assert.equal(calls.length, 2, "the manifest and the archive");
@@ -568,8 +568,7 @@ test("curl is told to take https only, redirects included, and TLS 1.2 or later,
 });
 
 test("a file address for the archive is refused unless the manifests come from a mirror", { skip }, (t) => {
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   // The release's own manifest address (served by the shim), whose archive entry points to a local file.
   const result = run(world, [], { OCTOBOARD_MANIFEST_BASE: "" });
   assertRefused(result, world, /file:\/\/\S+octoboardd_1\.2\.3_linux_x86_64\.tar\.gz is not an https address; nothing was downloaded from it/);
@@ -595,21 +594,18 @@ test("wget downloads when curl is not installed, with --https-only where it has 
   for (const call of calls) assert.match(call, /^wget -q --https-only -O /, call);
 
   // A wget that does not have the option (BusyBox's) is not given it.
-  world = makeWorld(t, { curl: false, wget: true });
-  publish(world);
+  world = publishedWorld(t, { curl: false, wget: true });
   const plain = run(world, [], { WGET_NO_HTTPS_ONLY: "1" });
   assert.equal(plain.status, 0, plain.stderr);
   assert.match(logged(world), /^wget /m);
   assert.doesNotMatch(logged(world), /--https-only/);
 
-  world = makeWorld(t, { curl: false });
-  publish(world);
+  world = publishedWorld(t, { curl: false });
   assertRefused(run(world, []), world, /neither curl nor wget is installed/);
 });
 
 test("without minisign, and no installed octoboardd to check it, the SHA-256 alone gates the install, with one warning", { skip }, (t) => {
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   const result = run(world, []);
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /Signature verified/);
@@ -619,14 +615,12 @@ test("without minisign, and no installed octoboardd to check it, the SHA-256 alo
 });
 
 test("--require-signature stops, installing nothing, when the signature cannot be checked", { skip }, (t) => {
-  let world = makeWorld(t);
-  publish(world);
+  let world = publishedWorld(t);
   assertRefused(run(world, ["--require-signature"]), world, /the download's signature cannot be checked/);
   assert.deepEqual(readdirSync(world.tmp), []);
 
   // Nor does a build that predates `verify-archive` make it checkable.
-  world = makeWorld(t);
-  publish(world);
+  world = publishedWorld(t);
   writeOldBinary(world, { version: "1.0.0", verify: "old" });
   let result = run(world, ["--require-signature"]);
   assert.notEqual(result.status, 0);
@@ -634,8 +628,7 @@ test("--require-signature stops, installing nothing, when the signature cannot b
   assert.equal(output(installed(world)), "the old binary");
 
   // With a check that passes it goes on.
-  world = makeWorld(t, { minisign: true });
-  publish(world);
+  world = publishedWorld(t, { minisign: true });
   result = run(world, ["--require-signature"]);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Signature verified\./);
@@ -661,8 +654,7 @@ test("with minisign the signature is checked with the embedded key against the m
 });
 
 test("minisign is not run with -q, since the trusted comment it prints is what names the signed file", { skip }, (t) => {
-  const world = makeWorld(t, { minisign: true });
-  publish(world);
+  const world = publishedWorld(t, { minisign: true });
   assert.equal(run(world, []).status, 0);
   const call = logged(world).split("\n").find((line) => line.startsWith("minisign "));
   assert.ok(call);
@@ -671,16 +663,14 @@ test("minisign is not run with -q, since the trusted comment it prints is what n
 });
 
 test("OCTOBOARD_UPDATE_PUBKEY replaces the key a signature is checked with", { skip }, (t) => {
-  const world = makeWorld(t, { minisign: true });
-  publish(world);
+  const world = publishedWorld(t, { minisign: true });
   const result = run(world, [], { OCTOBOARD_UPDATE_PUBKEY: "RWTestKeyForTheSignatureCheck" });
   assert.equal(result.status, 0, result.stderr);
   assert.ok(logged(world).includes(" -P RWTestKeyForTheSignatureCheck "), logged(world));
 });
 
 test("a signature that does not verify is refused, and the installed binary is left alone", { skip }, (t) => {
-  const world = makeWorld(t, { minisign: true });
-  publish(world);
+  const world = publishedWorld(t, { minisign: true });
   writeOldBinary(world);
   const result = run(world, [], { MINISIGN_EXIT: "1" });
   assert.notEqual(result.status, 0);
@@ -705,8 +695,7 @@ test("a signature of another file than the archive is refused, so an older relea
     { MINISIGN_TRUSTED_COMMENT: `timestamp:1 file:${name}` },
   ];
   for (const env of trusted) {
-    const world = makeWorld(t, { minisign: true });
-    publish(world);
+    const world = publishedWorld(t, { minisign: true });
     writeOldBinary(world);
     const result = run(world, [], env);
     assert.notEqual(result.status, 0, JSON.stringify(env));
@@ -719,8 +708,7 @@ test("a signature of another file than the archive is refused, so an older relea
 test("a signature field among others in the trusted comment is found wherever it stands", { skip }, (t) => {
   const name = "octoboardd_1.2.3_linux_x86_64.tar.gz";
   for (const comment of [`file:${name}`, `file:${name}\ttimestamp:1`, `timestamp:1\tversion:1.2.3\tfile:${name}`]) {
-    const world = makeWorld(t, { minisign: true });
-    publish(world);
+    const world = publishedWorld(t, { minisign: true });
     const result = run(world, [], { MINISIGN_TRUSTED_COMMENT: comment });
     assert.equal(result.status, 0, `${comment}: ${result.stderr}`);
   }
@@ -752,8 +740,7 @@ test("the installed octoboardd checks the signature where minisign is not instal
 });
 
 test("a signature the installed octoboardd rejects is refused, and the installed binary is left alone", { skip }, (t) => {
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   writeOldBinary(world, { version: "1.0.0", verify: "ok" });
   const result = run(world, [], { VERIFY_EXIT: "1" });
   assert.notEqual(result.status, 0);
@@ -775,8 +762,7 @@ test("an installed octoboardd that predates verify-archive leaves the check undo
 });
 
 test("OCTOBOARD_UPDATE_PUBKEY keeps the installed octoboardd, which knows only the release key, from being asked", { skip }, (t) => {
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   writeOldBinary(world, { version: "1.0.0", verify: "ok" });
   const result = run(world, [], { OCTOBOARD_UPDATE_PUBKEY: "RWTestKeyForTheSignatureCheck" });
   assert.equal(result.status, 0, result.stderr);
@@ -785,8 +771,7 @@ test("OCTOBOARD_UPDATE_PUBKEY keeps the installed octoboardd, which knows only t
 });
 
 test("minisign is preferred to the installed octoboardd where both can check", { skip }, (t) => {
-  const world = makeWorld(t, { minisign: true });
-  publish(world);
+  const world = publishedWorld(t, { minisign: true });
   writeOldBinary(world, { version: "1.0.0", verify: "ok" });
   const result = run(world, []);
   assert.equal(result.status, 0, result.stderr);
@@ -968,8 +953,7 @@ test("an installed octoboardd that does not say its version sets no guard", { sk
 });
 
 test("run as root without --bin-dir, the install is refused before anything is fetched", { skip }, (t) => {
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   const result = run(world, [], { FAKE_UID: "0" });
   assertRefused(result, world, /running as root/);
   assert.deepEqual(curlCalls(world), []);
@@ -978,8 +962,7 @@ test("run as root without --bin-dir, the install is refused before anything is f
 
 test("a HOME that is not the running user's is refused, with --bin-dir too", { skip }, (t) => {
   const uid = process.getuid?.() ?? 0;
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   // Another user's uid than the one that owns HOME.
   let result = run(world, [], { FAKE_UID: String(uid + 1) });
   assertRefused(result, world, new RegExp(`${world.home.replace(/[./]/g, "\\$&")} is not the home of the user running this \\(uid ${uid + 1}\\)`));
@@ -1000,8 +983,7 @@ test("a HOME that is not the running user's is refused, with --bin-dir too", { s
 
 test("the next steps say octoboardd where the PATH finds the installed binary, and its full path where it does not", { skip }, (t) => {
   // Not on the PATH (the PATH is the shim directory): the full path, and the advice to put the directory there.
-  let world = makeWorld(t);
-  publish(world);
+  let world = publishedWorld(t);
   let result = run(world, []);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, new RegExp(`Start it with \`${installed(world)} start\``));
@@ -1009,8 +991,7 @@ test("the next steps say octoboardd where the PATH finds the installed binary, a
   assert.match(result.stdout, /is not on your PATH/);
 
   // First on the PATH (with the shim, which the script needs): the name.
-  world = makeWorld(t);
-  publish(world);
+  world = publishedWorld(t);
   result = run(world, [], { PATH: `${world.binDir}:${world.shim}` });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Start it with `octoboardd start`/);
@@ -1018,8 +999,7 @@ test("the next steps say octoboardd where the PATH finds the installed binary, a
   assert.doesNotMatch(result.stdout, /is not on your PATH/);
 
   // Another octoboardd ahead of it on the PATH is not the one installed: the full path again.
-  world = makeWorld(t);
-  publish(world);
+  world = publishedWorld(t);
   const decoy = path.join(world.root, "decoy");
   mkdirSync(decoy);
   writeExecutable(path.join(decoy, "octoboardd"), ["exit 0"]);
@@ -1029,15 +1009,13 @@ test("the next steps say octoboardd where the PATH finds the installed binary, a
 });
 
 test("the restart advice names the command the same way", { skip }, (t) => {
-  let world = makeWorld(t);
-  publish(world);
+  let world = publishedWorld(t);
   writeOldBinary(world, { version: "1.0.0" });
   let result = run(world, [], { STUB_STATUS_EXIT: "0", STUB_RESTART_EXIT: "1" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, new RegExp(`Run \`${installed(world)} restart\` to move it to 1\\.2\\.3`));
 
-  world = makeWorld(t);
-  publish(world);
+  world = publishedWorld(t);
   writeOldBinary(world, { version: "1.0.0" });
   result = run(world, [], { STUB_STATUS_EXIT: "0", STUB_RESTART_EXIT: "1", PATH: `${world.binDir}:${world.shim}` });
   assert.equal(result.status, 0, result.stderr);
@@ -1045,8 +1023,7 @@ test("the restart advice names the command the same way", { skip }, (t) => {
 });
 
 test("an upgrade keeps the replaced binary as octoboardd.previous, a fresh install keeps none", { skip }, (t) => {
-  let world = makeWorld(t);
-  publish(world);
+  let world = publishedWorld(t);
   let result = run(world, []);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(readdirSync(world.binDir), ["octoboardd"]);
@@ -1070,8 +1047,7 @@ test("an upgrade keeps the replaced binary as octoboardd.previous, a fresh insta
 });
 
 test("an old binary that does not say its version is kept as octoboardd.previous too", { skip }, (t) => {
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   writeOldBinary(world);
   const result = run(world, []);
   assert.equal(result.status, 0, result.stderr);
@@ -1136,8 +1112,7 @@ test("a newer build installed before the lock is taken prevents a downgrade unle
 });
 
 test("an update under way, which holds the lock, stops the install before anything is replaced", { skip }, (t) => {
-  const world = makeWorld(t, { flock: true });
-  publish(world);
+  const world = publishedWorld(t, { flock: true });
   mkdirSync(path.join(world.home, ".octoboard"));
   writeOldBinary(world, { version: "1.0.0" });
   const result = run(world, [], { FLOCK_EXIT: "1" });
@@ -1149,8 +1124,7 @@ test("an update under way, which holds the lock, stops the install before anythi
 });
 
 test("the update lock is not taken without the data directory, and its directory is not made", { skip }, (t) => {
-  const world = makeWorld(t, { flock: true });
-  publish(world);
+  const world = publishedWorld(t, { flock: true });
   const result = run(world, []);
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(logged(world), /^flock /m);
@@ -1158,8 +1132,7 @@ test("the update lock is not taken without the data directory, and its directory
 });
 
 test("without flock the install goes on without the lock", { skip }, (t) => {
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   mkdirSync(path.join(world.home, ".octoboard"));
   const result = run(world, []);
   assert.equal(result.status, 0, result.stderr);
@@ -1192,25 +1165,15 @@ test("--bin-dir picks the directory, which is created when it is missing", { ski
 
 test("when a daemon answers octoboardd status after the install, it is restarted where that is safe", { skip }, (t) => {
   // The restart goes ahead, or says itself why not: nothing more to advise.
-  let world = makeWorld(t);
-  publish(world);
+  let world = publishedWorld(t);
   writeOldBinary(world, { text: "old" });
   let result = run(world, [], { STUB_STATUS_EXIT: "0" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(logged(world), /^restart --if-safe$/m);
   assert.doesNotMatch(result.stdout, /octoboardd restart/);
 
-  // It was refused, did not come back, or the build has no --if-safe: the advice to restart by hand.
-  world = makeWorld(t);
-  publish(world);
-  writeOldBinary(world, { text: "old" });
-  result = run(world, [], { STUB_STATUS_EXIT: "0", STUB_RESTART_EXIT: "2" });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /octoboardd restart/);
-
   // No daemon: nothing is restarted.
-  world = makeWorld(t);
-  publish(world);
+  world = publishedWorld(t);
   result = run(world, [], { STUB_STATUS_EXIT: "1" });
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /octoboardd restart/);
@@ -1218,8 +1181,7 @@ test("when a daemon answers octoboardd status after the install, it is restarted
 });
 
 test("the restart is asked for with the update lock let go", { skip }, (t) => {
-  const world = makeWorld(t, { flock: true });
-  publish(world);
+  const world = publishedWorld(t, { flock: true });
   mkdirSync(path.join(world.home, ".octoboard"));
   writeOldBinary(world, { version: "1.0.0" });
   const result = run(world, [], { STUB_STATUS_EXIT: "0" });
@@ -1230,8 +1192,7 @@ test("the restart is asked for with the update lock let go", { skip }, (t) => {
 });
 
 test("the restart is asked for with --if-safe and with nothing to read from the script's standard input", { skip }, (t) => {
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   writeOldBinary(world, { version: "1.0.0" });
   // Something is waiting to be read, which the restart's prompt would take if it were given the script's input.
   const result = run(world, [], { STUB_STATUS_EXIT: "0" }, "y\n");
@@ -1243,11 +1204,11 @@ test("the restart is asked for with --if-safe and with nothing to read from the 
 test("a restart that was declined, refused, failed or not known leaves the advice to restart by hand, and the install stands", { skip }, (t) => {
   // 4: `--if-safe` declined a restart that would interrupt work.
   for (const exit of ["1", "2", "4", "127"]) {
-    const world = makeWorld(t);
-    publish(world);
+    const world = publishedWorld(t);
     writeOldBinary(world, { text: "old" });
     const result = run(world, [], { STUB_STATUS_EXIT: "0", STUB_RESTART_EXIT: exit });
     assert.equal(result.status, 0, `${exit}: ${result.stderr}`);
+    assert.match(result.stdout, /octoboardd restart/, exit);
     assert.match(result.stdout, new RegExp(`Run \`${installed(world)} restart\` to move it to 1\\.2\\.3`), exit);
     assert.match(logged(world), /^restart --if-safe$/m, exit);
     // The advice is given once, by the script, and the restart's own words name no command.
@@ -1258,8 +1219,7 @@ test("a restart that was declined, refused, failed or not known leaves the advic
 
 test("with --service and the service running, it is restarted where that is safe, else the advice names the unit", { skip }, (t) => {
   // The file changed and the unit with it (a first run wrote another unit), and the restart went ahead: no advice.
-  let world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  let world = publishedWorld(t, { systemctl: true, loginctl: true });
   writeOldBinary(world, { text: "old" });
   mkdirSync(path.join(world.home, ".config", "systemd", "user"), { recursive: true });
   writeFileSync(path.join(world.home, ".config", "systemd", "user", "octoboardd.service"), "[Service]\nExecStart=/old\n");
@@ -1270,8 +1230,7 @@ test("with --service and the service running, it is restarted where that is safe
   assert.doesNotMatch(result.stdout, /Run `.*restart`/);
 
   // Not done: the advice for a changed unit.
-  world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  world = publishedWorld(t, { systemctl: true, loginctl: true });
   writeOldBinary(world, { text: "old" });
   mkdirSync(path.join(world.home, ".config", "systemd", "user"), { recursive: true });
   writeFileSync(path.join(world.home, ".config", "systemd", "user", "octoboardd.service"), "[Service]\nExecStart=/old\n");
@@ -1280,8 +1239,7 @@ test("with --service and the service running, it is restarted where that is safe
   assert.match(result.stdout, /Run `.* restart` to move it to 1\.2\.3 and to the new unit; its sessions keep running\./);
 
   // The unit is the same: the advice without the unit.
-  world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  world = publishedWorld(t, { systemctl: true, loginctl: true });
   assert.equal(run(world, ["--service"], { FAKE_LINGER: "yes" }).status, 0);
   writeOldBinary(world, { text: "old" });
   result = run(world, ["--service"], { SYSTEMCTL_ACTIVE_EXIT: "0", STUB_STATUS_EXIT: "1", STUB_RESTART_EXIT: "1", FAKE_LINGER: "yes" });
@@ -1291,8 +1249,7 @@ test("with --service and the service running, it is restarted where that is safe
 });
 
 test("with --service and the service not running, nothing is restarted", { skip }, (t) => {
-  const world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  const world = publishedWorld(t, { systemctl: true, loginctl: true });
   const result = run(world, ["--service"], { FAKE_LINGER: "yes" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(logged(world), /^systemctl --user start octoboardd\.service$/m);
@@ -1301,8 +1258,7 @@ test("with --service and the service not running, nothing is restarted", { skip 
 
 test("with --service, lingering is turned on for the user where it is off, and advised where that is refused", { skip }, (t) => {
   // Turned on: the user's services then start at boot and survive logout.
-  let world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  let world = publishedWorld(t, { systemctl: true, loginctl: true });
   let result = run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "no" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Turned lingering on for tester, so the service starts at boot and keeps running after you log out\./);
@@ -1310,16 +1266,14 @@ test("with --service, lingering is turned on for the user where it is off, and a
   assert.match(logged(world), /^loginctl --no-ask-password enable-linger tester$/m);
 
   // Refused (polkit says no, or there is no logind): the advice.
-  world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  world = publishedWorld(t, { systemctl: true, loginctl: true });
   result = run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "no", LINGER_ENABLE_EXIT: "1" });
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /Turned lingering on/);
   assert.match(result.stdout, /Turn it on once with `loginctl enable-linger tester` \(it may need sudo\)\./);
 
   // Already on: nothing is said, and nothing is changed.
-  world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  world = publishedWorld(t, { systemctl: true, loginctl: true });
   result = run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "yes" });
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /ling/i);
@@ -1327,8 +1281,7 @@ test("with --service, lingering is turned on for the user where it is off, and a
 });
 
 test("without --service, lingering is left alone", { skip }, (t) => {
-  const world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  const world = publishedWorld(t, { systemctl: true, loginctl: true });
   assert.equal(run(world, []).status, 0);
   assert.doesNotMatch(logged(world), /loginctl/);
 });
@@ -1398,8 +1351,7 @@ test("--help prints the usage and exits 0 without reading anything", { skip }, (
 });
 
 test("an unknown option is refused", { skip }, (t) => {
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   assertRefused(run(world, ["--frobnicate"]), world, /unknown option --frobnicate/);
 });
 
@@ -1425,8 +1377,7 @@ test("--service installs the unit with the binary's path, and the port when one 
     [["--service", "--port", "1"], "1"],
     [["--service", "--port", "65535"], "65535"],
   ] as const) {
-    const world = makeWorld(t, { systemctl: true });
-    publish(world);
+    const world = publishedWorld(t, { systemctl: true });
     const result = run(world, args);
     assert.equal(result.status, 0, `${port}: ${result.stderr}`);
     const unit = readFileSync(path.join(world.home, ".config", "systemd", "user", "octoboardd.service"), "utf8");
@@ -1453,22 +1404,19 @@ function assertNothingRemoved(result: ReturnType<typeof run>, world: World, mess
 }
 
 test("an install that turns lingering on notes it in the data directory, and one that does not notes nothing", { skip }, (t) => {
-  let world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  let world = publishedWorld(t, { systemctl: true, loginctl: true });
   assert.equal(run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "no" }).status, 0);
   assert.equal(readFileSync(lingerRecord(world), "utf8"), "tester\n");
   // The directory is made for the user alone where the daemon has not made it yet.
   assert.equal(statSync(path.join(world.home, ".octoboard")).mode & 0o077, 0);
 
   // Lingering that was on already is not this install's to turn off.
-  world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  world = publishedWorld(t, { systemctl: true, loginctl: true });
   assert.equal(run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "yes" }).status, 0);
   assert.equal(existsSync(lingerRecord(world)), false);
 
   // Nor is lingering the system refused to turn on.
-  world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  world = publishedWorld(t, { systemctl: true, loginctl: true });
   assert.equal(run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "no", LINGER_ENABLE_EXIT: "1" }).status, 0);
   assert.equal(existsSync(lingerRecord(world)), false);
 });
@@ -1476,8 +1424,7 @@ test("an install that turns lingering on notes it in the data directory, and one
 // The hand-over: a build that has `octoboardd uninstall` does the uninstalling, and the script removes nothing itself.
 
 test("--uninstall hands over to `octoboardd uninstall` where the installed build has it, and removes nothing itself", { skip }, (t) => {
-  const world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  const world = publishedWorld(t, { systemctl: true, loginctl: true });
   assert.equal(run(world, ["--service"]).status, 0);
   rmSync(world.log, { force: true });
   const result = run(world, ["--uninstall"], { STUB_KNOWS_UNINSTALL: "1", STUB_STATUS_EXIT: "0" });
@@ -1492,8 +1439,7 @@ test("--uninstall hands over to `octoboardd uninstall` where the installed build
 });
 
 test("--uninstall passes --yes, --force and --keep-changes on, and ends with the command's exit status", { skip }, (t) => {
-  const world = makeWorld(t);
-  publish(world);
+  const world = publishedWorld(t);
   assert.equal(run(world, []).status, 0);
   rmSync(world.log, { force: true });
   let result = run(world, ["--uninstall", "--yes", "--keep-changes", "--force"], { STUB_KNOWS_UNINSTALL: "1" });
@@ -1525,8 +1471,7 @@ test("--yes, --force and --keep-changes go with --uninstall alone", { skip }, (t
 });
 
 test("--uninstall of a build from before `octoboardd uninstall` removes it itself, and warns that nothing was cleared first", { skip }, (t) => {
-  const world = makeWorld(t, { systemctl: true });
-  publish(world);
+  const world = publishedWorld(t, { systemctl: true });
   assert.equal(run(world, ["--service"]).status, 0);
   rmSync(world.log, { force: true });
   const result = run(world, ["--uninstall", "--yes", "--keep-changes"]);
@@ -1579,8 +1524,7 @@ test("--uninstall downloads nothing", { skip }, (t) => {
 });
 
 test("--uninstall turns lingering off where the install noted turning it on, and says how where that is refused", { skip }, (t) => {
-  let world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  let world = publishedWorld(t, { systemctl: true, loginctl: true });
   assert.equal(run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "no" }).status, 0);
   let result = run(world, ["--uninstall"], { FAKE_USER: "tester" });
   assert.equal(result.status, 0, result.stderr);
@@ -1589,8 +1533,7 @@ test("--uninstall turns lingering off where the install noted turning it on, and
   assert.equal(existsSync(lingerRecord(world)), false);
 
   // Refused: the note stays, so that a later run tries again, and the command is named.
-  world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  world = publishedWorld(t, { systemctl: true, loginctl: true });
   assert.equal(run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "no" }).status, 0);
   result = run(world, ["--uninstall"], { FAKE_USER: "tester", LINGER_DISABLE_EXIT: "1" });
   assert.equal(result.status, 0, result.stderr);
@@ -1601,8 +1544,7 @@ test("--uninstall turns lingering off where the install noted turning it on, and
 });
 
 test("--uninstall stops a daemon that runs with its own command, and removes nothing where that would interrupt work", { skip }, (t) => {
-  let world = makeWorld(t, { systemctl: true });
-  publish(world);
+  let world = publishedWorld(t, { systemctl: true });
   assert.equal(run(world, ["--service"]).status, 0);
   rmSync(world.log, { force: true });
   let result = run(world, ["--uninstall"], { STUB_STATUS_EXIT: "0" });
@@ -1612,8 +1554,7 @@ test("--uninstall stops a daemon that runs with its own command, and removes not
   assert.ok(calls.indexOf("stop ") < calls.indexOf("systemctl --user disable"), "the daemon is stopped before its service is disabled");
   assert.equal(existsSync(installed(world)), false);
 
-  world = makeWorld(t, { systemctl: true });
-  publish(world);
+  world = publishedWorld(t, { systemctl: true });
   assert.equal(run(world, ["--service"]).status, 0);
   rmSync(world.log, { force: true });
   result = run(world, ["--uninstall"], { STUB_STATUS_EXIT: "0", STUB_STOP_EXIT: "1" });
@@ -1622,8 +1563,7 @@ test("--uninstall stops a daemon that runs with its own command, and removes not
   assert.doesNotMatch(logged(world), /systemctl/);
 
   // A daemon that does not run is not asked to stop.
-  world = makeWorld(t);
-  publish(world);
+  world = publishedWorld(t);
   assert.equal(run(world, []).status, 0);
   rmSync(world.log, { force: true });
   assert.equal(run(world, ["--uninstall"]).status, 0);
@@ -1632,8 +1572,7 @@ test("--uninstall stops a daemon that runs with its own command, and removes not
 
 test("--uninstall with no service manager to reach removes the unit and the link that enabled it by hand", { skip }, (t) => {
   for (const systemctl of [true, false]) {
-    const world = makeWorld(t, { systemctl: true });
-    publish(world);
+    const world = publishedWorld(t, { systemctl: true });
     assert.equal(run(world, ["--service"]).status, 0);
     const wanted = path.join(path.dirname(unitFile(world)), "default.target.wants");
     mkdirSync(wanted, { recursive: true });
@@ -1649,8 +1588,7 @@ test("--uninstall with no service manager to reach removes the unit and the link
 });
 
 test("--uninstall leaves a unit that runs another file, and everything else, and asks for the install's --bin-dir", { skip }, (t) => {
-  const world = makeWorld(t, { systemctl: true });
-  publish(world);
+  const world = publishedWorld(t, { systemctl: true });
   const elsewhere = path.join(world.root, "opt", "bin");
   assert.equal(run(world, ["--service", "--bin-dir", elsewhere]).status, 0);
   writeOldBinary(world);
@@ -1705,8 +1643,7 @@ test("--uninstall is refused as root without --bin-dir, and off Linux", { skip }
 });
 
 test("a second --uninstall after one that removed everything finds nothing and fails nothing", { skip }, (t) => {
-  const world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  const world = publishedWorld(t, { systemctl: true, loginctl: true });
   assert.equal(run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "no" }).status, 0);
   assert.equal(run(world, ["--uninstall"], { FAKE_USER: "tester" }).status, 0);
   rmSync(world.log, { force: true });
@@ -1719,8 +1656,7 @@ test("a second --uninstall after one that removed everything finds nothing and f
 });
 
 test("--uninstall removes a unit that is a link without touching what it leads to, and works through a linked install directory", { skip }, (t) => {
-  let world = makeWorld(t, { systemctl: true });
-  publish(world);
+  let world = publishedWorld(t, { systemctl: true });
   assert.equal(run(world, ["--service"]).status, 0);
   const kept = path.join(world.root, "kept.service");
   writeFileSync(kept, readFileSync(unitFile(world)));
@@ -1732,8 +1668,7 @@ test("--uninstall removes a unit that is a link without touching what it leads t
   assert.throws(() => statSync(unitFile(world)));
   assert.equal(existsSync(installed(world)), false);
 
-  world = makeWorld(t);
-  publish(world);
+  world = publishedWorld(t);
   assert.equal(run(world, []).status, 0);
   const link = path.join(world.root, "bin-link");
   symlinkSync(world.binDir, link);
@@ -1744,8 +1679,7 @@ test("--uninstall removes a unit that is a link without touching what it leads t
 });
 
 test("--uninstall compares the unit's executable as text, so an install directory with pattern characters matches only itself", { skip }, (t) => {
-  const world = makeWorld(t, { systemctl: true });
-  publish(world);
+  const world = publishedWorld(t, { systemctl: true });
   const odd = path.join(world.root, "opt", "b.i+n[1]");
   // The same name but for the character a pattern's `.` would stand for.
   const near = path.join(world.root, "opt", "bXi+n[1]");
@@ -1765,8 +1699,7 @@ test("--uninstall compares the unit's executable as text, so an install director
 });
 
 test("--uninstall takes the archive's own unit, which names the executable by %h, for the unit of the default directory", { skip }, (t) => {
-  let world = makeWorld(t, { systemctl: true });
-  publish(world);
+  let world = publishedWorld(t, { systemctl: true });
   assert.equal(run(world, []).status, 0);
   mkdirSync(path.dirname(unitFile(world)), { recursive: true });
   // As the server form's page has it copied by hand.
@@ -1778,8 +1711,7 @@ test("--uninstall takes the archive's own unit, which names the executable by %h
   assert.equal(existsSync(installed(world)), false);
 
   // The same unit beside an install into another directory is not that install's.
-  world = makeWorld(t, { systemctl: true });
-  publish(world);
+  world = publishedWorld(t, { systemctl: true });
   const elsewhere = path.join(world.root, "opt", "bin");
   assert.equal(run(world, ["--bin-dir", elsewhere]).status, 0);
   mkdirSync(path.dirname(unitFile(world)), { recursive: true });
@@ -1794,8 +1726,7 @@ test("--uninstall takes the archive's own unit, which names the executable by %h
 
 test("--uninstall as another user than the files' owner removes nothing, with --bin-dir too", { skip }, (t) => {
   // Root with the installing user's HOME kept: refused as an install is.
-  let world = makeWorld(t, { systemctl: true });
-  publish(world);
+  let world = publishedWorld(t, { systemctl: true });
   assert.equal(run(world, ["--service"]).status, 0);
   rmSync(world.log, { force: true });
   assertNothingRemoved(run(world, ["--uninstall", "--bin-dir", world.binDir], { FAKE_UID: "0" }), world, /is not the home of the user running this/);
@@ -1803,8 +1734,7 @@ test("--uninstall as another user than the files' owner removes nothing, with --
   assert.equal(logged(world), "");
 
   // Root with a HOME of its own (sudo resetting it): the files are another user's, which `ls` says here.
-  world = makeWorld(t, { systemctl: true });
-  publish(world);
+  world = publishedWorld(t, { systemctl: true });
   assert.equal(run(world, []).status, 0);
   const realLs = systemTool("ls") ?? "ls";
   rmSync(path.join(world.shim, "ls"));
@@ -1820,8 +1750,7 @@ test("--uninstall as another user than the files' owner removes nothing, with --
 });
 
 test("--uninstall looks at whether the install directory can be written before it stops anything", { skip }, (t) => {
-  const world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  const world = publishedWorld(t, { systemctl: true, loginctl: true });
   assert.equal(run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "no" }).status, 0);
   rmSync(world.log, { force: true });
   chmodSync(world.binDir, 0o555);
@@ -1839,8 +1768,7 @@ test("--uninstall looks at whether the install directory can be written before i
 });
 
 test("--uninstall stops a daemon that runs without a service, and asks nothing of systemd", { skip }, (t) => {
-  const world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  const world = publishedWorld(t, { systemctl: true, loginctl: true });
   assert.equal(run(world, []).status, 0);
   rmSync(world.log, { force: true });
   const result = run(world, ["--uninstall"], { STUB_STATUS_EXIT: "0" });
@@ -1851,8 +1779,7 @@ test("--uninstall stops a daemon that runs without a service, and asks nothing o
 });
 
 test("an install that cannot note that it turned lingering on says that --uninstall will leave it on", { skip }, (t) => {
-  const world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  const world = publishedWorld(t, { systemctl: true, loginctl: true });
   // A file where the data directory would be: neither a directory to write in nor one that can be made.
   writeFileSync(path.join(world.home, ".octoboard"), "");
   const result = run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "no" });
@@ -1862,8 +1789,7 @@ test("an install that cannot note that it turned lingering on says that --uninst
 });
 
 test("the unit is installed under XDG_CONFIG_HOME where it is set, and --uninstall removes it from there", { skip }, (t) => {
-  const world = makeWorld(t, { systemctl: true });
-  publish(world);
+  const world = publishedWorld(t, { systemctl: true });
   const config = path.join(world.root, "xdg");
   const unit = path.join(config, "systemd", "user", "octoboardd.service");
   assert.equal(run(world, ["--service"], { XDG_CONFIG_HOME: config }).status, 0);
@@ -1877,8 +1803,7 @@ test("the unit is installed under XDG_CONFIG_HOME where it is set, and --uninsta
 
 test("--uninstall leaves lingering on where another service of the user's is enabled, and says how to turn it off", { skip }, (t) => {
   for (const target of ["default.target.wants", "timers.target.wants", "default.target.requires"]) {
-    const world = makeWorld(t, { systemctl: true, loginctl: true });
-    publish(world);
+    const world = publishedWorld(t, { systemctl: true, loginctl: true });
     assert.equal(run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "no" }).status, 0);
     const wanted = path.join(path.dirname(unitFile(world)), target);
     mkdirSync(wanted, { recursive: true });
@@ -1905,8 +1830,7 @@ test("--uninstall leaves lingering on for a unit a generator enabled, as a podma
     { where: (world) => path.join(path.dirname(unitFile(world)), "default.target.wants"), unit: ".hidden.service" },
   ];
   for (const { where, unit } of cases) {
-    const world = makeWorld(t, { systemctl: true, loginctl: true });
-    publish(world);
+    const world = publishedWorld(t, { systemctl: true, loginctl: true });
     assert.equal(run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "no" }).status, 0);
     mkdirSync(where(world), { recursive: true });
     symlinkSync(`/nowhere/${unit}`, path.join(where(world), unit));
@@ -1920,8 +1844,7 @@ test("--uninstall leaves lingering on for a unit a generator enabled, as a podma
 });
 
 test("--uninstall looks for generated units under /run/user/<uid> where XDG_RUNTIME_DIR is not set, and turns lingering off where there is none", { skip }, (t) => {
-  const world = makeWorld(t, { systemctl: true, loginctl: true });
-  publish(world);
+  const world = publishedWorld(t, { systemctl: true, loginctl: true });
   assert.equal(run(world, ["--service"], { FAKE_USER: "tester", FAKE_LINGER: "no" }).status, 0);
   // A generator directory that holds only Octoboard's own link counts for nothing.
   const wanted = path.join(world.root, "runtime", "systemd", "generator", "default.target.wants");

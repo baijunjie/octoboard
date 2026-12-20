@@ -365,52 +365,40 @@ mod tests {
     /// the terminal, in the window's words.
     #[test]
     fn the_notice_names_the_switch_and_the_file_of_a_setting() {
-        let notice = notice(&Switch::Variable("QWEN_CODE_SAFE_MODE"));
-        assert_eq!(notice.code, Code::of_provider(HOOKS_OFF));
-        assert!(notice.standing, "the hooks stay off for the whole launch");
-        assert_eq!(
-            notice.params.get("switch").map(String::as_str),
-            Some("QWEN_CODE_SAFE_MODE")
-        );
-        assert_eq!(notice.params.get("path"), None);
-        assert!(notice.message.contains("`QWEN_CODE_SAFE_MODE`"));
-        assert!(!notice.message.contains("  "), "{}", notice.message);
-        // What else goes with the hooks: the cross-project guard and answering from the window.
-        // Worded as the window's copy: the hooks "turned off", the session "launched again".
-        for consequence in [
-            "hooks are turned off by",
-            "Edits to another project's files are not blocked",
-            "its prompts can be answered only in its conversation view",
-            "then launch the session again.",
-        ] {
-            assert!(notice.message.contains(consequence), "{}", notice.message);
-        }
-
+        let variable = notice(&Switch::Variable("QWEN_CODE_SAFE_MODE"));
         let file = Path::new("/proj/.qwen/settings.json");
-        let notice = super::notice(&Switch::Setting(file.to_path_buf()));
-        assert_eq!(notice.code, Code::of_provider(HOOKS_OFF_BY_SETTING));
-        assert!(notice.standing);
+        let setting = notice(&Switch::Setting(file.to_path_buf()));
+        assert_eq!(variable.code, Code::of_provider(HOOKS_OFF));
+        assert_eq!(variable.params.get("path"), None);
+        assert!(variable.message.contains("`QWEN_CODE_SAFE_MODE`"));
+        assert_eq!(setting.code, Code::of_provider(HOOKS_OFF_BY_SETTING));
         assert_eq!(
-            notice.params.get("switch").map(String::as_str),
-            Some("disableAllHooks")
-        );
-        assert_eq!(
-            notice.params.get("path").map(String::as_str),
+            setting.params.get("path").map(String::as_str),
             Some("/proj/.qwen/settings.json")
         );
-        assert!(notice.message.contains("`/proj/.qwen/settings.json`"));
-        assert!(!notice.message.contains("  "), "{}", notice.message);
-        // What else goes with the hooks: the cross-project guard and answering from the window.
-        // Worded as the window's copy: the hooks "turned off", the session "launched again".
-        for consequence in [
-            "hooks are turned off by",
-            "Edits to another project's files are not blocked",
-            "its prompts can be answered only in its conversation view",
-            "then launch the session again.",
+        assert!(setting.message.contains("`/proj/.qwen/settings.json`"));
+        assert!(is_notice(&setting));
+        for (notice, switch) in [
+            (&variable, "QWEN_CODE_SAFE_MODE"),
+            (&setting, "disableAllHooks"),
         ] {
-            assert!(notice.message.contains(consequence), "{}", notice.message);
+            assert!(notice.standing, "the hooks stay off for the whole launch");
+            assert_eq!(
+                notice.params.get("switch").map(String::as_str),
+                Some(switch)
+            );
+            assert!(!notice.message.contains("  "), "{}", notice.message);
+            // What else goes with the hooks: the cross-project guard and answering from the window.
+            // Worded as the window's copy: the hooks "turned off", the session "launched again".
+            for consequence in [
+                "hooks are turned off by",
+                "Edits to another project's files are not blocked",
+                "its prompts can be answered only in its conversation view",
+                "then launch the session again.",
+            ] {
+                assert!(notice.message.contains(consequence), "{}", notice.message);
+            }
         }
-        assert!(is_notice(&notice));
         assert!(is_notice(&super::notice(&Switch::Variable(
             "QWEN_CODE_SIMPLE"
         ))));

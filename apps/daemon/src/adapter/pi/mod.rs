@@ -724,86 +724,65 @@ mod tests {
         assert!(console.args.iter().any(|arg| arg == "--approve"));
     }
 
-    /// A new session of Pi, with nothing else asked for.
     #[test]
-    fn a_new_session_passes_its_id() {
-        let mut fixture = spec_fixture();
-        fixture.new_agent_session_id = NEW.to_string();
-        let plan = PiProvider.plan(&fixture.spec()).expect("plan");
-        assert_eq!(
-            plan.args,
-            with_injection(
-                &fixture.scratch,
-                &["--session-id", "new-agent-session"],
-                &[]
-            )
-        );
+    fn a_new_session_passes_its_id_and_the_requested_model_or_effort() {
+        for (model, effort, leading) in [
+            (None, None, &["--session-id", NEW][..]),
+            (
+                Some("openai/gpt-4.1"),
+                None,
+                &["--session-id", NEW, "--model", "openai/gpt-4.1"],
+            ),
+            (
+                None,
+                Some("xhigh"),
+                &["--session-id", NEW, "--thinking", "xhigh"],
+            ),
+        ] {
+            let mut fixture = spec_fixture();
+            fixture.new_agent_session_id = NEW.to_string();
+            fixture.model = model.map(str::to_string);
+            fixture.effort = effort.map(str::to_string);
+            let plan = PiProvider.plan(&fixture.spec()).expect("plan");
+            assert_eq!(plan.args, with_injection(&fixture.scratch, leading, &[]));
+        }
     }
 
-    /// A new session passes its model, its first task, and an effort only where the CLI has a flag
-    /// for it: it passes the reasoning effort with `--thinking`.
+    /// Only a new session takes the first task. A resume names the existing conversation even
+    /// when the launch also sets a model and an effort.
     #[test]
-    fn a_new_session_passes_the_model_the_effort_and_the_first_task() {
-        let mut fixture = spec_fixture();
-        fixture.new_agent_session_id = NEW.to_string();
-        fixture.model = Some("probe-model".to_string());
-        fixture.effort = Some("high".to_string());
-        let mut spec = fixture.spec();
-        spec.task = Some("first task");
-        let plan = PiProvider.plan(&spec).expect("plan");
-        assert_eq!(
-            plan.args,
-            with_injection(
-                &fixture.scratch,
-                &[
-                    "--session-id",
-                    "new-agent-session",
-                    "--model",
-                    "probe-model",
-                    "--thinking",
-                    "high",
-                ],
-                &["--", "first task"]
-            )
-        );
-    }
-
-    /// A resume names the conversation to continue, and neither starts a new id nor repeats the
-    /// first task, whatever model and effort are set.
-    #[test]
-    fn a_resume_names_the_conversation_and_not_the_first_task() {
+    fn a_first_task_is_passed_only_to_a_new_session() {
         let mut fixture = spec_fixture();
         fixture.new_agent_session_id = NEW.to_string();
         let mut spec = fixture.spec();
         spec.resume_agent_session_id = Some(RESUMED);
         spec.task = Some("first task");
-        let plan = PiProvider.plan(&spec).expect("plan");
         assert_eq!(
-            plan.args,
-            with_injection(&fixture.scratch, &["--session", "resumed-session"], &[])
+            PiProvider.plan(&spec).expect("plan").args,
+            with_injection(&fixture.scratch, &["--session", RESUMED], &[])
         );
 
-        fixture.model = Some("probe-model".to_string());
-        fixture.effort = Some("high".to_string());
-        let mut spec = fixture.spec();
-        spec.resume_agent_session_id = Some(RESUMED);
-        spec.task = Some("first task");
-        let plan = PiProvider.plan(&spec).expect("plan");
-        assert_eq!(
-            plan.args,
-            with_injection(
-                &fixture.scratch,
-                &[
-                    "--session",
-                    "resumed-session",
-                    "--model",
-                    "probe-model",
-                    "--thinking",
-                    "high",
-                ],
-                &[]
-            )
-        );
+        for (resume, flag, id, trailing) in [
+            (None, "--session-id", NEW, &["--", "first task"][..]),
+            (Some(RESUMED), "--session", RESUMED, &[]),
+        ] {
+            let mut fixture = spec_fixture();
+            fixture.new_agent_session_id = NEW.to_string();
+            fixture.model = Some("probe-model".to_string());
+            fixture.effort = Some("high".to_string());
+            let mut spec = fixture.spec();
+            spec.resume_agent_session_id = resume;
+            spec.task = Some("first task");
+            let plan = PiProvider.plan(&spec).expect("plan");
+            assert_eq!(
+                plan.args,
+                with_injection(
+                    &fixture.scratch,
+                    &[flag, id, "--model", "probe-model", "--thinking", "high"],
+                    trailing
+                )
+            );
+        }
     }
 
     /// An unpinned launch sets no environment, so the shell snapshot's own value of the directory
@@ -887,36 +866,6 @@ mod tests {
         let message = err.to_string();
         assert!(message.contains("Pi"), "{message}");
         assert!(!message.contains("  "), "stray spaces in: {message}");
-    }
-
-    /// The model and the effort are each passed alone with the flag that takes them, for a new
-    /// session and a resume: Pi's `provider/id` spelling for the model, `--thinking` for the effort.
-    #[test]
-    fn the_model_and_the_effort_are_passed_with_their_own_flags() {
-        let mut fixture = spec_fixture();
-        fixture.new_agent_session_id = NEW.to_string();
-        fixture.model = Some("openai/gpt-4.1".to_string());
-        let plan = PiProvider.plan(&fixture.spec()).expect("plan");
-        assert_eq!(
-            plan.args,
-            with_injection(
-                &fixture.scratch,
-                &["--session-id", NEW, "--model", "openai/gpt-4.1"],
-                &[]
-            )
-        );
-
-        fixture.model = None;
-        fixture.effort = Some("xhigh".to_string());
-        let plan = PiProvider.plan(&fixture.spec()).expect("plan");
-        assert_eq!(
-            plan.args,
-            with_injection(
-                &fixture.scratch,
-                &["--session-id", NEW, "--thinking", "xhigh"],
-                &[]
-            )
-        );
     }
 
     /// A first task that starts with `-` stays a message: it comes after a bare `--`, as the one

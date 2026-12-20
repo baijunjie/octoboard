@@ -92,13 +92,18 @@ it("leaves focus alone when it had already gone elsewhere in the dialog", async 
   expect(document.activeElement).toBe(page.other());
 });
 
-it("waits for focus to fall when the element is hidden while a popover still holds it", async () => {
+function hideRowWithPopoverFocused() {
   const page = mount();
   const popover = document.body.appendChild(document.createElement("button"));
   onTestFinished(() => popover.remove());
   act(() => page.row().focus());
   act(() => popover.focus());
   change("hidden");
+  return { page, popover };
+}
+
+it("waits for focus to fall when the element is hidden while a popover still holds it", async () => {
+  const { page, popover } = hideRowWithPopoverFocused();
   await settleFrames();
   expect(document.activeElement).toBe(popover);
   act(() => popover.remove());
@@ -107,12 +112,7 @@ it("waits for focus to fall when the element is hidden while a popover still hol
 });
 
 it("drops the wait when focus never falls, so a later render does not rescue", async () => {
-  const page = mount();
-  const popover = document.body.appendChild(document.createElement("button"));
-  onTestFinished(() => popover.remove());
-  act(() => page.row().focus());
-  act(() => popover.focus());
-  change("hidden");
+  const { page, popover } = hideRowWithPopoverFocused();
   await settleFrames(40);
   act(() => popover.remove());
   change("removed");
@@ -120,36 +120,8 @@ it("drops the wait when focus never falls, so a later render does not rescue", a
   expect(document.activeElement).not.toBe(page.search());
 });
 
-function tap() {
-  document.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch" }));
-  onTestFinished(() => { document.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse" })); });
-}
-
-it("hands focus to the selected tab, not the field, after a tap", async () => {
-  const page = mount();
-  act(() => page.row().focus());
-  tap();
-  change("hidden");
-  await settleFrames();
-  expect(document.activeElement).toBe(page.tab());
-});
-
-it("hands focus to Close after a tap when the tab is hidden", async () => {
-  const page = mount("hidden");
-  act(() => page.row().focus());
-  tap();
-  change("hidden");
-  await settleFrames();
-  expect(document.activeElement).toBe(page.close());
-});
-
 it("still rescues when the focus scope's fallback to the first control lands during the wait", async () => {
-  const page = mount();
-  const popover = document.body.appendChild(document.createElement("button"));
-  onTestFinished(() => popover.remove());
-  act(() => page.row().focus());
-  act(() => popover.focus());
-  change("hidden");
+  const { page, popover } = hideRowWithPopoverFocused();
   await settleFrames();
   act(() => popover.remove());
   // The focus scope takes focus to the dialog's first control as the popover goes.
@@ -159,12 +131,7 @@ it("still rescues when the focus scope's fallback to the first control lands dur
 });
 
 it("leaves alone a handoff that focuses another control in the dialog during the wait", async () => {
-  const page = mount();
-  const popover = document.body.appendChild(document.createElement("button"));
-  onTestFinished(() => popover.remove());
-  act(() => page.row().focus());
-  act(() => popover.focus());
-  change("hidden");
+  const { page, popover } = hideRowWithPopoverFocused();
   await settleFrames();
   act(() => popover.remove());
   act(() => page.tab().focus());
@@ -172,7 +139,12 @@ it("leaves alone a handoff that focuses another control in the dialog during the
   expect(document.activeElement).toBe(page.tab());
 });
 
-it.each(["hidden", "removed"] as const)("moves focus on to Close when the tab it was handed to is %s by a later render", async (later) => {
+function tap() {
+  document.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch" }));
+  onTestFinished(() => { document.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse" })); });
+}
+
+it.each(["hidden", "removed"] as const)("focuses the selected tab after a tap, then Close when the tab is %s", async (later) => {
   const page = mount();
   act(() => page.row().focus());
   tap();
@@ -184,7 +156,7 @@ it.each(["hidden", "removed"] as const)("moves focus on to Close when the tab it
   expect(document.activeElement).toBe(page.close());
 });
 
-it("does not rescue again, or focus Close again, on a later render once Close holds the rescued focus", async () => {
+it("focuses Close once after a tap with the tab hidden and leaves focus there on later renders", async () => {
   const page = mount("hidden");
   act(() => page.row().focus());
   tap();

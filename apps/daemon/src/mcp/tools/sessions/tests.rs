@@ -1503,14 +1503,9 @@ async fn resume_session_returns_the_account_model_and_effort_it_launched_with() 
     assert_eq!(answer["effort"], Value::Null);
 }
 
-/// A blank `text` reopens the session with no instruction: no prompt is announced while it
-/// launches and none is handed to the agent. A `text` that is not a string is refused.
 #[tokio::test]
-async fn a_reopen_with_blank_text_carries_no_instruction() {
-    use crate::test_support::stand_in_launch;
-    use std::sync::Mutex;
-
-    let fixture = RepoState::new("reopen-blank-text");
+async fn a_reopen_refuses_non_string_text_before_launch() {
+    let fixture = RepoState::new("reopen-non-string");
     let state = &fixture.state;
     let mut kid = state.store.get_session("kid").unwrap().unwrap();
     kid.status = SessionStatus::Archived;
@@ -1527,77 +1522,53 @@ async fn a_reopen_with_blank_text_carries_no_instruction() {
     .await
     .expect_err("not text");
     assert_eq!(refused.to_string(), "`text` must be a string");
-
-    let launches = Launches::default();
-    let started = Started::default();
-    let prompted = Arc::new(Mutex::new(None::<bool>));
-    resume_session(
-        state,
-        &caller,
-        &arguments(json!({ "session": "kid", "text": "  \n " })),
-        || Ok(HashMap::new()),
-        {
-            let (started, launches, prompted) =
-                (started.clone(), launches.clone(), prompted.clone());
-            let watched = state.clone();
-            move |request| {
-                let (prompted, watched) = (prompted.clone(), watched.clone());
-                stand_in_launch(&started, &launches, move || {
-                    *prompted.lock().unwrap() = Some(watched.is_prompted_on_launch("kid"));
-                })(request)
-            }
-        },
-    )
-    .await
-    .unwrap();
-
-    assert_eq!(*prompted.lock().unwrap(), Some(false));
-    let launches = launches.lock().unwrap();
-    assert_eq!(launches.len(), 1);
-    assert_eq!(launches[0].2, None);
 }
 
-/// A `text` of invisible characters only reopens the session with no instruction, as a blank one
-/// does.
+/// Neither whitespace nor invisible characters announce a prompt or reach the agent.
 #[tokio::test]
-async fn a_reopen_with_invisible_text_carries_no_instruction() {
+async fn a_reopen_with_blank_or_invisible_text_carries_no_instruction() {
     use crate::test_support::stand_in_launch;
     use std::sync::Mutex;
 
-    let fixture = RepoState::new("reopen-invisible-text");
-    let state = &fixture.state;
-    let mut kid = state.store.get_session("kid").unwrap().unwrap();
-    kid.status = SessionStatus::Archived;
-    state.store.update_session(&kid).unwrap();
-    let caller = state.session_record("a").unwrap();
+    for (name, text) in [
+        ("reopen-blank-text", "  \n "),
+        ("reopen-invisible-text", "\u{200B}"),
+    ] {
+        let fixture = RepoState::new(name);
+        let state = &fixture.state;
+        let mut kid = state.store.get_session("kid").unwrap().unwrap();
+        kid.status = SessionStatus::Archived;
+        state.store.update_session(&kid).unwrap();
+        let caller = state.session_record("a").unwrap();
 
-    let launches = Launches::default();
-    let started = Started::default();
-    let prompted = Arc::new(Mutex::new(None::<bool>));
-    resume_session(
-        state,
-        &caller,
-        &arguments(json!({ "session": "kid", "text": "\u{200B}" })),
-        || Ok(HashMap::new()),
-        {
-            let (started, launches, prompted) =
-                (started.clone(), launches.clone(), prompted.clone());
-            let watched = state.clone();
-            move |request| {
-                let (prompted, watched) = (prompted.clone(), watched.clone());
-                stand_in_launch(&started, &launches, move || {
-                    *prompted.lock().unwrap() = Some(watched.is_prompted_on_launch("kid"));
-                })(request)
-            }
-        },
-    )
-    .await
-    .unwrap();
+        let launches = Launches::default();
+        let started = Started::default();
+        let prompted = Arc::new(Mutex::new(None::<bool>));
+        resume_session(
+            state,
+            &caller,
+            &arguments(json!({ "session": "kid", "text": text })),
+            || Ok(HashMap::new()),
+            {
+                let (started, launches, prompted) =
+                    (started.clone(), launches.clone(), prompted.clone());
+                let watched = state.clone();
+                move |request| {
+                    let (prompted, watched) = (prompted.clone(), watched.clone());
+                    stand_in_launch(&started, &launches, move || {
+                        *prompted.lock().unwrap() = Some(watched.is_prompted_on_launch("kid"));
+                    })(request)
+                }
+            },
+        )
+        .await
+        .unwrap();
 
-    assert_eq!(*prompted.lock().unwrap(), Some(false));
-    let launches = launches.lock().unwrap();
-    assert_eq!(launches.len(), 1);
-    assert_eq!(launches[0].2, None);
+        assert_eq!(*prompted.lock().unwrap(), Some(false));
+        let launches = launches.lock().unwrap();
+        assert_eq!(launches.len(), 1, "{text:?}");
+        assert_eq!(launches[0].2, None);
+    }
 }
 
 /// While accounts are selected automatically, `open_session` names the account that was

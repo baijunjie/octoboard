@@ -46,7 +46,7 @@ fn assert_breaks(direction: Direction, old: Value, new: Value, path: &str, rule:
         found.iter().any(|message| message
             .starts_with(&format!("fixture.schema.json {path}: {rule}"))
             && message.ends_with(WAY_OUT)),
-        "no failure at {path} for `{rule}`: {found:#?}"
+        "{direction:?}: no failure at {path} for `{rule}` comparing {old} to {new}: {found:#?}"
     );
 }
 
@@ -74,56 +74,44 @@ fn an_input_may_gain_a_request() {
 }
 
 #[test]
-fn an_input_may_not_lose_a_field() {
-    let old = variant("a", json!({ "x": { "type": "string" } }), &[]);
-    let new = variant("a", json!({}), &[]);
+fn a_field_may_be_added_as_optional_but_never_removed() {
+    let absent = variant("a", json!({}), &[]);
+    let optional = variant("a", json!({ "x": { "type": "string" } }), &[]);
+    for direction in [INPUT, OUTPUT] {
+        assert_holds(direction, absent.clone(), optional.clone());
+        assert_breaks(
+            direction,
+            optional.clone(),
+            absent.clone(),
+            "#[type=a]/properties/x",
+            "the property is removed",
+        );
+    }
+}
+
+#[test]
+fn only_an_output_may_gain_a_required_field_and_only_an_input_may_relax_it() {
+    let absent = variant("a", json!({}), &[]);
+    let optional = variant("a", json!({ "x": { "type": "string" } }), &[]);
+    let required = variant("a", json!({ "x": { "type": "string" } }), &["x"]);
+    for old in [absent, optional.clone()] {
+        assert_breaks(
+            INPUT,
+            old.clone(),
+            required.clone(),
+            "#[type=a]/properties/x",
+            "the property is newly required",
+        );
+        assert_holds(OUTPUT, old, required.clone());
+    }
+    assert_holds(INPUT, required.clone(), optional.clone());
     assert_breaks(
-        INPUT,
-        old,
-        new,
+        OUTPUT,
+        required,
+        optional,
         "#[type=a]/properties/x",
-        "the property is removed",
+        "a required property may now be left out",
     );
-}
-
-#[test]
-fn an_input_may_gain_an_optional_field() {
-    let old = variant("a", json!({}), &[]);
-    let new = variant("a", json!({ "x": { "type": "string" } }), &[]);
-    assert_holds(INPUT, old, new);
-}
-
-#[test]
-fn an_input_may_not_gain_a_required_field() {
-    let old = variant("a", json!({}), &[]);
-    let new = variant("a", json!({ "x": { "type": "string" } }), &["x"]);
-    assert_breaks(
-        INPUT,
-        old,
-        new,
-        "#[type=a]/properties/x",
-        "the property is newly required",
-    );
-}
-
-#[test]
-fn an_input_may_not_require_a_field_that_was_optional() {
-    let old = variant("a", json!({ "x": { "type": "string" } }), &[]);
-    let new = variant("a", json!({ "x": { "type": "string" } }), &["x"]);
-    assert_breaks(
-        INPUT,
-        old,
-        new,
-        "#[type=a]/properties/x",
-        "the property is newly required",
-    );
-}
-
-#[test]
-fn an_input_may_stop_requiring_a_field() {
-    let old = variant("a", json!({ "x": { "type": "string" } }), &["x"]);
-    let new = variant("a", json!({ "x": { "type": "string" } }), &[]);
-    assert_holds(INPUT, old, new);
 }
 
 #[test]
@@ -155,75 +143,51 @@ fn null_is_the_same_whichever_way_it_is_spelled() {
     let spellings = [
         json!({ "type": ["string", "null"] }),
         json!({ "anyOf": [{ "type": "string" }, { "type": "null" }] }),
-        json!({ "type": ["string", "null"], "enum": ["a", null] }),
     ];
-    for old in &spellings[..2] {
-        for new in &spellings[..2] {
-            assert_holds(
-                INPUT,
-                property(old.clone(), false),
-                property(new.clone(), false),
-            );
-            assert_holds(
-                OUTPUT,
-                property(old.clone(), false),
-                property(new.clone(), false),
-            );
+    for direction in [INPUT, OUTPUT] {
+        for old in &spellings {
+            for new in &spellings {
+                assert_holds(
+                    direction,
+                    property(old.clone(), false),
+                    property(new.clone(), false),
+                );
+            }
         }
     }
 }
 
 #[test]
-fn an_input_may_not_narrow_its_enum() {
-    let old = property(json!({ "type": "string", "enum": ["a", "b"] }), true);
-    let new = property(json!({ "type": "string", "enum": ["a"] }), true);
-    assert_breaks(
-        INPUT,
-        old,
-        new,
-        "#/properties/field",
-        "no longer accepts the values [\"b\"]",
-    );
+fn an_input_may_widen_its_enum_but_not_restrict_accepted_strings() {
+    let one = property(json!({ "type": "string", "enum": ["a"] }), true);
+    let both = property(json!({ "type": "string", "enum": ["a", "b"] }), true);
+    assert_holds(INPUT, one.clone(), both.clone());
+    for (old, rule) in [
+        (both, r#"no longer accepts the values ["b"]"#),
+        (
+            property(json!({ "type": "string" }), true),
+            "accepted any string",
+        ),
+    ] {
+        assert_breaks(INPUT, old, one.clone(), "#/properties/field", rule);
+    }
 }
 
 #[test]
-fn an_input_may_grow_its_enum() {
-    let old = property(json!({ "type": "string", "enum": ["a"] }), true);
-    let new = property(json!({ "type": "string", "enum": ["a", "b"] }), true);
-    assert_holds(INPUT, old, new);
-}
-
-#[test]
-fn an_input_may_not_limit_a_string_to_an_enum() {
-    let old = property(json!({ "type": "string" }), true);
-    let new = property(json!({ "type": "string", "enum": ["a"] }), true);
-    assert_breaks(INPUT, old, new, "#/properties/field", "accepted any string");
-}
-
-#[test]
-fn an_input_may_not_lose_a_type() {
-    let old = property(
+fn an_input_may_gain_but_not_lose_a_type() {
+    let either = property(
         json!({ "anyOf": [{ "type": "boolean" }, { "type": "string" }] }),
         true,
     );
-    let new = property(json!({ "type": "string" }), true);
+    let string = property(json!({ "type": "string" }), true);
+    assert_holds(INPUT, string.clone(), either.clone());
     assert_breaks(
         INPUT,
-        old,
-        new,
+        either,
+        string,
         "#/properties/field",
         "no longer accepts a boolean",
     );
-}
-
-#[test]
-fn an_input_may_gain_a_type() {
-    let old = property(json!({ "type": "string" }), true);
-    let new = property(
-        json!({ "anyOf": [{ "type": "boolean" }, { "type": "string" }] }),
-        true,
-    );
-    assert_holds(INPUT, old, new);
 }
 
 #[test]
@@ -314,49 +278,33 @@ fn an_input_follows_references() {
 }
 
 #[test]
-fn a_recursive_definition_is_compared_once() {
-    let node = |extra: &str| {
-        json!({
-            "$ref": "#/$defs/Node",
-            "$defs": { "Node": { "type": "object", "properties": {
-                "children": { "type": "array", "items": { "$ref": "#/$defs/Node" } },
-                extra: { "type": "string" },
-            } } },
-        })
-    };
-    assert_holds(INPUT, node("a"), node("a"));
-    assert_breaks(
-        INPUT,
-        node("a"),
-        node("b"),
-        "#/$defs/Node/properties/a",
-        "the property is removed",
-    );
-}
-
-#[test]
-fn a_type_that_contains_itself_is_compared_once_however_the_reference_is_spelled() {
-    // An `Option<Box<Self>>` is an `anyOf` with `null`; a reference with siblings is not bare.
-    let node = |extra: &str| {
-        json!({
-            "$ref": "#/$defs/Node",
-            "$defs": { "Node": { "type": "object", "properties": {
-                "next": { "anyOf": [{ "$ref": "#/$defs/Node" }, { "type": "null" }] },
-                "previous": { "$ref": "#/$defs/Node", "type": "object", "description": "the one before" },
-                extra: { "type": "string" },
-            } } },
-        })
-    };
-    for direction in [INPUT, OUTPUT] {
-        assert_holds(direction, node("a"), node("a"));
+fn recursive_definitions_terminate_and_still_report_removed_properties() {
+    let children = json!({ "children": { "type": "array", "items": { "$ref": "#/$defs/Node" } } });
+    let next = json!({ "next": { "anyOf": [{ "$ref": "#/$defs/Node" }, { "type": "null" }] } });
+    // An Option<Box<Self>> uses anyOf with null. A reference with siblings is not bare.
+    let mut linked = next.clone();
+    linked["previous"] =
+        json!({ "$ref": "#/$defs/Node", "type": "object", "description": "the one before" });
+    for links in [children, linked, next] {
+        let node = |extra: &str| {
+            let mut properties = links.clone();
+            properties[extra] = json!({ "type": "string" });
+            json!({
+                "$ref": "#/$defs/Node",
+                "$defs": { "Node": { "type": "object", "properties": properties } },
+            })
+        };
+        for direction in [INPUT, OUTPUT] {
+            assert_holds(direction, node("a"), node("a"));
+            assert_breaks(
+                direction,
+                node("a"),
+                node("b"),
+                "#/$defs/Node/properties/a",
+                "the property is removed",
+            );
+        }
     }
-    assert_breaks(
-        INPUT,
-        node("a"),
-        node("b"),
-        "#/$defs/Node/properties/a",
-        "the property is removed",
-    );
 }
 
 #[test]
@@ -595,48 +543,6 @@ fn an_output_may_gain_an_event() {
 }
 
 #[test]
-fn an_output_may_not_lose_a_field() {
-    let old = variant("a", json!({ "x": { "type": "string" } }), &[]);
-    let new = variant("a", json!({}), &[]);
-    assert_breaks(
-        OUTPUT,
-        old,
-        new,
-        "#[type=a]/properties/x",
-        "the property is removed",
-    );
-}
-
-#[test]
-fn an_output_may_gain_an_optional_or_a_required_field() {
-    let old = variant("a", json!({}), &[]);
-    let optional = variant("a", json!({ "x": { "type": "string" } }), &[]);
-    let required = variant("a", json!({ "x": { "type": "string" } }), &["x"]);
-    assert_holds(OUTPUT, old.clone(), optional);
-    assert_holds(OUTPUT, old, required);
-}
-
-#[test]
-fn an_output_may_not_make_a_required_field_optional() {
-    let old = variant("a", json!({ "x": { "type": "string" } }), &["x"]);
-    let new = variant("a", json!({ "x": { "type": "string" } }), &[]);
-    assert_breaks(
-        OUTPUT,
-        old,
-        new,
-        "#[type=a]/properties/x",
-        "a required property may now be left out",
-    );
-}
-
-#[test]
-fn an_output_may_make_an_optional_field_required() {
-    let old = variant("a", json!({ "x": { "type": "string" } }), &[]);
-    let new = variant("a", json!({ "x": { "type": "string" } }), &["x"]);
-    assert_holds(OUTPUT, old, new);
-}
-
-#[test]
 fn an_output_may_not_gain_null() {
     let old = property(json!({ "type": "string" }), true);
     let new = property(json!({ "type": ["string", "null"] }), true);
@@ -819,45 +725,26 @@ fn an_input_may_not_lose_the_null_of_the_items_of_an_array() {
 }
 
 #[test]
-fn an_input_map_may_stop_constraining_its_values() {
+fn only_an_input_map_may_stop_constraining_its_values() {
     let map = |values: Value| {
         property(
             json!({ "type": "object", "additionalProperties": values }),
             true,
         )
     };
-    assert_holds(INPUT, map(json!({ "type": "string" })), map(json!(true)));
-    let found = failures(INPUT, &map(json!(true)), &map(json!({ "type": "string" })));
-    assert!(
-        found.iter().any(
-            |message| message.starts_with("fixture.schema.json #/properties/field")
-                && message.ends_with(WAY_OUT)
-        ),
-        "{found:#?}"
-    );
-}
-
-#[test]
-fn an_output_map_may_not_stop_constraining_its_values() {
-    let map = |values: Value| {
-        property(
-            json!({ "type": "object", "additionalProperties": values }),
-            true,
-        )
-    };
-    let found = failures(OUTPUT, &map(json!({ "type": "string" })), &map(json!(true)));
-    assert!(
-        found.iter().any(
-            |message| message.starts_with("fixture.schema.json #/properties/field")
-                && message.ends_with(WAY_OUT)
-        ),
-        "{found:#?}"
-    );
-    assert_holds(
-        OUTPUT,
-        map(json!({ "type": "string" })),
-        map(json!({ "type": "string" })),
-    );
+    let strings = map(json!({ "type": "string" }));
+    let any = map(json!(true));
+    assert_holds(INPUT, strings.clone(), any.clone());
+    assert_holds(OUTPUT, strings.clone(), strings.clone());
+    for (direction, old, new) in [(INPUT, &any, &strings), (OUTPUT, &strings, &any)] {
+        let found = failures(direction, old, new);
+        assert!(
+            found.iter().any(|message| message
+                .starts_with("fixture.schema.json #/properties/field")
+                && message.ends_with(WAY_OUT)),
+            "{direction:?}: {found:#?}"
+        );
+    }
 }
 
 #[test]
@@ -1017,32 +904,15 @@ fn a_constant_the_guard_does_not_read_fails_in_an_enum_and_in_either_direction()
             );
         }
     }
-    for schema in [json!({ "enum": ["a", null] }), json!({ "const": null })] {
+    for schema in [
+        json!({ "enum": ["a", null] }),
+        json!({ "type": ["string", "null"], "enum": ["a", null] }),
+        json!({ "const": null }),
+    ] {
         for direction in [INPUT, OUTPUT] {
             assert_holds(direction, schema.clone(), schema.clone());
         }
     }
-}
-
-#[test]
-fn a_recursive_output_definition_reports_instead_of_overflowing() {
-    let node = |extra: &str| {
-        json!({
-            "$ref": "#/$defs/Node",
-            "$defs": { "Node": { "type": "object", "properties": {
-                "next": { "anyOf": [{ "$ref": "#/$defs/Node" }, { "type": "null" }] },
-                extra: { "type": "string" },
-            } } },
-        })
-    };
-    assert_holds(OUTPUT, node("a"), node("a"));
-    assert_breaks(
-        OUTPUT,
-        node("a"),
-        node("b"),
-        "#/$defs/Node/properties/a",
-        "the property is removed",
-    );
 }
 
 #[test]

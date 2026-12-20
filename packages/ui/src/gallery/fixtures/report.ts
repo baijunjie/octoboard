@@ -364,10 +364,11 @@ export const reportScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Project session with a report",
-    description: "A project session that has pages: the right pane stacks a Report card above the project's Files card, and the top bar offers the Report, Terminal and Files toggles in that order, the order the cards stack, Report and Files pressed. Close either card and reopen it: the pair remains stacked in one column, preserving the card width. The Report shows only the selected session's two pages, on the latest, not those of the project's other session. Selecting that other session swaps the Report for its own page; the Files card stays as it was. Choose Phone (390px) to see the layout at 768px and narrower: the Report floats over the terminal as the only card, as a console session's does, and the top bar lists the Report, Terminal and Files toggles, Report pressed. The \"Live changes\" buttons delete all of the session's pages (the card and its toggle go, the terminal uncovered) and push a page (at 768px and narrower only the toggle returns, not pressed: the card does not float again until the toggle is pressed; wider, the Report opens again, maximized over the conversation view's area, as the agent pushing a page does).",
+    description: "A project session that has pages: the right pane stacks a Report card above the project's Files card, and the top bar offers the Report, Terminal and Files toggles in that order, the order the cards stack, Report and Files pressed. Close either card and reopen it: the pair remains stacked in one column, preserving the card width. The Report shows only the selected session's two pages, on the latest, not those of the project's other session. Selecting that other session swaps the Report for its own page; the Files card stays as it was. Choose Phone (390px) to see the layout at 768px and narrower: the Report floats over the terminal as the only card, as a console session's does, and the top bar lists the Report, Terminal and Files toggles, Report pressed. The \"Live changes\" buttons delete the newest page (the pager moves back and the count drops), delete all of the session's pages (the card and its toggle go, the terminal uncovered) and push a page (at 768px and narrower only the toggle returns, not pressed: the card does not float again until the toggle is pressed; wider, the Report opens again, maximized over the conversation view's area, as the agent pushing a page does).",
     state: projectSessions,
     steps: [openProjectSession(withReport.title), (ui) => ui.showPanel("report")],
     liveChanges: [
+      latestPageDeleted("delete-latest", "The newest page is deleted", withReport.id),
       allPagesDeleted("delete-all", "All pages are deleted", withReport.id),
       pagePushed("push-page", "A page is pushed", pageOf("pr-new", withReport.id, summary("Idempotency keys, pushed live"), 0)),
     ],
@@ -399,20 +400,6 @@ export const reportScenarios: Scenario[] = [
     description: "A project session that has pushed nothing: the top bar offers only the Terminal and Files toggles and the pane holds Files, with no Report toggle or card.",
     state: projectSessions,
     steps: [openProjectSession(withoutReport.title)],
-  },
-  {
-    id: "report-project-live",
-    group: GROUP,
-    category: "normal",
-    title: "Project session's report changing live",
-    description: "A project session with three pages, Report and Files open. The \"Live changes\" buttons delete its newest page (the pager moves to the one before and the count drops), delete all of its pages (the Report card and its toggle go, leaving Files alone in the pane) and push a page (the toggle and the card come back, showing the pushed page, the Report maximized over the conversation view's area as the agent pushing a page does).",
-    state: liveProject,
-    steps: [openProjectSession(liveSession.title)],
-    liveChanges: [
-      latestPageDeleted("delete-latest", "The newest page is deleted", liveSession.id),
-      allPagesDeleted("delete-all", "All pages are deleted", liveSession.id),
-      pagePushed("push-page", "A page is pushed", pageOf("pl-new", liveSession.id, summary("Rollout, pushed live"), 0)),
-    ],
   },
   {
     id: "report-maximized-by-update",

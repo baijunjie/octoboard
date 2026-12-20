@@ -829,17 +829,20 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_host_that_is_not_listening_is_unreachable() {
-        let closed = ClosedPort::new();
-        let refused = connect(&Target {
-            host: "127.0.0.1".into(),
-            port: closed.port(),
-            user: "owner".into(),
-            secret: password("right"),
-            pinned: None,
-        })
-        .await;
-        assert!(matches!(refused.err(), Some(ConnectError::Unreachable(_))));
+    async fn a_refused_address_or_resolved_host_is_unreachable_not_missing() {
+        for host in ["127.0.0.1", "localhost"] {
+            let closed = ClosedPort::new();
+            let refused = connect(&Target {
+                host: host.into(),
+                port: closed.port(),
+                ..lost_target()
+            })
+            .await;
+            assert!(
+                matches!(refused.err(), Some(ConnectError::Unreachable(_))),
+                "{host}"
+            );
+        }
     }
 
     fn lost_target() -> Target {
@@ -886,20 +889,6 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-    }
-
-    #[tokio::test]
-    async fn a_host_name_that_resolves_but_refuses_is_unreachable_rather_than_not_found() {
-        let closed = ClosedPort::new();
-        let refused = connect(&Target {
-            host: "localhost".into(),
-            port: closed.port(),
-            user: "owner".into(),
-            secret: password("right"),
-            pinned: None,
-        })
-        .await;
-        assert!(matches!(refused.err(), Some(ConnectError::Unreachable(_))));
     }
 
     #[test]

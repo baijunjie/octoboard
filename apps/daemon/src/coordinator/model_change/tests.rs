@@ -752,7 +752,7 @@ async fn a_console_session_whose_model_change_fails_stops_what_its_process_start
 }
 
 #[tokio::test(start_paused = true)]
-async fn compatibility_only_session_changes_hold_either_boolean() {
+async fn compatibility_only_session_edits_write_once_per_change() {
     let (state, dir) = console_with_project_and_accounts("compatibility-session-edit");
     state
         .store
@@ -771,14 +771,18 @@ async fn compatibility_only_session_changes_hold_either_boolean() {
          BEGIN INSERT INTO launch_writes VALUES (NEW.id); END;",
         )
         .unwrap();
-    for (prior, value) in [(None, Some(true)), (Some(true), Some(false))] {
+    for (prior, value, expected, expected_writes) in [
+        (None, Some(true), ModelChange::Recorded, 1),
+        (Some(true), Some(false), ModelChange::Recorded, 1),
+        (Some(true), Some(true), ModelChange::Unchanged, 0),
+        (Some(false), None, ModelChange::Recorded, 1),
+    ] {
         let held = prior
             .map(|v| ("claude_compatibility".into(), v))
             .into_iter()
             .collect();
         state.store.set_session_compatibility("s", &held).unwrap();
         audit.execute("DELETE FROM launch_writes", []).unwrap();
-        let expected = ModelChange::Recorded;
         let outcome = set_session_model_with(
             &state,
             "s",
@@ -793,11 +797,11 @@ async fn compatibility_only_session_changes_hold_either_boolean() {
         )
         .await
         .unwrap();
-        assert_eq!(outcome, expected);
+        assert_eq!(outcome, expected, "{prior:?} -> {value:?}");
         let writes: i64 = audit
             .query_row("SELECT COUNT(*) FROM launch_writes", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(writes, 1);
+        assert_eq!(writes, expected_writes, "{prior:?} -> {value:?}");
         let session = state.session_record("s").unwrap();
         assert_eq!(
             session.compatibility.get("claude_compatibility").copied(),
@@ -805,86 +809,6 @@ async fn compatibility_only_session_changes_hold_either_boolean() {
         );
         assert!(session.model.is_none() && session.effort.is_none());
     }
-}
-
-#[tokio::test(start_paused = true)]
-async fn compatibility_only_unchanged_session_switch_does_not_restart() {
-    let (state, dir) = console_with_project_and_accounts("compatibility-session-edit");
-    state
-        .store
-        .insert_session(&project_session(
-            "s",
-            AgentId::CODEX,
-            SessionStatus::Interrupted,
-        ))
-        .unwrap();
-    state
-        .store
-        .set_session_compatibility("s", &[("claude_compatibility".into(), true)].into())
-        .unwrap();
-    let value = Some(true);
-    let expected = ModelChange::Unchanged;
-    let outcome = set_session_model_with(
-        &state,
-        "s",
-        LaunchEdit {
-            compatibility: [("claude_compatibility".into(), value)].into(),
-            ..LaunchEdit::default()
-        },
-        ModelAsker::User { reapply: false },
-        None,
-        shell_env(&dir),
-        no_launch,
-    )
-    .await
-    .unwrap();
-    assert_eq!(outcome, expected);
-    let session = state.session_record("s").unwrap();
-    assert_eq!(
-        session.compatibility.get("claude_compatibility").copied(),
-        value
-    );
-    assert!(session.model.is_none() && session.effort.is_none());
-}
-
-#[tokio::test(start_paused = true)]
-async fn compatibility_only_session_switch_can_return_to_following() {
-    let (state, dir) = console_with_project_and_accounts("compatibility-session-edit");
-    state
-        .store
-        .insert_session(&project_session(
-            "s",
-            AgentId::CODEX,
-            SessionStatus::Interrupted,
-        ))
-        .unwrap();
-    state
-        .store
-        .set_session_compatibility("s", &[("claude_compatibility".into(), false)].into())
-        .unwrap();
-    let value = None;
-    let expected = ModelChange::Recorded;
-    let outcome = set_session_model_with(
-        &state,
-        "s",
-        LaunchEdit {
-            compatibility: [("claude_compatibility".into(), value)].into(),
-            ..LaunchEdit::default()
-        },
-        ModelAsker::User { reapply: false },
-        None,
-        shell_env(&dir),
-        no_launch,
-    )
-    .await
-    .unwrap();
-    assert_eq!(outcome, expected);
-    let session = state.session_record("s").unwrap();
-    assert_eq!(
-        session.compatibility.get("claude_compatibility").copied(),
-        value
-    );
-    assert!(session.model.is_none() && session.effort.is_none());
 }
 
 #[tokio::test]

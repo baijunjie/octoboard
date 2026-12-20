@@ -932,21 +932,16 @@ mod tests {
         )
     }
 
-    #[test]
-    fn a_patch_approval_wrapped_on_a_narrow_terminal_is_published_and_answered() {
-        let screen = narrow_patch();
-        let call = patch_call("narrow3.txt");
+    fn narrow_permission(screen: &str, call: &CallSeen) -> PermissionPrompt {
         let Reading::Shown { call: 0, prompt } =
-            CodexInteractions.read(&screen, std::slice::from_ref(&call))
+            CodexInteractions.read(screen, std::slice::from_ref(call))
         else {
             panic!("not shown\n{screen}");
         };
-        let prompt = permission(prompt);
-        assert_eq!(
-            prompt.title.as_deref(),
-            Some("/private/tmp/probe-dir/project/narrow3.txt")
-        );
-        assert_eq!(prompt.detail.as_deref(), Some("Apply proposed file edits"));
+        permission(prompt)
+    }
+
+    fn assert_narrow_choices(prompt: &PermissionPrompt, remember: &str) {
         assert_eq!(
             prompt
                 .choices
@@ -955,16 +950,26 @@ mod tests {
                 .collect::<Vec<_>>(),
             [
                 ("Yes, proceed", ChoiceEffect::Allow),
-                (
-                    "Yes, and don't ask again for these files",
-                    ChoiceEffect::AllowRemember
-                ),
+                (remember, ChoiceEffect::AllowRemember),
                 (
                     "No, and tell Codex what to do differently",
                     ChoiceEffect::Deny
                 )
             ]
         );
+    }
+
+    #[test]
+    fn a_patch_approval_wrapped_on_a_narrow_terminal_is_published_and_answered() {
+        let screen = narrow_patch();
+        let call = patch_call("narrow3.txt");
+        let prompt = narrow_permission(&screen, &call);
+        assert_eq!(
+            prompt.title.as_deref(),
+            Some("/private/tmp/probe-dir/project/narrow3.txt")
+        );
+        assert_eq!(prompt.detail.as_deref(), Some("Apply proposed file edits"));
+        assert_narrow_choices(&prompt, "Yes, and don't ask again for these files");
         let answer = Answer::Choice {
             id: "1".to_string(),
             text: None,
@@ -1031,34 +1036,15 @@ mod tests {
             .find(|call| call.tool == "Bash")
             .unwrap();
         let command = "touch probe_cmd_out.txt && echo created";
-        let Reading::Shown { call: 0, prompt } =
-            CodexInteractions.read(&screen, std::slice::from_ref(&call))
-        else {
-            panic!("not shown\n{screen}");
-        };
-        let prompt = permission(prompt);
+        let prompt = narrow_permission(&screen, &call);
         assert_eq!(prompt.title.as_deref(), Some(command));
         assert_eq!(
             prompt.detail.as_deref(),
             Some("Do you want to let the probe create probe_cmd_out.txt?")
         );
-        assert_eq!(
-            prompt
-                .choices
-                .iter()
-                .map(|choice| (choice.label.as_str(), choice.effect))
-                .collect::<Vec<_>>(),
-            [
-                ("Yes, proceed", ChoiceEffect::Allow),
-                (
-                    "Yes, and don't ask again for commands that start with `touch probe_cmd_out.txt`",
-                    ChoiceEffect::AllowRemember
-                ),
-                (
-                    "No, and tell Codex what to do differently",
-                    ChoiceEffect::Deny
-                )
-            ]
+        assert_narrow_choices(
+            &prompt,
+            "Yes, and don't ask again for commands that start with `touch probe_cmd_out.txt`",
         );
         assert_eq!(
             CodexInteractions.next_key(

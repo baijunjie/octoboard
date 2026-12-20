@@ -202,14 +202,17 @@ it("hands focus on the pane's width handle to the terminal when the pane goes", 
   expect(document.activeElement).not.toBe(document.body);
 });
 
-it("sends the project directory request and reports a failure through the shared error channel", async () => {
+it.each([
+  ["File manager", "open_project_directory", "The system file manager could not be opened.", "Could not open in the file manager"],
+  ["System terminal", "open_project_terminal", "The system terminal could not be opened.", "Could not open in the system terminal"],
+] as const)("sends the %s request and reports a failure through the shared error channel", async (item, type, message, title) => {
   const { daemon, project } = mountApp(false, undefined, false, undefined, DESKTOP);
   await openProjectMenu(project.name);
-  vi.mocked(daemon.request).mockRejectedValueOnce(new Error("The system file manager could not be opened."));
+  vi.mocked(daemon.request).mockRejectedValueOnce(new Error(message));
   await press("Open in");
-  await press("File manager");
-  expect(daemon.request).toHaveBeenCalledWith({ type: "open_project_directory", project: project.id });
-  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ message: "The system file manager could not be opened.", title: "Could not open in the file manager" })]);
+  await press(item);
+  expect(daemon.request).toHaveBeenCalledWith({ type, project: project.id });
+  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ message, title })]);
 });
 
 it.each([false, true])("opens the project's Terminal panel from Open panel, starting a shell only while it has none; narrow=%s", async (narrow) => {
@@ -273,16 +276,6 @@ it.each([
   expect(menuHas("System terminal")).toBe(false);
   expect(daemon.request).not.toHaveBeenCalledWith(expect.objectContaining({ type: "open_project_directory" }));
   expect(daemon.request).not.toHaveBeenCalledWith(expect.objectContaining({ type: "open_project_terminal" }));
-});
-
-it("sends the system terminal request and reports a failure through the shared error channel", async () => {
-  const { daemon, project } = mountApp(false, undefined, false, undefined, DESKTOP);
-  await openProjectMenu(project.name);
-  vi.mocked(daemon.request).mockRejectedValueOnce(new Error("The system terminal could not be opened."));
-  await press("Open in");
-  await press("System terminal");
-  expect(daemon.request).toHaveBeenCalledWith({ type: "open_project_terminal", project: project.id });
-  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ message: "The system terminal could not be opened.", title: "Could not open in the system terminal" })]);
 });
 
 it("copies the project name unchanged and reports success", async () => {

@@ -1052,16 +1052,15 @@ it("says no Git is found in the mark beside the Trash option, with Download Git 
 
 const markRetry = () => [...document.querySelectorAll<HTMLElement>("[data-status-mark-popover] button")].find((button) => button.textContent === "Try again");
 
-it("keeps focus on the Trash option when a retry of the missing-Git check succeeds and takes the mark away", async () => {
-  let release!: () => void;
-  const answered = new Promise<void>((resolve) => { release = resolve; });
+async function retryMissingGit(outcome: "success" | "connection_closed") {
+  const answer = deferred();
   let asked = 0;
   mount({ kind: "delete-project", project }, [], [], {
     request: async (body) => {
       if (body.type === "inspect_project_removal") {
-        // The first answer is a missing Git, the retry is held until the test lets it answer with nothing along.
         if (asked++ === 0) throw new CodedError("`git` was not found", "binary_not_found", { binary: "git" });
-        await answered;
+        await answer.promise;
+        if (outcome === "connection_closed") throw new CodedError("connection closed", "connection_closed", {});
         return { type: "project_removal_inspected", id: null, items: [], processes: [] };
       }
       return body.type === "list_processes" ? { type: "processes_listed", id: null, trees: [] } : { type: "ack", id: null };
@@ -1071,10 +1070,14 @@ it("keeps focus on the Trash option when a retry of the missing-Git check succee
   await act(async () => {});
   await act(async () => unknownMark()!.click());
   await act(async () => markRetry()!.click());
-  // The retry is out, the mark stays, and focus is on it when the answer takes it away.
+  // Keep focus on the retry mark until the answer takes it away.
   act(() => unknownMark()!.focus());
   expect(document.activeElement).toBe(unknownMark());
-  await act(async () => release());
+  await act(async () => answer.resolve());
+}
+
+it("keeps focus on the Trash option when a retry of the missing-Git check succeeds and takes the mark away", async () => {
+  await retryMissingGit("success");
   expect(unknownMark()).toBeNull();
   expect(document.activeElement).toBe(checkbox());
 });
@@ -1086,27 +1089,7 @@ const passTime = (ms: number) => act(async () => { await vi.advanceTimersByTimeA
 
 it("keeps focus on the Trash option when a retry of the check ends in a lost connection", async () => {
   fakeTimers();
-  let release!: () => void;
-  const answered = new Promise<void>((resolve) => { release = resolve; });
-  let asked = 0;
-  mount({ kind: "delete-project", project }, [], [], {
-    request: async (body) => {
-      if (body.type === "inspect_project_removal") {
-        // The first answer is a missing Git, the retry is held until the test lets it end in a lost connection.
-        if (asked++ === 0) throw new CodedError("`git` was not found", "binary_not_found", { binary: "git" });
-        await answered;
-        throw new CodedError("connection closed", "connection_closed", {});
-      }
-      return body.type === "list_processes" ? { type: "processes_listed", id: null, trees: [] } : { type: "ack", id: null };
-    },
-  });
-  checkAll();
-  await act(async () => {});
-  await act(async () => unknownMark()!.click());
-  await act(async () => markRetry()!.click());
-  act(() => unknownMark()!.focus());
-  expect(document.activeElement).toBe(unknownMark());
-  await act(async () => release());
+  await retryMissingGit("connection_closed");
   // Focus is not left on the mark that went; the mark that replaces it is the plain one, which has no Try again.
   expect(document.activeElement).toBe(checkbox());
   expect(unknownMark()).not.toBeNull();
@@ -1613,44 +1596,27 @@ it("closes by itself once another client empties the archive it would delete", (
   expect(onClose).toHaveBeenCalledOnce();
 });
 
-// Its own deletion empties the archive before the daemon answers; the confirmation closes once answered, not before.
-it("closes once its own deletion is answered, though the archive empties before that", async () => {
+it.each(["succeeds", "fails"])("waits until its own deletion %s to close when the archive empties meanwhile", async (outcome) => {
   const onClose = vi.fn();
   const archived = sessionOf("s-a", console_.id, project.id, "s-a", "archived");
-  let answer!: (reply: unknown) => void;
+  const answer = deferred();
   const { daemon } = mount({ kind: "delete-archived", console: console_, project }, [archived], [], {
     onClose,
-    request: async (body) => body.type === "delete_archived_sessions"
-      ? new Promise<never>((resolve) => { answer = resolve as (reply: unknown) => void; })
-      : { type: "session_records_inspected", id: null, presence: "absent" },
+    request: async (body) => {
+      if (body.type !== "delete_archived_sessions") return { type: "session_records_inspected", id: null, presence: "absent" };
+      await answer.promise;
+      if (outcome === "fails") throw new CodedError("project not found", "project_not_found", {});
+      return { type: "ack", id: null };
+    },
   });
   await act(async () => {});
   await submitDialog();
+  expect(sent(daemon, "delete_archived_sessions")).toHaveLength(1);
   act(() => daemon.store.setState({ sessions: new Map() }));
   expect(onClose).not.toHaveBeenCalled();
-  await act(async () => answer({ type: "ack", id: null }));
+  await act(async () => answer.resolve());
   expect(onClose).toHaveBeenCalledOnce();
-});
-
-// A deletion that fails once the archive has emptied meanwhile leaves nothing to confirm: the confirmation closes.
-it("closes once its own deletion fails over an archive emptied meanwhile", async () => {
-  const onClose = vi.fn();
-  const archived = sessionOf("s-a", console_.id, project.id, "s-a", "archived");
-  let refuse!: (error: unknown) => void;
-  const { daemon } = mount({ kind: "delete-archived", console: console_, project }, [archived], [], {
-    onClose,
-    request: async (body) => body.type === "delete_archived_sessions"
-      ? new Promise<never>((_, reject) => { refuse = reject; })
-      : { type: "session_records_inspected", id: null, presence: "absent" },
-  });
-  await act(async () => {});
-  await submitDialog();
-  act(() => daemon.store.setState({ sessions: new Map() }));
-  expect(onClose).not.toHaveBeenCalled();
-  await act(async () => refuse(new CodedError("project not found", "project_not_found", {})));
-  expect(onClose).toHaveBeenCalledOnce();
-  // The failure is still told, though the confirmation it came from has closed.
-  expect(errorAlerts.getSnapshot()).toHaveLength(1);
+  expect(errorAlerts.getSnapshot()).toHaveLength(outcome === "fails" ? 1 : 0);
 });
 
 // A confirmation about another project, or with other figures, is a new question: it never shows the failure form the

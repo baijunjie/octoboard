@@ -264,6 +264,23 @@ mod tests {
     use super::*;
     use crate::remote::ConnectedDaemon;
 
+    fn panel_model(
+        tabs: &[Tab],
+        menus: &HashMap<String, TrayMenu>,
+        menu_choice: usize,
+        panel_choice: usize,
+    ) -> FlyoutModel {
+        let nodes = compose(
+            &Contents {
+                tabs,
+                menus,
+                chosen: menu_choice,
+            },
+            Layout::Tabs,
+        );
+        flyout_model(&nodes, tabs, menus, &AppLabels::default(), panel_choice)
+    }
+
     fn model(attention: bool) -> FlyoutModel {
         let tabs = tabs(&[ConnectedDaemon {
             key: "daemon-1".into(),
@@ -274,15 +291,7 @@ mod tests {
         let mut remote = parsed(WITH_SUBMENUS);
         remote.attention = attention;
         let menus = HashMap::from([("daemon-1".to_owned(), remote)]);
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &menus,
-                chosen: 1,
-            },
-            Layout::Tabs,
-        );
-        flyout_model(&nodes, &tabs, &menus, &AppLabels::default(), 1)
+        panel_model(&tabs, &menus, 1, 1)
     }
 
     #[test]
@@ -378,15 +387,7 @@ mod tests {
     fn the_chosen_tab_is_held_to_the_tabs_there_are() {
         let tabs = tabs(&[]);
         let menus = HashMap::new();
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &menus,
-                chosen: 0,
-            },
-            Layout::Tabs,
-        );
-        let model = flyout_model(&nodes, &tabs, &menus, &AppLabels::default(), 7);
+        let model = panel_model(&tabs, &menus, 0, 7);
         assert_eq!(model.chosen, 0);
         assert_eq!(model.tabs.len(), 1);
         assert_eq!(model.panels.len(), 1);
@@ -408,15 +409,7 @@ mod tests {
             in_browser: true,
         }]);
         let menus = HashMap::new();
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &menus,
-                chosen: 1,
-            },
-            Layout::Tabs,
-        );
-        let model = flyout_model(&nodes, &tabs, &menus, &AppLabels::default(), 1);
+        let model = panel_model(&tabs, &menus, 1, 1);
         assert!(model.tabs[1].remote && !model.tabs[1].raised);
         assert_eq!(
             format!("{:?}", model.actions[1]),
@@ -435,15 +428,7 @@ mod tests {
         let mut local = parsed(WITH_SUBMENUS);
         local.attention = true;
         let menus = HashMap::from([("main".to_owned(), local)]);
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &menus,
-                chosen: 0,
-            },
-            Layout::Tabs,
-        );
-        let model = flyout_model(&nodes, &tabs, &menus, &AppLabels::default(), 0);
+        let model = panel_model(&tabs, &menus, 0, 0);
         assert!(model.tabs[0].raised);
         assert!(!model.tabs[1].raised);
     }
@@ -452,15 +437,7 @@ mod tests {
     fn a_tab_that_lists_nothing_has_an_empty_panel_and_the_shared_lines_still_follow() {
         let tabs = tabs(&[]);
         let menus = HashMap::new();
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &menus,
-                chosen: 0,
-            },
-            Layout::Tabs,
-        );
-        let model = flyout_model(&nodes, &tabs, &menus, &AppLabels::default(), 0);
+        let model = panel_model(&tabs, &menus, 0, 0);
         assert!(model.panels[0].is_empty());
         assert_eq!(
             format!("{:?}", model.shared),

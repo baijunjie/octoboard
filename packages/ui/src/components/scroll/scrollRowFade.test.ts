@@ -376,28 +376,17 @@ it("leaves a row with no height unbanded", () => {
   expect(bands().map((band) => boxOf(band).height)).toEqual([ROW_HEIGHT]);
 });
 
-it("narrows a band to what an ancestor of its column that clips sideways shows", () => {
-  const built = layout(5, { columnCount: 1 });
-  built.content.style.overflowX = "auto";
-  built.content.getBoundingClientRect = () => new DOMRect(LEFT + 30, TOP, 50, VIEWPORT_HEIGHT);
+it.each([
+  { clip: "ancestor", shadow: false, overflow: "auto", left: 30, width: 50 },
+  { clip: "column", shadow: false, overflow: "auto", left: 30, width: 50 },
+  { clip: "ancestor", shadow: true, overflow: "hidden", left: 0, width: 60 },
+])("narrows a band to the clipping $clip (shadow: $shadow)", ({ clip, shadow, overflow, left, width }) => {
+  const built = layout(5, { columnCount: 1, shadow });
+  const element = clip === "column" ? built.columns[0] : built.content;
+  element.style.overflowX = overflow;
+  element.getBoundingClientRect = () => new DOMRect(LEFT + left, TOP, width, VIEWPORT_HEIGHT);
   const [band] = watch(built).bands();
-  expect(boxOf(band)).toMatchObject({ left: 30, width: 50 });
-});
-
-it("narrows a band to what its column shows when the column clips sideways itself", () => {
-  const built = layout(5, { columnCount: 1 });
-  built.columns[0].style.overflowX = "auto";
-  built.columns[0].getBoundingClientRect = () => new DOMRect(LEFT + 30, TOP, 50, VIEWPORT_HEIGHT);
-  const [band] = watch(built).bands();
-  expect(boxOf(band)).toMatchObject({ left: 30, width: 50 });
-});
-
-it("narrows a band by an ancestor above the column inside a shadow root", () => {
-  const built = layout(5, { columnCount: 1, shadow: true });
-  built.content.style.overflowX = "hidden";
-  built.content.getBoundingClientRect = () => new DOMRect(LEFT, TOP, 60, VIEWPORT_HEIGHT);
-  const [band] = watch(built).bands();
-  expect(boxOf(band)).toMatchObject({ left: 0, width: 60 });
+  expect(boxOf(band)).toMatchObject({ left, width });
 });
 
 it("lets bands show under an ancestor with no box of its own, whatever its overflow and rect", () => {

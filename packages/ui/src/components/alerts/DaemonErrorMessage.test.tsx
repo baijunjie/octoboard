@@ -508,20 +508,15 @@ describe("a failure to write the application's own data nested in another failur
   const detail = "database or disk is full: Error code 13: Insertion failed because database is full";
   const nested = { reason_code: "store_write_failed", reason: `The app could not read or write its own data: ${detail}`, cause: "disk_full", detail };
 
-  it("says a failed launch with the summary of its cause, SQLite's text only in the raw part", () => {
-    const error = new CodedError("fallback", "launch_failed", { title: "Draft", ...nested });
+  it.each([
+    ["launch_failed", { title: "Draft", ...nested }, "Could not start Draft"],
+    ["handoff_archive_failed", { receiving_session: "s2", ...nested, cause: "other" }, "The work was handed off to s2, but archiving the original session failed"],
+    ["handoff_move_failed", { receiving_session: "s2", ...nested, cause: "other" }, "The new session s2 was started, but handing the work off to it did not complete"],
+  ] as const)("summarizes the cause of %s with SQLite's text only in the raw part", (code, params, lead) => {
+    const error = new CodedError("fallback", code, params);
     const { body, raw } = mountApart(error);
     const text = body.textContent?.replace(/[\u2066-\u2069]/g, "");
-    expect(text).toContain("Could not start Draft: The app could not read or write its own data.");
-    expect(text).not.toContain("Error code 13");
-    expect(raw.querySelector("pre")?.textContent).toBe(detail);
-  });
-
-  it("says a failed handoff archive by the receiving session, with the same summary", () => {
-    const error = new CodedError("fallback", "handoff_archive_failed", { receiving_session: "s2", ...nested, cause: "other" });
-    const { body, raw } = mountApart(error);
-    const text = body.textContent?.replace(/[\u2066-\u2069]/g, "");
-    expect(text).toContain("The work was handed off to s2, but archiving the original session failed: The app could not read or write its own data.");
+    expect(text).toContain(`${lead}: The app could not read or write its own data.`);
     expect(text).not.toContain("Error code 13");
     expect(raw.querySelector("pre")?.textContent).toBe(detail);
   });
@@ -532,15 +527,6 @@ describe("a failure to write the application's own data nested in another failur
     const { body } = mountApart(error, daemon);
     expect(body.querySelector("[data-inline-reference]")?.textContent).toBe("Received work");
     expect(body.textContent).not.toContain("s2");
-  });
-
-  it("says a failed move of the place by the receiving session, with the same summary", () => {
-    const error = new CodedError("fallback", "handoff_move_failed", { receiving_session: "s2", ...nested, cause: "other" });
-    const { body, raw } = mountApart(error);
-    const text = body.textContent?.replace(/[\u2066-\u2069]/g, "");
-    expect(text).toContain("The new session s2 was started, but handing the work off to it did not complete: The app could not read or write its own data.");
-    expect(text).not.toContain("Error code 13");
-    expect(raw.querySelector("pre")?.textContent).toBe(detail);
   });
 });
 
@@ -1008,33 +994,20 @@ it.each([
   ["a message with no coded params", "unexpected_error", {}],
   ["a coded message with nothing more to say", "unknown_account", { account: "missing-account" }],
   ["a diagnostic block", "git_failed", { detail: "fatal: not a git repository" }],
-  ["a remedy", "session_locked", {}],
-  ["a shell timeout", "shell_environment_timeout", params],
-  ["a trust reason with a diagnostic", "trust_answer_failed", { agent: "Codex", reason_code: "terminal_write_failed", detail: "EPIPE" }],
-  ["a nested cause with a remedy", "launch_failed", { agent: "Codex", reason: "x", reason_code: "agent_not_available" }],
-  ["a sharing failure with a reason for the whole change", "account_sharing_failed", { name: "Work", account: "a1", items: "[]", detail: "default dir moved", cause: "conflict" }],
-  ["a sharing failure with no reason to give", "account_sharing_failed", { name: "Work", account: "a1", items: "[]", cause: "other" }],
-])("tells without rendering whether the details part of %s has anything", (_name, code, failureParams) => {
-  const error = new CodedError("raw", code, failureParams as never);
-  const container = mount(<DaemonProvider value={testDaemon()}><DaemonErrorMessage error={error} part="details" /></DaemonProvider>);
-  expect(hasErrorDetails(error)).toBe(container.innerHTML !== "");
-});
-
-it.each([
-  ["a message with no coded params", "unexpected_error", {}],
-  ["a coded message with nothing more to say", "unknown_account", { account: "missing-account" }],
-  ["a diagnostic block", "git_failed", { detail: "fatal: not a git repository" }],
   ["a recovery", "session_locked", {}],
   ["a recovery and a further explanation", "queued_messages_lost", {}],
   ["a shell timeout", "shell_environment_timeout", params],
   ["a trust reason with a diagnostic", "trust_answer_failed", { agent: "Codex", reason_code: "terminal_write_failed", detail: "EPIPE" }],
   ["a nested cause with a remedy", "launch_failed", { agent: "Codex", reason: "x", reason_code: "agent_not_available" }],
   ["a nested cause with none", "launch_failed", { agent: "Codex", reason: "x", reason_code: "unknown_account", account: "a" }],
-  ["a sharing failure", "account_sharing_failed", { name: "Work", account: "a1", items: "[]", detail: "default dir moved", cause: "conflict" }],
-])("tells without rendering whether the remedy part of %s has anything", (_name, code, failureParams) => {
-  const error = new CodedError("raw", code, failureParams as never);
-  const container = mount(<DaemonProvider value={testDaemon()}><DaemonErrorMessage error={error} part="remedy" /></DaemonProvider>);
-  expect(hasErrorRemedy(error)).toBe(container.innerHTML !== "");
+  ["a sharing failure with a reason for the whole change", "account_sharing_failed", { name: "Work", account: "a1", items: "[]", detail: "default dir moved", cause: "conflict" }],
+  ["a sharing failure with no reason to give", "account_sharing_failed", { name: "Work", account: "a1", items: "[]", cause: "other" }],
+] as const)("predicts whether the details and remedy of %s render anything", (_name, code, failureParams) => {
+  const error = new CodedError("raw", code, failureParams);
+  const renders = (part: "details" | "remedy") =>
+    mount(<DaemonProvider value={testDaemon()}><DaemonErrorMessage error={error} part={part} /></DaemonProvider>).innerHTML !== "";
+  expect(hasErrorDetails(error)).toBe(renders("details"));
+  expect(hasErrorRemedy(error)).toBe(renders("remedy"));
 });
 
 it("splits a shell timeout into the sentence, the one remedy, and the consequence then the command in Details", () => {
@@ -1074,10 +1047,17 @@ describe("a failure that states only its cause", () => {
   });
 });
 
-describe("a draft cleared from an input box", () => {
-  const CHINESE = "远程的菜单栏图标中";
-  const label = (body: Element, text: string) => [...body.querySelectorAll("span[id]")].find((span) => span.textContent === text);
+const CHINESE = "远程的菜单栏图标中";
+const label = (body: Element, text: string) => [...body.querySelectorAll("span[id]")].find((span) => span.textContent === text);
 
+const MESSAGE = "Instruction from your parent session\nرسالة second line";
+const alertOf = (error: CodedError) => {
+  raiseError(error, { title: "Message" });
+  mount(<ErrorAlerts />);
+  return document.querySelector('[role="alertdialog"]')!;
+};
+
+describe("a draft cleared from an input box", () => {
   it.each([CHINESE, "مسودة لم تكتمل\nsecond line"])("shows the draft %j whole in the body, under its label, in its own direction, wrapped, with nothing raw", (draft) => {
     const error = new CodedError("plain", "draft_discarded", { agent: "Claude Code", detail: draft });
     const { body, raw } = mountApart(error);
@@ -1190,8 +1170,6 @@ describe("a draft cleared from an input box", () => {
 });
 
 describe("a message the agent gave back at a cancel, cleared from an input box", () => {
-  const MESSAGE = "Instruction from your parent session\nرسالة second line";
-  const label = (body: Element, text: string) => [...body.querySelectorAll("span[id]")].find((span) => span.textContent === text);
   const cleared = (params: Record<string, string> = {}) => new CodedError("plain", "message_cleared_after_cancel", { agent: "Claude Code", detail: MESSAGE, ...params });
 
   it("says the message was not carried out, never that a draft was cleared, with the message whole under its own label", () => {
@@ -1213,9 +1191,7 @@ describe("a message the agent gave back at a cancel, cleared from an input box",
   });
 
   it("titles its alert for the message, and describes it by the explanation alone", () => {
-    raiseError(cleared(), { title: "Message" });
-    mount(<ErrorAlerts />);
-    const alert = document.querySelector('[role="alertdialog"]')!;
+    const alert = alertOf(cleared());
     expect(alert.querySelector("h2")?.textContent).toBe("Message not carried out");
     const description = document.getElementById(alert.getAttribute("aria-describedby")!)!;
     expect(description.textContent).toContain("was not carried out");
@@ -1230,9 +1206,7 @@ describe("a message the agent gave back at a cancel, cleared from an input box",
     expect(body.textContent).not.toContain("waits");
     expect(body.textContent).toContain("part of it may still be in the input box");
     expect(body.querySelector("pre")!.textContent).toBe(MESSAGE);
-    raiseError(error, { title: "Message" });
-    mount(<ErrorAlerts />);
-    expect(document.querySelector('[role="alertdialog"]')!.querySelector("h2")?.textContent).toBe("Message not carried out");
+    expect(alertOf(error).querySelector("h2")?.textContent).toBe("Message not carried out");
   });
 
   it.each<Record<string, string>>([{}, { cleared: "part" }])("puts the message on a line of its own after the text as plain text, with every placeholder filled (%j)", (params) => {
@@ -1249,40 +1223,6 @@ describe("a message the agent gave back at a cancel, cleared from an input box",
     expect(localized).not.toBe(format("en", "daemon.message_cleared_after_cancel.detailLabel"));
     expect(label(body, localized)?.parentElement?.contains(body.querySelector("pre"))).toBe(true);
     expect(format("zh-CN", "daemon.message_cleared_after_cancel.alertTitle")).not.toBe(format("en", "daemon.message_cleared_after_cancel.alertTitle"));
-  });
-});
-
-describe("a message the agent took through its own server or channel and gave back", () => {
-  const MESSAGE = "Instruction from your parent session\nرسالة second line";
-  const givenBack = () => new CodedError("plain", "message_given_back_unsent", { agent: "Codex", detail: MESSAGE });
-
-  it("says the agent gave the message back and it was not carried out, never that an input box held it or was cleared", () => {
-    const error = givenBack();
-    const { body, raw } = mountApart(error);
-    expect(hasErrorDetails(error)).toBe(true);
-    expect(hasRawDetails(error)).toBe(false);
-    expect(raw.textContent).toBe("");
-    expect(body.textContent).toContain("Codex");
-    expect(body.textContent).toContain("gave it back without acting on it");
-    // "Unsent" belongs to a message left in the input box, which this one never was.
-    expect(body.textContent).not.toContain("unsent");
-    expect(body.textContent).toContain("was not carried out");
-    expect(body.textContent).toContain("send it again");
-    expect(body.textContent).not.toContain("input box");
-    expect(body.textContent).not.toContain("cleared");
-    const block = body.querySelector("pre")!;
-    expect(block.textContent).toBe(MESSAGE);
-    expect(block.getAttribute("dir")).toBe("auto");
-    expect([...body.querySelectorAll("span[id]")].find((span) => span.textContent === "Message content")?.parentElement?.contains(block)).toBe(true);
-  });
-
-  it("titles its alert for the message, and puts the message after the text as plain text with every placeholder filled", () => {
-    raiseError(givenBack(), { title: "Message" });
-    mount(<ErrorAlerts />);
-    expect(document.querySelector('[role="alertdialog"]')!.querySelector("h2")?.textContent).toBe("Message not carried out");
-    const text = daemonMessage("en", "message_given_back_unsent", { agent: "Codex", detail: MESSAGE }, "fallback", createStateStore({}).getState());
-    expect(text.endsWith(`\n${MESSAGE}`)).toBe(true);
-    expect(text).not.toMatch(/\{[a-zA-Z_]+\}/);
   });
 });
 
@@ -1305,47 +1245,35 @@ describe("a queued message dropped as its session was archived", () => {
   });
 
   it("titles its alert for the dropped message", () => {
-    raiseError(discarded(), { title: "Message" });
-    mount(<ErrorAlerts />);
-    expect(document.querySelector('[role="alertdialog"]')!.querySelector("h2")?.textContent).toBe("Queued message dropped");
+    expect(alertOf(discarded()).querySelector("h2")?.textContent).toBe("Queued message dropped");
   });
 });
 
-describe("a message the agent held and dropped when its turn was cancelled", () => {
-  const MESSAGE = "Instruction from your parent session\nرسالة second line";
-  const dropped = () => new CodedError("plain", "message_dropped_at_cancel", { agent: "Codex", detail: MESSAGE });
-
-  it("says the agent dropped the message and it was not carried out, never that it was given back, held in an input box or cleared", () => {
-    const error = dropped();
+describe("a message the agent took outside the input box", () => {
+  it.each([
+    ["message_given_back_unsent", ["gave it back without acting on it"], []],
+    ["message_dropped_at_cancel", ["was holding a message", "dropped it when it was interrupted"], ["gave it back"]],
+  ] as const)("explains %s, returns the whole message and never suggests it was in the input box", (code, wording, excluded) => {
+    const params = { agent: "Codex", detail: MESSAGE };
+    const error = new CodedError("plain", code, params);
     const { body, raw } = mountApart(error);
     expect(hasErrorDetails(error)).toBe(true);
     expect(hasRawDetails(error)).toBe(false);
     expect(raw.textContent).toBe("");
-    expect(body.textContent).toContain("Codex");
-    expect(body.textContent).toContain("was holding a message");
-    expect(body.textContent).toContain("dropped it when it was interrupted");
-    expect(body.textContent).not.toContain("unsent");
-    expect(body.textContent).toContain("was not carried out");
-    expect(body.textContent).toContain("send it again");
-    expect(body.textContent).not.toContain("gave it back");
-    expect(body.textContent).not.toContain("input box");
-    expect(body.textContent).not.toContain("cleared");
+    for (const phrase of ["Codex", "was not carried out", "send it again", ...wording]) expect(body.textContent).toContain(phrase);
+    // "Unsent" belongs to a message left in the input box, which this one never was.
+    for (const phrase of ["unsent", "input box", "cleared", ...excluded]) expect(body.textContent).not.toContain(phrase);
     const block = body.querySelector("pre")!;
     expect(block.textContent).toBe(MESSAGE);
     expect(block.getAttribute("dir")).toBe("auto");
-    expect([...body.querySelectorAll("span[id]")].find((span) => span.textContent === "Message content")?.parentElement?.contains(block)).toBe(true);
-  });
-
-  it("titles its alert for the message, and puts the message after the text as plain text with every placeholder filled", () => {
-    raiseError(dropped(), { title: "Message" });
-    mount(<ErrorAlerts />);
-    expect(document.querySelector('[role="alertdialog"]')!.querySelector("h2")?.textContent).toBe("Message not carried out");
-    const text = daemonMessage("en", "message_dropped_at_cancel", { agent: "Codex", detail: MESSAGE }, "fallback", createStateStore({}).getState());
+    expect(label(body, "Message content")?.parentElement?.contains(block)).toBe(true);
+    expect(alertOf(error).querySelector("h2")?.textContent).toBe("Message not carried out");
+    const text = daemonMessage("en", code, params, "fallback", createStateStore({}).getState());
     expect(text.endsWith(`\n${MESSAGE}`)).toBe(true);
     expect(text).not.toMatch(/\{[a-zA-Z_]+\}/);
   });
 
-  it("is worded apart from a message given back, in every language", () => {
+  it("distinguishes a dropped message from one given back in every language", () => {
     for (const language of LANGUAGES) {
       expect(format(language, "daemon.message_dropped_at_cancel.summary"), language).not.toBe(format(language, "daemon.message_given_back_unsent.summary"));
     }
@@ -1353,29 +1281,20 @@ describe("a message the agent held and dropped when its turn was cancelled", () 
 });
 
 describe("a message sent with the text in an input box that could not be cleared", () => {
-  const CHINESE = "远程的菜单栏图标中";
-  const label = (body: Element, text: string) => [...body.querySelectorAll("span[id]")].find((span) => span.textContent === text);
-  const alertOf = (error: CodedError) => {
-    raiseError(error, { title: "Message" });
-    mount(<ErrorAlerts />);
-    return document.querySelector('[role="alertdialog"]')!;
-  };
-
-  it.each([
-    ["the draft", { agent: "Codex", detail: CHINESE }, "sent together with the draft", "Draft content"],
-  ])("hands %s back whole as a block of its own after the explanation, under its label, with a copy button", (_, params, wording, blockLabel) => {
+  it("returns the draft under its label with a copy button, outside the alert description", () => {
+    const params = { agent: "Codex", detail: CHINESE };
     const error = new CodedError("plain", "message_sent_with_draft", params);
     const { body, raw } = mountApart(error);
     expect(hasErrorDetails(error)).toBe(true);
     expect(hasRawDetails(error)).toBe(false);
     expect(raw.textContent).toBe("");
-    expect(body.textContent).toContain(wording);
+    expect(body.textContent).toContain("sent together with the draft");
     expect(body.textContent).toContain("copy it below");
     const block = body.querySelector("pre")!;
     expect(block.textContent).toBe(CHINESE);
     expect(block.getAttribute("dir")).toBe("auto");
     expect(block.classList.contains("whitespace-pre-wrap")).toBe(true);
-    const group = label(body, blockLabel)?.parentElement;
+    const group = label(body, "Draft content")?.parentElement;
     expect(group?.contains(block)).toBe(true);
     expect(group?.querySelector("button")).not.toBeNull();
     expect(body.textContent).not.toContain("Error details");
@@ -1385,50 +1304,28 @@ describe("a message sent with the text in an input box that could not be cleared
     expect(description.textContent).not.toContain(CHINESE);
     expect(description.contains(alert.querySelector("pre"))).toBe(false);
     expect(alert.querySelector("pre")!.textContent).toBe(CHINESE);
+    expect(alert.querySelector("h2")?.textContent).toBe("Message sent with the draft");
+    const text = daemonMessage("en", "message_sent_with_draft", params, "fallback", createStateStore({}).getState());
+    expect(text.endsWith(`\n${CHINESE}`)).toBe(true);
+    expect(text).not.toMatch(/\{[a-zA-Z_]+\}/);
   });
 
   it.each([
-    ["with the draft, under its own title", { agent: "Codex", detail: CHINESE }, "Message sent with the draft"],
-    ["with the previous message, under a title of its own", { agent: "Codex", held: "message" }, "Message sent with the previous one"],
-    ["with an input box that could not be read, under a title of its own", { agent: "Codex" }, "Message sent with the input box's content"],
-  ])("titles the alert of a message sent %s", (_, params, title) => {
-    const alert = alertOf(new CodedError("plain", "message_sent_with_draft", params));
-    expect(alert.querySelector("h2")?.textContent).toBe(title);
-  });
-
-  it("says that the previous message was in the box, with no block, where no text could be handed back", () => {
-    const error = new CodedError("plain", "message_sent_with_draft", { agent: "Codex", held: "message" });
+    ["Message sent with the previous one", { agent: "Codex", held: "message" }, ["previous message", "still unsent"]],
+    ["Message sent with the input box's content", { agent: "Codex" }, ["whatever the box held"]],
+  ] as const)("explains '%s' without a draft block when no text could be returned", (title, params, wording) => {
+    const error = new CodedError("plain", "message_sent_with_draft", params);
     const { body } = mountApart(error);
-    expect(body.textContent).toContain("previous message");
-    expect(body.textContent).toContain("still unsent");
-    expect(body.querySelector("pre")).toBeNull();
-    expect(label(body, "Draft content")).toBeUndefined();
-  });
-
-  it("says that the box held whatever it held, with no block, where the box could not be read", () => {
-    const error = new CodedError("plain", "message_sent_with_draft", { agent: "Codex" });
-    const { body } = mountApart(error);
-    expect(body.textContent).toContain("whatever the box held");
+    for (const phrase of wording) expect(body.textContent).toContain(phrase);
     expect(body.querySelector("pre")).toBeNull();
     expect(label(body, "Draft content")).toBeUndefined();
     const alert = alertOf(error);
-    expect(alert.querySelector("h2")?.textContent).not.toBe("");
+    expect(alert.querySelector("h2")?.textContent).toBe(title);
     expect(alert.querySelector("pre")).toBeNull();
-  });
-
-  it("puts the text on a line of its own after the message as plain text, for each variant that carries it", () => {
-    const state = createStateStore({}).getState();
-    for (const params of [{ agent: "Codex", detail: CHINESE }] as Record<string, string>[]) {
-      const text = daemonMessage("en", "message_sent_with_draft", params, "fallback", state);
-      expect(text.endsWith(`\n${CHINESE}`)).toBe(true);
-      expect(text).not.toMatch(/\{[a-zA-Z_]+\}/);
-    }
-    for (const params of [{ agent: "Codex" }, { agent: "Codex", held: "message" }] as Record<string, string>[]) {
-      const text = daemonMessage("en", "message_sent_with_draft", params, "fallback", state);
-      expect(text).not.toContain(CHINESE);
-      expect(text).not.toMatch(/\{[a-zA-Z_]+\}/);
-      expect(text.trim()).not.toBe("");
-    }
+    const text = daemonMessage("en", "message_sent_with_draft", params, "fallback", createStateStore({}).getState());
+    expect(text).not.toContain(CHINESE);
+    expect(text).not.toMatch(/\{[a-zA-Z_]+\}/);
+    expect(text.trim()).not.toBe("");
   });
 
   it("words the label in the language in use", () => {
@@ -1461,12 +1358,6 @@ it("no longer says that an unconfirmed draft save may have sent the message with
 });
 
 describe("a message of the app that did not reach the agent whole and went back to its queue", () => {
-  const alertOf = (error: CodedError) => {
-    raiseError(error, { title: "Message" });
-    mount(<ErrorAlerts />);
-    return document.querySelector('[role="alertdialog"]')!;
-  };
-
   it.each([
     ["back in its queue", { agent: "Codex", queue: "back" }, true],
     ["with no queue to go back to", { agent: "Codex" }, false],

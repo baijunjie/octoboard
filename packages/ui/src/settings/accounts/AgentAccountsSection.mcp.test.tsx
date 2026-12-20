@@ -75,6 +75,20 @@ async function openWithServers(servers: LocalMcpServer[]) {
   return dialog;
 }
 
+async function openClaudeInventory() {
+  const reading = nextReading();
+  const { container } = mount();
+  const dialog = await openMcpOf(container, "claude-work");
+  return { reading, dialog };
+}
+
+async function startJiraSignIn() {
+  const dialog = await openWithServers([serverOf()]);
+  const auth = nextAuth();
+  press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
+  return { dialog, auth };
+}
+
 const REFRESH = "Refresh connectors and MCP servers";
 
 /** The table of a group, found by the heading that labels it. */
@@ -96,9 +110,7 @@ const spinners = (dialog: ParentNode) => dialog.querySelectorAll(partSelector.sp
 const CONNECTION_CLOSED = () => new CodedError("The daemon control connection closed.", "connection_closed", {});
 
 it("reads the inventory when a Claude Code account's Connectors and MCP dialog opens, showing that it reads until the answer", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   expect(readMcpInventory.mock.calls).toEqual([[{ type: "read_account_mcp_inventory", agent: "claude", account: "claude-work", refresh: false }]]);
   expect(dialog.textContent).toContain("Reading connectors and MCP servers…");
   await reading.answer(inventoryOf());
@@ -116,9 +128,7 @@ it("names the account in a dialog titled Connectors and MCP, and reads once as i
 });
 
 it("shows each connector and server with its state, and leads to the platform's connector settings", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.answer(inventoryOf({
     connectors: [
       { id: "claude.ai Gmail", name: "Gmail", state: "connected", plugins: [] },
@@ -218,9 +228,7 @@ it.each<[AccountMcpInventory["unavailable"] & object, string, string]>([
   [{ reason: "failed", detail: "claude exited with status 1" }, "Could not read connectors and MCP servers", "Try again in a moment."],
   [{ reason: "from_a_newer_daemon", detail: "something new went wrong" }, "Could not read connectors and MCP servers", "Try again in a moment."],
 ])("words a reading that failed as %j, offering Try again, which reads it anew", async (unavailable, title, line) => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.answer(inventoryOf({ unavailable }));
   const text = dialog.textContent!;
   expect(text).toContain(title);
@@ -233,9 +241,7 @@ it.each<[AccountMcpInventory["unavailable"] & object, string, string]>([
 });
 
 it("reads a connector, sign-in or runtime state this build does not know as the state it has for none known", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.answer(inventoryOf({
     connectors: [
       { id: "known", name: "Known", state: "unknown", plugins: [] },
@@ -253,9 +259,7 @@ it("reads a connector, sign-in or runtime state this build does not know as the 
 });
 
 it("hands focus to Refresh when Try again brings the inventory in place of the failure", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.answer(inventoryOf({ unavailable: { reason: "timed_out", detail: null } }));
   const retry = nextReading();
   const tryAgain = buttonNamed(dialog, "Try again")!;
@@ -266,9 +270,7 @@ it("hands focus to Refresh when Try again brings the inventory in place of the f
 });
 
 it("shows a refused reading as a failure with Try again", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.fail(CONNECTION_CLOSED());
   expect(dialog.textContent).toContain("Could not read connectors and MCP servers");
   expect(buttonNamed(dialog, "Try again")).toBeDefined();
@@ -288,9 +290,7 @@ it("offers Sign in or Sign out only for a server the agent signs in to with OAut
 });
 
 it("offers no sign-in on a platform connector or on a Claude Code server", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.answer(inventoryOf({
     connectors: [{ id: "a", name: "Gmail", state: "not_connected", plugins: [] }],
     servers: [serverOf({ oauth_sign_in: false, copyable: false })],
@@ -326,9 +326,7 @@ it("signs in, showing the wait for the browser with Cancel until it ends, then r
 });
 
 it("reads again after the reading that is under way when a sign-in succeeds", async () => {
-  const dialog = await openWithServers([serverOf()]);
-  const auth = nextAuth();
-  press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
+  const { dialog, auth } = await startJiraSignIn();
   const under = nextReading();
   press(buttonNamed(dialog, "Refresh connectors and MCP servers")!);
   await auth.end({ status: "succeeded", detail: null });
@@ -342,9 +340,7 @@ it("reads again after the reading that is under way when a sign-in succeeds", as
 });
 
 it("sends the cancel of a sign-in and shows nothing once it answers as cancelled", async () => {
-  const dialog = await openWithServers([serverOf()]);
-  const auth = nextAuth();
-  press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
+  const { dialog, auth } = await startJiraSignIn();
   request.mockResolvedValueOnce({ type: "ack", id: null });
   press(buttonNamed(dialog, `Cancel signing in to ${isolate("jira")}`)!);
   expect(request.mock.calls.at(-1)![0]).toEqual({ type: "cancel_account_mcp_sign_in", agent: "codex", account: "codex-work", server: "jira" });
@@ -357,9 +353,7 @@ it("sends the cancel of a sign-in and shows nothing once it answers as cancelled
 });
 
 it("raises a failed sign-in as an error alert with what the CLI said behind its details", async () => {
-  const dialog = await openWithServers([serverOf()]);
-  const auth = nextAuth();
-  press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
+  const { dialog, auth } = await startJiraSignIn();
   await auth.end({ status: "failed", detail: "codex mcp login: invalid_client" });
   const [alert] = errorAlerts.getSnapshot();
   expect(alert.title).toBe("Could not sign in to the MCP server");
@@ -370,9 +364,7 @@ it("raises a failed sign-in as an error alert with what the CLI said behind its 
 });
 
 it("words a sign-in that timed out as not finished in the browser in time", async () => {
-  const dialog = await openWithServers([serverOf()]);
-  const auth = nextAuth();
-  press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
+  const { auth } = await startJiraSignIn();
   await auth.end({ status: "timed_out", detail: null });
   const [alert] = errorAlerts.getSnapshot();
   expect(alert.title).toBe("Could not sign in to the MCP server");
@@ -381,9 +373,7 @@ it("words a sign-in that timed out as not finished in the browser in time", asyn
 });
 
 it("raises a refused sign-in as an error alert titled for the sign-in", async () => {
-  const dialog = await openWithServers([serverOf()]);
-  const auth = nextAuth();
-  press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
+  const { dialog, auth } = await startJiraSignIn();
   await auth.refuse(new CodedError("Another sign-in or sign-out of this server is already running.", "mcp_server_auth_busy", { agent: "codex", server: "jira" }));
   const [alert] = errorAlerts.getSnapshot();
   expect(alert.title).toBe("Could not sign in to the MCP server");
@@ -420,18 +410,14 @@ it("raises a failed sign-out as an error alert titled for the sign-out", async (
 const closeDialog = (dialog: HTMLElement) => act(async () => buttonNamed(dialog, "Close")!.click());
 
 it("raises a sign-in that fails after the dialog has closed", async () => {
-  const dialog = await openWithServers([serverOf()]);
-  const auth = nextAuth();
-  press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
+  const { dialog, auth } = await startJiraSignIn();
   await closeDialog(dialog);
   await auth.end({ status: "failed", detail: null });
   expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual(["Could not sign in to the MCP server"]);
 });
 
 it("reads nothing again for a sign-in that succeeds after the dialog has closed", async () => {
-  const dialog = await openWithServers([serverOf()]);
-  const auth = nextAuth();
-  press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
+  const { dialog, auth } = await startJiraSignIn();
   await closeDialog(dialog);
   const reads = readMcpInventory.mock.calls.length;
   await auth.end({ status: "succeeded", detail: null });
@@ -443,9 +429,7 @@ it.each([
   ["no sign-in running any more", new CodedError("No sign-in is running for this server.", "mcp_sign_in_not_running", { agent: "codex", server: "jira" }), []],
   ["the connection closed", CONNECTION_CLOSED(), ["Could not cancel the sign-in"]],
 ])("takes a cancel refused with %s back, raising it unless the sign-in had already ended", async (_, error, titles) => {
-  const dialog = await openWithServers([serverOf()]);
-  nextAuth();
-  press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
+  const { dialog } = await startJiraSignIn();
   let refuse!: (error: Error) => void;
   request.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = reject; }));
   const cancel = () => buttonNamed(dialog, `Cancel signing in to ${isolate("jira")}`)!;
@@ -457,9 +441,7 @@ it.each([
 });
 
 it("raises a cancel refused after the dialog has closed", async () => {
-  const dialog = await openWithServers([serverOf()]);
-  nextAuth();
-  press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
+  const { dialog } = await startJiraSignIn();
   let refuse!: (error: Error) => void;
   request.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = reject; }));
   press(buttonNamed(dialog, `Cancel signing in to ${isolate("jira")}`)!);
@@ -469,9 +451,7 @@ it("raises a cancel refused after the dialog has closed", async () => {
 });
 
 it("hands focus on Cancel to the row's Sign in when the sign-in ends", async () => {
-  const dialog = await openWithServers([serverOf()]);
-  const auth = nextAuth();
-  press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
+  const { dialog, auth } = await startJiraSignIn();
   request.mockResolvedValueOnce({ type: "ack", id: null });
   const cancel = buttonNamed(dialog, `Cancel signing in to ${isolate("jira")}`)!;
   act(() => cancel.focus());
@@ -483,9 +463,7 @@ it("hands focus on Cancel to the row's Sign in when the sign-in ends", async () 
 it("announces a sign-in that succeeded, a focus move's delay after it", async () => {
   windowAttention();
   fakeTimers();
-  const dialog = await openWithServers([serverOf()]);
-  const auth = nextAuth();
-  press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
+  const { dialog, auth } = await startJiraSignIn();
   nextReading();
   await act(async () => vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
   await auth.end({ status: "succeeded", detail: null });
@@ -514,9 +492,7 @@ it("announces a first failure that answers right after the dialog opened a focus
 });
 
 it("hands focus to the new Alert's Try again when one failure's Alert replaces another's", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.fail(CONNECTION_CLOSED());
   const retry = nextReading();
   const tryAgain = buttonNamed(dialog, "Try again")!;
@@ -528,9 +504,7 @@ it("hands focus to the new Alert's Try again when one failure's Alert replaces a
 });
 
 it("hands focus to Refresh when an Alert with no Try again replaces the one that held it", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.fail(CONNECTION_CLOSED());
   const retry = nextReading();
   const tryAgain = buttonNamed(dialog, "Try again")!;
@@ -543,9 +517,7 @@ it("hands focus to Refresh when an Alert with no Try again replaces the one that
 });
 
 it("hands focus on Details to the new Alert's Try again when a reading with nothing behind Details replaces it", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.answer(inventoryOf({ unavailable: { reason: "failed", detail: "claude exited with status 1" } }));
   const details = buttonNamed(dialog, "Details")!;
   act(() => details.focus());
@@ -560,9 +532,7 @@ it("hands focus on Details to the new Alert's Try again when a reading with noth
 
 it("hands focus on a failure's link out to the new Alert's Try again when a failure with no link replaces it", async () => {
   const linkOut = () => [...dialog.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent?.includes("Download Git"));
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.fail(daemonError("binary_not_found", { binary: "git" }));
   const link = linkOut()!;
   act(() => link.focus());
@@ -576,9 +546,7 @@ it("hands focus on a failure's link out to the new Alert's Try again when a fail
 
 it("keeps Try again and its Alert mounted when a retry removes Details, then announces the answer", async () => {
   fakeTimers();
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.answer(inventoryOf({ unavailable: { reason: "failed", detail: "claude exited with status 1" } }));
   await act(async () => vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS));
 
@@ -633,9 +601,7 @@ it("leaves focus on the page alone when a reading answers with nothing removed f
 });
 
 it("shows one progress line and neither Refresh nor the age until the first answer is in", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   expect(dialog.textContent).toContain("Reading connectors and MCP servers…");
   expect(spinners(dialog)).toBe(1);
   expect(dialog.querySelector('[role="progressbar"]')).toBeNull();
@@ -653,9 +619,7 @@ it.each<[string, (reading: ReturnType<typeof nextReading>) => Promise<void>]>([
   ["an unavailable inventory", (reading) => reading.answer(inventoryOf({ unavailable: { reason: "timed_out", detail: null } }))],
   ["a refused reading", (reading) => reading.fail(CONNECTION_CLOSED())],
 ])("brings the Refresh button in with the first answer, %s", async (_, answer) => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   expect(buttonNamed(dialog, REFRESH)).toBeUndefined();
   await answer(reading);
   expect(buttonNamed(dialog, REFRESH)).toBeDefined();
@@ -767,9 +731,7 @@ it("shows a later reading that does not answer within READING_CEILING_MS as time
 
 it("lets the daemon's late answer replace the timed-out alert", async () => {
   fakeTimers();
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await act(async () => vi.advanceTimersByTime(READING_CEILING_MS));
   expect(dialog.textContent).toContain("Reading timed out");
   await reading.answer(inventoryOf({ connectors: [{ id: "a", name: "Gmail", state: "connected", plugins: [] }] }));
@@ -780,9 +742,7 @@ it("lets the daemon's late answer replace the timed-out alert", async () => {
 
 it("lets the daemon's late failure replace the timed-out alert", async () => {
   fakeTimers();
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await act(async () => vi.advanceTimersByTime(READING_CEILING_MS));
   await reading.fail(CONNECTION_CLOSED());
   expect(dialog.textContent).not.toContain("Reading timed out");
@@ -791,9 +751,7 @@ it("lets the daemon's late failure replace the timed-out alert", async () => {
 
 it("keeps the answer of the reading that Try again started over the late answer of the one that timed out", async () => {
   fakeTimers();
-  const late = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading: late, dialog } = await openClaudeInventory();
   await act(async () => vi.advanceTimersByTime(READING_CEILING_MS));
   const retry = nextReading();
   press(buttonNamed(dialog, "Try again")!);
@@ -809,9 +767,7 @@ it("keeps the answer of the reading that Try again started over the late answer 
 
 it("keeps the answer of the reading that Try again started when the stale late answer comes after it has answered", async () => {
   fakeTimers();
-  const late = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading: late, dialog } = await openClaudeInventory();
   await act(async () => vi.advanceTimersByTime(READING_CEILING_MS));
   const retry = nextReading();
   press(buttonNamed(dialog, "Try again")!);
@@ -826,9 +782,7 @@ it("keeps the answer of the reading that Try again started when the stale late a
 
 it("does nothing when a reading's timers fall due after the dialog has closed", async () => {
   fakeTimers();
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   const logged = vi.spyOn(console, "error").mockImplementation(() => {});
   onTestFinished(() => logged.mockRestore());
   await closeDialog(dialog);
@@ -872,9 +826,7 @@ it("shows a first reading under StrictMode as timed out after READING_CEILING_MS
 });
 
 it("lays the platform connectors out as a table of Name, Status and Details, labelled by its heading", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.answer(inventoryOf({
     connectors: [
       { id: "claude.ai Gmail", name: "Gmail", state: "connected", plugins: [] },
@@ -895,9 +847,7 @@ it("lays the platform connectors out as a table of Name, Status and Details, lab
 });
 
 it("lays the local servers out as a table of Name, Sign-in, Runtime and Details", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.answer(inventoryOf({
     servers: [
       serverOf({ name: "linear", origin: "https://mcp.linear.app/mcp", sign_in: "needs_sign_in", oauth_sign_in: false, copyable: false }),
@@ -920,10 +870,7 @@ it.each<[LocalMcpServer["sign_in"], string]>([
   ["not_needed", "Not needed"],
   ["unknown", "Unknown"],
 ])("words a server whose sign-in is %s as %s in its Sign-in cell", async (signIn, word) => {
-  const reading = nextReading();
-  const { container } = mount("Codex");
-  const dialog = await openMcpOf(container, "codex-work");
-  await reading.answer(inventoryOf({ agent: "codex", account: "codex-work", servers: [serverOf({ sign_in: signIn, oauth_sign_in: false, copyable: false })] }));
+  const dialog = await openWithServers([serverOf({ sign_in: signIn, oauth_sign_in: false, copyable: false })]);
   expect(rowOf(tableOf(dialog, "Local MCP servers"), "jira").texts[1]).toBe(word);
 });
 
@@ -932,17 +879,12 @@ it.each<[LocalMcpServer["runtime"], string]>([
   ["failed", "Failed"],
   ["unknown", "Unknown"],
 ])("words a server whose runtime is %s as %s in its Runtime cell", async (runtime, word) => {
-  const reading = nextReading();
-  const { container } = mount("Codex");
-  const dialog = await openMcpOf(container, "codex-work");
-  await reading.answer(inventoryOf({ agent: "codex", account: "codex-work", servers: [serverOf({ runtime, runtime_message: null, oauth_sign_in: false, copyable: false })] }));
+  const dialog = await openWithServers([serverOf({ runtime, runtime_message: null, oauth_sign_in: false, copyable: false })]);
   expect(rowOf(tableOf(dialog, "Local MCP servers"), "jira").texts[2]).toBe(word);
 });
 
 it("puts a bare mark right after a failed server's Failed badge, its popover holding only what the agent said", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.answer(inventoryOf({
     servers: [
       serverOf({ name: "files", origin: null, sign_in: "not_needed", runtime: "failed", runtime_message: "spawn ENOENT", oauth_sign_in: false, copyable: false }),
@@ -990,9 +932,7 @@ it("puts Sign in or Sign out under a server's facts in its Details cell when it 
 });
 
 it("shows the wait for the browser in the row's Details and Cancel beside Sign in under it while a sign-in waits", async () => {
-  const dialog = await openWithServers([serverOf()]);
-  nextAuth();
-  press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
+  const { dialog } = await startJiraSignIn();
   const { cells } = rowOf(tableOf(dialog, "Local MCP servers"), "jira");
   expect(cells[3].textContent).toContain("Waiting for the sign-in in your browser…");
   const spinner = cells[3].querySelector(`${partSelector.spinner}[aria-hidden="true"]`)!;
@@ -1005,9 +945,7 @@ it("shows the wait for the browser in the row's Details and Cancel beside Sign i
 });
 
 it("names each row by the server's name and a table by its group heading", async () => {
-  const reading = nextReading();
-  const { container } = mount();
-  const dialog = await openMcpOf(container, "claude-work");
+  const { reading, dialog } = await openClaudeInventory();
   await reading.answer(inventoryOf({
     connectors: [{ id: "a", name: "Gmail", state: "connected", plugins: [] }],
     servers: [serverOf({ name: "linear", oauth_sign_in: false, copyable: false })],

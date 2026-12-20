@@ -1110,10 +1110,11 @@ fn a_models_cache_that_says_nothing_gives_no_migration_table() {
     }
 }
 
-/// The models cache is read from the Codex home in effect, the pinned directory when there is
-/// one, and nothing is passed when there is none.
-#[test]
-fn the_migration_override_comes_from_the_codex_home_in_effect() {
+fn codex_homes() -> (
+    crate::adapter::tests::SpecFixture,
+    std::path::PathBuf,
+    std::path::PathBuf,
+) {
     let mut fixture = spec_fixture();
     let shell_home = fixture.scratch.join("shell-codex-home");
     let pinned = fixture.scratch.join("pinned-codex-home");
@@ -1124,6 +1125,14 @@ fn the_migration_override_comes_from_the_codex_home_in_effect() {
         "CODEX_HOME".to_string(),
         shell_home.to_string_lossy().into_owned(),
     );
+    (fixture, shell_home, pinned)
+}
+
+/// The models cache is read from the Codex home in effect, the pinned directory when there is
+/// one, and nothing is passed when there is none.
+#[test]
+fn the_migration_override_comes_from_the_codex_home_in_effect() {
+    let (mut fixture, shell_home, pinned) = codex_homes();
     let migrations = |fixture: &crate::adapter::tests::SpecFixture| {
         overrides(&CodexProvider.plan(&fixture.spec()).expect("plan").args)
             .into_iter()
@@ -1154,16 +1163,7 @@ fn the_migration_override_comes_from_the_codex_home_in_effect() {
 /// when there is one — not the shell's or the default one.
 #[test]
 fn the_approval_setting_is_read_from_the_pinned_codex_home() {
-    let mut fixture = spec_fixture();
-    let shell_home = fixture.scratch.join("shell-codex-home");
-    let pinned = fixture.scratch.join("pinned-codex-home");
-    for dir in [&shell_home, &pinned] {
-        std::fs::create_dir_all(dir).expect("codex home");
-    }
-    fixture.shell_env.insert(
-        "CODEX_HOME".to_string(),
-        shell_home.to_string_lossy().into_owned(),
-    );
+    let (mut fixture, shell_home, pinned) = codex_homes();
     std::fs::write(
         shell_home.join("config.toml"),
         "approvals_reviewer = \"auto_review\"\n",

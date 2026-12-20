@@ -281,7 +281,10 @@ mod tests {
 
     use crate::messaging::outbox::{Drain, MAX_REDELIVERIES};
     use crate::platform::term::PartialWrite;
-    use crate::protocol::{notice_code, AgentId, Event, SessionStatus};
+    use crate::protocol::{
+        notice_code, AgentId, Event, QueuedMessageFailureKind, QueuedMessageState, QueuedMode,
+        SessionStatus,
+    };
     use crate::session::term::{GivenBack, MessageTransport, QueueStart, Sent, TransportEvents};
     use crate::state::test_support::insert_record;
     use crate::test_support::{app_state, fake_live_session};
@@ -528,29 +531,16 @@ mod tests {
         assert!(kept[0].1.contains("gave it back unsent"), "{kept:?}");
     }
 
-    /// A message of the composer queue that the agent gives back is written again under new
-    /// tickets, and the composer queue follows it across them: dropped at last, it comes back to
-    /// its row as not delivered with the give-back as its failure, and the notice says so
-    /// (`queue: "back"`), which the window shows on the row rather than as an alert.
-    #[test]
-    fn a_composers_message_given_back_every_time_comes_back_to_its_row() {
-        use crate::protocol::{
-            QueuedMessage, QueuedMessageFailureKind, QueuedMessageState, QueuedMode,
-        };
+    fn queue_composer_message(state: &crate::state::AppState, text: &str) {
+        use crate::protocol::QueuedMessage;
         use crate::state::composer::How;
 
-        let (state, dir) = app_state("returned-composer-message");
-        insert_record(&state, &dir, "s", SessionStatus::Working);
-        let server = Arc::new(GivingBack::default());
-        let live = fake_live_session("s", AgentId::CLAUDE, 120, 40, "sleep 30")
-            .with_transport(server.clone());
-        state.register_live(live.clone());
         state
             .composer_add(
                 "s",
                 QueuedMessage {
                     id: "m".to_string(),
-                    segments: crate::protocol::text_segments("never taken"),
+                    segments: crate::protocol::text_segments(text),
                     command: false,
                     mode: QueuedMode::WhenIdle,
                     state: QueuedMessageState::Waiting,
@@ -563,9 +553,24 @@ mod tests {
         state
             .composer_begin_send("s", "m", How::Idle, false)
             .unwrap();
-        let ticket = state.queue_message("s", "never taken").unwrap();
+        let ticket = state.queue_message("s", text).unwrap();
         state.outbox.mark_composer(ticket);
         state.composer_note_ticket("m", ticket);
+    }
+
+    /// A message of the composer queue that the agent gives back is written again under new
+    /// tickets, and the composer queue follows it across them: dropped at last, it comes back to
+    /// its row as not delivered with the give-back as its failure, and the notice says so
+    /// (`queue: "back"`), which the window shows on the row rather than as an alert.
+    #[test]
+    fn a_composers_message_given_back_every_time_comes_back_to_its_row() {
+        let (state, dir) = app_state("returned-composer-message");
+        insert_record(&state, &dir, "s", SessionStatus::Working);
+        let server = Arc::new(GivingBack::default());
+        let live = fake_live_session("s", AgentId::CLAUDE, 120, 40, "sleep 30")
+            .with_transport(server.clone());
+        state.register_live(live.clone());
+        queue_composer_message(&state, "never taken");
         let mut events = state.subscribe();
         state.flush_outbox("s", SessionStatus::Working);
         assert!(
@@ -649,38 +654,13 @@ mod tests {
     /// says it is back in the queue (`queue: "back"`), so the window raises no alert.
     #[test]
     fn a_composers_message_refused_after_it_was_given_back_comes_back_to_its_row_refused() {
-        use crate::protocol::{
-            QueuedMessage, QueuedMessageFailureKind, QueuedMessageState, QueuedMode,
-        };
-        use crate::state::composer::How;
-
         let (state, dir) = app_state("returned-composer-message-refused");
         insert_record(&state, &dir, "s", SessionStatus::Working);
         let server = Arc::new(RefusesAgain::default());
         let live = fake_live_session("s", AgentId::CLAUDE, 120, 40, "sleep 30")
             .with_transport(server.clone());
         state.register_live(live.clone());
-        state
-            .composer_add(
-                "s",
-                QueuedMessage {
-                    id: "m".to_string(),
-                    segments: crate::protocol::text_segments("held for the turn"),
-                    command: false,
-                    mode: QueuedMode::WhenIdle,
-                    state: QueuedMessageState::Waiting,
-                    failure: None,
-                    created_at: 1,
-                },
-                Vec::new(),
-            )
-            .unwrap();
-        state
-            .composer_begin_send("s", "m", How::Idle, false)
-            .unwrap();
-        let ticket = state.queue_message("s", "held for the turn").unwrap();
-        state.outbox.mark_composer(ticket);
-        state.composer_note_ticket("m", ticket);
+        queue_composer_message(&state, "held for the turn");
         state.flush_outbox("s", SessionStatus::Working);
         assert!(state.queued_messages("s").unwrap().is_empty());
 

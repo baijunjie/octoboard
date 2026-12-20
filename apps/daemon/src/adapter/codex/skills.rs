@@ -47,6 +47,13 @@ mod tests {
         std::fs::write(path, text).unwrap();
     }
 
+    fn descriptions(skills: &[SessionSkill]) -> Vec<(&str, Option<&str>)> {
+        skills
+            .iter()
+            .map(|skill| (skill.name.as_str(), skill.description.as_deref()))
+            .collect()
+    }
+
     /// An untrusted project's skills are listed too, as Codex loads them. A skill is named by its
     /// front matter `name`, else its directory, so two directories of one name with different front
     /// matter names are both listed, and a nearer skill hides a farther one of the same name.
@@ -87,12 +94,8 @@ mod tests {
         ]
         .into();
         let skills = list(&SkillScope::new(&env, &cwd, &[]));
-        let seen: Vec<_> = skills
-            .iter()
-            .map(|skill| (skill.name.as_str(), skill.description.as_deref()))
-            .collect();
         assert_eq!(
-            seen,
+            descriptions(&skills),
             [
                 ("global", Some("From the home")),
                 ("mine", None),
@@ -223,11 +226,7 @@ mod tests {
             ),
         );
         let skills = list(&SkillScope::new(&w.env, &w.cwd, &[]));
-        let seen: Vec<_> = skills
-            .iter()
-            .map(|skill| (skill.name.as_str(), skill.description.as_deref()))
-            .collect();
-        assert_eq!(seen, [("both", Some("far")), ("on", None)]);
+        assert_eq!(descriptions(&skills), [("both", Some("far")), ("on", None)]);
     }
 
     /// Codex's custom prompts are not skills.
@@ -255,11 +254,7 @@ mod tests {
         )
         .unwrap();
         let skills = list(&SkillScope::new(&w.env, &home, &[]));
-        let seen: Vec<_> = skills
-            .iter()
-            .map(|skill| (skill.name.as_str(), skill.description.as_deref()))
-            .collect();
-        assert_eq!(seen, [("x", Some("linked"))]);
+        assert_eq!(descriptions(&skills), [("x", Some("linked"))]);
     }
 
     /// A file of the working directory's own `.agents/skills` linked out of the project is not read:
@@ -277,10 +272,6 @@ mod tests {
         )
         .unwrap();
         let skills = list(&SkillScope::new(&w.env, &w.cwd, &[]));
-        let seen: Vec<_> = skills
-            .iter()
-            .map(|skill| (skill.name.as_str(), skill.description.as_deref()))
-            .collect();
-        assert_eq!(seen, [("y", None)]);
+        assert_eq!(descriptions(&skills), [("y", None)]);
     }
 }

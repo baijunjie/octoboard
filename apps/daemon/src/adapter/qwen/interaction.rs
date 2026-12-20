@@ -807,6 +807,19 @@ mod tests {
         }
     }
 
+    const FILE_CHOICES: &[(&str, ChoiceEffect)] = &[
+        ("1", ChoiceEffect::Allow),
+        ("2", ChoiceEffect::AllowRemember),
+        ("3", ChoiceEffect::Deny),
+    ];
+
+    const COMMAND_CHOICES: &[(&str, ChoiceEffect)] = &[
+        ("1", ChoiceEffect::Allow),
+        ("2", ChoiceEffect::AllowRemember),
+        ("3", ChoiceEffect::AllowRemember),
+        ("4", ChoiceEffect::Deny),
+    ];
+
     fn choices(prompt: &PermissionPrompt) -> Vec<(&str, ChoiceEffect)> {
         prompt
             .choices
@@ -829,14 +842,7 @@ mod tests {
             prompt.title.as_deref(),
             Some("/scratch/q26-run/work/ok.txt")
         );
-        assert_eq!(
-            choices(&prompt),
-            [
-                ("1", ChoiceEffect::Allow),
-                ("2", ChoiceEffect::AllowRemember),
-                ("3", ChoiceEffect::Deny)
-            ]
-        );
+        assert_eq!(choices(&prompt), FILE_CHOICES);
         assert!(prompt.choices.iter().all(|choice| choice.text.is_none()));
 
         let (at, prompt) =
@@ -855,15 +861,7 @@ mod tests {
         assert_eq!(prompt.category, Some(ToolCategory::Command));
         assert_eq!(prompt.title.as_deref(), Some("mkdir probe-dir"));
         assert_eq!(prompt.detail.as_deref(), Some("Make a directory"));
-        assert_eq!(
-            choices(&prompt),
-            [
-                ("1", ChoiceEffect::Allow),
-                ("2", ChoiceEffect::AllowRemember),
-                ("3", ChoiceEffect::AllowRemember),
-                ("4", ChoiceEffect::Deny),
-            ]
-        );
+        assert_eq!(choices(&prompt), COMMAND_CHOICES);
         permission_of(QwenInteractions.read(capture!("prompt_shell_cursor_moved"), &calls));
     }
 
@@ -934,15 +932,7 @@ mod tests {
         let (_, prompt) = permission_of(QwenInteractions.read(fetch, &[hooked(3)]));
         assert_eq!(prompt.category, Some(ToolCategory::Web));
         assert_eq!(prompt.title.as_deref(), Some("http://127.0.0.1:9/page"));
-        assert_eq!(
-            choices(&prompt),
-            [
-                ("1", ChoiceEffect::Allow),
-                ("2", ChoiceEffect::AllowRemember),
-                ("3", ChoiceEffect::AllowRemember),
-                ("4", ChoiceEffect::Deny),
-            ]
-        );
+        assert_eq!(choices(&prompt), COMMAND_CHOICES);
         let other_url = call("web_fetch", json!({ "url": "http://127.0.0.1:9/pag" }));
         assert_eq!(QwenInteractions.read(fetch, &[other_url]), Reading::Up);
 
@@ -957,14 +947,7 @@ mod tests {
         let notebook = capture!("prompt_notebook");
         let (_, prompt) = permission_of(QwenInteractions.read(notebook, &[hooked(5)]));
         assert_eq!(prompt.category, Some(ToolCategory::FileEdit));
-        assert_eq!(
-            choices(&prompt),
-            [
-                ("1", ChoiceEffect::Allow),
-                ("2", ChoiceEffect::AllowRemember),
-                ("3", ChoiceEffect::Deny)
-            ]
-        );
+        assert_eq!(choices(&prompt), FILE_CHOICES);
     }
 
     /// A tool whose prompt was not measured is matched by a text of its input drawn as a whole row

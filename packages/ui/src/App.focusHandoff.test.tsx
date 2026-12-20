@@ -54,9 +54,14 @@ const agentInput = () => document.querySelector("[data-region=terminal] textarea
 /** The connection banner's Try again, where it is offered. */
 const bannerTryAgain = () => Array.from(document.querySelectorAll<HTMLElement>("[data-region=banner] button")).find((button) => button.textContent === "Try again");
 
-it("hands focus on an archived session's owner link to its history when the owner's record is deleted", async () => {
+it.each([
+  ["console", "s-owner", undefined, "Release captain", "archived"],
+  // No console session above the selection re-renders on deletion. The interrupted owner keeps the
+  // archived session under it in the archive preview.
+  ["project", "s-coordinator", project.id, "Release coordinator", "interrupted"],
+] as const)("hands focus from an archived session's deleted %s owner link to its history", async (_kind, id, projectId, name, status) => {
   stubWindow();
-  const owner = sessionOf("s-owner", console_.id, undefined, "Release captain", "archived");
+  const owner = sessionOf(id, console_.id, projectId, name, status);
   const archived = sessionOf("s-old", console_.id, project.id, "Old fix", "archived", { bound_to: owner.id });
   const daemon = fakeDaemon(snapshotState({ consoles: [console_], projects: [project], sessions: [owner, archived, live] }), (body) =>
     body.type === "read_session_history" ? { type: "session_history", id: null, messages: [{ speaker: "user", text: "Hello", turn: 1 }] } : defaultDaemonReply(body));
@@ -65,31 +70,10 @@ it("hands focus on an archived session's owner link to its history when the owne
   await pressMenuItem("View archive");
   await pressMenuItem("Old fix");
   const link = document.querySelector<HTMLElement>("[data-region=terminal] header button");
-  expect(link?.textContent).toContain("Release captain");
+  expect(link?.textContent).toContain(name);
   act(() => link!.focus());
 
   // Archive clean-up deleting the owner's record takes the link away while it holds focus.
-  await deliver(daemon, { type: "session_deleted", session: owner.id });
-  expect(document.querySelector("[data-region=terminal] header button")).toBeNull();
-  expect(document.activeElement).toBe(document.querySelector("[data-region=terminal] [role=region][tabindex]"));
-});
-
-it("hands focus on an archived session's owner link to its history when a project-session owner's record is deleted", async () => {
-  stubWindow();
-  // A project-session owner: no console session sits above the selection, so nothing above the history renders on
-  // the deletion. Interrupted rather than archived, so the archive's preview lists the session under it.
-  const owner = sessionOf("s-coordinator", console_.id, project.id, "Release coordinator", "interrupted");
-  const archived = sessionOf("s-old", console_.id, project.id, "Old fix", "archived", { bound_to: owner.id });
-  const daemon = fakeDaemon(snapshotState({ consoles: [console_], projects: [project], sessions: [owner, archived, live] }), (body) =>
-    body.type === "read_session_history" ? { type: "session_history", id: null, messages: [{ speaker: "user", text: "Hello", turn: 1 }] } : defaultDaemonReply(body));
-  mountApp(daemon);
-  await pressElement(byLabel(`Actions for project ${isolate(project.name)}`));
-  await pressMenuItem("View archive");
-  await pressMenuItem("Old fix");
-  const link = document.querySelector<HTMLElement>("[data-region=terminal] header button");
-  expect(link?.textContent).toContain("Release coordinator");
-  act(() => link!.focus());
-
   await deliver(daemon, { type: "session_deleted", session: owner.id });
   expect(document.querySelector("[data-region=terminal] header button")).toBeNull();
   expect(document.activeElement).toBe(document.querySelector("[data-region=terminal] [role=region][tabindex]"));

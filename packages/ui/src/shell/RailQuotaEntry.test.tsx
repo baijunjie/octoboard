@@ -741,23 +741,33 @@ it("marks itself the topmost Escape taker only while open", () => {
   expect(document.querySelector("[data-escape-topmost]")).toBeNull();
 });
 
-it("follows the selected session's actual agent and account, account switches and live quota updates", () => {
-  fakeTimers();
-  const { store, container } = mount();
-  const host = container.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  onTestFinished(() => act(() => root.unmount()));
-  const session: Session = { compatibility: {}, send_mode: "now",
+function selectedSession(overrides: Partial<Session> = {}): Session {
+  return {
+    compatibility: {}, send_mode: "now",
     id: "selected", agent: "claude", account_id: "claude-work", config_dir: accounts[0]!.config_dir, console_id: "console", host_id: "local",
     kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
     pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
+    ...overrides,
   };
-  act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
+}
+
+function sessionEntry({ store, container }: ReturnType<typeof mount>) {
+  const host = container.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  onTestFinished(() => act(() => root.unmount()));
   const select = (id?: string) => act(() => root.render(
     <DaemonProvider value={testDaemon({ store, request })}>
       <RailQuotaEntry selectedSessionId={id} onOpenSettingsAt={onOpenSettingsAt} />
     </DaemonProvider>,
   ));
+  return { store, host, select };
+}
+
+it("follows the selected session's actual agent and account, account switches and live quota updates", () => {
+  fakeTimers();
+  const { store, host, select } = sessionEntry(mount());
+  const session = selectedSession();
+  act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
   const button = () => host.querySelector("button")!;
   const fill = () => button().querySelector(QUOTA_CAPSULE_SELECTOR);
   select(session.id);
@@ -789,21 +799,9 @@ it("follows the selected session's actual agent and account, account switches an
 
 it("opens on the tab of the agent whose quota the button shows, each time, and on the first tab with none", () => {
   fakeTimers();
-  const { store, container } = mount();
-  const host = container.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  onTestFinished(() => act(() => root.unmount()));
-  const session: Session = { compatibility: {}, send_mode: "now",
-    id: "selected", agent: "codex", account_id: null, config_dir: null, console_id: "console", host_id: "local",
-    kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
-  };
+  const { store, host, select } = sessionEntry(mount());
+  const session = selectedSession({ agent: "codex", account_id: null, config_dir: null });
   act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
-  const select = (id?: string) => act(() => root.render(
-    <DaemonProvider value={testDaemon({ store, request })}>
-      <RailQuotaEntry selectedSessionId={id} onOpenSettingsAt={onOpenSettingsAt} />
-    </DaemonProvider>,
-  ));
   const selectedTab = () => tabs().find((tab) => tab.getAttribute("aria-selected") === "true")?.textContent;
   const entry = () => host.querySelector("button")!;
   select(session.id);
@@ -827,7 +825,7 @@ it("opens on the tab of the agent whose quota the button shows, each time, and o
 
 it("opens the shown agent's list scrolled to the selected session's account, with room for the fade", () => {
   fakeTimers();
-  const { store, container } = mount();
+  const mounted = mount();
   // jsdom has no layout: a row's offset is its place among its siblings, 100 px each, and a scroller keeps what is set.
   const scrolled = new WeakMap<Element, number>();
   const offset = vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
@@ -840,20 +838,9 @@ it("opens the shown agent's list scrolled to the selected session's account, wit
     offset.mockRestore();
     top.mockRestore();
   });
-  const host = container.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  onTestFinished(() => act(() => root.unmount()));
-  const session: Session = { compatibility: {}, send_mode: "now",
-    id: "selected", agent: "claude", account_id: "claude-work", config_dir: accounts[0]!.config_dir, console_id: "console", host_id: "local",
-    kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
-  };
+  const { store, host, select } = sessionEntry(mounted);
+  const session = selectedSession();
   act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
-  const select = (id?: string) => act(() => root.render(
-    <DaemonProvider value={testDaemon({ store, request })}>
-      <RailQuotaEntry selectedSessionId={id} onOpenSettingsAt={onOpenSettingsAt} />
-    </DaemonProvider>,
-  ));
   /** The scroll position the shown agent's list was given when the panel mounted. */
   const positions = () => Array.from(document.querySelectorAll('[role="tabpanel"]'), (tabpanel) =>
     Array.from(tabpanel.querySelectorAll("div"), (div) => scrolled.get(div)).find((value) => value !== undefined));
@@ -874,23 +861,12 @@ it("opens the shown agent's list scrolled to the selected session's account, wit
 
 it("draws the button's window full, and says so, once its reset time passes while mounted", () => {
   fakeTimers();
-  const { store, container } = mount();
-  const host = container.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  onTestFinished(() => act(() => root.unmount()));
-  const session: Session = { compatibility: {}, send_mode: "now",
-    id: "selected", agent: "codex", account_id: null, config_dir: null, console_id: "console", host_id: "local",
-    kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
-  };
+  const { store, host, select } = sessionEntry(mount());
+  const session = selectedSession({ agent: "codex", account_id: null, config_dir: null });
   const used = quota("codex", null, "plus");
   used.windows = [{ ...used.windows[0]!, used_percent: 100, resets_at: NOW + 10 * MINUTE }];
   act(() => store.setState({ sessions: new Map([[session.id, session]]), accountQuotas: [used] }));
-  act(() => root.render(
-    <DaemonProvider value={testDaemon({ store, request })}>
-      <RailQuotaEntry selectedSessionId={session.id} onOpenSettingsAt={onOpenSettingsAt} />
-    </DaemonProvider>,
-  ));
+  select(session.id);
   const button = host.querySelector("button")!;
   expect(remaining(button)).toEqual(["0%"]);
   expect(button.getAttribute("aria-label")).toContain("5h 0% remaining");
@@ -901,19 +877,10 @@ it("draws the button's window full, and says so, once its reset time passes whil
 
 it("hides the mini bar for unread, failed, stale or unavailable quota instead of showing another account", () => {
   fakeTimers();
-  const { store, container } = mount();
-  const host = container.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  onTestFinished(() => act(() => root.unmount()));
-  const session: Session = { compatibility: {}, send_mode: "now",
-    id: "selected", agent: "claude", account_id: "claude-work", console_id: "console", host_id: "local",
-    kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, config_dir: null, ended_at: null,
-  };
+  const { store, host, select } = sessionEntry(mount());
+  const session = selectedSession({ config_dir: null });
   act(() => store.setState({ sessions: new Map([[session.id, session]]), accountQuotas: [] }));
-  act(() => root.render(<DaemonProvider value={testDaemon({ store, request })}>
-    <RailQuotaEntry selectedSessionId={session.id} onOpenSettingsAt={onOpenSettingsAt} />
-  </DaemonProvider>));
+  select(session.id);
   const fill = () => host.querySelector(QUOTA_CAPSULE_SELECTOR);
   expect(fill()).toBeNull();
   const reading = quota("claude", "claude-work", "max");
@@ -929,19 +896,10 @@ it("hides the mini bar for unread, failed, stale or unavailable quota instead of
 
 it("keeps the mini bar of a session whose agent was removed", () => {
   fakeTimers();
-  const { store, container } = mount();
-  const host = container.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  onTestFinished(() => act(() => root.unmount()));
-  const session: Session = { compatibility: {}, send_mode: "now",
-    id: "selected", agent: "claude", account_id: "claude-work", console_id: "console", host_id: "local",
-    kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, config_dir: null, ended_at: null,
-  };
+  const { store, host, select } = sessionEntry(mount());
+  const session = selectedSession({ config_dir: null });
   act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
-  act(() => root.render(<DaemonProvider value={testDaemon({ store, request })}>
-    <RailQuotaEntry selectedSessionId={session.id} onOpenSettingsAt={onOpenSettingsAt} />
-  </DaemonProvider>));
+  select(session.id);
   const fill = () => host.querySelector(QUOTA_CAPSULE_SELECTOR);
   expect(fill()).not.toBeNull();
   act(() => store.setState({ settings: { ...store.getState().settings, added_agents: ["codex"] } }));
@@ -988,21 +946,10 @@ it("drops a removed account at once, with no copy, while reduced motion is asked
 
 /** Mounts the entry with a Claude Code session on `claude-work` selected, in a host of its own. */
 function mountWithSession(accountId: string | null = "claude-work") {
-  const { store, container } = mount();
-  const host = container.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  onTestFinished(() => act(() => root.unmount()));
-  const session: Session = { compatibility: {}, send_mode: "now",
-    id: "selected", agent: "claude", account_id: accountId, config_dir: null, console_id: "console", host_id: "local",
-    kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
-  };
+  const { store, host, select } = sessionEntry(mount());
+  const session = selectedSession({ account_id: accountId, config_dir: null });
   act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
-  act(() => root.render(
-    <DaemonProvider value={testDaemon({ store, request })}>
-      <RailQuotaEntry selectedSessionId={session.id} onOpenSettingsAt={onOpenSettingsAt} />
-    </DaemonProvider>,
-  ));
+  select(session.id);
   return { button: host.querySelector("button")! };
 }
 
@@ -1073,22 +1020,10 @@ it("leaves the accounts alone for a keyboard opening after the mouse crossed the
 
 it("lists a turned-off account only for the selected session that is still running on it", () => {
   fakeTimers();
-  const { store, container } = mount();
-  const host = container.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  onTestFinished(() => act(() => root.unmount()));
+  const { store, host, select } = sessionEntry(mount());
   act(() => store.setState({ settings: { ...store.getState().settings, accounts: accounts.map((account) => ({ ...account, disabled: true })), disabled_default_accounts: ["claude"] } }));
-  const session: Session = { compatibility: {}, send_mode: "now",
-    id: "selected", agent: "claude", account_id: "claude-work", config_dir: accounts[0]!.config_dir, console_id: "console", host_id: "local",
-    kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
-  };
+  const session = selectedSession();
   act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
-  const select = (id?: string) => act(() => root.render(
-    <DaemonProvider value={testDaemon({ store, request })}>
-      <RailQuotaEntry selectedSessionId={id} onOpenSettingsAt={onOpenSettingsAt} />
-    </DaemonProvider>,
-  ));
   const claudeNames = () => {
     openPanel(host.querySelector("button")!);
     // Claude Code's tab is the first, when it is listed at all.
@@ -1118,23 +1053,11 @@ it("lists a turned-off account only for the selected session that is still runni
 
 it("drops the tab of an agent whose accounts are all turned off, bar the one the selected running session is on, and explains an empty panel", () => {
   fakeTimers();
-  const { store, container } = mount();
-  const host = container.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  onTestFinished(() => act(() => root.unmount()));
+  const { store, host, select } = sessionEntry(mount());
   // Claude Code's accounts are both off; Codex's default account is on.
   act(() => store.setState({ settings: { ...store.getState().settings, accounts: [{ ...accounts[0]!, disabled: true }, accounts[1]!], disabled_default_accounts: ["claude"] } }));
-  const session: Session = { compatibility: {}, send_mode: "now",
-    id: "selected", agent: "claude", account_id: "claude-work", config_dir: accounts[0]!.config_dir, console_id: "console", host_id: "local",
-    kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
-  };
+  const session = selectedSession();
   act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
-  const select = (id?: string) => act(() => root.render(
-    <DaemonProvider value={testDaemon({ store, request })}>
-      <RailQuotaEntry selectedSessionId={id} onOpenSettingsAt={onOpenSettingsAt} />
-    </DaemonProvider>,
-  ));
   const tabNames = () => {
     openPanel(host.querySelector("button")!);
     const names = tabs().map((tab) => tab.textContent);
@@ -1170,23 +1093,12 @@ it("drops the tab of an agent whose accounts are all turned off, bar the one the
  * into a host of its own so the test can change the session and the store. */
 function mountOnTurnedOff(status: Session["status"] = "idle") {
   fakeTimers();
-  const { store, container } = mount();
-  const host = container.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  onTestFinished(() => act(() => root.unmount()));
+  const { store, host, select } = sessionEntry(mount());
   act(() => store.setState({ settings: { ...store.getState().settings, accounts: [{ ...accounts[0]!, disabled: true }, accounts[1]!], disabled_default_accounts: ["claude"] } }));
-  const session: Session = { compatibility: {}, send_mode: "now",
-    id: "selected", agent: "claude", account_id: "claude-work", config_dir: accounts[0]!.config_dir, console_id: "console", host_id: "local",
-    kind: "console", role: "coordinator", origin: "console", title: "Selected", status, has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
-  };
+  const session = selectedSession({ status });
   const setStatus = (next: Session["status"]) => act(() => store.setState({ sessions: new Map([[session.id, { ...session, status: next }]]) }));
   setStatus(status);
-  act(() => root.render(
-    <DaemonProvider value={testDaemon({ store, request })}>
-      <RailQuotaEntry selectedSessionId={session.id} onOpenSettingsAt={onOpenSettingsAt} />
-    </DaemonProvider>,
-  ));
+  select(session.id);
   return { store, button: host.querySelector("button")!, setStatus };
 }
 

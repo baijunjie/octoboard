@@ -73,6 +73,14 @@ function settle(): void {
   runOutTimers();
 }
 
+function focusedEditor(initial: string) {
+  fakeEditorClock();
+  const editor = setUp(initial);
+  editor.view.focus();
+  settle();
+  return editor;
+}
+
 function clipboardEvent(type: "copy" | "cut" | "paste", data: Record<string, string> = {}) {
   const event = new Event(type, { bubbles: true, cancelable: true }) as ClipboardEvent;
   Object.defineProperty(event, "clipboardData", {
@@ -548,11 +556,8 @@ describe("the composer's editor", () => {
   });
 
   it("shows an inline element's marks while the selection is in it or at its edge, a fenced block's fences while in it", () => {
-    fakeEditorClock();
     const source = "# Title\n**bold** [link](https://x.y)\n```\nfenced\n```\nend";
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor(source);
     const lines = () => [...field.querySelectorAll(".cm-line")].map((line) => shownText(line));
     setEditorSelection(field, source.indexOf("bold"));
     expect(lines()).toEqual(["Title", "**bold** link", "fenced", "end"]);
@@ -571,10 +576,7 @@ describe("the composer's editor", () => {
   });
 
   it("hides a quote's marks and a heading's opening `#`s once their space is typed, on the caret's line too, the text unchanged", () => {
-    fakeEditorClock();
-    const { field, view, text } = setUp("intro");
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor("intro");
     const lines = () => [...field.querySelectorAll(".cm-line")].map((line) => shownText(line));
     const type = (typed: string) => act(() => view.dispatch(view.state.replaceSelection(typed)));
     setEditorSelection(field, "intro".length);
@@ -606,21 +608,15 @@ describe("the composer's editor", () => {
     ["a `#` with no space after it", "#Title", "#Title"],
     ["a heading inside a quote", "> # Title", "Title"],
   ])("shows %s as %j on the caret's line, hidden marks and all", (_name, source, shown) => {
-    fakeEditorClock();
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, text } = focusedEditor(source);
     setEditorSelection(field, source.length);
     expect(shownText([...field.querySelectorAll(".cm-line")].at(-1))).toBe(shown);
     expect(text()).toBe(source);
   });
 
   it("hides a list item's mark inside a quote, and shows a heading's closing `#`s, a setext underline and a rule on the lines the selection touches", () => {
-    fakeEditorClock();
     const source = "> - item\n\nTitle\n===\nx\n\n---\n## Head ##\ny";
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, text } = focusedEditor(source);
     const lines = () => [...field.querySelectorAll(".cm-line")].map((line) => shownText(line));
     setEditorSelection(field, source.length);
     expect(lines()).toEqual(["•item", "", "Title", "x", "", "", "Head ", "y"]);
@@ -652,10 +648,7 @@ describe("the composer's editor", () => {
     ["a heading in a quote with no space after its mark", "># Title", [0, 1, 2], 3],
     ["a list item in a quote with no space after its mark", ">- item", [0, 1, 2], 3],
   ] as const)("keeps the caret off the marks of %s: put anywhere in them, it goes to the line's text", (_name, source, inside, start) => {
-    fakeEditorClock();
-    const { field, view } = setUp(`intro\n${source}`);
-    view.focus();
-    settle();
+    const { field, view } = focusedEditor(`intro\n${source}`);
     const offset = "intro\n".length;
     for (const position of inside) {
       setEditorSelection(field, offset + position);
@@ -674,11 +667,8 @@ describe("the composer's editor", () => {
   });
 
   it("leaves a caret in a mark whose space is not yet typed, where it is", () => {
-    fakeEditorClock();
     const source = "intro\n>\n#";
-    const { field, view } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view } = focusedEditor(source);
     for (const position of [source.indexOf(">"), source.indexOf(">") + 1, source.indexOf("#"), source.length]) {
       setEditorSelection(field, position);
       expect(view.state.selection.main.head).toBe(position);
@@ -686,11 +676,8 @@ describe("the composer's editor", () => {
   });
 
   it("moves a caret put on the marks' line by Home or a line up or down to the line's text", () => {
-    fakeEditorClock();
     const source = "plain\n> quoted\n## Title";
-    const { field, view } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view } = focusedEditor(source);
     const press = (key: string, keyCode: number) => act(() => view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key, keyCode, bubbles: true, cancelable: true })));
     setEditorSelection(field, source.indexOf("> quoted") + "> quoted".length);
     press("Home", 36);
@@ -701,11 +688,8 @@ describe("the composer's editor", () => {
   });
 
   it("takes Left from a quote's or heading's text start past its marks to the end of the line before", () => {
-    fakeEditorClock();
     const source = "intro\n> quoted\n## Title\n> - item";
-    const { field, view } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view } = focusedEditor(source);
     const head = () => view.state.selection.main.head;
     const left = () => act(() => view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", keyCode: 37, bubbles: true, cancelable: true })));
     for (const [text, before] of [["quoted", "intro"], ["Title", "intro\n> quoted"], ["item", "intro\n> quoted\n## Title"]] as const) {
@@ -720,11 +704,8 @@ describe("the composer's editor", () => {
   });
 
   it("takes the arrow toward a right-to-left quote's start, Right, past its marks to the line before", () => {
-    fakeEditorClock();
     const source = "مقدمة\n> اقتباس";
-    const { field, view } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view } = focusedEditor(source);
     // The test has no layout to read a line's direction from.
     vi.spyOn(view, "textDirectionAt").mockReturnValue(Direction.RTL);
     setEditorSelection(field, source.indexOf("اقتباس"));
@@ -738,10 +719,7 @@ describe("the composer's editor", () => {
     ["an empty heading", "## ", "## ".length, ""],
     ["a closed heading", "# Title #", "# ".length, "Title #"],
   ])("takes %s's opening `#`s and space away on Backspace right after them, leaving a paragraph, in one undo step", (_name, source, caret, left) => {
-    fakeEditorClock();
-    const { field, view, text, run } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view, text, run } = focusedEditor(source);
     setEditorSelection(field, caret);
     act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     expect(text()).toBe(left);
@@ -752,10 +730,7 @@ describe("the composer's editor", () => {
   });
 
   it("deletes a character as ever on Backspace elsewhere in a heading, from a selection, and where the `#` is code", () => {
-    fakeEditorClock();
-    const { field, view, text } = setUp("");
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor("");
     const backspace = () => act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     const at = (source: string, anchor: number, head = anchor) => {
       act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: source } }));
@@ -774,10 +749,7 @@ describe("the composer's editor", () => {
   });
 
   it("takes one level of quote marks away on Backspace at a quote line's text start", () => {
-    fakeEditorClock();
-    const { field, view, text } = setUp("> dasa");
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor("> dasa");
     const backspace = () => act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     setEditorSelection(field, 2);
     backspace();
@@ -792,10 +764,7 @@ describe("the composer's editor", () => {
     ["> a\n> b", "> a\n> "],
     ["> a\n>b", "> a\n>"],
   ])("joins a quote's later line to the line before on Backspace at its text start, taking the marks and the line break away: %j", (source, caret) => {
-    fakeEditorClock();
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor(source);
     setEditorSelection(field, caret.length);
     act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     expect(text()).toBe("> ab");
@@ -803,10 +772,7 @@ describe("the composer's editor", () => {
   });
 
   it("continues a quote with no space after its mark on Enter, both lines quoted", () => {
-    fakeEditorClock();
-    const { field, view, text } = setUp(">dsa");
-    view.focus();
-    settle();
+    const { field, text } = focusedEditor(">dsa");
     setEditorSelection(field, ">dsa".length);
     act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
     // The new line carries the quote's mark on (CodeMirror's continuation, spaced as the line it continues is not).
@@ -865,10 +831,7 @@ describe("the composer's editor", () => {
   });
 
   it("draws a `>` alone on a line after a quote's first as one of its blank lines, before and after a space is typed, the caret kept off it", () => {
-    fakeEditorClock();
-    const { field, view, text } = setUp("> a");
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor("> a");
     const type = (typed: string) => act(() => view.dispatch(view.state.replaceSelection(typed)));
     const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")].map((line) => [line.classList.contains("md-blockquote"), shownText(line)]);
     setEditorSelection(field, 3);
@@ -885,10 +848,7 @@ describe("the composer's editor", () => {
   });
 
   it("keeps a quote's blank `>` line quoted when Backspace takes the empty quote line below it away", () => {
-    fakeEditorClock();
-    const { field, view, text } = setUp("> dsa\n>\n> ");
-    view.focus();
-    settle();
+    const { field, text } = focusedEditor("> dsa\n>\n> ");
     setEditorSelection(field, text().length);
     act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     expect(text()).toBe("> dsa\n>\n");
@@ -928,11 +888,8 @@ describe("the composer's editor", () => {
   });
 
   it("draws a lone `>` the quote goes on past as a blank line of the quote, its mark hidden and the caret kept off it", () => {
-    fakeEditorClock();
     const source = "> a\n>\n> b";
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor(source);
     const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")].map((line) => [line.classList.contains("md-blockquote"), shownText(line)]);
     const check = () => {
       expect(lines()).toEqual([[true, "a"], [true, ""], [true, "b"]]);
@@ -956,10 +913,7 @@ describe("the composer's editor", () => {
     ["a lone `>` after a quote's `>`, which starts its own quote", "intro\n\n> >", [[true, ">", ">"]]],
     ["an unspaced quote in a spaced one", "intro\n\n> >a", [[true, "a", null]]],
   ])("reads each quote line by its own `>`: %s", (_name, source, expected) => {
-    fakeEditorClock();
-    const { field, view } = setUp(source);
-    view.focus();
-    settle();
+    const { field } = focusedEditor(source);
     const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")].slice(2).map((line) => [line.classList.contains("md-blockquote"), shownText(line), line.querySelector(".md-plain")?.textContent ?? null]);
     expect(lines()).toEqual(expected);
     setEditorSelection(field, source.length);
@@ -1028,10 +982,7 @@ describe("the composer's editor", () => {
   });
 
   it("turns a nested `>` typed on a quote's later line into a nested quote as text follows it, the line staying the quote's all along", () => {
-    fakeEditorClock();
-    const { field, view } = setUp("> dasd\n");
-    view.focus();
-    settle();
+    const { field, view } = focusedEditor("> dasd\n");
     const type = (typed: string) => act(() => view.dispatch(view.state.replaceSelection(typed)));
     const last = () => {
       const line = [...field.querySelectorAll<HTMLElement>(".cm-line")].at(-1)!;
@@ -1051,11 +1002,8 @@ describe("the composer's editor", () => {
     ["a quote", "> ```\n> code\n> ```", ""],
     ["nested quotes", "> > ```\n> > code\n> > ```", " md-quote-depth-2"],
   ])("hides the marks of %s on the lines of a fenced block in it, and its fences with the caret outside the block", (_name, quoted, depth) => {
-    fakeEditorClock();
     const source = `before\n\n${quoted}\nafter`;
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, text } = focusedEditor(source);
     const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")].map((line) => [line.className, shownText(line)]);
     setEditorSelection(field, 0);
     expect(lines()).toEqual([["cm-line", "before"], ["cm-line", ""], [`cm-line md-blockquote md-codeblock md-codeblock-first md-codeblock-last${depth}`, "code"], ["cm-line", "after"]]);
@@ -1073,11 +1021,8 @@ describe("the composer's editor", () => {
   });
 
   it("takes Backspace at the first code line's text start in a quoted fenced block to the end of the opening fence, the text unchanged", () => {
-    fakeEditorClock();
     const source = "> ```\n> code\n> ```";
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor(source);
     setEditorSelection(field, source.indexOf("code"));
     act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     expect(text()).toBe(source);
@@ -1085,11 +1030,8 @@ describe("the composer's editor", () => {
   });
 
   it("joins a later code line of a quoted fenced block to the line before on Backspace at its text start", () => {
-    fakeEditorClock();
     const source = "> ```\n> a\n> b\n> ```";
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor(source);
     setEditorSelection(field, source.indexOf("b"));
     act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     expect(text()).toBe("> ```\n> ab\n> ```");
@@ -1097,11 +1039,8 @@ describe("the composer's editor", () => {
   });
 
   it("shows a last line `> ```` of an unclosed fenced block as code, not as a closing fence, with the caret outside the block", () => {
-    fakeEditorClock();
     const source = "before\n\n```\ncode\n> ```";
-    const { field, view } = setUp(source);
-    view.focus();
-    settle();
+    const { field } = focusedEditor(source);
     setEditorSelection(field, 0);
     const last = [...field.querySelectorAll<HTMLElement>(".cm-line")].at(-1)!;
     expect(shownText(last)).toBe("> ```");
@@ -1115,11 +1054,8 @@ describe("the composer's editor", () => {
     ["`>>`", ">>", "> "],
     ["`> > > `", "> > > ", "> > "],
   ])("takes only the innermost mark and what follows it away on Backspace at the end of an empty nested quote line %s", (_name, line, once) => {
-    fakeEditorClock();
     const source = `> dsa\n${line}`;
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor(source);
     setEditorSelection(field, source.length);
     act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     expect(text()).toBe(`> dsa\n${once}`);
@@ -1132,10 +1068,7 @@ describe("the composer's editor", () => {
     ["a quote's only emoji", ">\u{1F600}", "> ", ""],
     ["a quote's only character in a list item", "- >d", "- > ", ""],
   ])("keeps the quote as an empty quote on Backspace after %s typed with no space after its mark, a space put in the character's place", (_name, source, left, depth) => {
-    fakeEditorClock();
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor(source);
     setEditorSelection(field, source.length);
     act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     expect(text()).toBe(left);
@@ -1147,11 +1080,8 @@ describe("the composer's editor", () => {
   });
 
   it("takes `>>dsa` down as `>> dsa` goes: an empty nested quote, the outer blank line, then out of the quote", () => {
-    fakeEditorClock();
     const source = "> a\n>>dsa";
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, text } = focusedEditor(source);
     setEditorSelection(field, source.length);
     for (const left of ["> a\n>>ds", "> a\n>>d", "> a\n>> ", "> a\n> ", "> a\n"]) {
       act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
@@ -1164,10 +1094,7 @@ describe("the composer's editor", () => {
     ["`>> ` down to nothing", ">> ", [["> ", ""], ["", null]]],
     ["`- >>d` down to nothing", "- >>d", [["- >> ", "md-quote-depth-2"], ["- > ", ""], ["- ", null], ["", null]]],
   ])("keeps the quote's bar at each Backspace on a first line: %s", (_name, source, steps) => {
-    fakeEditorClock();
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, text } = focusedEditor(source);
     setEditorSelection(field, source.length);
     for (const [left, depth] of steps) {
       act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
@@ -1181,21 +1108,15 @@ describe("the composer's editor", () => {
   });
 
   it("deletes a character after a quote's spaced mark as ever on Backspace", () => {
-    fakeEditorClock();
-    const { field, view, text } = setUp("> d");
-    view.focus();
-    settle();
+    const { field, text } = focusedEditor("> d");
     setEditorSelection(field, text().length);
     act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     expect(text()).toBe("> ");
   });
 
   it("takes an empty nested quote line down to the quote's blank line and out of the quote, one Backspace each", () => {
-    fakeEditorClock();
     const source = "> dsa\n>> ";
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, text } = focusedEditor(source);
     const backspace = () => act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     const last = () => {
       const element = [...field.querySelectorAll<HTMLElement>(".cm-line")].at(-1)!;
@@ -1216,10 +1137,7 @@ describe("the composer's editor", () => {
     ["a fenced block's code line", "```\n> > \n```", "```\n> >\n```", "```\n> > ".length],
     ["an indented code line", "    > > ", "    > >", "    > > ".length],
   ])("deletes one character on Backspace at the end of %s that only looks like quote marks", (_name, source, left, caret) => {
-    fakeEditorClock();
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor(source);
     setEditorSelection(field, caret);
     act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     expect(text()).toBe(left);
@@ -1230,10 +1148,7 @@ describe("the composer's editor", () => {
     ["right after a code line's own `> `", "> ```\n> a\n> > foo\n> ```", "> ```\n> a\n> > ".length, "> ```\n> a\n> >foo\n> ```"],
     ["at the end of a code line holding only its own `> `", "> ```\n> a\n> > \n> ```", "> ```\n> a\n> > ".length, "> ```\n> a\n> >\n> ```"],
   ])("deletes one character on Backspace %s in a quoted fenced block, joining nothing", (_name, source, caret, left) => {
-    fakeEditorClock();
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor(source);
     setEditorSelection(field, caret);
     act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     expect(text()).toBe(left);
@@ -1241,10 +1156,7 @@ describe("the composer's editor", () => {
   });
 
   it("takes an empty code line of a quoted fenced block away on Backspace as any quoted code line, and goes to the fence's end from the first", () => {
-    fakeEditorClock();
-    const { field, view, text } = setUp("> ```\n> a\n> \n> ```");
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor("> ```\n> a\n> \n> ```");
     const backspace = () => act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     setEditorSelection(field, "> ```\n> a\n> ".length);
     backspace();
@@ -1258,10 +1170,7 @@ describe("the composer's editor", () => {
   });
 
   it("takes one quote level away per Backspace inside a list item, then the empty item's mark, and all of a list item's marks in a quote at once", () => {
-    fakeEditorClock();
-    const { field, view, text } = setUp("- > > ");
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor("- > > ");
     const backspace = () => act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     setEditorSelection(field, text().length);
     for (const left of ["- > ", "- ", ""]) {
@@ -1274,11 +1183,8 @@ describe("the composer's editor", () => {
   });
 
   it("takes a blank quote line away on Backspace at the text start of the quote line after it, keeping the line quoted", () => {
-    fakeEditorClock();
     const source = "> a\n>\n> b";
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor(source);
     setEditorSelection(field, source.indexOf("b"));
     act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
     expect(text()).toBe("> a\n> b");
@@ -1313,10 +1219,7 @@ describe("the composer's editor", () => {
   });
 
   it("renders an inline element as soon as the caret leaves it, the caret staying at its place in the text", () => {
-    fakeEditorClock();
-    const { field, view, text } = setUp("");
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor("");
     const line = () => shownText(field.querySelector(".cm-line"));
     const type = (typed: string) => act(() => view.dispatch(view.state.replaceSelection(typed)));
     type("say **dadasd**");
@@ -1340,10 +1243,7 @@ describe("the composer's editor", () => {
   });
 
   it("holds the rendering still while an input method composes, and renders once the composition ends", () => {
-    fakeEditorClock();
-    const { field, view } = setUp("**bold**");
-    view.focus();
-    settle();
+    const { field, view } = focusedEditor("**bold**");
     const line = () => shownText(field.querySelector(".cm-line"));
     setEditorSelection(field, "**bold**".length);
     expect(line()).toBe("**bold**");
@@ -1375,11 +1275,8 @@ describe("the composer's editor", () => {
   });
 
   it("leaves a fenced block rendered with the caret on the line above or below it, and shows its fences once the caret is in it", () => {
-    fakeEditorClock();
     const source = "before\n\n```\ncode\nmore\n```\nafter";
-    const { field, view } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view } = focusedEditor(source);
     const lines = () => [...field.querySelectorAll(".cm-line")].map((line) => `${shownText(line)}${line.classList.contains("md-codeblock") ? "#" : ""}`);
     const rendered = ["before", "", "code#", "more#", "after"];
     setEditorSelection(field, "before\n".length);
@@ -1431,11 +1328,8 @@ describe("the composer's editor", () => {
   });
 
   it("keeps the caret off a drawn list mark: to the item's text, or left past it to the line before", () => {
-    fakeEditorClock();
     const source = "intro\n- [ ] task\n  - nested";
-    const { field, view } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view } = focusedEditor(source);
     const head = () => view.state.selection.main.head;
     const left = () => act(() => view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", keyCode: 37, bubbles: true, cancelable: true })));
     // Put anywhere in the mark (a click on it, Home), the caret goes to the text after it.
@@ -1457,11 +1351,8 @@ describe("the composer's editor", () => {
   });
 
   it("takes the arrow toward a right-to-left line's start, Right, past a list mark to the line before", () => {
-    fakeEditorClock();
     const source = "مقدمة\n- بند";
-    const { field, view } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view } = focusedEditor(source);
     // The test has no layout to read a line's direction from.
     vi.spyOn(view, "textDirectionAt").mockReturnValue(Direction.RTL);
     const arrow = (key: string, keyCode: number) => act(() => view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key, keyCode, bubbles: true, cancelable: true })));
@@ -1498,10 +1389,7 @@ describe("the composer's editor", () => {
   });
 
   it("draws a list mark as soon as its space is typed, an empty item under a paragraph's line too, the line above plain", () => {
-    fakeEditorClock();
-    const { field, view, text } = setUp("intro");
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor("intro");
     const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")].map((line) => shownText(line));
     const type = (typed: string) => act(() => view.dispatch(view.state.replaceSelection(typed)));
     setEditorSelection(field, "intro".length);
@@ -1530,10 +1418,7 @@ describe("the composer's editor", () => {
     ["a lone `-`", "intro\n-", "intro\n-".length],
     ["a lone `-` after indentation", "intro\n  -", "intro\n  -".length],
   ])("keeps the line above plain while %s is typed under it, and makes it a heading once the caret leaves or the editor blurs", (_name, source, end) => {
-    fakeEditorClock();
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor(source);
     const heading = () => field.querySelector(".md-h2");
     setEditorSelection(field, end);
     expect(heading()).toBeNull();
@@ -1565,10 +1450,7 @@ describe("the composer's editor", () => {
     ["a quote", "> "],
     ["nested quotes", "> > "],
   ])("keeps a quoted line plain while a bullet is typed under it in %s, the line's quote marks hidden", (_name, quote) => {
-    fakeEditorClock();
-    const { field, view, text } = setUp(`${quote}intro`);
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor(`${quote}intro`);
     const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")];
     const shown = () => lines().map((line) => shownText(line));
     const type = (typed: string) => act(() => view.dispatch(view.state.replaceSelection(typed)));
@@ -1612,10 +1494,7 @@ describe("the composer's editor", () => {
     ["a quote", "> intro\n> -", "> "],
     ["nested quotes", "> > intro\n> > -", "> > "],
   ])("makes a quoted line above a typed `-` a level-2 heading in %s once the caret leaves or the editor blurs", (_name, source, quote) => {
-    fakeEditorClock();
-    const { field, view, text } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view, text } = focusedEditor(source);
     const heading = () => field.querySelector(".md-h2");
     setEditorSelection(field, source.length);
     expect(heading()).toBeNull();
@@ -1633,11 +1512,8 @@ describe("the composer's editor", () => {
   });
 
   it("leaves a lazy `-` under a quoted line as the quote's text, no heading's underline, with the caret at its end or away", () => {
-    fakeEditorClock();
     const source = "> intro\n-";
-    const { field, view } = setUp(source);
-    view.focus();
-    settle();
+    const { field, view } = focusedEditor(source);
     setEditorSelection(field, source.length);
     expect(field.querySelector(".md-h1, .md-h2")).toBeNull();
     setEditorSelection(field, 0);
@@ -1648,11 +1524,8 @@ describe("the composer's editor", () => {
   });
 
   it.each(["--", "=", "  --"])("makes the line above a heading at once under %s, the caret right there", (underline) => {
-    fakeEditorClock();
     const source = `intro\n${underline}`;
-    const { field, view } = setUp("intro");
-    view.focus();
-    settle();
+    const { field, view } = focusedEditor("intro");
     setEditorSelection(field, "intro".length);
     act(() => view.dispatch(view.state.replaceSelection(`\n${underline}`)));
     expect(view.state.doc.toString()).toBe(source);

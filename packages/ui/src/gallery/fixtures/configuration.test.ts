@@ -44,32 +44,19 @@ const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 // What the fixture states by hand has to be what the daemon states: a gallery that shows a project
 // preselected on something it does not offer would settle copy and layout on a state that cannot
 // occur.
-it("preselects the first of the exported path, the default clone directory and the clone that a project offers, and nothing where it offers none", () => {
+it("offers valid project directories and preselects the first available path, derived directory or clone", () => {
   const projects = inspected.flatMap(({ inspection }) => projectsOf(inspection));
   expect(projects.length).toBeGreaterThan(0);
-  for (const { offers, default: preselected, name } of projects) {
+  for (const { offers, default: preselected, path, remote_url, name } of projects) {
     const first = (["exported_path", "default_clone_dir", "clone"] as const).find((choice) => offers[choice] !== null) ?? null;
     expect(preselected, name).toBe(first);
-  }
-});
-
-it("offers a clone only for a project that records a remote", () => {
-  for (const { offers, remote_url, name } of inspected.flatMap(({ inspection }) => projectsOf(inspection))) {
-    if (offers.clone !== null) expect(remote_url, name).not.toBeNull();
-  }
-});
-
-it("offers the recorded path as the directory it is, the derived directory under the default clone directory by the recorded path's last segment, and a clone under it by the repository's name", () => {
-  for (const { offers, path, remote_url, name } of inspected.flatMap(({ inspection }) => projectsOf(inspection))) {
     if (offers.exported_path !== null) expect(offers.exported_path, name).toBe(path);
     if (offers.default_clone_dir !== null) expect(offers.default_clone_dir, name).toBe(`${DEFAULT_CLONE_DIR}/${lastSegment(path)}`);
-    if (offers.clone !== null) expect(offers.clone, name).toBe(`${DEFAULT_CLONE_DIR}/${repoName(remote_url!)}`);
-  }
-});
-
-it("never offers a clone into a directory it also offers as one that exists", () => {
-  for (const { offers, name } of inspected.flatMap(({ inspection }) => projectsOf(inspection))) {
-    if (offers.clone !== null) expect(offers.default_clone_dir, name).not.toBe(offers.clone);
+    if (offers.clone !== null) {
+      expect(remote_url, name).not.toBeNull();
+      expect(offers.clone, name).toBe(`${DEFAULT_CLONE_DIR}/${repoName(remote_url!)}`);
+      expect(offers.default_clone_dir, name).not.toBe(offers.clone);
+    }
   }
 });
 

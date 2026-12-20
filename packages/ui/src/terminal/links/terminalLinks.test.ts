@@ -64,12 +64,11 @@ function brokenAt(rows: TerminalRow[], y: number) {
   return brokenUrlsAt((at) => rows[at - 1], y);
 }
 
-it("joins an address the program broke onto the next row, whichever of the rows is hovered", () => {
-  const rows = [row("see http://a.dev/x?l=zh-"), row("  Hans and more")];
-  const link = {
-    url: "http://a.dev/x?l=zh-Hans",
-    range: { start: { x: 5, y: 1 }, end: { x: 6, y: 2 } },
-  };
+it.each([
+  ["at the last column", [row("see http://a.dev/x?l=zh-"), row("  Hans and more")], "http://a.dev/x?l=zh-Hans", 5, 6],
+  ["short of the last column", [row("http://a.dev/sel-"), row("  account&x=1")], "http://a.dev/sel-account&x=1", 1, 13],
+])("joins an address broken %s whichever row is hovered", (_where, rows, url, start, end) => {
+  const link = { url, range: { start: { x: start, y: 1 }, end: { x: end, y: 2 } } };
   expect(brokenAt(rows, 1)).toEqual([link]);
   expect(brokenAt(rows, 2)).toEqual([link]);
 });
@@ -128,35 +127,19 @@ it.each([
   expect(brokenAt(rows, 2)).toEqual([]);
 });
 
-it("joins an address the program broke short of the last column, whichever row is hovered", () => {
-  const rows = [row("http://a.dev/sel-"), row("  account&x=1")];
-  const link = {
-    url: "http://a.dev/sel-account&x=1",
-    range: { start: { x: 1, y: 1 }, end: { x: 13, y: 2 } },
-  };
-  expect(brokenAt(rows, 1)).toEqual([link]);
-  expect(brokenAt(rows, 2)).toEqual([link]);
-});
-
-it("joins a short address that breaks on a hyphen onto the word that follows", () => {
-  const rows = [row("http://a.dev/sel-"), row("  Hans")];
-  expect(brokenAt(rows, 2).map((link) => link.url)).toEqual(["http://a.dev/sel-Hans"]);
-});
-
-it("joins a short address onto a continuation that carries address punctuation", () => {
-  const rows = [row("http://a.dev/docs"), row("  frame.html?x=1")];
-  expect(brokenAt(rows, 1).map((link) => link.url)).toEqual(["http://a.dev/docsframe.html?x=1"]);
+it.each([
+  ["http://a.dev/sel-", "  Hans", 2, "http://a.dev/sel-Hans"],
+  ["http://a.dev/docs", "  frame.html?x=1", 1, "http://a.dev/docsframe.html?x=1"],
+  ["http://a.dev/sel-", "  Hans. Next", 2, "http://a.dev/sel-Hans"],
+  ["http://a.dev/sel-", "  mid. Next", 2, "http://a.dev/sel-mid"],
+])("joins the short address %s to %j up to the sentence boundary", (first, next, hovered, expected) => {
+  expect(brokenAt([row(first), row(next)], hovered).map((link) => link.url)).toEqual([expected]);
 });
 
 it("chains a short break across every following row that still continues the address", () => {
   const rows = [row("http://a.dev/sel-"), row("  account&theme="), row("  light&lang=zh-Hans")];
   expect(brokenAt(rows, 3).map((link) => link.url)).toEqual(["http://a.dev/sel-account&theme=light&lang=zh-Hans"]);
   expect(brokenAt(rows, 2).map((link) => link.url)).toEqual(["http://a.dev/sel-account&theme=light&lang=zh-Hans"]);
-});
-
-it("joins a short address onto a word that ends a sentence", () => {
-  expect(brokenAt([row("http://a.dev/sel-"), row("  Hans. Next")], 2).map((link) => link.url)).toEqual(["http://a.dev/sel-Hans"]);
-  expect(brokenAt([row("http://a.dev/sel-"), row("  mid. Next")], 2).map((link) => link.url)).toEqual(["http://a.dev/sel-mid"]);
 });
 
 it("stops a short chain at a separate word", () => {

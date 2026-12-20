@@ -141,12 +141,17 @@ it("leaves focus on the selected session's terminal, whatever control opened Set
   expect(document.activeElement).toBe(terminal);
 });
 
-it("hands focus back to a dialog open under Settings, a frame after the modal's own restore, when that left it on the body", async () => {
+function dialogUnderSettings() {
   framesAsTimers("pointer");
   const dialog = document.body.appendChild(document.createElement("div"));
   dialog.setAttribute("role", "dialog");
   dialog.tabIndex = -1;
   onTestFinished(() => dialog.remove());
+  return dialog;
+}
+
+it("hands focus back to a dialog open under Settings, a frame after the modal's own restore, when that left it on the body", async () => {
+  const dialog = dialogUnderSettings();
   const focusTerminal = vi.fn();
   const hook = mount(true, focusTerminal);
   act(() => hook().openSettingsAt("accounts"));
@@ -158,13 +163,9 @@ it("hands focus back to a dialog open under Settings, a frame after the modal's 
 });
 
 it("hands focus to the control a dialog under Settings opens on, rather than the dialog, when the restore left it on the body", async () => {
-  framesAsTimers("pointer");
-  const dialog = document.body.appendChild(document.createElement("div"));
-  dialog.setAttribute("role", "dialog");
-  dialog.tabIndex = -1;
+  const dialog = dialogUnderSettings();
   const field = dialog.appendChild(document.createElement("input"));
   field.setAttribute("data-opening-focus", "");
-  onTestFinished(() => dialog.remove());
   const hook = mount(true, () => {});
   act(() => hook().openSettingsAt("accounts"));
   act(() => hook().closeSettings());
@@ -173,13 +174,9 @@ it("hands focus to the control a dialog under Settings opens on, rather than the
 });
 
 it("hands focus back to the control in the dialog under Settings whose press opened Settings, though the press gave it none", async () => {
-  framesAsTimers("pointer");
-  const dialog = document.body.appendChild(document.createElement("div"));
-  dialog.setAttribute("role", "dialog");
-  dialog.tabIndex = -1;
+  const dialog = dialogUnderSettings();
   const field = dialog.appendChild(document.createElement("input"));
   field.setAttribute("data-opening-focus", "");
-  onTestFinished(() => dialog.remove());
   const hook = mount(true, () => {});
   const control = pressToOpen(hook, dialog);
   act(() => hook().closeSettings());
@@ -188,12 +185,8 @@ it("hands focus back to the control in the dialog under Settings whose press ope
 });
 
 it("leaves alone a control the modal's restore has put focus on inside the dialog under Settings", async () => {
-  framesAsTimers("pointer");
-  const dialog = document.body.appendChild(document.createElement("div"));
-  dialog.setAttribute("role", "dialog");
-  dialog.tabIndex = -1;
+  const dialog = dialogUnderSettings();
   const opener = dialog.appendChild(document.createElement("button"));
-  onTestFinished(() => dialog.remove());
   const hook = mount(true, () => {});
   act(() => hook().openSettingsAt("accounts"));
   act(() => hook().closeSettings());

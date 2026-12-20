@@ -262,25 +262,12 @@ export const remoteAccessScenarios: Scenario[] = [
     steps: [...OPEN_BROWSER_TAB, (ui) => ui.press(ui.t("settings.remoteAccess.forward.address.change", { address: "Devs-MacBook.local" }))],
   },
   {
-    id: "settings-remote-access-allow-confirm",
-    group: GROUP,
-    category: "normal",
-    title: "Allow remote access, asking first",
-    description:
-      "Turning Allow remote access on, in the App tab, opens a destructive confirmation, titled Allow remote access?, with four paragraphs: what whoever has the address can do, that the key lasts until it is rotated, that another computer logs in over SSH, and the warning about password sign-in. It says nothing of the browser port, which Allow browser access is for. The switch stays off behind it until Allow is chosen.",
-    state: windowsOff,
-    host: WINDOWS_HOST,
-    desktopApp: true,
-    remoteLogin: "on",
-    steps: [...OPEN_REMOTE_ACCESS, (ui) => ui.press(ui.t("settings.remoteAccess.allow.label"))],
-  },
-  {
     id: "settings-remote-access-browser-allow-confirm",
     group: GROUP,
     category: "normal",
     title: "Allow browser access, asking first",
     description:
-      "Turning Allow browser access on, the first row of This computer's browser, opens a destructive confirmation, titled Allow browser access?, with four paragraphs: what whoever has the address can do, how long the key lasts and where it travels (the browser's history, bookmarks and sync), and the two about the browser port: that another user of the computer can take it while the app is not holding it, and that a browser that reconnects then sends them the key. It does not mention SSH. The switch stays off behind it until Allow is chosen.",
+      "Turning Allow browser access on, the first row of This computer's browser, opens a destructive confirmation, titled Allow browser access?, with four paragraphs: what whoever has the address can do, how long the key lasts and where it travels (the browser's history, bookmarks and sync), and the two about the browser port: that another user of the computer can take it while the app is not holding it, and that a browser that reconnects then sends them the key. The switch stays off behind it until Allow is chosen. Cancel and turn on Allow remote access in the App tab to see the same four-paragraph confirmation with the SSH and password warnings.",
     state: windowsOff,
     host: WINDOWS_HOST,
     desktopApp: true,

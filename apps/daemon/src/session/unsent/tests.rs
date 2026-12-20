@@ -671,59 +671,75 @@ fn a_submit_retry_ends_once_the_box_has_shown_more_than_the_message_for_the_boun
     assert_eq!(live.input_writes(), before + 1);
 }
 
-/// A retry that ends on the bound tells the user as one ended by typing does: a
-/// `message_not_sent` notice with no retry in it, and the message holds the queue no longer.
+/// Neither a retry that reaches its bound nor one cancelled by typing presses Enter.
+/// The notice no longer promises a retry and the message releases the queue.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_retry_ended_by_the_bound_is_announced_without_a_retry() {
-    let id = "retry-bound";
-    let (state, dir) = crate::test_support::app_state(id);
-    state
-        .store
-        .insert_console(&crate::test_support::console(&dir))
-        .unwrap();
-    state
-        .store
-        .insert_session(&crate::test_support::bare_session(
+async fn a_retry_ended_by_the_bound_or_typing_is_announced_without_a_retry() {
+    for (id, elapsed, typed, shown) in [
+        (
+            "retry-bound",
+            super::UNSENT_RETRY_BOUND,
+            None,
+            "peer and something else",
+        ),
+        (
+            "retry-ended",
+            crate::messaging::outbox::DRAFT_WAIT,
+            Some(b" and more".as_slice()),
+            "peer and more",
+        ),
+    ] {
+        let (state, dir) = crate::test_support::app_state(id);
+        state
+            .store
+            .insert_console(&crate::test_support::console(&dir))
+            .unwrap();
+        state
+            .store
+            .insert_session(&crate::test_support::bare_session(
+                id,
+                crate::protocol::SessionKind::Project,
+            ))
+            .unwrap();
+        let live = crate::test_support::fake_live_session(
             id,
-            crate::protocol::SessionKind::Project,
-        ))
-        .unwrap();
-    let live = crate::test_support::fake_live_session(
-        id,
-        crate::protocol::AgentId::CLAUDE,
-        120,
-        40,
-        "sleep 30",
-    )
-    .with_composer();
-    state.register_live(live.clone());
-    let mut events = state.subscribe();
-    draw_box(&live, "");
-    live.write_message_input(&[Input::Text("peer".into())], "peer", false)
-        .unwrap();
-    live.mark_unsent(0);
-    *live.unsent.at.lock().unwrap() =
-        Some((0, std::time::Instant::now() - super::UNSENT_RETRY_BOUND));
-    draw_box(&live, "peer and something else");
-    let before = live.input_writes();
-    live.schedule_unsent_submit_retry();
-    let params = tokio::time::timeout(crate::test_support::PATIENCE, async {
-        loop {
-            if let crate::protocol::Event::SessionNotice { code, params, .. } =
-                events.recv().await.expect("the event stream ended")
-            {
-                if code == crate::protocol::notice_code::MESSAGE_NOT_SENT {
-                    break params;
+            crate::protocol::AgentId::CLAUDE,
+            120,
+            40,
+            "sleep 30",
+        )
+        .with_composer();
+        state.register_live(live.clone());
+        let mut events = state.subscribe();
+        draw_box(&live, "");
+        live.write_message_input(&[Input::Text("peer".into())], "peer", false)
+            .unwrap();
+        live.mark_unsent(0);
+        *live.unsent.at.lock().unwrap() = Some((0, std::time::Instant::now() - elapsed));
+        if let Some(keys) = typed {
+            live.write_terminal_input(keys).unwrap();
+        }
+        draw_box(&live, shown);
+        let before = live.input_writes();
+        live.schedule_unsent_submit_retry();
+        let params = tokio::time::timeout(crate::test_support::PATIENCE, async {
+            loop {
+                if let crate::protocol::Event::SessionNotice { code, params, .. } =
+                    events.recv().await.expect("the event stream ended")
+                {
+                    if code == crate::protocol::notice_code::MESSAGE_NOT_SENT {
+                        break params;
+                    }
                 }
             }
-        }
-    })
-    .await
-    .expect("no notice that the retry ended");
-    assert_eq!(params.get("submit_retry"), None);
-    assert_eq!(params.get("queue"), None, "no composer queue took it back");
-    assert_eq!(live.input_writes(), before, "no Enter");
-    assert!(!live.unsent_waiting());
+        })
+        .await
+        .expect("no notice that the retry ended");
+        assert_eq!(params.get("submit_retry"), None);
+        assert_eq!(params.get("queue"), None, "no composer queue took it back");
+        assert_eq!(live.input_writes(), before, "{id}: no Enter");
+        assert!(!live.unsent_waiting());
+    }
 }
 
 /// A message the write left in its input box whole, its submit key pressed or held back, holds
@@ -872,65 +888,6 @@ async fn a_failed_submit_retry_is_announced_as_a_notice_about_the_session() {
         Some("Claude Code")
     );
     assert!(!notice.2.get("detail").expect("a detail").is_empty());
-}
-
-/// A retry the user's typing ends tells the user again, as a notice with no retry in it: the
-/// message now waits in the box for them, and the notice that promised a retry is no longer
-/// true.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_retry_ended_by_typing_is_announced_without_a_retry() {
-    let id = "retry-ended";
-    let (state, dir) = crate::test_support::app_state(id);
-    state
-        .store
-        .insert_console(&crate::test_support::console(&dir))
-        .unwrap();
-    state
-        .store
-        .insert_session(&crate::test_support::bare_session(
-            id,
-            crate::protocol::SessionKind::Project,
-        ))
-        .unwrap();
-    let live = crate::test_support::fake_live_session(
-        id,
-        crate::protocol::AgentId::CLAUDE,
-        120,
-        40,
-        "sleep 30",
-    )
-    .with_composer();
-    state.register_live(live.clone());
-    let mut events = state.subscribe();
-    draw_box(&live, "");
-    live.write_message_input(&[Input::Text("peer".into())], "peer", false)
-        .unwrap();
-    live.mark_unsent(0);
-    *live.unsent.at.lock().unwrap() = Some((
-        0,
-        std::time::Instant::now() - crate::messaging::outbox::DRAFT_WAIT,
-    ));
-    live.write_terminal_input(b" and more").unwrap();
-    draw_box(&live, "peer and more");
-    let before = live.input_writes();
-    live.schedule_unsent_submit_retry();
-    let params = tokio::time::timeout(crate::test_support::PATIENCE, async {
-        loop {
-            if let crate::protocol::Event::SessionNotice { code, params, .. } =
-                events.recv().await.expect("the event stream ended")
-            {
-                if code == crate::protocol::notice_code::MESSAGE_NOT_SENT {
-                    break params;
-                }
-            }
-        }
-    })
-    .await
-    .expect("no notice that the retry ended");
-    assert_eq!(params.get("submit_retry"), None);
-    assert_eq!(params.get("queue"), None, "no composer queue took it back");
-    assert_eq!(live.input_writes(), before, "no Enter");
-    assert!(!live.unsent_waiting());
 }
 
 /// A message left unsent holds later messages while its submit key may still be retried, and no

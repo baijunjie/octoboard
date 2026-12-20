@@ -779,100 +779,39 @@ mod tests {
             .count()
     }
 
-    /// Working is reported only for an agent that is waiting on the user, in one step: with no
-    /// request's hand, the record is moved and published when it was waiting, and left alone,
-    /// with nothing published, when it was at any other status.
-    #[test]
-    fn working_is_reported_for_a_record_that_is_waiting_on_the_user_alone() {
-        let (state, dir) = app_state("status-working-if-waiting");
-        insert_record(&state, &dir, "s", SessionStatus::WaitingUser);
-        let mut events = state.subscribe();
-        assert!(state.report_working_if_waiting("s").unwrap());
-        assert_eq!(
-            state.session_record("s").unwrap().status,
-            SessionStatus::Working
-        );
-        assert_eq!(published(&mut events), 1);
+    type Report = fn(&AppState, &str) -> Result<bool>;
+    const REPORTS: [(SessionStatus, Report); 2] = [
+        (SessionStatus::Working, AppState::report_working_if_waiting),
+        (SessionStatus::Idle, AppState::report_idle_if_waiting),
+    ];
 
-        for status in [
-            SessionStatus::Working,
-            SessionStatus::Idle,
-            SessionStatus::Interrupted,
-        ] {
-            let (state, dir) = app_state("status-working-not-waiting");
-            insert_record(&state, &dir, "s", status);
-            let mut events = state.subscribe();
-            assert!(!state.report_working_if_waiting("s").unwrap(), "{status:?}");
-            assert_eq!(state.session_record("s").unwrap().status, status);
-            assert_eq!(published(&mut events), 0, "{status:?}");
+    #[test]
+    fn only_a_waiting_record_moves_and_is_published_when_the_wait_ends() {
+        use SessionStatus::{Idle, Interrupted, WaitingUser, Working};
+
+        for (target, report) in REPORTS {
+            for (initial, expected, changed) in [
+                (WaitingUser, target, true),
+                (Working, Working, false),
+                (Idle, Idle, false),
+                (Interrupted, Interrupted, false),
+            ] {
+                let (state, dir) = app_state("status-if-waiting");
+                insert_record(&state, &dir, "s", initial);
+                let mut events = state.subscribe();
+                assert_eq!(
+                    report(&state, "s").unwrap(),
+                    changed,
+                    "{initial:?} to {target:?}"
+                );
+                assert_eq!(state.session_record("s").unwrap().status, expected);
+                assert_eq!(published(&mut events), usize::from(changed));
+            }
         }
     }
 
-    /// Under a session request's hand, working replaces the status remembered beneath it when that
-    /// was waiting on the user, and the record stays at the request's `WaitingUser`, with nothing
-    /// published; withdrawing the request afterwards lowers the record to working. A remembered
-    /// working or idle is not waiting: nothing changes.
-    #[tokio::test]
-    async fn working_is_reported_beneath_a_request_hand_without_touching_the_record() {
-        let (state, dir) = app_state("status-working-request-hand");
-        insert_record(&state, &dir, "s", SessionStatus::WaitingUser);
-        state
-            .request_hands
-            .lock()
-            .unwrap()
-            .insert("s".to_string(), SessionStatus::WaitingUser);
-        let mut events = state.subscribe();
-        assert!(state.report_working_if_waiting("s").unwrap());
-        assert_eq!(
-            state.request_hands.lock().unwrap().get("s").copied(),
-            Some(SessionStatus::Working)
-        );
-        assert_eq!(
-            state.session_record("s").unwrap().status,
-            SessionStatus::WaitingUser,
-            "the request's hand stays up"
-        );
-        assert_eq!(published(&mut events), 0);
-        assert_eq!(
-            state.agent_status(&state.session_record("s").unwrap()),
-            SessionStatus::Working
-        );
-        state.lower_request_hand("s");
-        assert_eq!(
-            state.session_record("s").unwrap().status,
-            SessionStatus::Working
-        );
-
-        for remembered in [SessionStatus::Working, SessionStatus::Idle] {
-            let (state, dir) = app_state("status-working-request-not-waiting");
-            insert_record(&state, &dir, "s", SessionStatus::WaitingUser);
-            state
-                .request_hands
-                .lock()
-                .unwrap()
-                .insert("s".to_string(), remembered);
-            let mut events = state.subscribe();
-            assert!(
-                !state.report_working_if_waiting("s").unwrap(),
-                "{remembered:?}"
-            );
-            assert_eq!(
-                state.request_hands.lock().unwrap().get("s").copied(),
-                Some(remembered)
-            );
-            assert_eq!(
-                state.session_record("s").unwrap().status,
-                SessionStatus::WaitingUser
-            );
-            assert_eq!(published(&mut events), 0, "{remembered:?}");
-        }
-    }
-
-    /// Idle is reported only for an agent that is waiting on the user, in one step: with no
-    /// request's hand, the record is moved and published when it was waiting, the paused flag
-    /// left as it was, and left alone, with nothing published, when it was at any other status.
     #[test]
-    fn idle_is_reported_for_a_record_that_is_waiting_on_the_user_alone() {
+    fn reporting_idle_after_a_wait_preserves_the_paused_flag() {
         for paused in [false, true] {
             let (state, dir) = app_state("status-idle-if-waiting");
             insert_record(&state, &dir, "s", SessionStatus::WaitingUser);
@@ -884,81 +823,45 @@ mod tests {
                 SessionStatus::Idle
             );
             assert_eq!(published(&mut events), 1);
-            assert_eq!(state.last_turn_abnormal("s"), paused, "the flag is left");
-        }
-
-        for status in [
-            SessionStatus::Working,
-            SessionStatus::Idle,
-            SessionStatus::Interrupted,
-        ] {
-            let (state, dir) = app_state("status-idle-not-waiting");
-            insert_record(&state, &dir, "s", status);
-            let mut events = state.subscribe();
-            assert!(!state.report_idle_if_waiting("s").unwrap(), "{status:?}");
-            assert_eq!(state.session_record("s").unwrap().status, status);
-            assert_eq!(published(&mut events), 0, "{status:?}");
+            assert_eq!(state.last_turn_abnormal("s"), paused);
         }
     }
 
-    /// Under a session request's hand, idle replaces the status remembered beneath it when that
-    /// was waiting on the user, and the board's hand stays up: the record keeps the request's
-    /// `WaitingUser` with nothing published, and withdrawing the request afterwards lowers the
-    /// record to idle, not back to a wait the agent is no longer in. A remembered working or idle
-    /// is not waiting: nothing changes.
+    /// The request keeps the record waiting until withdrawn. Only the agent's own wait ends.
     #[tokio::test]
-    async fn idle_beneath_a_request_hand_leaves_the_boards_hand_up() {
-        let (state, dir) = app_state("status-idle-request-hand");
-        insert_record(&state, &dir, "s", SessionStatus::WaitingUser);
-        state
-            .request_hands
-            .lock()
-            .unwrap()
-            .insert("s".to_string(), SessionStatus::WaitingUser);
-        let mut events = state.subscribe();
-        assert!(state.report_idle_if_waiting("s").unwrap());
-        assert_eq!(
-            state.request_hands.lock().unwrap().get("s").copied(),
-            Some(SessionStatus::Idle)
-        );
-        assert_eq!(
-            state.session_record("s").unwrap().status,
-            SessionStatus::WaitingUser,
-            "the request's hand stays up"
-        );
-        assert_eq!(published(&mut events), 0);
-        assert_eq!(
-            state.agent_status(&state.session_record("s").unwrap()),
-            SessionStatus::Idle
-        );
-        state.lower_request_hand("s");
-        assert_eq!(
-            state.session_record("s").unwrap().status,
-            SessionStatus::Idle
-        );
+    async fn ending_a_wait_beneath_a_request_hand_changes_only_the_remembered_status() {
+        use SessionStatus::{Idle, WaitingUser, Working};
 
-        for remembered in [SessionStatus::Working, SessionStatus::Idle] {
-            let (state, dir) = app_state("status-idle-request-not-waiting");
-            insert_record(&state, &dir, "s", SessionStatus::WaitingUser);
-            state
-                .request_hands
-                .lock()
-                .unwrap()
-                .insert("s".to_string(), remembered);
-            let mut events = state.subscribe();
-            assert!(
-                !state.report_idle_if_waiting("s").unwrap(),
-                "{remembered:?}"
-            );
-            assert_eq!(
-                state.request_hands.lock().unwrap().get("s").copied(),
-                Some(remembered)
-            );
-            assert_eq!(
-                state.session_record("s").unwrap().status,
-                SessionStatus::WaitingUser
-            );
-            assert_eq!(published(&mut events), 0, "{remembered:?}");
+        for (target, report) in REPORTS {
+            for (remembered, expected, changed) in [
+                (WaitingUser, target, true),
+                (Working, Working, false),
+                (Idle, Idle, false),
+            ] {
+                let (state, dir) = app_state("status-request-hand");
+                insert_record(&state, &dir, "s", WaitingUser);
+                state
+                    .request_hands
+                    .lock()
+                    .unwrap()
+                    .insert("s".to_string(), remembered);
+                let mut events = state.subscribe();
+                assert_eq!(
+                    report(&state, "s").unwrap(),
+                    changed,
+                    "{remembered:?} to {target:?}"
+                );
+                assert_eq!(
+                    state.request_hands.lock().unwrap().get("s").copied(),
+                    Some(expected)
+                );
+                let record = state.session_record("s").unwrap();
+                assert_eq!(record.status, WaitingUser, "the request's hand stays up");
+                assert_eq!(published(&mut events), 0);
+                assert_eq!(state.agent_status(&record), expected);
+                state.lower_request_hand("s");
+                assert_eq!(state.session_record("s").unwrap().status, expected);
+            }
         }
     }
 

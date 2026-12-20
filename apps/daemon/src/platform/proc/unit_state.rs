@@ -50,29 +50,25 @@ mod tests {
     }
 
     #[test]
-    fn a_unit_that_is_starting_or_stopping_is_changing() {
-        for active in ["activating", "deactivating"] {
-            assert_eq!(
-                parse_show(&shown("loaded", active, "0")),
-                Some(UnitState::Changing),
-                "{active}"
-            );
-        }
-    }
+    fn a_loaded_units_state_and_main_pid_follow_its_active_state() {
+        use UnitState::{Active, Changing, Down};
 
-    #[test]
-    fn a_unit_that_is_active_carries_its_main_process() {
-        for active in ["active", "reloading", "refreshing"] {
+        for (active, pid, expected) in [
+            ("activating", "0", Changing),
+            ("deactivating", "0", Changing),
+            ("inactive", "0", Down),
+            ("failed", "0", Down),
+            ("active", "4242", Active { main_pid: 4242 }),
+            ("reloading", "4242", Active { main_pid: 4242 }),
+            ("refreshing", "4242", Active { main_pid: 4242 }),
+            ("active", "0", Active { main_pid: 0 }),
+        ] {
             assert_eq!(
-                parse_show(&shown("loaded", active, "4242")),
-                Some(UnitState::Active { main_pid: 4242 }),
-                "{active}"
+                parse_show(&shown("loaded", active, pid)),
+                Some(expected),
+                "{active} {pid}"
             );
         }
-        assert_eq!(
-            parse_show(&shown("loaded", "active", "0")),
-            Some(UnitState::Active { main_pid: 0 })
-        );
     }
 
     #[test]
@@ -82,17 +78,6 @@ mod tests {
                 parse_show(&shown("loaded", "active", main_pid)),
                 None,
                 "{main_pid:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_unit_that_is_inactive_or_failed_is_down() {
-        for active in ["inactive", "failed"] {
-            assert_eq!(
-                parse_show(&shown("loaded", active, "0")),
-                Some(UnitState::Down),
-                "{active}"
             );
         }
     }

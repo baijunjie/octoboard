@@ -911,7 +911,7 @@ function stubScrollTop(element: HTMLElement, initial: number) {
   return state;
 }
 
-it("puts a scroller back where it stood as the list's shrinking starts, so it clamps as the size plays out", () => {
+function mountScrolledList() {
   const list = stubListHeight(300);
   const host = document.body.appendChild(document.createElement("div"));
   host.style.overflowY = "auto";
@@ -921,6 +921,11 @@ it("puts a scroller back where it stood as the list's shrinking starts, so it cl
   const scroll = stubScrollTop(host, 0);
   scroll.top = 200;
   act(() => host.dispatchEvent(new Event("scroll")));
+  return { list, host, render, scroll };
+}
+
+it("puts a scroller back where it stood as the list's shrinking starts, so it clamps as the size plays out", () => {
+  const { list, render, scroll } = mountScrolledList();
   list.height = 150;
   // The browser clamps the position as it lays out the smaller list.
   scroll.top = 100;
@@ -930,15 +935,7 @@ it("puts a scroller back where it stood as the list's shrinking starts, so it cl
 });
 
 it("leaves a running shrinking change and its scroller alone when its owner renders again with nothing changed", () => {
-  const list = stubListHeight(300);
-  const host = document.body.appendChild(document.createElement("div"));
-  host.style.overflowY = "auto";
-  points = { a: [0, 0], b: [0, 150] };
-  const render = mountFitInto(host, host);
-  render(["a", "b"]);
-  const scroll = stubScrollTop(host, 0);
-  scroll.top = 200;
-  act(() => host.dispatchEvent(new Event("scroll")));
+  const { list, host, render, scroll } = mountScrolledList();
   // Cancelled, the change would lay the list out at its new size, which clamps the scroller.
   const plain = animate.getMockImplementation()!;
   onTestFinished(() => { animate.mockImplementation(plain); });

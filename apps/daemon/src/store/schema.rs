@@ -1615,6 +1615,17 @@ mod tests {
         include_str!("schema/v13.sql"),
     ];
 
+    fn past_database(path: &Path, version: usize) -> Connection {
+        let conn = Connection::open(path).expect("past database");
+        conn.execute_batch(PAST_SCHEMAS[version - 1])
+            .unwrap_or_else(|e| panic!("v{version} schema: {e}"));
+        conn.pragma_update(None, "user_version", version as i64)
+            .expect("version");
+        conn.pragma_update(None, "application_id", APPLICATION_ID)
+            .expect("application id");
+        conn
+    }
+
     /// The files next to `path` that are backups from before a migration.
     fn backups(path: &Path) -> Vec<PathBuf> {
         path.parent()
@@ -1674,17 +1685,9 @@ mod tests {
     fn every_past_schema_migrates_to_the_shape_of_a_new_database() {
         let fresh = temp_db("past-fresh");
         drop(Store::open(&fresh).expect("fresh"));
-        for (index, schema) in PAST_SCHEMAS.iter().enumerate() {
-            let version = index as i64 + 1;
+        for version in 1..=PAST_SCHEMAS.len() {
             let path = temp_db(&format!("past-v{version}"));
-            {
-                let conn = Connection::open(&path).expect("past database");
-                conn.execute_batch(schema).expect("past schema");
-                conn.pragma_update(None, "user_version", version)
-                    .expect("version");
-                conn.pragma_update(None, "application_id", APPLICATION_ID)
-                    .expect("application id");
-            }
+            drop(past_database(&path, version));
             drop(Store::open(&path).unwrap_or_else(|e| panic!("v{version}: {e:#}")));
             assert_eq!(master(&path), master(&fresh), "v{version}");
         }
@@ -1696,13 +1699,7 @@ mod tests {
     fn migrating_a_version_3_database_discards_its_html_pages() {
         let path = temp_db("migrate-pages");
         {
-            let conn = Connection::open(&path).expect("version 3 database");
-            conn.execute_batch(PAST_SCHEMAS[2])
-                .expect("version 3 schema");
-            conn.pragma_update(None, "user_version", 3)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 3);
             // The page's session is not stored: what is read is the page table alone.
             conn.pragma_update(None, "foreign_keys", false)
                 .expect("foreign keys");
@@ -1746,13 +1743,7 @@ mod tests {
     fn migrating_a_version_5_database_adds_the_scheduled_tasks() {
         let path = temp_db("migrate-scheduled-v5");
         {
-            let conn = Connection::open(&path).expect("version 5 database");
-            conn.execute_batch(PAST_SCHEMAS[4])
-                .expect("version 5 schema");
-            conn.pragma_update(None, "user_version", 5)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 5);
             conn.execute_batch(
                 "INSERT INTO consoles (id, name, workdir, default_agent, created_at)
                  VALUES ('console-1', 'Console', '/tmp/console-1', 'claude', 1);",
@@ -1792,13 +1783,7 @@ mod tests {
     fn migrating_a_version_8_database_keeps_its_data_and_adds_the_branch_claim_switch_off() {
         let path = temp_db("migrate-branch-claims-v8");
         {
-            let conn = Connection::open(&path).expect("version 8 database");
-            conn.execute_batch(PAST_SCHEMAS[7])
-                .expect("version 8 schema");
-            conn.pragma_update(None, "user_version", 8)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 8);
             conn.execute_batch(
                 "INSERT INTO settings (id, auto_pull_repositories, interface_language,
                                        auto_approve_session_requests, auto_approve_resume_requests)
@@ -1842,13 +1827,7 @@ mod tests {
         use crate::protocol::{MessageSegment, QueuedMode};
         let path = temp_db("migrate-queued-segments-v9");
         {
-            let conn = Connection::open(&path).expect("version 9 database");
-            conn.execute_batch(PAST_SCHEMAS[8])
-                .expect("version 9 schema");
-            conn.pragma_update(None, "user_version", 9)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 9);
             conn.execute_batch(
                 r#"INSERT INTO consoles (id, name, workdir, default_agent, created_at)
                    VALUES ('console-1', 'Console', '/work', 'claude', 0);
@@ -1916,13 +1895,7 @@ mod tests {
     fn migrating_a_version_11_database_dates_each_sessions_status_by_its_end_or_start() {
         let path = temp_db("migrate-status-changed-at-v11");
         {
-            let conn = Connection::open(&path).expect("version 11 database");
-            conn.execute_batch(PAST_SCHEMAS[10])
-                .expect("version 11 schema");
-            conn.pragma_update(None, "user_version", 11)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 11);
             conn.execute_batch(
                 r#"INSERT INTO consoles (id, name, workdir, default_agent, created_at)
                    VALUES ('console-1', 'Console', '/work', 'claude', 0);
@@ -1951,13 +1924,7 @@ mod tests {
         use crate::protocol::{AgentId, ExtensionRule, ExtensionSessionKinds};
         let path = temp_db("migrate-rule-consoles-v10");
         {
-            let conn = Connection::open(&path).expect("version 10 database");
-            conn.execute_batch(PAST_SCHEMAS[9])
-                .expect("version 10 schema");
-            conn.pragma_update(None, "user_version", 10)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 10);
             conn.execute_batch(
                 r#"INSERT INTO consoles (id, name, workdir, default_agent, created_at)
                    VALUES ('console-1', 'Console', '/work', 'claude', 0),
@@ -2018,13 +1985,7 @@ mod tests {
     fn migrating_a_version_4_database_keeps_its_language() {
         let path = temp_db("migrate-language-v4");
         {
-            let conn = Connection::open(&path).expect("version 4 database");
-            conn.execute_batch(PAST_SCHEMAS[3])
-                .expect("version 4 schema");
-            conn.pragma_update(None, "user_version", 4)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 4);
             conn.execute_batch(
                 "INSERT INTO settings (id, auto_pull_repositories, interface_language)
                  VALUES ('singleton', 1, 'ja');",
@@ -2051,59 +2012,20 @@ mod tests {
         );
     }
 
-    /// Migrating a version 4 database gives the two Chinese languages the region tags the
-    /// interface now offers in place of the script tags it held them by.
+    /// The rename runs in the version 4 to 5 step, including for databases starting before 4.
     #[test]
-    fn migrating_a_version_4_database_renames_its_chinese_language_tag() {
-        for (index, (held, current)) in [("zh-Hans", "zh-CN"), ("zh-Hant", "zh-TW")]
-            .into_iter()
-            .enumerate()
-        {
-            let path = temp_db(&format!("migrate-chinese-v4-{index}"));
+    fn migrating_renames_only_the_chinese_script_tags() {
+        for (version, held, current) in [
+            (4, "zh-Hans", "zh-CN"),
+            (4, "zh-Hant", "zh-TW"),
+            (3, "zh-Hans", "zh-CN"),
+            (3, "zh-Hant", "zh-TW"),
+            (3, "ja", "ja"),
+            (3, "zh-CN", "zh-CN"),
+        ] {
+            let path = temp_db(&format!("migrate-chinese-v{version}-{held}"));
             {
-                let conn = Connection::open(&path).expect("version 4 database");
-                conn.execute_batch(PAST_SCHEMAS[3])
-                    .expect("version 4 schema");
-                conn.pragma_update(None, "user_version", 4)
-                    .expect("version");
-                conn.pragma_update(None, "application_id", APPLICATION_ID)
-                    .expect("application id");
-                conn.execute(
-                    "INSERT INTO settings (id, interface_language) VALUES ('singleton', ?1)",
-                    [held],
-                )
-                .expect("settings");
-            }
-            let store = Store::open(&path).expect("migrated");
-            assert_eq!(
-                store.interface_language().unwrap().as_deref(),
-                Some(current)
-            );
-        }
-    }
-
-    /// The Chinese rename is part of the version 4 to 5 step, so a database older than 4 gets it
-    /// too, and a language other than the two Chinese script tags is kept as it was.
-    #[test]
-    fn migrating_an_older_database_renames_only_the_chinese_language_tags() {
-        for (index, (held, current)) in [
-            ("zh-Hans", "zh-CN"),
-            ("zh-Hant", "zh-TW"),
-            ("ja", "ja"),
-            ("zh-CN", "zh-CN"),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let path = temp_db(&format!("migrate-chinese-v3-{index}"));
-            {
-                let conn = Connection::open(&path).expect("version 3 database");
-                conn.execute_batch(PAST_SCHEMAS[2])
-                    .expect("version 3 schema");
-                conn.pragma_update(None, "user_version", 3)
-                    .expect("version");
-                conn.pragma_update(None, "application_id", APPLICATION_ID)
-                    .expect("application id");
+                let conn = past_database(&path, version);
                 conn.execute(
                     "INSERT INTO settings (id, interface_language) VALUES ('singleton', ?1)",
                     [held],
@@ -2114,7 +2036,7 @@ mod tests {
             assert_eq!(
                 store.interface_language().unwrap().as_deref(),
                 Some(current),
-                "{held}"
+                "v{version} {held}"
             );
         }
     }
@@ -2126,13 +2048,7 @@ mod tests {
     fn migrating_a_version_4_database_leaves_remote_access_off_with_no_port() {
         let path = temp_db("migrate-remote-access");
         {
-            let conn = Connection::open(&path).expect("version 4 database");
-            conn.execute_batch(PAST_SCHEMAS[3])
-                .expect("version 4 schema");
-            conn.pragma_update(None, "user_version", 4)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 4);
             conn.execute_batch(
                 "INSERT INTO settings (id, auto_pull_repositories) VALUES ('singleton', 1);",
             )
@@ -2160,13 +2076,7 @@ mod tests {
         use crate::protocol::{MemoryDraft, MemoryScope, MemoryTarget, MemoryWriter};
         let path = temp_db("migrate-memory");
         {
-            let conn = Connection::open(&path).expect("version 5 database");
-            conn.execute_batch(PAST_SCHEMAS[4])
-                .expect("version 5 schema");
-            conn.pragma_update(None, "user_version", 5)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 5);
             conn.execute_batch(
                 "INSERT INTO settings (id, auto_pull_repositories) VALUES ('singleton', 1);",
             )
@@ -2213,13 +2123,7 @@ mod tests {
     fn migrating_a_version_5_database_adds_browser_access_carrying_windows_remote_access() {
         let path = temp_db("migrate-browser-access");
         {
-            let conn = Connection::open(&path).expect("version 5 database");
-            conn.execute_batch(PAST_SCHEMAS[4])
-                .expect("version 5 schema");
-            conn.pragma_update(None, "user_version", 5)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 5);
             conn.execute_batch(
                 "INSERT INTO settings (id, allow_remote_access, remote_access_port)
                  VALUES ('singleton', 1, 4000);",
@@ -2249,13 +2153,7 @@ mod tests {
     fn migrating_a_version_6_database_adds_the_last_terminal_colours_unset() {
         let path = temp_db("migrate-last-terminal-colors");
         {
-            let conn = Connection::open(&path).expect("version 6 database");
-            conn.execute_batch(PAST_SCHEMAS[5])
-                .expect("version 6 schema");
-            conn.pragma_update(None, "user_version", 6)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 6);
             conn.execute_batch(
                 "INSERT INTO settings (id, auto_pull_repositories, auto_approve_handoffs)
                  VALUES ('singleton', 1, 1);",
@@ -2285,13 +2183,7 @@ mod tests {
     fn migrating_a_version_6_database_keeps_sessions_with_no_record_roots() {
         let path = temp_db("migrate-record-roots");
         {
-            let conn = Connection::open(&path).expect("version 6 database");
-            conn.execute_batch(PAST_SCHEMAS[5])
-                .expect("version 6 schema");
-            conn.pragma_update(None, "user_version", 6)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 6);
             conn.execute_batch(
                 "INSERT INTO consoles (id, name, workdir, default_agent, created_at)
                  VALUES ('console-1', 'Console', '/work', 'claude', 0);
@@ -2322,13 +2214,7 @@ mod tests {
     fn migrating_a_version_5_database_adds_the_scheduled_task_approval_off() {
         let path = temp_db("migrate-scheduled-task-approval");
         {
-            let conn = Connection::open(&path).expect("version 5 database");
-            conn.execute_batch(PAST_SCHEMAS[4])
-                .expect("version 5 schema");
-            conn.pragma_update(None, "user_version", 5)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 5);
             conn.execute_batch(
                 "INSERT INTO settings (id, auto_pull_repositories, auto_approve_handoffs)
                  VALUES ('singleton', 1, 1);",
@@ -2357,13 +2243,7 @@ mod tests {
     fn migrating_version_7_adds_the_scheduled_task_columns_and_the_notification_switches() {
         let path = temp_db("migrate-v7");
         {
-            let conn = Connection::open(&path).expect("version 7 database");
-            conn.execute_batch(PAST_SCHEMAS[6])
-                .expect("version 7 schema");
-            conn.pragma_update(None, "user_version", 7)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 7);
             conn.execute_batch(
                 "INSERT INTO settings (id, auto_pull_repositories, last_terminal_colors)
                  VALUES ('singleton', 1, 'colors');
@@ -2432,13 +2312,7 @@ mod tests {
     fn migrating_a_version_3_database_adds_the_own_project_switch_off() {
         let path = temp_db("migrate-own-project-switch");
         {
-            let conn = Connection::open(&path).expect("version 3 database");
-            conn.execute_batch(PAST_SCHEMAS[2])
-                .expect("version 3 schema");
-            conn.pragma_update(None, "user_version", 3)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 3);
             conn.execute_batch(
                 "INSERT INTO settings (id, auto_pull_repositories) VALUES ('singleton', 1);",
             )
@@ -2488,13 +2362,7 @@ mod tests {
 
     /// A database at version 1 holding a console, built from the schema kept for that version.
     fn write_version_1_database(path: &Path) {
-        let conn = Connection::open(path).expect("version 1 database");
-        conn.execute_batch(PAST_SCHEMAS[0])
-            .expect("version 1 schema");
-        conn.pragma_update(None, "user_version", 1)
-            .expect("version");
-        conn.pragma_update(None, "application_id", APPLICATION_ID)
-            .expect("application id");
+        let conn = past_database(path, 1);
         conn.execute(
             "INSERT INTO consoles (id, name, workdir, default_agent, created_at)
              VALUES ('console-1', 'Console', '/tmp/console-1', 'claude', 0)",
@@ -2583,13 +2451,7 @@ mod tests {
     fn migrating_a_populated_version_2_database_keeps_its_settings() {
         let path = temp_db("migrate-populated-v2");
         {
-            let conn = Connection::open(&path).unwrap();
-            conn.execute_batch(PAST_SCHEMAS[1])
-                .expect("version 2 schema");
-            conn.pragma_update(None, "user_version", 2)
-                .expect("version");
-            conn.pragma_update(None, "application_id", APPLICATION_ID)
-                .expect("application id");
+            let conn = past_database(&path, 2);
             conn.execute_batch(
                 "INSERT INTO settings (id, auto_pull_repositories, auto_start_quota_windows,
                                        sidebar_order_by_status, interface_language)

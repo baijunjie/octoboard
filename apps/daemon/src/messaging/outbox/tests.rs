@@ -1765,82 +1765,52 @@ fn a_message_the_agent_does_not_send_holds_the_queue_until_the_next_prompt() {
     assert_eq!(written, vec!["first", "second", "third"]);
 }
 
-/// A message the write itself left in the input box whole, its submit key pressed or held back,
-/// for an agent whose prompts the outbox does not wait on as for one it does, holds nothing behind
-/// it: it is not marked unsent, what it left in the box is noted, with its text, for the next
-/// message to take as a draft and a later report of it to find, and the next drain writes the
-/// next message without waiting for a prompt.
+/// A draft left by a write is remembered for the next message, which need not wait for a prompt.
 #[test]
-fn a_message_left_in_the_box_whole_by_its_submit_key_holds_nothing_behind_it() {
-    let outbox = Outbox::default();
-    let first = outbox.push("s", "first").unwrap();
-    outbox.push("s", "second");
-    let agent = AtPrompt::new(false);
-    agent.busy.set(true);
-    let mut written = Vec::new();
-    let mut write = |_: Ticket, text: &str, _: Writing| {
-        written.push(text.to_string());
-        if text == "first" {
-            return Err(PartialWrite {
-                written: 20,
-                error: std::io::Error::other(crate::session::NotSubmitted::default()),
-            });
-        }
-        Ok(Route::Terminal)
-    };
-    assert_eq!(
-        outbox.drain_with("s", &mut write, &agent),
-        Drain::LeftWhole {
-            ticket: first,
-            queued: false
-        }
-    );
-    assert!(!agent.unsent_waiting(), "nothing is marked unsent");
-    assert_eq!(
-        *agent.left_in_box.borrow(),
-        [(first, "first".to_string(), true)],
-        "what it left is noted, whole"
-    );
-    assert_eq!(outbox.drain_with("s", &mut write, &agent), Drain::Clear);
-    assert_eq!(written, vec!["first", "second"]);
-}
+fn a_message_left_in_the_box_whole_or_in_part_holds_nothing_behind_it() {
+    use crate::session::NotSubmitted;
 
-/// A message the write left in the input box only in part holds nothing behind it: it is not
-/// marked unsent, what it left in the box is noted for the next message to take as a draft, and
-/// the next drain writes the next message without waiting for a prompt.
-#[test]
-fn a_message_left_in_the_box_in_part_holds_nothing_behind_it() {
-    let outbox = Outbox::default();
-    let first = outbox.push("s", "first").unwrap();
-    outbox.push("s", "second");
-    let agent = AtPrompt::new(false);
-    agent.busy.set(true);
-    let mut written = Vec::new();
-    let mut write = |_: Ticket, text: &str, _: Writing| {
-        written.push(text.to_string());
-        if text == "first" {
-            return Err(PartialWrite {
-                written: 20,
-                error: std::io::Error::other(crate::session::NotSubmitted { in_part: true }),
-            });
-        }
-        Ok(Route::Terminal)
-    };
-    assert_eq!(
-        outbox.drain_with("s", &mut write, &agent),
-        Drain::LeftInPart {
-            ticket: first,
-            queued: false
-        }
-    );
-    assert!(!agent.unsent_waiting());
-    assert_eq!(
-        *agent.left_in_box.borrow(),
-        [(first, "first".to_string(), false)],
-        "what it left is noted, in part"
-    );
-    assert_eq!(outbox.drain_with("s", &mut write, &agent), Drain::Clear);
-    assert_eq!(written, vec!["first", "second"]);
+    for whole in [true, false] {
+        let outbox = Outbox::default();
+        let first = outbox.push("s", "first").unwrap();
+        outbox.push("s", "second");
+        let agent = AtPrompt::new(false);
+        agent.busy.set(true);
+        let mut written = Vec::new();
+        let mut write = |_: Ticket, text: &str, _: Writing| {
+            written.push(text.to_string());
+            if text == "first" {
+                return Err(PartialWrite {
+                    written: 20,
+                    error: std::io::Error::other(if whole {
+                        NotSubmitted::default()
+                    } else {
+                        NotSubmitted { in_part: true }
+                    }),
+                });
+            }
+            Ok(Route::Terminal)
+        };
+        let expected = if whole {
+            Drain::LeftWhole {
+                ticket: first,
+                queued: false,
+            }
+        } else {
+            Drain::LeftInPart {
+                ticket: first,
+                queued: false,
+            }
+        };
+        assert_eq!(outbox.drain_with("s", &mut write, &agent), expected);
+        assert!(!agent.unsent_waiting(), "nothing is marked unsent");
+        assert_eq!(
+            *agent.left_in_box.borrow(),
+            [(first, "first".to_string(), whole)]
+        );
+        assert_eq!(outbox.drain_with("s", &mut write, &agent), Drain::Clear);
+        assert_eq!(written, vec!["first", "second"]);
+    }
 }
 
 /// Nothing is written while a dialog is up, and the queue goes on once it is gone.

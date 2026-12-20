@@ -316,6 +316,22 @@ mod tests {
     use super::super::model::fixtures::parsed;
     use super::*;
 
+    fn compose_menu(
+        tabs: &[Tab],
+        menus: &HashMap<String, TrayMenu>,
+        chosen: usize,
+        layout: Layout,
+    ) -> Vec<Node> {
+        compose(
+            &Contents {
+                tabs,
+                menus,
+                chosen,
+            },
+            layout,
+        )
+    }
+
     fn daemon(key: &str, name: &str, in_browser: bool) -> ConnectedDaemon {
         ConnectedDaemon {
             key: key.into(),
@@ -394,14 +410,7 @@ mod tests {
     fn with_only_the_local_daemon_the_menu_has_no_tabs_and_reads_as_before() {
         let tabs = tabs(&[]);
         let menus = HashMap::from([("main".to_owned(), menu(false, "s1"))]);
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &menus,
-                chosen: 0,
-            },
-            Layout::Tabs,
-        );
+        let nodes = compose_menu(&tabs, &menus, 0, Layout::Tabs);
         assert_eq!(
             outline(&nodes),
             vec![
@@ -429,14 +438,7 @@ mod tests {
             ("main".to_owned(), menu(false, "s1")),
             ("daemon-3".to_owned(), menu(true, "r1")),
         ]);
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &menus,
-                chosen: 1,
-            },
-            Layout::Tabs,
-        );
+        let nodes = compose_menu(&tabs, &menus, 1, Layout::Tabs);
         assert_eq!(
             outline(&nodes),
             vec![
@@ -481,14 +483,7 @@ mod tests {
             ("main".to_owned(), menu(false, "s1")),
             ("daemon-3".to_owned(), menu(true, "r1")),
         ]);
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &menus,
-                chosen: 0,
-            },
-            Layout::Nested,
-        );
+        let nodes = compose_menu(&tabs, &menus, 0, Layout::Nested);
         assert_eq!(
             outline(&nodes),
             [
@@ -508,14 +503,7 @@ mod tests {
     #[test]
     fn a_window_whose_ui_sent_nothing_yet_still_offers_open_and_disconnect() {
         let tabs = tabs(&[daemon("daemon-3", "a", false)]);
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &HashMap::new(),
-                chosen: 0,
-            },
-            Layout::Tabs,
-        );
+        let nodes = compose_menu(&tabs, &HashMap::new(), 0, Layout::Tabs);
         assert_eq!(
             outline(&nodes),
             [
@@ -541,34 +529,13 @@ mod tests {
     }
 
     #[test]
-    fn a_chosen_tab_past_the_last_is_the_last_and_the_row_reads_its_label() {
+    fn the_row_names_the_chosen_tab_clamped_to_the_last_one() {
         let tabs = tabs(&[daemon("daemon-3", "build.lan", false)]);
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &HashMap::new(),
-                chosen: 9,
-            },
-            Layout::Tabs,
-        );
-        assert_eq!(outline(&nodes)[0], "tabs:build");
-    }
-
-    #[test]
-    fn the_row_of_tabs_reads_this_computer_when_the_local_daemon_is_chosen() {
-        let tabs = tabs(&[daemon("daemon-3", "build.lan", false)]);
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &HashMap::new(),
-                chosen: 0,
-            },
-            Layout::Tabs,
-        );
-        assert_eq!(
-            outline(&nodes)[0],
-            format!("tabs:{}", AppLabels::default().this_computer)
-        );
+        let local = format!("tabs:{}", AppLabels::default().this_computer);
+        for (chosen, expected) in [(0, local.as_str()), (9, "tabs:build")] {
+            let nodes = compose_menu(&tabs, &HashMap::new(), chosen, Layout::Tabs);
+            assert_eq!(outline(&nodes)[0], expected, "chosen {chosen}");
+        }
     }
 
     #[test]
@@ -582,14 +549,7 @@ mod tests {
         );
         let tabs = tabs(&[daemon("daemon-3", "build.lan", false)]);
         let menus = HashMap::from([("main".to_owned(), local)]);
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &menus,
-                chosen: 0,
-            },
-            Layout::Tabs,
-        );
+        let nodes = compose_menu(&tabs, &menus, 0, Layout::Tabs);
         let lines = outline(&nodes);
         assert_eq!(lines[0], "tabs:这台 Mac");
         for expected in [
@@ -613,14 +573,7 @@ mod tests {
             daemon("daemon-3", "a", false),
             daemon("daemon-4", "b", false),
         ]);
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &HashMap::new(),
-                chosen: 0,
-            },
-            Layout::Tabs,
-        );
+        let nodes = compose_menu(&tabs, &HashMap::new(), 0, Layout::Tabs);
         for node in &nodes {
             if let Node::Line {
                 id: Some(id),
@@ -652,14 +605,7 @@ mod tests {
     #[test]
     fn in_the_nested_layout_a_daemon_held_for_the_browser_is_a_submenu_that_opens_it_there() {
         let tabs = tabs(&[daemon("browser-e-old", "old", true)]);
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &HashMap::new(),
-                chosen: 0,
-            },
-            Layout::Nested,
-        );
+        let nodes = compose_menu(&tabs, &HashMap::new(), 0, Layout::Nested);
         assert_eq!(
             outline(&nodes)[..3],
             [
@@ -675,14 +621,7 @@ mod tests {
         // Connecting is the Remote app menu's, the Dock menu's, the Windows system menu's and the jump
         // list's: the icon's menu lists only the connected daemons' tabs.
         let tabs = tabs(&[]);
-        let nodes = compose(
-            &Contents {
-                tabs: &tabs,
-                menus: &HashMap::new(),
-                chosen: 0,
-            },
-            Layout::Tabs,
-        );
+        let nodes = compose_menu(&tabs, &HashMap::new(), 0, Layout::Tabs);
         assert_eq!(
             outline(&nodes),
             vec![
@@ -708,14 +647,7 @@ mod tests {
             ("daemon-3".to_owned(), menu(true, "r1")),
         ]);
         for menus in [&none, &some] {
-            let nodes = compose(
-                &Contents {
-                    tabs: &tabs,
-                    menus,
-                    chosen: 0,
-                },
-                Layout::Tabs,
-            );
+            let nodes = compose_menu(&tabs, menus, 0, Layout::Tabs);
             for shown in 0..tabs.len() {
                 let visible: Vec<&Node> = nodes
                     .iter()

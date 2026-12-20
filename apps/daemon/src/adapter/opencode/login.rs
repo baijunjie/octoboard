@@ -407,68 +407,60 @@ test -z "$choice" || exit 4"#;
             assert_eq!(waiting.callback, None, "a device code ends in no redirect");
         }
 
+        const CHATGPT_PAGE: &str = "https://auth.openai.com/codex/device";
+
         #[tokio::test]
-        async fn choosing_chatgpt_signs_in_with_chatgpt_by_its_headless_method() {
-            let page = "https://auth.openai.com/codex/device";
-            let updates = run_released(
-                &stand_in(
-                    CHATGPT_CHECK,
-                    page,
-                    &format!("{AWAIT_RELEASE}\necho 'Login successful'; exit 0"),
+        async fn each_route_signs_in_by_its_own_device_flow() {
+            for (choice, check, page) in [
+                ("chatgpt", CHATGPT_CHECK, CHATGPT_PAGE),
+                (
+                    "github-copilot",
+                    COPILOT_CHECK,
+                    "https://github.com/login/device",
                 ),
+            ] {
+                let updates = run_released(
+                    &stand_in(
+                        check,
+                        page,
+                        &format!("{AWAIT_RELEASE}\necho 'Login successful'; exit 0"),
+                    ),
+                    LoginAnswer::Choice {
+                        choice: choice.into(),
+                    },
+                )
+                .await;
+                announced(&updates, page);
+                assert_eq!(
+                    updates.last().unwrap().status,
+                    LoginStatus::Succeeded,
+                    "{choice}"
+                );
+            }
+        }
+
+        async fn chatgpt_exit(after: &str) -> Vec<AccountLogin> {
+            run(
+                &stand_in(CHATGPT_CHECK, CHATGPT_PAGE, after),
                 LoginAnswer::Choice {
                     choice: "chatgpt".into(),
                 },
             )
-            .await;
-            announced(&updates, page);
-            assert_eq!(updates.last().unwrap().status, LoginStatus::Succeeded);
-        }
-
-        #[tokio::test]
-        async fn choosing_github_copilot_signs_in_choosing_github_com() {
-            let page = "https://github.com/login/device";
-            let updates = run_released(
-                &stand_in(
-                    COPILOT_CHECK,
-                    page,
-                    &format!("{AWAIT_RELEASE}\necho 'Login successful'; exit 0"),
-                ),
-                LoginAnswer::Choice {
-                    choice: "github-copilot".into(),
-                },
-            )
-            .await;
-            announced(&updates, page);
-            assert_eq!(updates.last().unwrap().status, LoginStatus::Succeeded);
+            .await
         }
 
         /// A CLI that prints the page, the code and the success line and exits at once is read
         /// as one that ran its course: what it printed is taken in after its exit, as before it.
         #[tokio::test]
         async fn a_cli_that_prints_everything_and_exits_at_once_signs_in() {
-            let page = "https://auth.openai.com/codex/device";
-            let updates = run(
-                &stand_in(CHATGPT_CHECK, page, "echo 'Login successful'; exit 0"),
-                LoginAnswer::Choice {
-                    choice: "chatgpt".into(),
-                },
-            )
-            .await;
-            announced(&updates, page);
+            let updates = chatgpt_exit("echo 'Login successful'; exit 0").await;
+            announced(&updates, CHATGPT_PAGE);
             assert_eq!(updates.last().unwrap().status, LoginStatus::Succeeded);
         }
 
         #[tokio::test]
         async fn a_failed_authorization_fails_the_login() {
-            let page = "https://auth.openai.com/codex/device";
-            let updates = run(
-                &stand_in(CHATGPT_CHECK, page, "echo 'Failed to authorize'; exit 1"),
-                LoginAnswer::Choice {
-                    choice: "chatgpt".into(),
-                },
-            )
-            .await;
+            let updates = chatgpt_exit("echo 'Failed to authorize'; exit 1").await;
             assert_eq!(updates.last().unwrap().status, LoginStatus::Failed);
         }
 
@@ -503,28 +495,14 @@ test -z "$choice" || exit 4"#;
         /// Success needs the CLI's own line and its exit status 0 both.
         #[tokio::test]
         async fn the_success_line_with_a_failing_exit_is_a_failed_login() {
-            let page = "https://auth.openai.com/codex/device";
-            let updates = run(
-                &stand_in(CHATGPT_CHECK, page, "echo 'Login successful'; exit 1"),
-                LoginAnswer::Choice {
-                    choice: "chatgpt".into(),
-                },
-            )
-            .await;
+            let updates = chatgpt_exit("echo 'Login successful'; exit 1").await;
             assert_eq!(updates.last().unwrap().status, LoginStatus::Failed);
         }
 
         /// A clean end that never said it succeeded is not confirmed, rather than a plain failure.
         #[tokio::test]
         async fn a_clean_end_without_the_success_line_is_not_confirmed() {
-            let page = "https://auth.openai.com/codex/device";
-            let updates = run(
-                &stand_in(CHATGPT_CHECK, page, "exit 0"),
-                LoginAnswer::Choice {
-                    choice: "chatgpt".into(),
-                },
-            )
-            .await;
+            let updates = chatgpt_exit("exit 0").await;
             assert_eq!(
                 failure_code(&updates),
                 crate::protocol::login_failure_code::NOT_CONFIRMED

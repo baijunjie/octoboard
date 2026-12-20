@@ -152,15 +152,20 @@ it("hands the surface itself to what Select All does there, once the menu has cl
   expect(menuShown).toBe(false);
 });
 
-// jsdom runs no exit animation, so the menu closes as it does under reduced motion: before its own focus return,
-// with focus on <body>. WebKit clears a selection set while the surface is not focused.
-it.each(["Escape", "Select all"])("has focus on the surface when the menu closes by %s and the selection is set", async (how) => {
-  select("first");
+function recordFocusAtSelection() {
   const focusAt = recordSelections(() => document.activeElement);
   selectAll.mockImplementation(() => {
     document.getSelection()!.selectAllChildren(region());
     return true;
   });
+  return focusAt;
+}
+
+// jsdom runs no exit animation, so the menu closes as it does under reduced motion: before its own focus return,
+// with focus on <body>. WebKit clears a selection set while the surface is not focused.
+it.each(["Escape", "Select all"])("has focus on the surface when the menu closes by %s and the selection is set", async (how) => {
+  select("first");
+  const focusAt = recordFocusAtSelection();
   await open();
   if (how === "Escape") await closeMenu();
   else await chooseItem("Select all");
@@ -380,11 +385,7 @@ it.each(["Escape", "Select all"])("gives focus back to the inner control the men
   const link = document.getElementById("link")!;
   link.focus();
   select("first");
-  const focusAt = recordSelections(() => document.activeElement);
-  selectAll.mockImplementation(() => {
-    document.getSelection()!.selectAllChildren(region());
-    return true;
-  });
+  const focusAt = recordFocusAtSelection();
   await act(async () => { link.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true })); });
   expect(document.querySelector("[role=menu]")).not.toBeNull();
   if (how === "Escape") await closeMenu();
@@ -402,11 +403,7 @@ it.each(["Escape", "Select all"])("falls back to the surface for focus, before t
   // The page sees the focus on the host.
   expect(document.activeElement).toBe(host);
   select("first");
-  const focusAt = recordSelections(() => document.activeElement);
-  selectAll.mockImplementation(() => {
-    document.getSelection()!.selectAllChildren(region());
-    return true;
-  });
+  const focusAt = recordFocusAtSelection();
   await act(async () => { control.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, composed: true, cancelable: true })); });
   expect(document.querySelector("[role=menu]")).not.toBeNull();
   if (how === "Escape") await closeMenu();
@@ -414,11 +411,8 @@ it.each(["Escape", "Select all"])("falls back to the surface for focus, before t
   expect(focusAt).toEqual([region()]);
 });
 
-it("drops a Select All still waiting for the close when the menu is opened again first, and keeps the selection", async () => {
-  select("first");
-  const set = recordSelections();
-  await open();
-  const item = menuItem("Select all");
+async function reopenBeforeClose(action: string) {
+  const item = menuItem(action);
   const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 });
   await act(async () => {
     item.click();
@@ -428,6 +422,13 @@ it("drops a Select All still waiting for the close when the menu is opened again
   await vi.waitFor(() => expect(document.activeElement?.getAttribute("role")).toBe("menu"));
   await closeMenu();
   expect(document.querySelector("[role=menu]")).toBeNull();
+}
+
+it("drops a Select All still waiting for the close when the menu is opened again first, and keeps the selection", async () => {
+  select("first");
+  const set = recordSelections();
+  await open();
+  await reopenBeforeClose("Select all");
   expect(selectAll).not.toHaveBeenCalled();
   expect(set).toEqual(["first"]);
 });
@@ -578,15 +579,7 @@ describe("Quote", () => {
     it("drops a Quote still waiting for the close when the menu is opened again first", async () => {
       select("first");
       await open();
-      const item = menuItem("Quote");
-      const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 });
-      await act(async () => {
-        item.click();
-        region().dispatchEvent(event);
-      });
-      await vi.waitFor(() => expect(document.activeElement?.getAttribute("role")).toBe("menu"));
-      await closeMenu();
-      expect(document.querySelector("[role=menu]")).toBeNull();
+      await reopenBeforeClose("Quote");
       expect(calls).toEqual([]);
     });
   });

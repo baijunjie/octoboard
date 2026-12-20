@@ -8,7 +8,7 @@ import type { FixtureError } from "../../fixtures/sampleFiles";
 import type { Scenario } from "../scenario";
 import { accountOf, SAMPLE, branchItemOf, consoleOf, consoleWith, keptOf, leftoverOf, minutesAgo, processTreeOf, projectOf, projectWith, sessionOf, snapshotState, switchingAccount, unknownFolderWorktreeOf, worktreeItemOf, sessionNoticeNotification, WINDOWS_MACHINE } from "../../fixtures/builders";
 import { WINDOWS_HOST } from "../../test/hosts";
-import { agentAvailability } from "./liveChanges";
+import { agentAvailability, settingsUpdated } from "./liveChanges";
 import { SAMPLE_CLAUDE_MODELS_PRO, SAMPLE_CODEX_MODELS } from "../../fixtures/agentModels";
 import { IMAGES } from "../../fixtures/viewerImages";
 
@@ -1041,10 +1041,17 @@ export const dialogScenarios: Scenario[] = [
     group: "Sidebar sessions",
     category: "normal",
     title: "New session advanced settings",
-    description: "New conversation is selected. The optional Name prefix field below the tabs asks for a prefix for the session name. Claude Code and its long inherited account name share the joined field; expanded Advanced shows the project's Opus model with the console's Low project session reasoning effort, with Report to still offered above. Codex compatibility, the switch Claude Code has, follows under them, reading Same as project followed by a grey Off badge.",
+    description: "New conversation is selected. The optional Name prefix field below the tabs asks for a prefix for the session name. Claude Code and its long inherited account name share the joined field; expanded Advanced shows the project's Opus model with the console's Low project session reasoning effort, with Report to still offered above. Codex compatibility, the switch Claude Code has, follows under them, reading Same as project followed by a grey Off badge. Switch to Codex to see the same joined field with only Default in the account picker, the project model and xhigh reasoning effort. Choose Remove all agents under Live changes to see the open form replaced by a failure dialog with only OK in the footer.",
     steps: [
       (ui) => ui.press(ui.t("sidebar.project.openSession")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
+    ],
+    liveChanges: [
+      {
+        id: "remove-all-agents",
+        label: "Remove all agents",
+        steps: [settingsUpdated((settings) => ({ ...settings, added_agents: [] }))],
+      },
     ],
   },
   {
@@ -1131,22 +1138,6 @@ export const dialogScenarios: Scenario[] = [
   },
   {
     ...dialogFixture,
-    state: {
-      ...sessionLaunchState,
-      projects: new Map([...sessionLaunchState.projects].map(([id, project]) => [id, { ...project, default_agent: "codex" as const }])),
-    },
-    id: "dialog-new-session-agent-only",
-    group: "Sidebar sessions",
-    category: "normal",
-    title: "New session without named agent accounts",
-    description: "Codex has no named accounts, so its account picker, beside the agent select, offers only Default. Advanced shows its project model and xhigh reasoning effort; choosing Claude Code lists its named accounts in that picker.",
-    steps: [
-      (ui) => ui.press(ui.t("sidebar.project.openSession")),
-      (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
-    ],
-  },
-  {
-    ...dialogFixture,
     state: withAddedAgents(sessionLaunchState, ["codex", "claude"]),
     id: "dialog-new-session-added-agents",
     group: "Sidebar sessions",
@@ -1156,19 +1147,6 @@ export const dialogScenarios: Scenario[] = [
     steps: [
       (ui) => ui.press(ui.t("sidebar.project.openSession")),
       (ui) => ui.press(ui.t("dialog.session.agent")),
-    ],
-  },
-  {
-    ...dialogFixture,
-    state: withAddedAgents(sessionLaunchState, [...FIXTURE_AGENTS]),
-    id: "dialog-new-session-no-agent-added",
-    group: "Sidebar sessions",
-    category: "exceptional",
-    title: "New session dialog open as the last agent is removed",
-    description: "Reached only when the agents change under an open dialog (the buttons that open it are disabled without an added agent): every agent is removed meanwhile. The dialog itself turns into a failure modal: a danger icon in the header, the plain title \"Cannot open a session\", a sentence saying no agent is available to open a session, and OK as its only footer button, with a close button in the header that does what OK does (Escape and a click outside do nothing). No second dialog opens over it.",
-    steps: [
-      (ui) => ui.press(ui.t("sidebar.project.openSession")),
-      (ui) => ui.setAgents({ added: [] }),
     ],
   },
   {

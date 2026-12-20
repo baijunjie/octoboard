@@ -1,19 +1,14 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it } from "vitest";
 
+import { componentRoot } from "../rootTestSupport";
 import { PanelFrameProvider, PanelHeader } from "./PanelHeader";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 it("keeps the accessible heading, tab and action nodes when the number of columns changes", () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const { root, container } = componentRoot();
   const render = (compact: boolean) => act(() => root.render(
     <PanelFrameProvider value={{ compact, canMaximize: true, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
       <PanelHeader title="Terminal" actions={<button>New terminal</button>}>
@@ -42,12 +37,7 @@ it("keeps the accessible heading, tab and action nodes when the number of column
 });
 
 it("lets only a narrow card's children slot that asks for it take the room the title and controls leave free", () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const { root, container } = componentRoot();
   const slotGrows = (growChildren: boolean) => {
     act(() => root.render(
       <PanelFrameProvider value={{ compact: true, canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
@@ -61,12 +51,7 @@ it("lets only a narrow card's children slot that asks for it take the room the t
 });
 
 it("paints the sidebar's colour itself, so it keeps it on a card with another surface", () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const { root, container } = componentRoot();
   act(() => root.render(
     <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
       <PanelHeader title="Report" />

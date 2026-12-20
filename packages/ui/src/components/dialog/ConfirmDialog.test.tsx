@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, StrictMode, useEffect, useState } from "react";
-import { createRoot } from "react-dom/client";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { componentRoot } from "../rootTestSupport";
 import { fakeTimers, runOutTimers } from "../../test/clock";
 import { errorAlerts, type AcknowledgementView } from "../alerts/errorAlerts";
 import { currentLanguage, setLanguage } from "../../i18n/language";
@@ -20,12 +20,7 @@ function mount(props: { errorTitle?: string; onConfirm?: () => Promise<void>; de
   // A previous test's script click leaves virtual modality, which defers react-aria's opening focus to a frame.
   withModality("pointer");
   fakeTimers();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const { root } = componentRoot();
   act(() => {
     root.render(
       <DaemonProvider value={testDaemon()}>
@@ -94,12 +89,7 @@ function mountFailedQuestionOverVirtuallyOpenedDialog(strict: boolean, deferred 
       </DaemonProvider>
     );
   }
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const { root } = componentRoot();
   act(() => root.render(strict ? <StrictMode><Host /></StrictMode> : <Host />));
   return { raise: () => raise(), open };
 }
@@ -204,12 +194,7 @@ it("puts focus on Confirm of a confirmation raised over another dialog without a
       </Dialog>
     );
   }
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const { root } = componentRoot();
   act(() => root.render(<DaemonProvider value={testDaemon()}><Stacked /></DaemonProvider>));
   await settleFrames();
   const name = document.querySelector('input[aria-label="Name"]')!;
@@ -289,12 +274,7 @@ it("joins a string message to the subject with no space in Chinese", () => {
 it("leaves its options operable and its Cancel pressable while it waits for a lookup, and holds them once confirmed", async () => {
   let finish!: () => void;
   const onCancel = vi.fn();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const { root } = componentRoot();
   const show = (waiting: boolean) => act(() => {
     root.render(
       <DaemonProvider value={testDaemon()}>
@@ -335,12 +315,7 @@ it("holds an other action that is running pending, and takes no further press of
   let settle!: () => void;
   const onPress = vi.fn(() => new Promise<void>((resolve) => { settle = resolve; }));
   const onConfirm = vi.fn(async () => {});
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const { root } = componentRoot();
   act(() => root.render(
     <DaemonProvider value={testDaemon()}>
       <ConfirmDialog title="Answer" message="Keep it?" confirmLabel="Keep" hideCancel otherAction={{ label: "Do not keep", onPress }} errorTitle="Could not answer" onConfirm={onConfirm} onCancel={() => {}} />

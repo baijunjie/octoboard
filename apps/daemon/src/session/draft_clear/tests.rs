@@ -645,27 +645,36 @@ async fn after_a_clear_the_next_message_does_not_wait_on_the_keys_typed_before()
 /// since, holds no draft: it is never cleared, nor reported, and the next message waits.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_message_written_last_is_never_cleared_as_a_draft() {
-    let fixture = Fixture::new("own-message", AgentId::CLAUDE);
-    let live = fixture.live();
-    let mut events = fixture.state.subscribe();
-    live.on_output(&draw(AgentId::CLAUDE, &[]));
-    live.settle_input();
-    let framed = crate::session::term::frame_message(AgentId::CLAUDE, "peer");
-    live.write_message_input(&framed, "peer", false).unwrap();
-    live.on_output(&draw(AgentId::CLAUDE, &["peer"]));
-    live.settle_input();
-    let second = crate::session::term::frame_message(AgentId::CLAUDE, "second");
-    let error = live
-        .write_after_clearing(&second, "second", None)
-        .unwrap_err();
-    assert_eq!(error.written, 0);
-    assert!(
-        error.error.to_string().contains("only the message"),
-        "{error}"
-    );
-    let keys = fixture.keys();
-    assert!(!keys.contains(&CTRL_U), "{keys:?}");
-    assert!(discarded(&mut events).is_empty());
+    for (name, message, shown) in [
+        ("own-message", "peer", "peer"),
+        (
+            "own-placeholder",
+            "a very long message",
+            "[Pasted text #1 +24 lines]",
+        ),
+    ] {
+        let fixture = Fixture::new(name, AgentId::CLAUDE);
+        let live = fixture.live();
+        let mut events = fixture.state.subscribe();
+        live.on_output(&draw(AgentId::CLAUDE, &[]));
+        live.settle_input();
+        let framed = crate::session::term::frame_message(AgentId::CLAUDE, message);
+        live.write_message_input(&framed, message, false).unwrap();
+        live.on_output(&draw(AgentId::CLAUDE, &[shown]));
+        live.settle_input();
+        let second = crate::session::term::frame_message(AgentId::CLAUDE, "second");
+        let error = live
+            .write_after_clearing(&second, "second", None)
+            .unwrap_err();
+        assert_eq!(error.written, 0);
+        assert!(
+            error.error.to_string().contains("only the message"),
+            "{name}: {error}"
+        );
+        let keys = fixture.keys();
+        assert!(!keys.contains(&CTRL_U), "{keys:?}");
+        assert!(discarded(&mut events).is_empty());
+    }
 }
 
 /// A box the screen shows emptied only inside a frame still being drawn is not taken as cleared:
@@ -1084,30 +1093,6 @@ async fn a_message_whose_retried_submit_key_did_not_take_is_cleared_as_a_draft_b
             assert!(!fixture.keys().contains(&CTRL_U), "too early");
         }
     }
-}
-
-/// The one placeholder Claude Code shows for a long paste Octoboard wrote is the message, not a
-/// draft, while nothing was typed since.
-#[tokio::test(flavor = "multi_thread")]
-async fn the_placeholder_of_the_message_written_last_is_never_cleared_as_a_draft() {
-    let fixture = Fixture::new("own-placeholder", AgentId::CLAUDE);
-    let live = fixture.live();
-    let mut events = fixture.state.subscribe();
-    live.on_output(&draw(AgentId::CLAUDE, &[]));
-    live.settle_input();
-    let framed = crate::session::term::frame_message(AgentId::CLAUDE, "a very long message");
-    live.write_message_input(&framed, "a very long message", false)
-        .unwrap();
-    live.on_output(&draw(AgentId::CLAUDE, &["[Pasted text #1 +24 lines]"]));
-    live.settle_input();
-    let second = crate::session::term::frame_message(AgentId::CLAUDE, "second");
-    let error = live
-        .write_after_clearing(&second, "second", None)
-        .unwrap_err();
-    assert_eq!(error.written, 0);
-    let keys = fixture.keys();
-    assert!(!keys.contains(&CTRL_U), "{keys:?}");
-    assert!(discarded(&mut events).is_empty());
 }
 
 /// The write after the box was cleared refuses where anything else has written into the session

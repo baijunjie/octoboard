@@ -458,6 +458,8 @@ function loginFromInline(): Step[] {
   ];
 }
 
+const saveError: FixtureError = { code: "store_write_failed", params: { cause: "access", detail: "attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" }, message: "The app could not read or write its own data: attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" };
+
 const openAccounts: Step[] = [
   (ui) => ui.press(ui.t("rail.settings")),
   (ui) => ui.press(ui.t("settings.section.accounts")),
@@ -567,10 +569,6 @@ const codexMcp: Step[] = [...openAccounts, (ui) => ui.press(providerLabel(ui.t, 
 /** Settings → Agent accounts on Grok Build's tab with the default account's Connectors and MCP dialog in front. */
 const grokMcp: Step[] = [...openAccounts, (ui) => ui.press(providerLabel(ui.t, FIXTURE_PROVIDERS, "grok")), openMcp(defaultAccount, "grok")];
 /** The Refresh button in the Connectors and MCP dialog. */
-/** How long the Connectors and MCP dialog's first reading runs before it says it is still reading
- * (`SLOW_READING_MS` in `useAccountMcpInventory.tsx`, which this catalog cannot import: it would pull the store into the
- * tests that run without a window). */
-const SLOW_READING_MS = 15_000;
 const refreshMcp: Step = (ui) => ui.press(ui.t("settings.accounts.mcp.refresh"));
 const redeemFromDetails: Step = (ui) => ui.press(ui.t("quota.resetCredits.useFor", { account: "Personal" }));
 
@@ -1469,19 +1467,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Settings: git",
-    description: "The section list reads General, Appearance, Agent behavior, Agent accounts, Git, Trusted folders, Notifications, Keyboard shortcuts, Cleanup, Configuration, About. Git has three headed groups holding seven rows. Repository: Default clone directory (its explanation describes when the chosen directory is used, and the path appears in the input), then Automatically pull repositories, off, whose description starts with \"Once this is on\" and says each local branch of a project's repository is pulled when it is behind its upstream and can be fast-forwarded, with a small muted \"?\" after the label holding the sentence about the remote being checked. Development: Where sessions develop reads In a worktree of its own, with the explanation for that choice; Squash commits before delivery is off, its explanation saying what turning it on would do; Rebase before delivery is on, with the explanation that says what being on does; Delivery, last, reads Ask each time in a select at the end of its row. Protection: Revert gate is off, with a small muted \"?\" at the end of its label and an explanation starting \"Once this is on, in a project session\". Choose Phone (390px) to see the Default clone directory field with its Browse button, and the selects, stretch across their rows beneath the labels, the Browse button keeping its size.",
-    state: browserState,
-    steps: [
-      (ui) => ui.press(ui.t("rail.settings")),
-      (ui) => ui.press(ui.t("settings.section.git")),
-    ],
-  },
-  {
-    id: "settings-git-changed",
-    group: GROUP,
-    category: "normal",
-    title: "Settings: git, development on a branch and the other items changed from the defaults",
-    description: "Automatically pull repositories is on, its description now stating the behaviour (\"Each local branch of a project's repository is pulled when...\") instead of starting with \"Once this is on\". Where sessions develop reads On a branch of its own, with the explanation that the branch shares the project directory, so it suits one session at a time. Squash commits before delivery is on, its explanation saying the commits are consolidated before a merge, push or pull request; Rebase before delivery is off, its explanation saying what turning it on would do; Delivery reads Open a pull request, the longest of its three labels, which fits the select without being cut. Revert gate, in its own group, is on, its explanation starting \"In a project session\" and saying a change takes effect at once, running sessions included.",
+    description: "Repository, Development and Protection hold seven rows. Automatically pull repositories, Squash commits before delivery and Revert gate are on, while Rebase before delivery is off. Toggle them to compare the descriptions. Where sessions develop reads On a branch of its own, with the note about sharing the project directory. Delivery shows its longest English option, Open a pull request, without clipping. Choose Phone (390px) to see the clone directory field and the selects stretch beneath their labels while Browse keeps its size.",
     state: { ...browserState, settings: { ...browserState.settings!, auto_pull_repositories: true, git_workflow: { development: "branch", squash_before_delivery: true, rebase_before_delivery: false, delivery: "pull_request", revert_gate: true } } },
     steps: [
       (ui) => ui.press(ui.t("rail.settings")),
@@ -1531,8 +1517,8 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Settings: accounts, Claude Code tab",
-    description: "Claude Code's tab. Account rows have drag grips in a separate unlabelled first column, including Default; the Account header aligns with the names, and their menus offer Move earlier and Move later. Drag a grip to save a new order, or use the menu actions with a keyboard; Escape cancels a drag. The agents are tabs in an underline strip, each with its own small ⋮ button at its end and the strip ending in two icon buttons, Add agent and Add account. The tab holds only the table: the agent's own settings (Tags, Permission approval) are in the dialog behind the ⋮ button's Settings entry, shown by the Agent settings scenarios, and the CLI version in the one behind its Version entry, shown by the CLI version scenarios. Under it, with nothing between, one table lists the agent's accounts, Work, Default and Client in the saved order, under the headers Account, Usage, Status and Disable (with a small \"?\") and an unlabelled last column holding only the account's ⋮ menu. Each row has the name with its plan badge; a two-layer usage bar like the one the account pickers show, the session window's over the weekly one, with no numbers and, unlike the pickers' bars, no hairline edge (Work has reached its limit, so its bar is empty and grey, also where use went past 100%, followed in the same cell by a warning-coloured \"Limit reached\" badge, while its name stays muted with no badge beside it, unlike the rail's usage panel; the default account and Client have neither); a soft success \"Logged in\" badge in the Status cell after it; and the Disable switch, off. Client has no reading yet, so it has no plan or badge and its Usage cell says it is being read. Above the tab strip, the account-selection switch is followed directly by the \"Start usage windows automatically\" switch, both off, each description starting with \"Once this is on\"; the usage-window one is a single short sentence on what the switch does and its usage cost, with a small muted \"?\" at the end of its label. Remove Work or Client: the row fades out while sliding to the right while the remaining rows slide into place. \"Codex uninstalled\" among the \"Live changes\" buttons is the machine finding Codex missing while the strip is shown: its tab gains the warning mark and the tooltip that says why, widening in place while the tab after it slides along; \"Codex installed\" takes the mark away again. With reduced motion the strip changes at once. Choose 560px to see the narrow layout: at 768px and narrower the table is wider than the section, so it scrolls sideways, its columns keeping their widths, the later columns cut at the edge and the ⋮ column pinned at the end with a hairline at its start while there is more beside it; the tab strip, the two switches above it and the tab buttons fit the width, and the scroller is a focusable region while it overflows.",
-    state: { ...quotaState, settings: { ...quotaState.settings!, account_order: { claude: ["a-work", null, "a-long"], codex: ["a-codex-auto", "a-codex", "a-codex-user", null] } } },
+    description: "Claude Code's tab. Account rows have drag grips in a separate unlabelled first column, including the default account, renamed Studio laptop; the Account header aligns with the names, and their menus offer Move earlier and Move later. Drag a grip to save a new order, or use the menu actions with a keyboard; Escape cancels a drag. The agents are tabs in an underline strip, each with its own small ⋮ button at its end and the strip ending in two icon buttons, Add agent and Add account. The tab holds only the table: the agent's own settings (Tags, Permission approval) are in the dialog behind the ⋮ button's Settings entry, shown by the Agent settings scenarios, and the CLI version in the one behind its Version entry, shown by the CLI version scenarios. Under it, with nothing between, one table lists the agent's accounts, Work, Studio laptop and Client in the saved order, under the headers Account, Usage, Status and Disable (with a small \"?\") and an unlabelled last column holding only the account's ⋮ menu. Each row has the name with its plan badge; a two-layer usage bar like the one the account pickers show, the session window's over the weekly one, with no numbers and, unlike the pickers' bars, no hairline edge (Work has reached its limit, so its bar is empty and grey, also where use went past 100%, followed in the same cell by a warning-coloured \"Limit reached\" badge, while its name stays muted with no badge beside it, unlike the rail's usage panel; the default account and Client have neither); a soft success \"Logged in\" badge in the Status cell after it; and the Disable switch, off. Client has no reading yet, so it has no plan or badge and its Usage cell says it is being read. Above the tab strip, the account-selection switch is followed directly by the \"Start usage windows automatically\" switch, both off, each description starting with \"Once this is on\"; the usage-window one is a single short sentence on what the switch does and its usage cost, with a small muted \"?\" at the end of its label. Remove Work or Client: the row fades out while sliding to the right while the remaining rows slide into place. \"Codex uninstalled\" among the \"Live changes\" buttons is the machine finding Codex missing while the strip is shown: its tab gains the warning mark and the tooltip that says why, widening in place while the tab after it slides along; \"Codex installed\" takes the mark away again. With reduced motion the strip changes at once. Choose 560px to see the narrow layout: at 768px and narrower the table is wider than the section, so it scrolls sideways, its columns keeping their widths, the later columns cut at the edge and the ⋮ column pinned at the end with a hairline at its start while there is more beside it; the tab strip, the two switches above it and the tab buttons fit the width, and the scroller is a focusable region while it overflows.",
+    state: { ...renamedDefaultState, settings: { ...renamedDefaultState.settings!, account_order: { claude: ["a-work", null, "a-long"], codex: ["a-codex-auto", "a-codex", "a-codex-user", null] } } },
     steps: [
       (ui) => ui.press(ui.t("rail.settings")),
       (ui) => ui.press(ui.t("settings.section.accounts")),
@@ -1669,22 +1655,10 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Connectors and MCP, being read for the first time",
-    description: "Work's Connectors and MCP dialog, opened from the third entry of its ⋮ menu, which has no answer yet (a Claude Code reading can take over a minute): the account's name and email, and under them one progress line, a spinner beside \"Reading connectors and MCP servers…\". There is no Refresh button and no \"Updated\" time yet; both come with the first answer. The dialog has no footer and can be closed meanwhile.",
+    description: "Work's Connectors and MCP dialog, opened from the third entry of its ⋮ menu, which has no answer yet (a Claude Code reading can take over a minute): the account's name and email, and under them one progress line, a spinner beside \"Reading connectors and MCP servers…\". There is no Refresh button and no \"Updated\" time yet; both come with the first answer. After 15 seconds the same spinner accompanies “Still reading…” with the agent name as a chip. The dialog has no footer and can be closed meanwhile.",
     state: detailsWorkState,
     accountMcpInventory: "pending",
     steps: accountMcp("Work"),
-  },
-  {
-    id: "settings-account-mcp-reading-slow",
-    group: GROUP,
-    category: "normal",
-    title: "Connectors and MCP, the first reading is slow",
-    // The only way to this view is the time: the dialog says it is still reading once the first reading has run past
-    // `SLOW_READING_MS`, and the gallery has no clock to advance, so the step waits it out in real time.
-    description: "The first reading of Work's Connectors and MCP dialog has not answered after 15 seconds (the page takes that long to get here): the progress line has become \"Still reading… Claude Code can take about a minute.\" beside the same spinner, still with no Refresh button and no \"Updated\" time.",
-    state: detailsWorkState,
-    accountMcpInventory: "pending",
-    steps: [...accountMcp("Work"), (ui) => ui.wait(SLOW_READING_MS + 500)],
   },
   {
     id: "settings-account-mcp-claude",
@@ -1988,13 +1962,9 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Settings: accounts, Grok Build tab",
-    description: "Grok Build's tab holds only its accounts table, right under the tab strip, with its one default account, a single weekly layer in its Usage cell and the columns Account, Usage, Status and Disable. Its settings (Tags, Permission approval with Ask, Auto and Always-approve, Claude compatibility, Codex compatibility) are in the dialog behind its ⋮ button, laid out as Codex's with one switch row more, and its version in the dialog behind that button's Version entry.",
-    state: quotaState,
-    steps: [
-      (ui) => ui.press(ui.t("rail.settings")),
-      (ui) => ui.press(ui.t("settings.section.accounts")),
-      (ui) => ui.press(providerLabel(ui.t, FIXTURE_PROVIDERS, "grok")),
-    ],
+    description: "Only Grok Build and Claude Code are added, in that order. Codex has no tab despite its saved accounts. Grok Build opens first and holds only its accounts table, right under the tab strip, with its one default account, a single weekly layer in its Usage cell and the columns Account, Usage, Status and Disable. Its settings (Tags, Permission approval with Ask, Auto and Always-approve, Claude compatibility, Codex compatibility) are in the dialog behind its ⋮ button, laid out as Codex's with one switch row more, and its version in the dialog behind that button's Version entry.",
+    state: { ...quotaState, settings: { ...quotaState.settings!, added_agents: ["grok", "claude"] } },
+    steps: openAccounts,
   },
   {
     id: "settings-accounts-provider-without-presentation",
@@ -2084,18 +2054,6 @@ export const settingsScenarios: Scenario[] = [
     title: "Settings: accounts, no agent added",
     description: "Every agent has been removed: no tab strip or Add account button, a hint to add an installed agent, and Add agent is offered. The account-selection, \"Automatically switch accounts at the usage limit\" and \"Start usage windows automatically\" switches stay above Add agent, all off, their descriptions starting with \"Once this is on\". The accounts set up earlier are kept, only unlisted.",
     state: noAgentsState,
-    steps: [
-      (ui) => ui.press(ui.t("rail.settings")),
-      (ui) => ui.press(ui.t("settings.section.accounts")),
-    ],
-  },
-  {
-    id: "settings-accounts-agents-reordered",
-    group: GROUP,
-    category: "normal",
-    title: "Settings: accounts, a subset of agents in the user's order",
-    description: "Only Grok Build and Claude Code are added, with Grok Build first, so its tab is the one open. Codex has no tab although it has an account (Personal), which is kept for when the agent is added again.",
-    state: { ...quotaState, settings: { ...quotaState.settings!, added_agents: ["grok", "claude"] } },
     steps: [
       (ui) => ui.press(ui.t("rail.settings")),
       (ui) => ui.press(ui.t("settings.section.accounts")),
@@ -2258,18 +2216,6 @@ export const settingsScenarios: Scenario[] = [
       (ui) => ui.press(ui.t("rail.settings")),
       (ui) => ui.press(ui.t("settings.section.accounts")),
       (ui) => ui.press(ui.t("settings.accounts.actionsLabel", { name: ui.t("settings.accounts.defaultName"), agent: providerLabel(ui.t, FIXTURE_PROVIDERS, "claude") })),
-    ],
-  },
-  {
-    id: "settings-accounts-default-renamed",
-    group: GROUP,
-    category: "normal",
-    title: "Settings: accounts, default account under a custom name",
-    description: "Claude Code's default account is called \"Studio laptop\" in place of Default; it keeps its plan badge, its \"Logged in\" badge and its usage bar, and its ⋮ menu and its details and settings dialogs open under that name. On the Codex tab the default account is still Default.",
-    state: renamedDefaultState,
-    steps: [
-      (ui) => ui.press(ui.t("rail.settings")),
-      (ui) => ui.press(ui.t("settings.section.accounts")),
     ],
   },
   {
@@ -2654,27 +2600,14 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Permission approval could not be saved",
-    description: "The error alert is titled \"Could not save the permission approval\" and opens with the sentence \"The app could not read or write its own data.\", then the remedy for the application's data folder (check that it is writable and its disk available, grant access in system privacy settings if needed, then retry; no suggestion to choose another folder); SQLite's text, \"attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY\", is only in the Error details disclosure, closed here. Codex's Permission approval row, in its Agent settings, keeps Custom (config.toml) behind the alert; acknowledging the error leaves that saved selection intact. Bypass permissions refused for the same reason gets the same alert over its confirmation dialog, which stays open; Claude compatibility refused the same way has its own title, \"Could not save Claude compatibility\", and leaves its switch available again.",
-    state: approvalState,
-    accountApprovalError: { code: "store_write_failed", params: { cause: "access", detail: "attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" }, message: "The app could not read or write its own data: attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" },
+    description: "The error alert is titled \"Could not save the permission approval\" and opens with the sentence \"The app could not read or write its own data.\", then the remedy for the application's data folder (check that it is writable and its disk available, grant access in system privacy settings if needed, then retry; no suggestion to choose another folder); SQLite's text, \"attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY\", is only in the Error details disclosure, closed here. Codex's Permission approval row, in its Agent settings, keeps Custom (config.toml) behind the alert; acknowledging the error leaves that saved selection intact. Pick frontend from the tag suggestions to see the same alert for tags, with only review and tests left behind it. Bypass permissions refused for the same reason gets the same alert over its confirmation dialog, which stays open; Claude compatibility refused the same way has its own title, \"Could not save Claude compatibility\", and leaves its switch available again.",
+    state: { ...approvalState, settings: { ...approvalState.settings!, agent_tags: taggedState.settings!.agent_tags } },
+    accountApprovalError: saveError,
+    agentTagsError: saveError,
     steps: [
       ...agentSettings("codex"),
       (ui) => ui.press(ui.t("provider.codex.setting.approval_reviewer.label", { agent: providerLabel(ui.t, FIXTURE_PROVIDERS, "codex") })),
       (ui) => ui.press(approvalOption(ui.t("provider.codex.setting.approval_reviewer.choice.auto_review"))),
-    ],
-  },
-  {
-    id: "settings-accounts-agent-tags-error",
-    group: GROUP,
-    category: "exceptional",
-    title: "Agent tags could not be saved",
-    description: "A tag was picked from the suggestions in Codex's Agent settings and the save was refused: an error alert titled \"Could not save the tags\" opens with the same sentence and remedy for the application's data folder, and SQLite's text is in the Error details disclosure, closed here. Behind it the Tags row shows the stored tags again, review and tests, without the tag that was picked.",
-    state: taggedState,
-    agentTagsError: { code: "store_write_failed", params: { cause: "access", detail: "attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" }, message: "The app could not read or write its own data: attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" },
-    steps: [
-      ...agentSettings("codex"),
-      (ui) => ui.press(ui.t("dialog.project.tagsSuggestions")),
-      (ui) => ui.press("frontend"),
     ],
   },
   {

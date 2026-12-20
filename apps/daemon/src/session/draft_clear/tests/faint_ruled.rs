@@ -6,6 +6,7 @@
 //! through a reader of this module's own.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use super::{answer_presses, discarded, discarded_params, Fixture, CTRL_U};
@@ -15,6 +16,7 @@ use crate::protocol::{notice_code, AgentId, Event, SessionStatus};
 use crate::session::input_box_clear::{Cleared, PRESS_OVERRIDE};
 use crate::session::screen::{ScreenReader, ScreenText};
 use crate::session::swap::message_seen_at_once;
+use crate::session::LiveSession;
 use crate::test_support::test_provider::{
     declaring_hooks, declaring_launch_without_status_integration, declaring_reported_signals,
     declaring_screen,
@@ -246,6 +248,14 @@ impl Fixture {
     }
 }
 
+fn write_second_after_clear(live: &Arc<LiveSession>) {
+    let _settle = message_seen_at_once();
+    let screen = answer_presses(live.clone(), vec![ruled(&[])]);
+    let second = crate::session::term::frame_message(AgentId::TEST, "second");
+    live.write_message_input(&second, "second", true).unwrap();
+    screen.join().unwrap();
+}
+
 fn presses(keys: &[u8]) -> usize {
     keys.iter().filter(|&&key| key == CTRL_U).count()
 }
@@ -411,11 +421,7 @@ async fn a_message_the_agent_gave_back_at_a_cancel_is_cleared_and_queued_again()
     let live = fixture.live();
     let mut events = fixture.state.subscribe();
     fixture.give_back("peer");
-    let _settle = message_seen_at_once();
-    let screen = answer_presses(live.clone(), vec![ruled(&[])]);
-    let second = crate::session::term::frame_message(AgentId::TEST, "second");
-    live.write_message_input(&second, "second", true).unwrap();
-    screen.join().unwrap();
+    write_second_after_clear(&live);
     let keys = fixture.keys();
     assert_eq!(presses(&keys), 1, "{keys:?}");
     let press = keys.iter().position(|&key| key == CTRL_U).unwrap();
@@ -440,11 +446,7 @@ async fn text_typed_after_a_message_given_back_is_the_only_draft_handed_back() {
     live.write_terminal_input(b" and mine").unwrap();
     live.on_output(&ruled(&["peer and mine"]));
     live.settle_input();
-    let _settle = message_seen_at_once();
-    let screen = answer_presses(live.clone(), vec![ruled(&[])]);
-    let second = crate::session::term::frame_message(AgentId::TEST, "second");
-    live.write_message_input(&second, "second", true).unwrap();
-    screen.join().unwrap();
+    write_second_after_clear(&live);
     let notices = cleared_notices(&mut events);
     assert_eq!(notices.len(), 1, "{notices:?}");
     let (message, params) = &notices[0];
@@ -483,11 +485,7 @@ async fn a_message_given_back_by_a_cancel_typed_in_the_terminal_is_queued_again(
         .unwrap();
     live.on_output(&ruled(&["peer"]));
     live.settle_input();
-    let _settle = message_seen_at_once();
-    let screen = answer_presses(live.clone(), vec![ruled(&[])]);
-    let second = crate::session::term::frame_message(AgentId::TEST, "second");
-    live.write_message_input(&second, "second", true).unwrap();
-    screen.join().unwrap();
+    write_second_after_clear(&live);
     let notices = cleared_notices(&mut events);
     assert!(notices.is_empty(), "{notices:?}");
     assert_eq!(fixture.state.take_queued("s"), ["peer"]);
@@ -526,11 +524,7 @@ async fn a_message_given_back_that_cannot_be_written_again_is_told_to_the_user()
             .unwrap();
         live.on_output(&ruled(&["peer"]));
         live.settle_input();
-        let _settle = message_seen_at_once();
-        let screen = answer_presses(live.clone(), vec![ruled(&[])]);
-        let second = crate::session::term::frame_message(AgentId::TEST, "second");
-        live.write_message_input(&second, "second", true).unwrap();
-        screen.join().unwrap();
+        write_second_after_clear(&live);
         let notices = cleared_notices(&mut events);
         assert_eq!(notices.len(), 1, "{name}: {notices:?}");
         let (message, params) = &notices[0];
@@ -600,11 +594,7 @@ async fn text_typed_after_a_partial_clear_is_a_draft_whatever_it_reads() {
     live.write_terminal_input(b"peer").unwrap();
     live.on_output(&ruled(&["peer"]));
     live.settle_input();
-    let _settle = message_seen_at_once();
-    let screen = answer_presses(live.clone(), vec![ruled(&[])]);
-    let second = crate::session::term::frame_message(AgentId::TEST, "second");
-    live.write_message_input(&second, "second", true).unwrap();
-    screen.join().unwrap();
+    write_second_after_clear(&live);
     let notices = cleared_notices(&mut events);
     assert_eq!(notices.len(), 1, "{notices:?}");
     let (message, params) = &notices[0];
@@ -2108,11 +2098,7 @@ async fn a_message_given_back_and_cleared_says_it_is_back_in_its_queue_only_wher
             .unwrap();
         live.on_output(&ruled(&["peer"]));
         live.settle_input();
-        let _settle = message_seen_at_once();
-        let screen = answer_presses(live.clone(), vec![ruled(&[])]);
-        let second = crate::session::term::frame_message(AgentId::TEST, "second");
-        live.write_message_input(&second, "second", true).unwrap();
-        screen.join().unwrap();
+        write_second_after_clear(&live);
 
         let told = Fixture::queue_tags(&mut events, notice_code::MESSAGE_CLEARED_AFTER_CANCEL);
         assert_eq!(told.len(), 1, "{name}: {told:?}");

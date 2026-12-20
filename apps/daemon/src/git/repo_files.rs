@@ -237,12 +237,10 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_linked_worktree_resolves_to_the_common_directory() {
-        let repo = repo_with("repo-files-linked", &[(b"a", b"a")]);
+    fn add_linked_worktree(repo: &Path) -> PathBuf {
         let linked = repo.join("linked");
         git(
-            &repo,
+            repo,
             &[
                 "worktree",
                 "add",
@@ -252,6 +250,13 @@ mod tests {
                 linked.to_str().unwrap(),
             ],
         );
+        linked
+    }
+
+    #[test]
+    fn a_linked_worktree_resolves_to_the_common_directory() {
+        let repo = repo_with("repo-files-linked", &[(b"a", b"a")]);
+        let linked = add_linked_worktree(&repo);
         assert_eq!(repository_of(&linked), repository_of(&repo));
         assert!(repository_of(&repo).is_some());
     }
@@ -261,18 +266,7 @@ mod tests {
     #[test]
     fn an_unreadable_commondir_still_places_the_repository_inside_the_common_directory() {
         let repo = repo_with("repo-files-commondir-fifo", &[(b"a", b"a")]);
-        let linked = repo.join("linked");
-        git(
-            &repo,
-            &[
-                "worktree",
-                "add",
-                "-q",
-                "-b",
-                "wt",
-                linked.to_str().unwrap(),
-            ],
-        );
+        let linked = add_linked_worktree(&repo);
         let common = repository_of(&repo).unwrap();
         mkfifo(&common.join("worktrees/linked/commondir"));
         assert!(repository_of(&linked).is_some_and(|found| found.starts_with(&common)));

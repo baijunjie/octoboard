@@ -860,62 +860,31 @@ mod tests {
     }
 
     #[test]
-    fn compatibility_keeps_rows_with_model() {
-        let path = temp_db("compatibility-project");
-        let store = Store::open(&path).unwrap();
-        let mut record = project(false);
-        store.insert_console(&console(None, None, None)).unwrap();
-        record.launch[AgentId::CODEX]
-            .compatibility
-            .insert("claude_compatibility".into(), false);
-        store.insert_project(&record).unwrap();
-        record.launch[AgentId::CODEX].compatibility.clear();
-        record.launch[AgentId::CODEX].model = Some("held-value".into());
-        store.update_project(&record).unwrap();
-        let count: i64 = store
-            .lock()
-            .query_row("SELECT COUNT(*) FROM project_providers", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(count, 1);
-    }
-
-    #[test]
-    fn compatibility_keeps_rows_with_effort() {
-        let path = temp_db("compatibility-project");
-        let store = Store::open(&path).unwrap();
-        let mut record = project(false);
-        store.insert_console(&console(None, None, None)).unwrap();
-        record.launch[AgentId::CODEX]
-            .compatibility
-            .insert("claude_compatibility".into(), false);
-        store.insert_project(&record).unwrap();
-        record.launch[AgentId::CODEX].compatibility.clear();
-        record.launch[AgentId::CODEX].effort = Some("held-value".into());
-        store.update_project(&record).unwrap();
-        let count: i64 = store
-            .lock()
-            .query_row("SELECT COUNT(*) FROM project_providers", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(count, 1);
-    }
-
-    #[test]
-    fn compatibility_removes_empty_rows_when_following() {
-        let path = temp_db("compatibility-project");
-        let store = Store::open(&path).unwrap();
-        let mut record = project(false);
-        store.insert_console(&console(None, None, None)).unwrap();
-        record.launch[AgentId::CODEX]
-            .compatibility
-            .insert("claude_compatibility".into(), false);
-        store.insert_project(&record).unwrap();
-        record.launch[AgentId::CODEX].compatibility.clear();
-        store.update_project(&record).unwrap();
-        let count: i64 = store
-            .lock()
-            .query_row("SELECT COUNT(*) FROM project_providers", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(count, 0);
+    fn clearing_compatibility_removes_only_empty_provider_rows() {
+        for (model, effort, expected_rows) in [
+            (Some("held-value"), None, 1),
+            (None, Some("held-value"), 1),
+            (None, None, 0),
+        ] {
+            let path = temp_db("compatibility-project");
+            let store = Store::open(&path).unwrap();
+            let mut record = project(false);
+            store.insert_console(&console(None, None, None)).unwrap();
+            record.launch[AgentId::CODEX]
+                .compatibility
+                .insert("claude_compatibility".into(), false);
+            store.insert_project(&record).unwrap();
+            let launch = &mut record.launch[AgentId::CODEX];
+            launch.compatibility.clear();
+            launch.model = model.map(Into::into);
+            launch.effort = effort.map(Into::into);
+            store.update_project(&record).unwrap();
+            let count: i64 = store
+                .lock()
+                .query_row("SELECT COUNT(*) FROM project_providers", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(count, expected_rows, "model {model:?}, effort {effort:?}");
+        }
     }
 
     #[test]

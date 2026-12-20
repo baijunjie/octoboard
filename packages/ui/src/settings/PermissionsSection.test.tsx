@@ -23,6 +23,26 @@ const BOTH_GRANTED = { screenRecording: true, accessibility: true } satisfies Ma
 const SCREEN_RECORDING_MISSING = { screenRecording: false, accessibility: true } satisfies MacosPermissionsStatus;
 const BOTH_MISSING = { screenRecording: false, accessibility: false } satisfies MacosPermissionsStatus;
 
+function sectionRoot(macosPermissions: MacosPermissionsCapability | undefined) {
+  const platform: PlatformAdapter = { kind: "tauri", host: BROWSER_HOST, macosPermissions };
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  onTestFinished(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+  const render = () => {
+    root.render(
+      <PlatformProvider value={platform}>
+        <SettingsReadsProvider>
+          <PermissionsSection />
+        </SettingsReadsProvider>
+      </PlatformProvider>,
+    );
+  };
+  return { container, render };
+}
+
 /**
  * Mounts the section over a platform whose shell answers `statuses` one per read, the last of them
  * for every read after that — the grant changes outside the app, so a case can hand over the
@@ -52,22 +72,8 @@ async function mount({
     request: vi.fn(() => (requestFailure === undefined ? Promise.resolve(granted) : Promise.reject(requestFailure))),
     openSystemSettings: vi.fn(() => (openFailure === undefined ? Promise.resolve() : Promise.reject(openFailure))),
   } satisfies MacosPermissionsCapability;
-  const platform: PlatformAdapter = { kind: "tauri", host: BROWSER_HOST, macosPermissions: absent ? undefined : capability };
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  await act(async () => {
-    root.render(
-      <PlatformProvider value={platform}>
-        <SettingsReadsProvider>
-          <PermissionsSection />
-        </SettingsReadsProvider>
-      </PlatformProvider>,
-    );
-  });
+  const { container, render } = sectionRoot(absent ? undefined : capability);
+  await act(async () => render());
   const buttons = () => [...container.querySelectorAll("button")].map((button) => button.textContent);
   /** What the window regaining focus does: the section reads the grants again. */
   const refocus = () => act(async () => void window.dispatchEvent(new Event("focus")));
@@ -340,60 +346,32 @@ it("says only the latest of readings that follow one another within the wait, an
   expect(writes).toEqual(["Screen Recording is granted. Accessibility is granted."]);
 });
 
-// The rows are there on the section's first render, not after a read answers: rows that arrive later slide in as added
-// rows each time Settings opens.
-it("has its rows on the first render when the grants were preloaded, before this opening's read answers", async () => {
-  const capability = {
+function firstRenderCapability() {
+  return {
     status: vi.fn(() => Promise.resolve<MacosPermissionsStatus | undefined>(SCREEN_RECORDING_MISSING)),
     request: vi.fn(() => Promise.resolve(false)),
     openSystemSettings: vi.fn(() => Promise.resolve()),
   } satisfies MacosPermissionsCapability;
+}
+
+// The rows are there on the section's first render, not after a read answers: rows that arrive later slide in as added
+// rows each time Settings opens.
+it("has its rows on the first render when the grants were preloaded, before this opening's read answers", async () => {
+  const capability = firstRenderCapability();
   preloadMacosPermissions(capability);
   await flushPromises();
   capability.status.mockImplementation(() => new Promise<MacosPermissionsStatus | undefined>(() => {}));
-  const platform: PlatformAdapter = { kind: "tauri", host: BROWSER_HOST, macosPermissions: capability };
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  act(() => {
-    root.render(
-      <PlatformProvider value={platform}>
-        <SettingsReadsProvider>
-          <PermissionsSection />
-        </SettingsReadsProvider>
-      </PlatformProvider>,
-    );
-  });
+  const { container, render } = sectionRoot(capability);
+  act(render);
   // No act that waits: this is what the first commit holds.
   expect([...container.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Grant"]);
   expect(container.textContent).not.toContain("Could not read the permissions");
 });
 
 it("has no rows on the first render of a shell never read, and shows them once it answers", async () => {
-  const capability = {
-    status: vi.fn(() => Promise.resolve<MacosPermissionsStatus | undefined>(SCREEN_RECORDING_MISSING)),
-    request: vi.fn(() => Promise.resolve(false)),
-    openSystemSettings: vi.fn(() => Promise.resolve()),
-  } satisfies MacosPermissionsCapability;
-  const platform: PlatformAdapter = { kind: "tauri", host: BROWSER_HOST, macosPermissions: capability };
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  act(() => {
-    root.render(
-      <PlatformProvider value={platform}>
-        <SettingsReadsProvider>
-          <PermissionsSection />
-        </SettingsReadsProvider>
-      </PlatformProvider>,
-    );
-  });
+  const capability = firstRenderCapability();
+  const { container, render } = sectionRoot(capability);
+  act(render);
   expect(container.querySelectorAll("button")).toHaveLength(0);
   await flushPromises();
   expect([...container.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Grant"]);

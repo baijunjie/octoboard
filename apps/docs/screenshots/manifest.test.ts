@@ -13,14 +13,12 @@ test("an entry gets the default viewport and scale, and no clip, keep or hover",
   assert.deepEqual(resolved(), { id: "a", scenario: "s", width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT, scale: 2, clip: undefined, keep: undefined, hover: undefined });
 });
 
-test("a viewport, a scale and a clip as a selector or as a selector with padding are taken as written", () => {
+test("an entry keeps its id, viewport, scale and hover and lists the selectors to keep", () => {
   assert.deepEqual(resolved({ width: 800, height: 600 }), { ...resolved(), width: 800, height: 600 });
   assert.equal(resolved({ hover: "[data-row]" }).hover, "[data-row]");
   for (const scale of [1, 2]) assert.equal(resolved({ scale }).scale, scale);
   assert.deepEqual(resolved({ clip: "main", keep: ".tip" }).keep, [".tip"]);
   assert.deepEqual(resolved({ clip: "main", keep: [".tip", "[role=menu]"] }).keep, [".tip", "[role=menu]"]);
-  assert.deepEqual(resolved({ clip: { selector: "main", padding: 12.5 } }).clip, { selector: "main", padding: 12.5 });
-  assert.deepEqual(resolved({ clip: { selector: "main", padding: 0 } }).clip, { selector: "main", padding: 0 });
   for (const id of ["a", "a1", "quota-picker", "a-b-2", "2fa"]) assert.equal(resolved({ id }).id, id);
 });
 
@@ -50,13 +48,13 @@ test("an entry is refused with the message of the field that is wrong, prefixed 
   }
 });
 
-// A past defect: `clip: null` got through the check of the clip's type and failed destructuring, with a TypeError that
-// named neither the entry nor the field.
 test("a clip given without padding gets the default transparent margin, and an explicit padding, 0 included, is kept", () => {
   assert.equal(DEFAULT_CLIP_PADDING, 24);
   assert.deepEqual(resolved({ clip: "[role=dialog]" }).clip, { selector: "[role=dialog]", padding: DEFAULT_CLIP_PADDING });
   assert.deepEqual(resolved({ clip: { selector: "main" } }).clip, { selector: "main", padding: DEFAULT_CLIP_PADDING });
-  assert.equal(resolved({ clip: { selector: "main", padding: 0 } }).clip?.padding, 0);
+  for (const padding of [0, 12.5]) {
+    assert.deepEqual(resolved({ clip: { selector: "main", padding } }).clip, { selector: "main", padding });
+  }
 });
 
 test("a null clip is refused like any other malformed clip, not with an error from the code's own destructuring", () => {

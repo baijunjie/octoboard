@@ -241,7 +241,7 @@ pub(crate) fn transport_losing_an_add(
 fn idle_main(method: &str, _: &Value) -> Answer {
     match method {
         "thread/loaded/list" => Answer::Result(json!({"data":["main"],"nextCursor":null})),
-        "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"idle"}}})),
+        "thread/read" => status_is("idle"),
         "thread/queue/add" => Answer::Result(json!({"queuedSubmission":{"id":"q1"}})),
         "thread/queue/start" => Answer::Error("queued submission not found: q1"),
         "thread/queue/list" => Answer::Result(json!({"data":[],"nextCursor":null})),
@@ -623,26 +623,8 @@ fn starting_the_queue_starts_octoboards_first_message_unless_another_is_ahead() 
         ),
     ] {
         let (transport, listener, token) = loopback();
-        transport.shared.identify("main");
-        transport
-            .shared
-            .added
-            .lock()
-            .unwrap()
-            .extend(["mine-1".to_string(), "mine-2".to_string()]);
-        let start = Mutex::new(start);
-        let server = serve(listener, token, move |method, params| match method {
-            "thread/queue/list" => Answer::Result(json!({"data":items,"nextCursor":null})),
-            "thread/queue/start" => {
-                assert_eq!(
-                    params,
-                    &json!({"threadId":"main","queuedSubmissionId":"q-1"})
-                );
-                start.lock().unwrap().take().expect("no start was expected")
-            }
-            "thread/read" => Answer::Result(json!({"thread":{"status":{"type":status}}})),
-            other => panic!("unexpected request {other}"),
-        });
+        queue_messages(&transport, 2);
+        let server = serve(listener, token, queue_answers(items, start, status));
         let started = transport.start_queue();
         drop(transport);
         server.join().unwrap();
@@ -650,27 +632,54 @@ fn starting_the_queue_starts_octoboards_first_message_unless_another_is_ahead() 
     }
 }
 
-/// The cancel's own hook and an owner's interrupt both start the queue: the second, finding
-/// nothing of Octoboard's left, reports what the first started.
-#[test]
-fn a_second_start_reports_what_the_first_started() {
-    let (transport, listener, token) = loopback();
+fn queue_answers(
+    items: Value,
+    mut start: Option<Answer>,
+    status: &'static str,
+) -> impl FnMut(&str, &Value) -> Answer {
+    move |method, params| match method {
+        "thread/queue/list" => Answer::Result(json!({"data":items,"nextCursor":null})),
+        "thread/queue/start" => {
+            assert_eq!(
+                params,
+                &json!({"threadId":"main","queuedSubmissionId":"q-1"})
+            );
+            start.take().expect("no start was expected")
+        }
+        "thread/read" => status_is(status),
+        other => panic!("unexpected request {other}"),
+    }
+}
+
+fn queue_messages(transport: &CodexTransport, count: usize) {
     transport.shared.identify("main");
     transport
         .shared
         .added
         .lock()
         .unwrap()
-        .insert("mine-1".into());
-    let listed = Arc::new(AtomicUsize::new(0));
-    let count = listed.clone();
+        .extend((1..=count).map(|n| format!("mine-{n}")));
+}
+
+fn queue_listing(started: bool, count: usize) -> Answer {
+    let first = if started { 2 } else { 1 };
+    let data: Vec<Value> = (first..=count)
+        .map(|n| json!({"id": format!("q-{n}"), "clientUserMessageId": format!("mine-{n}")}))
+        .collect();
+    Answer::Result(json!({"data": data, "nextCursor": null}))
+}
+
+/// The cancel's own hook and an owner's interrupt both start the queue: the second, finding
+/// nothing of Octoboard's left, reports what the first started.
+#[test]
+fn a_second_start_reports_what_the_first_started() {
+    let (transport, listener, token) = loopback();
+    queue_messages(&transport, 1);
+    let mut listed = false;
     let server = serve_connections(listener, token, 2, move |method, _| match method {
-        "thread/queue/list" if count.fetch_add(1, Ordering::AcqRel) == 0 => Answer::Result(
-            json!({"data":[{"id":"q-1","clientUserMessageId":"mine-1"}],"nextCursor":null}),
-        ),
-        "thread/queue/list" => Answer::Result(json!({"data":[],"nextCursor":null})),
+        "thread/queue/list" => queue_listing(std::mem::replace(&mut listed, true), 1),
         "thread/queue/start" => Answer::Result(json!({"turn":{}})),
-        "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"active"}}})),
+        "thread/read" => status_is("active"),
         other => panic!("unexpected request {other}"),
     });
     assert_eq!(transport.start_queue(), QueueStart::Started(1));
@@ -689,38 +698,19 @@ fn a_second_start_reports_what_the_first_started() {
 #[test]
 fn a_second_start_neither_starts_again_nor_under_counts() {
     let (transport, listener, token) = loopback();
-    transport.shared.identify("main");
-    transport
-        .shared
-        .added
-        .lock()
-        .unwrap()
-        .extend(["mine-1".to_string(), "mine-2".to_string()]);
-    let lists = Arc::new(AtomicUsize::new(0));
-    let count = lists.clone();
+    queue_messages(&transport, 2);
+    let mut listed = false;
     let server = serve_connections(listener, token, 2, move |method, _| match method {
-        "thread/queue/list" if count.fetch_add(1, Ordering::AcqRel) == 0 => {
-            Answer::Result(json!({"data":[{"id":"q-1","clientUserMessageId":"mine-1"},
-                {"id":"q-2","clientUserMessageId":"mine-2"}],"nextCursor":null}))
-        }
-        "thread/queue/list" => Answer::Result(
-            json!({"data":[{"id":"q-2","clientUserMessageId":"mine-2"}],"nextCursor":null}),
-        ),
+        "thread/queue/list" => queue_listing(std::mem::replace(&mut listed, true), 2),
         "thread/queue/start" => Answer::Result(json!({"turn":{}})),
-        "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"active"}}})),
+        "thread/read" => status_is("active"),
         other => panic!("unexpected request {other}"),
     });
     assert_eq!(transport.start_queue(), QueueStart::Started(2));
     assert_eq!(transport.start_queue(), QueueStart::Started(2));
     drop(transport);
     let requests = server.join().unwrap();
-    assert_eq!(
-        methods(&requests)
-            .iter()
-            .filter(|method| **method == "thread/queue/start")
-            .count(),
-        1
-    );
+    assert_eq!(count_of(&requests, "thread/queue/start"), 1);
 }
 
 /// Codex answers a start before the thread's status turns active (0.167.1). A second start reading
@@ -733,25 +723,11 @@ fn a_second_start_counts_all_while_the_status_lags_the_first() {
     Arc::get_mut(&mut transport.shared)
         .unwrap()
         .start_settle_poll = Duration::ZERO;
-    transport.shared.identify("main");
-    transport
-        .shared
-        .added
-        .lock()
-        .unwrap()
-        .extend((1..=5).map(|n| format!("mine-{n}")));
+    queue_messages(&transport, 5);
     let start = AtomicBool::new(false);
     let reads = AtomicUsize::new(0);
     let server = serve_connections(listener, token, 2, move |method, _| match method {
-        "thread/queue/list" => {
-            let first = if start.load(Ordering::Acquire) { 2 } else { 1 };
-            let data: Vec<Value> = (first..=5)
-                .map(
-                    |n| json!({"id": format!("q-{n}"), "clientUserMessageId": format!("mine-{n}")}),
-                )
-                .collect();
-            Answer::Result(json!({"data": data, "nextCursor": null}))
-        }
+        "thread/queue/list" => queue_listing(start.load(Ordering::Acquire), 5),
         "thread/queue/start" if !start.swap(true, Ordering::AcqRel) => {
             Answer::Result(json!({"turn":{}}))
         }
@@ -786,13 +762,7 @@ fn settle_for(transport: &mut CodexTransport, settle: Duration) {
 fn transport_with_one_waiting(settle: Duration) -> (CodexTransport, TcpListener, String) {
     let (mut transport, listener, token) = loopback();
     settle_for(&mut transport, settle);
-    transport.shared.identify("main");
-    transport
-        .shared
-        .added
-        .lock()
-        .unwrap()
-        .insert("mine-1".into());
+    queue_messages(&transport, 1);
     (transport, listener, token)
 }
 
@@ -836,7 +806,7 @@ fn a_start_whose_turn_is_never_reported_running_still_reports_what_it_started() 
     let (transport, listener, token) = transport_with_one_waiting(Duration::ZERO);
     let server = serve(listener, token, |method, _| {
         one_waiting_answer(method).unwrap_or_else(|| match method {
-            "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"idle"}}})),
+            "thread/read" => status_is("idle"),
             other => panic!("unexpected request {other}"),
         })
     });
@@ -915,25 +885,11 @@ fn a_start_whose_status_is_no_lag_does_not_wait_for_it() {
 fn a_second_start_counts_all_while_the_status_still_reads_the_turn_before() {
     let (mut transport, listener, token) = loopback();
     settle_for(&mut transport, PATIENCE);
-    transport.shared.identify("main");
-    transport
-        .shared
-        .added
-        .lock()
-        .unwrap()
-        .extend((1..=5).map(|n| format!("mine-{n}")));
+    queue_messages(&transport, 5);
     let start = AtomicBool::new(false);
     let reads = AtomicUsize::new(0);
     let server = serve_connections(listener, token, 2, move |method, _| match method {
-        "thread/queue/list" => {
-            let first = if start.load(Ordering::Acquire) { 2 } else { 1 };
-            let data: Vec<Value> = (first..=5)
-                .map(
-                    |n| json!({"id": format!("q-{n}"), "clientUserMessageId": format!("mine-{n}")}),
-                )
-                .collect();
-            Answer::Result(json!({"data": data, "nextCursor": null}))
-        }
+        "thread/queue/list" => queue_listing(start.load(Ordering::Acquire), 5),
         "thread/queue/start" if !start.swap(true, Ordering::AcqRel) => {
             Answer::Result(json!({"turn":{"id":"t-new"}}))
         }
@@ -1109,7 +1065,7 @@ fn a_refused_start_that_finds_the_message_running_reads_nothing_further() {
                 Answer::Result(json!({"data":[],"nextCursor":null}))
             }
             "thread/queue/start" => Answer::Error("busy"),
-            "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"active"}}})),
+            "thread/read" => status_is("active"),
             other => {
                 one_waiting_answer(other).unwrap_or_else(|| panic!("unexpected request {other}"))
             }
@@ -1349,7 +1305,7 @@ fn a_start_after_another_cancel_starts_what_waits() {
         "thread/queue/list" => Answer::Result(
             json!({"data":[{"id":"q-2","clientUserMessageId":"mine-2"}],"nextCursor":null}),
         ),
-        "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"idle"}}})),
+        "thread/read" => status_is("idle"),
         "thread/queue/start" => {
             assert_eq!(params["queuedSubmissionId"], "q-2");
             Answer::Result(json!({"turn":{}}))
@@ -1388,7 +1344,7 @@ fn an_overloaded_start_holds_the_message_until_it_is_written_again() {
             "thread/queue/list" => Answer::Result(
                 json!({"data":[{"id":"q1","clientUserMessageId":"id"}],"nextCursor":null}),
             ),
-            "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"idle"}}})),
+            "thread/read" => status_is("idle"),
             other => idle_main(other, params),
         });
         let error = transport.send("hello", "id", true).unwrap_err();
@@ -1455,7 +1411,7 @@ fn a_message_added_behind_others_does_not_overtake_them() {
                 Answer::Result(json!({"turn":{}}))
             }
             // Read once after an accepted start, which waits for the turn to be reported running.
-            "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"active"}}})),
+            "thread/read" => status_is("active"),
             other => idle_main(other, params),
         });
         assert_eq!(transport.send("hello", "id", true).unwrap(), Sent::Queued);
@@ -1939,7 +1895,7 @@ fn a_refused_start_on_an_unloaded_thread_loads_it_again() {
         "thread/queue/list" => Answer::Result(
             json!({"data":[{"id":"q1","clientUserMessageId":"id"}],"nextCursor":null}),
         ),
-        "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"notLoaded"}}})),
+        "thread/read" => status_is("notLoaded"),
         "thread/resume" => {
             reloaded.store(true, Ordering::Release);
             Answer::Result(json!({"thread":{}}))
@@ -2832,20 +2788,7 @@ fn messages_an_earlier_run_queued_are_octoboards_by_their_ids_and_started_after_
         let (listener, port, token) = listening();
         let (server, _, _) = held_server(true);
         let transport = adopted(port, &token, Some("main"), server);
-        let start = Mutex::new(start);
-        let serving = serve(listener, token, move |method, params| match method {
-            "thread/queue/list" => Answer::Result(json!({"data":items,"nextCursor":null})),
-            "thread/queue/start" => {
-                assert_eq!(
-                    params,
-                    &json!({"threadId":"main","queuedSubmissionId":"q-1"})
-                );
-                start.lock().unwrap().take().expect("no start was expected")
-            }
-            // Read only after an accepted start: Codex reports the turn it began as running.
-            "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"active"}}})),
-            other => panic!("unexpected request {other}"),
-        });
+        let serving = serve(listener, token, queue_answers(items, start, "active"));
         let started = transport.start_queue();
         drop(transport);
         serving.join().unwrap();
@@ -2867,7 +2810,7 @@ fn a_message_already_queued_under_its_id_is_started_in_place_and_not_added_again
         ),
         "thread/queue/start" => Answer::Result(json!({"turn":{}})),
         // Read once after the accepted start, which waits for the turn to be reported running.
-        "thread/read" => Answer::Result(json!({"thread":{"status":{"type":"active"}}})),
+        "thread/read" => status_is("active"),
         other => panic!("unexpected request {other}"),
     });
     assert_eq!(

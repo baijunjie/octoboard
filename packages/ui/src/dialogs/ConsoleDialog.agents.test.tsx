@@ -92,8 +92,7 @@ it("sends an account chosen for an agent that is not the console session agent",
   expect(sent(request)).toEqual([{ type: "update_console", console: "c-1", accounts: { codex: "a-codex" }, base_versions: { "accounts.codex": 1 } }]);
 });
 
-it("opens Settings at the agent accounts from the section's Manage accounts button", async () => {
-  // The Settings dialog sizes itself by a breakpoint the stylesheet defines.
+function stubSettingsViewport() {
   vi.stubGlobal("matchMedia", (media: string) => ({ media, matches: matchesWidthQuery(media, 1440), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
   document.documentElement.style.setProperty("--breakpoint-tablet", "768px");
   document.documentElement.style.setProperty("--breakpoint-phone", "390px");
@@ -102,6 +101,10 @@ it("opens Settings at the agent accounts from the section's Manage accounts butt
     document.documentElement.style.removeProperty("--breakpoint-tablet");
     document.documentElement.style.removeProperty("--breakpoint-phone");
   });
+}
+
+it("opens Settings at the agent accounts from the section's Manage accounts button", async () => {
+  stubSettingsViewport();
   render();
   await clickButton((b) => b.getAttribute("aria-label") === "Manage accounts");
   const settings = document.body.querySelector('[aria-label="Settings"]');
@@ -110,14 +113,7 @@ it("opens Settings at the agent accounts from the section's Manage accounts butt
 });
 
 it("keeps the console dialog open and unsaved while an account is added in the Settings over it", async () => {
-  vi.stubGlobal("matchMedia", (media: string) => ({ media, matches: matchesWidthQuery(media, 1440), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
-  document.documentElement.style.setProperty("--breakpoint-tablet", "768px");
-  document.documentElement.style.setProperty("--breakpoint-phone", "390px");
-  onTestFinished(() => {
-    vi.unstubAllGlobals();
-    document.documentElement.style.removeProperty("--breakpoint-tablet");
-    document.documentElement.style.removeProperty("--breakpoint-phone");
-  });
+  stubSettingsViewport();
   const request = render(consoleOf("c-1", "Main"), [], (body) => Promise.resolve(body.type === "list_dir"
     ? { type: "dir_listing", id: null, path: "/home/dev", entries: [] }
     : { type: "ack", id: null }));
@@ -142,14 +138,7 @@ it("keeps the console dialog open and unsaved while an account is added in the S
 });
 
 it("restores Manage accounts after virtual activation followed by a pointer backdrop dismissal", async () => {
-  vi.stubGlobal("matchMedia", (media: string) => ({ media, matches: matchesWidthQuery(media, 1440), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
-  document.documentElement.style.setProperty("--breakpoint-tablet", "768px");
-  document.documentElement.style.setProperty("--breakpoint-phone", "390px");
-  onTestFinished(() => {
-    vi.unstubAllGlobals();
-    document.documentElement.style.removeProperty("--breakpoint-tablet");
-    document.documentElement.style.removeProperty("--breakpoint-phone");
-  });
+  stubSettingsViewport();
   render();
   await trackMountRefocus()();
   const opener = buttons().find((button) => button.getAttribute("aria-label") === "Manage accounts")!;

@@ -528,17 +528,9 @@ mod tests {
         }
     }
 
-    /// `/new` while a turn runs, a prompt in the new conversation, then back to the first through
-    /// the session list and a prompt there: the id recorded follows the prompts, first to second
-    /// and back, and the first conversation's permission prompt and the end of its turn, which
-    /// came while the terminal showed the second, are not among the lines.
-    #[test]
-    fn the_recorded_session_follows_the_conversation_a_prompt_is_submitted_in() {
-        let lines = lines_of(include_str!(
-            "../../../testdata/opencode_hook_payloads_new_session_1.19.6.jsonl"
-        ));
+    fn returning_sessions(lines: &[Value]) -> (String, String) {
         assert_eq!(
-            names_of(&lines),
+            names_of(lines),
             [
                 SESSION_CREATED,
                 TURN_STARTED,
@@ -551,6 +543,19 @@ mod tests {
         );
         let first = named(&lines[0]).expect("the first conversation");
         let second = named(&lines[2]).expect("the second conversation");
+        (first, second)
+    }
+
+    /// `/new` while a turn runs, a prompt in the new conversation, then back to the first through
+    /// the session list and a prompt there: the id recorded follows the prompts, first to second
+    /// and back, and the first conversation's permission prompt and the end of its turn, which
+    /// came while the terminal showed the second, are not among the lines.
+    #[test]
+    fn the_recorded_session_follows_the_conversation_a_prompt_is_submitted_in() {
+        let lines = lines_of(include_str!(
+            "../../../testdata/opencode_hook_payloads_new_session_1.19.6.jsonl"
+        ));
+        let (first, second) = returning_sessions(&lines);
         assert_ne!(first, second);
         assert_eq!(
             recorded(&lines),
@@ -573,20 +578,7 @@ mod tests {
         let lines = lines_of(include_str!(
             "../../../testdata/opencode_hook_payloads_back_in_a_session_1.19.6.jsonl"
         ));
-        assert_eq!(
-            names_of(&lines),
-            [
-                SESSION_CREATED,
-                TURN_STARTED,
-                SESSION_CREATED,
-                TURN_STARTED,
-                SESSION_IDLE,
-                TURN_STARTED,
-                SESSION_IDLE
-            ]
-        );
-        let first = named(&lines[0]).expect("the first conversation");
-        let second = named(&lines[2]).expect("the second conversation");
+        let (first, second) = returning_sessions(&lines);
         assert_eq!(recorded(&lines), [first.clone(), second, first]);
         assert_eq!(
             OpenCodeHooks.turn_key(&lines[5]),

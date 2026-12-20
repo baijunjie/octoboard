@@ -137,16 +137,10 @@ describe("while a query is entered", () => {
     expect(panel()!.querySelector('[data-settings-search-id="language"]')!.closest("[hidden]")).not.toBeNull();
   });
 
-  it("words a single match in the singular", async () => {
+  it.each(["markdown", "  MARKDOWN  "])("shows a singular match for %j regardless of case and surrounding spaces", async (query) => {
     await open({ section: "appearance" });
-    await search("markdown");
+    await search(query);
     expect(tabNames()).toEqual(["Appearance, 1 matching setting"]);
-    expect(shownEntries()).toEqual(["markdown-style"]);
-  });
-
-  it("matches in any case and ignores the space around the query", async () => {
-    await open({ section: "appearance" });
-    await search("  MARKDOWN  ");
     expect(shownEntries()).toEqual(["markdown-style"]);
   });
 
@@ -709,7 +703,10 @@ function macPlatform(status: MacosPermissionsCapability["status"]): PlatformAdap
 }
 const GRANTED = { screenRecording: true, accessibility: true };
 const unreadable = () => Promise.reject(new Error("no such command"));
-const refocus = () => act(async () => void window.dispatchEvent(new Event("focus")));
+async function refocus() {
+  await act(async () => void window.dispatchEvent(new Event("focus")));
+  await settle();
+}
 const settle = async () => { for (let turn = 0; turn < 3; turn += 1) await act(flushPromises); };
 const alertText = () => panel()?.querySelector(partSelector.alert)?.textContent;
 const tabLabelled = (name: string) => tabs().find((tab) => tab.textContent?.includes(name))!;
@@ -796,7 +793,6 @@ describe("a read that later takes the permission rows away", () => {
     expect(shownEntries()).toEqual(["permissions.screenRecording", "permissions.accessibility"]);
     read.mockImplementation(unreadable);
     await refocus();
-    await settle();
     expect(tabNames()).toEqual(["Permissions, 1 matching setting"]);
     expect(shownEntries()).toEqual(["permissions.unreadable"]);
     expect(alertText()).toContain("Could not read the permissions");
@@ -814,14 +810,12 @@ describe("when the permissions are read again", () => {
     const read = await mountWithRead("general");
     expect(read).toHaveBeenCalledTimes(1);
     await refocus();
-    await settle();
     expect(read).toHaveBeenCalledTimes(1);
   });
 
   it("reads again on a window focus while the Permissions section is shown", async () => {
     const read = await mountWithRead("permissions");
     await refocus();
-    await settle();
     expect(read).toHaveBeenCalledTimes(2);
   });
 
@@ -836,7 +830,6 @@ describe("when the permissions are read again", () => {
   it("reads once on switching to the Permissions tab after a focus return while nobody followed", async () => {
     const read = await mountWithRead("general");
     await refocus();
-    await settle();
     expect(read).toHaveBeenCalledTimes(1);
     await click(tabLabelled("Permissions"));
     await settle();
@@ -850,7 +843,6 @@ describe("when the permissions are read again", () => {
   it("reads once on starting a search after a focus return while nobody followed", async () => {
     const read = await mountWithRead("general");
     await refocus();
-    await settle();
     expect(read).toHaveBeenCalledTimes(1);
     await search("sorting");
     await settle();
@@ -861,28 +853,17 @@ describe("when the permissions are read again", () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
-  it("reads again on a window focus while the search has words, and stops once it is cleared", async () => {
-    const read = await mountWithRead("general");
-    await search("sorting");
+  it.each([
+    ["general", "sorting", 2],
+    ["permissions", "lets agents", 3],
+  ] as const)("reads on focus during a search in %s and after clearing only if Permissions stays selected", async (section, query, reads) => {
+    const read = await mountWithRead(section);
+    await search(query);
     await refocus();
-    await settle();
     expect(read).toHaveBeenCalledTimes(2);
     await click(clearButton());
     await refocus();
-    await settle();
-    expect(read).toHaveBeenCalledTimes(2);
-  });
-
-  it("keeps reading for the section when the search ends, the two not cancelling each other", async () => {
-    const read = await mountWithRead("permissions");
-    await search("lets agents");
-    await refocus();
-    await settle();
-    expect(read).toHaveBeenCalledTimes(2);
-    await click(clearButton());
-    await refocus();
-    await settle();
-    expect(read).toHaveBeenCalledTimes(3);
+    expect(read).toHaveBeenCalledTimes(reads);
   });
 
   it("keeps reading for the search when the section leaves, until the search ends", async () => {
@@ -893,11 +874,9 @@ describe("when the permissions are read again", () => {
     expect(selectedTab()?.textContent).toContain("General");
     expect(panel()!.querySelector('[data-settings-search-id="permissions.accessibility"]')).toBeNull();
     await refocus();
-    await settle();
     expect(read).toHaveBeenCalledTimes(2);
     await click(clearButton());
     await refocus();
-    await settle();
     expect(read).toHaveBeenCalledTimes(2);
   });
 });
@@ -922,9 +901,9 @@ describe("the launch-at-login read", () => {
 const SHARED_QUERY = "check let";
 
 describe("the section on screen while a read answers", () => {
-  it("stays where it is when the Permissions section appears in the list ahead of it", async () => {
+  it.each(["about", "permissions"] as const)("keeps Cleanup selected when Permissions appears ahead of it after opening on %s", async (section) => {
     const read = deferredRead<typeof GRANTED>();
-    await open({ section: "about", platform: macPlatform(() => read.promise) });
+    await open({ section, platform: macPlatform(() => read.promise) });
     await search(SHARED_QUERY);
     expect(tabNames()).toEqual(["Cleanup, 1 matching setting"]);
     expect(selectedTab()?.textContent).toContain("Cleanup");
@@ -932,17 +911,6 @@ describe("the section on screen while a read answers", () => {
     expect(tabNames()).toEqual(["Permissions, 1 matching setting", "Cleanup, 1 matching setting"]);
     expect(selectedTab()?.textContent).toContain("Cleanup");
     expect(shownEntries()).toEqual(["auto_delete_unresumable_archives"]);
-  });
-
-  it("stays where it is when the read answers, though the section the dialog opened on is now listed", async () => {
-    const read = deferredRead<typeof GRANTED>();
-    await open({ section: "permissions", platform: macPlatform(() => read.promise) });
-    await search(SHARED_QUERY);
-    expect(tabNames()).toEqual(["Cleanup, 1 matching setting"]);
-    expect(selectedTab()?.textContent).toContain("Cleanup");
-    await read.resolve(GRANTED);
-    expect(tabNames()).toEqual(["Permissions, 1 matching setting", "Cleanup, 1 matching setting"]);
-    expect(selectedTab()?.textContent).toContain("Cleanup");
   });
 
   it("shows the section whose tab is pressed, though it is the one the dialog opened on before a search moved away from it", async () => {

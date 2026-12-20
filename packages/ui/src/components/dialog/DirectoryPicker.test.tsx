@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { setInteractionModality } from "react-aria";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { componentRoot } from "../rootTestSupport";
 import { partSelector } from "../../primitives";
 import { DaemonProvider, type Daemon } from "../../store";
 import { testDaemon } from "../../test/testDaemon";
@@ -16,23 +16,25 @@ import { fakeTimers } from "../../test/clock";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// Enter lists the path typed, which needs focus in the path field as the picker opens.
-it("opens with focus in the path field", async () => {
-  act(() => setInteractionModality("pointer"));
-  const daemon = testDaemon({ request: vi.fn(async () => ({ type: "dir_listing", id: null, path: "/home", entries: [] })) as Daemon["request"] });
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+async function mountPicker(request: Daemon["request"], { initialPath, alerts = false }: { initialPath?: string; alerts?: boolean } = {}) {
+  const daemon = testDaemon({ request });
+  const onPick = vi.fn();
+  const { root } = componentRoot();
   await act(async () =>
     root.render(
       <DaemonProvider value={daemon}>
-        <DirectoryPicker title="Choose directory" onPick={() => {}} onClose={() => {}} />
+        <DirectoryPicker title="Choose directory" initialPath={initialPath} onPick={onPick} onClose={() => {}} />
+        {alerts && <ErrorAlerts daemon={daemon} />}
       </DaemonProvider>,
     ),
   );
+  return onPick;
+}
+
+// Enter lists the path typed, which needs focus in the path field as the picker opens.
+it("opens with focus in the path field", async () => {
+  act(() => setInteractionModality("pointer"));
+  await mountEmptyListing("/home");
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Directory path");
   // So that focus lost later, with an alert acknowledged, comes back here (`focusAfterLoss`).
   expect(document.activeElement?.hasAttribute("data-opening-focus")).toBe(true);
@@ -41,14 +43,7 @@ it("opens with focus in the path field", async () => {
 it("shows a listing failure in an Alert with its reason and Try again, and opens no error alert dialog", async () => {
   fakeTimers();
   const request = vi.fn().mockRejectedValueOnce(new Error("Permission denied")).mockResolvedValue({ type: "dir_listing", id: null, path: "/home", entries: [] });
-  const daemon = testDaemon({ request });
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  await act(async () => root.render(<DaemonProvider value={daemon}><DirectoryPicker title="Choose directory" onPick={() => {}} onClose={() => {}} /><ErrorAlerts daemon={daemon} /></DaemonProvider>));
+  await mountPicker(request, { alerts: true });
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   expect(errorAlerts.getSnapshot()).toEqual([]);
   const alert = document.querySelector(partSelector.alert)!;
@@ -70,14 +65,7 @@ it("reports a failed Try again in the error alert dialog and leaves the first-li
   const report = vi.spyOn(errorAlerts, "report").mockImplementation(() => {});
   onTestFinished(() => report.mockRestore());
   const request = vi.fn().mockRejectedValue(new Error("Permission denied"));
-  const daemon = testDaemon({ request });
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  await act(async () => root.render(<DaemonProvider value={daemon}><DirectoryPicker title="Choose directory" onPick={() => {}} onClose={() => {}} /></DaemonProvider>));
+  await mountPicker(request);
   await act(async () => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   expect(report).not.toHaveBeenCalled();
   const first = document.querySelector('[role="alert"]')!;
@@ -97,14 +85,7 @@ it("reports a failed Go before any listing in the error alert dialog, and the fi
   const report = vi.spyOn(errorAlerts, "report").mockImplementation(() => {});
   onTestFinished(() => report.mockRestore());
   const request = vi.fn().mockRejectedValue(new Error("Permission denied"));
-  const daemon = testDaemon({ request });
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  await act(async () => root.render(<DaemonProvider value={daemon}><DirectoryPicker title="Choose directory" onPick={() => {}} onClose={() => {}} /></DaemonProvider>));
+  await mountPicker(request);
   expect(report).not.toHaveBeenCalled();
   await act(async () => [...document.querySelectorAll("button")].find((button) => button.textContent === "Go")!.click());
   expect(request).toHaveBeenCalledTimes(2);
@@ -120,14 +101,7 @@ it("keeps Try again where it is, pending and focused, while its listing is out",
     .fn()
     .mockRejectedValueOnce(new Error("Permission denied"))
     .mockReturnValueOnce(new Promise((_, reject) => void (finish = reject)));
-  const daemon = testDaemon({ request });
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  await act(async () => root.render(<DaemonProvider value={daemon}><DirectoryPicker title="Choose directory" onPick={() => {}} onClose={() => {}} /></DaemonProvider>));
+  await mountPicker(request);
   await act(async () => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   const retry = [...document.querySelectorAll(`${partSelector.alert} button`)].find((button) => button.textContent === "Try again") as HTMLButtonElement;
   act(() => retry.focus());
@@ -146,22 +120,20 @@ it("keeps Try again where it is, pending and focused, while its listing is out",
   expect(document.activeElement).toBe(retry);
 });
 
-/** A picker whose first listing succeeds and whose second fails, after which `navigate` is run. */
-async function failLaterNavigation(navigate: () => void | Promise<void>) {
+const option = (name: string) => [...document.querySelectorAll('[role="option"]')].find((item) => item.getAttribute("aria-label") === name) as HTMLElement | undefined;
+
+it.each([
+  ["an entry", () => option("code")!.click()],
+  ["Go", () => [...document.querySelectorAll("button")].find((button) => button.textContent === "Go")!.click()],
+  ["the parent row", () => option("Parent directory")!.click()],
+])("reports a failed navigation via %s in the error dialog and keeps the previous listing", async (_, navigate) => {
   const report = vi.spyOn(errorAlerts, "report").mockImplementation(() => {});
   onTestFinished(() => report.mockRestore());
   const entries = [{ name: "code", path: "/home/me/code", is_git_repo: false }];
   const request = vi.fn()
     .mockResolvedValueOnce({ type: "dir_listing", id: null, path: "/home/me", entries })
     .mockRejectedValueOnce(new Error("Permission denied"));
-  const daemon = testDaemon({ request });
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  await act(async () => root.render(<DaemonProvider value={daemon}><DirectoryPicker title="Choose directory" onPick={() => {}} onClose={() => {}} /></DaemonProvider>));
+  await mountPicker(request);
   expect(option("code")).toBeDefined();
   await act(async () => navigate());
   expect(request).toHaveBeenCalledTimes(2);
@@ -174,34 +146,16 @@ async function failLaterNavigation(navigate: () => void | Promise<void>) {
   // The previous listing and its path stay.
   expect(option("code")).toBeDefined();
   expect((document.querySelector('input[aria-label="Directory path"]') as HTMLInputElement).value).toBe("/home/me");
-}
+});
 
-const option = (name: string) => [...document.querySelectorAll('[role="option"]')].find((item) => item.getAttribute("aria-label") === name) as HTMLElement | undefined;
-
-it("reports a failed later navigation to an entry in the error alert dialog and keeps the listing, with no Alert", () =>
-  failLaterNavigation(() => option("code")!.click()));
-
-it("reports a failed later navigation by Go in the error alert dialog and keeps the listing, with no Alert", () =>
-  failLaterNavigation(() => [...document.querySelectorAll("button")].find((button) => button.textContent === "Go")!.click()));
-
-it("reports a failed later navigation to the parent row in the error alert dialog and keeps the listing, with no Alert", () =>
-  failLaterNavigation(() => option("Parent directory")!.click()));
-
-async function mountListing(path: string, entries: unknown[]): Promise<HTMLElement> {
-  const request = vi.fn(async () => ({ type: "dir_listing", id: null, path, entries }));
-  const daemon = testDaemon({ request: request as Daemon["request"] });
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  await act(async () => root.render(<DaemonProvider value={daemon}><DirectoryPicker title="Choose directory" onPick={() => {}} onClose={() => {}} /></DaemonProvider>));
+async function mountEmptyListing(path: string): Promise<HTMLElement> {
+  const request = vi.fn(async () => ({ type: "dir_listing", id: null, path, entries: [] }));
+  await mountPicker(request as Daemon["request"]);
   return document.body;
 }
 
 it("shows an empty listing as the shared compact row in a disabled option, under the parent row", async () => {
-  const body = await mountListing("/home/me", []);
+  const body = await mountEmptyListing("/home/me");
   const options = [...body.querySelectorAll('[role="option"]')];
   expect(options.map((option) => option.getAttribute("aria-label") ?? option.textContent)).toEqual(["Parent directory", "No subdirectories"]);
   const empty = options[1]!;
@@ -212,7 +166,7 @@ it("shows an empty listing as the shared compact row in a disabled option, under
 });
 
 it("shows an empty listing at the root as the only option, with no parent row", async () => {
-  const body = await mountListing("/", []);
+  const body = await mountEmptyListing("/");
   const options = [...body.querySelectorAll('[role="option"]')];
   expect(options).toHaveLength(1);
   expect(options[0]!.textContent).toBe("No subdirectories");
@@ -226,15 +180,7 @@ it("keeps the latest listing when an earlier one answers after it", async () => 
   const request = vi.fn()
     .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
     .mockResolvedValue({ type: "dir_listing", id: null, path: "/later", entries: [] });
-  const daemon = testDaemon({ request });
-  const onPick = vi.fn();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  await act(async () => root.render(<DaemonProvider value={daemon}><DirectoryPicker title="Choose directory" initialPath="/slow" onPick={onPick} onClose={() => {}} /></DaemonProvider>));
+  const onPick = await mountPicker(request, { initialPath: "/slow" });
   await act(async () => [...document.querySelectorAll("button")].find((button) => button.textContent === "Go")!.click());
   await act(async () => answerFirst({ type: "dir_listing", id: null, path: "/slow", entries: [] }));
   expect((document.querySelector('[aria-label="Directory path"]') as HTMLInputElement).value).toBe("/later");
@@ -249,14 +195,7 @@ it("takes an earlier listing that answers after a later one failed, which change
   const request = vi.fn()
     .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
     .mockRejectedValue(new Error("Permission denied"));
-  const daemon = testDaemon({ request });
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  await act(async () => root.render(<DaemonProvider value={daemon}><DirectoryPicker title="Choose directory" initialPath="/slow" onPick={() => {}} onClose={() => {}} /></DaemonProvider>));
+  await mountPicker(request, { initialPath: "/slow" });
   const field = document.querySelector('[aria-label="Directory path"]') as HTMLInputElement;
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "/denied");
@@ -277,14 +216,7 @@ it("keeps the user's navigation when the opening listing's walk up to an ancesto
     .mockReturnValueOnce(new Promise((_, reject) => (failFirst = reject)))
     .mockReturnValueOnce(new Promise((resolve) => (answerGo = resolve)))
     .mockResolvedValue({ type: "dir_listing", id: null, path: "/", entries: [] });
-  const daemon = testDaemon({ request });
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  await act(async () => root.render(<DaemonProvider value={daemon}><DirectoryPicker title="Choose directory" initialPath="/missing" onPick={() => {}} onClose={() => {}} /></DaemonProvider>));
+  await mountPicker(request, { initialPath: "/missing" });
   await act(async () => [...document.querySelectorAll("button")].find((button) => button.textContent === "Go")!.click());
   await act(async () => failFirst(new CodedError("missing", "path_not_found", {})));
   expect(request).toHaveBeenCalledTimes(3);

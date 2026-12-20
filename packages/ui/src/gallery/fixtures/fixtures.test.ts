@@ -254,22 +254,18 @@ describe("gallery scenarios", () => {
   // A name is looked up in the language the window is in, so a step that names a control with
   // English copy finds nothing in any other language. Only a language with a catalog of its own can
   // show it: the rest render English.
+  const namesByScenario = new Map(SCENARIOS.map((scenario) => [scenario.id, namesIn(scenario)]));
   it.each((Object.keys(CATALOGS) as Language[]).filter((language) => language !== "en"))(
-    "name a control by the window's language in %s, never by English copy",
+    "look up controls using the copy and separators of %s",
     async (language) => {
+      const recorded = await matchersOf(language);
       const isEnglishCopy = englishCopyIn(language);
-      const found = (await matchersOf(language)).filter(({ matcher, translated }) => !translated && isEnglishCopy(matcher));
-      expect(found.map(({ id, matcher }) => `${id}: ${String(matcher)}`)).toEqual([]);
-    },
-  );
+      const english = recorded.filter(({ matcher, translated }) => !translated && isEnglishCopy(matcher));
+      expect(english.map(({ id, matcher }) => `${id}: ${String(matcher)}`)).toEqual([]);
 
-  it.each((Object.keys(CATALOGS) as Language[]).filter((language) => language !== "en"))(
-    "name a control by a name followed by the window's own separator in %s, never the English one",
-    async (language) => {
       const pairs = separatorPairs(language);
-      const names = new Map(SCENARIOS.map((scenario) => [scenario.id, namesIn(scenario)]));
-      const found = (await matchersOf(language)).filter(({ id, matcher }) => spellsEnglishSeparator(pairs, names.get(id)!, matcher));
-      expect(found.map(({ id, matcher }) => `${id}: ${String(matcher)}`)).toEqual([]);
+      const wrongSeparator = recorded.filter(({ id, matcher }) => spellsEnglishSeparator(pairs, namesByScenario.get(id)!, matcher));
+      expect(wrongSeparator.map(({ id, matcher }) => `${id}: ${String(matcher)}`)).toEqual([]);
     },
   );
 
@@ -291,9 +287,10 @@ describe("gallery scenarios", () => {
   });
 
   it.each(Object.keys(CATALOGS) as Language[])("name a control by the rail's translated console label in %s without matching similarly named sessions", async (language) => {
-    const recorded = await matchersOf(language);
+    const avatars = [["collapsed-project-activity", "Main console avatar", "Main"], ["layout-history", "avatar(Operations)", "Operations"]];
+    const recorded = await matchersOf(language, SCENARIOS.filter(({ id }) => avatars.some(([scenario]) => scenario === id)));
     const t = createUi({} as Document, language).t;
-    for (const [id, description, name] of [["collapsed-project-activity", "Main console avatar", "Main"], ["layout-history", "avatar(Operations)", "Operations"]]) {
+    for (const [id, description, name] of avatars) {
       const matcher = recorded.find((item) => item.id === id && String(item.matcher) === description)!.matcher;
       expect(typeof matcher).toBe("function");
       if (typeof matcher !== "function") throw new Error(`No console matcher for ${id}`);
@@ -332,7 +329,7 @@ describe("gallery scenarios", () => {
 
   it("Git steps match Chinese session and change labels, including rename detail and selection", async () => {
     const t = translatorFor("zh-CN");
-    const recorded = (await matchersOf("zh-CN")).filter(({ id }) => id.startsWith("git-"));
+    const recorded = await matchersOf("zh-CN", SCENARIOS.filter(({ id }) => id.startsWith("git-")));
     const sessionMatchers = recorded.filter(({ matcher }) => String(matcher).startsWith("session("));
     expect(sessionMatchers.length).toBeGreaterThan(0);
     const sessionLabels = [

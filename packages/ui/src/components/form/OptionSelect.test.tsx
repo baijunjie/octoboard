@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
 import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { componentRoot } from "../rootTestSupport";
 import { InlineReference } from "../../i18n/InlineReference";
 import { Tooltip, partSelector } from "../../primitives";
 
@@ -20,12 +20,10 @@ import { OptionSelect } from "./OptionSelect";
 
 it("keeps native option text raw when visible labels need a directed presentation", async () => {
   const label = "Task 中文｜مراجعة Work";
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
+  const { root, container } = componentRoot();
   act(() => root.render(<OptionSelect label="Owner" value="owner" onChange={() => {}} options={[
     { value: "owner", label, labelContent: <><bdi>Task 中文</bdi>｜<bdi>مراجعة Work</bdi></> },
   ]} />));
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   expect(container.querySelector('option[value="owner"]')?.textContent).toBe(label);
   expect(container.querySelector('option[value="owner"]')?.textContent).not.toMatch(/[\u2066-\u2069]/);
   expect(container.querySelector("button")?.textContent).toBe(label);
@@ -44,9 +42,7 @@ it("keeps badge text in native choices without changing raw selected keys or ric
       { value: key, label, badge, labelContent: <InlineReference dir="auto" wrap>{label}</InlineReference> },
     ]} />;
   }
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   act(() => root.render(<Field />));
   const select = container.querySelector("select")!;
   const native = [...select.options].find((option) => option.value === key)!;
@@ -64,9 +60,7 @@ it("keeps badge text in native choices without changing raw selected keys or ric
 });
 
 it("does not focus the trigger when the mark that holds focus goes in the render that disables it", async () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   const render = (marked: boolean, locked: boolean) => act(async () => root.render(
     <OptionSelect label="Model" value="a" onChange={() => {}} options={[{ value: "a", label: "A" }]} isDisabled={locked}
       mark={marked ? (markId) => <button type="button" data-status-mark-id={markId}>Why</button> : undefined} />,
@@ -88,13 +82,8 @@ it("does not focus the trigger when the mark that holds focus goes in the render
 
 it("turns the focus ring on only when it hands focus to the trigger, not when the whole field goes with the mark", async () => {
   const modality = getInteractionModality();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-    act(() => Reflect.apply(setInteractionModality, undefined, [modality]));
-  });
+  onTestFinished(() => { act(() => Reflect.apply(setInteractionModality, undefined, [modality])); });
+  const { root, container } = componentRoot();
   // The last input was a key, whose ring the handoff follows; each mark is focused after the modality is put back to
   // the pointer's.
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
@@ -121,9 +110,7 @@ it("turns the focus ring on only when it hands focus to the trigger, not when th
 });
 
 it("puts a label mark beside the label, keeps it out of the field's name, and hands focus to the trigger when it goes", async () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   const render = (marked: boolean) => act(async () => root.render(
     <OptionSelect label="Model" value="a" onChange={() => {}} options={[{ value: "a", label: "A" }]}
       labelMark={marked ? (markId) => <button type="button" data-status-mark-id={markId}>Why</button> : undefined} />,
@@ -141,9 +128,7 @@ it("puts a label mark beside the label, keeps it out of the field's name, and ha
 });
 
 it("marks the select invalid and describes it by its error, which stands under it as an alert", () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   const render = (errorMessage?: string) => act(() => root.render(
     <OptionSelect label="Account" value="a" onChange={() => {}} options={[{ value: "a", label: "Work" }]} errorMessage={errorMessage} />,
   ));
@@ -160,9 +145,7 @@ it("marks the select invalid and describes it by its error, which stands under i
 });
 
 it("dims a disabled option's name by colour and its icon by fade, and announces it, whether or not it gives a reason", async () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   const icon = <svg data-testid="icon" />;
   act(() => root.render(<OptionSelect label="Account" value="a" onChange={() => {}} options={[
     { value: "a", label: "Free", icon },
@@ -186,9 +169,7 @@ it("dims a disabled option's name by colour and its icon by fade, and announces 
 });
 
 it("names an option by its label and badge alone, describes it by its detail, and draws label and badge in one row", async () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   act(() => root.render(<OptionSelect label="Model" value="a" onChange={() => {}} options={[
     { value: "a", label: "Opus", detail: "Opus 5.5", reason: { state: "Opus 5.5" } },
     { value: "b", label: "Fable", badge: "Unavailable", detail: "Fable 5.1", reason: { state: "Fable 5.1" } },
@@ -211,9 +192,7 @@ it("names an option by its label and badge alone, describes it by its detail, an
 });
 
 it("keeps aria-disabled in step with an option that becomes disabled and enabled again", async () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   const render = (isDisabled: boolean) => act(() => root.render(<OptionSelect label="Account" value="a" onChange={() => {}} options={[
     { value: "a", label: "Free" },
     { value: "b", label: "Busy", isDisabled },
@@ -241,9 +220,7 @@ it("closes only an option's tooltip on Escape, leaving the list open with focus 
   }
   // react-aria hands focus to the option a frame after the list opens; the fake clock runs that frame out.
   fakeTimers();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   act(() => root.render(<OptionSelect label="Branch" value="a" onChange={() => {}} options={[
     { value: "a", label: "Short" },
     { value: "b", label: "Long", labelContent: <Hovered /> },
@@ -268,9 +245,8 @@ it("closes only an option's tooltip on Escape, leaving the list open with focus 
 
 it("replaces an empty select's placeholder and badge with localized loading text and restores both when ready", () => {
   const language = currentLanguage();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); act(() => setLanguage(language)); });
+  onTestFinished(() => { act(() => setLanguage(language)); });
+  const { root, container } = componentRoot();
   act(() => setLanguage("zh-CN"));
   const render = (isLoading: boolean) => act(() => root.render(
     <OptionSelect label="Model" value={null} onChange={() => {}} options={[]} placeholder="Same as console" placeholderBadge="Inherited model" isLoading={isLoading} />,
@@ -294,9 +270,7 @@ it("replaces an empty select's placeholder and badge with localized loading text
 
 it("preserves a stored choice while loading and blocks the clear button and clearing keys", () => {
   const changed = vi.fn();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   const render = (isLoading: boolean) => act(() => root.render(
     <OptionSelect label="Model" value="saved" onChange={changed} options={[{ value: "saved", label: "Saved model" }]} placeholder="Agent default" isLoading={isLoading} />,
   ));
@@ -319,9 +293,7 @@ it("preserves a stored choice while loading and blocks the clear button and clea
 });
 
 it.each([[undefined, "secondary"], ["secondary", "secondary"], ["primary", "primary"]] as const)("draws the select as variant %s: %s", (variant, drawn) => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   act(() => root.render(<OptionSelect label="Owner" variant={variant} value="a" onChange={() => {}} options={[{ value: "a", label: "A" }]} />));
   const select = container.querySelector(partSelector.select)!;
   expect(select.classList.contains(`select--${drawn}`)).toBe(true);
@@ -329,9 +301,7 @@ it.each([[undefined, "secondary"], ["secondary", "secondary"], ["primary", "prim
 });
 
 it("draws a locked, disabled select as a value to read, and an unlocked disabled one as a control", () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   const render = (locked: boolean) => act(() => root.render(<OptionSelect label="Owner" isDisabled locked={locked} value="a" onChange={() => {}} options={[{ value: "a", label: "A" }]} />));
   render(false);
   const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
@@ -344,9 +314,7 @@ it("draws a locked, disabled select as a value to read, and an unlocked disabled
 });
 
 it("gives the label and the description of a select the direction of their text when asked", () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   const render = (textDir?: "auto") => act(() => root.render(<OptionSelect label="Owner" description="Who" textDir={textDir} value="a" onChange={() => {}} options={[{ value: "a", label: "A" }]} />));
   render();
   expect(container.querySelector(partSelector.fieldLabel)!.hasAttribute("dir")).toBe(false);
@@ -357,9 +325,7 @@ it("gives the label and the description of a select the direction of their text 
 
 it.each([false, true])("keeps list metadata out of native option text and the selected value (virtualized: %s)", async (virtualized) => {
   const changed = vi.fn();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   function Field() {
     const [value, setValue] = useState("main");
     return <OptionSelect label="Branch" virtualized={virtualized} value={value} onChange={(next) => { changed(next); setValue(next); }} options={[
@@ -382,9 +348,7 @@ it.each([false, true])("keeps list metadata out of native option text and the se
 });
 
 it.each([false, true])("updates open options when their metadata changes (virtualized: %s)", async (virtualized) => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   const render = (commit: string) => act(() => root.render(
     <OptionSelect label="Branch" virtualized={virtualized} value="main" onChange={() => {}} options={[
       { value: "main", label: "main", endContent: <span>{commit}</span> },
@@ -400,9 +364,7 @@ it.each([false, true])("updates open options when their metadata changes (virtua
 
 it("shows a held value outside the choices and keeps the beside label associated with the trigger", async () => {
   const changed = vi.fn();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   act(() => root.render(<OptionSelect label="Branch" besideLabel value="gone" valueContent={<span>gone (no longer exists)</span>} onChange={changed} options={[
     { value: "main", label: "main" },
   ]} />));
@@ -424,9 +386,7 @@ it("keeps multiline reason options outside the fixed-height virtualized layout",
   for (const property of ["clientWidth", "clientHeight", "offsetWidth", "offsetHeight"] as const) {
     vi.spyOn(HTMLElement.prototype, property, "get").mockReturnValue(300);
   }
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   const options = [
     ...Array.from({ length: 30 }, (_, index) => ({ value: String(index), label: `Model ${index}` })),
     { value: "unavailable", label: "Unavailable", detail: "Quota exhausted", reason: { state: "Quota exhausted" } },
@@ -462,9 +422,7 @@ it("keeps a technical option's plain-label tooltip left to right and in the labe
 
 it("does not start a clipped option's marquee when hovering its metadata or surrounding row", () => {
   stubMarquee();
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   act(() => root.render(<OptionSelect label="Branch" value="topic" onChange={() => {}} options={[
     { value: "topic", label: "feature/a-long-branch-name", labelDir: "ltr", labelClip: "start", endContent: <span data-testid="commit">abc1234</span> },
   ]} />));
@@ -476,26 +434,24 @@ it("does not start a clipped option's marquee when hovering its metadata or surr
   expectIndependentMarquees([label], [metadata, row]);
 });
 
-it("draws a ghost select as a trigger with no fill at rest, only as wide as its value", () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  act(() => root.render(<OptionSelect ghost label="Mode" value="a" onChange={() => {}} options={[{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }]} />));
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
-  const trigger = container.querySelector<HTMLElement>(partSelector.selectTrigger)!;
+function mountModeSelect(ghost?: boolean) {
+  const { root, container } = componentRoot();
+  act(() => root.render(<OptionSelect ghost={ghost} label="Mode" value="a" onChange={() => {}} options={[{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }]} />));
+  return container.querySelector<HTMLElement>(partSelector.selectTrigger)!;
+}
+
+async function popoverClasses(trigger: HTMLElement) {
+  await act(async () => trigger.click());
+  return document.querySelector('[role="listbox"]')!.closest<HTMLElement>(partSelector.selectPopover)!.className.split(" ");
+}
+
+it("sizes a transparent ghost trigger to its value and its popover to the options, bounded by the trigger and viewport", async () => {
+  const trigger = mountModeSelect(true);
   expect(trigger.className).toContain("bg-transparent");
   expect(trigger.className).toContain("w-auto");
   expect(trigger.className).not.toContain("w-full");
   expect(trigger.textContent).toBe("Alpha");
-});
-
-it("sizes a ghost select's popover to its options, never narrower than the trigger and capped at the viewport", async () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
-  act(() => root.render(<OptionSelect ghost label="Mode" value="a" onChange={() => {}} options={[{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }]} />));
-  await act(async () => container.querySelector<HTMLElement>(partSelector.selectTrigger)!.click());
-  const popover = document.querySelector('[role="listbox"]')!.closest<HTMLElement>(partSelector.selectPopover)!;
-  const classes = popover.className.split(" ");
+  const classes = await popoverClasses(trigger);
   expect(classes).toContain("w-max");
   expect(classes).toContain("min-w-(--trigger-width)");
   expect(classes).toContain("max-w-[min(20rem,calc(100vw-2rem))]");
@@ -503,21 +459,13 @@ it("sizes a ghost select's popover to its options, never narrower than the trigg
 });
 
 it("keeps a plain select's popover as wide as its trigger", async () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
-  act(() => root.render(<OptionSelect label="Mode" value="a" onChange={() => {}} options={[{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }]} />));
-  await act(async () => container.querySelector<HTMLElement>(partSelector.selectTrigger)!.click());
-  const popover = document.querySelector('[role="listbox"]')!.closest<HTMLElement>(partSelector.selectPopover)!;
-  const classes = popover.className.split(" ");
+  const classes = await popoverClasses(mountModeSelect());
   expect(classes).toContain("w-(--trigger-width)");
   expect(classes).not.toContain("w-max");
 });
 
 it("draws a ghost select without the fixed width of an inline one, and an inline select keeps it", () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   const options = [{ value: "a", label: "Alpha" }];
   act(() => root.render(<><OptionSelect ghost label="Ghost" value="a" onChange={() => {}} options={options} /><OptionSelect inline label="Inline" value="a" onChange={() => {}} options={options} /></>));
   const [ghost, inline] = [...container.querySelectorAll<HTMLElement>(partSelector.select)];
@@ -529,9 +477,7 @@ it("draws a ghost select without the fixed width of an inline one, and an inline
 });
 
 it("draws no clear button on a locked select holding a value, which offers no clear action, and keeps it on an unlocked one", () => {
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const { root, container } = componentRoot();
   const render = (locked: boolean) => act(() => root.render(
     <OptionSelect label="Region" value="eu" onChange={() => {}} options={[{ value: "eu", label: "Europe" }]} placeholder="" isDisabled={locked} locked={locked} />,
   ));

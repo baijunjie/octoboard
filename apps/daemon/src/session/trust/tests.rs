@@ -3592,12 +3592,7 @@ fn a_hook_after_a_press_the_screen_confirmed_still_carries_the_entry() {
     assert!(!watch.note_hook().carry);
 }
 
-/// Claude Code's fullscreen renderer runs `SessionStart` before it reads its input, and a message
-/// written in between is lost: the hook alone does not release the messages held for it, turning
-/// bracketed paste on afterwards does, and writes out what was queued.
-#[tokio::test]
-async fn claude_messages_wait_for_bracketed_paste_after_the_first_hook() {
-    let (state, dir) = state_with_project("paste-after-hook");
+async fn queue_before_first_hook(state: &Arc<AppState>, dir: &Path) -> (StandIn, PathBuf, Vec<u8>) {
     let message = crate::platform::term::encode(&crate::session::term::frame_message(
         AgentId::CLAUDE,
         "hello",
@@ -3612,12 +3607,12 @@ async fn claude_messages_wait_for_bracketed_paste_after_the_first_hook() {
         "printf 'ready'; {}; sleep 30",
         take(message.len(), "'%RECEIVED%'")
     );
-    let (live, received) = start(&state, &dir, record, &script);
+    let (live, received) = start(state, dir, record, &script);
     stand_in_ready(&live).await;
-    release_when_paste_mode_comes(&state, &live);
+    release_when_paste_mode_comes(state, &live);
 
     let delivery = crate::messaging::delivery::write_message(
-        &state,
+        state,
         "claude-1",
         "hello",
         crate::messaging::delivery::WhenBlocked::Queue,
@@ -3627,6 +3622,16 @@ async fn claude_messages_wait_for_bracketed_paste_after_the_first_hook() {
         delivery,
         crate::messaging::delivery::Delivery::Queued
     ));
+    (live, received, message)
+}
+
+/// Claude Code's fullscreen renderer runs `SessionStart` before it reads its input, and a message
+/// written in between is lost: the hook alone does not release the messages held for it, turning
+/// bracketed paste on afterwards does, and writes out what was queued.
+#[tokio::test]
+async fn claude_messages_wait_for_bracketed_paste_after_the_first_hook() {
+    let (state, dir) = state_with_project("paste-after-hook");
+    let (live, received, message) = queue_before_first_hook(&state, &dir).await;
     on_hook(&state, &live);
     crate::test_support::runtime_advanced(RELEASE_POLL * 2).await;
     assert!(live.trust.holds_writes(), "the hook alone is not enough");
@@ -3686,35 +3691,7 @@ fn claude_bracketed_paste_turned_off_before_the_hook_does_not_count() {
 #[tokio::test]
 async fn claude_messages_are_not_released_by_the_start_probes_bracketed_paste() {
     let (state, dir) = state_with_project("paste-probe");
-    let message = crate::platform::term::encode(&crate::session::term::frame_message(
-        AgentId::CLAUDE,
-        "hello",
-    ));
-    let record = session(
-        "claude-1",
-        AgentId::CLAUDE,
-        SessionKind::Project,
-        Some("project-1"),
-    );
-    let script = format!(
-        "printf 'ready'; {}; sleep 30",
-        take(message.len(), "'%RECEIVED%'")
-    );
-    let (live, received) = start(&state, &dir, record, &script);
-    stand_in_ready(&live).await;
-    release_when_paste_mode_comes(&state, &live);
-
-    let delivery = crate::messaging::delivery::write_message(
-        &state,
-        "claude-1",
-        "hello",
-        crate::messaging::delivery::WhenBlocked::Queue,
-    )
-    .expect("accepted");
-    assert!(matches!(
-        delivery,
-        crate::messaging::delivery::Delivery::Queued
-    ));
+    let (live, received, message) = queue_before_first_hook(&state, &dir).await;
     // Long enough between the two for the release's poll to see bracketed paste on.
     live.on_output(b"\x1b[?2004h\x1b[?2031h");
     crate::test_support::runtime_advanced(RELEASE_POLL * 3).await;

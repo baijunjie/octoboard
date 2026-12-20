@@ -47,42 +47,28 @@ function choices(selected: string) {
   );
 }
 
-it("draws the check mark after its icon and label, as the last child of the item's row", () => {
+it("keeps one check mark after the icon and label of both selected and unselected choices", () => {
+  open(choices("a"));
+  for (const name of ["Alpha", "Beta"]) {
+    const item = itemOf(document.body, name);
+    expect(item.getAttribute("aria-checked")).toBe(name === "Alpha" ? "true" : "false");
+    const checks = indicatorsOf(item);
+    expect(checks).toHaveLength(1);
+    expect(item.lastElementChild).toBe(checks[0]);
+  }
+});
+
+it("keeps both check marks in flow and uses the popover's item padding over HeroUI's overrides", () => {
+  loadMenuCss();
   open(choices("a"));
   for (const name of ["Alpha", "Beta"]) {
     const item = itemOf(document.body, name);
     const [check] = indicatorsOf(item);
     expect(check).toBeDefined();
-    expect(item.lastElementChild).toBe(check);
-  }
-});
-
-it("takes the check mark into the row's flow, over HeroUI's absolute placement", () => {
-  loadMenuCss();
-  open(choices("a"));
-  for (const name of ["Alpha", "Beta"]) {
-    const [check] = indicatorsOf(itemOf(document.body, name));
-    expect(check).toBeDefined();
     expect(getComputedStyle(check!).position).toBe("static");
+    expect(item.closest(".dropdown__popover")).not.toBeNull();
+    expect(getComputedStyle(item).paddingInlineStart).toBe("calc(var(--spacing) * 2.5)");
   }
-});
-
-it("keeps the check mark's box on a choice that is not the chosen one", () => {
-  open(choices("a"));
-  const chosen = itemOf(document.body, "Alpha");
-  const other = itemOf(document.body, "Beta");
-  expect(chosen.getAttribute("aria-checked")).toBe("true");
-  expect(other.getAttribute("aria-checked")).toBe("false");
-  expect(indicatorsOf(other)).toHaveLength(1);
-  expect(indicatorsOf(chosen)).toHaveLength(1);
-});
-
-it("gives a choice in a dropdown's popover the padding of that popover's items, over HeroUI's mark padding", () => {
-  loadMenuCss();
-  open(choices("a"));
-  const popover = itemOf(document.body, "Alpha").closest(".dropdown__popover");
-  expect(popover).not.toBeNull();
-  expect(getComputedStyle(itemOf(document.body, "Alpha")).paddingInlineStart).toBe("calc(var(--spacing) * 2.5)");
 });
 
 it("gives a choice in a menu drawn in the page the padding of that menu's items, over HeroUI's mark padding", () => {
@@ -109,40 +95,25 @@ it("leaves the chevron of a submenu item where HeroUI puts it", () => {
   expect(indicatorsOf(item)).toHaveLength(0);
 });
 
-it("names a pending trigger by its hidden content, reports it busy and does not open it", () => {
+it("keeps a pending trigger named and busy under its spinner, without opening, and leaves idle triggers unmarked", () => {
   const opened: boolean[] = [];
-  const { container } = mount(
+  const menu = (pending: boolean) => (
     <Menu open={false} onOpenChange={(next) => opened.push(next)}>
-      <MenuTrigger pending>Browse</MenuTrigger>
+      <MenuTrigger pending={pending}>Browse</MenuTrigger>
       <MenuPopover><MenuList onAction={() => {}}><MenuItem id="a" textValue="Alpha"><span>Alpha</span></MenuItem></MenuList></MenuPopover>
-    </Menu>,
+    </Menu>
   );
+  const { container } = mount(menu(true));
   const trigger = container.querySelector("button")!;
   expect(trigger.getAttribute("aria-busy")).toBe("true");
   expect(document.getElementById(trigger.getAttribute("aria-labelledby")!.split(" ")[0]!)!.textContent).toBe("Browse");
   expect(trigger.querySelector("[data-slot=spinner]")!.parentElement!.getAttribute("aria-hidden")).toBe("true");
-  act(() => trigger.click());
-  expect(opened).not.toContain(true);
-});
-
-it("positions a pending trigger so its spinner covers the content, and gives one that is not pending neither spinner nor busy mark", () => {
-  const pending = mount(
-    <Menu open={false} onOpenChange={() => {}}>
-      <MenuTrigger pending>Browse</MenuTrigger>
-      <MenuPopover><MenuList onAction={() => {}}><MenuItem id="a" textValue="Alpha"><span>Alpha</span></MenuItem></MenuList></MenuPopover>
-    </Menu>,
-  );
-  const trigger = pending.container.querySelector("button")!;
   expect(trigger.classList.contains("relative")).toBe(true);
   expect(trigger.classList.contains("app-button--pending")).toBe(true);
+  act(() => trigger.click());
+  expect(opened).not.toContain(true);
 
-  const idle = mount(
-    <Menu open={false} onOpenChange={() => {}}>
-      <MenuTrigger pending={false}>Browse</MenuTrigger>
-      <MenuPopover><MenuList onAction={() => {}}><MenuItem id="a" textValue="Alpha"><span>Alpha</span></MenuItem></MenuList></MenuPopover>
-    </Menu>,
-  );
-  const settled = idle.container.querySelector("button")!;
+  const settled = mount(menu(false)).container.querySelector("button")!;
   expect(settled.hasAttribute("aria-busy")).toBe(false);
   expect(settled.querySelector("[data-slot=spinner]")).toBeNull();
   expect(settled.classList.contains("app-button--pending")).toBe(false);

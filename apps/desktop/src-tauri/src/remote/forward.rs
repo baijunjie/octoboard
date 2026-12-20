@@ -860,6 +860,11 @@ mod tests {
         .await
     }
 
+    async fn echo_host_with_free_port() -> (Running, ClosedPort) {
+        let running = run(Some(echo_server().await)).await;
+        (running, ClosedPort::new())
+    }
+
     /// A window's forwards over a host that behaves as `behaviour` says, its shell among it.
     async fn run_on(behaviour: Behaviour) -> Running {
         let shell = behaviour.shell;
@@ -982,9 +987,7 @@ mod tests {
 
     #[tokio::test]
     async fn bytes_are_carried_both_ways_on_both_loopback_addresses_at_the_remote_port_s_number() {
-        let echo = echo_server().await;
-        let running = run(Some(echo)).await;
-        let closed = ClosedPort::new();
+        let (running, closed) = echo_host_with_free_port().await;
         let remote = closed.port();
         let opened = open(&running, &format!("http://localhost:{remote}/p"))
             .await
@@ -1028,9 +1031,7 @@ mod tests {
         if !has_ipv6() {
             return;
         }
-        let echo = echo_server().await;
-        let running = run(Some(echo)).await;
-        let closed = ClosedPort::new();
+        let (running, closed) = echo_host_with_free_port().await;
         let remote = closed.port();
         let _held = std::net::TcpListener::bind((Ipv6Addr::LOCALHOST, remote));
         let Ok(_held) = _held else { return };
@@ -1042,9 +1043,7 @@ mod tests {
 
     #[tokio::test]
     async fn two_openings_of_a_port_make_one_forward_whatever_the_address() {
-        let echo = echo_server().await;
-        let running = run(Some(echo)).await;
-        let closed = ClosedPort::new();
+        let (running, closed) = echo_host_with_free_port().await;
         let remote = closed.port();
         let first = open(&running, &format!("http://localhost:{remote}/a"))
             .await
@@ -1069,9 +1068,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_callback_is_forwarded_at_the_remote_port_s_own_number_until_its_lease_is_let_go() {
-        let echo = echo_server().await;
-        let running = run(Some(echo)).await;
-        let closed = ClosedPort::new();
+        let (running, closed) = echo_host_with_free_port().await;
         let remote = closed.port();
         let lease = callback(&running, &format!("http://127.0.0.1:{remote}/callback"))
             .await
@@ -1104,9 +1101,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_callback_reuses_a_forward_held_at_its_number_and_leaves_one_made_from_the_window() {
-        let echo = echo_server().await;
-        let running = run(Some(echo)).await;
-        let closed = ClosedPort::new();
+        let (running, closed) = echo_host_with_free_port().await;
         let remote = closed.port();
         open(&running, &format!("http://localhost:{remote}/app"))
             .await
@@ -1130,9 +1125,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_address_opened_through_a_callback_forward_keeps_it_after_the_sign_in_ends() {
-        let echo = echo_server().await;
-        let running = run(Some(echo)).await;
-        let closed = ClosedPort::new();
+        let (running, closed) = echo_host_with_free_port().await;
         let remote = closed.port();
         let lease = callback(&running, &format!("http://127.0.0.1:{remote}/cb"))
             .await
@@ -1155,9 +1148,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_callback_forward_goes_with_the_last_of_its_sign_ins() {
-        let echo = echo_server().await;
-        let running = run(Some(echo)).await;
-        let closed = ClosedPort::new();
+        let (running, closed) = echo_host_with_free_port().await;
         let remote = closed.port();
         let url = format!("http://localhost:{remote}/cb");
         let first = callback(&running, &url).await.unwrap();
@@ -1178,9 +1169,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_callback_forward_stopped_from_the_list_lets_its_lease_go_with_it() {
-        let echo = echo_server().await;
-        let running = run(Some(echo)).await;
-        let closed = ClosedPort::new();
+        let (running, closed) = echo_host_with_free_port().await;
         let remote = closed.port();
         let lease = callback(&running, &format!("http://localhost:{remote}/cb"))
             .await
@@ -1276,9 +1265,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_forward_carries_again_after_the_connection_is_made_again_with_no_new_call() {
-        let echo = echo_server().await;
-        let running = run(Some(echo)).await;
-        let closed = ClosedPort::new();
+        let (running, closed) = echo_host_with_free_port().await;
         let remote = closed.port();
         let opened = open(&running, &format!("http://localhost:{remote}/"))
             .await
@@ -1425,10 +1412,22 @@ mod tests {
 
     #[tokio::test]
     async fn a_connection_goes_to_the_other_family_once_the_one_that_answered_is_refused() {
+        check_family_switch(Shell::Posix, false).await;
+    }
+
+    #[tokio::test]
+    async fn a_connection_closed_at_the_start_on_a_windows_host_is_sent_again_to_the_other_family()
+    {
+        check_family_switch(Shell::Cmd, true).await;
+    }
+
+    async fn check_family_switch(shell: Shell, confirms_then_closes: bool) {
         let echo = echo_server().await;
         let running = run_on(Behaviour {
             forward_to: Some(echo),
             not_listening_on: vec!["::1".into()],
+            confirms_then_closes,
+            shell,
             ..Behaviour::default()
         })
         .await;
@@ -1438,8 +1437,9 @@ mod tests {
             .await
             .unwrap();
         let local = (Ipv4Addr::LOCALHOST, port_of(&opened)).into();
-        // The server moved to `::1`.
+        // The server moved to `::1`, or `127.0.0.1`'s channel closes later than the probe watched it for.
         running.server.set_not_listening_on(&["127.0.0.1"]);
+        // The bytes sent before the close reach the server at `::1`.
         let (back, from) = through_from(local, b"moved").await;
         assert_eq!(back, b"moved");
         assert_eq!(tried_for(&running, from), ["127.0.0.1", "::1"]);
@@ -1523,36 +1523,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_connection_closed_at_the_start_on_a_windows_host_is_sent_again_to_the_other_family()
-    {
-        let echo = echo_server().await;
-        let running = run_on(Behaviour {
-            forward_to: Some(echo),
-            not_listening_on: vec!["::1".into()],
-            confirms_then_closes: true,
-            shell: Shell::Cmd,
-            ..Behaviour::default()
-        })
-        .await;
-        let closed = ClosedPort::new();
-        let remote = closed.port();
-        let opened = open(&running, &format!("http://localhost:{remote}/"))
-            .await
-            .unwrap();
-        let local = (Ipv4Addr::LOCALHOST, port_of(&opened)).into();
-        // The server moved to `::1`, or `127.0.0.1`'s channel closes later than the probe watched it for.
-        running.server.set_not_listening_on(&["127.0.0.1"]);
-        // The bytes sent before the close reach the server at `::1`.
-        let (back, from) = through_from(local, b"moved").await;
-        assert_eq!(back, b"moved");
-        assert_eq!(tried_for(&running, from), ["127.0.0.1", "::1"]);
-        stranger(port_of(&opened)).await;
-        let (back, from) = through_from(local, b"again").await;
-        assert_eq!(back, b"again");
-        assert_eq!(tried_for(&running, from), ["::1"]);
-    }
-
-    #[tokio::test]
     async fn a_connection_on_a_windows_host_stays_where_it_is_answered() {
         let echo = echo_server().await;
         let running = run_on(Behaviour {
@@ -1594,9 +1564,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_user_name_and_password_are_not_kept_or_listed() {
-        let echo = echo_server().await;
-        let running = run(Some(echo)).await;
-        let closed = ClosedPort::new();
+        let (running, closed) = echo_host_with_free_port().await;
         let remote = closed.port();
         let opened = open(&running, &format!("http://me:secret@localhost:{remote}/x"))
             .await
@@ -1636,9 +1604,7 @@ mod tests {
 
     #[tokio::test]
     async fn stopping_frees_the_port_and_cuts_a_connection_passing_through() {
-        let echo = echo_server().await;
-        let running = run(Some(echo)).await;
-        let closed = ClosedPort::new();
+        let (running, closed) = echo_host_with_free_port().await;
         let remote = closed.port();
         let opened = open(&running, &format!("http://localhost:{remote}/"))
             .await
@@ -1659,9 +1625,7 @@ mod tests {
 
     #[tokio::test]
     async fn stopping_a_forward_drops_its_ports_opening_lock() {
-        let echo = echo_server().await;
-        let running = run(Some(echo)).await;
-        let closed = ClosedPort::new();
+        let (running, closed) = echo_host_with_free_port().await;
         let remote = closed.port();
         open(&running, &format!("http://localhost:{remote}/"))
             .await
@@ -1685,9 +1649,7 @@ mod tests {
 
     #[tokio::test]
     async fn closing_the_window_lets_every_port_go() {
-        let echo = echo_server().await;
-        let running = run(Some(echo)).await;
-        let closed = ClosedPort::new();
+        let (running, closed) = echo_host_with_free_port().await;
         let remote = closed.port();
         let opened = open(&running, &format!("http://localhost:{remote}/"))
             .await

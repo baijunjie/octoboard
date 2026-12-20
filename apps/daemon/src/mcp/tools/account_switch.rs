@@ -741,50 +741,34 @@ mod tests {
         assert_moved_to_claude_a(&state, &dir, "of-a", &resumed);
     }
 
-    /// An account the user turned off is refused before the user is asked.
     #[tokio::test]
-    async fn a_switch_to_a_turned_off_account_is_refused_without_asking() {
-        let (state, dir) = shared_console_state("switch-turned-off");
-        let snapshot = prepare(&state, &dir, "of-a");
-        add_second_account(&state, &dir);
-        state.store.set_account_disabled("claude-b", true).unwrap();
-        let _caller = running(&state, "a");
-        let (launches, started, resumed): (Launches, Started, Resumed) = Default::default();
+    async fn a_switch_to_a_disabled_or_current_account_is_refused_without_asking() {
+        for (account, reason) in [
+            ("claude-b", "is disabled"),
+            ("default", "on that account already"),
+        ] {
+            let (state, dir) = shared_console_state(&format!("switch-{account}"));
+            let snapshot = prepare(&state, &dir, "of-a");
+            if account == "claude-b" {
+                add_second_account(&state, &dir);
+                state.store.set_account_disabled(account, true).unwrap();
+            }
+            let _caller = running(&state, "a");
+            let (launches, started, resumed): (Launches, Started, Resumed) = Default::default();
 
-        let err = switch_session_account(
-            &state,
-            &state.session_record("a").unwrap(),
-            &arguments(json!({ "session": "of-a", "account": "claude-b" })),
-            snapshot,
-            recording_launch(&started, &launches, &resumed),
-        )
-        .await
-        .expect_err("refused");
+            let err = switch_session_account(
+                &state,
+                &state.session_record("a").unwrap(),
+                &arguments(json!({ "session": "of-a", "account": account })),
+                snapshot,
+                recording_launch(&started, &launches, &resumed),
+            )
+            .await
+            .expect_err("refused");
 
-        assert!(err.to_string().contains("is disabled"), "{err}");
-        assert!(!state.session_requests.is_waiting_for("a"));
-    }
-
-    /// A switch to the account the session is on is refused before the user is asked.
-    #[tokio::test]
-    async fn a_switch_to_the_current_account_is_refused_without_asking() {
-        let (state, dir) = shared_console_state("switch-current");
-        let snapshot = prepare(&state, &dir, "of-a");
-        let _caller = running(&state, "a");
-        let (launches, started, resumed): (Launches, Started, Resumed) = Default::default();
-
-        let err = switch_session_account(
-            &state,
-            &state.session_record("a").unwrap(),
-            &arguments(json!({ "session": "of-a", "account": "default" })),
-            snapshot,
-            recording_launch(&started, &launches, &resumed),
-        )
-        .await
-        .expect_err("refused");
-
-        assert!(err.to_string().contains("on that account already"), "{err}");
-        assert!(!state.session_requests.is_waiting_for("a"));
+            assert!(err.to_string().contains(reason), "{err}");
+            assert!(!state.session_requests.is_waiting_for("a"));
+        }
     }
 
     /// Switches of two different sessions of one owner wait side by side; a second call for the

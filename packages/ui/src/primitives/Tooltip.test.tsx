@@ -2,12 +2,13 @@
 import React, { act, useRef, useState } from "react";
 import { Switch } from "@heroui/react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { enter, mountForTooltip, openPopover, openTooltip, press, trigger } from "../components/hint/tooltipTestSupport";
 import { fakeTimers, runOutTimers } from "../test/clock";
 import { Modal, ModalCloseButton } from "./Modal";
 import { ToggleButton } from "./ToggleButton";
+import { mount } from "./testSupport";
 import { Tooltip } from "./Tooltip";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -15,23 +16,13 @@ import { Tooltip } from "./Tooltip";
 // The one `Tooltip`, by trigger: a control, a mark and an anchored element. What `Button`, `Switch` and `Checkbox` add
 // to it for a control unavailable for a reason is in `unavailable.test.tsx`.
 
-const unmounts: Array<() => void> = [];
-
-afterEach(() => {
-  for (const unmount of unmounts.splice(0)) act(unmount);
-});
-
 // Control.
 
 /** Mounts `control` in a `Tooltip` and opens its tooltip the way a keyboard user does, by
  * focusing it after a key press. Returns the control's button. */
 function openByFocus(title: string, control: React.ReactElement<{ label?: string; describedBy?: string }>, frame?: (node: React.ReactElement) => React.ReactElement): HTMLButtonElement {
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  unmounts.push(() => root.unmount());
   const titled = <Tooltip content={title}>{control}</Tooltip>;
-  act(() => root.render(frame ? frame(titled) : titled));
+  const { container } = mount(frame ? frame(titled) : titled);
   // A modal is portalled out of the container, and holds a hidden dismiss button of its own before the control.
   const button = container.querySelector("button") ?? document.querySelector(`button[aria-label="${title}"]`);
   if (!button) throw new Error("no button rendered");
@@ -42,19 +33,12 @@ function openByFocus(title: string, control: React.ReactElement<{ label?: string
   return button;
 }
 
-it("opens its tooltip when the control takes keyboard focus", () => {
-  openByFocus("Refresh", <ToggleButton label="Refresh">R</ToggleButton>);
-  expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Refresh");
-});
-
-it("gives its tooltip the control fills, which it does not inherit from where it is portalled", () => {
-  openByFocus("Refresh", <ToggleButton label="Refresh">R</ToggleButton>);
-  expect(document.querySelector('[role="tooltip"]')?.classList.contains("control-fills")).toBe(true);
-});
-
-it("does not describe a control by a tooltip that only repeats its name", () => {
+it("opens a keyboard tooltip with control fills without repeating the control's name as its description", () => {
   const button = openByFocus("Refresh", <ToggleButton label="Refresh">R</ToggleButton>);
-  expect(document.querySelector('[role="tooltip"]')).not.toBeNull();
+  const tooltip = document.querySelector('[role="tooltip"]');
+  expect(tooltip).not.toBeNull();
+  expect(tooltip?.textContent).toBe("Refresh");
+  expect(tooltip?.classList.contains("control-fills")).toBe(true);
   expect(button.getAttribute("aria-describedby")).toBeFalsy();
 });
 
@@ -121,24 +105,16 @@ it("opens nothing on a mouse press", () => {
   expect(openPopover()).toBeNull();
 });
 
-it("opens the tooltip's content in a popover on a touch press, named by the mark's name", () => {
+it.each(["touch", "pen"] as const)("opens a tooltip-styled popover named by the mark on a %s press", (pointer) => {
   const mark = mountMark();
-  press(mark, "touch");
+  press(mark, pointer);
   const popover = openPopover();
   expect(popover?.textContent).toBe("Waiting for you");
   expect(popover?.getAttribute("aria-label")).toBe("Waiting");
   expect(mark.getAttribute("aria-describedby")).toBeFalsy();
-});
-
-it("opens the popover on a pen press as well", () => {
-  press(mountMark(), "pen");
-  expect(openPopover()).not.toBeNull();
-});
-
-it("draws the popover like a tooltip, with the control fills", () => {
-  press(mountMark());
-  expect(openPopover()?.classList.contains("tooltip")).toBe(true);
-  expect(openPopover()?.classList.contains("control-fills")).toBe(true);
+  expect(popover).not.toBeNull();
+  expect(popover?.classList.contains("tooltip")).toBe(true);
+  expect(popover?.classList.contains("control-fills")).toBe(true);
 });
 
 it.each([undefined, "Waiting for you"])("names the popover by a generic word where the mark's name is %s and the tooltip says \"Waiting for you\"", (label) => {

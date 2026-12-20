@@ -61,11 +61,16 @@ it("has nothing to start from, and nothing loaded, where the platform has no cap
   expect(dialog.read()).toMatchObject({ shown: false, status: undefined });
 });
 
-it("starts from the report the dialog read at an earlier opening", async () => {
+async function shellAfterFirstOpening() {
   const shell = capability(() => Promise.resolve(SCREEN_RECORDING_MISSING));
   const first = openDialog(shell);
   await flushPromises();
   first.close();
+  return shell;
+}
+
+it("starts from the report the dialog read at an earlier opening", async () => {
+  const shell = await shellAfterFirstOpening();
   vi.mocked(shell.status).mockImplementation(unanswered);
   expect(openDialog(shell).read()).toMatchObject({ shown: true, loaded: true, status: SCREEN_RECORDING_MISSING });
 });
@@ -80,26 +85,13 @@ it("reads again as the dialog opens, though it starts from a report", async () =
   expect(shell.status).toHaveBeenCalledTimes(2);
 });
 
-it("moves the rows when the read of a later opening finds the grants changed", async () => {
-  const shell = capability(() => Promise.resolve(SCREEN_RECORDING_MISSING));
-  const first = openDialog(shell);
-  await flushPromises();
-  first.close();
+it("updates the rows when grants change and keeps the new report for the next opening", async () => {
+  const shell = await shellAfterFirstOpening();
   vi.mocked(shell.status).mockImplementation(() => Promise.resolve(BOTH_GRANTED));
   const second = openDialog(shell);
   expect(second.read().status).toEqual(SCREEN_RECORDING_MISSING);
   await flushPromises();
   expect(second.read().status).toEqual(BOTH_GRANTED);
-});
-
-it("keeps the report a later read found for the opening after it", async () => {
-  const shell = capability(() => Promise.resolve(SCREEN_RECORDING_MISSING));
-  const first = openDialog(shell);
-  await flushPromises();
-  first.close();
-  vi.mocked(shell.status).mockImplementation(() => Promise.resolve(BOTH_GRANTED));
-  const second = openDialog(shell);
-  await flushPromises();
   second.close();
   vi.mocked(shell.status).mockImplementation(unanswered);
   expect(openDialog(shell).read().status).toEqual(BOTH_GRANTED);
@@ -155,10 +147,7 @@ it("keeps nothing of a read that threw as it started", async () => {
 });
 
 it("drops the earlier report when the read of a later opening fails: the next opening has no rows until the shell answers", async () => {
-  const shell = capability(() => Promise.resolve(SCREEN_RECORDING_MISSING));
-  const first = openDialog(shell);
-  await flushPromises();
-  first.close();
+  const shell = await shellAfterFirstOpening();
   vi.mocked(shell.status).mockImplementation(() => Promise.reject(new Error("no")));
   const second = openDialog(shell);
   // Until the failing read answers, the opening starts from the earlier report.
@@ -183,10 +172,7 @@ it("drops the earlier report when a refresh fails", async () => {
 
 it("keeps the earlier report when a failed read comes after the dialog was closed", async () => {
   let fail!: (error: Error) => void;
-  const shell = capability(() => Promise.resolve(SCREEN_RECORDING_MISSING));
-  const first = openDialog(shell);
-  await flushPromises();
-  first.close();
+  const shell = await shellAfterFirstOpening();
   vi.mocked(shell.status).mockImplementation(() => new Promise<MacosPermissionsStatus | undefined>((_resolve, reject) => (fail = reject)));
   const second = openDialog(shell);
   await flushPromises();

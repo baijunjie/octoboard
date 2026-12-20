@@ -301,21 +301,19 @@ describe("the sample repository's changes", () => {
     await expect(daemon.request(compare)).rejects.toMatchObject({ code: "unknown_branch", params: { branch: "feature/ranking-experiments" } });
   });
 
-  it("take a branch of goneAfter away once its pair has been compared, and not for the comparison of any other pair", async () => {
-    const daemon = sampleDaemon({ ...SAMPLE_GIT, goneAfter: { "main..chore/update-dependencies": ["main"] } });
+  it.each([
+    { branch: "main", fixture: { goneAfter: { "main..chore/update-dependencies": ["main"] } } },
+    { branch: "chore/update-dependencies", fixture: { gone: ["chore/update-dependencies"] } },
+  ])("keep $branch listed until the matching comparison", async ({ branch, fixture }) => {
+    const daemon = sampleDaemon({ ...SAMPLE_GIT, ...fixture });
+    const list = { type: "list_project_branches", project: "p-1" } as const;
+    const compare = { type: "compare_project_branches", project: "p-1", left: "main", right: "chore/update-dependencies" } as const;
     await expect(daemon.request({ type: "compare_project_branches", project: "p-1", left: "origin/main", left_remote: true, right: "main" })).resolves.toMatchObject({ type: "project_comparison" });
-    await expect(daemon.request({ type: "list_project_branches", project: "p-1" })).resolves.toMatchObject({ branches: SAMPLE_GIT.branches });
-    await expect(daemon.request({ type: "compare_project_branches", project: "p-1", left: "main", right: "chore/update-dependencies" })).resolves.toMatchObject({ type: "project_comparison" });
-    const remaining = SAMPLE_GIT.branches?.filter((b) => b.name !== "main");
-    await expect(daemon.request({ type: "list_project_branches", project: "p-1" })).resolves.toMatchObject({ branches: remaining });
-    await expect(daemon.request({ type: "compare_project_branches", project: "p-1", left: "main", right: "chore/update-dependencies" })).rejects.toMatchObject({ code: "unknown_branch", params: { branch: "main" } });
-  });
-
-  it("keep a gone branch listed while only other branches have been compared", async () => {
-    const daemon = sampleDaemon({ ...SAMPLE_GIT, gone: ["chore/update-dependencies"] });
-    await expect(daemon.request({ type: "compare_project_branches", project: "p-1", left: "origin/main", left_remote: true, right: "main" })).resolves.toMatchObject({ type: "project_comparison" });
-    await expect(daemon.request({ type: "list_project_branches", project: "p-1" })).resolves.toMatchObject({ branches: SAMPLE_GIT.branches });
-    await expect(daemon.request({ type: "compare_project_branches", project: "p-1", left: "main", right: "chore/update-dependencies" })).resolves.toMatchObject({ type: "project_comparison" });
+    await expect(daemon.request(list)).resolves.toMatchObject({ branches: SAMPLE_GIT.branches });
+    await expect(daemon.request(compare)).resolves.toMatchObject({ type: "project_comparison" });
+    const remaining = SAMPLE_GIT.branches?.filter((b) => b.name !== branch);
+    await expect(daemon.request(list)).resolves.toMatchObject({ branches: remaining });
+    await expect(daemon.request(compare)).rejects.toMatchObject({ code: "unknown_branch", params: { branch } });
   });
 
   // A side with no line count leaves an expandable diff ending in a bar promising unmodified lines

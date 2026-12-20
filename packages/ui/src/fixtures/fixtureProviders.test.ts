@@ -140,40 +140,25 @@ function switchDefault(rule: string): Extract<SettingDescriptor["kind"], { type:
   throw new Error(`unknown switch default ${rule}`);
 }
 
-describe.each(BUILT_IN_SERVED.map((provider) => [provider.id, provider] as const))("the fixture provider %s", (id, served) => {
-  const source = read(`${id}.rs`);
+it.each(BUILT_IN_SERVED)("serves the daemon descriptor for $id", (served) => {
+  const source = read(`${served.id}.rs`);
 
-  it("serves the names, install link and configuration directory of its descriptor", () => {
-    expect(served.id).toBe(required(source, /^ {4}id: "([a-z_]+)",$/m, "id"));
-    expect(served.label).toBe(required(source, /^ {4}label: "([^"]+)",$/m, "label"));
-    expect(served.short_name).toBe(required(source, /^ {4}short_name: "([^"]+)",$/m, "short_name"));
-    expect(served.install_url).toBe(required(source, /^ {4}install_url: "([^"]+)",$/m, "install_url"));
-    expect(served.default_config_dir).toBe(required(source, /const LAYOUT: AgentLayout = AgentLayout \{[\s\S]*?default_dir: "([^"]+)"/, "default_dir"));
-  });
+  expect(served.id).toBe(required(source, /^ {4}id: "([a-z_]+)",$/m, "id"));
+  expect(served.label).toBe(required(source, /^ {4}label: "([^"]+)",$/m, "label"));
+  expect(served.short_name).toBe(required(source, /^ {4}short_name: "([^"]+)",$/m, "short_name"));
+  expect(served.install_url).toBe(required(source, /^ {4}install_url: "([^"]+)",$/m, "install_url"));
+  expect(served.default_config_dir).toBe(required(source, /const LAYOUT: AgentLayout = AgentLayout \{[\s\S]*?default_dir: "([^"]+)"/, "default_dir"));
 
-  it("serves the detection markers of its descriptor, its own names and then its generic ones", () => {
-    const body = between(source, "detection: DetectionMarkers {", "instruction_file:");
-    const names = (field: string) => [...between(body, `${field}: &[`, "]").matchAll(/"([^"]+)"/g)].map(([, name]) => name);
-    expect(served.detection_markers).toEqual([...names("own"), ...names("generic")]);
-  });
+  const body = between(source, "detection: DetectionMarkers {", "instruction_file:");
+  const names = (field: string) => [...between(body, `${field}: &[`, "]").matchAll(/"([^"]+)"/g)].map(([, name]) => name);
+  expect(served.detection_markers).toEqual([...names("own"), ...names("generic")]);
 
-  it("serves the capabilities of its descriptor", () => {
-    expect(served.capabilities).toEqual(capabilitiesOf(source));
-  });
-
-  it("serves the quota window naming and model display of its descriptor", () => {
-    expect(served.quota_windows).toEqual(quotaWindowsOf(source));
-    expect(served.model_display).toEqual(modelDisplayOf(source));
-  });
-
-  it("serves the memory fact of its descriptor", () => {
-    const variant = required(source, /^ {4}native_memory: NativeMemory::(\w+),/m, "native_memory");
-    expect(served.native_memory).toBe(nativeMemory(variant));
-  });
-
-  it("serves the settings of its descriptor", () => {
-    expect(served.settings).toEqual(settingsOf(source));
-  });
+  expect(served.capabilities).toEqual(capabilitiesOf(source));
+  expect(served.quota_windows).toEqual(quotaWindowsOf(source));
+  expect(served.model_display).toEqual(modelDisplayOf(source));
+  const variant = required(source, /^ {4}native_memory: NativeMemory::(\w+),/m, "native_memory");
+  expect(served.native_memory).toBe(nativeMemory(variant));
+  expect(served.settings).toEqual(settingsOf(source));
 });
 
 /** The released descriptors in registry order, before the test-only provider. */
@@ -182,12 +167,10 @@ function daemonRegistry(): string[] {
   return [...body.matchAll(/&(\w+)::DESCRIPTOR,/g)].map(([, module]) => module);
 }
 
-it("has a served-info fixture for every provider the daemon registers, in its order", () => {
-  expect(BUILT_IN_SERVED.map(({ id }) => id)).toEqual(daemonRegistry());
-});
-
-it("serves the providers the daemon releases, in its order", () => {
-  expect(FIXTURE_PROVIDERS.map(({ id }) => id)).toEqual(daemonRegistry());
+it("registers and serves every released provider in daemon order", () => {
+  const ids = daemonRegistry();
+  expect(BUILT_IN_SERVED.map(({ id }) => id)).toEqual(ids);
+  expect(FIXTURE_PROVIDERS.map(({ id }) => id)).toEqual(ids);
 });
 
 describe("a released provider with no registered served-info fixture", () => {

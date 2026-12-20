@@ -36,34 +36,20 @@ it.each(["trust_answer_failed", "trust_not_carried_over"])("swallows the %s noti
   expect(shown).toHaveLength(1);
 });
 
-it("emits a notice held in flight when the go-ahead succeeds or fails without a code", () => {
+it.each([
+  ["succeeds or fails without a code", undefined, 2],
+  ["fails with another trust failure", "trust_answer_failed", 1],
+  ["is not waiting any more", "trust_not_waiting", 2],
+] as const)("emits a held carry-over notice when the go-ahead %s", (_outcome, rejection, count) => {
   const { own, shown, receive } = setup();
   const settle = own.begin("s");
   receive(notice("s", "trust_not_carried_over"));
   expect(shown).toEqual([]);
-  settle();
+  settle(rejection);
   expect(shown).toEqual([notice("s", "trust_not_carried_over")]);
-});
-
-it("emits a notice held in flight when the go-ahead fails with another code", () => {
-  const { own, shown, receive } = setup();
-  const settle = own.begin("s");
-  receive(notice("s", "trust_not_carried_over"));
-  settle("trust_answer_failed");
-  expect(shown).toEqual([notice("s", "trust_not_carried_over")]);
-  // The rejection had no notice of its own yet, so it left a token for it.
+  // Only a matching rejection can claim this later notice.
   receive(notice("s", "trust_answer_failed"));
-  expect(shown).toHaveLength(1);
-});
-
-it("emits a notice held in flight when the go-ahead is not waiting any more", () => {
-  const { own, shown, receive } = setup();
-  const settle = own.begin("s");
-  receive(notice("s", "trust_not_carried_over"));
-  settle("trust_not_waiting");
-  expect(shown).toEqual([notice("s", "trust_not_carried_over")]);
-  receive(notice("s", "trust_answer_failed"));
-  expect(shown).toHaveLength(2);
+  expect(shown).toHaveLength(count);
 });
 
 it("discards only one of two held notices of the matching code", () => {

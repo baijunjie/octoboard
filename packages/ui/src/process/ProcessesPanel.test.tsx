@@ -4,6 +4,7 @@ import { getInteractionModality, setInteractionModality } from "react-aria/priva
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { partSelector } from "../primitives";
+import { withModality } from "../components/dialog/dialogTestSupport";
 import { windowAttention } from "../components/announce/windowTestSupport";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { stickyScrollPaddingTop } from "../components/scroll/scrollFade";
@@ -619,7 +620,7 @@ it("dismisses an unconfirmed stop when the owner changes without sending it", as
 
 const settleFocus = () => act(async () => void vi.advanceTimersByTime(100));
 
-it("hands focus to the next row's first action after a confirmed stop, with the ring", async () => {
+async function mountStoppablePair() {
   const stopped = new Set<string>();
   await mount({ session: running }, async (body) => {
     if (body.type === "stop_processes") {
@@ -628,9 +629,12 @@ it("hands focus to the next row's first action after a confirmed stop, with the 
     }
     return { type: "processes_listed", id: null, trees: [tree("1:1"), tree("2:2", { command: "tail -f log" })].filter((candidate) => !stopped.has(candidate.id)) };
   });
+}
+
+it("hands focus to the next row's first action after a confirmed stop, with the ring", async () => {
+  withModality("keyboard");
+  await mountStoppablePair();
   await act(async () => button("Stop").focus());
-  // A hardware key, so the ring follows it whatever input an earlier test left behind.
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
   await act(async () => button("Stop").click());
   await confirmStop();
   await settleFocus();
@@ -640,14 +644,8 @@ it("hands focus to the next row's first action after a confirmed stop, with the 
 });
 
 it("hands focus on, with no ring, after a stop opened from the keyboard but confirmed with the pointer", async () => {
-  const stopped = new Set<string>();
-  await mount({ session: running }, async (body) => {
-    if (body.type === "stop_processes") {
-      body.ids.forEach((id) => stopped.add(id));
-      return { type: "processes_stopped", id: null, ids: body.ids };
-    }
-    return { type: "processes_listed", id: null, trees: [tree("1:1"), tree("2:2", { command: "tail -f log" })].filter((candidate) => !stopped.has(candidate.id)) };
-  });
+  withModality("keyboard");
+  await mountStoppablePair();
   await act(async () => button("Stop").focus());
   await act(async () => button("Stop").click());
   await confirmWithPointer();
@@ -658,14 +656,8 @@ it("hands focus on, with no ring, after a stop opened from the keyboard but conf
 });
 
 it("leaves focus alone after a stop opened and confirmed with the pointer, with no ring", async () => {
-  const stopped = new Set<string>();
-  await mount({ session: running }, async (body) => {
-    if (body.type === "stop_processes") {
-      body.ids.forEach((id) => stopped.add(id));
-      return { type: "processes_stopped", id: null, ids: body.ids };
-    }
-    return { type: "processes_listed", id: null, trees: [tree("1:1"), tree("2:2", { command: "tail -f log" })].filter((candidate) => !stopped.has(candidate.id)) };
-  });
+  withModality("pointer");
+  await mountStoppablePair();
   await act(async () => button("Stop").click());
   await confirmWithPointer();
   await settleFocus();

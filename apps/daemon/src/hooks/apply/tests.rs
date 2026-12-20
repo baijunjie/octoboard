@@ -2176,103 +2176,31 @@ async fn a_permission_prompt_waits_through_the_end_of_another_call() {
     assert_eq!(status_of(&state), SessionStatus::Working);
 }
 
-/// A failed call's end counts as an end as well.
+/// Only the question's own end resumes work. The other call must not replace its record watch.
 #[tokio::test]
-async fn a_failed_other_call_does_not_lower_a_waiting_questions_hand_either() {
-    let (state, _dir, _live, path) =
-        claude_session_with_transcript("server-question-failed-call", SessionStatus::Idle);
-    let questions = serde_json::json!({"questions": []});
-    let agent = serde_json::json!({"prompt": "go"});
-    let hook = |event, id, tool, input| claude_call_hook(event, id, tool, input, &path);
-    apply_hook(&state, "s", &claude_hook("UserPromptSubmit", &path), None);
-    apply_hook(
-        &state,
-        "s",
-        &hook("PreToolUse", Some("t1"), "Agent", agent.clone()),
-        None,
-    );
-    apply_hook(
-        &state,
-        "s",
-        &hook(
-            "PreToolUse",
-            Some("t2"),
-            "AskUserQuestion",
-            questions.clone(),
-        ),
-        None,
-    );
-    assert_eq!(status_of(&state), SessionStatus::WaitingUser);
-
-    apply_hook(
-        &state,
-        "s",
-        &hook("PostToolUseFailure", Some("t1"), "Agent", agent),
-        None,
-    );
-    assert_eq!(status_of(&state), SessionStatus::WaitingUser);
-
-    apply_hook(
-        &state,
-        "s",
-        &hook(
-            "PostToolUseFailure",
-            Some("t2"),
-            "AskUserQuestion",
-            questions,
-        ),
-        None,
-    );
-    assert_eq!(status_of(&state), SessionStatus::Working);
-}
-
-/// The move to work an other call's end would bring is skipped whole: it arms no record watch,
-/// where the one that moves a waiting session back to work arms the interrupt watch.
-#[tokio::test]
-async fn a_skipped_move_to_work_arms_no_watch() {
-    let (state, _dir, _live, path) =
-        claude_session_with_transcript("server-question-no-watch", SessionStatus::Idle);
-    let questions = serde_json::json!({"questions": []});
-    let agent = serde_json::json!({"prompt": "go"});
-    let hook = |event, id, tool, input| claude_call_hook(event, id, tool, input, &path);
-    apply_hook(&state, "s", &claude_hook("UserPromptSubmit", &path), None);
-    apply_hook(
-        &state,
-        "s",
-        &hook("PreToolUse", Some("t1"), "Agent", agent.clone()),
-        None,
-    );
-    apply_hook(
-        &state,
-        "s",
-        &hook(
-            "PreToolUse",
-            Some("t2"),
-            "AskUserQuestion",
-            questions.clone(),
-        ),
-        None,
-    );
-    // Retires the watch the question armed and stands in for the watch current now.
-    let current = state.begin_record_watch("s");
-
-    apply_hook(
-        &state,
-        "s",
-        &hook("PostToolUse", Some("t1"), "Agent", agent),
-        None,
-    );
-    assert_eq!(status_of(&state), SessionStatus::WaitingUser);
-    assert!(state.record_watch_current("s", current));
-
-    apply_hook(
-        &state,
-        "s",
-        &hook("PostToolUse", Some("t2"), "AskUserQuestion", questions),
-        None,
-    );
-    assert_eq!(status_of(&state), SessionStatus::Working);
-    assert!(!state.record_watch_current("s", current));
+async fn a_question_waits_through_another_calls_success_or_failure_without_rearming_the_watch() {
+    for end in ["PostToolUse", "PostToolUseFailure"] {
+        let (state, _dir, _live, path) =
+            claude_session_with_transcript("server-question-other-call", SessionStatus::Idle);
+        let call = |event, id, tool, input| {
+            let hook = claude_call_hook(event, Some(id), tool, input, &path);
+            apply_hook(&state, "s", &hook, None);
+        };
+        let questions = serde_json::json!({"questions": []});
+        let agent = serde_json::json!({"prompt": "go"});
+        apply_hook(&state, "s", &claude_hook("UserPromptSubmit", &path), None);
+        call("PreToolUse", "t1", "Agent", agent.clone());
+        call("PreToolUse", "t2", "AskUserQuestion", questions.clone());
+        assert_eq!(status_of(&state), SessionStatus::WaitingUser, "{end}");
+        // Retire the question's watch so a new one is observable.
+        let current = state.begin_record_watch("s");
+        call(end, "t1", "Agent", agent);
+        assert_eq!(status_of(&state), SessionStatus::WaitingUser, "{end}");
+        assert!(state.record_watch_current("s", current), "{end}");
+        call(end, "t2", "AskUserQuestion", questions);
+        assert_eq!(status_of(&state), SessionStatus::Working, "{end}");
+        assert!(!state.record_watch_current("s", current), "{end}");
+    }
 }
 
 /// Whichever event ends the turn's calls, a hand raised for a call that never ended comes down

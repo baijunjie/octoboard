@@ -943,9 +943,10 @@ it("a create lists the automatic-archiving switch as On or Off", () => {
   expect(dialogText()).toContain("Archive sessions automaticallyOn");
 });
 
-it("a create that does not carry the automatic-archiving switch lists none", () => {
+it("a create omits unspecified automatic archiving and catch-up settings", () => {
   mountTask(taskRequest(create));
   expect(dialogText()).not.toContain("Archive sessions automatically");
+  expect(dialogText()).not.toContain("Catch up missed runs");
 });
 
 it("an update that changes the automatic-archiving switch says so and lists its new value", () => {
@@ -954,10 +955,15 @@ it("an update that changes the automatic-archiving switch says so and lists its 
   expect(dialogText()).toContain("Archive sessions automaticallyOff");
 });
 
-it("an update that leaves the automatic-archiving switch alone does not mention it", () => {
+it("a prompt-only update omits archiving, catch-up, compatibility and script settings", () => {
   mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", prompt: "New prompt" }));
   expect(dialogText()).not.toContain("archiving");
   expect(dialogText()).not.toContain("Archive sessions automatically");
+  expect(dialogText()).not.toContain("catch-up");
+  expect(dialogText()).not.toContain("Catch up missed runs");
+  expect(dialogText()).not.toContain("compatibility");
+  expect(dialogText()).not.toContain("script");
+  expect(dialogText()).not.toContain("Timeout");
 });
 
 it.each([
@@ -971,21 +977,10 @@ it.each([
   expect(dialogText()).toContain(`Catch up missed runs${shown}`);
 });
 
-it("a create that does not carry the catch-up window lists none", () => {
-  mountTask(taskRequest(create));
-  expect(dialogText()).not.toContain("Catch up missed runs");
-});
-
 it("an update that changes the catch-up window says so and lists its new value", () => {
   mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", catchUpHours: 12 }));
   expect(dialogText()).toContain("It would change the catch-up of missed runs.");
   expect(dialogText()).toContain("Catch up missed runs12 hours");
-});
-
-it("an update that leaves the catch-up window alone does not mention it", () => {
-  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", prompt: "New prompt" }));
-  expect(dialogText()).not.toContain("catch-up");
-  expect(dialogText()).not.toContain("Catch up missed runs");
 });
 
 it("a create of a manual-only task lists no catch-up window, as a manual task has nothing to catch up", () => {
@@ -1019,11 +1014,6 @@ it("an update that moves a manual task to a schedule lists the catch-up window i
 it("a create lists a yearly schedule in words", () => {
   mountTask(taskRequest({ ...create, schedule: { kind: "yearly", month: 3, day: 15, time: { hour: 9, minute: 30 } } }));
   expect(dialogText()).toContain("RunsEvery year on March 15 at 9:30 AM");
-});
-
-it("an update that carries no launch lists no compatibility switch", () => {
-  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", prompt: "New prompt" }));
-  expect(dialogText()).not.toContain("compatibility");
 });
 
 it("a create without a title is named by the first line of its prompt and lists no setting it leaves open", () => {
@@ -1128,12 +1118,6 @@ it("an update that removes the script says so", () => {
   expect(dialogText()).toContain("It would change the script.");
   expect(dialogText()).toContain("ScriptRemoved");
   expect(findButton("Script written by the session")).toBeUndefined();
-});
-
-it("an update that leaves the script alone does not mention it", () => {
-  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", prompt: "New prompt" }));
-  expect(dialogText()).not.toContain("script");
-  expect(dialogText()).not.toContain("Timeout");
 });
 
 it("an update that clears the prompt says so in its changes and shows the prompt as removed, with no prompt disclosure", () => {

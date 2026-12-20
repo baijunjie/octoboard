@@ -358,6 +358,15 @@ fn claude_world(fixture: &mut SpecFixture) -> PathBuf {
     exported
 }
 
+fn export_claude_config(fixture: &mut SpecFixture) -> PathBuf {
+    let exported = claude_world(fixture);
+    fixture.shell_env.insert(
+        "CLAUDE_CONFIG_DIR".to_string(),
+        exported.to_string_lossy().into_owned(),
+    );
+    exported
+}
+
 fn claude_vars(plan: &LaunchPlan) -> Vec<(&str, &str)> {
     env_of(plan, "GROK_CLAUDE_")
 }
@@ -368,11 +377,7 @@ fn claude_vars(plan: &LaunchPlan) -> Vec<(&str, &str)> {
 #[test]
 fn a_claude_config_dir_turns_groks_own_mcp_reading_off_and_supplies_the_servers() {
     let mut fixture = world(&["claude_compatibility"]);
-    let exported = claude_world(&mut fixture);
-    fixture.shell_env.insert(
-        "CLAUDE_CONFIG_DIR".to_string(),
-        exported.to_string_lossy().into_owned(),
-    );
+    export_claude_config(&mut fixture);
     let plan = plan_isolated(&fixture.spec()).expect("plan");
     let vars = claude_vars(&plan);
     assert_eq!(vars.len(), 5);
@@ -460,11 +465,7 @@ fn where_both_read_the_same_file_grok_reads_claude_codes_servers_itself() {
 #[test]
 fn with_both_switches_on_claude_codes_servers_take_a_shared_name() {
     let mut fixture = world(&["claude_compatibility", "codex_compatibility"]);
-    let exported = claude_world(&mut fixture);
-    fixture.shell_env.insert(
-        "CLAUDE_CONFIG_DIR".to_string(),
-        exported.to_string_lossy().into_owned(),
-    );
+    export_claude_config(&mut fixture);
     let home = fixture.scratch.join("home");
     let mut codex = std::fs::read_to_string(home.join(".codex/config.toml")).unwrap();
     codex.push_str("\n[mcp_servers.shared]\ncommand = \"codex-shared\"\n");
@@ -498,7 +499,7 @@ fn with_both_switches_on_claude_codes_servers_take_a_shared_name() {
 #[test]
 fn a_server_claude_code_gives_that_grok_cannot_take_still_holds_its_name_against_codex() {
     let mut fixture = world(&["claude_compatibility", "codex_compatibility"]);
-    let exported = claude_world(&mut fixture);
+    let exported = export_claude_config(&mut fixture);
     let file = exported.join(".claude.json");
     let text = std::fs::read_to_string(&file).unwrap();
     write(
@@ -508,10 +509,6 @@ fn a_server_claude_code_gives_that_grok_cannot_take_still_holds_its_name_against
             "\"odd\": {\"command\": \"x\", \"env\": {\"A\": \"${A:+alt}\"}}, \"shared\"",
             1,
         ),
-    );
-    fixture.shell_env.insert(
-        "CLAUDE_CONFIG_DIR".to_string(),
-        exported.to_string_lossy().into_owned(),
     );
     let home = fixture.scratch.join("home");
     let mut codex = std::fs::read_to_string(home.join(".codex/config.toml")).unwrap();
@@ -544,11 +541,7 @@ fn a_name_grok_reads_from_claude_code_itself_is_not_taken_from_codex() {
 #[test]
 fn a_copy_that_cannot_be_edited_leaves_groks_own_claude_reading_on() {
     let mut fixture = world(&["claude_compatibility"]);
-    let exported = claude_world(&mut fixture);
-    fixture.shell_env.insert(
-        "CLAUDE_CONFIG_DIR".to_string(),
-        exported.to_string_lossy().into_owned(),
-    );
+    export_claude_config(&mut fixture);
     let home = PathBuf::from(&fixture.shell_env["GROK_HOME"]);
     write(home.join("config.toml"), "= not toml\n");
     let plan = plan_isolated(&fixture.spec()).expect("plan");
@@ -577,11 +570,7 @@ fn the_agents_skills_roots_are_left_to_grok() {
 #[test]
 fn the_additions_are_not_written_back_to_the_shared_config() {
     let mut fixture = world(&["claude_compatibility", "codex_compatibility"]);
-    let exported = claude_world(&mut fixture);
-    fixture.shell_env.insert(
-        "CLAUDE_CONFIG_DIR".to_string(),
-        exported.to_string_lossy().into_owned(),
-    );
+    export_claude_config(&mut fixture);
     let shared = link_config(&mut fixture, SHARED_CONFIG);
     let plan = plan_isolated(&fixture.spec()).expect("plan");
     let session = session_config(&plan);
