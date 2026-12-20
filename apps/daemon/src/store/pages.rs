@@ -5,7 +5,7 @@ use rusqlite::{params, OptionalExtension, Row};
 
 use super::rows::enum_to_text;
 use super::Store;
-use crate::protocol::{Page, PageContent, Role};
+use crate::protocol::{Page, Role};
 
 impl Store {
     pub fn get_page(&self, id: &str) -> Result<Option<Page>> {
@@ -70,39 +70,6 @@ impl Store {
             ],
         )?;
         Ok(())
-    }
-
-    /// The role, ownership and submission checks run at the write, after any image reads.
-    /// Returning the row from this statement ties the announcement to the revision we wrote.
-    pub fn update_page(
-        &self,
-        session_id: &str,
-        id: &str,
-        content: PageContent,
-    ) -> Result<Option<Page>> {
-        let encoded = serde_json::to_string(&content)?;
-        let updated = self
-            .lock()
-            .query_row(
-                "UPDATE pages SET content = ?3, content_revision = content_revision + 1
-             WHERE id = ?1 AND session_id = ?2 AND submission IS NULL
-               AND EXISTS (SELECT 1 FROM sessions WHERE id = ?2 AND role = ?4)
-             RETURNING created_at, submission_revision, content_revision",
-                params![id, session_id, encoded, enum_to_text(&Role::Coordinator)],
-                |row| {
-                    Ok(Page {
-                        id: id.to_owned(),
-                        session_id: session_id.to_owned(),
-                        content,
-                        submission: None,
-                        created_at: row.get(0)?,
-                        submission_revision: row.get(1)?,
-                        content_revision: row.get(2)?,
-                    })
-                },
-            )
-            .optional()?;
-        Ok(updated)
     }
 
     /// Oldest first: `created_at` alone can tie at millisecond resolution, so `id` breaks the tie

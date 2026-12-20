@@ -38,8 +38,8 @@ pub(super) const SHOW_PAGE: ToolDef = ToolDef {
                   anything better shown than typed into the terminal: a table, a comparison, a \
                   report. A page is read-only: it takes no input field, submit button or \
                   `choices`, and a page holding one is refused. Ask the user anything, a decision \
-                  or a value to fill in, with `ask_questions`. Use `update_page` to revise a page \
-                  in place. A page is a tree of components, \
+                  or a value to fill in, with `ask_questions`. To revise a report, push the full \
+                  revised report as a new page. A page is a tree of components, \
                   `body`, with an optional `title`; the app draws it, so there is no HTML or \
                   styling to write. Read `page_guide` before the first use: it has the \
                   components, their schemas and how Markdown can attach local image files. A page that does not match them is refused with \
@@ -48,23 +48,6 @@ pub(super) const SHOW_PAGE: ToolDef = ToolDef {
                   project session (`bind_to_session`, or handed to one with `transfer_session`): \
                   that withdraws them all. The call's result carries the pushed page's id (`list_pages` lists the ids again).",
     schema: || object_schema(page_properties(), &["body"]),
-};
-
-pub(super) const UPDATE_PAGE: ToolDef = ToolDef {
-    name: "update_page",
-    description: "Replace one of this session's report pages in place. Pass its `page` id and \
-                  the complete new `body` and optional `title`, as for `show_page`, which refuses \
-                  the same input fields and submitters. Omitting the title removes it. The page \
-                  keeps its id, time and position. A page stored with a submitted form cannot be \
-                  updated. Returns the same `page` id.",
-    schema: || {
-        let mut properties = page_properties();
-        properties["page"] = json!({
-            "type": "string",
-            "description": "The page id returned by `show_page` or `list_pages`.",
-        });
-        object_schema(properties, &["page", "body"])
-    },
 };
 
 fn page_properties() -> Value {

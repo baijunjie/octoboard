@@ -712,6 +712,8 @@ pub enum Event {
     },
     /// A replacement for an existing page, in the same position. Keep the highest
     /// `content_revision` and `submission_revision` independently when events arrive out of order.
+    // Retained for compatibility with older daemons that revise pages in place.
+    #[allow(dead_code)]
     PageUpdated {
         page: Page,
     },

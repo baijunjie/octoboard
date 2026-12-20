@@ -621,7 +621,7 @@ The terminal socket has no heartbeat of its own.
 | `configuration_inspected` | `id`, `settings?`, `settings_sections`, `accounts?`, `connectors?`, `consoles`, `settings_versions` — the reply to `inspect_configuration`; `settings` is what the document's application settings are and what they are on this machine now (a key the document does not carry is given as this machine's value, so it reads as no change); `settings_sections` lists the sections of Settings the document carries, in Settings order, empty when it has no `settings`; `accounts` is what importing the document's accounts would do (present when the document carries them); `connectors` is what importing each of the document's connectors would do (present when the document carries them); one `InspectedConsole` per console of the document, in its order (see "Configuration import"); `settings_versions` is the version of every settings field (see "Checked writes"), read before the current values it shows, for `import_configuration` to carry back |
 | `configuration_imported` | `id`, `settings_applied?`, `settings_error?`, `clone_dir_applied?`, `accounts?`, `connectors?`, `consoles` — the reply to `import_configuration`; `settings_applied` holds the settings of the sections listed in `apply_settings` that were applied, and is absent when none were asked for or could not be applied, in which case `settings_error` says why; `clone_dir_applied` is the default clone directory that was written, which happens before the rest of the settings and so stays when `settings_error` is set, and is absent where there was none to write or this machine's own was kept; `accounts` is what came of the accounts and is present only when `apply_accounts` was sent; `connectors` is what came of each connector and is present only when `apply_connectors` was sent; one `ImportedConsole` per console of the document, in its order (see "Configuration import") |
 | `configuration_import_progress` | `import_id`, `item`, `state`, `error?` — where one item of a running `import_configuration` stands, broadcast to every client (a client keeps the events whose `import_id` is the one it sent; nothing else tells the clients apart). `item` is `{kind: "console", console}`, `{kind: "project", console, project}` (indexes into the document, as in `resolutions`), `{kind: "account", agent, account}` (as in `account_resolutions`), `{kind: "clone_dir"}` (the default clone directory), `{kind: "agent_settings"}` (the Agent accounts settings), `{kind: "connector", connector}` (an index into the document's `connectors`) or `{kind: "settings"}` (the application settings without those two). `state` is `waiting`, `creating`, `cloning` (a project whose choice is `clone`, in place of `creating`), `done`, `failed` (with `error`, the failure the result reports for the item) or `not_attempted` (a project whose console could not be created). See "Configuration import" below |
-| `page_list` | `id`, `session_id`, `pages` — oldest first. Pages are not in `snapshot`: one carries its whole component tree, and only the session on screen needs its pages, so the panel asks (and so does the window for a project session it has selected, to know whether the Report panel has anything to show). Asking again after every `snapshot` is what keeps it correct across a missed `page_created` or `page_updated`: such a client is sent a fresh snapshot in place of the events it missed, on the socket it already has |
+| `page_list` | `id`, `session_id`, `pages` — oldest first. Pages are not in `snapshot`: one carries its whole component tree, and only the session on screen needs its pages, so the panel asks (and so does the window for a project session it has selected, to know whether the Report panel has anything to show). Asking again after every `snapshot` is what keeps it correct across a missed `page_created` or, with an older daemon, `page_updated`: such a client is sent a fresh snapshot in place of the events it missed, on the socket it already has |
 | `session_skills_listed` | `id`, `session`, `skills` — the reply to `list_session_skills`: a list of `SessionSkill`, see "Session skills" below |
 | `pasted_image_saved` | `id`, `path` — the reply to `save_pasted_image`: `path` is the absolute path of the file the image was saved as, spelled as the daemon's host writes paths |
 | `pasted_image_upload_created` | `id`, `upload` — the reply to `create_pasted_image_upload`: `upload` is the handle its parts and its `save_pasted_image` name, valid on this connection only |
@@ -632,7 +632,7 @@ The terminal socket has no heartbeat of its own.
 | `native_apps` | `id`, `agents` — the agents whose desktop application is installed; `sessions_seen`, `sessions_unseen?` — the asked sessions whose conversation the applications can see, and those they may not (absent when none), the reply to `probe_native_apps` |
 | `path_links` | `id`, `links` — one `{path, kind, view?, viewer_only?}` per asked path, in order, `path` as asked, `kind` `file`, `directory` or `none`, `view` (`{worktree?, path}`) and `viewer_only` (present only when true: the host never opens the file) as `probe_path_links` describes |
 | `page_created` | `page` — the whole record. A session pushed a page with `show_page` |
-| `page_updated` | `page` — the whole revised record, in the same history position |
+| `page_updated` | `page` — no longer sent. Older daemons send the whole revised record in the same history position |
 | `page_submission` | `session_id` (the session that pushed the page), `page`, `submission`, `submission_revision` — no longer sent: no page takes a submission now (see `submit_page`). Kept, as the protocol only grows, for what an older daemon sends: `submission` was an object while the page's form was submitted, and `null` when the delivery certainly failed and the page could be submitted again; `submission_revision` is the page's revision of it (`Page.submission_revision`). A client applies it only over an earlier revision, so it is idempotent and a late one does not undo a later change; one naming a page the client does not hold yet, in a session whose `list_pages` it has asked for or whose pages it holds, is kept until that page's `page_created` or `page_list` arrives, and applied to it the same way |
 | `question_set` | `id`, `session`, `question_set` — the reply to `get_question_set`: the session's unanswered `QuestionSet`, or `null` when it has none |
 | `pages_deleted` | `session_id` (the session that pushed them), `pages` — the ids withdrawn with `delete_pages`, or by the daemon when the session took the worker role (see "MCP tools"), never empty. A client drops them from its list for that session, and applies it idempotently: it may name an id the client does not hold, one it already dropped or one whose `page_created` has not arrived yet (a later `pages_deleted` then drops that one) |
@@ -1275,11 +1275,11 @@ capability checks (the MCP tool catalogue, who may own a session) read this fiel
 `role`; their `owner` and `owner_kind` fields describe the parent, independently of the role. `Session.kind` is
 `console` or `project`.
 
-`Page.content_revision` starts at zero (also when absent). Each successful `update_page` increments it.
-Clients keep the highest content revision and the highest submission revision independently, even when events
-and list replies arrive out of order. An update preserves the page id, session, creation time and history position.
+Each report revision is a new page with its own id. `Page.content_revision` is zero (also when absent) for new
+pages. Older daemons incremented it on each in-place revision. Clients keep the highest content revision and
+the highest submission revision independently, even when events and list replies arrive out of order.
 
-`Page.content` is the stored page after `show_page` or `update_page` embeds any attached files: `{ title?, body: Component[] }`, a tree of
+`Page.content` is the stored page after `show_page` embeds any attached files: `{ title?, body: Component[] }`, a tree of
 components that the panel renders itself. Every component is an object whose `type` names its kind, with that kind's
 properties beside it and an optional `visible_when: { field, equals }` that shows it only while the input field named
 `field` holds `equals` (a multiple choice: while its selection contains it; a toggle: the boolean). The kinds are:
@@ -1301,7 +1301,7 @@ properties beside it and an optional `visible_when: { field, equals }` that show
 - submitters: `submit` (`label?`, and an optional `name` and `value` together) and `choices` (`name`, `label?` and
   `options`, a button for each).
 
-A report page takes no input: `show_page` and `update_page` refuse an input field or a submitter at any depth, before
+A report page takes no input: `show_page` refuses an input field or a submitter at any depth, before
 the page is otherwise checked, with its path and a pointer to `ask_questions`. The two kinds above, and the rules that
 follow about them, are those of a question set's content (see "Question sets" below), which is a `PageContent`, and of
 a page stored before pages became read-only, which keeps its form and is shown read-only.
@@ -1339,8 +1339,8 @@ A client shows nothing for a component whose `type` it does not know.
 `Page.submission` is `null` for every page the daemon stores now, since no page takes a submission (see `submit_page`).
 It is an object only on a page stored, and submitted, by an earlier daemon: the object the submission carried, one key
 per submitted field and the pressing submitter's `name`, in the order sent, each a string, a number, a boolean or an
-array of strings. Such a page is never updated (`update_page` refuses a page that holds a submission). It could be
-cleared again when the delivery certainly failed (see `page_submission`). `Page.submission_revision` counts those
+array of strings. An earlier daemon could clear the submission
+when the delivery certainly failed (see `page_submission`). `Page.submission_revision` counts those
 changes: 0 for a page never submitted, raised by one in the same store write as each mark and each clearing. A client
 hears of a page's submission from `page_list`, `page_created`, `page_updated` and `page_submission`, which can
 arrive in any order (a list computed before a change can land after its `page_submission`, and two announcements of
@@ -1382,7 +1382,7 @@ skipped question are neither checked nor answered, and `submit_question_set` ref
 shown is checked when the set is answered, by `PageContent::check_answers` (see `submit_question_set`), which does not run a
 `pattern`.
 
-Questions are not pages: a set is not in `page_list`, and `show_page` and `update_page` refuse a body that holds a question,
+Questions are not pages: a set is not in `page_list`, and `show_page` refuses a body that holds a question,
 an Other option, an input field or a submitter.
 
 `Session.pending_question_set` is present while the session has an unanswered set: its `id`, and, when the session's
@@ -6416,7 +6416,7 @@ release keeps them as they are.
 |---|---|---|---|
 | `settings_guide`, `add_project`, `update_project`, `get_console`, `update_console`, `get_settings`, `update_settings` | yes | — | — |
 | `save_memory`, `list_memories`, `read_memory`, `delete_memory` | yes, its console's memory | yes, its project's place's memory | yes, its project's place's memory |
-| `show_page`, `update_page`, `page_guide`, `list_pages`, `delete_pages` | yes | yes, with or without a parent | — |
+| `show_page`, `page_guide`, `list_pages`, `delete_pages` | yes | yes, with or without a parent | — |
 | `ask_questions`, `withdraw_questions` | yes | yes | yes |
 | `open_session`, `instruct_session`, `interrupt_session`, `archive_session`, `resume_session`, `rename_session`, `set_session_pinned` | yes | yes | — |
 | `get_session`, `list_sessions`, `read_session_history`, `list_session_branches`, `list_project_changes`, `list_project_branches`, `read_project_diff`, `list_agent_models`, `list_consoles`, `list_projects`, `list_archived_sessions`, `inform_session`, `list_agents` | yes | yes | yes |
@@ -6973,12 +6973,10 @@ directory.
   (not a slash command) while the session has such a set whose answers are not being delivered, it puts one line after
   the message, separated by a blank line, naming the set and both tools; the history shows it as the last line of the
   user's message.
-- `show_page`, `update_page`, `page_guide`, `list_pages` and `delete_pages` are the report panel's tools, offered to a console session
+- `show_page`, `page_guide`, `list_pages` and `delete_pages` are the report panel's tools, offered to a console session
   and to a project coordinator, with or without a parent; a project worker has none. Pages are kept per session.
-  `show_page` takes `title?` and `body`. `update_page` also takes `page`, the id of an unsubmitted page owned by
-  the caller. It replaces the full content (omitting the title clears it), returns the same `{ "page": id }`
-  and broadcasts `page_updated`. A refused update leaves the existing page intact.
-  Both refuse a body that holds an item of type `question`, a choice with an Other option, an input field or a submitter
+  `show_page` takes `title?` and `body`. To revise a report, the session calls `show_page` again with the complete
+  revised content. The earlier page stays in the history. `show_page` refuses a body that holds an item of type `question`, a choice with an Other option, an input field or a submitter
   (at any depth), with its path and a pointer to `ask_questions`: a report page takes no input. Pages stored before that
   still list, with their form shown read-only, and take no submission (`submit_page` refuses it).
   A `markdown` or `callout` block can bind Markdown reference labels to file paths with

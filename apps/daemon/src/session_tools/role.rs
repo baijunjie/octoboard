@@ -903,7 +903,7 @@ fn coordinator_project_session_description(agent: AgentId, parent: bool) -> Stri
          {quota}\
          - `{show_page}` pushes a page to a report panel the user sees beside you, for \
            anything better shown than typed (a table, a comparison, a report), which takes no \
-           input; read `{page_guide}` first; use `{update_page}` to revise the same page. It also covers `{list_pages}` and `{delete_pages}`.\n\
+           input; read `{page_guide}` first; push each revision as a new page. The guide also covers `{list_pages}` and `{delete_pages}`.\n\
          - `{ask_questions}` asks the user anything you need from them, a decision or a value \
            to fill in, in a Questions card, one question to a page; the call returns at once, the answers arrive as a message, and until then \
            the session shows as waiting for the user. Read its description. `{withdraw_questions}` withdraws \
@@ -922,7 +922,6 @@ fn coordinator_project_session_description(agent: AgentId, parent: bool) -> Stri
         set_session_pinned = tool("set_session_pinned"),
         get_project = tool("get_project"),
         show_page = tool("show_page"),
-        update_page = tool("update_page"),
         page_guide = tool("page_guide"),
         list_pages = tool("list_pages"),
         delete_pages = tool("delete_pages"),
@@ -1816,7 +1815,7 @@ mod tests {
                     "call `{}`",
                     qualified_tool_name(agent, "ask_questions")
                 )));
-                for tool in ["page_guide", "show_page", "update_page"] {
+                for tool in ["page_guide", "show_page"] {
                     assert!(
                         !section.contains(&qualified_tool_name(agent, tool)),
                         "{tool}"

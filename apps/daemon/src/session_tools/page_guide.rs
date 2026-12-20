@@ -21,7 +21,7 @@ pub(crate) const TOPICS: &[Topic] = &[
     Topic {
         name: "pages",
         summary: "the page object, sections, Markdown, conditional display, what renders how, \
-                  reading pages back (`list_pages`), updating (`update_page`) and withdrawing them (`delete_pages`)",
+                  reading pages back (`list_pages`) and withdrawing them (`delete_pages`)",
         guide: PAGES,
         schemas: &["page", "section", "markdown"],
     },
@@ -73,7 +73,8 @@ A page is a report, read-only: it holds no input field, submit button or `choice
 that holds one is refused. To ask the user anything, a decision or a value to fill in, call \
 `ask_questions` (see the `forms` topic).
 
-Use `update_page` to revise a page you own. Pass its `page` id with the complete new `body` and optional `title`. Omitting the title removes it. The id and history position stay the same.
+To revise a report, call `show_page` again with the complete revised page. It gets a new id and \
+the earlier page stays in the history.
 
 ## Kinds in this topic
 

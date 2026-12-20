@@ -335,7 +335,7 @@ resize handle is shown while a panel is maximized; restoring it brings those han
 
 The Report and Terminal panels can be maximized, from **Maximize panel** in their headers (see "A panel's header"
 above), while docked, alone or beside other panels. Only one panel is maximized at a time; maximizing the other puts its
-predecessor back in the docked layout. The Report panel is also maximized by the agent pushing or updating a page
+predecessor back in the docked layout. The Report panel is also maximized by the agent pushing a page
 (see "Pages that maximize the panel" in `docs/product/report-panel.md`).
 
 **Maximized, the card leaves the docked layout and covers the conversation view's area** — or what stands in

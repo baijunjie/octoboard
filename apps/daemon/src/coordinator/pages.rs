@@ -1,4 +1,4 @@
-//! A session's pages on the report panel, apart from the tools with which it pushes, updates, lists
+//! A session's pages on the report panel, apart from the tools with which it pushes, lists
 //! and deletes them: the panel's list of a session's pages, the refusal of a form submission (a
 //! page is a report and takes none), withdrawing every page of a session that has become a worker,
 //! the sweep at daemon start of the pages left on workers, and telling the panel which pages are

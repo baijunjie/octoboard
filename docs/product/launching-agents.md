@@ -252,8 +252,8 @@ the launch environment described below:
   which another session may be working in, while in its own worktree it runs `git` as usual (see "Reading a project's
   changes" in `docs/product/what-every-session-reads.md`). It names `scheduled_tasks_guide`, where it has it, to read
   before working with scheduled tasks, `page_guide`, where it has the report panel tools, to read before its first page
-  (the role description also names `show_page`, `update_page`, `list_pages` and `delete_pages`), `ask_questions`, with
-  what its call does and, for a session with a parent, that questions left unanswered at the end of a round go in its
+  (the role description also names `show_page`, `list_pages` and `delete_pages` and says to push each revision as a
+  new page), `ask_questions`, with what its call does and, for a session with a parent, that questions left unanswered at the end of a round go in its
   report as an open item, and `withdraw_questions`, for questions a message from the user already answered (see
   `docs/product/questions-card.md`), and
   `extensions_guide`, to read before looking at the library of skills, plugins and connectors

@@ -144,7 +144,7 @@ const CONSOLE_SESSION_INSTRUCTIONS_AFTER_MEMORY_TOOLS: &str =
            both), and telling one of them something.\n\
          - `show_page` — push a page to the report panel beside you, for anything better \
            shown than typed (a table, a comparison, a report), which takes no input; read \
-           `page_guide` first; it also covers `update_page` to revise an existing page, `list_pages` and `delete_pages`.\n\
+           `page_guide` first; push each revision as a new page. The guide also covers `list_pages` and `delete_pages`.\n\
          - `ask_questions` — ask the user anything you need from them, a decision or a value \
            to fill in, in the Questions card, one question to a page; the call returns at once, the answers arrive as a message, and until \
            then the session shows as waiting for the user. Read its description. `withdraw_questions` \

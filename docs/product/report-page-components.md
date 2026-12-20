@@ -10,7 +10,7 @@ what a page cannot do, network included, is in "What a page may contain, and wha
 ## The page object
 
 A page is a JSON object with an optional `title` and a `body`, the components shown top to bottom; `show_page` takes
-those two properties as its arguments, and `update_page` also takes the `page` id. A `title` must be nonblank and
+those two properties as its arguments. A `title` must be nonblank and
 appears above the body. The `body` holds at least one component. Every component has a `type` naming its kind, with that kind's
 properties beside it.
 
@@ -44,7 +44,7 @@ console session's tools" and "Project coordinators' tools" in `docs/product/hub-
 
 | Topic | Covers |
 |---|---|
-| `pages` | the page object, `section`, `markdown`, that a page is read-only and takes no `visible_when`, local image attachments, reading, updating and withdrawing pages |
+| `pages` | the page object, `section`, `markdown`, that a page is read-only and takes no `visible_when`, local image attachments, pushing revisions as new pages, reading and withdrawing pages |
 | `forms` | that a page takes no input field or submitter, and that the user is asked with `ask_questions` instead: a decision as a choice question of its own, related values in one question, and what several buttons would have asked as one single-choice question; it hands over no schema |
 | `report-components` | `columns`, `tabs`, `divider`, `callout`, `key_values`, `stat`, `code`, `diff`, `copyable` and `table` |
 | `charts` | `chart` and the part of an ECharts option it takes |
@@ -55,7 +55,7 @@ none. A topic it does not have is refused, naming the
 topics it has. Like every text aimed at the agents, the guide is English whatever the UI's language.
 
 Console sessions and project coordinators are told to read the guide before their first page. The same catalogue
-applies to `show_page` and `update_page` across agents. For the guidance on asking the user, see "The guidance on asking
+applies to `show_page` across agents. For the guidance on asking the user, see "The guidance on asking
 the user" in `docs/product/launching-agents.md`.
 
 ## Checking a page when it is pushed
@@ -187,7 +187,7 @@ down to it, belongs to the user the daemon runs as and is closed to writes by ot
 not a folder. The supported formats are PNG, JPEG, GIF, WebP, BMP, ICO, AVIF and SVG, identified from their contents.
 SVG requires a root element in the SVG namespace and excludes documents with a DOCTYPE.
 
-A push or update accepts up to 30 file bindings across all blocks. The page must fit the **2 MiB** request limit
+A push accepts up to 30 file bindings across all blocks. The page must fit the **2 MiB** request limit
 with its images embedded. The daemon stores the images as Markdown reference definitions with typed data URLs. The historical page
 continues to show the same image after the file changes or is deleted. A failed attachment refuses the whole page.
 
@@ -216,8 +216,9 @@ drawn above it.
 
 Sorting and filtering change only what is shown, never the page, so they work on a read-only page too.
 
-A table in the same position keeps its sort and filter across row updates. Changing the caption or columns clears
-both. Disabling sorting or filtering clears that setting even if a later update restores the control.
+A new page starts with its own table settings. When an older daemon revises a page in place, a table in the same
+position keeps its sort and filter across row updates. Changing the caption or columns clears both. Disabling
+sorting or filtering clears that setting even if a later update restores the control.
 
 ## Pages stored with a form
 
@@ -246,7 +247,7 @@ shows as an empty field rather than its segments' prompts. A drop-down keeps its
 other locked field's, and has no clear button. A `textarea` is as tall as its value, between its `rows` and 12 lines
 (see "A multi-line text field's height" in `docs/product/multi-line-text-fields.md`).
 
-A page read back with its form cannot be pushed again as it is: `show_page` and `update_page` refuse it (see "Checking
+A page read back with its form cannot be pushed again as it is: `show_page` refuses it (see "Checking
 a page when it is pushed" above).
 
 ## Charts

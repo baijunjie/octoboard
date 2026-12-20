@@ -1,6 +1,6 @@
 //! The tools with which a session that faces the user, a console session or a project session that
 //! is unbound or a coordinator with a parent, reads up on the pages of its report panel,
-//! `page_guide`, pushes and revises them, `show_page` and `update_page`, reads them, `list_pages`, and
+//! `page_guide`, pushes them, `show_page`, reads them, `list_pages`, and
 //! withdraws them, `delete_pages`. A session manages only its own pages. A session that
 //! becomes a worker has them all withdrawn ([`crate::coordinator::pages::withdraw_pages`]).
 
@@ -49,25 +49,6 @@ pub(in crate::mcp) async fn show_page(
     });
     state.broadcast(Event::PageCreated { page: page.clone() });
     published(state, session, &page.id)
-}
-
-pub(in crate::mcp) async fn update_page(
-    state: &Arc<AppState>,
-    session: &Session,
-    arguments: &Map<String, Value>,
-) -> Result<Value> {
-    let id = required_str(arguments, "page")?;
-    let mut replacement = arguments.clone();
-    replacement.remove("page");
-    let content = images::content(state, session, replacement).await?;
-    let page = state
-        .store
-        .update_page(&session.id, id, content)?
-        .ok_or_else(|| {
-            anyhow!("no unsubmitted page `{id}` of this session is available to update")
-        })?;
-    state.broadcast(Event::PageUpdated { page });
-    published(state, session, id)
 }
 
 /// A binding or deletion may withdraw the page between writing and announcing it. Repeat the
@@ -310,89 +291,32 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn updating_a_page_replaces_it_in_place_and_announces_each_revision() {
-        let (state, _dir) = peer_state("peer-update-page");
-        for (id, at) in [("first", 1), ("last", 2)] {
-            state
-                .store
-                .insert_page(&crate::test_support::test_page(id, "a", at))
-                .unwrap();
-        }
+    async fn each_revision_is_a_new_page_even_with_the_same_title() {
+        let (state, _dir) = peer_state("peer-page-revisions");
         let mut events = state.subscribe();
-        let mut titled = page("draft");
-        titled["title"] = json!("Plan");
-        for (revision, replacement) in [(1, titled), (2, page("final"))] {
-            let mut args = replacement.clone();
-            args["page"] = json!("first");
-            let updated = call(&state, "a", "update_page", &arguments(args))
+        let mut ids = Vec::new();
+        for text in ["draft", "final"] {
+            let mut sent = page(text);
+            sent["title"] = json!("Plan");
+            let result = call(&state, "a", "show_page", &arguments(sent.clone()))
                 .await
                 .unwrap();
-            assert_eq!(updated, json!({ "page": "first" }));
-            let Event::PageUpdated { page } = events.try_recv().unwrap() else {
-                panic!("expected an update to the existing page");
+            let Event::PageCreated { page } = events.try_recv().unwrap() else {
+                panic!("each revision must be announced as a new page");
             };
-            assert_eq!(page.id, "first");
-            assert_eq!(page.session_id, "a");
-            assert_eq!(page.created_at, 1);
-            assert_eq!(page.content_revision, revision);
-            assert_eq!(page.submission_revision, 0);
-            assert_eq!(serde_json::to_value(&page.content).unwrap(), replacement);
-            let stored = state.store.list_pages("a").unwrap();
-            assert_eq!(stored.len(), 2);
-            assert_eq!(stored[0].id, "first");
-            assert_eq!(stored[0].content, page.content);
-            assert_eq!(stored[0].content_revision, revision);
-            assert_eq!(stored[1].id, "last");
+            assert_eq!(result["page"], page.id);
+            assert_eq!(page.content_revision, 0);
+            assert_eq!(serde_json::to_value(&page.content).unwrap(), sent);
+            ids.push(page.id);
         }
-        assert!(events.try_recv().is_err());
-    }
-
-    /// Only the owner replaces a page, only with valid content, and not one stored with a
-    /// submitted form.
-    #[tokio::test]
-    async fn only_the_owner_can_replace_an_unsubmitted_page_with_valid_content() {
-        let (state, _dir) = peer_state("peer-refuse-update");
-        let result = call(&state, "a", "show_page", &arguments(page("draft")))
-            .await
-            .unwrap();
-        let id = result["page"].as_str().unwrap();
-        let mut events = state.subscribe();
-        let update = arguments(json!({
-            "page": id, "title": "Revised", "body": [{"type": "markdown", "text": "final"}]
-        }));
-        let unavailable = format!("no unsubmitted page `{id}` of this session");
-        let foreign = call(&state, "b", "update_page", &update)
-            .await
-            .expect_err("another session's page");
-        assert!(foreign.to_string().contains(&unavailable), "{foreign}");
-        let invalid = call(
-            &state,
-            "a",
-            "update_page",
-            &arguments(json!({"page": id, "body": [{"type": "unknown"}]})),
-        )
-        .await
-        .expect_err("invalid content");
-        assert!(
-            invalid
-                .to_string()
-                .contains("`body[0].type`: \"unknown\" is not a kind of component"),
-            "{invalid}"
-        );
-        assert!(events.try_recv().is_err());
-        call(&state, "a", "update_page", &update).await.unwrap();
-        assert!(matches!(
-            events.try_recv().unwrap(),
-            Event::PageUpdated { .. }
-        ));
-        assert!(state.store.record_page_submission(id, &Map::new()).unwrap());
-        let submitted = call(&state, "a", "update_page", &update)
-            .await
-            .expect_err("submitted page");
-        assert!(submitted.to_string().contains(&unavailable), "{submitted}");
-        let stored = state.store.get_page(id).unwrap().unwrap();
-        assert_eq!(stored.content_revision, 1);
-        assert_eq!(stored.submission, Some(Map::new()));
+        assert_ne!(ids[0], ids[1]);
+        for (id, text) in ids.iter().zip(["draft", "final"]) {
+            let read = call(&state, "a", "list_pages", &arguments(json!({ "page": id })))
+                .await
+                .unwrap();
+            assert_eq!(read["title"], "Plan");
+            assert_eq!(read["content"]["body"], page(text)["body"]);
+        }
         assert!(events.try_recv().is_err());
     }
 
@@ -402,40 +326,26 @@ mod tests {
         guidance: &str,
     ) {
         let (state, _dir) = peer_state(name);
-        let pushed = call(&state, "a", "show_page", &arguments(page("kept")))
-            .await
-            .unwrap();
-        let id = pushed["page"].as_str().unwrap();
         let mut events = state.subscribe();
         let tool = crate::session_tools::catalogue::qualified_tool_name(
             crate::protocol::AgentId::CLAUDE,
             "ask_questions",
         );
         for (body, expected) in cases {
-            for (tool_name, args) in [
-                ("show_page", json!({"body": body})),
-                ("update_page", json!({"page": id, "body": body})),
-            ] {
-                let error = call(&state, "a", tool_name, &arguments(args))
-                    .await
-                    .expect_err(&format!("{tool_name} accepted {body}"))
-                    .to_string();
-                assert!(error.contains(&format!("`{tool}`")), "{body}: {error}");
-                assert!(error.contains(guidance), "{body}: {error}");
-                assert!(error.contains(expected), "{body}: {error}");
-            }
+            let error = call(&state, "a", "show_page", &arguments(json!({"body": body})))
+                .await
+                .expect_err(&format!("show_page accepted {body}"))
+                .to_string();
+            assert!(error.contains(&format!("`{tool}`")), "{body}: {error}");
+            assert!(error.contains(guidance), "{body}: {error}");
+            assert!(error.contains(expected), "{body}: {error}");
         }
-        assert_eq!(state.store.list_pages("a").unwrap().len(), 1);
-        assert_eq!(
-            state.store.get_page(id).unwrap().unwrap().content_revision,
-            0
-        );
+        assert!(state.store.list_pages("a").unwrap().is_empty());
         assert!(events.try_recv().is_err(), "nothing was announced");
     }
 
     /// A body item typed `question` is refused wherever it sits, with one sentence that names
-    /// `ask_questions` as the caller's agent shows it, and nothing is stored: for a push and an
-    /// update alike.
+    /// `ask_questions` as the caller's agent shows it, and nothing is stored.
     #[tokio::test]
     async fn a_page_takes_no_question() {
         let question = json!({
@@ -463,7 +373,7 @@ mod tests {
 
     /// An input field or a submitter is refused wherever it sits, before the page is otherwise
     /// checked, with its path and one sentence that names `ask_questions` as the caller's agent
-    /// shows it, and nothing is stored or announced: for a push and an update alike.
+    /// shows it, and nothing is stored or announced.
     #[tokio::test]
     async fn a_page_takes_no_form() {
         let text = json!({"type": "text", "name": "who", "label": "Who"});
@@ -737,7 +647,7 @@ mod tests {
         }
         let err = push("mine", "x").await.expect_err("bound");
         assert!(err.to_string().contains("is not a tool"), "{err}");
-        for tool in ["list_pages", "update_page", "delete_pages"] {
+        for tool in ["list_pages", "delete_pages"] {
             let err = call(&state, "mine", tool, &arguments(json!({ "all": true })))
                 .await
                 .expect_err("bound");

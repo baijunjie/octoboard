@@ -35,7 +35,7 @@ asks in the Questions card (see `docs/product/questions-card.md` and "Every page
 The session pushes a page with its `show_page` tool (see "The console session's tools" and "Project coordinators' tools"
 in `docs/product/hub-orchestration.md`), whose arguments are the page itself: an optional `title` and `body`, the
 components top to bottom (see "The page object" in `docs/product/report-page-components.md`). The call answers with the
-new page's **id**, by which the session later updates, reads back or withdraws it. Its description tells the session
+new page's **id**, by which the session later reads back or withdraws it. Its description tells the session
 to read the catalogue with `page_guide` before its first page (see "The page guide" in
 `docs/product/report-page-components.md`).
 
@@ -50,33 +50,25 @@ stored — a binding made while the call was under way. A page withdrawn while i
 or by a `delete_pages` of the same session's — is refused too, rather than its id handed out, and every window is told
 it is deleted, so no panel keeps it.
 
-The panel follows a new page unless the user is reading history (see "Paging through the history" below).
+**Each revision is a new page.** To revise a report, the session calls `show_page` again with the complete revised
+report. Even with the same title, the new page gets its own id and the earlier page stays in the history. The panel
+follows the new page unless the user is reading history (see "Paging through the history" below).
 
-## Updating a page
-
-A session can revise any of its own pages with `update_page`, except one stored with a submitted form (see "Pages
-stored with a form" in `docs/product/report-page-components.md`). It supplies the `page` id, the complete replacement
-`body` and an optional `title`. Omitting the title removes it. The same checks and attachment rules apply as for
-`show_page`, the refusal of input fields and submitters included. An invalid replacement leaves the page intact. A
-missing page, another session's page and a page stored with a submitted form all give the same refusal.
-
-The call returns the same `page` id. Every window sees the revision in place, with the original time and history
-position. The pager stays on the page the user was reading.
-
-- A live update to the page in view is announced to assistive technology. If the focused control disappears, focus
-  moves to the start of the Report panel.
+An older daemon can send an in-place revision. The page keeps its position in the history and the pager stays on
+the page the user was reading. A live revision counts as an arrival for maximization and unseen pages, with repeated
+revisions of the same unseen page counted once. A revision of the page in view is announced to assistive technology.
+If the focused control disappears, focus moves to the start of the Report panel.
 
 ## Pages that maximize the panel
 
-**Every time the agent pushes a page, or updates a page's content, in the session whose pages the right pane shows** —
+**Every time the agent pushes a page in the session whose pages the right pane shows** —
 the console session that owns the pane, or the selected project session of the project that does — its Report panel is
 maximized (see "Maximizing a panel" in `docs/product/right-pane-panels.md`), opened first where it was closed, a project
 session's panel closed for that session included. It happens while the user is typing too.
 
-- **Only a live change counts**, one this window hears as it happens while the same session's pages are shown: the
-  pages listed as the window opens or after a reconnect, a page or an update another session got, an update the window
-  already holds (repeated, or older than the page it has) and a deletion maximize nothing.
-- **The user can restore or close the panel** as any maximized panel; the next page or update maximizes it again.
+- **Only a live arrival counts**. Listing pages when the window opens or reconnects, receiving a page for another
+  session, receiving a repeat or stale revision from an older daemon, and deleting a page maximize nothing.
+- **The user can restore or close the panel** as with any maximized panel. The next page maximizes it again.
 - **A question set and a page arriving together**: whichever came last wins. A page after a set covers the Questions
   card under the maximized panel; a set after a page restores the panel once (see "Where the card shows" in
   `docs/product/questions-card.md`).
@@ -87,8 +79,8 @@ session's panel closed for that session included. It happens while the user is t
 
 ## Unseen pages on the Report toggle
 
-Each window counts, per session, the distinct pages pushed or updated that the user has not yet seen there. Repeated
-updates to one page count once.
+Each window counts, per session, the pages pushed that the user has not yet seen there. Each new page counts
+separately, even when several have the same title.
 
 **A page is seen only when it is the page the Report panel displays while the panel is on screen** (when a panel is
 on screen is in "The panel toggles in the top bar" in `docs/product/right-pane-panels.md`). A panel that is open but not on screen —
@@ -97,8 +89,8 @@ mark nothing as seen.
 
 - **Opening the panel shows the newest page, so only that page leaves the count**; the other counted pages stay counted
   until the user pages to each of them.
-- A page pushed or updated while the panel is on screen and displays it, following the newest page, never counts. One
-  pushed or updated while the user is reading another page counts until the user pages to it.
+- A page pushed while the panel is on screen and displays it, following the newest page, never counts. One
+  pushed while the user is reading another page counts until the user pages to it.
 - Withdrawing a counted page removes it from the count. Pages loaded from history add nothing.
 
 The **Report toggle** shows the selected session's count in an amber badge, whether the panel is open or not. Its
@@ -152,7 +144,7 @@ project session's Report panel goes, its toggle with it (see "A project session'
 A session that pushed pages can come to have the worker role in three ways: an independent project session binding
 itself to a project session with `bind_to_session`, the user binding one to a project session from the window, and a
 coordinator with a parent handed to a project session with `transfer_session` (see
-`docs/product/changing-session-owners.md`). Each takes `show_page`, `update_page`, `page_guide`,
+`docs/product/changing-session-owners.md`). Each takes `show_page`, `page_guide`,
 `list_pages` and `delete_pages` away from it, and **every page it pushed is withdrawn at once**, as `delete_pages` with `all: true`
 withdraws them: the panel follows in every window as in "Withdrawing pages" above. Nothing brings the pages back, a
 later release included.
@@ -239,7 +231,7 @@ order. Text fields such as a table's filter keep their own editing menu and shor
 
 ## Every page is read-only
 
-**A page takes no input and no submission**, the newest included. `show_page` and `update_page` refuse a page holding an
+**A page takes no input and no submission**, the newest included. `show_page` refuses a page holding an
 input field or a submitter (see "Checking a page when it is pushed" in `docs/product/report-page-components.md`), and a
 page stored with a form before shows it as values to read, with nothing to press (see "Pages stored with a form" in
 `docs/product/report-page-components.md`).
