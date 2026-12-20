@@ -48,6 +48,40 @@ Its `prompt` is plain text, with all 180 LF separators preserved.
 paste under command-line configuration overrides. Its `prompt` trims leading and trailing whitespace
 and preserves internal line breaks.
 
+## The status line wrapped
+
+The four captures below were taken from Codex 0.175.0 (`codex-cli 0.175.0`, the standalone install) on macOS in a
+40-row PTY with `TERM=xterm-256color`, a scratch `CODEX_HOME` holding only the folders' trust entries and a model
+provider at an unreachable local address, with no sign-in and no `-c` overrides, so without warnings, in git
+repositories under `/private/tmp`. The PTY answered Codex's foreground and background colour queries (`OSC 10` and
+`OSC 11`), as Octoboard's terminal does: Codex then draws the composer on a shaded block whose top and bottom rows read
+blank, as 0.167.1's does. Where they go unanswered, Codex 0.175.0 draws a rule of `─` from the first column above and
+below the composer instead, with no blank row between the lower rule and the footer; the reader takes such a rule as
+it takes the blank row.
+
+Codex 0.175.0 no longer cuts a status line too long for its row: it wraps it, breaking at a blank, which it drops, or
+after a `/` inside a word whose rest does not fit in what is left of the row, and indents each row by two columns. The
+footer takes at most four rows: at an empty composer the status line takes up to three, its last cut with `…`, above
+the hints row; with a draft, where the hints row goes blank, it takes all four. The offsets in each are where the
+composer is empty, and with `draft line one` typed; the first two also where `/sta` is typed, with the slash commands
+listed above the composer.
+
+- `codex_0175_120x40.bin`: 120 columns in `/private/tmp/codex-idle-capture`, the status line on one row; 7393, 7783 and
+  11666 bytes (the whole capture).
+- `codex_0175_wrapped_36x40.bin`: 36 columns, the same directory, the status line wrapped after `/private/tmp/` onto a
+  second row; 3266, 3418 and 4129 bytes (the whole capture).
+- `codex_0175_spaces_36x40.bin`: 36 columns in `/private/tmp/codex capture with spaces/inner`, wrapped at the blank
+  after `codex`; 3172 and 3324 bytes, after which Codex is quit.
+- `codex_0175_spaces_24x40.bin`: 24 columns in the same directory, wrapped after `/`, then at blanks: three rows cut
+  with `…` above `← for agents` at the empty composer, four rows with the draft; 2974 and 3164 bytes, after which Codex
+  is quit.
+- `codex_0175_ruled_120x40.bin` and `codex_0175_ruled_36x40.bin`: 120 and 36 columns in
+  `/private/tmp/codex-idle-capture`, with the colour queries unanswered, so the composer between rules, and launched
+  with a `-c` override, which gives the warning `⚠ 1 warning · f2 to view` (`⚠ 1 · f2` at the empty composer at 36
+  columns, where the status line wraps onto two rows); the composer empty, with `draft line one` typed, and with it
+  replaced by `draft line one` and `draft line two` pasted as two rows, at 6972, 7416 and 10021 bytes and at 3369, 3605
+  and 4238 bytes.
+
 ## Footer shapes from Codex 0.166.0's source
 
 Read from the `rust-v0.166.0` tag of `openai/codex` (`codex-rs/tui/src`) and its insta snapshots, for the shapes the
@@ -91,7 +125,11 @@ The reader still gives no composer for:
   (`New activity`), or one of those without the badge above the composer, the shortcut overlay, or history search;
 - `? for shortcuts` alone on one row, which Codex draws only while the context window is pending, and which may as
   well be the second row of an unknown footer;
-- a model cut to one word, or, on one row, a status line cut before the model's separator.
+- a model cut to one word, or, on one row, a status line cut before the model's separator;
+- a status line wrapped onto rows where the next row's first word would have fitted on the row above, or a footer of
+  more than eight rows (Codex 0.175.0 draws at most four; the reader leaves room for more);
+- the labels Codex sets at the right of its status line (the plan mode, a goal's state) on a wrapped line, which no
+  capture shows.
 
 ## The transcript scrolled back
 

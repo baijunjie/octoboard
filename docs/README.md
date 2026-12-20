@@ -570,7 +570,9 @@ Binding rules for code, one home per rule; the structure docs keep placement and
   measured back to back, what to avoid when making checks cheaper, and profiling a slow UI test file before splitting
   it.
 - [Probing the agent CLIs](memory/probing-agent-clis.md) — establishing what an agent CLI actually does: which install,
-  oracles, positive controls and out-of-band proof, building an account feature with no account of its kind, and probing in a neutral directory so a
+  oracles, positive controls and out-of-band proof, and building an account feature with no account of its kind.
+- [Recording agent CLI captures](memory/recording-agent-cli-captures.md) — answering the terminal queries Octoboard
+  answers and recording at narrow widths when capturing an agent's screen, and probing in a neutral directory so a
   capture holds no local path.
 - [Raising an error alert in the UI](memory/raising-an-error-alert-in-the-ui.md) — reproducing a daemon failure with a
   real daemon on a throwaway `HOME` before keying a remedy or fixture to it.

@@ -1092,6 +1092,17 @@ model; captures in `apps/daemon/testdata/codex-interaction-captures.md`. The dae
   `/sta` runs `/status`.
 - **Pasted images** show as `[Image #n]` in the composer, one per path pasted on its own.
 
+### Codex 0.175.0: the composer and its footer
+
+Measured on 0.175.0 (2026-12-20, macOS, a 40-row pseudoterminal at 24, 36 and 120 columns, a scratch `CODEX_HOME`, no
+sign-in). Where the terminal answers Codex's colour queries (`OSC 10` and `OSC 11`), as Octoboard's does, the composer
+sits on a shaded block whose top and bottom rows read blank, as on 0.167.1; where they go unanswered, Codex draws a rule
+of `─` from the first column above and below it instead, with the footer right under the lower rule. A status line too
+long for its row is no longer cut with `…` but wrapped: at a blank, which is dropped, or after a `/` inside a word whose
+rest does not fit, each row indented by two columns. The footer takes at most four rows; where the line wraps, at an
+empty composer the status line takes up to three of them, the last cut with `…`, above the hints row. The captures and what the composer reader
+takes are in `apps/daemon/testdata/codex-composer.md`, section "The status line wrapped".
+
 ### Keys that interrupt a turn
 
 Measured on 0.163.0, in a PTY with a real account. One Esc stops a turn: the `Interrupt` hook fires 20–130 ms later, the

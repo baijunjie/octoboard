@@ -3856,6 +3856,7 @@ dependencies = [
  "tracing-subscriber",
  "trash",
  "ts-rs",
+ "unicode-width",
  "ureq",
  "uuid",
  "windows-sys 0.61.2",
