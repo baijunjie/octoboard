@@ -382,7 +382,7 @@ export function ShellTerminalPanel({
           errorTitle={t("shellTerminal.renameDialog.failedTitle")}
           label={t("shellTerminal.renameDialog.field")}
           initialValue={terminals.find((terminal) => terminal.id === renaming)!.title}
-          placeholder={t("shellTerminal.renameDialog.nameExample")}
+          placeholder={t("shellTerminal.renameDialog.namePlaceholder")}
           requiredMessage={t("shellTerminal.renameDialog.required")}
           onSubmit={async (title) => {
             await daemon.request({ type: "rename_shell_terminal", shell_terminal: renaming, title });

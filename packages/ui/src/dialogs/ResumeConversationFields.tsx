@@ -159,7 +159,7 @@ export function ResumeConversationFields({
               label={t("dialog.session.namePrefix")}
               value={name}
               onChange={onNameChange}
-              placeholder={t("dialog.session.noPrefix")}
+              placeholder={t("dialog.session.prefixPlaceholder")}
               isDisabled={target.kind !== "archived"}
             />
             <HeldAgentAccount agent={target.session.agent} accountName={sessionAccountName(t, target.session, accounts, defaultNames)} />

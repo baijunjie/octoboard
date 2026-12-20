@@ -175,7 +175,7 @@ export function AccountDialog({
           label={t("common.name")}
           value={name}
           onChange={setName}
-          placeholder={renameDefault ? t("settings.accounts.defaultName") : t("settings.accounts.nameExample")}
+          placeholder={renameDefault ? t("settings.accounts.defaultName") : t("settings.accounts.namePlaceholder")}
           description={renameDefault ? t("settings.accounts.defaultNameHint") : undefined}
           errorMessage={shown(nameError) && (collision
             ? <Message id={COLLISION_MESSAGE[collision.kind]} params={{ name: <InlineReference dir="auto" wrap>{collision.name}</InlineReference>, agent: <ProviderName agent={agent} /> }} />

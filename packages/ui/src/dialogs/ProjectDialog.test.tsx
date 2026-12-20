@@ -439,11 +439,11 @@ it("uses the repository's clone name as a live hint, preserving an entered name 
   expect(sentOf(pending, "add_project")).toMatchObject({ source: "git", path: undefined, name: undefined, remote_url: "https://example.com/owner/other.git/", tags: [] });
 });
 
-it("keeps an example on the populated and cleared required edited project name", () => {
+it("keeps the naming prompt on the populated and cleared required edited project name", () => {
   render(stored);
-  expect(input("Name").placeholder).toBe("Ex. Website");
+  expect(input("Name").placeholder).toBe("Name this project");
   type(input("Name"), "");
-  expect(input("Name").placeholder).toBe("Ex. Website");
+  expect(input("Name").placeholder).toBe("Name this project");
 });
 
 it("reports a stored whitespace-only project name at its field before saving", async () => {

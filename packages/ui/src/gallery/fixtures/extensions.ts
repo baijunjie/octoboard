@@ -597,7 +597,7 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Connector editor, a new connector",
-    description: "New connector, chosen in the Add menu: the Name field is focused and the Server select reads Local command. Every field is empty and shows what leaving it empty means: the examples of the name, command and arguments, Description (No description) and Working directory (the agent's default); the Environment variables section says there are none and offers Add environment variable. Create is the confirm button; nothing is checked until it is pressed.",
+    description: "New connector, chosen in the Add menu: the Name field is focused and the Server select reads Local command. The empty fields prompt for a name and description, show command and argument syntax examples and give the agent's default for Working directory; the Environment variables section says there are none and offers Add environment variable. Create is the confirm button; nothing is checked until it is pressed.",
     state,
     extensions: connectorLibrary,
     steps: [...openAddMenu, (ui) => ui.pressMenuItem(ui.t("settings.extensions.connector.newTitle"))],

@@ -54,12 +54,15 @@ it("creates a local connector from its command, one argument per line, working d
   const { dialog, sent, onSaved } = mount({ kind: "new" });
   expect(dialog.querySelector('[role="tablist"]')).toBeNull();
   expect(dialog.querySelector("h3")?.textContent).toBe("Environment variables");
+  expect(inputLabelled("Name", dialog).placeholder).toBe("Name this connector");
+  expect(inputLabelled("Command", dialog).placeholder).toBe("Ex. npx");
   type(inputLabelled("Name", dialog), "github");
   type(inputLabelled("Command", dialog), "npx");
   type(textareaLabelled(dialog, "Arguments"), "-y\n@modelcontextprotocol/server-github\n");
   type(inputLabelled("Working directory", dialog), "/srv/mcp");
   await click(button(dialog, "Add environment variable"));
   type(inputLabelled("Environment variable name", entryRow(dialog, "New entry")), "LOG_LEVEL");
+  expect(inputLabelled("Value", entryRow(dialog, "LOG_LEVEL")).placeholder).toBe("Enter the value to send");
   type(inputLabelled("Value", entryRow(dialog, "LOG_LEVEL")), "debug");
   await submit(dialog);
   expect(sent).toEqual([{

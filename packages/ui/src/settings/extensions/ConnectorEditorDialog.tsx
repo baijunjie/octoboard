@@ -149,7 +149,7 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
               label={t("settings.extensions.connector.name")}
               value={draft.name}
               onChange={(value) => change({ name: value })}
-              placeholder={example("github")}
+              placeholder={t("settings.extensions.connector.namePlaceholder")}
               description={t("settings.extensions.connector.nameDescription")}
               errorMessage={shown(nameError)}
               ltrValue

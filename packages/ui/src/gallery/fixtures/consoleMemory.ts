@@ -113,7 +113,7 @@ export const consoleMemoryScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Console memory with no entries",
-    description: "The empty panel says there is no memory yet; Add entry in the footer is the way to add one. Delete all is unavailable.",
+    description: "The empty panel explains that saved information is available to future console sessions. Add entry in the footer is the way to add one. Delete all is unavailable.",
     state,
     steps: openMemory,
   },
@@ -241,7 +241,7 @@ export const consoleMemoryScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Add a memory entry with nothing filled in",
-    description: "Pressing Add on the empty form marks Summary and Content as required, each with its message under the field; the \"This machine only\" checkbox under them is unchecked.",
+    description: "The placeholders ask for a one-sentence summary and what console sessions should remember. Pressing Add on the empty form marks Summary and Content as required, each with its message under the field; the \"This machine only\" checkbox under them is unchecked.",
     state,
     memory: { entries: mixedEntries },
     steps: [

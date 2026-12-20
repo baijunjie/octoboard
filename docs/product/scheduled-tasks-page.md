@@ -188,9 +188,9 @@ they stay in view while the form scrolls.
   session)**, which makes a console task, then the chosen console's projects; changing the console sets Project back to
   None (console session) and resets the reporting choice to direct reporting to the user. Then **Name**, whose empty
   field previews the session's default name, saying it names the task and the sessions it starts; **Agent** with its
-  account picker; **Report to**, for a project task only (see below); **Prompt**, with an example as its placeholder and
-  saying it is handed to each session as its opening task, required except while the Script card holds a script whose
-  Start a session is Never, when its description adds that it is optional. The prompt is followed by **Archive
+  account picker; **Report to**, for a project task only (see below); **Prompt**, whose placeholder asks what the agent
+  should do. A note says each session receives it as its opening task. The prompt is required unless the Script card
+  holds a script with Start a session set to Never. In that case the note adds that the prompt is optional. The prompt is followed by **Archive
   sessions automatically**, a switch that is off for a new task. The switch and the Script card are shown only when
   the daemon supports them (see "A version mismatch" in `docs/product/remote-daemons.md` and "Archiving the sessions
   a run starts" in `docs/product/scheduled-tasks.md`).

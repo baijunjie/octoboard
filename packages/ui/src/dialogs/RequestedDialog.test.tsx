@@ -152,7 +152,7 @@ it.each([
   const { daemon } = mount({ kind: "rename-session", session }, [session], [], { onClose });
   const field = inputLabelled("Name prefix");
   expect(field.value).toBe(prefix);
-  expect(field.placeholder).toBe("No prefix");
+  expect(field.placeholder).toBe("Enter a prefix for the session name");
   await act(async () => document.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
   expect(daemon.request).not.toHaveBeenCalled();
   expect(onClose).toHaveBeenCalledOnce();

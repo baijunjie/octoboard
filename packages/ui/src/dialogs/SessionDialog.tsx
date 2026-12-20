@@ -249,7 +249,7 @@ export function SessionDialog({
       label={t("dialog.session.namePrefix")}
       value={title}
       onChange={setTitle}
-      placeholder={t("dialog.session.noPrefix")}
+      placeholder={t("dialog.session.prefixPlaceholder")}
       autoFocus={!switched}
     />
   );

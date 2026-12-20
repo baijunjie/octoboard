@@ -152,7 +152,7 @@ URL. For a directory, the preview follows the host's home expansion and lexical 
 filesystem root; for a repository, it follows the clone's directory name. If a usable name cannot yet be derived, it
 identifies the directory or repository name as the default instead. Changing the source, path or URL updates the hint
 without replacing a name the user has typed. The hint never fills the field: submitting it empty still asks for the
-derived name. An existing project's Name is required and shows an example when cleared.
+derived name. An existing project's Name is required and asks for a project name when cleared.
 
 An explicit name is trimmed and limited to 100 characters, counted as Unicode scalar values: a Chinese character or
 an ordinary emoji counts as one; a sequence of several code points counts as several. Directory-derived names keep
@@ -170,8 +170,8 @@ and limited to 2,000 characters, counted as for names in "Project names" above; 
 A project starts with none unless its association gives one.
 
 The project dialog shows it as the **Description** field right after the name, both when associating and when editing a
-project, with a note under it saying what it is for and that agent sessions read it; empty, it shows a placeholder
-saying there is no description. While the dialog keeps the fields below the path or URL disabled (see "Associating a
+project, with a placeholder asking for the project's purpose and a note explaining that agent sessions read it.
+While the dialog keeps the fields below the path or URL disabled (see "Associating a
 project" above), it is disabled too.
 
 A description belongs to one project, so it applies under the same rule as a name (see "Project names" above): the

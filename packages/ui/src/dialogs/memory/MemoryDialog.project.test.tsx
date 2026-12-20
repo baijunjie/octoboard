@@ -22,7 +22,7 @@ it("opens the project's memory under its own title and intro, naming the project
   await settle();
   expect(request).toHaveBeenCalledWith({ type: "list_memories", project: PROJECT.id });
   expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe("Project memory");
-  expect(text()).toContain(`Agents working in ${PROJECT.name} share environment information about the device hosting the project, such as paths and ports. Keep general project knowledge in the project documentation.`);
+  expect(text()).toContain(`Sessions in ${PROJECT.name} share information specific to this device. Keep general project knowledge in the project documentation.`);
   expect(text()).toContain("1 of 200 entries");
 });
 
@@ -33,7 +33,7 @@ it("switches between the empty description and intro while keeping the full proj
 
   const expectEmpty = () => {
     expect(text()).toContain("No memory yet");
-    expect(text()).toContain(`Record environment information for ${name}, such as paths and ports.`);
+    expect(text()).toContain(`Save information about this device for sessions in ${name}.`);
     expect(text()).not.toContain("Keep general project knowledge");
   };
   const expectNameReference = () => {
@@ -50,7 +50,7 @@ it("switches between the empty description and intro while keeping the full proj
   expect(text()).toContain("About a");
   expect(text()).toContain("Keep general project knowledge");
   expect(text()).not.toContain("No memory yet");
-  expect(text()).not.toContain("Record environment information");
+  expect(text()).not.toContain("Save information about this device");
   expectNameReference();
   expect(document.querySelector("ul")?.getAttribute("aria-label")).toContain(`\u2068${name}\u2069`);
 
@@ -74,6 +74,9 @@ it("adds an entry to the project, sending no flag", async () => {
   await settle();
   await click(button("Add entry"));
   await settle();
+  expect(inputLabelled("Summary").placeholder).toBe("Summarize the entry in one sentence");
+  expect(document.querySelector("textarea")?.placeholder).toBe("Describe what applies to this project on this device");
+  expect(text()).toContain("Sessions use the summary to decide whether to read the full entry.");
   type(inputLabelled("Summary"), "Port 5432");
   type(document.querySelector("textarea")!, "The database listens on 5432.");
   await click(button("Add"));

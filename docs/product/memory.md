@@ -210,8 +210,8 @@ every window.
 on. It opens the memory dialog over that console's memory, titled **Console memory**, or that project's place's,
 titled **Project memory**.
 
-Above the list, a short introduction uses the console or project's current name. Console sessions read the preferences
-and lessons saved here when they start. Agents share environment information such as paths and ports for the device
+Above the list, a short introduction uses the console or project's current name. Console sessions read the index
+when they start. Project sessions share information specific to the device
 where the project lives. General project knowledge belongs in the project's own documents.
 
 - **The list**: one row an entry, most recently updated first. Its summary is on one line, faded where it is clipped,
@@ -222,8 +222,7 @@ where the project lives. General project knowledge belongs in the project's own 
   the row's action menu has **View**, **Edit** and **Delete**.
 - **While it loads** it says so; **a failure to load** is shown in its place with the means to try again.
 - **With no entry**, the empty panel shows **No memory yet** and one sentence naming the console or project. It describes
-  saving preferences and lessons for the console's sessions or recording environment information such as paths and ports
-  for the project.
+  saving information for future console sessions or sharing device-specific information with project sessions.
 - **The footer**: at its start, while there are entries, how many of the 200 the memory holds ("3 of 200 entries");
   then **Delete all**, unavailable with no entry, and **Add entry**, unavailable until the list has loaded and, at 200
   entries, unavailable with a reason saying the memory is full.
@@ -231,11 +230,11 @@ where the project lives. General project knowledge belongs in the project's own 
 **Viewing an entry** shows its summary with its tag, the updated line and its content as plain text, scrolling where it
 is long, with **Close** and **Edit**.
 
-**Adding or editing an entry** is a form with **Summary** (with a note saying it is one sentence sessions read in the
-index to decide whether to open the entry), **Content** (with a note saying it is Markdown text of up to 16,384 bytes),
-and, for a console's memory only, a **This machine only** checkbox, with a note saying it is for what applies only on
-this machine and is left out of configuration exports. The form holds the entry to the rules above and shows a broken one
-next to its field when it is submitted. Whatever the user saves records the user as its writer.
+**Adding or editing an entry** asks for a one-sentence **Summary**. A note explains that sessions use it to decide
+whether to read the full entry. **Content** asks what console sessions should remember or what applies to the project
+on this device. Its note gives the format and size limit (Markdown, up to 16,384 bytes). Only console memory offers
+**This machine only**, with a note explaining that configuration exports exclude checked entries.
+On submission, the form shows validation errors next to the affected fields. It records the user as the writer.
 
 **The dialog follows the memory while it is open**: an entry a session or another window saves, updates or deletes
 appears, changes or goes without reopening it. An entry open in the view or the form that is deleted meanwhile says so

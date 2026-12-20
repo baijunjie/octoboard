@@ -779,7 +779,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Sidebar sessions",
     category: "normal",
     title: "New console session",
-    description: "The optional Name prefix field starts empty and shows No prefix. Joined agent and inherited account pickers follow; Advanced starts collapsed and there is no report-to field.",
+    description: "The optional Name prefix field starts empty and asks for a prefix for the session name. Joined agent and inherited account pickers follow; Advanced starts collapsed and there is no report-to field.",
     steps: [
       (ui) => ui.press(ui.t("sidebar.consoleSessions.new")),
     ],
@@ -986,7 +986,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Add project",
-    description: "The new Directory path is accepted without a field error or detected agent, with Add enabled and a note below Directory saying an empty project will be created there. Description follows Name, empty, with the placeholder No description and a note under it saying what it is for. Advanced is open, framed, with the tabs Launch settings and Git workflow in a row at its top and Git workflow selected: its five pickers, in the order Where sessions develop, Squash commits before delivery, Rebase before delivery, Delivery and Revert gate, all read Same as global setting, each followed by a grey badge with the current global value (In a worktree of its own, Off, On, Ask each time, Off), and the note on how the items follow the global setting ends the tab. The group has no heading of its own above the pickers, since the tab names it. The window is tall enough for the whole dialog, which scrolls in a shorter one.",
+    description: "The new Directory path is accepted without a field error or detected agent, with Add enabled and a note below Directory saying an empty project will be created there. Description follows Name, empty, with the placeholder Describe the project and a note explaining that agent sessions read it. Advanced is open, framed, with the tabs Launch settings and Git workflow in a row at its top and Git workflow selected: its five pickers, in the order Where sessions develop, Squash commits before delivery, Rebase before delivery, Delivery and Revert gate, all read Same as global setting, each followed by a grey badge with the current global value (In a worktree of its own, Off, On, Ask each time, Off), and the note on how the items follow the global setting ends the tab. The group has no heading of its own above the pickers, since the tab names it. The window is tall enough for the whole dialog, which scrolls in a shorter one.",
     height: 1400,
     steps: [
       consoleActions,
@@ -1041,7 +1041,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Sidebar sessions",
     category: "normal",
     title: "New session advanced settings",
-    description: "New conversation is selected. The optional Name prefix field below the tabs shows No prefix. Claude Code and its long inherited account name share the joined field; expanded Advanced shows the project's Opus model with the console's Low project session reasoning effort, with Report to still offered above. Codex compatibility, the switch Claude Code has, follows under them, reading Same as project followed by a grey Off badge.",
+    description: "New conversation is selected. The optional Name prefix field below the tabs asks for a prefix for the session name. Claude Code and its long inherited account name share the joined field; expanded Advanced shows the project's Opus model with the console's Low project session reasoning effort, with Report to still offered above. Codex compatibility, the switch Claude Code has, follows under them, reading Same as project followed by a grey Off badge.",
     steps: [
       (ui) => ui.press(ui.t("sidebar.project.openSession")),
       (ui) => ui.press(ui.t("dialog.agentSettings.advanced")),
@@ -1524,7 +1524,7 @@ export const dialogScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Rename an existing project",
-    description: "The required Name retains the current project name and its example remains available when cleared.",
+    description: "The required Name starts with the current project name. Clearing it reveals the prompt to name the project.",
     steps: [
       (ui) => projectActions(ui, tagged[0].name),
       (ui) => ui.press(ui.t("sidebar.project.rename")),

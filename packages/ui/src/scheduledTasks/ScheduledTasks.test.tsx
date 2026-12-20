@@ -1034,13 +1034,12 @@ it("leads each run in the history with a mark of what came of it", async () => {
   expect(failed.querySelector("svg")?.closest("[aria-hidden=true]")).not.toBeNull();
 });
 
-it.each(["en", "zh-CN"] as const)("gives the prompt an example placeholder behind the catalog's own \"Ex.\" prefix in %s", async (language) => {
+it.each(["en", "zh-CN"] as const)("asks for the task directly in the prompt placeholder in %s", async (language) => {
   setLanguage(language);
   const { container } = await mount();
   const words = translatorFor(language);
-  const expected = words("common.example", { example: words("scheduledTasks.form.prompt.example") });
+  const expected = words("scheduledTasks.form.prompt.placeholder");
   expect(prompt(container).placeholder).toBe(expected);
-  expect(expected).not.toBe(words("scheduledTasks.form.prompt.example"));
 });
 
 it.each<[string, string[]]>([

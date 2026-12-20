@@ -406,7 +406,7 @@ it("keeps an archived session’s default and task out of the prefix field", asy
   await settle();
   expect(resumeStatusText()).toContain("Fixing tests");
   expect(nameInput()!.value).toBe("");
-  expect(nameInput()!.placeholder).toBe("No prefix");
+  expect(nameInput()!.placeholder).toBe("Enter a prefix for the session name");
   await submit("Reopen");
   expect(requestsOf(daemon, "rename_session")).toEqual([]);
 });
@@ -596,7 +596,7 @@ it("goes to a running session from the footer, with its fields disabled", async 
   await settle();
   expect(resumeStatusText()).toContain("Found running session");
   expect(nameInput()!.value).toBe("");
-  expect(nameInput()!.placeholder).toBe("No prefix");
+  expect(nameInput()!.placeholder).toBe("Enter a prefix for the session name");
   expect(nameInput()!.disabled).toBe(true);
   expect(allDisabled(agentTriggers())).toBe(true);
   expect(hasAdvanced()).toBe(false);

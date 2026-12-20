@@ -144,8 +144,8 @@ and beside a line of text, and 24px in a state that takes a whole pane.
   padding. A select whose options load shows it inside the control (the spinner for the chevron, `aria-busy`, a
   chosen value kept), never as a line below.
 - **A field that has a default is never required: left blank it stands for that default, which is used and saved as
-  blank**; its placeholder is that default alone, with no example prefix (`common.example`), and only an example of what
-  to type takes the prefix; the rest follows the copy skill's "Input placeholders".
+  blank**. Show the default alone in the placeholder. For free text, ask for the intended content in one short,
+  direct sentence. Use an example only to clarify a required format. See "Input placeholders" in the copy skill.
 - **A field's description is a light hint of one short sentence**; the full explanation (how a blank field is
   resolved, where a value comes from, what to do when it does not work) goes into a `HelpTip` beside the label or the
   documentation site, never a paragraph under the field.

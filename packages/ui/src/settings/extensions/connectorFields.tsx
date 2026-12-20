@@ -11,17 +11,15 @@ import { HelpTip } from "../../components/hint/HelpTip";
 import { Button, Switch } from "../../primitives";
 import { type EntryDraft, holdsStored, type OAuthDraft, VALUE_KINDS, type ValueKind } from "./connectorDraft";
 
-/** `nameExample`, `valueExample` and `referenceExample` (a value written as a variable reference) are literals shown as
+/** `nameExample` and `referenceExample` (a value written as a variable reference) are literals shown as
  * examples, not words. */
-export const ENTRY_COPY: Record<"variable" | "header", { nameExample: string; valueExample: string; referenceExample: string }> = {
+export const ENTRY_COPY: Record<"variable" | "header", { nameExample: string; referenceExample: string }> = {
   variable: {
     nameExample: "LOG_LEVEL",
-    valueExample: "info",
     referenceExample: "${LOG_LEVEL}",
   },
   header: {
     nameExample: "Accept",
-    valueExample: "application/json",
     referenceExample: "Bearer ${API_TOKEN}",
   },
 };
@@ -78,11 +76,9 @@ function KindNote({ kind, referenceExample }: { kind: ValueKind; referenceExampl
   );
 }
 
-/** The value of an entry: a secret's field (see `SecretField`), else a text field for the plain text or the reference, with
- * `valueExample` as the plain text's example. */
-export function EntryValue({ entry, valueExample, onChange }: {
+/** The value of an entry: a secret's field (see `SecretField`), else a text field for plain text or a variable reference. */
+export function EntryValue({ entry, onChange }: {
   entry: EntryDraft;
-  valueExample: string;
   onChange: (changed: Partial<EntryDraft>) => void;
 }): React.ReactElement {
   const t = useT();
@@ -102,7 +98,7 @@ export function EntryValue({ entry, valueExample, onChange }: {
       label={t("settings.extensions.connector.entry.value")}
       value={entry.text}
       onChange={(text) => onChange({ text })}
-      placeholder={t("common.example", { example: entry.kind === "env" ? "${API_TOKEN}" : valueExample })}
+      placeholder={entry.kind === "env" ? t("common.example", { example: "${API_TOKEN}" }) : t("settings.extensions.connector.entry.valuePlaceholder")}
       ltrValue
     />
   );

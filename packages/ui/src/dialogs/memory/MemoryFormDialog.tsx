@@ -137,7 +137,7 @@ export function MemoryFormDialog({ target, editing, memory, reread, onClose }: {
         label={t("memory.field.summary")}
         value={summary}
         onChange={setSummary}
-        placeholder={t("common.example", { example: t("memory.field.summaryExample") })}
+        placeholder={t("memory.field.summaryPlaceholder")}
         description={t("memory.field.summaryNote")}
         errorMessage={shown(summaryError)}
         characterLimit={MEMORY_MAX_SUMMARY_CHARS}
@@ -147,7 +147,7 @@ export function MemoryFormDialog({ target, editing, memory, reread, onClose }: {
         label={t("memory.field.content")}
         value={content}
         onChange={setContent}
-        placeholder={t("common.example", { example: t("memory.field.contentExample") })}
+        placeholder={t(flagged ? "memory.field.contentPlaceholder" : "memory.project.field.contentPlaceholder")}
         description={t("memory.field.contentNote", { limit: MEMORY_MAX_CONTENT_BYTES })}
         errorMessage={shown(contentError)}
         rows={10}

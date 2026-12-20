@@ -122,7 +122,7 @@ it.each(["inherit", "pick", "clear"] as const)("opens console sessions with cons
   expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("The session will be opened in the console Main.");
   expect(document.body.textContent).not.toContain("Report to");
   const name = document.body.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-  expect(name.placeholder).toBe("No prefix");
+  expect(name.placeholder).toBe("Enter a prefix for the session name");
   expect(pickerNamed("Agent").textContent).toContain("Claude Code");
   expect(pickerNamed("Claude Code account").textContent).toContain("Console account");
   expect(vi.mocked(daemon.request).mock.calls.some(([body]) => body.type === "list_agent_models")).toBe(false);
@@ -185,7 +185,7 @@ it("keeps the default name out of the prefix field and sends it on open", async 
   const { container, root, daemon } = renderDialog([], {}, {}, undefined, null);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   const name = document.body.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-  expect(name.placeholder).toBe("No prefix");
+  expect(name.placeholder).toBe("Enter a prefix for the session name");
   expect(name.value).toBe("");
   await act(async () => buttons().find((button) => button.textContent === "Open")!.click());
   expect(daemon.request).toHaveBeenCalledWith(expect.objectContaining({ type: "open_session", title: "Main session", default_title: "Main session" }));

@@ -19,7 +19,7 @@ neither has the dialog opened from a console session's focus mode, whose session
 
 A dialog without tabs, and the **New conversation** tab, offer these fields in this order:
 
-- **Name prefix** (optional) — the field starts empty. Its placeholder indicates that there is no prefix, with
+- **Name prefix** (optional) — the field starts empty. Its placeholder asks for a prefix for the session name, with
   no hint below the field. The dialog trims surrounding whitespace and omits the prefix if nothing remains.
   Every session keeps a default name formed from the project or console name and the session label in the UI's
   current language. It appears at the end of the displayed name (see "Displayed names" in

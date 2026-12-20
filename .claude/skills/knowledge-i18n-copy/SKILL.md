@@ -145,35 +145,11 @@ language; when the app renames something, go back and sync it.
 
 ### Input placeholders
 
-- Write only an example. Don't repeat the field name, and don't write "optional" — the label carries the field name.
-  Choose the prefix by the kind of example:
-
-  | Kind of example | How to write it |
-  |---|---|
-  | A format example: email, URL, domain | In every language, the example alone, no prefix: name@example.com; name and example may be replaced by local words |
-  | A content example: a name, a place, a value and so on | Add the language's prefix, below |
-
-  | Language | Prefix | Example |
-  |---|---|---|
-  | zh-Hans, zh-Hant | 例如： | 例如：室外 |
-  | ja | 例: (half-width colon plus a space) | 例: 屋外 |
-  | en | Ex. | Ex. Outside |
-  | ko | 예: | 예: 실외 |
-  | fr | Ex. : (a narrow no-break space U+202F before the colon) | Ex. : Extérieur |
-  | de | z. B. (a no-break space in the middle) | z. B. Außen |
-  | es | p. ej. | p. ej. exterior |
-  | it | Es.: | Es.: Esterno |
-  | pt | Ex.: | Ex.: Área externa |
-  | ru | Например: | Например: снаружи |
-  | ar | مثال: | مثال: بالخارج |
-  | id | Misalnya: | Misalnya: Di luar |
-  | hi | उदाहरण: | उदाहरण: बाहर |
-  | tr | Örneğin: | Örneğin: Dışarıda |
-  | th | เช่น | เช่น ข้างนอก |
-  | vi | Ví dụ: | Ví dụ: Bên ngoài |
-
-- Make examples concrete enough to be really usable, and keep examples across fields consistent in meaning (if the
-  name is a charger, the keyword is a power adapter, not something else).
+- For free text, use one short sentence that tells the user what to enter. Give no sample content. Keep the label,
+  placeholder and hint complementary. Leave persistent constraints and explanations in the hint.
+- When leaving the field blank applies a default, show that default alone.
+- Use an example only when it clarifies a special input format. Familiar formats such as email addresses and URLs
+  can stand alone. For syntax that needs an example prefix, use the language's localized prefix (`common.example`).
 - A search field does not correspond to a field to fill in, so it does not follow the example pattern. By default it
   uses the standard word the language's UI is used to (搜索 / 検索 / Search); what is searched is told by the area it
   sits in, and where that is unclear, by its accessible label. Only when searching is the page's main action, and the
@@ -363,8 +339,7 @@ This governs actions in progress: the one the user just triggered, and backgroun
 ## Capitalization
 
 In languages with case, capitalization is decided by the text's **role** in the UI, not by the translation's grammar;
-the prefix and example word of an input placeholder are the exception: write them as the "Input placeholders" examples
-do, the same on every platform.
+a format example retains the case required by its syntax, with the same localized prefix across platforms.
 
 ### Android, web and Windows
 
@@ -592,21 +567,16 @@ changed.
   pronoun or role would be ambiguous — two things of the same kind on the screen that the sentence must tell apart — and
   never just to restate what an earlier sentence already named. This narrows "Reference and scope" above for this
   project. (the user's decision)
-- **Input placeholders**: these replace the rules of "Input placeholders" above, but its prefix table and the
-  capitalization of the prefix and example word (see "Capitalization") still hold. Every editable text input has a
-  non-empty placeholder, including one whose current value hides it, except a report page's fields, whose content is the
-  agent's. The placeholder is a hint, never an initial value or a stand-in for the label, accessible name, description
-  or validation. (the user's decision)
-  - A required input shows a valid example with the example prefix (`例如：XXX`, `Ex. XXX`), format examples (paths,
-    URLs, email addresses) included.
-  - An optional input names the default that takes effect when it is left empty, without a prefix, derived from the
-    current context and updated with it (a session title from its project's name, a project name from the directory
-    or repository name): a fixed sample is not a default. Where empty means an inherited setting or no value, name that
-    state rather than inventing a value, and a default that belongs to each item of a batch is never shown as one
-    shared value.
-  - A free-form message editor (the session composer), whose content is a message to an agent with no single valid
-    example, names what is written there as a short instruction without a prefix ("Write a message for the agent"),
-    and still has an accessible name of its own. (the user's decision)
+- **Input placeholders** follow "Input placeholders" above. Every editable text input has a non-empty placeholder,
+  including one whose current value hides it, except a report page's fields, whose content is the agent's. The
+  placeholder is a hint, never an initial value or a stand-in for the label, accessible name, description or validation.
+  - Ask for the intended content in free-form fields, including optional descriptions and instructions, names,
+    memory entries and the session composer. Required fields follow the same rule.
+  - When an example clarifies special syntax, use the localized example prefix (`common.example`) unless the format
+    stands alone, as with a URL.
+  - Show an effective default without a prefix and update it with the context (a session title from its project's
+    name, a project name from the directory or repository name). Name an inherited setting or retained value when
+    leaving the field empty selects it. Never present item-specific defaults as one shared value for a batch.
   - A multi-value field's input (the Tags field) names the empty state while its list is empty ("No tags") and invites
     adding another once it holds an item ("Add a tag").
   - A search field (a `SearchField`, a filter or find field) takes the standard word "Search" in each language (zh-CN

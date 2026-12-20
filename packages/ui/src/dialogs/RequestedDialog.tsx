@@ -108,7 +108,7 @@ export function RequestedDialog({
           errorTitle={t("dialog.renameProject.failedTitle")}
           label={t("common.name")}
           initialValue={dialog.project.name}
-          placeholder={t("dialog.project.nameExample")}
+          placeholder={t("dialog.project.namePlaceholder")}
           requiredMessage={t("dialog.renameProject.nameRequired")}
           characterLimit={PROJECT_NAME_LIMIT}
           tooLongMessage={t("daemon.field_too_long.name", { limit: PROJECT_NAME_LIMIT })}
@@ -125,7 +125,7 @@ export function RequestedDialog({
           errorTitle={t("dialog.rename.failedTitle")}
           label={t("dialog.session.namePrefix")}
           initialValue={sessionNamePrefix(dialog.session)}
-          placeholder={t("dialog.session.noPrefix")}
+          placeholder={t("dialog.session.prefixPlaceholder")}
           onSubmit={async (prefix) => {
             const title = sessionTitleForPrefix(dialog.session, prefix);
             if (title !== dialog.session.title) await request({ type: "rename_session", session: dialog.session.id, title });

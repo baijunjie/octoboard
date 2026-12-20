@@ -162,7 +162,7 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
           value={fields.prompt}
           onChange={(value) => change({ prompt: value })}
           onBlur={() => leave("prompt")}
-          placeholder={t("common.example", { example: t("scheduledTasks.form.prompt.example") })}
+          placeholder={t("scheduledTasks.form.prompt.placeholder")}
           description={t(draft.promptOptional ? "scheduledTasks.form.prompt.descriptionOptional" : "scheduledTasks.form.prompt.description")}
           errorMessage={shownError("prompt")}
           rows={5}

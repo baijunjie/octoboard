@@ -462,7 +462,7 @@ export function ProjectDialog({
             value={name}
             onChange={setName}
             autoFocus={!!editing}
-            placeholder={editing ? t("dialog.project.nameExample") : projectNameDefault(source, path, remoteUrl, home ?? null, style) ?? t(source === "git" ? "dialog.project.repositoryNameDefault" : "dialog.project.directoryNameDefault")}
+            placeholder={editing ? t("dialog.project.namePlaceholder") : projectNameDefault(source, path, remoteUrl, home ?? null, style) ?? t(source === "git" ? "dialog.project.repositoryNameDefault" : "dialog.project.directoryNameDefault")}
             description={editing ? undefined : t("dialog.project.nameHint")}
             errorMessage={shown(nameError)}
             characterLimit={PROJECT_NAME_LIMIT}

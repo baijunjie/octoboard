@@ -47,7 +47,7 @@ it("says the memory is empty, offers adding an entry once, and has nothing to de
   renderMemory();
   await settle();
   expect(text()).toContain("No memory yet");
-  expect(text()).toContain("Save preferences and lessons for console sessions in Main.");
+  expect(text()).toContain("Save information for future console sessions in Main.");
   expect(text()).not.toContain("Sessions in Main read");
   expect(document.querySelector("[data-inline-reference]")?.textContent).toBe("Main");
   expect(text()).not.toContain("of 200");
@@ -205,6 +205,9 @@ it("adds an entry: validates the fields, then sends it with neither an id nor a 
   expect(text()).toContain("A summary is one line");
   expect(text()).toContain("Content is required.");
   expect(sent()).toEqual([]);
+  expect(inputLabelled("Summary").placeholder).toBe("Summarize the entry in one sentence");
+  expect(document.querySelector("textarea")?.placeholder).toBe("Write what console sessions should remember");
+  expect(text()).toContain("Sessions use the summary to decide whether to read the full entry.");
   // Two entries may share a summary.
   type(inputLabelled("Summary"), "About a");
   type(document.querySelector("textarea")!, "Some content");
@@ -360,8 +363,8 @@ it("shows that the memory is loading, with nothing to add yet, until the first l
   await settle();
   expect(text()).not.toContain("Loading the memory");
   expect(text()).toContain("About a");
-  expect(text()).toContain("Sessions in Main read the preferences and lessons saved here when they start.");
-  expect(text()).not.toContain("Save preferences and lessons for console sessions");
+  expect(text()).toContain("Sessions in Main read the list of entries when they start.");
+  expect(text()).not.toContain("Save information for future console sessions");
 });
 
 it("keeps a change a console session broadcast while the listing was out, though the listing lacks it", async () => {

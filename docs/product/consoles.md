@@ -119,8 +119,8 @@ text goes and when a console session reads it is in "The console session's instr
 The console dialog's **Console session instructions** field is a multi-line text field at the bottom of the dialog's
 collapsed Advanced section, below and outside the frame around its agent tabs of model and reasoning effort pickers (see
 "The Advanced section" in `docs/product/model-and-reasoning-effort.md`); Enter in it starts a new line rather than
-saving the dialog. It shows only the user's own text, never the built-in instructions. Empty, its placeholder says there
-are no additional instructions, and a note below it says the text comes after the built-in instructions and takes
+saving the dialog. It shows only the user's own text, never the built-in instructions. The placeholder asks for instructions for
+console sessions. A note below says the text comes after the built-in instructions and takes
 precedence over them where the two conflict.
 
 The text is saved with surrounding whitespace trimmed, and a blank one means none; emptying the field of a console that

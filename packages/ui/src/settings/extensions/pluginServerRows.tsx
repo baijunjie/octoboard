@@ -95,14 +95,13 @@ function ValueRow({ nameField, groupLabel, remove, kind, value, hint }: {
 }
 
 /** An inherited value comes from the shell for a plugin variable and from the plugin for an entry. */
-function kindAndValue({ t, card, kinds, inheritLabel, inheritValue, valueExample, onChange }: {
+function kindAndValue({ t, card, kinds, inheritLabel, inheritValue, onChange }: {
   t: Translate;
   card: PluginCard;
   kinds: readonly ValueKind[];
   /** Absent for a row with nothing to inherit from (one the user added): its kind select then has no such option. */
   inheritLabel: string | undefined;
   inheritValue: React.ReactNode;
-  valueExample: string;
   onChange: (card: PluginCard) => void;
 }): { kind: React.ReactElement; value: React.ReactNode } {
   const { entry, inherit } = card;
@@ -115,7 +114,7 @@ function kindAndValue({ t, card, kinds, inheritLabel, inheritValue, valueExample
         options={inheritLabel === undefined ? kinds.map((value) => ({ value, label: t(KIND_LABEL[value]) })) : kindOptions(kinds, inheritLabel, t)}
       />
     ),
-    value: inherit ? inheritValue : <EntryValue entry={entry} valueExample={valueExample} onChange={(changed: Partial<EntryDraft>) => onChange({ ...card, entry: { ...entry, ...changed } })} />,
+    value: inherit ? inheritValue : <EntryValue entry={entry} onChange={(changed: Partial<EntryDraft>) => onChange({ ...card, entry: { ...entry, ...changed } })} />,
   };
 }
 
@@ -151,7 +150,6 @@ export function VariablesSection({ server, cards, missing, onChange, onRemove }:
       kinds: ["plain", "secret"],
       inheritLabel: gone ? undefined : t("settings.extensions.pluginServer.kind.environment"),
       inheritValue: null,
-      valueExample: "info",
       onChange: (next) => onChange(name, next),
     });
     return (
@@ -251,7 +249,6 @@ export function ConnectorEntries({ local, cards, plugins, errors, onChange, onRe
           inheritValue: own && own.kind !== "secret" ? (
             <TextInput label={t("settings.extensions.connector.entry.value")} isReadOnly readOnlyReason={t("settings.extensions.pluginServer.inheritedValue")} value={own.text} onChange={() => {}} ltrValue />
           ) : undefined,
-          valueExample: copy.valueExample,
           onChange: update,
         });
         return (
