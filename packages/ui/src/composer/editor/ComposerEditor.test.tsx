@@ -1242,6 +1242,28 @@ describe("the composer's editor", () => {
     expect(line()).toBe("a b c d \\*e");
   });
 
+  it("finishes composing immediately before an image without losing the text or the image", async () => {
+    fakeEditorClock();
+    const image = { id: "a1", name: "shot.png", image: true, path: "/run/s/pasted/shot.png" };
+    const marker = tokenMarker({ kind: "attachment", id: image.id });
+    const { field, view, text } = setUp(`${marker} after`, { attachments: [image] });
+    view.focus();
+    settle();
+    // A real input method writes to the DOM. CodeMirror preserves that text node during composition and can
+    // rebuild the adjacent widget each time it updates the view.
+    act(() => void field.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
+    await act(async () => {
+      const composed = document.createTextNode("字");
+      field.querySelector(".cm-line")!.prepend(composed);
+      document.getSelection()!.collapse(composed, composed.length);
+    });
+    act(() => void field.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "字" })));
+    settle();
+    expect(text()).toBe(`字${marker} after`);
+    expect(view.state.selection.main.head).toBe(1);
+    expect(field.querySelector('[data-attachment-chip="image"]')?.textContent).toBe(image.path);
+  });
+
   it("holds the rendering still while an input method composes, and renders once the composition ends", () => {
     const { field, view } = focusedEditor("**bold**");
     const line = () => shownText(field.querySelector(".cm-line"));

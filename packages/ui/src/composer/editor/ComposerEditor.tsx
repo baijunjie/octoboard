@@ -283,11 +283,13 @@ export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACH
   }, [value]);
 
   // A portal can widen a chip without an editor update, as when the saved path replaces a pasted image's temporary
-  // name. Reconfigure the drawing layer after React commits so CodeMirror measures the caret and selection again.
+  // name. Refresh the drawing layer when attachments change or chips are added. During composition CodeMirror
+  // can rebuild the widget after the caret on every dispatch. Depending on its DOM identity would dispatch again
+  // on each rebuild, even though the chip count and attachments are unchanged.
   useLayoutEffect(() => {
     const view = viewRef.current;
     if (view && shown.length > 0) view.dispatch({ effects: compartments.selection.reconfigure(drawSelection()) });
-  }, [attachments, shown, compartments.selection]);
+  }, [attachments, shown.length, compartments.selection]);
 
   // Another text to write (another session's draft, a queued message's edit begun or ended, the text left once a
   // message is sent or saved) starts with a history of its own, so an undo never brings back what was written in the
