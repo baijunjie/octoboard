@@ -680,6 +680,28 @@ it("counts a time of day with a segment cleared as empty, says so once the field
   expect(document.activeElement).toBe(segmentOf(page(container)!, "hour"));
 });
 
+it("puts Name before Console and Project when editing and creating a task", async () => {
+  fakeTimers({ now: EVENING });
+  const { container } = await mount();
+  const checkOrder = () => {
+    const consolePicker = pickerNamed("Console");
+    expect(nameField(container).compareDocumentPosition(consolePicker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(consolePicker.compareDocumentPosition(pickerNamed("Project")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  };
+  checkOrder();
+  await press(named(sidebar(container), "New scheduled task"));
+  checkOrder();
+  act(() => void vi.advanceTimersToNextFrame());
+  expect(document.activeElement).toBe(nameField(container));
+  expect(withoutIsolates(nameField(container).placeholder)).toBe("Main session");
+  await choose("Project", "Website");
+  expect(withoutIsolates(nameField(container).placeholder)).toBe("Website session");
+  type(nameField(container), "Daily report");
+  await choose("Console", "Spare");
+  expect(nameField(container).value).toBe("Daily report");
+  expect(withoutIsolates(nameField(container).placeholder)).toBe("Spare session");
+});
+
 it("lists the selected console's projects after None, and puts Project back to none as the console changes", async () => {
   const { container } = await mount();
   await press(named(sidebar(container), "New scheduled task"));

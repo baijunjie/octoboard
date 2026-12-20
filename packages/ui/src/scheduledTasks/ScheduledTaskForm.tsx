@@ -119,6 +119,16 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
       }}
     >
       <FormCard title={t("scheduledTasks.form.section.session")}>
+        <div data-task-name="" className="min-w-0">
+          <TextInput
+            label={t("common.name")}
+            value={fields.name}
+            onChange={(name) => change({ name })}
+            placeholder={t("session.defaultName", { name: target.project?.name ?? target.console.name })}
+            description={t("scheduledTasks.form.name.description")}
+            autoFocus={autoFocus}
+          />
+        </div>
         <div className={ROW}>
           <div className="min-w-0">
             <OptionSelect
@@ -136,16 +146,6 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
               onChange={(value) => change({ projectId: value })}
             />
           </div>
-        </div>
-        <div data-task-name="" className="min-w-0">
-          <TextInput
-            label={t("common.name")}
-            value={fields.name}
-            onChange={(name) => change({ name })}
-            placeholder={t("session.defaultName", { name: target.project?.name ?? target.console.name })}
-            description={t("scheduledTasks.form.name.description")}
-            autoFocus={autoFocus}
-          />
         </div>
         <AgentAccountField
           label={t("dialog.session.agent")}
