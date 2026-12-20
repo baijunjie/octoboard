@@ -201,6 +201,8 @@ pub fn hook_path(session_id: &str, launch_id: &str) -> String {
 #[serde(rename_all = "snake_case")]
 pub enum RelayRoute {
     Hook,
+    /// A read-only query separate from the ordered hook reports. Older peers answer 404.
+    PromptContext,
     GitRef,
     ContextWindow,
     RevertGate,

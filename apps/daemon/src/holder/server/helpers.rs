@@ -36,6 +36,7 @@ pub(super) fn router(helpers: Arc<Helpers>) -> Router {
     Router::new()
         .route("/hook/:session", post(report_hook))
         .route("/hook/:session/:launch", post(report_launch_hook))
+        .route("/prompt-context/:session/:launch", post(ask_prompt_context))
         .route("/git-ref/:session", post(report_git_ref))
         .route("/context-window/:session", post(report_context_window))
         .route("/revert-gate/:session", post(ask_revert_gate))
@@ -145,6 +146,23 @@ async fn report_launch_hook(
         body,
         HookQuery::event(query),
     )
+}
+
+async fn ask_prompt_context(
+    State(helpers): State<Arc<Helpers>>,
+    Path((session, launch)): Path<(String, String)>,
+) -> Response {
+    let mark = HookMark {
+        session,
+        launch: Some(launch),
+    };
+    asked(
+        &helpers,
+        RelayRoute::PromptContext,
+        mark.param(),
+        Bytes::new(),
+    )
+    .await
 }
 
 async fn report_git_ref(
@@ -381,6 +399,7 @@ mod tests {
         for path in [
             "/hook/s1",
             "/hook/s1/l1",
+            "/prompt-context/s1/l1",
             "/git-ref/s1",
             "/context-window/s1",
             "/revert-gate/s1",

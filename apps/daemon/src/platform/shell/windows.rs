@@ -73,10 +73,10 @@ pub fn hook_dialect() -> Dialect {
 /// added, and the registered text is already only the script call), and Claude's through Git
 /// Bash, each scanned before it runs. Measured at b187b2aad under a non-ASCII home, the pwsh path
 /// took 4.6 s cold and 0.6 to 1.3 s warm, so the 3 s of the warm hosts killed the first hook of a
-/// launch (`SessionStart`) and lost it. 15 s is over three times the cold start. Raising it costs
-/// nothing in the common case: the status hooks of Codex and Claude Code are registered `async`,
-/// so the timeout bounds the hook process alone and the agent's turn does not wait for it; a hook
-/// that never answers is merely killed later. The cross-project guard is synchronous, and has a
+/// launch (`SessionStart`) and lost it. 15 s is over three times the cold start.
+/// Asynchronous reports can run in the background for that long. A prompt hook that supplies
+/// context holds the turn while it starts, so the helper bounds its own round trip separately.
+/// The cross-project guard is synchronous, and has a
 /// timeout of its own ([`crate::adapter::GUARD_HOOK_TIMEOUT_SECS`]).
 pub const COMMAND_HOOK_TIMEOUT_SECS: u32 = 15;
 

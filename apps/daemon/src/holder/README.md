@@ -23,7 +23,7 @@ daemon's own; see [`../processes/ledger/README.md`](../processes/ledger/README.m
 - `protocol.rs` — the frames of the link: JSON text for control, binary for output and tails. A receiver ignores a
   message or field it does not know, and an enum that can grow has a `serde(other)` variant, so builds a little apart keep
   talking (the file's module doc states the rule). It also holds the hook route's mark (`HookMark`, `hook_path`):
-  which launch of which session a hook event is from, which a holder relays as the hook route's parameter.
+  the session and launch a holder identifies when relaying a hook report or a prompt context query.
 - `registry.rs` — the owner-only `<holder id>.json` a holder is found by (`paths::holders_dir`; the directory is passed
   in, so tests use their own). It holds the port, the secret the link is opened with and the holder process's identity.
 - `compat.rs` — which holders a daemon adopts, by semantic version: `FLOOR` up to the daemon's own. The daemon
@@ -49,7 +49,7 @@ daemon's own; see [`../processes/ledger/README.md`](../processes/ledger/README.m
   yet), `terminal.rs` one terminal's threads and its 1 MiB raw tail (and what a handover restarted it with),
   `companion.rs` a terminal's companion (its endpoint, start, readiness wait, exit watch and end), `offline.rs` the
   recogniser of the queries it answers itself while no daemon is linked, `launches.rs` the per-launch keys it issues,
-  `helpers.rs` the helper routes on its port (`/hook`, `/git-ref`, `/context-window`, `/revert-gate`, `/mcp`,
+  `helpers.rs` the helper routes on its port (`/hook`, `/prompt-context`, `/git-ref`, `/context-window`, `/revert-gate`, `/mcp`,
   `/channel`, `/connector`: the daemon's paths and bodies, with the launch's key bound to the terminal and its session, checked by a
   middleware before any body is taken), `relay.rs` the path of those requests to the daemon.
 - `client/` — the daemon's side. `mod.rs` `Holders` (starts a holder on the first terminal, adopts the existing ones,
@@ -85,7 +85,8 @@ daemon's own; see [`../processes/ledger/README.md`](../processes/ledger/README.m
   runs the relayed request through the same `callbacks::handle` its HTTP routes run, once `AppState::end_adoption` says
   the adopted sessions exist: reports that arrive before are held in order and handled as the adoption ends, before it
   reads as done (`AppState::after_adoption`), so the exit of an adopted session, which waits for that, settles them;
-  questions wait up to 20 s.
+  questions wait up to 20 s. A hook's status report and its optional prompt context query travel separately.
+  The holder queues the report in order and relays the query as a question only the waiting helper can use.
 - **Reconnect.** A link that drops without a `parting` is a crash, which the next welcome reports (`last_parting`). A
   transport failure never ends a holder: three cases are told apart. A holder that *exited* (it left no registry file,
   or its verified process is gone) has its link lost, with no reconnect or end. One *confirmed incompatible* (a welcome

@@ -59,6 +59,15 @@ pub(crate) const QUESTION_ANSWERS_OPENING: &str = "Questions card answers";
 /// versions.
 pub(crate) const LEGACY_QUESTION_ANSWERS_OPENING: &str = "Questions panel answers";
 
+pub(crate) fn question_note_for(agent: crate::protocol::AgentId, set: &str) -> String {
+    use crate::session_tools::catalogue::qualified_tool_name;
+    unanswered_questions_note(
+        set,
+        &qualified_tool_name(agent, "withdraw_questions"),
+        &qualified_tool_name(agent, "ask_questions"),
+    )
+}
+
 /// The line put after a message the user typed while the session's question set was still
 /// unanswered: it tells the agent what to do if the message answers the set or changes what it
 /// needs to know. It follows the user's own text, so the message still begins as theirs.

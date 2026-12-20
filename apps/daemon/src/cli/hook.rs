@@ -4,8 +4,8 @@
 //!
 //! Its only hard requirement is to be invisible when anything goes wrong: every one of the three
 //! agents renders a failing hook to the user (an error block on Claude Code, a scrollback line on
-//! Grok, a history cell on Codex), so this exits 0 unconditionally and writes nothing to stdout or
-//! stderr. Stdout silence also matters for correctness, not just cosmetics: a `PreToolUse` hook on
+//! Grok, a history cell on Codex), so this exits 0 unconditionally. Only a prompt submission can return
+//! provider-formatted context to stdout. Silence matters for correctness: a `PreToolUse` hook on
 //! Grok that emits JSON can deny a tool call, and on Claude Code stdout can steer the turn.
 //!
 //! **Whose hook it is.** An agent that names its launch's settings in a variable hands them to
@@ -112,7 +112,7 @@ pub fn run(
             return;
         }
     }
-    // The response is discarded: the daemon never steers the agent through it.
+    let started = std::time::Instant::now();
     let mut path = match launch {
         Some(launch) => crate::holder::protocol::hook_path(session, launch),
         None => format!("/hook/{session}"),
@@ -121,7 +121,56 @@ pub fn run(
         path.push_str("?event=");
         path.push_str(&crate::text::percent_encode(event, ""));
     }
-    let _ = crate::loopback::post(port, &key, &path, &payload, TIMEOUT);
+    if crate::loopback::post(port, &key, &path, &payload, TIMEOUT).is_err() {
+        return;
+    }
+    let Some(launch) = launch else { return };
+    if let Some(output) = prompt_context(&payload, || {
+        let remaining = TIMEOUT.checked_sub(started.elapsed())?;
+        let path = format!("/prompt-context/{session}/{launch}");
+        let reply = crate::loopback::post(port, &key, &path, &[], remaining).ok()?;
+        let (agent, set): (_, String) = serde_json::from_slice(&reply).ok()?;
+        let set = uuid::Uuid::parse_str(&set).ok()?;
+        Some((agent, set.to_string()))
+    }) {
+        let _ = serde_json::to_writer(std::io::stdout().lock(), &output);
+    }
+}
+
+// The helper knows the prompt, so the query needs no copy of it. Never pass a loopback
+// response through to the agent as a hook decision.
+pub(crate) fn prompt_context(
+    body: &[u8],
+    pending: impl FnOnce() -> Option<(crate::protocol::AgentId, String)>,
+) -> Option<serde_json::Value> {
+    let payload = serde_json::from_slice(body).ok()?;
+    let event = crate::hooks::event_name(&payload)?;
+    // The script is shared across providers. Check the actual session's provider again
+    // below, since several agents can report the same event name.
+    if !crate::protocol::AgentId::ALL.into_iter().any(|id| {
+        crate::adapter::provider(id)
+            .hooks()
+            .prompt_context(&event)
+            .is_some()
+    }) {
+        return None;
+    }
+    let (agent, set) = pending()?;
+    let hooks = crate::adapter::provider(agent).hooks();
+    let render = hooks.prompt_context(&event)?;
+    if !hooks.starts_conversation(&event, &payload) || hooks.is_subagent(&payload) {
+        return None;
+    }
+    let prompt = hooks.submitted_prompt(&payload)?;
+    let note = crate::messaging::texts::question_note_for(agent, &set);
+    if prompt.starts_with('/')
+        || prompt.ends_with(&note)
+        || hooks.is_self_sent(prompt)
+        || crate::records::history::from_octoboard(prompt)
+    {
+        return None;
+    }
+    Some(render(&note))
 }
 
 #[cfg(test)]

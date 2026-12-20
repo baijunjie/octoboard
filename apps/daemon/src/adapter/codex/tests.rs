@@ -6,6 +6,7 @@ use super::config::upgrade_table;
 use super::*;
 use crate::adapter::files::SMALL_FILE_LIMIT;
 use crate::adapter::tests::spec_fixture;
+use crate::cli::hook::prompt_context;
 use crate::records::line_file::JSON_FILE_LIMIT;
 
 /// Codex's status comes from its hooks and signals, which win over OSC 7501.
@@ -349,13 +350,25 @@ fn injects_one_hook_override_per_event_and_gets_past_the_trust_gate() {
         );
     }
     for override_ in overrides.iter().filter(|o| o.starts_with("hooks.")) {
-        assert!(override_.contains("async=true"));
         let event = override_
             .trim_start_matches("hooks.")
             .split('=')
             .next()
             .unwrap();
-        assert!(override_.contains(&format!("timeout={},", hook_timeout_secs(event))));
+        let groups = hook_groups(&plan.args, event);
+        let handler = &groups[0]["hooks"][0];
+        assert_eq!(
+            handler
+                .get("async")
+                .and_then(toml::Value::as_bool)
+                .unwrap_or(false),
+            event != "UserPromptSubmit",
+            "{event}"
+        );
+        assert_eq!(
+            handler["timeout"].as_integer(),
+            Some(i64::from(hook_timeout_secs(event)))
+        );
         if event == "Interrupt" {
             assert!(override_.contains("timeout=3,"));
         }
@@ -366,6 +379,87 @@ fn injects_one_hook_override_per_event_and_gets_past_the_trust_gate() {
         .args
         .iter()
         .any(|arg| arg == "--dangerously-bypass-hook-trust"));
+}
+
+const QUESTION_SET_ID: &str = "a1192102-4010-4e65-8e20-4df520b2a473";
+
+#[test]
+fn prompt_context_reminds_once_for_a_native_submission_with_an_image() {
+    let pending = || Some((AgentId::CODEX, QUESTION_SET_ID.to_owned()));
+    let mut payload: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../testdata/codex_user_prompt_submit.json"
+    ))
+    .unwrap();
+    payload["prompt"] = serde_json::json!("[Image #1] please use green");
+    let output = prompt_context(payload.to_string().as_bytes(), pending).expect("a reminder");
+    let note = output["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    assert!(note.contains(&format!("{QUESTION_SET_ID} is still unanswered")));
+    for tool in ["withdraw_questions", "ask_questions"] {
+        assert!(
+            note.contains(&crate::session_tools::catalogue::qualified_tool_name(
+                AgentId::CODEX,
+                tool
+            ))
+        );
+    }
+    payload["prompt"] = serde_json::json!(format!("[Image #1] please use green\n\n{note}"));
+    assert_eq!(
+        prompt_context(payload.to_string().as_bytes(), pending),
+        None
+    );
+}
+
+#[test]
+fn prompt_context_stays_silent_outside_a_users_pending_question() {
+    let pending = || Some((AgentId::CODEX, QUESTION_SET_ID.to_owned()));
+    let submitted =
+        |prompt: &str| serde_json::json!({"hook_event_name":"UserPromptSubmit", "prompt":prompt});
+    let ordinary = submitted("green").to_string();
+    assert_eq!(prompt_context(ordinary.as_bytes(), || None), None);
+    assert_eq!(
+        prompt_context(ordinary.as_bytes(), || Some((
+            AgentId::TEST,
+            QUESTION_SET_ID.into()
+        ))),
+        None
+    );
+    for payload in [
+        submitted("/status"),
+        submitted("Message from Octoboard: a notice"),
+        submitted(&format!(
+            "Questions card answers — question set {QUESTION_SET_ID}"
+        )),
+        serde_json::json!({"hook_event_name":"UserPromptSubmit", "agent_type":"worker", "prompt":"green"}),
+        serde_json::json!({"hook_event_name":"UserPromptSubmit"}),
+        serde_json::json!({"hook_event_name":"PreToolUse", "prompt":"green"}),
+    ] {
+        assert_eq!(
+            prompt_context(payload.to_string().as_bytes(), pending),
+            None,
+            "{payload}"
+        );
+    }
+    assert_eq!(prompt_context(b"not JSON", pending), None);
+}
+
+#[test]
+fn prompt_context_is_additional_input_to_the_current_turn() {
+    let hooks = CodexProvider.hooks();
+    assert!(hooks.prompt_context("PreToolUse").is_none());
+    let render = hooks
+        .prompt_context("UserPromptSubmit")
+        .expect("a context handler");
+    assert_eq!(
+        render("question still open"),
+        serde_json::json!({
+            "hookSpecificOutput": {
+                "hookEventName": "UserPromptSubmit",
+                "additionalContext": "question still open"
+            }
+        })
+    );
 }
 
 /// The value of the `hooks.<event>` override of `args`, as the groups it lists.

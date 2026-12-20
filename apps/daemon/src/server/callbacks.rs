@@ -71,6 +71,7 @@ pub(super) async fn handle(
         RelayRoute::Hook | RelayRoute::GitRef | RelayRoute::ContextWindow => {
             report(state, route, param, body, event)
         }
+        RelayRoute::PromptContext => prompt_context(state, HookMark::parse(&param)).await,
         RelayRoute::RevertGate => revert_gate(state, param, body).await,
         RelayRoute::Mcp => mcp(state, param, body).await,
         RelayRoute::Channel => channel(state, param, body).await,
@@ -95,6 +96,40 @@ pub(super) fn report(
         RelayRoute::ContextWindow => context_window(&state, &param, &body),
         _ => Reply::status(StatusCode::NOT_FOUND),
     }
+}
+
+pub(super) async fn prompt_context_callback(
+    Path((session, launch)): Path<(String, String)>,
+    State(state): State<Arc<AppState>>,
+) -> Reply {
+    prompt_context(
+        state,
+        HookMark {
+            session,
+            launch: Some(launch),
+        },
+    )
+    .await
+}
+
+// A hook report must survive a daemon restart. Context is useful only to the submitter
+// waiting now, so it travels separately and never waits for the report queue to drain.
+async fn prompt_context(state: Arc<AppState>, mark: HookMark) -> Reply {
+    tokio::task::spawn_blocking(move || {
+        let launch = mark.launch?;
+        let id = &mark.session;
+        let (set, false) = state.pending_question_set(id)? else {
+            return None;
+        };
+        let agent = state.session_record(id).ok()?.agent;
+        state
+            .launch_is_current(id, &launch)
+            .then(|| Reply::json(&(agent, set)))
+    })
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or_else(|| Reply::status(StatusCode::NO_CONTENT))
 }
 
 pub(super) async fn hook_callback(

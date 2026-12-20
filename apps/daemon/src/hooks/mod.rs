@@ -211,6 +211,12 @@ pub trait HookInterpreter: Send + Sync {
         None
     }
 
+    /// The synchronous response to a prompt submission for agents that can take
+    /// additional context. Other hooks must stay silent.
+    fn prompt_context(&self, _event: &str) -> Option<fn(&str) -> Value> {
+        None
+    }
+
     /// Whether the prompt that opens a turn can reach the daemon after the turn has started with
     /// none, so that the first prompt submitted after such a start is that turn's own and decides
     /// its credit (`AppState::turn_started_prompt_may_follow`): for a provider whose turns the

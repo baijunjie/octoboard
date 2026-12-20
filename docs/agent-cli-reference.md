@@ -945,6 +945,12 @@ Octoboard deliberately keeps waiting is in "Waiting for the answer" of `docs/pro
 the hook's own stderr text is not shown — and a *synchronous* hook that hangs costs the turn its full timeout. With
 `async = true` a hook that exits non-zero and writes stderr produces no cell and no warning whatsoever.
 
+**A synchronous `UserPromptSubmit` hook can add context to the same turn.** On Codex 0.175.0, a command hook
+with `async=false` returned `hookSpecificOutput` with `hookEventName: "UserPromptSubmit"` and an
+`additionalContext` string. A local Responses endpoint received the original user message followed by a separate
+developer message containing that string. This was observed in the interactive terminal and in `codex exec`,
+including an image attachment in the latter. The hook's `prompt` preserved the blank line before a text suffix.
+
 **A synchronous `PreToolUse` deny blocks a write** (0.167.1, `codex exec` in `workspace-write` with
 `--dangerously-bypass-hook-trust`, a probe command hook printing a `deny` decision with a reason). It blocks
 `apply_patch` and shell commands. The payload of an `apply_patch` call has `tool_name` `"apply_patch"` and
@@ -7899,7 +7905,7 @@ in `docs/product/per-agent-launch-specifics.md`.
 |---|---|---|---|
 | Launch with an initial task | `claude "<task>"` | `codex "<task>"` | `grok "<task>"` |
 | Pre-allocate a session id | `--session-id <uuid>` | **Not possible.** Take it from the `SessionStart` payload; the interactive thread is created lazily on the first prompt, so a session opened without a task has no id until the user types | `--session-id <uuid>` (new sessions only) |
-| Inject hooks | `--settings <json-or-path>`, merged with the project settings; for a project session under **Keep sessions to their own project**, a second, synchronous `PreToolUse` group (matcher `Edit\|Write\|MultiEdit\|NotebookEdit`, a POSIX command line ending in `exit 0`) beside the status hooks | `-c 'hooks.<Event>=[{hooks=[{type="command",command=…,timeout=3 (15 on Windows, except 3 for `Interrupt`),async=true}]}]'`, one per event, plus the hook-trust step; the guard is a second `PreToolUse` group (matcher `apply_patch`, `timeout=10`, no `async`) in the same `hooks.PreToolUse` override, run through the per-session script and trusted on a private-server resume | A per-session `GROK_HOME` whose `hooks/` directory is Octoboard's and whose other entries mostly symlink to the source home; the guard is a second `PreToolUse` group in its `hooks/octoboard.json` |
+| Inject hooks | `--settings <json-or-path>`, merged with the project settings; for a project session under **Keep sessions to their own project**, a second, synchronous `PreToolUse` group (matcher `Edit\|Write\|MultiEdit\|NotebookEdit`, a POSIX command line ending in `exit 0`) beside the status hooks | `-c 'hooks.<Event>=[{hooks=[{type="command",command=…,timeout=3 (15 on Windows, except 3 for `Interrupt`),async=true}]}]'`, one per event with `async=false` for `UserPromptSubmit`, plus the hook-trust step; the guard is a second `PreToolUse` group (matcher `apply_patch`, `timeout=10`, no `async`) in the same `hooks.PreToolUse` override, run through the per-session script and trusted on a private-server resume | A per-session `GROK_HOME` whose `hooks/` directory is Octoboard's and whose other entries mostly symlink to the source home; the guard is a second `PreToolUse` group in its `hooks/octoboard.json` |
 | Inject MCP | `--mcp-config <json>` | `-c 'mcp_servers.octoboard.command=…'`, `.args=[…]`, `.default_tools_approval_mode="approve"` and `.tool_timeout_sec=660` | An `[mcp_servers.octoboard]` block appended to the `config.toml` copy inside that `GROK_HOME`, with `tool_timeout_sec = 660` |
 | Inject a role description | `--append-system-prompt` | `-c 'developer_instructions="…"'`, which adds a developer message and leaves the rest of the prompt byte-identical; not `-c instructions=`, which replaces the system prompt | `--rules "…"`, appended to the system prompt and persisted into the session record |
 | Resume | `claude --resume <id>` | `codex resume <id>` | `grok --resume <id>` |
@@ -8035,7 +8041,7 @@ in `docs/product/per-agent-launch-specifics.md`.
   1,530 characters of Chinese at three bytes each. Past that the end of it is lost for Codex alone. Octoboard sets no limit on the user's text.
 - **Hook scripts must fail silently and fast on all three.** Every agent surfaces a failing hook, and a hook with no
   timeout blocks the turn for its full duration. Octoboard's scripts exit 0 unconditionally, write nothing to stderr,
-  set a short explicit timeout (3 s; command hooks 15 s on Windows, HTTP hooks and Codex's `Interrupt` 3 s everywhere, where the first hook of a launch took 4.6 s to start under Codex's `pwsh`; Codex clamps some events to 3 s), are asynchronous where the agent allows it, and give
+  set a short explicit timeout (3 s; command hooks 15 s on Windows, HTTP hooks and Codex's `Interrupt` 3 s everywhere, where the first hook of a launch took 4.6 s to start under Codex's `pwsh`; Codex clamps some events to 3 s), run status-only reports asynchronously where supported, and give
   the daemon call a hard deadline. Octoboard's Grok hooks are `command` type because Grok's SSRF protection was found to
   reject plain HTTP and private addresses, though a later probe on 1.0.77 reached `http://127.0.0.1:<port>` (see Grok's
   "A `PreToolUse` deny blocks a write" above). The guard's behavior is in "How each agent is given the injection" in

@@ -148,6 +148,9 @@ listening), call the daemon its owner record names with its recorded key (`src/s
   makes it read the payload and then post it only when the process that fired the hook, the nearest ancestor that is
   not a shell wrapping the hook command, has the mark on its command line: the command lines come from
   `platform::proc_table` (`parent_of`, `argv`), so the check starts no process, and whatever cannot be told posts.
+  After reporting a prompt submission, `src/cli/hook.rs` can query `POST /prompt-context/:session/:launch` for
+  unanswered questions. The helper checks the submitted text locally and uses the provider's
+  `HookInterpreter::prompt_context` to format the reminder for stdout (`src/adapter/codex/hooks.rs` for Codex).
 - `git-ref` — posts created branches and moved refs a session's `reference-transaction` hook saw.
 - `gate-hook` — run by a session's `reference-transaction` and `pre-push` dispatchers: asks the daemon whether the
   revert gate applies and whether the repository belongs to another registered project, runs the gate in-process, and
@@ -257,7 +260,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   out by their `type` before the ordinary request path, and the coordinator's arms for those forms only refuse),
   `terminal.rs` the terminal socket (a per-connection `Registration` settles the
   attach's precedence at its deadline in a task of its own and lets the client go however the connection ends; for a
-  held terminal, a call that may resize it runs on a blocking thread), `callbacks.rs` the hook, git-ref, revert-gate,
+  held terminal, a call that may resize it runs on a blocking thread), `callbacks.rs` the hook, prompt-context, git-ref, revert-gate,
   context-window, MCP and connector (`POST /connector/:token/:id`) routes, `access.rs` the Host/Origin/key guard, one `Access` per listener (the rules are
   `request_guard.rs`'s; the key is the daemon's launch key, and on the browser's way in also its owner key,
   `AppState::owner_key`; it lets a GET or HEAD that names an embedded UI file its listener serves through without the
@@ -443,7 +446,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   saved for the next daemon and requeued by it), `reporting.rs`, `usage_limit.rs` (arming the hold on Octoboard's own writes once a turn stopped on the account's usage limit, and releasing it; the hold's state is `session/usage_limit.rs`'s), `capacity_retry.rs` (the retries of a Codex turn that stopped at its model's capacity; its
   waits live in `AppState::capacity_retries`), `sharing.rs`, `naming.rs` (how a message names a session, a place, a
   quoted body),
-  `owner_notices.rs` (every notice to an owner), `texts.rs` (fixed texts in Octoboard's own name, among them the message that carries a question set's answers, `question_set_answers_segments`, and `unanswered_questions_note`, the line put at the end of a user's message while the session's question set is unanswered, added by `coordinator::messages::with_unanswered_note`),
+  `owner_notices.rs` (every notice to an owner), `texts.rs` (fixed texts in Octoboard's own name, among them the message that carries a question set's answers, `question_set_answers_segments`, and `question_note_for`, the provider-specific wording of `unanswered_questions_note` shared by `coordinator::messages::with_unanswered_note` and `cli::hook`),
   `sender_notes.rs` (the one way a session is told what became of messages it sent that were not carried out, or that
   ran after all; a composer's message among them is placed back in its queue), `untaken_messages.rs` (messages no turn took, told after a grace or at once when the process goes),
   `cleared_messages.rs` (messages cleared, dropped or given back at a cancel, written again or told).

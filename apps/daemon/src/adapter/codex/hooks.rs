@@ -27,7 +27,7 @@ impl HookInterpreter for CodexHooks {
     }
 
     fn starts_conversation(&self, event: &str, _payload: &Value) -> bool {
-        event == "UserPromptSubmit"
+        event == super::PROMPT_SUBMIT
     }
 
     fn edit_targets(&self, payload: &Value) -> (Vec<String>, Option<std::path::PathBuf>) {
@@ -109,7 +109,7 @@ impl HookInterpreter for CodexHooks {
             // session bound to an owner may send the owner a false "waiting on the user" notice
             // (`tell_owner_it_waits`, at most once per turn: `claim_waiting_notice`).
             "PreToolUse" if is_question(payload) => Some(SessionStatus::WaitingUser),
-            "UserPromptSubmit" | "PostToolUse" => Some(SessionStatus::Working),
+            super::PROMPT_SUBMIT | "PostToolUse" => Some(SessionStatus::Working),
             "PermissionRequest" => Some(SessionStatus::WaitingUser),
             // Mutually exclusive with `Stop`, and the only cancellation signal Claude Code, Codex
             // or Grok Build gives. A declined approval fires it too.
@@ -129,6 +129,16 @@ impl HookInterpreter for CodexHooks {
     /// breaks; the prompt is read the same way.
     fn submitted_prompt<'a>(&self, payload: &'a Value) -> Option<&'a str> {
         Some(payload.get("prompt")?.as_str()?.trim())
+    }
+
+    fn prompt_context(&self, event: &str) -> Option<fn(&str) -> Value> {
+        fn render(note: &str) -> Value {
+            serde_json::json!({"hookSpecificOutput": {
+                "hookEventName": super::PROMPT_SUBMIT,
+                "additionalContext": note,
+            }})
+        }
+        (event == super::PROMPT_SUBMIT).then_some(render)
     }
 
     fn is_subagent(&self, payload: &Value) -> bool {
@@ -169,7 +179,7 @@ impl HookInterpreter for CodexHooks {
         _previous: Option<SessionStatus>,
         _status: SessionStatus,
     ) -> Option<RecordWatch<'a>> {
-        (event == "UserPromptSubmit").then(|| RecordWatch::Failure {
+        (event == super::PROMPT_SUBMIT).then(|| RecordWatch::Failure {
             record: payload.get("transcript_path").and_then(Value::as_str),
             turn_id: payload.get("turn_id").and_then(Value::as_str),
         })

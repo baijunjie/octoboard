@@ -10,7 +10,6 @@ use crate::protocol::{
     ProviderOperation,
 };
 use crate::session::term::{self, Piece, Shape};
-use crate::session_tools::catalogue::qualified_tool_name;
 use crate::state::AppState;
 
 /// The user's own write into a session. Refused rather than queued while the session is waiting for
@@ -73,11 +72,7 @@ pub(super) fn with_unanswered_note(
     let Ok(session) = state.session_record(id) else {
         return segments;
     };
-    let note = texts::unanswered_questions_note(
-        &set_id,
-        &qualified_tool_name(session.agent, "withdraw_questions"),
-        &qualified_tool_name(session.agent, "ask_questions"),
-    );
+    let note = texts::question_note_for(session.agent, &set_id);
     segments.push(MessageSegment::Text {
         text: format!("\n\n{note}"),
     });
@@ -174,6 +169,7 @@ pub(super) fn checked_command(state: &Arc<AppState>, id: &str, command: &str) ->
 mod tests {
     use super::*;
     use crate::protocol::{AgentId, SessionStatus};
+    use crate::session_tools::catalogue::qualified_tool_name;
     use crate::state::test_support::insert_record;
     use crate::test_support::composer_agent::{agent, Agent};
     use crate::test_support::{app_state, code_of, param_of, until};

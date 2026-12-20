@@ -5723,6 +5723,18 @@ that leaves this URL out would skip the hook silently, so such a launch (the use
 managed settings file are read) is given the command form instead; a policy delivered by MDM profile or the claude.ai
 console cannot be read, and is a known limitation.
 
+## `POST /prompt-context/:session/:launch` — pending questions at prompt submission
+
+After reporting a prompt, the command hook can make this separate, read-only request with an empty body and the
+same key. A holder relays it as a question (`prompt_context`) with `<session>/<launch>` as the parameter. Hook
+reports still use their ordered queue. The prompt text stays with the helper for this check.
+
+For a current launch with an unanswered question set whose answers are not being delivered, the response is
+`200` with a JSON pair `[agent, question_set_id]`. Otherwise it is `204` with an empty body. The helper uses
+the remaining time of its original round trip. An unavailable daemon, an older peer without the route, a timeout
+or an unreadable reply leaves the hook silent. The helper formats the reminder locally for the provider and
+skips it when the same reminder already ends the message.
+
 ## `POST /git-ref/:session` — a session's git reporting branches it created and refs it moved
 
 Not part of the application's interface. This is how `octoboardd git-ref --session <id> [--port <port>] [--data-dir

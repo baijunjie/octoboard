@@ -126,6 +126,54 @@ mod tests {
     use crate::protocol::SessionStatus;
     use crate::test_support::{app_state, PATIENCE};
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn prompt_context_through_either_port_needs_the_current_launch_and_an_unanswered_set() {
+        use crate::protocol::AgentId;
+        use crate::test_support::{idle_stand_in_of, test_question_set, TEST_KEY};
+
+        const SET: &str = "1ef3ed96-3277-43f4-a949-2d662a6ff260";
+
+        let (state, dir) = app_state("relay-prompt-context");
+        crate::state::test_support::insert_record(&state, &dir, "s", SessionStatus::Idle);
+        let mut record = state.session_record("s").unwrap();
+        record.agent = AgentId::CODEX;
+        state.save_session(&record).unwrap();
+        let live = idle_stand_in_of("s", record.agent);
+        state.register_live(live.clone());
+        let direct = crate::server::test_support::serve_state(state.clone()).await;
+        let relay = Arc::new(DaemonRelay::new(state.clone()));
+        let holders = in_process_relaying(dir.join("holders"), relay).unwrap();
+        tokio::task::spawn_blocking(move || {
+            let issued = holders.issue_launch("s", None).unwrap();
+            let current = format!("/prompt-context/s/{}", live.launch_id);
+            let check = |pending: bool| {
+                for (port, key) in [(direct, TEST_KEY), (issued.port, issued.key.as_str())] {
+                    let query =
+                        |path| crate::loopback::post(port, key, path, &[], PATIENCE).unwrap();
+                    let response = query(&current);
+                    if pending {
+                        let actual: (AgentId, String) = serde_json::from_slice(&response).unwrap();
+                        assert_eq!(actual, (record.agent, SET.to_string()));
+                        assert!(query("/prompt-context/s/stale").is_empty());
+                    } else {
+                        assert!(response.is_empty(), "{response:?}");
+                    }
+                }
+            };
+            check(false);
+            state
+                .store
+                .replace_question_set(&test_question_set(SET, "s", 1))
+                .unwrap();
+            check(true);
+            state.store.mark_question_set_submitting(SET).unwrap();
+            check(false);
+            drop((issued, holders));
+        })
+        .await
+        .unwrap();
+    }
+
     /// A helper's hook, posted to the holder's port with the launch's key, reaches the daemon's
     /// own hook handling: the Stop event it carries is applied to the session.
     #[tokio::test(flavor = "multi_thread")]

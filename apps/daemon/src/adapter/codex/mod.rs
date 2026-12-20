@@ -189,13 +189,15 @@ const HOOK_TRUST_BYPASS: &str = "--dangerously-bypass-hook-trust";
 /// `trust::on_hook` and `set_agent_session_id` as every event does.
 const HOOK_EVENTS: &[&str] = &[
     "SessionStart",
-    "UserPromptSubmit",
+    PROMPT_SUBMIT,
     "PreToolUse",
     "PostToolUse",
     "PermissionRequest",
     "Interrupt",
     "Stop",
 ];
+
+const PROMPT_SUBMIT: &str = "UserPromptSubmit";
 
 /// Timeout registered for `event`'s hook, in seconds. `Interrupt` keeps 3 s on every host: Codex
 /// is recorded to clamp it to 3 s and warn visibly about a longer one (from an earlier comment, not
@@ -540,8 +542,10 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
         .as_ref()
         .map(|guard| shell::script_command(guard.script, shell::hook_dialect()));
     for event in HOOK_EVENTS.iter().filter(|_| hooks) {
+        // Prompt context must reach this turn before inference starts.
+        let background = *event != PROMPT_SUBMIT;
         let mut groups = format!(
-            "{{hooks=[{{type=\"command\",command={},timeout={},async=true}}]}}",
+            "{{hooks=[{{type=\"command\",command={},timeout={},async={background}}}]}}",
             toml_string(&command),
             hook_timeout_secs(event)
         );

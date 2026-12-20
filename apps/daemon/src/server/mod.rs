@@ -98,6 +98,10 @@ fn routes(state: Arc<AppState>) -> Router {
             "/hook/:session/:launch",
             post(callbacks::launch_hook_callback),
         )
+        .route(
+            "/prompt-context/:session/:launch",
+            post(callbacks::prompt_context_callback),
+        )
         .route("/git-ref/:session", post(callbacks::git_ref_callback))
         .route(
             "/revert-gate/:session",
@@ -144,6 +148,7 @@ mod tests {
                 "GET /ws/control",
                 "GET /ws/term/s",
                 "POST /hook/s",
+                "POST /prompt-context/s/launch",
                 "POST /git-ref/s",
                 "POST /revert-gate/s",
                 "POST /context-window/s",
@@ -215,6 +220,10 @@ mod tests {
                 assert!(!unauthorized(&later, &[&host]), "{later}");
             }
             assert_eq!(status_of(port, &keyed("POST /mcp/x"), &[&host]), 200);
+            assert_eq!(
+                status_of(port, &keyed("POST /prompt-context/s/launch"), &[&host]),
+                204
+            );
         });
         tests.await.expect("the checks ran");
     }

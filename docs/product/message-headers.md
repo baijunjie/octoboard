@@ -4,9 +4,9 @@ Every text one session writes into another session, and every text Octoboard wri
 behalf or of its own, **opens with a header** saying who it comes from, how that sender stands to the receiving session,
 and what the text is — except the brief a session is started with, whose sender its role description names. What the
 user types or pastes into a session's conversation view has **no header**: that absence is how a
-session tells the user's own words from everything else that reaches it. The one line Octoboard adds at the end of a
-message the user sends while the session's questions are unanswered is no header: the message still begins as the
-user's and stays theirs (see "A message from the user while the set is unanswered" in
+session tells the user's own words from everything else that reaches it. When Octoboard appends a reminder about unanswered
+questions to a message sent through the composer or `send_message`, the message still begins with the user's own
+words and carries no header (see "A message from the user while the set is unanswered" in
 `docs/product/questions-card.md`).
 
 A header is framing, not enforcement: it is text in the receiving session's input like the rest, and how a model acts

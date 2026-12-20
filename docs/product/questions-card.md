@@ -100,8 +100,15 @@ unanswered", and names the two tools as the session's agent sees them.
   not when it was queued (see `docs/product/composer-queue.md`).
 - The note is not content: a message that would be refused as blank is still refused.
 
-Text typed straight into the conversation view, the answers message itself and anything else Octoboard or another
-session writes into the session get no note.
+**Typing directly into Codex's input box** also gives the model the reminder when the session has an unanswered
+set and its answers are not being submitted. Codex's synchronous `UserPromptSubmit` hook supplies it as separate
+developer context for that turn. The user's message appears unchanged in the conversation view and session history.
+If the message already ends with the reminder for that set, the hook skips it.
+
+This applies only to submissions that run the hook in the main Codex session. The hook skips prompts beginning
+with `/` and messages identified as coming from Octoboard or another session, including the card's answers.
+If the hook is unavailable or cannot confirm the pending set in time, the prompt goes through without the extra
+context. Direct input in other agents gets no reminder.
 
 ## One unanswered set per session
 
