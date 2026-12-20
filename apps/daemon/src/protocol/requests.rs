@@ -1071,8 +1071,7 @@ pub enum RequestBody {
         /// Markdown.
         content: String,
         /// Whether a console's entry holds only on this machine: absent is false for a new entry
-        /// and keeps the entry's value on an update. Ignored for a project's place, every entry of
-        /// which holds only on this machine.
+        /// and keeps the entry's value on an update. Ignored for project memory, which is never exported.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         local: Option<bool>,

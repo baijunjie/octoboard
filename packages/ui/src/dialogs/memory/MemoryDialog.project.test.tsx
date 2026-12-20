@@ -22,7 +22,7 @@ it("opens the project's memory under its own title and intro, naming the project
   await settle();
   expect(request).toHaveBeenCalledWith({ type: "list_memories", project: PROJECT.id });
   expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe("Project memory");
-  expect(text()).toContain(`Sessions in ${PROJECT.name} share information specific to this device. Keep general project knowledge in the project documentation.`);
+  expect(text()).toContain(`All sessions in ${PROJECT.name} share this memory.`);
   expect(text()).toContain("1 of 200 entries");
 });
 
@@ -33,8 +33,8 @@ it("switches between the empty description and intro while keeping the full proj
 
   const expectEmpty = () => {
     expect(text()).toContain("No memory yet");
-    expect(text()).toContain(`Save information about this device for sessions in ${name}.`);
-    expect(text()).not.toContain("Keep general project knowledge");
+    expect(text()).toContain(`Save what you want sessions in ${name} to remember.`);
+    expect(text()).not.toContain("share this memory.");
   };
   const expectNameReference = () => {
     const references = document.querySelectorAll("[data-inline-reference]");
@@ -48,9 +48,9 @@ it("switches between the empty description and intro while keeping the full proj
   expectNameReference();
   broadcast(savedEvent(mine("a")));
   expect(text()).toContain("About a");
-  expect(text()).toContain("Keep general project knowledge");
+  expect(text()).toContain("share this memory.");
   expect(text()).not.toContain("No memory yet");
-  expect(text()).not.toContain("Save information about this device");
+  expect(text()).not.toContain("Save what you want sessions");
   expectNameReference();
   expect(document.querySelector("ul")?.getAttribute("aria-label")).toContain(`\u2068${name}\u2069`);
 
@@ -59,7 +59,7 @@ it("switches between the empty description and intro while keeping the full proj
   expectNameReference();
 });
 
-it("shows no machine-only tag or switch, since every entry of a project's memory holds only here", async () => {
+it("omits the console-only local flag from project entries and forms", async () => {
   renderMemory({ target, entries: [mine("a", { local: true })] });
   await settle();
   expect(text()).not.toContain("This machine only");
@@ -75,12 +75,22 @@ it("adds an entry to the project, sending no flag", async () => {
   await click(button("Add entry"));
   await settle();
   expect(inputLabelled("Summary").placeholder).toBe("Summarize the entry in one sentence");
-  expect(document.querySelector("textarea")?.placeholder).toBe("Describe what applies to this project on this device");
+  expect(document.querySelector("textarea")?.placeholder).toBe("Write what you want project sessions to remember");
   expect(text()).toContain("Sessions use the summary to decide whether to read the full entry.");
-  type(inputLabelled("Summary"), "Port 5432");
-  type(document.querySelector("textarea")!, "The database listens on 5432.");
+  type(inputLabelled("Summary"), "Review preference");
+  type(document.querySelector("textarea")!, "Summarize review findings first.");
   await click(button("Add"));
-  expect(sent()).toEqual([{ type: "save_memory", project: PROJECT.id, summary: "Port 5432", content: "The database listens on 5432." }]);
+  expect(sent()).toEqual([{ type: "save_memory", project: PROJECT.id, summary: "Review preference", content: "Summarize review findings first." }]);
+});
+
+it("asks what project sessions should remember when editing an existing entry", async () => {
+  renderMemory({ target, entries: [mine("a")] });
+  await settle();
+  await click(document.querySelector<HTMLButtonElement>("li button")!);
+  await settle();
+  await click(button("Edit"));
+  await settle();
+  expect(document.querySelector("textarea")?.placeholder).toBe("Write what you want project sessions to remember");
 });
 
 it("deletes one entry or all of them through the project", async () => {

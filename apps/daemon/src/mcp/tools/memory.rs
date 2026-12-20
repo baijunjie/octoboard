@@ -51,7 +51,7 @@ pub(in crate::mcp) fn save_memory(
 ) -> Result<Value> {
     let scope = scope_of(state, session)?;
     // Only a console's entry is marked; a project session is not offered `local`, and one sent
-    // anyway is ignored, every entry of a place holding only on this machine.
+    // anyway is ignored because project memory is excluded from configuration exports.
     let local = match scope {
         MemoryScope::Console { .. } => optional_bool(arguments, "local")?,
         MemoryScope::Place { .. } => None,
@@ -165,8 +165,7 @@ fn required_raw<'a>(arguments: &'a Map<String, Value>, key: &str) -> Result<&'a 
         .ok_or_else(|| anyhow!("`{key}` is required"))
 }
 
-/// An entry as the tools describe it: a console's with its `local`, a place's without, since
-/// every entry there holds only on this machine.
+/// An entry as the tools describe it: a console's with its `local`, a place's without.
 fn describe(entry: &MemoryEntry) -> Value {
     let mut described = json!({
         "id": entry.id,

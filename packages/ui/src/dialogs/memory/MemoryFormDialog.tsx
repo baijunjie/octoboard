@@ -27,7 +27,7 @@ import {
 type Field = "summary" | "local" | "content";
 
 /** The form that adds an entry to a memory (a console's or a project place's), or edits one (`editing` is its id). A
- * console's entry also has the machine-only flag; a project place's entries all hold only on the machine the project is on.
+ * console's entry also has the machine-only flag; project memory is always excluded from configuration exports.
  *
  * An edit is checked against the version of the entry the form read: the daemon refuses it when a console session or
  * another window saved the entry since, so nothing is overwritten unseen. The entry is read from `memory` as it stands,

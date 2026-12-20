@@ -3545,7 +3545,7 @@
             },
             "local": {
               "type": "boolean",
-              "description": "Whether a console's entry holds only on this machine: absent is false for a new entry\nand keeps the entry's value on an update. Ignored for a project's place, every entry of\nwhich holds only on this machine."
+              "description": "Whether a console's entry holds only on this machine: absent is false for a new entry\nand keeps the entry's value on an update. Ignored for project memory, which is never exported."
             },
             "version": {
               "type": "integer",

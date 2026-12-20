@@ -82,11 +82,9 @@ project's stored path. Every project at the same place shares it, whichever cons
 project and adding it again at the same path finds the same memory. Places are told apart by the stored path's text, so
 the same folder reached through another spelling of its path (a symbolic link, say) is another place.
 
-It is meant only for what agents need to know about the machine the project is on: local paths and where a local
-resource is, ports, local environment values, how a local tool or the machine's accounts behave there. Anything else
-about the project belongs in the project's own documents, where the team and other machines share it. Its entries carry
-no local mark, since every one of them holds only on that machine, and a project memory never travels in a
-configuration export.
+Users choose what they want project sessions to remember. They can add entries themselves or ask a session to save
+them. Only when saving on its own initiative does a session limit entries to facts specific to this project on this
+machine. Project memory has no local flag and is always excluded from configuration exports.
 
 A project memory outlives its projects. Removing a project keeps it unless the user asks for it to go too (see "The
 project's memory" in `docs/product/removing-projects.md`), and what no project is at any more is "left behind" (see
@@ -180,9 +178,9 @@ starts with it.
 **A project session**, coordinator or worker, finds its place's index in a section of its role description headed
 **The project's memory**, after the part on its role and reporting relationship and before the development rule and the
 other guidance the settings add (see "What is injected on every launch" in `docs/product/launching-agents.md`). It says
-what the memory is for, as in "Project memory" above, and that anything else about the project goes into the project's
-own documents while the state of its task and secrets go into neither; how to keep one entry a subject, as for a console
-session; that memory is background ranking below the project's own instructions and conventions and what the user says;
+how to handle user requests and independent saves as described above, follow project conventions for documenting
+shared knowledge, and keep secrets and temporary task state out of both memory and documents; how to keep one entry
+per subject, as for a console session; that memory ranks below project instructions, conventions and user requests;
 and that the index is **a snapshot taken when the session was launched**, not updated while it runs, with
 `list_memories` giving the current one. The role description is read at each launch, but an agent that replays the
 description of its first launch on resume keeps that launch's snapshot (see "The launch description can remain in the
@@ -211,8 +209,7 @@ on. It opens the memory dialog over that console's memory, titled **Console memo
 titled **Project memory**.
 
 Above the list, a short introduction uses the console or project's current name. Console sessions read the index
-when they start. Project sessions share information specific to the device
-where the project lives. General project knowledge belongs in the project's own documents.
+when they start. All sessions in the project share its memory.
 
 - **The list**: one row an entry, most recently updated first. Its summary is on one line, faded where it is clipped,
   with the whole of it in a tooltip then; after it, for a local console entry, a **This machine only** tag that never wraps
@@ -222,7 +219,7 @@ where the project lives. General project knowledge belongs in the project's own 
   the row's action menu has **View**, **Edit** and **Delete**.
 - **While it loads** it says so; **a failure to load** is shown in its place with the means to try again.
 - **With no entry**, the empty panel shows **No memory yet** and one sentence naming the console or project. It describes
-  saving information for future console sessions or sharing device-specific information with project sessions.
+  saving information for future console sessions or saving what the user wants project sessions to remember.
 - **The footer**: at its start, while there are entries, how many of the 200 the memory holds ("3 of 200 entries");
   then **Delete all**, unavailable with no entry, and **Add entry**, unavailable until the list has loaded and, at 200
   entries, unavailable with a reason saying the memory is full.
@@ -231,8 +228,8 @@ where the project lives. General project knowledge belongs in the project's own 
 is long, with **Close** and **Edit**.
 
 **Adding or editing an entry** asks for a one-sentence **Summary**. A note explains that sessions use it to decide
-whether to read the full entry. **Content** asks what console sessions should remember or what applies to the project
-on this device. Its note gives the format and size limit (Markdown, up to 16,384 bytes). Only console memory offers
+whether to read the full entry. **Content** asks what the user wants console or project sessions to remember. Its note
+gives the format and size limit (Markdown, up to 16,384 bytes). Only console memory offers
 **This machine only**, with a note explaining that configuration exports exclude checked entries.
 On submission, the form shows validation errors next to the affected fields. It records the user as the writer.
 

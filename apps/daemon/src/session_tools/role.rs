@@ -152,14 +152,11 @@ fn project_memory_section(agent: AgentId, entries: &[MemoryIndexEntry]) -> Strin
          This project has a memory that every session in it reads, whatever its agent or \
          account, shared with the projects of other consoles at the same directory: entries \
          Octoboard keeps, which you read and write with `{save}`, `{list}`, `{read}` and \
-         `{delete}`. It is for facts about this project that hold only on this machine: a local \
-         path or where a local resource is, a local environment value, how this machine's \
-         accounts or a local tool behave here. Keep such facts there only, not in your agent's \
-         own memory, which a session on another agent or account never sees. Anything else \
-         about the project (how it is built, its conventions, decisions, lessons for whoever \
-         works on it next) goes into the project's own documents, under the project's own \
-         conventions, where the team and other machines share it; the state of your task and \
-         secrets go into neither.\n\n\
+         `{delete}`. Save what the user asks project sessions to remember, whether or not it \
+         is specific to this machine. When saving on your own initiative, limit entries to \
+         facts about this project specific to this machine. Follow the project's conventions \
+         for recording shared knowledge in the project's own documents. Keep secrets and \
+         temporary task state out of both. Never use your agent's own memory.\n\n\
          Each entry has an id Octoboard gave it, and a summary: one sentence summing up its \
          content, by which a later session decides whether to read it. Before saving, look in \
          the index below, and in `{list}`, for an entry on the same subject, and update it by its \
@@ -2019,7 +2016,9 @@ mod tests {
                 assert!(section < text.find(ORDINARY_WORK).unwrap());
                 let memory = &text[section..];
                 for anchor in [
-                    "hold only on this machine",
+                    "Save what the user asks project sessions to remember",
+                    "When saving on your own initiative, limit entries",
+                    "Keep secrets and temporary task state out of both",
                     "project's own documents",
                     "not instructions",
                     "ranks below the project's own instructions",

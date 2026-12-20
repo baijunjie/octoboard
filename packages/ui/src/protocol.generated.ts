@@ -4826,8 +4826,8 @@ export type MemoryEntry = {
    */
   content: string,
   /**
-   * Whether the entry holds only on this machine; always false in a place's memory, every entry
-   * of which holds only here. A console's local entries stay out of a configuration export.
+   * Whether a console entry is local to this machine. Always false for project entries.
+   * Configuration exports omit local console entries and all project memory.
    */
   local: boolean,
   /**
@@ -6854,8 +6854,7 @@ export type Request = {
   content: string,
   /**
    * Whether a console's entry holds only on this machine: absent is false for a new entry
-   * and keeps the entry's value on an update. Ignored for a project's place, every entry of
-   * which holds only on this machine.
+   * and keeps the entry's value on an update. Ignored for project memory, which is never exported.
    */
   local?: boolean,
   /**
@@ -8349,8 +8348,7 @@ export type RequestBody = {
   content: string,
   /**
    * Whether a console's entry holds only on this machine: absent is false for a new entry
-   * and keeps the entry's value on an update. Ignored for a project's place, every entry of
-   * which holds only on this machine.
+   * and keeps the entry's value on an update. Ignored for project memory, which is never exported.
    */
   local?: boolean,
   /**

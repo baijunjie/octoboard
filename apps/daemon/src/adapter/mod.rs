@@ -235,7 +235,7 @@ pub struct LaunchSpec<'a> {
 /// sessions off: while Octoboard's memory is on (`memory_enabled`, the application setting at the
 /// launch), wherever the provider declares a per-launch switch for it, for every session. A
 /// console session keeps what it learns in its console's Octoboard memory, and a project session
-/// what holds only on this machine in its project's place's, each read by every agent and
+/// in the memory shared at its project's location, each read by every agent and
 /// account; the agent's own memory is split by agent and account, and a second place to save
 /// would compete with it. While Octoboard's memory is off, the agent's own memory is left as the
 /// agent and the user set it.

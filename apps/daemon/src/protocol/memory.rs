@@ -59,8 +59,7 @@ impl MemoryWriter {
 
 /// The fields of an entry its writer gives; the rest the store keeps. `local` says whether a
 /// console's entry holds only on this machine; `None` is false for a new entry and keeps the
-/// entry's value on an update. A place's entries are never marked, every one holding only on this
-/// machine, and `local` is ignored for them.
+/// entry's value on an update. Project memory ignores `local` because configuration exports omit it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MemoryDraft {
     pub summary: String,
@@ -87,8 +86,8 @@ pub struct MemoryEntry {
     pub summary: String,
     /// Markdown.
     pub content: String,
-    /// Whether the entry holds only on this machine; always false in a place's memory, every entry
-    /// of which holds only here. A console's local entries stay out of a configuration export.
+    /// Whether a console entry is local to this machine. Always false for project entries.
+    /// Configuration exports omit local console entries and all project memory.
     pub local: bool,
     /// Milliseconds since the epoch.
     pub created_at: i64,

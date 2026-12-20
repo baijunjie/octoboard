@@ -55,8 +55,8 @@ const COPY = {
   },
 } as const;
 
-/** A memory: a console's (the entries its console sessions have saved) or a project's (what every agent working in the
- * project keeps of what holds on the machine the project is on), which the user can read, correct, delete and add to. The list follows
+/** The user can read, correct, delete and add entries shared by a console's sessions or by project sessions
+ * at the same location. The list follows
  * the changes made while the dialog is open, and an entry's view or form opens over it. The dialog reads only the
  * daemon, so a window on a remote daemon has it too. */
 export function MemoryDialog({ target, onClose }: { target: MemoryTarget; onClose: () => void }): React.ReactElement {

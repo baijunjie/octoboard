@@ -109,9 +109,8 @@ pub(super) const CONSOLE_DELETE_MEMORY: ToolDef = ToolDef {
 
 pub(super) const PROJECT_SAVE_MEMORY: ToolDef = ToolDef {
     name: "save_memory",
-    description: "Save an entry of this project's memory: facts about the project that hold only \
-                  on this machine, which every session in this project reads, whatever its agent \
-                  or account, and every project of another console at the same directory. Without \
+    description: "Save an entry in this project's memory, shared by all project sessions at \
+                  the same directory on the same host across consoles, agents and accounts. Without \
                   `id` and `version` it creates an entry, which Octoboard gives an id. With both, \
                   it replaces the summary and content of the entry `id`; a `version` other than \
                   the entry's current one is refused, and the error carries the current entry, so \

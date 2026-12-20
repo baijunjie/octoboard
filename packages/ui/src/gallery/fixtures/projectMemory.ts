@@ -11,7 +11,7 @@ const worker = sessionOf("s-app", console_.id, PROJECT.id, "Speed up the build",
 const state = snapshotState({ consoles: [console_], projects: [PROJECT], sessions: [worker], settings: { ...DEFAULT_SETTINGS, memory_enabled: true } });
 
 /** An entry of the memory of the project's place, updated `minutes` minutes before the page loaded, by the user unless
- * `extra` says otherwise. Entries of a place are never marked as holding only on one machine, since they all hold only on the machine the project is on. */
+ * `extra` says otherwise. Project entries have no local flag. */
 function entry(id: string, minutes: number, extra: Partial<MemoryEntry> = {}): MemoryEntry {
   return entryOf(id, { scope: PROJECT_SCOPE, created_at: minutesAgo(minutes + 600), updated_at: minutesAgo(minutes), ...extra });
 }
@@ -33,7 +33,7 @@ export const projectMemoryScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project memory with entries",
-    description: "The project's own memory, opened from the project row's menu: the introduction says it holds what agents working in the project need to know about the machine the project is on, shared by every agent working in the project. Rows have no tag, since every entry of a project's memory is machine-only, and show when and by whom each was updated: by the agent whose session saved it, named (Codex, Claude Code), or by you. Console memory has the same list with its \"This machine only\" tag on marked entries.",
+    description: "The project's own memory, opened from the project row's menu: the introduction says all project sessions share this memory. Rows have no tag and show when and by whom each was updated: by the agent whose session saved it, named (Codex, Claude Code), or by you. Console memory has the same list with its \"This machine only\" tag on marked entries.",
     state,
     memory: { entries },
     steps: openProjectMemory,
@@ -43,7 +43,7 @@ export const projectMemoryScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project memory with no entries",
-    description: "The empty panel says there is no memory yet and that agents working in the project save here what they need to know about the machine the project is on. Delete all is unavailable.",
+    description: "The empty panel says there is no memory yet and invites the user to save what project sessions should remember. Delete all is unavailable.",
     state,
     steps: openProjectMemory,
   },
@@ -52,7 +52,7 @@ export const projectMemoryScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Add a project memory entry",
-    description: "Summary asks for one sentence. Content asks what applies to this project on this device. There is no \"This machine only\" checkbox under them.",
+    description: "Summary asks for one sentence. Content asks what project sessions should remember. There is no \"This machine only\" checkbox under them.",
     state,
     memory: { entries },
     steps: [...openProjectMemory, (ui) => ui.press(ui.t("memory.add"))],

@@ -10993,7 +10993,7 @@
         },
         "local": {
           "type": "boolean",
-          "description": "Whether the entry holds only on this machine; always false in a place's memory, every entry\nof which holds only here. A console's local entries stay out of a configuration export."
+          "description": "Whether a console entry is local to this machine. Always false for project entries.\nConfiguration exports omit local console entries and all project memory."
         },
         "created_at": {
           "type": "integer",
