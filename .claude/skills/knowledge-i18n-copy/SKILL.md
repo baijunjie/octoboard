@@ -17,9 +17,15 @@ following the target language's own UI idioms. **Do not carry the source languag
 When reviewing, read every string through as a whole sentence and judge it against that language's row; do not just scan
 for keywords.
 
-Where the project's own copy conventions, glossary or design system conflict with this document, the project's win. Values
-marked "default" here suit a typical consumer app; a project with a different positioning (B2B, finance and so on) may
-change them.
+The project's copy conventions, glossary, design system and "This project" section take precedence over the general
+rules here. Defaults suit a typical consumer app. For a different audience, such as business or finance users, follow
+the project's choices.
+
+Record only project conventions the user has supplied or confirmed, including exceptions to these rules. Ask before
+recording a pattern inferred from existing copy. Use the project's copy conventions document if it has one. Otherwise,
+for a project installation, append each convention to `## This project` in every host's project copy of this skill,
+creating the section at the end if needed. End each entry with "(the user's decision)". Reinstallation preserves this
+section. For a user-level installation, ask where to record the convention and keep it out of this file.
 
 When unsure, report back: stop, spell out what needs deciding (with the options) or what information is missing, together with what you have already found out, and let the recipient of the report (the user, or the dispatcher passing it on to the user) decide before going on; do not decide for yourself.
 
@@ -145,16 +151,42 @@ language; when the app renames something, go back and sync it.
 
 ### Input placeholders
 
-- For free text, use one short sentence that tells the user what to enter. Give no sample content. Keep the label,
-  placeholder and hint complementary. Leave persistent constraints and explanations in the hint.
-- When leaving the field blank applies a default, show that default alone.
-- Use an example only when it clarifies a special input format. Familiar formats such as email addresses and URLs
-  can stand alone. For syntax that needs an example prefix, use the language's localized prefix (`common.example`).
-- A search field does not correspond to a field to fill in, so it does not follow the example pattern. By default it
-  uses the standard word the language's UI is used to (搜索 / 検索 / Search); what is searched is told by the area it
-  sits in, and where that is unclear, by its accessible label. Only when searching is the page's main action, and the
-  field still fits a question at the narrowest display width, is it written as a guiding question (找什么？ / What are
-  you looking for?).
+- The label gives the field name and indicates whether the field is optional. For fields other than search, choose
+  the placeholder by what the user needs to know.
+
+  | What the user needs to know | What to show | Example |
+  |---|---|---|
+  | What belongs here, when an example might suggest the wrong purpose or narrow the scope | One short sentence describing what to enter | Describe this project's environment on this machine |
+  | A typical value, when the purpose and scope are already clear | A content example with the localized prefix below | Ex. Living room, bedroom |
+  | The required format | A valid format example without a prefix in any language | `name@example.com` |
+  | What happens if the field is left blank | The effective default, updated as the context changes, or a short description of the effect if there is no concrete value | Use the system language |
+
+- Match examples to the field's purpose and keep examples in related fields consistent. Use these prefixes for
+  content examples.
+
+  | Language | Prefix | Example |
+  |---|---|---|
+  | zh-Hans, zh-Hant | 例如： | 例如：室外 |
+  | ja | 例: (ASCII colon and space) | 例: 屋外 |
+  | en | Ex. | Ex. Outside |
+  | ko | 예: | 예: 실외 |
+  | fr | Ex. : (narrow no-break space U+202F before the colon) | Ex. : Extérieur |
+  | de | z. B. (no-break space) | z. B. Außen |
+  | es | p. ej. | p. ej. exterior |
+  | it | Es.: | Es.: Esterno |
+  | pt | Ex.: | Ex.: Área externa |
+  | ru | Например: | Например: снаружи |
+  | ar | مثال: | مثال: بالخارج |
+  | id | Misalnya: | Misalnya: Di luar |
+  | hi | उदाहरण: | उदाहरण: बाहर |
+  | tr | Örneğin: | Örneğin: Dışarıda |
+  | th | เช่น | เช่น ข้างนอก |
+  | vi | Ví dụ: | Ví dụ: Bên ngoài |
+
+- Search fields take no example. Use the language's standard term (搜索 / 検索 / Search). If the surrounding area
+  leaves the scope unclear, specify it in a visible label or the placeholder. Screen reader users must also be able
+  to tell what is searched. Use a guiding question (找什么？ / What are you looking for?) only when search is the
+  page's main action and the question fits at the narrowest supported width.
 
 ### Reference and scope
 
@@ -163,13 +195,14 @@ language; when the app renames something, go back and sync it.
   write it per "Destructive actions".
 - When one sentence covers several cases, use that one sentence ("this project" rather than separate "your project /
   the team's project"); split it only when "this affects other people" and nothing else on the screen says so.
-- Copy does not name this app: refer to it generically as 「本应用」 or 「应用」 (重启应用 / Restart App; other languages use
-  their own established wording), or drop the subject (Restart to finish updating), the same in every language: none of
-  them names it. Name it only in two kinds of place: where the reader has to match it against a name the system or
-  somewhere else shows (an entry in system settings, a notification's sender, the tooltip and accessible name of a
-  menu-bar or notification-area icon, a command name), or where the name is itself the content of the copy (the About
-  item, the window title, the license statement, a menu item whose wording the platform fixes, such as macOS Hide /
-  Quit). When it is named, the name comes from a placeholder fed by a single source of truth, never a literal.
+- In every language, avoid naming the app or making it the subject. State what happened directly (无法连接服务器)
+  or omit the subject (Restart to finish updating). When the app itself is the object, use the language's usual
+  generic term (重启应用 / Restart App). Use 「本应用」 only to distinguish it from another app.
+  Give the name only when it conveys information the reader needs. Typically the reader must match it to a name
+  elsewhere (a system settings entry, notification sender, menu-bar or notification-area icon tooltip and accessible
+  name, or command name), or the name is itself the content (About item, window title, license statement, or a
+  platform-defined menu item such as macOS Hide or Quit). Supply the name through a placeholder from a single
+  source of truth. Never hard-code it.
 - When a sentence mentions a UI name or permission name, quotes are consistent within the sentence: a single one gets
   none; several listed together all get quotes or none do. Names of user content such as file names are not governed by
   this. When quotes are used, use the language's quotation marks:
@@ -306,6 +339,9 @@ This governs actions in progress: the one the user just triggered, and backgroun
 
 ## Parentheses and spaces
 
+Actual values and format examples in input placeholders keep the punctuation and spacing the field accepts.
+The rules below do not apply to them.
+
 - Chinese and Japanese use full-width parentheses （）, with no space outside: 第 3 件（共 5 件）, 按年（省 20%）.
   A project may switch Chinese to half-width; see below.
 - A project that switches to half-width parentheses uses half-width throughout, never mixed with full-width. Spacing
@@ -338,8 +374,9 @@ This governs actions in progress: the one the user just triggered, and backgroun
 
 ## Capitalization
 
-In languages with case, capitalization is decided by the text's **role** in the UI, not by the translation's grammar;
-a format example retains the case required by its syntax, with the same localized prefix across platforms.
+In languages with case, the text's **role** in the UI determines capitalization. In input placeholders, preserve
+the original case of actual values and format examples. On every platform, follow the "Input placeholders" table
+for the case of content examples and their prefixes.
 
 ### Android, web and Windows
 
@@ -385,9 +422,9 @@ Title Case words per language:
 - A contraction takes the case of the word it replaces; don't lowercase the whole string (write Couldn't, Don't in a
   Title Case element).
 - tr case conversion uses the tr-TR mapping: i ↔ İ, ı ↔ I, not the default Unicode conversion.
-- A word the user must type to confirm: all caps in languages with case; languages without case are unaffected. A
-  type-to-confirm has two strings, the word the prompt asks for and the word actually compared; change both together,
-  because changing only one side means users of that language can never get through.
+- Write preset confirmation words in all caps in languages with case. Preserve names and other actual values
+  the user must type exactly. Update the word in the prompt and the word checked against the input together.
+  Changing only one prevents confirmation in that language.
 - These do not change with the rules:
 
   | Kind | Examples |
@@ -474,9 +511,9 @@ changed.
 - Markup inside a string (HTML, ICU, `<xliff:g>`, Markdown), attribute names and character entities are not translated,
   added or removed, and move only as a whole with the word order; the visible text inside the markup is localized as
   usual.
-- Numbers, dates, times, currencies and measurements are not written into literals; the platform's formatter produces
-  them and they are substituted through placeholders. Only typography rules such as the space between a number and its
-  unit or percent sign are written per language in the copy conventions.
+- Except for fixed format examples in input placeholders, insert numbers, dates, times, currencies and measurements
+  through placeholders using the platform's formatters. Format dynamic defaults as the field accepts them. Only
+  typography such as spacing before a unit or percent sign belongs in language-specific copy conventions.
 
 ## This project
 
@@ -484,8 +521,10 @@ changed.
   `vi`, `zh-CN` (Simplified), `zh-TW` (Traditional); all 17 have complete catalogs.
   (`packages/ui/src/i18n/languages.ts`; `docs/product/language.md`, "What is translated so far")
 - **Chinese tags**: the generic sections' `zh-Hans` and `zh-Hant` mean this project's `zh-CN` and `zh-TW`.
-- **Catalogs**: copy is written to fit `docs/standards/i18n-in-code.md`: a sentence with a variable part is one
-  message, and two whole sentences in a paragraph are written to be joined by the separator.
+  (`packages/ui/src/i18n/languages.ts`)
+- **Catalogs**: English is the source and fallback. For UI, provider and native catalog locations, message boundaries
+  and sentence separators, see `docs/standards/i18n-in-code.md`, "General principles", "What is translated, and where
+  it lives" and "Looking messages up", and `docs/product/language.md`, "The offered languages".
 - **Glossary**: zh-CN follows Apple's zh-Hans macOS terminology with the fixed terms 控制台 console, 会话 session,
   控制台会话 console session, 项目会话 project session, 智能体 agent, 移交 handoff, 转移 transfer (of branches, process
   trees or a parent), one half-width space between Chinese and Latin text,
@@ -567,24 +606,28 @@ changed.
   pronoun or role would be ambiguous — two things of the same kind on the screen that the sentence must tell apart — and
   never just to restate what an earlier sentence already named. This narrows "Reference and scope" above for this
   project. (the user's decision)
-- **Input placeholders** follow "Input placeholders" above. Every editable text input has a non-empty placeholder,
-  including one whose current value hides it, except a report page's fields, whose content is the agent's. The
-  placeholder is a hint, never an initial value or a stand-in for the label, accessible name, description or validation.
-  - Ask for the intended content in free-form fields, including optional descriptions and instructions, names,
-    memory entries and the session composer. Required fields follow the same rule.
-  - When an example clarifies special syntax, use the localized example prefix (`common.example`) unless the format
-    stands alone, as with a URL.
-  - Show an effective default without a prefix and update it with the context (a session title from its project's
-    name, a project name from the directory or repository name). Name an inherited setting or retained value when
-    leaving the field empty selects it. Never present item-specific defaults as one shared value for a batch.
-  - A multi-value field's input (the Tags field) names the empty state while its list is empty ("No tags") and invites
-    adding another once it holds an item ("Add a tag").
-  - A search field (a `SearchField`, a filter or find field) takes the standard word "Search" in each language (zh-CN
-    搜索) through the one key `common.search`, with no example and no default; its accessible label names what is
-    searched ("Search settings").
-  - A field that takes a syntax of its own, with no visible label to say what it is, names itself and gives an example
-    of exactly what the daemon accepts ("File mask, such as *.ts, !*.test.ts"), its description saying the rest; the
-    example is laid out to show in full at every supported width and language.
+- **Input placeholders**: `docs/standards/ui.md`, "Fields and choices", takes precedence over "Input placeholders".
+  Every editable text input has a non-empty placeholder even when a value hides it. Report page fields are exempt
+  (`docs/product/report-page-components.md`, "Pages stored with a form"). A placeholder is a hint. Keep the label,
+  accessible name, description and validation independent of it and never prefill the field with the hint.
+  - Free text takes a short, direct request for the intended content. This includes required and optional names,
+    descriptions, instructions, memory entries and the session composer. Omit content examples even when the
+    purpose is clear. Keep the label, placeholder and hint complementary.
+  - When blank selects a default, show only the effective value, without a prefix. Update it with context, such as
+    the project name for a session title or the directory or repository name for a project. Name an inherited
+    setting or retained value when it applies. Never show one shared default for a batch with per-item defaults.
+  - Only a required format warrants an example. A familiar format such as a URL stands alone. For special syntax
+    that needs an introduction, use the localized `common.example` prefix. This is a project exception to the
+    unprefixed format rule. (`docs/standards/ui-accessibility.md`, "Text direction",
+    `packages/ui/src/settings/extensions/ImportMcpJsonDialog.tsx`)
+  - Without a visible label, name the syntax field and show an example the daemon accepts ("File mask, such as
+    `*.ts, !*.test.ts`"). Keep the entire example visible at every supported width in every language and put the
+    remaining guidance in the description. (`docs/product/finding-in-files.md`, "The file mask")
+  - A multi-value input names the empty state ("No tags") and invites another entry once the list has an item
+    ("Add a tag"). (`packages/ui/src/i18n/messages/en.ts`, `dialog.project.noTags` and `dialog.project.addTag`)
+  - Search, filter and find fields always use `common.search` ("Search", zh-CN 搜索), without an example, default or
+    guiding question. Give the scope in the accessible label ("Search settings"). If the surroundings leave it
+    unclear, also use a visible label. (`packages/ui/src/i18n/messages/en.ts`, `common.search`)
 - **Empty-state copy**: an empty state's title carries no punctuation at all, a comma inside it included, which is
   stricter than the "Empty-state titles" rule above; what the title cannot hold goes in the line under it, and a
   state said in one breath somewhere else — a notice over content shown anyway, a live region speaking for a panel
