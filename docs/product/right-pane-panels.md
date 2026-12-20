@@ -389,8 +389,9 @@ Two things clear what of the right pane covers the conversation view's area, so 
 
 - an archive view opened — View all in a project's "View archive" submenu, say — or arrived at by Back or Forward (see
   "The archive view" in `docs/product/archive-view.md`);
-- Quote in the file viewer or the Find in files preview, which writes into the conversation view's input (see
-  "Selecting and copying" in `docs/product/file-viewer.md`).
+- a successful Quote in the file viewer or the Find in files preview (see "Selecting and copying" in
+  `docs/product/file-viewer.md`) or on a report page (see "Selecting and quoting report text" in
+  `docs/product/report-panel.md`).
 
 What is cleared depends on the layout as it stands, and nothing else changes:
 

@@ -57,8 +57,7 @@ export function isWholeDocumentSelected(region: HTMLElement): boolean {
 }
 
 /**
- * Makes a copy of a selection that is the whole of a rendered document put the document's Markdown
- * source on the clipboard: a document selection holds no text for its fenced blocks (see
+ * A whole document uses its Markdown source or the text of the rendered report: a document selection holds no text for its fenced blocks (see
  * `selectDocument`), so the browser's own copy would leave a gap where each one was. A selection of
  * part of the document is left to the browser, which copies what it can reach. Returns whether it
  * handled the copy.
@@ -66,10 +65,20 @@ export function isWholeDocumentSelected(region: HTMLElement): boolean {
 export function copyDocument(
   event: { clipboardData: DataTransfer | null; preventDefault: () => void },
   region: HTMLElement,
-  source: string,
+  source: DocumentSource,
 ): boolean {
-  if (!event.clipboardData || !isWholeDocumentSelected(region)) return false;
-  event.clipboardData.setData("text/plain", source);
+  if (!event.clipboardData) return false;
+  const text = wholeDocumentText(region, source);
+  if (text === undefined) return false;
+  event.clipboardData.setData("text/plain", text);
   event.preventDefault();
   return true;
+}
+
+export type DocumentSource = string | ((region: HTMLElement) => string);
+
+/** Read a report lazily, only for a whole-page copy or quote. */
+export function wholeDocumentText(region: HTMLElement, source?: DocumentSource): string | undefined {
+  if (source === undefined || !isWholeDocumentSelected(region)) return undefined;
+  return typeof source === "string" ? source : source(region);
 }

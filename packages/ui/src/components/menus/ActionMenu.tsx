@@ -50,6 +50,7 @@ export function ActionMenu({
   contextTargetRef,
   popoverOwner,
   contextOnly = false,
+  ignoreContextTarget,
   onContextOpen,
   leavesContextToBrowser,
   onClosed,
@@ -82,6 +83,8 @@ export function ActionMenu({
   popoverOwner?: string;
   /** Opens only from the target's context menu gesture, without a visible or tabbable trigger. */
   contextOnly?: boolean;
+  /** Descendants with their own pointer and keyboard menus, such as a report table's filter. */
+  ignoreContextTarget?: (target: EventTarget | null) => boolean;
   /** Refreshes actions before opening; runs before the target's own context menu handler. Told where the
    * menu opens (the pointer, or below the focused element for the keyboard) and whether the keyboard did it. */
   onContextOpen?: (opened: { clientX: number; clientY: number; byKey: boolean }) => void;
@@ -240,6 +243,7 @@ export function ActionMenu({
     // must not take focus: a target without its own focus handling would pull it off whatever had
     // it (typically the terminal), and the menu returns focus to where it stood at the gesture.
     const onMouseDown = (event: MouseEvent) => {
+      if (ignoreContextTarget?.(event.target)) return;
       if (leavesContextRef.current?.(event)) return;
       if (isSecondaryPress(event, host, !contextOnly)) {
         event.preventDefault();
@@ -249,6 +253,7 @@ export function ActionMenu({
       }
     };
     const onContextMenu = (event: MouseEvent, byKey = false) => {
+      if (ignoreContextTarget?.(event.target)) return;
       if (!byKey && leavesContextRef.current?.(event)) return;
       event.preventDefault();
       if (contextOnly) event.stopPropagation();
@@ -271,6 +276,7 @@ export function ActionMenu({
     // already cancelled the key, and an outer one leaves it.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey))) return;
+      if (ignoreContextTarget?.(event.target)) return;
       event.preventDefault();
       if (contextOnly) event.stopPropagation();
       skipKeyContextMenu();
@@ -285,7 +291,7 @@ export function ActionMenu({
       target.removeEventListener("contextmenu", onContextMenu, contextOnly);
       target.removeEventListener("keydown", onKeyDown, contextOnly);
     };
-  }, [contextTargetRef, contextOnly, contextOpenRef, leavesContextRef, host]);
+  }, [contextTargetRef, contextOnly, ignoreContextTarget, contextOpenRef, leavesContextRef, host]);
 
   // react-aria's popover ignores a press outside it made with anything but the primary button, so
   // a right-click while the menu is open would leave it open (and, on the web, show the browser's

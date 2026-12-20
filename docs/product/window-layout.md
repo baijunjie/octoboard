@@ -500,10 +500,12 @@ other.
 
 **A terminal has its own editing menu** in both the desktop app and a browser (see "The editing menu" in
 `docs/product/terminal-copy-paste-and-selection.md`), and so do the file viewer's code regions and rendered Markdown
-documents (see "Selecting and copying" in `docs/product/file-viewer.md`).
+documents (see "Selecting and copying" in `docs/product/file-viewer.md`) and the current report page (see "Selecting
+and quoting report text" in `docs/product/report-panel.md`).
 
 **In a browser** the browser's own menu stays everywhere except over the rows, headers and avatars that open an action
-menu, over a terminal, and over the file viewer's text, apart from a link or an image inside a rendered document.
+menu, a terminal, the file viewer's text and the report page. Links, images and text fields in the viewer or report
+keep the browser's menu.
 
 A menu that a second right-click opens again while it is still open takes keyboard focus anew, as on its first
 opening, so the arrow keys and Escape keep working in it.

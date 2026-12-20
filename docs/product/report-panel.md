@@ -222,6 +222,21 @@ the report panel's first enabled header control, its focus ring showing only whe
 focus ring after a focus move the window makes on its own" in `docs/product/moving-focus-between-regions.md`). If a
 modal dialog is open, focus stays within it instead. Replacing a page leaves focus elsewhere in the window where it is.
 
+## Selecting and quoting report text
+
+Right-click the page or, with focus on it, press the Menu key or `Shift+F10`. With no text selected on the page,
+the menu offers only **Select all**. With text selected, it offers **Copy**, **Quote** and **Select all** in that
+order. Text fields such as a table's filter keep their own editing menu and shortcuts.
+
+- **Select all** or Cmd+A / Ctrl+A selects the current page's title and content. The panel header, pager and other
+  pages stay outside the selection. Copying or quoting the whole page includes highlighted code in reading order.
+- **Copy** puts the text selected when the menu opened on the clipboard.
+- **Quote** puts the same text into the selected session's input as a block quote without sending it. Once the menu
+  closes, a successful quote uncovers the input and moves keyboard focus there (see "Clearing what covers the
+  conversation view's area" in `docs/product/right-pane-panels.md`). Quote is disabled with a reason while the
+  session cannot take the quote. The format and the checks before writing are in "What Quote writes" in
+  `docs/product/terminal-copy-paste-and-selection.md`.
+
 ## Every page is read-only
 
 **A page takes no input and no submission**, the newest included. `show_page` and `update_page` refuse a page holding an

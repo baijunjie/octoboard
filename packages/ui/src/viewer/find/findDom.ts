@@ -1,6 +1,6 @@
 import { matchOffsets } from "./find";
 import { FIND_CURRENT_HIGHLIGHT, FIND_MATCH_HIGHLIGHT } from "./findHighlight";
-import { codeBlocksOf } from "../code/rendererDom";
+import { codeBlocksOf, shadowRootsIn } from "../code/rendererDom";
 
 /** What marks an element the find bar searches in: the viewer's text surfaces, a file's code, a
  * diff or a rendered document. Anything else in the viewer (the header, notices, images) is not. */
@@ -96,6 +96,48 @@ function regionBlocks(region: Element): TextBlock[] {
   }
   flush();
   return blocks;
+}
+
+/** A whole report selection cannot reach highlighted code inside shadow roots. Read those lines
+ * in place alongside the surrounding text, preserving native selection formatting elsewhere. */
+export function selectedReportText(region: HTMLElement): string {
+  if (shadowRootsIn(region).length === 0) return region.ownerDocument.getSelection()?.toString() ?? "";
+  // A find block ends at each cell and skips empty cells. Copy keeps their positions instead.
+  const lines: string[] = [];
+  let line = "";
+  const flush = () => {
+    if (line.trim()) lines.push(line);
+    line = "";
+  };
+  const visit = (node: Node) => {
+    if (node instanceof Text) {
+      line += node.data;
+      return;
+    }
+    if (!(node instanceof Element) || node.matches(NOT_TEXT)) return;
+    if (node.shadowRoot) {
+      flush();
+      for (const block of codeBlocks(node.shadowRoot)) lines.push(block.text.replace(/\r?\n$/u, ""));
+      return;
+    }
+    if (node instanceof HTMLTableRowElement) {
+      flush();
+      lines.push(Array.from(node.cells, (cell) => cell.innerText ?? cell.textContent).join("\t"));
+      return;
+    }
+    if (node instanceof HTMLBRElement) {
+      lines.push(line);
+      line = "";
+      return;
+    }
+    const block = node.matches(BLOCKS);
+    if (block) flush();
+    node.childNodes.forEach(visit);
+    if (block) flush();
+  };
+  visit(region);
+  flush();
+  return lines.join("\n");
 }
 
 /** The viewer's text surfaces under `container`, in order, and `container` itself when it is one. */

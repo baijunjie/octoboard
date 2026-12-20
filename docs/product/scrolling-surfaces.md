@@ -112,8 +112,10 @@ Three kinds of scrolling show no fade:
 ## Scrolling a surface from the keyboard
 
 A surface whose own content takes keyboard focus is scrolled by moving through that content: a list by its rows, a tab
-strip by its tabs. The file viewer's reading surfaces take focus themselves, whether or not they scroll, because
-selecting and copying is theirs as well (see "Selecting and copying" in `docs/product/file-viewer.md`).
+strip by its tabs. The file viewer's reading surfaces and the current report page take focus themselves even when
+their content fits, so the user can select and copy text (see "Selecting and copying" in `docs/product/file-viewer.md`
+and "Selecting and quoting report text" in `docs/product/report-panel.md`). The report page is named by its title,
+or "Report" for a page with none.
 
 **Where nothing else on screen would scroll it, the surface itself becomes a tab stop while it scrolls** — a region
 named for what it holds, which the arrow keys, Page Up and Page Down then scroll. It is **no stop once its content
@@ -134,10 +136,9 @@ covers. These are:
 - **an empty-state failure taller than the pane, panel or dialog body it fills**, named by its heading. Nothing around
   it scrolls, and its lines and details hold little or nothing that takes focus, so without it what is scrolled out of
   view there would be out of the keyboard's reach.
-- **a report page**, named by the page's title, or "Report" for a page with none, and inside it **a block that scrolls
-  sideways** — a code block, a diff and monospaced copyable text, named by its label or, without one, as code, a diff
-  or text to copy, and a table wider than the page, named by its caption or as a table (see
-  `docs/product/report-page-components.md`).
+- **a block that scrolls sideways inside a report page** — a code block, a diff and monospaced copyable text,
+  named by its label or, without one, as code, a diff or text to copy, and a table wider than the page,
+  named by its caption or as a table (see `docs/product/report-page-components.md`).
 - **an image in the file viewer zoomed larger than its view**, named by the file; Left and Right there move between
   files rather than scroll it (see "Panning a zoomed image" in `docs/product/zooming-images-in-the-file-viewer.md`).
 - **the list of accounts in the rail's account quota panel**, named "Accounts". Its rows hold nothing that takes focus,

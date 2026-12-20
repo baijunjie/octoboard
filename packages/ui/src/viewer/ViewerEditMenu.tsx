@@ -8,8 +8,9 @@ import { raiseQuoteRefused } from "../components/host/raiseQuoteRefused";
 import { ActionMenu } from "../components/menus/ActionMenu";
 import { ActionableError } from "../errors/actionableError";
 import { useT } from "../i18n/react";
+import { usesNativeEditing } from "../input/contextMenuGuard";
 import { usePlatform } from "../platform/react";
-import { isWholeDocumentSelected } from "./selectAll";
+import { wholeDocumentText, type DocumentSource } from "./selectAll";
 import { SurfaceCloseContext } from "./surfaceClose";
 import { readSelection, restoreSelection, type FoundSelection } from "./textSelection";
 
@@ -21,7 +22,7 @@ const NATIVE_MENU_TARGET = "a[href], img";
  * Select All. Quote writes the selection into the input of the session the window shows, where there is a terminal
  * to quote into (`useQuoteTarget`). `region` is the surface's own focusable element, which Select All and a copy are
  * about; `selectAll` is what that surface's Select All key does there. `source` is the Markdown
- * of a rendered document, which a copy of the whole document puts on the clipboard, as the key's
+ * of a rendered document or the text of a report, which a copy of the whole document puts on the clipboard, as the key's
  * does (`copyDocument`).
  *
  * Select All is the key's: where `selectAll` leaves the key to the browser (it returns false), so does the menu.
@@ -34,10 +35,12 @@ const NATIVE_MENU_TARGET = "a[href], img";
  * instead of the dialog's opener (`QuoteTarget.revealInput`). The dialog closes once the menu has closed, as Select All
  * acts: the dialog going while the menu still returns focus to it would fight that return.
  */
-export function ViewerEditMenu({ region, selectAll, source }: {
+export function ViewerEditMenu({ region, selectAll, source, revealOnQuote }: {
   region: React.RefObject<HTMLElement | null>;
   selectAll: (region: HTMLElement) => boolean;
-  source?: string;
+  source?: DocumentSource;
+  /** A panel can cover the input even without a dialog to dismiss. */
+  revealOnQuote?: boolean;
 }): React.ReactElement {
   const t = useT();
   const { clipboard, kind } = usePlatform();
@@ -71,7 +74,7 @@ export function ViewerEditMenu({ region, selectAll, source }: {
     label: t("common.quote"), icon: TextQuote, disabled: quoteBlock !== undefined,
     reason: quoteBlock && { state: t(quoteBlock === "program" ? "common.quoteProgramBlocked" : "viewer.quoteUnavailable") },
     onClick: () => {
-      if (closeSurface) {
+      if (closeSurface || revealOnQuote) {
         quoting.current = selection;
         return;
       }
@@ -88,6 +91,7 @@ export function ViewerEditMenu({ region, selectAll, source }: {
       className="hidden"
       contextOnly
       contextTargetRef={region}
+      ignoreContextTarget={usesNativeEditing}
       leavesContextToBrowser={(event) => kind !== "tauri" && event.target instanceof Element && event.target.closest(NATIVE_MENU_TARGET) !== null}
       onContextOpen={() => {
         // Opened again before it has gone, the menu drops a Select All still waiting for that close.
@@ -96,10 +100,15 @@ export function ViewerEditMenu({ region, selectAll, source }: {
         const element = region.current;
         // A menu still closing keeps the selection it found, and offers its text again when opened anew: a browser may
         // have cleared the selection as focus entered the menu, or selected the word under the second right-click.
-        if (!kept.current) {
-          const found = element ? readSelection(element) : null;
-          if (element && found) {
-            kept.current = { ends: found.ends, text: source !== undefined && isWholeDocumentSelected(element) ? source : found.text };
+        if (!kept.current && element) {
+          const text = wholeDocumentText(element, source);
+          if (text !== undefined) {
+            kept.current = {
+              ends: { startContainer: element, startOffset: 0, endContainer: element, endOffset: element.childNodes.length },
+              text,
+            };
+          } else {
+            kept.current = readSelection(element);
           }
         }
         setSelection(kept.current?.text ?? "");
@@ -132,9 +141,9 @@ export function ViewerEditMenu({ region, selectAll, source }: {
         quoting.current = null;
         if (quoted !== null) {
           const block = quoteTarget ? quoteTarget.blocked() : "input";
-          if (block === undefined && quoteTarget && closeSurface) {
+          if (block === undefined && quoteTarget && (closeSurface || revealOnQuote)) {
             quoteTarget.quote(quoted);
-            quoteTarget.revealInput(closeSurface);
+            quoteTarget.revealInput(closeSurface ?? (() => {}));
             return;
           }
           // Blocked since the menu opened: nothing is written and the dialog stays, with the selection as for no action

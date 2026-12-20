@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { copyDocument, isSelectAll, isWholeDocumentSelected, selectCode, selectDocument } from "./selectAll";
@@ -75,6 +75,21 @@ it("copies the Markdown source when the whole document is selected, and leaves a
   expect(copyDocument(part.event, frame(), "# Title\n\ntext\n")).toBe(false);
   expect(part.data.size).toBe(0);
   expect(part.prevented()).toBe(false);
+});
+
+it("reads a report only for a whole-page clipboard copy", () => {
+  frame().innerHTML = "<p>first</p><p>second</p>";
+  const readReport = vi.fn(() => "first\nsecond");
+  document.getSelection()!.selectAllChildren(frame().querySelector("p")!);
+  expect(copyDocument(clipboardEvent().event, frame(), readReport)).toBe(false);
+  expect(readReport).not.toHaveBeenCalled();
+
+  selectDocument(frame());
+  const whole = clipboardEvent();
+  expect(copyDocument(whole.event, frame(), readReport)).toBe(true);
+  expect(readReport).toHaveBeenCalledExactlyOnceWith(frame());
+  expect(whole.data.get("text/plain")).toBe("first\nsecond");
+  expect(whole.prevented()).toBe(true);
 });
 
 it("tells a document selected whole from a part of it, an empty selection and a selection elsewhere", () => {

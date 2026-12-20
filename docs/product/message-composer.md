@@ -379,6 +379,8 @@ the composer instead of the conversation view, without sending anything:
   `docs/product/file-viewer.md`) writes its block quote into the composer of the session the window shows; once the
   dialog has closed and the conversation view is uncovered, keyboard focus goes to the composer's editor. It is offered
   whenever text is selected.
+- **Quote** on a report page (see "Selecting and quoting report text" in `docs/product/report-panel.md`) writes
+  the selection into the composer and focuses its editor, uncovering it if necessary.
 - **Add as context** on a file or folder of the Files mode (see "A row's actions" in `docs/product/project-pane.md`)
   writes the entry's path as text, relative to the project's root and quoted as a file mention's path is sent.
 

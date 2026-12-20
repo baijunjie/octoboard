@@ -259,8 +259,12 @@ their cascade order does not depend on which screen opened first.
   daemon refuses `submit_page`, and a form is asked with `ask_questions`, drawn by `src/questions/`). `ReportPanel.tsx`
   owns the pager, header badges and change announcements (`PageChange`), and marks the page it shows as seen while the panel
   is on screen, not merely mounted (`reportShown.ts`: `ReportShownContext`, provided by `App.tsx` around the right pane).
-  `listPages.ts` and
-  `useProjectReportSession.ts` handle listing and panel selection. `src/store/reducer.ts` merges listings with
+  Its `PageSection` scopes selection to the current page and shares `src/viewer/ViewerEditMenu.tsx` with the file viewer.
+  The menu and keyboard copy share `src/viewer/selectAll.ts` and `selectedReportText` in `src/viewer/find/findDom.ts`
+  for whole pages, including highlighted code. The menu uses `ActionMenu.ignoreContextTarget` with `usesNativeEditing`
+  (`src/input/contextMenuGuard.ts`) to leave fields their own menus. The panel sets `revealOnQuote` so `QuoteTarget`
+  reveals the session input even when there is no viewer dialog to close.
+  `listPages.ts` and `useProjectReportSession.ts` handle listing and panel selection. `src/store/reducer.ts` merges listings with
   broadcasts by independent content and submission revisions (`mergePage`, for a page stored with a submission) and
   tracks which sessions have a full listing (`listedPages`). `pageTime.ts` formats timestamps.
   `page/` renders the validated component tree with native controls, over the form machinery of `src/forms/`. It

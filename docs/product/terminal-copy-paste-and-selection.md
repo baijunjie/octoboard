@@ -51,10 +51,11 @@ allows, shows an error alert.
 
 ## What Quote writes
 
-Quote, in the editing menu above and in the file viewer's text menu (see "Selecting and copying" in
-`docs/product/file-viewer.md`), which the Find in files preview shares, writes text into the input of a session's agent as a Markdown block quote for the user
-to go on typing under. It is never sent: nothing reaches the agent as a message until the user sends the input. While
-that session's message composer is on, the quote is written at the end of the composer's text instead of into the
+Quote writes text into the session's input as a Markdown block quote for the user to go on typing under. This applies
+to the editing menu above, the text menu shared by the file viewer and Find in files (see "Selecting and copying" in
+`docs/product/file-viewer.md`) and the Report panel (see "Selecting and quoting report text" in
+`docs/product/report-panel.md`). The quote reaches the agent as a message only when the user sends the input.
+While that session's message composer is on, the quote is written at the end of the composer's text instead of into the
 terminal, and only the first three rules below apply to it (see "Text from elsewhere: Quote and Add as context" in
 `docs/product/message-composer.md`).
 
@@ -78,9 +79,9 @@ terminal, and only the first three rules below apply to it (see "Text from elsew
   program turned bracketed paste mode off, after the menu opened — is not written, and an error alert says the
   selection could not be quoted and that nothing was written to the input box, with the remedy to quote again once
   the cause has passed (see "Recovery and unexpected errors" in `docs/product/error-alerts.md`). From the conversation
-  view's own editing menu the alert speaks of that session not taking input; from the file viewer or the Find in
-  files preview, of no session being ready for input. A file viewer or Find in files dialog stays open then, with its
-  selection kept.
+  view's own editing menu the alert speaks of that session not taking input. From the file viewer, Find in files
+  preview or Report panel, it speaks of no session being ready for input. The selection stays in place and any
+  quoting dialog stays open.
 
 ## Selecting with the mouse
 

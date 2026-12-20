@@ -14,6 +14,9 @@ import { press } from "../components/alerts/detailsTestSupport";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { PanelFrameProvider } from "../components/panel/PanelHeader";
 import { focusLanding, focusLandingWithoutText } from "../components/focus/regionFocus";
+import { QuoteTargetContext, type QuoteTarget } from "../components/host/quoteTarget";
+import type { ClipboardCapability } from "../platform";
+import { chooseItem, menuEntries, recordSelections, rightClick } from "../viewer/viewerTestSupport";
 import { PlatformProvider } from "../platform/react";
 import type { Event, Page, PageContent } from "../protocol";
 import { applyDaemonEvent, createStateStore, DaemonProvider, type Daemon } from "../store";
@@ -21,7 +24,7 @@ import { click, type, withoutIsolates } from "../test/dom";
 import { testDaemon } from "../test/testDaemon";
 import { ReportPanel } from "./ReportPanel";
 import { ReportShownContext } from "./reportShown";
-import { BROWSER_HOST } from "../test/hosts";
+import { BROWSER_HOST, IS_MAC } from "../test/hosts";
 import { fakeTimers } from "../test/clock";
 
 vi.mock("../preferences/theme", () => ({ useOctoboardTheme: () => ({ resolved: "light" }) }));
@@ -46,7 +49,7 @@ const formContent = (label: string): PageContent => ({
  * section of its own that is removed when the test finishes. `close` unmounts it sooner, as closing the panel or
  * switching to another session does. `shown` is whether the panel is on screen (`ReportShownContext`), which `show`
  * changes while it stays mounted, as hiding or revealing its pane does. */
-function mountPanel(daemon: Daemon, sessionId: string, shown = false) {
+function mountPanel(daemon: Daemon, sessionId: string, shown = false, menu?: { clipboard: ClipboardCapability; target: QuoteTarget }) {
   const container = document.body.appendChild(document.createElement("section"));
   container.dataset.region = "panel-report";
   const root = createRoot(container);
@@ -60,11 +63,13 @@ function mountPanel(daemon: Daemon, sessionId: string, shown = false) {
   onTestFinished(close);
   const render = (onScreen: boolean) => act(() => root.render(
     <StrictMode>
-      <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}>
+      <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST, clipboard: menu?.clipboard }}>
         <DaemonProvider value={daemon}>
           <ReportShownContext.Provider value={onScreen}>
             <PanelFrameProvider value={{ canMaximize: false, maximized: false, onToggleMaximized: () => {}, onClose: () => {} }}>
-              <ReportPanel key={sessionId} sessionId={sessionId} />
+              <QuoteTargetContext.Provider value={menu?.target}>
+                <ReportPanel key={sessionId} sessionId={sessionId} />
+              </QuoteTargetContext.Provider>
             </PanelFrameProvider>
           </ReportShownContext.Provider>
         </DaemonProvider>
@@ -74,6 +79,60 @@ function mountPanel(daemon: Daemon, sessionId: string, shown = false) {
   render(shown);
   return { container, close, show: render };
 }
+
+function reportMenu() {
+  const pages = ["Earlier", "Latest"].map((title, i) => pageOf(title, "session", { title, body: [{ type: "stat", label: "Users", value: "Four" }] }, i));
+  const store = createStateStore({ pages: new Map([["session", pages]]) });
+  const request = vi.fn();
+  const writeText = vi.fn(async () => {});
+  const quote = vi.fn();
+  const revealInput = vi.fn();
+  const { container } = mountPanel(testDaemon({ store, request }), "session", true, {
+    clipboard: { writeText, readText: async () => "" },
+    target: { blocked: () => undefined, quote, revealInput, project: () => undefined, contextBlocked: () => false, addContext: () => {} },
+  });
+  return { title: container.querySelector("h3")!, writeText, quote, revealInput, request };
+}
+
+it("offers only Select all without a report selection and confines it to the current page", async () => {
+  const { title } = reportMenu();
+  document.getSelection()!.removeAllRanges();
+  const selections = recordSelections();
+  expect((await rightClick(title)).defaultPrevented).toBe(true);
+  expect(menuEntries()).toEqual(["Select all"]);
+  await chooseItem("Select all");
+  expect(selections).toEqual(["LatestUsersFour"]);
+});
+
+it("copies only the current page with the keyboard after Select all", () => {
+  const { title } = reportMenu();
+  const select = new KeyboardEvent("keydown", { key: "a", metaKey: IS_MAC, ctrlKey: !IS_MAC, bubbles: true, cancelable: true });
+  act(() => void title.dispatchEvent(select));
+  expect(select.defaultPrevented).toBe(true);
+  const setData = vi.fn();
+  const copy = Object.assign(new window.Event("copy", { bubbles: true, cancelable: true }), { clipboardData: { setData } });
+  act(() => void title.dispatchEvent(copy));
+  expect(copy.defaultPrevented).toBe(true);
+  expect(setData).toHaveBeenCalledExactlyOnceWith("text/plain", "LatestUsersFour");
+});
+
+it.each(["Copy", "Quote"])("offers %s for selected report text without sending it", async (action) => {
+  const { title, writeText, quote, revealInput, request } = reportMenu();
+  document.getSelection()!.selectAllChildren(title);
+  await rightClick(title);
+  expect(menuEntries()).toEqual(["Copy", "Quote", "Select all"]);
+  await chooseItem(action);
+  if (action === "Copy") {
+    expect(writeText).toHaveBeenCalledExactlyOnceWith("Latest");
+    expect(quote).not.toHaveBeenCalled();
+    expect(revealInput).not.toHaveBeenCalled();
+  } else {
+    expect(quote).toHaveBeenCalledExactlyOnceWith("Latest");
+    expect(revealInput).toHaveBeenCalledOnce();
+    expect(writeText).not.toHaveBeenCalled();
+  }
+  expect(request).not.toHaveBeenCalled();
+});
 
 function renderReport(pageCount = 2) {
   const pages = Array.from({ length: pageCount }, (_, i) => pageOf(`page-${i}`, "console-session", formContent(`Page ${i}`), pageCount - i));
@@ -370,6 +429,21 @@ it("shows a page submitted before pages became read-only with what it was submit
   expect(noteField(container).readOnly).toBe(true);
   expect(sendButton(container)?.disabled).toBe(true);
   expect(container.textContent).toContain("Submitted");
+});
+
+it("leaves the table filter its native editing menu and Select all shortcut", async () => {
+  const page = pageOf("table", "s", { body: [{ type: "table", columns: [{ label: "Name" }], rows: [["Ada"]] }] }, 0);
+  const { container } = mountPanel(testDaemon({ state: { pages: new Map([["s", [page]]]) } }), "s", true);
+  const filter = container.querySelector<HTMLInputElement>('input[aria-label="Filter rows"]')!;
+  act(() => filter.focus());
+  type(filter, "Ada");
+  expect((await rightClick(filter)).defaultPrevented).toBe(false);
+  for (const gesture of [{ key: "ContextMenu" }, { key: "F10", shiftKey: true }, { key: "a", metaKey: IS_MAC, ctrlKey: !IS_MAC }]) {
+    const event = new KeyboardEvent("keydown", { ...gesture, bubbles: true, cancelable: true });
+    act(() => void filter.dispatchEvent(event));
+    expect(event.defaultPrevented, gesture.key).toBe(false);
+  }
+  expect(menuEntries()).toEqual([]);
 });
 
 it("shows all rows when an update disables filtering and leaves the query empty when filtering returns", async () => {

@@ -1,6 +1,6 @@
 import { errorPresentation, type ErrorPresentation } from "../errors/errorPresentation";
 import { FileText } from "lucide-react";
-import React, { useContext, useEffect, useId, useLayoutEffect, useState } from "react";
+import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { PagerButton } from "../components/controls/PagerButton";
 import { PaneFailure } from "../components/alerts/PaneFailure";
@@ -15,6 +15,11 @@ import { CenteredEmptyPanel } from "../components/panel/EmptyPanel";
 import { FadedScroller, useFadeRegion } from "../components/scroll/scrollFade";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { useCurrentLanguage, useT } from "../i18n/react";
+import { usesNativeEditing } from "../input/contextMenuGuard";
+import { usePlatform } from "../platform/react";
+import { FIND_REGION, selectedReportText } from "../viewer/find/findDom";
+import { copyDocument, isSelectAll, selectDocument } from "../viewer/selectAll";
+import { ViewerEditMenu } from "../viewer/ViewerEditMenu";
 import type { Page } from "../protocol";
 import { markPageSeen, useDaemon, useDaemonStore } from "../store";
 import { listPages } from "./listPages";
@@ -230,15 +235,32 @@ function PageSection({ sessionId, page }: { sessionId: string; page: Page }): Re
   }, [store, sessionId, page.id, shown, unseen]);
   const pageId = useId();
   const epoch = useDaemonStore((s) => s.snapshotEpoch);
-  const region = useFadeRegion({ label: page.content.title ?? t("panel.report.name") });
+  const { host } = usePlatform();
+  const content = useRef<HTMLDivElement>(null);
+  const region = useFadeRegion({ label: page.content.title ?? t("panel.report.name"), always: true });
 
   return (
     <>
       <HandoffOnUnmount from={`[id="${pageId}"]`} to={() => handFocusToRegionStart("panel-report")} />
       <PageChange key={epoch} page={page} />
-      <FadedScroller id={pageId} region={region} className="min-h-0 flex-1 px-(--pane-inset) pt-2 pb-3">
-        <PageView content={page.content} submission={page.submission} />
-      </FadedScroller>
+      <div className={`flex min-h-0 flex-1 flex-col ${region.insetRing}`}>
+        <FadedScroller
+          id={pageId}
+          ref={content}
+          region={region}
+          className="min-h-0 flex-1 px-(--pane-inset) pt-2 pb-3"
+          {...FIND_REGION}
+          onKeyDown={(event) => {
+            if (!event.defaultPrevented && !usesNativeEditing(event.target) && isSelectAll(event, host) && selectDocument(event.currentTarget)) event.preventDefault();
+          }}
+          onCopy={(event) => {
+            if (!event.defaultPrevented && !usesNativeEditing(event.target)) copyDocument(event, event.currentTarget, selectedReportText);
+          }}
+        >
+          <PageView content={page.content} submission={page.submission} />
+        </FadedScroller>
+      </div>
+      <ViewerEditMenu region={content} selectAll={selectDocument} source={selectedReportText} revealOnQuote />
     </>
   );
 }

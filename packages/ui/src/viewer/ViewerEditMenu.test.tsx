@@ -10,6 +10,7 @@ import { PlatformProvider } from "../platform/react";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { BROWSER_HOST } from "../test/hosts";
 import { FIND_REGION } from "./find/findDom";
+import type { DocumentSource } from "./selectAll";
 import { SurfaceCloseContext } from "./surfaceClose";
 import { ViewerEditMenu } from "./ViewerEditMenu";
 import { chooseItem, closeMenu, menuEntries, menuItem, recordSelections, rightClick } from "./viewerTestSupport";
@@ -27,7 +28,7 @@ let quoteTarget: QuoteTarget | undefined;
 let closeViewer: (() => void) | undefined;
 const regionRef = createRef<HTMLDivElement>();
 
-function render(props: { source?: string } = {}) {
+function render(props: { source?: DocumentSource } = {}) {
   act(() => root.render(
     <QuoteTargetContext.Provider value={quoteTarget}>
       <SurfaceCloseContext.Provider value={closeViewer}>
@@ -129,6 +130,17 @@ it("copies the Markdown source when the whole document is selected, and the sele
   await open();
   await chooseItem("Copy");
   expect(clipboard!.writeText).toHaveBeenLastCalledWith("second");
+});
+
+it("copies a fully selected code-only document even when the native selection has no light DOM text", async () => {
+  render({ source: () => "const answer = 42;" });
+  const host = document.createElement("div");
+  region().replaceChildren(host);
+  host.attachShadow({ mode: "open" }).textContent = "const answer = 42;";
+  document.getSelection()!.selectAllChildren(region());
+  await open();
+  await chooseItem("Copy");
+  expect(clipboard!.writeText).toHaveBeenCalledExactlyOnceWith("const answer = 42;");
 });
 
 it("copies the whole selected text, not a source, where the surface has none", async () => {

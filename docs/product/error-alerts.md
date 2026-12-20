@@ -666,8 +666,8 @@ For example:
 - A Quote refused as it was about to be written, though it was offered when its menu opened (see "What Quote writes"
   in `docs/product/terminal-copy-paste-and-selection.md`), is titled "Could not quote the selection", and its body says
   nothing was written to the input box, and why. The cause and its remedy:
-  - **the session takes no input now** (from the conversation view's menu, this session; from the file viewer or the
-    Find in files preview, no session ready for input): quote again once the session is ready for input;
+  - **the session takes no input now** (from the conversation view's menu, this session; from the file viewer,
+    Find in files preview or Report panel, no session ready for input): quote again once the session is ready for input;
   - **the program is not accepting pasted lines now**: quote again once the agent is back at its prompt.
 - A failure of Git — Git could not read something (`git_failed`), or a clone, push or pull failed — asks the user to
   open the project's terminal from its action menu, resolve the Git error, including remote access or an unfinished Git

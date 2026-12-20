@@ -2,7 +2,7 @@
 import { afterEach, expect, it } from "vitest";
 
 import { findPattern, DEFAULT_FIND_OPTIONS } from "./find";
-import { findMatches, findRegions, hasPlaceholder, revealMatch, textRangeIn } from "./findDom";
+import { findMatches, findRegions, hasPlaceholder, revealMatch, selectedReportText, textRangeIn } from "./findDom";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -75,6 +75,23 @@ it("keeps a match inside one block of a rendered document, and skips what a read
   expect(search("two three", [found]).texts).toEqual(["two three"]);
   expect(search("three four", [found]).texts).toEqual([]);
   for (const skipped of ["hidden", "drawn", "spoken"]) expect(search(skipped, [found]).texts).toEqual([]);
+});
+
+it("includes highlighted report code in reading order without gutters or extra blank lines", () => {
+  const found = region("<p>before</p><div></div><p>after</p>");
+  found.children[1].attachShadow({ mode: "open" }).innerHTML =
+    '<div data-gutter>1</div><div data-content><div data-line="1"><span>let </span>x;\n</div><div data-line="2">x = 1;\n</div></div>';
+  document.getSelection()!.selectAllChildren(found);
+  expect(selectedReportText(found)).toBe("before\nlet x;\nx = 1;\nafter");
+});
+
+it("preserves line breaks and empty table cells beside highlighted report code", () => {
+  const found = region(
+    "<p>first<br>second</p><div></div><table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td></td><td>1</td></tr><tr><td>1</td><td></td></tr></tbody></table>",
+  );
+  found.children[1].attachShadow({ mode: "open" }).innerHTML = '<div data-content><div data-line="1">code</div></div>';
+  document.getSelection()!.selectAllChildren(found);
+  expect(selectedReportText(found)).toBe("first\nsecond\ncode\nA\tB\n\t1\n1\t");
 });
 
 it("finds the code of a fenced block where it stands in a document", () => {
