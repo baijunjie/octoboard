@@ -28,8 +28,7 @@ The repository root is two workspace roots at once:
 - The **Cargo workspace** (`Cargo.toml`, `Cargo.lock`): the daemon (`apps/daemon/`) and the desktop shell's Tauri crate
   (`apps/desktop/src-tauri/`), built into one `target/` directory.
 
-The daemon's pnpm package (`@octoboard/daemon`) exists so that `pnpm --filter @octoboard/daemon... build` builds the UI
-first and then the daemon with that UI embedded, which serves it to a browser on its owner endpoint: always in the server form, and in the desktop sidecar while Allow remote access is on.
+The daemon's pnpm package (`@octoboard/daemon`) depends on `@octoboard/ui`. Running `pnpm --filter @octoboard/daemon... build` builds the UI first, then compiles it into the daemon with the `embedded-ui` feature. The [daemon structure](structure/daemon.md) describes the separate listeners for remote access and browser access.
 
 `apps/` holds the deliverables, one directory per thing that ships; `packages/` holds code shared between them.
 `contracts/protocol/` holds the protocol's JSON Schema, which a daemon test renders from the wire types and native
@@ -48,9 +47,7 @@ applies.
 - [Daemon](structure/daemon.md) — `apps/daemon/` ([README](../apps/daemon/README.md)): `octoboardd`, the core of the
   system; owns every agent process and all of Octoboard's data, the library of skills, plugins and connectors (standalone MCP servers) it hands to sessions included. The provider map covers native record readers,
   account operations and session delivery, including the [OpenCode adapter](../apps/daemon/src/adapter/opencode/README.md).
-- [UI](structure/ui.md) — `packages/ui/` ([README](../packages/ui/README.md)): the React UI of the desktop application,
-  which reaches HeroUI and React Aria only through its wrapper layer (`src/primitives/`), with the dev-only state
-  gallery, the fixtures runtime and the website preview build.
+- [UI](structure/ui.md) — `packages/ui/` ([README](../packages/ui/README.md)) provides the React interface shared by desktop windows and browsers, the component wrappers, the state gallery, fixtures and the website preview build.
 - [Desktop shell](structure/desktop.md) — `apps/desktop/` ([README](../apps/desktop/README.md)): the Tauri 2 shell for macOS and Windows
   with its build, install and release scripts (which also build the daemon's Linux server archive); loads the UI and starts the daemon as a sidecar.
 - [Website](structure/web.md) — `apps/web/` ([README](../apps/web/README.md)): the public Nuxt website, with the download page and the Linux install script.

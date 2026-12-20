@@ -16,29 +16,33 @@ info", then "Run anyway" installs it. Installing it as a user is described in th
 
 ## Develop
 
-This is the `@octoboard/desktop` package of the repository's pnpm workspace. Install from the repository root, then run
-the scripts from this directory:
+Run these commands from the repository root on macOS or Windows.
 
 ```sh
-pnpm install          # From the repository root.
-pnpm build:daemon     # Build the daemon sidecar; needed once, and again after daemon changes.
-pnpm tauri dev        # Start the UI dev server (port 5174) and open the window on it.
+pnpm install
+pnpm --filter @octoboard/desktop build:daemon
+pnpm --filter @octoboard/desktop tauri dev
 ```
 
-Without the sidecar build, any build that includes the Tauri crate fails at compile time, saying the
-`binaries/octoboardd-<target triple>` resource does not exist. The Rust tests of both crates run from the repository
-root with `pnpm test:rust`, which needs no sidecar.
+`tauri dev` starts Vite on port 5174 and opens the desktop window. It uses the sidecar already in
+`src-tauri/binaries/`. Rerun `build:daemon` after daemon changes. To refresh the UI served by the sidecar to
+browsers as well, run `pnpm --filter @octoboard/desktop build:tauri`. A regular dev window loads its UI from Vite.
+
+The desktop app and a standalone daemon share `~/.octoboard` by default. Quit any running instance before testing
+against that directory. The Rust tests run from the repository root with `pnpm test:rust` and need no sidecar.
 
 ## Build and install
 
-- `pnpm build:app` — builds the application without signing, to check a change.
+Run these scripts from `apps/desktop/`.
+
+- `pnpm build:app` — builds the macOS application without Developer ID signing for local verification.
 - `pnpm install:macos` — builds, signs and installs the application locally. Put `APPLE_SIGNING_IDENTITY` (a signing
   certificate in your keychain) in the gitignored repository-root `.env.secret`, copy
   [`.env.local.example`](../../.env.local.example) to `.env.local` and set `OCTOBOARD_INSTALL_DIR` to an absolute
   directory, quit any running Octoboard, then run it. It needs Xcode 26 selected as the developer directory.
-- `pnpm release:version <version> --notes-file <path>` — prepare and push a version from the clean main checkout;
-  CI builds, signs, notarizes and publishes the macOS app, and builds and publishes the Windows installer (unsigned
-  until a Windows signing provider is set). The notes path is relative to the repository root, or absolute.
+- `pnpm release:version <version> --notes-file <path>` — prepare and push a version from the clean main checkout.
+  By default CI publishes the signed and notarized macOS app, Windows installers and Linux server archives.
+  Use `--platforms` to select a subset. The notes path is relative to the repository root, or absolute.
   Add `--dry-run` to preview the release without changing files or refs.
 - `pnpm release` and `pnpm publish-release` — build and publish a signed release manually.
 

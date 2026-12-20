@@ -24,8 +24,9 @@ scripts from this directory.
   Arguments narrow it (`pnpm test <file> -t "<name>"`).
 - `pnpm test:related` — `vitest related --run` over the files given: the tests that import them.
 - `pnpm test:app` — application tests, excluding the gallery, fixtures, website preview and WKWebView benchmark tests.
-- The three test scripts wait for a machine-wide heavy-step slot first (`scripts/verify/heavy.mjs`), shared with
-  `pnpm verify` and every other worktree's test runs.
+- For a focused run, name up to eight test files, for example `pnpm test src/daemon.test.ts`. These runs start
+  immediately with at most four workers. Larger runs, related tests and application tests share a machine-wide
+  slot with `pnpm verify` and other worktrees.
 - `pnpm build` — generates third-party license data, runs `typecheck:app` and the i18n catalog check (`vitest run
   src/i18n`), then writes `dist/` with relative asset paths.
 - `pnpm build:preview` — builds the website demonstration into `dist-preview/` with `vite.preview.config.ts`
@@ -35,19 +36,30 @@ scripts from this directory.
 
 ### Pointing it at a daemon
 
-Start `octoboardd` and read its port and key from the first line it prints on stdout, `octoboardd listening on
-127.0.0.1:<port> with key <key>`. The daemon makes a new key every time it starts and refuses every connection that does
-not carry it (a daemon run on its own also accepts its owner key, which `octoboardd address` prints), so the UI needs
-both. Either:
+To explore the interface with sample data, use the [gallery](#the-ui-state-gallery). To connect to a real daemon,
+run these commands in separate terminals from the repository root after `pnpm install`.
 
-- open `http://localhost:5174/?port=<port>&key=<key>`, or set `VITE_DAEMON_PORT` and `VITE_DAEMON_KEY`; or
-- run `OCTOBOARD_DAEMON_PORT=<port> pnpm dev` and open `http://localhost:5174/?key=<key>` (or set `VITE_DAEMON_KEY`),
-  which reaches the daemon through a same-origin `/ws` proxy (`vite.config.ts`).
+```sh
+# Terminal 1
+cargo run -p octoboardd
 
-The key is only on that line: the daemon does not write it anywhere (`~/.octoboard/octoboardd.port` holds the port alone), so
-a `VITE_DAEMON_KEY` kept in the repo-root `.env.local` (gitignored; template: `.env.local.example`) goes stale at every
-daemon restart. The page never sends its address as a referrer (`index.html`), so the key in it stays between the page
-and the daemon.
+# Terminal 2
+pnpm --filter @octoboard/ui dev
+```
+
+The daemon uses your real `~/.octoboard`. Only one daemon can hold that directory at a time. Read the port and
+launch key from its startup line, `octoboardd listening on 127.0.0.1:<port> with key <key>`, and open
+`http://localhost:5174/?port=<port>&key=<key>` with those values. Treat the URL as private.
+
+| Connection | Port | Key |
+|---|---|---|
+| Direct to the daemon | `?port=` or `VITE_DAEMON_PORT` | `?key=` or `VITE_DAEMON_KEY` |
+| Through Vite's `/ws` proxy | Set `OCTOBOARD_DAEMON_PORT` before starting Vite and leave both direct port settings unset | `?key=` or `VITE_DAEMON_KEY` |
+
+Query parameters take precedence over environment variables. Keep development values in the repository root's
+gitignored `.env.local` ([template](../../.env.local.example)). Refresh them after a fresh daemon launch and restart
+Vite after editing the file. A server's `octoboardd address` gives the [browser URL](../../apps/daemon/README.md#open-the-ui-over-ssh).
+Its owner key works on the browser endpoint only. Use the launch key for the daemon's own TCP port.
 
 ### The UI state gallery
 

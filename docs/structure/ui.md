@@ -3,8 +3,8 @@
 `@octoboard/ui`: the UI of the desktop application, a React 19 single-page app built with Vite 8, TypeScript, HeroUI 3
 (on react-aria), Tailwind 4, Zustand for the store, xterm.js for terminals and CodeMirror 6 for the composer's editor; compiled with the React Compiler and
 tested with Vitest (jsdom for components). The desktop shell loads its `dist/`, and the same build runs in a plain
-browser. It talks to the daemon only over the WebSocket protocol in [`PROTOCOL.md`](../../apps/daemon/PROTOCOL.md) and
-reaches anything native only through the platform adapter (`src/platform/`), chosen once at startup. Four more builds
+browser. Control and terminal traffic use the WebSockets in [`PROTOCOL.md`](../../apps/daemon/PROTOCOL.md). After a connection drops, a page served by the daemon also uses HTTP `GET /key-check` to see whether the daemon still accepts its key (`src/store/connection.ts` and `src/daemon.ts`).
+The UI reaches native features through the platform adapter (`src/platform/`), chosen once at startup. Four more builds
 share its code: the dev-only gallery of UI states, the fixture-backed website preview and focused feature views
 (embedded by `apps/web/`), and the WKWebView latency benchmark.
 
@@ -15,7 +15,7 @@ Paths in this doc that do not start with `packages/` or `apps/` are relative to 
 | Path | Role |
 |---|---|
 | `index.html`, `src/main.tsx` | The window's entry: startup (platform, daemon location, connection, native window reveal, global error handlers), mounting `App` under `AppRoot`, or, for the flyout window kind, which has no daemon behind it (`windowKind`), `TrayFlyout`; `index.html`'s inline script resolves the stored appearance before the first paint (`src/indexHtml.test.ts` runs it); the application's own window that failed to start gets an inert daemon (`createInertDaemon`) and shows the failure inside `App`'s frame |
-| `package.json` `exports` | The files `apps/web/` imports by package name: `./agent-marks`, `./docs-links`, `./languages`, `./match-language`, `./preview-messages`; nothing else of the package is importable from outside |
+| `package.json` `exports` | Both `apps/web/` and `apps/docs/` import `./languages`. The website also uses `./agent-marks`, `./match-language` and `./preview-messages`. The documentation site's `src/docsLinks.test.ts` uses `./docs-links` to check the links the app opens. |
 | `eslint.layers.mjs` | The import-layering blocks and the rule that confines the third-party UI libraries to `src/primitives/` (see "Dependency direction"), spread into the root `eslint.config.mjs` |
 | `vite.config.ts`, `typography.mjs`, `tsconfig.json`, `tsconfig.app.json` | Vite and Vitest configuration (it also defines `__OCTOBOARD_VERSION__`, the build's release version, read from `apps/desktop/package.json`, and `__OCTOBOARD_HOLDER_FLOOR__`, read from `config/holder-floor.txt`); `tsconfig.app.json` is the production type check, which leaves out tests, `src/gallery/`, `src/fixtures/`, `src/website-preview/` and the providers' served-info fixtures (`src/providers/*.fixture.ts`, `src/providers/servedFixtures.ts`) |
 | `gallery.html`, `gallery-frame.html` | Entries of the gallery |

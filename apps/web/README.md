@@ -1,7 +1,7 @@
 # Octoboard website
 
 The public product website at [octoboard.dev](https://octoboard.dev), built with Nuxt 4 and Nuxt i18n. It generates
-localized home and privacy pages as static files for GitHub Pages and embeds a product preview built from the shared
+localized home, download and privacy pages as static files for GitHub Pages and embeds a product preview built from the shared
 React UI over sample data; it has no backend and does not connect to `octoboardd`.
 
 This is the `@octoboard/web` package in the repository's pnpm workspace. Dependencies and their lockfile belong to the
@@ -22,7 +22,8 @@ Run these commands from the repository root:
   `apps/web/.output/public`; the deployment runs the same command.
 - `pnpm --filter @octoboard/web generate:og-images` — runs `python3 scripts/generate-og-images.py` to draw one share
   image per language.
-- `pnpm --filter @octoboard/web preview` — serves the generated output locally at the configured base path.
+- `pnpm --filter @octoboard/web preview` — serves the generated output at `http://127.0.0.1:4318/` by default.
+  To check links to the user guides, [preview both sites together](../docs/README.md#preview-both-sites-together).
 
 ## Configuration
 

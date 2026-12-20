@@ -1,8 +1,8 @@
 # Octoboard docs
 
-The documentation site, built with [Starlight](https://starlight.astro.build/) (Astro) as static files. It is served
+The [user guides](https://octoboard.dev/docs/), built with [Starlight](https://starlight.astro.build/) (Astro) as static files. It is served
 under `/docs/` of the website's address, in the same GitHub Pages deployment as the website, with its own styling and
-the application's 17 languages.
+the application's 17 languages. For engineering documentation, see the [repository index](../../docs/README.md).
 
 This is the `@octoboard/docs` package in the repository's pnpm workspace. Dependencies and their lockfile belong to the
 workspace root.
@@ -11,7 +11,8 @@ workspace root.
 
 Run these commands from the repository root:
 
-- `pnpm --filter @octoboard/docs dev` — starts the development server.
+- `pnpm install` — installs the workspace dependencies.
+- `pnpm --filter @octoboard/docs dev` — starts the development server. Open the printed URL under `/docs/`.
 - `pnpm --filter @octoboard/docs build` — builds the static site into `apps/docs/dist`; the deployment runs the same
   command.
 - `pnpm --filter @octoboard/docs preview` — serves the built site locally at its base path.
@@ -31,8 +32,16 @@ The site is built with the website's deployment settings: `NUXT_PUBLIC_SITE_ORIG
 `config/app.json` and `/`. Pushes to `main` that change the docs publish them with the website through
 [`.github/workflows/website.yml`](../../.github/workflows/website.yml).
 
-To see the docs together with the website, build both, then run the website's preview
-(`pnpm --filter @octoboard/web preview`), which serves the docs at their path.
+### Preview both sites together
+
+Use the same deployment settings for both builds and the preview. With the defaults, open
+`http://127.0.0.1:4318/docs/` for the guides or `http://127.0.0.1:4318/` for the website.
+
+```sh
+pnpm --filter @octoboard/web build
+pnpm --filter @octoboard/docs build
+pnpm --filter @octoboard/web preview
+```
 
 ## Read next
 

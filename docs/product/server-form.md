@@ -1,7 +1,7 @@
 # The server form
 
 Octoboard comes in two forms. This document describes the **server form**: the daemon alone, on a Linux server
-without a display, reached by its owner from a browser on another machine over SSH. What it runs on, and how it is
+without a display, reached over SSH from a desktop application or a browser on another machine. What it runs on, and how it is
 published, installed and upgraded, is in `docs/product/installing-the-server-form.md`; how it updates itself, in
 `docs/product/server-form-updates.md`. The daemon's command line, which also acts on the desktop application's daemon
 within the limits each command states, is in `docs/product/daemon-command-line.md`; the planned restart and planned
@@ -41,11 +41,10 @@ started by hand, by `octoboardd start` or by a service manager.
   where they were. There is no
   quit gesture in a browser, no confirmation, and no background switch (see "Closing the window" in
   `docs/product/application-lifecycle.md`).
-- **A stop and a start interrupt every session; a planned restart does not.** A daemon stopped by a termination
-  signal ends every session's process, and what "Starting up" in `docs/product/application-lifecycle.md` says of a
-  daemon start holds unchanged, whichever browser or device a session was opened from; each resumes with a click, as
-  after any quit. A planned restart (`octoboardd restart`) instead leaves every session and shell terminal running in
-  its process holder and has the next daemon take them over with their screens as they were (see
+- **A planned restart can preserve running sessions.** A regular stop interrupts every session and ends every shell
+  terminal. A planned restart (`octoboardd restart`) lets the next daemon take over the sessions and shell terminals
+  running in compatible process holders, with their screens (see "Holders of other builds" and "When holders cannot be
+  set up" in `docs/product/process-holders.md`, and
   `docs/product/planned-restart-and-planned-stop.md`). A daemon that goes down without stopping — killed outright, say —
   leaves its sessions and shell terminals running in their process holders for the next start to take over too, as
   "Crashes and forced termination" in `docs/product/application-lifecycle.md` describes, their screens rebuilt rather
@@ -58,10 +57,12 @@ started by hand, by `octoboardd start` or by a service manager.
 ## The UI the daemon serves
 
 **A server build of the daemon carries the UI inside its binary**, so that one file is the whole of Octoboard on the
-server, and serves it on its browser socket, beside the protocol the UI speaks to it (see "The browser socket" below).
+server. It serves the UI and its protocol on the browser socket and, when enabled, the browser port (see "The browser
+socket" and "Browser access" below).
 Opening the address `octoboardd address` prints, through the SSH forward it prints with it, loads the full UI, which
-finds the daemon at the address it was loaded from and takes the key from that address. On a host that has such sockets
-the daemon's TCP port serves no UI. The daemon the desktop application bundles carries the UI as well, and serves it
+finds the daemon at the address it was loaded from and takes the key from that address. On hosts with these sockets,
+the daemon's own TCP port serves no UI. The daemon the desktop application bundles carries the UI as well, and serves
+it
 the same way, on its socket while its remote access is on and at its browser port while its browser access is on (see "Remote access to the desktop application's daemon" in
 `docs/product/who-can-reach-the-daemon.md`); its TCP port serves none, on any system. The application's own windows
 load the UI the application itself bundles. The UI's files are kept compressed inside the daemon, and sent so.
@@ -123,9 +124,9 @@ desktop application's daemon on macOS while its remote access is on, opening and
 turns, under the conditions below, and apart from the browser port it serves while its browser access is on, which opens
 and closes with its own setting (on Windows only that port serves a browser, see "Remote access to the desktop application's daemon" in
 `docs/product/who-can-reach-the-daemon.md`). The server form has a browser port too, off until it is turned on (see
-"Browser access" below); the socket serves whatever that setting. Only there
-does it serve the UI and accept the owner key (see "The owner key" in `docs/product/who-can-reach-the-daemon.md`); the
-launch key opens it too. The TCP port keeps listening on loopback for everything else that reaches the daemon — its
+"Browser access" below); the socket stays open either way. Both the socket and the optional browser port serve the UI
+and accept either the owner key or the launch key (see "The owner key" in `docs/product/who-can-reach-the-daemon.md`).
+The daemon's own TCP port keeps listening on loopback for everything else that reaches the daemon — its
 command line, the agents' helpers, the MCP bridge — and takes the launch key alone. Why the browser is kept off the port
 is under "Other users of the same machine" in `docs/product/who-can-reach-the-daemon.md`.
 
@@ -149,7 +150,8 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:<port>:<socket path> <user>@<ser
 ```
 
 then `http://127.0.0.1:<port>/?key=<owner key>` in a browser on that machine. `octoboardd address` prints both, with
-the default browser port, 3369, as `<port>`, the socket's real path and the user's login name, leaving `<server>` to the owner (see
+the default local port, 3369, the socket's real path and the user's login name when available, leaving `<server>` to
+the owner. If the browser port is open, it prints a TCP forward instead (see
 "Running in the background from the command line" in `docs/product/daemon-command-line.md`). Any free local port does:
 the daemon checks only that the address names a loopback host, which the forward keeps as the browser sent it, not
 which port. Two parts of the command keep the browser's key from reaching another user of the owner's own machine, and
@@ -161,7 +163,8 @@ when either succeeds, so a `127.0.0.1` port someone else holds would not stop it
 The forward needs OpenSSH 6.7 or later, which can forward to a Unix-domain socket, and an SSH server that allows it:
 OpenSSH's `AllowStreamLocalForwarding`, on by default, and not turned off by `DisableForwarding yes` or by `restrict`
 or `no-port-forwarding` on the key's line in `authorized_keys`. An SSH client that cannot forward a local port to a
-Unix-domain socket on the server cannot open the daemon in a browser. Another user of the server can neither connect
+Unix-domain socket on the server requires another route, such as the optional browser port (see "Browser access"
+below). Another user of the server can neither connect
 to the socket nor forward it through an SSH login of their own (the server opens it as that user, and the forward
 fails), nor move the data directory out of the way.
 
@@ -176,7 +179,8 @@ through an SSH login to the server itself (`<user>@localhost`) to a local port, 
 socket, so that a browser on the server, `tailscale serve` or a plain SSH forward of a port reaches it with no socket
 to bridge. It
 is **off until turned on**: until then the daemon serves the browser on its socket alone, as before. `octoboardd
-browser on [--port <port>]` turns it on at once, at port **3369** unless `--port` names another, kept across restarts;
+browser on [--port <port>]` opens the specified port or reuses the saved port, initially **3369**. The selected port
+survives restarts and turning browser access off and on again.
 `octoboardd browser off` closes it and every connection made through it; `octoboardd browser status` says where it
 stands (see "Browser access" in `docs/product/daemon-command-line.md`). The setting is the daemon's, not an option of
 `start` or of the unit, so a service needs no change, and it is kept across a daemon's restart: a daemon restarted by a
@@ -210,18 +214,19 @@ and the MCP bridge use. The port is a number from 1 to 65535; anything else, 0 i
 option the daemon listens on a port the operating system assigns, as in the desktop form, whose application never gives
 one, and so does `octoboardd start` without `--port`; the startup line and the port file name the port (see "Starting
 up" in `docs/product/application-lifecycle.md`), and `octoboardd status` prints it. Nothing a user opens depends on it:
-the address and the SSH forward `octoboardd address` prints name the browser port, 3369 by default (see "Browser access"
-above), the same at every start, so the address can be bookmarked and the forward written once. A planned restart by a daemon
+the address and SSH forward printed by `octoboardd address` depend on which browser endpoint is available. A planned
+restart by a daemon
 that starts its successor itself keeps the daemon's port, handing its listener to the next daemon; a start after a stop
 or a failure, and the successor a service manager starts after a planned restart, may take another unless `--port`
 fixed it; the sessions the daemon keeps running do not notice, since each reaches the daemon
 through its own holder.
 
-**The default browser port** is **3369** (`defaultBrowserPort` in `config/app.json`, fixed when the daemon is built):
-the browser port `octoboardd browser on` opens without `--port`, and the local port the forward of the socket names, so
-the address and the forward `octoboardd address` prints for a daemon started any way name port 3369.
+**The default browser port** is **3369**. When the browser port is open, `octoboardd address` uses its actual number
+for the address and both ends of the SSH forward. When only the socket is available, the command suggests 3369 for the
+local end even if a different browser port is saved.
 
-**A port already in use fails the start.** The daemon exits with a non-zero status and an error saying that port is
+**If the daemon's own port is already in use, startup fails.** The daemon exits with a non-zero status and an error
+saying that port is
 already in use, before it touches any session: the sessions of the previous run stay as they were stored. A daemon
 already running against the same data directory is refused by the lock before the port is tried (see "Starting up"
 in `docs/product/application-lifecycle.md`).
@@ -263,8 +268,9 @@ service" in `docs/product/installing-the-server-form.md`). What it sets:
   together with the daemon's cgroup being that of a user service of its user's manager, on cgroup v2, cgroup v1 or the
   hybrid layout, is what makes the daemon start them that way (see "How a holder is detached" in
   `docs/product/process-holders.md`). Nothing that ends the daemon's unit ends them, so the sessions survive what leaves
-  the programs running elsewhere: a planned restart, after which the unit starts the next daemon and it takes every
-  session and shell terminal over with its screen as it was, and a daemon that crashes or is killed outright, which
+  the programs running elsewhere: a planned restart, after which the unit starts the next daemon and it takes over the
+  sessions and shell terminals in compatible holders with their screens, and a daemon that crashes or is killed
+  outright, which
   the unit restarts and whose successor takes them over with their screens rebuilt (see "What a daemon start takes
   over" in `docs/product/process-holders.md`). An ordinary stop still ends every session, as above.
 - **At a host shutdown**, or when the user's systemd manager stops, the daemon's unit is stopped before the holders'

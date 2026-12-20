@@ -97,14 +97,16 @@ container (`docker run --init`) has neither a service manager nor a login sessio
   `docker exec <container> machinectl shell -q <user>@.host /bin/sh <script>`; when the check involves an SSH forward,
   log in as `ssh <user>@<server>` from a second container on the same Docker network. `loginctl enable-linger <user>`
   keeps the user manager, and its units, past the login.
-- A browser takes the owner key only on the browser socket: forward the socket with the exact command under
-  "Forwarding it" in `docs/product/server-form.md` "The browser socket" (bind address included) and open
-  `http://127.0.0.1:<port>/?key=…`. A forward of the daemon's TCP port (`ssh -N -L 127.0.0.1:<port>:127.0.0.1:<port>`)
-  serves only a client holding the launch key, and works from anywhere but the server itself, where its listener
-  collides with the daemon's own on the same loopback port. Forward from that second container for a client inside
-  Docker or, for a real browser on the macOS host, from the host: publish only the server container's SSH port, and
-  only to the host's loopback (`-p 127.0.0.1:2222:22`), log in with a key the image authorizes, and leave the daemon's
-  port unpublished.
+- For a browser check, use the SSH forward and address printed by `octoboardd address`. Keep `ExitOnForwardFailure=yes`
+  and the `127.0.0.1` bind address. By default the forward goes to the browser socket. When the optional browser port
+  is open, the command forwards that port instead. Both accept the owner key (see "The browser socket" and
+  "Browser access" in `docs/product/server-form.md`). The daemon's own TCP port accepts only the launch key and serves
+  no UI. Run a same-port TCP forward outside the server container to avoid a bind conflict. For a client inside
+  Docker, forward from the second container. For a browser on the macOS host, publish only the server container's SSH
+  port on the host's loopback (`-p 127.0.0.1:2222:22`) and forward from the host with a key the image authorizes.
+  In the printed command, change `ssh -N` to `ssh -p 2222 -N` and replace `<server>` with `127.0.0.1`, keeping the
+  remote user (`alice@<server>` becomes `alice@127.0.0.1`). If the command prints only `<server>` as the destination,
+  supply the user the daemon runs as in the container. Leave the `-L` argument unchanged.
 - What the kernel and `sshd` allow on the browser socket — the forward reaching it with the browser's `Host` kept,
   another user being refused connecting to it, refused forwarding it through their own SSH login, and unable to
   rename the directory holding it — needs no daemon built for Linux: a container running `sshd` with two users and a

@@ -22,8 +22,8 @@ Octoboard is a local, open source development workspace for **Claude Code**, **C
 Bring your existing agents and accounts together, switch accounts while keeping the conversation, and hand tasks
 between providers. Work on one project or choose an agent to coordinate work across several projects.
 
-[Website](https://octoboard.dev/) · [Interactive preview](https://octoboard.dev/#product-preview) ·
-[Releases](https://github.com/baijunjie/octoboard/releases)
+[Website](https://octoboard.dev/) · [User guides](https://octoboard.dev/docs/) · [Interactive preview](https://octoboard.dev/#product-preview) ·
+[Releases](https://github.com/baijunjie/octoboard/releases) · [Develop from source](#develop)
 
 [![Octoboard workspace showing a coordinator and project sessions](assets/branding/workspace-preview.png)](https://octoboard.dev/#product-preview)
 
@@ -66,12 +66,10 @@ to a coordinator, let each project agent work with its own context, and follow t
 
 **Octoboard is in beta, still in development.** Features and workflows are still being refined.
 
-1. Install and configure the coding-agent CLIs you want to use: Claude Code, Codex, Grok Build, Antigravity CLI, GitHub Copilot CLI, OpenCode, Qwen Code, or Pi.
-2. Download the newest version of the app for [macOS](https://octoboard.dev/download/macos/) (a `.dmg`) or
-   [Windows](https://octoboard.dev/download/windows/) (an installer; see [Installing on Windows](#installing-on-windows)),
-   or pick one from the [releases](https://github.com/baijunjie/octoboard/releases). On a Linux server, install the
-   daemon instead (see [Installing on a Linux server](#installing-on-a-linux-server)). Or use the
-   [development setup](#develop) below to run from source.
+1. Install and configure the coding-agent CLIs you want to use on the machine where your projects live.
+2. Choose a setup from [Platform support](#platform-support). For a desktop install, download the app for your system.
+   For a Linux server, install the daemon on the server and [connect from your computer](#connecting-the-desktop-app-to-a-server)
+   or use the [browser over SSH](https://octoboard.dev/docs/browser-over-ssh/).
 3. Add an existing project folder without moving your code. The default account uses your existing CLI configuration;
    additional accounts use separate configurations with optional sharing of supported settings.
 4. Open a project session with your chosen agent and account. For work spanning projects, open a console session and
@@ -82,13 +80,12 @@ or billing terms of the providers you choose. If your agent supports a self-host
 
 ## Platform support
 
-| Form | Status |
-|---|---|
-| macOS app (Apple silicon and Intel, macOS 11 or later) | Beta, still in development |
-| Windows app (x64, Windows 10 21H2 or later) | Beta, still in development |
-| Linux server (x86_64 and aarch64, any distribution) — the daemon on a headless server, the interface in a desktop app or browser over SSH | Beta, still in development |
-| iOS app | Planned |
-| Android app | Planned |
+| Platform | Requirements | Get started |
+|---|---|---|
+| macOS | macOS 11 or later on Apple silicon or Intel | [Universal disk image](https://octoboard.dev/download/macos/) · [Installation guide](https://octoboard.dev/docs/install/macos/) |
+| Windows | Windows 10 21H2 or later on x64, or Windows 11 on Arm | [x64 installer](https://octoboard.dev/download/windows/) · [Arm64 installer](https://octoboard.dev/download/windows-arm64/) · [Installation notes](#installing-on-windows) |
+| Linux server | x86_64 or aarch64, any distribution | [Install the daemon](#installing-on-a-linux-server) |
+| iOS and Android | Planned | — |
 
 The desktop app can open its local daemon and remote devices in separate windows. Connect over SSH to a Linux
 server or to another Mac or Windows PC running Octoboard. You can also reach a remote device from a browser over
@@ -132,11 +129,11 @@ octoboardd address
 If the installer says `~/.local/bin` is not on your `PATH`, use the full path it prints or add that directory
 to your `PATH`, for example in `~/.profile`.
 
-`octoboardd address` also prints the `ssh -L` command that forwards the daemon's owner-only socket
-(`~/.octoboard/browser.sock`) to port 3369 on your own machine. `octoboardd browser on` also opens a loopback browser
-port, 3369 by default, for a browser on the server or a tool such as `tailscale serve`; it is off until you turn it on,
-and on a server other people share, any of them can take that port while the daemon is not running. Replace `<server>` in that command with the address
-your machine uses to reach the server, run it on your machine and open the printed browser address.
+For browser access, run the SSH command printed by `octoboardd address` **on your own computer**, replacing
+`<server>` with the server's SSH address. Leave it running and open the printed URL there. Keep the URL private.
+By default, SSH forwards local port 3369 to the owner's socket on the server. You can leave the server's optional
+[browser port](docs/product/server-form.md#browser-access) off for this setup.
+
 To have the daemon start at boot as a systemd user service instead, install with `--service`, which needs systemd:
 
 ```sh
@@ -144,7 +141,8 @@ curl --proto '=https' --tlsv1.2 -fsSL https://octoboard.dev/install.sh | sh -s -
 loginctl enable-linger "$USER"   # Only if the script says lingering is off: keeps the service running after logout and starts it at boot.
 ```
 
-- **Upgrade**: run the install command again, then `octoboardd restart`; the sessions keep running.
+- **Upgrading.** Run the installer again. It tries `octoboardd restart --if-safe` when a daemon is running.
+  If it defers the restart, review which work could be interrupted before running `octoboardd restart` in a terminal.
 - **Without the script**: download the archive for [x86_64](https://octoboard.dev/download/linux-x86_64/) or
   [aarch64](https://octoboard.dev/download/linux-aarch64/), check it against its `.sha256` from the
   [release](https://github.com/baijunjie/octoboard/releases), and put `octoboardd` on your `PATH`. The archive also holds
@@ -172,18 +170,14 @@ beyond the server's SSH: whoever can log in over SSH as the daemon's user can us
    machines may not know. When your devices reach the server at another name or port, say so:
    `octoboardd connection --host server.example.com --ssh-port 2222`. `--text` prints the line alone. The QR code holds
    the same line. No client scans it yet.
-2. In the app, open the **Remote devices** page: the Remote devices button in the main window's rail, or **Remote
-   Devices** (macOS: the **Remote** menu or the Dock menu; Windows: the window's system menu, opened from its title bar
-   icon or with Alt+Space, or the taskbar icon's jump list). Press **Add remote device** and paste the line into
-   **Connection details** (its Paste button reads the clipboard): it fills the host, port, user, name and the path of
-   `octoboardd`, and pins the host key, so a server that shows another key is refused. Choose a password or one of your
-   SSH key files, save, and connect; that daemon then opens in a window of its own. Without the
-   details, type the host, port and user in; the app then shows the server's host key at the first connection and pins
-   it once you confirm it, which you can check against `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the
-   server. After the first sign-in the app asks whether to add an SSH key of its own for this device, naming the line
-   and the file it would add it to; if you agree it signs in with that key from then on, and if you do not it keeps
-   signing in as you chose and does not ask again. No password is stored.
-3. **Removing a device**: a device is let in by the SSH key it signs in with. Removing the remote device in the app,
+2. In the main window, open **Remote devices** → **Add remote device** → **Fill in from connection details…**.
+   Paste the line and choose **Fill in**. A fingerprint in the line pins the server's host key. If you enter the
+   host manually, verify the fingerprint shown on first connection with the server administrator before accepting it.
+3. Choose **Automatic** to use your SSH agent or key files, or select **Password**, **Private key file** or
+   **Private key text**. Choose **Save**, then **Connect**. The remote daemon opens in its own window.
+   After a password or pasted-key sign-in, the app can offer to [add this computer's key](docs/product/this-computers-key-on-remote-hosts.md)
+   for future connections. It never saves the password or pasted key.
+4. **Removing a device.** Removing the remote device in the app,
    or turning **This computer's key** off on its page, takes the app's key out of the server's file and off the
    device; where the server cannot be reached, the app names the line for you to delete. To shut a device out from the
    server itself, delete its line from `~/.ssh/authorized_keys` of the daemon's user; a key the app installed ends
@@ -235,24 +229,25 @@ More questions about collaboration and setup are answered on [the website](https
 
 ## Develop
 
-You need macOS, Node.js with pnpm, a Rust toolchain, and the agent CLIs you want to use. Octoboard launches the agents
-from your shell environment; those agents are yours, including one you point at a model you host yourself. How a launch
-is configured is in [Launching agents](docs/product/launching-agents.md).
+Use Node.js 24 (the version used in CI) and the pnpm version pinned in [package.json](package.json).
+For the daemon or desktop app, install Rust with the [pinned toolchain](rust-toolchain.toml).
+Run the following from the repository root.
 
 ```sh
-pnpm install                                  # Install the workspace (and, in the main checkout, the git hooks).
-pnpm --filter @octoboard/desktop build:daemon  # Build the daemon sidecar once (and again after daemon changes).
-pnpm --filter @octoboard/desktop tauri dev     # Start the UI dev server and open the desktop window on it.
+pnpm install
 ```
 
-Each part has its own entry doc with the rest of its first-time flow:
-
-| Part | What it is | Entry doc |
+| What you want to run | Next command | Details |
 |---|---|---|
-| `apps/desktop/` | The desktop application for macOS and Windows (Tauri 2 shell) | [apps/desktop/README.md](apps/desktop/README.md) |
-| `apps/daemon/` | `octoboardd`, the Rust daemon that owns agent processes and data | [apps/daemon/README.md](apps/daemon/README.md) |
-| `packages/ui/` | The React + HeroUI interface, also runnable in a browser | [packages/ui/README.md](packages/ui/README.md) |
-| `apps/web/` | The public website at octoboard.dev (Nuxt) | [apps/web/README.md](apps/web/README.md) |
+| Desktop app on macOS or Windows | `pnpm --filter @octoboard/desktop build:daemon`, then `pnpm --filter @octoboard/desktop tauri dev` | [Desktop setup](apps/desktop/README.md#develop) |
+| Daemon from source | `cargo run -p octoboardd` | [Daemon setup and data directory](apps/daemon/README.md#build-and-run) |
+| UI with sample data | `pnpm --filter @octoboard/ui gallery` | [UI gallery](packages/ui/README.md#the-ui-state-gallery) |
+| UI with a running daemon | `pnpm --filter @octoboard/ui dev` | [Pass the daemon address and key](packages/ui/README.md#pointing-it-at-a-daemon) |
+| Product website | `pnpm --filter @octoboard/web dev` | [Website setup](apps/web/README.md) |
+| User guides | `pnpm --filter @octoboard/docs dev` | [Documentation site setup](apps/docs/README.md) |
+
+The desktop app and a standalone daemon use the same `~/.octoboard` by default. Only one daemon can use that
+directory at a time. To explore the UI without opening your own projects, use the gallery.
 
 The git hooks format staged files on commit and run the affected checks on push; `pnpm verify --dry-run` shows which
 checks a change selects and `pnpm verify` runs them. How the checks are scoped is in
@@ -268,6 +263,7 @@ The root commands cover the repository as a whole:
 | `pnpm format:staged` | Format only staged source files, preserving unstaged changes; also run by the commit hook. |
 | `pnpm clippy:rust` | Run clippy for both Rust crates and all their targets. |
 | `pnpm test:rust` | Run the Rust workspace tests. |
+| `pnpm check:windows` | Cross-check both Rust crates for Windows x64 and Arm64 and link the daemon. |
 | `pnpm identity:sync` | Regenerate literal identity fields from `config/app.json`. |
 | `pnpm identity:check` | Check that generated identity fields match their source. |
 | `pnpm hooks:install` | Install or refresh the repository's Git hooks from the main checkout. |

@@ -6,11 +6,10 @@ and the browser says when it finds one, but **nothing is downloaded and nothing 
 new executable is downloaded, checked and put in place only when the user asks — **Update** in a browser,
 `octoboardd update` on the server, or the desktop application on another device bringing the daemon to its own version:
 **Update to** in the daemon's remote window, or, for a daemon of an older protocol generation than its own, the
-version mismatch dialog, which runs `octoboardd update` over SSH (see `docs/product/updating-a-remote-daemon.md`). A
-successful installation, from any of them, also requests a planned restart, checking
-first whether sessions can be handed over: one that interrupts nothing goes ahead, one that would or may interrupt work
-is asked about first (see "Restarting into the update" below and "The `octoboardd update` command"). An update the
-command line installed and did not restart waits for **Restart now** in a browser or `octoboardd restart` on the server.
+version mismatch dialog, which runs `octoboardd update` over SSH (see `docs/product/updating-a-remote-daemon.md`). The
+new build takes effect on restart. The page or command that installed it normally checks what the restart would
+interrupt first (see "Restarting into the update" and "The `octoboardd update` command" below). An installed update
+can wait for **Restart now** in a browser or `octoboardd restart` on the server.
 Upgrading with the install script instead is in "Upgrading" in `docs/product/installing-the-server-form.md`.
 
 ## Which daemons update themselves
@@ -223,10 +222,14 @@ asks the daemon which sessions and shell terminals the new version would not tak
 and version, and asks the user to confirm when the restart would interrupt something. For an update installed without a
 known version or floor the daemon cannot tell, and the page asks as it does with no answer.
 
-The daemon then makes a planned restart (see "Planned restart and planned stop" in
-`docs/product/planned-restart-and-planned-stop.md`): every session and shell terminal keeps running and the next daemon,
-started from the new executable, takes them over. Under a service manager the daemon exits with status 75 and the
-manager starts the new file; the unit file is never changed.
+The next daemon takes over sessions and shell terminals in compatible process holders (see "Holders of other builds"
+and "When holders cannot be set up" in `docs/product/process-holders.md`). A session that cannot be taken over is
+interrupted. A shell terminal that cannot be taken over closes. The check asks about affected sessions even when idle,
+and about affected shell terminals running a command or whose activity is unknown. A shell waiting at its prompt can
+close without a confirmation.
+
+Under a service manager the daemon exits with status 75 and the manager starts the new file. The update leaves the
+unit file unchanged (see "Planned restart and planned stop" in `docs/product/planned-restart-and-planned-stop.md`).
 
 **Restart now** shows a pending spinner from the press until a confirmation opens, and again from when the restart is
 sent until the next daemon greets the page, or the page reloads; a refusal ends it.
@@ -260,7 +263,8 @@ comes from the daemon when an agent update began after the press, saying that re
 the agent partly updated and to try again when the update finishes. A page whose connection to the daemon is not open sends nothing and says that the connection is
 closed. `octoboardd restart` on the server
 restarts into the update just the same, with the same check: it says what the restart would interrupt and asks first when
-run in a terminal (see "The daemon's command line" in `docs/product/daemon-command-line.md`), and `octoboardd restart`
+run in a terminal (see "Running in the background from the command line" in `docs/product/daemon-command-line.md`),
+and `octoboardd restart`
 is also refused while a download is under way.
 
 ## When the update does not start
@@ -273,9 +277,10 @@ not come up (see "Who starts the next daemon" in `docs/product/planned-restart-a
 launch path is another build than the one the daemon runs (put there by an update, or by a rollback made under it),
 and the one it runs is the one kept beside it as `octoboardd.previous`, the daemon swaps the two back as `octoboardd
 update --rollback` does — the build that did not start becomes `octoboardd.previous`, and `update-installed.json` is
-removed — logs a warning saying so, and starts the next daemon again, now of the build that ran. The restart then ends with a daemon of the version that ran before, every
-session taken over; nothing records the update as installed any more, so checks resume and offer it again. It does not
-fall back, and exits as any restart whose next daemon does not come up, with the sessions kept for the next start:
+removed — logs a warning saying so, and starts the next daemon again, now of the build that ran. The previous version
+can take over the sessions its holders kept running. Checks resume and offer the update again.
+
+In the following cases the daemon exits without falling back. Sessions still running in holders remain available for the next start.
 
 - when the database is at a schema version above the one the running build reads (the build that did not start may
   have migrated it, and the running build would not start on it either; see "Rolling back across a database migration"

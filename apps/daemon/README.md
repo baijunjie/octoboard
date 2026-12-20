@@ -4,10 +4,9 @@ The Octoboard daemon: a headless Rust binary that runs the agent sessions and ke
 terminals and agent processes, receives the agents' hook callbacks, works on your repositories on behalf of the window,
 and stores consoles, projects, sessions and agent accounts in SQLite under `~/.octoboard`.
 
-Every client — the desktop application, or the UI in a browser — reaches it only over the WebSocket/HTTP protocol in
-[`PROTOCOL.md`](PROTOCOL.md), on `127.0.0.1` with a key that changes at every start. In the desktop application it runs
-as a sidecar the shell starts for you; you build and run it by hand to work on the daemon itself, or to run it on a
-server, where it serves the UI to your browser itself.
+The desktop shell starts the daemon as a sidecar. For development you can run it in the foreground and
+[connect the UI dev server](../../packages/ui/README.md#pointing-it-at-a-daemon). On a Linux server the release
+binary also serves the UI. Both clients use the same [WebSocket and HTTP protocol](PROTOCOL.md).
 
 ## Build and run
 
@@ -20,11 +19,11 @@ cargo run -p octoboardd             # Start it; it prints `octoboardd listening 
 pnpm test:rust                      # Run the Rust tests of both crates.
 ```
 
-For a server, build the binary with the UI inside it, so that a browser reaching the daemon's port loads the UI from
-the daemon itself:
+To serve the UI from the daemon, run these commands from the repository root.
 
 ```sh
-pnpm --filter @octoboard/daemon... build   # Build the UI, then the release daemon embedding it.
+pnpm install
+pnpm --filter @octoboard/daemon... build
 ```
 
 The `...` builds the UI package first; the binary is `target/release/octoboardd`. A plain `cargo build -p octoboardd`
@@ -38,8 +37,8 @@ built earlier holds one.
 A daemon started by hand uses your real `~/.octoboard` and refuses to start while another daemon holds it, such as the
 installed application's. To point the UI's dev server at it, see [`packages/ui/README.md`](../../packages/ui/README.md).
 
-A workspace-wide `cargo build` or `cargo test` also builds the Tauri crate, which needs the daemon sidecar built once
-first: `pnpm --filter @octoboard/desktop build:daemon`.
+A workspace-wide `cargo build` includes the desktop shell, which needs the sidecar built first.
+The `pnpm test:rust` wrapper runs both crates' tests without that prerequisite.
 
 The release build for a Linux server, statically linked against musl so that it runs on any distribution, is
 `pnpm --filter @octoboard/desktop release --no-sign-update` on a Linux host of the architecture to build (it needs
@@ -48,7 +47,7 @@ The release build for a Linux server, statically linked against musl so that it 
 
 ## Running in the background (Linux)
 
-On a headless server the daemon runs on its own, as the owner's user, and listens on `127.0.0.1` only. Install the
+On a headless server the daemon runs on its own, as the owner's user, and binds its TCP listeners to `127.0.0.1`. Install the
 released build, which carries the UI inside it, for your user:
 
 ```sh
@@ -62,34 +61,43 @@ or put a build of your own on the server (see "Build and run" above). Then:
 octoboardd start                    # Start it in the background (on a port the system assigns, or --port N) and return.
 octoboardd status                   # Print its pid and address; exits 3 when none runs.
 octoboardd address                  # Print the browser address with its key; exits 3 when none runs.
-octoboardd restart                  # Restart it, keeping its sessions running; the browser address stays the same.
+octoboardd restart --if-safe        # Defer a restart that would or might interrupt work.
 octoboardd stop                     # Stop it, which leaves every session interrupted; refuses over running work unless --force.
 octoboardd --port 4000              # Run it in the foreground on that port, as a service does.
 ```
 
-`start` refuses while a daemon already runs against the same `~/.octoboard`. A browser reaches the daemon through a
-socket only its user can open, `~/.octoboard/browser.sock`, not through its port (`octoboardd browser on` also opens a loopback browser port, 3369 by default, off until turned on: on a shared server anyone can take it while the daemon is not running). Forward that socket from your own
-machine, which puts the daemon at `127.0.0.1:3369` there (`octoboardd address` prints this command with the real path):
+`start` refuses while another daemon uses the same `~/.octoboard`.
 
-```sh
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:3369:/home/you/.octoboard/browser.sock you@server
-```
+### Open the UI over SSH
 
-and open the address `octoboardd address` prints on the server, `http://127.0.0.1:3369/?key=<key>`. On a server the
-key is the owner key, which stays the same across restarts, so the address can be bookmarked; `octoboardd address
---rotate` replaces it and disconnects every page that used the old one. The command works however the daemon was
-started, and only as the daemon's own user: the key comes from an owner-only file in `~/.octoboard`. A program can run
-it over SSH and read the port and key from the one line it prints on standard output.
+1. Run `octoboardd address` on the server. It prints a private URL on standard output and an SSH forward on standard error.
+2. On your computer, run that SSH command with the server's address in place of `<server>`. By default it forwards
+   local port 3369 to the server's owner-only browser socket. For example, a user named `you` might run
 
-To start it at boot instead, install the example systemd user unit
-[`dist/systemd/octoboardd.service`](dist/systemd/octoboardd.service), which the install script's `--service` does for
-you and every release archive carries; its comments say how, and why the user needs lingering enabled. After upgrading
-the installed file, `octoboardd restart` moves a running daemon to it, under the unit or not. Use the unit as well on a
-host where logind kills a user's processes at logout (`KillUserProcesses=yes`), which would end a daemon started by
-`start` with the login. Under the unit, on systemd 236 or later, the sessions run in user units of their own
-(`octoboard-holder-*.service`), so `restart`, and a restart of the unit after a crash, keep them running; where a holder
-could not be started as a unit of its own, the daemon refuses `restart` while it runs a session, since the restart would
-end it, and a restart it accepts refuses a new session there until it completes.
+   ```sh
+   ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:3369:/home/you/.octoboard/browser.sock you@server
+   ```
+
+3. Leave SSH running and open the printed URL on your computer. The owner key in that URL normally survives restarts.
+   Use `octoboardd address --rotate` to replace it and disconnect pages using the old key.
+
+The browser socket works with the optional loopback browser port off. If you enable that port with
+`octoboardd browser on`, the printed forward targets the port instead. On a shared host, another user can take
+that port while the daemon is down. See [Browser access](../../docs/product/server-form.md#browser-access).
+
+### Run as a service
+
+Install with `--service` to set up the [systemd user unit](dist/systemd/octoboardd.service). Enable lingering
+if the installer says it is off. This lets the service start at boot and keep running after logout, even on a
+host where logind ends processes started from the login session.
+
+On systemd 236 or later, session processes can run in separate `octoboard-holder-*.service` units. A compatible
+daemon can take them over after a restart or crash. A holder that still runs a session inside the daemon's own
+unit blocks a planned restart.
+
+When upgrading, the installer tries `octoboardd restart --if-safe`. If it defers the restart, review the affected
+work before running `octoboardd restart` interactively. An idle shell can close without a warning.
+See [Upgrading](../../docs/product/installing-the-server-form.md#upgrading).
 
 ## Read next
 

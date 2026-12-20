@@ -1,20 +1,23 @@
 # Documentation Index
 
-Pointers to the long-lived documentation under `docs/`, grouped by area; open the one whose question matches yours.
-Development plan docs and bug tickets are temporary and are not listed here.
+Use this index to find the engineering docs. For installation and how-to guides, see the
+[public documentation](https://octoboard.dev/docs/). To run the project locally, start with
+[Develop](../README.md#develop). Development plans and bug tickets are temporary and stay outside this index.
 
-Where to start, by question:
-
-- What is it built with, and where is the code? The [project map](project-map.md), then the end's structure doc under
-  "Code" below.
-- Where does new code go, and which helper must it use? The end's structure doc.
-- What rules must code follow? The coding conventions below; they are binding, so read the ones a change touches before
-  designing it.
-- How does one module work? The `README.md` beside the module, linked from its structure doc.
-- What does the product do? The product docs below. Why is it built this way? [Architecture](architecture.md).
-- How should I work in this project? The development memory below.
+| Question | Start here |
+|---|---|
+| How does a feature behave? | Choose a [product area](#product) below. |
+| Why was it designed this way? | [Architecture](architecture.md) and [reference material](#reference) |
+| Where does code live? | [Project map](project-map.md), then the [structure doc](#code) for the relevant part and the module README it links to |
+| What does the daemon send and accept? | [Protocol](../apps/daemon/PROTOCOL.md) and [contract rules](standards/protocol-and-contracts.md) |
+| Which rules apply to a change? | Read the relevant [coding conventions](#coding-conventions) before designing it. |
+| How do I verify a change? | [Verification commands](../scripts/verify/README.md) and [development memory](#development-memory) |
 
 ## Product
+
+- [Sessions](#sessions) · [Orchestration and agent tools](#orchestration-and-agent-tools) · [Agents, accounts and quotas](#agents-accounts-and-quotas)
+- [Projects, consoles and git](#projects-consoles-and-git) · [Window and interface](#window-and-interface) · [Terminals, files and the project pane](#terminals-files-and-the-project-pane)
+- [Desktop app, daemon and website](#desktop-app-daemon-and-website)
 
 ### Sessions
 

@@ -142,8 +142,8 @@ The form holds the fields of a saved remote device, whose meaning and rules are 
 - **Connection**: its heading row ends with **Fill in from connection details…** (see "Filling in from connection
   details" below). Then Name, then User, Host and SSH port in one row, which stacks where the content area is too
   narrow for it. The row mirrors under a right-to-left language, as any row of controls does; the fields' text stays
-  left to right. User's placeholder says it is the same as `ssh` would use, and SSH port's is 22, the value a blank one
-  stands for; neither is required. Host's description says it can be a host name from `~/.ssh/config`. A help tip
+  left to right. User and SSH port are optional. The User placeholder says the default is the same as for `ssh`, and
+  the SSH port placeholder shows 22. Host's description says it can be a host name from `~/.ssh/config`. A help tip
   beside its label, **About the host**, says that this computer must be able to reach it, and that where it cannot, an
   address from a VPN or a port mapping is used, with the port under SSH port, with a link, **Connecting from another
   network**, to the documentation site's guide on it (see "Links from the application" in
@@ -167,7 +167,10 @@ The form holds the fields of a saved remote device, whose meaning and rules are 
   does not move to the new address**, saying that saving removes this computer's key from the saved `user@host` (the
   host alone where the user is blank), and that the next connection asks before adding it at the new address. It goes
   once the three fields are back at the saved destination, and while it stands the three fields are described by it.
-- **Advanced**: Path of octoboardd, then the pinned host key.
+- **Advanced** shows Path of octoboardd. The pinned host key follows for a saved device or when a new device's
+  connection details supplied a fingerprint. Confirming **Clear fingerprint** removes it from the form and moves focus
+  to **Save**. The change takes effect only when saved (see "Saved remote devices" in
+  `docs/product/remote-daemons.md`).
 
 Under the cards are **Save** and **Revert** for a saved device, and **Save** and **Cancel** for a new one.
 

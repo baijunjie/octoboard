@@ -94,9 +94,9 @@ curl --proto '=https' --tlsv1.2 -fsSL https://octoboard.dev/install.sh | sh -s -
 | Option | Meaning |
 |---|---|
 | `--service` | Also install, enable and start the systemd user unit (see "Installing it as a service" below). |
-| `--port N` | The port the service's daemon itself listens on, 1 to 65535; without it, one the system assigns at each start, as `octoboardd start` does (see "Choosing the port" in `docs/product/server-form.md`); the browser port, 3369, is another (see "Browser access" there). Accepted only with `--service`; given without it, it is an error. |
+| `--port N` | Set the service daemon's own port (1 to 65535). Otherwise the system assigns one at each start. This option requires `--service` and leaves the browser port unchanged (see "Choosing the port" in `docs/product/server-form.md`). |
 | `--beta` | Install the newest version of the Beta channel (`beta-linux.json`). |
-| `--stable` | Install the newest version of the Stable channel (`stable-linux.json`), also when the installed beta is newer. |
+| `--stable` | Select the Stable channel (`stable-linux.json`). If the installed beta is newer, installing the older stable release also requires `--allow-downgrade`. |
 | `--allow-downgrade` | Install the channel's newest version even when it is older than the installed one. |
 | `--require-signature` | Stop, installing nothing, when the archive's signature cannot be checked, instead of going on with its SHA-256 alone (see step 3 below). |
 | `--bin-dir DIR` | Install into `DIR` instead of `~/.local/bin`; a relative directory is taken from the current directory. |
@@ -173,16 +173,14 @@ status 1:
    holds it, the script refuses, installing nothing, and says to run it again once that update has ended. **Without
    `flock` the lock is not taken**, and nothing keeps the script and an update of the daemon's own (from the browser or
    `octoboardd update`) from replacing the executable at the same time: do not run the script while one is under way.
-5. **Restarts a running daemon, or says what next**, unless `--service` was given (below): with a daemon of this user
-   running, it lets the update lock go and runs `octoboardd restart --if-safe` with the new binary, which restarts the
-   daemon into the new version where that interrupts no session, and otherwise lists what the restart would interrupt
-   and leaves it to `octoboardd restart`, which asks first (see "Running in the background from the command line" in
-   `docs/product/daemon-command-line.md`). Where it does not restart (it would interrupt work, the daemon refused, the
-   restart failed, or the new binary does not take `--if-safe`), the script says that `octoboardd restart` moves the
-   daemon to the new version and that its sessions keep running: the restart itself names no command to run next, so
-   the advice is given once. With no daemon running, to start it with `octoboardd
-   start` and then to run `octoboardd address`, which prints
-   the address to open and the SSH forward to open it through (see "The browser socket" in
+5. **Checks whether to restart**, unless `--service` was given (below). With a daemon running, the script releases the
+   update lock and runs `octoboardd restart --if-safe` with the new binary. If the check finds work that a restart
+   would or might interrupt, the command leaves the daemon running. If the restart is skipped, refused or fails, the
+   script suggests `octoboardd restart`. Run it in a terminal to review any warning before proceeding. Without a
+   terminal, that command skips the check unless given `--if-safe` (see "Running in the background from the command
+   line" in `docs/product/daemon-command-line.md`).
+   With no daemon running, the script suggests `octoboardd start` and then `octoboardd address`, which prints the
+   address to open and the SSH forward to use (see "The browser socket" in
    `docs/product/server-form.md`). In these messages, and in those of `--service`,
    `octoboardd` stands for the command as the script names it: `octoboardd` when that is the installed file on the
    `PATH`, its full path otherwise.
@@ -199,10 +197,9 @@ With `--service`, after installing the binary, the script:
 - reloads the user's systemd manager and enables the unit, so that it starts at boot; when the user's manager cannot be
   reached it fails, saying to log in over SSH rather than with `su`, so that a user session exists;
 - then:
-  - **the service already running**: restarts it as step 5 does, with `octoboardd restart --if-safe`, where that
-    interrupts no session; where it does not restart it, it says to run `octoboardd restart` to move it to the new
-    version — and, when the unit changed, to the new unit — with its sessions kept running. That planned restart has systemd start the next daemon from the new unit
-    and the new binary (see "Planned restart and planned stop" in `docs/product/planned-restart-and-planned-stop.md`);
+  - **If the service is running**, the script uses the same `octoboardd restart --if-safe` check as in step 5. On a
+    planned restart, systemd starts the next daemon from the new binary and unit (see "Planned restart and planned
+    stop" in `docs/product/planned-restart-and-planned-stop.md`).
   - **a daemon of this user running outside the service**: enables the service without starting it, and says to stop
     that daemon (`octoboardd stop`, with `--force` where it refuses because the daemon runs work) and start the service (`systemctl --user start octoboardd`);
   - **otherwise**: starts the service, says it started and to run `octoboardd address`, which prints the
@@ -229,11 +226,10 @@ without the command, exits with status 2. The daemon's own options (`--port` and
 
 ## Upgrading
 
-A newer version is installed in any of three ways, each followed by a restart, which each makes by itself where it
-interrupts no session:
+An installed update takes effect when the daemon restarts. There are three ways to install it.
 
-- **From the browser**: **Update** in the update notice or in Settings' Updates section, which restarts
-  into the update once installed, asking first where that would interrupt work (see
+- **From the browser**, choose **Update** in the notice or in Settings' Updates section. If the page is still open
+  when installation finishes, it checks whether to restart (see "Restarting into the update" in
   `docs/product/server-form-updates.md`). This needs the official release build, which the install script installs,
   and an install directory the daemon's user may write to. The desktop application on another device installs its
   own version the same way, from the daemon's remote window (see `docs/product/updating-a-remote-daemon.md`).
@@ -241,8 +237,8 @@ interrupts no session:
   the restart to `octoboardd restart` where it would interrupt work (see "The `octoboardd update` command" in
   `docs/product/server-form-updates.md`). Both of these first run the new build with `--version`, and replace nothing
   unless it answers with the release's version.
-- **By running the install script again**, which restarts a running daemon where that interrupts nothing and otherwise
-  leaves it to `octoboardd restart` (see "Running in the background from the command line" in
+- **By running the install script again**, which uses `octoboardd restart --if-safe` for a running daemon (see
+  "Running in the background from the command line" in
   `docs/product/daemon-command-line.md`). This is the way for a daemon that does not update itself or cannot
   replace its own executable; for the latter the browser offers the script's command to copy, told the executable's
   directory and the daemon's channel, for the owner of that directory to run on the server (see "Downloading and
@@ -251,10 +247,12 @@ interrupts no session:
 All three keep the replaced executable as `octoboardd.previous`, which `octoboardd update --rollback` puts back, except
 across a database migration (see "Rolling back across a database migration" in `docs/product/server-form-updates.md`).
 
-The restart is a planned restart: every session and shell terminal keeps running and the next daemon, started from the
-new binary, takes them over, on the same port for a daemon started with `octoboardd start`, and on a port the system assigns again for
-one the service runs, unless the unit names one with `--port`; no address a user opens names the daemon's own port. The owner key stays the same, so an address `octoboardd address` printed before still opens the
-daemon, through the forward it prints (see "The UI the daemon serves" in `docs/product/server-form.md`).
+A planned restart carries over sessions and shell terminals in compatible process holders. Review any warning before
+restarting. A session the next daemon cannot take over is interrupted, and an idle shell can close without prompting
+(see "Restarting into the update" in `docs/product/server-form-updates.md`).
+
+The owner key survives the restart. If the browser endpoint and SSH forward stay the same, the browser address still
+works even if the daemon starts on a different port (see "Choosing the port" in `docs/product/server-form.md`).
 
 ## Uninstalling
 

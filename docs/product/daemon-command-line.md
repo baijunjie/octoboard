@@ -163,12 +163,14 @@ free is gone at once.
   user has answered (stopped, or restarted from elsewhere), it is not asked again: the command finds the daemon as
   above, waiting out a restart half-way, and says what it found, exiting 0 where another daemon runs in its place, and
   1 where none does or one has not recorded itself by the end of the wait (advising `octoboardd start` only for a
-  daemon no service manager runs). Run with no terminal (a script, a pipe), it asks nothing and
-  restarts regardless, as it always has. **`--yes`** restarts regardless, asking nothing and checking nothing;
-  **`--if-safe`** checks in any case and restarts only where nothing would end, otherwise listing what would (or may)
-  end, saying that it is not restarting as the restart would (or may) interrupt that work, and exiting with status
-  **4** without restarting and without naming a command to run next: what the install script runs after an upgrade,
-  which names it. The two cannot be given together.
+  daemon no service manager runs). With no terminal on standard input, a plain `octoboardd restart` skips the check
+  and asks nothing. **`--yes`** skips the check even in a terminal.
+
+  **`--if-safe`** checks even without a terminal. The refusal and stop-in-progress rules above still apply. A shell
+  waiting at its prompt can close without blocking the restart. If the check finds a session or busy shell at risk,
+  cannot determine an affected shell's activity, or gets no answer, the command explains the risk and exits with
+  status **4** without requesting a restart. The install script uses this option after an upgrade. `--yes` and
+  `--if-safe` cannot be combined.
 
   Otherwise, wherever `daemon.key` holds the daemon's key, on every host, it sends the planned-restart request
   (`POST /restart`) over loopback to the port `daemon.owner` records, with that key, which goes only into that loopback
@@ -220,10 +222,8 @@ free is gone at once.
   `status` creates none.
 - **`octoboardd address`** prints the address to open the running daemon at in a browser, its key included, as a single
   line on standard output and nothing else there, `http://127.0.0.1:<port>/?key=<key>`, and exits with status 0.
-  `<port>` is the port the browser's machine forwards to, the same at every start, since the daemon's own port is one
-  the system assigns at each start (on both forms): the browser port the daemon serves at while it is open (on Windows
-  and macOS the desktop application's daemon while browser access is on, and the server form once `octoboardd browser on`
-  opened one), else the default browser port, 3369, which the socket's forward names (see "Remote access to the desktop application's
+  For a browser, `<port>` is the local end of the SSH forward. It matches the open browser port when there is one. For
+  a socket forward it defaults to 3369 (see "Remote access to the desktop application's
   daemon" in `docs/product/who-can-reach-the-daemon.md`, and "The browser socket" and "Browser access" in
   `docs/product/server-form.md`). For a daemon that accepts no owner key it is the daemon's own port, whose address
   carries the launch key and is for programs. The output is meant to be read by a program as well, such as one run over SSH. The host
@@ -349,8 +349,8 @@ Settings confirmation: on a computer other people also log in to, one of them ca
 is not running or is restarting, and a browser that reconnects then sends them the key. A port that cannot be listened
 on makes it say so, name `--port` as the way to choose another, and exit with status 1; so does a port equal to the
 daemon's own (`octoboardd status` names it), which it refuses naming both ports before changing anything. `browser
-status` says whether browser access is on and at which port, or that it is off, and exits with status 0 for any state it
-could read.
+status` exits with status 0 when the browser port is serving or browser access is off. If browser access is on but the
+port failed to open, it reports the configured port and the reason, and exits with status 1.
 
 With no daemon running, each says so and that nothing was changed, and exits with status **3**; a daemon that no usable
 record names, or whose key is not recorded, is reported as `address` reports it, with status 1. A daemon that serves no
