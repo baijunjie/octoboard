@@ -31,7 +31,8 @@ user's approval, change them through Octoboard's tools (see "The scheduled task 
   Off.
 - **Whether it is enabled**. A new task is enabled unless it is created turned off.
 - **Whether it archives the sessions it starts automatically**, off unless it is created or changed to do so (see
-  "Archiving the sessions a run starts" below).
+  "Archiving the sessions a run starts" below). The switch describes when archiving happens. In either state, the
+  help tip beside its label explains pauses for a response, abnormal endings and sessions that report to another session.
 
 A task is called by its name, else by the first line of its prompt, else — a task whose prompt is blank — by its script:
 the first line of its script text that is not blank, or the last part of its file's path, split as the daemon host

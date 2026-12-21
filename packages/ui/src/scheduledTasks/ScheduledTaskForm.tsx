@@ -11,6 +11,7 @@ import { TextAreaInput } from "../components/form/TextAreaInput";
 import { TextInput } from "../components/form/TextInput";
 import { TimeOfDayInput } from "../components/form/TimeOfDayInput";
 import { useFocusFirstInvalid } from "../components/form/useValidationMarks";
+import { HelpTip } from "../components/hint/HelpTip";
 import { BindingBadge } from "../components/status/BindingBadge";
 import { AgentAccountField } from "../dialogs/AgentAccountField";
 import { LaunchSettingsFields } from "../dialogs/LaunchSettingsFields";
@@ -169,7 +170,12 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
         />
         {/* The row's own padding is the card's. */}
         {draft.scriptStepOffered && <>{handoffFrom("[data-task-offered=archive]")}<div className="-my-4" data-task-offered="archive">
-          <SettingRow label={t("scheduledTasks.form.autoArchive")} description={t(fields.autoArchive ? "scheduledTasks.form.autoArchive.descriptionOn" : "scheduledTasks.form.autoArchive.descriptionOff")} compact>
+          <SettingRow
+            label={t("scheduledTasks.form.autoArchive")}
+            help={<HelpTip label={t("scheduledTasks.form.autoArchive.helpLabel")}>{t("scheduledTasks.form.autoArchive.help")}</HelpTip>}
+            description={t(fields.autoArchive ? "scheduledTasks.form.autoArchive.descriptionOn" : "scheduledTasks.form.autoArchive.descriptionOff")}
+            compact
+          >
             <Switch label={t("scheduledTasks.form.autoArchive")} selected={fields.autoArchive} onSelectedChange={(autoArchive) => change({ autoArchive })} />
           </SettingRow>
         </div></>}

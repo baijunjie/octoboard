@@ -1976,12 +1976,19 @@ it("opens a task from a daemon that sends no automatic-archiving switch clean, w
   expect(isDisabled(saveButton(container))).toBe(true);
 });
 
-it("describes the automatic-archiving switch by its state", async () => {
+it.each([false, true])("keeps the archiving rules in help when automatic archiving is %s", async (enabled) => {
   const { container } = await mount();
-  expect(page(container)!.textContent).toContain("Once this is on, each session a run starts is archived once its first turn ends.");
-  await press(named(page(container)!, "Archive sessions automatically"));
-  expect(page(container)!.textContent).toContain("Stopping to wait for your approval or answer does not end the first turn");
-  expect(page(container)!.textContent).not.toContain("Once this is on");
+  const form = page(container)!;
+  if (enabled) await press(named(form, "Archive sessions automatically"));
+  const row = form.querySelector("[data-task-offered=archive]")!;
+  expect(row.querySelector("[data-setting-description]")?.textContent).toBe(
+    enabled ? "Sessions are archived automatically after the first turn completes." : "Once this is on, each session a run starts is archived once its first turn ends.",
+  );
+  await press(named(row, "About automatic session archiving"));
+  const help = document.querySelector('[role="dialog"][aria-label="About automatic session archiving"]')?.textContent;
+  expect(help).toContain("once you respond and the turn finishes");
+  expect(help).toContain("cancelled, fails, is declined or stops at the usage limit is not archived");
+  expect(help).toContain("archives itself when it reports done");
 });
 
 /** The names of the labels the page's form shows. */
