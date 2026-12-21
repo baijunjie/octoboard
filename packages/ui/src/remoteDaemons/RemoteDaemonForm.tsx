@@ -15,7 +15,7 @@ import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
 import type { RemoteDaemonAuth, RemoteDaemonEntry, RemoteDaemonEntryInput } from "../platform";
 import { useOptionalPlatform } from "../platform/react";
-import { Button, Radio, RadioGroup } from "../primitives";
+import { BareButton, Button, Radio, RadioGroup } from "../primitives";
 import { FormCard } from "../components/card/FormCard";
 import { HelpTip } from "../components/hint/HelpTip";
 import { ConnectionDetailsDialog } from "./ConnectionDetailsDialog";
@@ -249,9 +249,13 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
         <FormCard
           title={t("remoteDaemons.form.section.connection")}
           action={(
-            <Button type="button" size="sm" variant="ghost" focusOnPress={false} onPress={() => setFillingIn(true)}>
+            <BareButton
+              className="min-h-9 cursor-pointer rounded-sm px-3 text-sm text-(--tint-accent-fg) underline underline-offset-2 outline-none ui-keyboard-focus:ring-2 ui-keyboard-focus:ring-focus md:min-h-8"
+              focusOnPress={false}
+              onPress={() => setFillingIn(true)}
+            >
               {t("remoteDaemons.form.details.fill")}
-            </Button>
+            </BareButton>
           )}
         >
           <TextInput label={t("remoteDaemons.form.name")} value={fields.name} onChange={(name) => change({ name })} placeholder={t("remoteDaemons.form.name.placeholder")} autoFocus={autoFocus} />
