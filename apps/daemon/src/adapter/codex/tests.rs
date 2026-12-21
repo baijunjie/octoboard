@@ -395,6 +395,10 @@ fn prompt_context_reminds_once_for_a_native_submission_with_an_image() {
     let note = output["hookSpecificOutput"]["additionalContext"]
         .as_str()
         .unwrap();
+    assert_eq!(
+        note,
+        crate::messaging::texts::question_note_for(AgentId::CODEX, QUESTION_SET_ID)
+    );
     assert!(note.contains(&format!("{QUESTION_SET_ID} is still unanswered")));
     for tool in ["withdraw_questions", "ask_questions"] {
         assert!(
@@ -409,6 +413,30 @@ fn prompt_context_reminds_once_for_a_native_submission_with_an_image() {
         prompt_context(payload.to_string().as_bytes(), pending),
         None
     );
+}
+
+#[test]
+fn prompt_context_deduplicates_across_the_0_2_7_hook_and_daemon_boundary() {
+    // The old helper matched this exact suffix even when a newer daemon sent the message.
+    let original = format!(
+        "Octoboard: your question set {QUESTION_SET_ID} is still unanswered. If this message answers it, \
+         call mcp__octoboard__withdraw_questions; if the questions need changing, call \
+         mcp__octoboard__ask_questions again (answers to fields that keep their name and kind are kept)."
+    );
+    let current = crate::messaging::texts::question_note_for(AgentId::CODEX, QUESTION_SET_ID);
+    assert!(current.ends_with(&original));
+    let payload = serde_json::json!({
+        "hook_event_name": "UserPromptSubmit",
+        "prompt": format!("please use green\n\n{original}"),
+    })
+    .to_string();
+    let context = |set: &str| {
+        prompt_context(payload.as_bytes(), || {
+            Some((AgentId::CODEX, set.to_string()))
+        })
+    };
+    assert_eq!(context(QUESTION_SET_ID), None);
+    assert!(context("c8218ca7-7f72-459c-8df0-9d6438fde743").is_some());
 }
 
 #[test]

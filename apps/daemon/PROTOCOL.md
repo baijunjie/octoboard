@@ -6982,11 +6982,14 @@ directory.
 - `withdraw_questions` takes no input and is offered to every role beside `ask_questions`. It withdraws the caller's
   unanswered set, as any withdrawal does (the session is published without it), and returns `{ "withdrawn": id }`; with
   no unanswered set it returns `{ "withdrawn": null, "message": "no question set is pending" }`, not an error. It is
-  refused in words while the set's answers are being delivered, since they arrive as a message. It is for an agent that
-  finds the user's own message already answered the set. When the daemon hands the agent a message the user typed
-  (not a slash command) while the session has such a set whose answers are not being delivered, it puts one line after
-  the message, separated by a blank line, naming the set and both tools; the history shows it as the last line of the
-  user's message.
+  refused in words while the set's answers are being delivered, since they arrive as a message.
+  The agent reassesses the set before acting on a new user message. If all questions have been answered or must
+  wait for more work, it withdraws the set immediately. If only some questions need changing, it replaces the set
+  with the questions still needed now. An unrelated message leaves the set in place.
+  The agent asks deferred questions again after the work and checks if still needed.
+  Composer and `send_message` submissions (except slash commands) carry the reminder after a blank line while
+  the set is pending and answers are not being delivered. It stays in the user's history entry. For direct Codex
+  input the hook can supply it separately (see `POST /prompt-context/:session/:launch`).
 - `show_page`, `page_guide`, `list_pages` and `delete_pages` are the report panel's tools, offered to a console session
   and to a project coordinator, with or without a parent; a project worker has none. Pages are kept per session.
   `show_page` takes `title?` and `body`. To revise a report, the session calls `show_page` again with the complete

@@ -65,9 +65,9 @@ a question of its own and put related values in one, to ask what several buttons
 say) as one single-choice question, to tell the user briefly in the conversation that the questions are in the
 Questions card, to wait for the answers as a message, and to put every open question into one call. To change
 questions still unanswered it calls `ask_questions` again with the whole new set, which keeps what the user already
-entered for the fields that keep their name and kind (see "One unanswered set per session" below); when a message the
-user typed has already answered them, it calls `withdraw_questions` (see "Withdrawing: the `withdraw_questions` tool"
-below). A session that reports to a parent is told, where a round of work ends with its questions unanswered, to say so
+entered for the fields that keep their name and kind (see "One unanswered set per session" below). For when to
+replace or withdraw the set, see "A message from the user while the set is unanswered" below.
+A session that reports to a parent is told, where a round of work ends with its questions unanswered, to say so
 in its report and list it as an open item, so that the report does not archive it and withdraw them; its parent does
 not answer them.
 
@@ -85,12 +85,21 @@ entered in it is dropped.
 
 ## A message from the user while the set is unanswered
 
-When the user sends a message with the message composer (see `docs/product/message-composer.md`), or a client sends
-one with the `send_message` request, to a session whose set is unanswered and whose answers are not being submitted,
-the daemon adds **one line at the end of the message**, after a blank line, for the agent: it names the set, says it is still unanswered, and tells the agent to call
-`withdraw_questions` if the message answers it, or `ask_questions` again if the questions need changing, the answers to
-fields that keep their name and kind being kept. It begins "Octoboard: your question set `<id>` is still
-unanswered", and names the two tools as the session's agent sees them.
+Octoboard asks the agent to **review the open questions before acting on a new user message**. Sending a message
+does not automatically change the card. The agent decides which questions the message answers and which decisions
+must wait for further work.
+
+- If no question needs an answer now, call `withdraw_questions` immediately.
+- If only some questions still need answers now, call `ask_questions` with just those questions, including any
+  unrelated ones. If all still apply, leave the set alone.
+- Ask a deferred question again only if the decision is still needed after the work and checks are complete.
+  For example, if the user requests changes while a merge question is open, remove that question before making
+  the changes.
+
+When a set is unanswered and its answers are not being submitted, the message composer (see
+`docs/product/message-composer.md`) and the `send_message` request deliver a reminder to the agent **as one line
+after a blank line at the end of the message**. It gives the guidance above first, then names the pending set and
+the two tools as the session's agent sees them.
 
 - **The message stays the user's**: the note ends it and carries no header (see `docs/product/message-headers.md`),
   and the history shows the message with the note as its last line (see `docs/product/session-history.md`).
@@ -103,7 +112,8 @@ unanswered", and names the two tools as the session's agent sees them.
 **Typing directly into Codex's input box** also gives the model the reminder when the session has an unanswered
 set and its answers are not being submitted. Codex's synchronous `UserPromptSubmit` hook supplies it as separate
 developer context for that turn. The user's message appears unchanged in the conversation view and session history.
-If the message already ends with the reminder for that set, the hook skips it.
+The hook skips the reminder if the message already ends with it, including the shorter form used by older
+versions for the same set.
 
 This applies only to submissions that run the hook in the main Codex session. The hook skips prompts beginning
 with `/` and messages identified as coming from Octoboard or another session, including the card's answers.

@@ -59,6 +59,14 @@ pub(crate) const QUESTION_ANSWERS_OPENING: &str = "Questions card answers";
 /// versions.
 pub(crate) const LEGACY_QUESTION_ANSWERS_OPENING: &str = "Questions panel answers";
 
+// Existing sessions may still run a 0.2.7 hook that recognises the whole original
+// reminder at the end of the prompt. Keep additions before that stable suffix.
+const QUESTION_GUIDANCE: &str = "Before starting work, remove questions this message answers or \
+    makes premature. If none remain, withdraw the set immediately. For example, withdraw a merge \
+    question before making requested changes. After the work and checks are complete, ask deferred \
+    questions again if still needed. If only some questions remain, update the set with just those \
+    questions. Keep unrelated questions open. ";
+
 pub(crate) fn question_note_for(agent: crate::protocol::AgentId, set: &str) -> String {
     use crate::session_tools::catalogue::qualified_tool_name;
     unanswered_questions_note(
@@ -68,16 +76,19 @@ pub(crate) fn question_note_for(agent: crate::protocol::AgentId, set: &str) -> S
     )
 }
 
+pub(crate) fn has_question_note(prompt: &str, note: &str) -> bool {
+    prompt.ends_with(note.strip_prefix(QUESTION_GUIDANCE).unwrap_or(note))
+}
+
 /// The line put after a message the user typed while the session's question set was still
-/// unanswered: it tells the agent what to do if the message answers the set or changes what it
-/// needs to know. It follows the user's own text, so the message still begins as theirs.
+/// unanswered. It follows the user's own text, so the message still begins as theirs.
 pub(crate) fn unanswered_questions_note(
     set_id: &str,
     withdraw_tool: &str,
     ask_tool: &str,
 ) -> String {
     format!(
-        "Octoboard: your question set {set_id} is still unanswered. If this message answers it, \
+        "{QUESTION_GUIDANCE}Octoboard: your question set {set_id} is still unanswered. If this message answers it, \
          call {withdraw_tool}; if the questions need changing, call {ask_tool} again (answers \
          to fields that keep their name and kind are kept)."
     )
@@ -625,6 +636,21 @@ pub(crate) fn sender_note(
 mod tests {
     use super::*;
     use crate::protocol::{AgentId, SessionStatus};
+
+    #[test]
+    fn the_question_note_defers_premature_decisions_and_keeps_unrelated_questions_open() {
+        let note = unanswered_questions_note("set-7", "withdraw", "ask");
+        for rule in [
+            "Before starting work, remove questions this message answers or makes premature",
+            "If none remain, withdraw the set immediately",
+            "withdraw a merge question before making requested changes",
+            "After the work and checks are complete, ask deferred questions again if still needed",
+            "If only some questions remain, update the set with just those questions",
+            "Keep unrelated questions open",
+        ] {
+            assert!(note.contains(rule), "{rule}");
+        }
+    }
 
     /// A note to a sender is a notice of Octoboard's own, names the session written into, and
     /// quotes each message's text line by line, worded for one message or for several.

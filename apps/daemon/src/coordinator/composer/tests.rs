@@ -494,13 +494,8 @@ async fn a_message_handed_over_with_an_unanswered_set_carries_the_note() {
     );
     send(&state, "s", &id).await.unwrap();
     until("it is sent", || sent(&agent).len() == 1).await;
-    let line = sent(&agent).remove(0);
-    assert!(
-        line.starts_with(
-            "SENT it is 7\\n\\nOctoboard: your question set set-7 is still unanswered"
-        ) && line.ends_with("are kept)."),
-        "{line}"
-    );
+    let note = crate::messaging::texts::question_note_for(AgentId::TEST, "set-7");
+    assert_eq!(sent(&agent), [format!("SENT it is 7\\n\\n{note}")]);
 
     state.store.mark_question_set_submitting("set-7").unwrap();
     let id = queue(&state, text("while submitting"), SendMode::Manual).await;

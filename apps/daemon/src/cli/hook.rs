@@ -164,7 +164,7 @@ pub(crate) fn prompt_context(
     let prompt = hooks.submitted_prompt(&payload)?;
     let note = crate::messaging::texts::question_note_for(agent, &set);
     if prompt.starts_with('/')
-        || prompt.ends_with(&note)
+        || crate::messaging::texts::has_question_note(prompt, &note)
         || hooks.is_self_sent(prompt)
         || crate::records::history::from_octoboard(prompt)
     {

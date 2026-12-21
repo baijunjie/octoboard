@@ -71,9 +71,10 @@ pub(super) const ASK_QUESTIONS: ToolDef = ToolDef {
                   under a new id, the result then carries `replaced`, the id of the set it \
                   withdrew, and what the user had already entered is kept for the fields that \
                   keep their `name` and kind (and, in a choice, the options that still exist). \
-                  If a message the user typed already answered the set, call \
-                  `withdraw_questions` instead. An unanswered set is withdrawn when this session \
-                  is archived. \
+                  Remove questions the user has answered or that must wait for further work. \
+                  If none remain, call `withdraw_questions` before starting that work. \
+                  Ask deferred questions again only when needed. \
+                  An unanswered set is withdrawn when this session is archived. \
                   Images are local files, each with a `description` of what it shows, embedded \
                   when you ask, so a later change of the file shows nothing new: PNG, JPEG, GIF, \
                   WebP, BMP, ICO, AVIF or SVG, identified from their contents. A `file` that is \
@@ -109,8 +110,11 @@ pub(super) const WITHDRAW_QUESTIONS: ToolDef = ToolDef {
     name: "withdraw_questions",
     description: "Withdraw the set of questions this session has asked with `ask_questions` and \
                   the user has not answered, so that the Questions card drops it and what the \
-                  user had entered into it. Use it when a message the user typed already answered \
-                  the set. It takes no input. The result carries `withdrawn`, the id of the set; \
+                  user had entered into it. Call it immediately if the user answered the set or \
+                  no decision is needed yet. For example, withdraw a merge question before \
+                  making requested changes and ask again after the work and checks are complete if still needed. \
+                  If some questions still apply, update the set with `ask_questions` instead. \
+                  It takes no input. The result carries `withdrawn`, the id of the set; \
                   with no unanswered set it says so and changes nothing. It is refused while the \
                   user's answers to the set are on their way to you as a message.",
     schema: || object_schema(json!({}), &[]),

@@ -254,8 +254,8 @@ the launch environment described below:
   before working with scheduled tasks, `page_guide`, where it has the report panel tools, to read before its first page
   (the role description also names `show_page`, `list_pages` and `delete_pages` and says to push each revision as a
   new page), `ask_questions`, with what its call does and, for a session with a parent, that questions left unanswered at the end of a round go in its
-  report as an open item, and `withdraw_questions`, for questions a message from the user already answered (see
-  `docs/product/questions-card.md`), and
+  report as an open item, and `withdraw_questions`, to call before starting new work when no question needs an
+  answer now (see "A message from the user while the set is unanswered" in `docs/product/questions-card.md`), and
   `extensions_guide`, to read before looking at the library of skills, plugins and connectors
   (see "The guides of the tool families" in `docs/product/hub-orchestration.md`). While Octoboard's memory is on at the launch, it next carries
   a section on its project's memory, with that memory's index as it stands at the launch (see "The index a session
@@ -285,9 +285,10 @@ The arguments and files through which each agent is given these are in "How each
 `docs/product/per-agent-launch-specifics.md`. A launch that could not be given them, or whose agent refused them as it
 started, runs without them: see `docs/product/launching-without-octoboards-additions.md`.
 
-The injected status hooks are built to be invisible. They never steer the agent, print nothing (with the one exception below),
-never fail the turn, and carry a short timeout (3 seconds; a command hook gets 15 on Windows, where an agent's first
-hook of a launch starts cold and slowly, except Codex's `Interrupt`, which keeps 3) so a daemon that is unreachable costs a turn a fraction of a second rather than stalling it.
+Status reports run silently and never fail the turn. Codex's synchronous `UserPromptSubmit` hook can also supply
+the model with a reminder about open questions (see "A message from the user while the set is unanswered" in
+`docs/product/questions-card.md`). The hooks have a 3-second timeout. On Windows, where the first command hook of
+a launch starts slowly, command hooks get 15 seconds except for Codex's `Interrupt`, which keeps 3.
 The hooks, like the session's other helpers, call the process holder that runs the session rather than the daemon,
 with a key of the launch's own, and the holder answers a report at once even while no daemon is connected (see
 "Session helpers and the holder" in `docs/product/process-holders.md`). A
@@ -296,13 +297,12 @@ hooks start no process, as is one whose version Octoboard cannot tell from where
 command. So does one whose settings restrict the addresses hooks may post to (`allowedHttpHookUrls`, in the user's, the
 project's or the managed settings, read where "The default model" in `docs/product/model-and-reasoning-effort.md` says)
 to a list that leaves out that loopback address, since Claude Code would skip such hooks silently; a
-restriction delivered by other means than those is not seen. The one exception to printing nothing is the address form
-with an address that cannot be reached or does not answer in time: Claude Code shows its own non-blocking notice about
-the failed hook, where the command form stays silent.
+restriction delivered by other means than those is not seen. If the address cannot be reached or does not answer
+in time, Claude Code shows its own non-blocking notice about the failed hook. The command form stays silent on failure.
 
 A project session launched while **Keep sessions to their own project** is on is also given the cross-project guard's
 hook, which a console session never is (see "The edit check" in
-`docs/product/keeping-sessions-to-their-own-project.md`). Unlike the status hooks it is synchronous, so the agent waits
+`docs/product/keeping-sessions-to-their-own-project.md`). This hook is synchronous, so the agent waits
 for it before each file-edit call, and has a timeout of its own, **10 seconds** on every host. It is always a command,
 never an address, whatever form the status hooks take, since it reads a list the launch writes into the session's
 scratch directory and calls neither the holder nor the daemon. It prints nothing unless it refuses the call, and a
@@ -405,8 +405,10 @@ the same order of preference to every role, workers included.
    required written answer to Octoboard. Attach images where they help. Briefly tell the user in the conversation that
    the questions are in the Questions card. The call returns at once: wait for the answers as a message. Put every open
    question into one call. To change unanswered questions, call it again with the whole new set, which keeps the answers
-   the user already entered for fields that keep their name and kind; if a message the user typed already answered
-   them, call `withdraw_questions`.
+   the user already entered for fields that keep their name and kind. Before acting on a new message, review the
+   questions it answers or makes premature. Withdraw the set immediately if none still need an answer now, otherwise
+   update it only if it changed. See "A message from the user while the set is unanswered" in
+   `docs/product/questions-card.md` for when to ask again.
 2. **When that tool is unavailable**, use the agent's own question tool. The instructions name `AskUserQuestion` for
    Claude Code and `ask_user_question` for Grok Build, and describe the tool generically for Codex. The shared console
    file names both tools with their agents.

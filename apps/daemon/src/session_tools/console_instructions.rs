@@ -147,8 +147,8 @@ const CONSOLE_SESSION_INSTRUCTIONS_AFTER_MEMORY_TOOLS: &str =
            `page_guide` first; push each revision as a new page. The guide also covers `list_pages` and `delete_pages`.\n\
          - `ask_questions` — ask the user anything you need from them, a decision or a value \
            to fill in, in the Questions card, one question to a page; the call returns at once, the answers arrive as a message, and until \
-           then the session shows as waiting for the user. Read its description. `withdraw_questions` \
-           withdraws the unanswered set when a message from the user already answered it.\n\
+           then the session shows as waiting for the user. Read its description. Call `withdraw_questions` before \
+           starting new work if the user answered the set or made the decision premature.\n\
          \n\
          ## Working with sessions\n\
          \n\
@@ -899,6 +899,8 @@ mod tests {
         assert!(!off.contains("## Asking the user"));
         assert!(!off.contains("AskUserQuestion"));
         assert!(!off.contains("prefer the report panel"));
+        assert!(off.contains("Call `withdraw_questions` before starting new work"));
+        assert!(off.contains("answered the set or made the decision premature"));
 
         let on = console_session_instructions(
             None,

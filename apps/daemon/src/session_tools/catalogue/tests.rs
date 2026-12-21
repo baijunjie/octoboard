@@ -1004,6 +1004,15 @@ fn withdraw_questions_is_offered_to_every_role_and_takes_no_input() {
             .unwrap_or_else(|| panic!("{kind:?} {worker}"));
         assert_eq!((tool.schema)()["properties"], json!({}));
     }
+    let tool = tool_by_name(SessionKind::Project, true, "withdraw_questions").unwrap();
+    for rule in [
+        "Call it immediately if the user answered the set or no decision is needed yet",
+        "withdraw a merge question before making requested changes",
+        "ask again after the work and checks are complete if still needed",
+        "If some questions still apply, update the set with `ask_questions`",
+    ] {
+        assert!(tool.description.contains(rule), "{rule}");
+    }
     assert!(!WITHDRAWN_ON_CANCEL.contains(&"withdraw_questions"));
     assert!(!runs_on_the_call("withdraw_questions"));
 }
@@ -1038,7 +1047,9 @@ fn ask_questions_is_offered_to_every_role_and_describes_what_an_agent_needs() {
         "`<name>_answer`",
         "replaces the old one",
         "keep their `name`",
-        "`withdraw_questions`",
+        "Remove questions the user has answered or that must wait for further work",
+        "If none remain, call `withdraw_questions` before starting that work",
+        "Ask deferred questions again only when needed",
         "`replaced`",
         "withdrawn when this session is",
         "`recommended: true`",

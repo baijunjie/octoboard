@@ -378,7 +378,10 @@ pub(super) fn asking_guidance(agent: Option<AgentId>) -> String {
          card. The call returns at once; wait for the user's answers as a message before acting \
          on them. Put every open question into one call. To change unanswered questions, call it \
          again with the whole new set: answers the user already entered are kept for fields that \
-         keep their name and kind. If a message the user typed already answered them, call `{withdraw}`.\n\n\
+         keep their name and kind. Before acting on a new message, remove questions it answers or \
+         makes premature. If none remain, call `{withdraw}` immediately. Otherwise update the set \
+         only if it changed. Ask deferred questions again once the work and checks are complete \
+         if the decision is still needed.\n\n\
          When that tool is unavailable, use your tool for asking the user to pick from \
          options{tool}. If that is unavailable too, ask at the end of your reply, numbering the \
          questions and lettering their options. Give the context and trade-offs and explain your \
@@ -759,8 +762,8 @@ fn waiting_for_answers_bullet(agent: AgentId, owner_noun: &str) -> String {
          call returns at once and the answers arrive as a message. If a round of work ends while \
          they are unanswered, say in your `{report}` that you are waiting for the user's answers, \
          and list that as an open item so the session is not archived, which withdraws them; the \
-         {owner_noun} does not answer them. `{withdraw_questions}` withdraws them when a message \
-         from the user already answered them.",
+         {owner_noun} does not answer them. Call `{withdraw_questions}` before starting \
+         new work if no question still needs an answer now.",
         ask_questions = qualified_tool_name(agent, "ask_questions"),
         withdraw_questions = qualified_tool_name(agent, "withdraw_questions"),
         report = qualified_tool_name(agent, "report"),
@@ -906,8 +909,8 @@ fn coordinator_project_session_description(agent: AgentId, parent: bool) -> Stri
            input; read `{page_guide}` first; push each revision as a new page. The guide also covers `{list_pages}` and `{delete_pages}`.\n\
          - `{ask_questions}` asks the user anything you need from them, a decision or a value \
            to fill in, in a Questions card, one question to a page; the call returns at once, the answers arrive as a message, and until then \
-           the session shows as waiting for the user. Read its description. `{withdraw_questions}` withdraws \
-           the unanswered set when a message from the user already answered it.\n\
+           the session shows as waiting for the user. Read its description. Call `{withdraw_questions}` before \
+           starting new work if the user answered the set or made the decision premature.\n\
          \n\
          How you relate to other sessions:\n\
          \n\
@@ -1831,10 +1834,16 @@ mod tests {
                     "exclusive Other",
                     "Questions card",
                     "call it again with the whole new set",
-                    "withdraw_questions",
+                    "remove questions it answers or makes premature",
+                    "update the set only if it changed",
+                    "once the work and checks are complete if the decision is still needed",
                 ] {
                     assert!(section.contains(rule), "{rule}");
                 }
+                assert!(section.contains(&format!(
+                    "If none remain, call `{}` immediately",
+                    qualified_tool_name(agent, "withdraw_questions")
+                )));
                 assert!(!section.contains("Questions panel"));
                 assert!(section.contains("native approval flow"));
                 // The section names the agent's own tool, and no other agent's tool unless that
@@ -2209,6 +2218,11 @@ mod tests {
             ] {
                 let text = role_description(SessionKind::Project, owner.as_ref(), agent, &options);
                 assert!(text.contains(&format!("`{ask}`")), "{agent:?} {owner:?}");
+                let withdraw = qualified_tool_name(agent, "withdraw_questions");
+                assert!(
+                    text.contains(&format!("Call `{withdraw}` before starting new work")),
+                    "{agent:?} {owner:?}"
+                );
                 assert_eq!(
                     text.contains("waiting for the user's answers"),
                     reports,

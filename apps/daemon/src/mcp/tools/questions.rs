@@ -18,8 +18,7 @@
 //! names a field of an earlier question, a field's one of an earlier question or of its own, so
 //! that the card never shows a question that depends on one the user has not reached.
 //!
-//! `withdraw_questions` takes the caller's unanswered set back, as a message the user typed may
-//! already have answered it.
+//! `withdraw_questions` takes back a set that no longer needs an answer now.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -136,8 +135,8 @@ pub(in crate::mcp) async fn ask_questions(
     Ok(result)
 }
 
-/// `withdraw_questions`: withdraws the caller's unanswered set, which is what a message the user
-/// typed may have answered. Refused in words while the set's answers are being delivered, since
+/// `withdraw_questions`: withdraws the caller's unanswered set.
+/// Refused in words while the set's answers are being delivered, since
 /// they reach the agent as a message of their own; a session with no set is told so, not refused.
 pub(in crate::mcp) fn withdraw_questions(
     state: &Arc<AppState>,

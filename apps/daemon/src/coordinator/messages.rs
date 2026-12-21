@@ -280,13 +280,8 @@ mod tests {
             !agent.logged().is_empty()
         })
         .await;
-        let logged = agent.logged();
-        assert!(
-            logged[0].starts_with(
-                "PASTE it is 7\\n\\nOctoboard: your question set set-7 is still unanswered"
-            ) && logged[0].ends_with("are kept)."),
-            "{logged:?}"
-        );
+        let note = texts::question_note_for(AgentId::TEST, "set-7");
+        assert_eq!(agent.logged()[0], format!("PASTE it is 7\\n\\n{note}"));
     }
 
     /// A message with no image is written as text, with no shape of its own to be delivered in.
