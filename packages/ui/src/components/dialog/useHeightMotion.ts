@@ -3,6 +3,11 @@ import { useEffect, type RefObject } from "react";
 import { onReducedMotion, prefersReducedMotion } from "../motion/reducedMotion";
 import { dialogAround } from "./dialogElement";
 
+/** A panel can move the dialog footer throughout its own height transition. */
+export function isHeightTransition(animation: Animation): boolean {
+  return "transitionProperty" in animation && animation.transitionProperty === "height";
+}
+
 /**
  * Eases a dialog from its old height to its new one when its content changes it (a tab switched, an
  * error shown, a section opened), instead of letting it jump. `marker` is an element inside the
@@ -27,6 +32,12 @@ export function useHeightMotion(marker: RefObject<HTMLElement | null>): void {
     let height: number | undefined;
     let viewport = "";
     let animation: Animation | undefined;
+    // The final resize arrives after the transition has left getAnimations().
+    let finishedAt: CSSNumberish | null = null;
+    function onTransitionEnd(event: TransitionEvent) {
+      if (event.propertyName === "height") finishedAt = document.timeline.currentTime;
+    }
+    dialog.addEventListener("transitionend", onTransitionEnd);
     const observer = new ResizeObserver((entries) => {
       if (animation?.playState === "running") return;
       const entry = entries[entries.length - 1];
@@ -38,6 +49,10 @@ export function useHeightMotion(marker: RefObject<HTMLElement | null>): void {
       viewport = now;
       if (before === undefined || resized || Math.abs(next - before) < 1) return;
       if (prefersReducedMotion()) return;
+      // A panel transitioning its height already moves the dialog every frame. Animating to
+      // one of those intermediate heights would pin the dialog there until the panel finishes.
+      if (finishedAt !== null && finishedAt === document.timeline.currentTime) return;
+      if (dialog.getAnimations?.({ subtree: true }).some(isHeightTransition)) return;
       animation = dialog.animate([{ height: `${before}px` }, { height: `${next}px` }], {
         duration: 200,
         easing: "cubic-bezier(0.2, 0, 0, 1)",
@@ -47,6 +62,7 @@ export function useHeightMotion(marker: RefObject<HTMLElement | null>): void {
     const stopReduced = onReducedMotion(() => animation?.cancel());
     return () => {
       stopReduced();
+      dialog.removeEventListener("transitionend", onTransitionEnd);
       observer.disconnect();
       animation?.cancel();
     };

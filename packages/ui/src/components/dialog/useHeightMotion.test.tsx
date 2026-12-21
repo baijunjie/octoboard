@@ -42,7 +42,7 @@ function mount() {
     Object.defineProperty(preference, "matches", { value: reduce });
     preference.dispatchEvent(new Event("change"));
   });
-  return { animate, cancel, resize, request };
+  return { animate, cancel, resize, request, dialog: container.querySelector<HTMLElement>('[role="dialog"]')! };
 }
 
 it("eases a change of height, and cancels the ease when reduced motion is requested during it", () => {
@@ -62,4 +62,37 @@ it("does not start an ease under reduced motion", () => {
   resize(200);
   resize(300);
   expect(animate).not.toHaveBeenCalled();
+});
+
+it("follows a panel through expansion and collapse, then eases the next change from its settled height", () => {
+  const { animate, dialog, resize } = mount();
+  const opacity = { transitionProperty: "opacity", playState: "running" };
+  const height = { transitionProperty: "height", playState: "running" };
+  let transitions = [opacity, height];
+  Object.defineProperty(dialog, "getAnimations", {
+    value: (options?: GetAnimationsOptions) => options?.subtree ? transitions : [],
+  });
+
+  resize(180);
+  resize(260);
+  resize(340);
+  resize(280);
+  resize(220);
+  expect(animate).not.toHaveBeenCalled();
+
+  const timeline = { currentTime: 200 };
+  const original = Object.getOwnPropertyDescriptor(document, "timeline");
+  Object.defineProperty(document, "timeline", { configurable: true, value: timeline });
+  onTestFinished(() => {
+    if (original) Object.defineProperty(document, "timeline", original);
+    else Reflect.deleteProperty(document, "timeline");
+  });
+  transitions = [opacity];
+  dialog.firstElementChild!.dispatchEvent(Object.assign(new Event("transitionend", { bubbles: true }), { propertyName: "height" }));
+  resize(200);
+  expect(animate).not.toHaveBeenCalled();
+
+  timeline.currentTime += 16;
+  resize(300);
+  expect(animate).toHaveBeenCalledExactlyOnceWith([{ height: "200px" }, { height: "300px" }], expect.anything());
 });

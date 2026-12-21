@@ -322,6 +322,38 @@ it("lifts the toasts above a footer that reaches their corner and drops them onc
   );
 });
 
+it("waits for a panel's height transition before lifting toasts but ignores its endless animation", async () => {
+  let top = window.innerHeight - 80;
+  await withMeasuredFooters(
+    <Dialog title="Settings" onClose={() => {}} submitLabel="Save" onSubmit={() => {}}><span id="panel">Panel</span></Dialog>,
+    () => ({ ...wide, top }),
+    async () => {
+      const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+      const effect = { target: dialog.querySelector("#panel")! };
+      let finish!: () => void;
+      const transition = {
+        transitionProperty: "height", playState: "running", effect,
+        finished: new Promise<void>((resolve) => { finish = resolve; }),
+      };
+      const fade = { playState: "running", effect, finished: new Promise<void>(() => {}) };
+      Object.defineProperty(dialog, "getAnimations", {
+        value: (options?: GetAnimationsOptions) => options?.subtree ? [fade, transition] : [],
+      });
+
+      top = window.innerHeight - 96;
+      window.dispatchEvent(new Event("resize"));
+      await settleFrames();
+      expect(clearance()).toBe("80px");
+
+      top = window.innerHeight - 112;
+      transition.playState = "finished";
+      finish();
+      await settleFrames();
+      expect(clearance()).toBe("112px");
+    },
+  );
+});
+
 it("leaves the toasts alone for a centred dialog clear of their corner", async () => {
   await withMeasuredFooters(
     <Dialog title="Rename" onClose={() => {}} submitLabel="Save" onSubmit={() => {}}>

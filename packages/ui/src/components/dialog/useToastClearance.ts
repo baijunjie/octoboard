@@ -1,6 +1,7 @@
 import { useLayoutEffect, type RefObject } from "react";
 
 import { TOAST_BREAKPOINT, TOAST_MARGIN, TOAST_WIDTH } from "./toastGeometry";
+import { isHeightTransition } from "./useHeightMotion";
 import { dialogAround } from "./dialogElement";
 import { partSelector, toastStateAttributes } from "../../primitives";
 
@@ -67,7 +68,7 @@ export function useToastClearance(inside: RefObject<HTMLElement | null>, hasFoot
     };
     const entry: Entry = {
       measure: () => {
-        // While the dialog's own height eases (`useHeightMotion`) it resizes every frame, and each
+        // While the dialog or a panel inside it changes height, the footer moves every frame. Each
         // measurement would set a property on `<html>`, restyling the whole document. So the
         // measurement waits for the animation to end (`animationend` is not sent for one made
         // with `animate()`), and checks for it only once a frame has passed: this observer is
@@ -78,7 +79,11 @@ export function useToastClearance(inside: RefObject<HTMLElement | null>, hasFoot
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
           if (stack[stack.length - 1] !== entry) return;
-          const running = dialog.getAnimations?.().filter((animation) => animation.playState === "running") ?? [];
+          // A descendant's scroll-driven fade may never finish. Only wait for its height transition.
+          const running = dialog.getAnimations?.({ subtree: true }).filter((animation) =>
+            animation.playState === "running" && (isHeightTransition(animation) ||
+              (animation.effect && "target" in animation.effect && animation.effect.target === dialog)),
+          ) ?? [];
           if (running.length === 0) {
             apply();
             return;
