@@ -15,6 +15,7 @@ import { PanelHeader } from "../../components/panel/PanelHeader";
 import { focusFellToPage } from "../../components/focus/regionFocus";
 import { ROW_ICON_BUTTON_CLASS, RowIconGroup } from "../../components/controls/RowControls";
 import { StatusAnnouncer } from "../../components/announce/StatusAnnouncer";
+import { StatusBadge } from "../../components/status/StatusBadge";
 import { INACTIVE_VEIL_CLASS } from "../../components/status/inactiveVeil";
 import { Button, itemKeyOf, itemKeySelector, partSelector, Tab, TabList, TabListContainer, Tabs, useKeyboardModality, useTabPanelLink } from "../../primitives";
 import { useLatest, useStableHandler } from "../../components/hooks/useLatest";
@@ -264,7 +265,9 @@ export function ShellTerminalPanel({
           <PanelHeader
             title={t("panel.terminal.name")}
             titleMark={terminals.length > 0 && (
-              <span className="shrink-0 text-base font-semibold text-app-muted tabular-nums">({terminals.length.toLocaleString(language)})</span>
+              <StatusBadge color="success" separated={false} className="ms-1 tabular-nums">
+                {terminals.length.toLocaleString(language)}
+              </StatusBadge>
             )}
           />
           {/* No start inset, by the user's decision: the list's 6px padding alone places the first tab, 6px from the
